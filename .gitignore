@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# NOTHING DERIVED FROM THE GAME IS EVER COMMITTED.
+#
+# The decompiled source, the rebuilt assemblies, the Mono runtime, the world
+# and character data and every recorded trace are private. This file is the
+# only thing standing between that rule and an accidental `git add -A`, so
+# prefer adding an entry here over trusting care.
+# ---------------------------------------------------------------------------
+
+# Decompiled C#: the migration host, the stock baseline and the server tree.
+/host/
+/pristine/
+/server/
+
+# Built assemblies, and the Mono runtime they run against (symlinks into the
+# Steam install live in here too).
+/build-host/
+/build-pristine/
+/build-server/
+/runtime/
+
+# Recorded runs: oracle traces, shadow logs and build/run logs. These describe
+# game state, and they are large and regenerable.
+/oracle/
+/shadow/
+/reports/
+
+# Rust build output.
+/rust/target/
+
+# ---------------------------------------------------------------------------
+# What IS tracked: README.md, STEPS.md, LOG.md, .gitignore, tools/ and the
+# Rust sources. All of it is our own writing. Decompiled code is cited by
+# method and line, never copied -- see the note in rust/.../lib.rs.
+# ---------------------------------------------------------------------------

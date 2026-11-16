@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/terraria_rs"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+publish = false
+
+[profile.release]
+# The guide's float rules: the same operation order as the C# code. Keep the optimiser from
+# reassociating float arithmetic, and keep panics unwinding so `catch_unwind` can catch them --
+# `panic = "abort"` would take the game down with us.
+panic = "unwind"

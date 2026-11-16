@@ -1,0 +1,103 @@
+# Steps
+
+One row per replaced unit, plus the groundwork steps. Status: `not started`, `in progress`,
+`blocked`, `passed`, `reverted`.
+
+## Groundwork
+
+| Step | Name | Status | Date | Log |
+|---|---|---|---|---|
+| A | Migration host tree | **passed** | 2026-11-16 | [LOG](LOG.md#step-a-the-migration-host) |
+| B | Stock-behaviour baseline | **PASSED** — host == stock over 600 idle ticks | 2026-11-16 | [LOG](LOG.md#step-b-concluded-the-host-behaves-like-stock) |
+| 0 / C | Determinism and the oracle | **PASSED (headless)** — 600 ticks identical, mutation-tested | 2026-11-16 | [LOG](LOG.md#step-c-the-per-tick-oracle-and-run-control) |
+| 1 | Hook path works | **passed**, caveat closed by Step B | 2026-11-16 | [LOG](LOG.md#step-1-hook-path-works-inherited) |
+| 2 / D | Rust library loads under Mono | **PASSED** — `trs_add(2,3)=5` under Mono, oracle unchanged | 2026-11-16 | [LOG](LOG.md#step-2--d-rust-library-loads-under-mono--passed) |
+
+### Step C status
+
+- [x] Per-tick hash: `Terraria/PortDiag/Oracle.cs`, `ORACLE_HASH` / `ORACLE_TICKS` / `ORACLE_RECT`,
+      in **both** trees (not in the `REF_*` hook — that exists in only one arm).
+- [x] Run control: `ORACLE_TICKS` exits 0; `tools/run-oracle.sh` stages, runs, stops, re-checks the
+      save md5s.
+- [x] RNG census (90 constructions; 7 guarded `Main.rand` reassignments, all null-guards).
+- [x] **Pass criterion for an idle run: two 600-tick runs identical**, 599 distinct hashes each,
+      confirmed by `trace_compare.py` unmodified (exit 0).
+- [x] `ORACLE_WORLD` + `ORACLE_NOPAUSE` in `Oracle.cs`: both arms enter the world the same way, with
+      every `REF_*` unset. Step B A/B now **passes**.
+- [x] Input log: `ORACLE_INPUT_RECORD` / `ORACLE_INPUT_REPLAY`, wired in both trees, validated with
+      a synthesised walk-and-jump log that genuinely moves the player.
+- [x] RNG pinning in `Oracle.cs` for both arms (the hook's pinning needs `REF_WORLD`, which the A/B
+      leaves unset).
+- [ ] **The gate FAILS under input: identical for 403 ticks, diverges at 404 in NPC state while the
+      player stays exact.** Bimodal, two stable outcomes, unaffected by seeding.
+- [x] **Root cause found and proved**: the draw path consumes the same `Main.rand` as the
+      simulation (~11 numbers per frame against the update path's ~9), and the draw rate is set by
+      window focus, which `Main.cs:17141` folds into `IsFixedTimeStep` (
+      recomputed every update). Not fixable from inside the game — six attempts logged.
+- [x] **Headless oracle built and PASSING**: `server/`, `tools/build-server.sh`,
+      `tools/run-oracle-server.sh`, a server-specific `Oracle.cs`. Two 600-tick runs byte
+      identical, `rng` cursor included.
+- [x] **Made sensitive**: scripted activity (NPC spawns, tile breaking, liquid, strikes) takes the
+      run from 224 to **599 of 599** ticks changing state, determinism intact.
+- [x] **Mutation-tested**: `CalculateDamageNPCsTake` 0.5 -> 0.45 is caught at tick 120, the exact
+      first strike; revert reproduces the baseline byte for byte.
+- [x] **Residual closed**: `Main.ResetWindCounter` seeds `windCounter` from a GUID-seeded
+      `FastRandom`, firing a `Main.rand`-consuming wind roll on a different tick each run. Counters
+      pinned; five 600-tick runs now byte identical, `rng` included.
+- [ ] Player-gated behaviour is still unexercised (0 clients). Needs a synthetic player before
+      anything player-driven can be verified.
+- [ ] Lock the clock: `IsFixedTimeStep = true`, `TargetElapsedTime` 1/60, vsync **off** (defeat the
+      re-force at `host/Terraria/Main.cs:69192-69195`, not just `:17140`). Determinism held without
+      this at 600 idle ticks; that is untested under load, not evidence it is unnecessary.
+- [ ] Resolve the open RNG instances from the census; assert at startup that `Main.rand` is still
+      the pinned one.
+- [x] Step B A/B: host with probes off vs baseline, identical on all 600 ticks (`hf` excepted).
+- [x] Understood and fixed: a world cannot load before `Main.instance.TilesRenderer` exists, because
+      `clearWorld()` calls `ClearCachedTileDraws()`. Gated on the renderers; zero retries now.
+
+### Traps worth knowing
+
+- `REF_WORLD` is a **path**, not a world name (`Main.cs:63370` → `:64002`).
+- A world cannot be loaded until `Main.instance.TilesRenderer` exists; `menuMode == 0` is far too
+  early. The failure is swallowed on a thread-pool thread — read `WorldFile.LastThrownLoadException`
+  rather than guessing.
+- Terraria **pauses when unfocused**; a run launched behind another window records one frozen state
+  for every tick. `REF_IGNORE_FOCUS=1` (host only, so far).
+- Tile `frameX`/`frameY` are presentation and intermittently nondeterministic; they are emitted as
+  `hf=` but not hashed.
+
+### Step D remaining
+
+- [ ] `Terraria.exe.config` with `<dllmap dll="terraria_rs" target="…/libterraria_rs.so"/>` beside
+      the host output. **Not** in `runtime/lib64` — that is a symlink into the live Steam install.
+- [ ] `[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]`, plus a startup
+      `trs_abi_version() == 1` assertion.
+- [ ] Pass criterion: the call returns the expected value **under Mono**, oracle unchanged, clean
+      exit.
+
+## Replacements
+
+| Unit | Step | Status | Date | Log |
+|---|---|---|---|---|
+| `Main.CalculateDamageNPCsTake` | 3 / E | **PASSED** — 24 calls, 0 mismatches; live run identical | 2026-11-16 | [LOG](LOG.md#step-3--e-calculatedamagenpcstake--passed) |
+
+## Candidate units for Step 3, in the order they should be attempted
+
+Ordered by **safety**, not by cost — the goal is completeness, and `reports/profiling/` shows the
+hot paths are the RNG-heaviest and therefore the least safe starting points (the projectile × NPC
+hit path makes ~75 `Main.rand` calls; fighter AI ~97).
+
+Each already exists, pure and trace-verified, in the engine. Paths are in
+`../terraria-port/engine/`.
+
+| Order | C# unit | Engine donor | Why it is safe |
+|---|---|---|---|
+| ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
+| 2 | player defense arithmetic | `player_damage_taken` (`:444`) | Same shape, three difficulty branches |
+| 3 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves |
+| 4 | `NPC.cs:82392-82488` knockback | `npc_knockback` (`:484`) | Nine scalar args, one return, ~45 lines |
+| 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
+| 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | Verified against `REF_PICK` traces |
+
+Excluded by the guide's "no global state, no RNG" rule: anything touching `Main.rand` (which
+`WorldGen.genRand` aliases), anything reading `Main` statics, anything that writes a `Tile`.
