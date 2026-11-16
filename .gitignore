@@ -29,7 +29,16 @@
 /rust/target/
 
 # ---------------------------------------------------------------------------
-# What IS tracked: README.md, STEPS.md, LOG.md, .gitignore, tools/ and the
-# Rust sources. All of it is our own writing. Decompiled code is cited by
-# method and line, never copied -- see the note in rust/.../lib.rs.
+# What IS tracked: README.md, STEPS.md, LOG.md, .gitignore, plans/, tools/,
+# the Rust sources and csharp/.
+#
+# Note on csharp/: our own C# (the oracle and the Rust bridge) deliberately
+# lives OUTSIDE the decompiled trees and is compiled in from there by the
+# build scripts. It used to sit in server/Terraria/PortDiag/, where this
+# ignore list silently made it untrackable -- ~22 KB of our own writing, one
+# `rm -rf server/` from being lost. The call sites inside Main.cs cannot be
+# files; csharp/WIRING.md is the recipe for re-applying them.
+#
+# All of it is our own writing. Decompiled code is cited by method and line,
+# never copied.
 # ---------------------------------------------------------------------------

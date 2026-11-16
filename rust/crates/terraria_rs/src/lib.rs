@@ -60,6 +60,32 @@ pub extern "C" fn trs_calc_damage_npcs_take(damage: i32, defense: i32) -> f64 {
     num
 }
 
+/// `Main.CalculateDamagePlayersTake` (server/Terraria/Main.cs:67671).
+///
+/// Three branches, checked in this order: master, then expert, then the default. Master is checked
+/// first and wins, so a master-mode player never takes expert-mode damage. `difficulty` is 0
+/// classic, 1 expert, 2 master, computed by the C# caller from `masterMode` and `expertMode`, so
+/// this function reads no global state.
+///
+/// The master branch is integer arithmetic in the original: it subtracts the two `int`s and only
+/// then widens to `double`. The other two branches widen first and subtract in f64. The values
+/// agree over the realistic input range, but the order is reproduced anyway, because `int`
+/// subtraction can wrap where the f64 form cannot. C# integer arithmetic is unchecked by default,
+/// so the wrap is `wrapping_sub`.
+#[no_mangle]
+pub extern "C" fn trs_calc_damage_players_take(damage: i32, defense: i32, difficulty: i32) -> f64 {
+    let mut num = f64::from(damage) - f64::from(defense) * 0.5;
+    if difficulty >= 2 {
+        num = f64::from(damage.wrapping_sub(defense));
+    } else if difficulty >= 1 {
+        num = f64::from(damage) - f64::from(defense) * 0.75;
+    }
+    if num < 1.0 {
+        num = 1.0;
+    }
+    num
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +111,52 @@ mod tests {
         assert_eq!(trs_calc_damage_npcs_take(10, 5), 7.5);
         // Negative defense is possible in the reference and raises the damage.
         assert_eq!(trs_calc_damage_npcs_take(10, -4), 12.0);
+    }
+
+    /// Each branch on its own, then the floor, then negative defense. Reference values are read off
+    /// the C#, not from running it; the real check is the oracle sweep.
+    #[test]
+    fn damage_players_take_classic_branch() {
+        // 12 - 4 * 0.5 = 10.
+        assert_eq!(trs_calc_damage_players_take(12, 4, 0), 10.0);
+        // Odd defense keeps its half.
+        assert_eq!(trs_calc_damage_players_take(10, 5, 0), 7.5);
+    }
+
+    #[test]
+    fn damage_players_take_expert_branch() {
+        // 12 - 4 * 0.75 = 9.
+        assert_eq!(trs_calc_damage_players_take(12, 4, 1), 9.0);
+        assert_eq!(trs_calc_damage_players_take(10, 4, 1), 7.0);
+    }
+
+    #[test]
+    fn damage_players_take_master_branch_wins_over_expert() {
+        // 12 - 4 = 8, not 12 - 4 * 0.75 = 9 and not 12 - 4 * 0.5 = 10.
+        assert_eq!(trs_calc_damage_players_take(12, 4, 2), 8.0);
+        // Master with defense 5: 7, where expert would give 8.25.
+        assert_eq!(trs_calc_damage_players_take(12, 5, 2), 7.0);
+    }
+
+    #[test]
+    fn damage_players_take_floors_at_one() {
+        assert_eq!(trs_calc_damage_players_take(4, 20, 0), 1.0);
+        assert_eq!(trs_calc_damage_players_take(4, 20, 1), 1.0);
+        assert_eq!(trs_calc_damage_players_take(4, 20, 2), 1.0);
+    }
+
+    #[test]
+    fn damage_players_take_negative_defense_raises_damage() {
+        assert_eq!(trs_calc_damage_players_take(10, -4, 0), 12.0);
+        assert_eq!(trs_calc_damage_players_take(10, -4, 1), 13.0);
+        assert_eq!(trs_calc_damage_players_take(10, -4, 2), 14.0);
+    }
+
+    /// The master branch subtracts in `int`, so `i32::MIN - 1` wraps to `i32::MAX` before the
+    /// widen. An f64 subtraction would give -2147483649.0 and floor to 1.0.
+    #[test]
+    fn damage_players_take_master_subtracts_in_int() {
+        assert_eq!(trs_calc_damage_players_take(i32::MIN, 1, 2), 2147483647.0);
     }
 
     #[test]

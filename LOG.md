@@ -808,3 +808,81 @@ The state hash matched on all 600 ticks while the stream silently drifted. Had t
 been an emitted column, this would have sat undetected until some later replacement happened to
 consume a draw at the wrong moment — and would then have looked like a bug in that replacement.
 **Keep the cursor in the output, and treat an `rng`-only mismatch as a failure, not a curiosity.**
+
+---
+
+## Step 3 / F: CalculateDamagePlayersTake — PASSED (arithmetic only)
+
+Date: 2026-11-16
+Plan: [plans/02-player-damage-taken.md](plans/02-player-damage-taken.md)
+Replaced: `Main.CalculateDamagePlayersTake(int Damage, int Defense)`
+(`server/Terraria/Main.cs:67671`) → `trs_calc_damage_players_take`
+(`rust/crates/terraria_rs/src/lib.rs`), with `difficulty` passed explicitly (0 classic, 1 expert,
+2 master).
+
+**This function is never reached by the recorded run.** It is called only from `Player.Hurt`
+(`server/Terraria/Player.cs:38606`), and the headless oracle has no connected player, so no one is
+ever hurt. What this step verifies is the arithmetic, and the integration is **not verified**.
+
+### Step 1: the coverage gap, measured
+
+The defense factor in `CalculateDamagePlayersTake` was changed from `0.5` to `0.45`, rebuilt, and
+run for 600 ticks against the clean baseline. Result: **byte identical**, and
+`trace_compare.py` reports `ok` on every field (`hash`, `he`, `htile`, `items`, `npcs`,
+`players`, `projs`, `rng`, `time`) at max error 0. The change was then reverted. A mutation of this
+function is invisible to the state oracle, which is the reason for Step 2.
+
+### Step 2: an exhaustive input sweep, before tick 0
+
+`Oracle.DamagePlayersTakeSweep()` runs at the end of `Oracle.Init()`, after `PinRandom()` and
+`Rust.Available()`, so it cannot perturb the recorded run. It calls
+`Main.CalculateDamagePlayersTake` over damage `0..=200` × defense `0..=200` for each difficulty,
+which is driven through `Main.GameMode`. The setter is the settable source behind `Main.Difficulty`.
+The sweep checks that `masterMode` and `expertMode` actually take the intended values before each
+pass, and it throws if `GameMode` is not restored afterwards.
+
+| Measure | Result |
+|---|---|
+| Sweep calls | **121,203** (201 × 201 × 3) |
+| Sweep mismatches | **0**, exact `double.Equals` |
+| `GameMode` after the sweep | restored to 0, asserted |
+| Shadow run, total calls | 121,227 = 121,203 sweep + 24 NPC strikes |
+| Shadow run, mismatches | **0** |
+| Shadow run vs baseline | byte identical, `trace_compare` exit 0 |
+
+### Mutation: the sweep is a real gate
+
+The Rust expert branch's `0.75` was changed to `0.7`, rebuilt, and run in shadow mode. The sweep
+reported **25,823 mismatches** out of 121,203 (the expert branch, as expected), and the first logged
+mismatch was `damage=2 defense=1 difficulty=1 csharp=1.25 rust=1.3`. Reverting restored zero
+mismatches. The C#-side behaviour was unchanged throughout, since the shadow run keeps the C# value
+live.
+
+### Port
+
+The original, in order: `num = Damage - Defense * 0.5` in f64. Then `masterMode` → `num = Damage -
+Defense` in **int**, widened after, and `expertMode` → `num = Damage - Defense * 0.75` in f64. Then
+the floor at 1.0. The Rust reproduces this order. Master is checked first and wins. The master
+branch uses `wrapping_sub`, because C# integer arithmetic is unchecked by default. Unit tests cover
+each branch, master winning over expert, the floor, negative defense, and the `int` wrap
+(`i32::MIN - 1`). `cargo test --release`: 9 passed.
+
+### Live result
+
+`RUST_LIVE=1`: **byte identical** to the baseline across all 600 ticks, and the sweep still reports
+0 mismatches. The live run is not evidence about this function's effect on play, because it never
+reaches `Player.Hurt`. It only shows that routing the function through the bridge changes nothing
+in the recorded state.
+
+### What this proves, and what it does not
+
+**Proved:** the Rust arithmetic equals the C# arithmetic bit for bit over the realistic input range
+and all three difficulties, and a deliberate change to one branch is caught.
+
+**Not proved:** that `Player.Hurt` calls this function correctly, or that anything it returns
+affects the game. Nothing in the headless run calls `Player.Hurt`. Integration stays unverified
+until a synthetic connected player exists (see plans/02, "Deferred"). Every player-gated unit after
+this one has the same gap.
+
+Decision: **accepted, as arithmetic.** The C# body is kept and still computes `num`, which is handed
+to the wrapper, per Step 7's "disabled, not deleted" rule.

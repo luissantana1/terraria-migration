@@ -80,6 +80,7 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
 | Unit | Step | Status | Date | Log |
 |---|---|---|---|---|
 | `Main.CalculateDamageNPCsTake` | 3 / E | **PASSED** — 24 calls, 0 mismatches; live run identical | 2026-11-16 | [LOG](LOG.md#step-3--e-calculatedamagenpcstake--passed) |
+| `Main.CalculateDamagePlayersTake` | 3 / F | **PASSED as arithmetic** — 121,203-call sweep, 0 mismatches; mutation caught (25,823); live identical. **Integration unverified**: no player ever reaches `Player.Hurt` | 2026-11-16 | [LOG](LOG.md#step-3--f-calculatedamageplayerstake--passed-arithmetic-only) |
 
 ## Candidate units for Step 3, in the order they should be attempted
 
@@ -93,7 +94,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 | Order | C# unit | Engine donor | Why it is safe |
 |---|---|---|---|
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
-| 2 | `Main.CalculateDamagePlayersTake` | `player_damage_taken` (`:444`) | Three difficulty branches. **Zero oracle coverage — see [plans/02](plans/02-player-damage-taken.md)** |
+| ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
 | 3 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves |
 | 4 | `NPC.cs:82392-82488` knockback | `npc_knockback` (`:484`) | Nine scalar args, one return, ~45 lines |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
