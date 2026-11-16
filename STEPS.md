@@ -28,8 +28,9 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
       a synthesised walk-and-jump log that genuinely moves the player.
 - [x] RNG pinning in `Oracle.cs` for both arms (the hook's pinning needs `REF_WORLD`, which the A/B
       leaves unset).
-- [ ] **The gate FAILS under input: identical for 403 ticks, diverges at 404 in NPC state while the
-      player stays exact.** Bimodal, two stable outcomes, unaffected by seeding.
+- [x] ~~The gate FAILS under input on the **client**: identical for 403 ticks, diverges at 404 in NPC
+      state while the player stays exact.~~ **Superseded**: the client was abandoned for the headless
+      server, where the gate passes. Kept as history, not as outstanding work.
 - [x] **Root cause found and proved**: the draw path consumes the same `Main.rand` as the
       simulation (~11 numbers per frame against the update path's ~9), and the draw rate is set by
       window focus, which `Main.cs:17141` folds into `IsFixedTimeStep` (
@@ -46,11 +47,10 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
       pinned; five 600-tick runs now byte identical, `rng` included.
 - [ ] Player-gated behaviour is still unexercised (0 clients). Needs a synthetic player before
       anything player-driven can be verified.
-- [ ] Lock the clock: `IsFixedTimeStep = true`, `TargetElapsedTime` 1/60, vsync **off** (defeat the
-      re-force at `host/Terraria/Main.cs:69192-69195`, not just `:17140`). Determinism held without
-      this at 600 idle ticks; that is untested under load, not evidence it is unnecessary.
-- [ ] Resolve the open RNG instances from the census; assert at startup that `Main.rand` is still
-      the pinned one.
+- [x] ~~Lock the clock.~~ **Moot on the server**: there is no draw path, so there is no draw-to-update
+      ratio to pin. It was a client problem and the client is not the oracle.
+- [x] Open RNG instances from the census: the one that mattered was the GUID-seeded wind counter
+      (see above). The rest are client-side visual generators with no draw path to reach them.
 - [x] Step B A/B: host with probes off vs baseline, identical on all 600 ticks (`hf` excepted).
 - [x] Understood and fixed: a world cannot load before `Main.instance.TilesRenderer` exists, because
       `clearWorld()` calls `ClearCachedTileDraws()`. Gated on the renderers; zero retries now.
@@ -66,14 +66,14 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
 - Tile `frameX`/`frameY` are presentation and intermittently nondeterministic; they are emitted as
   `hf=` but not hashed.
 
-### Step D remaining
+### Step D, as built
 
-- [ ] `Terraria.exe.config` with `<dllmap dll="terraria_rs" target="…/libterraria_rs.so"/>` beside
-      the host output. **Not** in `runtime/lib64` — that is a symlink into the live Steam install.
-- [ ] `[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]`, plus a startup
-      `trs_abi_version() == 1` assertion.
-- [ ] Pass criterion: the call returns the expected value **under Mono**, oracle unchanged, clean
-      exit.
+- [x] `runtime/TerrariaServer.exe.config` carries the Mono `<dllmap>` from `terraria_rs` to the
+      cargo output path, so `cargo build --release` takes effect with no copying. **Not** in
+      `runtime/lib64`, which is a symlink into the live Steam install.
+- [x] `DllImport` plus a startup `trs_abi_version() == 1` assertion, in
+      `csharp/server/PortDiag/Rust.cs`.
+- [x] Passed: `trs_add(2, 3) = 5` under Mono, oracle byte identical, clean exit.
 
 ## Replacements
 
@@ -95,8 +95,8 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 |---|---|---|---|
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
 | ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
-| 3 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves |
-| 4 | `NPC.cs:82392-82488` knockback | `npc_knockback` (`:484`) | Nine scalar args, one return, ~45 lines |
+| 3 | `NPC` knockback (`NPC.cs:82381`) | `npc_knockback` (`:484`) | **NEXT — see [plans/03](plans/03-npc-knockback.md)**. Reordered ahead of DamageVar: driven by `StrikeNPC`, which the schedule calls, so it should have real coverage |
+| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves. **Likely zero coverage** — variance is applied attacker-side, and there is no attacker |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
 | 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | Verified against `REF_PICK` traces |
 
