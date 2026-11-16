@@ -93,7 +93,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 | Order | C# unit | Engine donor | Why it is safe |
 |---|---|---|---|
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
-| 2 | player defense arithmetic | `player_damage_taken` (`:444`) | Same shape, three difficulty branches |
+| 2 | `Main.CalculateDamagePlayersTake` | `player_damage_taken` (`:444`) | Three difficulty branches. **Zero oracle coverage — see [plans/02](plans/02-player-damage-taken.md)** |
 | 3 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves |
 | 4 | `NPC.cs:82392-82488` knockback | `npc_knockback` (`:484`) | Nine scalar args, one return, ~45 lines |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
