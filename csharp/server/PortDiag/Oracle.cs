@@ -154,6 +154,7 @@ public static class Oracle
 		Rust.Available();
 		DamagePlayersTakeSweep();
 		KnockbackSweep();
+		DamageVarSweep();
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}
@@ -317,6 +318,51 @@ public static class Oracle
 		long gateChecks = Rust.GateChecks - gateChecksBefore;
 		long gateMismatches = Rust.GateMismatches - gateMismatchesBefore;
 		Console.WriteLine("[ORACLE] knockback sweep: " + calls + " calls, " + mismatches + " mismatches, " + gateClosed + " gate-closed combinations made no call; gate probe " + gateChecks + " checks, " + gateMismatches + " mismatches");
+	}
+
+	/// One-shot sweep of the two DamageVar exports (plans/04), run before tick 0.
+	///
+	/// It calls the C# arithmetic that the game runs (`Main.DamageVarScaleCSharp` and
+	/// `Main.DamageVarRoundCSharp`) through the Rust wrappers. It does not call `Main.DamageVar`
+	/// itself, because that draws from `Main.rand`, the one stream the whole game shares, and a sweep
+	/// that drew from it would move every later number. So this sweep draws nothing.
+	///
+	/// The grid is chosen, not sampled. Scaling: every roll k in -15..=15, damage from 0 to 100 in
+	/// steps of a quarter (so it has fractional values and exact halves), and a few large values.
+	/// Rounding: the scaled results themselves, plus an explicit grid of exact ties at every half from
+	/// -100 to 100, since ties are the only inputs where banker's and half-away rounding differ.
+	private static void DamageVarSweep()
+	{
+		long scaleBefore = Rust.DamageVarScaleCalls;
+		long roundBefore = Rust.DamageVarRoundCalls;
+		long mismatchesBefore = Rust.Mismatches;
+		var damages = new System.Collections.Generic.List<float>();
+		for (int i = 0; i <= 400; i++)
+		{
+			damages.Add(i * 0.25f);
+		}
+		damages.AddRange(new float[] { 250.5f, 999.75f, 2000f, 12345.5f });
+		for (int k = -15; k <= 15; k++)
+		{
+			foreach (float dmg in damages)
+			{
+				float num = Rust.DamageVarScale(dmg, k, Main.DamageVarScaleCSharp(dmg, k));
+				Rust.DamageVarRound(num, Main.DamageVarRoundCSharp(num));
+			}
+		}
+		for (int j = -200; j <= 200; j++)
+		{
+			float tie = j * 0.5f;
+			Rust.DamageVarRound(tie, Main.DamageVarRoundCSharp(tie));
+		}
+		long scaleCalls = Rust.DamageVarScaleCalls - scaleBefore;
+		long roundCalls = Rust.DamageVarRoundCalls - roundBefore;
+		long mismatches = Rust.Mismatches - mismatchesBefore;
+		if (scaleCalls == 0 || roundCalls == 0)
+		{
+			throw new InvalidOperationException("DamageVar sweep made no calls to one of its exports (scale " + scaleCalls + ", round " + roundCalls + "); the bridge is not up");
+		}
+		Console.WriteLine("[ORACLE] DamageVar sweep: scale " + scaleCalls + " calls, round " + roundCalls + " calls, " + mismatches + " mismatches");
 	}
 
 	/// Pin the generators after the world has settled, so whatever loading consumed is discarded

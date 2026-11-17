@@ -1314,3 +1314,101 @@ The rule, which applies to every mutation test in this project, including the Da
    The second line is a direct counter at the call site, a larger change, or a different input. The
    DamageVar conclusion stood only because three checks agreed: two constant changes and a direct
    call count of zero.
+
+---
+
+## Step 4 / DamageVar core — PASSED, luck branches unreached
+
+Date: 2026-11-16
+Plan: [plans/04-damagevar.md](plans/04-damagevar.md)
+Replaced: the arithmetic of `Main.DamageVar` (`server/Terraria/Main.cs:67617`). Two exports:
+`trs_damage_var_scale(dmg, k)` and `trs_damage_var_round(num)` (`rust/crates/terraria_rs/src/lib.rs`).
+
+**This is the first unit that touches the shared RNG.** Every `rand` draw stays in C#, in the same
+order, with the luck comparisons and the debug early return where they were. Only the scaling
+`dmg * (1 + k * 0.01)` and the final rounding moved to Rust. The acceptance criterion is `rng`, which
+must match the baseline. It does.
+
+### Coverage probe, first
+
+The roll constant `0.01f` in the first draw was changed to `0.05f`, so that rounding could not
+swallow the change: a roll of ±15 moves the scaled value by 0.75 for a damage of 12, which is well
+across an integer boundary. Rebuilt and run for 600 ticks: **diverges at tick 114** (`hash`, `he`),
+with `rng` identical and `projs` diverging from tick 168. This matches the earlier probe and shows
+the call path is live. Reverted; the baseline was confirmed identical.
+
+### In situ: the two exports are counted separately
+
+| Export | In-situ calls | How counted |
+|---|---|---|
+| `trs_damage_var_scale` | **2** | per-function total 12,557, minus 12,555 from the sweep |
+| `trs_damage_var_round` | **2** | per-function total 12,958, minus 12,956 from the sweep |
+
+Both exports are wired. Two calls is thin, and the sweep below carries the input range. Both in-situ
+calls have `dmg = 12` and `luck = 0`, checked by logging the arguments temporarily.
+
+Shadow (C# live): **0 mismatches** in situ. The default run is **byte identical** to the synthetic
+baseline (`oracle/dv4-base.txt`), `hash` and `rng` included.
+
+### Sweep
+
+`Oracle.DamageVarSweep()` runs in `Oracle.Init()` after the knockback sweep, before tick 0. It does
+not call `Main.DamageVar`, because that draws from `Main.rand`, and a sweep that drew from the
+shared stream would move every later number. It calls the C# arithmetic the game runs
+(`Main.DamageVarScaleCSharp`, `Main.DamageVarRoundCSharp`) through the Rust wrappers.
+
+| Grid | Calls |
+|---|---|
+| Scale: every k in −15..=15, damage 0 to 100 in steps of 0.25, plus 250.5, 999.75, 2000, 12345.5 | **12,555** |
+| Round: the scaled results above | 12,555 |
+| Round: exact ties at every half from −100 to 100 | 401 |
+| **Round total** | **12,956** |
+
+**0 mismatches** for both exports. The recorded run is byte identical with the sweep present.
+
+### Tests
+
+`cargo test --release`: **31 passed**, including:
+- `round_ties_even_differs_from_round_at_a_tie`, which asserts that `2.5f32.round()` is 3 and
+  `2.5f32.round_ties_even()` is 2. This guards the claim that the tie test is not vacuous.
+- `damage_var_round_ties_go_to_even`, with ties 0.5 → 0, 1.5 → 2, 2.5 → 2, 3.5 → 4, and the
+  negative mirror.
+- `damage_var_scale_covers_the_full_roll_range`, over k in −15..=15.
+
+The rounding is `round_ties_even`, not `round()`. The C# is `(int)Math.Round(num)`, and
+`Math.Round` has no float overload, so C# widens to double. An f32 widens exactly and a tie stays a
+tie, so rounding in f32 gives the same result. Stated in the code so nobody rediscovers it.
+
+### Mutations
+
+Both were run with a control before and after (restore, rebuild, sweep at 0 mismatches, baseline
+identical).
+
+| Mutation | Sweep mismatches | In-situ mismatches | Live state |
+|---|---|---|---|
+| scale: roll factor `0.01` → `0.05` | **12,120** of 12,555 | **2 of 2** | diverges at tick 114 (`hash`, `he`) |
+| round: ties-to-even → `round()` (half away) | **191** of 12,956 | **0 of 2** | **no divergence** |
+
+The round mutant is the one that matters for the rule in `LOG.md`. It survives both in-situ calls,
+because neither call lands on an exact tie. Read alone, the in-situ run would call the round export
+correct. The sweep is the second line of evidence: it catches 191 mismatches at ties. So the
+surviving mutation is not read as "no effect", and the sweep is what establishes that the export is
+correct over the tie inputs.
+
+### Live run, the acceptance criterion
+
+`RUST_LIVE=1`: **byte identical** to the baseline on every field. `rng` **ok over 600 values, max
+error 0**. Two live runs are byte identical to each other. The draw count did not move.
+
+### Luck branches: unreached in situ
+
+Both in-situ calls have `luck = 0`, so neither takes a luck branch. The luck branches draw more
+numbers than the default path, so a change to them is the next thing to verify. They are covered by
+the sweep only for the arithmetic: the sweep does not draw. Reaching them needs a player with luck,
+which is a synthetic-player extension, not a schedule change. This is the next coverage gap.
+
+### Not done
+
+Nothing is committed, and the work is not reviewed. The luck branches are untested on the draw
+path. The player's luck is 0 by construction, so these branches can only be reached by giving the
+synthetic player a luck value.

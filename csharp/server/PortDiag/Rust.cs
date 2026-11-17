@@ -42,6 +42,12 @@ public static class Rust
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
 	private static extern int trs_npc_knockback(float velX, float velY, float knockback, float resist, int crit, int damage, int lifeMax, int expert, int noGravity, int onFire2, int hitDirection, int npcType, out float outX, out float outY);
 
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern float trs_damage_var_scale(float dmg, int k);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_damage_var_round(float num);
+
 	private static StreamWriter _shadow;
 
 	private static long _calls;
@@ -53,6 +59,10 @@ public static class Rust
 	private static long _callsPlayersTake;
 
 	private static long _callsKnockback;
+
+	private static long _callsDamageVarScale;
+
+	private static long _callsDamageVarRound;
 
 	private static long _gateChecks;
 
@@ -66,6 +76,10 @@ public static class Rust
 	public static long Calls => _calls;
 
 	public static long Mismatches => _mismatches;
+
+	public static long DamageVarScaleCalls => _callsDamageVarScale;
+
+	public static long DamageVarRoundCalls => _callsDamageVarRound;
 
 	/// Shadow mode for `Main.CalculateDamageNPCsTake`.
 	///
@@ -175,6 +189,46 @@ public static class Rust
 		}
 	}
 
+	/// Shadow mode for the scaling step of `Main.DamageVar` (Main.cs:67617). `csharp` is
+	/// `Main.DamageVarScaleCSharp(dmg, k)`, computed by the caller. The roll `k` was drawn in C#, and
+	/// nothing here draws. Comparison is exact.
+	public static float DamageVarScale(float dmg, int k, float csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsDamageVarScale++;
+		float rust = trs_damage_var_scale(dmg, k);
+		if (!rust.Equals(csharp))
+		{
+			_mismatches++;
+			Shadow("MISMATCH DamageVarScale dmg=" + F(dmg) + " k=" + k + " csharp=" + F(csharp) + " rust=" + F(rust));
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for the final rounding of `Main.DamageVar`. `csharp` is `Main.DamageVarRoundCSharp(num)`.
+	/// Exact comparison of the int results. Ties are where the two rounding functions differ, so a
+	/// sweep over ties is what exercises this.
+	public static int DamageVarRound(float num, int csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsDamageVarRound++;
+		int rust = trs_damage_var_round(num);
+		if (rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH DamageVarRound num=" + F(num) + " csharp=" + csharp + " rust=" + rust);
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
 	private static string F(float v)
 	{
 		return v.ToString("R", CultureInfo.InvariantCulture);
@@ -213,7 +267,7 @@ public static class Rust
 		Console.WriteLine(summary);
 		// Per function, so each replacement's in-situ count is visible on its own. A shadow total cannot
 		// show which function a change in the count came from.
-		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback;
+		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback + " damage_var_scale=" + _callsDamageVarScale + " damage_var_round=" + _callsDamageVarRound;
 		Console.WriteLine(perFunction);
 		if (_shadow != null)
 		{

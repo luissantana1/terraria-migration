@@ -245,9 +245,79 @@ pub unsafe extern "C" fn trs_npc_knockback(
     }
 }
 
+/// Scaling step of `Main.DamageVar` (server/Terraria/Main.cs:67617): `dmg * (1 + k * 0.01)`, in f32.
+///
+/// Pure. The roll `k` is drawn in C#, from the game's shared `Main.rand` stream, and only the
+/// arithmetic moves here. The order is the C#'s: the multiply by 0.01 happens first, then the add to
+/// 1, then the product with `dmg`. No fused multiply-add, which would change the last bit.
+#[no_mangle]
+pub extern "C" fn trs_damage_var_scale(dmg: f32, k: i32) -> f32 {
+    dmg * (1.0 + (k as f32) * 0.01)
+}
+
+/// Final rounding of `Main.DamageVar`: `(int)Math.Round(num)`, with `num` a float.
+///
+/// The original is .NET `Math.Round`, which rounds ties to **even** (banker's rounding). Rust's
+/// `f32::round` rounds ties away from zero, which is the wrong function here, so
+/// `round_ties_even` is used.
+///
+/// C# has no `float` overload of `Math.Round`, so the value is widened to `double` and rounded
+/// there. An f32 widens exactly and a tie stays a tie, so rounding in f32 gives the same answer.
+///
+/// The cast saturates at the i32 range. The damage values involved are far inside it.
+#[no_mangle]
+pub extern "C" fn trs_damage_var_round(num: f32) -> i32 {
+    num.round_ties_even() as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The scaling reference is read off the C# formula, not off the engine: with k = 0 the
+    /// result is exactly dmg, and for the ends of the range it is within f32 error of the
+    /// percentage it names.
+    #[test]
+    fn damage_var_scale_matches_the_percentage() {
+        assert_eq!(trs_damage_var_scale(100.0, 0), 100.0);
+        assert!((trs_damage_var_scale(100.0, 15) - 115.0).abs() < 1e-4);
+        assert!((trs_damage_var_scale(100.0, -15) - 85.0).abs() < 1e-4);
+        assert!((trs_damage_var_scale(20.0, 1) - 20.2).abs() < 1e-4);
+    }
+
+    #[test]
+    fn damage_var_scale_covers_the_full_roll_range() {
+        for k in -15..=15 {
+            let got = trs_damage_var_scale(40.0, k);
+            let want = 40.0 * (1.0 + k as f64 * 0.01);
+            assert!((got as f64 - want).abs() < 1e-3, "k={k}: got {got}, want {want}");
+        }
+    }
+
+    /// The tie test the plan makes mandatory. Ties go to even: 2.5 -> 2 and 3.5 -> 4. Rust's
+    /// `round()` would give 3 and 4 respectively, so this is the test that tells the two apart.
+    #[test]
+    fn damage_var_round_ties_go_to_even() {
+        assert_eq!(trs_damage_var_round(0.5), 0);
+        assert_eq!(trs_damage_var_round(1.5), 2);
+        assert_eq!(trs_damage_var_round(2.5), 2);
+        assert_eq!(trs_damage_var_round(3.5), 4);
+        assert_eq!(trs_damage_var_round(-0.5), 0);
+        assert_eq!(trs_damage_var_round(-1.5), -2);
+        assert_eq!(trs_damage_var_round(-2.5), -2);
+        // Off the tie, rounding is ordinary.
+        assert_eq!(trs_damage_var_round(2.4), 2);
+        assert_eq!(trs_damage_var_round(2.6), 3);
+        assert_eq!(trs_damage_var_round(-2.6), -3);
+    }
+
+    /// Guards the claim in the comment: `round()` and `round_ties_even()` really do differ at a
+    /// tie, so the test above is not vacuous.
+    #[test]
+    fn round_ties_even_differs_from_round_at_a_tie() {
+        assert_eq!(2.5f32.round(), 3.0);
+        assert_eq!(2.5f32.round_ties_even(), 2.0);
+    }
 
     /// Convenience: the common call with no crit, no expert, no gravity change, a plain NPC type.
     /// `damage` 12 against `life_max` 60 takes the first branch (120 > 60), as the schedule does.
