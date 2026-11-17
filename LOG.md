@@ -1204,3 +1204,96 @@ user's, because a schedule change moves every baseline.
 **Note on the probe method.** A constant change that leaves the run identical is only evidence of
 non-reach if the changed line is actually on the path. Probe 3 confirms the call count directly, so
 the conclusion does not rest on the constant change alone.
+
+---
+
+## Synthetic player: a scripted player in the headless oracle
+
+Date: 2026-11-16
+
+The recorded run had no client, so no player was ever active. Every player-gated function was
+unreachable, and the oracle could not verify any of them. This entry adds a scripted player, and
+measures what it reaches.
+
+### Baseline change, and how the old numbers still reproduce
+
+**The default recorded run changed.** Every tick number in earlier entries was measured on the
+no-player baseline. `SYNTH_PLAYER=0` reproduces that baseline exactly: `oracle/nosynth.txt` is
+byte identical to the earlier `k-base`. The earlier entries are therefore not stale in the
+sense of being unreproducible. They reproduce with `SYNTH_PLAYER=0`. The default, which runs with
+the player, has new baselines, listed below. The change is made in one deliberate commit that says
+so, as the caveat asked.
+
+### What was built
+
+- `csharp/server/PortDiag/SyntheticPlayer.cs`: activates `Main.player[0]` at tick 0, from a fixed
+  state (name, life 200, mana 20, a position at spawn, zero velocity). It has no input.
+- `Oracle.Activity`: at tick 0 calls `SyntheticPlayer.Activate()`. From tick 130, every 40 ticks
+  (`t % 40 == 10`), hits the player with `Player.Hurt(LegacyDefault, 12, +1)`, after setting its
+  defense. That path is `Player.Hurt` (`Player.cs:38556`), which calls
+  `Main.CalculateDamagePlayersTake` (`Player.cs:38606`).
+- `Rust.cs`: per-function call counters in the shadow summary, one line per function, so each
+  replacement's in-situ count is visible on its own. The shadow total cannot show which function a
+  change came from.
+
+### The scripted defense is a stat the script supplies
+
+`statDefense` is reset to 0 in `ResetEffects` every update and is recomputed only from equipment.
+The player has no equipment, so the script sets it to `SyntheticPlayer.Defense` immediately before
+each hit. `Activity` runs before `UpdatePlayers` within the same tick, so nothing resets it in
+between. This is a scripted stat, not a real armour calculation. It is stated here so nobody reads
+the defense as game state.
+
+### Measured reach
+
+| Check | Result |
+|---|---|
+| Activation alone | runs with no exception; `rng` identical to baseline; `hash` changes from tick 0 |
+| Determinism, with the player | two runs byte identical (`synth-base4` vs `synth-base5`) |
+| In-situ calls, `CalculateDamagePlayersTake` | **12** (one per scripted hit), 0 mismatches |
+| In-situ calls, NPC damage / knockback | **26** each. The 24 scheduled strikes plus **2 from projectile hits** |
+| Scripted hit, C# live, damage mutant (0.5 → 0.45) | caught by the shadow; state unchanged (C# live) |
+| Scripted hit, Rust live, same mutant | **hash diverges at tick 130**, the first scripted hit |
+| Scripted hit, Rust live, unmutated | byte identical to `synth-base4` |
+
+The live divergence is the integration check for replacement #2: a change to the Rust damage
+formula now moves the recorded game state, through `Player.Hurt`, at the first scripted hit.
+
+**The defense value matters, and an earlier attempt was invisible.** At defense 10, the correct
+value is 12 − 5 = 7.0 and the mutant's is 7.5. Both floor to 7 in `Player.Hurt`, so the live mutant
+gave no divergence at all. Defense 11 gives 6.5 against 7.05, which floors to 6 and 7, and the
+mutant then moves the state. The lesson is the same one as the expert multiplier: a mutant that
+changes no integer outcome is not a test. The defense was raised to 11 for that reason.
+
+### DamageVar is reached, by projectiles, not by NPC contact
+
+The previous probe found zero calls to `Main.DamageVar`. With the synthetic player, two of the
+recorded run's projectile hits reach it, through `Projectile.Damage_PVE_Inner` (`Projectile.cs`).
+NPC-on-NPC contact (`NPC.BeHurtByOtherNPC`) is not what reaches it, despite the earlier suggestion.
+
+This was tested, not inferred. The `DamageVar` roll was changed from `0.01f` to `0.05f` with the
+player active. The run diverges at tick 114 (`hash`, `he`, `projs`), and `rng` stays identical.
+So the two calls are not just reached; they change the recorded state. Those are the calls that a
+DamageVar port would be checked against. The temporary probes were reverted, and the baseline was
+confirmed identical afterwards.
+
+The two NPC strikes beyond the schedule (26, not 24) come from the same projectile path: every one
+of the 26 `CalculateDamageNPCsTake` calls is from `StrikeNPC_Inner`, and two of those strikes are
+the projectile hits above.
+
+### New baseline
+
+| Configuration | File | Notes |
+|---|---|---|
+| Default (player on, defense 11) | `oracle/synth-base4.txt` | deterministic (`synth-base5`); live-identical |
+| No player (`SYNTH_PLAYER=0`) | `oracle/nosynth.txt` | identical to the old `k-base` |
+
+### Still not covered
+
+- **Player input.** The player never moves. Swings, pick hits and item use need input, and the
+  server has none, so swing paths (`swing_damage`) remain unreached. A scripted input record is the
+  next extension, and it is the same shape as the existing `ORACLE_INPUT_*` tooling in the client
+  oracle.
+- **Inventory and equipment.** There is no armour, so the defense is scripted, as above.
+- **Enemy spawning around the player.** Not measured. Whether the active player changes which
+  NPCs spawn in the recorded run has not been checked.

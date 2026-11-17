@@ -82,6 +82,7 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
 | `Main.CalculateDamageNPCsTake` | 3 / E | **PASSED** — 24 calls, 0 mismatches; live run identical | 2026-11-16 | [LOG](LOG.md#step-3--e-calculatedamagenpcstake--passed) |
 | `Main.CalculateDamagePlayersTake` | 3 / F | **PASSED as arithmetic** — 121,203-call sweep, 0 mismatches; mutation caught (25,823); live identical. **Integration unverified**: no player ever reaches `Player.Hurt` | 2026-11-16 | [LOG](LOG.md#step-3--f-calculatedamageplayerstake--passed-arithmetic-only) |
 | `NPC.StrikeNPC_Inner` knockback block | 3 / G | **PASSED** — in-situ: 24 calls, 0 mismatches, reached branch mutation caught 24/24, live byte identical. **Arithmetic for every branch: knockback sweep, 224,640 calls, 0 mismatches; each of 16 previously-unreached branches caught by a mutation; gate probe 30 checks.** Integration for the unreached branches comes from the sweep, not the run. | 2026-11-16 | [LOG](LOG.md#step-3--g-npc-knockback--passed-one-branch-in-situ) |
+| Synthetic player (infrastructure) | — | **Built** — scripted player in slot 0, scripted hits every 40 ticks from 130. Reaches `CalculateDamagePlayersTake` (12 in-situ calls); live mutant diverges at tick 130. Default baseline changed; `SYNTH_PLAYER=0` reproduces the old one | 2026-11-16 | [LOG](LOG.md#synthetic-player-a-scripted-player-in-the-headless-oracle) |
 
 ## Candidate units for Step 3, in the order they should be attempted
 
@@ -97,7 +98,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
 | ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
 | 3 | `NPC` knockback (`NPC.cs:82381`) | `npc_knockback` (`:484`) | **NEXT — see [plans/03](plans/03-npc-knockback.md)**. Reordered ahead of DamageVar: driven by `StrikeNPC`, which the schedule calls, so it should have real coverage |
-| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | **NOT REACHED — stopped at the probe.** Constant changes 0.01→0.011 and 0.01→0.05 give byte identical runs; a direct count shows zero calls in 600 ticks. Nothing to verify in situ; no port started. See [LOG](LOG.md#step-4-probe-maindamagevar--not-reached-stopped-before-the-port) |
+| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | **Reached now, through projectile hits**, after the synthetic player (2 calls at the first probe; 4 in the variant run). A roll-constant change moves the state at tick 114 with `rng` identical, so it is verifiable. Not yet ported — next. See [LOG](LOG.md#synthetic-player-a-scripted-player-in-the-headless-oracle) |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
 | 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | Verified against `REF_PICK` traces |
 

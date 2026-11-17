@@ -48,6 +48,12 @@ public static class Rust
 
 	private static long _mismatches;
 
+	private static long _callsNpcTake;
+
+	private static long _callsPlayersTake;
+
+	private static long _callsKnockback;
+
 	private static long _gateChecks;
 
 	private static long _gateMismatches;
@@ -79,6 +85,7 @@ public static class Rust
 			return csharp;
 		}
 		_calls++;
+		_callsNpcTake++;
 		double rust = trs_calc_damage_npcs_take(damage, defense);
 		if (!rust.Equals(csharp))
 		{
@@ -100,6 +107,7 @@ public static class Rust
 			return csharp;
 		}
 		_calls++;
+		_callsPlayersTake++;
 		double rust = trs_calc_damage_players_take(damage, defense, difficulty);
 		if (!rust.Equals(csharp))
 		{
@@ -128,6 +136,7 @@ public static class Rust
 			return;
 		}
 		_calls++;
+		_callsKnockback++;
 		int status = trs_npc_knockback(velX0, velY0, knockback, resist, crit ? 1 : 0, damage, lifeMax, expert ? 1 : 0, noGravity ? 1 : 0, onFire2 ? 1 : 0, hitDirection, npcType, out float rustX, out float rustY);
 		string inputs = " vel0=(" + F(velX0) + "," + F(velY0) + ") knockback=" + F(knockback) + " resist=" + F(resist) + " crit=" + crit + " damage=" + damage + " lifeMax=" + lifeMax + " expert=" + expert + " noGravity=" + noGravity + " onFire2=" + onFire2 + " hitDirection=" + hitDirection + " type=" + npcType;
 		bool mismatch = status != 1 || !rustX.Equals(velX) || !rustY.Equals(velY);
@@ -202,6 +211,10 @@ public static class Rust
 	{
 		string summary = "[RUST] shadow: " + _calls + " calls, " + _mismatches + " mismatches" + ((Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? " (RUST LIVE)" : " (C# live)");
 		Console.WriteLine(summary);
+		// Per function, so each replacement's in-situ count is visible on its own. A shadow total cannot
+		// show which function a change in the count came from.
+		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback;
+		Console.WriteLine(perFunction);
 		if (_shadow != null)
 		{
 			_shadow.WriteLine(summary);

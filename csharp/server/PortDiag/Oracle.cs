@@ -390,6 +390,12 @@ public static class Oracle
 		}
 		IEntitySource src = new EntitySource_DebugCommand();
 		long t = _tick;
+		// The scripted player, active from tick 0 (SyntheticPlayer.cs). Before any NPC or tile edit, so
+		// the order of setup is fixed.
+		if (t == 0L)
+		{
+			SyntheticPlayer.Activate();
+		}
 		// Populate: a few NPCs of different AI styles, at fixed offsets from spawn.
 		if (t == 30L)
 		{
@@ -433,6 +439,17 @@ public static class Oracle
 					break;
 				}
 			}
+		}
+		// Hit the scripted player on a fixed cadence, offset from the NPC strikes. This is the path
+		// through Player.Hurt into Main.CalculateDamagePlayersTake (Player.cs:38606), the second
+		// replacement, which therefore gets its first in-situ coverage here.
+		if (t >= 130L && t % 40L == 10L && SyntheticPlayer.Wanted)
+		{
+			// Defense is a scripted stat. The game recomputes it from equipment every update (ResetEffects
+			// sets it to 0), and this player has none, so the script sets it here, in the same tick and
+			// just before the hit. Activity runs before UpdatePlayers, so nothing resets it in between.
+			Main.player[SyntheticPlayer.Slot].statDefense = SyntheticPlayer.Defense;
+			Main.player[SyntheticPlayer.Slot].Hurt(PlayerDeathReason.LegacyDefault(), 12, 1);
 		}
 	}
 
