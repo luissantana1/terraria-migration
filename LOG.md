@@ -1117,3 +1117,52 @@ point that separates the two constants, so the grid needs one.
 | Mutants | 16 of 16 caught; the gate caught by the probe |
 | `RUST_LIVE=1` | byte identical to baseline |
 | World md5 | `36be1e8e59558b175afd4db6303424b8`, unchanged on every run |
+
+### Re-run on the final grid, with a control step
+
+The table above was re-measured on the **final grid** (lives 39, 59, 60, 120; 224,640 calls), so
+every row shares one grid. The harness now runs a **control before and after** the mutants: it
+restores `lib.rs` from `HEAD`, rebuilds, runs the clean sweep, and asserts 224,640 calls, 0 knockback
+mismatches, 0 gate mismatches, and `lib.rs` identical to `HEAD`. A mutant table is only trusted
+between two clean controls.
+
+All 16 knockback rows and the gate row reproduced to the unit. The cap row needs a precise
+label, because two different edits both call themselves "cap 16 -> 15.5":
+
+| Cap edit | Mismatches of 224,640 |
+|---|---|
+| Assignment only: `num3 = 16.0` → `num3 = 15.5`, with the test still `num3 > 16.0` | **54,720** (the row in the table above) |
+| Threshold and assignment: `num3 > 16.0` and `num3 = 16.0` both → 15.5 | **60,480** |
+
+The 60,480 that a peer session reported comes from the second edit. The assignment-only edit cannot
+change a value between 15.5 and 16, because the threshold is still 16 and never fires there. The
+second edit caps every post-stage value above 15.5, so it also catches the 10.5 and 11.5 knockback
+rows that land in (15.5, 16].
+
+Diffing the first 20 rows confirms it. The peer's first row, knockback 10.5, resist 2, hitDirection
+−1, reads `csharp=(-15.8542395,-11.8906794) rust=(-15.5,-11.625)`. That is the first row of the
+threshold edit's trace. The assignment-only trace has the same C# value and an identical Rust value
+for that cell, over all 17,280 of its 10.5 rows.
+
+The difference between the two counts is 5,760, which is **two knockback values** (10.5 and 11.5)
+across three directions, not one cell: 10.5 adds 2,880 and 11.5 adds 2,880. An earlier explanation
+in a peer message said "exactly one (knockback, direction) cell". That was arithmetic that happened
+to match, not a diagnosis.
+
+The table's row is the assignment-only edit. The threshold edit is recorded as a separate row
+here, and both were measured on the final grid.
+
+**Control runs and the fingerprint.** The mutation harness restores `lib.rs` from `HEAD`, rebuilds,
+and asserts 224,640 calls, 0 mismatches and `lib.rs == HEAD` before and after the mutants. Each
+run also prints `knockback block IL md5`, an MD5 of the compiled `NPC.ApplyKnockback` IL, so a
+change to the C# half announces itself in the run log. It is a fingerprint of compiled IL rather
+than of source, because the source is gitignored and not available to the running game. The
+recorded run is identical to the baseline with the fingerprint in place.
+
+**Where the gate probe's 8 comes from, derived rather than observed.** The probe's 30 pairs are
+knockback in {-1, 0, 0.5, 3, 16.5, 60} and resist in {-1, 0, 0.5, 1, 2}. The `>` → `>=` mutant
+changes the gate's answer only where exactly one operand is zero and neither is negative:
+knockback 0 with resist in {0, 0.5, 1, 2} (4 pairs), plus resist 0 with knockback in {0.5, 3, 16.5,
+60} (4 pairs). That is 8. Pairs with a negative operand give the same answer under both forms, so
+they cannot differ, and that is why the count is 8 and not the 18 pairs that have a non-positive
+operand.

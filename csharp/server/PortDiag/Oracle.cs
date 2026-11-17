@@ -23,6 +23,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using Terraria.DataStructures;
 using Terraria.Utilities;
 
@@ -230,6 +231,20 @@ public static class Oracle
 	/// Every comparison goes through `Rust.NpcKnockback`, so mismatches reach `SHADOW_OUT`. The call
 	/// count is reported beside the mismatch count. A sweep with zero calls would prove nothing, so
 	/// it throws rather than reporting success.
+	/// MD5 of the compiled IL of `NPC.ApplyKnockback`, as lowercase hex. "missing" if the method is
+	/// not found, which would mean the C# side is not the one this oracle was written against.
+	private static string KnockbackBlockFingerprint()
+	{
+		MethodInfo method = typeof(NPC).GetMethod("ApplyKnockback", BindingFlags.Public | BindingFlags.Static);
+		byte[] il = method?.GetMethodBody()?.GetILAsByteArray();
+		if (il == null)
+		{
+			return "missing";
+		}
+		using MD5 md5 = MD5.Create();
+		return BitConverter.ToString(md5.ComputeHash(il)).Replace("-", "").ToLowerInvariant();
+	}
+
 	private static void KnockbackSweep()
 	{
 		float[] knockbacks = { 0.5f, 3f, 7.9f, 8.5f, 9.5f, 10.5f, 11.5f, 12.5f, 13.5f, 14.5f, 16.5f, 25f, 60f };
@@ -241,6 +256,11 @@ public static class Oracle
 		int[] types = { 37, 185 };
 		int[] directions = { -1, 0, 1 };
 		float[,] velocities = { { 0f, 0f }, { 2f, -1f }, { -2f, 1f }, { 5f, 0f }, { -5f, 0f } };
+		// The C# half of every knockback comparison lives in NPC.cs, which is not tracked, so a run
+		// log cannot otherwise say which C# it used. This fingerprints the compiled block: a mismatch
+		// after a C# change then announces itself, instead of looking like a Rust bug. It hashes IL
+		// rather than source, because the source is not available at runtime.
+		Console.WriteLine("[ORACLE] knockback block IL md5 " + KnockbackBlockFingerprint());
 		long callsBefore = Rust.Calls;
 		long mismatchesBefore = Rust.Mismatches;
 		long gateClosed = 0;
