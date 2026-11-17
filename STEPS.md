@@ -45,8 +45,10 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
 - [x] **Residual closed**: `Main.ResetWindCounter` seeds `windCounter` from a GUID-seeded
       `FastRandom`, firing a `Main.rand`-consuming wind roll on a different tick each run. Counters
       pinned; five 600-tick runs now byte identical, `rng` included.
-- [ ] Player-gated behaviour is still unexercised (0 clients). Needs a synthetic player before
-      anything player-driven can be verified.
+- [x] ~~Player-gated behaviour is unexercised.~~ **Closed**: the synthetic player reaches
+      `Player.Hurt` and, through projectile ownership, `DamageVar`. Still unreached: **player
+      input**, so `swing_damage` cannot be verified; and `DamageVar`'s **luck branches**, since the
+      scripted player has no luck.
 - [x] ~~Lock the clock.~~ **Moot on the server**: there is no draw path, so there is no draw-to-update
       ratio to pin. It was a client problem and the client is not the oracle.
 - [x] Open RNG instances from the census: the one that mattered was the GUID-seeded wind counter
