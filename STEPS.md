@@ -97,7 +97,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
 | ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
 | 3 | `NPC` knockback (`NPC.cs:82381`) | `npc_knockback` (`:484`) | **NEXT — see [plans/03](plans/03-npc-knockback.md)**. Reordered ahead of DamageVar: driven by `StrikeNPC`, which the schedule calls, so it should have real coverage |
-| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | The draw stays in C#; only the rounding core moves. **Likely zero coverage** — variance is applied attacker-side, and there is no attacker |
+| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | **NOT REACHED — stopped at the probe.** Constant changes 0.01→0.011 and 0.01→0.05 give byte identical runs; a direct count shows zero calls in 600 ticks. Nothing to verify in situ; no port started. See [LOG](LOG.md#step-4-probe-maindamagevar--not-reached-stopped-before-the-port) |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
 | 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | Verified against `REF_PICK` traces |
 

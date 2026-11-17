@@ -1166,3 +1166,41 @@ knockback 0 with resist in {0, 0.5, 1, 2} (4 pairs), plus resist 0 with knockbac
 60} (4 pairs). That is 8. Pairs with a negative operand give the same answer under both forms, so
 they cannot differ, and that is why the count is 8 and not the 18 pairs that have a non-positive
 operand.
+
+---
+
+## Step 4 (probe): Main.DamageVar — NOT REACHED, stopped before the port
+
+Date: 2026-11-16
+
+Replacement #4 is `Main.DamageVar` (`server/Terraria/Main.cs:67617`), the rounding core. Before any
+Rust, the coverage probe asked whether the recorded run calls it at all.
+
+**Probe 1, constant change.** The variance factor `0.01f` in `DamageVar` was changed to `0.011f`,
+rebuilt, and run for 600 ticks. Result: **byte identical** to the baseline on every field,
+`rng` included. **Probe 2, a larger change:** `0.01f` → `0.05f`, rebuilt, run: **byte identical**
+again. A change of 0.05 changes every roll, so an identical result means the changed line never
+ran.
+
+**Probe 3, direct count.** A temporary `Console.WriteLine` at the top of `DamageVar` was run for
+600 ticks. It printed **zero lines**. That counts every call, including the settle ticks, which run
+before the oracle starts. The line was then removed, the constant restored, and the rebuilt
+baseline was confirmed byte identical to `oracle/k-base.txt`.
+
+**Why it is unreached.** The callers, all cited by method and line: `NPC.BeHurtByOtherNPC`
+(`server/Terraria/NPC.cs:93788`), reached only when one NPC touches another; projectile damage for
+projectiles not owned by a player (`Projectile.cs:12971`); the player paths (`Player.cs:29233`,
+`:29501`–`:29536`, `:31692`, `:44524`, `:44784`, `:46196`); and the projectile paths in
+`Projectile.cs:14720`, `:14906`, `:15120`. The schedule creates no player, and in this run no NPC
+touches another and no enemy projectile is fired. Since no call happens, none of these paths is
+verified by the run.
+
+**Decision: stop.** A sweep is the right instrument when the run already reaches the function's
+integration. For `DamageVar`, nothing is reached, so a sweep would verify arithmetic that no
+recorded run uses. That is the situation the sweep argument does not cover. The port is not
+started. The next step is the synthetic-player work, or a schedule change, and that decision is the
+user's, because a schedule change moves every baseline.
+
+**Note on the probe method.** A constant change that leaves the run identical is only evidence of
+non-reach if the changed line is actually on the path. Probe 3 confirms the call count directly, so
+the conclusion does not rest on the constant change alone.
