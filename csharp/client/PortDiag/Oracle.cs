@@ -19,6 +19,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using Terraria.Enums;
 using Terraria.GameContent.Drawing;
 using Terraria.Utilities;
 using Terraria.GameContent;

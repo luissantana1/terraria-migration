@@ -1435,3 +1435,55 @@ which is a synthetic-player extension, not a schedule change. This is the next c
 Nothing is committed, and the work is not reviewed. The luck branches are untested on the draw
 path. The player's luck is 0 by construction, so these branches can only be reached by giving the
 synthetic player a luck value.
+
+---
+
+## The client arm is broken, and the failure was masked
+
+Date: 2026-11-16
+
+Found by the user asking a question I could not answer: how do we know it still builds and runs.
+For the headless server the answer is "continuously, including minutes ago". For the client arm the
+answer turned out to be "it does not".
+
+### What was wrong
+
+`csharp/client/PortDiag/Oracle.cs` referenced `FrameSkipMode` with no `using Terraria.Enums`, so
+**the client build failed**. Fixed by adding the using; both `build-host.sh` and `build-pristine.sh`
+now compile cleanly.
+
+### Why nobody noticed, which matters more than the bug
+
+The build was invoked as `./tools/build-host.sh 2>&1 | tail -1`. That prints only the log path, and
+a pipeline takes its exit status from the **last** command, so `tail` returning 0 masked csc's
+failure entirely. The `&&` that followed then ran as if the build had succeeded.
+
+`build-host/Terraria.exe` dates from **13:55**, while the server binary from the same working
+session dates from **21:25**. Every client experiment after 13:55 therefore ran against a stale
+binary that did not contain the edits being tested.
+
+### What this does and does not invalidate
+
+**Does not:** anything in the migration proper. The oracle is the headless server, which is rebuilt
+and re-run for every change and was verified minutes before this was found. All four replacements
+were verified there.
+
+**Does:** the client arm's later results are not reproducible as they stand. Rebuilt from current
+source the client records **0 ticks** — the oracle never initialises, the run dies after Vulkan
+setup. So the Step B A/B ("the instrumented host behaves like stock"), which passed on a build from
+its own time, **cannot be re-verified today** without repairing the client. It is not retracted; it
+is unreproducible, which is a weaker thing but not nothing.
+
+The elimination table in "Step C (final)" is the other casualty. Its later rows — the
+`FrameSkipMode` + `ThrottleWhenInactive` attempt especially — may have been measured against a
+binary without the change in it. The table's conclusion survives on the rows measured before 13:55
+and on the `rng` cursor evidence, but individual rows after that point should not be trusted.
+
+### Rules this adds
+
+4. **Never read a build's result through `| tail -n`.** Grep for the status line, or check the exit
+   code. A pipeline hides the failure of everything but its last stage.
+5. **An arm nobody builds is an arm nobody can trust.** The client broke in commit 7706d8e and went
+   unnoticed for the rest of the session because every subsequent check was server-only. Either
+   build both arms in one script, or mark the unused one as unmaintained and stop citing results
+   from it.
