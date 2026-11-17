@@ -1500,3 +1500,34 @@ and on the `rng` cursor evidence, but individual rows after that point should no
    unnoticed for the rest of the session because every subsequent check was server-only. Either
    build both arms in one script, or mark the unused one as unmaintained and stop citing results
    from it.
+
+---
+
+## Validated by playing it
+
+Date: 2026-11-17
+
+The first validation of this project by a human playing the game rather than by a scripted run.
+
+With the client arm wired to the bridge and `RUST_LIVE=1`, so Rust computes the damage the game
+uses, the operator played: hit an enemy, and took a hit. Both directions worked and looked normal.
+
+- **3,029 ticks** recorded over the session.
+- **Shadow log empty**, which means zero mismatches: it is written on the first disagreement, so an
+  empty file is a positive result rather than an absent one.
+- No Rust-related errors. The four exceptions in the log are the Razer, Corsair and Logitech RGB
+  SDKs being absent, which is normal on Linux and appears in every Terraria log, plus Steam's
+  breakpad handler installing.
+
+This is weaker evidence than the sweeps and far more convincing than either, which is worth being
+clear about. It exercises a handful of damage values against the sweeps' hundreds of thousands, and
+it cannot be re-run identically. What it does is close the gap between "498,000 calls agree in a
+headless process" and "the game plays correctly", which no amount of console output could.
+
+### A gap it exposed
+
+`Rust.ReportShadow()` is called from the oracle's exit path, reached when `ORACLE_TICKS` is
+satisfied. Closing the window instead -- which is what a person does -- skips it, so the per-function
+call counts for the session were never printed and are lost. The totals had to be inferred from the
+empty shadow file. Worth hooking to process exit so a human-driven session reports its counts like
+a scripted one.
