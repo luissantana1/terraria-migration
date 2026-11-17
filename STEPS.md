@@ -98,8 +98,8 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 |---|---|---|---|
 | ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
 | ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
-| 3 | `NPC` knockback (`NPC.cs:82381`) | `npc_knockback` (`:484`) | **NEXT — see [plans/03](plans/03-npc-knockback.md)**. Reordered ahead of DamageVar: driven by `StrikeNPC`, which the schedule calls, so it should have real coverage |
-| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | **Reached now, through projectile hits**, after the synthetic player (2 calls at the first probe; 4 in the variant run). A roll-constant change moves the state at tick 114 with `rng` identical, so it is verifiable. Not yet ported — next. See [LOG](LOG.md#synthetic-player-a-scripted-player-in-the-headless-oracle) |
+| ~~3~~ | ~~`NPC` knockback (`NPC.cs:82381`)~~ | **DONE** | Migrated and verified 2026-11-16. One branch in situ, the rest by a 224,640-call sweep — see [plans/03](plans/03-npc-knockback.md) |
+| 4 | `Main.DamageVar` **core only** | `damage_var_roll` (`:437`) | **Reached now, through projectile hits**, after the synthetic player (2 calls at the first probe; 4 in the variant run). A roll-constant change moves the state at tick 114 with `rng` identical, so it is verifiable. Not yet ported — **NEXT, see [plans/04](plans/04-damagevar.md)**. First unit that draws from `Main.rand`, so the draws stay in C# and `rng` is the acceptance criterion. See also [LOG](LOG.md#synthetic-player-a-scripted-player-in-the-headless-oracle) |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | Pure given the rule table |
 | 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | Verified against `REF_PICK` traces |
 
