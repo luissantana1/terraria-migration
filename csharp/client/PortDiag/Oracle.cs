@@ -239,12 +239,60 @@ public static class Oracle
 		{
 			Main.instance.IsFixedTimeStep = false;
 		}
+		ScriptedActivity();
 		Emit();
 		if (_limit > 0 && _tick + 1 >= _limit)
 		{
 			Console.WriteLine("[ORACLE] " + (_tick + 1) + " ticks recorded, exiting");
 			Close();
 			Environment.Exit(0);
+		}
+	}
+
+	/// Scripted activity for the client arm (plans/05, item 2). Off unless `ORACLE_SCRIPT=1`, so a
+	/// person playing the game is never scripted: `ORACLE_HASH` alone only records.
+	///
+	/// It drives the same damage paths as the server schedule (Oracle.cs in csharp/server/PortDiag):
+	/// spawn NPCs, strike one on a cadence (CalculateDamageNPCsTake and the knockback block), and hit
+	/// the synthetic player (CalculateDamagePlayersTake). The client has no draw-phase guarantee, so
+	/// its call counts are reported, not used as a deterministic oracle.
+	private static void ScriptedActivity()
+	{
+		if (Environment.GetEnvironmentVariable("ORACLE_SCRIPT") != "1")
+		{
+			return;
+		}
+		if (_tick == 0L)
+		{
+			// The client's slot 0 is the real local player, so this overwrites it. That is acceptable only
+			// under ORACLE_SCRIPT, for a run whose saves are the sandbox's.
+			Main.autoSave = false;
+			SyntheticPlayer.Activate();
+		}
+		if (_tick == 30L)
+		{
+			int[] types = new int[6] { 1, 1, 2, 2, 3, 3 };
+			for (int i = 0; i < types.Length; i++)
+			{
+				NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand(), (Main.spawnTileX + 6 + i * 3) * 16, (Main.spawnTileY - 4) * 16, types[i]);
+			}
+		}
+		if (_tick >= 120L && _tick % 20L == 0L)
+		{
+			for (int i = 0; i < Main.npc.Length; i++)
+			{
+				NPC n = Main.npc[i];
+				if (n != null && n.active && n.life > 0)
+				{
+					n.StrikeNPC(12, 3f, 1, _tick % 40L == 0L);
+					break;
+				}
+			}
+		}
+		if (_tick >= 130L && _tick % 40L == 10L && SyntheticPlayer.Wanted)
+		{
+			Main.player[SyntheticPlayer.Slot].statDefense = SyntheticPlayer.Defense;
+			Main.player[SyntheticPlayer.Slot].Hurt(Terraria.DataStructures.PlayerDeathReason.LegacyDefault(), 12, 1);
 		}
 	}
 
