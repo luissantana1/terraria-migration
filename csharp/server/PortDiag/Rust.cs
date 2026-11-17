@@ -39,6 +39,9 @@ public static class Rust
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
 	private static extern double trs_calc_damage_players_take(int damage, int defense, int difficulty);
 
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_npc_knockback(float velX, float velY, float knockback, float resist, int crit, int damage, int lifeMax, int expert, int noGravity, int onFire2, int hitDirection, int npcType, out float outX, out float outY);
+
 	private static StreamWriter _shadow;
 
 	private static long _calls;
@@ -98,7 +101,50 @@ public static class Rust
 		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
 	}
 
-	private static void Shadow(string line)
+	/// Shadow mode for the knockback block in `NPC.StrikeNPC_Inner` (NPC.cs, the block that begins
+	/// `if (knockBack > 0f && knockBackResist > 0f)`, method at NPC.cs:82228).
+	///
+	/// The block stays in C# and writes `velocity` as before. The Rust port takes the velocity as it
+	/// was before the block, plus every input the block reads, and its result is compared to the
+	/// C# result **exactly** on both components. A status other than 1 is a mismatch too, because
+	/// the call only happens inside the block's gate, so Rust must agree the gate is open.
+	///
+	/// `velX`/`velY` arrive holding the C# result and leave holding whichever the game uses.
+	///
+	///   SHADOW_TRACE=1      log every call's inputs and both results, not just mismatches. Used to
+	///                       measure which branches the activity schedule actually reaches.
+	public static void NpcKnockback(float velX0, float velY0, float knockback, float resist, bool crit, int damage, int lifeMax, bool expert, bool noGravity, bool onFire2, int hitDirection, int npcType, ref float velX, ref float velY)
+	{
+		if (!Available())
+		{
+			return;
+		}
+		_calls++;
+		int status = trs_npc_knockback(velX0, velY0, knockback, resist, crit ? 1 : 0, damage, lifeMax, expert ? 1 : 0, noGravity ? 1 : 0, onFire2 ? 1 : 0, hitDirection, npcType, out float rustX, out float rustY);
+		string inputs = " vel0=(" + F(velX0) + "," + F(velY0) + ") knockback=" + F(knockback) + " resist=" + F(resist) + " crit=" + crit + " damage=" + damage + " lifeMax=" + lifeMax + " expert=" + expert + " noGravity=" + noGravity + " onFire2=" + onFire2 + " hitDirection=" + hitDirection + " type=" + npcType;
+		bool mismatch = status != 1 || !rustX.Equals(velX) || !rustY.Equals(velY);
+		if (mismatch)
+		{
+			_mismatches++;
+			Shadow("MISMATCH NpcKnockback" + inputs + " csharp=(" + F(velX) + "," + F(velY) + ") rust=(" + F(rustX) + "," + F(rustY) + ") status=" + status);
+		}
+		if (Environment.GetEnvironmentVariable("SHADOW_TRACE") == "1")
+		{
+			Shadow("CALL NpcKnockback" + inputs + " csharp=(" + F(velX) + "," + F(velY) + ") rust=(" + F(rustX) + "," + F(rustY) + ") status=" + status, always: true);
+		}
+		if (status == 1 && Environment.GetEnvironmentVariable("RUST_LIVE") == "1")
+		{
+			velX = rustX;
+			velY = rustY;
+		}
+	}
+
+	private static string F(float v)
+	{
+		return v.ToString("R", CultureInfo.InvariantCulture);
+	}
+
+	private static void Shadow(string line, bool always = false)
 	{
 		if (_shadow == null)
 		{
@@ -117,7 +163,7 @@ public static class Rust
 			}
 		}
 		// Only the first 20 mismatches are logged in full, as the guide's artifact format asks.
-		if (_mismatches <= 20L)
+		if (always || _mismatches <= 20L)
 		{
 			_shadow.WriteLine(line);
 		}

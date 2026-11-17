@@ -81,6 +81,7 @@ One row per replaced unit, plus the groundwork steps. Status: `not started`, `in
 |---|---|---|---|---|
 | `Main.CalculateDamageNPCsTake` | 3 / E | **PASSED** — 24 calls, 0 mismatches; live run identical | 2026-11-16 | [LOG](LOG.md#step-3--e-calculatedamagenpcstake--passed) |
 | `Main.CalculateDamagePlayersTake` | 3 / F | **PASSED as arithmetic** — 121,203-call sweep, 0 mismatches; mutation caught (25,823); live identical. **Integration unverified**: no player ever reaches `Player.Hurt` | 2026-11-16 | [LOG](LOG.md#step-3--f-calculatedamageplayerstake--passed-arithmetic-only) |
+| `NPC.StrikeNPC_Inner` knockback block | 3 / G | **PASSED, in-situ coverage of one branch only** — 24 calls, 0 mismatches; mutation of the reached branch caught 24/24; live byte identical, `rng` included. **Unreached in-situ:** diminishing stages, cap, expert, the velocity-clamp branch, `noGravity` on the clamp path, `hitDirection` ≠ +1, `onFire2`, type 185 | 2026-11-16 | [LOG](LOG.md#step-3--g-npc-knockback--passed-one-branch-in-situ) |
 
 ## Candidate units for Step 3, in the order they should be attempted
 

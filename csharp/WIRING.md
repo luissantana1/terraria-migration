@@ -18,6 +18,7 @@ Everything inserted is inert unless `ORACLE_HASH` is set.
 | `DedServ()`'s loop, the condition guarding `Update(new GameTime())` | add `\|\| Terraria.PortDiag.Oracle.ForceUpdate()` to the existing `Netplay.HasFullyConnectedClients` test | A dedicated server only ticks while a client is connected, so an empty server records nothing. |
 | `CalculateDamageNPCsTake` | keep the body, return `Terraria.PortDiag.Rust.CalculateDamageNPCsTake(Damage, Defense, num)` | Replacement #1, shadow mode. |
 | `CalculateDamagePlayersTake` | keep the body, return `Terraria.PortDiag.Rust.CalculateDamagePlayersTake(Damage, Defense, difficulty, num)` | Replacement #2, shadow mode. |
+| `NPC.StrikeNPC_Inner`, the knockback block that begins `if (knockBack > 0f && knockBackResist > 0f)` (NPC.cs:82381 at the time of writing): capture `knockVelX0`/`knockVelY0` from `velocity` as the block's first statements, and after the block's closing `}` of the `else` but before the gate's `}`, call `Terraria.PortDiag.Rust.NpcKnockback(knockVelX0, knockVelY0, knockBack, knockBackResist, crit, num, lifeMax, Main.expertMode, noGravity, onFire2, hitDirection, type, ref velocity.X, ref velocity.Y)` | Replacement #3, shadow mode. The block itself is unchanged. The call takes `ref` so `velocity` ends as the game uses it. |
 
 **One decompiler fix, not instrumentation.** In the server's constructor, inside the `if (!dedServ)`
 block, ILSpy emits an `as` cast of `this` to XNA's `Game`. The server's `Main` derives from

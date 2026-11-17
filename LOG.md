@@ -886,3 +886,109 @@ this one has the same gap.
 
 Decision: **accepted, as arithmetic.** The C# body is kept and still computes `num`, which is handed
 to the wrapper, per Step 7's "disabled, not deleted" rule.
+
+---
+
+## Step 3 / G: NPC knockback — PASSED, one branch in situ
+
+Date: 2026-11-16
+Plan: [plans/03-npc-knockback.md](plans/03-npc-knockback.md)
+Replaced: the knockback block of `NPC.StrikeNPC_Inner` (`server/Terraria/NPC.cs`, the block that
+begins `if (knockBack > 0f && knockBackResist > 0f)`, method at NPC.cs:82228) → `trs_npc_knockback`
+(`rust/crates/terraria_rs/src/lib.rs`). The C# block is unchanged; the Rust result is compared
+exactly and used only under `RUST_LIVE=1`.
+
+### Step 1: the coverage probe — reachable
+
+The crit multiplier (`num3 *= 1.4f` under `if (crit)`, NPC.cs:82418) was changed to `1.5f`, the
+server rebuilt, and 600 ticks run against the clean baseline (`oracle/k-base.txt`, reproduced
+byte for byte before the probe).
+
+- `hash`: **MISMATCH first at tick 120** (ref `0x2a69ece4ed517050`, engine `0x2d48b8c5e51c6e6d`).
+- `he`: **MISMATCH first at tick 120**.
+- `npcs`, `rng`, `items`, `players`, `projs`, `htile`, `time`: ok, max error 0.
+
+Tick 120 is the first scheduled strike, and the first crit. Knockback is reachable. A note for the
+oracle: the velocity change is visible in `hash` and `he`, but not in the `npcs` column, so the
+`npcs` column does not cover NPC velocity. Reverted; the revert reproduces the baseline.
+
+### Coverage: what the schedule actually reaches
+
+The probe proved the block runs. It did not prove every branch in it runs. The shadow run emits one
+line per call with its inputs (`SHADOW_TRACE=1`), and those 24 lines were checked by hand against
+the decompile:
+
+| Input or branch | Reached? | Why |
+|---|---|---|
+| Gate open (`knockBack > 0`, `resist > 0`) | yes, all 24 | strike is `StrikeNPC(12, 3f, 1, crit)` |
+| `crit` true / false | yes, 12 / 12 | `t % 40 == 0` among ticks 120–560 |
+| `num8 = damage * 10 > lifeMax` (branch A) | **no** | every call has `lifeMax 250`, damage 4 or 9, so `num8` is 40 or 90 |
+| Branch B (the `else`) | yes, all 24 | the same reason as above |
+| Branch B, `noGravity` false | yes, all 24 | the target NPC is not flagged `noGravity` |
+| Branch B, `noGravity` true | no | as above |
+| Diminishing stages (8, 10, 12, 14) and cap 16 | **no** | `num3 = knockBack * resist = 3 * 0.5 = 1.5`, below 8 |
+| `onFire2` | no | the target is not on fire |
+| `expert` (`num8` times 15) | no | classic world |
+| `hitDirection` +1 | yes, all 24 | the strike passes `1` |
+| `hitDirection` −1 or 0 | no | the strike passes `1` |
+| Branch A's X arms and Y overwrite | **no** | depends on branch A |
+| `type == 185` scaling | no | the target is type 37 |
+
+**Why the reach is this narrow.** The target is the lowest-index active NPC with `life > 0`. The six
+NPCs spawned at tick 30 are not the target. The one that is, type 37 with `lifeMax 250`, has
+`knockBackResist 0.5`, so every strike is in branch B with `num3 = 1.5`. The trap the plan
+flagged is real: at 12 damage against 250 life, branch B is the one that runs, which is the
+branch the plan did not expect.
+
+**Unreached in situ, so they are verified only by unit tests:** the four stages, the cap, the
+expert multiplier, branch A (both X arms and the Y overwrite), `noGravity` true, `onFire2`,
+`hitDirection` −1 and 0, and `type 185`. Widening the activity schedule to reach them would change
+every future baseline, so it was **not** done. It is the next decision; see the recommendation at
+the end of this entry.
+
+### Shadow result
+
+| Measure | Result |
+|---|---|
+| Knockback calls, shadow run | **24** |
+| Knockback mismatches | **0**, exact on both components |
+| Whole shadow line | 121,251 calls = 121,203 sweep (Step 3/F) + 24 knockback + 24 NPC damage (Step 3/E), 0 mismatches |
+| Shadow run vs baseline | byte identical over 600 ticks |
+
+### Mutation: the reached branch is caught; the unreached one is not
+
+| Mutation (Rust side) | Shadow mismatches | State vs baseline |
+|---|---|---|
+| Branch B vertical term `0.75` → `0.7` | **24 of 24** caught | identical (C# still live) |
+| Stage one scale `0.9` → `0.85` (unreached) | **0 of 24** | identical |
+
+The second row is the finding that matters. A stage-one error goes through the gate silently, the
+same class of gap as Step 3/F's zero-coverage function. Both were reverted; the shadow and `cargo
+test` results above are from the reverted tree.
+
+### Live result
+
+`RUST_LIVE=1`, 600 ticks: **byte identical** to the baseline on every field, including `hash` and
+`rng`. Two live runs byte identical to each other. The world md5 stayed `36be1e8e59558b175afd4db6303424b8`.
+
+### Unit tests
+
+`cargo test --release`: **27 passed**. The knockback tests cover the gate, the linear case, each of
+the four stages individually and compounded, the cap, crit after the stages, expert, `noGravity`
+on the vertical term, both hit directions, velocity stacking and clamping, a zero direction, type
+185, and the export's null-pointer and status contract. Expected values come from reading the
+decompile by hand, not from running the engine's Rust.
+
+### Decision, and what it leaves open
+
+**Accepted for the reached branch.** The unreached branches are *verified by unit tests only*, and
+this entry says so rather than letting "PASSED" read as more. Someone needs to decide how to reach
+them. The options, in the order the project should prefer:
+
+1. Add a schedule strike with a higher `knockBack` (about 9 or more, so `num3` crosses 8) and a
+   second strike on a low-`lifeMax` NPC, so branch A runs. This changes every future baseline and
+   needs its own LOG entry.
+2. Sweep the block over its inputs at settle time, as Step 3/F did for damage. This is not
+   straightforward: the block lives inside `StrikeNPC_Inner` on a live `NPC`, so a sweep needs an
+   instance and would run the rest of `StrikeNPC`, with its side effects and `Main.rand` draws. It
+   would need its own design.
