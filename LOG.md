@@ -992,3 +992,128 @@ them. The options, in the order the project should prefer:
    straightforward: the block lives inside `StrikeNPC_Inner` on a live `NPC`, so a sweep needs an
    instance and would run the rest of `StrikeNPC`, with its side effects and `Main.rand` draws. It
    would need its own design.
+
+---
+
+## Step 3 / G (sweep): the knockback arithmetic, every branch
+
+Date: 2026-11-16
+Follows Step 3 / G above, which verified one branch in situ and left the rest to unit tests. This
+entry closes that gap with a sweep, and proves the closure by mutation rather than by the sweep
+running.
+
+### The structural change that made the sweep possible
+
+The sweep cannot call the C# block where it sits, because the block is inside `StrikeNPC_Inner`
+on a live `NPC`. Running `StrikeNPC` for a test would run its side effects and its `Main.rand`
+draws. So the block was **moved verbatim** into `NPC.ApplyKnockback(ref Vector2 velocity, ...)`,
+which `StrikeNPC_Inner` calls with the same arguments it uses in play. The sweep calls that same
+method. Two changes made it take parameters: `expert` replaces `Main.expertMode` inside the block,
+so the sweep can drive it, and `velocity` became a `ref` parameter. The block's text is otherwise
+unchanged.
+
+The move is inert. The recorded 600-tick run is **byte identical** to the pre-move baseline on
+every field (`hash`, `rng`, `npcs`, `time`, all others).
+
+### The sweep
+
+`Oracle.KnockbackSweep()` runs in `Oracle.Init()` after the damage sweep, before tick 0. It draws
+no RNG and writes only the local velocity it is handed, so the recorded run is untouched.
+
+The grid is chosen rather than crossed blindly:
+
+| Axis | Values | What it covers |
+|---|---|---|
+| knockback | 0.5, 3, 7.9, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 16.5, 25, 60 | both sides of each stage threshold (8, 10, 12, 14) and the cap (16), given resist 1 |
+| resist | 0, 0.5, 1, 2 | 0 closes the gate |
+| damage × life | damage 4, 6, 12 × life 39, 59, 60, 120 | both sides of the clamp test, including equality, and a boundary for the expert multiplier |
+| NPC type | 37, 185 | the type-specific scale |
+| hit direction | −1, 0, +1 | every arm of the direction logic |
+| start velocity | (0,0), (2,−1), (−2,1), (5,0), (−5,0) | both signs, zero, and past the clamp |
+| flags | crit, expert, noGravity, onFire2, all 16 combinations | the full cross of the booleans |
+
+Total combinations: 299,520. **Calls: 224,640** (the gate-open combinations). **Mismatches: 0**,
+compared exactly on both components. The 74,880 gate-closed combinations make no call, as they
+should.
+
+The sweep also probes the gate directly with `Rust.KnockbackGate`: 30 checks over knockback and
+resist values including zero, negative, and every grid value. **Mismatches: 0.** The gate needs
+its own probe because `ApplyKnockback` only calls Rust with the gate open, so without the probe a
+wrong gate in Rust would go unseen (see the mutation table).
+
+The sweep throws if it makes zero Rust calls, so a missing bridge cannot pass as a clean sweep.
+
+### Shadow and live totals
+
+| Run | Result |
+|---|---|
+| Shadow, clean | 345,891 calls = 121,203 damage sweep + 224,640 knockback sweep + 24 NPC damage + 24 in-situ knockback, **0 mismatches** |
+| Shadow, clean, vs baseline | byte identical over 600 ticks |
+| `RUST_LIVE=1` | byte identical to baseline; `hash` and `rng` ok at max error 0 |
+
+### Mutation: each previously-unreached branch, one at a time
+
+Each mutation changed one constant or condition in `rust/.../lib.rs`, rebuilt the library, and ran
+the whole server, so the sweep ran in full. Each target string was checked to occur exactly once
+before the mutation. The clean sweep is 0 mismatches; a mutant that gives 0 would have passed the
+gate.
+
+| Branch | Mutation | Mismatches of 224,640 |
+|---|---|---|
+| stage 1 | scale 0.9 → 0.85 | 86,400 |
+| stage 2 | scale 0.8 → 0.75 | 69,120 |
+| stage 3 | scale 0.7 → 0.65 | 48,960 |
+| stage 4 | scale 0.6 → 0.55 | 25,920 |
+| cap | 16 → 15.5 | 54,720 |
+| onFire2 | 1.1 → 1.2 | 82,890 |
+| expert | multiplier 15 → 14 | 8,502 |
+| clamp, left (branch A, hit < 0) | −num3 → −num3 × 0.9 | 32,760 |
+| clamp, right (branch A, hit > 0) | num3 → num3 × 0.9 | 32,760 |
+| Y clamp (branch A) | num3 → num3 × 0.9 | 26,190 |
+| double-subtract guard | `vel_x > 0.0` → `> 3.0` | 9,360 |
+| hit > 0 arm | admits direction 0 (`>= 0`) | 44,460 |
+| type 185 | scale 1.5 → 1.6 | 69,390 |
+| noGravity, branch A | −0.5 → −0.4 | 69,120 |
+| noGravity, branch B | 0.5 → 0.4 | 42,120 |
+| Y guard (branch A) | `vel_y > num3` → `> num3 + 1.0` | 6,705 |
+| **gate (Rust)** | `>` → `>=` in the gate | **0 from the sweep; 8 from the gate probe** |
+
+Sixteen of sixteen unreached branches are caught. The gate row is the one the sweep alone misses,
+and the gate probe catches it. It is a separate counter, so the knockback line in the harness's
+output shows 0 and the gate line shows 8.
+
+**A harness mistake, and what it cost.** The first batch's harness restored the source after each
+mutant but did not rebuild the library, so the server loaded the last mutant's `.so`. The baseline
+read 32,760 mismatches and looked like a catch. It was caught by the clean-baseline run, not by the
+mutation table. The harness was fixed to rebuild after restoring, the source was restored to the
+committed version, and the table above comes from the fixed harness. Every mutant's build was
+checked after the fix.
+
+**Another grid gap, found by a mutant.** The first grid had lives 39, 60, 120. The expert
+mutant (15 → 14) gave **0** mismatches there, because the expert product 60 for damage 4 never
+fell on the other side of a life value from its 14-multiplier counterpart 56. Adding life 59 closed
+it. The same reasoning applies to any future grid: a mutant returning 0 means the grid has no
+point that separates the two constants, so the grid needs one.
+
+### Blind spots that remain
+
+- **The Rust gate is caught only by the probe**, which asks for the status with fixed inputs. A
+  real call with a closed gate never happens, so this is a probe, not an in-situ check.
+- **Integration of the unreached branches is still not in situ.** The sweep verifies their
+  arithmetic exhaustively over the grid. The in-situ run reaches one branch, so the call site and
+  marshalling are verified only through that one branch. The argument is that the call site is
+  the same for all branches, which the 24 in-situ calls verify.
+- **The schedule is unchanged.** The plan's recorded-tick numbers in earlier entries are not
+  affected. Widening the schedule is deferred to the synthetic-player work, when baselines are
+  already shifting. That is documentation drift for old entries, not a correctness problem.
+
+### Verification summary
+
+| Check | Result |
+|---|---|
+| `cargo test --release` | 27 passed |
+| Clean sweep | 224,640 calls, 0 mismatches; gate probe 30 checks, 0 mismatches |
+| Recorded run vs baseline, sweep present | byte identical, `hash` and `rng` included |
+| Mutants | 16 of 16 caught; the gate caught by the probe |
+| `RUST_LIVE=1` | byte identical to baseline |
+| World md5 | `36be1e8e59558b175afd4db6303424b8`, unchanged on every run |

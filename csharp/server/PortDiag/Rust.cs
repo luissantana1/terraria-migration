@@ -48,6 +48,14 @@ public static class Rust
 
 	private static long _mismatches;
 
+	private static long _gateChecks;
+
+	private static long _gateMismatches;
+
+	public static long GateChecks => _gateChecks;
+
+	public static long GateMismatches => _gateMismatches;
+
 	/// Shadow counters, exposed so the Oracle sweep can report its own share of them.
 	public static long Calls => _calls;
 
@@ -136,6 +144,25 @@ public static class Rust
 		{
 			velX = rustX;
 			velY = rustY;
+		}
+	}
+
+	/// The gate in front of the knockback block, asked on its own (plans/03). `NpcKnockback` is only
+	/// called from inside the gate, so a wrong gate in the Rust port would otherwise go unseen: the
+	/// sweep would never send it a closed gate. This asks for the status alone, with fixed dummy
+	/// arguments, and compares it with the C# gate's answer.
+	public static void KnockbackGate(float knockback, float resist, bool gateOpen)
+	{
+		if (!Available())
+		{
+			return;
+		}
+		_gateChecks++;
+		int status = trs_npc_knockback(0f, 0f, knockback, resist, 0, 12, 60, 0, 0, 0, 1, 1, out float unusedX, out float unusedY);
+		if (status != (gateOpen ? 1 : 0))
+		{
+			_gateMismatches++;
+			Shadow("MISMATCH KnockbackGate knockback=" + F(knockback) + " resist=" + F(resist) + " gateOpen=" + gateOpen + " status=" + status);
 		}
 	}
 

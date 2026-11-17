@@ -152,6 +152,7 @@ public static class Oracle
 		// Bring the Rust bridge up once, where its log line lands beside the oracle header.
 		Rust.Available();
 		DamagePlayersTakeSweep();
+		KnockbackSweep();
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}
@@ -209,6 +210,93 @@ public static class Oracle
 		long calls = Rust.Calls - callsBefore;
 		long mismatches = Rust.Mismatches - mismatchesBefore;
 		Console.WriteLine("[ORACLE] damage sweep: " + calls + " calls over difficulty 0-2, " + mismatches + " mismatches, GameMode restored to " + original);
+	}
+
+	/// One-shot input sweep for the knockback block (plans/03), run before tick 0.
+	///
+	/// The block lives in `NPC.ApplyKnockback`, which `StrikeNPC_Inner` calls with the same arguments
+	/// it uses in play, so the sweep tests the code the game runs and not a copy of it. The method
+	/// reads no RNG and writes only the velocity it is handed, so the recorded run is unperturbed.
+	///
+	/// The grid is chosen, not crossed blindly:
+	///   - knockback values on both sides of every stage threshold (8, 10, 12, 14) and the cap (16)
+	///   - resist 0 (the gate, which must make no call), 0.5, 1 and 2
+	///   - every combination of crit, expert, noGravity and onFire2
+	///   - hit direction -1, 0 and +1
+	///   - damage and life pairs on both sides of the clamp test, including equality
+	///   - NPC types 37 (the schedule's target) and 185 (the type-specific scale)
+	///   - starting velocities of both signs, at zero, and past the clamp
+	///
+	/// Every comparison goes through `Rust.NpcKnockback`, so mismatches reach `SHADOW_OUT`. The call
+	/// count is reported beside the mismatch count. A sweep with zero calls would prove nothing, so
+	/// it throws rather than reporting success.
+	private static void KnockbackSweep()
+	{
+		float[] knockbacks = { 0.5f, 3f, 7.9f, 8.5f, 9.5f, 10.5f, 11.5f, 12.5f, 13.5f, 14.5f, 16.5f, 25f, 60f };
+		float[] resists = { 0f, 0.5f, 1f, 2f };
+		int[] damages = { 4, 6, 12 };
+		// 59 sits just below the expert product of damage 4 (4 * 15 = 60), so a wrong expert
+		// multiplier flips the branch there. Without it, 14 and 15 agree at every life in the grid.
+		int[] lifes = { 39, 59, 60, 120 };
+		int[] types = { 37, 185 };
+		int[] directions = { -1, 0, 1 };
+		float[,] velocities = { { 0f, 0f }, { 2f, -1f }, { -2f, 1f }, { 5f, 0f }, { -5f, 0f } };
+		long callsBefore = Rust.Calls;
+		long mismatchesBefore = Rust.Mismatches;
+		long gateClosed = 0;
+		foreach (float knockBack in knockbacks)
+		{
+			foreach (float resist in resists)
+			{
+				foreach (int damage in damages)
+				{
+					foreach (int life in lifes)
+					{
+						foreach (int type in types)
+						{
+							foreach (int direction in directions)
+							{
+								for (int v = 0; v < velocities.GetLength(0); v++)
+								{
+									for (int flags = 0; flags < 16; flags++)
+									{
+										Microsoft.Xna.Framework.Vector2 velocity = new Microsoft.Xna.Framework.Vector2(velocities[v, 0], velocities[v, 1]);
+										long callsBeforeThis = Rust.Calls;
+										NPC.ApplyKnockback(ref velocity, knockBack, resist, damage, (flags & 1) != 0, life, type, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0, direction);
+										if (Rust.Calls == callsBeforeThis)
+										{
+											gateClosed++;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		long calls = Rust.Calls - callsBefore;
+		long mismatches = Rust.Mismatches - mismatchesBefore;
+		if (calls == 0)
+		{
+			throw new InvalidOperationException("knockback sweep made no Rust calls; the bridge is not up, so nothing was compared");
+		}
+		// The gate, probed directly, including values that close it: zero, negative, and every
+		// knockback and resist in the grid. This is the only place Rust sees a closed gate.
+		long gateChecksBefore = Rust.GateChecks;
+		long gateMismatchesBefore = Rust.GateMismatches;
+		float[] gateKnockbacks = { -1f, 0f, 0.5f, 3f, 16.5f, 60f };
+		float[] gateResists = { -1f, 0f, 0.5f, 1f, 2f };
+		foreach (float knockBack in gateKnockbacks)
+		{
+			foreach (float resist in gateResists)
+			{
+				Rust.KnockbackGate(knockBack, resist, knockBack > 0f && resist > 0f);
+			}
+		}
+		long gateChecks = Rust.GateChecks - gateChecksBefore;
+		long gateMismatches = Rust.GateMismatches - gateMismatchesBefore;
+		Console.WriteLine("[ORACLE] knockback sweep: " + calls + " calls, " + mismatches + " mismatches, " + gateClosed + " gate-closed combinations made no call; gate probe " + gateChecks + " checks, " + gateMismatches + " mismatches");
 	}
 
 	/// Pin the generators after the world has settled, so whatever loading consumed is discarded
