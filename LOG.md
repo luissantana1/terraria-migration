@@ -1297,3 +1297,20 @@ the projectile hits above.
 - **Inventory and equipment.** There is no armour, so the defense is scripted, as above.
 - **Enemy spawning around the player.** Not measured. Whether the active player changes which
   NPCs spawn in the recorded run has not been checked.
+
+### Rule: a surviving mutation is not evidence of unreachable code
+
+A mutation test is only as strong as its inputs. A change can survive because the value it changes
+is swallowed downstream, not because the code is unreachable. Here, the damage mutant (0.5 → 0.45)
+gave identical integers at defense 10 (7.0 and 7.5 both floor to 7 in `Player.Hurt`), so it
+looked unreachable when it was merely absorbed.
+
+The rule, which applies to every mutation test in this project, including the DamageVar probe:
+
+1. **Choose inputs the change cannot be swallowed by.** Pick values where the mutated and the
+   correct result differ after every downstream rounding, floor, or truncation. Check this on paper
+   before running.
+2. **A surviving mutation needs a second line of evidence before it is read as "unreachable".**
+   The second line is a direct counter at the call site, a larger change, or a different input. The
+   DamageVar conclusion stood only because three checks agreed: two constant changes and a direct
+   call count of zero.
