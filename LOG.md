@@ -1626,3 +1626,34 @@ restored from backups, and the rebuilt baseline is byte-identical to `oracle/myb
 ### Status
 
 Item 3 is **not ported**. Items 4 and 5 are not started.
+
+---
+
+## Decision: `NPC.ScaleStats` is deferred to Step 5
+
+Date: 2026-11-17
+
+Not skipped, deferred, and not because it is large — `ScaleStats_ByDifficulty` is eleven lines,
+smaller than the knockback block already migrated. Deferred because of **shape** and
+**verifiability**.
+
+*Shape.* Step 3 units take scalars and return a value, which is what makes a sweep possible. This
+mutates the NPC's own fields and reads `Main.player`, `Main.netMode`, `Main.getGoodWorld` and
+`Main.hardMode`, so there is no clean input to sweep over, and every global would have to cross the
+boundary as an argument until the signature *is* the function.
+
+*Verifiability, which is the real reason.* Transcribed arithmetic can be verified exhaustively,
+because the correct answer is derivable independently. A transcribed **data table** cannot: a sweep
+over the 523 NPC types in `_Tweaks` would compare our copy of the table against our copy of the
+table and agree perfectly whether or not the transcription was right. That is rule 3 — a test that
+cannot fail tells you nothing — and it is why the census result (2,463 calls, 531 distinct argument
+tuples, all at difficulty 1) does not help: breadth of *calls* is not breadth of *verification*.
+
+*Ordering.* The per-type table belongs with the NPC subsystem when its state moves into native
+memory, which is the guide's Step 5. Porting it now means porting it twice: once as a wrapper over
+data C# still owns, again when the data moves.
+
+**When that step comes**, the natural first unit inside it is `GameDifficultyData.Sample` — linear
+interpolation over a key array, genuinely pure, roughly 5,000 calls a run, with an exact donor in
+`sample_curve`. Note that in situ it is only ever sampled at difficulty 1, so its breadth would have
+to come from a sweep.
