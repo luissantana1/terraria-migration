@@ -1330,7 +1330,13 @@ whether it is a mutation that survives or an acceptance test that passes. Before
 Consequence for earlier units: replacement #1 (`CalculateDamageNPCsTake`) was accepted on 24
 in-situ calls and no sweep. The same bar would have passed the round bug, so #1 has not been shown to
 be correct over its input range. A sweep for #1 over damage and defense, including the floor
-boundary, is the retrofit that tests that claim. It has not been run.
+boundary, is the retrofit that tests that claim. **Run 2026-11-16: 126,721 calls, 0 mismatches**,
+so #1 is now shown correct over damage 0..300 against defense -20..400.
+
+The retrofit also demonstrated its own necessity, which is the point of rule 3. Moving the floor
+from 1.0 to 0.5 -- a bug the schedule's inputs cannot reach, because damage 12 against small
+defenses never approaches the floor -- gives 40,602 sweep mismatches, **0 in situ**, and a live run
+byte identical to the baseline. The bar #1 was originally accepted under would have passed it.
 
 ---
 

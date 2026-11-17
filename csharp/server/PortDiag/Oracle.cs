@@ -152,6 +152,7 @@ public static class Oracle
 		PinRandom();
 		// Bring the Rust bridge up once, where its log line lands beside the oracle header.
 		Rust.Available();
+		DamageNPCsTakeSweep();
 		DamagePlayersTakeSweep();
 		KnockbackSweep();
 		DamageVarSweep();
@@ -172,6 +173,41 @@ public static class Oracle
 	///
 	/// Each comparison goes through `Rust.CalculateDamagePlayersTake`, which logs mismatches to
 	/// `SHADOW_OUT` exactly as the NPC wrapper does.
+
+	/// Retrofit sweep for `Main.CalculateDamageNPCsTake`, replacement #1.
+	///
+	/// #1 was accepted on 24 in-situ calls and no sweep. The DamageVar round export later showed
+	/// that exactly that bar passes a wrong port: swapping `round_ties_even` for `round` survived
+	/// the shadow check, the in-situ check and a byte-identical live run, because neither in-situ
+	/// call landed on a tie. So #1 was never shown correct over its input range -- only over the
+	/// handful of values the schedule happens to produce, which are all `damage=12` against a
+	/// couple of defenses.
+	///
+	/// This tests that claim rather than extending coverage. It runs before tick 0 like the others,
+	/// so the recorded run is untouched.
+	///
+	/// The grid is chosen so the floor at 1.0 is crossed from both sides and half-defenses produce
+	/// fractional results, since the original returns a double and the caller rounds later: an
+	/// error that only shows at a fraction would otherwise hide.
+	private static void DamageNPCsTakeSweep()
+	{
+		long callsBefore = Rust.Calls;
+		long mismatchesBefore = Rust.Mismatches;
+		// Defense sweeps odd values too, so `defense * 0.5` lands on a half and the result is
+		// fractional rather than integral.
+		for (int damage = 0; damage <= 300; damage++)
+		{
+			for (int defense = -20; defense <= 400; defense++)
+			{
+				double csharp = Main.CalculateDamageNPCsTake(damage, defense);
+				// The call above already routes through Rust.CalculateDamageNPCsTake, which
+				// compares and reports; nothing further to do with the value.
+				_ = csharp;
+			}
+		}
+		Console.WriteLine("[ORACLE] damage-NPCs-take sweep: " + (Rust.Calls - callsBefore) + " calls, " + (Rust.Mismatches - mismatchesBefore) + " mismatches");
+	}
+
 	private static void DamagePlayersTakeSweep()
 	{
 		const int Max = 200;

@@ -96,7 +96,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 
 | Order | C# unit | Engine donor | Why it is safe |
 |---|---|---|---|
-| ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE** | migrated and verified 2026-11-16 |
+| ~~1~~ | ~~`Main.CalculateDamageNPCsTake`~~ | **DONE + retrofitted** | Migrated 2026-11-16 on 24 in-situ calls; retrofit sweep added the same day, 126,721 calls, 0 mismatches |
 | ~~2~~ | ~~`Main.CalculateDamagePlayersTake`~~ | **DONE, arithmetic only** | Zero oracle coverage: verified by an input sweep, not by the run. Integration is deferred to the synthetic player — see [plans/02](plans/02-player-damage-taken.md) |
 | ~~3~~ | ~~`NPC` knockback (`NPC.cs:82381`)~~ | **DONE** | Migrated and verified 2026-11-16. One branch in situ, the rest by a 224,640-call sweep — see [plans/03](plans/03-npc-knockback.md) |
 | 4 | `Main.DamageVar` **core** | `damage_var_roll` (`:437`) | **PASSED** — in situ: 2 scale and 2 round calls, 0 mismatches; sweep 12,555 scale and 12,956 round calls, 0 mismatches; `rng` identical live. The luck branches are **unreached** (both in-situ calls have luck 0). See [LOG](LOG.md#step-4--damagevar-core--passed-luck-branches-unreached) |
