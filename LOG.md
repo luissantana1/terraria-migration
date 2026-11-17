@@ -1315,6 +1315,23 @@ The rule, which applies to every mutation test in this project, including the Da
    DamageVar conclusion stood only because three checks agreed: two constant changes and a direct
    call count of zero.
 
+3. **A passing acceptance test needs inputs that could have failed it.** A clean shadow run, a
+   byte-identical live run, and a passing `rng` check are all weak when every input is on the
+   path where two implementations agree. The DamageVar round export is the counterexample: a wrong
+   port (`round()` instead of `round_ties_even()`) passed the shadow check on two in-situ calls,
+   the in-situ check, and the live acceptance test, because neither call landed on an exact tie.
+   Only the sweep, which had 401 ties on purpose, saw it: 191 mismatches.
+
+Rules 2 and 3 are the same point. A surviving mutation and a passing test are both evidence only
+if the inputs could have distinguished the cases. A check that cannot fail tells you nothing,
+whether it is a mutation that survives or an acceptance test that passes. Before reading either as
+"correct" or "unreachable", check the inputs.
+
+Consequence for earlier units: replacement #1 (`CalculateDamageNPCsTake`) was accepted on 24
+in-situ calls and no sweep. The same bar would have passed the round bug, so #1 has not been shown to
+be correct over its input range. A sweep for #1 over damage and defense, including the floor
+boundary, is the retrofit that tests that claim. It has not been run.
+
 ---
 
 ## Step 4 / DamageVar core — PASSED, luck branches unreached
