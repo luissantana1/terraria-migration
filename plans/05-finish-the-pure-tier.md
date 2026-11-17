@@ -61,6 +61,17 @@ Only two of the four replacements are in the client arm, so a play-test exercise
 `csharp/WIRING.md` records the server's call sites precisely; mirror them into `host/Terraria/`.
 Knockback needs the `ApplyKnockback` extraction, which is the larger of the two.
 
+**Also port `SyntheticPlayer.cs` into the client arm.** `csharp/client/PortDiag/` has only
+`Oracle.cs` and `Rust.cs`, so nothing in a client run deals or takes damage by itself and the
+wiring cannot be proved without a person playing. With the scripted player present, the client can
+demonstrate all four replacements being called before a human ever touches it — which is the point:
+the operator's play-test should **confirm** the work, not be the first test of it.
+
+**Acceptance:** client builds; `[RUST] bridge up` printed; `libterraria_rs.so` mapped `r-xp` in the
+running process (check `/proc/<pid>/maps`, not the C# side's claim); and a scripted client run
+reports **non-zero call counts for all four replacements**, separately stated, with zero
+mismatches. Only then is it ready to hand over.
+
 **Acceptance:** client builds, `[RUST] bridge up` appears, `libterraria_rs.so` is mapped `r-xp` in
 the running process, and a short scripted run shows non-zero call counts for all four.
 

@@ -50,6 +50,13 @@ public static class Rust
 
 	private static StreamWriter _shadow;
 
+	/// Set by the first ReportShadow call, so the process-exit hook cannot print the summary twice.
+	/// `Environment.Exit` runs ProcessExit handlers, so the oracle's own clean exit path -- which
+	/// calls ReportShadow explicitly and then exits -- would otherwise report again on the way out.
+	private static bool _reported;
+
+	private static bool _exitHooked;
+
 	private static long _calls;
 
 	private static long _mismatches;
@@ -263,6 +270,11 @@ public static class Rust
 	/// call count is reported as prominently as the mismatch count.
 	public static void ReportShadow()
 	{
+		if (_reported)
+		{
+			return;
+		}
+		_reported = true;
 		string summary = "[RUST] shadow: " + _calls + " calls, " + _mismatches + " mismatches" + ((Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? " (RUST LIVE)" : " (C# live)");
 		Console.WriteLine(summary);
 		// Per function, so each replacement's in-situ count is visible on its own. A shadow total cannot
@@ -290,17 +302,59 @@ public static class Rust
 		}
 	}
 
+	/// Register `ReportShadow` on `AppDomain.CurrentDomain.ProcessExit`, once.
+	///
+	/// ProcessExit runs on a normal return from Main and on `Environment.Exit`, which covers both
+	/// the oracle's scripted exit and a window closed by hand. It does not run on a SIGKILL or an
+	/// abort, so a run stopped with `kill -9` still reports nothing -- that is the documented limit.
+	/// Anything thrown in here is swallowed: a diagnostic must never be able to change how the
+	/// process exits.
+	private static void HookProcessExit()
+	{
+		if (_exitHooked)
+		{
+			return;
+		}
+		_exitHooked = true;
+		try
+		{
+			AppDomain.CurrentDomain.ProcessExit += delegate
+			{
+				try
+				{
+					ReportShadow();
+				}
+				catch (Exception)
+				{
+				}
+			};
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[RUST] could not hook ProcessExit, a window-closed session will not report its counts: " + e.GetType().Name);
+		}
+	}
+
 	/// True once the library has loaded and its ABI has been checked. Safe to call every tick.
 	///
 	/// Deliberately lazy and failure-tolerant: if the library is missing the host keeps running on
 	/// its C# path, because a migration host that will not boot without Rust cannot be used to
 	/// compare against C#.
+	///
+	/// The first call also hooks `ReportShadow` to process exit. `Oracle.Tick` calls it on the
+	/// recorded run's clean exit, when `ORACLE_TICKS` is satisfied -- but a person closing the
+	/// window never reaches that path, so a human-played session printed no call counts at all and
+	/// its totals had to be inferred from an empty shadow file (LOG.md, "Validated by playing it").
+	/// The hook is registered here rather than in either Oracle, because this is the one file both
+	/// arms share, and it is registered whether or not the bridge came up: "bridge down, 0 calls"
+	/// is a report worth having, and silence reads the same as a clean run.
 	public static bool Available()
 	{
 		if (_state != -1)
 		{
 			return _state == 1;
 		}
+		HookProcessExit();
 		_state = 0;
 		try
 		{
