@@ -1468,11 +1468,24 @@ binary that did not contain the edits being tested.
 and re-run for every change and was verified minutes before this was found. All four replacements
 were verified there.
 
-**Does:** the client arm's later results are not reproducible as they stand. Rebuilt from current
-source the client records **0 ticks** — the oracle never initialises, the run dies after Vulkan
-setup. So the Step B A/B ("the instrumented host behaves like stock"), which passed on a build from
-its own time, **cannot be re-verified today** without repairing the client. It is not retracted; it
-is unreproducible, which is a weaker thing but not nothing.
+**Does:** the client arm's later results are not reproducible as they stand.
+
+*Correction to the first version of this entry.* It claimed the rebuilt client "records 0 ticks —
+the oracle never initialises". That was wrong: Steam was closed for that run, and the client needs
+it. With Steam running the client records all 600 ticks normally. The claim was made from a single
+failed run without checking the environment, which is the same mistake as reading a build result
+through `tail`.
+
+What is true, measured with Steam running and the build fixed: **the client is nondeterministic
+even on idle runs**. Two runs of the same arm, same binary, diverge — `rng` at tick 21, `hash` at
+tick 120. So the Step B A/B cannot be run today: the instrument is noisier than the thing it would
+measure. The A/B passed earlier against the 13:55 binary; with the tree as it now stands it is
+**unreproducible**, not retracted.
+
+Reverting the `FrameSkipMode` / `ThrottleWhenInactive` edits does **not** restore idle determinism
+(two runs still diverge, `rng` at tick 36), so the cause lies elsewhere in the client's drift and
+was not worth chasing: the client is not the oracle and was abandoned for this exact class of
+problem. **Treat the client arm as unmaintained and do not cite results from it.**
 
 The elimination table in "Step C (final)" is the other casualty. Its later rows — the
 `FrameSkipMode` + `ThrottleWhenInactive` attempt especially — may have been measured against a
