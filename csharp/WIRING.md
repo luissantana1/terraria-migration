@@ -28,6 +28,12 @@ unreachable in a server build, so this only has to compile.
 
 ## Client trees (`host/`, and `pristine/` for the A/B baseline)
 
+**The client arm now carries the Rust bridge too**, via `csharp/client/PortDiag/Rust.cs` and a
+`<dllmap>` in `runtime/Terraria.exe.config`. It exists so the migration can be *watched*: the
+server has the full set of replacements but no window, and before this the only thing with a window
+called no Rust at all. Two replacements are wired here, not four; knockback and DamageVar are
+server-only. The client remains unmaintained and nondeterministic and is **not** the oracle.
+
 The client oracle is **not** the live one — the client cannot be made bit-deterministic, see
 `LOG.md`, "Step C (final)". These stay wired so the Step B A/B remains reproducible.
 
@@ -37,6 +43,9 @@ The client oracle is **not** the live one — the client cannot be made bit-dete
 | `DoUpdate_HandleInput()`, immediately after `PlayerInput.UpdateInput()` | `Terraria.PortDiag.Oracle.Input();` | Record or replay after the game has read real input, so a replay overrides the keyboard rather than racing it. |
 | `Draw(GameTime)`, first statement | `Terraria.PortDiag.Oracle.MarkDraw();` | Draw-phase RNG sampling. This is what exposed the client's nondeterminism. |
 | after `FocusHelper.UpdateFocus(out wantsToPause3)` | `if (Terraria.PortDiag.Oracle.IgnorePause()) { wantsToPause3 = false; }` | An unfocused window must not pause a recorded run. |
+| `Oracle.Init()`, after `PinRandom()` | `Rust.Available();` | Brings the bridge up at world entry instead of lazily on the first damage call. |
+| `CalculateDamageNPCsTake` | keep the body, return `Terraria.PortDiag.Rust.CalculateDamageNPCsTake(Damage, Defense, num)` | Replacement #1 in the client arm, shadow mode. |
+| `CalculateDamagePlayersTake` | compute `int difficulty = (masterMode ? 2 : (expertMode ? 1 : 0));` first, keep the body, return `Terraria.PortDiag.Rust.CalculateDamagePlayersTake(Damage, Defense, difficulty, num)` | Replacement #2 in the client arm, shadow mode. |
 | `host` only: `DoUpdate_F7_ToggleGraphicsDiagnostics()`, first statement | `Terraria.PortDiag.StressDriver.Tick();` | The scenario driver ships in that tree but nothing called it. |
 
 ## Decompiler fixes, if you re-decompile

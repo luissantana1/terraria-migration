@@ -292,6 +292,9 @@ public static class Oracle
 		// gameplay starts. Pinning after the load makes tick 0 the same point in the stream every
 		// run.
 		PinRandom();
+		// Bring the Rust bridge up here, as the server arm does, so it is live from world entry
+		// rather than lazily on the first damage call.
+		Rust.Available();
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}
