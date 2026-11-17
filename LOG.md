@@ -1585,3 +1585,44 @@ has a probe, but no port. Giving the synthetic player luck changes the baseline,
 deliberate baseline change with its own entry.
 
 Decision: **partial.** Items 1 and 2 accepted, with item 1's window-close check left to the gate.
+
+## Batch 05, item 3: ScaleStats census, and a finding about console output
+
+Date: 2026-11-17
+
+### The census (server, 600 ticks, Kingdom_of_Hoodlums, classic world)
+
+Counted in memory during the run and printed once at exit, with no I/O during the run:
+
+- **2,463 calls** to `NPC.ScaleStats` in the 600 ticks.
+- **523 distinct NPC types**, from natural spawns (the synthetic player turns enemy spawning on).
+- **531 distinct `(type, lifeMax, damage, knockBackResist, difficulty)` tuples**, so the inputs vary
+  widely, and a sweep over them would be a real test rather than a repeat of one value.
+- **All 2,463 calls at `difficulty = 1`, which is `GameDifficultyLevel.Classic`** (`Expert` is `2f`,
+  `DataStructures/GameDifficultyLevel.cs`). So `ScaleStats_ByPlayerCount` and
+  `ScaleStats_ForExpertHardmode` are **unreached**: both need `difficulty >= Expert`.
+
+The reached path is `ScaleStats_ByDifficulty` and its tweaks (`NPC.cs:18222`, ~300 lines through
+`:18517`). Most of that is type tables and world reads (`AnyNPCs`, `Main.getGoodWorld`) that have to
+stay in C#. The pure part is a few scalar multiplications, so a port would be a thin wrapper around
+C# logic. That boundary is a decision for the operator, so it has not been made here.
+
+### Finding: console output during a run changes the run
+
+A per-call `Console.WriteLine` in `ScaleStats` (2,463 lines) made the 600-tick run diverge from tick
+594 in `rng`. The same run with the census kept in memory (printed once at exit) was identical to the
+baseline. Two unmodified controls were identical to `oracle/mybase.txt`.
+
+The mechanism is not established. The LOG's earlier concurrent-consumer hypothesis (Step C, final)
+fits, but has not been tested. The working rule: **do not put I/O on the oracle's hot path**, and
+treat any probe that prints per call as able to move the run.
+
+### Reverted
+
+Both probes (the console line and the in-memory census) were removed. `NPC.cs` and `Rust.cs` were
+restored from backups, and the rebuilt baseline is byte-identical to `oracle/mybase.txt`
+(498,143 calls, 0 mismatches). The sandbox world is `af696f24b6c34c3a8b54435c456a899e`, unchanged.
+
+### Status
+
+Item 3 is **not ported**. Items 4 and 5 are not started.
