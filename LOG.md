@@ -1531,3 +1531,57 @@ satisfied. Closing the window instead -- which is what a person does -- skips it
 call counts for the session were never printed and are lost. The totals had to be inferred from the
 empty shadow file. Worth hooking to process exit so a human-driven session reports its counts like
 a scripted one.
+
+---
+
+## Batch 05, in progress: exit report, client wiring, ScaleStats probe, and a sandbox incident
+
+Date: 2026-11-17
+Plan: [plans/05-finish-the-pure-tier.md](plans/05-finish-the-pure-tier.md)
+
+### Item 1: ReportShadow on process exit — done, window-close unverified
+
+`Rust.cs` registers `ReportShadow` on `AppDomain.CurrentDomain.ProcessExit` once, on the first
+`Rust.Available()`; `ReportShadow` is idempotent. Verified on the headless server by sending `exit`
+on stdin with `ORACLE_TICKS` unset, so the oracle's own clean exit never runs: the summary and the
+per-function line were printed. The baseline is unchanged (byte identical, 498,143 calls).
+**Not verified:** closing a real client window by hand. No window tool is installed here; this is
+for the operator's in-game gate.
+
+### Item 2: knockback and DamageVar in the client — done
+
+Mirrored from the server into `host/` (untracked): the `ApplyKnockback` extraction and the DamageVar
+wrapper. `SyntheticPlayer.cs` ported to `csharp/client/PortDiag/`. The client's scripted schedule is
+gated on `ORACLE_SCRIPT=1`, so a person playing is never scripted. A 3,000-tick scripted client run:
+bridge up, `libterraria_rs.so` mapped `r-xp` (read from `/proc/<pid>/maps`), every export non-zero,
+0 mismatches. Client counts are reported, not compared, because the arm is not deterministic.
+
+### Item 3: NPC.ScaleStats — probe only, port not started
+
+`ScaleStats` (`server/Terraria/NPC.cs:18185`) was probed by adding `lifeMax += 1` before the
+`life = lifeMax` assignment. The run diverged from **tick 0**, so `ScaleStats` runs in the recorded
+run, most likely for the world's existing NPCs at load. This is a state-level result; no direct
+call counter exists for it. The source was restored and the baseline reproduced byte for byte.
+
+### Incident: the sandbox world was overwritten by an exit probe
+
+The exit probe in item 1 ended the server by sending `exit` on stdin. The server printed
+`Saving before exit...` and wrote `Kingdom_of_Hoodlums.wld` in the sandbox save directory. The
+run scripts only check the real saves in `~/.local/share`, so nothing flagged it, and the baseline
+then stopped reproducing at tick 0 (time 2544 instead of 52975).
+
+Recovered by copying the game's own `Kingdom_of_Hoodlums.wld.bak` (written by that save, holding the
+pre-save file) over the sandbox world. A run from it reproduces `oracle/mybase.txt` byte for byte,
+498,143 calls and 0 mismatches. The real saves were never touched.
+
+**Rule this adds:** a run that can save must not be used to test exit paths. Test an exit path in a
+copy of the sandbox world, or with autosave and exit-save disabled, and check the **sandbox** world's
+md5 as well as the real saves.
+
+### Not done
+
+Item 4 (DamageVar luck) and item 5 (scripted input for `swing_damage`) have not been started. Item 3
+has a probe, but no port. Giving the synthetic player luck changes the baseline, so it needs a
+deliberate baseline change with its own entry.
+
+Decision: **partial.** Items 1 and 2 accepted, with item 1's window-close check left to the gate.
