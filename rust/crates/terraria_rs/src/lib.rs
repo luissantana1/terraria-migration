@@ -15,6 +15,9 @@
 /// The value an export returns when its body panicked. A caller that sees it should treat the call
 /// as failed rather than as a result, which is why gameplay replacements return a status and write
 /// their output through a pointer instead of returning the value directly.
+pub mod layout;
+pub mod snapshot;
+
 const FAILED: i32 = i32::MIN;
 
 /// Run `f`, turning a panic into [`FAILED`] instead of unwinding into C#.
@@ -268,6 +271,662 @@ pub extern "C" fn trs_damage_var_scale(dmg: f32, k: i32) -> f32 {
 #[no_mangle]
 pub extern "C" fn trs_damage_var_round(num: f32) -> i32 {
     num.round_ties_even() as i32
+}
+
+/// `Collision.CheckAABBvAABBCollision` (Collision.cs:186), arithmetic only. Four strict float comparisons,
+/// in the decompiled order: A (p1.x < p2.x + d2.x), B (p1.y < p2.y + d2.y), C (p1.x + d1.x > p2.x), and
+/// the result D (p1.y + d1.y > p2.y) when A, B and C all hold. Touching boxes are not a collision.
+///
+/// Returns 1 for a collision and 0 otherwise. Plain f32 arithmetic, no widening, no fused operations.
+#[no_mangle]
+pub extern "C" fn trs_aabb_vs_aabb(p1x: f32, p1y: f32, d1x: f32, d1y: f32, p2x: f32, p2y: f32, d2x: f32, d2y: f32) -> i32 {
+    if p1x < p2x + d2x && p1y < p2y + d2y && p1x + d1x > p2x {
+        (p1y + d1y > p2y) as i32
+    } else {
+        0
+    }
+}
+
+/// Unit 1 (`Collision.CheckAABBvAABBCollision`, Collision.cs:186), shared by unit 5 as the C# does.
+fn aabb_overlap(p1: [f32; 2], d1: [f32; 2], p2: [f32; 2], d2: [f32; 2]) -> bool {
+    p1[0] < p2[0] + d2[0] && p1[1] < p2[1] + d2[1] && p1[0] + d1[0] > p2[0] && p1[1] + d1[1] > p2[1]
+}
+
+/// `Vector2.RotatedBy(radians)` about the origin, as Utils.cs:1752 computes it: cos and sin in double, cast to
+/// float, every product and sum in float. The `0.0 +` and `- 0.0` keep the C# operation sequence exactly,
+/// including the sign of zero.
+fn rotated_by(p: [f32; 2], radians: f64) -> [f32; 2] {
+    let num = radians.cos() as f32;
+    let num2 = radians.sin() as f32;
+    let vx = p[0] - 0.0f32;
+    let vy = p[1] - 0.0f32;
+    [0.0f32 + (vx * num - vy * num2), 0.0f32 + (vx * num2 + vy * num)]
+}
+
+/// `Vector2.Length()`: float sum of squares, square root in double, cast to float.
+fn vector_length(v: [f32; 2]) -> f32 {
+    ((v[0] * v[0] + v[1] * v[1]) as f64).sqrt() as f32
+}
+
+/// `Collision.CheckAABBvLineCollision` with a line width (Collision.cs:276-358). Returns the result and the
+/// final collision point. The early return without writing the point is kept: the caller's input value is
+/// returned unchanged on that path.
+fn line_width_collision(obj_p: [f32; 2], obj_d: [f32; 2], ls: [f32; 2], le: [f32; 2], line_width: f32, cp_in: f32) -> (bool, f32) {
+    let num = line_width * 0.5f32;
+    let mut position = ls;
+    let mut dimensions = [le[0] - ls[0], le[1] - ls[1]];
+    if dimensions[0] > 0.0f32 {
+        dimensions[0] += line_width;
+        position[0] -= num;
+    } else {
+        position[0] += dimensions[0] - num;
+        dimensions[0] = 0.0f32 - dimensions[0] + line_width;
+    }
+    if dimensions[1] > 0.0f32 {
+        dimensions[1] += line_width;
+        position[1] -= num;
+    } else {
+        position[1] += dimensions[1] - num;
+        dimensions[1] = 0.0f32 - dimensions[1] + line_width;
+    }
+    if !aabb_overlap(obj_p, obj_d, position, dimensions) {
+        return (false, cp_in);
+    }
+    let vector = [obj_p[0] - ls[0], obj_p[1] - ls[1]];
+    let spinningpoint = [vector[0] + obj_d[0], vector[1] + obj_d[1]];
+    let spinningpoint2 = [vector[0], spinningpoint[1]];
+    let spinningpoint3 = [spinningpoint[0], vector[1]];
+    let v2 = [le[0] - ls[0], le[1] - ls[1]];
+    let num2 = vector_length(v2);
+    let num3 = (v2[1] as f64).atan2(v2[0] as f64) as f32;
+    let r = (0.0f32 - num3) as f64;
+    let array = [
+        rotated_by(vector, r),
+        rotated_by(spinningpoint3, r),
+        rotated_by(spinningpoint, r),
+        rotated_by(spinningpoint2, r),
+    ];
+    let mut cp = num2;
+    let mut result = false;
+    for i in 0..4 {
+        if array[i][1].abs() < num && array[i][0] < cp && array[i][0] >= 0.0f32 {
+            cp = array[i][0];
+            result = true;
+        }
+    }
+    let vector3 = [0.0f32, num];
+    let vector4 = [num2, num];
+    let vector5 = [0.0f32, 0.0f32 - num];
+    let vector6 = [num2, 0.0f32 - num];
+    for j in 0..4 {
+        let nj = (j + 1) % 4;
+        let v7 = [vector4[0] - vector3[0], vector4[1] - vector3[1]];
+        let v8 = [array[nj][0] - array[j][0], array[nj][1] - array[j][1]];
+        let num5 = v7[0] * v8[1] - v7[1] * v8[0];
+        if num5 != 0.0f32 {
+            let v9 = [array[j][0] - vector3[0], array[j][1] - vector3[1]];
+            let num6 = (v9[0] * v8[1] - v9[1] * v8[0]) / num5;
+            if num6 >= 0.0f32 && num6 <= 1.0f32 {
+                let num7 = (v9[0] * v7[1] - v9[1] * v7[0]) / num5;
+                if num7 >= 0.0f32 && num7 <= 1.0f32 {
+                    result = true;
+                    let hit = vector3[0] + num6 * v7[0];
+                    cp = if cp < hit { cp } else { hit };
+                }
+            }
+        }
+        let v7b = [vector6[0] - vector5[0], vector6[1] - vector5[1]];
+        let num5b = v7b[0] * v8[1] - v7b[1] * v8[0];
+        if num5b == 0.0f32 {
+            continue;
+        }
+        let v10 = [array[j][0] - vector5[0], array[j][1] - vector5[1]];
+        let num8 = (v10[0] * v8[1] - v10[1] * v8[0]) / num5b;
+        if num8 >= 0.0f32 && num8 <= 1.0f32 {
+            let num9 = (v10[0] * v7b[1] - v10[1] * v7b[0]) / num5b;
+            if num9 >= 0.0f32 && num9 <= 1.0f32 {
+                result = true;
+                let hit = vector5[0] + num8 * v7b[0];
+                cp = if cp < hit { cp } else { hit };
+            }
+        }
+    }
+    (result, cp)
+}
+
+/// `Collision.CheckAABBvLineCollision` (lineWidth overload, Collision.cs:276). Returns 1 or 0. The final collision
+/// point is written through `out_cp` on every path, carrying the input value on the early-return path.
+#[no_mangle]
+pub extern "C" fn trs_line_width_collision(
+    obj_px: f32,
+    obj_py: f32,
+    obj_dx: f32,
+    obj_dy: f32,
+    ls_x: f32,
+    ls_y: f32,
+    le_x: f32,
+    le_y: f32,
+    line_width: f32,
+    cp_in: f32,
+    out_cp: *mut f32,
+) -> i32 {
+    if out_cp.is_null() {
+        return -1;
+    }
+    let (result, cp) = line_width_collision([obj_px, obj_py], [obj_dx, obj_dy], [ls_x, ls_y], [le_x, le_y], line_width, cp_in);
+    unsafe {
+        *out_cp = cp;
+    }
+    result as i32
+}
+
+/// `Collision.CheckAABBvLineCollision2` (Collision.cs:265). The gate `Utils.RectangleLineCollision` stays in C# and
+/// arrives as `gate`: true returns true; false runs the line-width overload with width 0.0001 and collision point 0
+/// (Collision.cs:270), exactly as the C# delegation does.
+#[no_mangle]
+pub extern "C" fn trs_line_collision2(
+    gate: i32,
+    obj_px: f32,
+    obj_py: f32,
+    obj_dx: f32,
+    obj_dy: f32,
+    ls_x: f32,
+    ls_y: f32,
+    le_x: f32,
+    le_y: f32,
+) -> i32 {
+    if gate != 0 {
+        return 1;
+    }
+    line_width_collision([obj_px, obj_py], [obj_dx, obj_dy], [ls_x, ls_y], [le_x, le_y], 0.0001f32, 0.0f32).0 as i32
+}
+
+/// `Math.Max(float, float)` as the Mono runtime the game runs on computes it: `a > b ? a : b`. For equal values,
+/// including +0 and -0, the second argument is returned. Measured under Mono, not taken from the .NET Core docs: the
+/// oracle's C# returned -0 for Max(0f, -0f) (u6-bits run, FindOverlapPoints mismatches).
+fn net_max(a: f32, b: f32) -> f32 {
+    if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+/// `Math.Min(float, float)` as the Mono runtime computes it: `a < b ? a : b`. Equal values return the second argument.
+fn net_min(a: f32, b: f32) -> f32 {
+    if a < b {
+        a
+    } else {
+        b
+    }
+}
+
+/// `Collision.DistFromSeg` (Collision.cs:122), the distance from `p` to the segment `q0`-`q1`. The subtractions are
+/// float and are widened to double, as the C# does (`double num = q1.X - q0.X;`); everything after is double. `radius`
+/// and `ref float u` are unused by the decompiled body and are not taken. Returns None where the C# throws
+/// (`num5 < Epsilon`, a degenerate segment).
+fn dist_from_seg(p: [f32; 2], q0: [f32; 2], q1: [f32; 2], eps: f32) -> Option<f64> {
+    let num = (q1[0] - q0[0]) as f64;
+    let num2 = (q1[1] - q0[1]) as f64;
+    let num3 = (q0[0] - p[0]) as f64;
+    let num4 = (q0[1] - p[1]) as f64;
+    let num5 = (num * num + num2 * num2).sqrt();
+    if num5 < eps as f64 {
+        return None;
+    }
+    Some((num * num4 - num3 * num2).abs() / num5)
+}
+
+/// `Collision.DistFromSeg` as a shadow export. Returns 1 with the distance, or 2 where the C# throws.
+#[no_mangle]
+pub extern "C" fn trs_dist_from_seg(px: f32, py: f32, q0x: f32, q0y: f32, q1x: f32, q1y: f32, eps: f32, out_dist: *mut f64) -> i32 {
+    if out_dist.is_null() {
+        return -1;
+    }
+    match dist_from_seg([px, py], [q0x, q0y], [q1x, q1y], eps) {
+        Some(d) => {
+            unsafe {
+                *out_dist = d;
+            }
+            1
+        }
+        None => {
+            unsafe {
+                *out_dist = 0.0;
+            }
+            2
+        }
+    }
+}
+
+/// `Collision.PointOnLine` (Collision.cs:136): `DistFromSeg(...) < Epsilon`. Returns 1 true, 0 false, 2 where it throws.
+#[no_mangle]
+pub extern "C" fn trs_point_on_line(px: f32, py: f32, a1x: f32, a1y: f32, a2x: f32, a2y: f32, eps: f32) -> i32 {
+    match dist_from_seg([px, py], [a1x, a1y], [a2x, a2y], eps) {
+        Some(d) => (d < eps as f64) as i32,
+        None => 2,
+    }
+}
+
+/// `Collision.FindOverlapPoints` (Collision.cs:169). Returns the count (0, 1 or 2) and writes the two values through the
+/// out pointers; the count is the semantic result. The values for count 1 is the first; the second is 0 and unused.
+#[no_mangle]
+pub extern "C" fn trs_find_overlap(rp1: f32, rp2: f32, out_count: *mut i32, out_a: *mut f32, out_b: *mut f32) -> i32 {
+    if out_count.is_null() || out_a.is_null() || out_b.is_null() {
+        return -1;
+    }
+    let val = net_min(rp1, rp2);
+    let val2 = net_max(rp1, rp2);
+    let num = net_max(0.0, val);
+    let num2 = net_min(1.0, val2);
+    let (count, a, b) = if num > num2 {
+        (0, 0.0f32, 0.0f32)
+    } else if num != num2 {
+        (2, num, num2)
+    } else {
+        (1, num, 0.0f32)
+    };
+    unsafe {
+        *out_count = count;
+        *out_a = a;
+        *out_b = b;
+    }
+    0
+}
+
+/// `Player.GetPickaxeDamage` (Player.cs:54636) arithmetic, plus the 128/269/334 walk outcome. The rule-table lookups and
+/// the position and world predicates are resolved in C# and arrive as booleans; the walk blocks' only effect on the
+/// arithmetic is `num = 0`, passed as `walk_zero`. Integer arithmetic: `/` truncates toward zero, and sums and products
+/// wrap, as C# unchecked arithmetic does. Branch order follows the decompile, including G5i, which skips the later
+/// else-if branches when type 137 enters its block.
+fn pick_chain(ty: i32, pp: i32, gw: bool, no_fail: bool, dungeon: bool, cloud: bool, rope: bool, infected: bool, below: bool, underworld: bool, outer: bool, f137_gate: bool, f137_in: bool, walk_zero: bool) -> i32 {
+    let mut num: i32 = 0;
+    if no_fail {
+        num = 100;
+    }
+    if !dungeon && ty != 58 && ty != 25 && ty != 117 && ty != 203 {
+        if ty == 85 {
+            num = if !gw { num.wrapping_add(pp) } else { num.wrapping_add(pp / 4) };
+        } else if ty != 48 && ty != 232 && !cloud {
+            if ty == 226 {
+                num = num.wrapping_add(pp / 4);
+            } else if ty != 107 && ty != 221 {
+                if ty != 108 && ty != 222 {
+                    if ty == 111 || ty == 223 {
+                        num = num.wrapping_add(pp / 4);
+                    } else {
+                        num = if ty != 211 { num.wrapping_add(pp) } else { num.wrapping_add(pp / 5) };
+                    }
+                } else {
+                    num = num.wrapping_add(pp / 3);
+                }
+            } else {
+                num = num.wrapping_add(pp / 2);
+            }
+        } else {
+            num = num.wrapping_add(pp.wrapping_mul(2));
+        }
+    } else {
+        num = num.wrapping_add(pp / 2);
+    }
+    if ty == 211 && pp < 200 {
+        num = 0;
+    }
+    if !infected && (ty == 25 || ty == 203) && pp < 65 {
+        num = 0;
+    } else if ty == 117 && pp < 65 {
+        num = 0;
+    } else if ty == 37 && pp < 50 {
+        num = 0;
+    } else if (ty == 22 || ty == 204) && below && pp < 55 {
+        num = 0;
+    } else if ty == 56 && pp < 55 {
+        num = 0;
+    } else if ty == 77 && pp < 65 && underworld {
+        num = 0;
+    } else if ty == 58 && pp < 65 {
+        num = 0;
+    } else if (ty == 226 || ty == 237) && pp < 210 {
+        num = 0;
+    } else if ty == 137 && pp < 210 && f137_gate {
+        if f137_in {
+            num = 0;
+        }
+    } else if dungeon && pp < 100 && below {
+        if outer {
+            num = 0;
+        }
+    } else if (ty == 107 || ty == 221) && pp < 100 {
+        num = 0;
+    } else if (ty == 108 || ty == 222) && pp < 110 {
+        num = 0;
+    } else if (ty == 111 || ty == 223) && pp < 150 {
+        num = 0;
+    }
+    if matches!(ty, 147 | 0 | 40 | 53 | 57 | 59 | 123 | 224 | 397) {
+        num = num.wrapping_add(pp);
+    }
+    if ty == 404 {
+        num = num.wrapping_add(5);
+    }
+    if ty == 165 || rope || ty == 199 {
+        num = 100;
+    }
+    if walk_zero {
+        num = 0;
+    }
+    num
+}
+
+/// `Player.GetPickaxeDamage` as a shadow export. Returns the damage before the canKill and doubling gates.
+#[no_mangle]
+pub extern "C" fn trs_pick_chain(ty: i32, pp: i32, gw: i32, no_fail: i32, dungeon: i32, cloud: i32, rope: i32, infected: i32, below: i32, underworld: i32, outer: i32, f137_gate: i32, f137_in: i32, walk_zero: i32) -> i32 {
+    pick_chain(ty, pp, gw != 0, no_fail != 0, dungeon != 0, cloud != 0, rope != 0, infected != 0, below != 0, underworld != 0, outer != 0, f137_gate != 0, f137_in != 0, walk_zero != 0)
+}
+
+/// `PickTile_DetermineDamage` (Player.cs:54561) after GetPickaxeDamage: the `CanKillTile` gate zeroes the damage, then
+/// `getGoodWorld` doubles it. Order matches the C#: zero first, then doubling (zero doubled is zero).
+fn pick_gate(num: i32, can_kill: bool, gw: bool) -> i32 {
+    let mut d = if can_kill { num } else { 0 };
+    if gw {
+        d = d.wrapping_mul(2);
+    }
+    d
+}
+
+#[no_mangle]
+pub extern "C" fn trs_pick_gate(num: i32, can_kill: i32, gw: i32) -> i32 {
+    pick_gate(num, can_kill != 0, gw != 0)
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use super::*;
+
+    /// Dirt (type 0) with pickPower 35 and no flags: the chain gives it pp (else-branch) plus pp (trailing list) = 70.
+    #[test]
+    fn dirt_is_two_pickpowers_per_call() {
+        assert_eq!(pick_chain(0, 35, false, false, false, false, false, false, false, false, false, false, false, false), 70);
+    }
+
+    /// Grass (type 2) gets one pickPower: it is not in the trailing list.
+    #[test]
+    fn grass_is_one_pickpower_per_call() {
+        assert_eq!(pick_chain(2, 35, false, false, false, false, false, false, false, false, false, false, false, false), 35);
+    }
+
+    /// Integer truncation: pp / 4 with pp = 35 is 8, not 8.75. Type 85 in a getGoodWorld world takes pp / 4 and nothing
+    /// later zeroes it (226, which also takes pp / 4, is zeroed by G5h when pp < 210).
+    #[test]
+    fn integer_division_truncates() {
+        assert_eq!(pick_chain(85, 35, true, false, false, false, false, false, false, false, false, false, false, false), 8);
+    }
+
+    /// Type 108 with pp below 110 is zeroed by G5l, after the G2b-3 third-part damage.
+    #[test]
+    fn type_108_below_110_is_zeroed() {
+        assert_eq!(pick_chain(108, 100, false, false, false, false, false, false, false, false, false, false, false, false), 0);
+    }
+
+    /// Type 137 enters its block and skips the later else-ifs: with the frame in range it is zeroed.
+    #[test]
+    fn type_137_block_skips_later_branches() {
+        assert_eq!(pick_chain(137, 100, false, false, false, false, false, false, false, false, false, true, true, false), 0);
+    }
+
+    /// Rope tile: G8 sets 100.
+    #[test]
+    fn rope_is_one_hundred() {
+        assert_eq!(pick_chain(5, 35, false, false, false, false, true, false, false, false, false, false, false, false), 100);
+    }
+
+    /// The walk zero overrides everything.
+    #[test]
+    fn walk_zero_zeroes() {
+        assert_eq!(pick_chain(0, 35, false, false, false, false, false, false, false, false, false, false, false, true), 0);
+    }
+
+    /// The gate: canKill false zeroes; getGoodWorld doubles; wrapping at the top of the range.
+    #[test]
+    fn gate_zero_then_double_and_wrap() {
+        assert_eq!(pick_gate(70, false, true), 0);
+        assert_eq!(pick_gate(70, true, true), 140);
+        assert_eq!(pick_gate(i32::MAX, true, true), i32::MAX.wrapping_mul(2));
+    }
+}
+
+#[cfg(test)]
+mod unit6_tests {
+    use super::*;
+
+    /// A point at distance 1 above the segment (0,0)-(10,0). The segment must be longer than Epsilon: the decompiled
+    /// method throws for any segment shorter than Epsilon, not only for zero-length ones (Collision.cs:129).
+    #[test]
+    fn dist_from_seg_perpendicular() {
+        assert_eq!(dist_from_seg([5.0, 1.0], [0.0, 0.0], [10.0, 0.0], 2.7182817), Some(1.0));
+    }
+
+    /// A segment of length 1 (below Epsilon) throws in C#, even though it is not zero-length.
+    #[test]
+    fn dist_from_seg_short_nonzero_segment_throws() {
+        assert_eq!(dist_from_seg([0.5, 1.0], [0.0, 0.0], [1.0, 0.0], 2.7182817), None);
+    }
+
+    /// A zero-length segment throws in C#: the port reports the degenerate status.
+    #[test]
+    fn dist_from_seg_degenerate_is_none() {
+        assert_eq!(dist_from_seg([0.5, 1.0], [1.0, 1.0], [1.0, 1.0], 2.7182817), None);
+    }
+
+    /// Exactly Epsilon long: not degenerate, because the test is strict (num5 < Epsilon).
+    #[test]
+    fn dist_from_seg_length_exactly_epsilon_proceeds() {
+        let e = 2.7182817f32;
+        assert!(dist_from_seg([0.0, 1.0], [0.0, 0.0], [e, 0.0], e).is_some());
+    }
+
+    /// Distance exactly Epsilon: PointOnLine is false (strict <), above and below. The segment (0,0)-(10,0) is long
+    /// enough not to throw; the computed distance is exactly Epsilon in double.
+    #[test]
+    fn point_on_line_exact_epsilon_is_false() {
+        let e = 2.7182817f32;
+        assert_eq!(trs_point_on_line(5.0, e, 0.0, 0.0, 10.0, 0.0, e), 0);
+        assert_eq!(trs_point_on_line(5.0, -e, 0.0, 0.0, 10.0, 0.0, e), 0);
+    }
+
+    /// Distance zero (point on the segment) is true.
+    #[test]
+    fn point_on_line_on_segment_is_true() {
+        let e = 2.7182817f32;
+        assert_eq!(trs_point_on_line(5.0, 0.0, 0.0, 0.0, 10.0, 0.0, e), 1);
+    }
+
+    /// Degenerate segment throws in C#: the port reports the status.
+    #[test]
+    fn point_on_line_degenerate_status() {
+        assert_eq!(trs_point_on_line(0.5, 0.0, 1.0, 1.0, 1.0, 1.0, 2.7182817), 2);
+    }
+
+    /// Touching points give one element; straddling gives two; disjoint gives none.
+    #[test]
+    fn find_overlap_counts() {
+        let mut c = 0i32;
+        let mut a = 0f32;
+        let mut b = 0f32;
+        unsafe { trs_find_overlap(0.5, 0.5, &mut c, &mut a, &mut b) };
+        assert_eq!((c, a), (1, 0.5));
+        unsafe { trs_find_overlap(0.25, 0.75, &mut c, &mut a, &mut b) };
+        assert_eq!((c, a, b), (2, 0.25, 0.75));
+        unsafe { trs_find_overlap(-2.0, -1.0, &mut c, &mut a, &mut b) };
+        assert_eq!(c, 0);
+    }
+
+    /// Mono's Max and Min return the second argument for equal values: Max(0, -0) is -0, and Min(-0, 0) is 0.
+    /// Measured against the oracle's C# under Mono, not against the .NET Core documentation.
+    #[test]
+    fn net_max_and_min_sign_of_zero_under_mono() {
+        assert!(net_max(0.0, -0.0).is_sign_negative());
+        assert!(net_min(-0.0, 0.0).is_sign_positive());
+        assert!(net_min(0.0, -0.0).is_sign_negative());
+    }
+}
+
+#[cfg(test)]
+mod line_collision2_tests {
+    use super::*;
+
+    /// The gate true is a collision regardless of the line.
+    #[test]
+    fn gate_true_is_a_collision() {
+        assert_eq!(trs_line_collision2(1, 9.0, 9.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0), 1);
+    }
+
+    /// The gate false and the line wholly outside the box: the delegated test is false.
+    #[test]
+    fn gate_false_line_outside_is_not_a_collision() {
+        assert_eq!(trs_line_collision2(0, 5.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0), 0);
+    }
+
+    /// The gate false but the line crosses the box: the delegated test (width 0.0001) finds it.
+    #[test]
+    fn gate_false_line_through_box_is_a_collision() {
+        assert_eq!(trs_line_collision2(0, 0.0, -0.5, 1.0, 1.0, -2.0, 0.0, 3.0, 0.0), 1);
+    }
+}
+
+#[cfg(test)]
+mod line_width_tests {
+    use super::*;
+
+    fn call(obj_p: [f32; 2], obj_d: [f32; 2], ls: [f32; 2], le: [f32; 2], lw: f32, cp: f32) -> (bool, f32) {
+        line_width_collision(obj_p, obj_d, ls, le, lw, cp)
+    }
+
+    /// A horizontal line through the middle of a box collides, and the point is the entry x on the left side.
+    #[test]
+    fn line_through_box_collides_at_entry() {
+        let (r, cp) = call([1.0, -0.5], [1.0, 1.0], [0.0, 0.0], [3.0, 0.0], 0.0, 99.0);
+        assert!(r);
+        assert!((cp - 1.0).abs() < 1e-5, "entry x should be 1.0, got {cp}");
+    }
+
+    /// A line wholly outside on the left side: the AABB test fails and the input point is returned unchanged.
+    #[test]
+    fn line_outside_left_returns_false_with_input_point() {
+        let (r, cp) = call([5.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0], 0.0, 7.5);
+        assert!(!r);
+        assert_eq!(cp, 7.5);
+    }
+
+    /// A degenerate segment (a1 == a2) inside the box with lineWidth 0: the corner test needs |Y| < 0, which
+    /// never holds, so the decompiled method returns false. Hand-derived from Collision.cs:309-316.
+    #[test]
+    fn degenerate_zero_width_point_never_collides() {
+        // Past the AABB test the decompile sets collisionPoint = num2 (Collision.cs:316-area, `collisionPoint = num2`),
+        // which is 0 for a zero-length segment, so the input value is not returned on this path.
+        let (r, cp) = call([0.0, 0.0], [2.0, 2.0], [1.0, 1.0], [1.0, 1.0], 0.0, 5.0);
+        assert!(!r);
+        assert_eq!(cp, 0.0);
+    }
+
+    /// A zero-length segment with width 1 inside a 2x2 box returns FALSE. A quirk of the decompiled method, not
+    /// of the port: the only detection is corner proximity (|Y| < num = 0.5), and no corner is that close to the
+    /// line, so a zero-length segment is never seen against a box larger than its width. Hand-derived.
+    #[test]
+    fn degenerate_segment_with_width_inside_large_box_is_not_detected() {
+        let (r, _) = call([0.0, 0.0], [2.0, 2.0], [1.0, 1.0], [1.0, 1.0], 1.0, 5.0);
+        assert!(!r);
+    }
+
+    /// Exactly touching along the box edge: the strict AABB test rejects it.
+    #[test]
+    fn line_touching_box_edge_is_not_a_collision() {
+        let (r, cp) = call([1.0, -0.5], [1.0, 1.0], [-1.0, 0.0], [0.0, 0.0], 0.0, 4.0);
+        assert!(!r);
+        assert_eq!(cp, 4.0);
+    }
+
+    /// A large line width widens the box: the same line that misses with width 0 is caught with width 4.
+    /// The object sits at y in [1.5, 2.5], clear of the line at y = 0 but inside the widened band |y| < 2.
+    #[test]
+    fn large_line_width_widens_the_box() {
+        let (narrow, _) = call([0.0, 1.5], [1.0, 1.0], [-2.0, 0.0], [3.0, 0.0], 0.0, 9.0);
+        let (wide, _) = call([0.0, 1.5], [1.0, 1.0], [-2.0, 0.0], [3.0, 0.0], 4.0, 9.0);
+        assert!(!narrow);
+        assert!(wide);
+    }
+
+    /// The export writes the point through the out pointer and returns the flag.
+    #[test]
+    fn export_writes_the_point_and_returns_the_flag() {
+        let mut cp = 0.0f32;
+        let r = unsafe { trs_line_width_collision(0.0, -0.5, 1.0, 1.0, 0.0, 0.0, 3.0, 0.0, 0.0, 99.0, &mut cp) };
+        assert_eq!(r, 1);
+        assert!((cp - 0.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn export_rejects_null_pointer() {
+        let r = unsafe { trs_line_width_collision(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, std::ptr::null_mut()) };
+        assert_eq!(r, -1);
+    }
+}
+
+#[cfg(test)]
+mod aabb_tests {
+    use super::*;
+
+    /// One box entirely left of the other: A is false.
+    #[test]
+    fn aabb_branch_a_false() {
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.0, 1.0, 1.0, 5.0, 0.0, 1.0, 1.0), 0);
+    }
+
+    /// Overlapping in x, separated in y: B is false.
+    #[test]
+    fn aabb_branch_b_false() {
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.0, 1.0, 1.0, 0.0, 5.0, 1.0, 1.0), 0);
+    }
+
+    /// Overlapping on the top and bottom but p1 starts at or after p2 ends in x: C is false.
+    #[test]
+    fn aabb_branch_c_false() {
+        // p1 spans [0,1] in x; p2 is [1,2] in x: p1.x + d1.x == p2.x exactly, so C is strict-false.
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0), 0);
+    }
+
+    /// A, B and C hold but D fails: p1's top edge is at or below p2's bottom edge.
+    #[test]
+    fn aabb_branch_d_false() {
+        // p1 spans y in [-1, 0]; p2 spans y in [0, 1]: p1.y + d1.y == p2.y exactly, so D is strict-false.
+        assert_eq!(trs_aabb_vs_aabb(0.0, -1.0, 1.0, 1.0, -0.5, 0.0, 1.0, 1.0), 0);
+    }
+
+    /// All four comparisons hold: a real overlap.
+    #[test]
+    fn aabb_branch_d_true() {
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.0, 1.0, 1.0, 0.5, 0.5, 1.0, 1.0), 1);
+    }
+
+    /// A zero-dimension point strictly inside the other box is a collision: all four comparisons hold.
+    #[test]
+    fn aabb_zero_dimension_point_strictly_inside_collides() {
+        // p1 = (0.5, 0.5), zero size; p2 = [0,1]^2: A (0.5 < 1), B (0.5 < 1), C (0.5 > 0), D (0.5 > 0).
+        assert_eq!(trs_aabb_vs_aabb(0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0), 1);
+    }
+
+    /// A zero-dimension point exactly on the left edge of the other box does not collide: C is strict-false.
+    #[test]
+    fn aabb_zero_dimension_point_on_edge_does_not_collide() {
+        // p1 = (0, 0.5), zero size; p2 = [0,1]^2: C (0 > 0) is false.
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0), 0);
+    }
+
+    /// Exactly touching along x: C is false, so not a collision.
+    #[test]
+    fn aabb_exact_touch_is_not_a_collision() {
+        assert_eq!(trs_aabb_vs_aabb(0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0), 0);
+    }
 }
 
 #[cfg(test)]

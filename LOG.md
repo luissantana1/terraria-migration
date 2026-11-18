@@ -1657,3 +1657,2518 @@ data C# still owns, again when the data moves.
 interpolation over a key array, genuinely pure, roughly 5,000 calls a run, with an exact donor in
 `sample_curve`. Note that in situ it is only ever sampled at difficulty 1, so its breadth would have
 to come from a sweep.
+
+## Batch 05, item 4: DamageVar luck, blocked on an rng outlier
+
+Date: 2026-11-17
+
+### What was built (uncommitted, gated)
+
+`csharp/server/PortDiag/Oracle.cs`: with `ORACLE_LUCK=1`, the scripted hit (ticks 130, 170, ...)
+sets the synthetic player's `luck` from the schedule `{2, -2, 0.5, -0.5, 0}` and rolls its damage
+through `Main.DamageVar(12f, luck)`, so the luck branches run and their result reaches the state
+hash. Off by default, so the default baseline is unchanged: 498,143 calls, byte identical to
+`oracle/mybase.txt`. This is a **separate configuration with its own baseline**, not a change to
+the recorded one.
+
+### Measured
+
+- Luck configuration, C# live: 498,175 calls; `damage_var_scale` 12,577 and `damage_var_round`
+  12,970, against 12,557 and 12,958 in the default run. The +20 scale calls are the branch draws: the
+  two always-taken luck values take the branch on 4 hits, and the two fractional values took it on
+  their 4 hits. The `0` hits draw nothing.
+- Luck configuration, `RUST_LIVE=1`: 0 mismatches on all calls.
+- **Determinism, luck configuration: 16 runs, one outlier.** Fifteen runs matched the first C#-live
+  run byte for byte, including `rng`. One `RUST_LIVE=1` run differed from tick 547 on: `rng` 11 vs
+  15, with the state hash and every other field identical at that tick. A repeat of the same
+  `RUST_LIVE` configuration matched, and so did the next nine. It has not recurred in 16 runs of
+  this configuration, but it was not explained.
+- **Determinism, default configuration: 0 outliers in the 8 runs of this batch**, plus the earlier
+  runs that all matched `mybase`.
+
+### Consequence
+
+The rng acceptance criterion for item 4 is **not met**. One rng-only mismatch in 16 is the failure
+the LOG's own rule describes (the wind-counter entry: "treat an rng-only mismatch as a failure"). The
+outlier is **not attributed to the luck path**. At about 1 in 16, eight clean default runs are
+consistent with the default configuration drifting at the same rate, so 0 of 8 does not clear it.
+It may be the phenomenon the ScaleStats census hit: a per-call console write on the hot path moved
+`rng` at tick 594, while an in-memory census did not. If so it is latent oracle drift, which would
+weaken every byte-identical claim in this log, not only the luck work. The peer session is running
+14 default-configuration runs to settle it.
+
+The mutation tests for the luck branches were not run, because their results would depend on runs
+that are not yet deterministic.
+
+### Status
+
+Item 4: **blocked, rng outlier unexplained.** Item 5: not started.
+
+## Batch 05: the rng drift, mechanism hunt (negative so far)
+
+Date: 2026-11-17
+
+Three checks against the default configuration, all against `oracle/mybase.txt`. None has found the
+mechanism.
+
+1. **The ScaleStats console divergence, re-read.** The divergence at tick 593-594 is **rng-only**:
+   `hash`, `he` and `htile` are identical and only `rng` differs (43 vs 47 at tick 593). That is the
+   same signature as the luck outlier.
+2. **A minimal hot-path write does not reproduce it.** One `Console.WriteLine` per tick in
+   `Oracle.Tick`, three runs: all three identical to `mybase`. The earlier divergence needed the 2,463
+   writes inside `ScaleStats`, so output volume alone is not the trigger.
+3. **CPU load does not reproduce it.** Eight busy loops (no I/O, no game state) on a 12-core machine,
+   four default runs: all four identical to `mybase`.
+
+### Read, not yet tested
+
+Wall-clock reads in the server update path were searched. The DedServ loop (`Main.cs:5845`) gates
+`Update` on a `Stopwatch`, but the oracle forces the update, so tick order does not depend on time.
+`Netplay.UpdateDataRates` (`Netplay.cs:762`) is time-gated and draws nothing. Clock-seeded
+`Main.rand` reassignments (`HitTile.cs:38`, `NPC.cs:94692`, `WorldGen.cs:31896`, `Dust.cs:83`,
+`Netplay.cs:248,432`) are null-guarded, so they do not fire once the oracle has pinned the stream.
+None of these has been shown to draw on the recorded path.
+
+### Status
+
+**The mechanism is not known.** The leading explanation, a timing-dependent draw, is weakened by
+(3) but not excluded, since the load changes timing in a different way than the write did. The
+next step, if this is pursued, is to record the draw's call site in memory during a run that drifts,
+which needs a reproducer first. The default configuration showed 0 of 8 outliers here and 14 of 14
+identical in the peer session's sweep. Item 4 stays blocked.
+
+## Batch 05: the rng drift, closed as a known intermittent
+
+Date: 2026-11-17. Decision by the operator, after the hunt above returned three negatives.
+
+### What it is
+
+An **rng-only divergence**: at some tick the `rng` cursor differs from the reference while the state
+hash and every other recorded field are identical, on that tick and on every tick after. Seen twice:
+the luck-configuration outlier (tick 547, `rng` 11 vs 15) and the ScaleStats console divergence
+(tick 593, `rng` 43 vs 47). Both have the same signature, so they are treated as one phenomenon.
+
+Observed rate: 1 in 16 in the luck configuration. The default configuration has shown **0 in 22**
+(8 runs in this batch, 14 in the peer session's sweep).
+
+### What it is not
+
+Each of these was tested, not assumed:
+
+- **Not output volume.** One `Console.WriteLine` per tick, 3 of 3 runs clean.
+- **Not general timing pressure.** Eight busy loops on 12 cores, 4 of 4 runs clean.
+- **Not a value error.** It has never changed a hashed value. The same numbers are drawn; the cursor
+  simply ends a tick in a different place, which is the wind-counter shape (same roll, different
+  tick) rather than a different roll.
+
+### What 0 in 22 actually proves
+
+Not that the default is clean. Under the hypothesis that the default drifts at the luck rate of
+1/16, the chance of 22 clean runs is (15/16)^22 = **0.24** — so the default drifting at the same rate
+is not excluded. About 46 clean runs would be needed for p < 0.05. That purchase was declined: it
+buys a probability, not a mechanism, and the mechanism is what would actually retire the risk.
+
+### The rule this leaves behind
+
+**An rng-only disagreement is repeated before it is read.** Re-run the same configuration; if the
+repeat matches, the first run was this intermittent and the comparison stands. If the repeat also
+disagrees, it is a real failure and must be diagnosed. A disagreement that includes *any* hashed
+field is a failure immediately and is never repeated away.
+
+This is deliberately narrower than "treat an rng-only mismatch as a failure" from the wind-counter
+entry, and it supersedes it **for this signature only** — hash identical, rng alone differing. The
+wind-counter rule stands wherever a mismatch touches state. The reason the weaker rule is acceptable:
+a drift that has never altered a hashed value in any observed instance cannot, by itself, hide a
+wrong Rust result, because a wrong result changes the value the hash covers.
+
+### The risk this accepts, stated plainly
+
+If the drift is in fact general oracle drift, then an `rng` match is weaker evidence than this log
+has been treating it as, and a Rust replacement that drew the wrong *number of* values could in
+principle be masked by a repeat that happened to agree. That is the open exposure. It is accepted
+because: the drift has survived two targeted experiments without touching state; the repeat rule
+makes a single occurrence non-fatal rather than invisible; and every replacement so far is also
+covered by a sweep, which compares values and does not depend on the cursor at all.
+
+### Status
+
+**Hunt closed, not solved.** If it is ever reopened, the next step is to record the drifting draw's
+call site in memory during a run that drifts, which needs a reproducer first — and three experiments
+failed to produce one. Item 4 (`DamageVar` luck branches) stays **blocked** on this, since a
+luck-branch mutation test cannot be read while the baseline may move. Item 5 not started.
+
+## Tier 0, unit 1: CheckAABBvAABBCollision — not reached by the headless oracle; port stopped
+
+Date: 2026-11-17
+Plan: [plans/07-tier0-pure-geometry.md](plans/07-tier0-pure-geometry.md)
+
+### The coverage gate fails
+
+**Probe 1, a predicate mutation.** The first comparison (`position1.X < position2.X + dimensions2.X`,
+`Collision.cs:188`) changed to `<=`, rebuilt, run for 600 ticks. Result: **identical to baseline**.
+A survival is not evidence of unreachability (plans/05 rule 2), so a second line was taken.
+
+**Probe 2, a direct count.** An in-memory counter at the top of the method, printed at exit with no
+I/O during the run. Result: **0 calls in 600 ticks**, the whole run including the scripted activity.
+
+The reason is the callers. Of the eight call sites in the tree, six are client-only (`UIList.cs:29`,
+the mouse handlers at `Main.cs:43690`, `:43702`, `:43714`, and the shader code at
+`GameContent/Shaders/WaterShaderData.cs:196`, `:236`, `:285`). The server's only internal caller is
+`Collision.cs:301`, inside the `lineWidth` overload (`:276`), which is reached from player projectile
+code (`Projectile.cs:15644` and onwards: lance and melee hitboxes). The scripted run creates no
+player-owned projectile, so that path never runs.
+
+**Consequence.** `CheckAABBvAABBCollision` is not visible to the headless oracle. Plans/06 and 07
+say it "runs constantly in situ"; that is wrong for this oracle, and the plan should be corrected.
+Porting it now would be a unit with no in-situ integration, the same class of gap as lighting, so
+it is stopped here under the gate rule (plans/05 rule 1: "if the gate cannot see the function, stop
+and report").
+
+### Restored
+
+Both probes were removed, `Collision.cs` restored (checksum verified) and `Rust.cs` restored from
+backup. The rebuilt baseline is byte-identical to `oracle/mybase.txt` (498,143 calls, 0 mismatches),
+and the sandbox world is `af696f24b6c34c3a8b54435c456a899e`.
+
+### Status
+
+Unit 1: **stopped at the coverage gate, not ported.** Units 2–6 not started. The brief's stop-after-
+unit-1 checkpoint is reached early, by the gate rather than by a pass.
+
+## Scripted player action, piece 1: stopped at the aim stop condition
+
+Date: 2026-11-17
+Plan: [plans/08-scripted-player-action.md](plans/08-scripted-player-action.md)
+
+Built behind `ORACLE_INPUT=1`, off by default: the tick-0 setup (assertions on `Main.myPlayer == 255`
+and `Main.getGoodWorld == false`, `SetDefaults(ItemID.CopperPickaxe)` into slot 0, `selectedItemState.Select(0)`,
+`CanKillTile`), and per tick a held `controlUseItem` with `Main.mouseX/Y` set so the game's aim
+computation lands on the target. Probes count `tileTargetX/Y` mismatches and `HeldItem.type`
+mismatches, and count real uses (the 0 to positive transition of `itemAnimation`).
+
+### What happened
+
+1. **The dirt target was out of reach.** The first setup failed loudly: the player stands in air at
+   tile (2095,233), and the only dirt is at dy = +4, beyond the 3-tile reach. The window showed grass
+   (type 2) within reach. `GetPickaxeDamage` has no grass-specific case and `tileNoFail` sets only
+   types 81, 481 and 482, so grass takes the same path as dirt. The target became grass tile (2092,236).
+   **The swing count of 3 was derived for dirt. For grass it is unverified until a run shows it.**
+2. **A stale server held port 7777.** A diagnostic run that threw in setup did not exit, because
+   other server threads kept the process alive. The launcher had already returned, so it never
+   killed the process. Every later run then bound to a port that was taken and recorded 0 ticks.
+   The stale process was stopped with the sanctioned kill pattern. **Harness rule: after an
+   exception in an oracle run, check for surviving `TerrariaServer.bin.x86_64` processes before
+   trusting the next run.**
+3. **The aim write is overwritten every tick.** With a clean port the run completed. Setup passed:
+   pick 3509 in slot 0, target 2092,236, `screenPosition` (0,0). But all 300 held ticks showed
+   `tileTarget = 5,5` (the clamp corner), `mouse = 0,0`, no real use, no break, and 300 aim mismatches.
+   **Cause:** `PlayerInput.UpdateInput()` runs on the server path (`Main.cs:18572`), and its
+   `UpdateMainMouse` (`PlayerInput.cs`, the write at `Main.mouseX = MouseX`) copies the static
+   `PlayerInput.MouseX`, which is 0 on a headless server, into `Main.mouseX` every tick. The
+   assumption that `UpdateInput` does not run headless was false, and the seam analysis in
+   `plans/07` relied on it.
+4. **Held-type probe:** `HeldItem.type` matched 3509 on all 300 held ticks, so the slot is right and
+   the failure is the aim.
+
+### Default baseline
+
+On the build with the piece-1 code present and the flag off, the default run is byte identical to
+`oracle/mybase.txt` (498,143 calls, 0 mismatches). The sandbox world is `af696f24`.
+
+### Status
+
+Piece 1 **stopped at the aim stop condition** (plans/08, rule 7). Not fixed here: the brief names it a
+redesign. The natural candidate is to set the static `PlayerInput.MouseX/MouseY` instead of
+`Main.mouseX/Y`, which is one level further up the same input path. It has not been tried, and it
+needs checking that `UpdateMainMouse` runs on the server before it is relied on. Piece 2 not started.
+
+## Scripted player action, piece 1: the post-input hook is not reached headless
+
+Date: 2026-11-17
+
+The peer's fix (move the aim write from `Activity` to a hook after `PlayerInput.UpdateInput()`,
+where `UpdateMainMouse` runs) was built: `Terraria.PortDiag.Oracle.Aim();` after
+`PlayerInput.UpdateInput()` in the server's `DoUpdate_HandleInput` (`server/Terraria/Main.cs:18574`),
+recorded in `csharp/WIRING.md`. `Aim()` reads the target from setup and writes `Main.mouseX/Y`.
+
+**Result: `Aim()` is never called.** The probe counts every entry and it reads `Aim calls=0` over
+600 ticks, so the write never happens and the aim samples still show `mouse=0,0`, `tileTarget=5,5`.
+
+**The gates I checked are open.** At setup, on the server:
+`showSplash=False gameMenu=False gamePaused=False capturing=False dedServ=True`. Neither the splash
+return (`Main.cs:17031`), the `dedServ`-only return (`:17205`), the `wantsToPause3` return
+(`:17329`) nor the capture return (`:17079`) explains it. `Update` calls `DoUpdate` unconditionally
+(`:16979`), and `DoUpdate_HandleInput` sits in the unconditional body at `:17350`.
+
+**Open:** the cause is not yet known. The gate flags are sampled once, at tick 0, so `wantsToPause3`
+may be true on later ticks, and that would return before `:17350` every time. Measuring it per tick
+(a counter at `:17329`) is the next step. Simulation still advances in these runs, which suggests the
+paths differ between ticks, so this is not settled by reading.
+
+**Default baseline on the current build** (hook present, flag off): byte identical to
+`oracle/mybase.txt`, 498,143 calls, 0 mismatches.
+
+Status: piece 1 remains stopped. The aim write is not in effect in any configuration. Piece 2 not started.
+
+## Scripted player action, piece 1: aim works, use does not start
+
+Date: 2026-11-17
+
+### The DoUpdate_HandleInput hook never runs
+
+`DoUpdate_HandleInput()` is called from inside `if (!dedServ)` (`Main.cs:17139`, the block is still open at
+`:17350`; brace balance over `17139..17349` is +1). A hook there is unreachable on a dedicated server, so
+it was removed from `Main.cs` and `WIRING.md`.
+
+### What the aim fix is
+
+The per-tick aim write was wiped by `PlayerInput.SetZoom_Unscaled()` (`Main.cs:17067`, server path, in
+`DoUpdate` between `Oracle.Tick()` and `UpdatePlayers`). It restores `Main.mouseX` from `_originalMouseX`,
+which is 0 headless. A bracket at `UpdatePlayers` and at `Player.Update` (`Player.cs:25584`) measured
+`mouseX = 0` in both places, which located the writer.
+
+Fix: `Oracle.Aim()` is called from `DoUpdate` immediately after `SetZoom_Unscaled()` (`Main.cs:17067`,
+recorded in `csharp/WIRING.md`). It writes `Main.mouseX/Y` from the target.
+
+### Measured, 600-tick input run
+
+- Setup: pick 3509 in slot 0, target tile (2092,236), `screenPosition` (0,0).
+- `Aim calls=718`, `aim writes=300`.
+- Samples on all 300 held ticks: `tileTarget=2092,236`, `mouse=33480,3784`.
+- **Aim mismatches 0, held-type mismatches 0.** The aim inversion lands on the target tile.
+- **Real uses 0, no break, no swing.** `itemAnimation` stays 0 while `controlUseItem` is True.
+
+### Where it stands
+
+Aim is solved. The use does not start, and the cause is not yet located. `ItemCheckWrapped` is called
+unconditionally from `Update` (`Player.cs:28509`), so the use path is reached. The consumer of
+`controlUseItem` is inside `ItemCheck` and its helpers, which were not instrumented. Next step: count
+entries into the use branch and record which condition fails.
+
+Piece 1 remains stopped at the cadence stop condition (plans/08, rule 7). Piece 2 not started.
+
+Default baseline on the final build (flag off): byte identical to `oracle/mybase.txt`, 498,143 calls,
+0 mismatches.
+
+## Scripted player action, piece 1: swings start, tiles do not break
+
+Date: 2026-11-17
+
+### What works, measured
+
+- **Aim:** `tileTarget = (2092,236)` on all held ticks, 0 mismatches. The write is `Oracle.Aim()`, called
+  from `DoUpdate` after `PlayerInput.SetZoom_Unscaled()` (`Main.cs:17067`, recorded in `WIRING.md`).
+- **Held item:** the copper pickaxe (`3509`) is in slot 0 and selected, 0 mismatches.
+- **Use gate:** pulsing `controlUseItem` (off for one tick in every 30, `Player.cs:43150` and
+  `:43246`) makes the gate pass. The gate probe counted 386 of 386 on-ticks with every term true.
+- **Use start:** with `lastItemUseAttemptSuccess = true` set at setup, `ItemCheck_StartActualUse` runs
+  19 times, each setting `itemAnimation` to 23.
+
+### Where it stops, measured
+
+- **The tile is never mined.** `PickTile` is called 0 times. Its only caller path is
+  `ItemCheck_UseMiningTools_ActuallyUseMiningTool`, reached from `ItemCheck_UseMiningTools`, which the
+  probe counted at 0 calls. That function is called from `ItemCheck_OwnerOnlyCode`, which is gated on
+  `whoAmI == Main.myPlayer` (`Player.cs:43756`, the `Main.myPlayer` gate at the call site). On a dedicated
+  server `Main.myPlayer` is 255, so slot 0 is not the owner and the mining code never runs.
+
+### The attempt-success seam
+
+Without it, `ItemCheck` refuses every use for a non-local player: `flag2 &= lastItemUseAttemptSuccess`
+(`Player.cs:43173`), a bit that only the remote client sends (`MessageBuffer.cs:1052`). Setting it true
+at setup stands in for a client whose attempts succeed. Measured: `TryStartUse` returned true 386 of 386
+times before the change, and 19 of 19 uses started after it.
+
+### What this leaves
+
+The swing starts, but the tile hit requires owner status, and the server has no owner for slot 0.
+Giving slot 0 ownership means changing `Main.myPlayer`, which the controlUseItem injection design relies
+on being 255 (`ResetControls` gate). That is a redesign, so it is stopped here, not decided here.
+Piece 1's acceptance (a tile breaking in 3 swings) is **not met**. Piece 2 not started.
+
+### Probes removed
+
+The temporary probes (gate, try, anim, pick, mine counters) were removed from `Player.cs` (restored to the
+pre-probe copy) and `Oracle.cs`. The mechanism kept: the aim hook, the pulse, the attempt-success seam.
+
+## Scripted player action, piece 1: result, with the owner-only downgrade
+
+Date: 2026-11-17
+
+### Acceptance, as measured
+
+- Two 600-tick `ORACLE_INPUT=1` runs of the same configuration: **byte identical**, `rng` included.
+- Default configuration on the final build: byte identical to `oracle/mybase.txt` (498,143 calls, 0 mismatches).
+- **Grass tile (2092,236) broke in 2 swings, measured (not 3).** The 3 was derived for dirt; grass takes
+  two. Break at tick 182 of 600. The tile is in the sub-hash rectangle, so the break shows in `ht`.
+- Held item `3509` in slot 0, 0 mismatches. Aim `tileTarget = (2092,236)` on all held ticks, 0 mismatches.
+- Swings start from the game's own use path: 19 `ItemCheck_StartActualUse` calls, each setting
+  `itemAnimation = 23`, after the pulsed release gate and the attempt-success seam.
+
+### The downgrade, stated plainly
+
+The **tile hit** is driven directly: `Player.PickTile(x, y, pick)` once per swing period, from
+`Oracle.Activity`/`InputTick`. The game's own mining path (`ItemCheck_UseMiningTools`) runs only for the
+owner (`ItemCheck_OwnerOnlyCode`, gated on `whoAmI == Main.myPlayer`, `Player.cs:43756`), and the server has
+no owner for slot 0. So this is **the mining arithmetic reached with real tile state**
+(`GetPickaxeDamage`, `HitTile.AddDamage`, `KillTile`), **not** a player swinging and breaking a tile. Input
+to mining integration is not covered, and headless it cannot be: that path lives in the client.
+
+### The general fact this exposes
+
+A dedicated server does not decide player actions. The client decides, and the server is told:
+`lastItemUseAttemptSuccess` (`MessageBuffer.cs:1052`) and the owner-only item code are two faces of one fact.
+This belongs in `STEPS.md` beside `swing_damage`.
+
+### Status
+
+Piece 1: **acceptance met in the reduced form** (real swings, grass break in 2 swings measured, deterministic),
+with the downgrade above. Piece 2 (player-owned projectile, unit 5 counter, luck branches) **not started**.
+
+## Scripted player action, piece 2 step 1: a player-owned projectile is refused on the server
+
+Date: 2026-11-17
+
+### What was tried
+
+`Projectile.NewProjectile` with owner 0 (slot 0), placed at a scripted NPC's centre with zero velocity, at
+tick 400. Measured result: the NPC's life stayed at 150 (no hit), the returned index was **1000**, and the
+projectile was not active.
+
+### Why
+
+`Projectile.cs` (the `NewProjectile` overload taking floats) begins:
+
+- `Owner == -1` becomes `255`.
+- `bool num = Main.netMode == 0 || Owner == Main.myPlayer;`
+- `if (!num) return 1000;`
+
+On a dedicated server `Main.netMode == 2` and `Main.myPlayer == 255`. So the projectile is refused for any
+owner other than 255, and the owner that passes (255) does not make a projectile owned by slot 0, so the
+owned-hit branch at `Projectile.cs:12971` cannot be reached. The game's own code asserts the same thing with
+its message "Will not sync or do damage!" (`Projectile.cs:10865`-block, the `Invariant.Assert`).
+
+### Status
+
+This is the **client-authority wall in a new place**: the server does not create player-owned projectiles, the
+client does and tells the server. Per the stop rule, it is not engineered around (changing `netMode` or
+`myPlayer` would alter the whole run). Piece 2 is stopped at step 1. Steps 2 (unit 5 counter) and 3 (luck-set
+player, `DamageVar` owned branch) depend on step 1 and are not started.
+
+The probe was removed (`Oracle.cs` restored to the pre-probe copy); the default baseline is unaffected by it
+because it was never in the default path.
+
+## Scripted player action, piece 2 step 1: owner held; the hit is not established
+
+Date: 2026-11-17
+
+### Route
+
+The server refuses `NewProjectile` for any owner but `myPlayer` (`Projectile.cs:10871`). The server's own
+route for a client-reported projectile is `MessageBuffer.cs:1733`: `NewProjectileSetup(key)`, `SetDefaults`,
+then field assignments from the packet, then `FinalizeProjectile`. The same route is used here, with
+`default(ProjectileKey)` (`Spawner = 0`) and owner 0. This emulates the client's decision that a
+projectile exists. It does **not** cover client-to-server integration, and headless it cannot.
+
+### Measured
+
+- The projectile is created in slot 0 with **owner 0** (kept for its whole life; an earlier reading of 255 came
+  from the exit report, long after the projectile had died, and is not the owner during its life).
+- It stays active from tick 401 and deactivates by tick 429.
+- **The NPC's life does not drop while the projectile is alive, nor across its deactivation.**
+- The life drops that do appear (150 to 146 at tick 420-421, 146 to 137 later) coincide with the scripted NPC
+  strikes at `t % 20 == 0`, which target the same NPC (index 0). They cannot be attributed to the projectile.
+
+### Status
+
+Owner and existence are established. A projectile **hit** is not: the damage that should follow a hit is not
+seen, and the scripted strikes on the same NPC hide any effect. Piece 2 step 1 is **not closed**. Stated
+plainly rather than presented as a hit.
+
+What would close it, in order: (1) target an NPC that the schedule never strikes, so the only damage source is
+the projectile; (2) read the projectile's hit path (`Projectile.cs` damage code and what kills an arrow with zero
+velocity) to see whether it is removed without hitting. Steps 2 and 3 depend on this and are not started.
+
+The probe was removed (`Oracle.cs` restored to the pre-probe copy).
+
+## Scripted player action: piece 2 closed as blocked, structurally
+
+Date: 2026-11-17
+
+### The dilemma, from the code
+
+`Projectile.Damage()` (`Projectile.cs:12503`) runs the whole PvE path inside `if (owner == Main.myPlayer)`
+(`:12521`), with the call to `Damage_PVE` at `:12524`. On a dedicated server `Main.myPlayer == 255`.
+
+- A projectile owned by slot 0 never enters `Damage_PVE`, so it never deals damage.
+- A projectile owned by 255 does enter it, but it is not player-owned, so the `ownedBySomeone` branch at
+  `Projectile.cs:12971` (`Main.DamageVar(num15, Main.player[owner].luck)`) is not the one that runs.
+
+So no choice of owner or target reaches the luck branches through the game's own path. Unit 5 (the
+`lineWidth` overload) is reached only from lance, melee and laser code inside the same `Damage_PVE` path, so
+it is unreachable here too.
+
+**Not measured:** I did not run the single entry counter at the top of `Damage_PVE` that would show zero
+entries across a run. The closure rests on the gate line at `:12521`, which is read directly.
+
+### What piece 2 delivers
+
+- The construction route works: `NewProjectileSetup` plus field assignments, as `MessageBuffer.cs:1733` does,
+  yields a projectile in slot 0 with owner 0 for its whole life. This settles that `Projectile.cs:10871` is a
+  client-side guard in front of construction, not part of it.
+- It does not deliver a hit, for the reason above.
+
+### The downgrade, for the record
+
+The route emulates the client's decision that a projectile exists. It does not cover client-to-server
+integration, and headless it cannot.
+
+### Consequences, which reach past this batch
+
+- **Tier 0 unit 5** is reachable in situ only through lance, melee and laser code, all inside `Damage_PVE`,
+  so it is unreachable on this oracle. Units 2 and 3 are dead code, and unit 6 is portal-gun only. **Tier 0 has no
+  unit with in-situ coverage on this oracle.**
+- **Item 4's luck branches** are reached on this oracle only through the `ORACLE_LUCK` direct call, which is the
+  weaker evidence.
+
+### The fact the batch established
+
+A dedicated server does not decide player actions. The client decides, and the server is told. This has now been
+found four times, by counters: item use (`lastItemUseAttemptSuccess`, `MessageBuffer.cs:1052`), mining
+(`ItemCheck_OwnerOnlyCode`, owner-gated), player-owned projectile construction (`Projectile.cs:10871`), and
+player-owned damage (`Projectile.cs:12521`). It bounds what the headless oracle can verify in situ. It belongs in
+`STEPS.md`.
+
+### Piece 1, for the record
+
+The mining arithmetic is driven with real tile state through `Player.PickTile`, deterministic across two runs,
+with the default baseline unchanged (498,143 calls, 0 mismatches). The 3-swing dirt figure is **derived, not
+measured**. Grass is a transform, not a removal: grass to dirt on the first call, dirt broken on the second.
+
+## Tier 0 integration, unit 1: CheckAABBvAABBCollision (arithmetic only)
+
+Date: 2026-11-17
+Plan: [plans/09-tier0-integration.md](plans/09-tier0-integration.md)
+
+### Source, cited
+
+`server/Terraria/Collision.cs:186`, method body at lines 188-192. Structure: `if (A && B && C) { return D; } return false;`
+with, in order:
+
+- A: `position1.X < position2.X + dimensions2.X` (strict)
+- B: `position1.Y < position2.Y + dimensions2.Y` (strict)
+- C: `position1.X + dimensions1.X > position2.X` (strict)
+- D: `position1.Y + dimensions1.Y > position2.Y` (strict; the result when A, B and C all hold)
+
+All operands are `float`. The result is a plain boolean of four float comparisons, with no widening.
+
+### Branches
+
+| Branch | Taken when | Return |
+|---|---|---|
+| A-false | A is false | false |
+| B-false | A true, B false | false |
+| C-false | A and B true, C false | false |
+| D-false | A, B, C true, D false | false |
+| D-true | A, B, C and D all true | true |
+
+Five branches. Each must be hit by the sweep. A branch with zero sweep cases is a failed acceptance.
+
+### Donor
+
+`overlaps` (`../terraria-port/engine/crates/sim/src/items.rs:29`) is the same four strict inequalities in a
+different conjunction order. For an AND of float comparisons with no side effects, order cannot change the
+result, so the donor is equivalent. Stated, not relied on silently: the port is written from the decompile.
+
+### Unit 1: results
+
+**Sweep.** 810,000 cases: 6 positions and 5 dimensions per axis, across 8 axes. Calls: 810,000. Mismatches: 0.
+Classifier disagreements (the separate predicate evaluation vs the returned value): 0.
+
+**Branch coverage, sweep cases per branch:**
+
+| Branch | Sweep cases | Status |
+|---|---|---|
+| A-false | 360,000 | reached |
+| B-false | 200,000 | reached |
+| C-false | 160,000 | reached |
+| D-false | 57,600 | reached |
+| D-true | 32,400 | reached |
+
+**Mutations, one per branch, each caught by the sweep:**
+
+| Mutation | Branch | Mismatches (of 810,000) |
+|---|---|---|
+| M1: `p1.x < p2.x + d2.x` to `<=` | A | 11,520 |
+| M2: `p1.y < p2.y + d2.y` to `<=` | B | 11,520 |
+| M3: `p1.x + d1.x > p2.x` to `>=` | C | 11,520 |
+| M4: `p1.y + d1.y > p2.y` to `>=` | D | 11,520 |
+| M5: `p1.y + d1.y > p2.y + 0.5` | D | 10,800 |
+
+Controls before and after the mutations: 0 mismatches. The library was restored byte-identical to the clean copy.
+
+**Edge cases.** The grid includes zero dimensions and negative dimensions. Exact touching (p1 + d1 == p2) is in the
+grid, and the strict comparisons reject it. Cargo unit tests (8 for this unit) cover: each branch, zero-dimension
+point strictly inside (collides), zero-dimension point on the edge (does not collide), and exact touching. One of
+my first unit-test expectations was wrong: I expected a zero-width point strictly inside a box to return 0, when all
+four comparisons hold and the correct answer is 1. The port was right and the expectation was corrected.
+
+**Wiring regression guard, not unit evidence.** In-situ calls: 0 (the 810,000 aabb calls are all from the sweep).
+Default run: ticks byte identical to `oracle/mybase.txt`. `RUST_LIVE=1` run: ticks byte identical to
+`oracle/mybase.txt`. Neither is evidence for this unit, since no in-situ call could differ.
+
+**`cargo test --release`:** 39 passed, 0 failed.
+
+**Real saves:** checked above.
+
+**Status: arithmetic only, unreachable in situ on this oracle (0 calls measured in 600 ticks).** Not "passed".
+
+### Unit 1: why M1-M4 each produce 11,520 mismatches
+
+Four mutations gave the same count. Checked, not assumed:
+
+- **Different comparisons.** The first mismatching case of each mutation isolates a single tie at the mutated
+  comparison: M1 (branch A) `p1=(0,0) d1=(0.5,0.5) p2=(0,0) d2=(0,0.5)`; M2 (B) `p1=(0,0) d1=(0.5,0.5) p2=(0,0)
+  d2=(0.5,0)`; M3 (C) `p1=(0,0) d1=(0,0.5) p2=(0,0) d2=(0.5,0.5)`; M4 (D) `p1=(0,0) d1=(0.5,0) p2=(0,0)
+  d2=(0.5,0.5)`. Each case has exactly one tie, at the comparison its mutation changes.
+- **Equal counts follow from the grid.** A Python recount over the same 810,000-case grid, using the same
+  comparisons, reproduces the oracle's numbers exactly: M1 11,520, M2 11,520, M3 11,520, M4 11,520, M5 10,800.
+  The grid is a symmetric product of positions and dimensions across both boxes, so the tie sets of the four
+  comparisons have equal size. The count is a structural fact of the grid, not a sign of a shared or
+  double-counted edit.
+
+## Tier 0 integration, unit 5: CheckAABBvLineCollision, lineWidth overload (arithmetic only)
+
+Date: 2026-11-17
+Source: `server/Terraria/Collision.cs:276`-`:358` (method body from line 277). Donor: none.
+
+### Structure, cited
+
+1. **Line box setup** (`:277`-`:294`). `dimensions.X > 0` selects the positive branch (X pos) or the else branch
+   (X non-positive, including zero). The same split for Y. Four setup combinations.
+2. **AABB test** (`:295`): `CheckAABBvAABBCollision(objectPosition, objectDimensions, position, dimensions)` (unit 1,
+   already in Rust). False returns `false` **without writing** `collisionPoint`.
+3. **Corner loop** (`:309`-`:316`), four corners `array[0..3]` (rotated by `-atan2`), each tested with
+   `Math.Abs(Y) < num && X < collisionPoint && X >= 0`. Sub-branches: abs fails; `X < cp` fails; `X >= 0` fails;
+   update (sets `collisionPoint`, `result = true`).
+4. **Edge loop** (`:322`-`:355`), four edges `j = 0..3`, each with two tests:
+   - Test 1 (first edge set, `vector3`-`vector4`): `num5 != 0` (else skip, B10); `num6 = ...`, range check `[0,1]`
+     (low fails B11a, high fails B11b); `num7` range check (low B12a, high B12b); hit B13 (update `cp = Min`).
+   - Test 2 (second edge set, `vector5`-`vector6`): `num5 == 0` **`continue`** (B14, skips to next `j`); `num8` range
+     (low B15a, high B15b); `num9` range (low B16a, high B16b); hit B17 (update `cp = Min`).
+5. **Return** (`:357`): `result`, true or false (B18 true, B19 false).
+
+### Branch list (each must be hit by the sweep, with its case count)
+
+| ID | Branch |
+|---|---|
+| B01 | X positive setup (`dimensions.X > 0`) |
+| B02 | X non-positive setup |
+| B03 | Y positive setup |
+| B04 | Y non-positive setup |
+| B05 | AABB test false: early return, `collisionPoint` not written |
+| B06 | corner: `Math.Abs(Y) < num` false |
+| B07 | corner: `X < collisionPoint` false (abs passed) |
+| B08 | corner: `X >= 0` false (abs and `X < cp` passed) |
+| B09 | corner update (all three true) |
+| B10 | edge test 1: `num5 == 0` (parallel, no test) |
+| B11a | edge test 1, `num6 < 0` |
+| B11b | edge test 1, `num6 > 1` |
+| B12a | edge test 1, `num7 < 0` (with `num6` in range) |
+| B12b | edge test 1, `num7 > 1` (with `num6` in range) |
+| B13 | edge test 1 hit (update) |
+| B14 | edge test 2: `num5 == 0` (`continue`) |
+| B15a | edge test 2, `num8 < 0` |
+| B15b | edge test 2, `num8 > 1` |
+| B16a | edge test 2, `num9 < 0` (with `num8` in range) |
+| B16b | edge test 2, `num9 > 1` (with `num8` in range) |
+| B17 | edge test 2 hit (update) |
+| B18 | return true |
+| B19 | return false |
+
+### Precision, the traps this unit has
+
+- `num3 = (float)Math.Atan2(vector2.Y, vector2.X)` (double in, float out), then `RotatedBy(0f - num3)`: the argument
+  is a `float` promoted to `double`, `Math.Cos` and `Math.Sin` run in double and are cast to float, and every
+  product and sum is float. Mirror each step; do not compute the rotation in double.
+- `num2 = vector2.Length()`: an XNA method, not in the server tree. Assumed to be `(float)Math.Sqrt(X*X + Y*Y)`
+  with the sum in float. **Unverified assumption**: the sweep compares against the real `Vector2.Length`, so a wrong
+  assumption shows as mismatches rather than passing silently.
+- `Math.Min(float, float)` on the collision point; `Math.Abs` on float.
+- `collisionPoint` is a `ref` **second result**. The early return at B05 leaves it at its input value, so the
+  sweep varies the input value and compares the output on every path, including the paths that never write it.
+- Edge-case inputs: `lineWidth = 0` and a large `lineWidth`; `lineStart == lineEnd` (degenerate, so both `dimensions`
+  components are zero and `num2 = 0`); a line wholly inside the box; wholly outside on each of the four sides;
+  exactly touching (not a collision under the strict AABB test).
+
+### Unit 5: results
+
+**Sweep.** 1,687,500 cases over: object position and both line endpoints each in {-1, 0, 0.5, 1, 2}; object
+dimensions in {0, 0.5, 1}; lineWidth in {0, 0.5, 2, 6}; input collision point in {-3, 0.5, 4}. Includes
+`lineStart == lineEnd`, zero and large width, and lines inside, outside and touching the box.
+Calls: 1,687,500. Mismatches: 0 (result and collision point, the point compared by bits).
+Shadow total `aabb = 2,497,500` = unit 1's 810,000 sweep cases plus 1,687,500 calls that unit 5's C# body makes to
+unit 1 (`Collision.cs:295`); the unit 5 sweep counts are separate.
+
+**Branch reach, C# body hits (`Rust.Hit`), all 23 branches reached:**
+
+| Branch | Hits | Branch | Hits |
+|---|---|---|---|
+| B01 X positive | 675,000 | B13 test1 hit | 299,478 |
+| B02 X non-positive | 1,012,500 | B14 test2 parallel | 297,426 |
+| B03 Y positive | 675,000 | B15a test2 num8 < 0 | 196,620 |
+| B04 Y non-positive | 1,012,500 | B15b test2 num8 > 1 | 1,208,721 |
+| B05 AABB false, early return | 871,410 | B16a test2 num9 < 0 | 619,608 |
+| B06 corner abs fails | 787,929 | B16b test2 num9 > 1 | 648,186 |
+| B07 corner X < cp fails | 1,347,771 | B17 test2 hit | 295,938 |
+| B08 corner X >= 0 fails | 482,694 | B18 return true | 295,530 |
+| B09 corner update | 645,966 | B19 return false | 196,377 |
+| B10 test1 parallel | 1,208,721 | (B22/B23 instrument the return) | 532,284 / 283,806 |
+| B11a test1 num6 < 0 | 654,660 | | |
+| B11b test1 num6 > 1 | 607,455 | | |
+| B12a test1 num7 < 0 | 299,478 | | |
+| B12b test1 num7 > 1 | 297,426 | | |
+
+(Hit counts above are the sweep's branch counts from the C# body. B10 and B14 have equal counts across the grid
+because the grid is symmetric in the two test edges.) The LOG 'Branches' table numbering B18/B19 maps to the
+instrumented return hits B22/B23 in `Collision.cs`; the table above lists both.
+
+**Mutations, one per branch, Rust side, each run against the same sweep:**
+
+| Mutation | Branch | Mismatches (of 1,687,500) |
+|---|---|---|
+| M01: zero-dimension setup `>` to `>=`, X | B01/B02 | **0, equivalent** (see below) |
+| M02: zero-dimension setup `>` to `>=`, Y | B03/B04 | **0, equivalent** (see below) |
+| M03: AABB early return removed | B05 | 849,755 |
+| M04: corner abs `<` to `<=` | B06 | 591 |
+| M05: corner `X < cp` to `<=` | B07 | 51,897 |
+| M06: corner `X >= 0` to `> 0` | B08 | 103,416 |
+| M07: corner update value +0.25 | B09 | 419,508 |
+| M08: test1 parallel inverted | B10 | 35,412 |
+| M09: test1 num6 low boundary `>=` to `>` | B11a (boundary) | **0, survived** (see below) |
+| M10: test1 num6 high boundary `<=` to `<` | B11b | 3,561 |
+| M11: test1 num7 low boundary `>=` to `>` | B12a | 1,185 |
+| M12: test1 num7 high boundary `<=` to `<` | B12b | 399 |
+| M13: test1 hit value +0.25 | B13 | 31,851 |
+| M14: test2 parallel continue inverted | B14 | 37,527 |
+| M15: test2 num8 low boundary `>=` to `>` | B15a (boundary) | **0, survived** (see below) |
+| M16: test2 num8 high boundary `<=` to `<` | B15b | 3,735 |
+| M17: test2 num9 low boundary `>=` to `>` | B16a | 636 |
+| M18: test2 num9 high boundary `<=` to `<` | B16b | 939 |
+| M19: test2 hit value +0.25 | B17 | 33,792 |
+| M20: true return flipped when cp <= 0 | B18 | 112,881 |
+| M21: false return flipped when cp in (3, 3.1) | B19 | 2,928 |
+| control before / after | — | 0 / 0 |
+
+**Survivals, stated, not passed.**
+
+- **M01, M02 (zero-dimension setup boundary): equivalent mutants.** With a dimension of exactly zero, the positive
+  branch gives `dimensions = 0 + lw` and `position = ls − num`; the else branch gives `dimensions = lw` and
+  `position = ls + (0 − num)`. These are the same floats, so no output can distinguish them. Both branches are
+  reached (B01 675,000, B02 1,012,500). The survival is the arithmetic, not a gap in the sweep.
+- **M09, M15 (num6 == 0 and num8 == 0 boundaries): not killed, reason open.** A mutant that excludes exact zero
+  changes the result only when the zero-parameter edge hit is the sole source of a hit, and the grid never produced
+  that configuration. The configuration requires a rotated corner to land exactly on an edge start, which for the
+  axis-aligned cases touches the box edge (the strict AABB test then rejects it) and for diagonal cases needs exact
+  trig values the dyadic grid does not produce. I have not proved it unreachable. **Open: the boundary is not
+  covered.** A targeted case set for it is the next step if the operator wants the boundary closed.
+
+**Edge cases.** Covered by the grid: `lineWidth = 0` and 6; `lineStart == lineEnd`; lines inside the box, outside
+on each side, and touching. The degenerate zero-width point never collides, and a zero-length segment with width 1
+inside a larger box is not detected (`Rust` unit tests; the sweep agrees with the C#). This second result is a
+property of the decompiled method, recorded as such.
+
+**Precision.** Rust mirrors the float and double steps as written: `atan2` and `cos`/`sin` in double, cast to
+float; `Vector2.Length` assumed `(float)Math.Sqrt(X*X + Y*Y)` (XNA source not in the tree). The sweep compares
+against the real C# `Vector2.Length`, and it agreed on all 1,687,500 cases, so that assumption is supported by
+the sweep rather than asserted.
+
+**Wiring regression guard, not unit evidence.** In-situ calls: 0 (the 1,687,500 lineWidth calls are all from the
+sweep). Default ticks byte identical to `oracle/mybase.txt`. Live (`RUST_LIVE=1`) ticks byte identical as well.
+
+**`cargo test --release`:** 47 passed.
+
+**Real saves:** world `36be1e8e` unchanged.
+
+**Status: arithmetic only, unreachable in situ on this oracle (Damage_PVE owner gate, Projectile.cs:12521).** Not
+"passed". Two boundary sub-cases (M09, M15) remain open as stated above.
+
+### Unit 5: correction to the branch-hit table above
+
+The hit table in the unit 5 results above mislabelled several rows: the sweep's instrumentation numbers
+(`Rust.Hit`) do not match the enumeration's names, and the table had transcribed them against the wrong names.
+The mutation table is correct, since it uses the enumeration names. Corrected mapping, with each enumeration name
+and its instrumentation index, from the sweep's output:
+
+| Enumeration branch | Instrument index | Hits |
+|---|---|---|
+| B01 X positive setup | 1 | 675,000 |
+| B02 X non-positive setup | 2 | 1,012,500 |
+| B03 Y positive setup | 3 | 675,000 |
+| B04 Y non-positive setup | 4 | 1,012,500 |
+| B05 AABB false, early return | 5 | 871,410 |
+| B06 corner abs fails | 6 | 787,929 |
+| B07 corner X < cp fails | 7 | 1,347,771 |
+| B08 corner X >= 0 fails | 8 | 482,694 |
+| B09 corner update | 9 | 645,966 |
+| B10 test1 num5 == 0 | 10 | 1,208,721 |
+| B11a test1 num6 < 0 | 11 | 654,660 |
+| B11b test1 num6 > 1 | 12 | 607,455 |
+| B12a test1 num7 < 0 | 13 | 299,478 |
+| B12b test1 num7 > 1 | 14 | 297,426 |
+| B13 test1 hit | 15 | 196,620 |
+| B14 test2 num5 == 0 (continue) | 16 | 1,208,721 |
+| B15a test2 num8 < 0 | 17 | 619,608 |
+| B15b test2 num8 > 1 | 18 | 648,186 |
+| B16a test2 num9 < 0 | 19 | 295,938 |
+| B16b test2 num9 > 1 | 20 | 295,530 |
+| B17 test2 hit | 21 | 196,377 |
+| B18 return true | 22 | 532,284 |
+| B19 return false (full path) | 23 | 283,806 |
+
+Early return (B05) 871,410 plus returns 532,284 + 283,806 = 1,687,500, which accounts for every case. Every
+branch is reached. The mutation results above are unchanged.
+
+### Unit 5: M09 and M15 closed, by route 2 (constructible, output-equivalent)
+
+**Targeted cases.** Twelve hand-built cases place the object's left edge at `x = 0` through both line-end points
+`(0, num)` and `(0, -num)`. Geometry: angle 0, line from (0,0) to (L,0), width 2*num, object at (0, -num) spanning
+(dx, 3*num). The object interior contains `num` strictly, and every object corner has |Y| >= num, so no corner test
+can supply the zero point. Result: 12 cases, 12 calls, 0 mismatches; **B24 (num6 == 0) = 12 and B25 (num8 == 0) = 12**.
+The zeros are reached, away from any corner.
+
+**Mutants against the targeted cases.** M09 (num6 low boundary `>=` to `>`): 0 mismatches. M15 (num8 low
+boundary `>=` to `>`): 0 mismatches. Both survive.
+
+**Why, by the arithmetic.** The left object edge (array[3] to array[0]) is the one edge that meets both zero
+points. Its top-line test gives `num6 = 0`, `result = true`, and a point `cp = min(cp, 0)`. Its bottom-line test gives
+`num8 = 0`, `num9 = 1`, the same `result = true`, and the same `cp = min(cp, 0)`. Each mutant removes one of two
+hits that contribute identical values. The other hit supplies the same output, so the mutant is output-equivalent
+on this family. The two boundaries are mutually swallowing.
+
+**Scope of the proof.** Shown for the family above (angle 0, the object's left edge through both line-end points).
+Whether exact zeros arise outside angle 0 is not proven: the rotation at other angles carries float error, so
+exact-zero equality is not produced on the swept inputs, but I have not proved it impossible for all angles.
+Recorded as open at that boundary, not as passed.
+
+**Status: M09 and M15 closed as equivalent on the constructed family, with the scope stated.** Unit 5 is complete:
+arithmetic only, unreachable in situ.
+
+### Standing assumption: `Vector2.Length` (project-wide)
+
+`Vector2.Length()` is an XNA method whose source is not in the tree. The working assumption is
+`(float)Math.Sqrt(X*X + Y*Y)`, with the sum in float and the square root in double, cast to float.
+
+- **Evidence:** unit 5's sweep, 1,687,500 cases, agreeing bit-for-bit on the result and on the collision point. The
+  length feeds the comparison at `Collision.cs:327`, so the sweep exercises it on the swept domain.
+- **Scope:** validated on the swept domain. Not proven for all inputs.
+- **Reach:** every future unit touching `Vector2.Length` inherits this assumption. Check against the sweep before
+  relying on it in a new unit.
+- **Route to harden it:** `terraria-reference/work/FNA.dll` (1,090,560 bytes) holds the method. A direct check is
+  possible with a disassembler, which is not installed here. Not pursued now; the empirical agreement is adequate.
+
+### Edge outcomes, reproduced on purpose
+
+Two outcomes are properties of the decompiled method, and the Rust port reproduces them faithfully:
+
+- **A zero-width point never collides.** With lineWidth 0, the corner test needs `|Y| < 0`, which never holds.
+- **A zero-length segment with width 1 inside a larger box is not detected.** Detection is only through corner
+  proximity (`|Y| < num`), and no corner is that close to a zero-length segment. This looks like a genuine defect in
+  the decompiled game. **It is reproduced deliberately**, under the operator's standing decision to replicate the
+  game as it is. It is not a defect of this port and must not be fixed in it.
+
+## Tier 0 integration, unit 4: CheckAABBvLineCollision2 (arithmetic only)
+
+Date: 2026-11-17
+Source: `server/Terraria/Collision.cs:265`-`:274`. Donor: none. Delegates to unit 5 at `:270`.
+
+### Structure, cited
+
+```
+float collisionPoint = 0f;
+if (!Utils.RectangleLineCollision(aabbPosition, aabbPosition + aabbDimensions, lineStart, lineEnd))
+    return CheckAABBvLineCollision(aabbPosition, aabbDimensions, lineStart, lineEnd, 0.0001f, ref collisionPoint);
+return true;
+```
+
+### Branches
+
+| Branch | Taken when | Result |
+|---|---|---|
+| U4-B1 | the gate `Utils.RectangleLineCollision` is true | true, no unit 5 call |
+| U4-B2 | the gate is false | the unit 5 result with lineWidth 0.0001 and collision point 0 |
+
+Two branches. Unit 5's own 23 branches are inherited through U4-B2 and are covered by unit 5's sweep.
+
+### Boundary decision
+
+`Utils.RectangleLineCollision` is not a Tier 0 unit. It stays in C# and its boolean result crosses to Rust as
+input, the same boundary rule as the rest of the batch. The Rust port is therefore the delegation and the constant:
+`gate ? 1 : line_width_collision(..., 0.0001, 0)`. The gate's own correctness is not verified here. It is outside this unit.
+
+### Reconciliation prediction
+
+Unit 4's sweep calls unit 5 once per gate-false case. Unit 5 calls unit 1 once per call. So over the unit 4 sweep:
+`lineWidth delta = aabb delta = gate-false count`. If this does not reconcile, the delegation is not wired as expected.
+
+### Equivalent mutant, predicted
+
+The collision point is written before any read on the full path, and the gate-false path returns a boolean that does
+not depend on the input point. So the initial point 0 is unobservable through unit 4. A mutation of that constant is
+expected to be output-equivalent. Predicted, to be measured.
+
+### Unit 4: results
+
+**Sweep.** 140,625 cases: object position and both line endpoints over {-1, 0, 0.5, 1, 2}; object dimensions over
+{0, 0.5, 1}. Calls: 140,625. Mismatches: 0.
+
+**Branch reach:** B26 (gate true) 25,112; B27 (gate false, delegated to unit 5) 115,513. Both reached.
+
+**Reconciliation, as predicted:** unit 4's sweep made 115,513 delegated unit 5 calls, and `lineWidth delta = aabb
+delta = 115,513 = gate-false count`. `aabb` is unit 5's inner call to unit 1, so the delegation chain is wired
+as written: unit 4 to unit 5 to unit 1.
+
+**Mutations, one per branch:**
+
+| Mutation | Branch | Mismatches (of 140,625) |
+|---|---|---|
+| M1: gate true branch inverted | B26 | 114,083 |
+| M2: delegated result inverted | B27 | 115,513 (every gate-false case) |
+| M3: delegated width 0.0001 to 0.5 | B27 | 3,844 |
+| M4: delegated input point 0 to 0.5 | B27 | **0, equivalent (predicted)** |
+| controls before / after | — | 0 / 0 |
+
+**M4 equivalence, by the algebra.** The input collision point is overwritten (`collisionPoint = num2`) before any read
+on the full path, and the early-return path returns a boolean that does not depend on the input point. So the
+initial 0 is unobservable through unit 4, and the mutant is equivalent. This was predicted before the run and the
+run confirms it.
+
+**Repeat, recorded.** During the unit 4 build, one default run diverged from `mybase` at tick 507, rng only
+(`hash`, `he` and `htile` identical; `rng` 10 vs 14, moving on from there). Per the rng rule it was repeated once on
+the same build, and the repeat was byte identical to `mybase`. This is the known intermittent: the comparison stands,
+and it is reported here so it is not hidden.
+
+**Wiring regression guard, not unit evidence.** In-situ calls: 0 (all 140,625 are from the sweep). Default ticks
+byte identical to `oracle/mybase.txt` (the repeat). `RUST_LIVE=1` ticks byte identical as well.
+
+**`cargo test --release`:** 50 passed.
+
+**Real saves:** world `36be1e8e` unchanged.
+
+**Status: arithmetic only, unreachable in situ on this oracle.** Unit 4 is reached only through
+`Collision.CheckAABBvLineCollision2` callers, which sit in the conveyor path (`StepConveyorBelt`, Collision.cs:4215,
+:4295, :4299), and the conveyor belt is absent from the oracle's world. Not "passed".
+
+## The rng drift is general, not luck-specific — observed in the default configuration
+
+Date: 2026-11-17, during the Tier 0 unit 4 build.
+
+A **default-configuration** run diverged: tick 507, `hash`, `he` and `htile` identical, `rng` 10 vs
+14. Repeated once on the same build; the repeat matched `mybase`. Handled exactly as the standing
+rule prescribes, and recorded as the known intermittent.
+
+**This retires the open question from earlier the same day.** The luck-configuration outlier (1 in
+16) could not be distinguished from the default drifting at the same rate: 22 clean default runs gave
+only (15/16)^22 = 0.24 against a common rate, so the "luck path" attribution was never established
+and was deliberately not made. The default has now drifted on its own. The phenomenon is therefore
+**general oracle drift**, and the luck path is exonerated.
+
+Consequences:
+
+- The attribution question is closed. Nothing further is owed to the luck path on this account.
+- **The accepted exposure recorded under "closed as a known intermittent" is now realised, not
+  hypothetical.** An `rng` match is weaker evidence than this log treated it as before today. The
+  mitigations stand and are load-bearing: the repeat-before-reading rule, and the fact that every
+  replacement also carries a value sweep, which does not depend on the cursor at all.
+- The repeat rule has now been **exercised in anger once** and behaved as designed: a single
+  occurrence was non-fatal but visible, rather than silently absorbed.
+- It remains **unexplained**. The mechanism hunt stays closed by decision, not by discovery. If it is
+  ever reopened, this occurrence is a data point: tick 507, default configuration, `rng` 10 vs 14,
+  during a build that differed from `mybase` only in the unit 4 wiring.
+
+## Tier 0 integration, unit 6: DistFromSeg, PointOnLine, FindOverlapPoints (arithmetic only)
+
+Date: 2026-11-17
+Source: `server/Terraria/Collision.cs:122` (`DistFromSeg`), `:136` (`PointOnLine`), `:169` (`FindOverlapPoints`). All three
+are private. Portal-gun only (`PortalHelper.cs:364` → `CheckLinevLine` `:69` → `OneDimensionalIntersection` `:142` → these).
+
+### Corrections to the plan, found by reading the bodies
+
+- **`DistFromSeg` never writes its `ref float u`.** The parameter is unused, so the second result is the input value
+  unchanged. It is still compared, trivially.
+- **`DistFromSeg`'s `radius` parameter is unused** in the body. Rust does not take it.
+- **A degenerate segment throws.** `num5 < (double)Epsilon` raises `Exception("Expected line segment, not point.")`
+  (`:129`-`:131`). The port must reproduce the throw as a status, and the sweep counts it.
+
+### Decision: `OneDimensionalIntersection` stays in C#; `FindOverlapPoints` is ported
+
+**Direction of the dependency:** `OneDimensionalIntersection` (`:142`) **calls** `FindOverlapPoints` (`:159`) and consumes
+its `float[]`. `FindOverlapPoints` is the inner unit.
+
+**Reasons.** `OneDimensionalIntersection` builds a `List<Vector2>` and returns a `Vector2[]`. Porting it would make the
+boundary carry a per-call allocation contract, which the batch has avoided everywhere else. `FindOverlapPoints` returns a
+scalar count and two floats, a cleaner boundary. The boundary is placed at the inner unit because its signature is
+near-scalar; the outer unit's allocation stays in C#.
+
+### Branches
+
+`DistFromSeg` (`:122`):
+| ID | Branch |
+|---|---|
+| D1 | degenerate: `num5 < Epsilon`, throws |
+| D2 | ok: returns `|num*num4 - num3*num2| / num5` |
+| D3 | boundary: `num5 == Epsilon` exactly, not degenerate, proceeds |
+
+`PointOnLine` (`:136`):
+| ID | Branch |
+|---|---|
+| P1 | distance < Epsilon, true |
+| P2 | distance >= Epsilon, false |
+| P3 | boundary: distance == Epsilon exactly, false |
+
+`FindOverlapPoints` (`:169`):
+| ID | Branch |
+|---|---|
+| F1 | `num > num2`: empty array |
+| F2 | `num != num2`: two elements |
+| F3 | `num == num2`: one element (touching) |
+
+### Precision and the traps
+
+- `DistFromSeg` subtractions are float, then widened to double (`double num = q1.X - q0.X;`). Mirror that exactly:
+  the subtraction is in float; the rest is in double.
+- `Math.Sqrt` and `Math.Abs` in double. The division is double.
+- `Math.Min` and `Math.Max` on floats have sign-of-zero rules in .NET: for equal values, `Max` returns the first unless it is
+  negative, and `Min` returns the first if it is negative, else the second. The sweep includes `-0.0f` inputs so the
+  sign-of-zero behaviour is tested, not assumed.
+- `Epsilon` crosses as an explicit scalar; the sweep asserts `Collision.Epsilon == MathF.E`.
+- Private methods are driven by reflection from the sweep, since there is no public accessor.
+
+### Edge cases chosen to fail
+
+- `DistFromSeg` degenerate, `q0 == q1` (throws); segment length exactly `Epsilon` (proceeds).
+- `PointOnLine` at distance exactly `Epsilon` from the segment, above and below.
+- `FindOverlapPoints` touching (`rp1 == rp2`), both negative, both above 1, straddling, and `-0.0f`.
+
+### Unit 6: results
+
+**Corrections to the enumeration above, found by measurement.**
+
+- **`P2` is "distance > Epsilon, false"** (the enumeration above says `>=`). `P3` is the exact-equal case. The code splits
+  them as `dist < Epsilon` (P1), `dist > Epsilon` (P2) and `dist == Epsilon` (P3).
+- **The degenerate threshold is a length, not a zero-length test.** `DistFromSeg` throws for every segment shorter than
+  `Epsilon` (about 2.718), not only for `q0 == q1`. The edge-case list above said "degenerate, q0 == q1" and is wrong. Any
+  segment shorter than about 2.718 throws, so `PointOnLine` is defined only on longer segments. The unit tests for
+  this were first written with segments of length 1 and failed for that reason; the failure was the test, and the
+  decompile is the reference.
+- **Math.Min and Math.Max under Mono are not the .NET Core rule.** The sweep, not the documentation, decided this. The
+  first Rust port followed .NET Core (for equal values, `Max` returns the first unless negative). The sweep found 12
+  mismatches, all involving -0 inputs. The bit-level run showed the C# under Mono returns -0 for `Max(0f, -0f)`, so
+  Mono's `Max` returns the second argument on equal values, and `Min` the same. The Rust is now `a > b ? a : b` and
+  `a < b ? a : b`. **This is a runtime fact about the game's own runtime, recorded here because it is not visible from the
+  source.** It is evidence for the rule "measure a runtime primitive against the runtime the game runs on, not against a
+  documentation of another runtime."
+- **`DistFromSeg` never writes `ref float u`, and `radius` is unused**; both are noted above. The export takes neither.
+
+**Sweep.** `FindOverlapPoints`: 64 cases, 64 calls. `DistFromSeg`: 46,660 cases, 4,752 throws, 93,320 calls.
+`PointOnLine`: 46,660 cases, 4,752 throws, 41,908 calls. Mismatches: 0. The calls reconcile: `DistFromSeg` is called
+directly once per case and again inside `PointOnLine`, so 2 × 46,660 = 93,320; `PointOnLine` reaches its shadow call
+only where `DistFromSeg` does not throw, so 46,660 − 4,752 = 41,908. The grid is over points in {-1, 0, 0.5, 5, 10,
+15}², segment endpoints in {0, 1, 5, 10, -5, Epsilon}², and the exact-Epsilon points (±Epsilon and its two adjacent
+floats) against the segment (0,0)-(10,0). `Collision.Epsilon == MathF.E` is asserted before the sweep.
+
+**Branch reach, by the C# instrumentation:**
+
+| Branch | Hits |
+|---|---|
+| D1 degenerate, throws (B28) | 9,504 |
+| D2 ok, value returned (B29) | 83,816 |
+| D3 length exactly Epsilon, proceeds (B30) | 1,728 |
+| P1 distance < Epsilon, true (B31) | 13,249 |
+| P2 distance > Epsilon, false (B32) | 28,369 |
+| P3 distance == Epsilon, false (B33) | 290 |
+| F1 empty, num > num2 (B34) | **5** |
+| F2 two elements (B35) | 44 |
+| F3 one element, touching (B36) | 15 |
+
+All nine reached. F1 is the thinnest branch (5 hits): the grid rarely produces an empty overlap, and the 5 hits are
+genuine. It is recorded as thin, not as a gap.
+
+**Mutations, one per branch:**
+
+| Mutation | Branch | Mismatches |
+|---|---|---|
+| M1: F1 `num > num2` to `>=` | F1 | 15 |
+| M2: F2/F3 split inverted | F2, F3 | 59 |
+| M3: F clamp `1.0` to `1.5` | F | 27 |
+| M4: D1 threshold `<` to `<=` | D1, D3 | 2,592 |
+| M5: D2 formula scaled by 1 + 2^-52 | D2 | 80,704 |
+| M6: P `<` to `<=` | P3 | 290 |
+| M7: Max keeps the first on equal | Min/Max sign of zero | 12 |
+| M8: Min keeps the first on equal | Min/Max sign of zero | 2 |
+| controls before / after | — | 0 / 0 |
+
+All eight killed. M7 and M8 are the sign-of-zero rules, which the sweep decided (they are the same rule the bit-level
+run found).
+
+**The `ref float u` second result.** It passes through unchanged: the body never writes it. Compared trivially, and
+recorded as such.
+
+**Wiring regression guard, not unit evidence.** In-situ calls: 0. The unit 6 functions are reached only through
+`PortalHelper.cs:364` → `CheckLinevLine` `:69` → `OneDimensionalIntersection` `:142` → these, which are portal-gun
+code, not reached on this oracle. Default ticks byte identical to `oracle/mybase.txt` (the sweeps are pure).
+
+**`cargo test --release`:** 59 passed. **Real saves:** world `36be1e8e` unchanged.
+
+**Decision recorded: `OneDimensionalIntersection` stays in C#; `FindOverlapPoints` is ported.** The dependency runs
+from `OneDimensionalIntersection` (`:142`) to `FindOverlapPoints` (`:159`): the outer unit calls the inner one and
+consumes its `float[]`. The boundary belongs at the inner unit. `OneDimensionalIntersection` builds a `List<Vector2>` and
+returns a `Vector2[]`, so porting it would put a per-call allocation contract on the boundary, which the batch avoids
+elsewhere. `FindOverlapPoints` returns a count and two floats, a near-scalar boundary. The earlier note that described
+this backwards is corrected by this paragraph.
+
+**Status: arithmetic only, unreachable in situ on this oracle (portal-gun only).** Not "passed".
+
+**Unit 6 live guard, recorded:** `RUST_LIVE=1` ticks byte identical to `oracle/mybase.txt`, shadow 5,190,110 calls and
+0 mismatches in live mode. Wiring guard only, not unit evidence. World `36be1e8e` unchanged.
+
+## Standing rule: measure runtime primitives on Mono, not from another runtime's documentation
+
+Date: 2026-11-17, found during Tier 0 unit 6.
+
+**`Math.Min` and `Math.Max` under Mono do not follow the .NET Core rule.** The first port of
+`FindOverlapPoints` followed .NET Core semantics (on equal values, return the first unless negative)
+and the sweep produced 12 mismatches, every one with a `-0` input. A bit-level run against the C#
+running under Mono showed `Math.Max(0f, -0f)` returns **`-0`**: on equal values **Mono returns the
+second argument, for both `Min` and `Max`**. Rust now mirrors that, and the Rust side carries tests
+asserting the sign of the zero.
+
+**The rule:** a runtime primitive's edge-case behaviour is established by **measuring it on the
+runtime the game runs on**, never from documentation of another runtime, and never from the porter's
+recollection. `-0`, ties and NaN are where runtimes diverge, so a sweep that cannot produce those
+inputs cannot validate the primitive.
+
+### Retroactive audit, done the same day
+
+The obvious question is whether anything already ported is wrong for this reason. Checked:
+
+- **Rust side:** `net_min`/`net_max` are used in exactly one place, `FindOverlapPoints`
+  (`rust/crates/terraria_rs/src/lib.rs:515`–`:518`). No other export uses a min or max at all.
+- **C# side:** none of the four earlier replacements — `CalculateDamageNPCsTake` (`Main.cs:67668`),
+  `CalculateDamagePlayersTake` (`:67693`), `DamageVar` (`:67620`) or the knockback block
+  (`NPC.cs:82228`) — contains `Math.Min`, `Math.Max`, `Clamp` or `MathHelper`.
+- The **only** runtime primitive any of the four depends on is **`Math.Round`, in `DamageVar`**. That
+  is the export which once passed the shadow check, the in-situ check *and* a byte-identical live run
+  while being wrong, and was caught by a sweep containing deliberate ties — that is, it was validated
+  by measurement against the C# under Mono, which is exactly what this new rule prescribes. So it is
+  covered, and for the right reason rather than by luck.
+
+**Conclusion: no retroactive exposure.** The finding is forward-looking, and it is one of the more
+valuable things this batch produced — the next port that reaches for a min, a max, a round or a
+comparison involving signed zero now has a rule instead of an assumption.
+
+### Unit 6: what `Epsilon` is used for
+
+`Collision.Epsilon` (`MathF.E`) is used as a **length threshold**, not a tolerance. `DistFromSeg` throws whenever
+the segment length is below `Epsilon` (`num5 < Epsilon`, `Collision.cs:129`), so `PointOnLine` is defined only on
+segments longer than about 2.718. The same constant also serves `PointOnLine`'s distance comparison (`< Epsilon`).
+The two uses are different in kind: one is a validity bound on the input, the other a tolerance on the output. The
+choice of `MathF.E` reads as arbitrary as a tolerance; read as a length bound, it is the value the sweep confirmed.
+
+## `swing_damage` (plans/10): GetPickaxeDamage, enumeration and boundary (no build, no run)
+
+Date: 2026-11-17. Written while the client play-test holds the library; nothing was built or staged.
+Source: `server/Terraria/Player.cs:54636`-`:54824` (`GetPickaxeDamage`, `PickTile_DetermineDamage` at `:54561`,
+`PickTile` at `:54489`, `DoesPickTargetTransformOnKill` at `:54827`, `HitTile.AddDamage` at `HitTile.cs`).
+
+### Corrections to the brief, found by reading the bodies
+
+1. **The boundary `(tileType, pickPower, getGoodWorld)` is not sufficient.** The chain also reads the position
+   (`x`, `y`), `Main.worldSurface`, `Main.maxTilesX`, `Main.UnderworldLayer`, the world flags `infectedSeed`,
+   `notTheBeesWorld`, `noTrapsWorld`, `tenthAnniversaryWorld`, and the tile's `frameY` for type 137.
+2. **`GetPickaxeDamage` is not pure.** The blocks for types 128/269 and 334 shift `x` or `y`, read `Main.tile` at the
+   shifted position, call `hitTile.UpdatePosition`, and set `Main.blockMouse = true`. Their only effect on the
+   arithmetic is to set `num = 0`.
+3. **Dirt is 70 per swing, not 35.** The chain gives dirt `+ pickPower` once (`type 0` falls through to the else
+   branch), and the trailing list at `:54750` (`147 || 0 || 40 || 53 || 57 || 59 || 123 || 224 || 397`) adds
+   `+ pickPower` again. So dirt is 2 × pickPower. Grass (2) is not in the trailing list: 35 per call.
+   **The 3-swing figure for dirt in the earlier LOG is wrong.** Fresh dirt breaks in 2 calls (70, then 140 ≥ 100).
+4. **The measured grass sequence fits the decompile for the second call.** Grass 35 on call 1, then dirt 70 on call 2:
+   the cumulative buffer is 105 ≥ 100, so dirt breaks on call 2. The **transform on call 1** (grass to dirt, cumulative
+   35, below 100) is **not** produced by `DoesPickTargetTransformOnKill`, which zeroes only at cumulative ≥ 100. The
+   transform is unexplained by this unit's code and is outside it. Recorded as an open observation, not as explained.
+
+### The chain, branch by branch (for GetPickaxeDamage)
+
+Let `pp` be pickPower. Let `noFail`, `dungeon`, `cloud`, `rope` be the rule-table lookups for the type (`tileNoFail`,
+`tileDungeon`, `TileID.Sets.Clouds`, `Main.tileRope`).
+
+| ID | Branch | Effect |
+|---|---|---|
+| G1 | `noFail` | `num = 100` |
+| G2 | outer: `!dungeon` and type not in {58, 25, 117, 203} | enters the type chain |
+| G2a | type 85 | `num = (!getGoodWorld) ? num + pp : num + pp/4` |
+| G2b | type not in {48, 232}, not `cloud` | the type sub-chain below |
+| G2b-1 | type 226 | `num += pp/4` |
+| G2b-2 | type 107 or 221 | `num += pp/2` |
+| G2b-3 | type 108 or 222 | `num += pp/3` |
+| G2b-4 | type 111 or 223 | `num += pp/4` |
+| G2b-5 | else (includes dirt, grass) | `num = (type != 211) ? num + pp : num + pp/5` |
+| G2c | type 48/232 or `cloud` | `num += pp*2` |
+| G3 | `dungeon` or type in {58, 25, 117, 203} | `num += pp/2` |
+| G4 | type 211 and pp < 200 (`:54687`) | `num = 0` |
+| G5 | the else-if chain at `:54691`-`:54749` (see below) | zeroes or enters a sub-block |
+| G5a | `!infectedSeed` and (25 or 203) and pp < 65 | `num = 0` |
+| G5b | type 117 and pp < 65 | `num = 0` |
+| G5c | type 37 and pp < 50 | `num = 0` |
+| G5d | (22 or 204) and belowSurface and pp < 55 | `num = 0` |
+| G5e | type 56 and pp < 55 | `num = 0` |
+| G5f | type 77 and pp < 65 and inUnderworld | `num = 0` |
+| G5g | type 58 and pp < 65 | `num = 0` |
+| G5h | (226 or 237) and pp < 210 | `num = 0` |
+| G5i | type 137 and pp < 210 and frame137Gate (enters the block, **which skips the later else-ifs**) | `num = 0` if `frame137InRange` |
+| G5j | `dungeon` and pp < 100 and belowSurface | `num = 0` if outerDungeonBand |
+| G5k | (107 or 221) and pp < 100 | `num = 0` |
+| G5l | (108 or 222) and pp < 110 | `num = 0` |
+| G5m | (111 or 223) and pp < 150 | `num = 0` |
+| G6 | types {147, 0, 40, 53, 57, 59, 123, 224, 397} (`:54750`) | `num += pp` (dirt gets this) |
+| G7 | type 404 (`:54754`) | `num += 5` |
+| G8 | type 165, or `rope`, or type 199 (`:54758`) | `num = 100` |
+| G9 | type 128 or 269 (`:54762`), or 334 (`:54776`) | the world-walk blocks: may set `num = 0` (walkZero) |
+| G10 | return | `num` |
+
+G5i is a subtlety: when type 137 enters its block, the chain skips G5j to G5m. The Rust port must reproduce the
+skip, not just the individual conditions.
+
+### Boundary, decided
+
+**Inputs to the Rust port:** `type` (int), `pp` (int), `getGoodWorld` (bool), `canKill` (bool, `WorldGen.CanKillTile`),
+`noFail`, `dungeon`, `cloud`, `rope`, `infectedSeed`, `belowSurface` (`y > worldSurface`), `inUnderworld`
+(`y >= UnderworldLayer`), `outerDungeonBand` (the x test against `maxTilesX`), `frame137Gate`
+(`!notTheBees || !noTraps || tenthAnniversary`), `frame137InRange` (from `frameY/18`), `walkZero` (the outcome of the
+128/269/334 blocks, computed in C#).
+
+**Stays in C#:** the position walks and their `Main.tile` reads, the `hitTile.UpdatePosition` calls, `Main.blockMouse`,
+`DoesPickTargetTransformOnKill` (it reads the buffer), `hitTile.AddDamage`, `PickTile`'s kill and packets.
+
+**The doubling is in Rust, by an explicit decision.** The brief placed it in `PickTile_DetermineDamage`. It is a
+multiplier on every damage value, so leaving it in C# leaves the flagged risk untested. Rust computes
+`damage = (canKill ? chain : 0)`, then `* 2` if `getGoodWorld`, with wrapping integer arithmetic (C# is unchecked).
+The transform check stays in C# after the Rust value, which keeps the order the C# has.
+
+**Integer arithmetic.** Every division is `int` division truncating toward zero (`pp / 4`, `pp / 5`, `pp / 3`, `pp / 2`).
+Rust's `/` truncates the same way. Every multiplication and addition wraps (C# is unchecked). The sweep includes
+`pp` near `int.MaxValue`, which is where the wrap shows.
+
+### Coverage plan
+
+- **In situ (`ORACLE_INPUT=1`):** the direct `PickTile` driver reaches only the types the sandbox world puts in reach
+  (grass 2 and dirt 0 at the target, and nothing else). State the call count with the transform sequence as the
+  observable. Expected: grass then dirt, two calls.
+- **Sweep over the type space:** `type` over the full range the switch and the rule tables cover, `pp` over {0, 1, 4, 5,
+  34, 35, 47, 49, 50, 64, 65, 99, 100, 109, 110, 149, 150, 199, 200, 209, 210, 1000, large} and near `int.MaxValue`,
+  `getGoodWorld` both, `canKill` both, and the rule booleans over their combinations. **Every branch G1 to G10 gets a
+  case count, and a zero count is a failed acceptance.** Each branch with a boundary (`pp` at 49/50, 64/65, 99/100,
+  109/110, 149/150, 199/200, 209/210) gets cases on both sides.
+
+### Runtime primitives
+
+None in the port: integer arithmetic only. The `Math.Min` in `PickTile` (`:54503`, on `int`) is outside the port.
+If it is ever ported, measure it under Mono first; `Math.Min` on equal ints has no sign-of-zero issue.
+
+### swing_damage: decisions recorded (supersedes the earlier dirt figure)
+
+- **Supersedes:** the "3-swing figure on dirt" in the piece 1 entry above, which was derived from the first chain and
+  stopped before the trailing block. The decompile (`Player.cs:54751`) adds `pickPower` a second time for type 0, so
+  **fresh dirt breaks in 2 calls** (70, then 140 >= 100). The earlier figure is withdrawn, not retained as a footnote.
+- **The grass-then-dirt sequence is arithmetic, not an anomaly:** grass 35 on call 1, dirt 70 on call 2, cumulative 105
+  >= 100, so dirt breaks on call 2.
+- **Boundary, approved:** Rust takes the `GetPickaxeDamage` chain, the `canKill` gate and the `getGoodWorld` doubling. Inputs
+  are scalars; rule arrays stay in C# (`tileNoFail`, `tileDungeon`, `TileID.Sets.Clouds`, `Main.tileRope`), as passed
+  booleans.
+- **`walkZero` justification:** the 128/269 and 334 blocks have side effects (`x`/`y` shifts, `Main.tile` reads,
+  `hitTile.UpdatePosition`, `Main.blockMouse`). Their only effect on the arithmetic is `num = 0`. That is what makes it
+  sound to pass the outcome as one boolean. The side effects do not cross the boundary.
+- **What crosses is the arithmetic chain, not the predicates.** The position tests (`x`, `y`, `worldSurface`,
+  `UnderworldLayer`, `maxTilesX`), the seed and world flags, and `frameY` for type 137 are evaluated in C#. The predicates
+  are not ported and not verified by this unit. Recorded in STEPS.md beside the coverage note.
+- **Transform check stays in C#**, after the Rust damage value, preserving the C# order.
+
+### Open observation, to be measured (not theorised)
+
+The grass-to-dirt transform on call 1 (cumulative 35) is not produced by `DoesPickTargetTransformOnKill`, which zeroes
+only at cumulative >= 100. The one-run check: `ORACLE_INPUT=1` with the `PickTile` driver disabled, observing whether the
+tile at (2092,236) still transforms. If it does, the observation is unrelated world simulation and closes as such. This
+run waits for the build freeze to lift.
+
+## In-game play-test, RUST_LIVE: PASSED
+
+Date: 2026-11-17, 20:28–20:35. Operator played the client build with Rust authoritative.
+
+Setup: `tools/build-host.sh` (csc exit 0, 0 errors, 698 warnings — build result read by grepping
+`csc exit`, never through a pipe), `rust/target/release/libterraria_rs.so` fresh, staged to
+`runtime/Terraria.exe`, launched with **`RUST_LIVE=1`** and
+`-savedirectory /home/luis/.cache/ref-sandbox-1`. Steam running (the bridge needs it; a previous
+attempt failed only because Steam was closed).
+
+Measured, from the run's own output:
+
+    [RUST] bridge up: abi 1, trs_add(2, 3) = 5
+    [RUST] shadow: 85 calls, 0 mismatches (RUST LIVE)
+    [RUST] per function: npc_damage=16 players_damage=7 knockback=16
+                         damage_var_scale=23 damage_var_round=23
+
+**All four replacements exercised with non-zero counts in a real game, with Rust values actually
+used rather than merely compared, and zero mismatches.** This is the gate the operator set after the
+console-first rhythm was agreed, and it is the first time `knockback` and `DamageVar` have run in a
+window — the earlier play-test had only the two damage functions wired client-side.
+
+Housekeeping, verified rather than assumed:
+
+- Real saves unchanged: world `36be1e8e59558b175afd4db6303424b8`, player
+  `f46dbbab3237b4372ebc3bdc4cfbe7dc`.
+- The sandbox player was written at 20:34, which is the evidence that a session actually happened
+  rather than the window being opened and closed.
+- Four `exception`-matching lines in the log are all benign and none is ours: three missing RGB
+  vendor DLLs (Razer, Corsair, Logitech — expected on Linux) and one Steam networking socket assert
+  during shutdown.
+- `ReportShadow` printed on window close, via the `ProcessExit` hook. That hook was built for exactly
+  this case (plans/05 item 1) and this is its first real use: a human-closed session would otherwise
+  have lost its counts.
+
+**What this does NOT show.** The Tier 0 counters all read 0 (`aabb`, `lineWidth`, `lineCollision2`,
+`distFromSeg`, `pointOnLine`, `findOverlap`). That is **not** evidence about their reachability: the
+client trees carry no `Collision.cs` edits, so those counters have no call sites in this build and
+could not have incremented. Tier 0's in-situ status is unchanged and still rests on the headless
+measurements.
+
+**Build freeze.** While this ran, the execution session was held off `cargo build`, library mutation
+and `runtime/` staging, because the client loads the library lazily on its first damage call and a
+rebuild or mutation mid-test would have substituted a different — possibly deliberately broken —
+library. Freeze lifted at the end of the run.
+
+## swing_damage (plans/10): port, sweep, in-situ, mutations (2026-11-17)
+
+Scope of these numbers: the sweep compares the Rust port to the C# reference transcription (`Player.PickChainCSharp`,
+`Player.PickGateCSharp`). The transcription itself was checked by reading it against the decompiled `GetPickaxeDamage`
+(`Player.cs:54636` to `:54824`, backup `scratchpad/Player.swing.pre.cs`) branch by branch. That reading is the evidence for
+the C# side; the sweep is the evidence for Rust against C#. The C# reference is not a line-for-line copy of the original
+method: the chain takes its predicates as booleans, and the `type < 0 ||` term of the cloud test is dropped because tile
+types are never negative.
+
+Build and tests
+- `./tools/build-server.sh`: `csc exit=0 errors=0`. First attempt failed on a wrong argument count in the sweep (fixed).
+- `cargo test --release`: 67 passed (8 of them `pick_tests`).
+- `cargo build --release` is required after any `lib.rs` change. The first oracle run crashed with
+  `EntryPointNotFoundException: trs_pick_chain` because the cdylib predated the export. Rebuilt; the crash is recorded here
+  so it is not read as a port failure.
+
+Sweep (default oracle run, Init, before any tick)
+- `swing_damage sweep: chain 974016 calls, gate 60 calls, 0 mismatches, unreached branches: none`
+- Cases: every tile type 0..800 x 19 pick powers x both getGoodWorld values x 32 seeded combinations of 11 predicates
+  (own `System.Random`, seed 20260717; not `Main.rand`). Gate: 15 numbers x 2 canKill x 2 gw.
+- Branch counters 37..65 and 67..70 all reached; 66 is unused.
+
+In-situ (`ORACLE_INPUT=1`, direct driver on)
+- `swing-in-a` and `swing-in-b` identical (600 ticks, byte-for-byte).
+- Direct mining: `PickTile` calls=2, grass (type 2) broken to dirt on call 1 (tick 151), dirt broken on call 2 (tick 181);
+  2 swings to break. Confirms the corrected dirt figure (2 calls, not 3).
+- Chain shadow: `pickChain=974018` (974016 sweep + 2 in situ), `pickGate=62`, 0 mismatches.
+- The oracle's own line `expect 3 on dirt at 35 per swing` is stale; it predates the correction and is not used.
+
+Wiring guard
+- `RUST_LIVE=1`: 600 ticks, identical to the default baseline `oracle/swing-base-1.txt` (which matches `oracle/mybase.txt`).
+
+Transform check (plans/10 open observation)
+- `ORACLE_INPUT=1 ORACLE_PICK_DRIVER=0` (new switch, default on): tile (2092,236) stays type 2 (grass) for all 600 ticks,
+  `broke=False`, `PickTile calls=0`. The grass→dirt step in the driver-on runs is caused by the direct `PickTile`
+  call, not by world simulation. Closed.
+
+Mutations (`scratchpad/swing-mutate.py`; one mutation per branch family; restored after; `reports/swing-mutation-results.txt`)
+| Mutation | Mismatches |
+|---|---|
+| control (no change) | 0 |
+| G1 `noFail` removed | 113,223 |
+| G2 type 85 with getGoodWorld (`pp/4` to `pp/3`) | 53 |
+| G3 type 226 (`pp/4` to `pp/5`) | 3 |
+| G4 type 211 bound (`pp<200` to `pp<199`) | 15 |
+| G5 type 137 frame gate removed | 63 |
+| G5 dungeon band `outer` inverted | 12,645 |
+| G5 type 22 bound (`pp<55` to `pp<56`) | 10 |
+| G6 trailing list (drop 0) | 262 |
+| G7 type 404 (`+5` to `+4`) | 320 |
+| G8 rope term removed | 229,399 |
+| walk zero (both walk blocks, one outcome) | 462,536 |
+| gate `canKill` removed | 27 |
+| gate getGoodWorld doubling (`*2` to `*3`) | 14 |
+
+Each family is caught. Note the walk mutation covers both walk blocks at once (they share one outcome, `walkZero`), so
+the 128/269 and 334 paths are not separated by it.
+
+Restore and checks after the mutations
+- `lib.rs` byte-identical to its backup; `cargo test --release`: 67 passed; `cargo build --release` rerun.
+- Real world `36be1e8e59558b175afd4db6303424b8` and player `f46dbbab3237b4372ebc3bdc4cfbe7dc` unchanged. Sandbox world
+  `af696f24b6c34c3a8b54435c456a899e` unchanged.
+- No `TerrariaServer` process left running.
+
+Open
+- Predicates (position tests, world flags, type 137 frame value) are evaluated in C# and are not verified by any unit.
+  That is stated in STEPS.md, unchanged.
+- `ORACLE_INPUT` swing-only mining (owner-gated `ItemCheck`) still does not break tiles; the direct driver is the only path.
+
+## The grass transform: mechanism identified (closes the open observation)
+
+Date: 2026-11-17. The execution session's probe showed the grass→dirt step is caused by the direct
+`PickTile` call and **not** by world simulation: with `ORACLE_PICK_DRIVER=0` the tile at (2092,236)
+stays grass for 600 ticks. That is correlation; the mechanism is now identified, with citations.
+
+**`PickTile` calls `KillTile(..., fail: true)` on every hit that does *not* break the tile.** Its
+`AddDamage(bufferIndex, damage) >= 100` test (`Player.cs:54502`) has an `else` branch about 58 lines
+further on which calls `WorldGen.KillTile(x, y, fail: true)`.
+
+**A failed kill converts grass to dirt.** `WorldGen.KillTile` (`:64160`) contains, inside its
+`if (fail)` block, `if (tile.type == 2 || tile.type == 23 || tile.type == 109 || tile.type == 199 ||
+tile.type == 477 || tile.type == 492) { tile.type = 0; }`.
+
+So the measured sequence is fully explained and is not an anomaly:
+
+| Call | Tile | Damage | Cumulative | Outcome |
+|---|---|---|---|---|
+| 1 (tick 151) | grass, type 2 | 35 | 35 | below 100 → `KillTile(fail: true)` → **type becomes 0 (dirt)** |
+| 2 (tick 181) | dirt, type 0 | 70 (`pickPower` twice, `Player.cs:54751`) | 105 | ≥ 100 → **breaks** |
+
+**Two distinct transform lists exist and must not be conflated:**
+
+- `KillTile`'s **failed-hit** list: 2, 23, 109, 199, 477, 492 → becomes dirt.
+- `DoesPickTargetTransformOnKill`'s list (`Player.cs:54827`), which zeroes the damage only at
+  cumulative ≥ 100: 2, 477, 492, 23, 60, 70, 109, 199, `Main.tileMoss`, 662, 661,
+  `TileID.Sets.tileMossBrick`, 633.
+
+Different sets, different mechanisms, different trigger conditions.
+
+**Consequence for the recorded figures.** "2 calls" is correct for the measured *grass* sequence, and
+"2 calls" is also correct for *fresh dirt* (70, then 140) — but they are different scenarios that
+happen to share a number. State which one any future figure refers to. The 3-call figure was mine and
+is wrong on both counts.
+
+## DamageVar luck branches (plans/11, 2026-11-17)
+
+Scope: the luck branches call the same two exports as the core (`DamageVarScale`, `DamageVarRound`); every draw and
+comparison stays in C#. This is a coverage record, not a port. The game's own luck path (`Projectile.cs:12971`, inside
+`Damage_PVE`, gated on `owner == Main.myPlayer`, `Projectile.cs:12521`) is unreachable on a dedicated server; the verified
+path is the scripted direct call.
+
+The branch table was checked against the body (`Main.cs`, `DamageVar`): L1 to L11 as the brief tabulates, draw counts
+1, 2 (L2 base always counts, L3/L7 are the failed roll), 3 (passed roll), 1 for L11 (`luck == 0`, the base roll only).
+L5/L6 and L9/L10 are the two candidate outcomes under a passed roll; L4 and L8 are the passed-roll rows. One check
+on the brief: it counts L2 as its own row. It is the base roll, present in every call except L1, so the report shows it as
+the count of non-L1 calls and draws are checked on the leaf rows.
+
+Instrumentation (counting only; control flow unchanged)
+- `Main.DamageVar` (`server/Terraria/Main.cs`, gitignored): `Rust.Hit(71)` is L1; `Hit(72)` is L2; `Hit(73..81)` are L3..L11.
+  The `else` arms and the nested `if`s only add counting. `luck < 0` was restructured to `else if (luck < 0f) { if (roll) }`,
+  which draws the same values in the same order.
+- `csharp/server/PortDiag/Rust.cs` (and client copy): hit array widened to 90.
+- `csharp/server/PortDiag/Oracle.cs`: `LuckedDamageVar` reads the rng cursor (`UnifiedRandom.inext`, values 1..55, so the
+  cycle is 55) before and after each scripted call and classifies the call by the counters that moved. A call matches
+  one leaf set (L1 moves 71; every other leaf moves 72 plus its outcome set). `LuckReport` prints scripted hits per row,
+  the counter total (which includes the game's own `DamageVar` calls), and the draw check. Nothing is printed per call.
+- `ORACLE_LUCK=1` now hits every 20 ticks (24 hits, from tick 130) instead of every 40. The default configuration keeps 40.
+  The luck schedule index is `(t - 130) / 20`. L1 is forced for scripted hit 5 by setting `DebugOptions.NoDamageVar` for
+  that call only, restored straight after.
+- Why the cadence changed: at 40 ticks there were 12 hits. L3, L5/L6, L7 and L9/L10 each need a particular roll, and at
+  12 hits some rows were empty (L3 0, L7 0 in the first pass). At 20 ticks every row is reached.
+
+Determinism (step 1)
+- Two `ORACLE_LUCK=1` runs, 600 ticks, final build: byte-identical, including `rng`. 0 repeats needed.
+- An earlier apparent difference (line 331, byte 48961) was seen once, in a comparison of the 40-tick pair, and was NOT
+  explained. Later, the files were byte-identical, but that does not explain the first observation. What is known: the
+  output file is opened with `append: false` (Oracle.cs:147, truncated at open) and written in buffered chunks, so a
+  reader mid-run sees a short file, not a different byte at the same offset. A different byte that later becomes equal
+  is not what one writer produces. It is consistent with a second writer on the same path, but no second writer was
+  identified. Status: unexplained; not reproduced; not attributed. Repeat-before-reading still applies.
+
+Coverage and draws (step 2, step 3). Scripted calls: 24. Draw mismatches: 0. Branch mismatches: 0.
+| Row | Scripted hits | Expected draws | Measured draws |
+|---|---|---|---|
+| L1 (`NoDamageVar`) | 1 | 0 | 0 |
+| L2 (base roll, non-L1 calls) | 23 | 1 | 1 |
+| L3 (roll fails, luck > 0) | 2 | 2 | 2 |
+| L4 (roll passes, luck > 0) | 7 | 3 | 3 |
+| L5 (passed, `num2 > num`, taken) | 2 | 3 | 3 |
+| L6 (passed, discarded) | 5 | 3 | 3 |
+| L7 (roll fails, luck < 0) | 1 | 2 | 2 |
+| L8 (roll passes, luck < 0) | 9 | 3 | 3 |
+| L9 (passed, `num3 < num`, taken) | 4 | 3 | 3 |
+| L10 (passed, discarded) | 5 | 3 | 3 |
+| L11 (`luck == 0`) | 4 | 1 | 1 |
+
+L4 = L5 + L6 (7 = 2 + 5) and L8 = L9 + L10 (9 = 4 + 5), as the tree requires. The game's own calls add 4 to the L2 total
+and 4 to L11, from outside the script; they are excluded from the rows above and draw-checked nowhere.
+
+Mutations (`scratchpad/luck-mutate.py`; each against the luck baseline `oracle/luck-a.txt`; restored and verified after each;
+`reports/luck-mutation-results.txt`)
+| Mutation | Output vs baseline | Counters | Note |
+|---|---|---|---|
+| L5 `num2 > num` to `>=` | identical | L5 2 to 3, L6 5 to 4 | Legitimate equivalent mutant (same category as unit 5 M01/M02): when `num2 == num` the assignment writes the same value. Visible only through the counters. |
+| L9 `num3 < num` to `<=` | identical | none | Legitimate equivalent mutant, by construction (same category as L5 and unit 5 M01/M02): at `num3 == num` the original keeps `num`, the mutant assigns `num = num3`, the same value. Not reached on this schedule (0 equal cases), and the proof does not need the schedule. The output is an int after `DamageVarRound`, so signed zero is also invisible. L9 hits in the baseline: 4. |
+| L3/L4 roll inverted (`>= luck`) | differs | L3 2 to 6, L4 7 to 3 | Caught by the state hash. Draw check still 0: the inverted path draws the number its new row expects. |
+| L7/L8 roll inverted (`>= -luck`) | differs | L7 1 to 7, L8 9 to 3 | Caught by the state hash. |
+| Rust `damage_var_scale` (`0.01` to `0.011`) | identical (C# live) | n/a | Caught by the shadow gate: 12,163 mismatches (`reports/luck-mut-rust_scale.log`). The gate sees value errors on the luck paths; the mutation bites every branch at once, so it proves the path is live, not any row. |
+
+Restore after the mutations: `Main.cs` and `lib.rs` byte-identical to their pre-mutation copies; `cargo test --release`
+67 passed; no server process left.
+
+RUST_LIVE and default
+- `RUST_LIVE=1 ORACLE_LUCK=1`: byte-identical to `oracle/luck-a.txt`, including `rng`.
+- Default configuration (`oracle/default-final.txt`): byte-identical to `oracle/mybase.txt`.
+
+Limits, recorded
+- The luck values come from a scripted assignment plus a direct `DamageVar` call, not a player-owned projectile.
+- The L5 `>=` flip is an equivalent mutant: the two assignments are equal when equal, so only the counter separates them.
+- The L9 `<=` flip is an equivalent mutant (see the mutation table): the equal case cannot change the output, so no targeted case is needed. The rng-control route was not built.
+- `Oracle.cs:147` opens the trace with append **false**, so the file truncates at open and is written
+  in buffered chunks. A reader mid-run therefore sees a **short file** — an early EOF — which is what
+  was actually observed on a separate default-configuration read.
+- A **different byte at the same offset, which later compares equal**, is not what one writer
+  produces. It is consistent with a *second* writer on the same path, but no second writer was found.
+  That remains an inference, not an observation.
+- **If a second writer is ever confirmed, it is a harness bug and the fix is unique output paths per
+  run.** Worth doing pre-emptively if these observations continue.
+
+### What this does and does not change
+
+**It does not touch the general-drift finding.** That rests on the unit 4 **default**-configuration
+occurrence (tick 507, `rng` 10 vs 14, hash and all other fields identical, repeat matched), which was
+a genuine value difference at a tick, not a truncation, and is unaffected by this retraction. The
+1-in-16 luck outlier and the ScaleStats divergence are likewise untouched. So "the rng drift is
+general, not luck-specific", the realised exposure, and the repeat-before-reading rule all stand as
+written.
+
+**What it does change** is that one more observation joins the unexplained set rather than being
+filed as either a phenomenon or an artefact. Three unexplained value differences and one unexplained
+transient, none reproduced on demand, is the honest state.
+
+**Method note worth keeping.** The session wrote the race up as a finding on a single unreproduced
+observation, then retracted it unprompted with the mechanism analysis above when asked for its scope
+and evidence. That is the behaviour this log wants: an inference offered as an inference, withdrawn
+when it will not carry weight. The error was writing it as a finding, not making the inference.
+
+## Step 4 copy cost: SolidCollision (plans/12, 2026-11-18)
+
+Scope: measurement only. Nothing ported. The subject is the 3-argument `SolidCollision` (`Collision.cs:2837`).
+
+Method
+- Recording (phase 1): `CopyCost.cs` (csharp/server/PortDiag, new) and a hook at the top of the 3-argument overload in
+  `server/Terraria/Collision.cs` (gitignored decompile): `if (Terraria.PortDiag.CopyCost.On) return CopyCost.Measure(...)`.
+  `Measure` is a counting copy of the original loop; it returns what the original returns. Default off, so the default
+  path runs the original body. One static bool check is the only addition on the default path. Records are in memory
+  (9 ints per call). Nothing is written during the run. `Oracle.TickIndex` is a read-only accessor added to Oracle.cs.
+- Aggregate and benchmark (phase 2): at exit (`CopyCost.Report`, after the Oracle reports). The benchmark replays the
+  recorded calls in-process against the end-of-run tile state, outside the game loop. Each (a)/(b)/(c) runs 20 reps and
+  reports the min. A harness-floor control (empty loop) is reported too.
+
+Call mix (600 ticks, default oracle; identical in two recording runs)
+- calls 829, 1.38 per tick
+- window tiles: mean 21.13, p50 20, p90 25, min 16, max 25 (the brief's "up to ~24" was close; observed max 25)
+- early exit taken: 0 of 829 (0.0 percent). The mean tiles read before exit is 21.13, equal to the mean window.
+- null tiles: 0.
+
+Timings (ns per call; the three passes are separate runs of the same recording)
+| Pass | (a) C# check, early exit | (b) flatten, rules resolved | (c-floor) one FFI call (trs_add) | (b)+(c-floor) | Harness floor |
+|---|---|---|---|---|---|
+| first (no floor control) | 194 | 133 | 106 | 239 | n/a |
+| bench 1 | 337 | 211 | 137 | 348 | 2.1 |
+| bench 2 | 197 | 119 | 115 | 234 | 1.9 |
+
+Reading
+- (a) moved 194 to 337 across passes, about 1.7x. The between-pass noise is larger than any gap I would call a
+  verdict. (b) and (c-floor) moved less but also varied.
+- In all three passes (a) is the largest single term. (b)+(c-floor) is at or slightly above (a) in every pass (equal in
+  bench 1; 1.2x in bench 2 and 1.2x in the first pass). That is a tie within noise, not a clear win for either side.
+- The FFI floor alone (trs_add, no geometry) is as large as the whole check. So the boundary cost is not avoidable on
+  this call mix, whatever the Rust compute costs.
+- The Rust geometry is not measured: no export takes a window buffer, and adding one is out of scope for a measurement
+  batch. (c) is therefore a lower bound on the crossing. The real Rust compute for about 21 tiles would add to it.
+- Early exit: it never fires on this oracle, so the flatten and the check read the same number of tiles here. The
+  early-exit asymmetry the brief raised is not exercised by this call mix. A mix that does exit early would make the
+  flatten strictly worse on those calls. That case is unmeasured.
+- Absolute cost: 829 calls at about 0.2 microseconds is about 0.17 ms per 600 ticks. Immaterial on this oracle.
+
+What crosses the boundary, if Step 4 proceeds: per tile, the rule-array resolution (`tileSolid`, `tileSolidTop`,
+`halfBrick`) stays in C# and is most of the flatten cost. What Rust would receive is the buffer and the geometry, the
+cheapest part of the per-tile work.
+
+Validity limits, stated
+- Replay validity: the replay reads the end-of-run tile state, not the state at call time. The 0 result mismatches are
+  vacuous, because no recorded call returned true. The replay is unvalidated for hit cases.
+- Timing reproducibility: between-pass noise is about 1.7x on (a). Two of three passes put (b)+(c-floor) above (a); the
+  third is equal. Not enough to call a winner.
+- Call mix: one synthetic player, 829 calls. A world with players and NPCs colliding will produce a different mix,
+  which is unmeasured. The verdict is for this mix only.
+- The rng: the recording runs and the default run are byte-identical to `oracle/mybase.txt` (including rng). The
+  benchmark runs after the last tick, so it cannot affect a recorded state.
+
+Verdict (per the brief's three cases): **close, and not decided by this measurement.** It sits between "viable" and
+"blocker", and the measured gap is within the noise. The honest statement is: on this call mix, flattening plus the FFI
+crossing costs about the same as the existing check, so there is no clear Step 4 win here. Whether this is the guide's
+blocker depends on a heavier call mix, which this oracle does not produce. I do not recommend Step 5 on this evidence.
+A decision needs (i) a call mix with real collisions and early exits, and (ii) a Rust geometry measurement through an
+export, which is a port and so a separate batch.
+
+Default baseline
+- `oracle/cc-default.txt` byte-identical to `oracle/mybase.txt` (switch off).
+
+## Step 4 copy cost: the measurement does not decide, and the ratio test may be the wrong gate
+
+Date: 2026-11-18. Measured by the execution session (`plans/12`), read here.
+
+Numbers, 600-tick default oracle, two recording runs identical: **829 calls, 1.38 per tick**; window
+mean **21.13 tiles** (p50 20, p90 25, min 16, max 25); **early exit taken 0 of 829**; null tiles 0.
+Timings in ns per call over three passes — (a) C# check with early exit 194 / 337 / 197; (b) flatten
+with rules resolved 133 / 211 / 119; (c-floor) one FFI call with no geometry 106 / 137 / 115. So
+(b)+(c-floor) is 239 / 348 / 234 against (a)'s 194 / 337 / 197.
+
+**Verdict: a wash, and the session was right to refuse a decision on it.** Between-pass noise on (a)
+is about 1.7×, wider than any gap worth calling a result. (b)+(c-floor) sits at or just above (a) in
+every pass. The FFI floor alone is about the size of the whole check, so the crossing is not
+avoidable on this mix.
+
+### Three reasons this mix cannot settle it
+
+1. **Early exit never fired — 0 of 829.** The scripted player never actually collides, so the
+   asymmetry the measurement was designed around is unexercised. A mix with real collisions makes
+   the flatten strictly worse on those calls. Unmeasured.
+2. **Rust geometry is unmeasured.** No export takes a window buffer and adding one is a port, so
+   (c-floor) is a *lower bound* on the crossing cost, not the crossing cost.
+3. **The replay's 0 mismatches are vacuous** — no recorded call returned true, so the hit path is
+   unvalidated. The session said so rather than reporting a clean number, which is the right call.
+
+This is the oracle's structural limit biting **performance measurement**, not just correctness: the
+synthetic player cannot produce a representative call mix any more than it can produce a player
+action.
+
+### The reframing that matters more than the ratio
+
+**The absolute cost is 0.17 ms per 600 ticks — immaterial.** Even at a hundred times this call rate
+it would be a fraction of a frame. So the guide's criterion, "if copying costs more than the
+computation", is a **ratio test on a quantity too small to matter here**, and passing or failing it
+would not by itself justify either a port or a deferral.
+
+The question that should decide it is architectural, and it is the one `plans/12` asked for and the
+report did not answer: **how much work would actually cross the boundary?** Flattening requires C# to
+do the null check, `inActive()`, `active()`, `type`, `Main.tileSolid[type]`,
+`!Main.tileSolidTop[type]` and `halfBrick()` per tile — that is nearly all the per-tile work. What
+remains for Rust is the geometry comparison. If that is right, `SolidCollision` is a poor Step 4
+subject because the boundary leaves almost nothing worth crossing, **regardless of timing** — and it
+belongs with the tile grid in Step 5. That analysis is outstanding.
+
+## Step 4 boundary analysis: what would cross, for SolidCollision (plans/12, 2026-11-18)
+
+Read-only, from the body (`Collision.cs:2837`, the 3-argument overload). No runs, no builds. Counts are operations per
+tile and per call, not cycles. The solid-tile fraction in the window is not measured, so the geometry term is bounded,
+not counted.
+
+Per visited tile, the original does:
+- Tile access: `Main.tile[i, j]` (2D array index, then a pointer to the `Tile` object). The original repeats it up to
+  about five times per tile, and the JIT may not merge them.
+- Classification: a null test, `inActive()`, `active()` (method calls reading the tile's flag fields), and a `type`
+  read.
+- Rule lookups, only when the earlier tests pass: `Main.tileSolid[type]`, and `Main.tileSolidTop[type]` (short-circuited
+  when the first is false).
+- Geometry, only for solid, non-top tiles: `halfBrick()`, then four float comparisons and two vector writes.
+
+Ballpark for one call with no early exit (the observed case, 21.13 tiles):
+- tile access and classification: about 21 tiles x (1 index + 1 pointer + 4 field or method reads) = roughly 100 ops,
+  all in C#.
+- rule lookups: at most 21 x 2 = 42 array reads, C#.
+- geometry: at most 21 x (1 method + 4 compares + 2 writes), C#, only for the solid share (unmeasured).
+
+Flatten (`(b)` in plans/12), per tile: the null test, `inActive()`, `active()`, `type`, both rule lookups, and
+`halfBrick()`, written as one code into a buffer. This is all of the classification and every rule lookup, so it stays
+in C# entirely. The only work that moves to Rust is the geometry over the buffer, which is the smallest term above.
+
+What crosses, by formulation:
+1. Flatten, as the report measured it: the buffer (one int per tile) and the geometry. C# keeps all tile access,
+   classification and rule lookups. Moved: the geometry only, about a fifth of the per-tile operations at the very most,
+   and only for solid tiles.
+2. Raw `type` plus the two rule tables as native arrays set up once: C# still does the tile access and the
+   `inActive()`/`active()`/`halfBrick()` reads per tile to hand Rust the raw fields. Moved: the two rule lookups and the
+   geometry. The rule lookups are two array reads per solid tile, so the gain over (1) is small. This variant also
+   needs our copy of the two tables, which is the `ScaleStats` objection, and it is not automatically fatal. The fix is
+   a startup check that the native tables equal the C# arrays over the whole type range, run once. That check is
+   cheap but it is an additional thing to verify and record.
+3. Whole `SolidCollision` in Rust, reading a native tile grid: this is the only formulation where most of the per-tile
+   work moves, including the tile access, and the only one where the early exit becomes possible on the Rust side too.
+   It requires the tile grid to live in native memory. That is Step 5.
+
+Conclusion from the analysis: under formulations (1) and (2), what crosses is the geometry and the rule lookups, and the
+expensive part (the tile object access) stays in C#. The boundary therefore carries little work whatever the timing
+turns out to be. Formulation (3) moves the most work, and it is the Step 5 tile grid. So `SolidCollision` is a poor
+Step 4 subject for reasons of what crosses, independent of the copy-cost timing. This is the same conclusion the
+peer reached, now with counts.
+
+Oracle limit, recorded: this is the structural limit biting performance measurement, not only correctness. The
+synthetic player cannot produce a representative call mix, in the same way it cannot produce a player action. The
+call-mix question is with the operator.
+
+## Census of writes to Main.tile (grep, first pass, plans/12 follow-up, 2026-11-18)
+
+Purpose: the first thing the Step 5 native-grid design must enumerate. Read-only grep over `server/Terraria` (the
+decompile), no runs. This is a first pass, not a complete inventory.
+
+Counts (grep hits, not verified writes)
+- Direct assignments `Main.tile[..] = ..`: 366. Largest: `WorldGen.cs` 233, `NPC.cs` 60, `Player.cs` 15,
+  `Collision.cs` 12, `WaterfallManager.cs` 11, `Projectile.cs` 10, then smaller counts in Gore, WorldUtils, MessageBuffer,
+  Utils, NetMessage, Minecart.
+- Of those, `Main.tile[..] = new Tile..`: 330. These replace the object in the grid, which changes which object the
+  native layout must own.
+- Field writes through `Tile` references (`tile.type =`, `tile.active =`, `tile.frameX =`, and similar): 522.
+- Calls to tile clearing or copy methods (`ClearTile`, `ClearEverything`, `ClearMetadata`, `CopyFrom`, `ResetTile`): 668.
+
+Limits, stated
+- Grep hits, not verified writes. The field-write pattern matches any variable named `t`, `tile` or similar, so it
+  over-counts.
+- Not exhaustive. Writes through aliases, through `ref` or `out` locals, through the `Tile` methods that set several
+  fields at once, and through reflection are not caught by name patterns.
+- Writes to `Main.tile` elements are only part of the picture. Reads are not censused here, and they matter as much for
+  the view design.
+- The 330 "new Tile" replacements need individual reading before the design relies on them.
+
+What the census is for: the native-grid design needs the full list of writers, grouped by who owns the write
+(world load, world generation, per-tick simulation, network). That enumeration is still to be done by reading, and
+it is the first Step 5 task. No Step 5 work has been started.
+
+## Harness hardening: the second writer, found and closed
+
+Date: 2026-11-18, before any Step 5 work, at the operator's direction.
+
+The line-331 retraction left an inference on the table: the symptom — a different byte at an offset
+that later compares equal — is not what one writer produces, but **is** what two writers on one path
+produce. No second writer had been found. Audited `tools/run-oracle-server.sh` and found the
+mechanism, plus two neighbouring hazards. All three are now guarded.
+
+**1. A surviving server is a second writer.** An oracle exception does not end the process: other
+threads keep it alive and the launcher has already returned. The survivor **keeps writing its trace
+to the `ORACLE_HASH` path it was given**, so a later run told to use that same path has two writers
+on one file, each flushing buffered chunks (`Oracle.cs:150`, `AutoFlush false`). That is precisely the
+observed signature, including the part that made no sense — bytes that later compare equal, once the
+slower writer finishes last. It also explains the earlier incident where a sequence of runs silently
+recorded 0 ticks, because the survivor held the port.
+
+The script now **refuses to start** if any `TerrariaServer.bin.x86_64` is running, naming the pid,
+with `ORACLE_FORCE=1` to clear it using the sanctioned pattern instead. Never `pkill -f`.
+
+**2. The staged binary was shared.** `runtime/TerrariaServer.exe` was copied unconditionally, so
+starting a run while another was live truncated and rewrote the assembly the live one had mapped.
+Closed by the same guard: no second run can start while one is up.
+
+**3. The log was one fixed path**, so each run destroyed the previous run's diagnostics — the evidence
+you most want when something has just gone wrong. Now `reports/run-server-$$.log`, per run.
+
+Also: the trace path is removed before launch. A stale trace could not survive into the new bytes
+anyway (`append: false` truncates), but removing it makes "the run never wrote" distinguishable from
+"the run wrote the same thing", which a comparison cannot otherwise tell apart.
+
+### Verified, not assumed
+
+- Clean run: 60 ticks recorded, pid-stamped log, saves check passed.
+- Refusal path: with a 600-tick run live, a second invocation exited with the pid and the reason.
+- **Regression: a 600-tick run through the hardened script is byte identical to
+  `oracle/mybase.txt`.** The guards change what is allowed to start, not what a run computes.
+
+### What this does and does not resolve
+
+**It gives the four unexplained `rng` observations a sufficient mechanism for the first time**, and
+one that predicts every part of the signature. It does **not** prove that mechanism caused them: none
+was captured with process state recorded, and the mechanism hunt is closed by decision. The honest
+position is that a plausible, now-eliminated cause existed, and that any **future** occurrence is
+evidence of something else, because this one can no longer happen.
+
+So the repeat-before-reading rule stays, and its justification changes: it is now insurance against
+an unknown rather than a response to a known phenomenon. If no further rng-only difference appears
+across Step 5's work, that is weak evidence the second writer was the whole story.
+
+## tools/run-oracle.sh (client arm): concurrency guards mirrored (2026-11-18)
+
+The client arm had the same three hazards as the server arm, and the same guards are now in
+`tools/run-oracle.sh`: a refusal if a surviving game is running (pid named, `ORACLE_FORCE=1` clears it with the
+sanctioned pattern, never `pkill -f`); a per-run log, `reports/run-$ARM-$$.log`; and removal of the trace path before
+launch. The process match is the client's own, `Terraria\.bin\.x86_64`, which does not match the server's
+`TerrariaServer.bin.x86_64`.
+
+Verified
+- `bash -n`: syntax OK.
+- Refusal path: a stand-in process named `Terraria.bin.x86_64` (a copy of `sleep`, not the game) made the script exit 3 with
+  the pid in the message, before any staging or launch. The stand-in was stopped by pid.
+
+Not verified, and why
+- The clean path (no survivor, a run that completes) has not been run. Doing so launches the windowed client, and the
+  operator's standing decision is no client launches. The client baseline has therefore not been re-checked before or
+  after this change. It needs an operator-authorised run before the client arm is relied on again.
+
+## Client-arm harness guards: mirrored, and the clean path does not currently work
+
+Date: 2026-11-18. The three guards are mirrored into `tools/run-oracle.sh` by the execution session
+(refusal on a live `Terraria.bin.x86_64` with the pid named, `ORACLE_FORCE=1` to clear,
+`reports/run-$ARM-$$.log`, trace removed before launch). It verified the refusal path with a stand-in
+process and correctly reported that it could not verify the clean path, since that needs a client
+launch.
+
+Checked here, with the operator's authorisation:
+
+- **The two guard patterns do not cross-match**, tested directly: `Terraria.bin.x86_64` matches only
+  the client pattern, `TerrariaServer.bin.x86_64` only the server pattern. So a live server does not
+  block a client run or vice versa.
+- **The clean path records 0 ticks.** An automated 120-tick run produced no trace at all. The log is
+  14 lines, ending after graphics init (`Resolution changed to: 1920x1080`), with
+  `REF Steam not running; social modules skipped.` — although Steam *was* running and the interactive
+  play-test 90 minutes earlier loaded `steamclient.so` fine.
+
+**This is not caused by the guards.** They only refuse, stage and name the log; the launch line is
+unchanged. The difference from the working play-test is the **automated world-entry path**
+(`ORACLE_WORLD`), not Steam and not graphics: interactive launch works, scripted world entry does
+not.
+
+That is consistent with this log's own history — the client oracle was abandoned for the headless
+server because of exactly this fragility, and `csharp/WIRING.md` records the client arm as
+unmaintained and not the oracle. **Recorded as a known state, not chased.** The guards are in place
+for whenever someone next needs that arm, and the arm's reproduction remains unverified before and
+after, as the execution session said.
+
+If the client arm is ever needed again, the first thing to check is the documented trap: a world
+cannot load before `Main.instance.TilesRenderer` exists, and the failure is swallowed on a
+thread-pool thread — read `WorldFile.LastThrownLoadException` rather than guessing.
+- Update (peer, same day): the clean path was then tested by an automated 120-tick run, which recorded 0 ticks. The
+  log stops after graphics init with `REF Steam not running`, although Steam was running. This is the automated
+  world-entry path (ORACLE_WORLD), not the guards. The client arm is recorded as a known state, not chased. The
+  documented pointer is `WorldFile.LastThrownLoadException`. The guard patterns were checked not to cross-match.
+
+## Step 5 read-only verification: field set and handle exceptions (plans/13, 2026-11-18)
+
+Read-only. No layout written, no ownership moved, no runs.
+
+Field set (verified against `server/Terraria/Tile.cs`, which corrects the scope document)
+- 9 instance fields, not 7. Lines 10, 12, 14, 16, 18, 20, 22, 24, 26. Lines 20 to 22 are real `byte` fields
+  (`bTileHeader2`, `bTileHeader3`), not comments.
+- Data bytes: 2 (type) + 2 (wall) + 1 (liquid) + 2 (sTileHeader) + 1 (bTileHeader) + 1 + 1 + 2 (frameX) + 2 (frameY) = 14,
+  not 12. `[StructLayout(Pack = 1)]` does not change a class's managed layout.
+- Methods: 85 matches of the instance-method pattern (the scope said 84; difference is at most a constructor).
+- Grid data: 15.36M tiles x 14 bytes = 215 MB decimal (205 MiB). Scope said 184 MB at 12 bytes.
+
+Handle-model exceptions (what Tile.cs alone cannot absorb)
+1. ADDRESS-OF a field: `Testing/StateSnapshot.cs:82,113` take `fixed (ushort* type = &tile[i, j].type)`. A field that
+   becomes a property breaks this. It is in the debug snapshot tool, compiled into the decompile, and must be rewritten
+   or excluded.
+2. NULL is a real slot state, not an error. `Main.tile = new Tile[maxTilesX, maxTilesY]` (`Main.cs:1691`) starts all
+   null. `Framing.GetTileSafely` (`Framing.cs:428`) creates the object lazily. There are about 601 `Main.tile[..] == null`
+   or `!= null` tests (WorldGen 304, NPC 86, Collision 58, Player 47, Projectile 40 and others). A handle model needs an
+   explicit "absent" state that answers these.
+3. DETACHED tiles: `new Tile()` objects that are not grid slots, returned or used as scratch (`Framing.cs:430`, the
+   out-of-world case; `GetTileSafely` again; local `tile = new Tile()` in LegacyLighting, LiquidRenderer, TileDrawing,
+   WallDrawing, NetMessage, WaterfallManager). Writes to these must not reach the grid, so Tile needs a non-grid backing
+   as well as a grid backing.
+4. A SECOND grid of the same type: `GenBase._tiles => Main.tile` (`WorldBuilding/GenBase.cs:11`) is an alias, not a
+   copy, so it is harmless; but any future copy would be a second grid.
+5. REFERENCE IDENTITY and aliasing: about 1,160 local `Tile x = Main.tile[..]` bindings. Under today's classes, a local
+   keeps its object after `Main.tile[x,y] = new Tile()` replaces the slot, so it still reads the old contents. Under a
+   handle model the same local would read the new contents. This is the semantic change the write-through mirror cannot
+   see, because C# stays authoritative and nothing reads native memory. Not enumerated site by site; this is the main
+   open risk. No identity comparison of two `Tile` references was found (grep for `ReferenceEquals`, `==` between
+   tile names, and `Tile` as a dictionary or hash key found none).
+6. REFLECTION on `Tile`: none found.
+7. CLONE or COPY: no `Clone`/`CopyFrom` on `Tile`; `TileSnapshot.From(Tile)` and `Apply(Tile)` copy field by field.
+
+Why "Tile.cs alone" does not hold
+- A class handle with one managed object per slot costs 469 to 586 MiB for 15.36M slots (24 to 32 bytes per object plus
+  the 8-byte reference), more than the grid itself. That defeats the point of a native grid.
+- A struct handle removes the per-slot object, but it changes reference semantics: `== null` (about 601 sites) stops
+  compiling or changes meaning, `new Tile()` detached objects and locals change meaning, and `Main.tile[x,y].field = v`
+  on a returned struct needs a `ref` return. That touches far more than Tile.cs.
+- So the scope's premise that the 13,490 access sites keep compiling unchanged is refuted for null tests and for
+  aliasing. The blast radius is larger than one file. The count is not final until the aliasing sites are read.
+
+Not done (held for the operator, per plans/13): layout, offset assertions, write-through mirror, per-tick comparison.
+
+## Step 5: the cheap path does not exist — the handle premise is refuted
+
+Date: 2026-11-18. Read-only verification by the execution session, held before any layout was
+written. This is why the premise was put first.
+
+**My scope numbers were wrong.** 9 instance fields, not 7 (`Tile.cs:20`–`:22` are real byte fields),
+so **14 bytes** per tile, not 12, and the largest grid is **215 MB** decimal (205 MiB), not 184 MB.
+85 methods, not 84.
+
+**The claim that `Tile.cs` alone absorbs the change is false.** Five findings, in rising order of
+seriousness:
+
+1. **Address-of a field.** `Testing/StateSnapshot.cs:82` and `:113` take
+   `fixed (… = &tile[i,j].type)`. A property cannot be addressed; those sites need rewriting or
+   excluding.
+2. **Null is a real slot state, not an accident.** `Main.cs:1691` allocates the grid **all null**,
+   `Framing.GetTileSafely` (`Framing.cs:428`) creates lazily, and about **601 null tests** on slots
+   need an "absent" answer. Null is load-bearing semantics.
+3. **Detached `Tile` objects that are not grid slots** — `Framing.cs:430` plus scratch locals in
+   `LegacyLighting`, `LiquidRenderer`, `TileDrawing`, `WallDrawing`, `NetMessage`,
+   `WaterfallManager`. So `Tile` needs a non-grid backing as well as a grid one.
+4. **Aliasing, and this is the one that matters: about 1,160 local `Tile` bindings keep the old
+   object after a slot is replaced by `new Tile(…)`.** Under a handle they would instead read the
+   *new* contents. That is a behavioural change at over a thousand sites.
+5. No reference-identity comparisons, no reflection, and no `Clone`/`CopyFrom` on `Tile` were found;
+   `TileSnapshot` copies field by field. The only good news here.
+
+**Why a class handle is out on cost alone:** one managed object per slot is 469–586 MiB for 15.36M
+slots, more than the grid it indexes. A **struct** handle avoids that, but changes null and reference
+semantics at ~601 sites plus the detached and aliasing cases.
+
+### The part that also refutes my verification plan
+
+I proposed write-through shadow as the safe first move: mirror every C# write into native memory, keep
+C# authoritative, compare per tick. **That design cannot detect finding 4.** While C# stays
+authoritative, the aliased bindings keep reading their old objects exactly as they do today, so the
+comparison passes and says nothing about the semantic change that ownership would introduce. The
+safety I claimed for the first batch is not there for the risk that matters.
+
+### Where this leaves the project
+
+The tile grid does not have the "clear data boundary" the guide's Step 5 asks for. The realistic
+options are:
+
+- **Commit to a struct-handle refactor**: ~601 null sites, the detached cases, the two address-of
+  sites, and ~1,160 aliasing sites each needing a decision — inside the **gitignored** decompile, with
+  no shadow mechanism able to verify the aliasing change.
+- **Pick a different Step 5 subsystem** with a genuinely separable boundary. The tile grid was chosen
+  on the guide's advice to prefer tiles; that advice does not survive contact with this code.
+- **Accept the cap**: if state never moves, Rust only ever receives pure functions, which bounds the
+  migration at a fraction of a percent of the C# — the position the project is in today.
+
+**Next step, and it is read-only:** enumerate the ~1,160 aliasing sites by whether the slot can
+actually be replaced during the binding's lifetime. If most cannot, the risk collapses and the
+refactor becomes arguable. If many can, the refactor is unsafe at a scale nothing can verify, and the
+answer is a different subsystem or the cap. That enumeration is the cheapest thing that could change
+the decision, so it comes before the decision.
+
+## Step 5: aliasing classification of local Tile bindings (plans/13 follow-up, sampled-by-method, 2026-11-18)
+
+Question: for each local `Tile t = Main.tile[x, y]` (or equivalent), can the slot be replaced between the binding and the
+local's last use, and does the code depend on the old contents? Read-only, by script
+(`scratchpad/alias_census.py`, classification in `scratchpad/alias_direct_sites.tsv`).
+
+Method
+- Parsed 12,170 methods by indentation (one-tab signatures, brace-matched). 1,141 bindings found in those methods (the grep
+  gave about 1,160; the difference is bindings the method parser did not capture).
+- "Replacer": a method whose body writes a grid slot (`Main.tile[..] = ..`, `_tiles[..] = ..`, `tile[..] = ..`). 137
+  direct replacers.
+- Direct: a replacement later in the same method. Class (b) if the local is read after that replacement; (c) if not.
+- Call-reachable: a call later in the method to a method that can replace. Two sub-cases: a uniquely named replacer
+  (depth unknown), and a name shared by several methods (ambiguous, because the name-based graph over-approximates; a
+  name-only graph marks 6,611 of 12,170 methods as replacers, so it is not used as a classifier).
+
+Counts (of 1,141 bindings)
+| Class | Count | Share | Meaning |
+|---|---|---|---|
+| (a) no replacement reachable by any call | 274 | 24.0% | a handle is equivalent here, subject to delegates and virtual calls the name graph misses |
+| (b) direct replacement, local read after it | 51 | 4.5% | confirmed dangerous; needs an individual decision |
+| (c) direct replacement, local not read after it | 37 | 3.2% | safe as far as the text shows; loops not analysed |
+| unresolved, call to a uniquely named replacer | 395 | 34.6% | b or c, depth not settled |
+| unresolved, call to an ambiguous name | 384 | 33.7% | b, c or a, not settled |
+
+Reading
+- Firm (b): 51. Upper bound on (b), if every unresolved site were dangerous: 51 + 395 + 384 = 830 (72.7%).
+- Firm (a): 274, i.e. 24%, is the lower bound on the sites a handle is equivalent for. The 779 unresolved sites (68.3%)
+  are where the analysis fails. The failure is call-graph depth and name ambiguity, not a judgement about the code.
+- So the honest answer is that most of the aliasing sites cannot be classified without a precise call graph. This
+  analysis does not provide one. A Roslyn-based call graph (or equivalent) would settle most of them. It is not built.
+
+Limits, stated
+- Name-based call resolution; delegates, virtual dispatch and function pointers are not followed (they can only add
+  replacers, so they push sites from (a) toward unresolved).
+- Loops: a binding outside a loop and a replacement inside it, earlier in the body, would be missed as (c).
+- The 19 bindings the method parser did not capture are not classified.
+- The class (b) list of 51 is in `scratchpad/alias_direct_sites.tsv`; each needs an individual decision regardless of the
+  rest.
+
+Decision implication (for the operator, not decided here): a handle model changes behaviour at the (b) sites and at any
+unresolved site that turns out to be (b). With 51 firm and up to 830 possible, the refactor is not settled by this
+evidence. The choice between (1) a precise call graph before any refactor, (2) a different Step 5 subsystem, or (3) accepting
+that state does not move, is the operator's.
+
+## Step 5: the aliasing wall is specific to tiles, not to the approach
+
+Date: 2026-11-18. The execution session's aliasing classification settled the tile grid: of 1,141
+bindings, **51 confirmed dangerous** (direct replacement with the local read afterwards), 274 safe,
+37 safe-as-text, and **779 unresolved (68.3%)**. `(b)` is bounded between **51 and 830**, lower bound
+firm. The name-based call graph marks 6,611 of 12,170 methods as replacers, so it cannot serve as a
+classifier — which is why the unresolved bucket is most of the set.
+
+So the tile grid is **not arguable on this evidence**, and settling it would need a precise
+(Roslyn-based) call graph that does not exist.
+
+### The check that changes the decision
+
+Before investing in that tooling, one question: is this wall a property of the *approach* or of
+*tiles*? Measured — slot replacements, `Main.<array>[…] = new …`:
+
+| Subsystem | Slot replacements |
+|---|---|
+| **tile** | **330** |
+| player | 4 |
+| projectile | 2 |
+| dust | 2 |
+| npc | 1 |
+| item | 1 |
+
+**The tile grid is an outlier by two orders of magnitude.** The entity arrays are recycled in place —
+`active = false` and reuse — rather than replaced, so a local binding does not go stale, and the
+aliasing objection that killed the tile grid **does not apply to them**. A handle or native-ownership
+model is viable there without a call graph.
+
+### What this means
+
+- **Do not build the Roslyn call graph yet.** It would be a large investment to settle a question that
+  only the tile grid asks.
+- **The tile grid is deferred, not refuted** — it needs either that call graph or a decision to accept
+  51+ hand-checked sites. Either way it is not the first Step 5 subject.
+- **Step 5 is not blocked.** It needs a different subject, which is what the guide's own instruction
+  ("choose one subsystem with a clear data boundary") was asking for all along. The grid was chosen on
+  the guide's *preference* for tiles; the preference loses to its own criterion here.
+
+**Caution against over-reading this.** Low slot replacement means the *aliasing* objection is absent.
+It says nothing about the guide's other named Step 5 blocker: "if the subsystem needs C# objects (for
+example, references to `Player` or `NPC` instances), it is not ready — break those references first,
+using handles or indices." Entities plausibly hold references to other managed objects, and that is
+the next thing to measure, not assume. The guide also warns that projectiles and NPCs are harder than
+tile-based systems, for reasons unrelated to aliasing.
+
+## Step 5 reference-surface survey: NPC, Projectile, WorldItem, Dust (plans/13 follow-up, read-only, 2026-11-18)
+
+Read-only, by script over the class-level field declarations. Value types: primitives, nullable primitives, XNA
+structs (Vector2, Color, Point, Rectangle), and enums. Reference types: arrays, strings, objects, and classes.
+Struct-typed fields are listed by name where their size is not resolved here. Counts are class-level instance fields only.
+
+Item is excluded as a world candidate: `Main.item` is `WorldItem[401]`. `Item` (122 fields, 307 value bytes) is the
+inventory and shop class. Only `WorldItem` is the world-slot candidate.
+
+Per candidate
+
+NPC (`Main.npc = new NPC[maxNPCs + 1]`, maxNPCs = `InitData.MaxNPCs` = 200, so 201 slots, `Main.cs:1701`, `InitData.cs:5`)
+- Class-level fields: 172 (157 value, 15 reference), plus the Entity base (15 fields, 14 value).
+- Packed value bytes: 415 (NPC) + 57 (Entity) = about 472 bytes per instance. Footprint: 201 x 472 = about 95 KB.
+- References: all are arrays (`float[]` x3, `int[]` x3, `bool[]` x2, `Vector2[]`, `PlayerNetSyncState[]`), two strings, two
+  `LegacySoundStyle`, one `ConditionalDialogue`. The arrays are per-instance heap objects, so the real heap cost per NPC
+  is larger than the packed bytes. They would need inline fixed blocks or separate native arrays.
+- Entity references: none as object fields. `target` is `int` (an index), so it needs no change.
+
+Projectile (`new Projectile[1001]`, `Main.cs:1707`)
+- 93 class-level fields (79 value, 12 reference), plus Entity (57 bytes). Packed value bytes: 205 + 57 = about 262 bytes;
+  footprint 1001 x 262 = about 262 KB.
+- References (12 in total): arrays (`float[]` x3, `int[]` x3, `bool[]`, `Vector2[]`), two strings, `MinionSpawnInfo`
+  (class), one `object customHitbox`. Two field types are not resolved here: `GameDifficultyData.LinearCurve` and
+  `List<Vector2> WhipPointsForCollision`.
+- Struct-typed value: `ProjectileKey key` (struct, size not resolved here).
+- Entity references: `owner` is `int` (an index). Not an object reference.
+
+WorldItem (`new WorldItem[401]`, `Main.cs:1697`)
+- 19 class-level fields (18 value, 1 reference: `string Name`), plus Entity (57 bytes). Packed value bytes: 51 + 57 = about
+  108 bytes; footprint 401 x 108 = about 43 KB. Very small.
+
+Dust (`new Dust[6001]`, `Main.cs:1693`)
+- 18 class-level fields (16 value, 2 reference: `ArmorShaderData shader` (class), `object customData`). Packed value bytes:
+  66; footprint 6001 x 66 = about 396 KB. `Rectangle frame` is listed as a class in the codebase but is the XNA struct in
+  use here; not resolved further.
+- Dust is not purely client-side: `WorldGen.cs:7140` creates dust during world generation on the headless server.
+
+Disqualifiers (the four the plan asked for), by grep
+| Check | NPC | Projectile | WorldItem | Dust |
+|---|---|---|---|---|
+| Address-of or `fixed` on a field | none | none | none | none |
+| `ref`/`out` on an array slot | none | none | none | none |
+| Null-as-state (explicit null tests on the slot) | 2 | 0 | 0 | 0 |
+| Slot constructions (`= new X` into the array) | 3 | 4 | 11 | 5 (includes WorldGen 7140) |
+| Detached constructions not stored into a slot | 25 | 5 | 2 | 1 |
+| Reflection on the type | none | none | none | none |
+| `Clone`/`CopyFrom` on the type | none | none | none | none |
+| Identity comparison of two slots | none | none | none | none |
+| Slot replacement (peer measurement, reconfirmed) | 1 | 2 | 1 | 2 |
+
+Reading the detached counts: the NPC figure of 25 is mostly UI reference dummies and content samples
+(`ID/ContentSamples.cs`, `GameContent/UI/...`) rather than simulation. They are the same kind of detached instance as the
+tile grid's scratch tiles: they need a backing that is not a slot, or they stay managed.
+
+Reading the survey
+- Packed footprint is not the constraint for any of the four: all four are under half a megabyte, against 205 MB for the
+  tile grid. Layout cost is not what decides this.
+- The real per-instance cost is the reference arrays (NPC 15 references, mostly arrays; Projectile 12). Each is a separate
+  heap allocation, so a native layout has to decide between inline fixed blocks and separate native arrays. That is a design
+  choice, and it is not a blocker.
+- Entity-to-entity references are already indices (`target`, `owner`, `whoAmI`). The guide's named blocker, "references to
+  Player or NPC instances", is not present as an object field in these four. Methods may still hold references in locals;
+  those were not surveyed here.
+- Slot replacements are rare (1 to 2 per array), and they are object-initialiser sites in NewNPC, the projectile spawn, and
+  the dust and item creation. Aliasing is therefore small here, consistent with the peer's measurement.
+
+Recommendation (for the operator; no winner picked here)
+- By these disqualifiers, Projectile and WorldItem have the fewest blockers: small per-instance reference sets, no
+  address-of, few slot replacements. NPC has the largest reference surface (15 per-instance arrays) and the most detached
+  instances, mostly UI. Dust is the smallest data, but it is created during world generation, so it is not client-only
+  here, and it is weak evidence for a headless verifier.
+- Verifiability differs from cheapness: the headless oracle exercises NPC and Projectile through the simulation, which
+  Dust does not reach in the same way.
+
+## Step 5's first subject: `WorldItem`, chosen on evidence
+
+Date: 2026-11-18. From the execution session's reference-surface survey plus two checks made here.
+
+| Candidate | Fields (ref) | Packed × slots | Slot repl. | Detached | Verdict |
+|---|---|---|---|---|---|
+| **`WorldItem`** | **19 (1: `Name`)** | **108 B × 401 ≈ 43 KB** | **1** | **2** | **chosen** |
+| `Projectile` | 93 (12: arrays, `MinionSpawnInfo`, `object customHitbox`, `ProjectileKey` of unresolved size) | 262 B × 1001 ≈ 262 KB | 2 | 5 | second |
+| `Dust` | 18 (2) | 66 B × 6001 ≈ 396 KB | 2 | 1 | small but peripheral |
+| `NPC` | 172 (15: mostly per-instance arrays) | 472 B × 201 ≈ 95 KB | 1 | 25 | largest reference surface |
+
+None of the four holds an object reference to a `Player`, `NPC`, `Projectile` or `Item` — `target`,
+`owner` and `whoAmI` are already int indices, which is the guide's "break those references first"
+precondition **already satisfied**. No address-of, no `ref`/`out` on slots, no reflection, no
+`Clone`/`CopyFrom`, no identity comparisons, in any candidate. Footprint is not a constraint anywhere:
+every candidate is under half a megabyte against the tile grid's 205 MB.
+
+### The two checks that decided it
+
+1. **The oracle already hashes items per tick.** `Oracle.cs:1284` walks `Main.item`, counting active
+   slots and folding index, type and more into the state hash. So Step 5's pass criterion — "the
+   full-state hash matches the oracle for all ticks" — **is already implemented for this subsystem**,
+   with no new mechanism to build or to trust.
+2. **Items are already exercised in situ, by design.** `Oracle.cs:1043`: the scripted run breaks a row
+   of tiles below spawn specifically to exercise "tile breaking **and the item drops it creates**".
+
+That second point is what Tier 0, lighting and `Collision` all failed. It is the scarcest property in
+this project, and `WorldItem` has it already.
+
+### Why write-through shadow is sound here, when it was not for tiles
+
+The fatal objection to the tile plan was that write-through cannot detect aliasing: with C# still
+authoritative, stale bindings keep reading their old objects and the comparison passes. `WorldItem`
+has **1** slot replacement against the grid's 330 and is recycled in place, so there are no stale
+bindings for the comparison to miss. The verification design that was unsound for tiles is sound here,
+and the difference is a property of the subject, not of the method.
+
+### Open design point
+
+`Name` is the single reference field. Decide explicitly whether it crosses (as an interned id) or
+stays in C# as presentation derived from `type`. Recommendation: keep it in C# unless something in the
+update path reads it.
+
+## Step 5 subject: WorldItem, steps 1 to 3 (plans/14, 2026-11-18)
+
+Scope: field verification, the layout and its startup assertion, and the acceptance numbers. No ownership moved, no item
+logic ported, no mirror built yet. The mirror is held for a decision (below).
+
+1. Field set, verified against `server/Terraria/WorldItem.cs` and `Entity.cs`. This corrects my own survey.
+   - The survey's "19 fields, one reference (`Name`), 108 B" is wrong. Its regex counted `=>` properties as fields.
+   - `WorldItem` declares 12 fields, plus an auto-property `inner` (`public Item inner { get; private set; }`, line 44)
+     whose backing field is a reference to an `Item` object. So the one reference is `inner`, not `Name`.
+   - `type`, `stack`, `prefix`, `value`, `maxStack`, `scale`, `Name`, `IsACoin`, `IsAir`, `active` are properties that read
+     or write `inner` (lines 46 to 106). They are not stored on the `WorldItem`.
+   - `Entity` has 14 fields (not 15): `whoAmI`, `position`, `velocity`, `oldPosition`, `oldVelocity`, `oldDirection`,
+     `direction`, `width`, `height`, `wet`, `shimmerWet`, `honeyWet`, `wetCount` (byte), `lavaWet`.
+   - Packed storage: Entity 57 B; WorldItem own 36 B; `inner` 8 B as a reference (4 B as an index in the native record).
+     Native record: 97 B (27 storage fields; 31 table entries after splitting `Vector2` into x and y).
+   - Each slot also owns an `Item`: 130 field lines, of which the value fields come to about 295 B, with four references
+     (`_nameOverride`, `UseSound`, `ToolTip`, `BestiaryNotes`). The footprint is therefore about 97 + 295 B per slot, plus
+     references, not 43 KB. The 401 slots come to roughly 160 KB before references.
+
+2. The `Name` decision. `Name` is a presentation read (`inner.Name`, line 102). Its two reads on world items are a hover
+   label (`Main.cs:40690`) and a map layer (`Map/BossBagMapLayer.cs:19`). `UpdateItem` (`WorldItem.cs:343`) does not read
+   `Name`. Decision: `Name` stays in C# as presentation derived from `inner`/`type` and is not mirrored.
+
+3. Layout and assertion, both sides.
+   - Rust: `rust/crates/terraria_rs/src/layout.rs` holds the table (31 entries, C# declaration order). Size 97 B. Export
+     `trs_worlditem_layout`. Unit tests: size 97, offsets strictly packed, Entity part 57 B (3 passing).
+   - C#: `csharp/server/PortDiag/WorldItemLayout.cs` holds a `[StructLayout(Sequential, Pack = 1)]` mirror with `byte` in
+     place of `bool`, and `Assert()`. Called from `Oracle.Init` after `Rust.Available()`.
+   - Clean run, 600 ticks: output byte-identical to `oracle/mybase.txt`, no layout failure logged.
+   - Perturbation (demonstrated): `layout.rs` `offsets()` shifted the `shimmerTime` entry by +1. Rebuilt. The run died at
+     startup with `WorldItem layout: field shimmerTime at offset C# 82 != native 83`, recorded 0 ticks.
+   - The perturbed run left its server alive after the exception, which is the survivor hazard. Stopped by pid. This is
+     the case the hardened runner's refusal exists for.
+   - Revert: `layout.rs` restored and verified byte-identical to its pre-perturbation copy. Rebuilt, 3 layout tests pass.
+
+4. Acceptance numbers, from the existing baseline trace (`oracle/mybase.txt`, field `items=`), no new run.
+   - 600 ticks; ticks with at least one active item: 540 (90%).
+   - Peak active count: 16. Mean: 14.2. Minimum: 0.
+   - So the subsystem is exercised by the scripted run, as the peer's acceptance clause required. It does not come out
+     near zero.
+
+5. Correction to the existing hash claim. The oracle's per-tick item fold (`Oracle.cs:1287`) hashes only active items,
+   and only index, `type`, `stack`, `position.X`, `position.Y`. It does not hash velocity, the reservation and grab timers,
+   the wet flags, `direction`, `width`/`height`, or any `Item` field beyond `type` and `stack`. So the existing check is
+   narrower than "full-state". A full-state mirror comparison would be new.
+
+Mirror: not built. The write-through design needs field-to-property conversion so that every write goes through a setter
+and is mirrored. The enumeration is then complete by construction (a property catches unqualified writes inside class
+bodies as well as dotted ones). The counts that decide it:
+- `Entity` fields (14), shared with NPC, Projectile and Player: 3,303 dotted write sites across 73 files. The setter
+  would type-check for `WorldItem` and do nothing else. No struct-member writes (`position.X = ...`) were found, so
+  compilation should not break, but this is unverified until the conversion compiles.
+- `WorldItem` own fields (12): 25 dotted write sites across 7 files, plus unqualified writes inside the class.
+- `Item` (`inner`), 118 fields: about 5,955 dotted write sites across 130 files, and the `Item` class is shared with the
+  player inventory. Mirroring `WorldItem` completely needs this as well, since `type`, `stack` and `prefix` live there.
+Decision needed before building the mirror: whether to convert `Item` (a large shared change) or to mirror only the
+`WorldItem` storage and treat `inner` as a separate step. This is a decision for the operator, not one to make here.
+
+## `WorldItem` batch 1: two of my premises corrected, and the mirror becomes a snapshot
+
+Date: 2026-11-18. Both corrections are the execution session's, found by checking the source rather
+than inheriting the survey — which is what it was asked to do and what the tile episode should have
+taught me the first time.
+
+**Correction 1: `WorldItem` is a wrapper, not a flat record.** It declares **12** fields, and its one
+object reference is **`inner`, an `Item`** (`WorldItem.cs:44`) — not `Name`. `type`, `stack`,
+`prefix`, `value` and `Name` are **properties that read `inner`**. The earlier survey's regex counted
+`=>` properties as fields. So the native record is 97 bytes over 27 storage fields, but each slot also
+owns an `Item` of roughly 295 bytes plus four references: the real footprint is about **160 KB**, not
+43 KB, and mirroring `WorldItem` *completely* requires mirroring `Item` as well, because the fields
+that matter live there.
+
+**Correction 2: my "the oracle already hashes items full-state" claim was overstated.** The per-tick
+fold (`Oracle.cs:1287`) hashes **active items only**, and only index, `type`, `stack` and position
+X/Y. Not velocity, timers, wet flags, nor any `Item` field beyond `type` and `stack`. So Step 5's pass
+criterion does **not** already exist for this subsystem; a comparison has to be built.
+
+**What survives:** the subsystem is genuinely exercised — **540 of 600 ticks have an active item,
+peak 16, mean 14.2** — which was the property it was chosen for, and it holds. The layout and its
+offset assertion also work, demonstrated properly: shifting `shimmerTime` by one byte killed the run
+at startup with `field shimmerTime at offset C# 82 != native 83` and recorded 0 ticks.
+
+### The decision: a per-tick snapshot, not a write-through mirror
+
+The session found that write-through needs field-to-property conversion, because the writes are to
+public fields, and priced it: `Entity` fields (shared with `NPC`, `Projectile`, `Player`) **3,303
+write sites across 73 files**; `WorldItem`'s own 25; `Item` (shared with the inventory) about **5,955
+sites across 130 files**.
+
+That is a ~9,000-site change, and **batch 1 does not need it.** Write interception exists to prove
+the *write enumeration* is complete, and the write enumeration is only required once **ownership
+moves**. For verifying the layout, the packing and the comparison harness, a **snapshot taken once
+per tick** — reading through the existing properties, no conversion anywhere — proves exactly as much
+of what batch 1 claims.
+
+So batch 1 becomes: layout and assertions (done), then a per-tick snapshot of all mirrored fields into
+the native buffer, then a full-field comparison against the C# side, every tick, for 600 ticks.
+
+**The smaller claim, stated honestly:** a snapshot proves the layout is right and the state is
+representable. It does **not** prove every write can be intercepted. That question is deferred to the
+ownership batch, where the field-to-property conversion is unavoidable and has to be priced as its own
+decision — with `Item`'s 5,955 shared sites the dominant term and a strong argument for taking
+`Projectile` before anything that drags `Item` in.
+
+## Step 5 subject: WorldItem, batch 1 snapshot and comparison (plans/14, 2026-11-18)
+
+The claim, stated at its actual size: a per-tick snapshot proves that the layout is right and that the state is
+representable in the native record. It does NOT prove that every write can be intercepted. Write interception needs
+field-to-property conversion (about 9,000 sites, including 5,955 in the shared `Item` class), and that is deferred until
+ownership moves.
+
+What was built (no ownership moved; nothing read from native memory by the game)
+- Native store, `rust/crates/terraria_rs/src/snapshot.rs`: 401 slots, each holding a presence flag, a 97-byte
+  `WorldItem` storage record (layout.rs), and a 27-byte `Item`-projection record. The projection is the nine
+  `WorldItem` properties that read `inner`: `type`, `stack`, `prefix`, `value`, `maxStack`, `scale`, `IsACoin`, `IsAir`,
+  and `color` (four bytes). Exports `trs_snapshot_put`, `trs_snapshot_get`, `trs_itemproj_layout`, `trs_snapshot_slots`.
+- C# side, `csharp/server/PortDiag/WorldItemSnapshot.cs`: once per tick, at the end of `Oracle.Tick`, every slot is read
+  through the existing properties and packed into the native store. Then every slot is read back and every mirrored field
+  is compared with the live value on the same tick. Off unless `ORACLE_WISNAP=1`.
+- The comparison is the round trip, C# to native to C#, compared against the live object. It catches offset misuse and
+  encoding errors. Its independence from the packing code is partial: both use the same field descriptors.
+
+Results (600 ticks, `ORACLE_WISNAP=1`)
+- Presence checks: 240,600 (401 slots x 600 ticks). Field comparisons: 10,345,800. Mismatches: 0.
+- Output hash file: byte-identical to `oracle/mybase.txt`, so the snapshot does not perturb the run.
+- Presence is not activity. All 401 slots are constructed at startup (`Main.cs:18239`), so peak present is 401. Active
+  items (`type != 0`) peak at 16, as recorded in the earlier batch (540 of 600 ticks with an active item).
+
+Check that the comparison can fail (the vacuous-zero trap)
+- A deliberate corruption was put in the native read path: bit 0 of byte 5 of slot 5's projection record (inside the
+  `stack` field; the code comment said `scale`, which is wrong, and was reverted with the code).
+- 60-tick run: 60 mismatches, all `stack` on slot 5, one per tick. The first line read `tick 0 slot 5 stack native 256
+  live 0`. Reverted and verified byte-identical; Rust tests pass (72).
+
+Default baseline (switch off): `oracle/wis-default.txt` byte-identical to `oracle/mybase.txt`.
+
+What this batch does not cover, stated
+- The comparison reads every mirrored field, but only through the native record. The `inner` handle is presence only; the
+  `Item` object itself is not stored, so its other 100-plus fields are not mirrored.
+- The existing hash fold (`Oracle.cs:1287`) covers active items only, and only index, type, stack and position. The
+  snapshot covers every slot and every mirrored field, so it is the wider check, but it is still not full-state: `Item`
+  fields beyond the nine, and the entity timers beyond the storage record, are outside it by design.
+- Write interception: deferred. A matching snapshot does not show that no write path was missed. It shows that the
+  values present on each tick are representable and correctly read back.
+
+## `WorldItem` batch 1: PASSED, and what it does and does not establish
+
+Date: 2026-11-18. Measured by the execution session, read here.
+
+A native store for 401 slots (presence, the 97-byte `WorldItem` storage record, and a 27-byte
+`Item`-side projection of the nine properties that read `inner`). Per tick, every slot is read through
+the existing properties, packed, stored, read back and compared field by field. Gated behind
+`ORACLE_WISNAP=1`.
+
+- **240,600 presence checks, 10,345,800 field comparisons, 0 mismatches** over 600 ticks.
+- Snapshot-on run **byte identical to `oracle/mybase.txt`**; default run byte identical too.
+- **The gate can fail**: one byte of the native read path corrupted on slot 5 gave 60 mismatches in a
+  60-tick run, all on `stack` for slot 5, one per tick. Reverted and verified byte identical.
+- Layout offsets asserted on both sides at startup, with the failure demonstrated earlier by
+  perturbing `shimmerTime`.
+
+**Distinction the session drew and worth keeping: presence is not activity.** Peak *present* is 401,
+because all slots are constructed at startup (`Main.cs:18239`). Peak *active* is 16, mean 14.2 over
+540 of 600 ticks.
+
+### The limits, as recorded rather than implied
+
+1. This proves the layout is right and the state is **representable**. It does **not** prove every
+   write can be intercepted.
+2. The `inner` `Item`'s other fields are outside the snapshot by design.
+3. **The comparison round-trips through the same field descriptors as the packer, so it is not fully
+   independent of the code it checks.** The session volunteered this, which is the right instinct —
+   a shared bug between packer and comparer would pass.
+
+**Closing (3) is cheap and worth doing**: one known-value test that sets a slot's fields to distinct
+values, packs, then reads the native bytes **by hand-computed offset** rather than through the
+descriptor table, and asserts each value. That validates the descriptors against arithmetic done
+independently, once, and removes the circularity for every field at the same time.
+
+### Where Step 5 actually stands after this
+
+**The verification mechanism now exists and works** — layout, two-sided offset assertions, snapshot,
+per-tick full-field comparison, and a demonstrated failure mode. It is reusable for any entity
+subsystem.
+
+**The state move is what remains, and it is gated on a field-to-property conversion.** Writes are to
+public fields, so interception needs properties, and the counts are: `Entity` **3,303 sites across 73
+files** (shared by `NPC`, `Projectile`, `Player`, `WorldItem`), `WorldItem`'s own 25, and `Item`
+about **5,955 sites across 130 files**.
+
+So the floor for moving *any* entity subsystem's ownership is the `Entity` conversion at ~3,300 sites;
+`WorldItem` additionally requires `Item`'s ~5,955. **That makes `Projectile` the cheaper second
+subject** — it needs `Entity` but not `Item`. And it makes the `Entity` conversion a shared,
+one-time cost rather than a per-subsystem one, which is the strongest argument for paying it.
+
+All of it inside the **gitignored** decompile, so `csharp/WIRING.md` must carry the recipe or the work
+is unrepeatable.
+
+## WorldItem batch 1: known-value test with hand-computed offsets (plans/14, 2026-11-18)
+
+Closes the circularity noted in batch 1. The packer and the comparer share one descriptor table, so a bug in the table
+would pass the round trip unseen. This test reads the packed bytes at offsets written out by hand, not taken from the
+table or from Rust.
+
+- Method: a detached `WorldItem` (not in `Main.item`) gets a distinct value in every mirrored field. The packer writes its
+  two records. Each field is read at a literal offset from the test source, and compared with the value set.
+- The literal offsets are hand arithmetic from the field sizes: Entity 57 B (offsets 0 to 56), WorldItem own 36 B (57 to
+  92), `inner` (93); projection `type` 0, `stack` 4, `prefix` 8, `value` 9, `maxStack` 13, `scale` 17, `IsACoin` 21,
+  `IsAir` 22, `color` 23 to 26.
+- Result: 43 fields (31 storage, 12 projection) read at hand-computed offsets, 0 failures.
+- Demonstrated failure: one literal offset deliberately wrong (`shimmerTime` at 83, not 82). Result: `known-value FAIL
+  shimmerTime at 83: got 4128768 want 1056964608`, 1 failure. Reverted, verified byte-identical, rerun: 0 failures.
+- Scope: this checks the descriptor table and the packer against independent arithmetic. It does not check the native
+  store, and it does not check the state the game produces (the per-tick comparison does that).
+- Presence versus activity, for any reader of the counts: peak present is 401 because every slot is constructed at
+  startup (`Main.cs:18239`). Peak active (`type != 0`) is 16. "401" overstates coverage if read alone.
+
+Where Step 5 now stands, as recorded by the plan session: the verification mechanism exists and is reusable. The state move
+is gated on field-to-property conversion: `Entity` 3,303 sites across 73 files (shared by NPC, Projectile, Player and
+WorldItem), `WorldItem` 25, `Item` about 5,955 across 130 files. `Projectile` needs `Entity` but not `Item`.
+
+## Roslyn rewriter: validated, and it reframes the conversion cost
+
+Date: 2026-11-18.
+
+### Reuse check: nothing to reuse
+
+Searched both sibling trees. The only `Microsoft.CodeAnalysis` mention anywhere is incidental —
+`terraria-reference/reports/roundtrip.md` listing compiler-injected attributes in the rebuilt
+assembly. `terraria-reference/tools/` is Python log analysers and build scripts; the engine's Rust
+crates are unrelated. **No existing C# parsing or rewriting tooling exists to build on.**
+
+Two things *are* reusable and matter: `roundtrip.md` establishes that the decompile recompiles to a
+metadata-equivalent assembly (0 missing named types), which is the precondition for rewriting it at
+all; and `tools/build-server.sh` holds the exact `csc` invocation and reference set, which a semantic
+model would need.
+
+### The toolchain works offline — proved, not assumed
+
+A full **.NET SDK 10.0.402** is installed, with `Microsoft.CodeAnalysis.CSharp.dll` in
+`Roslyn/bincore`, the `net10.0` ref pack, and two shared frameworks. A proof-of-concept referencing
+those DLLs **directly** (no NuGet, nothing cached for them) built offline and ran:
+
+- Parsed `Tile.cs`, `WorldItem.cs` and `Entity.cs` from the decompile with no errors.
+- **Independently confirmed the field counts**: `Tile` **9** instance fields — `type`, `wall`,
+  `liquid`, `sTileHeader`, `bTileHeader`, `bTileHeader2`, `bTileHeader3`, `frameX`, `frameY`, summing
+  to exactly **14 bytes**; `WorldItem` **12**; `Entity` **14**. The session's corrected numbers are
+  right and my originals were wrong, now verified by a parser rather than a regex.
+- **Performed the rewrite**: converted a public instance field to a property over a native accessor,
+  and confirmed the rewritten tree re-parses clean.
+
+### The cost reframing, which is the point
+
+The conversion was priced at ~3,303 `Entity` write sites plus ~5,955 `Item` sites, as if every write
+needed editing. **It does not.** `obj.field = v` and `obj.Property = v` are syntactically identical in
+C#, so a field-to-property conversion leaves plain assignments untouched. Measured on `Entity`'s
+fields:
+
+| Pattern | Count | Breaks? |
+|---|---|---|
+| Plain assignment (`e.whoAmI = v`, `e.position = v`) | **1,104** | **no** |
+| Struct-field member mutation (`e.position.X = v`, `e.velocity.Y += v`) | **1,438** | **yes** — a property's returned struct cannot be mutated |
+| `ref`/`out` on an entity field | **3** | yes |
+| Address-of | **0** | — |
+
+So the real figure is **~1,441 sites, not 3,303** — and they are **one mechanical pattern**, which is
+precisely what a rewriter is for: `e.position.X = v` becomes
+`{ var p = e.position; p.X = v; e.position = p; }`.
+
+**There is also a zero-breakage option**: leave the four `Vector2` fields as fields and convert only
+the ten scalar fields. Nothing breaks at all — at the price that position and velocity cannot then be
+intercepted, which may be acceptable for a first move since the snapshot already mirrors them.
+
+The acceptance test for any of this is already built and unusually strong: the converted tree must
+**compile** and produce a 600-tick trace **byte identical to `oracle/mybase.txt`**. A conversion that
+changes no behaviour gives exactly that.
+
+### Open item
+
+The execution session reported `inner`, an `Item`, at `WorldItem.cs:44` as `WorldItem`'s one object
+reference. The parser lists 12 instance fields and **`inner` is not among them**. Either it is
+declared differently than assumed or the line reference is off; it bears on the layout, so it needs
+confirming before the next batch.
+
+## Roslyn rewriter (plans/15): Entity fields to properties
+
+Tool: `tools/rewriter/Rewriter.cs`, built by `tools/rewriter/build.sh`. Modes `report` (default), `stageA`,
+`stageB`; `--apply` writes. Refuses to write on any overlapping edit.
+
+**Dry-run counts** (semantic, Roslyn symbol resolution; these supersede the earlier text-grep counts):
+plain-assign 5,272; plain-read 29,960; struct-mutate 4,074; struct-method 738 (reads, not mutations);
+ref-out-copy 26; struct-mutate-manual 1; address-of 0. The grep counts (1,104 / 1,438 / 3) missed implicit
+`this`, compound and `++` assignments, and most receivers, so they are not used.
+
+**Stage A (applied):** 4,134 edits in 17 files. `csc exit=0 errors=0`. 600-tick run byte-identical to
+`oracle/mybase.txt` (Kingdom_of_Hoodlums, sandbox md5 af696f24). Idempotent: a second `stageA --apply` reports
+`0 edit(s)` and leaves the tree unchanged.
+
+**Stage A fix found by the idempotence run.** The first version wrote the manual `Projectile.cs:24775` edit as
+plain `velocity.Y = 0f; velocity.X = 0f;`. A second run treated those as new struct mutations and rewrote them
+(2 edits). The manual replacement now uses the same copy-in/copy-out block Stage A emits, so a fresh run and a
+second run agree.
+
+**ref/out decisions (26 copy sites, 0 manual).** Copy-in/copy-out is allowed only for callees checked by reading
+their bodies: `StepDown`, `StepUp`, `ApplyKnockback`, `Utils.Swap`, `ApplyConveyorBeltMovementToVelocity` (each
+reads its ref parameter and touches nothing reached through the owning entity during the call), and
+`TrackCollision` (checked by its writes and delegates). Any other `ref`/`out` site on an Entity field is a manual
+decision and blocks the write. Count: 0 remaining.
+
+**Stage B (applied):** 14 edits in `server/Terraria/Entity.cs`, one per field: `private T _name = init;` plus
+`public T name { get => _name; set => _name = value; }`. Rejects static, const or readonly fields. `csc exit=0
+errors=0 warnings=697`. 600-tick run byte-identical to `oracle/mybase.txt`, and to the Stage A run.
+
+**Bug found in the Stage B dry run.** The `Entity.cs` match used `EndsWith("Entity.cs")`, which also matched
+`TileEntity.cs` and `LeashedEntity.cs`, and crashed. It now matches the exact file name.
+
+**Tests:** `cargo test --release`: 72 passed, 0 failed. Real saves unchanged: `Kingdom_of_Hoodlums.wld`
+36be1e8e59558b175afd4db6303424b8, `a2.plr` f46dbbab3237b4372ebc3bdc4cfbe7dc.
+
+**Not verified:** the fresh-decompile test. The re-run started from the pre-Stage-A copy of `server/`, not from a
+new decompile. That shows the rewriter is a fixed point on this tree, not that it reproduces from a clean
+decompile. Stated as not run.
+
+**`inner` (WorldItem.cs:44):** `public Item inner { get; private set; }` is an auto-property, so the compiler
+generates its backing field. It is not a declared field, which is why the 12-field count excluded it. The
+layout's `inner` entry (presence and handle) is correct. The earlier survey's "one reference (Name)" was wrong:
+the reference is `inner`. Correction recorded here; the survey text is not rewritten.
+
+## Roslyn rewriter: Stages A and B passed, and my grep estimates were wrong by ~3x
+
+Date: 2026-11-18. Measured by the execution session, read here.
+
+**Stage A** (normalise struct-field mutation): **4,134 edits in 17 files**. `csc exit=0`, 0 errors.
+600-tick run **byte identical to `oracle/mybase.txt`**. **Idempotent** — a second run reports 0 edits.
+
+**Stage B** (the 14 `Entity` fields to properties over private backing fields): **14 edits**,
+`Entity.cs` only. `csc exit=0`, 0 errors, 697 warnings. Byte identical to `mybase` *and* to the
+Stage A run. `cargo test --release` 72 passed. Real saves unchanged.
+
+### My grep estimates were badly wrong, and the tool's numbers supersede them
+
+| Category | My grep | Tool (semantic) |
+|---|---|---|
+| plain assignment | 1,104 | **5,272** |
+| struct mutation | 1,438 | **4,074** |
+| `ref`/`out` | 3 | **26** |
+| address-of | 0 | 0 |
+| plain read | — | 29,960 |
+| struct method call (reads) | — | 738 |
+
+About **3× under** across the board, because the greps matched only `position|velocity|oldPosition|
+oldVelocity` and only `.X`/`.Y`, missing the other ten fields and other mutation forms. **Method note:
+a grep estimate of a syntactic population is a lower bound, not an estimate**, and it should be
+labelled as such when quoted. I quoted mine as a reframing of the cost; the reframing survives — one
+mechanical pattern rather than mixed hand work — but the magnitude was wrong.
+
+### Two bugs the acceptance criteria caught, which is why they exist
+
+1. **Idempotence caught a real defect.** A manual edit at `Projectile.cs:24775` had been written as
+   plain struct assignments rather than the canonical copy-in/copy-out block, so a second run rewrote
+   it. Fixed to emit the same form as the rest of Stage A. Without the idempotence requirement this
+   would have sat there until someone re-ran the tool.
+2. **The dry run caught a wrong match.** The `Entity.cs` pattern also hit `TileEntity.cs` and
+   `LeashedEntity.cs`. Now matched by exact file name — caught before anything was applied, which is
+   what the report-first mode is for.
+
+### `inner`, resolved
+
+`WorldItem.cs:44`'s `inner` is an **auto-property**, so the compiler generates its backing field and
+it is not a declared field. Both records were partly right: the parser was right that it is not a
+field, and the session's layout entry is right that `inner` is the object reference. The error was the
+original survey's "one reference (`Name`)".
+
+### The one criterion not tested
+
+**Reproduction from a fresh decompile is unverified.** The re-run started from a pre-Stage-A copy of
+`server/`, not a new decompile. Idempotence on this tree is proved; re-runnability — which is the
+tool's entire justification over prose in `WIRING.md` — is not.
+
+It is testable without re-decompiling: `terraria-reference/decompiled-server` is a **pristine** server
+decompile (0 `PortDiag` references). Copy it to scratch — **never modify the reference tree** — run
+the rewriter at the copy, and compare edit counts against 4,134 / 14. It will not *build* there, since
+it lacks the decompiler fixes and the `PortDiag` wiring, so the criterion is "applies cleanly with
+comparable counts", not "compiles".
+
+**Edit count, reconciled (plans/15, fresh-reference test).** The tool's edit count is not the site count. For a
+Stage A run, edits = (struct-mutate sites − sites on a manual-edit line) + (ref-out-copy sites) + 2 × (statement
+groups with a ref-out copy) + (manual edits). Checked on both trees:
+- Reference: 4,085 + 25 + 2×16 + 0 = 4,142 (observed 4,142).
+- Ours: (4,074 − 1) + 26 + 2×17 + 1 = 4,134 (observed 4,134). The "−1" is the `Projectile.cs:24775` struct site,
+  which the manual edit replaces; the manual edit is the "+1".
+The 8-edit gap: the reference has 11 more inline struct sites (the knockback body that ours moved into
+`NPC.ApplyKnockback`), and ours has one more ref-out statement (the `ApplyKnockback` call), which costs 1 argument
+edit plus 2 insertions. Plus the 1 manual-line difference: 12 − 1 − 3 = 8. Counts depend on the input tree.
+
+## Pre-commit check: one file quarantined for holding a transcribed body
+
+Date: 2026-11-18, reviewing the day's work before committing.
+
+`csharp/server/PortDiag/CopyCost.cs` lines 117–138 are a **verbatim transcription of
+`Collision.SolidCollision`'s inner loop** — identical structure and conditions, down to the
+decompiler's `num2`. It was written that way so the benchmark could time "the check as C# does it",
+which is reasonable engineering and a breach of the standing rule: the decompiled tree is copyrighted
+game code, cite method and line, never copy. This project caught four such places before its first
+commit; this is the fifth.
+
+**Added to `.gitignore` rather than committed.** The measurement is concluded and its numbers are in
+"Step 4 copy cost", so nothing is lost but the ability to re-run it unchanged. If it is ever re-run,
+the harness should **call `Collision.SolidCollision`** instead of transcribing it — which is also the
+better measurement, since timing a transcription times our copy rather than the game's code.
+
+Checked and clean: `WorldItemSnapshot.cs`, `WorldItemLayout.cs`, `tools/rewriter/Rewriter.cs` (its one
+long string literal is the generated `__rw_` replacement block, our own construction, not game
+source), `layout.rs`, `snapshot.rs`.

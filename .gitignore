@@ -42,3 +42,11 @@
 # All of it is our own writing. Decompiled code is cited by method and line,
 # never copied.
 # ---------------------------------------------------------------------------
+
+# plans/12 copy-cost harness. NOT COMMITTED: csharp/server/PortDiag/CopyCost.cs transcribes
+# Collision.SolidCollision's inner loop verbatim (decompiler variable names included) so the
+# benchmark could time the real check. That is copyrighted game code, and the standing rule is
+# cite-and-describe, never copy. The measurement is concluded and recorded in LOG.md ("Step 4 copy
+# cost"); if it is ever re-run, rewrite the harness to call Collision.SolidCollision rather than a
+# transcription -- which also times the game's code instead of our copy of it.
+/csharp/server/PortDiag/CopyCost.cs

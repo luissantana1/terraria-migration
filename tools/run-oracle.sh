@@ -42,8 +42,32 @@ esac
 
 # The launcher cd's into runtime/, so a relative output path would land there. Absolutise first.
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
-LOG="$MIG_ROOT/reports/run-$ARM.log"
+
+# --- Concurrency guards (2026-11-18), mirrored from tools/run-oracle-server.sh. ----------------
+# Same three hazards as the server arm: a surviving game keeps writing its trace to the ORACLE_HASH
+# path (two writers on one file); the staged binary runtime/Terraria.exe was copied unconditionally
+# (a live game's mapped assembly gets truncated); and the log was one fixed path, so each run
+# destroyed the previous run's diagnostics. The process match is this arm's own: Terraria.bin.x86_64.
+# TerrariaServer.bin.x86_64 does not match it (the word Server sits between the two names).
+# ORACLE_FORCE=1 clears a survivor with the sanctioned pattern instead of refusing. Never `pkill -f`.
+EXISTING=$(ps -eo pid,args | awk '/Terraria\.bin\.x86_64/ && !/awk/ {print $1}')
+if [ -n "$EXISTING" ]; then
+  if [ "${ORACLE_FORCE:-0}" = "1" ]; then
+    echo "[run] clearing surviving game(s): $EXISTING"
+    echo "$EXISTING" | xargs -r kill
+    sleep 2
+  else
+    echo "[run] REFUSING: a Terraria game is already running (pid $EXISTING)." >&2
+    echo "[run] It may still be writing a trace, and two writers on one path corrupt both." >&2
+    echo "[run] Clear it, or re-run with ORACLE_FORCE=1." >&2
+    exit 3
+  fi
+fi
+
+LOG="$MIG_ROOT/reports/run-$ARM-$$.log"
 mkdir -p "$SANDBOX" "$(dirname "$OUT")" "$MIG_ROOT/reports"
+# Remove any stale trace first, so "the run never wrote" is distinguishable from "the run wrote the same bytes".
+rm -f "$OUT"
 cp "$EXE" "$MIG_ROOT/runtime/Terraria.exe"
 echo "[run] arm=$ARM world=$WORLD_PATH ticks=$TICKS out=$OUT"
 

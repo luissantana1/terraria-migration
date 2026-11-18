@@ -15,6 +15,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using Microsoft.Xna.Framework;
 
 namespace Terraria.PortDiag;
 
@@ -46,7 +47,31 @@ public static class Rust
 	private static extern float trs_damage_var_scale(float dmg, int k);
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_aabb_vs_aabb(float p1x, float p1y, float d1x, float d1y, float p2x, float p2y, float d2x, float d2y);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_line_collision2(int gate, float objPx, float objPy, float objDx, float objDy, float lsX, float lsY, float leX, float leY);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_dist_from_seg(float px, float py, float q0x, float q0y, float q1x, float q1y, float eps, out double outDist);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_point_on_line(float px, float py, float a1x, float a1y, float a2x, float a2y, float eps);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_find_overlap(float rp1, float rp2, out int outCount, out float outA, out float outB);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_line_width_collision(float objPx, float objPy, float objDx, float objDy, float lsX, float lsY, float leX, float leY, float lineWidth, float cpIn, out float outCp);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
 	private static extern int trs_damage_var_round(float num);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_pick_chain(int ty, int pp, int gw, int noFail, int dungeon, int cloud, int rope, int infected, int below, int underworld, int outer, int f137Gate, int f137In, int walkZero);
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_pick_gate(int num, int canKill, int gw);
 
 	private static StreamWriter _shadow;
 
@@ -70,6 +95,47 @@ public static class Rust
 	private static long _callsDamageVarScale;
 
 	private static long _callsDamageVarRound;
+
+	private static long _callsAabb;
+
+	private static long _callsLineWidth;
+
+	private static long _callsLineCollision2;
+
+	private static long _callsDfs, _callsPol, _callsFop;
+
+	private static long _callsPickChain, _callsPickGate;
+
+	/// Calls to the swing_damage wrappers: GetPickaxeDamage's chain (Player.cs, PickChain) and the gate (PickGate).
+	public static long PickChainCalls => _callsPickChain;
+	public static long PickGateCalls => _callsPickGate;
+
+	/// Calls to the unit 6 wrappers: DistFromSeg, PointOnLine and FindOverlapPoints (Collision.cs:122, :136, :169).
+	public static long DfsCalls => _callsDfs;
+	public static long PolCalls => _callsPol;
+	public static long FopCalls => _callsFop;
+
+	/// Calls to the unit 4 wrapper (Collision.CheckAABBvLineCollision2, Collision.cs:265).
+	public static long LineCollision2Calls => _callsLineCollision2;
+
+	/// Calls to the line-width collision wrapper (Collision.CheckAABBvLineCollision, Collision.cs:276).
+	public static long LineWidthCalls => _callsLineWidth;
+
+	/// Branch hit counters for the C# body of the line-width overload (Collision.cs, unit 5). Index = branch number,
+	/// as in LOG.md "Tier 0 integration, unit 5". Counted in memory; read by the sweep.
+	private static readonly long[] _hits = new long[90];
+
+	/// Counts one hit of a branch of the C# body. Counting only; it never changes a result.
+	public static void Hit(int branch)
+	{
+		_hits[branch]++;
+	}
+
+	/// The number of times branch `branch` has been counted so far.
+	public static long HitCount(int branch) => _hits[branch];
+
+	/// Calls to the AABB overlap wrapper (Collision.CheckAABBvAABBCollision, Collision.cs:186).
+	public static long AabbCalls => _callsAabb;
 
 	private static long _gateChecks;
 
@@ -196,6 +262,161 @@ public static class Rust
 		}
 	}
 
+	/// Shadow mode for `Collision.CheckAABBvAABBCollision` (Collision.cs:186). `csharp` is the C# result, computed by
+	/// the caller from the same four strict comparisons. Comparison is exact on the boolean.
+	///
+	/// **Arithmetic only.** On this oracle the function is reached 0 times in a 600-tick run (LOG.md, plans/07), so a
+	/// live run is a wiring regression guard and not evidence for this unit.
+	public static bool CheckAABBvAABBCollision(Vector2 position1, Vector2 dimensions1, Vector2 position2, Vector2 dimensions2, bool csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsAabb++;
+		bool rust = trs_aabb_vs_aabb(position1.X, position1.Y, dimensions1.X, dimensions1.Y, position2.X, position2.Y, dimensions2.X, dimensions2.Y) != 0;
+		if (rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH CheckAABBvAABBCollision p1=(" + F(position1.X) + "," + F(position1.Y) + ") d1=(" + F(dimensions1.X) + "," + F(dimensions1.Y) + ") p2=(" + F(position2.X) + "," + F(position2.Y) + ") d2=(" + F(dimensions2.X) + "," + F(dimensions2.Y) + ") csharp=" + csharp + " rust=" + rust);
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for `Collision.DistFromSeg` (Collision.cs:122, unit 6). `csharp` is the C# distance for a non-degenerate
+	/// segment. Compared by bits. A degenerate segment is handled by DistFromSegDegenerate, since the C# throws there.
+	///
+	/// **Arithmetic only.** Portal-gun only on this oracle (plans/07, LOG.md).
+	public static double DistFromSeg(Vector2 p, Vector2 q0, Vector2 q1, float eps, double csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsDfs++;
+		int status = trs_dist_from_seg(p.X, p.Y, q0.X, q0.Y, q1.X, q1.Y, eps, out double rust);
+		bool same = status == 1 && BitConverter.DoubleToInt64Bits(rust) == BitConverter.DoubleToInt64Bits(csharp);
+		if (!same)
+		{
+			_mismatches++;
+			Shadow("MISMATCH DistFromSeg p=(" + F(p.X) + "," + F(p.Y) + ") q0=(" + F(q0.X) + "," + F(q0.Y) + ") q1=(" + F(q1.X) + "," + F(q1.Y) + ") csharp=" + csharp.ToString("R", CultureInfo.InvariantCulture) + " rust=" + rust.ToString("R", CultureInfo.InvariantCulture) + " status=" + status);
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// The degenerate case of DistFromSeg: the C# throws, and Rust must report the same status (2).
+	public static void DistFromSegDegenerate(Vector2 p, Vector2 q0, Vector2 q1, float eps)
+	{
+		if (!Available())
+		{
+			return;
+		}
+		_calls++;
+		_callsDfs++;
+		int status = trs_dist_from_seg(p.X, p.Y, q0.X, q0.Y, q1.X, q1.Y, eps, out double _);
+		if (status != 2)
+		{
+			_mismatches++;
+			Shadow("MISMATCH DistFromSeg degenerate: C# throws, Rust status " + status);
+		}
+	}
+
+	/// Shadow mode for `Collision.PointOnLine` (Collision.cs:136). `csharp` is the C# comparison.
+	public static bool PointOnLine(Vector2 p, Vector2 a1, Vector2 a2, float eps, bool csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsPol++;
+		int status = trs_point_on_line(p.X, p.Y, a1.X, a1.Y, a2.X, a2.Y, eps);
+		bool rust = status == 1;
+		if (status == 2 || rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH PointOnLine p=(" + F(p.X) + "," + F(p.Y) + ") a1=(" + F(a1.X) + "," + F(a1.Y) + ") a2=(" + F(a2.X) + "," + F(a2.Y) + ") csharp=" + csharp + " rust=" + rust + " status=" + status);
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for `Collision.FindOverlapPoints` (Collision.cs:169). The array is compared by its count, which is the
+	/// semantic result, and then by each value's bits. Returns the live or the C# array.
+	public static float[] FindOverlapPoints(float relativePoint1, float relativePoint2, float[] csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsFop++;
+		int status = trs_find_overlap(relativePoint1, relativePoint2, out int count, out float a, out float b);
+		float[] rust = count == 0 ? new float[0] : (count == 1 ? new float[1] { a } : new float[2] { a, b });
+		bool same = status == 0 && count == csharp.Length;
+		for (int i = 0; same && i < csharp.Length; i++)
+		{
+			same = BitConverter.SingleToInt32Bits(rust[i]) == BitConverter.SingleToInt32Bits(csharp[i]);
+		}
+		if (!same)
+		{
+			_mismatches++;
+			Shadow("MISMATCH FindOverlapPoints rp1=" + F(relativePoint1) + " rp1bits=" + BitConverter.SingleToInt32Bits(relativePoint1).ToString("X8") + " rp2=" + F(relativePoint2) + " rp2bits=" + BitConverter.SingleToInt32Bits(relativePoint2).ToString("X8") + " csharpCount=" + csharp.Length + " rustCount=" + count + " status=" + status + " csharpBits=" + Bits(csharp) + " rustBits=" + Bits(rust));
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for `Collision.CheckAABBvLineCollision2` (Collision.cs:265, unit 4). The gate stays in C# and is
+	/// passed in; `csharp` is the C# result. The Rust delegation to unit 5 is compared exactly on the boolean.
+	///
+	/// **Arithmetic only.** Reached only through the same owner-gated paths as unit 5 (plans/07, LOG.md).
+	public static bool CheckAABBvLineCollision2(bool gate, Vector2 aabbPosition, Vector2 aabbDimensions, Vector2 lineStart, Vector2 lineEnd, bool csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsLineCollision2++;
+		bool rust = trs_line_collision2(gate ? 1 : 0, aabbPosition.X, aabbPosition.Y, aabbDimensions.X, aabbDimensions.Y, lineStart.X, lineStart.Y, lineEnd.X, lineEnd.Y) == 1;
+		if (rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH CheckAABBvLineCollision2 gate=" + gate + " csharp=" + csharp + " rust=" + rust + " aabb=(" + F(aabbPosition.X) + "," + F(aabbPosition.Y) + ") d=(" + F(aabbDimensions.X) + "," + F(aabbDimensions.Y) + ") ls=(" + F(lineStart.X) + "," + F(lineStart.Y) + ") le=(" + F(lineEnd.X) + "," + F(lineEnd.Y) + ")");
+		}
+		bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+		return live ? rust : csharp;
+	}
+
+	/// Shadow mode for `Collision.CheckAABBvLineCollision`, lineWidth overload (Collision.cs:276, unit 5). `csharp` and
+	/// `csharpCp` are the C# result and final collision point. The Rust result and point are compared exactly, the point by
+	/// its bits (so the sign of zero is compared too). The early-return path leaves the point at its input value on both sides.
+	///
+	/// **Arithmetic only.** Unit 5 is reached only through the `Damage_PVE` path, which is owner-gated and unreachable on
+	/// this oracle (plans/07, LOG.md). The live run is a wiring regression guard, not evidence.
+	public static bool CheckAABBvLineCollisionWidth(Vector2 objectPosition, Vector2 objectDimensions, Vector2 lineStart, Vector2 lineEnd, float lineWidth, float cpIn, bool csharp, float csharpCp, ref float collisionPoint)
+	{
+		if (!Available())
+		{
+			collisionPoint = csharpCp;
+			return csharp;
+		}
+		_calls++;
+		_callsLineWidth++;
+		int status = trs_line_width_collision(objectPosition.X, objectPosition.Y, objectDimensions.X, objectDimensions.Y, lineStart.X, lineStart.Y, lineEnd.X, lineEnd.Y, lineWidth, cpIn, out float rustCp);
+		bool rust = status == 1;
+		bool sameCp = BitConverter.SingleToInt32Bits(rustCp) == BitConverter.SingleToInt32Bits(csharpCp);
+		if (status < 0 || rust != csharp || !sameCp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH CheckAABBvLineCollisionWidth obj=(" + F(objectPosition.X) + "," + F(objectPosition.Y) + ") objd=(" + F(objectDimensions.X) + "," + F(objectDimensions.Y) + ") ls=(" + F(lineStart.X) + "," + F(lineStart.Y) + ") le=(" + F(lineEnd.X) + "," + F(lineEnd.Y) + ") lw=" + F(lineWidth) + " cpIn=" + F(cpIn) + " csharp=" + csharp + " rust=" + rust + " csharpCp=" + F(csharpCp) + " rustCp=" + F(rustCp) + " status=" + status);
+		}
+		bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+		collisionPoint = live ? rustCp : csharpCp;
+		return live ? rust : csharp;
+	}
+
 	/// Shadow mode for the scaling step of `Main.DamageVar` (Main.cs:67617). `csharp` is
 	/// `Main.DamageVarScaleCSharp(dmg, k)`, computed by the caller. The roll `k` was drawn in C#, and
 	/// nothing here draws. Comparison is exact.
@@ -212,6 +433,44 @@ public static class Rust
 		{
 			_mismatches++;
 			Shadow("MISMATCH DamageVarScale dmg=" + F(dmg) + " k=" + k + " csharp=" + F(csharp) + " rust=" + F(rust));
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for the chain of `Player.GetPickaxeDamage` (Player.cs, swing_damage). `csharp` is
+	/// `Player.PickChainCSharp(...)` with the same arguments. Exact comparison of the int results.
+	public static int PickChain(int ty, int pp, bool gw, bool noFail, bool dungeon, bool cloud, bool rope, bool infected, bool below, bool underworld, bool outer, bool f137Gate, bool f137In, bool walkZero, int csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsPickChain++;
+		int rust = trs_pick_chain(ty, pp, gw ? 1 : 0, noFail ? 1 : 0, dungeon ? 1 : 0, cloud ? 1 : 0, rope ? 1 : 0, infected ? 1 : 0, below ? 1 : 0, underworld ? 1 : 0, outer ? 1 : 0, f137Gate ? 1 : 0, f137In ? 1 : 0, walkZero ? 1 : 0);
+		if (rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH PickChain ty=" + ty + " pp=" + pp + " csharp=" + csharp + " rust=" + rust);
+		}
+		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	/// Shadow mode for the gate of `Player.PickTile_DetermineDamage` (CanKillTile, then getGoodWorld doubling). `csharp` is
+	/// `Player.PickGateCSharp(num, canKill, gw)`.
+	public static int PickGate(int num, bool canKill, bool gw, int csharp)
+	{
+		if (!Available())
+		{
+			return csharp;
+		}
+		_calls++;
+		_callsPickGate++;
+		int rust = trs_pick_gate(num, canKill ? 1 : 0, gw ? 1 : 0);
+		if (rust != csharp)
+		{
+			_mismatches++;
+			Shadow("MISMATCH PickGate num=" + num + " canKill=" + canKill + " gw=" + gw + " csharp=" + csharp + " rust=" + rust);
 		}
 		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
 	}
@@ -234,6 +493,13 @@ public static class Rust
 			Shadow("MISMATCH DamageVarRound num=" + F(num) + " csharp=" + csharp + " rust=" + rust);
 		}
 		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+	}
+
+	private static string Bits(float[] v)
+	{
+		string r = "";
+		foreach (float x in v) { r += BitConverter.SingleToInt32Bits(x).ToString("X8") + " "; }
+		return r;
 	}
 
 	private static string F(float v)
@@ -279,7 +545,7 @@ public static class Rust
 		Console.WriteLine(summary);
 		// Per function, so each replacement's in-situ count is visible on its own. A shadow total cannot
 		// show which function a change in the count came from.
-		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback + " damage_var_scale=" + _callsDamageVarScale + " damage_var_round=" + _callsDamageVarRound;
+		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback + " damage_var_scale=" + _callsDamageVarScale + " damage_var_round=" + _callsDamageVarRound + " aabb=" + _callsAabb + " lineWidth=" + _callsLineWidth + " lineCollision2=" + _callsLineCollision2 + " distFromSeg=" + _callsDfs + " pointOnLine=" + _callsPol + " findOverlap=" + _callsFop + " pickChain=" + _callsPickChain + " pickGate=" + _callsPickGate;
 		Console.WriteLine(perFunction);
 		if (_shadow != null)
 		{

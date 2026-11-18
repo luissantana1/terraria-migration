@@ -30,10 +30,44 @@ EXE="$MIG_ROOT/build-server/TerrariaServer.exe"
 [ -f "$EXE" ] || { echo "not built: $EXE  (run tools/build-server.sh)" >&2; exit 2; }
 
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
-LOG="$MIG_ROOT/reports/run-server.log"
+
+# --- Concurrency guards (2026-11-18). ---------------------------------------------------------
+# Three paths used to be shared between runs, and each is a way for one run to corrupt another:
+#   1. A SURVIVING server. An oracle exception does not end the process -- other threads keep it
+#      alive and the launcher has already returned. A survivor keeps writing its trace to the
+#      ORACLE_HASH path it was given, so a later run told to use that same path has TWO writers on
+#      one file, each flushing buffered chunks (Oracle.cs:150, AutoFlush false). That produces
+#      exactly the signature behind the unexplained rng differences: wrong bytes at an offset,
+#      which can later compare equal once the slower writer finishes. It also holds the port, which
+#      is how a sequence of runs silently recorded 0 ticks.
+#   2. The STAGED BINARY, runtime/TerrariaServer.exe, was copied unconditionally. Starting a run
+#      while another is live truncates and rewrites the assembly the live one has mapped.
+#   3. The LOG was one fixed path, so each run destroyed the previous run's diagnostics -- the
+#      evidence you want precisely when something went wrong.
+# Set ORACLE_FORCE=1 to clear a survivor with the sanctioned pattern instead of refusing. Never
+# `pkill -f`: it has killed an agent's own shell.
+EXISTING=$(ps -eo pid,args | awk '/TerrariaServer\.bin\.x86_64/ && !/awk/ {print $1}')
+if [ -n "$EXISTING" ]; then
+  if [ "${ORACLE_FORCE:-0}" = "1" ]; then
+    echo "[run] clearing surviving server(s): $EXISTING"
+    echo "$EXISTING" | xargs -r kill
+    sleep 2
+  else
+    echo "[run] REFUSING: a TerrariaServer is already running (pid $EXISTING)." >&2
+    echo "[run] It may still be writing a trace, and two writers on one path corrupt both." >&2
+    echo "[run] Clear it, or re-run with ORACLE_FORCE=1." >&2
+    exit 3
+  fi
+fi
+
+LOG="$MIG_ROOT/reports/run-server-$$.log"
 mkdir -p "$SANDBOX" "$(dirname "$OUT")" "$MIG_ROOT/reports"
+# A stale trace at this path cannot survive into the new run's bytes (Oracle.cs opens with
+# append:false, which truncates), but removing it first makes "the run never wrote" distinguishable
+# from "the run wrote the same thing", which a comparison otherwise cannot tell apart.
+rm -f "$OUT"
 cp "$EXE" "$MIG_ROOT/runtime/TerrariaServer.exe"
-echo "[run] headless world=$WORLD_PATH ticks=$TICKS out=$OUT"
+echo "[run] headless world=$WORLD_PATH ticks=$TICKS out=$OUT log=$LOG"
 
 cd "$MIG_ROOT/runtime"
 # -world starts immediately instead of showing the interactive world picker; the server otherwise
