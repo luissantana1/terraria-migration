@@ -5150,3 +5150,13 @@ all screenshots. Evidence: `reports/collision-complete-20261120/` and
   Evidence: `reports/projectile-abi23-kill/rainbow-slime-shadow-600.txt`,
   `reports/projectile-abi23-kill/rainbow-slime-live-600.txt`, `reports/run-server-579754.log`, and
   `reports/run-server-580045.log`.
+- Accepted type 616 as bounded slice P23-000. Rust owns its centered 80x80 damage geometry, visual recipe 70
+  and ordered taped `Damage` request while the host preserves sound, four smoke dusts, eighty flame dusts,
+  gore and RNG order. Coverage reaches 194 active types, 398 targeted calls and 400 paired 600-tick calls.
+  The new Rust-live trace, its shadow partner and `oracle/mybase.txt` are byte-identical; unsupported paths
+  and every mismatch count are zero; all sandbox and normal save hashes are unchanged; both managed builds
+  have zero errors; and all 227 Rust tests pass. Evidence:
+  `reports/projectile-abi23-kill/type616-shadow-600.txt`,
+  `reports/projectile-abi23-kill/type616-live-600.txt`, `reports/run-server-585429.log`, and
+  `reports/run-server-36623.log`. Plan 41 now bounds all further Projectile work to one 60-90 minute slice
+  per pushed commit; P23-001 is next and covers only types 715-718 native geometry and damage decisions.

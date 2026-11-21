@@ -464,7 +464,7 @@ randomized selection, oldest fallback, pooled reuse, keys and generation wrappin
 entry points are present but remain unwired until the lifecycle rewriter can install the whole ABI 23 slice
 atomically with `Kill`; `PROJECTILE_LIVE=1` is therefore not yet an accepted mode.
 
-The incremental `Kill` pump currently admits 192 reviewed active types. Its explicit commands cover channel
+The incremental `Kill` pump currently admits 194 reviewed active types. Its explicit commands cover channel
 cancellation, network destruction, presentation recipes, child spawning, `Damage`, player buffs, bomb
 self-harm, tracked-sound shutdown, tile explosions, owner-local six-child liquid rings, directional scarab
 digging, acorn planting probes and plant/drop application, spider-boulder spawning, and the goblin bomb's
@@ -493,9 +493,15 @@ isolated `PROJECTILE_LIVE=1`, but ABI 23 as a whole remains incomplete until eve
 The restored Kill laboratory replaces `Main.projectile`, `Main.dust`, and `Main.gore` with disposable arrays
 and restores the original array objects afterward. This is required because an array clone alone preserves
 mutable projectile references and allowed synthetic child spawns to affect later gameplay. The accepted
-paired corpus makes 396 Kill calls with zero unsupported paths or mismatches and matches `oracle/mybase.txt`.
+paired corpus makes 400 Kill calls with zero unsupported paths or mismatches and matches `oracle/mybase.txt`.
 
 Type 587 uses command kind 26 for its rainbow-slime death service. Rust packs the projectile geometry,
 old velocity and hue; shadow mode checks those fields against `ReferenceRainbowSlimeDeath`, while live mode
 executes that service once. The laboratory supplies an intersecting inactive NPC slot, verifies the color
 mutation and restores the slot. `projectile-kill-rainbow-slime-tape` is idempotent in both private trees.
+
+Type 616 uses visual recipe 70 and the existing independently recorded `Damage` tape. Rust recenters its
+80x80 hitbox before damage; the host recipe preserves its sound, dust, gore and RNG order. P23-000 accepts
+194 active types, 398 targeted calls and 400 paired 600-tick calls with zero unsupported paths or mismatches,
+227 passing Rust tests, clean managed builds and unchanged saves. Subsequent work follows the one-slice rule
+in `plans/41-projectile-sliced-roadmap.md`.

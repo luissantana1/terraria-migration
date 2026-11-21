@@ -1,4 +1,4 @@
-# Projectile Migration Handoff (2026-11-20)
+# Projectile Migration Handoff (2026-11-21)
 
 ## Objective and current boundary
 
@@ -6,61 +6,32 @@ The active objective is still the full Projectile migration through ABI 23-27. D
 Kill corpus as completion. ABI remains 23. ABI 24 (update/movement), ABI 25 (all AI), ABI 26
 (damage/interactions), and ABI 27 (remaining gameplay and scheduler replacement) have not started.
 
-The accepted ABI-23 checkpoint is type 587:
+The accepted ABI-23 checkpoint is type 616, bounded slice P23-000:
 
-- 193 reviewed active Kill types;
-- 396 targeted Kill calls and 398 calls in each paired 600-tick run;
+- 194 reviewed active Kill types;
+- 398 targeted Kill calls and 400 calls in each paired 600-tick run;
 - zero unsupported paths and zero Projectile mismatches;
 - shadow, Rust-live, and `oracle/mybase.txt` traces are byte-identical;
-- 226 Rust tests pass;
+- 227 Rust tests pass;
 - client and server builds have zero errors;
-- evidence is in `reports/projectile-abi23-kill/rainbow-slime-*-600.txt` and
-  `reports/run-server-579754.log` / `reports/run-server-580045.log`.
+- sandbox and normal save trees are unchanged;
+- evidence is in `reports/projectile-abi23-kill/type616-*-600.txt`,
+  `reports/run-server-585429.log`, `reports/run-server-36623.log`, and
+  `reports/projectile-abi23-p23-000/`.
 
 The accepted checkpoint and its prior history are recorded in `plans/39-projectile-ownership.md`,
 `STEPS.md`, `csharp/WIRING.md`, and `LOG.md`.
 
-## Work in progress: type 616
+## Active bounded slice
 
-Type 616 has been implemented but is not yet fully accepted.
+The authoritative queue is `plans/41-projectile-sliced-roadmap.md`. Exactly one row is active. The current
+row is P23-001: implement only the native geometry and ordered `Damage` decisions
+for types 715-718. Do not add their host explosion service, tile effects, production admission, type 589,
+or any later slice in the same task.
 
-Implemented:
-
-- Rust admits type 616 in `rust/crates/terraria_rs/src/projectile.rs`.
-- Rust center-resizes it to 80x80, emits visual recipe 70, then requests the existing taped `Damage`
-  service.
-- The managed recipe in `csharp/common/PortDiag/ProjectileBridge.cs` reproduces the original sound,
-  4 smoke dusts, 80 flame dusts, one gore, and RNG order.
-- The restored Kill lab includes type 616 and requires a damage command.
-- Rust test `type_616_centers_visual_geometry_before_damage` passes.
-- Server build passes with zero errors.
-- Focused one-tick shadow/live traces are identical, zero mismatches:
-  `reports/projectile-abi23-kill/type616-shadow.txt`,
-  `reports/projectile-abi23-kill/type616-live.txt`,
-  `reports/run-server-584723.log`, and `reports/run-server-584722.log`.
-- The 600-tick shadow run completed with 400 Kill calls, zero unsupported paths/mismatches, and is
-  byte-identical to `oracle/mybase.txt`:
-  `reports/projectile-abi23-kill/type616-shadow-600.txt`,
-  `reports/run-server-585429.log`.
-
-Still required for type 616:
-
-1. Run the missing Rust-live 600-tick test:
-
-   ```bash
-   RUST_LIVE=1 ./tools/run-oracle-server.sh Kingdom_of_Hoodlums \
-     reports/projectile-abi23-kill/type616-live-600.txt 600
-   ```
-
-2. Require byte equality among the new live trace, the type-616 shadow trace, and `oracle/mybase.txt`.
-3. Run the complete `cargo test --release` suite. Expected total is 227 tests.
-4. Rebuild both managed targets. Server already passes; host must be rebuilt after recipe 70.
-5. Run `git diff --check`.
-6. Only after all gates pass, update the four migration records to 194 active types, 398 targeted calls,
-   400 paired 600-tick calls, and 227 Rust tests.
-
-No validation process is running at handoff time. The interrupted shadow process finished normally and its
-artifact was collected.
+P23-000 accepted type 616. Its focused one-tick pair and both 600-tick arms are identical, the full suite
+passes 227 tests, both managed builds have zero errors, and complete pre/post save-tree hashes match. No
+validation process is running at handoff time.
 
 ## Important recent fix: laboratory isolation
 
@@ -99,19 +70,10 @@ or replace the private decompiled trees. Use `apply_patch` for tracked edits.
 
 ## Next implementation sequence
 
-After accepting type 616:
-
-1. Continue the remaining `KillCSharp` branches, using the decompiled method as the reference and preserving
-   exact float/RNG/command order. Nearby unported branches include the 715-718 explosion family and type 589,
-   but select batches by shared dependencies rather than numeric order.
-2. Every external mutation needs an independently recorded shadow tape or a previously accepted tape; do not
-   compare Rust against a C# path that re-enters the public Rust wrapper.
-3. Keep adding each admitted type to the explicit Rust allow-list and the restored C# laboratory. A zero-call
-   path is not acceptance.
-4. Once every substantive `Kill` branch is owned, fold the incremental rewrites into the requested atomic
-   `projectile-lifecycle` mode, add the visible lifecycle demonstration, and complete all ABI-23 gates.
-5. Then proceed in order: ABI 24 update/movement, ABI 25 AI dispatch, ABI 26 damage/interactions, ABI 27
-   fishing/reflection/shimmer/golf/remaining gameplay and the single native scheduler boundary.
+Execute one row from plan 41, commit and push it, then stop. Every external mutation needs an independently
+recorded shadow tape or a previously accepted tape; private C# references must not re-enter public Rust
+wrappers. A zero-call path is not acceptance. Full builds and paired 600-tick runs occur in the explicit
+checkpoint rows rather than being silently appended to ordinary implementation slices.
 
 ## Validation commands and invariants
 

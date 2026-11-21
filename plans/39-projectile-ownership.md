@@ -121,6 +121,16 @@ Coverage reaches 193 active types, 396 targeted calls and 398 paired 600-tick ca
 byte-identical to `oracle/mybase.txt`, mismatch and unsupported counts are zero, the world hash is unchanged,
 both managed targets build without errors, and all 226 Rust tests pass.
 
+Type 616 is accepted as bounded slice P23-000. Rust owns its center-preserving 80x80 damage geometry,
+selects visual recipe 70, imports the taped `Damage` result and preserves the original sound, four smoke
+dusts, eighty flame dusts, gore and RNG order through the host recipe. The corpus now covers 194 active
+types with 398 targeted calls and 400 calls in each paired 600-tick run. Shadow, Rust-live and
+`oracle/mybase.txt` are byte-identical, unsupported paths and mismatches are zero, all sandbox and normal
+save trees are unchanged, both managed targets build with zero errors, and all 227 Rust tests pass.
+Evidence: `reports/projectile-abi23-kill/type616-shadow-600.txt`,
+`reports/projectile-abi23-kill/type616-live-600.txt`, `reports/run-server-585429.log`, and
+`reports/run-server-36623.log`.
+
 ## Later checkpoints
 
 - ABI 24: outer update loop, movement, collision/liquid composition, trails, lifetime, and resumable host

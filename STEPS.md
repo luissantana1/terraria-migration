@@ -363,6 +363,11 @@ on it.
    lab proves and reverses a real NPC color mutation; its rewriter is fixed-point in both trees. Coverage is
    now 193 active types, 396 targeted and 398 paired 600-tick calls, with zero mismatches/unsupported paths,
    baseline-identical traces, unchanged saves, 226 passing Rust tests, and clean managed builds.
+31. **PASSED (P23-000):** Type 616 is accepted with native centered 80x80 damage geometry and visual recipe
+   70. Coverage is now 194 active types, 398 targeted calls and 400 paired 600-tick calls. Shadow, Rust-live
+   and `oracle/mybase.txt` are byte-identical; unsupported paths and mismatches are zero; all save trees are
+   unchanged; 227 Rust tests and both managed builds pass. Work is now divided by
+   `plans/41-projectile-sliced-roadmap.md`; P23-001 is the only next slice.
 
 ## Complete liquids (ABI 6)
 
