@@ -373,6 +373,12 @@ on it.
    tests cover every type and transactional failures; Rust and server release builds pass; the focused
    one-tick shadow/live regression is byte-identical with 16 Kill calls, zero unsupported paths and zero
    mismatches. The types remain outside the live allow-list. P23-002 is the only next slice.
+33. **PASSED (P23-002):** Ordered command 27 now represents the independently taped
+   `AI_147_Explosion` service. Rust packs the exact staged geometry and AI selector after Damage; shadow mode
+   compares the recorded invocation and live mode can execute the preserved service once. Four focused tests,
+   Rust and both managed builds pass; both rewrites reach zero edits on their second pass; one-tick traces are
+   identical with zero mismatches/unsupported paths and an unchanged world hash. The command remains
+   unreachable until P23-003 adds tile effects, restored cases and admission.
 
 ## Complete liquids (ABI 6)
 

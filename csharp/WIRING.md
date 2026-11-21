@@ -512,3 +512,11 @@ input record transactionally, preserves center while selecting 128x128 geometry 
 calls this symbol, and these four types remain outside the Rust-live Kill allow-list. Their accepted counts
 must not advance until P23-002 adds the independent `AI_147_Explosion` tape and P23-003 adds tile effects and
 production admission.
+
+P23-002 assigns command kind 27 to `AI_147_Explosion`. Its payload is type, width, height, position and
+`ai[0]`. `ReferenceAi147Explosion` executes the preserved method and records exactly one invocation while a
+Kill tape is active; shadow replay consumes and compares that entry without executing effects again. Live
+command execution applies the staged projectile record first and calls the service once. The
+`projectile-kill-ai147-tape` rewriter atomically changes the preserved service to internal and replaces the
+single `KillCSharp` invocation, rejecting partial states and reaching a zero-edit fixed point. No production
+path emits command 27 before P23-003 admits types 715-718.

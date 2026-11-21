@@ -25,8 +25,8 @@ The accepted checkpoint and its prior history are recorded in `plans/39-projecti
 ## Active bounded slice
 
 The authoritative queue is `plans/41-projectile-sliced-roadmap.md`. Exactly one row is active. The current
-row is P23-002: add only the independently taped `AI_147_Explosion` host service for types 715-718. Do not
-add the type-716/718 tile effects, production admission, type 589, or any later slice in the same task.
+row is P23-003: add only the type-716/718 tile-effect radius/center rules, restored lab cases, and production
+admission for types 715-718. Do not add type 589 or any later slice in the same task.
 
 P23-000 accepted type 616. Its focused one-tick pair and both 600-tick arms are identical, the full suite
 passes 227 tests, both managed builds have zero errors, and complete pre/post save-tree hashes match. No
@@ -39,6 +39,15 @@ Rust and the server build successfully, and the focused one-tick type-616 shadow
 byte-identical with 16 Kill calls, zero unsupported paths and zero mismatches. The production allow-list and
 accepted type/call counts did not change; P23-002 must supply the independent explosion service before these
 types can advance toward admission.
+
+P23-002 added command 27 and an independent tape around the preserved `AI_147_Explosion` host service.
+Rust owns the exact Damage-to-service order and packs type, staged position, dimensions and AI selector;
+shadow mode compares that payload without replaying effects, while live mode can execute the preserved host
+service once. The new rewrite changes the service to internal and replaces its `KillCSharp` call atomically;
+both trees apply two edits once and produce zero edits on the second pass. Four focused AI-147 tests pass,
+both managed targets and Rust build, and the one-tick regression remains byte-identical with zero mismatches
+or unsupported paths. The command remains unreachable in production and its counter remains zero until
+P23-003 adds the tile rules, laboratory coverage and allow-list admission.
 
 ## Important recent fix: laboratory isolation
 

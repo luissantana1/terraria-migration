@@ -140,6 +140,15 @@ one-tick type-616 shadow/live regression makes 16 Kill calls per arm with zero u
 mismatches and byte-identical traces. Production coverage remains 194 accepted active types until the
 independent `AI_147_Explosion` service and the later tile-effect/admission slice are complete.
 
+Bounded slice P23-002 adds ordered command 27 for the independently taped `AI_147_Explosion` host service.
+The native payload contains the type, staged position, exact dimensions and AI selector, and focused tests
+prove it follows the existing Damage request for all four types. The managed reference records one call and
+compares the payload without duplicating effects; live execution invokes the preserved internal service once.
+The atomic `projectile-kill-ai147-tape` rewrite applies two edits in each private tree and reaches a zero-edit
+fixed point. Rust, server and client release builds pass, and focused one-tick shadow/live traces are
+byte-identical with 16 Kill calls, zero unsupported paths, zero mismatches and an unchanged world hash.
+Production coverage and the AI-147 command counter remain unchanged until P23-003 admits the family.
+
 ## Later checkpoints
 
 - ABI 24: outer update loop, movement, collision/liquid composition, trails, lifetime, and resumable host

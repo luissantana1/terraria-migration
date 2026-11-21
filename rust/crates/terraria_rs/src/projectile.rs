@@ -161,6 +161,7 @@ pub const KILL_COMMAND_RANDOM_CLOUD_SPAWNS: u16 = 23;
 pub const KILL_COMMAND_KILL_KEYED_CHILDREN: u16 = 24;
 pub const KILL_COMMAND_RANDOM_NEBULA_SPAWNS: u16 = 25;
 pub const KILL_COMMAND_RAINBOW_SLIME_DEATH: u16 = 26;
+pub const KILL_COMMAND_AI147_EXPLOSION: u16 = 27;
 
 fn world_spread_bomb(projectile_type: i32) -> Option<(i32, i32, f32)> {
     match projectile_type {
@@ -1191,6 +1192,25 @@ fn stage_ai147_explosion_damage(record: &mut ProjectileRecord) -> Result<KillCom
     Ok(command)
 }
 
+fn stage_ai147_explosion_service(record: &ProjectileRecord) -> Result<KillCommand, i32> {
+    if !matches!(record.projectile_type, 715 | 716 | 717 | 718) {
+        return Err(-10);
+    }
+    let expected_size = if matches!(record.projectile_type, 715 | 716) { 128 } else { 240 };
+    if record.width != expected_size || record.height != expected_size {
+        return Err(-11);
+    }
+    let mut command = KillCommand::default();
+    command.kind = KILL_COMMAND_AI147_EXPLOSION;
+    command.ints[0] = record.projectile_type;
+    command.ints[1] = record.width;
+    command.ints[2] = record.height;
+    command.floats[0] = record.position_x;
+    command.floats[1] = record.position_y;
+    command.floats[2] = record.ai[0];
+    Ok(command)
+}
+
 /// Non-production ABI probe for bounded slice P23-001. It exposes the staged native decision for
 /// differential harnesses without admitting these types to the live Kill allow-list. Invalid
 /// pointers and unsupported types leave both outputs untouched.
@@ -1212,6 +1232,26 @@ pub extern "C" fn trs_projectile_ai147_damage_probe(
         std::ptr::write_unaligned(output, staged);
         std::ptr::write_unaligned(command, staged_command);
     }
+    0
+}
+
+/// Non-production continuation probe for P23-002. The input must be the staged record returned by
+/// `trs_projectile_ai147_damage_probe`; successful output is the independently taped host-service
+/// request that follows Damage. The production Kill allow-list remains unchanged.
+#[no_mangle]
+pub extern "C" fn trs_projectile_ai147_explosion_probe(
+    input: *const ProjectileRecord,
+    command: *mut KillCommand,
+) -> i32 {
+    if input.is_null() || command.is_null() {
+        return -1;
+    }
+    let staged = unsafe { std::ptr::read_unaligned(input) };
+    let staged_command = match stage_ai147_explosion_service(&staged) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    unsafe { std::ptr::write_unaligned(command, staged_command); }
     0
 }
 
@@ -5041,5 +5081,50 @@ mod tests {
         assert_eq!(trs_projectile_ai147_damage_probe(std::ptr::null(), &mut output, &mut command), -1);
         let still_untouched = (output.projectile_type, output.position_x, command.kind);
         assert_eq!(still_untouched, (999, 123.5, 321));
+    }
+
+    #[test]
+    fn ai147_explosion_probe_follows_damage_with_exact_host_payload() {
+        let _test = TEST_LOCK.lock().unwrap();
+        for (projectile_type, ai, expected_size) in [(715, 0.0, 128), (716, 1.0, 128), (717, 5.0, 240), (718, 6.0, 240)] {
+            let mut input = ProjectileRecord::default();
+            input.projectile_type = projectile_type;
+            input.position_x = 100.25;
+            input.position_y = -20.5;
+            input.width = 14;
+            input.height = 30;
+            input.ai[0] = ai;
+            let mut staged = ProjectileRecord::default();
+            let mut damage = KillCommand::default();
+            assert_eq!(trs_projectile_ai147_damage_probe(&input, &mut staged, &mut damage), 0);
+            let damage_kind = damage.kind;
+            assert_eq!(damage_kind, KILL_COMMAND_DAMAGE);
+            let mut explosion = KillCommand::default();
+            assert_eq!(trs_projectile_ai147_explosion_probe(&staged, &mut explosion), 0);
+            let payload = (explosion.kind, explosion.ints[0], explosion.ints[1], explosion.ints[2], explosion.floats[0], explosion.floats[1], explosion.floats[2]);
+            let expected_position = if expected_size == 128 { (43.25, -69.5) } else { (-12.75, -125.5) };
+            assert_eq!(payload, (KILL_COMMAND_AI147_EXPLOSION, projectile_type, expected_size, expected_size, expected_position.0, expected_position.1, ai));
+        }
+    }
+
+    #[test]
+    fn ai147_explosion_probe_rejects_unstaged_and_invalid_inputs_transactionally() {
+        let _test = TEST_LOCK.lock().unwrap();
+        let mut input = ProjectileRecord::default();
+        input.projectile_type = 715;
+        input.width = 127;
+        input.height = 128;
+        let mut command = KillCommand::default();
+        command.kind = 444;
+        assert_eq!(trs_projectile_ai147_explosion_probe(&input, &mut command), -11);
+        let after_unstaged = command.kind;
+        assert_eq!(after_unstaged, 444);
+        input.projectile_type = 714;
+        assert_eq!(trs_projectile_ai147_explosion_probe(&input, &mut command), -10);
+        let after_unsupported = command.kind;
+        assert_eq!(after_unsupported, 444);
+        assert_eq!(trs_projectile_ai147_explosion_probe(std::ptr::null(), &mut command), -1);
+        let after_null = command.kind;
+        assert_eq!(after_null, 444);
     }
 }

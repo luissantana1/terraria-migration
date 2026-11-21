@@ -38,6 +38,7 @@
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-random-cloud-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-nebula-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-kill-rainbow-slime-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-ai147-tape [--apply]
 //   rewriter --rsp <refs.rsp> --mode projectile-bomb-prepare [--apply]
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
@@ -107,9 +108,9 @@ internal static class Program
 			}
 		}
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
-		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
+		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 
 		var refs = new List<string>();
 		var sources = new List<string>();
@@ -168,6 +169,7 @@ internal static class Program
 		if (mode == "projectile-kill-random-cloud-tape") return RewriteProjectileKillRandomCloudTape(trees, texts, apply);
 		if (mode == "projectile-kill-nebula-tape") return RewriteProjectileKillNebulaTape(trees, texts, apply);
 		if (mode == "projectile-kill-rainbow-slime-tape") return RewriteProjectileKillRainbowSlimeTape(trees, texts, apply);
+		if (mode == "projectile-kill-ai147-tape") return RewriteProjectileKillAi147Tape(trees, texts, apply);
 		if (mode == "projectile-bomb-prepare") return RewriteProjectileBombPrepare(trees, texts, apply);
 		var metaRefs = refs.Where(File.Exists).Distinct().Select(r => MetadataReference.CreateFromFile(r)).ToList();
 		var compilation = CSharpCompilation.Create("TerrariaServerRewrite", trees, metaRefs,
@@ -1334,6 +1336,26 @@ internal static class Program
 		if(marker||branches.Count!=1){Console.Error.WriteLine("projectile-kill-rainbow-slime-tape: partial/divergent transformation marker="+marker+" branches="+branches.Count);return 4;}
 		var replacement=SyntaxFactory.ParseStatement("{ global::Terraria.PortDiag.ProjectileBridge.ReferenceRainbowSlimeDeath(this); }").WithTriviaFrom(branches[0].Statement);
 		var rewritten=method.ReplaceNode(branches[0].Statement,replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-rainbow-slime-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillAi147Tape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var kill=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);
+		var service=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="AI_147_Explosion"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);
+		if(kill==null||service==null){Console.Error.WriteLine("projectile-kill-ai147-tape: KillCSharp or AI_147_Explosion missing");return 4;}
+		bool marker=kill.ToFullString().Contains("ProjectileBridge.ReferenceAi147Explosion(this)",StringComparison.Ordinal);
+		var calls=kill.DescendantNodes().OfType<ExpressionStatementSyntax>().Where(statement=>statement.Expression is InvocationExpressionSyntax invocation&&invocation.Expression.ToString()=="AI_147_Explosion"&&invocation.ArgumentList.Arguments.Count==0).ToList();
+		bool isPrivate=service.Modifiers.Any(m=>m.IsKind(SyntaxKind.PrivateKeyword)),isInternal=service.Modifiers.Any(m=>m.IsKind(SyntaxKind.InternalKeyword));
+		if(marker&&calls.Count==0&&isInternal&&!isPrivate){Console.WriteLine("projectile-kill-ai147-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(marker||calls.Count!=1||!isPrivate||isInternal){Console.Error.WriteLine("projectile-kill-ai147-tape: partial/divergent transformation marker="+marker+" calls="+calls.Count+" access="+service.Modifiers.ToFullString().Trim());return 4;}
+		var replacement=SyntaxFactory.ParseStatement("global::Terraria.PortDiag.ProjectileBridge.ReferenceAi147Explosion(this);").WithTriviaFrom(calls[0]);
+		var rewrittenKill=kill.ReplaceNode(calls[0],replacement);cls=cls.ReplaceNode(kill,rewrittenKill);
+		service=cls.Members.OfType<MethodDeclarationSyntax>().Single(m=>m.Identifier.ValueText=="AI_147_Explosion"&&m.ParameterList.Parameters.Count==0);
+		var rewrittenService=service.WithModifiers(SyntaxFactory.TokenList(service.Modifiers.Select(token=>token.IsKind(SyntaxKind.PrivateKeyword)?SyntaxFactory.Token(token.LeadingTrivia,SyntaxKind.InternalKeyword,token.TrailingTrivia):token)));
+		cls=cls.ReplaceNode(service,rewrittenService);var output=root.ReplaceNode(root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile"),cls).ToFullString();
+		if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-ai147-tape "+(apply?"applied":"would apply")+": 2 edit(s) in 1 file(s)");return 0;
 	}
 
 	private static int RewriteProjectileBombPrepare(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)

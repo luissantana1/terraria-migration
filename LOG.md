@@ -5166,3 +5166,10 @@ all screenshots. Evidence: `reports/collision-complete-20261120/` and
   release builds pass; focused type-616 one-tick shadow/live traces are byte-identical, with 16 Kill calls,
   zero unsupported paths and zero mismatches in each arm. Production remains at 194 accepted active types;
   P23-002 is next and is limited to the independently taped `AI_147_Explosion` host service.
+- Completed bounded slice P23-002. Native command 27 follows Damage and packs the exact staged type,
+  position, dimensions and AI selector for the preserved `AI_147_Explosion` host service. The managed tape
+  independently records and compares that invocation; live execution can call it once. Four focused tests
+  pass, Rust/server/client release builds succeed with zero managed errors, and both private rewriter targets
+  apply two edits once then reach a zero-edit fixed point. Focused one-tick shadow/live traces are identical
+  with 16 Kill calls, zero unsupported paths, zero mismatches and an unchanged world hash. Production counts
+  remain at 194 accepted active types and command 27 remains unreachable; P23-003 is next.
