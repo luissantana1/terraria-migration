@@ -379,6 +379,172 @@ on it.
    Rust and both managed builds pass; both rewrites reach zero edits on their second pass; one-tick traces are
    identical with zero mismatches/unsupported paths and an unchanged world hash. The command remains
    unreachable until P23-003 adds tile effects, restored cases and admission.
+34. **PASSED (P23-003):** Types 715-718 are admitted with exact sound, centered resize, Damage and AI-147
+   ordering. Rust selects radius 3/5 tile effects for locally owned 716/718; a restored 15x15 arena verifies
+   destructive and non-destructive cases. Six focused tests and all three builds pass. The focused pair has
+   18 Kill calls, four AI-147 commands, nonzero tile commands, zero unsupported paths/mismatches, identical
+   traces and an unchanged world hash. P23-004 is next.
+35. **PASSED (P23-004):** Type 589 is admitted through native red/green/purple/gold/white selection and
+   visual recipe 72, preserving Item27, 30 dusts, RNG draw order and the first ten no-gravity half-velocity
+   operations. Focused tests and all builds pass; shadow/live traces match with 20 Kill calls, zero unsupported
+   paths/mismatches and an unchanged world hash. P23-005 is next.
+36. **PASSED (P23-005):** Type 502 is admitted through native recipe selection while the host preserves the
+   ordered nonzero trail-position scan, half-size offset, type-66 rainbow dust, one hue draw per emitted dust,
+   and no-gravity flag. The focused Rust test and all builds pass; shadow/live traces match with 20 Kill
+   calls, zero unsupported paths/mismatches and an unchanged world hash. CP23-001A is next.
+37. **PASSED (CP23-001):** All 235 Rust tests and all three release builds pass; both AI-147 rewrites remain
+   fixed points. The paired 600-tick runs each make 408 Kill calls with zero unsupported paths or mismatches,
+   and both traces are byte-identical to `oracle/mybase.txt`. The checkpoint exposed and repaired synthetic
+   tile-drop items leaking from the AI-147 laboratory; its item array is now isolated and restored. Sandbox
+   and normal save trees are unchanged. P23-006 is next.
+38. **PASSED (P23-006):** `plans/42-projectile-kill-census.md` inventories the complete preserved 7,630-line
+   Kill body, its 345 type-bearing conditions, 390 explicit numeric references, 200 admitted active types and
+   280 explicit references outside the native allow-list. Plan 41 now queues the remaining work in bounded,
+   source-coherent families with five-slice checkpoints. P23-007 is next.
+39. **PASSED (P23-007):** Types 836 and 1092 now select native visual recipes 74/75. The host preserves the
+   exact three-dust half-velocity/no-gravity recipe and six-dust no-light strip recipe. The focused Rust test
+   and all builds pass; paired runs make 22 Kill calls with zero unsupported paths or mismatches and identical
+   traces. P23-007S is next.
+40. **PASSED (P23-007S):** Type 510 now orders native visual recipe 76 before an independently taped random
+   child-burst service. The service preserves the 20-30 count, normalized random velocities, speed range,
+   child types 511-513 and spawn ordering. The focused test, all builds and fixed-point rewrites pass; paired
+   runs report one burst command, 20 Kill calls, zero unsupported paths/mismatches and identical traces.
+   P23-007W is next.
+41. **PASSED (P23-007W):** Types 868, 869 and 996 now order visual recipe 77 before independently taped tree,
+   background or moon randomization plus network message 7 outside multiplayer-client mode. The focused
+   net-mode test, all builds and fixed-point rewrites pass; process-isolated paired runs report three commands,
+   26 Kill calls, zero unsupported paths/mismatches and baseline-identical traces. P23-008 is next.
+42. **PASSED (P23-008):** Type 408 now selects visual recipe 78 for its fifteen half-velocity dusts and gore
+   584-586 with exact velocity factors and shortened lifetimes. The focused payload/state test and all builds
+   pass; paired runs make 20 Kill calls with zero unsupported paths/mismatches and identical traces.
+   P23-008S is next.
+43. **PASSED (P23-008S):** Type 385 now selects visual recipe 79, performs its owner-local 100-row spawn
+   search against the native tile grid, and emits command 30 through an independently recorded spawn tape.
+   Two focused Rust tests, both managed builds and both rewriter fixed points pass. The paired one-tick runs
+   emit one spawn command with 20 Kill calls, zero unsupported paths or mismatches, and identical traces whose
+   tick 0 matches `oracle/mybase.txt`. P23-008D is next.
+44. **PASSED (P23-008D):** Types 424-426 now preserve their integer-centered 128×scale resize and exact
+   visual→Damage→tail-visual order. The accepted independent Damage tape supplies the host mutation. The
+   focused Rust test and all builds pass; paired one-tick runs make 24 Kill calls with zero unsupported paths
+   or mismatches and byte-identical baseline tick 0. P23-008L is next.
+45. **PASSED (P23-008L):** Types 1037/1049 now preserve the early network gate, integer-centered 192×scale
+   resize, final 64/112 resize, owner-local Damage, and wet-dependent visuals. The new network-update tape is
+   independent and its rewrite is a fixed point. All builds pass; paired runs make 22 Kill calls and two
+   network commands with zero unsupported paths or mismatches and identical baseline tick 0. P23-009 is next.
+46. **PASSED (P23-009):** Types 399, 323, 378 and 1097 now select exact host recipes 84-87. Rust owns the
+   owner/AI gates for the type-399 and type-1097 randomized child groups, which execute through independent
+   command-32 tapes. The focused test, all builds and both rewrite fixed points pass; paired runs make 26 Kill
+   calls and two child-group commands with zero unsupported paths or mismatches. P23-010 is next.
+47. **PASSED (P23-010):** Types 270, 837, 265, 355, 304, 263, 261 and 928 now select recipes 88-94.
+   The source audit confirms these Kill branches are presentation-only; Rust additionally owns type 837's
+   penetration-dependent sound gate. The focused test and all builds pass; paired runs make 34 Kill calls
+   with zero unsupported paths or mismatches and identical baseline tick 0. P23-011 is next.
+48. **PASSED (P23-011):** Types 229, 239, 245, 264, 206, 225, 227 and 120 now use recipes 95-99 with
+   Rust-owned velocity and alpha gates. Type 229 reuses command 32 through a dedicated independent rewrite.
+   The focused test and all builds pass; paired runs make 34 Kill calls and one child-group command with zero
+   unsupported paths or mismatches and identical baseline tick 0. P23-012 is next.
+49. **PASSED (P23-012):** Types 181, 189 and 566 use recipe 100; types 178 and 289 use recipes 101/102 for
+   their exact 85/40 and 30/15 dust/gore RNG sequences. The source branches are presentation-only. The
+   focused Rust test and all builds pass; paired runs make 28 Kill calls with zero unsupported paths or
+   mismatches, identical traces and baseline-identical tick 0. P23-013 is next.
+50. **PASSED (P23-013V):** Types 475, 505, 506, 171, 1124, 166 and 158-161 use recipes 103-106. The host
+   preserves the exact curved-chain float order and presentation effects; Rust owns all gates and recipe
+   selection. Focused tests and all builds pass; paired runs make 38 Kill calls with zero unsupported paths
+   or mismatches and identical baseline tick 0. P23-013S (type 117 child spawning) is next.
+51. **PASSED (P23-013S):** Type 117 uses recipe 107 before Rust's owner gate emits command 32. The independent
+   host tape preserves the two randomized type-1124 children and exact RNG order; its rewriter reaches a
+   zero-edit fixed point in both trees. The focused test and all builds pass; paired runs make 20 Kill calls,
+   one child-group command, zero unsupported paths/mismatches and identical baseline tick 0. CP23-002A is next.
+52. **PASSED (CP23-002):** All 249 Rust tests, Rust build, both managed builds and both type-117 rewrite
+   fixed points pass. The 600-tick shadow/live runs each make 500 Kill calls with zero unsupported paths or
+   mismatches; both traces are byte-identical to each other and `oracle/mybase.txt`. Normal player/world and
+   sandbox hashes are unchanged. P23-014 is next.
+53. **PASSED (P23-014V):** The Kill context now packs the dynamic `Main.projPet[type]` fact. Rust applies
+   that gate only to types 1024/93 and never to the preceding 191-194 range, then selects recipes 108-110.
+   The focused pet-gate test and all builds pass; paired runs make 30 Kill calls with zero unsupported paths
+   or mismatches and identical baseline tick 0. P23-014G1 is next.
+54. **PASSED (P23-014G1):** Recipe 111 and the independent network tape cover types 99, 1013, 727, 1021,
+   1054 and 1055, including exact velocity mutation and spider ordering. The focused pair makes 32 Kill
+   calls, seven network and two spider commands with zero unsupported paths or mismatches.
+55. **PASSED (P23-014G2A/B/C):** Independent item, world-spread and resumable lava-placement tapes cover
+   types 1014, 1057, 1048 and 1053. The final type-1053 pair makes 20 Kill calls, 45 lava placements and one
+   network command with zero unsupported paths or mismatches; traces are identical and match baseline tick 0.
+56. **PASSED (P23-015V):** Recipes 112 and 113 cover types 1005 and 763 while Rust preserves the exact ten
+   `1.6f` and four `1.9f` per-iteration velocity multiplications. Both builds and the focused test pass; the
+   paired runs make 22 Kill calls with zero unsupported paths or mismatches and identical baseline tick 0.
+57. **NEXT (P23-015G):** Port only type 772 and its independently recorded geode item/RNG service.
+58. **PASSED (P23-015G):** Recipe 114 and command 35 cover type 772's visuals, six exact velocity
+   multiplications and owner-local two-item geode drop. Both rewrites reach a zero-edit fixed point; paired
+   runs make 20 Kill calls and one geode command with zero unsupported paths or mismatches.
+59. **NEXT (P23-015R):** Port only type 1078, including its random item request, resize and Damage ordering.
+60. **PASSED (P23-015R):** Command 36 and recipes 115/116 preserve type 1078's random item request,
+   tracked-sound RNG, exact two-stage resize, owner Damage and wet-dependent visuals. The focused pair makes
+   20 Kill calls and one random-item command with zero unsupported paths or mismatches.
+61. **NEXT (P23-015S):** Port only type 655 and its wet item/dry NPC spawning service.
+62. **PASSED (P23-015S):** Recipe 117 and command 37 cover type 655's exact velocity changes plus both wet
+   item and dry NPC branches. The laboratory now isolates `Main.npc`; paired runs make 21 Kill calls and two
+   spawn commands with zero unsupported paths or mismatches and identical baseline tick 0.
+63. **PASSED (CP23-002C):** The complete release suite has 258 passing tests; Rust, server and client builds
+   have zero errors; both private rewrites remain fixed points; paired 600-tick runs make 543 Kill calls with
+   zero unsupported paths or mismatches and are byte-identical to each other and `oracle/mybase.txt`. The
+   type-1053 laboratory now restores its complete 16x16 tile area, eliminating 25 leaked liquid comparisons.
+   Normal and sandbox save hashes are unchanged.
+64. **PASSED (P23-016V):** Recipes 118/119 cover presentation-only types 728/729. The focused Rust test,
+   Rust build and both managed builds pass; paired one-tick runs make 23 Kill calls with zero unsupported
+   paths or mismatches and produce identical, baseline-matching traces.
+65. **PASSED (P23-016G1):** Recipe 120 covers presentation-only types 724-726, 907 and 1133, including
+   type-specific sound, dust and gore scaling. The focused test and all builds pass; paired runs make 29 Kill
+   calls with zero unsupported paths or mismatches and identical baseline-matching traces.
+66. **PASSED (P23-016G2):** Recipe 121 and command 38 cover type 723's presentation and exact
+   `owner == Main.myPlayer && ai[2] == 1f` item-request gate. The independent tape and generalized rewrite
+   reach a fixed point; the focused pair makes 22 Kill calls and one item command with zero unsupported paths
+   or mismatches and identical baseline-matching traces.
+67. **PASSED (P23-017V):** Recipes 122-124 cover 967/1026/177, type 969 uses the existing tracked-sound
+   command, and type 1134 preserves its intentional empty branch. The focused test and all builds pass;
+   paired runs make 30 Kill calls with zero unsupported paths or mismatches and identical baseline traces.
+68. **PASSED (P23-017S1):** Recipe 125 and command 39 cover types 91/92, including the exact owner/AI
+   spawn gate. The rewriter preserves that guard and reaches a fixed point; paired runs make 26 Kill calls
+   and two spawn commands with zero unsupported paths or mismatches and identical baseline traces.
+69. **PASSED (P23-017S2):** Recipe 126 and the velocity-extended command 39 cover type 89's owner-gated
+   two-child spawn. Both guarded rewrites are fixed points; paired runs make 25 Kill calls and three total
+   legacy-magic spawn commands with zero unsupported paths or mismatches and identical baseline traces.
+70. **PASSED (P23-018V):** Recipes 127-129 cover presentation-only types 118, 119, 128, 359, 309 and 308.
+   Paired runs make 35 Kill calls with zero unsupported paths or mismatches and identical baseline traces.
+71. **PASSED (P23-018D):** Recipe 130 and the existing Damage tape cover type 1120's centered resize,
+   local-immunity rewrite, Damage ordering and final 22x22 restoration. Paired runs make 25 Kill calls with
+   zero unsupported paths or mismatches and identical baseline traces.
+72. **PASSED (CP23-003A/B):** All 266 Rust tests and both managed builds pass; both private rewrite targets
+   are zero-edit fixed points. The paired 600-tick runs make 593 Kill calls per arm with zero unsupported
+   paths or mismatches, and both 600-line traces match each other and `oracle/mybase.txt` byte-for-byte.
+   Normal and sandbox save hashes are unchanged.
+73. **PASSED (P23-019):** Recipes 131-136 cover the presentation and gem roots. Rust decodes gem feature
+   bits, owns the AOE resize/damage/immunity decision, and uses the independent Damage tape. Type 80 carries
+   original tile facts in the bulk context and emits command 40; both arms execute one tile kill and restore
+   the exact tile. All focused traces are baseline-identical with zero unsupported paths or mismatches.
+74. **PASSED (P23-020):** Recipes 137-140 pass for types 76-78, 55, 719, 51, 267, 2 and 82:
+   43 Kill calls per arm, zero unsupported paths/mismatches and baseline-identical traces. Audit confirmed
+   type 478 was already owned by the shared child-spawn core and its native test. Recipe 141 covers 477/479
+   through the migrated HitTiles host effect; paired runs make 29 Kill calls with zero mismatches.
+75. **PASSED (P23-021):** Recipes 142-149 cover all 12 compact legacy roots. The focused native test and
+   both builds pass; paired runs make 49 Kill calls per arm with zero unsupported paths or mismatches and
+   baseline-identical traces.
+76. **PASSED (P23-022):** Recipe 150 covers 9/12/503/955 while Rust owns type 503's persistent velocity
+   halving. Recipe 151 covers type 281 while Rust owns its skip gate, centered 128x128 damage hitbox and
+   hostile flag. Focused pairs report zero unsupported paths/mismatches and baseline-identical traces.
+77. **PASSED (P23-023):** Types 162, 240 and 282-287 are native. Recipes 152-158 preserve their
+   presentation and damage ordering; command 41 independently records the static-immunity reset. CP23-004
+   then passed 277 Rust tests, both managed builds, 691 paired Kill calls per arm, zero unsupported paths or
+   mismatches, byte-identical 600-tick traces and unchanged save hashes.
+78. **PASSED (P23-024):** The 22-type shared HitTiles family uses the accepted ordered host effect and
+   recipe 156. Paired runs make 69 Kill calls per arm with zero unsupported paths or mismatches.
+79. **PASSED (P23-025):** Recipes 159-164 cover visual tails 981/1006/660/712/638 and item-return tails
+   761/762. Command 42 independently records the owner/no-drop item request; paired validation has zero
+   mismatches and baseline-identical traces.
+80. **PASSED (P23-026):** Recipes 165-170 cover types 15, 321, 253, 95, 96, 17, 31, 42 and 411-414.
+   Paired runs make 39 Kill calls per arm with zero unsupported paths or mismatches and baseline-identical
+   traces.
+81. **NEXT (P23-027):** Port only types 109, 39, 71, 179, 40, 21, 471, 532, 1111, 583 and 584. Do not
+   begin ABI 24 until every remaining ABI-23 lifecycle/Kill row and the final checkpoint pass.
 
 ## Complete liquids (ABI 6)
 

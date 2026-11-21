@@ -222,6 +222,37 @@ pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     Ok(active && !inactive && solid != 0 && solid_top == 0 && !half_brick && slope == 0)
 }
 
+fn projectile_type385_spawn_tile_in(grid: &Grid, center_x: f32, center_y: f32) -> Result<(i32, i32), i32> {
+    if grid.width < 21 || grid.height < 121 || !center_x.is_finite() || !center_y.is_finite() {
+        return Err(BAD_ARGUMENT);
+    }
+    let max_x = grid.width as i32;
+    let max_y = grid.height as i32;
+    let x = ((center_x / 16.0) as i32).clamp(10, max_x - 10);
+    let start_y = ((center_y / 16.0) as i32).clamp(10, max_y - 110);
+    let mut result_y = start_y + 15;
+    for y in start_y..start_y + 100 {
+        let tile = grid.records[x as usize * grid.height + y as usize];
+        if tile.present == 0 || tile.s_header & 0x20 == 0 {
+            continue;
+        }
+        let solid = grid.solid.get(tile.tile_type as usize).copied().unwrap_or(0) != 0;
+        if solid || tile.liquid != 0 {
+            result_y = y;
+            break;
+        }
+    }
+    Ok((x, result_y))
+}
+
+pub(crate) fn projectile_type385_spawn_tile(center_x: f32, center_y: f32) -> Result<(i32, i32), i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    projectile_type385_spawn_tile_in(grid, center_x, center_y)
+}
+
 fn rectangles_intersect(
     left_x: i32,
     left_y: i32,
@@ -898,6 +929,35 @@ fn can_hit(
             return Ok(false);
         }
     }
+}
+
+pub(crate) fn projectile_can_hit(
+    position1_x: i32,
+    position1_y: i32,
+    width1: i32,
+    height1: i32,
+    position2_x: i32,
+    position2_y: i32,
+    width2: i32,
+    height2: i32,
+) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    can_hit(
+        grid,
+        position1_x,
+        position1_y,
+        width1,
+        height1,
+        position2_x,
+        position2_y,
+        width2,
+        height2,
+        grid.width as i32,
+        grid.height as i32,
+    )
 }
 
 /// Exact single-precision DDA used by `Collision.CanHitLine`.
@@ -5858,6 +5918,35 @@ mod tests {
             alias_groups: BTreeMap::new(),
             dirty: BTreeMap::new(),
         }
+    }
+
+    #[test]
+    fn type385_spawn_search_clamps_and_selects_first_active_solid_or_liquid_tile() {
+        let mut grid = collision_grid();
+        grid.width = 30;
+        grid.height = 140;
+        grid.records = vec![TileRecord::default(); grid.width * grid.height];
+        grid.solid = vec![0, 1, 0];
+
+        assert_eq!(projectile_type385_spawn_tile_in(&grid, -100.0, -100.0), Ok((10, 25)));
+
+        grid.records[10 * grid.height + 12] = TileRecord {
+            tile_type: 1,
+            s_header: 0x20,
+            present: 1,
+            ..TileRecord::default()
+        };
+        assert_eq!(projectile_type385_spawn_tile_in(&grid, -100.0, -100.0), Ok((10, 12)));
+
+        grid.records[10 * grid.height + 11] = TileRecord {
+            tile_type: 2,
+            liquid: 1,
+            s_header: 0x20,
+            present: 1,
+            ..TileRecord::default()
+        };
+        assert_eq!(projectile_type385_spawn_tile_in(&grid, -100.0, -100.0), Ok((10, 11)));
+        assert_eq!(projectile_type385_spawn_tile_in(&grid, f32::NAN, 0.0), Err(BAD_ARGUMENT));
     }
 
     fn worldgen_grid() -> Grid {

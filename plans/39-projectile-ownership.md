@@ -149,6 +149,117 @@ fixed point. Rust, server and client release builds pass, and focused one-tick s
 byte-identical with 16 Kill calls, zero unsupported paths, zero mismatches and an unchanged world hash.
 Production coverage and the AI-147 command counter remain unchanged until P23-003 admits the family.
 
+P23-003 admits types 715-718. Rust now owns the complete sound, centered 128/240-pixel resize, Damage,
+AI-147 service and final tile-effect ordering. Types 716/718 use native radius 3/5 decisions centered on the
+resized projectile; 715/717 remain non-destructive. A disposable 15x15 tile arena proves the distinction and
+restores the original references. Six focused tests, Rust, server and client builds pass. Focused shadow/live
+runs are byte-identical with 18 Kill calls, four AI-147 commands, nonzero tile commands, zero unsupported
+paths or mismatches and an unchanged world hash. Coverage advances to 198 accepted active Kill types.
+
+P23-004 admits type 589 with native red/green/purple/gold/white selection from `ai[1]` and exact packed
+geometry. Host visual recipe 72 preserves Item27, thirty type-11 dusts, one multiplier draw per dust and the
+first ten no-gravity half-velocity operations. P23-005 admits type 502 with native recipe selection while
+preserving its complete synchronized trail; host recipe 73 scans entries in order, skips exact zero positions,
+adds half the projectile size, and emits one hue-randomized no-gravity type-66 dust per remaining entry.
+Focused tests, all builds and paired one-tick runs pass with zero unsupported paths or mismatches, identical
+traces and unchanged world hashes. Focused coverage advances to 200 accepted active Kill types pending the
+CP23-001 full checkpoint.
+
+P23-008S admits type 385. Rust owns the visual selection, difficulty-dependent spawn parameters and the
+owner-local 100-row downward search through the native tile grid. Host recipe 79 preserves the sound and
+36 radial dust operations; command 30 is independently taped in shadow mode and spawns type 384 or 386 with
+the exact AI values in live mode. Focused shadow/live runs each report one command, 20 Kill calls, zero
+unsupported paths and zero mismatches, with byte-identical one-tick traces matching baseline tick 0.
+
+P23-008D admits types 424-426. Rust preserves C# integer-half centering, truncates `128f * scale`, applies
+the owner-local `localAI[1]` and penetration changes, and orders host recipes 80/81 around the existing
+independent Damage tape. Focused shadow/live runs make 24 Kill calls with zero unsupported paths or
+mismatches and produce identical traces matching baseline tick 0.
+
+P23-008L admits types 1037/1049. Command 31 independently tapes their early message-27 network update;
+recipe 82 preserves the pre-resize sound and recipe 83 preserves post-Damage visuals including the exact wet
+gate. Rust owns both resize stages and the owner-local combat-state changes. Focused paired runs report two
+network commands, 22 Kill calls, zero unsupported paths or mismatches and identical baseline tick 0.
+
+P23-009 admits types 399, 323, 378 and 1097 through recipes 84-87. Rust owns each recipe choice plus the
+owner and `ai[1]` gates for randomized child groups. Command 32 independently records the full type, combat,
+center and velocity input before the host consumes the original RNG and spawn order. Paired runs make 26
+Kill calls and two child-group commands with zero unsupported paths or mismatches and identical traces.
+
+P23-010 admits types 270, 837, 265, 355, 304, 263, 261 and 928 through presentation recipes 88-94. Rust
+owns the type-837 `penetrate != maxPenetrate` sound decision; no gameplay host service is present in the
+preserved branches. Focused paired runs make 34 Kill calls with zero unsupported paths or mismatches and
+identical baseline tick 0.
+
+P23-011 admits types 229, 239, 245, 264, 206, 225, 227 and 120. Rust owns the falling-velocity and alpha
+gates and selects recipes 95-99. Type 229 reuses command 32; its independently rewritten host service
+preserves the two ordered sixteen-projectile RNG groups. Paired runs make 34 Kill calls and one group command
+with zero unsupported paths or mismatches and identical baseline tick 0.
+
+P23-012 admits types 181, 189, 566, 178 and 289. Recipes 100-102 preserve the simple six-dust path and the
+two dense randomized dust/gore paths with their exact host RNG order. These branches have no gameplay state
+or external mutation service. Paired runs make 28 Kill calls with zero unsupported paths or mismatches and
+identical baseline tick 0.
+
+P23-013V admits types 475, 505, 506, 171, 1124, 166 and 158-161 through recipes 103-106. Rust owns the
+branch and gate decisions while the host preserves presentation allocation and the original curved-chain
+single-precision operation order. Paired runs make 38 Kill calls with zero unsupported paths or mismatches.
+Type 117 remains isolated in P23-013S because it spawns gameplay projectiles.
+
+P23-013S admits type 117 through recipe 107 followed by owner-local command 32. Its dedicated independent
+rewrite records and replays the two randomized type-1124 children without duplicating effects. Paired runs
+make 20 Kill calls and one child-group command with zero unsupported paths or mismatches.
+
+CP23-002 accepts the accumulated P23-007 through P23-013 work. All 249 Rust tests and all release builds
+pass. The paired 600-tick runs make 500 Kill calls each with zero unsupported paths or mismatches, and both
+traces are byte-identical to `oracle/mybase.txt`. Normal and sandbox save hashes remain unchanged.
+
+P23-014V adds the runtime projectile-pet fact to the packed Kill context. Rust preserves the source ordering:
+types 191-194 always use recipe 108, while types 1024/93 use recipes 109/110 only when the dynamic pet gate is
+open. Paired runs make 30 Kill calls with zero unsupported paths or mismatches.
+
+P23-014G1 through P23-014G2C complete the type-99 continuation group. Rust owns the exact state and branch
+ordering while independent host tapes cover projectile network updates, randomized item drops, the type-1048
+world-spread mutation and type-1053's resumable 9x9 lava-placement scan. The accepted type-1053 pair makes
+20 Kill calls and 45 lava commands with zero unsupported paths or mismatches and baseline-identical tick 0.
+
+P23-015V assigns recipes 112/113 to types 1005/763. Rust performs the repeated velocity multiplications in
+the original loop order; the host retains presentation allocation. The focused pair makes 22 Kill calls with
+zero unsupported paths or mismatches.
+
+P23-015G assigns recipe 114 to type 772 and uses command 35 for the owner-local two-item geode drop. The
+private source rewrite records the request independently and reaches a zero-edit fixed point in both trees.
+
+P23-015R uses command 36 before recipes 115/116 so type 1078's item RNG remains ahead of tracked-sound RNG,
+resize, Damage and wet-dependent visual RNG. Rust owns the exact state and command ordering.
+
+P23-015S assigns recipe 117 and command 37 to type 655. Rust owns the repeated velocity updates and wet/dry
+decision; the host executes the ordered item or NPC service. The synthetic laboratory uses a disposable NPC
+array so spawned entities cannot leak into the measured tick.
+
+CP23-002C closes this expanded group with 258 passing Rust tests and successful Rust/server/client builds.
+Both 600-tick arms make 543 Kill calls with zero unsupported paths or mismatches and match each other and the
+stored baseline byte-for-byte. The checkpoint also made the type-1053 laboratory transactional by restoring
+the 16x16 tile area changed by its 45 lava-placement commands; all save hashes remain unchanged.
+
+P23-016V assigns recipes 118/119 to types 728/729. Rust owns the dispatch decision; the host retains their
+sound, dust, screen-dependent gore and presentation RNG. Neither type changes gameplay state in `Kill`.
+
+P23-016G1 assigns recipe 120 to presentation-only types 724-726, 907 and 1133. Rust owns exact dispatch;
+managed presentation preserves type 907's reduced dust/gore velocities and type 1133's alternate dust type.
+
+P23-016G2 assigns recipe 121 and command 38 to type 723. Rust owns the owner/AI gate and ordered request for
+item 4143; shadow mode consumes the independently recorded `RequestNewItem` payload, while live executes it
+once against the disposable item array.
+
+P23-017V assigns recipes 122-124 to types 967/1026/177, reuses the tracked-sound command for type 969, and
+admits type 1134's intentional no-op branch. All five retain gameplay state exactly.
+
+P23-018V assigns recipes 127-129 to presentation-only types 118/119/128/359/309/308. P23-018D adds recipe
+130 for type 1120 while Rust owns its centered 112x112 resize, penetration and local-immunity rewrite,
+ordered Damage request, and restoration to 22x22. The independent Damage tape matches the intermediate
+state before restoration.
+
 ## Later checkpoints
 
 - ABI 24: outer update loop, movement, collision/liquid composition, trails, lifetime, and resumable host
@@ -161,3 +272,11 @@ Production coverage and the AI-147 command counter remain unchanged until P23-00
 Presentation-only texture, color, localization, and drawing helpers remain managed until rendering moves.
 The old Rust attempt may supply arithmetic and rule ideas, but its scheduling and simplified gameplay are
 not accepted without comparison against the preserved decompiled implementation.
+
+## Current ABI 23 handoff
+
+P23-023 through P23-026 add recipes 152-170. Rust owns the dense elemental damage/state branches, the
+shared HitTiles table, visual tails, returned-item decisions, and compact legacy dispatch. Command 41
+replays static-immunity reset after types 283/286; command 42 replays the owner/no-drop item request for
+types 761/762. CP23-004 accepted this boundary with 277 Rust tests and 691 paired 600-tick Kill calls per
+arm; focused validation then accepted P23-024 through P23-026. P23-027 is next and ABI remains 23.

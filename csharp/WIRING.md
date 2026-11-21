@@ -520,3 +520,141 @@ command execution applies the staged projectile record first and calls the servi
 `projectile-kill-ai147-tape` rewriter atomically changes the preserved service to internal and replaces the
 single `KillCSharp` invocation, rejecting partial states and reaching a zero-edit fixed point. No production
 path emits command 27 before P23-003 admits types 715-718.
+
+P23-003 admits types 715-718. Visual recipe 71 preserves the pre-Damage Item14 sound. Rust then performs the
+centered resize, imports Damage, emits command 27, and finally emits tile command 9 only for locally owned
+types 716/718. A positive command-9 radius makes the host use Rust's supplied radius and center directly;
+radius zero retains the older `Kill_ExplodeTiles` compatibility path. The restored laboratory replaces a
+15x15 arena with disposable tiles and restores all original references after each run.
+
+P23-004 assigns visual recipe 72 to type 589. Rust selects the exact default/red, green, purple, gold or
+white variant from `ai[1]` and packs the original position and dimensions. The host preserves Item27, thirty
+type-11 dust creations, one RNG multiplier per dust, and the first ten no-gravity/half-velocity operations.
+
+P23-005 assigns visual recipe 73 to type 502. Rust admits the branch and supplies its dimensions and packed
+trail length without mutating the trail. The host scans the synchronized trail in order, skips exact zero
+positions, applies the half-size offset, and preserves one hue RNG draw and one no-gravity type-66 dust per
+emitted entry.
+
+P23-007 assigns visual recipes 74/75 to types 836/1092. Recipe 74 preserves three type-31 dusts with the
+original alpha/color/scale, half velocity and no-gravity flag. Recipe 75 preserves six type-269 dusts along
+the projectile's left four-pixel strip and their no-light flag.
+
+P23-007S assigns visual recipe 76 and command 28 to type 510. The recipe owns Item107 and gore 704/705;
+the independently rewritten `ReferenceType510Burst` service records and replays the exact owner-local 20-30
+child burst. The command payload compares damage, owner, center and old velocity before live execution.
+
+P23-007W assigns visual recipe 77 and command 29 to types 868/869/996. The recipe preserves Item107 and
+fifteen type-13 dusts. The independently rewritten `ReferenceWorldRandomization` service selects tree style,
+background or moon state, consumes the original RNG sequence and sends message 7. Targeted coverage is
+process-isolated behind `PROJECTILE_WORLD_EFFECT_LAB=1`; ordinary baseline runs do not mutate these globals.
+
+P23-008 assigns visual recipe 78 to type 408. The host preserves fifteen type-5 dusts centered on the
+projectile with half velocity, followed by gore 584/585/586 at velocity factors 0.8/0.9/1.0 and one-tenth
+lifetimes. No gameplay state or host mutation service is required.
+
+P23-008S assigns visual recipe 79 and command 30 to type 385. Rust performs the exact clamped 100-row native
+tile-grid search and packs the selected type-384/type-386 spawn. `ReferenceType385Spawn` independently records
+the preserved C# decision in shadow mode; live execution consumes Rust's coordinates without repeating the
+search. The `projectile-kill-type385-tape` rewrite reaches a zero-edit second pass in both private trees.
+
+P23-008D admits types 424-426. Recipe 80 owns Item89, the first dust groups and two gore records; recipe 81
+owns the five post-Damage random dusts. Rust performs the integer-centered scaled resize and routes the
+owner-local mutation through the already accepted independent Damage tape between those recipes.
+
+P23-008L assigns command 31 to the independently taped message-27 update for types 1037/1049. Recipe 82
+preserves Item89 at the original position; recipe 83 runs after the native two-stage resize and Damage tape,
+preserving the wet-gated dust tail. `projectile-kill-projectile-net-update-tape` is idempotent in both trees.
+
+P23-009 assigns recipes 84-87 to types 399, 323, 378 and 1097. Command 32 invokes the independently taped
+type-399/type-1097 child group after its visual recipe. `projectile-kill-legacy-child-group-tape` replaces
+both preserved spawn loops atomically and reaches zero edits on its second pass in both private trees.
+
+P23-010 assigns recipes 88-94 to types 270, 837, 265, 355, 304, 263, 261 and 928. These are host-only
+presentation recipes; recipe 88 receives Rust's explicit type-837 sound gate. No additional reference rewrite
+or gameplay mutation tape is required.
+
+P23-011 assigns recipes 95-99 to types 229, 239, 245, 264, 206, 225, 227 and 120. Type 229 extends the
+command-32 service with its exact two-by-sixteen child pattern. `projectile-kill-type229-child-group-tape`
+replaces that preserved owner-local loop and reaches a zero-edit second pass in both private trees.
+
+P23-012 assigns recipe 100 to types 181/189/566 and recipes 101/102 to types 178/289. The host retains the
+presentation objects and consumes the exact dust/gore RNG sequence; Rust owns branch and recipe selection.
+No new host mutation command or private-source rewrite is required.
+
+P23-013V assigns recipe 103 to the curved-chain types 475/505/506/171, recipe 104 to 1124, recipe 105 to
+166 and recipe 106 to 158-161. These paths are presentation-only; type 117 is deliberately deferred to the
+separate P23-013S command-tape slice because its children alter projectile gameplay state.
+
+P23-013S assigns recipe 107 and extends command 32 for type 117. The
+`projectile-kill-type117-child-group-tape` rewrite replaces only its owner-local spawn loop and reaches a
+zero-edit fixed point in both private trees; shadow compares the full input before consuming the original RNG.
+
+P23-014V extends `NativeProjectileKillContext` with `ProjectileIsPet`. Recipes 108-110 retain gore/dust
+allocation for types 191-194, 1024 and 93; Rust owns the source-order-sensitive dynamic pet decision.
+
+P23-014G1 through P23-014G2C extend recipe 111 and add independent command tapes for projectile network
+updates, item drops, type-1048 world spread and type-1053 lava placement. Type 1053 is resumable: Rust scans
+the native tile grid, emits one ordered placement command at a time and resumes from its packed cursor. The
+accepted pair emits 45 placements and terminates without resynchronizing or duplicating host effects.
+
+P23-015V uses recipes 112 and 113 for types 1005 and 763. Rust mutates velocity before requesting the visual
+service, so managed dust allocation observes the same authoritative projectile state without a per-field ABI
+crossing.
+
+P23-015G adds command 35 for type 772's owner-local geode drop. Shadow mode consumes the request recorded by
+`ReferenceGeodeDrop`; live mode executes it once. Recipe 114 retains presentation RNG after Rust performs the
+six velocity multiplications.
+
+P23-015R adds command 36 for type 1078's server-side random item request and splits presentation into recipes
+115/116 around Rust's exact resize and the existing independent Damage tape.
+
+P23-015S adds command 37 for type 655. The packed command carries owner, wet state and center; shadow replay
+compares those inputs before consuming the independently recorded wet-item/dry-NPC service. Recipe 117 keeps
+presentation allocation after Rust's exact 30 velocity multiplications.
+
+CP23-002C additionally makes `KillCommonSweep` restore object identities and cloned values for the 16x16
+tile area touched by type 1053. This keeps independent C# command recording from leaking lava placements into
+the measured liquid scheduler. The repaired 600-tick shadow/live runs have zero liquid or Projectile
+mismatches and are byte-identical to `oracle/mybase.txt`.
+
+P23-016V uses visual recipes 118/119 for types 728/729. Recipe 118 retains its screen-rectangle gore gate
+and presentation RNG on the managed side; recipe 119 retains its ten dust mutations. Rust owns selection and
+normal Kill completion, with no additional gameplay host command.
+
+P23-016G1 uses recipe 120 for types 724-726, 907 and 1133. The projectile type is packed in `Ints[1]` so
+managed presentation selects the original sound and dust/gore modifiers without duplicating gameplay state.
+
+P23-016G2 uses recipe 121 and command 38 for type 723. Command 38 carries item 4143, owner and center. The
+private C# reference records `RequestNewItem` through `ReferenceType723ItemDrop`; shadow compares the tape and
+live executes the same host service once. Its dedicated report counter must be nonzero in targeted coverage.
+
+P23-017V uses recipes 122-124 for the dense presentation RNG of types 967/1026/177. Type 969 passes its
+packed `localAI[1]` sound slot through command 8; type 1134 emits no host command, matching the empty source
+branch.
+
+P23-018V uses recipes 127-129 for types 118/119/128/359/309/308. P23-018D uses recipe 130 for type 1120;
+Rust then resizes the projectile to 112x112 around the same center, rewrites penetration and local NPC
+immunity, emits the existing ordered Damage command, imports its delta, and restores the 22x22 hitbox.
+
+P23-019 uses recipes 131-136. Rust decodes `GemStaffFeatures` directly from packed `ai[0]`, owns its AOE
+hitbox/damage/immunity changes, and reuses the independent Damage tape. Type 80 adds original tile facts to
+the bulk Kill context and emits command 40 only for an active type-127 tile; C# executes `WorldGen.KillTile`
+as the ordered host service. The laboratory restores the original managed tile object after each arm.
+
+P23-020 uses recipes 137-140 for compact elemental presentation roots. Type 478 remains in the previously
+accepted shared owner-gated child-spawn core. Recipe 141 orders `Collision.HitTiles` for types 477/479; the
+host call itself already passes through the migrated collision-effects bridge.
+
+P23-021 uses recipes 142-149 for compact legacy sound/dust roots. These recipes allocate presentation
+objects only; Rust owns exact type dispatch and leaves the projectile gameplay record unchanged.
+
+P23-022 uses recipe 150 for falling-star presentation while Rust owns type 503's velocity halving. Type 281
+uses recipe 151 before Rust conditionally centers a 128x128 hitbox, sets hostile for `ai[0] == -2`, and emits
+the independently replayed Damage command. `ai[0] == -3` remains an exact no-op.
+
+P23-023 through P23-026 use recipes 152-170. Command 41 routes `ResetStaticImmunityMatching` through an
+independent reference tape before Rust resumes. Command 42 similarly routes the 761/762 returned-item
+request and compares owner, no-drop flag, item type and spawn position. Both services execute only once in
+live mode. CP23-004 validates 691 paired Kill calls per arm with zero unsupported paths or mismatches;
+P23-027 is the next bounded ABI-23 slice.

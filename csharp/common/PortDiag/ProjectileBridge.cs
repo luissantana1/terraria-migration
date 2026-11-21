@@ -66,7 +66,7 @@ internal unsafe struct NativeProjectileSpawnInputs
 	internal int Random0,Random1,FrameRandom;
 }
 
-[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode,ProjectileIsPet;internal uint GameUpdateCount;internal int Type80TileX,Type80TileY;internal byte Type80TilePresent,Type80TileActive,Type80TileIs127; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillResult { internal int Status;internal byte HasProjectileDelta;internal fixed int Ints[4];internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillCommand { internal ushort Kind,Reserved;internal fixed int Ints[8];internal fixed float Floats[16]; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillState
@@ -106,7 +106,7 @@ internal static unsafe class ProjectileBridge
 	private static int[] _generations,_roundGenerations,_keys,_roundKeys;
 	private static uint[] _staticImmunity,_roundStaticImmunity;
 	private static int _mode=-1;
-	private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killAi147ExplosionCommands,_bombPrepareCalls;
+	private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killExplodeTileCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killAi147ExplosionCommands,_killType510BurstCommands,_killWorldRandomizationCommands,_killType385SpawnCommands,_killProjectileNetUpdateCommands,_killLegacyChildGroupCommands,_killType99ItemDropCommands,_killType1053PlaceLavaCommands,_killGeodeDropCommands,_killType1078RandomItemCommands,_killType655SpawnCommands,_killType723ItemDropCommands,_killLegacyMagic91SpawnCommands,_killType80KillTileCommands,_killStaticImmunityResetCommands,_killReturnedItemCommands,_bombPrepareCalls;
 	private static string _first;
 	[ThreadStatic] private static Projectile _lastDefaultsProjectile;
 	[ThreadStatic] private static NativeProjectileRecord _lastDefaultsRecord;
@@ -121,8 +121,20 @@ internal static unsafe class ProjectileBridge
 	private struct NebulaSpawnTapeEntry { internal int Type,Damage,Owner;internal float X,Y,KnockBack; }
 	private struct RainbowSlimeTapeEntry { internal int Width,Height;internal float X,Y,OldVelocityX,OldVelocityY,Hue; }
 	private struct Ai147ExplosionTapeEntry { internal int Type,Width,Height;internal float X,Y,Ai; }
+	private struct Type510BurstTapeEntry { internal int Damage,Owner;internal float X,Y,OldVelocityX,OldVelocityY; }
+	private struct WorldRandomizationTapeEntry { internal int Type,Owner;internal float X,Y; }
+	private struct Type385SpawnTapeEntry { internal int Type,Damage,Owner;internal float X,Y,VelocityX,VelocityY,KnockBack,Ai0,Ai1; }
+	private struct LegacyChildGroupTapeEntry { internal int Type,Damage,Owner;internal float X,Y,VelocityX,VelocityY,KnockBack,Ai1; }
+	private struct Type99ItemDropTapeEntry { internal int Item,Owner;internal float X,Y; }
+	private struct Type1053LavaTapeEntry { internal int X,Y,LiquidType,Amount; }
+	private struct GeodeDropTapeEntry { internal int Owner;internal float X,Y; }
+	private struct Type1078RandomItemTapeEntry { internal int Owner;internal float X,Y; }
+	private struct Type655SpawnTapeEntry { internal int Owner,Wet;internal float X,Y; }
+	private struct Type723ItemDropTapeEntry { internal int Item,Owner;internal float X,Y; }
+	private struct LegacyMagic91SpawnTapeEntry { internal int Type,Damage,Owner;internal float X,Y,KnockBack,Ai0,VelocityX,VelocityY; }
+	private struct ReturnedItemTapeEntry { internal int Item,Owner;internal float X,Y; }
 	private struct AcornProbe { internal int CanPlant,X,Y; }
-	private sealed class KillTape { internal readonly List<NativeProjectileRecord> DamageRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> DamageAux=new List<NativeProjectileAux>();internal readonly List<NativeProjectileRecord> SelfHurtRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> SelfHurtAux=new List<NativeProjectileAux>();internal readonly List<PlayerBuffTapeEntry> PlayerBuffs=new List<PlayerBuffTapeEntry>();internal readonly List<int> Achievements=new List<int>();internal readonly List<WorldSpreadTapeEntry> WorldSpreads=new List<WorldSpreadTapeEntry>();internal readonly List<WiringTapeEntry> Wirings=new List<WiringTapeEntry>();internal readonly List<KillChildrenTapeEntry> KillChildren=new List<KillChildrenTapeEntry>();internal readonly List<RandomSpawnTapeEntry> RandomSpawns=new List<RandomSpawnTapeEntry>();internal readonly List<RandomCloudTapeEntry> RandomClouds=new List<RandomCloudTapeEntry>();internal readonly List<KeyedChildTapeEntry> KeyedChildren=new List<KeyedChildTapeEntry>();internal readonly List<NebulaSpawnTapeEntry> NebulaSpawns=new List<NebulaSpawnTapeEntry>();internal readonly List<RainbowSlimeTapeEntry> RainbowSlimes=new List<RainbowSlimeTapeEntry>();internal readonly List<Ai147ExplosionTapeEntry> Ai147Explosions=new List<Ai147ExplosionTapeEntry>();internal int DamageCursor,SelfHurtCursor,PlayerBuffCursor,AchievementCursor,WorldSpreadCursor,WiringCursor,KillChildrenCursor,RandomSpawnCursor,RandomCloudCursor,KeyedChildCursor,NebulaSpawnCursor,RainbowSlimeCursor,Ai147ExplosionCursor; }
+	private sealed class KillTape { internal readonly List<NativeProjectileRecord> DamageRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> DamageAux=new List<NativeProjectileAux>();internal readonly List<NativeProjectileRecord> SelfHurtRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> SelfHurtAux=new List<NativeProjectileAux>();internal readonly List<PlayerBuffTapeEntry> PlayerBuffs=new List<PlayerBuffTapeEntry>();internal readonly List<int> Achievements=new List<int>();internal readonly List<WorldSpreadTapeEntry> WorldSpreads=new List<WorldSpreadTapeEntry>();internal readonly List<WiringTapeEntry> Wirings=new List<WiringTapeEntry>();internal readonly List<KillChildrenTapeEntry> KillChildren=new List<KillChildrenTapeEntry>();internal readonly List<RandomSpawnTapeEntry> RandomSpawns=new List<RandomSpawnTapeEntry>();internal readonly List<RandomCloudTapeEntry> RandomClouds=new List<RandomCloudTapeEntry>();internal readonly List<KeyedChildTapeEntry> KeyedChildren=new List<KeyedChildTapeEntry>();internal readonly List<NebulaSpawnTapeEntry> NebulaSpawns=new List<NebulaSpawnTapeEntry>();internal readonly List<RainbowSlimeTapeEntry> RainbowSlimes=new List<RainbowSlimeTapeEntry>();internal readonly List<Ai147ExplosionTapeEntry> Ai147Explosions=new List<Ai147ExplosionTapeEntry>();internal readonly List<Type510BurstTapeEntry> Type510Bursts=new List<Type510BurstTapeEntry>();internal readonly List<WorldRandomizationTapeEntry> WorldRandomizations=new List<WorldRandomizationTapeEntry>();internal readonly List<Type385SpawnTapeEntry> Type385Spawns=new List<Type385SpawnTapeEntry>();internal readonly List<int> ProjectileNetUpdates=new List<int>();internal readonly List<LegacyChildGroupTapeEntry> LegacyChildGroups=new List<LegacyChildGroupTapeEntry>();internal readonly List<Type99ItemDropTapeEntry> Type99ItemDrops=new List<Type99ItemDropTapeEntry>();internal readonly List<Type1053LavaTapeEntry> Type1053Lava=new List<Type1053LavaTapeEntry>();internal readonly List<GeodeDropTapeEntry> GeodeDrops=new List<GeodeDropTapeEntry>();internal readonly List<Type1078RandomItemTapeEntry> Type1078RandomItems=new List<Type1078RandomItemTapeEntry>();internal readonly List<Type655SpawnTapeEntry> Type655Spawns=new List<Type655SpawnTapeEntry>();internal readonly List<Type723ItemDropTapeEntry> Type723ItemDrops=new List<Type723ItemDropTapeEntry>();internal readonly List<LegacyMagic91SpawnTapeEntry> LegacyMagic91Spawns=new List<LegacyMagic91SpawnTapeEntry>();internal readonly List<long> StaticImmunityResets=new List<long>();internal readonly List<ReturnedItemTapeEntry> ReturnedItems=new List<ReturnedItemTapeEntry>();internal int DamageCursor,SelfHurtCursor,PlayerBuffCursor,AchievementCursor,WorldSpreadCursor,WiringCursor,KillChildrenCursor,RandomSpawnCursor,RandomCloudCursor,KeyedChildCursor,NebulaSpawnCursor,RainbowSlimeCursor,Ai147ExplosionCursor,Type510BurstCursor,WorldRandomizationCursor,Type385SpawnCursor,ProjectileNetUpdateCursor,LegacyChildGroupCursor,Type99ItemDropCursor,Type1053LavaCursor,GeodeDropCursor,Type1078RandomItemCursor,Type655SpawnCursor,Type723ItemDropCursor,LegacyMagic91SpawnCursor,StaticImmunityResetCursor,ReturnedItemCursor; }
 	[ThreadStatic] private static Stack<KillTape> _killTapeStack;
 	internal delegate int NewProjectileReference(IEntitySource source,float x,float y,float speedX,float speedY,int type,int damage,float knockBack,int owner,float ai0,float ai1,float ai2,NewProjectileModifier modifier);
 	internal delegate bool TryLookupReference(ProjectileKey key,out Projectile projectile);
@@ -147,7 +159,7 @@ internal static unsafe class ProjectileBridge
 
 	private static NativeProjectileKillContext MakeKillContext(ref NativeProjectileRecord record)
 	{
-		NativeProjectileKillContext context=new NativeProjectileKillContext{MyPlayer=Main.myPlayer,NetMode=Main.netMode,DontCancelChannel=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.DontCancelChannelOnKill[record.Type])?1:0),GetGoodWorld=B(Main.getGoodWorld),RocketsSkipDamageForPlayers=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.RocketsSkipDamageForPlayers[record.Type])?1:0),WireToolMode=(int)WiresUI.Settings.ToolMode,ExpertMode=B(Main.expertMode)};
+		NativeProjectileKillContext context=new NativeProjectileKillContext{MyPlayer=Main.myPlayer,NetMode=Main.netMode,DontCancelChannel=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.DontCancelChannelOnKill[record.Type])?1:0),GetGoodWorld=B(Main.getGoodWorld),RocketsSkipDamageForPlayers=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.RocketsSkipDamageForPlayers[record.Type])?1:0),WireToolMode=(int)WiresUI.Settings.ToolMode,ExpertMode=B(Main.expertMode),ProjectileIsPet=(byte)((record.Type>=0&&record.Type<Main.projPet.Length&&Main.projPet[record.Type])?1:0),GameUpdateCount=Main.GameUpdateCount};
 		if(Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length)
 		{
 			Player player=Main.player[Main.myPlayer];if(player!=null){context.LocalPlayerActive=(byte)(player.active?1:0);context.LocalPlayerDead=(byte)(player.dead?1:0);context.LocalPlayerCreativeGodMode=(byte)(player.creativeGodMode?1:0);context.LocalPlayerCenterX=player.Center.X;context.LocalPlayerCenterY=player.Center.Y;Rectangle rect=player.getRect();context.LocalPlayerRectValid=1;context.LocalPlayerRectX=rect.X;context.LocalPlayerRectY=rect.Y;context.LocalPlayerRectWidth=rect.Width;context.LocalPlayerRectHeight=rect.Height;}
@@ -259,7 +271,7 @@ internal static unsafe class ProjectileBridge
 
 	internal static void KillCommonSweep()
 	{
-		if(!On)return;Ensure();UnifiedRandom savedRandom=Main.rand;int savedMyPlayer=Main.myPlayer;Player badLuckPlayer=Main.player[0];int savedBadLuck=badLuckPlayer.brokenMirrorBadLuckTime;bool savedApprenticeT3=badLuckPlayer.setApprenticeT3,savedNoPooling=Main.NoPooling;Projectile[] savedProjectiles=Main.projectile;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Array.Clear(generations,0,generations.Length);Array.Clear(keys,0,keys.Length);SyncFromManaged(-1,"KillCommonSweep isolate");UnifiedRandom labRandom=new UnifiedRandom(97531);UnifiedRandomBridge.BeginUntracked(labRandom);try{Main.rand=labRandom;Main.NoPooling=true;Projectile p=new Projectile();p.active=false;p.type=-1;p.owner=0;p.whoAmI=777;p.position=new Vector2(31.5f,42.25f);p.timeLeft=91;
+		if(!On)return;Ensure();UnifiedRandom savedRandom=Main.rand;int savedMyPlayer=Main.myPlayer;Player badLuckPlayer=Main.player[0];int savedBadLuck=badLuckPlayer.brokenMirrorBadLuckTime;bool savedApprenticeT3=badLuckPlayer.setApprenticeT3,savedNoPooling=Main.NoPooling;Projectile[] savedProjectiles=Main.projectile;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;WorldItem[] savedItems=Main.item;NPC[] savedNpcs=Main.npc;const int type1053TileSpan=16;Tile[,] savedType1053TileRefs=new Tile[type1053TileSpan,type1053TileSpan],savedType1053TileValues=new Tile[type1053TileSpan,type1053TileSpan];for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile tile=Main.tile[x,y];savedType1053TileRefs[x,y]=tile;savedType1053TileValues[x,y]=tile==null?null:(Tile)tile.Clone();}int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Main.item=new WorldItem[savedItems.Length];for(int i=0;i<Main.item.Length;i++)Main.item[i]=new WorldItem();Main.npc=new NPC[savedNpcs.Length];for(int i=0;i<Main.npc.Length;i++){Main.npc[i]=new NPC();Main.npc[i].whoAmI=i;}Array.Clear(generations,0,generations.Length);Array.Clear(keys,0,keys.Length);SyncFromManaged(-1,"KillCommonSweep isolate");UnifiedRandom labRandom=new UnifiedRandom(97531);UnifiedRandomBridge.BeginUntracked(labRandom);try{Main.rand=labRandom;Main.NoPooling=true;Projectile p=new Projectile();p.active=false;p.type=-1;p.owner=0;p.whoAmI=777;p.position=new Vector2(31.5f,42.25f);p.timeLeft=91;
 		NativeProjectileRecord before=default,csharp=default,rust;NativeProjectileAux beforeAux=default,csharpAux=default,rustAux;Pack(p,ref before,ref beforeAux);p.Kill();Pack(p,ref csharp,ref csharpAux);
 		NativeProjectileKillContext context=MakeKillContext(ref before);context.DontCancelChannel=0;int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
 		if(status==-10){_killUnsupported++;Fail(-1,"Kill common path unexpectedly unsupported");return;}
@@ -269,16 +281,22 @@ internal static unsafe class ProjectileBridge
 
 		// Exercise the first real active families. The arrow group emits a visual command;
 		// the reviewed boomerang/vilethorn/powder types have only the common destruction path.
-		foreach(int type in new[]{1,81,98,980,1073,336,345,384,386,507,508,598,971,344,343,349,346,335,318,311,316,184,195,275,276,358,406,1042,237,243,291,295,478,249,818,710,856,608,658,616,617,618,619,620,601,625,626,627,628,631,539,585,587,590,572,581,671,811,814,819,675,676,1038,1116,1036,756,961,962,949,1084,1098,1123,1105,1020,1085,920,921,926,937,873,1012,255,260,290,294,433,596,659,661,662,680,685,686,704,614,634,635,636,641,643,644,645,651,664,666,668,706,1054,681,28,37,516,519,30,397,517,588,29,470,637,1086,1087,779,783,862,863,164,108,1002,133,134,135,136,137,138,303,338,339,930,139,140,141,142,143,144,340,341,1077,910,911,784,785,786,805,903,787,788,789,806,904,790,791,792,807,905,799,800,801,810,906,793,794,795,796,797,798,808,809,776,777,778,780,781,782,803,804,773,1088,6,7,8,10})
+		foreach(int type in new[]{981,1006,660,712,638,14,20,36,83,84,88,100,104,110,180,207,242,257,259,279,302,357,389,576,577,876,968,283,286,282,284,285,287,162,240,281,9,12,503,955,474,172,103,278,3,48,54,599,909,330,4,5,477,479,76,77,78,55,719,51,267,2,82,121,122,123,124,125,126,597,731,1115,337,377,379,1120,118,119,128,359,309,308,89,91,92,1134,967,1026,969,177,723,724,725,726,907,1133,728,729,655,1078,772,1005,763,1053,1048,99,1013,727,1014,1021,1054,1055,1057,191,192,193,194,1024,93,117,475,505,506,171,1124,166,158,159,160,161,181,189,566,178,289,1,81,98,980,1073,336,345,384,385,386,399,323,378,1097,270,837,265,355,304,263,261,928,229,239,245,264,206,225,227,120,424,425,426,502,510,836,868,869,996,1092,1037,1049,507,508,598,971,344,343,349,346,335,318,311,316,184,195,275,276,358,406,408,1042,237,243,291,295,478,249,818,710,856,608,658,616,617,618,619,620,601,625,626,627,628,631,539,585,587,589,590,572,581,671,811,814,819,675,676,1038,1116,1036,756,961,962,949,1084,1098,1123,1105,1020,1085,920,921,926,937,873,1012,255,260,290,294,433,596,659,661,662,680,685,686,704,614,634,635,636,641,643,644,645,651,664,666,668,706,1054,681,28,37,516,519,30,397,517,588,29,470,637,1086,1087,779,783,862,863,164,108,1002,133,134,135,136,137,138,303,338,339,930,139,140,141,142,143,144,340,341,1077,910,911,784,785,786,805,903,787,788,789,806,904,790,791,792,807,905,799,800,801,810,906,793,794,795,796,797,798,808,809,776,777,778,780,781,782,803,804,773,1088,6,7,8,10})
 		{
 			string labFilter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");if(labFilter!=null){bool selected=false;foreach(string value in labFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;}
-			bool spawnType=type==237||type==243||type==291||type==295||type==478,beamType=type==255||type==260||type==290||type==294||type==433,apprenticeType=type==664||type==666||type==668||type==706,rngDiscardType=type==634||type==635,childCleanupType=type==641||type==643,randomSpawnType=type==636||type==619||type==617;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=type==773?0:(type==1020&&Main.netMode!=2)?Main.myPlayer:((spawnType||beamType||childCleanupType||randomSpawnType||type==644||type==651)?Main.myPlayer:(Main.myPlayer+1)%256);p.whoAmI=778;p.position=new Vector2(47.5f,58.25f);p.timeLeft=92;if(beamType){p.localAI[0]=20f;p.localAI[1]=2f;p.localAI[2]=3f;}if(type==651){p.localAI[0]=1f;p.ai[0]=3f;p.ai[1]=3f;p.position=new Vector2(48f-p.width*0.5f,48f-p.height*0.5f);}if(type==773||type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=805&&type<=807)||type==810||(type>=903&&type<=906))p.position=new Vector2(1600f,1600f);if(type==676&&Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length&&Main.player[Main.myPlayer]!=null)p.Center=Main.player[Main.myPlayer].Center;
+			bool worldRandomizationType=type==868||type==869||type==996;if(worldRandomizationType&&Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")!="1")continue;
+			bool spawnType=type==237||type==243||type==291||type==295||type==478,beamType=type==255||type==260||type==290||type==294||type==433,apprenticeType=type==664||type==666||type==668||type==706,rngDiscardType=type==634||type==635,childCleanupType=type==641||type==643,randomSpawnType=type==385||type==510||type==636||type==619||type==617,damageResizeType=type>=424&&type<=426,largeDamageType=type==1037||type==1049,legacyChildType=type==399||type==1097||type==229,type99Group=type==99||type==1013||type==727||type==1014||type==1021||type==1048||type==1053||type==1054||type==1055||type==1057;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=type==773?0:(type==1020&&Main.netMode!=2)?Main.myPlayer:((type==283||type==286||spawnType||beamType||childCleanupType||randomSpawnType||damageResizeType||largeDamageType||legacyChildType||type99Group||type==772||type==117||type==644||type==651)?Main.myPlayer:(Main.myPlayer+1)%256);p.whoAmI=778;p.position=new Vector2(47.5f,58.25f);p.timeLeft=92;if(type==283||type==286)p.oldVelocity=new Vector2(3f,4f);if(type==385){p.ai[1]=2f;p.position=new Vector2((Main.spawnTileX+20)*16f,(Main.spawnTileY-30)*16f);p.direction=1;}if(type==1097)p.ai[1]=1f;if(type==239||type==245||type==264)p.velocity=new Vector2(p.velocity.X,2f);if(type==206)p.alpha=200;if(damageResizeType||largeDamageType){p.scale=1.25f;p.direction=-1;}if(type==502)for(int trail=0;trail<p.oldPos.Length;trail++)p.oldPos[trail]=new Vector2(20f+trail*3f,30f+trail*2f);if(beamType){p.localAI[0]=20f;p.localAI[1]=2f;p.localAI[2]=3f;}if(type==651){p.localAI[0]=1f;p.ai[0]=3f;p.ai[1]=3f;p.position=new Vector2(48f-p.width*0.5f,48f-p.height*0.5f);}if(type==773||type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=805&&type<=807)||type==810||(type>=903&&type<=906))p.position=new Vector2(1600f,1600f);if(type==676&&Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length&&Main.player[Main.myPlayer]!=null)p.Center=Main.player[Main.myPlayer].Center;
 			int savedNetModeForType=Main.netMode,savedMyPlayerForType=Main.myPlayer;NPC rainbowNpc=null;bool rainbowActive=false;int rainbowType=0,rainbowWidth=0,rainbowHeight=0;Vector2 rainbowPosition=default(Vector2);Color rainbowColor=default(Color);if(type==587){for(int i=Main.maxNPCs-1;i>=0;i--)if(!Main.npc[i].active){rainbowNpc=Main.npc[i];break;}if(rainbowNpc==null){Fail(-1,"Kill type=587 has no inactive NPC laboratory slot");return;}rainbowActive=rainbowNpc.active;rainbowType=rainbowNpc.type;rainbowWidth=rainbowNpc.width;rainbowHeight=rainbowNpc.height;rainbowPosition=rainbowNpc.position;rainbowColor=rainbowNpc.color;rainbowNpc.active=true;rainbowNpc.type=1;rainbowNpc.width=16;rainbowNpc.height=16;rainbowNpc.position=p.position;p.ai[1]=0.625f;}if(type==1085){Main.netMode=1;Main.myPlayer=0;p.Center=badLuckPlayer.Center;}before=default;beforeAux=default;csharp=default;csharpAux=default;Pack(p,ref before,ref beforeAux);if(type==1054)Main.netMode=1;try{p.Kill();if(type==587&&rainbowNpc.color.A!=100){Fail(-1,"Kill type=587 did not mutate the target NPC color");return;}}finally{if(rainbowNpc!=null){rainbowNpc.active=rainbowActive;rainbowNpc.type=rainbowType;rainbowNpc.width=rainbowWidth;rainbowNpc.height=rainbowHeight;rainbowNpc.position=rainbowPosition;rainbowNpc.color=rainbowColor;}Main.netMode=savedNetModeForType;Main.myPlayer=savedMyPlayerForType;}Pack(p,ref csharp,ref csharpAux);
 			status=trs_projectile_kill_begin(&before,&beforeAux,&context,out state,out command);_killCalls++;
-			bool spreadBomb=type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=803&&type<=810)||(type>=903&&type<=906);bool bombType=type==28||type==37||type==516||type==519||type==30||type==397||type==517||type==588||type==681||type==29||type==470||type==637||type==1086||type==1087||type==779||type==783||type==862||type==863||type==164||type==108||type==1002||type==773||(type>=133&&type<=144)||type==303||type==338||type==339||type==340||type==341||type==930||type==1077||(type>=776&&type<=782)||(type>=793&&type<=798)||type==803||type==804||type==808||type==809||spreadBomb;ushort expected=(ushort)((type==6||type==7||type==8||type==10)?0:type==587?26:type==1054?16:rngDiscardType?19:(beamType||spawnType||childCleanupType||randomSpawnType||type==644||type==651)?1:(type==1020&&Main.netMode!=2)?1:type==1020?8:(type==596||type==659||type==661||type==710||type==608||type==539||apprenticeType||bombType)?5:3);
+			bool spreadBomb=type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=803&&type<=810)||(type>=903&&type<=906);bool bombType=type==28||type==37||type==516||type==519||type==30||type==397||type==517||type==588||type==681||type==29||type==470||type==637||type==1086||type==1087||type==779||type==783||type==862||type==863||type==164||type==108||type==1002||type==773||(type>=133&&type<=144)||type==303||type==338||type==339||type==340||type==341||type==930||type==1077||(type>=776&&type<=782)||(type>=793&&type<=798)||type==803||type==804||type==808||type==809||spreadBomb;ushort expected=(ushort)((type==6||type==7||type==8||type==10)?0:type==587?26:(type99Group||type==772)?1:rngDiscardType?19:(beamType||spawnType||childCleanupType||randomSpawnType||damageResizeType||largeDamageType||legacyChildType||type==644||type==651)?1:(type==1020&&Main.netMode!=2)?1:type==1020?8:(type==596||type==659||type==661||type==710||type==608||type==539||apprenticeType||bombType)?5:3);
+			if(type==162)expected=5;
+			if(type==1078)expected=36;
+			if(type==969)expected=8;
+			if(type==1134)expected=0;
+			if(before.Owner==context.MyPlayer&&context.DontCancelChannel==0)expected=1;
 			if(status!=0||command.Kind!=expected){Fail(-1,"Kill type="+type+" begin status="+status+" command="+command.Kind+" expected="+expected);return;}
-			bool expectSpawn=spawnType,sawSpawn=command.Kind==4,expectBeam=beamType,sawBeam=command.Kind==17,expectDamage=type==249||type==818||type==596||type==616||type==617||type==659||type==661||type==710||type==856||type==608||type==539||type==644||rngDiscardType||apprenticeType||bombType,sawDamage=command.Kind==5,expectBuff=type==676&&context.NetMode!=2&&context.LocalPlayerActive!=0&&context.LocalPlayerDead==0&&context.LocalPlayerCreativeGodMode==0,sawBuff=command.Kind==6;NativeProjectileKillResult result=new NativeProjectileKillResult{Status=0};int commands=0;
-			while(command.Kind!=0&&commands++<8)
+			bool expectSpawn=spawnType,sawSpawn=command.Kind==4,expectBeam=beamType,sawBeam=command.Kind==17,expectDamage=type==162||type==240||type==283||type==286||damageResizeType||largeDamageType||type==249||type==818||type==596||type==616||type==617||type==659||type==661||type==710||type==856||type==608||type==539||type==644||rngDiscardType||apprenticeType||bombType,sawDamage=command.Kind==5,expectBuff=type==676&&context.NetMode!=2&&context.LocalPlayerActive!=0&&context.LocalPlayerDead==0&&context.LocalPlayerCreativeGodMode==0,sawBuff=command.Kind==6,expectLegacy=legacyChildType,sawLegacy=command.Kind==32;NativeProjectileKillResult result=new NativeProjectileKillResult{Status=0};int commands=0;
+			while(command.Kind!=0&&commands++<128)
 			{
 				result=command.Kind==5?new NativeProjectileKillResult{Status=0,HasProjectileDelta=1,Record=csharp,Aux=csharpAux}:new NativeProjectileKillResult{Status=0};
 				status=trs_projectile_kill_resume(&state,&context,&result,out command);
@@ -286,6 +304,7 @@ internal static unsafe class ProjectileBridge
 				if(command.Kind==5)sawDamage=true;
 				if(command.Kind==6)sawBuff=true;
 				if(command.Kind==17)sawBeam=true;
+				if(command.Kind==32)sawLegacy=true;
 				if(status!=0){Fail(-1,"Kill type="+type+" resume status="+status+" after="+commands);return;}
 			}
 			if(command.Kind!=0){Fail(-1,"Kill type="+type+" command pump did not terminate");return;}
@@ -293,9 +312,23 @@ internal static unsafe class ProjectileBridge
 			if(expectDamage&&!sawDamage){Fail(-1,"Kill type="+type+" did not emit damage command");return;}
 			if(expectBuff&&!sawBuff){Fail(-1,"Kill type="+type+" did not emit player buff command");return;}
 			if(expectBeam&&!sawBeam){Fail(-1,"Kill type="+type+" did not emit beam particle command");return;}
+			if(expectLegacy&&!sawLegacy){Fail(-1,"Kill type="+type+" did not emit legacy child-group command");return;}
 			status=trs_projectile_kill_commit(&state,out rust,out rustAux);
 			if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux)){Fail(-1,"Kill type="+type+" commit status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));return;}
 		}
+		// Exercise type 655's wet item branch independently from the dry NPC branch above.
+		foreach(int type in new[]{761,762}){p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=790;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.noDropItem=false;p.Kill();}
+		foreach(int type in new[]{15,321,253,95,96,17,31,42,411,412,413,414}){p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=791;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.Kill();}
+		// Exercise type 655's wet item branch independently from the dry NPC branch above.
+		p=new Projectile();p.SetDefaults(655);p.active=true;p.owner=Main.myPlayer;p.whoAmI=784;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.wet=true;p.Kill();
+		// Exercise type 723's owner/AI-gated item request independently from its visual-only loop case.
+		p=new Projectile();p.SetDefaults(723);p.active=true;p.owner=Main.myPlayer;p.whoAmI=785;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.ai[2]=1f;p.Kill();
+		// Exercise the gem AOE resize/Damage branch (bits 3 and 4: explosion plus 0.6 damage multiplier).
+		p=new Projectile();p.SetDefaults(121);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=788;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.ai[0]=BitConverter.ToSingle(BitConverter.GetBytes(24),0);p.Kill();
+		// Exercise type 80's active type-127 tile removal and restore the exact object afterward.
+		int type80X=Math.Max(10,Math.Min(Main.maxTilesX-11,Main.spawnTileX+100)),type80Y=Math.Max(10,Math.Min(Main.maxTilesY-11,Main.spawnTileY+20));Tile type80Saved=Main.tile[type80X,type80Y];try{Tile testTile=new Tile();testTile.type=127;testTile.active(true);TileGridBridge.Assign(Main.tile,type80X,type80Y,testTile);p=new Projectile();p.SetDefaults(80);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=789;p.position=new Vector2(type80X*16f,type80Y*16f);p.timeLeft=93;p.ai[0]=0f;p.Kill();if(Main.tile[type80X,type80Y]!=null&&Main.tile[type80X,type80Y].active()){Fail(-1,"Kill type-80 laboratory did not remove tile");return;}}finally{TileGridBridge.Assign(Main.tile,type80X,type80Y,type80Saved);}
+		foreach(int type in new[]{91,92}){p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=786;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;if(type==92)p.ai[0]=1f;p.Kill();}
+		p=new Projectile();p.SetDefaults(89);p.active=true;p.owner=Main.myPlayer;p.whoAmI=787;p.position=new Vector2(79.5f,90.25f);p.velocity=new Vector2(3.25f,-4.5f);p.timeLeft=93;p.Kill();
 		// These branches call Damage twice with different hitboxes. Exercise the production wrapper so
 		// shadow mode replays both independently captured deltas instead of substituting final state.
 		foreach(int type in new[]{75,102})
@@ -311,7 +344,26 @@ internal static unsafe class ProjectileBridge
 		foreach(bool upgraded in new[]{false,true}){badLuckPlayer.setApprenticeT3=upgraded;p=new Projectile();p.SetDefaults(664);p.active=true;p.owner=0;p.whoAmI=783;p.position=new Vector2(-10000f,-10000f);p.timeLeft=97;p.Kill();}
 		// The owner-local scarab path mutates a long tile corridor, so only run it in a disposable effects lab.
 		if(Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")=="1"){Main.myPlayer=0;p=new Projectile();p.SetDefaults(773);p.active=true;p.owner=0;p.whoAmI=781;p.position=new Vector2(1600f,1600f);p.velocity=new Vector2(2f,-1f);p.timeLeft=95;p.Kill();p=new Projectile();p.SetDefaults(1088);p.active=true;p.owner=0;p.whoAmI=782;p.position=new Vector2(1600f,1600f);p.timeLeft=96;p.Kill();Main.myPlayer=savedMyPlayer;}
-		}finally{badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
+		Ai147KillSweep();
+		}finally{for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile original=savedType1053TileRefs[x,y],snapshot=savedType1053TileValues[x,y];if(!object.ReferenceEquals(Main.tile[x,y],original))TileGridBridge.Assign(Main.tile,x,y,original);if(original!=null)original.CopyFrom(snapshot);}badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Main.item=savedItems;Main.npc=savedNpcs;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
+	}
+
+	private static void Ai147KillSweep()
+	{
+		const int span=15,half=7;int left=Math.Max(10,Math.Min(Main.maxTilesX-span-10,Main.spawnTileX+80)),top=Math.Max(10,Math.Min(Main.maxTilesY-span-10,Main.spawnTileY+20));Tile[,] saved=new Tile[span,span];int savedMyPlayer=Main.myPlayer;
+		for(int x=0;x<span;x++)for(int y=0;y<span;y++)saved[x,y]=Main.tile[left+x,top+y];
+		try
+		{
+			Main.myPlayer=0;
+			foreach(int type in new[]{715,716,717,718})
+			{
+				for(int x=0;x<span;x++)for(int y=0;y<span;y++)TileGridBridge.Assign(Main.tile,left+x,top+y,new Tile());
+				Tile target=Main.tile[left+half,top+half];target.type=1;target.active(true);
+				Projectile projectile=new Projectile();projectile.SetDefaults(type);projectile.active=true;projectile.owner=0;projectile.whoAmI=784;projectile.timeLeft=98;projectile.ai[0]=type==715?0f:type==716?1f:type==717?5f:6f;projectile.Center=new Vector2((left+half)*16f+8f,(top+half)*16f+8f);projectile.Kill();
+				bool removed=Main.tile[left+half,top+half]==null||!Main.tile[left+half,top+half].active(),expected=type==716||type==718;if(removed!=expected){Fail(-1,"AI147 tile laboratory type="+type+" removed="+removed+" expected="+expected);return;}
+			}
+		}
+		finally{for(int x=0;x<span;x++)for(int y=0;y<span;y++)TileGridBridge.Assign(Main.tile,left+x,top+y,saved[x,y]);Main.myPlayer=savedMyPlayer;}
 	}
 
 	internal static void BombPrepareSweep()
@@ -330,9 +382,11 @@ internal static unsafe class ProjectileBridge
 		if(!On){reference();return;}
 		Ensure();NativeProjectileRecord before=default,csharp=default,rust;NativeProjectileAux beforeAux=default,csharpAux=default,rustAux;
 		Pack(projectile,ref before,ref beforeAux);
+		int type80TileX=(int)before.PositionX/16,type80TileY=(int)before.PositionY/16;byte type80Present=0,type80Active=0,type80Is127=0;if(before.Type==80&&type80TileX>=0&&type80TileY>=0&&type80TileX<Main.maxTilesX&&type80TileY<Main.maxTilesY){Tile tile=Main.tile[type80TileX,type80TileY];if(tile!=null){type80Present=1;type80Active=(byte)(tile.active()?1:0);type80Is127=(byte)(tile.type==127?1:0);}}
 		AcornProbe acornProbe=before.Type==1088?ProbeAcorn(projectile):default(AcornProbe);bool live=Live;KillTape tape=null;
 		if(!live){tape=new KillTape();if(_killTapeStack==null)_killTapeStack=new Stack<KillTape>();_killTapeStack.Push(tape);try{reference();}finally{_killTapeStack.Pop();}Pack(projectile,ref csharp,ref csharpAux);}
 		NativeProjectileKillContext context=MakeKillContext(ref before);
+		context.Type80TileX=type80TileX;context.Type80TileY=type80TileY;context.Type80TilePresent=type80Present;context.Type80TileActive=type80Active;context.Type80TileIs127=type80Is127;
 		int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
 		if(status==-10)
 		{
@@ -342,7 +396,7 @@ internal static unsafe class ProjectileBridge
 		}
 		if(status!=0){Fail(-1,"Kill begin status="+status+" type="+before.Type);if(live)reference();return;}
 		int commands=0;
-		while(command.Kind!=0&&commands++<32)
+		while(command.Kind!=0&&commands++<128)
 		{
 			if(command.Kind==6)_killPlayerBuffCommands++;
 			if(command.Kind==10)_killAchievementCommands++;
@@ -355,6 +409,7 @@ internal static unsafe class ProjectileBridge
 			if(command.Kind==17)_killBeamCommands++;
 			if(command.Kind==18)_killBrokenMirrorCommands++;
 			if(command.Kind==19)_killRngDiscardCommands++;
+			if(command.Kind==9)_killExplodeTileCommands++;
 			if(command.Kind==20)_killWiringCommands++;
 			if(command.Kind==21)_killChildCommands++;
 			if(command.Kind==22)_killRandomSpawnCommands++;
@@ -363,6 +418,21 @@ internal static unsafe class ProjectileBridge
 			if(command.Kind==25)_killNebulaGroupCommands++;
 			if(command.Kind==26)_killRainbowSlimeCommands++;
 			if(command.Kind==27)_killAi147ExplosionCommands++;
+			if(command.Kind==28)_killType510BurstCommands++;
+			if(command.Kind==29)_killWorldRandomizationCommands++;
+			if(command.Kind==30)_killType385SpawnCommands++;
+			if(command.Kind==31)_killProjectileNetUpdateCommands++;
+			if(command.Kind==32)_killLegacyChildGroupCommands++;
+			if(command.Kind==33)_killType99ItemDropCommands++;
+			if(command.Kind==34)_killType1053PlaceLavaCommands++;
+			if(command.Kind==35)_killGeodeDropCommands++;
+			if(command.Kind==36)_killType1078RandomItemCommands++;
+			if(command.Kind==37)_killType655SpawnCommands++;
+			if(command.Kind==38)_killType723ItemDropCommands++;
+			if(command.Kind==39)_killLegacyMagic91SpawnCommands++;
+			if(command.Kind==40)_killType80KillTileCommands++;
+			if(command.Kind==41)_killStaticImmunityResetCommands++;
+			if(command.Kind==42)_killReturnedItemCommands++;
 			NativeProjectileKillResult result;
 			if(live){NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);result=ExecuteKillCommand(projectile,ref command);}
 			else if(command.Kind==5)
@@ -418,6 +488,66 @@ internal static unsafe class ProjectileBridge
 			{
 				if(tape==null||tape.Ai147ExplosionCursor>=tape.Ai147Explosions.Count){Fail(-1,"Kill AI147 explosion tape exhausted type="+before.Type);return;}Ai147ExplosionTapeEntry entry=tape.Ai147Explosions[tape.Ai147ExplosionCursor++];if(entry.Type!=command.Ints[0]||entry.Width!=command.Ints[1]||entry.Height!=command.Ints[2]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]||entry.Ai!=command.Floats[2]){Fail(-1,"Kill AI147 explosion command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
 			}
+			else if(command.Kind==28)
+			{
+				if(tape==null||tape.Type510BurstCursor>=tape.Type510Bursts.Count){Fail(-1,"Kill type-510 burst tape exhausted type="+before.Type);return;}Type510BurstTapeEntry entry=tape.Type510Bursts[tape.Type510BurstCursor++];if(entry.Damage!=command.Ints[0]||entry.Owner!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]||entry.OldVelocityX!=command.Floats[2]||entry.OldVelocityY!=command.Floats[3]){Fail(-1,"Kill type-510 burst command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==29)
+			{
+				if(tape==null||tape.WorldRandomizationCursor>=tape.WorldRandomizations.Count){Fail(-1,"Kill world-randomization tape exhausted type="+before.Type);return;}WorldRandomizationTapeEntry entry=tape.WorldRandomizations[tape.WorldRandomizationCursor++];if(entry.Type!=command.Ints[0]||entry.Owner!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill world-randomization command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==30)
+			{
+				if(tape==null||tape.Type385SpawnCursor>=tape.Type385Spawns.Count){Fail(-1,"Kill type-385 spawn tape exhausted type="+before.Type);return;}Type385SpawnTapeEntry entry=tape.Type385Spawns[tape.Type385SpawnCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]||entry.VelocityX!=command.Floats[2]||entry.VelocityY!=command.Floats[3]||entry.KnockBack!=command.Floats[4]||entry.Ai0!=command.Floats[5]||entry.Ai1!=command.Floats[6]){Fail(-1,"Kill type-385 spawn command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==31)
+			{
+				if(tape==null||tape.ProjectileNetUpdateCursor>=tape.ProjectileNetUpdates.Count||tape.ProjectileNetUpdates[tape.ProjectileNetUpdateCursor++]!=command.Ints[0]){Fail(-1,"Kill projectile net-update command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==32)
+			{
+				if(tape==null||tape.LegacyChildGroupCursor>=tape.LegacyChildGroups.Count){Fail(-1,"Kill legacy child-group tape exhausted type="+before.Type);return;}LegacyChildGroupTapeEntry entry=tape.LegacyChildGroups[tape.LegacyChildGroupCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]||entry.VelocityX!=command.Floats[2]||entry.VelocityY!=command.Floats[3]||entry.KnockBack!=command.Floats[4]||entry.Ai1!=command.Floats[5]){Fail(-1,"Kill legacy child-group command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==33)
+			{
+				if(tape==null||tape.Type99ItemDropCursor>=tape.Type99ItemDrops.Count){Fail(-1,"Kill type-99 item-drop tape exhausted type="+before.Type);return;}Type99ItemDropTapeEntry entry=tape.Type99ItemDrops[tape.Type99ItemDropCursor++];if(entry.Item!=command.Ints[0]||entry.Owner!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill type-99 item-drop command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==34)
+			{
+				if(tape==null||tape.Type1053LavaCursor>=tape.Type1053Lava.Count){Fail(-1,"Kill type-1053 lava tape exhausted type="+before.Type);return;}Type1053LavaTapeEntry entry=tape.Type1053Lava[tape.Type1053LavaCursor++];if(entry.X!=command.Ints[0]||entry.Y!=command.Ints[1]||entry.LiquidType!=command.Ints[2]||entry.Amount!=command.Ints[3]){Fail(-1,"Kill type-1053 lava command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==35)
+			{
+				if(tape==null||tape.GeodeDropCursor>=tape.GeodeDrops.Count){Fail(-1,"Kill geode-drop tape exhausted type="+before.Type);return;}GeodeDropTapeEntry entry=tape.GeodeDrops[tape.GeodeDropCursor++];if(entry.Owner!=command.Ints[0]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill geode-drop command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==36)
+			{
+				if(tape==null||tape.Type1078RandomItemCursor>=tape.Type1078RandomItems.Count){Fail(-1,"Kill type-1078 random-item tape exhausted type="+before.Type);return;}Type1078RandomItemTapeEntry entry=tape.Type1078RandomItems[tape.Type1078RandomItemCursor++];if(entry.Owner!=command.Ints[0]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill type-1078 random-item command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==37)
+			{
+				if(tape==null||tape.Type655SpawnCursor>=tape.Type655Spawns.Count){Fail(-1,"Kill type-655 spawn tape exhausted type="+before.Type);return;}Type655SpawnTapeEntry entry=tape.Type655Spawns[tape.Type655SpawnCursor++];if(entry.Owner!=command.Ints[0]||entry.Wet!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill type-655 spawn command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==38)
+			{
+				if(tape==null||tape.Type723ItemDropCursor>=tape.Type723ItemDrops.Count){Fail(-1,"Kill type-723 item-drop tape exhausted type="+before.Type);return;}Type723ItemDropTapeEntry entry=tape.Type723ItemDrops[tape.Type723ItemDropCursor++];if(entry.Item!=command.Ints[0]||entry.Owner!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill type-723 item-drop command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==39)
+			{
+				if(tape==null||tape.LegacyMagic91SpawnCursor>=tape.LegacyMagic91Spawns.Count){Fail(-1,"Kill legacy-magic spawn tape exhausted type="+before.Type);return;}LegacyMagic91SpawnTapeEntry entry=tape.LegacyMagic91Spawns[tape.LegacyMagic91SpawnCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]||entry.KnockBack!=command.Floats[2]||entry.Ai0!=command.Floats[3]||entry.VelocityX!=command.Floats[4]||entry.VelocityY!=command.Floats[5]){Fail(-1,"Kill legacy-magic spawn command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==40)
+			{
+				if(command.Ints[0]!=type80TileX||command.Ints[1]!=type80TileY){Fail(-1,"Kill type-80 tile command mismatch");return;}Tile tile=Main.tile[type80TileX,type80TileY];if(tile!=null&&tile.active()){Fail(-1,"Kill type-80 C# reference did not kill tile");return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==41)
+			{
+				long expected=(long)((ulong)(uint)command.Ints[0]|((ulong)(uint)command.Ints[1]<<32));if(tape==null||tape.StaticImmunityResetCursor>=tape.StaticImmunityResets.Count||tape.StaticImmunityResets[tape.StaticImmunityResetCursor++]!=expected){Fail(-1,"Kill static-immunity reset command mismatch type="+before.Type+" expected="+expected);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==42)
+			{
+				if(tape==null||tape.ReturnedItemCursor>=tape.ReturnedItems.Count){Fail(-1,"Kill returned-item tape exhausted type="+before.Type);return;}ReturnedItemTapeEntry entry=tape.ReturnedItems[tape.ReturnedItemCursor++];if(entry.Item!=command.Ints[0]||entry.Owner!=command.Ints[1]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill returned-item command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
 			else if(command.Kind==14)
 			{
 				result=new NativeProjectileKillResult{Status=0};result.Ints[0]=acornProbe.CanPlant;result.Ints[1]=acornProbe.X;result.Ints[2]=acornProbe.Y;
@@ -427,9 +557,15 @@ internal static unsafe class ProjectileBridge
 			if(status!=0){Fail(-1,"Kill resume status="+status+" type="+before.Type+" command="+command.Kind);return;}
 		}
 		if(command.Kind!=0){Fail(-1,"Kill command pump exceeded bound type="+before.Type);return;}
-		if(!live&&tape!=null&&(tape.DamageCursor!=tape.DamageRecords.Count||tape.SelfHurtCursor!=tape.SelfHurtRecords.Count||tape.PlayerBuffCursor!=tape.PlayerBuffs.Count||tape.AchievementCursor!=tape.Achievements.Count||tape.WorldSpreadCursor!=tape.WorldSpreads.Count||tape.WiringCursor!=tape.Wirings.Count||tape.KillChildrenCursor!=tape.KillChildren.Count||tape.RandomSpawnCursor!=tape.RandomSpawns.Count||tape.RandomCloudCursor!=tape.RandomClouds.Count||tape.KeyedChildCursor!=tape.KeyedChildren.Count||tape.NebulaSpawnCursor!=tape.NebulaSpawns.Count||tape.RainbowSlimeCursor!=tape.RainbowSlimes.Count||tape.Ai147ExplosionCursor!=tape.Ai147Explosions.Count)){Fail(-1,"Kill command tape not fully consumed type="+before.Type+" damage="+tape.DamageCursor+"/"+tape.DamageRecords.Count+" selfHurt="+tape.SelfHurtCursor+"/"+tape.SelfHurtRecords.Count+" buffs="+tape.PlayerBuffCursor+"/"+tape.PlayerBuffs.Count+" achievements="+tape.AchievementCursor+"/"+tape.Achievements.Count+" worldSpreads="+tape.WorldSpreadCursor+"/"+tape.WorldSpreads.Count+" wirings="+tape.WiringCursor+"/"+tape.Wirings.Count+" childCleanups="+tape.KillChildrenCursor+"/"+tape.KillChildren.Count+" randomSpawns="+tape.RandomSpawnCursor+"/"+tape.RandomSpawns.Count+" randomClouds="+tape.RandomCloudCursor+"/"+tape.RandomClouds.Count+" keyedChildren="+tape.KeyedChildCursor+"/"+tape.KeyedChildren.Count+" nebulaSpawns="+tape.NebulaSpawnCursor+"/"+tape.NebulaSpawns.Count+" rainbowSlimes="+tape.RainbowSlimeCursor+"/"+tape.RainbowSlimes.Count+" ai147Explosions="+tape.Ai147ExplosionCursor+"/"+tape.Ai147Explosions.Count);return;}
+		if(!live&&tape!=null&&(tape.DamageCursor!=tape.DamageRecords.Count||tape.SelfHurtCursor!=tape.SelfHurtRecords.Count||tape.PlayerBuffCursor!=tape.PlayerBuffs.Count||tape.AchievementCursor!=tape.Achievements.Count||tape.WorldSpreadCursor!=tape.WorldSpreads.Count||tape.WiringCursor!=tape.Wirings.Count||tape.KillChildrenCursor!=tape.KillChildren.Count||tape.RandomSpawnCursor!=tape.RandomSpawns.Count||tape.RandomCloudCursor!=tape.RandomClouds.Count||tape.KeyedChildCursor!=tape.KeyedChildren.Count||tape.NebulaSpawnCursor!=tape.NebulaSpawns.Count||tape.RainbowSlimeCursor!=tape.RainbowSlimes.Count||tape.Ai147ExplosionCursor!=tape.Ai147Explosions.Count||tape.Type510BurstCursor!=tape.Type510Bursts.Count||tape.WorldRandomizationCursor!=tape.WorldRandomizations.Count||tape.Type385SpawnCursor!=tape.Type385Spawns.Count||tape.ProjectileNetUpdateCursor!=tape.ProjectileNetUpdates.Count||tape.LegacyChildGroupCursor!=tape.LegacyChildGroups.Count||tape.Type99ItemDropCursor!=tape.Type99ItemDrops.Count||tape.Type1053LavaCursor!=tape.Type1053Lava.Count||tape.GeodeDropCursor!=tape.GeodeDrops.Count)){Fail(-1,"Kill command tape not fully consumed type="+before.Type+" damage="+tape.DamageCursor+"/"+tape.DamageRecords.Count+" selfHurt="+tape.SelfHurtCursor+"/"+tape.SelfHurtRecords.Count+" buffs="+tape.PlayerBuffCursor+"/"+tape.PlayerBuffs.Count+" achievements="+tape.AchievementCursor+"/"+tape.Achievements.Count+" worldSpreads="+tape.WorldSpreadCursor+"/"+tape.WorldSpreads.Count+" wirings="+tape.WiringCursor+"/"+tape.Wirings.Count+" childCleanups="+tape.KillChildrenCursor+"/"+tape.KillChildren.Count+" randomSpawns="+tape.RandomSpawnCursor+"/"+tape.RandomSpawns.Count+" randomClouds="+tape.RandomCloudCursor+"/"+tape.RandomClouds.Count+" keyedChildren="+tape.KeyedChildCursor+"/"+tape.KeyedChildren.Count+" nebulaSpawns="+tape.NebulaSpawnCursor+"/"+tape.NebulaSpawns.Count+" rainbowSlimes="+tape.RainbowSlimeCursor+"/"+tape.RainbowSlimes.Count+" ai147Explosions="+tape.Ai147ExplosionCursor+"/"+tape.Ai147Explosions.Count+" type510Bursts="+tape.Type510BurstCursor+"/"+tape.Type510Bursts.Count+" worldRandomizations="+tape.WorldRandomizationCursor+"/"+tape.WorldRandomizations.Count+" type385Spawns="+tape.Type385SpawnCursor+"/"+tape.Type385Spawns.Count+" projectileNetUpdates="+tape.ProjectileNetUpdateCursor+"/"+tape.ProjectileNetUpdates.Count+" legacyChildGroups="+tape.LegacyChildGroupCursor+"/"+tape.LegacyChildGroups.Count+" type99ItemDrops="+tape.Type99ItemDropCursor+"/"+tape.Type99ItemDrops.Count+" type1053Lava="+tape.Type1053LavaCursor+"/"+tape.Type1053Lava.Count+" geodeDrops="+tape.GeodeDropCursor+"/"+tape.GeodeDrops.Count);return;}
 		status=trs_projectile_kill_commit(&state,out rust,out rustAux);
 		if(status!=0){Fail(-1,"Kill commit status="+status+" type="+before.Type);return;}
+		if(!live&&tape!=null&&tape.Type1078RandomItemCursor!=tape.Type1078RandomItems.Count){Fail(-1,"Kill type-1078 random-item tape not fully consumed type="+before.Type+" randomItems="+tape.Type1078RandomItemCursor+"/"+tape.Type1078RandomItems.Count);return;}
+		if(!live&&tape!=null&&tape.Type655SpawnCursor!=tape.Type655Spawns.Count){Fail(-1,"Kill type-655 spawn tape not fully consumed type="+before.Type+" spawns="+tape.Type655SpawnCursor+"/"+tape.Type655Spawns.Count);return;}
+		if(!live&&tape!=null&&tape.Type723ItemDropCursor!=tape.Type723ItemDrops.Count){Fail(-1,"Kill type-723 item-drop tape not fully consumed type="+before.Type+" drops="+tape.Type723ItemDropCursor+"/"+tape.Type723ItemDrops.Count);return;}
+		if(!live&&tape!=null&&tape.LegacyMagic91SpawnCursor!=tape.LegacyMagic91Spawns.Count){Fail(-1,"Kill legacy-magic spawn tape not fully consumed type="+before.Type+" spawns="+tape.LegacyMagic91SpawnCursor+"/"+tape.LegacyMagic91Spawns.Count);return;}
+		if(!live&&tape!=null&&tape.StaticImmunityResetCursor!=tape.StaticImmunityResets.Count){Fail(-1,"Kill static-immunity reset tape not fully consumed type="+before.Type+" resets="+tape.StaticImmunityResetCursor+"/"+tape.StaticImmunityResets.Count);return;}
+		if(!live&&tape!=null&&tape.ReturnedItemCursor!=tape.ReturnedItems.Count){Fail(-1,"Kill returned-item tape not fully consumed type="+before.Type+" items="+tape.ReturnedItemCursor+"/"+tape.ReturnedItems.Count);return;}
 		if(live)Apply(projectile,ref rust,ref rustAux);
 		else if(!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux))Fail(-1,"Kill type="+before.Type+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));
 	}
@@ -437,6 +573,16 @@ internal static unsafe class ProjectileBridge
 	internal static void ReferenceDamage(Projectile projectile,DamageReference reference)
 	{
 		reference();if(_killTapeStack==null||_killTapeStack.Count==0)return;KillTape tape=_killTapeStack.Peek();NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);tape.DamageRecords.Add(record);tape.DamageAux.Add(aux);
+	}
+
+	internal static void ReferenceResetStaticImmunity(Projectile projectile,long expectedTime)
+	{
+		projectile.ResetStaticImmunityMatching(expectedTime);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().StaticImmunityResets.Add(expectedTime);
+	}
+
+	internal static void ReferenceReturnedItem(Projectile projectile,int item)
+	{
+		Vector2 center=projectile.Center;Item.RequestNewItem(projectile.GetItemSource_DropAsItem(),center,item);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().ReturnedItems.Add(new ReturnedItemTapeEntry{Item=item,Owner=projectile.owner,X=center.X,Y=center.Y});
 	}
 
 	internal static void ReferenceSelfHurt(Projectile projectile,SelfHurtReference reference)
@@ -512,6 +658,78 @@ internal static unsafe class ProjectileBridge
 		projectile.AI_147_Explosion();if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Ai147Explosions.Add(new Ai147ExplosionTapeEntry{Type=projectile.type,Width=projectile.width,Height=projectile.height,X=projectile.position.X,Y=projectile.position.Y,Ai=projectile.ai[0]});
 	}
 
+	internal static void ReferenceType510Burst(Projectile projectile)
+	{
+		int count=Main.rand.Next(20,31);for(int i=0;i<count;i++){Vector2 velocity=new Vector2(Main.rand.Next(-100,101),Main.rand.Next(-100,101));velocity.Normalize();velocity*=Main.rand.Next(10,201)*0.01f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X,projectile.Center.Y,velocity.X,velocity.Y,511+Main.rand.Next(3),projectile.damage,1f,projectile.owner);}
+		if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type510Bursts.Add(new Type510BurstTapeEntry{Damage=projectile.damage,Owner=projectile.owner,X=projectile.Center.X,Y=projectile.Center.Y,OldVelocityX=projectile.oldVelocity.X,OldVelocityY=projectile.oldVelocity.Y});
+	}
+
+	internal static void ReferenceWorldRandomization(Projectile projectile)
+	{
+		switch(projectile.type){case 868:WorldGen.TreeTops.RandomizeTreeStyleBasedOnWorldPosition(Main.rand,projectile.Center);break;case 869:WorldGen.RandomizeBackgroundBasedOnPlayer(Main.rand,Main.player[projectile.owner]);break;case 996:WorldGen.RandomizeMoonState(Main.rand,true);break;default:throw new InvalidOperationException("Unsupported projectile world randomization type "+projectile.type);}NetMessage.SendData(7);
+		if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().WorldRandomizations.Add(new WorldRandomizationTapeEntry{Type=projectile.type,Owner=projectile.owner,X=projectile.Center.X,Y=projectile.Center.Y});
+	}
+
+	internal static void ReferenceType385Spawn(Projectile projectile)
+	{
+		int type,damage,owner;float x,y,velocityX,velocityY,knockBack=4f,ai0=16f,ai1;
+		if(projectile.ai[1]<1f){type=384;damage=Main.expertMode?25:40;owner=projectile.owner;x=projectile.Center.X-projectile.direction*30;y=projectile.Center.Y-4f;velocityX=-projectile.direction*0.01f;velocityY=0f;ai1=15f;}
+		else{int tileY=(int)(projectile.Center.Y/16f),tileX=(int)(projectile.Center.X/16f),height=100;if(tileX<10)tileX=10;if(tileX>Main.maxTilesX-10)tileX=Main.maxTilesX-10;if(tileY<10)tileY=10;if(tileY>Main.maxTilesY-height-10)tileY=Main.maxTilesY-height-10;int found=tileY+15;for(int scan=tileY;scan<tileY+height;scan++){Tile tile=Main.tile[tileX,scan];if(tile.active()&&(Main.tileSolid[tile.type]||tile.liquid!=0)){found=scan;break;}}type=386;damage=Main.expertMode?50:80;owner=Main.myPlayer;x=tileX*16+8;y=found*16-24;velocityX=0f;velocityY=0f;ai1=24f;}
+		int index=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,velocityX,velocityY,type,damage,knockBack,owner,ai0,ai1);Main.projectile[index].netUpdate=true;
+		if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type385Spawns.Add(new Type385SpawnTapeEntry{Type=type,Damage=damage,Owner=owner,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack,Ai0=ai0,Ai1=ai1});
+	}
+
+	internal static void ReferenceProjectileNetUpdate(int whoAmI)
+	{
+		NetMessage.SendData(27,-1,-1,null,whoAmI);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().ProjectileNetUpdates.Add(whoAmI);
+	}
+
+	internal static void ReferenceLegacyChildGroup(Projectile projectile)
+	{
+		float x=projectile.Center.X,y=projectile.Center.Y,velocityX=projectile.velocity.X,velocityY=projectile.velocity.Y,knockBack=projectile.knockBack,ai1=projectile.ai[1];int type=projectile.type,damage=projectile.damage,owner=projectile.owner;
+		if(type==399){for(int i=0;i<6;i++){float vx=-velocityX*Main.rand.Next(20,50)*0.01f+Main.rand.Next(-20,21)*0.4f;float vy=-Math.Abs(velocityY)*Main.rand.Next(30,50)*0.01f+Main.rand.Next(-20,5)*0.4f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x+vx,y+vy,vx,vy,400+Main.rand.Next(3),(int)((double)damage*0.5),0f,owner);}}
+		else if(type==1097){for(int i=0;i<8;i++){Vector2 velocity=new Vector2(velocityX,velocityY).RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI*2f)*0.03f)+Main.rand.NextVector2Circular(3f,3f);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),new Vector2(x,y),velocity,type,damage/2,knockBack/2f,owner,0f,2f);}}
+		else if(type==229){for(int repeat=0;repeat<2;repeat++)for(int i=0;i<16;i++){int row=i/4,column=i%4;float factor=0.35f+0.125f*(row+1);float vx=Main.rand.Next(-25,26)*0.01f+velocityX*factor;float vy=Main.rand.Next(-45,46)*0.01f;Vector2 velocity=new Vector2(column-2f+vx,vy);int offset=column*8-16;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x+offset,y,velocity.X,velocity.Y,1128,40,0f,owner);}}
+		else if(type==117){for(int i=0;i<2;i++){Vector2 velocity=new Vector2(velocityX,velocityY).SafeNormalize(Vector2.UnitX).RotatedBy(3.1415927410125732,Vector2.Zero);velocity=velocity.RotatedByRandom(0.5235987901687622);velocity*=1f+Main.rand.NextFloat()*2f;Vector2 position=new Vector2(x,y)+velocity*5f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),position.X,position.Y,velocity.X,velocity.Y,1124,(int)(damage*0.25f),0f,owner);}}
+		else throw new InvalidOperationException("Unsupported legacy child group "+type);
+		if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().LegacyChildGroups.Add(new LegacyChildGroupTapeEntry{Type=type,Damage=damage,Owner=owner,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack,Ai1=ai1});
+	}
+
+	internal static void ReferenceType99ItemDrop(Projectile projectile,int item)
+	{
+		Vector2 center=projectile.Center;Item.NewItem(new EntitySource_Loot(projectile),center,item);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type99ItemDrops.Add(new Type99ItemDropTapeEntry{Item=item,Owner=projectile.owner,X=center.X,Y=center.Y});
+	}
+
+	internal static void ReferenceType1053PlaceLava(int x,int y,int liquidType,int amount)
+	{
+		WorldGen.PlaceLiquid(x,y,(byte)liquidType,(byte)amount);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type1053Lava.Add(new Type1053LavaTapeEntry{X=x,Y=y,LiquidType=liquidType,Amount=amount});
+	}
+
+	internal static void ReferenceGeodeDrop(Projectile projectile)
+	{
+		List<int> items=new List<int>{181,182,180,178,179,177,999};int item=items[Main.rand.Next(items.Count)];items.Remove(item);int stack=Main.rand.Next(3,7);int item2=items[Main.rand.Next(items.Count)];int stack2=Main.rand.Next(3,7);Vector2 center=projectile.Center;Item.RequestNewItem(new EntitySource_Loot(projectile),center,item,stack,0,NewItemOwnership.ReserveForLocalPlayer);Item.RequestNewItem(new EntitySource_Loot(projectile),center,item2,stack2,0,NewItemOwnership.ReserveForLocalPlayer);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().GeodeDrops.Add(new GeodeDropTapeEntry{Owner=projectile.owner,X=center.X,Y=center.Y});
+	}
+
+	internal static void ReferenceType1078RandomItem(Projectile projectile)
+	{
+		Vector2 center=projectile.Center;if(Main.netMode!=1&&Main.rand.Next(16)==0)Item.NewItem(new EntitySource_Loot(projectile),center,116,Main.rand.Next(2,7));if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type1078RandomItems.Add(new Type1078RandomItemTapeEntry{Owner=projectile.owner,X=center.X,Y=center.Y});
+	}
+
+	internal static void ReferenceType655Spawns(Projectile projectile)
+	{
+		Vector2 center=projectile.Center;if(Main.netMode!=1){if(projectile.wet)Item.NewItem(new EntitySource_Loot(projectile),center,1124,Main.rand.Next(2,6));else{int count=2;if(Main.rand.Next(3)==0)count++;if(Main.rand.Next(3)==0)count++;if(Main.rand.Next(3)==0)count++;int available=NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot(count);for(int i=0;i<available;i++){int type=Main.rand.Next(210,212);int index=NPC.NewNPC(projectile.GetNPCSource_FromThis(),(int)center.X,(int)center.Y,type,1);Vector2 velocity=Main.npc[index].velocity;velocity.X=Main.rand.Next(-200,201)*0.002f;velocity.Y=Main.rand.Next(-200,201)*0.002f;Main.npc[index].velocity=velocity;Main.npc[index].CanBeReplacedByOtherNPCs=true;Main.npc[index].netUpdate=true;}}}if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type655Spawns.Add(new Type655SpawnTapeEntry{Owner=projectile.owner,Wet=projectile.wet?1:0,X=center.X,Y=center.Y});
+	}
+
+	internal static void ReferenceType723ItemDrop(Projectile projectile)
+	{
+		Vector2 center=projectile.Center;Item.RequestNewItem(projectile.GetItemSource_DropAsItem(),center,4143);if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().Type723ItemDrops.Add(new Type723ItemDropTapeEntry{Item=4143,Owner=projectile.owner,X=center.X,Y=center.Y});
+	}
+
+	internal static void ReferenceLegacyMagic91Spawn(Projectile projectile)
+	{
+		if(projectile.type==89){for(int i=0;i<2;i++){float vx=-projectile.velocity.X*Main.rand.Next(40,70)*0.01f+Main.rand.Next(-20,21)*0.4f;float vy=-projectile.velocity.Y*Main.rand.Next(40,70)*0.01f+Main.rand.Next(-20,21)*0.4f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.position.X+vx,projectile.position.Y+vy,vx,vy,90,(int)(projectile.damage*0.5),0f,projectile.owner);}}else{float x=projectile.position.X+Main.rand.Next(-400,400),y=projectile.position.Y-Main.rand.Next(600,900);Vector2 spawn=new Vector2(x,y);float vx=projectile.Center.X-spawn.X,vy=projectile.Center.Y-spawn.Y;float scale=22f/(float)Math.Sqrt(vx*vx+vy*vy);vx*=scale;vy*=scale;int damage=projectile.type==91?projectile.damage/3:projectile.damage;int index=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,vx,vy,92,damage,projectile.knockBack,projectile.owner);Main.projectile[index].ai[1]=projectile.position.Y;if(projectile.type==91)Main.projectile[index].ai[0]=1f;}if(_killTapeStack==null||_killTapeStack.Count==0)return;_killTapeStack.Peek().LegacyMagic91Spawns.Add(new LegacyMagic91SpawnTapeEntry{Type=projectile.type,Damage=projectile.damage,Owner=projectile.owner,X=projectile.position.X,Y=projectile.position.Y,KnockBack=projectile.knockBack,Ai0=projectile.ai[0],VelocityX=projectile.velocity.X,VelocityY=projectile.velocity.Y});
+	}
+
 	private static void ExecuteWorldSpread(Projectile projectile,Point point,float radius,int variant)
 	{
 		switch(variant)
@@ -522,6 +740,7 @@ internal static unsafe class ProjectileBridge
 		case 4:projectile.Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks(point,radius,Terraria.DelegateMethods.SpreadLava);break;
 		case 5:projectile.Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks(point,radius,Terraria.DelegateMethods.SpreadHoney);break;
 		case 6:projectile.Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks(point,radius,Terraria.DelegateMethods.SpreadDry);break;
+		case 7:projectile.Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks(point,radius,Terraria.DelegateMethods.SpreadPoopPyramid);break;
 		default:throw new InvalidOperationException("Unknown projectile Kill world spread "+variant);
 		}
 	}
@@ -945,6 +1164,378 @@ internal static unsafe class ProjectileBridge
 			{
 				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);for(int i=0;i<4;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);for(int i=0;i<40;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,229,0f,0f,200,default(Color),2.5f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=2f;index=Dust.NewDust(projectile.position,projectile.width,projectile.height,229,0f,0f,200,default(Color),1.5f);Main.dust[index].velocity*=1.2f;Main.dust[index].noGravity=true;}int gore=Gore.NewGore(projectile.position+new Vector2((float)(projectile.width*Main.rand.Next(100))/100f,(float)(projectile.height*Main.rand.Next(100))/100f)-Vector2.One*10f,default(Vector2),Main.rand.Next(61,64));Main.gore[gore].velocity*=0.3f;Main.gore[gore].velocity.X+=Main.rand.Next(-10,11)*0.05f;Main.gore[gore].velocity.Y+=Main.rand.Next(-10,11)*0.05f;
 			}
+			else if(command.Ints[0]==71)Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);
+			else if(command.Ints[0]==72)
+			{
+				Color color=command.Ints[2]==1?Color.Green:command.Ints[2]==2?Color.Purple:command.Ints[2]==3?Color.Gold:command.Ints[2]==4?Color.White:Color.Red;color.A=100;Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,new Vector2(command.Floats[0],command.Floats[1]));for(int i=0;i<30;i++){int index=Dust.NewDust(new Vector2(command.Floats[0],command.Floats[1]),command.Ints[3],command.Ints[4],11,0f,0f,0,color);Main.dust[index].velocity*=1f+Main.rand.NextFloat();if(i<10){Main.dust[index].noGravity=true;Main.dust[index].velocity*=0.5f;}}
+			}
+			else if(command.Ints[0]==73)
+			{
+				Vector2 offset=new Vector2(command.Ints[2],command.Ints[3])/2f;for(int i=0;i<projectile.oldPos.Length;i++)if(projectile.oldPos[i]!=Vector2.Zero){int index=Dust.NewDust(projectile.oldPos[i]+offset,0,0,66,0f,0f,150,Color.Transparent,0.7f);Main.dust[index].color=Main.hslToRgb(Main.rand.NextFloat(),1f,0.5f);Main.dust[index].noGravity=true;}
+			}
+			else if(command.Ints[0]==74)
+			{
+				for(int i=0;i<3;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,50,Color.White,0.8f);Main.dust[index].velocity*=0.5f;Main.dust[index].noGravity=true;}
+			}
+			else if(command.Ints[0]==75)
+			{
+				for(int i=0;i<6;i++){Dust dust=Dust.NewDustDirect(projectile.Left,projectile.width,4,269,0f,0f,0,Color.White,1.2f);dust.noLight=true;}
+			}
+			else if(command.Ints[0]==76)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item107,projectile.position);Gore.NewGore(projectile.Center,-projectile.oldVelocity*0.2f,704);Gore.NewGore(projectile.Center,-projectile.oldVelocity*0.2f,705);
+			}
+			else if(command.Ints[0]==77)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item107,projectile.position);for(int i=0;i<15;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,13,0f,-2f,0,default(Color),1.5f);
+			}
+			else if(command.Ints[0]==78)
+			{
+				for(int i=0;i<15;i++){int dust=Dust.NewDust(projectile.Center-Vector2.One*10f,50,50,5,0f,-2f);Main.dust[dust].velocity/=2f;}int gore=Gore.NewGore(projectile.Center,projectile.velocity*0.8f,584);Main.gore[gore].timeLeft/=10;gore=Gore.NewGore(projectile.Center,projectile.velocity*0.9f,585);Main.gore[gore].timeLeft/=10;gore=Gore.NewGore(projectile.Center,projectile.velocity,586);Main.gore[gore].timeLeft/=10;
+			}
+			else if(command.Ints[0]==79)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(4,(int)projectile.Center.X,(int)projectile.Center.Y,19);const int count=36;for(int i=0;i<count;i++){Vector2 spinningpoint=Vector2.Normalize(projectile.velocity)*new Vector2(projectile.width/2f,projectile.height)*0.75f;spinningpoint=spinningpoint.RotatedBy((i-(count/2-1))*(MathF.PI*2f)/count)+projectile.Center;Vector2 vector=spinningpoint-projectile.Center;int dust=Dust.NewDust(spinningpoint+vector,0,0,172,vector.X*2f,vector.Y*2f,100,default(Color),1.4f);Main.dust[dust].noGravity=true;Main.dust[dust].noLight=true;Main.dust[dust].velocity=vector;}
+			}
+			else if(command.Ints[0]==80)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item89,projectile.position);for(int i=0;i<8;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);for(int i=0;i<32;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=3f;dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f);Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;}for(int i=0;i<2;i++){int gore=Gore.NewGore(projectile.position+new Vector2((float)(projectile.width*Main.rand.Next(100))/100f,(float)(projectile.height*Main.rand.Next(100))/100f)-Vector2.One*10f,default(Vector2),Main.rand.Next(61,64));Main.gore[gore].velocity*=0.3f;Main.gore[gore].velocity.X+=Main.rand.Next(-10,11)*0.05f;Main.gore[gore].velocity.Y+=Main.rand.Next(-10,11)*0.05f;}
+			}
+			else if(command.Ints[0]==81)
+			{
+				for(int i=0;i<5;i++){int dustType=Utils.SelectRandom<int>(Main.rand,6,259,158);int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,2.5f*projectile.direction,-2.5f);Main.dust[dust].alpha=200;Main.dust[dust].velocity*=2.4f;Main.dust[dust].scale+=Main.rand.NextFloat();}
+			}
+			else if(command.Ints[0]==82)Terraria.Audio.SoundEngine.PlaySound(SoundID.Item89,new Vector2(command.Floats[0],command.Floats[1]));
+			else if(command.Ints[0]==83)
+			{
+				for(int i=0;i<6;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);for(int i=0;i<3;i++){int gore=Gore.NewGore(projectile.position+new Vector2((float)(projectile.width*Main.rand.Next(100))/100f,(float)(projectile.height*Main.rand.Next(100))/100f)-Vector2.One*10f,default(Vector2),Main.rand.Next(61,64));Main.gore[gore].position=projectile.Center+Main.rand.NextVector2Circular(25f,25f)+new Vector2(-20f,-20f);Main.gore[gore].velocity*=0.3f;Main.gore[gore].velocity.X+=Main.rand.Next(-10,11)*0.05f;Main.gore[gore].velocity.Y+=Main.rand.Next(-10,11)*0.05f;}if(!projectile.wet){for(int i=0;i<24;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=3f;dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f);Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;}for(int i=0;i<4;i++){int dustType=Utils.SelectRandom<int>(Main.rand,6,259,158);int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,2.5f*projectile.direction,-2.5f);Main.dust[dust].alpha=200;Main.dust[dust].velocity*=2.4f;Main.dust[dust].scale+=Main.rand.NextFloat();}}
+			}
+			else if(command.Ints[0]==84)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(13,(int)projectile.position.X,(int)projectile.position.Y);Vector2 position=projectile.Center-new Vector2(10f,10f);for(int i=0;i<5;i++)Dust.NewDust(position,20,20,12,0f,0f,0,Color.Red);for(int i=0;i<10;i++){int dust=Dust.NewDust(position,20,20,31,0f,0f,100,default(Color),1.5f);Main.dust[dust].velocity*=1.4f;}for(int i=0;i<20;i++){int dust=Dust.NewDust(position,20,20,6,0f,0f,100,default(Color),2.5f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=5f;dust=Dust.NewDust(position,20,20,6,0f,0f,100,default(Color),1.5f);Main.dust[dust].velocity*=3f;}
+			}
+			else if(command.Ints[0]==85)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<20;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,7);if(Main.rand.Next(2)==0){Main.dust[dust].noGravity=true;Main.dust[dust].scale=1.3f;Main.dust[dust].velocity*=1.5f;Main.dust[dust].velocity-=projectile.oldVelocity*0.5f;Main.dust[dust].velocity*=1.5f;}else{Main.dust[dust].velocity*=0.75f;Main.dust[dust].velocity-=projectile.oldVelocity*0.25f;Main.dust[dust].scale=0.8f;}}
+			}
+			else if(command.Ints[0]==86)
+			{
+				for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,30);if(Main.rand.Next(2)==0)Main.dust[dust].noGravity=true;}
+			}
+			else if(command.Ints[0]==87)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item20,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<6;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,6);
+			}
+			else if(command.Ints[0]==88)
+			{
+				if(command.Ints[2]!=0)Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y,27);int secondType=projectile.type==270?5:6;float secondScale=projectile.type==270?1.5f:2f;for(int i=0;i<20;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,26,0f,0f,100);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=1.2f;Main.dust[dust].scale=1.3f;Main.dust[dust].velocity-=projectile.oldVelocity*0.3f;dust=Dust.NewDust(projectile.position+new Vector2(4f,4f),projectile.width-8,projectile.height-8,secondType,0f,0f,100,default(Color),secondScale);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=3f;}
+			}
+			else if(command.Ints[0]==89||command.Ints[0]==90||command.Ints[0]==91)
+			{
+				int count=command.Ints[0]==91?3:15,dustType=command.Ints[0]==89?163:command.Ints[0]==90?205:182;float scale=command.Ints[0]==91?0.8f:1.2f;for(int i=0;i<count;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,0f,0f,100,default(Color),scale);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=1.2f;Main.dust[dust].velocity-=projectile.oldVelocity*0.3f;}
+			}
+			else if(command.Ints[0]==92)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<15;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,92,projectile.velocity.X,projectile.velocity.Y,Main.rand.Next(0,101),default(Color),1f+Main.rand.Next(40)*0.01f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=2f;}
+			}
+			else if(command.Ints[0]==93)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<15;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,148);dust.velocity*=2f;dust.velocity.Y-=0.4f;}for(int i=0;i<3;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,228);dust.velocity*=2f;dust.noLight=true;dust.scale*=0.8f;dust.velocity.Y-=0.3f;}
+			}
+			else if(command.Ints[0]==94)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<25;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,5,projectile.velocity.X,projectile.velocity.Y,0,Color.White,1.3f);
+			}
+			else if(command.Ints[0]==95)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item167,projectile.position);for(int i=0;i<25;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,157);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=1.5f;Main.dust[dust].scale=1.5f;}
+			}
+			else if(command.Ints[0]==96)
+			{
+				int dust=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y+projectile.height-2f),2,2,command.Ints[2]);if(projectile.type!=239)Main.dust[dust].noGravity=true;Main.dust[dust].position.X-=2f;Main.dust[dust].alpha=38;Main.dust[dust].velocity*=0.1f;Main.dust[dust].velocity+=-projectile.oldVelocity*0.25f;Main.dust[dust].scale=0.95f;
+			}
+			else if(command.Ints[0]==97)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(6,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,40);
+			}
+			else if(command.Ints[0]==98)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(6,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<15;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,157);Main.dust[dust].noGravity=true;Main.dust[dust].velocity+=projectile.oldVelocity*Main.rand.NextFloat();Main.dust[dust].scale=1.5f;}
+			}
+			else if(command.Ints[0]==99)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position-projectile.velocity,projectile.width,projectile.height,67,projectile.velocity.X,projectile.velocity.Y,100);if(i<5)Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=0.2f;}
+			}
+			else if(command.Ints[0]==100)
+			{
+				for(int i=0;i<6;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,150,projectile.velocity.X,projectile.velocity.Y,50);Main.dust[dust].noGravity=true;Main.dust[dust].scale=1f;}
+			}
+			else if(command.Ints[0]==101||command.Ints[0]==102)
+			{
+				int dustCount=command.Ints[0]==101?85:30,goreCount=command.Ints[0]==101?40:15;
+				for(int i=0;i<dustCount;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,Main.rand.Next(139,143),projectile.velocity.X,projectile.velocity.Y,0,default(Color),1.2f);Main.dust[dust].velocity.X+=Main.rand.Next(-50,51)*0.01f;Main.dust[dust].velocity.Y+=Main.rand.Next(-50,51)*0.01f;Main.dust[dust].velocity.X*=1f+Main.rand.Next(-50,51)*0.01f;Main.dust[dust].velocity.Y*=1f+Main.rand.Next(-50,51)*0.01f;Main.dust[dust].velocity.X+=Main.rand.Next(-50,51)*0.05f;Main.dust[dust].velocity.Y+=Main.rand.Next(-50,51)*0.05f;Main.dust[dust].scale*=1f+Main.rand.Next(-30,31)*0.01f;}
+				for(int i=0;i<goreCount;i++){int gore=Gore.NewGore(projectile.position,projectile.velocity,Main.rand.Next(276,283));Main.gore[gore].velocity.X+=Main.rand.Next(-50,51)*0.01f;Main.gore[gore].velocity.Y+=Main.rand.Next(-50,51)*0.01f;Main.gore[gore].velocity.X*=1f+Main.rand.Next(-50,51)*0.01f;Main.gore[gore].velocity.Y*=1f+Main.rand.Next(-50,51)*0.01f;Main.gore[gore].scale*=1f+Main.rand.Next(-20,21)*0.01f;Main.gore[gore].velocity.X+=Main.rand.Next(-50,51)*0.05f;Main.gore[gore].velocity.Y+=Main.rand.Next(-50,51)*0.05f;}
+			}
+			else if(command.Ints[0]==103)
+			{
+				if(projectile.ai[1]==0f)Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);if(projectile.ai[1]<10f){Vector2 point=projectile.Center;float vx=-projectile.velocity.X,vy=-projectile.velocity.Y,factor=projectile.ai[0]<=17f?projectile.ai[0]/17f:1f;int count=(int)(30f*factor);float gravity=0.4f*(projectile.ai[0]<=30f?projectile.ai[0]/30f:1f),accel=gravity;vy+=accel;int dustType=projectile.type==506?30:projectile.type==505?239:projectile.type==171?129:3;for(int i=0;i<count;i++){float length=(float)Math.Sqrt(vx*vx+vy*vy),speed=5.6f;if(Math.Abs(vx)+Math.Abs(vy)<1f)speed*=Math.Abs(vx)+Math.Abs(vy)/1f;length=speed/length;vx*=length;vy*=length;Math.Atan2(vy,vx);if((float)i>projectile.ai[1])for(int j=0;j<4;j++){int dust=Dust.NewDust(point,projectile.width,projectile.height,dustType);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=0.3f;}point.X+=vx;point.Y+=vy;vx=-projectile.velocity.X;vy=-projectile.velocity.Y;accel+=gravity;vy+=accel;}}
+			}
+			else if(command.Ints[0]==104)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,26);
+			}
+			else if(command.Ints[0]==105)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item51,projectile.position);for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,76);Main.dust[dust].noGravity=true;Main.dust[dust].velocity-=projectile.oldVelocity*0.25f;}
+			}
+			else if(command.Ints[0]==106)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);int dustType=projectile.type==158?9:projectile.type==160?19:11;for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType);Main.dust[dust].noGravity=true;Main.dust[dust].velocity-=projectile.velocity*0.5f;}
+			}
+			else if(command.Ints[0]==107)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,26);
+			}
+			else if(command.Ints[0]==108)
+			{
+				int gore=Gore.NewGore(new Vector2(projectile.position.X-projectile.width/2,projectile.position.Y-projectile.height/2),Vector2.Zero,Main.rand.Next(61,64),projectile.scale);Main.gore[gore].velocity*=0.1f;
+			}
+			else if(command.Ints[0]==109)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item8,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<12;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,306,0f,0f,0,Color.Transparent,0.8f+Main.rand.NextFloat()*1.7f);dust.velocity=projectile.velocity.SafeNormalize(Vector2.Zero).RotatedBy(MathF.PI*2f*i/12f)*8f*(0.1f+Main.rand.NextFloat()*1.2f);dust.color=Color.Lerp(Color.White,new Color(140,234,180),(float)i/10f);dust.noGravity=true;}
+			}
+			else if(command.Ints[0]==110)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,57,0f,0f,100);Main.dust[dust].noGravity=true;Main.dust[dust].fadeIn=1f;Main.dust[dust].velocity.X*=2f;Main.dust[dust].velocity.Y*=2f;Main.dust[dust].velocity.Y-=Main.rand.NextFloat()*1.5f;}
+			}
+			else if(command.Ints[0]==111)
+			{
+				int type=command.Ints[1];if(type==1048)Terraria.Audio.SoundEngine.PlaySound(SoundID.Item16,(int)projectile.position.X,(int)projectile.position.Y);else if(type==1053)Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,(int)projectile.position.X,(int)projectile.position.Y);else if(type==1054)Terraria.Audio.SoundEngine.PlaySound(SoundID.NPCHit29,(int)projectile.position.X,(int)projectile.position.Y);else if(type==1055)Terraria.Audio.SoundEngine.PlaySound(SoundID.NPCDeath6,(int)projectile.position.X,(int)projectile.position.Y);else Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);if(type==1053){for(int i=0;i<25;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),2f);Main.dust[dust].velocity*=1.4f;}for(int i=0;i<40;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),3f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=5f;dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2f);Main.dust[dust].velocity*=3f;}Vector2 gorePosition=projectile.position+new Vector2(projectile.width/2-24f,projectile.height/2-24f);for(int i=0;i<4;i++){int gore=Gore.NewGore(gorePosition,Vector2.Zero,Main.rand.Next(61,64));Main.gore[gore].scale=1.5f;Main.gore[gore].velocity.X+=(i%2==0?1.5f:-1.5f);Main.gore[gore].velocity.Y+=(i<2?1.5f:-1.5f);}}else if(type==1054){for(int i=0;i<20;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,30,0f,-1f);}else if(type==1055){for(int i=0;i<50;i++){int dust=Dust.NewDust(projectile.position+new Vector2(4f,4f),projectile.width-8,projectile.height-8,192,projectile.velocity.X*0.5f,projectile.velocity.Y*0.5f,100,new Color(100,100,100,100));Main.dust[dust].scale*=1.5f;Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;}}else if(type!=1057){int dustType=type==1013?243:type==727?40:type==1014?12:type==1021?323:type==1048?322:1;for(int i=0;i<30;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType);if(Main.rand.Next(2)==0)Main.dust[dust].scale*=1.4f;}}
+			}
+			else if(command.Ints[0]==112)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,1);if(Main.rand.Next(2)==0)Main.dust[dust].scale*=1.1f;}
+			}
+			else if(command.Ints[0]==113)
+			{
+				for(int i=0;i<4;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,40);if(Main.rand.Next(2)==0)Main.dust[dust].scale*=0.8f;Main.dust[dust].noGravity=true;}
+			}
+			else if(command.Ints[0]==114)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<6;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,1);for(int i=0;i<20;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,Main.rand.NextFromList<int>(86,87,88,89,90),0f,0f,0,default(Color),0.7f);dust.noGravity=true;dust.velocity*=2.9f;dust.velocity.Y*=0.8f;dust.fadeIn=1.1f;}for(int i=0;i<7;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,Main.rand.NextFromList<int>(86,87,88,89,90),0f,0f,0,default(Color),0.7f);dust.noGravity=true;dust.velocity*=2.9f;dust.velocity.Y*=0.8f;dust.fadeIn=1.1f;dust.noLight=true;}
+			}
+			else if(command.Ints[0]==115)
+			{
+				int count=Main.rand.Next(1,4);for(int i=0;i<count;i++)Terraria.Audio.SoundEngine.PlayTrackedSound(SoundID.MeteorShower,projectile.position);
+			}
+			else if(command.Ints[0]==116)
+			{
+				for(int i=0;i<6;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);if(!projectile.wet){for(int i=0;i<24;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=3f;dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f);Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;}for(int i=0;i<4;i++){int dustType=Utils.SelectRandom<int>(Main.rand,6,259,158);int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,2.5f*projectile.direction,-2.5f);Main.dust[dust].alpha=200;Main.dust[dust].velocity*=2.4f;Main.dust[dust].scale+=Main.rand.NextFloat();}}for(int i=0;i<3;i++){int gore=Gore.NewGore(projectile.position+new Vector2((float)(projectile.width*Main.rand.Next(100))/100f,(float)(projectile.height*Main.rand.Next(100))/100f)-Vector2.One*10f,default(Vector2),Main.rand.Next(61,64));Main.gore[gore].position=projectile.Center+Main.rand.NextVector2Circular(25f,25f)+new Vector2(-20f,-20f);Main.gore[gore].velocity*=0.3f;Main.gore[gore].velocity.X+=Main.rand.Next(-10,11)*0.05f;Main.gore[gore].velocity.Y+=Main.rand.Next(-10,11)*0.05f;}
+			}
+			else if(command.Ints[0]==117)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(4,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<30;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,147);if(Main.rand.Next(2)==0)Main.dust[dust].scale*=1.4f;}
+			}
+			else if(command.Ints[0]==118)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<7;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,58,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),0.8f);for(float step=0f;step<1f;step+=0.125f)Dust.NewDustPerfect(projectile.Center,278,Vector2.UnitY.RotatedBy(step*(MathF.PI*2f)+Main.rand.NextFloat()*0.5f)*(4f+Main.rand.NextFloat()*4f),150,Color.CornflowerBlue).noGravity=true;for(float step=0f;step<1f;step+=0.25f)Dust.NewDustPerfect(projectile.Center,278,Vector2.UnitY.RotatedBy(step*(MathF.PI*2f)+Main.rand.NextFloat()*0.5f)*(2f+Main.rand.NextFloat()*3f),150,Color.Gold).noGravity=true;Vector2 screen=new Vector2(Main.screenWidth,Main.screenHeight);if(projectile.Hitbox.Intersects(Utils.CenteredRectangle(Main.screenPosition+screen/2f,screen+new Vector2(400f))))for(int i=0;i<7;i++)Gore.NewGore(projectile.position,Main.rand.NextVector2CircularEdge(0.5f,0.5f)*projectile.velocity.Length(),Utils.SelectRandom<int>(Main.rand,16,17,17,17,17,17,17,17));
+			}
+			else if(command.Ints[0]==119)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,279,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),1.2f);dust.noGravity=true;dust.velocity.X*=2f;}
+			}
+			else if(command.Ints[0]==120)
+			{
+				int type=command.Ints[1];Terraria.Audio.SoundEngine.PlaySound(type==907?SoundID.Item27:SoundID.Item10,projectile.position);int dustType=type==1133?57:58;for(int i=0;i<10;i++){Dust dust=Main.dust[Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),1.2f)];if(type==907)dust.velocity*=0.75f;}for(int i=0;i<3;i++){Gore gore=Main.gore[Gore.NewGore(projectile.position,new Vector2(projectile.velocity.X*0.05f,projectile.velocity.Y*0.05f),Main.rand.Next(16,18))];if(type==907)gore.velocity*=0.5f;}
+			}
+			else if(command.Ints[0]==121)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,88,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),1.2f);dust.noGravity=true;dust.velocity.X*=2f;}for(int i=0;i<3;i++){Gore gore=Gore.NewGoreDirect(projectile.position,new Vector2(projectile.velocity.X*0.05f,projectile.velocity.Y*0.05f),Utils.SelectRandom<int>(Main.rand,16,17,17));gore.velocity*=2f;}
+			}
+			else if(command.Ints[0]==122)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item45,projectile.position);for(int i=0;i<20;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,219,projectile.velocity.X,projectile.velocity.Y,0,default(Color),0.5f+Main.rand.Next(-20,40)*0.01f);Main.dust[dust].noGravity=true;Main.dust[dust].velocity=Main.rand.NextVector2Circular(6f,6f);}
+			}
+			else if(command.Ints[0]==123)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item167,projectile.position);for(int i=0;i<20;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,2,projectile.velocity.X,projectile.velocity.Y,0,default(Color),1.2f+Main.rand.Next(-20,40)*0.01f);Main.dust[dust].alpha=50;Main.dust[dust].fadeIn=0.5f;Main.dust[dust].noGravity=true;Main.dust[dust].velocity=Main.rand.NextVector2Circular(5f,5f);}
+			}
+			else if(command.Ints[0]==124)
+			{
+				for(int i=0;i<20;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,137,0f,0f,Main.rand.Next(0,101),default(Color),1f+Main.rand.Next(-20,40)*0.01f);Main.dust[dust].velocity-=projectile.oldVelocity*0.2f;if(Main.rand.Next(3)==0){Main.dust[dust].scale*=0.8f;Main.dust[dust].velocity*=0.5f;}else Main.dust[dust].noGravity=true;}
+			}
+			else if(command.Ints[0]==125)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,58,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),1.2f);for(int i=0;i<3;i++)Gore.NewGore(projectile.position,new Vector2(projectile.velocity.X*0.05f,projectile.velocity.Y*0.05f),Main.rand.Next(16,18));
+			}
+			else if(command.Ints[0]==126)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,68);Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=1.5f;Main.dust[dust].scale*=0.9f;}
+			}
+			else if(command.Ints[0]==127)
+			{
+				int count=projectile.type==119||projectile.type==359?20:10;Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<count;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,92);if(Main.rand.Next(3)!=0){Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;Main.dust[dust].scale*=1.75f;}else Main.dust[dust].scale*=0.5f;}
+			}
+			else if(command.Ints[0]==128)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<10;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,185);if(Main.rand.Next(2)==0){Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;Main.dust[dust].scale*=1.75f;}}
+			}
+			else if(command.Ints[0]==129)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<80;i++){int dust=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y+16f),projectile.width,projectile.height-16,185);Main.dust[dust].velocity*=2f;Main.dust[dust].noGravity=true;Main.dust[dust].scale*=1.15f;}
+			}
+			else if(command.Ints[0]==130)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,projectile.Center);Vector2 direction=projectile.velocity.SafeNormalize(Vector2.Zero);if(projectile.velocity.Length()<1f)direction=Vector2.Zero;for(int i=0;i<15;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,170,direction.X,direction.Y,50,default(Color),1.2f);dust.noGravity=true;dust.scale*=1.15f;dust.velocity*=1.8f;dust.velocity+=direction*1.5f;dust.velocity*=Main.rand.NextFloat();}for(int i=0;i<30;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,170,direction.X,direction.Y,50,default(Color),1.2f);dust.noGravity=Main.rand.Next(12)!=0;dust.scale*=1f+0.6f*Main.rand.NextFloat();dust.velocity*=4.2f;if(!dust.noGravity){dust.scale*=0.4f;dust.fadeIn=0f;dust.noLight=true;}dust.velocity*=Main.rand.NextFloat();}
+			}
+			else if(command.Ints[0]==131)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<15;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,226,projectile.oldVelocity.X*0.5f,projectile.oldVelocity.Y*0.5f,50,default(Color),0.5f);if(Main.rand.Next(3)!=0){dust.noGravity=true;dust.scale*=1.5f;dust.velocity*=0.5f;}}
+			}
+			else if(command.Ints[0]==132)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);float amount=Utils.Remap(command.Floats[0],0f,60f,0f,1f);int count=10+(int)(20f*amount);for(int i=0;i<count;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,197);dust.velocity*=1f+amount*2f;dust.velocity+=projectile.velocity*Main.rand.NextFloat()*amount;dust.noGravity=true;}
+			}
+			else if(command.Ints[0]==133)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<10;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,197).noGravity=true;
+			}
+			else if(command.Ints[0]==134)
+			{
+				for(int i=0;i<5;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,171,0f,0f,100);dust.scale=Main.rand.Next(1,10)*0.1f;dust.noGravity=true;dust.fadeIn=1.5f;dust.velocity*=0.75f;}
+			}
+			else if(command.Ints[0]==135)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);int dustType=projectile.type==597?262:projectile.type-121+86;Vector2 direction=projectile.velocity.SafeNormalize(Vector2.Zero);Projectile.GemStaffFeatures features=new Projectile.GemStaffFeatures(command.Floats[0]);if(projectile.velocity.Length()<1f)direction=Vector2.Zero;for(int i=0;i<15;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,direction.X,direction.Y,50,default(Color),1.2f);dust.noGravity=true;dust.scale*=1.25f;dust.velocity*=2.2f;dust.velocity+=direction*1.5f;dust.velocity*=Main.rand.NextFloat();}if(features.AoeExplosion)for(int i=0;i<30;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,direction.X,direction.Y,50,default(Color),1.2f);dust.noGravity=Main.rand.Next(5)!=0;dust.scale*=1f+Main.rand.NextFloat();dust.velocity*=4.2f;if(!dust.noGravity){dust.scale*=0.6f;dust.fadeIn=0f;dust.noLight=true;}dust.velocity*=Main.rand.NextFloat();}
+			}
+			else if(command.Ints[0]==136)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item27,projectile.position);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,67);
+			}
+			else if(command.Ints[0]==137)
+			{
+				for(int i=0;i<5;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,27,0f,0f,80,default(Color),1.5f).noGravity=true;
+			}
+			else if(command.Ints[0]==138)
+			{
+				for(int i=0;i<5;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,18,0f,0f,0,default(Color),1.5f).noGravity=true;
+			}
+			else if(command.Ints[0]==139)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,0,0f,0f,0,default(Color),0.7f);
+			}
+			else if(command.Ints[0]==140)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100);
+			}
+			else if(command.Ints[0]==141)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);
+			}
+			else if(command.Ints[0]==142)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<20;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,26,0f,0f,0,default(Color),0.9f);
+			}
+			else if(command.Ints[0]==143)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<20;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,135,0f,0f,100);
+			}
+			else if(command.Ints[0]==144||command.Ints[0]==145)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);int dustType=command.Ints[0]==144?75:169;float scale=command.Ints[0]==144?2.5f:1.5f;for(int i=0;i<20;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,0f,0f,100);if(Main.rand.Next(2)==0){dust.scale*=scale;dust.noGravity=true;dust.velocity*=5f;}}
+			}
+			else if(command.Ints[0]==146)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,1,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,0,default(Color),0.75f);
+			}
+			else if(command.Ints[0]==147)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,0,projectile.velocity.X*0.4f,projectile.velocity.Y*0.4f,0,default(Color),0.75f);
+			}
+			else if(command.Ints[0]==148)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,14,0f,0f,150,default(Color),1.1f);
+			}
+			else if(command.Ints[0]==149)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<60;i++){int choice=Main.rand.Next(3);Dust.NewDust(projectile.position,projectile.width,projectile.height,choice==0?15:choice==1?57:58,projectile.velocity.X*0.5f,projectile.velocity.Y*0.5f,150,default(Color),1.5f);}
+			}
+			else if(command.Ints[0]==150)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);if(projectile.type==12||projectile.type==955){Color color=Main.tenthAnniversaryWorld?Color.HotPink:Color.CornflowerBlue;if(Main.tenthAnniversaryWorld)color.A/=2;for(int i=0;i<7;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,58,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),0.8f);for(float step=0f;step<1f;step+=0.125f)Dust.NewDustPerfect(projectile.Center,278,Vector2.UnitY.RotatedBy(step*(MathF.PI*2f)+Main.rand.NextFloat()*0.5f)*(4f+Main.rand.NextFloat()*4f),150,color).noGravity=true;for(float step=0f;step<1f;step+=0.25f)Dust.NewDustPerfect(projectile.Center,278,Vector2.UnitY.RotatedBy(step*(MathF.PI*2f)+Main.rand.NextFloat()*0.5f)*(2f+Main.rand.NextFloat()*3f),150,Color.Gold).noGravity=true;Vector2 screen=new Vector2(Main.screenWidth,Main.screenHeight);if(projectile.Hitbox.Intersects(Utils.CenteredRectangle(Main.screenPosition+screen/2f,screen+new Vector2(400f))))for(int i=0;i<7;i++)Gore.NewGore(projectile.position,Main.rand.NextVector2CircularEdge(0.5f,0.5f)*projectile.velocity.Length(),Utils.SelectRandom<int>(Main.rand,16,17,17,17,17,17,17,17));}else{int dustCount=projectile.type==503?40:10,goreCount=projectile.type==503?2:3;for(int i=0;i<dustCount;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,58,projectile.velocity.X*0.1f,projectile.velocity.Y*0.1f,150,default(Color),1.2f);for(int i=0;i<goreCount;i++)Gore.NewGore(projectile.position,new Vector2(projectile.velocity.X*0.05f,projectile.velocity.Y*0.05f),projectile.type==503?16:Main.rand.Next(16,18));}
+			}
+			else if(command.Ints[0]==151)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(4,(int)projectile.position.X,(int)projectile.position.Y);Gore gore=Gore.NewGoreDirect(projectile.position,new Vector2(Main.rand.Next(-20,21)*0.2f,Main.rand.Next(-20,21)*0.2f),76);gore.velocity-=projectile.velocity*0.5f;gore=Gore.NewGoreDirect(projectile.position,new Vector2(Main.rand.Next(-20,21)*0.2f,Main.rand.Next(-20,21)*0.2f),77);gore.velocity-=projectile.velocity*0.5f;Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);for(int i=0;i<20;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f).velocity*=1.4f;for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);dust.noGravity=true;dust.velocity*=5f;Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f).velocity*=3f;}int[] xs={1,-1,1,-1},ys={1,1,-1,-1};for(int i=0;i<4;i++){gore=Gore.NewGoreDirect(projectile.position,Vector2.Zero,Main.rand.Next(61,64));gore.velocity*=0.4f;gore.velocity.X+=xs[i];gore.velocity.Y+=ys[i];}
+			}
+			else if(command.Ints[0]==152)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);for(int i=0;i<20;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f).velocity*=2.5f;for(int i=0;i<50;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);dust.noGravity=true;dust.velocity*=Main.rand.Next(50,151)*0.1f;}for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f);dust.velocity*=3f;dust.velocity.Y--;}int[] xs={1,-1,1,-1},ys={1,1,-1,-1};for(int i=0;i<4;i++){Gore gore=Gore.NewGoreDirect(projectile.position,Vector2.Zero,Main.rand.Next(61,64));gore.velocity*=0.4f;gore.velocity.X+=xs[i]*1.5f;gore.velocity.Y+=ys[i]*1.5f;}
+			}
+			else if(command.Ints[0]==153)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);for(int i=0;i<20;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f).velocity*=1.4f;for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);dust.noGravity=true;dust.velocity*=5f;Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f).velocity*=3f;}int[] xs={1,-1,1,-1},ys={1,1,-1,-1};for(int i=0;i<4;i++){Gore gore=Gore.NewGoreDirect(projectile.position,Vector2.Zero,Main.rand.Next(61,64));gore.velocity*=0.4f;gore.velocity.X+=xs[i];gore.velocity.Y+=ys[i];}
+			}
+			else if(command.Ints[0]==154)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,171,0f,0f,100);dust.scale=Main.rand.Next(1,10)*0.1f;dust.noGravity=true;dust.fadeIn=1.5f;dust.velocity*=0.75f;}
+			}
+			else if(command.Ints[0]==155)
+			{
+				for(int i=0;i<10;i++){int dustType=Main.rand.Next(139,143);Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,-projectile.velocity.X*0.3f,-projectile.velocity.Y*0.3f,0,default(Color),1.2f);dust.velocity.X+=Main.rand.Next(-50,51)*0.01f;dust.velocity.Y+=Main.rand.Next(-50,51)*0.01f;dust.velocity.X*=1f+Main.rand.Next(-50,51)*0.01f;dust.velocity.Y*=1f+Main.rand.Next(-50,51)*0.01f;dust.velocity.X+=Main.rand.Next(-50,51)*0.05f;dust.velocity.Y+=Main.rand.Next(-50,51)*0.05f;dust.scale*=1f+Main.rand.Next(-30,31)*0.01f;}for(int i=0;i<5;i++){Gore gore=Gore.NewGoreDirect(projectile.position,-projectile.velocity*0.3f,Main.rand.Next(276,283));gore.velocity.X+=Main.rand.Next(-50,51)*0.01f;gore.velocity.Y+=Main.rand.Next(-50,51)*0.01f;gore.velocity.X*=1f+Main.rand.Next(-50,51)*0.01f;gore.velocity.Y*=1f+Main.rand.Next(-50,51)*0.01f;gore.scale*=1f+Main.rand.Next(-20,21)*0.01f;gore.velocity.X+=Main.rand.Next(-50,51)*0.05f;gore.velocity.Y+=Main.rand.Next(-50,51)*0.05f;}
+			}
+			else if(command.Ints[0]==156)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);
+			}
+			else if(command.Ints[0]==157)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,171,0f,0f,100);dust.scale=Main.rand.Next(1,10)*0.1f;dust.noGravity=true;dust.fadeIn=1.5f;dust.velocity*=0.75f;}for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,171,0f,0f,100);dust.scale=Main.rand.Next(1,10)*0.1f;dust.noGravity=true;dust.fadeIn=1.5f;dust.velocity*=0.75f;dust.velocity+=projectile.oldVelocity*0.5f*Main.rand.NextFloat();}for(int i=0;i<10;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,171,0f,0f,100);dust.scale=Main.rand.Next(1,10)*0.1f;dust.noGravity=true;dust.fadeIn=1.5f;dust.velocity*=1.5f;dust.velocity+=projectile.oldVelocity*1.5f*Main.rand.NextFloat();}
+			}
+			else if(command.Ints[0]==158)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item14,projectile.position);for(int i=0;i<7;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);for(int i=0;i<3;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2.5f);dust.noGravity=true;dust.velocity*=3f;Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f).velocity*=2f;}Gore gore=Gore.NewGoreDirect(projectile.position-new Vector2(10f,10f),Vector2.Zero,Main.rand.Next(61,64));gore.velocity*=0.3f;gore.velocity.X+=Main.rand.Next(-10,11)*0.05f;gore.velocity.Y+=Main.rand.Next(-10,11)*0.05f;
+			}
+			else if(command.Ints[0]==159)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);ParticleOrchestrator.RequestParticleSpawn(true,ParticleOrchestraType.SilverBulletSparkle,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=Vector2.Zero},projectile.owner);
+			}
+			else if(command.Ints[0]==160)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(0,projectile.position);float angle=Main.rand.NextFloat()*(MathF.PI*2f);Vector2 movement=Vector2.UnitX.RotatedBy(angle)*0.4f;ParticleOrchestrator.RequestParticleSpawn(true,ParticleOrchestraType.ShimmerArrow,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=movement},projectile.owner);
+			}
+			else if(command.Ints[0]==161)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);int count=Main.rand.Next(4,10);for(int i=0;i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,0,0,180,0f,0f,100);dust.velocity*=1.6f;dust.velocity.Y--;dust.velocity+=-projectile.velocity*(Main.rand.NextFloat()*2f-1f)*0.5f;dust.scale=2f;dust.fadeIn=0.5f;dust.noGravity=true;}
+			}
+			else if(command.Ints[0]==162)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);int count=Main.rand.Next(6,12);for(int i=0;i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,0,0,15,0f,0f,100);dust.velocity*=1.6f;dust.velocity.Y--;dust.velocity+=-projectile.velocity*(Main.rand.NextFloat()*2f-1f)*0.5f;dust.scale=1f;dust.fadeIn=1.5f;dust.noGravity=true;dust.color=new Color(255,255,255,0)*0.3f;dust.velocity*=0.7f;dust.position+=dust.velocity*5f;}for(int i=0;i<3;i++)Gore.NewGoreDirect(projectile.position,Vector2.Zero,1008,1f+Main.rand.NextFloatDirection()*0.2f).velocity*=4f;
+			}
+			else if(command.Ints[0]==163)
+			{
+				Collision.HitTiles(projectile.position,projectile.velocity,projectile.width,projectile.height);Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);int count=Main.rand.Next(2,5);for(int i=0;i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,0,0,229,0f,0f,100);dust.velocity*=1.6f;dust.velocity.Y--;dust.position-=Vector2.One*4f;dust.position=Vector2.Lerp(dust.position,projectile.Center,0.5f);dust.noGravity=true;}
+			}
+			else if(command.Ints[0]==164)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);
+			}
+			else if(command.Ints[0]==165||command.Ints[0]==166||command.Ints[0]==167)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item10,projectile.position);int dustType=command.Ints[0]==166?135:command.Ints[0]==167?75:6;float large=command.Ints[0]==167?2f*projectile.scale:2f,small=command.Ints[0]==167?projectile.scale:1f;for(int i=0;i<20;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,-projectile.velocity.X*0.2f,-projectile.velocity.Y*0.2f,100,default(Color),large);dust.noGravity=true;dust.velocity*=2f;Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,-projectile.velocity.X*0.2f,-projectile.velocity.Y*0.2f,100,default(Color),small).velocity*=2f;}
+			}
+			else if(command.Ints[0]==168)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,0);
+			}
+			else if(command.Ints[0]==169)
+			{
+				Terraria.Audio.SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<5;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,32).velocity*=0.6f;
+			}
+			else if(command.Ints[0]==170)
+			{
+				int dustType=projectile.type==413?19:(projectile.type==412||projectile.type==414?11:9);for(int i=0;i<5;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,dustType,0f,projectile.velocity.Y/2f);dust.noGravity=true;dust.velocity-=projectile.velocity*0.5f;}
+			}
 			else throw new InvalidOperationException("Unknown projectile Kill visual recipe "+command.Ints[0]);
 			break;
 		case 4:
@@ -963,7 +1554,11 @@ internal static unsafe class ProjectileBridge
 			Terraria.Audio.SoundEngine.GetActiveSound(SlotId.FromFloat(command.Floats[0]))?.Stop();
 			break;
 		case 9:
-			projectile.Kill_ExplodeTiles();
+			if(command.Ints[0]==0)projectile.Kill_ExplodeTiles();
+			else
+			{
+				if(projectile.owner!=Main.myPlayer||command.Ints[1]!=projectile.type)return new NativeProjectileKillResult{Status=-1};int radius=command.Ints[0];Vector2 center=new Vector2(command.Floats[0],command.Floats[1]);int left=(int)(center.X/16f-radius),right=(int)(center.X/16f+radius),top=(int)(center.Y/16f-radius),bottom=(int)(center.Y/16f+radius);if(left<0)left=0;if(right>Main.maxTilesX)right=Main.maxTilesX;if(top<0)top=0;if(bottom>Main.maxTilesY)bottom=Main.maxTilesY;bool walls=projectile.ShouldWallExplode(center,radius,left,right,top,bottom);projectile.ExplodeTiles(center,radius,left,right,top,bottom,walls);
+			}
 			break;
 		case 10:
 			if(command.Ints[0]!=1)return new NativeProjectileKillResult{Status=-1};
@@ -1022,6 +1617,51 @@ internal static unsafe class ProjectileBridge
 			break;
 		case 27:
 			ReferenceAi147Explosion(projectile);
+			break;
+		case 28:
+			ReferenceType510Burst(projectile);
+			break;
+		case 29:
+			ReferenceWorldRandomization(projectile);
+			break;
+		case 30:
+			int child=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2],command.Floats[5],command.Floats[6]);Main.projectile[child].netUpdate=true;
+			break;
+		case 31:
+			NetMessage.SendData(27,-1,-1,null,command.Ints[0]);
+			break;
+		case 32:
+			ReferenceLegacyChildGroup(projectile);
+			break;
+		case 33:
+			if(projectile.owner!=command.Ints[1])return new NativeProjectileKillResult{Status=-1};Item.NewItem(new EntitySource_Loot(projectile),new Vector2(command.Floats[0],command.Floats[1]),command.Ints[0]);
+			break;
+		case 34:
+			WorldGen.PlaceLiquid(command.Ints[0],command.Ints[1],(byte)command.Ints[2],(byte)command.Ints[3]);
+			break;
+		case 35:
+			if(projectile.owner!=command.Ints[0]||projectile.Center.X!=command.Floats[0]||projectile.Center.Y!=command.Floats[1])return new NativeProjectileKillResult{Status=-1};ReferenceGeodeDrop(projectile);
+			break;
+		case 36:
+			if(projectile.owner!=command.Ints[0]||projectile.Center.X!=command.Floats[0]||projectile.Center.Y!=command.Floats[1])return new NativeProjectileKillResult{Status=-1};ReferenceType1078RandomItem(projectile);
+			break;
+		case 37:
+			if(projectile.owner!=command.Ints[0]||(projectile.wet?1:0)!=command.Ints[1]||projectile.Center.X!=command.Floats[0]||projectile.Center.Y!=command.Floats[1])return new NativeProjectileKillResult{Status=-1};ReferenceType655Spawns(projectile);
+			break;
+		case 38:
+			if(command.Ints[0]!=4143||projectile.owner!=command.Ints[1]||projectile.Center.X!=command.Floats[0]||projectile.Center.Y!=command.Floats[1])return new NativeProjectileKillResult{Status=-1};ReferenceType723ItemDrop(projectile);
+			break;
+		case 39:
+			if(projectile.type!=command.Ints[0]||projectile.damage!=command.Ints[1]||projectile.owner!=command.Ints[2]||projectile.position.X!=command.Floats[0]||projectile.position.Y!=command.Floats[1]||projectile.knockBack!=command.Floats[2]||projectile.ai[0]!=command.Floats[3]||projectile.velocity.X!=command.Floats[4]||projectile.velocity.Y!=command.Floats[5])return new NativeProjectileKillResult{Status=-1};ReferenceLegacyMagic91Spawn(projectile);
+			break;
+		case 40:
+			WorldGen.KillTile(command.Ints[0],command.Ints[1]);
+			break;
+		case 41:
+			projectile.ResetStaticImmunityMatching((long)((ulong)(uint)command.Ints[0]|((ulong)(uint)command.Ints[1]<<32)));
+			break;
+		case 42:
+			Item.RequestNewItem(projectile.GetItemSource_DropAsItem(),projectile.Center,command.Ints[0]);
 			break;
 		default: throw new InvalidOperationException("Unknown projectile Kill command "+command.Kind);
 		}
@@ -1317,5 +1957,6 @@ internal static unsafe class ProjectileBridge
 	private static ulong TextHash(string value){if(value==null)return 0;ulong h=1469598103934665603UL;for(int i=0;i<value.Length;i++){ushort c=value[i];h=(h^(byte)c)*1099511628211UL;h=(h^(byte)(c>>8))*1099511628211UL;}return h;}
 	private static void Set(ref uint bits,int bit,bool value){if(value)bits|=1u<<bit;}
 	private static void Fail(long tick,string detail){_mismatches++;if(_first==null){_first="tick "+tick+" "+detail;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+_first);}}
-	internal static void Report(){if(On)Console.WriteLine("[PROJECTILE] snapshot ticks="+_ticks+" slots="+_slots+" defaults="+_defaultCalls+" finalize="+_finalizeCalls+" transform="+_transformCalls+" spawn="+_spawnCalls+" modifierCommands="+_modifierCommands+" kill="+_killCalls+" killUnsupported="+_killUnsupported+" killPlayerBuffCommands="+_killPlayerBuffCommands+" killAchievementCommands="+_killAchievementCommands+" killWorldSpreadCommands="+_killWorldSpreadCommands+" killLiquidRingCommands="+_killLiquidRingCommands+" killScarabDigCommands="+_killScarabDigCommands+" killAcornProbeCommands="+_killAcornProbeCommands+" killAcornApplyCommands="+_killAcornApplyCommands+" killSpiderCommands="+_killSpiderCommands+" killBeamCommands="+_killBeamCommands+" killBrokenMirrorCommands="+_killBrokenMirrorCommands+" killRngDiscardCommands="+_killRngDiscardCommands+" killWiringCommands="+_killWiringCommands+" killChildCommands="+_killChildCommands+" killRandomSpawnCommands="+_killRandomSpawnCommands+" killRandomGroupCommands="+_killRandomGroupCommands+" killKeyedChildCommands="+_killKeyedChildCommands+" killNebulaGroupCommands="+_killNebulaGroupCommands+" killRainbowSlimeCommands="+_killRainbowSlimeCommands+" killAi147ExplosionCommands="+_killAi147ExplosionCommands+" bombPrepare="+_bombPrepareCalls+" lifecycle oldest="+_oldestCalls+" lookup="+_lookupCalls+" allocate="+_allocateCalls+" setup="+_setupCalls+" clear="+_clearCalls+" mismatches="+_mismatches+(_first==null?"":" first=\""+_first+"\""));}
+	internal static void Report(){if(On)Console.WriteLine("[PROJECTILE] snapshot ticks="+_ticks+" slots="+_slots+" defaults="+_defaultCalls+" finalize="+_finalizeCalls+" transform="+_transformCalls+" spawn="+_spawnCalls+" modifierCommands="+_modifierCommands+" kill="+_killCalls+" killUnsupported="+_killUnsupported+" killPlayerBuffCommands="+_killPlayerBuffCommands+" killAchievementCommands="+_killAchievementCommands+" killWorldSpreadCommands="+_killWorldSpreadCommands+" killLiquidRingCommands="+_killLiquidRingCommands+" killScarabDigCommands="+_killScarabDigCommands+" killAcornProbeCommands="+_killAcornProbeCommands+" killAcornApplyCommands="+_killAcornApplyCommands+" killSpiderCommands="+_killSpiderCommands+" killBeamCommands="+_killBeamCommands+" killBrokenMirrorCommands="+_killBrokenMirrorCommands+" killRngDiscardCommands="+_killRngDiscardCommands+" killExplodeTileCommands="+_killExplodeTileCommands+" killWiringCommands="+_killWiringCommands+" killChildCommands="+_killChildCommands+" killRandomSpawnCommands="+_killRandomSpawnCommands+" killRandomGroupCommands="+_killRandomGroupCommands+" killKeyedChildCommands="+_killKeyedChildCommands+" killNebulaGroupCommands="+_killNebulaGroupCommands+" killRainbowSlimeCommands="+_killRainbowSlimeCommands+" killAi147ExplosionCommands="+_killAi147ExplosionCommands+" killType510BurstCommands="+_killType510BurstCommands+" killWorldRandomizationCommands="+_killWorldRandomizationCommands+" killType385SpawnCommands="+_killType385SpawnCommands+" killProjectileNetUpdateCommands="+_killProjectileNetUpdateCommands+" killLegacyChildGroupCommands="+_killLegacyChildGroupCommands+" killType99ItemDropCommands="+_killType99ItemDropCommands+" killType1053PlaceLavaCommands="+_killType1053PlaceLavaCommands+" killGeodeDropCommands="+_killGeodeDropCommands+" killType1078RandomItemCommands="+_killType1078RandomItemCommands+" killType655SpawnCommands="+_killType655SpawnCommands+" bombPrepare="+_bombPrepareCalls+" lifecycle oldest="+_oldestCalls+" lookup="+_lookupCalls+" allocate="+_allocateCalls+" setup="+_setupCalls+" clear="+_clearCalls+" mismatches="+_mismatches+(_first==null?"":" first=\""+_first+"\""));}
+	internal static void ReportType723(){if(On)Console.WriteLine("[PROJECTILE] killType723ItemDropCommands="+_killType723ItemDropCommands+" killLegacyMagic91SpawnCommands="+_killLegacyMagic91SpawnCommands+" killType80KillTileCommands="+_killType80KillTileCommands+" killStaticImmunityResetCommands="+_killStaticImmunityResetCommands+" killReturnedItemCommands="+_killReturnedItemCommands);}
 }
