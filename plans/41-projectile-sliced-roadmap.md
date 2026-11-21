@@ -24,8 +24,8 @@ neighboring branch merely because the code is nearby.
 | ID | Status | Bounded result | Evidence | Commit | Follow-up |
 |---|---|---|---|---|---|
 | P23-000 | **PASSED** | Accept type 616 without changing its implementation | 227 Rust tests; both managed builds zero errors; 400 Kill calls; zero unsupported paths/mismatches; shadow/live/baseline traces identical; all save trees unchanged | acceptance commit containing this roadmap | P23-001 |
-| P23-001 | **NEXT** | Implement only the native 128/240-pixel geometry and ordered `Damage` decisions for types 715–718; do not admit them | focused native tests and one-tick non-production probes | pending | P23-002 |
-| P23-002 | pending | Add the independently taped `AI_147_Explosion` host service for types 715–718 | command payload/order tests and fixed-point rewrite | pending | P23-003 |
+| P23-001 | **PASSED** | Implement only the native 128/240-pixel geometry and ordered `Damage` decisions for types 715–718; do not admit them | 2 focused native probe tests; exact geometry/ordering for all four types; transactional rejection; Rust/server release builds pass; focused one-tick shadow/live traces identical with 16 Kill calls and zero unsupported paths/mismatches | slice commit containing this record | P23-002 |
+| P23-002 | **NEXT** | Add the independently taped `AI_147_Explosion` host service for types 715–718 | command payload/order tests and fixed-point rewrite | pending | P23-003 |
 | P23-003 | pending | Add type 716/718 tile-effect radius/center rules, restored lab cases, and admit types 715–718 | focused shadow/live pair, nonzero commands, zero mismatches | pending | P23-004 |
 | P23-004 | pending | Port type 589 color selection, sound, 30-dust recipe and RNG/velocity order | focused Rust test and restored shadow/live lab case | pending | P23-005 |
 | P23-005 | pending | Port type 502 trail-position rainbow dust presentation only | focused Rust test and restored shadow/live lab case | pending | CP23-001A |

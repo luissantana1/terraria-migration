@@ -505,3 +505,10 @@ Type 616 uses visual recipe 70 and the existing independently recorded `Damage` 
 194 active types, 398 targeted calls and 400 paired 600-tick calls with zero unsupported paths or mismatches,
 227 passing Rust tests, clean managed builds and unchanged saves. Subsequent work follows the one-slice rule
 in `plans/41-projectile-sliced-roadmap.md`.
+
+P23-001 exposes `trs_projectile_ai147_damage_probe` only for native differential testing. It copies the
+input record transactionally, preserves center while selecting 128x128 geometry for types 715/716 or
+240x240 for types 717/718, and returns the existing ordered `Damage` command. No managed production bridge
+calls this symbol, and these four types remain outside the Rust-live Kill allow-list. Their accepted counts
+must not advance until P23-002 adds the independent `AI_147_Explosion` tape and P23-003 adds tile effects and
+production admission.

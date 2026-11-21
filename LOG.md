@@ -5160,3 +5160,9 @@ all screenshots. Evidence: `reports/collision-complete-20261120/` and
   `reports/projectile-abi23-kill/type616-live-600.txt`, `reports/run-server-585429.log`, and
   `reports/run-server-36623.log`. Plan 41 now bounds all further Projectile work to one 60-90 minute slice
   per pushed commit; P23-001 is next and covers only types 715-718 native geometry and damage decisions.
+- Completed bounded slice P23-001 without admitting new production types. The new native-only probe centers
+  the 128x128 hitbox for types 715/716 and the 240x240 hitbox for types 717/718, then emits the ordered
+  `Damage` request. Two focused tests cover all four types and transactional rejection. Rust and server
+  release builds pass; focused type-616 one-tick shadow/live traces are byte-identical, with 16 Kill calls,
+  zero unsupported paths and zero mismatches in each arm. Production remains at 194 accepted active types;
+  P23-002 is next and is limited to the independently taped `AI_147_Explosion` host service.

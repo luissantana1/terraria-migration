@@ -1176,6 +1176,45 @@ pub extern "C" fn trs_projectile_prepare_bomb_detached(
     0
 }
 
+/// Stages only the state transition and ordered Damage request shared by Kill types 715-718.
+/// The production Kill pump deliberately does not call this until the following slices add the
+/// independently taped AI_147_Explosion service and the type-716/718 tile effects.
+fn stage_ai147_explosion_damage(record: &mut ProjectileRecord) -> Result<KillCommand, i32> {
+    let size = match record.projectile_type {
+        715 | 716 => 128,
+        717 | 718 => 240,
+        _ => return Err(-10),
+    };
+    resize_projectile_record(record, size, size);
+    let mut command = KillCommand::default();
+    command.kind = KILL_COMMAND_DAMAGE;
+    Ok(command)
+}
+
+/// Non-production ABI probe for bounded slice P23-001. It exposes the staged native decision for
+/// differential harnesses without admitting these types to the live Kill allow-list. Invalid
+/// pointers and unsupported types leave both outputs untouched.
+#[no_mangle]
+pub extern "C" fn trs_projectile_ai147_damage_probe(
+    input: *const ProjectileRecord,
+    output: *mut ProjectileRecord,
+    command: *mut KillCommand,
+) -> i32 {
+    if input.is_null() || output.is_null() || command.is_null() {
+        return -1;
+    }
+    let mut staged = unsafe { std::ptr::read_unaligned(input) };
+    let staged_command = match stage_ai147_explosion_damage(&mut staged) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    unsafe {
+        std::ptr::write_unaligned(output, staged);
+        std::ptr::write_unaligned(command, staged_command);
+    }
+    0
+}
+
 fn kill_step(
     mut state: KillPumpState,
     context: KillContext,
@@ -4954,5 +4993,53 @@ mod tests {
         assert_eq!(trs_projectile_kill_resume(&mut state, &context, &ok, &mut command), 0);
         let damage = command.kind;
         assert_eq!(damage, KILL_COMMAND_DAMAGE);
+    }
+
+    #[test]
+    fn ai147_probe_stages_exact_geometry_and_damage_order_for_types_715_to_718() {
+        let _test = TEST_LOCK.lock().unwrap();
+        for (projectile_type, expected_size, expected_x, expected_y) in [
+            (715, 128, 43.25, -69.5),
+            (716, 128, 43.25, -69.5),
+            (717, 240, -12.75, -125.5),
+            (718, 240, -12.75, -125.5),
+        ] {
+            let mut input = ProjectileRecord::default();
+            input.projectile_type = projectile_type;
+            input.position_x = 100.25;
+            input.position_y = -20.5;
+            input.width = 14;
+            input.height = 30;
+            input.damage = 77;
+            input.knock_back = 4.25;
+            input.time_left = 91;
+            let mut output = ProjectileRecord::default();
+            let mut command = KillCommand::default();
+            assert_eq!(trs_projectile_ai147_damage_probe(&input, &mut output, &mut command), 0);
+            let geometry = (output.position_x, output.position_y, output.width, output.height);
+            let preserved = (output.damage, output.knock_back, output.time_left);
+            let command_kind = command.kind;
+            assert_eq!(geometry, (expected_x, expected_y, expected_size, expected_size));
+            assert_eq!(preserved, (77, 4.25, 91));
+            assert_eq!(command_kind, KILL_COMMAND_DAMAGE);
+        }
+    }
+
+    #[test]
+    fn ai147_probe_rejects_unsupported_types_and_bad_pointers_transactionally() {
+        let _test = TEST_LOCK.lock().unwrap();
+        let mut input = ProjectileRecord::default();
+        input.projectile_type = 714;
+        let mut output = ProjectileRecord::default();
+        output.projectile_type = 999;
+        output.position_x = 123.5;
+        let mut command = KillCommand::default();
+        command.kind = 321;
+        assert_eq!(trs_projectile_ai147_damage_probe(&input, &mut output, &mut command), -10);
+        let untouched = (output.projectile_type, output.position_x, command.kind);
+        assert_eq!(untouched, (999, 123.5, 321));
+        assert_eq!(trs_projectile_ai147_damage_probe(std::ptr::null(), &mut output, &mut command), -1);
+        let still_untouched = (output.projectile_type, output.position_x, command.kind);
+        assert_eq!(still_untouched, (999, 123.5, 321));
     }
 }

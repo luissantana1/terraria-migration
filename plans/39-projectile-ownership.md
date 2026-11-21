@@ -131,6 +131,15 @@ Evidence: `reports/projectile-abi23-kill/type616-shadow-600.txt`,
 `reports/projectile-abi23-kill/type616-live-600.txt`, `reports/run-server-585429.log`, and
 `reports/run-server-36623.log`.
 
+Bounded slice P23-001 stages the shared pre-explosion decision for types 715-718 without admitting those
+types to production. A non-production native probe preserves the projectile center while changing types
+715/716 to 128x128 and types 717/718 to 240x240, then emits the existing ordered `Damage` command. Two
+focused tests verify all four geometries, unchanged combat/lifetime fields, command order, and transactional
+rejection of unsupported types or invalid pointers. Rust and the server build successfully; a focused
+one-tick type-616 shadow/live regression makes 16 Kill calls per arm with zero unsupported paths or
+mismatches and byte-identical traces. Production coverage remains 194 accepted active types until the
+independent `AI_147_Explosion` service and the later tile-effect/admission slice are complete.
+
 ## Later checkpoints
 
 - ABI 24: outer update loop, movement, collision/liquid composition, trails, lifetime, and resumable host

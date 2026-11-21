@@ -6,7 +6,7 @@ The active objective is still the full Projectile migration through ABI 23-27. D
 Kill corpus as completion. ABI remains 23. ABI 24 (update/movement), ABI 25 (all AI), ABI 26
 (damage/interactions), and ABI 27 (remaining gameplay and scheduler replacement) have not started.
 
-The accepted ABI-23 checkpoint is type 616, bounded slice P23-000:
+The accepted production ABI-23 checkpoint is still type 616, bounded slice P23-000:
 
 - 194 reviewed active Kill types;
 - 398 targeted Kill calls and 400 calls in each paired 600-tick run;
@@ -25,13 +25,20 @@ The accepted checkpoint and its prior history are recorded in `plans/39-projecti
 ## Active bounded slice
 
 The authoritative queue is `plans/41-projectile-sliced-roadmap.md`. Exactly one row is active. The current
-row is P23-001: implement only the native geometry and ordered `Damage` decisions
-for types 715-718. Do not add their host explosion service, tile effects, production admission, type 589,
-or any later slice in the same task.
+row is P23-002: add only the independently taped `AI_147_Explosion` host service for types 715-718. Do not
+add the type-716/718 tile effects, production admission, type 589, or any later slice in the same task.
 
 P23-000 accepted type 616. Its focused one-tick pair and both 600-tick arms are identical, the full suite
 passes 227 tests, both managed builds have zero errors, and complete pre/post save-tree hashes match. No
 validation process is running at handoff time.
+
+P23-001 added a deliberately non-production native probe for the shared type-715-718 state transition.
+Types 715/716 center a 128x128 damage hitbox and types 717/718 center a 240x240 hitbox before emitting the
+ordered `Damage` request. Two focused tests cover all four types plus transactional pointer/type rejection.
+Rust and the server build successfully, and the focused one-tick type-616 shadow/live regression is
+byte-identical with 16 Kill calls, zero unsupported paths and zero mismatches. The production allow-list and
+accepted type/call counts did not change; P23-002 must supply the independent explosion service before these
+types can advance toward admission.
 
 ## Important recent fix: laboratory isolation
 

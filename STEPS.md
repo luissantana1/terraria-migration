@@ -368,6 +368,11 @@ on it.
    and `oracle/mybase.txt` are byte-identical; unsupported paths and mismatches are zero; all save trees are
    unchanged; 227 Rust tests and both managed builds pass. Work is now divided by
    `plans/41-projectile-sliced-roadmap.md`; P23-001 is the only next slice.
+32. **PASSED (P23-001):** Types 715-718 now have a non-production native decision probe. It preserves center,
+   selects the exact 128x128 or 240x240 damage hitbox, and emits the ordered `Damage` request. Two focused
+   tests cover every type and transactional failures; Rust and server release builds pass; the focused
+   one-tick shadow/live regression is byte-identical with 16 Kill calls, zero unsupported paths and zero
+   mismatches. The types remain outside the live allow-list. P23-002 is the only next slice.
 
 ## Complete liquids (ABI 6)
 
