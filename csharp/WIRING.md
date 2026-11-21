@@ -169,3 +169,333 @@ dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode stag
 
 Stage A turns struct-field mutations into copy-in/copy-out and resolves the `ref`/`out` sites. Stage B converts
 the fields. Item (about 5,955 sites) is deferred and not covered here. Details: LOG.md, "Roslyn rewriter".
+
+## Item field conversion (produced by tools/rewriter/)
+
+The 118 instance field declarations of `server/Terraria/Item.cs` are properties over backing fields. The
+conversion also rewrites one struct-member write in `MessageBuffer.cs` and the `Utils.Swap` call in
+`UI/ItemSlot.cs`. Regenerate from a pristine decompile, in this order:
+
+```bash
+tools/rewriter/build.sh
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode stageA --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode stageB --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --type Terraria.Item --mode stageA --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --type Terraria.Item --mode stageB --apply
+```
+
+Details and the verification record: LOG.md, "Item conversion (plans/16)".
+
+## UnifiedRandom and Liquid kickoff (ABI 2)
+
+`Utilities/UnifiedRandom.cs` retains private C# reference methods and routes every instance through
+`UnifiedRandomBridge`. Native handles are generation checked and released by `SafeHandle`; no handle is
+serialized with the game object. Shadow advances both streams and returns C#. `RUST_LIVE=1` returns Rust.
+`RNG_TAPE_RECORD` and `RNG_TAPE_REPLAY` optionally write or verify an operation tape.
+
+`Liquid.Update` is preserved as `UpdateCSharp`. Shadow captures its 7×3 pre-region, runs that body, then
+compares the native result. Live mode applies native tiles and ordered interaction/queue commands and skips
+the reference body. The packed flags include both `skipLiquid` and `checkingLiquid`: Rust decides whether an
+`AddWater` attempt was accepted at the original mutation point, and the bridge preserves the final skip flag
+while inserting that accepted entry into the C#-owned queue. The three-cell 254-to-255 random rounding is an
+ordered command so the game-owned `UnifiedRandom` advances identically. Shadow also records successful C#
+queue additions and compares their order. `NEED_REGION` and output-capacity responses never partially commit.
+
+Regenerate either decompiled tree after its response file exists:
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode unified-random --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode liquid --apply
+```
+
+Both modes refuse partial/divergent transformations; a second application reports zero edits.
+
+## Visible automatic liquid demonstration
+
+`LiquidDemo.Tick()` is called by the client oracle after its deterministic settle. It is inert unless
+`LIQUID_DEMO=1`. The demo snapshots a disposable arena and the liquid scheduler, runs water, lava, honey,
+shimmer and water/lava interaction phases, captures screenshots from `Main.OnPostDraw`, restores the exact
+snapshot and exits. `tools/run-liquid-demo.sh` builds and launches a C# shadow pass followed by a Rust-live
+pass from separate copies of the sandbox save. Semantic phase traces are the liquid acceptance gate; the raw
+whole-client oracle is retained as a diagnostic because client draw RNG and tile frames vary independently.
+The demo's conditional 254-to-255 liquid rounding uses a dedicated seeded `UnifiedRandom`; normal gameplay
+still delegates that draw to `WorldGen.genRand`. This removes draw-loop RNG from the semantic phase test.
+
+## Native tile shadow and collision readers (ABI 5)
+
+`tile-grid` converts the nine `Tile` data fields to write-through properties and routes every semantically
+identified `Tile[,]` element assignment through `TileGridBridge.Assign`. The helper binds only `Main.tile`;
+temporary arrays behave normally. It preserves aliases with multiple indices, clears bindings on `Clone`,
+replaces the two unsafe snapshot copies, and rewrites the one `ref` type swap. Run it on each private tree:
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode tile-grid --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode tile-grid --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode solid-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode solid-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode solid-tiles --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode solid-tiles --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode world-point-solid --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode world-point-solid --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode worldgen-solid-tiles --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode worldgen-solid-tiles --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode can-hit --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode can-hit --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode line-sight --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode line-sight --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode can-hit-check --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode can-hit-check --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode wall-substeps --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode wall-substeps --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode liquid-contact --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode liquid-contact --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode water-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode water-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode movement-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode movement-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode slope-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode slope-collision --apply
+```
+
+The native mirror is enabled by `TILE_GRID_SHADOW=1`, `SOLID_COLLISION_SHADOW=1`,
+`EMPTY_TILE_SHADOW=1`, `WORLD_POINT_SOLID_SHADOW=1`, `WORLDGEN_SOLID_TILE_SHADOW=1`,
+`CAN_HIT_SHADOW=1`, `LINE_SIGHT_SHADOW=1`, or `RUST_LIVE=1`.
+Without one of those, no 323 MB buffer is allocated. Both the three-argument `SolidCollision` overload and
+the four-argument `acceptTopSurfaces` overload run C# and Rust in shadow and return Rust in live mode. The
+latter copies `TileID.Sets.Platforms` and `TileObjectData.PlatformFrameWidth()` once, then applies the exact
+ordinary solid, solid-top `frameY == 0`, and platform frame-range rules. The report keeps separate base and
+top-surface call/mismatch counters so exercising only the first overload cannot satisfy acceptance.
+
+ABI 5 also routes the integer-region `SolidTiles` overloads and `SolidFullTiles` through the native mirror.
+`SolidTilesVersatile` and the `Vector2` overloads remain C# coordinate adapters and reach Rust through the
+integer implementation. Shadow mode preserves the three original bodies as private reference overloads;
+live mode returns Rust only after a successful native call. Base, top-surface and full-tile readers have
+independent counters and first-mismatch records. The deterministic server sweep is the acceptance driver:
+it made 8 base, 5 top-surface and 10 full-tile calls with zero mismatches. Neither the ordinary 600-tick
+server path nor the isolated liquid demo naturally called these readers, so those runs are regression
+evidence rather than additional `SolidTiles` coverage.
+
+The visible liquid demo snapshots and then clears the shared liquid queues before constructing its arena.
+This prevents unrelated world-load entries, whose count depends on client startup timing, from changing the
+two arms' phase schedules. The complete original queue and scheduler state are restored on every exit path.
+
+## Complete liquid decisions (ABI 6)
+
+`liquid-complete` preserves `ReInit`, `StartPanic`, `UpdateLiquid`, `AddWater`, `DelWater`,
+`GetLiquidMergeTypes`, `SettleWaterAt`, and both `LiquidBuffer` mutators as private C# references. Rust owns
+their decisions in live mode; the bridge retains C# arrays as compatibility mirrors and invokes WorldGen,
+framing, sound, progress, cleanup and network services on the host. Fast settlement is transactional against
+the native tile mirror: shadow rolls native changes back and compares C#, while live commits and mirrors the
+ordered deltas into `Main.tile`.
+
+Regenerate both private trees after the entry and tile-grid modes:
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode liquid-complete --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode liquid-complete --apply
+```
+
+The mode rejects partial transformations and reports zero edits on an already complete tree. The native
+algorithm remains single-threaded. See `plans/22-complete-liquid-ownership.md` for evidence and boundaries.
+
+Rust-live uses `trs_liquid_pump_entries` over the native tile mirror. The pump journals every touched tile,
+entry and cursor, returns ordered host commands, and commits nothing when either output buffer is too small.
+It processes multiple entries until a host command or skipped-entry ordering boundary requires a checkpoint.
+The visible demo holds the ambient WorldGen scheduler trigger and advances one explicit liquid scheduler step
+per demo tick, recording queue and tile hashes before and after every step. This removes screenshot cadence
+from the test. The final run produced 4,800 identical scheduler records and 194 multi-entry live batches.
+
+## Native `Collision.EmptyTile` (ABI 7)
+
+`empty-tile` preserves the original `Collision.EmptyTile(int, int, bool)` body as `EmptyTileCSharp` and
+routes its result through `EmptyTileBridge`. Rust reads tile activity from the native mirror and receives
+20-byte packed records for all players and NPCs. Player active/dead/ghost filtering, NPC activity and strict
+rectangle intersection are native decisions. The buffers are stack allocated, so the bridge creates no
+managed per-call arrays.
+
+`EMPTY_TILE_SHADOW=1` enables comparison without changing authority. `RUST_LIVE=1` returns the native result
+after a successful call. Regenerate either private tree with:
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode empty-tile --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode empty-tile --apply
+```
+
+The deterministic sweep covers tile, player, NPC, filtering and strict-edge behavior and restores all state.
+See `plans/23-empty-tile.md` for acceptance evidence.
+
+## Native `Collision.IsWorldPointSolid` (ABI 8)
+
+`world-point-solid` preserves the original body as `IsWorldPointSolidCSharp` and routes each result through
+`WorldPointSolidBridge`. Rust performs the `Vector2` integer-cast/arithmetic-shift conversion, the one-tile
+world-margin test, tile/rule filtering, the type 380 platform exception, and exact full/half/slope geometry.
+
+`WORLD_POINT_SOLID_SHADOW=1` compares both implementations while returning C#. `RUST_LIVE=1` returns Rust
+after a successful native call. The bridge reports total calls, mismatches and the first detailed difference.
+The deterministic server sweep provides nonzero coverage for every shape and filtering branch and restores
+its complete 3x3 test area. See `plans/24-world-point-solid.md` for evidence and limitations.
+
+## Native `WorldGen.SolidTile*` predicates (ABI 9)
+
+`worldgen-solid-tiles` preserves the ten coordinate-based bodies as private C# references. One native
+dispatcher evaluates the corresponding predicate against the tile mirror and the solid, solid-top, platform
+and no-attach rule tables. Each C# entry point has an independent counter and mismatch total.
+
+`Point` overloads remain thin adapters and therefore flow through the migrated integer methods. The
+`SolidTile(Tile)`, `SolidTile2(Tile)` and `SolidTile3(Tile)` overloads remain C# because callers may pass
+temporary objects outside `Main.tile`. The mode refuses partial transformations and is a zero-edit fixed point.
+See `plans/25-worldgen-solid-tiles.md` for the exact boundary and acceptance evidence.
+
+## Native `Collision.CanHit` and `CanHitLine` (ABI 10)
+
+`can-hit` preserves the Point-based `CanHit` core as `CanHitPointCSharp` and `CanHitLine` as
+`CanHitLineCSharp`. Entity and Vector adapters remain C# and flow into these cores. `CanHitBridge` compares
+each native result, keeps independent counters and first-mismatch evidence, and returns Rust only when
+`RUST_LIVE=1` and the native status is successful.
+
+`CanHitWithCheck` is not redirected because it executes a managed callback for traversed cells. `HitLine`
+also remains C# because it carries an ignore-target list and an output collision point. See
+`plans/26-can-hit-line-of-sight.md` for the exact behavior, evidence, and next boundary.
+
+## Native `HitLine` and wall-line readers (ABI 11)
+
+`line-sight` preserves `HitLine`, `AnyWallOfTypeOnLine`, and `HitLineWall` as private C# references. Rust
+receives packed ignored points, returns both the `HitLine` boolean and collision coordinate, and evaluates
+wall lines using the native wall field plus a copied immutable `Main.wallHouse` table. Counters and first
+mismatches are independent for all three entry points.
+
+The deterministic sweep is the behavioral gate because neither the server scenario nor liquid laboratory
+naturally exercises these Smart Cursor/laser paths. See `plans/27-hit-line-wall-readers.md`.
+## Native `Collision.CanHitWithCheck` (ABI 12)
+
+`can-hit-check` preserves the Vector2 core as `CanHitWithCheckCSharp`. A recorder invokes the caller's
+managed callback exactly once and stores ordered coordinates, true/false outcomes, and thrown-callback
+markers. Rust must replay the complete tape in the same order before live mode can return its result.
+See `plans/28-can-hit-with-check.md` for evidence and the remaining reference-free callback boundary.
+
+## Native wall substep helpers (ABI 13)
+
+`wall-substeps` preserves `HitWallSubstep` and `HitSpecificWallSubstep` as private C# references and routes
+the public helpers through `LineSightBridge`. It also rewrites the private ABI 11 line walkers to call those
+private references, keeping their comparison path independent from Rust. The deterministic sweep covers an
+exact wall match, a mismatch, no wall, an exposed ordinary wall, a house wall, and a fully enclosed wall.
+See `plans/29-wall-substeps.md` for the exact boundary and acceptance evidence.
+
+## Native liquid-contact readers (ABI 14)
+
+`liquid-contact` preserves the five core C# bodies and routes wet, lava, drowning, and water-line decisions
+through `LiquidContactBridge`. `WetCollision` compares and selects its `honey` and `shimmer` output flags as
+well as the boolean. Water-line native evaluation runs before the private C# body so null-tile initialization
+cannot hide a mirror difference; C# still performs those storage writes as a compatibility host service.
+
+`LIQUID_CONTACT_SHADOW=1` enables the native tile mirror and comparison without changing authority.
+`RUST_LIVE=1` selects successful native results. See `plans/30-liquid-contact-collision.md`.
+
+## Native `Collision.WaterCollision` (ABI 15)
+
+`water-collision` preserves the original body as `WaterCollisionCSharp` and routes the complete returned
+velocity through `WaterCollisionBridge`. `WATER_COLLISION_SHADOW=1` enables the native tile mirror and
+comparison; `RUST_LIVE=1` selects the native velocity after success. See `plans/31-water-collision.md`.
+
+## Native collision composition/search helpers (ABI 17)
+
+`collision-search` preserves six helper bodies as private `*CSharp` references and installs
+`CollisionSearchBridge` wrappers. Private references call private ABI 16 bodies, preventing nested public
+Rust wrappers from contaminating comparison. `COLLISION_SEARCH_SHADOW=1` enables comparison;
+`RUST_LIVE=1` selects successful Rust results and final collision flags.
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode collision-search --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode collision-search --apply
+```
+
+The mode rejects partial transformations and reports zero edits after all six pairs exist. See
+`plans/33-collision-composition-search.md`.
+
+## Native Any/Advanced collision readers (ABI 18)
+
+`any-advanced-collision` preserves three private C# references. `ANY_ADVANCED_COLLISION_SHADOW=1` enables
+comparison; `RUST_LIVE=1` selects successful native results. Advanced uses `ProbeAdvanced` before the C#
+reference and `FinishAdvanced` afterward to isolate null-neighbor decisions while retaining host mutations.
+
+```bash
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode any-advanced-collision --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode any-advanced-collision --apply
+```
+
+The mode refuses partial transformations and reaches zero edits after all three pairs exist. See
+`plans/34-any-advanced-collision.md`.
+# Completed Collision ownership (ABI 21)
+
+`COLLISION_COMPLETE_SHADOW=1` activates the native mirror for every remaining Collision reader.
+`CollisionRemainderBridge`, `CollisionEntityBridge`, and `CollisionEffectsBridge` compare pure
+results, packed entity mutations, and ordered host commands respectively. With `RUST_LIVE=1`, Rust
+results and command lists are authoritative; C# still owns managed objects and executes wiring,
+network, WorldGen, and visual services. `tools/run-collision-demo.sh Kingdom_of_Hoodlums` runs the
+visible disposable two-pass course.
+
+## Rust-owned tile grid (ABI 22)
+
+`TILE_GRID_LIVE=1` makes bound `Tile` properties use the native record while leaving detached and cloned
+tiles managed. `RUST_LIVE=1` enables the same ownership together with all migrated systems. Slot replacement
+detaches the old handle with a snapshot; shared managed references are represented by a native alias group.
+
+All native writes use centralized mutation helpers. C# drains the transactional change journal to update
+compatibility backing fields and native presence handles without writing changes back. Startup imports the
+existing grid and reconstructs alias groups. `TILE_GRID_SHADOW=1` retains C# authority and comparison.
+See `plans/38-tile-grid-ownership.md` for the interface, validation, and remaining boundary.
+
+## Projectile bulk boundary (ABI 23, in progress)
+
+`csharp/common/PortDiag/ProjectileBridge.cs` is compiled into both targets. `PROJECTILE_SHADOW=1`,
+`PROJECTILE_LIVE=1`, or `RUST_LIVE=1` activates one bulk import/export at the scheduler boundary. The packed
+state covers 1,001 slots, fixed AI and immunity arrays, trails, generation/key maps, and static NPC immunity.
+The deterministic server currently uses it for byte-exact storage comparison and restored lifecycle probes.
+
+`PROJECTILE_LIVE=1` must not be treated as accepted ownership until the ABI 23 lifecycle rewrite is complete;
+the current bridge deliberately leaves C# authoritative. See `plans/39-projectile-ownership.md`.
+### Projectile ABI 23 lifecycle checkpoint
+
+`ProjectileBridge` bulk-packs all 1,001 projectile slots, variable trails up to 120 entries, generation and
+key tables, per-slot immunity, and static immunity. Native generated defaults are verified exhaustively for
+all 1,136 types and all outcomes of the six RNG-dependent templates. `FinalizeProjectile` is independently
+checked across every gem feature-bit combination. Transactional native setup covers deterministic and
+randomized selection, oldest fallback, pooled reuse, keys and generation wrapping. The production bridge
+entry points are present but remain unwired until the lifecycle rewriter can install the whole ABI 23 slice
+atomically with `Kill`; `PROJECTILE_LIVE=1` is therefore not yet an accepted mode.
+
+The incremental `Kill` pump currently admits 192 reviewed active types. Its explicit commands cover channel
+cancellation, network destruction, presentation recipes, child spawning, `Damage`, player buffs, bomb
+self-harm, tracked-sound shutdown, tile explosions, owner-local six-child liquid rings, directional scarab
+digging, acorn planting probes and plant/drop application, spider-boulder spawning, and the goblin bomb's
+ordered visual and second damage pass, AI-style-48 beam particle orchestration, broken-mirror player state,
+adjacent tracked-sound/dust presentation, Apprentice equipment-dependent damage blasts, and ordered
+pre-damage RNG draws for types 634/635,
+Rainbow Crystal presentation and temporary owner-local damage geometry for type 644,
+native-grid solid-tile presentation selection for type 645,
+type-651 wiring/network dispatch with an independent command tape,
+types 661/596 large damage hitboxes and expert-sensitive damage selection,
+type 659's AI-gated 80-pixel damage blast, and owner-local type-641/type-643 cleanup of child types 642/644
+through an independently recorded child-cleanup command,
+type 636's randomized Frostburn child, type 619's packed randomized cloud group, and type 617's ordered
+Nebula damage, keyed-child cleanup and randomized spawn groups,
+ice/dirt/water/lava/honey/dry world spread, and the
+type-1020 achievement. Private reference calls
+record damage, self-harm, buff and achievement tapes for transactional shadow replay. The
+`projectile-kill-achievement-tape`, `projectile-kill-wiring-tape`, `projectile-kill-child-tape`,
+`projectile-kill-random-spawn-tape`, `projectile-kill-random-cloud-tape`, and
+`projectile-kill-nebula-tape` rewrites are idempotent in both private
+trees. The damage-tape rewrite also
+instruments `Kill_Bombs_DoUsualKillCode`, allowing types 75 and 102 to replay their two ordered `Damage`
+results independently. These accepted slices pass in
+isolated `PROJECTILE_LIVE=1`, but ABI 23 as a whole remains incomplete until every `Kill` branch is owned.
+
+The restored Kill laboratory replaces `Main.projectile`, `Main.dust`, and `Main.gore` with disposable arrays
+and restores the original array objects afterward. This is required because an array clone alone preserves
+mutable projectile references and allowed synthetic child spawns to affect later gameplay. The accepted
+paired corpus makes 396 Kill calls with zero unsupported paths or mismatches and matches `oracle/mybase.txt`.
+
+Type 587 uses command kind 26 for its rainbow-slime death service. Rust packs the projectile geometry,
+old velocity and hue; shadow mode checks those fields against `ReferenceRainbowSlimeDeath`, while live mode
+executes that service once. The laboratory supplies an intersecting inactive NPC slot, verifies the color
+mutation and restores the slot. `projectile-kill-rainbow-slime-tape` is idempotent in both private trees.

@@ -24,7 +24,7 @@ public static class Rust
 	/// The ABI the C# side expects. Must match `trs_abi_version()`. Bump both together whenever an
 	/// exported signature changes, so a stale .so beside a fresh host fails loudly instead of
 	/// corrupting state quietly.
-	private const int ExpectedAbi = 1;
+	private const int ExpectedAbi = 23;
 
 	private static int _state = -1;
 
@@ -532,6 +532,13 @@ public static class Rust
 		}
 	}
 
+	internal static void RecordBridgeCall(bool mismatch, string detail)
+	{
+		_calls++;
+		if (mismatch) _mismatches++;
+		if (!string.IsNullOrEmpty(detail)) Shadow(detail);
+	}
+
 	/// Called at the end of a recorded run. A shadow pass with zero calls proves nothing, so the
 	/// call count is reported as prominently as the mismatch count.
 	public static void ReportShadow()
@@ -547,6 +554,8 @@ public static class Rust
 		// show which function a change in the count came from.
 		string perFunction = "[RUST] per function: npc_damage=" + _callsNpcTake + " players_damage=" + _callsPlayersTake + " knockback=" + _callsKnockback + " damage_var_scale=" + _callsDamageVarScale + " damage_var_round=" + _callsDamageVarRound + " aabb=" + _callsAabb + " lineWidth=" + _callsLineWidth + " lineCollision2=" + _callsLineCollision2 + " distFromSeg=" + _callsDfs + " pointOnLine=" + _callsPol + " findOverlap=" + _callsFop + " pickChain=" + _callsPickChain + " pickGate=" + _callsPickGate;
 		Console.WriteLine(perFunction);
+		Console.WriteLine(UnifiedRandomBridge.Summary());
+		Console.WriteLine(LiquidBridge.Summary());
 		if (_shadow != null)
 		{
 			_shadow.WriteLine(summary);

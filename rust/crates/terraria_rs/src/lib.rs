@@ -12,11 +12,18 @@
 //! Nothing in here is a gameplay replacement yet. `trs_add` exists to prove the library loads and
 //! the call returns under the game's bundled Mono (Step 2).
 
+pub mod collision_remaining;
 /// The value an export returns when its body panicked. A caller that sees it should treat the call
 /// as failed rather than as a result, which is why gameplay replacements return a status and write
 /// their output through a pointer instead of returning the value directly.
 pub mod layout;
+pub mod liquid;
+pub mod liquid_bridge;
+pub mod liquid_scheduler;
+pub mod projectile;
 pub mod snapshot;
+pub mod tile_grid;
+pub mod unified_random;
 
 const FAILED: i32 = i32::MIN;
 
@@ -35,7 +42,7 @@ pub extern "C" fn trs_add(a: i32, b: i32) -> i32 {
 /// so a stale `.so` beside a fresh host fails loudly instead of corrupting state silently.
 #[no_mangle]
 pub extern "C" fn trs_abi_version() -> i32 {
-    1
+    23
 }
 
 /// `Main.CalculateDamageNPCsTake` (server/Terraria/Main.cs:67646).
@@ -173,7 +180,11 @@ fn npc_knockback_core(
         if npc_type == 185 {
             num3 *= 1.5;
         }
-        num3 = if no_gravity { num3 * -0.5 } else { num3 * -0.75 };
+        num3 = if no_gravity {
+            num3 * -0.5
+        } else {
+            num3 * -0.75
+        };
         if vel_y > num3 {
             vel_y += num3;
             if vel_y < num3 {
@@ -279,7 +290,16 @@ pub extern "C" fn trs_damage_var_round(num: f32) -> i32 {
 ///
 /// Returns 1 for a collision and 0 otherwise. Plain f32 arithmetic, no widening, no fused operations.
 #[no_mangle]
-pub extern "C" fn trs_aabb_vs_aabb(p1x: f32, p1y: f32, d1x: f32, d1y: f32, p2x: f32, p2y: f32, d2x: f32, d2y: f32) -> i32 {
+pub extern "C" fn trs_aabb_vs_aabb(
+    p1x: f32,
+    p1y: f32,
+    d1x: f32,
+    d1y: f32,
+    p2x: f32,
+    p2y: f32,
+    d2x: f32,
+    d2y: f32,
+) -> i32 {
     if p1x < p2x + d2x && p1y < p2y + d2y && p1x + d1x > p2x {
         (p1y + d1y > p2y) as i32
     } else {
@@ -300,7 +320,10 @@ fn rotated_by(p: [f32; 2], radians: f64) -> [f32; 2] {
     let num2 = radians.sin() as f32;
     let vx = p[0] - 0.0f32;
     let vy = p[1] - 0.0f32;
-    [0.0f32 + (vx * num - vy * num2), 0.0f32 + (vx * num2 + vy * num)]
+    [
+        0.0f32 + (vx * num - vy * num2),
+        0.0f32 + (vx * num2 + vy * num),
+    ]
 }
 
 /// `Vector2.Length()`: float sum of squares, square root in double, cast to float.
@@ -311,7 +334,14 @@ fn vector_length(v: [f32; 2]) -> f32 {
 /// `Collision.CheckAABBvLineCollision` with a line width (Collision.cs:276-358). Returns the result and the
 /// final collision point. The early return without writing the point is kept: the caller's input value is
 /// returned unchanged on that path.
-fn line_width_collision(obj_p: [f32; 2], obj_d: [f32; 2], ls: [f32; 2], le: [f32; 2], line_width: f32, cp_in: f32) -> (bool, f32) {
+pub(crate) fn line_width_collision(
+    obj_p: [f32; 2],
+    obj_d: [f32; 2],
+    ls: [f32; 2],
+    le: [f32; 2],
+    line_width: f32,
+    cp_in: f32,
+) -> (bool, f32) {
     let num = line_width * 0.5f32;
     let mut position = ls;
     let mut dimensions = [le[0] - ls[0], le[1] - ls[1]];
@@ -413,7 +443,14 @@ pub extern "C" fn trs_line_width_collision(
     if out_cp.is_null() {
         return -1;
     }
-    let (result, cp) = line_width_collision([obj_px, obj_py], [obj_dx, obj_dy], [ls_x, ls_y], [le_x, le_y], line_width, cp_in);
+    let (result, cp) = line_width_collision(
+        [obj_px, obj_py],
+        [obj_dx, obj_dy],
+        [ls_x, ls_y],
+        [le_x, le_y],
+        line_width,
+        cp_in,
+    );
     unsafe {
         *out_cp = cp;
     }
@@ -438,7 +475,15 @@ pub extern "C" fn trs_line_collision2(
     if gate != 0 {
         return 1;
     }
-    line_width_collision([obj_px, obj_py], [obj_dx, obj_dy], [ls_x, ls_y], [le_x, le_y], 0.0001f32, 0.0f32).0 as i32
+    line_width_collision(
+        [obj_px, obj_py],
+        [obj_dx, obj_dy],
+        [ls_x, ls_y],
+        [le_x, le_y],
+        0.0001f32,
+        0.0f32,
+    )
+    .0 as i32
 }
 
 /// `Math.Max(float, float)` as the Mono runtime the game runs on computes it: `a > b ? a : b`. For equal values,
@@ -479,7 +524,16 @@ fn dist_from_seg(p: [f32; 2], q0: [f32; 2], q1: [f32; 2], eps: f32) -> Option<f6
 
 /// `Collision.DistFromSeg` as a shadow export. Returns 1 with the distance, or 2 where the C# throws.
 #[no_mangle]
-pub extern "C" fn trs_dist_from_seg(px: f32, py: f32, q0x: f32, q0y: f32, q1x: f32, q1y: f32, eps: f32, out_dist: *mut f64) -> i32 {
+pub extern "C" fn trs_dist_from_seg(
+    px: f32,
+    py: f32,
+    q0x: f32,
+    q0y: f32,
+    q1x: f32,
+    q1y: f32,
+    eps: f32,
+    out_dist: *mut f64,
+) -> i32 {
     if out_dist.is_null() {
         return -1;
     }
@@ -501,7 +555,15 @@ pub extern "C" fn trs_dist_from_seg(px: f32, py: f32, q0x: f32, q0y: f32, q1x: f
 
 /// `Collision.PointOnLine` (Collision.cs:136): `DistFromSeg(...) < Epsilon`. Returns 1 true, 0 false, 2 where it throws.
 #[no_mangle]
-pub extern "C" fn trs_point_on_line(px: f32, py: f32, a1x: f32, a1y: f32, a2x: f32, a2y: f32, eps: f32) -> i32 {
+pub extern "C" fn trs_point_on_line(
+    px: f32,
+    py: f32,
+    a1x: f32,
+    a1y: f32,
+    a2x: f32,
+    a2y: f32,
+    eps: f32,
+) -> i32 {
     match dist_from_seg([px, py], [a1x, a1y], [a2x, a2y], eps) {
         Some(d) => (d < eps as f64) as i32,
         None => 2,
@@ -511,7 +573,13 @@ pub extern "C" fn trs_point_on_line(px: f32, py: f32, a1x: f32, a1y: f32, a2x: f
 /// `Collision.FindOverlapPoints` (Collision.cs:169). Returns the count (0, 1 or 2) and writes the two values through the
 /// out pointers; the count is the semantic result. The values for count 1 is the first; the second is 0 and unused.
 #[no_mangle]
-pub extern "C" fn trs_find_overlap(rp1: f32, rp2: f32, out_count: *mut i32, out_a: *mut f32, out_b: *mut f32) -> i32 {
+pub extern "C" fn trs_find_overlap(
+    rp1: f32,
+    rp2: f32,
+    out_count: *mut i32,
+    out_a: *mut f32,
+    out_b: *mut f32,
+) -> i32 {
     if out_count.is_null() || out_a.is_null() || out_b.is_null() {
         return -1;
     }
@@ -539,14 +607,33 @@ pub extern "C" fn trs_find_overlap(rp1: f32, rp2: f32, out_count: *mut i32, out_
 /// arithmetic is `num = 0`, passed as `walk_zero`. Integer arithmetic: `/` truncates toward zero, and sums and products
 /// wrap, as C# unchecked arithmetic does. Branch order follows the decompile, including G5i, which skips the later
 /// else-if branches when type 137 enters its block.
-fn pick_chain(ty: i32, pp: i32, gw: bool, no_fail: bool, dungeon: bool, cloud: bool, rope: bool, infected: bool, below: bool, underworld: bool, outer: bool, f137_gate: bool, f137_in: bool, walk_zero: bool) -> i32 {
+fn pick_chain(
+    ty: i32,
+    pp: i32,
+    gw: bool,
+    no_fail: bool,
+    dungeon: bool,
+    cloud: bool,
+    rope: bool,
+    infected: bool,
+    below: bool,
+    underworld: bool,
+    outer: bool,
+    f137_gate: bool,
+    f137_in: bool,
+    walk_zero: bool,
+) -> i32 {
     let mut num: i32 = 0;
     if no_fail {
         num = 100;
     }
     if !dungeon && ty != 58 && ty != 25 && ty != 117 && ty != 203 {
         if ty == 85 {
-            num = if !gw { num.wrapping_add(pp) } else { num.wrapping_add(pp / 4) };
+            num = if !gw {
+                num.wrapping_add(pp)
+            } else {
+                num.wrapping_add(pp / 4)
+            };
         } else if ty != 48 && ty != 232 && !cloud {
             if ty == 226 {
                 num = num.wrapping_add(pp / 4);
@@ -555,7 +642,11 @@ fn pick_chain(ty: i32, pp: i32, gw: bool, no_fail: bool, dungeon: bool, cloud: b
                     if ty == 111 || ty == 223 {
                         num = num.wrapping_add(pp / 4);
                     } else {
-                        num = if ty != 211 { num.wrapping_add(pp) } else { num.wrapping_add(pp / 5) };
+                        num = if ty != 211 {
+                            num.wrapping_add(pp)
+                        } else {
+                            num.wrapping_add(pp / 5)
+                        };
                     }
                 } else {
                     num = num.wrapping_add(pp / 3);
@@ -620,8 +711,38 @@ fn pick_chain(ty: i32, pp: i32, gw: bool, no_fail: bool, dungeon: bool, cloud: b
 
 /// `Player.GetPickaxeDamage` as a shadow export. Returns the damage before the canKill and doubling gates.
 #[no_mangle]
-pub extern "C" fn trs_pick_chain(ty: i32, pp: i32, gw: i32, no_fail: i32, dungeon: i32, cloud: i32, rope: i32, infected: i32, below: i32, underworld: i32, outer: i32, f137_gate: i32, f137_in: i32, walk_zero: i32) -> i32 {
-    pick_chain(ty, pp, gw != 0, no_fail != 0, dungeon != 0, cloud != 0, rope != 0, infected != 0, below != 0, underworld != 0, outer != 0, f137_gate != 0, f137_in != 0, walk_zero != 0)
+pub extern "C" fn trs_pick_chain(
+    ty: i32,
+    pp: i32,
+    gw: i32,
+    no_fail: i32,
+    dungeon: i32,
+    cloud: i32,
+    rope: i32,
+    infected: i32,
+    below: i32,
+    underworld: i32,
+    outer: i32,
+    f137_gate: i32,
+    f137_in: i32,
+    walk_zero: i32,
+) -> i32 {
+    pick_chain(
+        ty,
+        pp,
+        gw != 0,
+        no_fail != 0,
+        dungeon != 0,
+        cloud != 0,
+        rope != 0,
+        infected != 0,
+        below != 0,
+        underworld != 0,
+        outer != 0,
+        f137_gate != 0,
+        f137_in != 0,
+        walk_zero != 0,
+    )
 }
 
 /// `PickTile_DetermineDamage` (Player.cs:54561) after GetPickaxeDamage: the `CanKillTile` gate zeroes the damage, then
@@ -646,44 +767,86 @@ mod pick_tests {
     /// Dirt (type 0) with pickPower 35 and no flags: the chain gives it pp (else-branch) plus pp (trailing list) = 70.
     #[test]
     fn dirt_is_two_pickpowers_per_call() {
-        assert_eq!(pick_chain(0, 35, false, false, false, false, false, false, false, false, false, false, false, false), 70);
+        assert_eq!(
+            pick_chain(
+                0, 35, false, false, false, false, false, false, false, false, false, false, false,
+                false
+            ),
+            70
+        );
     }
 
     /// Grass (type 2) gets one pickPower: it is not in the trailing list.
     #[test]
     fn grass_is_one_pickpower_per_call() {
-        assert_eq!(pick_chain(2, 35, false, false, false, false, false, false, false, false, false, false, false, false), 35);
+        assert_eq!(
+            pick_chain(
+                2, 35, false, false, false, false, false, false, false, false, false, false, false,
+                false
+            ),
+            35
+        );
     }
 
     /// Integer truncation: pp / 4 with pp = 35 is 8, not 8.75. Type 85 in a getGoodWorld world takes pp / 4 and nothing
     /// later zeroes it (226, which also takes pp / 4, is zeroed by G5h when pp < 210).
     #[test]
     fn integer_division_truncates() {
-        assert_eq!(pick_chain(85, 35, true, false, false, false, false, false, false, false, false, false, false, false), 8);
+        assert_eq!(
+            pick_chain(
+                85, 35, true, false, false, false, false, false, false, false, false, false, false,
+                false
+            ),
+            8
+        );
     }
 
     /// Type 108 with pp below 110 is zeroed by G5l, after the G2b-3 third-part damage.
     #[test]
     fn type_108_below_110_is_zeroed() {
-        assert_eq!(pick_chain(108, 100, false, false, false, false, false, false, false, false, false, false, false, false), 0);
+        assert_eq!(
+            pick_chain(
+                108, 100, false, false, false, false, false, false, false, false, false, false,
+                false, false
+            ),
+            0
+        );
     }
 
     /// Type 137 enters its block and skips the later else-ifs: with the frame in range it is zeroed.
     #[test]
     fn type_137_block_skips_later_branches() {
-        assert_eq!(pick_chain(137, 100, false, false, false, false, false, false, false, false, false, true, true, false), 0);
+        assert_eq!(
+            pick_chain(
+                137, 100, false, false, false, false, false, false, false, false, false, true,
+                true, false
+            ),
+            0
+        );
     }
 
     /// Rope tile: G8 sets 100.
     #[test]
     fn rope_is_one_hundred() {
-        assert_eq!(pick_chain(5, 35, false, false, false, false, true, false, false, false, false, false, false, false), 100);
+        assert_eq!(
+            pick_chain(
+                5, 35, false, false, false, false, true, false, false, false, false, false, false,
+                false
+            ),
+            100
+        );
     }
 
     /// The walk zero overrides everything.
     #[test]
     fn walk_zero_zeroes() {
-        assert_eq!(pick_chain(0, 35, false, false, false, false, false, false, false, false, false, false, false, true), 0);
+        assert_eq!(
+            pick_chain(
+                0, 35, false, false, false, false, false, false, false, false, false, false, false,
+                true
+            ),
+            0
+        );
     }
 
     /// The gate: canKill false zeroes; getGoodWorld doubles; wrapping at the top of the range.
@@ -703,19 +866,28 @@ mod unit6_tests {
     /// method throws for any segment shorter than Epsilon, not only for zero-length ones (Collision.cs:129).
     #[test]
     fn dist_from_seg_perpendicular() {
-        assert_eq!(dist_from_seg([5.0, 1.0], [0.0, 0.0], [10.0, 0.0], 2.7182817), Some(1.0));
+        assert_eq!(
+            dist_from_seg([5.0, 1.0], [0.0, 0.0], [10.0, 0.0], 2.7182817),
+            Some(1.0)
+        );
     }
 
     /// A segment of length 1 (below Epsilon) throws in C#, even though it is not zero-length.
     #[test]
     fn dist_from_seg_short_nonzero_segment_throws() {
-        assert_eq!(dist_from_seg([0.5, 1.0], [0.0, 0.0], [1.0, 0.0], 2.7182817), None);
+        assert_eq!(
+            dist_from_seg([0.5, 1.0], [0.0, 0.0], [1.0, 0.0], 2.7182817),
+            None
+        );
     }
 
     /// A zero-length segment throws in C#: the port reports the degenerate status.
     #[test]
     fn dist_from_seg_degenerate_is_none() {
-        assert_eq!(dist_from_seg([0.5, 1.0], [1.0, 1.0], [1.0, 1.0], 2.7182817), None);
+        assert_eq!(
+            dist_from_seg([0.5, 1.0], [1.0, 1.0], [1.0, 1.0], 2.7182817),
+            None
+        );
     }
 
     /// Exactly Epsilon long: not degenerate, because the test is strict (num5 < Epsilon).
@@ -744,7 +916,10 @@ mod unit6_tests {
     /// Degenerate segment throws in C#: the port reports the status.
     #[test]
     fn point_on_line_degenerate_status() {
-        assert_eq!(trs_point_on_line(0.5, 0.0, 1.0, 1.0, 1.0, 1.0, 2.7182817), 2);
+        assert_eq!(
+            trs_point_on_line(0.5, 0.0, 1.0, 1.0, 1.0, 1.0, 2.7182817),
+            2
+        );
     }
 
     /// Touching points give one element; straddling gives two; disjoint gives none.
@@ -778,19 +953,28 @@ mod line_collision2_tests {
     /// The gate true is a collision regardless of the line.
     #[test]
     fn gate_true_is_a_collision() {
-        assert_eq!(trs_line_collision2(1, 9.0, 9.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0), 1);
+        assert_eq!(
+            trs_line_collision2(1, 9.0, 9.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0),
+            1
+        );
     }
 
     /// The gate false and the line wholly outside the box: the delegated test is false.
     #[test]
     fn gate_false_line_outside_is_not_a_collision() {
-        assert_eq!(trs_line_collision2(0, 5.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0), 0);
+        assert_eq!(
+            trs_line_collision2(0, 5.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0),
+            0
+        );
     }
 
     /// The gate false but the line crosses the box: the delegated test (width 0.0001) finds it.
     #[test]
     fn gate_false_line_through_box_is_a_collision() {
-        assert_eq!(trs_line_collision2(0, 0.0, -0.5, 1.0, 1.0, -2.0, 0.0, 3.0, 0.0), 1);
+        assert_eq!(
+            trs_line_collision2(0, 0.0, -0.5, 1.0, 1.0, -2.0, 0.0, 3.0, 0.0),
+            1
+        );
     }
 }
 
@@ -798,7 +982,14 @@ mod line_collision2_tests {
 mod line_width_tests {
     use super::*;
 
-    fn call(obj_p: [f32; 2], obj_d: [f32; 2], ls: [f32; 2], le: [f32; 2], lw: f32, cp: f32) -> (bool, f32) {
+    fn call(
+        obj_p: [f32; 2],
+        obj_d: [f32; 2],
+        ls: [f32; 2],
+        le: [f32; 2],
+        lw: f32,
+        cp: f32,
+    ) -> (bool, f32) {
         line_width_collision(obj_p, obj_d, ls, le, lw, cp)
     }
 
@@ -860,14 +1051,30 @@ mod line_width_tests {
     #[test]
     fn export_writes_the_point_and_returns_the_flag() {
         let mut cp = 0.0f32;
-        let r = unsafe { trs_line_width_collision(0.0, -0.5, 1.0, 1.0, 0.0, 0.0, 3.0, 0.0, 0.0, 99.0, &mut cp) };
+        let r = unsafe {
+            trs_line_width_collision(0.0, -0.5, 1.0, 1.0, 0.0, 0.0, 3.0, 0.0, 0.0, 99.0, &mut cp)
+        };
         assert_eq!(r, 1);
         assert!((cp - 0.0).abs() < 1e-5);
     }
 
     #[test]
     fn export_rejects_null_pointer() {
-        let r = unsafe { trs_line_width_collision(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, std::ptr::null_mut()) };
+        let r = unsafe {
+            trs_line_width_collision(
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                std::ptr::null_mut(),
+            )
+        };
         assert_eq!(r, -1);
     }
 }
@@ -899,7 +1106,10 @@ mod aabb_tests {
     #[test]
     fn aabb_branch_d_false() {
         // p1 spans y in [-1, 0]; p2 spans y in [0, 1]: p1.y + d1.y == p2.y exactly, so D is strict-false.
-        assert_eq!(trs_aabb_vs_aabb(0.0, -1.0, 1.0, 1.0, -0.5, 0.0, 1.0, 1.0), 0);
+        assert_eq!(
+            trs_aabb_vs_aabb(0.0, -1.0, 1.0, 1.0, -0.5, 0.0, 1.0, 1.0),
+            0
+        );
     }
 
     /// All four comparisons hold: a real overlap.
@@ -949,7 +1159,10 @@ mod tests {
         for k in -15..=15 {
             let got = trs_damage_var_scale(40.0, k);
             let want = 40.0 * (1.0 + k as f64 * 0.01);
-            assert!((got as f64 - want).abs() < 1e-3, "k={k}: got {got}, want {want}");
+            assert!(
+                (got as f64 - want).abs() < 1e-3,
+                "k={k}: got {got}, want {want}"
+            );
         }
     }
 
@@ -980,15 +1193,34 @@ mod tests {
 
     /// Convenience: the common call with no crit, no expert, no gravity change, a plain NPC type.
     /// `damage` 12 against `life_max` 60 takes the first branch (120 > 60), as the schedule does.
-    fn knock(vx: f32, vy: f32, knockback: f32, resist: f32, hit_dir: i32, life_max: i32) -> (f32, f32) {
-        npc_knockback_core(vx, vy, knockback, resist, false, 12, life_max, false, false, false, hit_dir, 1).unwrap()
+    fn knock(
+        vx: f32,
+        vy: f32,
+        knockback: f32,
+        resist: f32,
+        hit_dir: i32,
+        life_max: i32,
+    ) -> (f32, f32) {
+        npc_knockback_core(
+            vx, vy, knockback, resist, false, 12, life_max, false, false, false, hit_dir, 1,
+        )
+        .unwrap()
     }
 
     #[test]
     fn knockback_gate_is_closed_without_knockback_or_resist() {
-        assert_eq!(npc_knockback_core(0.0, 0.0, 0.0, 1.0, false, 12, 60, false, false, false, 1, 1), None);
-        assert_eq!(npc_knockback_core(0.0, 0.0, 3.0, 0.0, false, 12, 60, false, false, false, 1, 1), None);
-        assert_eq!(npc_knockback_core(0.0, 0.0, -1.0, 1.0, false, 12, 60, false, false, false, 1, 1), None);
+        assert_eq!(
+            npc_knockback_core(0.0, 0.0, 0.0, 1.0, false, 12, 60, false, false, false, 1, 1),
+            None
+        );
+        assert_eq!(
+            npc_knockback_core(0.0, 0.0, 3.0, 0.0, false, 12, 60, false, false, false, 1, 1),
+            None
+        );
+        assert_eq!(
+            npc_knockback_core(0.0, 0.0, -1.0, 1.0, false, 12, 60, false, false, false, 1, 1),
+            None
+        );
     }
 
     #[test]
@@ -1047,7 +1279,8 @@ mod tests {
     #[test]
     fn knockback_crit_applies_after_the_stages() {
         // num3 = 3; crit -> 3 * 1.4 = 4.2, applied to the hit side.
-        let r = npc_knockback_core(0.0, 0.0, 3.0, 1.0, true, 12, 60, false, false, false, 1, 1).unwrap();
+        let r = npc_knockback_core(0.0, 0.0, 3.0, 1.0, true, 12, 60, false, false, false, 1, 1)
+            .unwrap();
         assert!((r.0 - 4.2).abs() < 1e-5);
     }
 
@@ -1056,8 +1289,12 @@ mod tests {
     /// (-5 is not > -2.25), while branch 2 overwrites it with -2.25.
     #[test]
     fn knockback_expert_moves_the_damage_into_the_other_branch() {
-        let normal = npc_knockback_core(0.0, -5.0, 3.0, 1.0, false, 6, 60, false, false, false, 1, 1).unwrap();
-        let expert = npc_knockback_core(0.0, -5.0, 3.0, 1.0, false, 6, 60, true, false, false, 1, 1).unwrap();
+        let normal =
+            npc_knockback_core(0.0, -5.0, 3.0, 1.0, false, 6, 60, false, false, false, 1, 1)
+                .unwrap();
+        let expert =
+            npc_knockback_core(0.0, -5.0, 3.0, 1.0, false, 6, 60, true, false, false, 1, 1)
+                .unwrap();
         assert_eq!(normal, (3.0, -2.25));
         assert_eq!(expert, (3.0, -5.0));
     }
@@ -1065,7 +1302,8 @@ mod tests {
     #[test]
     fn knockback_no_gravity_halves_the_vertical_term() {
         // Branch 2 (num8 = 60, not > 60): Y = -num3 * 0.5 * resist with no gravity.
-        let r = npc_knockback_core(0.0, 0.0, 3.0, 1.0, false, 6, 60, false, true, false, 1, 1).unwrap();
+        let r =
+            npc_knockback_core(0.0, 0.0, 3.0, 1.0, false, 6, 60, false, true, false, 1, 1).unwrap();
         assert_eq!(r.1, -1.5);
     }
 
@@ -1101,7 +1339,10 @@ mod tests {
 
     #[test]
     fn knockback_type_185_scales_the_vertical_term_in_branch_one() {
-        let r = npc_knockback_core(0.0, 0.0, 3.0, 1.0, false, 12, 60, false, false, false, 1, 185).unwrap();
+        let r = npc_knockback_core(
+            0.0, 0.0, 3.0, 1.0, false, 12, 60, false, false, false, 1, 185,
+        )
+        .unwrap();
         assert_eq!(r.1, -3.0 * 1.5 * 0.75);
     }
 
@@ -1110,7 +1351,22 @@ mod tests {
     fn knockback_export_rejects_null_pointers() {
         let mut y = 0.0f32;
         let status = unsafe {
-            trs_npc_knockback(0.0, 0.0, 3.0, 1.0, 0, 12, 60, 0, 0, 0, 1, 1, std::ptr::null_mut(), &mut y)
+            trs_npc_knockback(
+                0.0,
+                0.0,
+                3.0,
+                1.0,
+                0,
+                12,
+                60,
+                0,
+                0,
+                0,
+                1,
+                1,
+                std::ptr::null_mut(),
+                &mut y,
+            )
         };
         assert_eq!(status, FAILED);
     }
@@ -1118,13 +1374,16 @@ mod tests {
     #[test]
     fn knockback_export_reports_status_and_values() {
         let (mut x, mut y) = (0.0f32, 0.0f32);
-        let status = unsafe { trs_npc_knockback(0.0, 0.0, 3.0, 1.0, 0, 12, 60, 0, 0, 0, 1, 1, &mut x, &mut y) };
+        let status = unsafe {
+            trs_npc_knockback(0.0, 0.0, 3.0, 1.0, 0, 12, 60, 0, 0, 0, 1, 1, &mut x, &mut y)
+        };
         assert_eq!(status, 1);
         assert_eq!((x, y), (3.0, -2.25));
-        let status = unsafe { trs_npc_knockback(0.0, 0.0, 0.0, 1.0, 0, 12, 60, 0, 0, 0, 1, 1, &mut x, &mut y) };
+        let status = unsafe {
+            trs_npc_knockback(0.0, 0.0, 0.0, 1.0, 0, 12, 60, 0, 0, 0, 1, 1, &mut x, &mut y)
+        };
         assert_eq!(status, 0);
     }
-
 
     #[test]
     fn add_wraps_rather_than_panicking() {

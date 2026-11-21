@@ -53,6 +53,7 @@ find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' -not -name '*
 # decompile cannot be committed, but the oracle and the Rust bridge are our writing and must not
 # be lost with it. They are compiled in from there rather than copied into $SRC.
 find "$MIG_ROOT/csharp/server" -name '*.cs' >> "$RSP"
+find "$MIG_ROOT/csharp/common" -name '*.cs' >> "$RSP"
 
 echo "resources: $RES_COUNT"
 set +e

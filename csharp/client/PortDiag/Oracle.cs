@@ -240,6 +240,13 @@ public static class Oracle
 			Main.instance.IsFixedTimeStep = false;
 		}
 		ScriptedActivity();
+		LiquidDemo.Tick();
+		CollisionDemo.Tick();
+		int mirrorX = Math.Max(0, _rectX), mirrorY = Math.Max(0, _rectY);
+		int mirrorW = Math.Max(0, Math.Min(Main.maxTilesX, _rectX + _rectW) - mirrorX);
+		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);
+		TileGridBridge.CompareRegion(mirrorX, mirrorY, mirrorW, mirrorH, _tick);
+		ProjectileBridge.SnapshotTick(_tick);
 		Emit();
 		if (_limit > 0 && _tick + 1 >= _limit)
 		{
@@ -343,6 +350,8 @@ public static class Oracle
 		// Bring the Rust bridge up here, as the server arm does, so it is live from world entry
 		// rather than lazily on the first damage call.
 		Rust.Available();
+		TileGridBridge.SelfTest(Math.Max(0, _rectX), Math.Max(0, _rectY));
+		if(Environment.GetEnvironmentVariable("PROJECTILE_LAB")=="1"){ProjectileBridge.KillCommonSweep();ProjectileBridge.BombPrepareSweep();}
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}
@@ -731,6 +740,8 @@ public static class Oracle
 
 	private static void Close()
 	{
+		ProjectileBridge.Report();
+		TileGridBridge.Report();
 		if (_out != null)
 		{
 			_out.Flush();
@@ -744,5 +755,10 @@ public static class Oracle
 			_recOut.Close();
 			_recOut = null;
 		}
+	}
+
+	internal static void FinishForDemo()
+	{
+		Close();
 	}
 }

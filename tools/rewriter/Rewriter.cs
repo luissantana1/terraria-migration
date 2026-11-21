@@ -3,6 +3,42 @@
 //   rewriter --rsp <refs.rsp> --mode report
 //   rewriter --rsp <refs.rsp> --mode stageA [--apply]
 //   rewriter --rsp <refs.rsp> --mode stageB [--apply]
+//   rewriter --rsp <refs.rsp> --mode unified-random [--apply]
+//   rewriter --rsp <refs.rsp> --mode liquid [--apply]
+//   rewriter --rsp <refs.rsp> --mode liquid-complete [--apply]
+//   rewriter --rsp <refs.rsp> --mode tile-grid [--apply]
+//   rewriter --rsp <refs.rsp> --mode tile-grid-owner [--apply]
+//   rewriter --rsp <refs.rsp> --mode solid-collision [--apply]
+//   rewriter --rsp <refs.rsp> --mode solid-tiles [--apply]
+//   rewriter --rsp <refs.rsp> --mode empty-tile [--apply]
+//   rewriter --rsp <refs.rsp> --mode world-point-solid [--apply]
+//   rewriter --rsp <refs.rsp> --mode worldgen-solid-tiles [--apply]
+//   rewriter --rsp <refs.rsp> --mode can-hit [--apply]
+//   rewriter --rsp <refs.rsp> --mode line-sight [--apply]
+//   rewriter --rsp <refs.rsp> --mode can-hit-check [--apply]
+//   rewriter --rsp <refs.rsp> --mode wall-substeps [--apply]
+//   rewriter --rsp <refs.rsp> --mode liquid-contact [--apply]
+//   rewriter --rsp <refs.rsp> --mode water-collision [--apply]
+//   rewriter --rsp <refs.rsp> --mode movement-collision [--apply]
+//   rewriter --rsp <refs.rsp> --mode slope-collision [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-search [--apply]
+//   rewriter --rsp <refs.rsp> --mode any-advanced-collision [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-pure-final [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-entity-final [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-effects-final [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-conveyor-final [--apply]
+//   rewriter --rsp <refs.rsp> --mode collision-switch-final [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-lifecycle-foundation [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-foundation [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-damage-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-player-buff-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-wiring-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-child-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-random-spawn-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-random-cloud-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-nebula-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-kill-rainbow-slime-tape [--apply]
+//   rewriter --rsp <refs.rsp> --mode projectile-bomb-prepare [--apply]
 //
 // The input is the same response file tools/build-server.sh writes: the same sources, references and defines, so the
 // semantic model here is the one the build compiles against. Field identity is resolved by symbol, not by name, so
@@ -56,7 +92,7 @@ internal static class Program
 
 	private static int Main(string[] args)
 	{
-		string rsp = null, mode = "report", reportPath = null;
+		string rsp = null, mode = "report", reportPath = null, targetType = "Terraria.Entity";
 		bool apply = false;
 		for (int i = 0; i < args.Length; i++)
 		{
@@ -65,12 +101,15 @@ internal static class Program
 				case "--rsp": rsp = args[++i]; break;
 				case "--mode": mode = args[++i]; break;
 				case "--report": reportPath = args[++i]; break;
+				case "--type": targetType = args[++i]; break;
 				case "--apply": apply = true; break;
 				default: Console.Error.WriteLine("unknown argument " + args[i]); return 2;
 			}
 		}
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "report" && mode != "stageA" && mode != "stageB") { Console.Error.WriteLine("--mode report|stageA|stageB"); return 2; }
+		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
+		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 
 		var refs = new List<string>();
 		var sources = new List<string>();
@@ -95,16 +134,57 @@ internal static class Program
 			texts[path] = text;
 			trees.Add(CSharpSyntaxTree.ParseText(text, parseOptions, path));
 		}
+		if (mode == "unified-random") return RewriteUnifiedRandom(trees, texts, apply);
+		if (mode == "liquid") return RewriteLiquid(trees, texts, apply);
+		if (mode == "liquid-complete") return RewriteLiquidComplete(trees, texts, apply);
+		if (mode == "solid-collision") return RewriteSolidCollision(trees, texts, apply);
+		if (mode == "solid-tiles") return RewriteSolidTiles(trees, texts, apply);
+		if (mode == "empty-tile") return RewriteEmptyTile(trees, texts, apply);
+		if (mode == "world-point-solid") return RewriteWorldPointSolid(trees, texts, apply);
+		if (mode == "worldgen-solid-tiles") return RewriteWorldGenSolidTiles(trees, texts, apply);
+		if (mode == "can-hit") return RewriteCanHit(trees, texts, apply);
+		if (mode == "line-sight") return RewriteLineSight(trees, texts, apply);
+		if (mode == "can-hit-check") return RewriteCanHitCheck(trees, texts, apply);
+		if (mode == "wall-substeps") return RewriteWallSubsteps(trees, texts, apply);
+		if (mode == "liquid-contact") return RewriteLiquidContact(trees, texts, apply);
+		if (mode == "water-collision") return RewriteWaterCollision(trees, texts, apply);
+		if (mode == "movement-collision") return RewriteMovementCollision(trees, texts, apply);
+		if (mode == "slope-collision") return RewriteSlopeCollision(trees, texts, apply);
+		if (mode == "collision-search") return RewriteCollisionSearch(trees, texts, apply);
+		if (mode == "any-advanced-collision") return RewriteAnyAdvancedCollision(trees, texts, apply);
+		if (mode == "collision-pure-final") return RewriteCollisionPureFinal(trees, texts, apply);
+		if (mode == "collision-entity-final") return RewriteCollisionEntityFinal(trees, texts, apply);
+		if (mode == "collision-effects-final") return RewriteCollisionEffectsFinal(trees, texts, apply);
+		if (mode == "collision-conveyor-final") return RewriteCollisionConveyorFinal(trees, texts, apply);
+		if (mode == "collision-switch-final") return RewriteCollisionSwitchFinal(trees, texts, apply);
+		if (mode == "projectile-lifecycle-foundation") return RewriteProjectileLifecycleFoundation(trees, texts, apply);
+		if (mode == "projectile-kill-foundation") return RewriteProjectileKillFoundation(trees, texts, apply);
+		if (mode == "projectile-kill-damage-tape") return RewriteProjectileKillDamageTape(trees, texts, apply);
+		if (mode == "projectile-kill-player-buff-tape") return RewriteProjectileKillPlayerBuffTape(trees, texts, apply);
+		if (mode == "projectile-kill-achievement-tape") return RewriteProjectileKillAchievementTape(trees, texts, apply);
+		if (mode == "projectile-kill-wiring-tape") return RewriteProjectileKillWiringTape(trees, texts, apply);
+		if (mode == "projectile-kill-child-tape") return RewriteProjectileKillChildTape(trees, texts, apply);
+		if (mode == "projectile-kill-random-spawn-tape") return RewriteProjectileKillRandomSpawnTape(trees, texts, apply);
+		if (mode == "projectile-kill-random-cloud-tape") return RewriteProjectileKillRandomCloudTape(trees, texts, apply);
+		if (mode == "projectile-kill-nebula-tape") return RewriteProjectileKillNebulaTape(trees, texts, apply);
+		if (mode == "projectile-kill-rainbow-slime-tape") return RewriteProjectileKillRainbowSlimeTape(trees, texts, apply);
+		if (mode == "projectile-bomb-prepare") return RewriteProjectileBombPrepare(trees, texts, apply);
 		var metaRefs = refs.Where(File.Exists).Distinct().Select(r => MetadataReference.CreateFromFile(r)).ToList();
 		var compilation = CSharpCompilation.Create("TerrariaServerRewrite", trees, metaRefs,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+		if (mode == "tile-grid") return RewriteTileGrid(compilation, trees, texts, apply);
+		if (mode == "tile-grid-owner") return RewriteTileGridOwner(trees, texts, apply);
 
-		var entity = compilation.GetTypeByMetadataName("Terraria.Entity");
-		if (entity == null) { Console.Error.WriteLine("Terraria.Entity not found in the compilation"); return 3; }
+		var entity = compilation.GetTypeByMetadataName(targetType);
+		if (entity == null) { Console.Error.WriteLine(targetType + " not found in the compilation"); return 3; }
 		var fields = entity.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic).ToList();
-		if (fields.Count != 14) { Console.Error.WriteLine("expected 14 Entity instance fields, found " + fields.Count + "; stopping"); return 3; }
+		if (targetType == "Terraria.Entity" && fields.Count != 14) { Console.Error.WriteLine("expected 14 Entity instance fields, found " + fields.Count + "; stopping"); return 3; }
+		Console.Error.WriteLine("target " + targetType + ": " + fields.Count + " instance field(s)");
 		var fieldSet = new HashSet<IFieldSymbol>(fields);
-		StructFieldNames = fields.Where(f => f.Type.Name == "Vector2").Select(f => f.Name).ToArray();
+		// Every user-visible struct type (Vector2, Color, Rectangle, Point, ...). Primitives, enums and Nullable<T> have no
+		// mutable members, so `field.Member = v` cannot compile on them and they are not listed.
+		StructFieldNames = fields.Where(f => f.Type.TypeKind == TypeKind.Struct && f.Type.SpecialType == SpecialType.None
+			&& f.Type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T).Select(f => f.Name).ToArray();
 
 		var counts = new SortedDictionary<string, int>();
 		var sites = new List<Site>();
@@ -123,8 +203,9 @@ internal static class Program
 		}
 
 		var report = new StringBuilder();
-		report.AppendLine("Entity field access sites, by category (" + sites.Count + " total):");
+		report.AppendLine(targetType + " field access sites, by category (" + sites.Count + " total):");
 		foreach (var kv in counts) report.AppendLine("  " + kv.Key.PadRight(28) + kv.Value);
+		foreach (var g in sites.GroupBy(s => Rel(s.File)).OrderByDescending(g => g.Count()).Take(25)) report.AppendLine("  file " + g.Key + " " + g.Count());
 		report.AppendLine();
 		foreach (var s in sites.Where(s => s.Category != "plain-read" && s.Category != "plain-assign"))
 		{
@@ -177,37 +258,48 @@ internal static class Program
 					var argSpan = c.Arg.Span;
 					edits.Add((c.File, argSpan.Start, argSpan.Length, c.Arg.RefKindKeyword + " __rw_p" + n));
 				}
-				edits.Add((g.First().File, stmt.SpanStart, 0, pre.ToString()));
+				// Inserted at the start of the statement's line: the pre-lines carry their own indent, and the statement keeps its own.
+				edits.Add((g.First().File, text.LastIndexOf('\n', Math.Max(stmt.SpanStart - 1, 0)) + 1, 0, pre.ToString()));
 				edits.Add((g.First().File, stmt.Span.End, 0, post.ToString()));
 			}
 			return Apply(edits, texts, apply, "stageA");
 		}
 		else
 		{
-			// Stage B: rewrite the Entity field declarations. Needs stage A done (no struct-mutate sites left).
+			// Stage B: rewrite the target's instance field declarations. Needs stage A done (no struct-mutate sites left).
+			var simple = targetType.Substring(targetType.LastIndexOf('.') + 1);
 			if (sites.Any(s => s.Category == "struct-mutate")) { Console.Error.WriteLine("stageB: struct mutations remain; run stageA first"); return 4; }
 			if (manual.Count > 0) { Console.Error.WriteLine("stageB: " + manual.Count + " site(s) need a manual decision; nothing written"); return 4; }
 			var edits = new List<(string file, int start, int length, string text)>();
 			foreach (var tree in trees)
 			{
-				if (System.IO.Path.GetFileName(tree.FilePath) != "Entity.cs") continue;
+				if (System.IO.Path.GetFileName(tree.FilePath) != simple + ".cs") continue;
 				var root = tree.GetRoot();
-				var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().First(c => c.Identifier.ValueText == "Entity");
+				var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().First(c => c.Identifier.ValueText == simple);
 				foreach (var decl in cls.Members.OfType<FieldDeclarationSyntax>())
 				{
-					if (decl.Modifiers.Any(m => m.ValueText == "static" || m.ValueText == "const" || m.ValueText == "readonly"))
+					// Static and const fields are not instance state; they stay as they are.
+					if (decl.Modifiers.Any(m => m.ValueText == "static" || m.ValueText == "const")) continue;
+					// A backing field this tool wrote on an earlier run: `_name` behind a property `name` that uses it. Skip it,
+					// so a second run is a no-op rather than converting the backing fields again.
+					if (IsBackingField(cls, decl)) continue;
+					if (decl.AttributeLists.Count > 0)
 					{
-						Console.Error.WriteLine("stageB: unexpected modifier at " + tree.FilePath + ":" + decl.GetLocation().GetLineSpan().StartLinePosition.Line); return 4;
+						Console.Error.WriteLine("stageB: attributes on " + tree.FilePath + ":" + decl.GetLocation().GetLineSpan().StartLinePosition.Line + "; stopping"); return 4;
 					}
 					var indent = Indent(texts[tree.FilePath], decl.SpanStart);
 					var type = decl.Declaration.Type.ToString();
 					var pieces = new List<string>();
+					// The property keeps the field's own access modifier; a field with none is private. A readonly field
+					// gets a readonly backing field and a get-only property, so any write outside its initialiser fails to compile.
+					var accessWord = decl.Modifiers.Select(m => m.ValueText).FirstOrDefault(v => v == "public" || v == "private" || v == "internal" || v == "protected") ?? "private";
+					var readOnly = decl.Modifiers.Any(m => m.ValueText == "readonly");
 					foreach (var v in decl.Declaration.Variables)
 					{
 						var name = v.Identifier.ValueText;
 						var init = v.Initializer != null ? " " + v.Initializer.ToString() : "";
-						pieces.Add("private " + type + " _" + name + init + ";");
-						pieces.Add("public " + type + " " + name + " { get => _" + name + "; set => _" + name + " = value; }");
+						pieces.Add("private " + (readOnly ? "readonly " : "") + type + " _" + name + init + ";");
+						pieces.Add(accessWord + " " + type + " " + name + (readOnly ? " => _" + name + ";" : " { get => _" + name + "; set => _" + name + " = value; }"));
 					}
 					var text = string.Join("\n" + indent, pieces);
 					edits.Add((tree.FilePath, decl.SpanStart, decl.Span.Length, text));
@@ -215,6 +307,1661 @@ internal static class Program
 			}
 			return Apply(edits, texts, apply, "stageB");
 		}
+	}
+
+	private static int RewriteSolidCollision(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("solid-collision: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker = texts[tree.FilePath].Contains("SolidCollisionBridge.Compare(Position, Width, Height, csharp)");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "SolidCollisionCSharp");
+		bool topMarker = texts[tree.FilePath].Contains("SolidCollisionBridge.CompareWithTop(Position, Width, Height, acceptTopSurfaces, csharp)");
+		bool topReference = methods.Any(m => m.Identifier.ValueText == "SolidCollisionWithTopCSharp");
+		if (marker != reference) { Console.Error.WriteLine("solid-collision: three-argument bridge/reference pair is partial; refusing divergent transformation"); return 4; }
+		if (topMarker != topReference) { Console.Error.WriteLine("solid-collision: four-argument bridge/reference pair is partial; refusing divergent transformation"); return 4; }
+		if (marker && topMarker)
+		{
+			Console.WriteLine("solid-collision " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		var members = cls.Members;
+		if (!marker)
+		{
+			var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "SolidCollision" && m.ParameterList.Parameters.Count == 3
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "Position" && m.ParameterList.Parameters[1].Identifier.ValueText == "Width" && m.ParameterList.Parameters[2].Identifier.ValueText == "Height");
+			if (method == null || method.Body == null) { Console.Error.WriteLine("solid-collision: reviewed three-argument overload not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "SolidCollisionCSharp", method.Identifier.TrailingTrivia));
+		const string wrapperText = @"public static bool SolidCollision(Vector2 Position, int Width, int Height)
+	{
+		bool csharp = SolidCollisionCSharp(Position, Width, Height);
+		return global::Terraria.PortDiag.SolidCollisionBridge.Compare(Position, Width, Height, csharp);
+	}";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		if (!topMarker)
+		{
+			var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "SolidCollision" && m.ParameterList.Parameters.Count == 4
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "Position" && m.ParameterList.Parameters[1].Identifier.ValueText == "Width"
+				&& m.ParameterList.Parameters[2].Identifier.ValueText == "Height" && m.ParameterList.Parameters[3].Identifier.ValueText == "acceptTopSurfaces");
+			if (method == null || method.Body == null) { Console.Error.WriteLine("solid-collision: reviewed four-argument overload not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "SolidCollisionWithTopCSharp", method.Identifier.TrailingTrivia));
+			const string topWrapperText = @"public static bool SolidCollision(Vector2 Position, int Width, int Height, bool acceptTopSurfaces)
+	{
+		bool csharp = SolidCollisionWithTopCSharp(Position, Width, Height, acceptTopSurfaces);
+		return global::Terraria.PortDiag.SolidCollisionBridge.CompareWithTop(Position, Width, Height, acceptTopSurfaces, csharp);
+	}";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(topWrapperText).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("solid-collision " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteSolidTiles(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("solid-tiles: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool baseMarker = texts[tree.FilePath].Contains("SolidTilesBridge.Compare(startX, endX, startY, endY, csharp)");
+		bool baseReference = methods.Any(m => m.Identifier.ValueText == "SolidTilesCSharp" && m.ParameterList.Parameters.Count == 4);
+		bool topMarker = texts[tree.FilePath].Contains("SolidTilesBridge.CompareWithTop(startX, endX, startY, endY, allowTopSurfaces, csharp)");
+		bool topReference = methods.Any(m => m.Identifier.ValueText == "SolidTilesCSharp" && m.ParameterList.Parameters.Count == 5);
+		bool fullMarker = texts[tree.FilePath].Contains("SolidTilesBridge.CompareFull(pos, size, csharp)");
+		bool fullReference = methods.Any(m => m.Identifier.ValueText == "SolidFullTilesCSharp");
+		if (baseMarker != baseReference || topMarker != topReference || fullMarker != fullReference)
+		{
+			Console.Error.WriteLine("solid-tiles: bridge/reference marker pair is partial; refusing divergent transformation"); return 4;
+		}
+		if (baseMarker && topMarker && fullMarker)
+		{
+			Console.WriteLine("solid-tiles " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		var members = cls.Members;
+		if (!baseMarker)
+		{
+			var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "SolidTiles" && m.ParameterList.Parameters.Count == 4
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "startX" && m.ParameterList.Parameters[1].Identifier.ValueText == "endX"
+				&& m.ParameterList.Parameters[2].Identifier.ValueText == "startY" && m.ParameterList.Parameters[3].Identifier.ValueText == "endY");
+			if (method == null || method.Body == null) { Console.Error.WriteLine("solid-tiles: reviewed integer-region overload not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "SolidTilesCSharp", method.Identifier.TrailingTrivia)));
+			const string wrapperText = @"public static bool SolidTiles(int startX, int endX, int startY, int endY)
+	{
+		bool csharp = SolidTilesCSharp(startX, endX, startY, endY);
+		return global::Terraria.PortDiag.SolidTilesBridge.Compare(startX, endX, startY, endY, csharp);
+	}";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		if (!topMarker)
+		{
+			var method = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "SolidTiles" && m.ParameterList.Parameters.Count == 5
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "startX" && m.ParameterList.Parameters[1].Identifier.ValueText == "endX"
+				&& m.ParameterList.Parameters[2].Identifier.ValueText == "startY" && m.ParameterList.Parameters[3].Identifier.ValueText == "endY"
+				&& m.ParameterList.Parameters[4].Identifier.ValueText == "allowTopSurfaces");
+			if (method == null || method.Body == null) { Console.Error.WriteLine("solid-tiles: reviewed top-surface overload not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "SolidTilesCSharp", method.Identifier.TrailingTrivia)));
+			const string wrapperText = @"public static bool SolidTiles(int startX, int endX, int startY, int endY, bool allowTopSurfaces)
+	{
+		bool csharp = SolidTilesCSharp(startX, endX, startY, endY, allowTopSurfaces);
+		return global::Terraria.PortDiag.SolidTilesBridge.CompareWithTop(startX, endX, startY, endY, allowTopSurfaces, csharp);
+	}";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		if (!fullMarker)
+		{
+			var method = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "SolidFullTiles" && m.ParameterList.Parameters.Count == 2
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "pos" && m.ParameterList.Parameters[1].Identifier.ValueText == "size");
+			if (method == null || method.Body == null) { Console.Error.WriteLine("solid-tiles: reviewed SolidFullTiles overload not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "SolidFullTilesCSharp", method.Identifier.TrailingTrivia)));
+			const string wrapperText = @"public static bool SolidFullTiles(Vector2 pos, Vector2 size)
+	{
+		bool csharp = SolidFullTilesCSharp(pos, size);
+		return global::Terraria.PortDiag.SolidTilesBridge.CompareFull(pos, size, csharp);
+	}";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("solid-tiles " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteEmptyTile(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("empty-tile: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker = texts[tree.FilePath].Contains("EmptyTileBridge.Compare(i, j, ignoreTiles, csharp)");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "EmptyTileCSharp" && m.ParameterList.Parameters.Count == 3);
+		if (marker != reference)
+		{
+			Console.Error.WriteLine("empty-tile: bridge/reference marker pair is partial; refusing divergent transformation"); return 4;
+		}
+		if (marker)
+		{
+			Console.WriteLine("empty-tile " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "EmptyTile" && m.ParameterList.Parameters.Count == 3
+			&& m.ParameterList.Parameters[0].Identifier.ValueText == "i" && m.ParameterList.Parameters[1].Identifier.ValueText == "j"
+			&& m.ParameterList.Parameters[2].Identifier.ValueText == "ignoreTiles");
+		if (method == null || method.Body == null) { Console.Error.WriteLine("empty-tile: reviewed overload not found; nothing written"); return 4; }
+		var members = cls.Members;
+		int at = members.IndexOf(method);
+		var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "EmptyTileCSharp", method.Identifier.TrailingTrivia)));
+		const string wrapperText = @"public static bool EmptyTile(int i, int j, bool ignoreTiles = false)
+	{
+		bool csharp = EmptyTileCSharp(i, j, ignoreTiles);
+		return global::Terraria.PortDiag.EmptyTileBridge.Compare(i, j, ignoreTiles, csharp);
+	}";
+		var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+		var output = root.ReplaceNode(cls, cls.WithMembers(members.Replace(method, renamed).Insert(at, wrapper))).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("empty-tile " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteWorldPointSolid(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("world-point-solid: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker = texts[tree.FilePath].Contains("WorldPointSolidBridge.Compare(pos, treatPlatformsAsNonSolid, csharp)");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "IsWorldPointSolidCSharp" && m.ParameterList.Parameters.Count == 2);
+		if (marker != reference)
+		{
+			Console.Error.WriteLine("world-point-solid: bridge/reference marker pair is partial; refusing divergent transformation"); return 4;
+		}
+		if (marker)
+		{
+			Console.WriteLine("world-point-solid " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "IsWorldPointSolid" && m.ParameterList.Parameters.Count == 2
+			&& m.ParameterList.Parameters[0].Identifier.ValueText == "pos"
+			&& m.ParameterList.Parameters[1].Identifier.ValueText == "treatPlatformsAsNonSolid");
+		if (method == null || method.Body == null) { Console.Error.WriteLine("world-point-solid: reviewed overload not found; nothing written"); return 4; }
+		var members = cls.Members;
+		int at = members.IndexOf(method);
+		var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "IsWorldPointSolidCSharp", method.Identifier.TrailingTrivia)));
+		const string wrapperText = @"public static bool IsWorldPointSolid(Vector2 pos, bool treatPlatformsAsNonSolid = false)
+	{
+		bool csharp = IsWorldPointSolidCSharp(pos, treatPlatformsAsNonSolid);
+		return global::Terraria.PortDiag.WorldPointSolidBridge.Compare(pos, treatPlatformsAsNonSolid, csharp);
+	}";
+		var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method);
+		var output = root.ReplaceNode(cls, cls.WithMembers(members.Replace(method, renamed).Insert(at, wrapper))).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("world-point-solid " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteWorldGenSolidTiles(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/WorldGen.cs"));
+		if (tree == null) { Console.Error.WriteLine("worldgen-solid-tiles: expected exactly one Terraria/WorldGen.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "WorldGen");
+		var specs = new (string Name, int Count, string Reference, string Bridge, string Wrapper)[]
+		{
+			("SolidTile", 3, "SolidTileCSharp", "CompareSolidTile", @"public static bool SolidTile(int i, int j, bool noDoors = false)
+	{
+		bool csharp = SolidTileCSharp(i, j, noDoors);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareSolidTile(i, j, noDoors, csharp);
+	}"),
+			("SolidTileAllowBottomSlope", 2, "SolidTileAllowBottomSlopeCSharp", "CompareAllowBottomSlope", @"public static bool SolidTileAllowBottomSlope(int i, int j)
+	{
+		bool csharp = SolidTileAllowBottomSlopeCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareAllowBottomSlope(i, j, csharp);
+	}"),
+			("SolidTileNoPlatforms", 2, "SolidTileNoPlatformsCSharp", "CompareNoPlatforms", @"public static bool SolidTileNoPlatforms(int i, int j)
+	{
+		bool csharp = SolidTileNoPlatformsCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareNoPlatforms(i, j, csharp);
+	}"),
+			("SolidTileAllowPlatformTopFrame", 2, "SolidTileAllowPlatformTopFrameCSharp", "CompareAllowPlatformTopFrame", @"public static bool SolidTileAllowPlatformTopFrame(int i, int j)
+	{
+		bool csharp = SolidTileAllowPlatformTopFrameCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareAllowPlatformTopFrame(i, j, csharp);
+	}"),
+			("SolidTileAllowTopSlope", 2, "SolidTileAllowTopSlopeCSharp", "CompareAllowTopSlope", @"public static bool SolidTileAllowTopSlope(int i, int j)
+	{
+		bool csharp = SolidTileAllowTopSlopeCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareAllowTopSlope(i, j, csharp);
+	}"),
+			("SolidTileAllowLeftSlope", 2, "SolidTileAllowLeftSlopeCSharp", "CompareAllowLeftSlope", @"public static bool SolidTileAllowLeftSlope(int i, int j)
+	{
+		bool csharp = SolidTileAllowLeftSlopeCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareAllowLeftSlope(i, j, csharp);
+	}"),
+			("SolidTileAllowRightSlope", 2, "SolidTileAllowRightSlopeCSharp", "CompareAllowRightSlope", @"public static bool SolidTileAllowRightSlope(int i, int j)
+	{
+		bool csharp = SolidTileAllowRightSlopeCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareAllowRightSlope(i, j, csharp);
+	}"),
+			("SolidTile3", 2, "SolidTile3CSharp", "CompareSolidTile3", @"public static bool SolidTile3(int i, int j)
+	{
+		bool csharp = SolidTile3CSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareSolidTile3(i, j, csharp);
+	}"),
+			("SolidTile2", 2, "SolidTile2CSharp", "CompareSolidTile2", @"public static bool SolidTile2(int i, int j)
+	{
+		bool csharp = SolidTile2CSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareSolidTile2(i, j, csharp);
+	}"),
+			("SolidTileNoAttach", 2, "SolidTileNoAttachCSharp", "CompareNoAttach", @"public static bool SolidTileNoAttach(int i, int j)
+	{
+		bool csharp = SolidTileNoAttachCSharp(i, j);
+		return global::Terraria.PortDiag.WorldGenSolidTileBridge.CompareNoAttach(i, j, csharp);
+	}"),
+		};
+		var originalText = texts[tree.FilePath];
+		var initialMethods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		int markers = specs.Count(s => originalText.Contains("WorldGenSolidTileBridge." + s.Bridge + "("));
+		int references = specs.Count(s => initialMethods.Any(m => m.Identifier.ValueText == s.Reference));
+		if ((markers != 0 || references != 0) && (markers != specs.Length || references != specs.Length))
+		{
+			Console.Error.WriteLine("worldgen-solid-tiles: bridge/reference set is partial; refusing divergent transformation"); return 4;
+		}
+		if (markers == specs.Length)
+		{
+			Console.WriteLine("worldgen-solid-tiles " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+
+		var members = cls.Members;
+		foreach (var spec in specs)
+		{
+			var method = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == spec.Name
+				&& m.ParameterList.Parameters.Count == spec.Count
+				&& m.ParameterList.Parameters[0].Identifier.ValueText == "i"
+				&& m.ParameterList.Parameters[1].Identifier.ValueText == "j");
+			if (method == null || method.Body == null)
+			{
+				Console.Error.WriteLine("worldgen-solid-tiles: reviewed overload " + spec.Name + " not found; nothing written"); return 4;
+			}
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, spec.Reference, method.Identifier.TrailingTrivia)));
+			var wrapper = SyntaxFactory.ParseMemberDeclaration(spec.Wrapper).WithTriviaFrom(method);
+			members = members.Replace(method, renamed).Insert(at, wrapper);
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("worldgen-solid-tiles " + (apply ? "applied" : "would apply") + ": 10 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteCanHit(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("can-hit: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string text = texts[tree.FilePath];
+		bool hitMarker = text.Contains("CanHitBridge.CompareCanHit(Position1, Width1, Height1, Position2, Width2, Height2, csharp)");
+		bool lineMarker = text.Contains("CanHitBridge.CompareCanHitLine(Position1, Width1, Height1, Position2, Width2, Height2, csharp)");
+		bool hitReference = methods.Any(m => m.Identifier.ValueText == "CanHitPointCSharp");
+		bool lineReference = methods.Any(m => m.Identifier.ValueText == "CanHitLineCSharp");
+		int complete = (hitMarker ? 1 : 0) + (lineMarker ? 1 : 0) + (hitReference ? 1 : 0) + (lineReference ? 1 : 0);
+		if (complete != 0 && complete != 4) { Console.Error.WriteLine("can-hit: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (complete == 4) { Console.WriteLine("can-hit " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+
+		var hit = methods.SingleOrDefault(m => m.Identifier.ValueText == "CanHit" && m.ParameterList.Parameters.Count == 6
+			&& m.ParameterList.Parameters[0].Type != null && m.ParameterList.Parameters[0].Type.ToString().EndsWith("Point"));
+		var line = methods.SingleOrDefault(m => m.Identifier.ValueText == "CanHitLine" && m.ParameterList.Parameters.Count == 6
+			&& m.ParameterList.Parameters[0].Type != null && m.ParameterList.Parameters[0].Type.ToString().EndsWith("Vector2"));
+		if (hit == null || hit.Body == null || line == null || line.Body == null)
+		{ Console.Error.WriteLine("can-hit: reviewed Point CanHit or Vector2 CanHitLine overload not found; nothing written"); return 4; }
+
+		const string hitWrapper = @"public static bool CanHit(Point Position1, int Width1, int Height1, Point Position2, int Width2, int Height2)
+	{
+		bool csharp = CanHitPointCSharp(Position1, Width1, Height1, Position2, Width2, Height2);
+		return global::Terraria.PortDiag.CanHitBridge.CompareCanHit(Position1, Width1, Height1, Position2, Width2, Height2, csharp);
+	}";
+		const string lineWrapper = @"public static bool CanHitLine(Vector2 Position1, int Width1, int Height1, Vector2 Position2, int Width2, int Height2)
+	{
+		bool csharp = CanHitLineCSharp(Position1, Width1, Height1, Position2, Width2, Height2);
+		return global::Terraria.PortDiag.CanHitBridge.CompareCanHitLine(Position1, Width1, Height1, Position2, Width2, Height2, csharp);
+	}";
+		var members = cls.Members;
+		int hitAt = members.IndexOf(hit);
+		members = members.Replace(hit, MakePrivate(hit.WithIdentifier(SyntaxFactory.Identifier(hit.Identifier.LeadingTrivia, "CanHitPointCSharp", hit.Identifier.TrailingTrivia))))
+			.Insert(hitAt, SyntaxFactory.ParseMemberDeclaration(hitWrapper).WithTriviaFrom(hit));
+		line = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "CanHitLine" && m.ParameterList.Parameters.Count == 6);
+		int lineAt = members.IndexOf(line);
+		members = members.Replace(line, MakePrivate(line.WithIdentifier(SyntaxFactory.Identifier(line.Identifier.LeadingTrivia, "CanHitLineCSharp", line.Identifier.TrailingTrivia))))
+			.Insert(lineAt, SyntaxFactory.ParseMemberDeclaration(lineWrapper).WithTriviaFrom(line));
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("can-hit " + (apply ? "applied" : "would apply") + ": 2 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteLineSight(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("line-sight: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		var specs = new (string Name, int Count, string Reference, string Marker, string Wrapper)[]
+		{
+			("HitLine", 8, "HitLineCSharp", "LineSightBridge.CompareHitLine(", @"public static bool HitLine(int x1, int y1, int x2, int y2, int ignoreX, int ignoreY, List<Point> ignoreTargets, out Point col)
+	{
+		bool csharp = HitLineCSharp(x1, y1, x2, y2, ignoreX, ignoreY, ignoreTargets, out Point csharpCol);
+		return global::Terraria.PortDiag.LineSightBridge.CompareHitLine(x1, y1, x2, y2, ignoreX, ignoreY, ignoreTargets, csharp, csharpCol, out col);
+	}"),
+			("AnyWallOfTypeOnLine", 5, "AnyWallOfTypeOnLineCSharp", "LineSightBridge.CompareAnyWall(", @"public static bool AnyWallOfTypeOnLine(int x1, int y1, int x2, int y2, ushort wallId)
+	{
+		bool csharp = AnyWallOfTypeOnLineCSharp(x1, y1, x2, y2, wallId);
+		return global::Terraria.PortDiag.LineSightBridge.CompareAnyWall(x1, y1, x2, y2, wallId, csharp);
+	}"),
+			("HitLineWall", 4, "HitLineWallCSharp", "LineSightBridge.CompareHitLineWall(", @"public static Point HitLineWall(int x1, int y1, int x2, int y2)
+	{
+		Point csharp = HitLineWallCSharp(x1, y1, x2, y2);
+		return global::Terraria.PortDiag.LineSightBridge.CompareHitLineWall(x1, y1, x2, y2, csharp);
+	}"),
+		};
+		string text = texts[tree.FilePath];
+		int markers = specs.Count(s => text.Contains(s.Marker));
+		int references = specs.Count(s => methods.Any(m => m.Identifier.ValueText == s.Reference));
+		if ((markers != 0 || references != 0) && (markers != specs.Length || references != specs.Length))
+		{ Console.Error.WriteLine("line-sight: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (markers == specs.Length) { Console.WriteLine("line-sight " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var members = cls.Members;
+		foreach (var spec in specs)
+		{
+			var method = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == spec.Name && m.ParameterList.Parameters.Count == spec.Count);
+			if (method == null || method.Body == null) { Console.Error.WriteLine("line-sight: reviewed method " + spec.Name + " not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, spec.Reference, method.Identifier.TrailingTrivia)));
+			members = members.Replace(method, renamed).Insert(at, SyntaxFactory.ParseMemberDeclaration(spec.Wrapper).WithTriviaFrom(method));
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("line-sight " + (apply ? "applied" : "would apply") + ": 3 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteCanHitCheck(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("can-hit-check: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string text = texts[tree.FilePath];
+		bool marker = text.Contains("CanHitBridge.CompareCanHitWithCheck(");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "CanHitWithCheckCSharp" && m.ParameterList.Parameters.Count == 7);
+		if (marker != reference) { Console.Error.WriteLine("can-hit-check: bridge/reference marker pair is partial; refusing divergent transformation"); return 4; }
+		if (marker) { Console.WriteLine("can-hit-check " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "CanHitWithCheck" && m.ParameterList.Parameters.Count == 7
+			&& m.ParameterList.Parameters[0].Type != null && m.ParameterList.Parameters[0].Type.ToString().EndsWith("Vector2"));
+		if (method == null || method.Body == null) { Console.Error.WriteLine("can-hit-check: reviewed Vector2 overload not found; nothing written"); return 4; }
+		const string wrapperText = @"public static bool CanHitWithCheck(Vector2 Position1, int Width1, int Height1, Vector2 Position2, int Width2, int Height2, Utils.TileActionAttempt check)
+	{
+		var recorder = global::Terraria.PortDiag.CanHitBridge.BeginCheck(check);
+		bool csharp = CanHitWithCheckCSharp(Position1, Width1, Height1, Position2, Width2, Height2, recorder.Invoke);
+		return global::Terraria.PortDiag.CanHitBridge.CompareCanHitWithCheck(Position1, Width1, Height1, Position2, Width2, Height2, recorder, csharp);
+	}";
+		var members = cls.Members; int at = members.IndexOf(method);
+		var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "CanHitWithCheckCSharp", method.Identifier.TrailingTrivia)));
+		members = members.Replace(method, renamed).Insert(at, SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(method));
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("can-hit-check " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteWallSubsteps(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("wall-substeps: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string text = texts[tree.FilePath];
+		bool wallMarker = text.Contains("LineSightBridge.CompareWallSubstep(");
+		bool specificMarker = text.Contains("LineSightBridge.CompareSpecificWallSubstep(");
+		bool wallReference = methods.Any(m => m.Identifier.ValueText == "HitWallSubstepCSharp" && m.ParameterList.Parameters.Count == 2);
+		bool specificReference = methods.Any(m => m.Identifier.ValueText == "HitSpecificWallSubstepCSharp" && m.ParameterList.Parameters.Count == 3);
+		int complete = (wallMarker ? 1 : 0) + (specificMarker ? 1 : 0) + (wallReference ? 1 : 0) + (specificReference ? 1 : 0);
+		if (complete != 0 && complete != 4) { Console.Error.WriteLine("wall-substeps: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (complete == 4)
+		{
+			var anyReference = methods.SingleOrDefault(m => m.Identifier.ValueText == "AnyWallOfTypeOnLineCSharp");
+			var lineReference = methods.SingleOrDefault(m => m.Identifier.ValueText == "HitLineWallCSharp");
+			if (anyReference == null || lineReference == null
+				|| anyReference.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(i => i.Expression.ToString() == "HitSpecificWallSubstep")
+				|| lineReference.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(i => i.Expression.ToString() == "HitWallSubstep"))
+			{ Console.Error.WriteLine("wall-substeps: preserved line-walker references are not independent; refusing divergent transformation"); return 4; }
+			Console.WriteLine("wall-substeps " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+
+		var wall = methods.SingleOrDefault(m => m.Identifier.ValueText == "HitWallSubstep" && m.ParameterList.Parameters.Count == 2);
+		var specific = methods.SingleOrDefault(m => m.Identifier.ValueText == "HitSpecificWallSubstep" && m.ParameterList.Parameters.Count == 3);
+		var any = methods.SingleOrDefault(m => m.Identifier.ValueText == "AnyWallOfTypeOnLineCSharp");
+		var line = methods.SingleOrDefault(m => m.Identifier.ValueText == "HitLineWallCSharp");
+		if (wall == null || wall.Body == null || specific == null || specific.Body == null || any == null || line == null)
+		{ Console.Error.WriteLine("wall-substeps: reviewed helpers or preserved line walkers not found; nothing written"); return 4; }
+
+		const string wallWrapper = @"public static bool HitWallSubstep(int x, int y)
+	{
+		bool csharp = HitWallSubstepCSharp(x, y);
+		return global::Terraria.PortDiag.LineSightBridge.CompareWallSubstep(x, y, csharp);
+	}";
+		const string specificWrapper = @"public static bool HitSpecificWallSubstep(int x, int y, ushort wallId)
+	{
+		bool csharp = HitSpecificWallSubstepCSharp(x, y, wallId);
+		return global::Terraria.PortDiag.LineSightBridge.CompareSpecificWallSubstep(x, y, wallId, csharp);
+	}";
+
+		MethodDeclarationSyntax Retarget(MethodDeclarationSyntax method, string oldName, string newName)
+		{
+			var names = method.DescendantNodes().OfType<IdentifierNameSyntax>().Where(n => n.Identifier.ValueText == oldName).ToArray();
+			return method.ReplaceNodes(names, (original, _) => original.WithIdentifier(SyntaxFactory.Identifier(original.Identifier.LeadingTrivia, newName, original.Identifier.TrailingTrivia)));
+		}
+		var members = cls.Members;
+		members = members.Replace(any, Retarget(any, "HitSpecificWallSubstep", "HitSpecificWallSubstepCSharp"));
+		line = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "HitLineWallCSharp");
+		members = members.Replace(line, Retarget(line, "HitWallSubstep", "HitWallSubstepCSharp"));
+		wall = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "HitWallSubstep" && m.ParameterList.Parameters.Count == 2);
+		int wallAt = members.IndexOf(wall);
+		members = members.Replace(wall, MakePrivate(wall.WithIdentifier(SyntaxFactory.Identifier(wall.Identifier.LeadingTrivia, "HitWallSubstepCSharp", wall.Identifier.TrailingTrivia))))
+			.Insert(wallAt, SyntaxFactory.ParseMemberDeclaration(wallWrapper).WithTriviaFrom(wall));
+		specific = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "HitSpecificWallSubstep" && m.ParameterList.Parameters.Count == 3);
+		int specificAt = members.IndexOf(specific);
+		members = members.Replace(specific, MakePrivate(specific.WithIdentifier(SyntaxFactory.Identifier(specific.Identifier.LeadingTrivia, "HitSpecificWallSubstepCSharp", specific.Identifier.TrailingTrivia))))
+			.Insert(specificAt, SyntaxFactory.ParseMemberDeclaration(specificWrapper).WithTriviaFrom(specific));
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("wall-substeps " + (apply ? "applied" : "would apply") + ": 4 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteLiquidContact(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("liquid-contact: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		var specs = new (string Name, int Count, string FirstType, string Reference, string Marker, string Wrapper)[]
+		{
+			("DrownCollision", 5, "Vector2", "DrownCollisionCSharp", "LiquidContactBridge.CompareDrown(", @"public static bool DrownCollision(Vector2 Position, int Width, int Height, float gravDir = -1f, bool includeSlopes = false)
+	{
+		bool csharp = DrownCollisionCSharp(Position, Width, Height, gravDir, includeSlopes);
+		return global::Terraria.PortDiag.LiquidContactBridge.CompareDrown(Position, Width, Height, gravDir, includeSlopes, csharp);
+	}"),
+			("WetCollision", 3, "Vector2", "WetCollisionCSharp", "LiquidContactBridge.CompareWet(", @"public static bool WetCollision(Vector2 Position, int Width, int Height)
+	{
+		bool csharp = WetCollisionCSharp(Position, Width, Height);
+		bool csharpHoney = honey;
+		bool csharpShimmer = shimmer;
+		return global::Terraria.PortDiag.LiquidContactBridge.CompareWet(Position, Width, Height, csharp, csharpHoney, csharpShimmer);
+	}"),
+			("LavaCollision", 3, "Vector2", "LavaCollisionCSharp", "LiquidContactBridge.CompareLava(", @"public static bool LavaCollision(Vector2 Position, int Width, int Height)
+	{
+		bool csharp = LavaCollisionCSharp(Position, Width, Height);
+		return global::Terraria.PortDiag.LiquidContactBridge.CompareLava(Position, Width, Height, csharp);
+	}"),
+			("GetWaterLine", 3, "int", "GetWaterLineCSharp", "LiquidContactBridge.BeginWaterLine(X, Y, false)", @"public static bool GetWaterLine(int X, int Y, out float waterLineHeight)
+	{
+		var probe = global::Terraria.PortDiag.LiquidContactBridge.BeginWaterLine(X, Y, false);
+		bool csharp = GetWaterLineCSharp(X, Y, out float csharpHeight);
+		return global::Terraria.PortDiag.LiquidContactBridge.FinishWaterLine(probe, X, Y, csharp, csharpHeight, out waterLineHeight);
+	}"),
+			("GetWaterLineIterate", 3, "int", "GetWaterLineIterateCSharp", "LiquidContactBridge.BeginWaterLine(X, Y, true)", @"public static bool GetWaterLineIterate(int X, int Y, out float waterLineHeight)
+	{
+		var probe = global::Terraria.PortDiag.LiquidContactBridge.BeginWaterLine(X, Y, true);
+		bool csharp = GetWaterLineIterateCSharp(X, Y, out float csharpHeight);
+		return global::Terraria.PortDiag.LiquidContactBridge.FinishWaterLine(probe, X, Y, csharp, csharpHeight, out waterLineHeight);
+	}"),
+		};
+		string text = texts[tree.FilePath];
+		int markers = specs.Count(s => text.Contains(s.Marker));
+		int references = specs.Count(s => methods.Any(m => m.Identifier.ValueText == s.Reference));
+		if ((markers != 0 || references != 0) && (markers != specs.Length || references != specs.Length))
+		{ Console.Error.WriteLine("liquid-contact: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (markers == specs.Length) { Console.WriteLine("liquid-contact " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var members = cls.Members;
+		foreach (var spec in specs)
+		{
+			var method = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == spec.Name
+				&& m.ParameterList.Parameters.Count == spec.Count && m.ParameterList.Parameters[0].Type != null
+				&& m.ParameterList.Parameters[0].Type.ToString().EndsWith(spec.FirstType));
+			if (method == null || method.Body == null) { Console.Error.WriteLine("liquid-contact: reviewed method " + spec.Name + " not found; nothing written"); return 4; }
+			int at = members.IndexOf(method);
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, spec.Reference, method.Identifier.TrailingTrivia)));
+			members = members.Replace(method, renamed).Insert(at, SyntaxFactory.ParseMemberDeclaration(spec.Wrapper).WithTriviaFrom(method));
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("liquid-contact " + (apply ? "applied" : "would apply") + ": 5 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteWaterCollision(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("water-collision: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string text = texts[tree.FilePath];
+		bool marker = text.Contains("WaterCollisionBridge.Compare(");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "WaterCollisionCSharp" && m.ParameterList.Parameters.Count == 7);
+		if (marker != reference) { Console.Error.WriteLine("water-collision: bridge/reference marker pair is partial; refusing divergent transformation"); return 4; }
+		if (marker) { Console.WriteLine("water-collision " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var method = methods.SingleOrDefault(m => m.Identifier.ValueText == "WaterCollision" && m.ParameterList.Parameters.Count == 7
+			&& m.ParameterList.Parameters[0].Type != null && m.ParameterList.Parameters[0].Type.ToString().EndsWith("Vector2"));
+		if (method == null || method.Body == null) { Console.Error.WriteLine("water-collision: reviewed method not found; nothing written"); return 4; }
+		const string wrapper = @"public static Vector2 WaterCollision(Vector2 Position, Vector2 Velocity, int Width, int Height, bool fallThrough = false, bool fall2 = false, bool lavaWalk = true)
+	{
+		Vector2 csharp = WaterCollisionCSharp(Position, Velocity, Width, Height, fallThrough, fall2, lavaWalk);
+		return global::Terraria.PortDiag.WaterCollisionBridge.Compare(Position, Velocity, Width, Height, fallThrough, fall2, lavaWalk, csharp);
+	}";
+		var members = cls.Members; int at = members.IndexOf(method);
+		var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, "WaterCollisionCSharp", method.Identifier.TrailingTrivia)));
+		members = members.Replace(method, renamed).Insert(at, SyntaxFactory.ParseMemberDeclaration(wrapper).WithTriviaFrom(method));
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("water-collision " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteMovementCollision(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("movement-collision: expected exactly one Terraria/Collision.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string text = texts[tree.FilePath];
+		bool marker = text.Contains("MovementCollisionBridge.CompareTile(") && text.Contains("MovementCollisionBridge.CompareNoSlope(");
+		bool references = methods.Any(m => m.Identifier.ValueText == "TileCollisionCSharp" && m.ParameterList.Parameters.Count == 10)
+			&& methods.Any(m => m.Identifier.ValueText == "noSlopeCollisionCSharp" && m.ParameterList.Parameters.Count == 6);
+		if (marker != references) { Console.Error.WriteLine("movement-collision: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (marker) { Console.WriteLine("movement-collision " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var tile = methods.SingleOrDefault(m => m.Identifier.ValueText == "TileCollision" && m.ParameterList.Parameters.Count == 10);
+		var noSlope = methods.SingleOrDefault(m => m.Identifier.ValueText == "noSlopeCollision" && m.ParameterList.Parameters.Count == 6);
+		if (tile == null || tile.Body == null || noSlope == null || noSlope.Body == null) { Console.Error.WriteLine("movement-collision: reviewed methods not found; nothing written"); return 4; }
+		const string tileWrapper = @"public static Vector2 TileCollision(Vector2 Position, Vector2 Velocity, int Width, int Height, bool fallThrough = false, bool fall2 = false, int gravDir = 1, bool ignoreDoors = false, bool ignoreAetheriumPlatforms = false, bool hoik = true)
+	{
+		Vector2 csharp = TileCollisionCSharp(Position, Velocity, Width, Height, fallThrough, fall2, gravDir, ignoreDoors, ignoreAetheriumPlatforms, hoik);
+		return global::Terraria.PortDiag.MovementCollisionBridge.CompareTile(Position, Velocity, Width, Height, fallThrough, fall2, gravDir, ignoreDoors, ignoreAetheriumPlatforms, hoik, csharp, up, down);
+	}";
+		const string noSlopeWrapper = @"public static Vector2 noSlopeCollision(Vector2 Position, Vector2 Velocity, int Width, int Height, bool fallThrough = false, bool fall2 = false)
+	{
+		Vector2 csharp = noSlopeCollisionCSharp(Position, Velocity, Width, Height, fallThrough, fall2);
+		return global::Terraria.PortDiag.MovementCollisionBridge.CompareNoSlope(Position, Velocity, Width, Height, fallThrough, fall2, csharp, up, down);
+	}";
+		var members = cls.Members;
+		int tileAt = members.IndexOf(tile), noSlopeAt = members.IndexOf(noSlope);
+		var currentTile = (MethodDeclarationSyntax)members[tileAt];
+		members = members.Replace(currentTile, MakePrivate(currentTile.WithIdentifier(SyntaxFactory.Identifier(currentTile.Identifier.LeadingTrivia, "TileCollisionCSharp", currentTile.Identifier.TrailingTrivia))))
+			.Insert(tileAt, SyntaxFactory.ParseMemberDeclaration(tileWrapper).WithTriviaFrom(currentTile));
+		var currentNoSlope = (MethodDeclarationSyntax)members[noSlopeAt];
+		members = members.Replace(currentNoSlope, MakePrivate(currentNoSlope.WithIdentifier(SyntaxFactory.Identifier(currentNoSlope.Identifier.LeadingTrivia, "noSlopeCollisionCSharp", currentNoSlope.Identifier.TrailingTrivia))))
+			.Insert(noSlopeAt, SyntaxFactory.ParseMemberDeclaration(noSlopeWrapper).WithTriviaFrom(currentNoSlope));
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("movement-collision " + (apply ? "applied" : "would apply") + ": 2 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteSlopeCollision(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));
+		if(tree==null){Console.Error.WriteLine("slope-collision: Collision.cs missing");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();string text=texts[tree.FilePath];
+		bool marker=text.Contains("MovementCollisionBridge.CompareSlope(")&&text.Contains("MovementCollisionBridge.CompareWalk(");
+		bool refs=methods.Any(m=>m.Identifier.ValueText=="SlopeCollisionCSharp"&&m.ParameterList.Parameters.Count==7)
+			&&methods.Any(m=>m.Identifier.ValueText=="WalkDownSlopeCSharp"&&m.ParameterList.Parameters.Count==5);
+		if(marker!=refs){Console.Error.WriteLine("slope-collision: partial state; refusing");return 4;}
+		if(marker){Console.WriteLine("slope-collision "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		var slope=methods.SingleOrDefault(m=>m.Identifier.ValueText=="SlopeCollision"&&m.ParameterList.Parameters.Count==7);
+		var walk=methods.SingleOrDefault(m=>m.Identifier.ValueText=="WalkDownSlope"&&m.ParameterList.Parameters.Count==5);
+		if(slope==null||slope.Body==null||walk==null||walk.Body==null){Console.Error.WriteLine("slope-collision: reviewed methods missing");return 4;}
+		const string slopeWrapper=@"public static Vector4 SlopeCollision(Vector2 Position, Vector2 Velocity, int Width, int Height, float gravity = 0f, bool fall = false, bool ignoreAetheriumPlatforms = false)
+	{
+		Vector4 csharp = SlopeCollisionCSharp(Position, Velocity, Width, Height, gravity, fall, ignoreAetheriumPlatforms);
+		return global::Terraria.PortDiag.MovementCollisionBridge.CompareSlope(Position, Velocity, Width, Height, gravity, fall, ignoreAetheriumPlatforms, csharp, stair, stairFall, sloping, up, down);
+	}";
+		const string walkWrapper=@"public static Vector4 WalkDownSlope(Vector2 Position, Vector2 Velocity, int Width, int Height, float gravity = 0f)
+	{
+		Vector4 csharp = WalkDownSlopeCSharp(Position, Velocity, Width, Height, gravity);
+		return global::Terraria.PortDiag.MovementCollisionBridge.CompareWalk(Position, Velocity, Width, Height, gravity, csharp);
+	}";
+		var renamedSlope=MakePrivate(slope.WithIdentifier(SyntaxFactory.Identifier(slope.Identifier.LeadingTrivia,"SlopeCollisionCSharp",slope.Identifier.TrailingTrivia)));
+		var calls=renamedSlope.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.Expression is IdentifierNameSyntax n&&n.Identifier.ValueText=="TileCollision").ToList();
+		renamedSlope=renamedSlope.ReplaceNodes(calls,(old,repl)=>repl.WithExpression(SyntaxFactory.IdentifierName("TileCollisionCSharp").WithTriviaFrom(repl.Expression)));
+		var members=cls.Members;int slopeAt=members.IndexOf(slope),walkAt=members.IndexOf(walk);
+		var currentSlope=(MethodDeclarationSyntax)members[slopeAt];members=members.Replace(currentSlope,renamedSlope).Insert(slopeAt,SyntaxFactory.ParseMemberDeclaration(slopeWrapper).WithTriviaFrom(currentSlope));
+		var currentWalk=(MethodDeclarationSyntax)members[walkAt];members=members.Replace(currentWalk,MakePrivate(currentWalk.WithIdentifier(SyntaxFactory.Identifier(currentWalk.Identifier.LeadingTrivia,"WalkDownSlopeCSharp",currentWalk.Identifier.TrailingTrivia)))).Insert(walkAt,SyntaxFactory.ParseMemberDeclaration(walkWrapper).WithTriviaFrom(currentWalk));
+		var output=root.ReplaceNode(cls,cls.WithMembers(members)).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);
+		Console.WriteLine("slope-collision "+(apply?"applied":"would apply")+": 2 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionSearch(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Collision.cs"));
+		if (tree == null) { Console.Error.WriteLine("collision-search: Collision.cs missing"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Collision");
+		var specs = new[]
+		{
+			("BuildTileContacts", 4, "BuildTileContactsCSharp"),
+			("TileCollisionInStepsOf16", 5, "TileCollisionInStepsOf16CSharp"),
+			("TryChangingSizeFromBottomCenter", 4, "TryChangingSizeFromBottomCenterCSharp"),
+			("IsClearSpotTest", 9, "IsClearSpotTestCSharp"),
+			("FindCollisionTile", 10, "FindCollisionTileCSharp"),
+			("FindCollisionDirection", 7, "FindCollisionDirectionCSharp"),
+		};
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		int markers = specs.Count(s => methods.Any(m => m.Identifier.ValueText == s.Item3 && m.ParameterList.Parameters.Count == s.Item2));
+		bool bridge = texts[tree.FilePath].Contains("CollisionSearchBridge.CompareContacts(")
+			&& texts[tree.FilePath].Contains("CollisionSearchBridge.CompareDirection(");
+		if ((markers != 0 && markers != specs.Length) || bridge != (markers == specs.Length))
+		{ Console.Error.WriteLine("collision-search: bridge/reference set is partial; refusing divergent transformation"); return 4; }
+		if (bridge) { Console.WriteLine("collision-search " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		foreach (var s in specs)
+		{
+			var found = methods.Where(m => m.Identifier.ValueText == s.Item1 && m.ParameterList.Parameters.Count == s.Item2).ToList();
+			if (found.Count != 1 || found[0].Body == null) { Console.Error.WriteLine("collision-search: reviewed method " + s.Item1 + " missing or ambiguous"); return 4; }
+		}
+		var wrappers = new Dictionary<string, string>
+		{
+			["BuildTileContacts"] = @"public static void BuildTileContacts(Vector2 Position, int Width, int Height, List<TileContact> contactTiles)
+	{
+		BuildTileContactsCSharp(Position, Width, Height, contactTiles);
+		global::Terraria.PortDiag.CollisionSearchBridge.CompareContacts(Position, Width, Height, contactTiles);
+	}",
+			["TileCollisionInStepsOf16"] = @"public static float TileCollisionInStepsOf16(Vector2 Position, Vector2 normalizedDirection, float amount, int Width, int Height)
+	{
+		var initial = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		float csharp = TileCollisionInStepsOf16CSharp(Position, normalizedDirection, amount, Width, Height);
+		var finalState = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		return global::Terraria.PortDiag.CollisionSearchBridge.CompareSteps(Position, normalizedDirection, amount, Width, Height, initial, csharp, finalState);
+	}",
+			["TryChangingSizeFromBottomCenter"] = @"public static bool TryChangingSizeFromBottomCenter(Rectangle hitbox, int targetWidth, int targetHeight, out Rectangle changedHitbox)
+	{
+		var initial = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		bool csharp = TryChangingSizeFromBottomCenterCSharp(hitbox, targetWidth, targetHeight, out Rectangle csharpHitbox);
+		var finalState = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		return global::Terraria.PortDiag.CollisionSearchBridge.CompareSize(hitbox, targetWidth, targetHeight, initial, csharp, csharpHitbox, finalState, out changedHitbox);
+	}",
+			["IsClearSpotTest"] = @"public static bool IsClearSpotTest(Vector2 position, float testMagnitude, int Width, int Height, bool fallThrough = false, bool fall2 = false, int gravDir = 1, bool checkCardinals = true, bool checkSlopes = false)
+	{
+		var initial = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		bool csharp = IsClearSpotTestCSharp(position, testMagnitude, Width, Height, fallThrough, fall2, gravDir, checkCardinals, checkSlopes);
+		var finalState = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		return global::Terraria.PortDiag.CollisionSearchBridge.CompareClear(position, testMagnitude, Width, Height, fallThrough, fall2, gravDir, checkCardinals, checkSlopes, initial, csharp, finalState);
+	}",
+			["FindCollisionTile"] = @"public static List<Point> FindCollisionTile(int Direction, Vector2 position, float testMagnitude, int Width, int Height, bool fallThrough = false, bool fall2 = false, int gravDir = 1, bool checkCardinals = true, bool checkSlopes = false)
+	{
+		var initial = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		List<Point> csharp = FindCollisionTileCSharp(Direction, position, testMagnitude, Width, Height, fallThrough, fall2, gravDir, checkCardinals, checkSlopes);
+		var finalState = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		return global::Terraria.PortDiag.CollisionSearchBridge.CompareTiles(Direction, position, testMagnitude, Width, Height, fallThrough, fall2, gravDir, checkCardinals, checkSlopes, initial, csharp, finalState);
+	}",
+			["FindCollisionDirection"] = @"public static bool FindCollisionDirection(out int Direction, Vector2 position, int Width, int Height, bool fallThrough = false, bool fall2 = false, int gravDir = 1)
+	{
+		var initial = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		bool csharp = FindCollisionDirectionCSharp(out int csharpDirection, position, Width, Height, fallThrough, fall2, gravDir);
+		var finalState = global::Terraria.PortDiag.CollisionSearchBridge.Capture();
+		return global::Terraria.PortDiag.CollisionSearchBridge.CompareDirection(position, Width, Height, fallThrough, fall2, gravDir, initial, csharp, csharpDirection, finalState, out Direction);
+	}",
+		};
+		var targets = specs.ToDictionary(s => s.Item1, s => s);
+		var rebuilt = new List<MemberDeclarationSyntax>();
+		foreach (var member in cls.Members)
+		{
+			if (!(member is MethodDeclarationSyntax method) || !targets.TryGetValue(method.Identifier.ValueText, out var spec)
+				|| method.ParameterList.Parameters.Count != spec.Item2)
+			{ rebuilt.Add(member); continue; }
+			var renamed = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, spec.Item3, method.Identifier.TrailingTrivia)));
+			var calls = renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i => i.Expression is IdentifierNameSyntax n
+				&& (n.Identifier.ValueText == "TileCollision" || n.Identifier.ValueText == "SlopeCollision" || n.Identifier.ValueText == "TileCollisionInStepsOf16")).ToList();
+			renamed = renamed.ReplaceNodes(calls, (old, replacement) =>
+			{
+				var name = ((IdentifierNameSyntax)replacement.Expression).Identifier.ValueText + "CSharp";
+				return replacement.WithExpression(SyntaxFactory.IdentifierName(name).WithTriviaFrom(replacement.Expression));
+			});
+			rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrappers[spec.Item1]).WithTriviaFrom(method));
+			rebuilt.Add(renamed);
+		}
+		var output = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("collision-search " + (apply ? "applied" : "would apply") + ": 6 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteAnyAdvancedCollision(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));
+		if(tree==null){Console.Error.WriteLine("any-advanced-collision: Collision.cs missing");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");
+		var specs=new[]{("AnyCollisionWithSpecificTiles",6,"AnyCollisionWithSpecificTilesCSharp"),("AnyCollision",5,"AnyCollisionCSharp"),("AdvancedTileCollision",8,"AdvancedTileCollisionCSharp")};
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();int refs=specs.Count(s=>methods.Any(m=>m.Identifier.ValueText==s.Item3&&m.ParameterList.Parameters.Count==s.Item2));
+		bool marker=texts[tree.FilePath].Contains("AnyAdvancedCollisionBridge.CompareAny(")&&texts[tree.FilePath].Contains("AnyAdvancedCollisionBridge.FinishAdvanced(");
+		if((refs!=0&&refs!=specs.Length)||marker!=(refs==specs.Length)){Console.Error.WriteLine("any-advanced-collision: bridge/reference set is partial; refusing divergent transformation");return 4;}
+		if(marker){Console.WriteLine("any-advanced-collision "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		foreach(var s in specs){var found=methods.Where(m=>m.Identifier.ValueText==s.Item1&&m.ParameterList.Parameters.Count==s.Item2).ToList();if(found.Count!=1||found[0].Body==null){Console.Error.WriteLine("any-advanced-collision: reviewed method "+s.Item1+" missing or ambiguous");return 4;}}
+		var wrappers=new Dictionary<string,string>{
+			["AnyCollisionWithSpecificTiles"]=@"public static Vector2 AnyCollisionWithSpecificTiles(Vector2 Position, Vector2 Velocity, int Width, int Height, bool[] tilesWeCanCollideWithByType, bool evenActuated = false)
+	{
+		Vector2 csharp = AnyCollisionWithSpecificTilesCSharp(Position, Velocity, Width, Height, tilesWeCanCollideWithByType, evenActuated);
+		return global::Terraria.PortDiag.AnyAdvancedCollisionBridge.CompareSpecific(Position, Velocity, Width, Height, tilesWeCanCollideWithByType, evenActuated, csharp);
+	}",
+			["AnyCollision"]=@"public static Vector2 AnyCollision(Vector2 Position, Vector2 Velocity, int Width, int Height, bool evenActuated = false)
+	{
+		Vector2 csharp = AnyCollisionCSharp(Position, Velocity, Width, Height, evenActuated);
+		return global::Terraria.PortDiag.AnyAdvancedCollisionBridge.CompareAny(Position, Velocity, Width, Height, evenActuated, csharp);
+	}",
+			["AdvancedTileCollision"]=@"public static Vector2 AdvancedTileCollision(bool[] forcedIgnoredTiles, Vector2 Position, Vector2 Velocity, int Width, int Height, bool fallThrough = false, bool fall2 = false, int gravDir = 1)
+	{
+		var probe = global::Terraria.PortDiag.AnyAdvancedCollisionBridge.ProbeAdvanced(forcedIgnoredTiles, Position, Velocity, Width, Height, fallThrough, fall2, gravDir);
+		Vector2 csharp = AdvancedTileCollisionCSharp(forcedIgnoredTiles, Position, Velocity, Width, Height, fallThrough, fall2, gravDir);
+		return global::Terraria.PortDiag.AnyAdvancedCollisionBridge.FinishAdvanced(probe, Position, Velocity, Width, Height, fallThrough, fall2, gravDir, csharp, up, down);
+	}"};
+		var map=specs.ToDictionary(s=>s.Item1,s=>s);var rebuilt=new List<MemberDeclarationSyntax>();
+		foreach(var member in cls.Members){if(!(member is MethodDeclarationSyntax method)||!map.TryGetValue(method.Identifier.ValueText,out var spec)||method.ParameterList.Parameters.Count!=spec.Item2){rebuilt.Add(member);continue;}
+			rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrappers[spec.Item1]).WithTriviaFrom(method));
+			rebuilt.Add(MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia,spec.Item3,method.Identifier.TrailingTrivia))));}
+		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);
+		Console.WriteLine("any-advanced-collision "+(apply?"applied":"would apply")+": 3 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionPureFinal(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));
+		if(tree==null){Console.Error.WriteLine("collision-pure-final: Collision.cs missing");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");
+		var specs=new[]{("CheckLinevLine",4,"CheckLinevLineCSharp"),("CheckAABBvLineCollision",4,"CheckAABBvLineCollisionCSharp"),("HurtTiles",4,"HurtTilesCSharp"),("CanTileHurt",4,"CanTileHurtCSharp"),("InTileBounds",6,"InTileBoundsCSharp"),("GetTileRotation",1,"GetTileRotationCSharp"),("GetEntityEdgeTiles",6,"GetEntityEdgeTilesCSharp"),("GetTilesIn",2,"GetTilesInCSharp"),("ExpandVertically",6,"ExpandVerticallyCSharp"),("LaserScan",5,"LaserScanCSharp")};
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();int refs=specs.Count(s=>methods.Any(m=>m.Identifier.ValueText==s.Item3&&m.ParameterList.Parameters.Count==s.Item2));bool marker=texts[tree.FilePath].Contains("CollisionRemainderBridge.CompareLine(")&&texts[tree.FilePath].Contains("CollisionRemainderBridge.CompareLaser(");
+		if((refs!=0&&refs!=specs.Length)||marker!=(refs==specs.Length)){Console.Error.WriteLine("collision-pure-final: partial bridge/reference set");return 4;}if(marker){Console.WriteLine("collision-pure-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		foreach(var s in specs){if(methods.Count(m=>m.Identifier.ValueText==s.Item1&&m.ParameterList.Parameters.Count==s.Item2)!=1){Console.Error.WriteLine("collision-pure-final: missing "+s.Item1);return 4;}}
+		var wrappers=new Dictionary<string,string>{
+		["CheckLinevLine"]=@"public static Vector2[] CheckLinevLine(Vector2 a1, Vector2 a2, Vector2 b1, Vector2 b2) { Vector2[] csharp=CheckLinevLineCSharp(a1,a2,b1,b2); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareLine(a1,a2,b1,b2,csharp); }",
+		["CheckAABBvLineCollision"]=@"public static bool CheckAABBvLineCollision(Vector2 aabbPosition, Vector2 aabbDimensions, Vector2 lineStart, Vector2 lineEnd) { bool csharp=CheckAABBvLineCollisionCSharp(aabbPosition,aabbDimensions,lineStart,lineEnd); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareAabbLine(aabbPosition,aabbDimensions,lineStart,lineEnd,csharp,""CheckAABBvLineCollision""); }",
+		["HurtTiles"]=@"public static HurtTile HurtTiles(Vector2 Position, int Width, int Height, Player player) { HurtTile csharp=HurtTilesCSharp(Position,Width,Height,player); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareHurt(Position,Width,Height,player,csharp); }",
+		["CanTileHurt"]=@"public static bool CanTileHurt(ushort type, int i, int j, Player player) { bool csharp=CanTileHurtCSharp(type,i,j,player); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareCanHurt(type,i,j,player,csharp); }",
+		["InTileBounds"]=@"public static bool InTileBounds(int x,int y,int lx,int ly,int hx,int hy) { bool csharp=InTileBoundsCSharp(x,y,lx,ly,hx,hy); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareBounds(x,y,lx,ly,hx,hy,csharp); }",
+		["GetTileRotation"]=@"public static float GetTileRotation(Vector2 position) { float csharp=GetTileRotationCSharp(position); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareRotation(position,csharp); }",
+		["GetEntityEdgeTiles"]=@"public static void GetEntityEdgeTiles(List<Point> p, Entity entity, bool left=true, bool right=true, bool up=true, bool down=true) { int initial=p.Count; GetEntityEdgeTilesCSharp(p,entity,left,right,up,down); global::Terraria.PortDiag.CollisionRemainderBridge.CompareEdges(p,initial,entity.position,entity.width,entity.height,left,right,up,down); }",
+		["GetTilesIn"]=@"public static List<Point> GetTilesIn(Vector2 TopLeft, Vector2 BottomRight) { List<Point> csharp=GetTilesInCSharp(TopLeft,BottomRight); return global::Terraria.PortDiag.CollisionRemainderBridge.CompareTilesIn(TopLeft,BottomRight,csharp); }",
+		["ExpandVertically"]=@"public static void ExpandVertically(int startX,int startY,out int topY,out int bottomY,int maxExpandUp=100,int maxExpandDown=100) { ExpandVerticallyCSharp(startX,startY,out int ct,out int cb,maxExpandUp,maxExpandDown); global::Terraria.PortDiag.CollisionRemainderBridge.CompareExpand(startX,startY,maxExpandUp,maxExpandDown,ct,cb,out topY,out bottomY); }",
+		["LaserScan"]=@"public static void LaserScan(Vector2 samplingPoint,Vector2 directionUnit,float samplingWidth,float maxDistance,float[] samples) { float[] csharp=(float[])samples.Clone(); LaserScanCSharp(samplingPoint,directionUnit,samplingWidth,maxDistance,csharp); global::Terraria.PortDiag.CollisionRemainderBridge.CompareLaser(samplingPoint,directionUnit,samplingWidth,maxDistance,samples,csharp); }"};
+		var map=specs.ToDictionary(s=>s.Item1,s=>s);var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(!(member is MethodDeclarationSyntax method)||!map.TryGetValue(method.Identifier.ValueText,out var spec)||method.ParameterList.Parameters.Count!=spec.Item2){rebuilt.Add(member);continue;}rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrappers[spec.Item1]).WithTriviaFrom(method));var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia,spec.Item3,method.Identifier.TrailingTrivia)));var calls=renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.Expression is IdentifierNameSyntax n&&((spec.Item1=="HurtTiles"&&n.Identifier.ValueText=="CanTileHurt")||(spec.Item1=="LaserScan"&&n.Identifier.ValueText=="HitLine"))).ToList();renamed=renamed.ReplaceNodes(calls,(o,r)=>r.WithExpression(SyntaxFactory.IdentifierName(((IdentifierNameSyntax)r.Expression).Identifier.ValueText+"CSharp").WithTriviaFrom(r.Expression)));rebuilt.Add(renamed);}
+		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-pure-final "+(apply?"applied":"would apply")+": 10 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionEntityFinal(List<SyntaxTree> trees, Dictionary<string,string> texts,bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));if(tree==null)return 4;var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker=texts[tree.FilePath].Contains("CollisionEntityBridge.CompareDown(");int refs=(methods.Any(m=>m.Identifier.ValueText=="StepDownCSharp")?1:0)+(methods.Any(m=>m.Identifier.ValueText=="StepUpCSharp")?1:0);if((refs!=0&&refs!=2)||marker!=(refs==2)){Console.Error.WriteLine("collision-entity-final: partial transformation");return 4;}if(marker){Console.WriteLine("collision-entity-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		var down=methods.Single(m=>m.Identifier.ValueText=="StepDown"&&m.ParameterList.Parameters.Count==8);var up=methods.Single(m=>m.Identifier.ValueText=="StepUp"&&m.ParameterList.Parameters.Count==9);
+		const string dw=@"public static void StepDown(ref Vector2 position,ref Vector2 velocity,int width,int height,ref float stepSpeed,ref float gfxOffY,int gravDir=1,bool waterWalk=false) { Vector2 p0=position,v0=velocity;float s0=stepSpeed,g0=gfxOffY;Vector2 cp=p0,cv=v0;float cs=s0,cg=g0;StepDownCSharp(ref cp,ref cv,width,height,ref cs,ref cg,gravDir,waterWalk);global::Terraria.PortDiag.CollisionEntityBridge.CompareDown(p0,v0,width,height,s0,g0,gravDir,waterWalk,cp,cv,cs,cg,out position,out velocity,out stepSpeed,out gfxOffY); }";
+		const string uw=@"public static void StepUp(ref Vector2 position,ref Vector2 velocity,int width,int height,ref float stepSpeed,ref float gfxOffY,int gravDir=1,bool holdsMatching=false,int specialChecksMode=0) { Vector2 p0=position,v0=velocity;float s0=stepSpeed,g0=gfxOffY;Vector2 cp=p0,cv=v0;float cs=s0,cg=g0;StepUpCSharp(ref cp,ref cv,width,height,ref cs,ref cg,gravDir,holdsMatching,specialChecksMode);global::Terraria.PortDiag.CollisionEntityBridge.CompareUp(p0,v0,width,height,s0,g0,gravDir,holdsMatching,specialChecksMode,cp,cv,cs,cg,out position,out velocity,out stepSpeed,out gfxOffY); }";
+		var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(member==down){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(dw).WithTriviaFrom(down));rebuilt.Add(MakePrivate(down.WithIdentifier(SyntaxFactory.Identifier("StepDownCSharp"))));}else if(member==up){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(uw).WithTriviaFrom(up));rebuilt.Add(MakePrivate(up.WithIdentifier(SyntaxFactory.Identifier("StepUpCSharp"))));}else rebuilt.Add(member);}var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-entity-final "+(apply?"applied":"would apply")+": 2 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionEffectsFinal(List<SyntaxTree> trees,Dictionary<string,string> texts,bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));if(tree==null)return 4;var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();var specs=new[]{("HitTilesInACircle","HitTilesInACircleCSharp"),("HitTiles","HitTilesCSharp"),("StickyTiles","StickyTilesCSharp")};int refs=specs.Count(s=>methods.Any(m=>m.Identifier.ValueText==s.Item2));bool marker=texts[tree.FilePath].Contains("CollisionEffectsBridge.FinishHit(")&&texts[tree.FilePath].Contains("CollisionEffectsBridge.FinishSticky(");if((refs!=0&&refs!=3)||marker!=(refs==3)){Console.Error.WriteLine("collision-effects-final: partial transformation");return 4;}if(marker){Console.WriteLine("collision-effects-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		var wrappers=new Dictionary<string,string>{{"HitTilesInACircle",@"public static void HitTilesInACircle(Vector2 Position,Vector2 Velocity,int Width,int Height){global::Terraria.PortDiag.CollisionEffectsBridge.Begin();HitTilesInACircleCSharp(Position,Velocity,Width,Height);global::Terraria.PortDiag.CollisionEffectsBridge.FinishHit(Position,Velocity,Width,Height,true);}"},{"HitTiles",@"public static void HitTiles(Vector2 Position,Vector2 Velocity,int Width,int Height){global::Terraria.PortDiag.CollisionEffectsBridge.Begin();HitTilesCSharp(Position,Velocity,Width,Height);global::Terraria.PortDiag.CollisionEffectsBridge.FinishHit(Position,Velocity,Width,Height,false);}"},{"StickyTiles",@"public static Vector2 StickyTiles(Vector2 Position,Vector2 Velocity,int Width,int Height){global::Terraria.PortDiag.CollisionEffectsBridge.Begin();Vector2 csharp=StickyTilesCSharp(Position,Velocity,Width,Height);return global::Terraria.PortDiag.CollisionEffectsBridge.FinishSticky(Position,Velocity,Width,Height,csharp);}"}};
+		var map=specs.ToDictionary(s=>s.Item1,s=>s.Item2);var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(!(member is MethodDeclarationSyntax method)||!map.TryGetValue(method.Identifier.ValueText,out var renamedName)){rebuilt.Add(member);continue;}rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrappers[method.Identifier.ValueText]).WithTriviaFrom(method));var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(renamedName)));var inv=renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().ToList();renamed=renamed.ReplaceNodes(inv,(o,r)=>{string text=r.Expression.ToString();if(text=="WorldGen.KillTile")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceKillTile"));if(text=="Main.rand.Next")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceRandom30"));if(text=="Dust.NewDust")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceDust"));return r;});rebuilt.Add(renamed);}var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-effects-final "+(apply?"applied":"would apply")+": 3 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionConveyorFinal(List<SyntaxTree> trees,Dictionary<string,string> texts,bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));if(tree==null)return 4;var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();var specs=new[]{("ApplyConveyorBeltMovementToVelocity",2,"ApplyConveyorBeltMovementToVelocityCSharp"),("StepConveyorBelt",3,"StepConveyorBeltCSharp"),("TryFindingConveyorBeltRising",2,"TryFindingConveyorBeltRisingCSharp")};int refs=specs.Count(s=>methods.Any(m=>m.Identifier.ValueText==s.Item3));bool marker=texts[tree.FilePath].Contains("CollisionEntityBridge.CompareApplyConveyor(")&&texts[tree.FilePath].Contains("CollisionEntityBridge.CompareTryRising(");if((refs!=0&&refs!=3)||marker!=(refs==3)){Console.Error.WriteLine("collision-conveyor-final: partial transformation");return 4;}if(marker){Console.WriteLine("collision-conveyor-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		var wrappers=new Dictionary<string,string>{{"ApplyConveyorBeltMovementToVelocity",@"public static bool ApplyConveyorBeltMovementToVelocity(WorldItem item,ref Vector2 velocity){Vector2 p0=item.position,v0=velocity;bool csharp=ApplyConveyorBeltMovementToVelocityCSharp(item,ref velocity);return global::Terraria.PortDiag.CollisionEntityBridge.CompareApplyConveyor(item,p0,v0,item.position,velocity,csharp,ref velocity);}"},{"StepConveyorBelt",@"public static void StepConveyorBelt(Entity entity,float gravDir,bool artificialRising=false){Vector2 p0=entity.position;StepConveyorBeltCSharp(entity,gravDir,artificialRising);global::Terraria.PortDiag.CollisionEntityBridge.CompareStepConveyor(entity,p0,gravDir,artificialRising,entity.position);}"},{"TryFindingConveyorBeltRising",@"public static bool TryFindingConveyorBeltRising(Entity entity,float gravDir){bool csharp=TryFindingConveyorBeltRisingCSharp(entity,gravDir);return global::Terraria.PortDiag.CollisionEntityBridge.CompareTryRising(entity,gravDir,csharp);}"}};
+		var map=specs.ToDictionary(s=>s.Item1,s=>s);var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(!(member is MethodDeclarationSyntax method)||!map.TryGetValue(method.Identifier.ValueText,out var spec)){rebuilt.Add(member);continue;}rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrappers[spec.Item1]).WithTriviaFrom(method));var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(spec.Item3)));var calls=renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.Expression is IdentifierNameSyntax n&&(n.Identifier.ValueText=="BuildTileContacts"||n.Identifier.ValueText=="GetEntityEdgeTiles"||n.Identifier.ValueText=="TileCollision")).ToList();renamed=renamed.ReplaceNodes(calls,(o,r)=>r.WithExpression(SyntaxFactory.IdentifierName(((IdentifierNameSyntax)r.Expression).Identifier.ValueText+"CSharp").WithTriviaFrom(r.Expression)));rebuilt.Add(renamed);}var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-conveyor-final "+(apply?"applied":"would apply")+": 3 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteCollisionSwitchFinal(List<SyntaxTree> trees,Dictionary<string,string> texts,bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));if(tree==null)return 4;var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();bool marker=texts[tree.FilePath].Contains("CollisionEffectsBridge.FinishSwitch(");bool reference=methods.Any(m=>m.Identifier.ValueText=="SwitchTilesCSharp");if(marker!=reference){Console.Error.WriteLine("collision-switch-final: partial transformation");return 4;}if(marker){Console.WriteLine("collision-switch-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}var method=methods.Single(m=>m.Identifier.ValueText=="SwitchTiles"&&m.ParameterList.Parameters.Count==6);const string wrapper=@"public static bool SwitchTiles(Entity entity,Vector2 Position,int Width,int Height,Vector2 oldPosition,int objType){global::Terraria.PortDiag.CollisionEffectsBridge.Begin();bool csharp=SwitchTilesCSharp(entity,Position,Width,Height,oldPosition,objType);return global::Terraria.PortDiag.CollisionEffectsBridge.FinishSwitch(Position,Width,Height,oldPosition,objType,csharp);}";var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier("SwitchTilesCSharp")));var inv=renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().ToList();renamed=renamed.ReplaceNodes(inv,(o,r)=>{string text=r.Expression.ToString();if(text=="Wiring.HitSwitch")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceHitSwitch"));if(text=="NetMessage.SendData")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceSendData"));if(text=="WorldGen.KillTile")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceKillTile"));return r;});var rebuilt=new List<MemberDeclarationSyntax>();foreach(var m in cls.Members){if(m==method){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrapper).WithTriviaFrom(method));rebuilt.Add(renamed);}else rebuilt.Add(m);}var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-switch-final "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileLifecycleFoundation(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));
+		if(tree==null){Console.Error.WriteLine("projectile-lifecycle-foundation: expected exactly one Terraria/Projectile.cs");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		string[] references={"SetDefaultsCSharp","TransformTypeCSharp","TryLookupCSharp","ClearAllCSharp","FindOldestProjectileCSharp","NewProjectileSetupCSharp","NewProjectileCSharp","FinalizeProjectileCSharp"};
+		bool marker=texts[tree.FilePath].Contains("ProjectileBridge.NewProjectile(source,X,Y");int found=references.Count(name=>methods.Any(m=>m.Identifier.ValueText==name));
+		if(marker!=(found==references.Length)||(!marker&&found!=0)){Console.Error.WriteLine("projectile-lifecycle-foundation: partial or divergent transformation; nothing written");return 4;}
+		if(marker){Console.WriteLine("projectile-lifecycle-foundation "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		MethodDeclarationSyntax Pick(string name,int parameters)=>methods.SingleOrDefault(m=>m.Identifier.ValueText==name&&m.ParameterList.Parameters.Count==parameters);
+		var setDefaults=Pick("SetDefaults",1);var transform=Pick("TransformType",1);var lookup=Pick("TryLookup",2);var clear=Pick("ClearAll",0);var oldest=Pick("FindOldestProjectile",0);var setup=Pick("NewProjectileSetup",1);var spawn=Pick("NewProjectile",13);var finalize=Pick("FinalizeProjectile",0);
+		if(new[]{setDefaults,transform,lookup,clear,oldest,setup,spawn,finalize}.Any(m=>m==null||m.Body==null)){Console.Error.WriteLine("projectile-lifecycle-foundation: reviewed lifecycle method set not found");return 4;}
+		var wrappers=new Dictionary<MethodDeclarationSyntax,string>
+		{
+			[setDefaults]=@"public void SetDefaults(int Type){global::Terraria.PortDiag.ProjectileBridge.SetDefaults(this,Type,SetDefaultsCSharp);}",
+			[transform]=@"private void TransformType(int typeToChangeInto){global::Terraria.PortDiag.ProjectileBridge.TransformType(this,typeToChangeInto,TransformTypeCSharp);}",
+			[lookup]=@"public static bool TryLookup(ProjectileKey key,out Projectile proj){return global::Terraria.PortDiag.ProjectileBridge.TryLookup(key,TryLookupCSharp,out proj);}",
+			[clear]=@"public static void ClearAll(){global::Terraria.PortDiag.ProjectileBridge.ClearAll(ClearAllCSharp);}",
+			[oldest]=@"public static int FindOldestProjectile(){return global::Terraria.PortDiag.ProjectileBridge.FindOldestProjectile(FindOldestProjectileCSharp);}",
+			[setup]=@"internal static Projectile NewProjectileSetup(ProjectileKey key=default(ProjectileKey)){return global::Terraria.PortDiag.ProjectileBridge.NewProjectileSetup(key,NewProjectileSetupCSharp);}",
+			[spawn]=@"public static int NewProjectile(IEntitySource source,float X,float Y,float SpeedX,float SpeedY,int Type,int Damage,float KnockBack,int Owner=-1,float ai0=0f,float ai1=0f,float ai2=0f,NewProjectileModifier modifer=null){return global::Terraria.PortDiag.ProjectileBridge.NewProjectile(source,X,Y,SpeedX,SpeedY,Type,Damage,KnockBack,Owner,ai0,ai1,ai2,modifer,NewProjectileCSharp);}",
+			[finalize]=@"public void FinalizeProjectile(){global::Terraria.PortDiag.ProjectileBridge.FinalizeProjectile(this,FinalizeProjectileCSharp);}",
+		};
+		var names=new Dictionary<MethodDeclarationSyntax,string>{{setDefaults,"SetDefaultsCSharp"},{transform,"TransformTypeCSharp"},{lookup,"TryLookupCSharp"},{clear,"ClearAllCSharp"},{oldest,"FindOldestProjectileCSharp"},{setup,"NewProjectileSetupCSharp"},{spawn,"NewProjectileCSharp"},{finalize,"FinalizeProjectileCSharp"}};
+		var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(member is MethodDeclarationSyntax method&&wrappers.TryGetValue(method,out string wrapper)){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrapper).WithTriviaFrom(method));rebuilt.Add(MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia,names[method],method.Identifier.TrailingTrivia))));}else rebuilt.Add(member);}
+		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-lifecycle-foundation "+(apply?"applied":"would apply")+": 8 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillFoundation(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));
+		if(tree==null){Console.Error.WriteLine("projectile-kill-foundation: expected exactly one Terraria/Projectile.cs");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker=texts[tree.FilePath].Contains("ProjectileBridge.Kill(this,KillCSharp)");
+		bool reference=methods.Any(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0);
+		if(marker!=reference){Console.Error.WriteLine("projectile-kill-foundation: partial or divergent transformation; nothing written");return 4;}
+		if(marker){Console.WriteLine("projectile-kill-foundation "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		var method=methods.SingleOrDefault(m=>m.Identifier.ValueText=="Kill"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);
+		if(method==null){Console.Error.WriteLine("projectile-kill-foundation: reviewed Kill method not found");return 4;}
+		const string wrapper=@"public void Kill(){global::Terraria.PortDiag.ProjectileBridge.Kill(this,KillCSharp);}";
+		var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia,"KillCSharp",method.Identifier.TrailingTrivia)));
+		var rebuilt=new List<MemberDeclarationSyntax>();foreach(var member in cls.Members){if(member==method){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrapper).WithTriviaFrom(method));rebuilt.Add(renamed);}else rebuilt.Add(member);}
+		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-foundation "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillDamageTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");int edits=0;
+		foreach(string name in new[]{"KillCSharp","Kill_Bombs_DoUsualKillCode"})
+		{
+			var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText==name&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-damage-tape: "+name+" missing");return 4;}
+			var calls=method.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.ArgumentList.Arguments.Count==0&&i.Expression is IdentifierNameSyntax n&&n.Identifier.ValueText=="Damage").ToList();
+			if(calls.Count==0)continue;
+			var rewritten=method.ReplaceNodes(calls,(o,r)=>(InvocationExpressionSyntax)SyntaxFactory.ParseExpression("global::Terraria.PortDiag.ProjectileBridge.ReferenceDamage(this,Damage)").WithTriviaFrom(o));cls=cls.ReplaceNode(method,rewritten);edits+=calls.Count;
+		}
+		if(edits==0)
+		{
+			if(!texts[tree.FilePath].Contains("ProjectileBridge.ReferenceDamage(this,Damage)")){Console.Error.WriteLine("projectile-kill-damage-tape: no reference markers found");return 4;}
+			Console.WriteLine("projectile-kill-damage-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;
+		}
+		var output=root.ReplaceNode(root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile"),cls).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-damage-tape "+(apply?"applied":"would apply")+": "+edits+" edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillPlayerBuffTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-player-buff-tape: KillCSharp missing");return 4;}
+		bool marker=texts[tree.FilePath].Contains("ProjectileBridge.ReferencePlayerBuff(");
+		var calls=method.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.ArgumentList.Arguments.Count==2&&i.Expression is MemberAccessExpressionSyntax ma&&ma.Name.Identifier.ValueText=="AddBuff"&&ma.Expression is IdentifierNameSyntax receiver&&receiver.Identifier.ValueText.StartsWith("player",StringComparison.Ordinal)).ToList();
+		if(marker&&calls.Count!=0){Console.Error.WriteLine("projectile-kill-player-buff-tape: partial transformation");return 4;}
+		if(marker){Console.WriteLine("projectile-kill-player-buff-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(calls.Count==0){Console.Error.WriteLine("projectile-kill-player-buff-tape: no Player.AddBuff calls found");return 4;}
+		var rewritten=method.ReplaceNodes(calls,(original,current)=>
+		{
+			var member=(MemberAccessExpressionSyntax)original.Expression;string expression="global::Terraria.PortDiag.ProjectileBridge.ReferencePlayerBuff("+member.Expression+","+original.ArgumentList.Arguments[0].Expression+","+original.ArgumentList.Arguments[1].Expression+")";
+			return (InvocationExpressionSyntax)SyntaxFactory.ParseExpression(expression).WithTriviaFrom(original);
+		});
+		var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-player-buff-tape "+(apply?"applied":"would apply")+": "+calls.Count+" edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillAchievementTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-achievement-tape: KillCSharp missing");return 4;}
+		bool marker=texts[tree.FilePath].Contains("ProjectileBridge.ReferenceAchievement()");
+		var calls=method.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(call=>
+		{
+			if(call.ArgumentList.Arguments.Count!=0||call.Expression is not MemberAccessExpressionSyntax complete||complete.Name.Identifier.ValueText!="Complete"||complete.Expression is not InvocationExpressionSyntax getCondition||getCondition.Expression is not MemberAccessExpressionSyntax member||member.Name.Identifier.ValueText!="GetCondition"||getCondition.ArgumentList.Arguments.Count!=2)return false;
+			return getCondition.ArgumentList.Arguments[0].Expression.ToString()=="\"TO_INFINITY_AND_BEYOND\""&&getCondition.ArgumentList.Arguments[1].Expression.ToString()=="\"Do\"";
+		}).ToList();
+		if(marker&&calls.Count!=0){Console.Error.WriteLine("projectile-kill-achievement-tape: partial transformation");return 4;}
+		if(marker){Console.WriteLine("projectile-kill-achievement-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(calls.Count!=1){Console.Error.WriteLine("projectile-kill-achievement-tape: expected one reviewed achievement call, found "+calls.Count);return 4;}
+		var rewritten=method.ReplaceNode(calls[0],(InvocationExpressionSyntax)SyntaxFactory.ParseExpression("global::Terraria.PortDiag.ProjectileBridge.ReferenceAchievement()").WithTriviaFrom(calls[0]));
+		var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-achievement-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillWiringTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-wiring-tape: KillCSharp missing");return 4;}
+		bool marker=method.ToFullString().Contains("ProjectileBridge.ReferenceWiring(this, ps, pe, master)");
+		var branches=method.DescendantNodes().OfType<IfStatementSyntax>().Where(statement=>
+		{
+			string text=statement.ToFullString();return text.Contains("NetMessage.SendData(109",StringComparison.Ordinal)&&text.Contains("Wiring.MassWireOperation(ps, pe, master)",StringComparison.Ordinal);
+		}).ToList();
+		if(marker&&branches.Count!=0){Console.Error.WriteLine("projectile-kill-wiring-tape: partial transformation");return 4;}
+		if(marker){Console.WriteLine("projectile-kill-wiring-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(branches.Count!=1){Console.Error.WriteLine("projectile-kill-wiring-tape: expected one reviewed branch, found "+branches.Count);return 4;}
+		var replacement=SyntaxFactory.ParseStatement("global::Terraria.PortDiag.ProjectileBridge.ReferenceWiring(this, ps, pe, master);").WithTriviaFrom(branches[0]);
+		var rewritten=method.ReplaceNode(branches[0],replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-wiring-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillChildTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-child-tape: KillCSharp missing");return 4;}
+		string methodText=method.ToFullString();int markerCount=methodText.Split(new[]{"ProjectileBridge.ReferenceKillChildren("},StringSplitOptions.None).Length-1;
+		var branches=method.DescendantNodes().OfType<IfStatementSyntax>().Where(statement=>
+		{
+			string condition=statement.Condition.ToString();string body=statement.Statement.ToFullString();return (condition=="type == 641"||condition=="type == 643")&&body.Contains("Main.projectile",StringComparison.Ordinal)&&body.Contains(".Kill()",StringComparison.Ordinal);
+		}).ToList();
+		if(markerCount==2&&branches.Count==0){Console.WriteLine("projectile-kill-child-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(markerCount!=0||branches.Count!=2){Console.Error.WriteLine("projectile-kill-child-tape: partial/divergent transformation markers="+markerCount+" branches="+branches.Count);return 4;}
+		var childTypes=branches.ToDictionary(branch=>branch.Statement.SpanStart,branch=>branch.Condition.ToString()=="type == 641"?642:644);
+		var rewritten=method.ReplaceNodes(branches.Select(branch=>branch.Statement),(original,current)=>
+			SyntaxFactory.ParseStatement("{ global::Terraria.PortDiag.ProjectileBridge.ReferenceKillChildren(owner, "+childTypes[original.SpanStart]+"); }").WithTriviaFrom(original));
+		var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-child-tape "+(apply?"applied":"would apply")+": 2 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillRandomSpawnTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-random-spawn-tape: KillCSharp missing");return 4;}
+		bool marker=method.ToFullString().Contains("ProjectileBridge.ReferenceRandomFrostburnSpawn(this)",StringComparison.Ordinal);
+		var calls=method.DescendantNodes().OfType<ExpressionStatementSyntax>().Where(statement=>
+		{
+			string text=statement.ToFullString();return text.Contains("NewProjectile(GetProjectileSource_FromThis()",StringComparison.Ordinal)&&text.Contains(", 953,",StringComparison.Ordinal)&&text.Contains("0.85f + Main.rand.NextFloat() * 1.15f",StringComparison.Ordinal);
+		}).ToList();
+		if(marker&&calls.Count==0){Console.WriteLine("projectile-kill-random-spawn-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(marker||calls.Count!=1){Console.Error.WriteLine("projectile-kill-random-spawn-tape: partial/divergent transformation marker="+marker+" calls="+calls.Count);return 4;}
+		var replacement=SyntaxFactory.ParseStatement("global::Terraria.PortDiag.ProjectileBridge.ReferenceRandomFrostburnSpawn(this);").WithTriviaFrom(calls[0]);
+		var rewritten=method.ReplaceNode(calls[0],replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-random-spawn-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillRandomCloudTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-random-cloud-tape: KillCSharp missing");return 4;}
+		bool marker=method.ToFullString().Contains("ProjectileBridge.ReferenceRandomCloudSpawns(this)",StringComparison.Ordinal);
+		var branches=method.DescendantNodes().OfType<IfStatementSyntax>().Where(statement=>
+		{
+			string body=statement.Statement.ToFullString();return statement.Condition.ToString()=="Main.myPlayer == owner"&&body.Contains("Main.rand.Next(3, 6)",StringComparison.Ordinal)&&body.Contains("vector38",StringComparison.Ordinal)&&body.Contains(", 620,",StringComparison.Ordinal);
+		}).ToList();
+		if(marker&&branches.Count==0){Console.WriteLine("projectile-kill-random-cloud-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(marker||branches.Count!=1){Console.Error.WriteLine("projectile-kill-random-cloud-tape: partial/divergent transformation marker="+marker+" branches="+branches.Count);return 4;}
+		var replacement=SyntaxFactory.ParseStatement("{ global::Terraria.PortDiag.ProjectileBridge.ReferenceRandomCloudSpawns(this); }").WithTriviaFrom(branches[0].Statement);
+		var rewritten=method.ReplaceNode(branches[0].Statement,replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-random-cloud-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillNebulaTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-nebula-tape: KillCSharp missing");return 4;}
+		string methodText=method.ToFullString();bool firstMarker=methodText.Contains("ProjectileBridge.ReferenceKillKeyedChildren(this, 618)",StringComparison.Ordinal),secondMarker=methodText.Contains("ProjectileBridge.ReferenceRandomNebulaSpawns(this)",StringComparison.Ordinal);
+		var branches=method.DescendantNodes().OfType<IfStatementSyntax>().Where(statement=>
+		{
+			string body=statement.Statement.ToFullString();return statement.Condition.ToString()=="Main.myPlayer == owner"&&body.Contains("Main.rand.Next(5, 9)",StringComparison.Ordinal)&&body.Contains("Main.projectile[num212]",StringComparison.Ordinal)&&body.Contains("vector37",StringComparison.Ordinal);
+		}).ToList();
+		if(firstMarker&&secondMarker&&branches.Count==0){Console.WriteLine("projectile-kill-nebula-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(firstMarker||secondMarker||branches.Count!=1){Console.Error.WriteLine("projectile-kill-nebula-tape: partial/divergent transformation markers="+firstMarker+"/"+secondMarker+" branches="+branches.Count);return 4;}
+		var replacement=SyntaxFactory.ParseStatement("{ global::Terraria.PortDiag.ProjectileBridge.ReferenceKillKeyedChildren(this, 618); global::Terraria.PortDiag.ProjectileBridge.ReferenceRandomNebulaSpawns(this); }").WithTriviaFrom(branches[0].Statement);
+		var rewritten=method.ReplaceNode(branches[0].Statement,replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-nebula-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileKillRainbowSlimeTape(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null)return 4;
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-kill-rainbow-slime-tape: KillCSharp missing");return 4;}
+		bool marker=method.ToFullString().Contains("ProjectileBridge.ReferenceRainbowSlimeDeath(this)",StringComparison.Ordinal);
+		var branches=method.DescendantNodes().OfType<IfStatementSyntax>().Where(statement=>statement.Condition.ToString()=="type == 587"&&statement.Statement.ToFullString().Contains("Main.hslToRgb(ai[1]",StringComparison.Ordinal)&&statement.Statement.ToFullString().Contains("Main.npc",StringComparison.Ordinal)).ToList();
+		if(marker&&branches.Count==0){Console.WriteLine("projectile-kill-rainbow-slime-tape "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(marker||branches.Count!=1){Console.Error.WriteLine("projectile-kill-rainbow-slime-tape: partial/divergent transformation marker="+marker+" branches="+branches.Count);return 4;}
+		var replacement=SyntaxFactory.ParseStatement("{ global::Terraria.PortDiag.ProjectileBridge.ReferenceRainbowSlimeDeath(this); }").WithTriviaFrom(branches[0].Statement);
+		var rewritten=method.ReplaceNode(branches[0].Statement,replacement);var output=root.ReplaceNode(method,rewritten).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-kill-rainbow-slime-tape "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
+	}
+
+	private static int RewriteProjectileBombPrepare(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));if(tree==null){Console.Error.WriteLine("projectile-bomb-prepare: Projectile.cs missing");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");int edits=0;
+		foreach(string name in new[]{"PrepareBombToBlow","SelfHurtPlayers","Kill_ExplodeTiles"})
+		{
+			var method=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText==name&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(method==null){Console.Error.WriteLine("projectile-bomb-prepare: reviewed method missing: "+name);return 4;}
+			bool isPrivate=method.Modifiers.Any(m=>m.IsKind(SyntaxKind.PrivateKeyword));bool isInternal=method.Modifiers.Any(m=>m.IsKind(SyntaxKind.InternalKeyword));if(!isPrivate&&!isInternal){Console.Error.WriteLine("projectile-bomb-prepare: divergent access modifier: "+name);return 4;}
+			if(isPrivate){var rewritten=method.WithModifiers(SyntaxFactory.TokenList(method.Modifiers.Select(token=>token.IsKind(SyntaxKind.PrivateKeyword)?SyntaxFactory.Token(token.LeadingTrivia,SyntaxKind.InternalKeyword,token.TrailingTrivia):token)));cls=cls.ReplaceNode(method,rewritten);edits++;}
+		}
+		var spreadHelper=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks"&&m.ParameterList.Parameters.Count==3&&m.Body!=null);if(spreadHelper==null){Console.Error.WriteLine("projectile-bomb-prepare: world-spread helper missing");return 4;}
+		if(spreadHelper.Modifiers.Any(m=>m.IsKind(SyntaxKind.PrivateKeyword))){var rewritten=spreadHelper.WithModifiers(SyntaxFactory.TokenList(spreadHelper.Modifiers.Select(token=>token.IsKind(SyntaxKind.PrivateKeyword)?SyntaxFactory.Token(token.LeadingTrivia,SyntaxKind.InternalKeyword,token.TrailingTrivia):token)));cls=cls.ReplaceNode(spreadHelper,rewritten);edits++;}
+		else if(!spreadHelper.Modifiers.Any(m=>m.IsKind(SyntaxKind.InternalKeyword)||m.IsKind(SyntaxKind.PublicKeyword))){Console.Error.WriteLine("projectile-bomb-prepare: divergent world-spread helper access");return 4;}
+		var bombHelper=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="Kill_Bombs_DoUsualKillCode"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(bombHelper==null){Console.Error.WriteLine("projectile-bomb-prepare: bomb helper missing");return 4;}
+		var spreadCalls=bombHelper.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.ArgumentList.Arguments.Count==3&&i.Expression is IdentifierNameSyntax n&&n.Identifier.ValueText=="Kill_DirtAndFluidProjectiles_RunDelegateMethodPushUpForHalfBricks").ToList();
+		if(spreadCalls.Count!=0)
+		{
+			var rewritten=bombHelper.ReplaceNodes(spreadCalls,(original,current)=>
+			{
+				string action=original.ArgumentList.Arguments[2].Expression.ToString();int variant=action.EndsWith("SpreadIceBlocksOverWater",StringComparison.Ordinal)?1:action.EndsWith("SpreadDirt",StringComparison.Ordinal)?2:action.EndsWith("SpreadWater",StringComparison.Ordinal)?3:action.EndsWith("SpreadLava",StringComparison.Ordinal)?4:action.EndsWith("SpreadHoney",StringComparison.Ordinal)?5:action.EndsWith("SpreadDry",StringComparison.Ordinal)?6:0;if(variant==0)throw new InvalidOperationException("unreviewed projectile world spread "+action);
+				string expression="global::Terraria.PortDiag.ProjectileBridge.ReferenceWorldSpread(this,"+original.ArgumentList.Arguments[0].Expression+","+original.ArgumentList.Arguments[1].Expression+","+variant+")";
+				return (InvocationExpressionSyntax)SyntaxFactory.ParseExpression(expression).WithTriviaFrom(original);
+			});
+			cls=cls.ReplaceNode(bombHelper,rewritten);edits+=spreadCalls.Count;
+		}
+		else if(!bombHelper.ToFullString().Contains("ProjectileBridge.ReferenceWorldSpread(this,")){Console.Error.WriteLine("projectile-bomb-prepare: world-spread calls missing");return 4;}
+		var kill=cls.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="KillCSharp"&&m.ParameterList.Parameters.Count==0&&m.Body!=null);if(kill==null){Console.Error.WriteLine("projectile-bomb-prepare: KillCSharp missing");return 4;}
+		bool marker=kill.ToFullString().Contains("ProjectileBridge.ReferenceSelfHurt(this,SelfHurtPlayers)");var calls=kill.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i=>i.ArgumentList.Arguments.Count==0&&i.Expression is IdentifierNameSyntax n&&n.Identifier.ValueText=="SelfHurtPlayers").ToList();if(marker&&calls.Count!=0){Console.Error.WriteLine("projectile-bomb-prepare: partial self-hurt tape");return 4;}
+		if(!marker){if(calls.Count==0){Console.Error.WriteLine("projectile-bomb-prepare: SelfHurtPlayers call missing");return 4;}var rewritten=kill.ReplaceNodes(calls,(o,r)=>(InvocationExpressionSyntax)SyntaxFactory.ParseExpression("global::Terraria.PortDiag.ProjectileBridge.ReferenceSelfHurt(this,SelfHurtPlayers)").WithTriviaFrom(o));cls=cls.ReplaceNode(kill,rewritten);edits+=calls.Count;}
+		if(edits==0){Console.WriteLine("projectile-bomb-prepare "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}var output=root.ReplaceNode(root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile"),cls).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("projectile-bomb-prepare "+(apply?"applied":"would apply")+": "+edits+" edit(s) in 1 file(s)");return 0;
+	}
+
+	private static MethodDeclarationSyntax MakePrivate(MethodDeclarationSyntax method)
+	{
+		return method.WithModifiers(SyntaxFactory.TokenList(method.Modifiers.Select(token => token.IsKind(SyntaxKind.PublicKeyword)
+			? SyntaxFactory.Token(token.LeadingTrivia, SyntaxKind.PrivateKeyword, token.TrailingTrivia)
+			: token)));
+	}
+
+	private static int RewriteTileGridOwner(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Tile.cs"));
+		if (tree == null) { Console.Error.WriteLine("tile-grid-owner: Tile.cs missing"); return 4; }
+		string text = texts[tree.FilePath];
+		bool marker = text.Contains("__TileGridReadNative()");
+		bool complete = text.Contains("__TileGridExportBacking()") && text.Contains("__TileGridBindFromNative") && text.Contains("TileGridBridge.BindAlias");
+		if (marker != complete) { Console.Error.WriteLine("tile-grid-owner: partial ownership transformation"); return 4; }
+		if (marker) { Console.WriteLine("tile-grid-owner " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Tile");
+		string[] names = { "type", "wall", "liquid", "sTileHeader", "bTileHeader", "bTileHeader2", "bTileHeader3", "frameX", "frameY" };
+		string[] types = { "ushort", "ushort", "byte", "ushort", "byte", "byte", "byte", "short", "short" };
+		string[] native = { "Type", "Wall", "Liquid", "SHeader", "BHeader", "BHeader2", "BHeader3", "FrameX", "FrameY" };
+		var members = cls.Members;
+		for (int i = 0; i < names.Length; i++)
+		{
+			var property = members.OfType<PropertyDeclarationSyntax>().SingleOrDefault(p => p.Identifier.ValueText == names[i]);
+			if (property == null) { Console.Error.WriteLine("tile-grid-owner: write-through property missing: " + names[i]); return 4; }
+			string source = "public " + types[i] + " " + names[i] + " { get => __tileGridBinding >= 0 && global::Terraria.PortDiag.TileGridBridge.Live ? __TileGridReadNative()." + native[i] + " : _" + names[i] + "; set { _" + names[i] + " = value; __TileGridChanged(); } }";
+			members = members.Replace(property, SyntaxFactory.ParseMemberDeclaration(source).WithTriviaFrom(property));
+		}
+		string helpers = @"
+	private global::Terraria.PortDiag.NativeTileRecord __TileGridReadNative()
+	{
+		return global::Terraria.PortDiag.TileGridBridge.ReadRecord(__tileGridBinding);
+	}
+
+	internal global::Terraria.PortDiag.NativeTileRecord __TileGridExportBacking()
+	{
+		return new global::Terraria.PortDiag.NativeTileRecord { Type=_type, Wall=_wall, Liquid=_liquid, SHeader=_sTileHeader, BHeader=_bTileHeader, BHeader2=_bTileHeader2, BHeader3=_bTileHeader3, FrameX=_frameX, FrameY=_frameY, Present=1, Reserved=0 };
+	}
+
+	internal void __TileGridImport(global::Terraria.PortDiag.NativeTileRecord value)
+	{
+		_type=value.Type; _wall=value.Wall; _liquid=value.Liquid; _sTileHeader=value.SHeader; _bTileHeader=value.BHeader; _bTileHeader2=value.BHeader2; _bTileHeader3=value.BHeader3; _frameX=value.FrameX; _frameY=value.FrameY;
+	}
+
+	internal void __TileGridBindFromNative(int index, global::Terraria.PortDiag.NativeTileRecord value)
+	{
+		__tileGridBinding=index; __tileGridAliases=null; __TileGridImport(value);
+	}
+
+	internal void __TileGridDetachFromNative(int index)
+	{
+		bool multiple=__tileGridAliases!=null && __tileGridAliases.Count>0;
+		if (multiple) global::Terraria.PortDiag.TileGridBridge.UnbindAlias(index);
+		if (__tileGridBinding==index)
+		{
+			if (multiple) { __tileGridBinding=__tileGridAliases[0]; __tileGridAliases.RemoveAt(0); }
+			else __tileGridBinding=-1;
+		}
+		else if (__tileGridAliases!=null) __tileGridAliases.Remove(index);
+	}";
+		members = members.AddRange(SyntaxFactory.ParseCompilationUnit("class C { " + helpers + " }").DescendantNodes().OfType<ClassDeclarationSyntax>().Single().Members);
+
+		const string changedText = @"private void __TileGridChanged() { if (__tileGridBinding >= 0) { global::Terraria.PortDiag.TileGridBridge.WriteAt(this,__tileGridBinding); if (__tileGridAliases != null) for(int i=0;i<__tileGridAliases.Count;i++) global::Terraria.PortDiag.TileGridBridge.WriteAt(this,__tileGridAliases[i]); } }";
+		const string bindText = @"internal void __TileGridBind(int index) { if (__tileGridBinding==index || (__tileGridAliases!=null && __tileGridAliases.Contains(index))) return; if (__tileGridBinding<0) { __tileGridBinding=index; global::Terraria.PortDiag.TileGridBridge.WriteAt(this,index); } else { global::Terraria.PortDiag.TileGridBridge.BindAlias(index,__tileGridBinding); if(__tileGridAliases==null)__tileGridAliases=new global::System.Collections.Generic.List<int>(1); __tileGridAliases.Add(index); } }";
+		const string unbindText = @"internal void __TileGridUnbind(int index) { if (__tileGridBinding!=index && (__tileGridAliases==null || !__tileGridAliases.Contains(index))) return; __TileGridImport(global::Terraria.PortDiag.TileGridBridge.ReadRecord(index,false)); bool multiple=__tileGridAliases!=null && __tileGridAliases.Count>0; if(multiple)global::Terraria.PortDiag.TileGridBridge.UnbindAlias(index); if(__tileGridBinding==index) { if(multiple){__tileGridBinding=__tileGridAliases[0];__tileGridAliases.RemoveAt(0);}else __tileGridBinding=-1; } else __tileGridAliases.Remove(index); global::Terraria.PortDiag.TileGridBridge.ClearAt(index); }";
+		const string cloneText = @"public object Clone() { global::Terraria.PortDiag.NativeTileRecord value=__tileGridBinding>=0 && global::Terraria.PortDiag.TileGridBridge.Live ? __TileGridReadNative() : __TileGridExportBacking(); Tile copy=(Tile)MemberwiseClone(); copy.__tileGridBinding=-1; copy.__tileGridAliases=null; copy.__TileGridImport(value); return copy; }";
+		var changed = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "__TileGridChanged");
+		members = members.Replace(changed, SyntaxFactory.ParseMemberDeclaration(changedText).WithTriviaFrom(changed));
+		var bind = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "__TileGridBind");
+		members = members.Replace(bind, SyntaxFactory.ParseMemberDeclaration(bindText).WithTriviaFrom(bind));
+		var unbind = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "__TileGridUnbind");
+		members = members.Replace(unbind, SyntaxFactory.ParseMemberDeclaration(unbindText).WithTriviaFrom(unbind));
+		var clone = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "Clone" && m.ParameterList.Parameters.Count == 0);
+		members = members.Replace(clone, SyntaxFactory.ParseMemberDeclaration(cloneText).WithTriviaFrom(clone));
+		string output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("tile-grid-owner " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static int RewriteTileGrid(CSharpCompilation compilation, List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tileSymbol = compilation.GetTypeByMetadataName("Terraria.Tile");
+		if (tileSymbol == null) { Console.Error.WriteLine("tile-grid: Terraria.Tile not found; nothing written"); return 4; }
+		string[] names = { "type", "wall", "liquid", "sTileHeader", "bTileHeader", "bTileHeader2", "bTileHeader3", "frameX", "frameY" };
+		string[] types = { "ushort", "ushort", "byte", "ushort", "byte", "byte", "byte", "short", "short" };
+		var instanceFields = tileSymbol.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic).ToList();
+		bool already = names.All(n => tileSymbol.GetMembers(n).OfType<IPropertySymbol>().Any())
+			&& instanceFields.Any(f => f.Name == "__tileGridBinding");
+		if (already)
+		{
+			if (!texts.Values.Any(t => t.Contains("__TileGridChanged()")) || !texts.Values.Any(t => t.Contains("TileGridBridge.Assign"))
+				|| texts.Values.Any(t => t.Contains("fixed (ushort* type = &tile[i, j].type)")))
+			{
+				Console.Error.WriteLine("tile-grid: property marker exists without complete setter/assignment hooks; refusing divergent transformation"); return 4;
+			}
+			Console.WriteLine("tile-grid " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)");
+			return 0;
+		}
+		var reviewed = instanceFields.Where(f => names.Contains(f.Name)).ToList();
+		if (reviewed.Count != 9 || instanceFields.Count != 9)
+		{
+			Console.Error.WriteLine("tile-grid: expected exactly the nine reviewed Tile fields, found " + instanceFields.Count + "; nothing written"); return 4;
+		}
+
+		var outputs = new Dictionary<string, string>();
+		int assignmentEdits = 0;
+		foreach (var tree in trees)
+		{
+			var path = tree.FilePath.Replace('\\', '/');
+			var root = tree.GetRoot();
+			if (!path.EndsWith("/PortDiag/TileGridBridge.cs"))
+			{
+				var assignmentRewriter = new TileArrayAssignmentRewriter(compilation.GetSemanticModel(tree), tileSymbol);
+				root = assignmentRewriter.Visit(root);
+				assignmentEdits += assignmentRewriter.Count;
+				if (assignmentRewriter.Unsupported > 0)
+				{
+					Console.Error.WriteLine("tile-grid: " + assignmentRewriter.Unsupported + " unsupported Tile[,] element assignment(s) in " + path + "; nothing written"); return 4;
+				}
+			}
+
+			if (path.EndsWith("/Terraria/Tile.cs"))
+			{
+				var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "Tile");
+				var members = cls.Members;
+				for (int i = 0; i < names.Length; i++)
+				{
+					string name = names[i], type = types[i];
+					var field = members.OfType<FieldDeclarationSyntax>().SingleOrDefault(f => f.Declaration.Variables.Count == 1 && f.Declaration.Variables[0].Identifier.ValueText == name);
+					if (field == null) { Console.Error.WriteLine("tile-grid: reviewed field " + name + " not found as a single declaration; nothing written"); return 4; }
+					string replacement = "private " + type + " _" + name + ";\n\n\tpublic " + type + " " + name + " { get => _" + name + "; set { _" + name + " = value; __TileGridChanged(); } }";
+					var parsed = SyntaxFactory.ParseCompilationUnit("class C { " + replacement + " }").DescendantNodes().OfType<ClassDeclarationSyntax>().Single().Members;
+					var at = members.IndexOf(field);
+					members = members.RemoveAt(at).InsertRange(at, parsed.Select((m, j) => j == 0 ? m.WithTriviaFrom(field) : m.WithLeadingTrivia(SyntaxFactory.CarriageReturnLineFeed, SyntaxFactory.Tab)));
+				}
+				const string bindingText = @"
+	private int __tileGridBinding = -1;
+	private global::System.Collections.Generic.List<int> __tileGridAliases;
+
+	private void __TileGridChanged()
+	{
+		if (__tileGridBinding >= 0) global::Terraria.PortDiag.TileGridBridge.WriteAt(this, __tileGridBinding);
+		if (__tileGridAliases != null) for (int i = 0; i < __tileGridAliases.Count; i++) global::Terraria.PortDiag.TileGridBridge.WriteAt(this, __tileGridAliases[i]);
+	}
+
+	internal void __TileGridBind(int index)
+	{
+		if (__tileGridBinding == index || (__tileGridAliases != null && __tileGridAliases.Contains(index))) return;
+		if (__tileGridBinding < 0) __tileGridBinding = index;
+		else
+		{
+			if (__tileGridAliases == null) __tileGridAliases = new global::System.Collections.Generic.List<int>(1);
+			__tileGridAliases.Add(index);
+		}
+		global::Terraria.PortDiag.TileGridBridge.WriteAt(this, index);
+	}
+
+	internal void __TileGridUnbind(int index)
+	{
+		if (__tileGridBinding == index)
+		{
+			if (__tileGridAliases != null && __tileGridAliases.Count > 0)
+			{
+				__tileGridBinding = __tileGridAliases[0];
+				__tileGridAliases.RemoveAt(0);
+			}
+			else __tileGridBinding = -1;
+		}
+		else if (__tileGridAliases != null) __tileGridAliases.Remove(index);
+		global::Terraria.PortDiag.TileGridBridge.ClearAt(index);
+	}";
+				var bindingMembers = SyntaxFactory.ParseCompilationUnit("class C { " + bindingText + " }").DescendantNodes().OfType<ClassDeclarationSyntax>().Single().Members;
+				members = members.AddRange(bindingMembers);
+				var clone = members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "Clone" && m.ParameterList.Parameters.Count == 0);
+				var cloneBody = SyntaxFactory.ParseStatement(@"{
+		Tile copy = (Tile)MemberwiseClone();
+		copy.__tileGridBinding = -1;
+		copy.__tileGridAliases = null;
+		return copy;
+	}") as BlockSyntax;
+				members = members.Replace(clone, clone.WithBody(cloneBody).WithExpressionBody(null).WithSemicolonToken(default));
+				root = root.ReplaceNode(cls, cls.WithMembers(members));
+			}
+			else if (path.EndsWith("/Terraria/Testing/StateSnapshot.cs"))
+			{
+				var component = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == "TilesComponent");
+				var data = component.Members.OfType<StructDeclarationSyntax>().Single(s => s.Identifier.ValueText == "TileData");
+				const string dataText = @"[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential, Pack = 1)]
+		private struct TileData
+		{
+			public ushort type, wall;
+			public byte liquid;
+			public ushort sTileHeader;
+			public byte bTileHeader, bTileHeader2, bTileHeader3;
+			public short frameX, frameY;
+			private ushort padding;
+		}";
+				var newData = SyntaxFactory.ParseMemberDeclaration(dataText).WithTriviaFrom(data);
+				const string backupText = @"private static void BackupRange(int x0, int x1, TileData[] data)
+		{
+			int maxTilesY = Main.maxTilesY;
+			Tile[,] tile = Main.tile;
+			int at = x0 * maxTilesY;
+			for (int i = x0; i < x1; i++) for (int j = 0; j < maxTilesY; j++)
+			{
+				Tile t = tile[i, j];
+				data[at++] = new TileData { type = t.type, wall = t.wall, liquid = t.liquid, sTileHeader = t.sTileHeader, bTileHeader = t.bTileHeader, bTileHeader2 = t.bTileHeader2, bTileHeader3 = t.bTileHeader3, frameX = t.frameX, frameY = t.frameY };
+			}
+		}";
+				const string restoreText = @"private static void RestoreRange(int x0, int x1, TileData[] data)
+		{
+			int maxTilesY = Main.maxTilesY;
+			Tile[,] tile = Main.tile;
+			int at = x0 * maxTilesY;
+			for (int i = x0; i < x1; i++) for (int j = 0; j < maxTilesY; j++)
+			{
+				TileData d = data[at++]; Tile t = tile[i, j];
+				t.type = d.type; t.wall = d.wall; t.liquid = d.liquid; t.sTileHeader = d.sTileHeader; t.bTileHeader = d.bTileHeader; t.bTileHeader2 = d.bTileHeader2; t.bTileHeader3 = d.bTileHeader3; t.frameX = d.frameX; t.frameY = d.frameY;
+			}
+		}";
+				var backup = component.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "BackupRange");
+				var restore = component.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "RestoreRange");
+				var newBackup = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(backupText).WithTriviaFrom(backup);
+				var newRestore = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(restoreText).WithTriviaFrom(restore);
+				var newComponent = component.ReplaceNodes(new SyntaxNode[] { data, backup, restore }, (old, _) =>
+				{
+					if (old == data) return newData;
+					if (old == backup) return newBackup;
+					return newRestore;
+				});
+				root = root.ReplaceNode(component, newComponent);
+			}
+			else if (path.EndsWith("/Terraria/WorldGen.cs"))
+			{
+				var swap = root.DescendantNodes().OfType<InvocationExpressionSyntax>().SingleOrDefault(inv => inv.ToString() == "Utils.Swap(ref tile1.type, ref tile2.type)");
+				if (swap == null) { Console.Error.WriteLine("tile-grid: reviewed ErrorWorldSwapTiles type swap not found; nothing written"); return 4; }
+				var stmt = swap.Parent as ExpressionStatementSyntax;
+				var replacement = SyntaxFactory.ParseStatement("{ ushort __tileType = tile1.type; tile1.type = tile2.type; tile2.type = __tileType; }").WithTriviaFrom(stmt);
+				root = root.ReplaceNode(stmt, replacement);
+			}
+
+			var output = root.ToFullString();
+			if (output != texts[tree.FilePath]) outputs[tree.FilePath] = output;
+		}
+		if (assignmentEdits < 300)
+		{
+			Console.Error.WriteLine("tile-grid: expected at least 300 Tile[,] assignment hooks, found " + assignmentEdits + "; nothing written"); return 4;
+		}
+		var edits = outputs.Select(kv => (kv.Key, 0, texts[kv.Key].Length, kv.Value)).ToList();
+		return Apply(edits, texts, apply, "tile-grid");
+	}
+
+	private sealed class TileArrayAssignmentRewriter : CSharpSyntaxRewriter
+	{
+		private readonly SemanticModel _model;
+		private readonly INamedTypeSymbol _tile;
+		public int Count;
+		public int Unsupported;
+		public TileArrayAssignmentRewriter(SemanticModel model, INamedTypeSymbol tile) { _model = model; _tile = tile; }
+
+		public override SyntaxNode VisitAssignmentExpression(AssignmentExpressionSyntax node)
+		{
+			if (!(node.Left is ElementAccessExpressionSyntax element)) return base.VisitAssignmentExpression(node);
+			var array = _model.GetTypeInfo(element.Expression).Type as IArrayTypeSymbol;
+			if (array == null || array.Rank != 2 || !SymbolEqualityComparer.Default.Equals(array.ElementType, _tile)) return base.VisitAssignmentExpression(node);
+			if (!node.IsKind(SyntaxKind.SimpleAssignmentExpression) || element.ArgumentList.Arguments.Count != 2)
+			{
+				Unsupported++;
+				return base.VisitAssignmentExpression(node);
+			}
+			Count++;
+			var visitedArray = (ExpressionSyntax)Visit(element.Expression);
+			var x = (ExpressionSyntax)Visit(element.ArgumentList.Arguments[0].Expression);
+			var y = (ExpressionSyntax)Visit(element.ArgumentList.Arguments[1].Expression);
+			var value = (ExpressionSyntax)Visit(node.Right);
+			return SyntaxFactory.InvocationExpression(
+				SyntaxFactory.ParseExpression("global::Terraria.PortDiag.TileGridBridge.Assign"),
+				SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(new[] { SyntaxFactory.Argument(visitedArray), SyntaxFactory.Argument(x), SyntaxFactory.Argument(y), SyntaxFactory.Argument(value) })))
+				.WithTriviaFrom(node);
+		}
+	}
+
+	private static int RewriteLiquid(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Liquid.cs"));
+		if (tree == null) { Console.Error.WriteLine("liquid: expected exactly one Terraria/Liquid.cs; nothing written"); return 4; }
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<StructDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "Liquid");
+		if (cls == null) { Console.Error.WriteLine("liquid: Liquid struct not found; nothing written"); return 4; }
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool marker = texts[tree.FilePath].Contains("LiquidBridge.Capture(this)");
+		bool reference = methods.Any(m => m.Identifier.ValueText == "UpdateCSharp");
+		if (marker)
+		{
+			if (!reference || !texts[tree.FilePath].Contains("LiquidBridge.BeginReference(snapshot)") || !texts[tree.FilePath].Contains("LiquidBridge.RecordReferenceAddWater(x, y)") || !texts[tree.FilePath].Contains("LiquidBridge.NextRoundUp30()")) { Console.Error.WriteLine("liquid: bridge marker exists without the complete reference/queue/RNG hooks; refusing divergent transformation"); return 4; }
+			Console.WriteLine("liquid " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		if (reference) { Console.Error.WriteLine("liquid: UpdateCSharp exists without bridge marker; refusing partial transformation"); return 4; }
+		var update = methods.SingleOrDefault(m => m.Identifier.ValueText == "Update" && m.ParameterList.Parameters.Count == 0 && !m.Modifiers.Any(x => x.ValueText == "static"));
+		if (update == null) { Console.Error.WriteLine("liquid: reviewed instance Update method not found; nothing written"); return 4; }
+		var addWater = methods.SingleOrDefault(m => m.Identifier.ValueText == "AddWater" && m.Modifiers.Any(x => x.ValueText == "static") && m.ParameterList.Parameters.Count == 2);
+		if (addWater?.Body == null) { Console.Error.WriteLine("liquid: reviewed AddWater method not found; nothing written"); return 4; }
+		var firstGuard = addWater.Body.Statements.OfType<IfStatementSyntax>().FirstOrDefault();
+		if (firstGuard == null) { Console.Error.WriteLine("liquid: AddWater entry guard not found; nothing written"); return 4; }
+		var renamed = (MethodDeclarationSyntax)new LiquidRandomCallRewriter().Visit(update);
+		renamed = renamed.WithIdentifier(SyntaxFactory.Identifier(renamed.Identifier.LeadingTrivia, "UpdateCSharp", renamed.Identifier.TrailingTrivia));
+		const string wrapperText = @"public void Update()
+	{
+		global::Terraria.PortDiag.LiquidBridge.Snapshot snapshot = global::Terraria.PortDiag.LiquidBridge.Capture(this);
+		if (global::Terraria.PortDiag.LiquidBridge.TryLive(ref this, snapshot)) return;
+		global::Terraria.PortDiag.LiquidBridge.BeginReference(snapshot);
+		UpdateCSharp();
+		global::Terraria.PortDiag.LiquidBridge.Compare(this, snapshot);
+	}";
+		var wrapper = SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(update);
+		var guardIndex = addWater.Body.Statements.IndexOf(firstGuard);
+		var hookedAddWater = addWater.WithBody(addWater.Body.WithStatements(addWater.Body.Statements.Insert(guardIndex + 1,
+			SyntaxFactory.ParseStatement("global::Terraria.PortDiag.LiquidBridge.RecordReferenceAddWater(x, y);"))));
+		var members = cls.Members.Replace(update, renamed).Replace(addWater, hookedAddWater).Insert(cls.Members.IndexOf(update), wrapper);
+		var output = root.ReplaceNode(cls, cls.WithMembers(members)).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("liquid " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)"); return 0;
+	}
+
+	private static int RewriteLiquidComplete(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var liquidTree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Liquid.cs"));
+		var bufferTree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/LiquidBuffer.cs"));
+		if (liquidTree == null || bufferTree == null) { Console.Error.WriteLine("liquid-complete: Liquid.cs and LiquidBuffer.cs are both required; nothing written"); return 4; }
+		var liquidRoot = liquidTree.GetRoot();
+		var liquidClass = liquidRoot.DescendantNodes().OfType<StructDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "Liquid");
+		var bufferRoot = bufferTree.GetRoot();
+		var bufferClass = bufferRoot.DescendantNodes().OfType<StructDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "LiquidBuffer");
+		if (liquidClass == null || bufferClass == null) { Console.Error.WriteLine("liquid-complete: reviewed structs not found; nothing written"); return 4; }
+		bool marker = texts[liquidTree.FilePath].Contains("LiquidBridge.TryLiveUpdateLiquid(ref wetCounter)");
+		bool reference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "UpdateLiquidCSharp");
+		bool helpers = texts[liquidTree.FilePath].Contains("LiquidBridgePanicFinished") && texts[liquidTree.FilePath].Contains("LiquidBridgeFlushNetwork");
+		bool mergeMarker = texts[liquidTree.FilePath].Contains("LiquidBridge.SelectMergeTypes");
+		bool mergeReference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "GetLiquidMergeTypesCSharp");
+		bool addMarker = texts[liquidTree.FilePath].Contains("LiquidBridge.CaptureAdmission(x, y)");
+		bool addReference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "AddWaterCSharp");
+		bool deleteMarker = texts[liquidTree.FilePath].Contains("LiquidBridge.CaptureDelete(l)");
+		bool deleteReference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "DelWaterCSharp");
+		bool deleteHelpers = texts[liquidTree.FilePath].Contains("LiquidBridgeLavaDeleteEffects") && texts[liquidTree.FilePath].Contains("LiquidBridgePlantDeleteEffects");
+		bool stateMarker = texts[liquidTree.FilePath].Contains("LiquidBridge.CaptureReInit()") && texts[liquidTree.FilePath].Contains("LiquidBridge.CaptureStartPanic(wetCounter)");
+		bool stateReference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "ReInitCSharp") && liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "StartPanicCSharp");
+		bool quickMarker = texts[liquidTree.FilePath].Contains("LiquidBridge.CaptureQuickSettle(originX, originY)");
+		bool quickReference = liquidClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "SettleWaterAtCSharp");
+		bool quickHelper = texts[liquidTree.FilePath].Contains("LiquidBridgeQuickInteractions");
+		bool bufferMarker = bufferClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "AddBufferCSharp")
+			&& bufferClass.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText == "DelBufferCSharp");
+		if (marker || reference || helpers || bufferMarker || mergeMarker || mergeReference || addMarker || addReference || deleteMarker || deleteReference || deleteHelpers || stateMarker || stateReference || quickMarker || quickReference || quickHelper)
+		{
+			if (!(marker && reference && helpers && bufferMarker && mergeMarker && mergeReference && addMarker && addReference && deleteMarker && deleteReference && deleteHelpers && stateMarker && stateReference && quickMarker && quickReference && quickHelper)) { Console.Error.WriteLine("liquid-complete: partial scheduler/buffer/merge/admission/deletion/settlement transformation; refusing divergent rewrite"); return 4; }
+			Console.WriteLine("liquid-complete " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0;
+		}
+		if (!texts[liquidTree.FilePath].Contains("LiquidBridge.Capture(this)")) { Console.Error.WriteLine("liquid-complete: per-entry liquid mode must be applied first; nothing written"); return 4; }
+		var update = liquidClass.Members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "UpdateLiquid" && m.Modifiers.Any(x => x.ValueText == "static"));
+		if (update?.Body == null) { Console.Error.WriteLine("liquid-complete: UpdateLiquid not found; nothing written"); return 4; }
+		var renamed = MakePrivate(update.WithIdentifier(SyntaxFactory.Identifier(update.Identifier.LeadingTrivia, "UpdateLiquidCSharp", update.Identifier.TrailingTrivia)));
+	const string wrapperText = @"public static void UpdateLiquid()
+	{
+		if (global::Terraria.PortDiag.LiquidBridge.DemoSchedulerHeld) return;
+		global::Terraria.PortDiag.LiquidBridge.SchedulerSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureScheduler(wetCounter);
+		if (global::Terraria.PortDiag.LiquidBridge.TryLiveUpdateLiquid(ref wetCounter)) return;
+		UpdateLiquidCSharp();
+		global::Terraria.PortDiag.LiquidBridge.CompareScheduler(snapshot, wetCounter);
+	}";
+		const string panicText = @"internal static void LiquidBridgePanicFinished()
+	{
+		Console.WriteLine(Language.GetTextValue(""Misc.WaterSettled""));
+		WorldGen.WaterCheck();
+		if (Main.netMode == 2) for (int i = 0; i < 255; i++) for (int j = 0; j < Main.maxSectionsX; j++) for (int k = 0; k < Main.maxSectionsY; k++) Netplay.Clients[i].TileSections[j, k] = false;
+	}";
+		const string flushText = @"internal static void LiquidBridgeFlushNetwork()
+	{
+		if (!WorldGen.isGeneratingOrLoadingWorld && Main.netMode == 2 && _netChangeSet.Count > 0) { Utils.Swap(ref _netChangeSet, ref _swapNetChangeSet); NetLiquidModule.CreateAndBroadcastByChunk(_swapNetChangeSet); _swapNetChangeSet.Clear(); }
+	}";
+		var members = liquidClass.Members.Replace(update, renamed).Insert(liquidClass.Members.IndexOf(update), SyntaxFactory.ParseMemberDeclaration(wrapperText).WithTriviaFrom(update));
+		members = members.Add(SyntaxFactory.ParseMemberDeclaration(panicText)).Add(SyntaxFactory.ParseMemberDeclaration(flushText));
+		var merge = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "GetLiquidMergeTypes" && m.ParameterList.Parameters.Count == 7);
+		if (merge?.Body == null) { Console.Error.WriteLine("liquid-complete: GetLiquidMergeTypes not found; nothing written"); return 4; }
+		var mergeBody = MakePrivate(merge.WithIdentifier(SyntaxFactory.Identifier(merge.Identifier.LeadingTrivia, "GetLiquidMergeTypesCSharp", merge.Identifier.TrailingTrivia)));
+		const string mergeWrapperText = @"public static void GetLiquidMergeTypes(int thisLiquidType, out int liquidMergeTileType, out int liquidMergeType, bool waterNearby, bool lavaNearby, bool honeyNearby, bool shimmerNearby)
+	{
+		GetLiquidMergeTypesCSharp(thisLiquidType, out int csharpTile, out int csharpType, waterNearby, lavaNearby, honeyNearby, shimmerNearby);
+		global::Terraria.PortDiag.LiquidBridge.SelectMergeTypes(thisLiquidType, waterNearby, lavaNearby, honeyNearby, shimmerNearby, csharpTile, csharpType, out liquidMergeTileType, out liquidMergeType);
+	}";
+		int mergeAt = members.IndexOf(merge);
+		members = members.Replace(merge, mergeBody).Insert(mergeAt, SyntaxFactory.ParseMemberDeclaration(mergeWrapperText).WithTriviaFrom(merge));
+		var addWater = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "AddWater" && m.ParameterList.Parameters.Count == 2);
+		if (addWater?.Body == null) { Console.Error.WriteLine("liquid-complete: AddWater not found; nothing written"); return 4; }
+		var addBody = MakePrivate(addWater.WithIdentifier(SyntaxFactory.Identifier(addWater.Identifier.LeadingTrivia, "AddWaterCSharp", addWater.Identifier.TrailingTrivia)));
+		const string addWrapperText = @"public static void AddWater(int x, int y)
+	{
+		global::Terraria.PortDiag.LiquidBridge.AdmissionSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureAdmission(x, y);
+		if (!global::Terraria.PortDiag.LiquidBridge.AdmissionAllowsLive(snapshot)) return;
+		AddWaterCSharp(x, y);
+		global::Terraria.PortDiag.LiquidBridge.CompareAdmission(snapshot);
+	}";
+		int addAt = members.IndexOf(addWater);
+		members = members.Replace(addWater, addBody).Insert(addAt, SyntaxFactory.ParseMemberDeclaration(addWrapperText).WithTriviaFrom(addWater));
+		var delWater = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "DelWater" && m.ParameterList.Parameters.Count == 1);
+		if (delWater?.Body == null) { Console.Error.WriteLine("liquid-complete: DelWater not found; nothing written"); return 4; }
+		var delBody = MakePrivate(delWater.WithIdentifier(SyntaxFactory.Identifier(delWater.Identifier.LeadingTrivia, "DelWaterCSharp", delWater.Identifier.TrailingTrivia)));
+		const string delWrapperText = @"public static void DelWater(int l)
+	{
+		global::Terraria.PortDiag.LiquidBridge.DeleteSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureDelete(l);
+		if (global::Terraria.PortDiag.LiquidBridge.TryLiveDelete(l, snapshot)) return;
+		DelWaterCSharp(l);
+		global::Terraria.PortDiag.LiquidBridge.CompareDelete(snapshot);
+	}";
+		int delAt = members.IndexOf(delWater);
+		members = members.Replace(delWater, delBody).Insert(delAt, SyntaxFactory.ParseMemberDeclaration(delWrapperText).WithTriviaFrom(delWater));
+		const string lavaDeleteText = @"internal static void LiquidBridgeLavaDeleteEffects(int x, int y)
+	{
+		LavaCheck(x, y);
+		for (int i = x - 1; i <= x + 1; i++) for (int j = y - 1; j <= y + 1; j++) { Tile tile = Main.tile[i, j]; if (!tile.active()) continue; if (tile.type == 2 || tile.type == 23 || tile.type == 109 || tile.type == 199 || tile.type == 477 || tile.type == 492) tile.type = 0; else if (tile.type == 60 || tile.type == 70 || tile.type == 661 || tile.type == 662) tile.type = 59; else continue; WorldGen.SquareTileFrame(i, j); if (Main.netMode == 2) NetMessage.SendTileSquare(-1, x, y, 3); }
+	}";
+		const string plantDeleteText = @"internal static void LiquidBridgePlantDeleteEffects(int x, int y)
+	{
+		Tile tile = Main.tile[x, y]; if (Main.tileAlch[tile.type]) WorldGen.CheckAlch(x, y); else if (tile.type == 518) { if (quickFall) WorldGen.CheckLilyPad(x, y); else if (Main.tile[x, y + 1].liquid < byte.MaxValue || Main.tile[x, y - 1].liquid > 0) WorldGen.SquareTileFrame(x, y); else WorldGen.CheckLilyPad(x, y); }
+	}";
+		members = members.Add(SyntaxFactory.ParseMemberDeclaration(lavaDeleteText)).Add(SyntaxFactory.ParseMemberDeclaration(plantDeleteText));
+		var reinit = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "ReInit" && m.ParameterList.Parameters.Count == 0);
+		var startPanic = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "StartPanic" && m.ParameterList.Parameters.Count == 0);
+		var settle = members.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "SettleWaterAt" && m.ParameterList.Parameters.Count == 2);
+		if (reinit?.Body == null || startPanic?.Body == null || settle?.Body == null) { Console.Error.WriteLine("liquid-complete: ReInit, StartPanic, or SettleWaterAt not found; nothing written"); return 4; }
+		const string reinitWrapper = @"public static void ReInit()
+	{
+		global::Terraria.PortDiag.LiquidBridge.StateSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureReInit();
+		if (global::Terraria.PortDiag.LiquidBridge.TryLiveReInit(snapshot, ref wetCounter)) return;
+		ReInitCSharp();
+		global::Terraria.PortDiag.LiquidBridge.CompareReInit(snapshot, wetCounter);
+	}";
+		const string panicWrapper = @"public static void StartPanic()
+	{
+		global::Terraria.PortDiag.LiquidBridge.StateSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureStartPanic(wetCounter);
+		if (global::Terraria.PortDiag.LiquidBridge.TryLiveStartPanic(snapshot, ref wetCounter)) { if (!snapshot.WasPanic) { GenVars.waterLine = Main.maxTilesY; if (Main.dedServ) Console.WriteLine(Language.GetTextValue(""Misc.ForceWaterSettling"")); } return; }
+		StartPanicCSharp();
+		global::Terraria.PortDiag.LiquidBridge.CompareStartPanic(snapshot, wetCounter);
+	}";
+		const string settleWrapper = @"private static void SettleWaterAt(int originX, int originY)
+	{
+		global::Terraria.PortDiag.LiquidBridge.QuickSnapshot snapshot = global::Terraria.PortDiag.LiquidBridge.CaptureQuickSettle(originX, originY);
+		if (global::Terraria.PortDiag.LiquidBridge.TryLiveQuickSettle(snapshot)) return;
+		SettleWaterAtCSharp(originX, originY);
+		global::Terraria.PortDiag.LiquidBridge.CompareQuickSettle(snapshot);
+	}";
+		const string quickHelperText = @"internal static void LiquidBridgeQuickInteractions(int x, int y, int originalKind)
+	{
+		AttemptToMoveLava(x, y, originalKind == 1); AttemptToMoveHoney(x, y, originalKind == 2); AttemptToMoveShimmer(x, y, originalKind == 3); tilesIgnoreWater(ignoreSolids: false);
+	}";
+		int reinitAt = members.IndexOf(reinit); members = members.Replace(reinit, MakePrivate(reinit.WithIdentifier(SyntaxFactory.Identifier(reinit.Identifier.LeadingTrivia, "ReInitCSharp", reinit.Identifier.TrailingTrivia)))).Insert(reinitAt, SyntaxFactory.ParseMemberDeclaration(reinitWrapper).WithTriviaFrom(reinit));
+		int panicAt = members.IndexOf(startPanic); members = members.Replace(startPanic, MakePrivate(startPanic.WithIdentifier(SyntaxFactory.Identifier(startPanic.Identifier.LeadingTrivia, "StartPanicCSharp", startPanic.Identifier.TrailingTrivia)))).Insert(panicAt, SyntaxFactory.ParseMemberDeclaration(panicWrapper).WithTriviaFrom(startPanic));
+		int settleAt = members.IndexOf(settle); members = members.Replace(settle, MakePrivate(settle.WithIdentifier(SyntaxFactory.Identifier(settle.Identifier.LeadingTrivia, "SettleWaterAtCSharp", settle.Identifier.TrailingTrivia)))).Insert(settleAt, SyntaxFactory.ParseMemberDeclaration(settleWrapper).WithTriviaFrom(settle));
+		members = members.Add(SyntaxFactory.ParseMemberDeclaration(quickHelperText));
+		var liquidOutput = liquidRoot.ReplaceNode(liquidClass, liquidClass.WithMembers(members)).ToFullString();
+
+		var bufferMembers = bufferClass.Members;
+		foreach (string name in new[] { "AddBuffer", "DelBuffer" })
+		{
+			var method = bufferMembers.OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == name && m.ParameterList.Parameters.Count == (name == "AddBuffer" ? 2 : 1));
+			if (method?.Body == null) { Console.Error.WriteLine("liquid-complete: " + name + " not found; nothing written"); return 4; }
+			int at = bufferMembers.IndexOf(method);
+			var body = MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, name + "CSharp", method.Identifier.TrailingTrivia)));
+			string args = name == "AddBuffer" ? "int x, int y" : "int l";
+			string call = name == "AddBuffer" ? "AddBufferCSharp(x, y);" : "DelBufferCSharp(l);";
+			var wrapper = SyntaxFactory.ParseMemberDeclaration("public static void " + name + "(" + args + ") { " + call + " }").WithTriviaFrom(method);
+			bufferMembers = bufferMembers.Replace(method, body).Insert(at, wrapper);
+		}
+		var bufferOutput = bufferRoot.ReplaceNode(bufferClass, bufferClass.WithMembers(bufferMembers)).ToFullString();
+		if (apply) { File.WriteAllText(liquidTree.FilePath, liquidOutput); File.WriteAllText(bufferTree.FilePath, bufferOutput); }
+		Console.WriteLine("liquid-complete " + (apply ? "applied" : "would apply") + ": 2 edit(s) in 2 file(s)"); return 0;
+	}
+
+	private sealed class LiquidRandomCallRewriter : CSharpSyntaxRewriter
+	{
+		public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax node)
+		{
+			node = (InvocationExpressionSyntax)base.VisitInvocationExpression(node);
+			if (node.Expression.ToString() == "WorldGen.genRand.Next" && node.ArgumentList.Arguments.Count == 1 && node.ArgumentList.Arguments[0].Expression.ToString() == "30")
+				return SyntaxFactory.InvocationExpression(SyntaxFactory.ParseExpression("Terraria.PortDiag.LiquidBridge.NextRoundUp30"), SyntaxFactory.ArgumentList()).WithTriviaFrom(node);
+			return node;
+		}
+	}
+
+	private static int RewriteUnifiedRandom(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Utilities/UnifiedRandom.cs"));
+		if (tree == null) { Console.Error.WriteLine("unified-random: expected exactly one Terraria/Utilities/UnifiedRandom.cs; nothing written"); return 4; }
+		var original = texts[tree.FilePath];
+		var root = tree.GetRoot();
+		var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "UnifiedRandom");
+		if (cls == null) { Console.Error.WriteLine("unified-random: UnifiedRandom class not found; nothing written"); return 4; }
+		bool marker = original.Contains("UnifiedRandomBridge.Register(this, Seed)");
+		bool renamed = cls.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.ValueText.EndsWith("CSharp", StringComparison.Ordinal));
+		if (marker)
+		{
+			if (!renamed) { Console.Error.WriteLine("unified-random: bridge marker exists without reference methods; refusing divergent transformation"); return 4; }
+			Console.WriteLine("unified-random " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)");
+			return 0;
+		}
+		if (renamed) { Console.Error.WriteLine("unified-random: reference methods exist without bridge marker; refusing partial transformation"); return 4; }
+
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		bool Exact(string name, int count) => methods.Count(m => m.Identifier.ValueText == name) == count;
+		if (!Exact("SetSeed", 1) || !Exact("Sample", 1) || !Exact("InternalSample", 1) || !Exact("Peek", 1)
+			|| !Exact("Next", 3) || !Exact("GetSampleForLargeRange", 1) || !Exact("NextDouble", 1) || !Exact("NextBytes", 1))
+		{
+			Console.Error.WriteLine("unified-random: method inventory differs from the reviewed class; nothing written"); return 4;
+		}
+		var seedCtor = cls.Members.OfType<ConstructorDeclarationSyntax>().SingleOrDefault(c => c.ParameterList.Parameters.Count == 1 && c.ParameterList.Parameters[0].Identifier.ValueText == "Seed");
+		if (seedCtor == null || seedCtor.Body == null) { Console.Error.WriteLine("unified-random: seed constructor differs; nothing written"); return 4; }
+
+		var rewrittenMembers = new List<MemberDeclarationSyntax>();
+		foreach (var member in cls.Members)
+		{
+			if (member == seedCtor)
+			{
+				var body = SyntaxFactory.Block(
+					SyntaxFactory.ParseStatement("SetSeedCSharp(Seed);"),
+					SyntaxFactory.ParseStatement("global::Terraria.PortDiag.UnifiedRandomBridge.Register(this, Seed);"));
+				rewrittenMembers.Add(seedCtor.WithBody(body).WithExpressionBody(null).WithSemicolonToken(default));
+				continue;
+			}
+			if (member is MethodDeclarationSyntax method)
+			{
+				string newName = ReferenceName(method);
+				if (newName != null)
+				{
+					method = (MethodDeclarationSyntax)new RngReferenceCallRewriter().Visit(method);
+					method = method.WithIdentifier(SyntaxFactory.Identifier(method.Identifier.LeadingTrivia, newName, method.Identifier.TrailingTrivia));
+					rewrittenMembers.Add(method);
+					continue;
+				}
+			}
+			rewrittenMembers.Add(member);
+		}
+
+		const string wrappers = @"
+	public void SetSeed(int Seed) { SetSeedCSharp(Seed); global::Terraria.PortDiag.UnifiedRandomBridge.SetSeed(this, Seed); }
+	protected double Sample() { double csharp = SampleCSharp(); return global::Terraria.PortDiag.UnifiedRandomBridge.NextDouble(this, csharp); }
+	public int Peek() { int csharp = PeekCSharp(); return global::Terraria.PortDiag.UnifiedRandomBridge.Peek(this, csharp); }
+	public int Next() { int csharp = NextCSharp(); return global::Terraria.PortDiag.UnifiedRandomBridge.Next(this, csharp); }
+	public int Next(int minValue, int maxValue) { int csharp = NextRangeCSharp(minValue, maxValue); return global::Terraria.PortDiag.UnifiedRandomBridge.NextRange(this, minValue, maxValue, csharp); }
+	public int Next(int maxValue) { int csharp = NextMaxCSharp(maxValue); return global::Terraria.PortDiag.UnifiedRandomBridge.NextMax(this, maxValue, csharp); }
+	public double NextDouble() { double csharp = NextDoubleCSharp(); return global::Terraria.PortDiag.UnifiedRandomBridge.NextDouble(this, csharp); }
+	public void NextBytes(byte[] buffer) { NextBytesCSharp(buffer); global::Terraria.PortDiag.UnifiedRandomBridge.NextBytes(this, buffer); }
+";
+		foreach (var wrapper in SyntaxFactory.ParseCompilationUnit("class C {" + wrappers + "}").DescendantNodes().OfType<ClassDeclarationSyntax>().Single().Members)
+			rewrittenMembers.Add(wrapper.WithLeadingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed, SyntaxFactory.Tab));
+		var newClass = cls.WithMembers(SyntaxFactory.List(rewrittenMembers));
+		var output = root.ReplaceNode(cls, newClass).ToFullString();
+		if (apply) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("unified-random " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	private static string ReferenceName(MethodDeclarationSyntax method)
+	{
+		string name = method.Identifier.ValueText;
+		if (name == "Next")
+		{
+			int n = method.ParameterList.Parameters.Count;
+			return n == 0 ? "NextCSharp" : n == 1 ? "NextMaxCSharp" : n == 2 ? "NextRangeCSharp" : null;
+		}
+		if (name == "SetSeed" || name == "Sample" || name == "InternalSample" || name == "Peek"
+			|| name == "GetSampleForLargeRange" || name == "NextDouble" || name == "NextBytes") return name + "CSharp";
+		return null;
+	}
+
+	private sealed class RngReferenceCallRewriter : CSharpSyntaxRewriter
+	{
+		private static readonly HashSet<string> Names = new HashSet<string> { "Sample", "InternalSample", "GetSampleForLargeRange" };
+		public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax node)
+		{
+			node = (InvocationExpressionSyntax)base.VisitInvocationExpression(node);
+			if (node.Expression is IdentifierNameSyntax id && Names.Contains(id.Identifier.ValueText))
+				return node.WithExpression(id.WithIdentifier(SyntaxFactory.Identifier(id.Identifier.LeadingTrivia, id.Identifier.ValueText + "CSharp", id.Identifier.TrailingTrivia)));
+			return node;
+		}
+	}
+
+	private static bool IsBackingField(ClassDeclarationSyntax cls, FieldDeclarationSyntax decl)
+	{
+		return decl.Declaration.Variables.All(v =>
+		{
+			var name = v.Identifier.ValueText;
+			return name.StartsWith("_") && cls.Members.OfType<PropertyDeclarationSyntax>()
+				.Any(p => p.Identifier.ValueText == name.Substring(1) && p.ToString().Contains(name));
+		});
 	}
 
 	private static string Rel(string p)

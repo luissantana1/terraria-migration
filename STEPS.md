@@ -103,7 +103,7 @@ Each already exists, pure and trace-verified, in the engine. Paths are in
 | ~~3~~ | ~~`NPC` knockback (`NPC.cs:82381`)~~ | **DONE** | Migrated and verified 2026-11-16. One branch in situ, the rest by a 224,640-call sweep — see [plans/03](plans/03-npc-knockback.md) |
 | 4 | `Main.DamageVar` **core** | `damage_var_roll` (`:437`) | **PASSED (core)** — in situ: 2 scale and 2 round calls, 0 mismatches; sweep 12,555 scale and 12,956 round calls, 0 mismatches; `rng` identical live. **Luck branches verified by a scripted direct call; the game's own projectile path is unreachable on this oracle** (`Projectile.cs:12971` sits in `Damage_PVE`, gated on `owner == Main.myPlayer`). `ORACLE_LUCK=1` (24 hits at 20-tick spacing, 600 ticks): two runs byte-identical including `rng` (0 repeats needed); every row L1 to L11 reached (scripted hits: L1 1, L2 23, L3 2, L4 7, L5 2, L6 5, L7 1, L8 9, L9 4, L10 5, L11 4); expected vs measured rng draws match on all 24 calls; `RUST_LIVE=1` identical; default configuration identical to `mybase.txt`. Mutations: the `num2 > num` to `>=` flip is a legitimate equivalent mutant (the assignment writes the same value when equal; same category as unit 5 M01/M02), visible only through the L5/L6 counters; the `num3 < num` to `<=` flip is a legitimate equivalent mutant (at `num3 == num` the assignment writes the same value; same category as L5 and unit 5 M01/M02), visible through neither state nor counters beyond L9 hits. The L3/L4 and L7/L8 roll inversions are caught by the state hash; the Rust scale mutation is caught by the shadow gate (12,163 mismatches, C# live). See [LOG](LOG.md#damagevar-luck-branches-plans11-2026-11-17) |
 | 5 | `NPC.ScaleStats` | `scaled_stats` + `sample_curve` (`crates/sim/src/npcs.rs:588`, `:557`) | **DEFERRED to Step 5, by decision 2026-11-17.** Not a Step 3 unit: it mutates NPC fields, reads `Main` statics, and its bulk is a 330-line per-type switch. A sweep over 523 NPC types would compare our copy of the table against itself and agree regardless of correctness, so it cannot be verified the way arithmetic can. Belongs with the NPC subsystem when its state moves into native memory; porting it now means porting it twice. The one genuinely pure piece inside it, `GameDifficultyData.Sample` (linear interpolation, ~5,000 calls a run, donor `sample_curve`), is the natural first unit when that step comes. Census: [LOG](LOG.md) |
-| 6 | pick power / tile hardness | `swing_damage` (`crates/sim/src/tiles.rs:205`) | **UNBLOCKED, with a stated limit.** The mining path is now driven with real tile state via a direct `Player.PickTile` (batch 08 piece 1), deterministic across runs. Input-to-mining integration is **not** covered and cannot be headless — see "The oracle's structural limit" below. Port against that limit, and **measure** the dirt swing count rather than citing the derived 3 |
+| 6 | pick power / tile hardness. | `swing_damage` (`crates/sim/src/tiles.rs:205`) | **UNBLOCKED, with a stated limit.** The mining path is now driven with real tile state via a direct `Player.PickTile` (batch 08 piece 1), deterministic across runs. Input-to-mining integration is **not** covered and cannot be headless — see "The oracle's structural limit" below. Port against that limit, and **measure** the dirt swing count rather than citing the derived 3 |
 
 Excluded by the guide's "no global state, no RNG" rule: anything touching `Main.rand` (which
 `WorldGen.genRand` aliases), anything reading `Main` statics, anything that writes a `Tile`.
@@ -241,3 +241,150 @@ on it.
 | `CheckAABBvLineCollision2` (`:265`), unit 4 | **arithmetic only, unreachable in situ on this oracle** | 0 in-situ calls. Reached only through the conveyor path (`StepConveyorBelt`, Collision.cs:4215, :4295, :4299), which needs a conveyor belt the oracle's world does not have. Sweep: 140,625 cases, 0 mismatches, both branches reached; reconciliation holds (lineWidth delta = aabb delta = gate-false count); M1–M3 caught, M4 equivalent. Delegates to unit 5. Not "passed". |
 | `DistFromSeg` (`:122`), `PointOnLine` (`:136`), `FindOverlapPoints` (`:169`), unit 6 | **arithmetic only, unreachable in situ on this oracle** | Portal-gun only (`PortalHelper.cs:364` → `CheckLinevLine` `:69` → `OneDimensionalIntersection` `:142`). Sweep: 64 + 46,660 + 46,660 cases, 0 mismatches, all nine branches reached (F1 thinnest, 5 hits), eight mutations killed. Finding: Mono's Math.Min and Math.Max return the second argument on equal values, not the .NET Core rule. `OneDimensionalIntersection` stays in C#. Not "passed". |
 | `GetPickaxeDamage` (`Player.cs:54636`) and the damage doubling, `swing_damage` (plans/10) | **arithmetic only, unreachable in situ on this oracle except through a direct driver call** | The chain (G1 to G10) and the `canKill` gate and `getGoodWorld` doubling are ported with the rule arrays as booleans. **What crosses is the arithmetic, not the predicates**: position tests, world flags and the type 137 frame value are evaluated in C# and are not verified by this unit. The position-walk blocks (128/269, 334) stay in C# with side effects; only their `num = 0` outcome is passed. Input-to-mining integration is not covered: the mining arithmetic is driven by a direct `PickTile` call with real tile state, not by a player swinging, and headless it cannot be. **Limits, stated in the row:** (1) the C# reference (`Player.PickChainCSharp`, `Player.PickGateCSharp`) is a hand transcription, checked by reading against the decompile, not a line-for-line copy; (2) the walk mutation changes both walk blocks at once, so the 128/269 and 334 paths are not separated by it. Dirt breaks in 2 calls, not 3, in two scenarios: the measured grass sequence (35 then 70, cumulative 105; the grass becomes dirt via `KillTile`'s failed hit) and fresh dirt (70 then 140). **Numbers (2026-11-17):** sweep 974,016 chain calls and 60 gate calls, 0 mismatches, every branch 37 to 65 and 67 to 70 reached (66 unused). In situ, the direct driver makes 2 chain calls per run (grass then dirt; 2 swings to break), 0 mismatches. 13 single-branch mutations all caught (`reports/swing-mutation-results.txt`). Transform check with the driver off: tile (2092,236) stays grass for 600 ticks, so the grass→dirt step is caused by the direct `PickTile` call, not by world simulation. |
+
+## Porting kickoff: UnifiedRandom then Liquid (2026-11-19)
+
+1. `UnifiedRandom` is class-wide, not limited to `Main.rand`: complete API, independent safe native handles,
+   deterministic sweep, optional tape and shadow/live comparison.
+2. `Liquid.Update` is the first stateful tile module: storage-neutral packed region, ordered commands,
+   shadow comparison and Rust-authoritative execution. The outer single-threaded scheduler remains C# owned.
+3. Acceptance evidence: 600 ticks, 6.5M RNG operations, 344 in-world liquid transitions plus five ABI
+   scenarios, zero mismatches; shadow and live traces byte-identical to the pre-edit baseline.
+4. The manual gate is replaced by `tools/run-liquid-demo.sh`: two visible automatic client passes, seven PNGs
+   each, exact semantic phase comparison, byte-exact in-memory restoration and before/after save hashes.
+5. The visible test exposed and closed three integration gaps that per-entry tile comparison could not see:
+   accepted queue additions, `skipLiquid` ordering, and the conditional rounding RNG draw. The outer scheduler
+   remains C# owned.
+
+## Native tile shadow and first collision reader (2026-11-19)
+
+1. **DONE:** nine-field/14-byte `Tile` layout, 16-byte native shadow slots, ABI 5.
+2. **DONE:** 377 `Tile[,]` replacement hooks per tree, alias-aware binding, explicit snapshot conversion,
+   and zero-edit idempotence for both new rewriter modes.
+3. **PASSED:** 602 per-region comparisons, zero tile mismatches; all-nine-field known-value test restored.
+4. **PASSED:** both `SolidCollision` overloads. The platform-aware overload adds 12 targeted ordinary,
+   half-brick, actuated, solid-top and proper/improper platform-frame cases with zero mismatches.
+5. **PASSED:** default, shadow, and Rust-live 600-tick traces all byte-identical to `oracle/mybase.txt`;
+   sandbox and normal saves unchanged.
+6. **PASSED:** integer-region `SolidTiles` with and without top surfaces plus `SolidFullTiles`. The
+   deterministic in-engine sweep made 8/5/10 calls respectively with zero mismatches; both rewriter trees
+   are zero-edit fixed points. The normal 600-tick path and liquid demo made zero natural calls, so this is
+   targeted integration coverage, not representative gameplay call coverage.
+7. **PASSED:** Rust has 96 release tests; server/client compile with zero errors (697/698 existing warnings);
+   default, shadow and Rust-live traces remain byte-identical to `oracle/mybase.txt`; liquid regression and
+   all save-hash checks pass.
+8. **PASSED:** ABI 7 `Collision.EmptyTile` reads the native tile mirror and evaluates packed player/NPC
+   occupancy in Rust. The deterministic sweep plus natural path made 39 calls with zero mismatches; default,
+   shadow and live traces match the baseline, and the rewriter is a fixed point in both trees.
+9. **PASSED:** ABI 8 `Collision.IsWorldPointSolid` owns point-to-tile conversion, world margins, platform
+   filtering, full blocks, half bricks and all four slope geometries. The restored sweep made 25 calls with
+   zero mismatches; default, shadow and live traces match the baseline, and both rewriter trees are fixed points.
+10. **PASSED:** ABI 9 migrates all ten coordinate-based `WorldGen.SolidTile*` predicates together. The
+   deterministic sweep made 99 calls with every predicate nonzero and zero mismatches; the normal server
+   path made 118,672 `SolidTile` calls, all traces match the baseline, and both rewriter trees are fixed points.
+11. **PASSED:** ABI 10 migrates the pure `Collision.CanHit(Point, ...)` and `CanHitLine(Vector2, ...)`
+   cores. The normal 600-tick path made 1,670 and 20,173 calls respectively with zero mismatches; default,
+   shadow and Rust-live traces match the baseline, saves are unchanged, and the liquid regression passes.
+12. **PASSED:** ABI 11 migrates `HitLine`, `AnyWallOfTypeOnLine`, and `HitLineWall`, including packed ignored
+   points, returned collision coordinates, and wall-house/exposure rules. The targeted sweep made 5/3/3 calls
+   with zero mismatches; shadow/live traces match the baseline and saves are unchanged.
+13. **PASSED:** ABI 12 migrates `CanHitWithCheck` with ordered callback coordinates, true/false results, and
+   thrown-callback markers. Four deterministic cases pass with zero mismatches; shadow/live traces match.
+14. **PASSED:** ABI 13 migrates the direct `HitWallSubstep` and `HitSpecificWallSubstep` helpers. The
+   restored sweep made 4/2 calls with zero mismatches; the line-walker C# references were retargeted to
+   private C# helpers so their shadow paths remain independent. Shadow/live traces match the baseline.
+15. **PASSED:** ABI 14 migrates `WetCollision`, `LavaCollision`, `DrownCollision`, and both integer
+   water-line readers. The 600-tick path made 12,691/12,665/2,614 natural contact calls with zero
+   mismatches; the restored laboratory covers both water-line variants. All traces match the baseline.
+16. **PASSED:** ABI 15 migrates `WaterCollision`, including quantized surface height, topmost-liquid rules,
+   fall-through, lava-walk filtering, and honey/shimmer surfaces. The restored sweep makes 11 calls with
+   zero mismatches; shadow/live traces match the baseline and saves are unchanged.
+17. **PASSED:** ABI 16 migrates `TileCollision`, `noSlopeCollision`, `SlopeCollision`, and `WalkDownSlope`.
+   The final shadow/live runs make 17,488/2/17,404/4,877 calls with zero mismatches, and both traces equal
+   `oracle/mybase.txt`.
+18. **PASSED:** ABI 17 migrates the six collision composition/search helpers. Final shadow/live counts are
+   7,761/3/3/1,200/32/1 with zero mismatches; all traces match `oracle/mybase.txt`, both rewriter targets
+   are fixed points, and saves are unchanged.
+19. **PASSED:** ABI 18 migrates `AnyCollision`, `AnyCollisionWithSpecificTiles`, and
+   `AdvancedTileCollision`. The restored lab makes 7/8/11 calls with zero mismatches; all deterministic
+   traces match, both rewriter targets are fixed points, and saves are unchanged. Natural coverage is zero.
+20. **NEXT:** steps, conveyors, hazards, switches, sticky tiles, and the remaining ordered host-side
+   collision effects.
+21. **PASSED:** ABI 21 completes substantive `Collision.cs` algorithms. The restored lab and visible
+   collision course cover geometry, hazards, steps, conveyors and ordered effects with zero mismatches.
+22. **PASSED:** ABI 22 adds opt-in Rust tile ownership with managed compatibility handles, sparse aliases,
+   centralized native mutation, and a transactional journal. The ownership lab has nonzero coverage for all
+   paths and zero mismatches; four 600-tick modes match `oracle/mybase.txt`; saves remain unchanged.
+23. **NEXT:** Projectile gameplay ownership. WorldGen, renderer, networking implementation, threading,
+   Vulkan, SDL3, and WebAssembly remain separate later systems.
+24. **IN PROGRESS:** ABI 23 bulk Projectile storage is wired and its round-trip/lifecycle laboratory passes.
+   Complete SetDefaults, spawn/finalization, transformation, destruction, and the atomic rewriter before
+   advancing the accepted ABI. ABIs 24–27 then move update/movement, AI, damage, and remaining gameplay.
+25. **IN PROGRESS:** The ABI 23 lifecycle foundation now has a fixed-point rewrite and matching 600-tick
+   shadow/live traces with nonzero spawn coverage. `Projectile.Kill` and its ordered host-command pump are the
+   remaining lifecycle blocker; ABI 24 is still gated on their acceptance.
+26. **IN PROGRESS:** The `Kill` entry point now routes through a transactional begin/resume/commit pump for
+   189 reviewed active types. Both private trees are fixed points; the targeted shadow/live corpus makes 388
+   calls with zero mismatches and the 600-tick traces remain baseline-identical. Type 676 also proves the first
+   Rust-decided player-buff command in a disposable client pass. Port the remaining effect,
+   RNG, bomb, spawn, damage and world-mutation branches before declaring ABI 23 complete.
+27. **DONE:** Rust now owns the complete pure `PrepareBombToBlow` state transition for every bomb
+   resize profile. Its transactional export and fixed-point rewrite pass a 75-case C#/Rust sweep with zero
+   mismatches; the first production bomb family now consumes it through the ordered Kill pump.
+28. **IN PROGRESS:** Eighty-two bomb types, including the standard, no-resize type-164, double-damage types
+   75/102, original-size large types 108/1002, the medium explosive family, cracked-tile, type-588,
+   large-radius and small-liquid families, are admitted through the complete ordered pump and pass the
+   388-call targeted plus 390-call 600-tick shadow/live gates. Scarab directional digging and acorn
+   plant-versus-drop selection are covered by an isolated disposable effects lab. Type 1077 and the dirt/water/lava/honey/dry
+   bomb families also order exact WorldGen spread commands before tile explosion. Types 1105 and 1020 own the separate non-bomb reuse of the
+   liquid-explosion presentation recipe; type 1020 also orders its achievement and tracked-sound services.
+   Type 1054 orders the spider-boulder spawn service, and type 681 owns the goblin bomb's two-damage sequence.
+   Types 873/1012 own their presentation decisions, and all five AI-style-48 beam deaths now order one
+   exact particle-orchestra command after Rust evaluates delay and authority.
+   Type 1085 owns broken-mirror motion and player-hitbox decisions; types 662/680/685/686/704 add the
+   adjacent tracked-sound and dust-only death paths.
+   Types 634/635 preserve their ordered discarded RNG draws before the native 50-pixel damage pass and exact
+   visual recipe.
+   Type 644 owns Rainbow Crystal presentation and the owner-local temporary damage hitbox with exact state
+   restoration.
+   Type 645 reads the native tile grid directly to select its solid-tile lighting behavior.
+   Type 651 owns the wiring authority and endpoints through an exact shadow command tape.
+   Types 661/596 own large damage geometry and classic/expert damage selection before presentation.
+   Types 664/666/668/706 now own both Apprentice equipment-dependent blast sizes and damage ordering;
+   type 614 adds its standalone dust death.
+   Expand the same native decision path across
+   the remaining bomb effect and WorldGen variants.
+29. **IN PROGRESS:** ABI 23 now covers 192 active Kill types. Types 636, 619 and 617 add exact randomized
+   Frostburn, cloud and Nebula child-spawn command tapes plus keyed-child cleanup. The restored laboratory is
+   isolated with disposable projectile/effect arrays and makes 394 targeted calls; paired 600-tick runs make
+   396 calls, report zero mismatches/unsupported paths, and exactly match `oracle/mybase.txt`. All 225 Rust
+   tests and both managed builds pass. Continue the remaining Kill branches before ABI 24.
+30. **IN PROGRESS:** Type 587 is native through an ordered rainbow-slime NPC/effect command. The restored
+   lab proves and reverses a real NPC color mutation; its rewriter is fixed-point in both trees. Coverage is
+   now 193 active types, 396 targeted and 398 paired 600-tick calls, with zero mismatches/unsupported paths,
+   baseline-identical traces, unchanged saves, 226 passing Rust tests, and clean managed builds.
+
+## Complete liquids (ABI 6)
+
+1. **DONE:** Rust scheduler ranges, counters, reduced limits, panic/stuck handling, queue admission and
+   buffer/deletion decisions.
+2. **DONE:** Rust water/lava/honey/shimmer entry movement and merge selection with ordered host commands.
+3. **DONE:** transactional native `SettleWaterAt` for existing-world load and fast settlement.
+4. **PASSED:** 105 Rust tests and both C# builds with zero errors.
+5. **PASSED:** shadow/live 600-tick traces match each other and `oracle/mybase.txt`; all exercised liquid
+   counters are nonzero with zero mismatches; tile mirror and save hashes are unchanged.
+6. **PASSED:** Rust-live uses a resumable transactional command pump and rolls back cursor, entries and tile
+   changes on output-capacity failure. The server made 33 crossings with 32 multi-entry batches; the visible
+   client made 19,820 crossings with 194 multi-entry batches.
+7. **PASSED:** the isolated visible test advances the scheduler explicitly, making all 4,800 per-step
+   queue/tile states and all seven phase hashes identical between C# and Rust. Screenshots, restoration and
+   save hashes pass; evidence is `reports/liquid-demo-20261119-162316/REPORT.md`.
+8. **BOUNDARY:** C# owns storage and host services. New-world dungeon classification is an explicit host
+   predicate whose result is consumed by Rust.
+# Collision completion
+
+- ABI 19: remaining pure readers and hazards.
+- ABI 20: step and conveyor entity-state ownership.
+- ABI 21: sticky, tile-impact, and switch command ownership.
+- Validate with `COLLISION_COMPLETE_SHADOW=1`, the 600-tick server oracle, and
+  `./tools/run-collision-demo.sh Kingdom_of_Hoodlums`.

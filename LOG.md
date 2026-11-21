@@ -4172,3 +4172,981 @@ better measurement, since timing a transcription times our copy rather than the 
 Checked and clean: `WorldItemSnapshot.cs`, `WorldItemLayout.cs`, `tools/rewriter/Rewriter.cs` (its one
 long string literal is the generated `__rw_` replacement block, our own construction, not game
 source), `layout.rs`, `snapshot.rs`.
+
+## `Item` dry run: the population is 7x larger than the grep and the work is ~122 edits
+
+Date: 2026-11-18. Report mode only, nothing applied. Report at `reports/item-dry.txt`.
+
+Semantic counts over all `Item` instance fields — **41,260 sites**, against the ~5,955 grep figure in
+circulation. **7× under**, not the 3× seen on `Entity`; the grep was a lower bound, as expected, but
+by more than expected.
+
+| Category | Count |
+|---|---|
+| plain assignment | 35,785 |
+| plain read | 5,473 |
+| **struct mutation** | **0** |
+| struct method | 0 |
+| address-of | 0 |
+| `ref`/`out` copy | **2**, both in one statement (`UI/ItemSlot.cs:954`, `Utils.Swap(ref inv[slot].favorited, ref Main.mouseItem.favorited)`) |
+
+### The conclusion, which is the opposite of the fear
+
+**`Item` has no struct-typed fields, so Stage A's pattern does not occur at all.** Predicted Stage A
+edits by the formula: `0 + 2 + 2×1 + 0 = ` **4**. Stage B is one edit per field declaration.
+
+**Verified here with the parser** (the session flagged its own figure as uncounted): `Item` has **118
+instance field declarations, 118 declarators** — one field per declaration, 11 properties, 110
+methods. So Stage B is ~118 edits in one file.
+
+**Total work: about 122 edits, not thousands.** The 41,260 sites are overwhelmingly plain assignments
+and reads, which a field-to-property conversion leaves untouched. That reframes the `WorldItem`
+ownership question entirely: `Item` was the dominant term in the cost estimate and it is now the
+cheaper half.
+
+### Structure worth knowing
+
+- `Item.cs` itself holds **32,999 sites (80%)**. Outside it: `Player.cs` 2,688, `Recipe.cs` 2,681,
+  `UI/ItemSlot.cs` 530, `Main.cs` 420, `UI/ItemSorting.cs` 361, `ContentSamples.cs` 267,
+  `ChestUI.cs` 155, `Chest.cs` 105, `WorldGen.cs` 100. **`WorldItem.cs` holds only 23.**
+- So **"the world-item path" was the wrong frame**: this population is mostly inventory, crafting and
+  the class's own code. A conversion touches the inventory system, not just dropped items.
+- `Item` is a class, so properties are structurally sound.
+
+### Caveats recorded rather than smoothed
+
+- The single `ref` site has an **array-element receiver** (`inv[slot]`). The copy-in/copy-out text
+  re-evaluates that receiver once, which is exact for a class element — but `Utils.Swap`'s body was
+  checked for `Vector2` on `Entity`, and that a `bool` instantiation behaves the same is **reasoning,
+  not a test**.
+- The rewriter gained `--type <fully-qualified>` (default `Terraria.Entity`), a per-file breakdown,
+  and a refusal to run Stage A/B on non-`Entity` types. **Uncommitted.**
+
+## Item conversion (plans/16): Stage A applied, Stage B stopped
+
+**Result.** Stage A applied (4 edits, predicted 4). Stage B not applied: it stopped at a pattern the tool does
+not handle. The tree is Entity A+B plus Item A. `csc exit=0 errors=0`. 600-tick run byte-identical to
+`oracle/mybase.txt`, which is a regression guard on the paths the oracle runs. Real saves unchanged.
+`cargo test --release`: 72 passed.
+
+**Correction to the dry run.** The dry run reported "struct mutation: 0" for `Item`. That was wrong. The tool
+classified struct mutations only for fields of type `Vector2` (`StructFieldNames`). `Item` has a `Color`
+field, `color`, and one member write through it fails to compile once it is a property:
+`server/Terraria/MessageBuffer.cs:3341`, `inner.color.PackedValue = reader.ReadUInt32();` (CS1612). It is the
+only compile error from Stage B's attempt, so it is the only Item-typed member write of that shape. Other
+`.color.A` writes in the tree (`NPC.cs`, `Projectile.cs`, `Main.cs`, `PlayerDrawLayers.cs`) are on other
+types, not `Item`.
+
+**Decision point (not engineered past).** Stage A handles struct-member writes on `Vector2` fields only. Options:
+(a) generalise the struct classifier to all value-typed fields, then apply Stage B with a manual decision for
+this one site; (b) hand-edit `MessageBuffer.cs:3341` into the copy-in/copy-out form and record it as manual;
+(c) hold.
+
+**`Utils.Swap` (closed by reading, not by test).** `Utils.cs:216`: `Swap<T>(ref T t1, ref T t2)` is three
+assignments through a temporary. It has no type-specific code, no reflection, and no boxing. For `bool` the
+copy-in/copy-out form is exact. It also holds when both receivers are the same object, because each write-back
+then carries the same value. The site is `UI/ItemSlot.cs:954`, a UI path the headless oracle does not execute.
+So this is reasoning about the body, not a test.
+
+**Formatting.** The first Stage A output put the generated lines at the wrong indentation. Fixed in the tool
+(pre-lines are inserted at the start of the statement's line). The tree was regenerated from the pristine
+snapshot, so Entity's Stage A output also has the corrected layout.
+
+**Stage B design, now in the tool.** Generalised from `Entity`: the class and file come from the type name.
+Static and const fields are skipped (not instance state). Attributes on an instance field stop the run. The
+property keeps the field's own access modifier, and a field with none is private. A `readonly` field gets a
+readonly backing field and a get-only property. For `Entity` the output is unchanged. Dry run for `Item`:
+118 edits, one per field declaration (119 Roslyn symbols, the extra one being `inner`'s compiler backing
+field). Not applied.
+
+**Reflection check.** `Item` fields are not read by name. The only field-walking reflection is
+`Testing/Cloning/DeepCloning.cs`. It copies every instance field, backing fields included, so values survive.
+That harness is not on the oracle's path.
+
+**Files the conversion touches that the oracle is not believed to execute** (not measured by coverage):
+`UI/ItemSlot.cs`, `Cinematics/DD2Film.cs`, `Cinematics/DSTFilm.cs`,
+`GameContent/Bestiary/UnlockableNPCEntryIcon.cs`, `GameContent/MinecartDiggerHelper.cs`,
+`GameContent/PortalHelper.cs`, `WorldGen.cs`, `MessageBuffer.cs`, and `IO/WorldFile.cs` (save/load paths the
+run may or may not exercise).
+
+## `Item` conversion: Stage A applied, Stage B blocked by a classifier blind spot
+
+Date: 2026-11-18.
+
+**Stage A applied and verified**: predicted 4, dry run 4, applied 4. Tree is `Entity` A+B plus `Item`
+A — `csc exit=0`, 600-tick run **byte identical to `oracle/mybase.txt`**, 72 cargo tests, real saves
+unchanged.
+
+**Stage B blocked, and the reason is a tool bug the session found and reported rather than patched
+around.** The dry run said `Item` had **0 struct mutations**; that was wrong. **The classifier only
+recognised `Vector2` fields**, and `Item` has a `Color` field — `color`, `Item.cs:191`, its only
+struct field. Stage B's compile then failed on the one write through it:
+`MessageBuffer.cs:3341`, `inner.color.PackedValue = reader.ReadUInt32();` → `CS1612`. Stage A's shape
+does not cover it, so the session stopped instead of extending the classifier mid-batch.
+
+Also found and fixed: the first Stage A output had wrong indentation. The tree was regenerated from
+the pristine snapshot, `Entity`'s Stage A output changed with it, and the 600-tick oracle is **still
+identical** — which is the regeneration being validated, not just the fix.
+
+**`Utils.Swap` closed by reading**: `Utils.cs:216`, `Swap<T>(ref T, ref T)` is three assignments
+through a temporary with no type-specific code, reflection or boxing, so the copy-in/copy-out form is
+exact for `bool`, including when both receivers are the same object. Reasoning from the body, not a
+test, on a path the oracle does not run — recorded as such.
+
+### Correction to the "oracle does not execute" list
+
+The session listed nine files. Two need amending, and the distinction matters because the list is the
+statement of what this batch did **not** verify:
+
+- **`WorldGen.cs` is executed during the recorded ticks.** Our own log establishes the chain
+  `PickTile` → `WorldGen.KillTile(fail: true)` → grass becomes dirt, measured at tick 151 and the
+  break at 181. Remove it from the list.
+- **`IO/WorldFile.cs` is executed, but at world load — outside the hashed window.** So it is correct
+  that the baseline does not cover it; "not executed" is the wrong reason. Worth stating precisely,
+  because "runs before tick 0" and "never runs" have different consequences for anything that reads
+  or writes `Item` state during load.
+
+The rest stand, and `MessageBuffer.cs` in particular is genuinely unexercised on a dedicated server
+with no clients connected — which is also exactly where the one blocking site lives.
+
+### Decision: generalise the classifier (option a)
+
+Not the hand edit alone. The blind spot is the finding: **the classifier recognised one struct type
+out of all value types**, and `Color`, `Rectangle`, `Point` and friends are common in this codebase,
+so the same silent miss waits in every future type. A dry run that confidently reports 0 and is wrong
+costs more than the site it missed.
+
+`Entity` is unaffected — its only struct field is `Vector2`, and `int`/`bool`/`byte` have no mutable
+members — but that is luck, not design.
+
+The generalised classifier should handle `MessageBuffer.cs:3341` with the **existing** Stage A shape,
+since `inner.color.PackedValue = v` becomes `var c = inner.color; c.PackedValue = v; inner.color = c;`
+— the same read-modify-write as a `Vector2`. No new shape needed.
+
+## Item conversion (plans/16): completed
+
+Supersedes the stop recorded above. The struct classifier now covers every struct-typed field, not only `Vector2`.
+The earlier "struct mutation: 0" for `Item` was wrong, and the tool's own classifier caused it.
+
+**Classifier.** `StructFieldNames` is now every field of a struct type (`Vector2`, `Color`, `Rectangle`, `Point`,
+...), excluding primitives, enums and `Nullable<T>`, which have no mutable members. **Entity re-dry-run:** the
+category counts and every struct/ref site line match the baseline (40,017 sites; struct-mutate 4,074; struct-method
+738; ref-out 26; manual 1). Nothing new on `Entity`.
+
+**Stage B idempotence defect, found and fixed.** Stage B had never been run twice. A second run would have seen
+the backing fields it wrote as new instance fields. Added a guard: a private `_name` field with a property `name`
+that uses it is skipped. Verified below (second runs report 0).
+
+**Predicted vs actual, from pristine:**
+
+| Step | Predicted | Actual |
+|---|---|---|
+| Entity Stage A | 4,134 | 4,134 |
+| Entity Stage B | 14 | 14 |
+| Entity Stage A rerun | 0 | 0 |
+| Entity Stage B rerun | 0 | 0 |
+| Item Stage A (4 ref + 1 struct, `MessageBuffer.cs:3341`) | 5 | 5 |
+| Item Stage A rerun | 0 | 0 |
+| Item Stage B dry run | 118 | 118 |
+| Item Stage B apply | 118 | 118 |
+| Item Stage B rerun | 0 | 0 |
+
+**Compile.** `csc exit=0 errors=0 warnings=697`, from the regenerated tree.
+
+**Baseline, labelled as a partial guard.** 600-tick run byte-identical to `oracle/mybase.txt`. This covers only
+the paths the oracle executes. It is not evidence for `Item`'s inventory, crafting or UI paths.
+
+**Other checks.** `cargo test --release`: 72 passed. Real saves unchanged: world
+`36be1e8e59558b175afd4db6303424b8`, player `f46dbbab3237b4372ebc3bdc4cfbe7dc`.
+
+**Compile as the check for this transformation.** 41,258 of 41,260 original `Item` sites are plain field
+assignments or reads, where `obj.field` and `obj.Property` are the same C#. The compiler is therefore strong
+evidence for them. The one struct write (`MessageBuffer.cs:3341`) is exactly the kind the compiler would have
+rejected, and it was the only such site.
+
+**`Utils.Swap` (closed by reading).** `Utils.cs:216`: `Swap<T>(ref T t1, ref T t2)` is three assignments through a
+temporary, with no type-specific code, reflection, or boxing. For `bool` the copy-in/copy-out form is exact, also
+when both receivers are the same object. Reasoned from the body; not tested. Site: `UI/ItemSlot.cs:954`.
+
+**Reflection.** `Item` fields are not read by name. `Testing/Cloning/DeepCloning.cs` walks every instance field,
+backing fields included, so values survive. It is not on the oracle's path.
+
+**Files the conversion touches that the oracle does not verify.** Not measured by coverage:
+- `UI/ItemSlot.cs`: the oracle does not execute it.
+- `MessageBuffer.cs`: a dedicated server with no clients never runs this path, so the compiler is the only check.
+- `Cinematics/DD2Film.cs`, `Cinematics/DSTFilm.cs`, `GameContent/Bestiary/UnlockableNPCEntryIcon.cs`,
+  `GameContent/MinecartDiggerHelper.cs`, `GameContent/PortalHelper.cs`: not believed executed.
+
+Corrections to the earlier list:
+- `WorldGen.cs` **is** executed during the recorded ticks (`PickTile` calls `WorldGen.KillTile(fail: true)`, measured
+  at tick 151 with the break at 181). Removed from the list.
+- `IO/WorldFile.cs` **is** executed, but at world load, before tick 0, so it is outside the hashed window. An
+  item-state change there is not covered by the baseline.
+
+## `Item` conversion complete, and the last risk class checked
+
+Date: 2026-11-18.
+
+Classifier generalised to every struct-typed field. **The `Entity` dry run after the fix is identical
+to baseline** — 40,017 sites, struct-mutate 4,074, struct-method 738, ref-out 26, manual 1, every
+struct and ref line matching. Nothing new on `Entity`, which confirms it was unaffected rather than
+merely assumed to be.
+
+Predicted against actual, all from the pristine snapshot:
+
+| | predicted / actual |
+|---|---|
+| `Entity` Stage A | 4,134 / 4,134 |
+| `Entity` Stage B | 14 / 14 |
+| `Item` Stage A | **5** / 5 (4 ref + the struct site the classifier now sees) |
+| `Item` Stage B | 118 / 118 |
+| all four reruns | 0 / 0 |
+
+`csc exit=0`, 0 errors. 600-tick run byte identical to `oracle/mybase.txt` — **a partial guard**, over
+the paths the oracle runs, not `Item`'s inventory, crafting or UI. 72 cargo tests. Saves unchanged.
+
+### The second idempotence defect, and a gap in my own review
+
+**Stage B had never been run twice.** A second run would have converted its own backing fields —
+`_width` becoming `__width` behind a property reading `_width` — a quiet corruption that only shows up
+the next time anyone re-applies the tool, which is exactly when nobody is watching. Fixed with a guard
+that skips a private `_name` field backed by a property `name` that uses it; the unchanged 118 count
+shows the guard skipped no real field.
+
+**That should have been caught in review of `plans/15`.** Its report claimed idempotence in the Stage
+A paragraph only, and I accepted it as covering both stages. The acceptance criterion existed; I did
+not check which stage it had been applied to.
+
+### The last risk class for a field-to-property conversion: field-name reflection
+
+Checked here. A conversion renames the storage, so anything matching **field names** at runtime could
+break. Result: **nothing on a game path touches the converted fields.**
+
+- All field reflection outside `Testing/` is over **static** members of ID classes —
+  `Lang.cs:487`/`:572` (`IdClass`, `ItemID`), `ID/SoundID.cs:1238`, each with
+  `BindingFlags.Static | BindingFlags.Public`. The conversion touched **instance** fields, so there is
+  no overlap.
+- `Graphics/GraphicsUtils.cs:9` reflects into XNA's `SpriteBatch`, not our types.
+- Instance-field reflection exists only in `Testing/Cloning/` (`DeepCloning.cs`,
+  `DeepCloneCodegen.cs`, `LoggingILGenerator.cs`), which the session identified: it walks every
+  instance field including backing fields and copies **values**, so names do not matter. Off the
+  oracle's path regardless.
+
+### Still unverified, and why
+
+On paths the oracle does not run: `UI/ItemSlot.cs`; `MessageBuffer.cs`, where a dedicated server with
+no clients means **the compiler is the only check that will ever run** over the struct site at
+`:3341`; `Cinematics/DD2Film.cs` and `DSTFilm.cs`; `GameContent/Bestiary/UnlockableNPCEntryIcon.cs`,
+`MinecartDiggerHelper.cs`, `PortalHelper.cs`. `WorldFile.cs` runs at load, before tick 0, so outside
+the hashed window.
+
+**Why the compiler legitimately carries this batch**: 41,258 of `Item`'s 41,260 original sites are
+plain assignments and reads, where `obj.field` and `obj.Property` are identical C#. The one struct
+write is precisely the kind `csc` rejects, and it was the only one. That reasoning does not generalise
+to other refactors and is recorded here so nobody borrows it for one.
+
+## UnifiedRandom and Liquid kickoff (2026-11-19)
+
+Baseline before edits: 72 Rust tests, server build clean (697 existing warnings), and two 600-tick traces
+byte-identical to each other and `oracle/mybase.txt`. Real world/player MD5 remained
+`36be1e8e59558b175afd4db6303424b8` / `f46dbbab3237b4372ebc3bdc4cfbe7dc`.
+
+ABI bumped to 2. `UnifiedRandom` now covers every constructor and public operation. The boundary sweep made
+1,876 calls across seven seeds including integer limits, the large-range path, peek, bytes, reseed and invalid
+arguments; invalid calls made no native draw. The 600-tick run made about 6.5M operations with zero per-call
+mismatches. Shadow and `RUST_LIVE=1` traces both matched the baseline byte-for-byte.
+
+Liquid uses a packed 7×3 region and ordered commands. The first real shadow run found ten instances of one
+bug: Rust admitted the left third tile into a seven-wide average when the right third tile was empty, whereas
+C# falls back to five-wide. After correcting the paired expansion rule: five synthetic ABI cases and 344
+in-world transitions, zero mismatches. Shadow and Rust-live traces matched each other and the pre-port baseline.
+Rust has 85 passing release tests. Server and client compile with zero errors (697/698 existing warnings).
+
+## Automatic visible liquid demonstration (2026-11-19)
+
+Added `tools/run-liquid-demo.sh` and the opt-in client `LiquidDemo`. Each run copies the sandbox saves, enters
+`Kingdom_of_Hoodlums` automatically, builds a five-lane daylight arena and captures setup, water, lava, honey,
+shimmer, water/lava and restored PNGs. It runs C# shadow first and Rust-live second, compares semantic phase
+state, records the whole-client oracle, restores the arena/scheduler in memory and verifies source sandbox and
+normal save hashes.
+
+The test did useful work before it passed. Per-entry tiles and kill/delay values were exact, but the first live
+run ended with 19–38 extra liquid units and 1,676 extra entry calls. Three boundary effects were missing:
+
+- the wide levelling branches enqueue neighbors in two ordered batches;
+- `AddWater` acceptance depends on `checkingLiquid` and the tile state at the mutation point, not the final
+  packed region;
+- `AddWater` clears `skipLiquid`, after which the falling branch sets it again;
+- the three-cell 254 average conditionally consumes `WorldGen.genRand.Next(30)`.
+
+Rust now carries `checkingLiquid`, emits only accepted ordered queue additions, defers the RNG draw to the
+game-owned generator, and the bridge restores the final skip state after queue insertion. Shadow records the
+accepted C# additions and compares their order, so this class of disparity is no longer invisible.
+
+The phase trace deliberately excludes `frameX`/`frameY` and elapsed draw time. Independent client loads vary
+those presentation values even when liquid type, amount, active/checking/skip state and merge tiles are exact;
+raw traces and their diff remain in the report rather than being called gameplay failures.
+
+Rewriter `unified-random` and `liquid` modes report zero edits on second application in both trees. The final
+automatic run in `reports/liquid-demo-20261119-120859` passed both arms: each made 17,990 liquid bridge calls
+with zero mismatches, all seven semantic phase states matched, all 14 expected PNGs were nonempty, and source
+sandbox plus normal-save hashes remained unchanged. The normalized whole-client oracle still differs because
+uncontrolled presentation/draw RNG is outside this liquid test; that diagnostic difference is retained in the
+report and does not replace the deterministic liquid phase comparison.
+
+## Native tile shadow and first native collision reader (2026-11-19)
+
+The implementation census corrected `plans/13`: this build has nine `Tile` fields and 14 packed data bytes,
+not seven/12. The 8401×2401 array requires a 322,732,816-byte native mirror at 16 bytes per slot. The semantic
+rewriter found 13,458 field accesses, 2,996 writes and 377 `Tile[,]` element replacements per tree. Only two
+unsafe snapshot address sites and one `ref` type swap blocked property conversion. Alias bindings preserve a
+single `Tile` object stored in multiple cells; cloned tiles deliberately start unbound.
+
+The first rewriter run exposed a recipe defect: it replaced the snapshot record declaration but not both raw
+copy bodies. The compiler rejected the remaining address-of-property expressions. No gameplay build was
+produced. The recipe now replaces the three syntax nodes atomically and treats either raw address marker as a
+partial transformation. Both `tile-grid` and `solid-collision` report zero edits on their second application in
+the server and host trees.
+
+With C# still authoritative, Rust allocated the full mirror and hashed the oracle rectangle every tick. An
+all-nine-field known-value test plus restoration and 600 ticks produced 602 comparisons with zero mismatches.
+The default property/assignment path, the mirror path, and the stored baseline were byte-identical.
+
+After that prerequisite passed, the three-argument `Collision.SolidCollision` became the first native reader.
+Rust reads the mirror directly and owns a one-time copy of `tileSolid`/`tileSolidTop`. Six synthetic cases cover
+full overlap, exact edge contact, upper/lower half-brick, actuated tiles and solid-top exclusion. Together with
+829 in-world calls, both shadow and live runs made 835 calls with zero mismatches. Their 600-tick traces match
+each other and `oracle/mybase.txt` byte-for-byte. Rust has 90 passing release tests; server/client build with
+zero errors (697/698 existing warnings); sandbox and normal-save hashes are unchanged. Evidence:
+`reports/tile-grid-shadow-20261119/REPORT.md`.
+
+Boundary: C# still owns `Main.tile` and reads its backing fields; native storage is a write-through shadow.
+Only the three-argument overload is Rust-authoritative. The four-argument platform-aware overload is next.
+
+### Client regression exposed a nondeterministic demo input
+
+The first post-tile-grid liquid demo failed phase equality despite zero Liquid, tile-grid and collision
+mismatches. The first difference appeared in honey/shimmer distribution; shadow made 18,522 entry calls while
+live made 17,990. This was not a Rust collision discrepancy: the demo's three-cell 254-to-255 rounding still
+drew from `Main.rand`, which the client draw loop consumes at a timing-dependent rate. The previous passing
+two-pass demo had therefore compared equal by chance.
+
+For `LIQUID_DEMO=1` only, that single rounding call now uses a dedicated `UnifiedRandom(0x51A7E)` reset at
+arena setup. Normal server/client gameplay still calls `WorldGen.genRand.Next(30)`. The rerun at
+`reports/liquid-demo-20261119-123954` passed: both arms made 17,990 liquid calls, all seven semantic phases
+matched, all 14 screenshots were present, the arena restored, and source/normal saves were unchanged. The
+final server shadow and Rust-live traces after this harness correction remain byte-identical to the baseline.
+
+## Platform-aware `SolidCollision` (2026-11-19)
+
+ABI 4 adds a separate immutable platform classification table, the runtime platform frame width, and
+`trs_solid_collision_with_top`. The four-argument body is preserved as `SolidCollisionWithTopCSharp`; shadow
+compares each call and live mode returns Rust. The native predicate follows the decompile exactly: ordinary
+solid tiles remain valid, non-platform solid-top tiles require `frameY == 0`, and platforms accept frame
+quotients 0–7, 12–16, or 25–26. Active, actuated, half-brick, strict-edge and bounds behavior stays shared
+with the first overload.
+
+The rewriter transforms both overloads independently, rejects either partial bridge/reference pair, and is a
+zero-edit fixed point in both private trees. Rust has 92 passing release tests. Server and client compile with
+zero errors (697/698 existing warnings). The deterministic sweep made six base and 12 top-surface calls; the
+600-tick shadow and live runs each reported 835 base calls, 12 top-surface calls and zero mismatches. Default,
+shadow and live traces are byte-identical to `oracle/mybase.txt`, and save hashes are unchanged. Evidence is
+under `reports/platform-solid-collision-20261119/`.
+
+The first liquid regression rerun had zero bridge mismatches but different later phase hashes: world-load
+liquid entries were still present in the global scheduler, and their count varied with client startup timing.
+The demo now snapshots then clears both queues and resets scheduler counters before building the arena; restore
+puts the complete original state back. The final run at `reports/liquid-demo-20261119-144348` passed with
+17,990 calls in each arm, identical phases, zero mismatches, all screenshots present, exact restoration and
+unchanged source/normal saves. This is a harness isolation change; gameplay scheduling is untouched.
+
+## Native `SolidTiles` and `SolidFullTiles` (2026-11-19)
+
+ABI 5 adds `trs_solid_tiles` and `trs_solid_full_tiles`, both reading the existing native tile mirror and
+immutable solid-rule tables. The integer-region reader preserves inclusive endpoints, reversed empty ranges,
+world-edge rejection, null-cell termination, active/actuated checks, ordinary solids and the optional
+solid-top `frameY == 0` rule. The full-tile reader preserves position-to-tile conversion and clamping, and
+rejects null, inactive, actuated, half-brick, sloped and solid-top cells. The `Vector2` and versatile helpers
+remain thin C# adapters.
+
+The `solid-tiles` rewriter preserves the three core bodies as private C# references and installs independent
+base, top-surface and full-tile comparison paths. Its first dry run exposed stale Roslyn node identities while
+rewriting multiple overloads; the process stopped before changing either private tree. Resolving each later
+method from the current member list fixed the recipe. It then applied once and reported zero edits on the
+second server and host passes.
+
+The deterministic server sweep made 8 base, 5 top-surface and 10 full-tile calls with zero mismatches. This is
+the nonzero acceptance coverage: the ordinary 600-tick server path and the isolated liquid demo naturally made
+zero calls to all three readers. Default, shadow and Rust-live server traces are byte-identical to each other
+and `oracle/mybase.txt`. Rust has 96 passing release tests; server/client compile with zero errors (697/698
+existing warnings). The liquid regression at `reports/liquid-demo-20261119-150335` passed with 17,990 entry
+calls per arm, matching phase states, zero mismatches, exact restoration and unchanged source/normal saves.
+All final save hashes are unchanged. Evidence: `reports/solid-tiles-20261119/REPORT.md`.
+
+The next collision slice is `EmptyTile` and the related point-solidity readers. Rendering, SDL3, threading,
+WebAssembly, the liquid scheduler and entity ownership remain outside this boundary.
+
+## Complete liquid decisions (2026-11-19)
+
+ABI 6 moves scheduler ranges/counters, panic and stuck decisions, queue admission, deletion thresholds,
+merge selection and world-load `SettleWaterAt` into Rust. `Main.tile`, fixed queue arrays, WorldGen tile
+mutations, framing, sounds, progress, saves and network sends stay host services. `ReInit`, `StartPanic`,
+`UpdateLiquid`, `AddWater`, `DelWater`, merge selection and fast settlement all retain independent private
+C# bodies for transactional shadow comparison.
+
+Rust has 105 passing release tests. Both C# targets compile with zero errors (697/698 existing warnings).
+The real 600-tick world-load shadow run made 20 quick-settlement, 349 entry, 1,477 scheduler and 21 deletion
+calls with zero mismatches; live made 20/349/1,128/21, also with zero mismatches. Tile-mirror comparison made
+602 checks with zero mismatches. Both traces match each other and `oracle/mybase.txt` byte-for-byte, and the
+sandbox world hash remained unchanged. The `liquid-complete` rewriter builds and is a zero-edit fixed point
+in both current private trees.
+
+Rust-live now has a resumable native tile-mirror pump that returns transactional tile deltas and ordered
+commands. Capacity failure rolls back its cursor, entry slice, and complete tile journal. Multi-entry pumping
+is enabled and stops only when ordered host work or a skipped-entry boundary requires a checkpoint. During
+brand-new world generation, C# evaluates the dungeon predicate as an allowed host service and Rust applies
+the result transactionally.
+
+The remaining client disparity was in the test clock, not the liquid transition: Terraria's WorldGen outer
+trigger continued incrementing `skipCount` while screenshot completion was draw-driven. The lab now holds
+that ambient trigger and advances exactly one scheduler step per controlled demo tick. It records active and
+buffer counts, wet/skip counters, complete queue hashes and arena tile hashes before and after every step.
+
+Final evidence is `reports/liquid-demo-20261119-162316/REPORT.md`: all seven phase states and all 4,800
+scheduler records are byte-identical. Shadow made 18,015 independent entry comparisons with zero mismatches;
+live made 21,967 entry transitions through 19,820 pump crossings, including 194 multi-entry batches, with
+zero mismatches. Screenshots, exact restoration and all save hashes pass. On the headless live run, 32 of 33
+pump crossings were multi-entry and the 600-tick trace remained byte-identical to `oracle/mybase.txt`.
+The whole-client render oracle remains a preserved diagnostic difference because draw RNG is not a liquid
+clock; it is not substituted for the exact controlled liquid event trace.
+
+## Native `Collision.EmptyTile` (2026-11-19)
+
+ABI 7 moves the complete `Collision.EmptyTile(int, int, bool)` decision into Rust. The native tile mirror
+supplies active state; two 20-byte packed arrays supply every player and NPC rectangle plus the exact flags
+used by the C# filters. Buffers are stack allocated. C# storage and the private reference body remain in place,
+with Rust authoritative only under `RUST_LIVE=1`.
+
+The first shadow run caught a boundary error before tick zero: C# packed player active, dead and ghost as
+three bytes while Rust initially treated them as bits in one byte. Dead and ghost players therefore looked
+live. The failed run remains in `reports/run-server-306041.log`. Aligning the Rust record with the packed
+layout closed both mismatches.
+
+Final server evidence: 107 Rust tests pass; server/client builds have zero errors (697/698 existing warnings);
+the targeted sweep made 12 restored tile/player/NPC calls and the normal 600-tick path made another 27, for
+39 calls with zero mismatches. Default, `EMPTY_TILE_SHADOW=1`, and Rust-live traces are byte-identical to
+`oracle/mybase.txt`. Both rewriter trees report zero edits on the second application. The visible liquid
+regression at `reports/liquid-demo-20261119-171742/REPORT.md` passed with identical phase and scheduler traces,
+exact restoration and unchanged source/normal saves. `IsWorldPointSolid` is next.
+
+## Native `Collision.IsWorldPointSolid` (2026-11-19)
+
+ABI 8 adds `trs_is_world_point_solid`, reusing the write-through tile mirror plus the immutable solid and
+platform tables. Rust now owns point-to-tile conversion, the one-tile world margin, null/activity/actuation
+and solid filtering, the optional platform/type-380 exclusion, full blocks, half bricks and all four slopes.
+The C# body remains private and authoritative outside `RUST_LIVE=1`.
+
+Two validation failures improved the final gate. `reports/run-server-319226.log` showed that adding
+`15.999f` to a large world coordinate rounded onto the adjacent tile; the sweep now uses a representable
+inner point. `reports/run-server-320950.log` showed Rust rejecting platform calls because `TileID.Count`
+equals the rule-array length even though valid IDs stop at `Count - 1`; the validation boundary is now
+covered by a unit test. Neither failure changed saves.
+
+Final evidence: 111 Rust release tests pass; server/client compile with zero errors (697/698 existing
+warnings); the restored sweep makes 25 calls with zero mismatches. Default, shadow and Rust-live 600-tick
+traces are byte-identical to `oracle/mybase.txt`, and both rewriter trees are zero-edit fixed points. The
+liquid regression at `reports/liquid-demo-20261119-173617/REPORT.md` passed with identical phase and 4,800
+scheduler states, exact restoration, and unchanged source sandbox plus normal saves. Coordinate-based
+`WorldGen.SolidTile*` predicates are next.
+
+## Native `WorldGen.SolidTile*` predicates (2026-11-19)
+
+ABI 9 adds a single native dispatcher for all ten coordinate-based `SolidTile*` decisions and adds
+`Main.tileNoAttach` to the immutable native rule surface. Rust reproduces each method's distinct null and
+world-boundary convention together with doors, actuation, solid-top classification, half bricks, directional
+slopes, platform top-frame ranges and type 380. Object-taking overloads remain C#; `Point` overloads flow
+through the migrated integer entry points.
+
+The deterministic sweep made 99 restored calls with every predicate nonzero and zero mismatches. The normal
+600-tick server path plus sweep reported 118,672 `SolidTile`, 14 `SolidTile2`, 2,721 `SolidTile3`, 2,743
+`SolidTileNoPlatforms`, 6 `SolidTileNoAttach`, 17 bottom-slope, 8 platform-frame, 12 top-slope and 10 calls
+for each horizontal-slope predicate, all with zero mismatches. Default, shadow and Rust-live traces remain
+byte-identical to `oracle/mybase.txt`; the normal world hash remains unchanged.
+
+Rust has 115 passing release tests and both C# targets compile with zero errors (697/698 existing warnings).
+The rewriter applied all ten bodies once and is a zero-edit fixed point in both trees. The visible client
+regression at `reports/liquid-demo-20261119-175440/REPORT.md` passed with identical controlled liquid states,
+exact restoration and unchanged source/normal saves; each arm naturally made over 240,000 `SolidTile` calls
+with zero mismatches. `Collision.CanHit` and line-of-sight readers are next.
+
+## Native `Collision.CanHit` and `CanHitLine` (2026-11-19)
+
+ABI 10 moves the two pure tile-grid traversal cores into Rust. The Point-based `CanHit` body retains its
+paired full-neighbor guard and center-tile rules; `CanHitLine` retains its independent single-precision DDA
+and three-wide blocking samples. Entity and Vector adapters remain C#. Callback-driven `CanHitWithCheck`
+and list/output-driven `HitLine` remain explicit later boundaries rather than being approximated.
+
+Final evidence: 119 Rust release tests pass; server/client builds have zero errors (697/698 existing
+warnings); both private trees are zero-edit rewriter fixed points. The restored sweep made 11 `CanHit` and
+10 `CanHitLine` calls. The normal shadow and live server paths each made 1,670 and 20,173 calls respectively,
+all with zero mismatches. Default, shadow and Rust-live 600-tick traces are byte-identical to
+`oracle/mybase.txt`, and all save hashes are unchanged. The visible native-grid regression at
+`reports/liquid-demo-20261119-191738/REPORT.md` passed with identical phase and scheduler states, exact
+restoration, and unchanged saves. Raw evidence is in `reports/can-hit-20261119/`.
+
+## Native `HitLine` and wall-line readers (2026-11-19)
+
+ABI 11 adds packed ignored-point input and complete boolean/coordinate output for `HitLine`, plus native
+specific-wall and exposed-wall traversals for `AnyWallOfTypeOnLine` and `HitLineWall`. The latter copies
+`Main.wallHouse` once and reproduces the eight-neighbor enclosure rule. Three original C# bodies remain as
+private references, and both rewriter targets are zero-edit fixed points.
+
+Final evidence: 121 Rust release tests pass; server/client builds have zero errors (697/698 existing warnings).
+The restored sweep made 5/3/3 calls with zero mismatches. Shadow and Rust-live 600-tick traces are identical
+to `oracle/mybase.txt`, and saves are unchanged. The visible regression at
+`reports/liquid-demo-20261119-193015/REPORT.md` passed, but made zero natural calls to these Smart Cursor and
+laser-oriented methods; behavioral acceptance therefore remains the targeted in-engine sweep. The next
+slice is arbitrary-delegate `CanHitWithCheck`, using a callback tape/resumable interface rather than
+hard-coding Terraria's current delegate names.
+
+## Native `Collision.CanHitWithCheck` (2026-11-19)
+
+ABI 12 adds ordered callback-tape replay for the seven-argument Vector2 core. The managed callback executes
+once through the preserved C# traversal; Rust independently verifies every coordinate and outcome, including
+a callback that throws and is caught by the original method. Missing, extra, or reordered records fail with
+a dedicated status and cannot become authoritative.
+
+Final evidence: 122 Rust release tests pass, both C# builds have zero errors, and both rewriter targets are
+fixed points. The sweep made four calls covering true, false, thrown, and solid-short-circuit paths with zero
+mismatches. Shadow/live traces equal `oracle/mybase.txt`, saves are unchanged, and the ABI 12 client regression
+at `reports/liquid-demo-20261119-194417/REPORT.md` passed. These scenarios made no natural calls, so coverage
+is explicitly targeted. A future reference-free live path needs a resumable callback pump for mutating delegates.
+
+## Native wall substep helpers (2026-11-19)
+
+ABI 13 exposes the two direct wall-cell decisions already used inside the ABI 11 line walkers:
+`HitWallSubstep` and `HitSpecificWallSubstep`. The bridge gives each its own call and mismatch counters and
+returns Rust only in live mode after success. `HitWallSubstep` reuses the copied wall-house rules and native
+solid tables for the exposed/enclosed decision.
+
+The rewriter additionally retargets `AnyWallOfTypeOnLineCSharp` and `HitLineWallCSharp` to the new private
+C# helper names. This prevents the preserved reference line walkers from reaching the public Rust wrapper.
+Both private trees reached a zero-edit fixed point on the second application.
+
+Final server evidence: 122 Rust release tests pass; both C# targets build with zero errors (697/698 existing
+warnings); the restored sweep makes four general-wall and two specific-wall calls with zero mismatches.
+Shadow and Rust-live 600-tick traces equal each other and `oracle/mybase.txt`, and save hashes are unchanged.
+The visible tile-grid regression at `reports/liquid-demo-20261119-195602/REPORT.md` also passes with exact
+controlled-state equality and restoration. Evidence is in `reports/wall-substeps-20261119/`. The
+liquid-contact collision readers are next.
+
+## Native liquid-contact collision readers (2026-11-20)
+
+ABI 14 moves `WetCollision`, `LavaCollision`, `DrownCollision`, `GetWaterLine`, and
+`GetWaterLineIterate` decisions into Rust. `WetCollision` treats `Collision.honey` and
+`Collision.shimmer` as explicit outputs. Point overloads remain C# adapters, and the movement-changing
+`WaterCollision` remains for the next batch.
+
+The water-line bridge probes Rust before its private C# reference executes. This matters because the original
+body creates missing tile objects: Rust sees the original null state independently, while C# retains the
+storage-side compatibility mutation. Both rewriter targets apply once and reach zero edits on the second run.
+
+Final server evidence: 127 Rust release tests pass; both C# targets build with zero errors (697/698 existing
+warnings). The restored laboratory makes 5/3/6/3/1 calls across wet, lava, drowning, water-line, and iterative
+water-line readers with zero mismatches. Each shadow/live 600-tick run naturally makes 12,691 wet, 12,665
+lava, and 2,614 drowning calls with zero mismatches. Default, shadow, and live traces equal
+`oracle/mybase.txt`, and sandbox plus normal-save hashes are unchanged. Raw evidence is in
+`reports/liquid-contact-20261120/`.
+
+The first visible attempt (`reports/liquid-demo-20261120-082007/`) never entered a world: shadow exited with
+code 2 and live reached its bounded menu timeout, with zero gameplay calls and unchanged saves. The rerun
+used the oracle's supported shorter menu warmup and passed at `reports/liquid-demo-20261120-082345/REPORT.md`.
+Its shadow/live arms made 13,602/12,540 wet, 13,411/12,371 lava, and 6,330/7,894 drowning calls respectively,
+all with zero mismatches; controlled liquid states, restoration, source saves, and normal saves also passed.
+
+## Native `Collision.WaterCollision` (2026-11-20)
+
+ABI 15 moves the liquid-surface movement reader into Rust. The returned velocity preserves Terraria's
+integer `liquid / 32 * 2 + 2` surface depth, strict edges, topmost-liquid requirement, fall-through and
+lava-walk gates, and the original unused `fall2` parameter. Honey and shimmer remain walkable surfaces.
+
+Final server evidence: 130 Rust release tests pass; both C# targets compile with zero errors (697/698 existing
+warnings); both rewriter targets are fixed points. The restored sweep makes 11 calls with zero mismatches.
+Default, shadow, and Rust-live 600-tick traces equal `oracle/mybase.txt`, and sandbox plus normal-save hashes
+are unchanged. Raw evidence is in `reports/water-collision-20261120/`.
+
+The visible two-pass regression at `reports/liquid-demo-20261120-083515/REPORT.md` passes with identical
+controlled liquid states, exact restoration, and unchanged saves. It makes zero natural `WaterCollision`
+calls because the scripted player never enters liquid, so it is recorded as regression evidence rather than
+behavioral coverage; the restored 11-case server laboratory supplies that coverage.
+
+## Native solid movement collision (2026-11-20)
+
+ABI 16 moves `TileCollision`, `noSlopeCollision`, `SlopeCollision`, and `WalkDownSlope` into Rust, including
+closed-door rules and all shared collision flags. The independent C# slope reference calls the private C#
+tile body, preventing nested Rust-live calls from contaminating its result.
+
+The first shadow pass found an equal-height slope-selection error; the targeted no-slope laboratory then
+found the preserved `+0.01f` ceiling epsilon. After correction, 133 Rust tests pass, both C# targets build
+with zero errors, both rewriters are fixed points, and the final shadow/live runs make 17,488 tile, 2
+no-slope, 17,404 slope, and 4,877 walk calls with zero mismatches. Both traces equal `oracle/mybase.txt`.
+Evidence is in `reports/movement-collision-20261120/`.
+
+## Native collision composition and search helpers (2026-11-20)
+
+ABI 17 moves tile-contact construction, stepped tile collision, bottom-center resizing, clear-spot testing,
+collision-tile list construction, and direction selection into Rust. Native code composes ABI 16 collision
+cores internally and returns transactional packed contact/point arrays plus final shared collision flags.
+
+The atomic rewrite preserves all six C# bodies and retargets nested calls to private C# references. Both
+private trees reach zero-edit fixed points. The restored 11x11 lab covers all contact sides, four directions,
+step boundaries, and resize success/failure, then restores tiles and flags.
+
+Final evidence: 137 Rust tests pass; both builds have zero errors; shadow/live each report
+7,761/3/3/1,200/32/1 calls with zero mismatches. Default, shadow, live, and baseline traces are identical,
+and saves are unchanged. The visible regression at `reports/liquid-demo-20261120-091948/REPORT.md` passes.
+Evidence is in `reports/collision-search-20261120/`.
+
+## Native Any/Advanced collision readers (2026-11-20)
+
+ABI 18 moves both Any collision variants and Advanced collision to Rust. Caller tables are packed per call.
+Advanced probes native state before its private C# reference, so C# null-neighbor initialization cannot
+contaminate the independent decision while still retaining the host storage side effect.
+
+Final evidence: 141 Rust tests pass; both C# builds have zero errors; both rewrite targets are fixed points.
+The restored lab makes 7/8/11 calls with zero mismatches and restores all state. Default, shadow, live, and
+baseline traces are identical, and saves are unchanged. The visible regression at
+`reports/liquid-demo-20261120-094837/REPORT.md` passes but makes zero natural calls. Evidence is in
+`reports/any-advanced-collision-20261120/`.
+
+## Rust-owned tile grid (2026-11-20)
+
+ABI 22 makes the native tile records authoritative in opt-in live modes. The implementation preserves null
+slots, detached clones, stale references after replacement, and shared-reference aliases. Rust mutation is
+centralized and alias-aware; a transactional ordered journal reconciles native field and presence changes
+back into managed compatibility handles.
+
+Final server evidence: 152 Rust tests pass; both C# builds have zero errors; both ownership rewrite targets
+are fixed points. The managed sweep reports 6 native reads, 8 host writes, 4 Rust writes, one alias bind,
+one alias unbind, and seven journal drains with zero mismatches. Default, shadow, tile-live, Rust-live, and
+`oracle/mybase.txt` 600-tick traces are byte-identical, and save hashes are unchanged. Evidence is in
+`reports/tile-grid-owner-20261120/`.
+
+The post-ownership visible collision course passes at `reports/collision-demo-20261120-111006/` with 3,072
+calls per arm and zero mismatches. The complete liquid/native-grid regression passes at
+`reports/liquid-demo-20261120-112648/`; shadow/live phase hashes and all 2,400 ordered scheduler states match,
+18,015/21,967 liquid calls have zero mismatches, restoration is exact, and canonical saves are unchanged.
+
+## Projectile ownership started (2026-11-20)
+
+ABI 23 now defines the bulk native projectile store and lifecycle laboratory. Six focused Rust tests pass,
+both C# targets build with zero errors, and the first 30-tick shadow run compares 30,030 packed slots plus
+the static immunity table with zero mismatches. Oldest-slot, generated-key allocation, lookup, and `ClearAll`
+all have nonzero synthetic coverage and restore native state transactionally. The trace matches the prior
+smoke trace and the world hash is unchanged. This is checkpoint evidence, not completion: defaults, actual
+spawn/destruction routing, the fixed-point rewrite, and ABIs 24–27 remain open. See
+`plans/39-projectile-ownership.md`.
+# 2026-11-20 — Collision module completed at ABI 21
+
+The remaining geometry, search, hazard, step, conveyor, sticky, impact, switch, and laser routines
+now route through Rust. The restored collision lab and natural 600-tick play made thousands of
+calls with zero mismatches. Default, shadow, live, and `oracle/mybase.txt` are byte-identical; save
+hashes are unchanged. The visible two-pass collision course passed with identical phase hashes and
+all screenshots. Evidence: `reports/collision-complete-20261120/` and
+`reports/collision-demo-20261120-102421/`.
+## 2026-11-20 — Projectile ABI 23 defaults and setup
+
+- Expanded projectile trail transport from ten entries to Terraria's actual 120-entry maximum and preserved
+  each projectile's exact trail length.
+- Generated and committed all 1,136 native default records. Differential testing corrected the planned RNG
+  list: type 977 is randomized; 978 is not. The exhaustive sweep reports 1,331 defaults calls and zero
+  mismatches, and regeneration is byte-identical.
+- Added transactional native projectile setup, key lookup/allocation behavior, randomized reservoir selection,
+  oldest fallback, pooling controls, generation wrapping, transformation, and rollback tests.
+- Ported projectile finalization and checked 7,180 managed/native cases with zero mismatches.
+- Rust projectile tests: 12 passed. Server and client builds: zero errors. A one-tick restored server sweep
+  reported zero projectile mismatches and the canonical world hash remained unchanged.
+- Complete spawn host commands, `Kill`, atomic rewriting, live-mode acceptance and the longer validation gates
+  remain open; ABI stays at 23.
+## 2026-11-20 — Projectile lifecycle foundation live
+
+- Installed a fixed-point `projectile-lifecycle-foundation` rewrite in both private trees for lookup, clear,
+  oldest selection, setup, defaults, transformation, spawn initialization and finalization.
+- Natural shadow coverage exposed and fixed two lifecycle errors: startup-sensitive `Main.projPet` values
+  must patch generated defaults without overriding types 1098/1105/1123, and native `ClearAll` must clone the
+  generated blank managed projectile rather than a zeroed Rust record.
+- The restored laboratory covers five deliberate spawns, including random AI/frame values, no-pooling and a
+  modifier host command. The 600-tick run reaches seven total spawns and reports zero mismatches.
+- Shadow and `PROJECTILE_LIVE=1` 600-tick traces are byte-identical to each other and `oracle/mybase.txt`;
+  the canonical world hash remains unchanged. Complete `Kill` remains the ABI 23 blocker.
+
+## 2026-11-20 — Projectile Kill pump integrated
+
+- Added a caller-owned transactional Rust `Kill` state machine with explicit begin/resume/commit operations;
+  failed host commands and unsupported types leave caller state and output untouched.
+- Added ordered cancel-channel, arrow-impact visual and network-kill commands and installed a fixed-point
+  `projectile-kill-foundation` rewrite in both private trees.
+- The production wrapper keeps C# authoritative in shadow mode and executes only the Rust command sequence
+  for supported types in projectile-live mode. Unsupported families deliberately fall back to C# and are
+  counted rather than silently treated as migrated.
+- The restored corpus now covers the inactive path and 32 active types. Explicit recipes cover arrows,
+  scaled/color dust, trail-oriented effects and the first state-mutating velocity-cloud group (358, 406,
+  1042), whose projectile velocity is decided in Rust before the presentation command. It makes 66 calls
+  with zero unsupported paths, zero mismatches, and identical shadow/live traces. The 600-tick arrow
+  checkpoint reaches six calls and remains byte-identical to `oracle/mybase.txt`; save hashes are unchanged.
+- Twenty focused Rust projectile tests pass. ABI 23 is still open until every remaining `Kill` branch,
+  RNG request and host-command category is represented and differentially accepted.
+- The enlarged visual corpus initially changed only the diagnostic RNG call counter late in the trace. It is
+  now run inside an explicit untracked RNG scope with a private seeded generator. Final 600-tick shadow and
+  projectile-live runs each make 68 Kill calls, report zero mismatches, and are byte-identical to each other
+  and `oracle/mybase.txt`. The full Rust suite has 172 passing tests; both C# targets build with zero errors.
+- Added the first gameplay-effect host command: owned type-291/type-295 deaths now request child projectile
+  292/296 from Rust after channel cancellation. Rust selects the owner gate, center, damage, knockback and
+  ordering; type 295 preserves the decompiled double-precision 75% truncation. The laboratory snapshots and
+  restores projectile slots, generations and key maps. Shadow/live each make 70 Kill calls with zero
+  unsupported paths or mismatches and identical one-tick traces.
+- The corresponding 600-tick shadow/live gates each make 72 Kill calls and nine spawn calls, report zero
+  mismatches, remain byte-identical to one another and `oracle/mybase.txt`, and leave the world hash unchanged.
+- Extended deterministic child-spawn ownership to types 237, 243 and 478. Rust selects child 238/244/480,
+  preserves type 478's double-precision 80% damage and 50% knockback scaling, and keeps cancel/spawn/network
+  ordering explicit. The expanded restored shadow corpus makes 76 Kill calls and ten spawn calls with zero
+  unsupported paths or mismatches.
+- Installed a fixed-point damage-tape rewrite at all 51 `Damage()` calls in `KillCSharp`. Host damage now
+  returns the complete projectile/auxiliary delta to the caller-owned Rust pump before it resumes. Type 249
+  is the first accepted multi-command path: visual recipe, Rust-owned 100x100 recenter and penetration,
+  damage command, delta import, then destruction. Targeted shadow/live each make 78 Kill calls with zero
+  unsupported paths or mismatches and identical traces. Twenty-three projectile Rust tests pass.
+- The type-249 600-tick shadow/live gates each make 80 Kill calls and 12 spawn calls, report zero mismatches,
+  and are byte-identical to one another and `oracle/mybase.txt`; the canonical world hash remains unchanged.
+- Added three further ordered-damage families. Type 818 emits RNG-driven presentation then `Damage`; type 710
+  mutates `ai[1]`, recenters to 40x40, imports the damage delta, then emits presentation; type 856 emits its
+  stellar presentation, recenters to 128x128 with unlimited penetration, then imports damage. The focused Rust
+  suite now has 26 passing Projectile tests. Both C# targets still build with zero errors.
+- The restored one-tick corpus now makes 84 Kill calls across 41 active types plus the inactive path, with zero
+  unsupported paths and zero mismatches. The paired 600-tick shadow/live runs make 86 Kill calls and are
+  byte-identical to each other and `oracle/mybase.txt`; the canonical world hash remains unchanged.
+- Fixed a validation-only RNG leak uncovered by the new visual families: the laboratory's untracked scope was
+  suppressing every `UnifiedRandom` on the thread, including persistent secondary generators. Untracked mode is
+  now restricted to the disposable laboratory generator by object identity. Final 600-tick runs report zero
+  UnifiedRandom, Projectile, and Liquid mismatches.
+- Added type 608 as the fourth additional damage family. Rust sets both penetration fields, requests and imports
+  `Damage`, then emits the full armor-shader dust and gore recipe. The corpus now covers 42 active types with 86
+  one-tick calls; paired 600-tick runs make 88 Kill calls, report zero mismatches in every bridge, match
+  `oracle/mybase.txt`, and preserve the world hash. All 179 Rust tests pass and both C# targets build with zero
+  errors.
+- Added ten more reviewed Kill types. Types 658/618/620 share the fragment recipe while Rust owns type 618's
+  `ai[0] = 86` mutation. Types 601, 625-628 and 631 cover portal-colored and small presentation effects. Type
+  539 recenters to an 80x80 damage hitbox, imports the complete `Damage` delta, then emits its effects. The
+  restored corpus now covers 52 active types with 106 one-tick calls; paired 600-tick runs make 108 Kill calls,
+  report zero mismatches in UnifiedRandom, Projectile and Liquid, match each other and `oracle/mybase.txt`, and
+  preserve the canonical world hash. Thirty focused Projectile tests and all 182 Rust tests pass; both C#
+  targets build with zero errors.
+- Added the adjacent nine visual-only Kill branches: 572, 581, 585, 590, 671, 675, 811, 814 and 819. Their
+  sound, dust, gore, trail-velocity and AI-selected presentation variants execute as one explicit host recipe
+  after Rust selects the branch. The restored corpus now covers 61 active types with 124 one-tick calls. Paired
+  600-tick runs make 126 Kill calls, have zero mismatches across every bridge, match each other and
+  `oracle/mybase.txt`, and preserve the world hash. Thirty-one focused Projectile tests and all 183 Rust tests
+  pass; both managed targets build with zero errors.
+- Added the radial particle branches 920, 921, 926 and 937. The host recipe preserves the original counts,
+  random angular offsets, speeds, dimensions and Queen Slime dust color while Rust owns branch selection and
+  command order. The restored corpus now covers 76 active types with 154 one-tick calls; paired 600-tick runs
+  make 156 calls, report zero mismatches, and match each other and `oracle/mybase.txt`. Thirty-five focused
+  Projectile tests and all 187 Rust tests pass; both managed targets build with zero errors.
+- Began the stateful `aiStyle == 16` bomb family by moving the complete pure `PrepareBombToBlow` transition
+  into Rust. The native transition exactly covers all original resize groups, center preservation,
+  `tileCollide = false`, `ai[1] = 0`, alpha, damage and knockback changes. An exhaustive profile test covers
+  every listed projectile type plus the no-resize case. Added a transactional native export, an idempotent
+  access rewrite, and a restored 75-case managed differential sweep; shadow and live harness passes both report
+  zero mismatches and identical traces. All 189 Rust tests pass. Production admission remains
+  intentionally closed until the pump also owns the ordered self-hurt, `Damage`, tracked-sound, bomb-effect
+  and tile-explosion command sequence.
+- Admitted the first complete bomb family: types 28, 37, 516 and 519. Rust now orders preparation,
+  conditional self-hurt with recorded projectile-delta replay, host `Damage`, tracked-sound shutdown, exact
+  dust/gore presentation, networking and the host WorldGen tile-explosion service. The live bridge now applies
+  each staged native record before executing its host command, correcting hitbox/state visibility for existing
+  damage paths as well as bombs. The corpus covers 80 active types with 162 one-tick calls; paired 600-tick
+  runs make 164 calls, have zero mismatches, and match each other and `oracle/mybase.txt`. Thirty-nine focused
+  Projectile tests and all 191 Rust tests pass; both managed targets build with zero errors.
+- Expanded the complete bomb pump to cracked-tile types 30, 397, 517 and 588. Rust selects type 588's
+  distinct RNG-driven dust/gore recipe while the other seven admitted bombs use the standard recipe; the host
+  remains responsible only for ordered presentation and WorldGen services. The corpus now covers 84 active
+  types with 170 one-tick calls; paired 600-tick runs make 172 calls, report zero mismatches in every bridge,
+  and match each other and `oracle/mybase.txt`. Forty focused Projectile tests and all 192 Rust tests pass;
+  both managed targets build with zero errors.
+- Added large-radius bomb types 29, 470, 637, 1086 and 1087. Rust preserves each prepared damage/knockback
+  profile, the temporary 200/240/250-pixel presentation geometry, the final 10/22-pixel hitbox and the correct
+  WorldGen explosion request. The corpus now covers 89 active types with 180 one-tick calls; paired 600-tick
+  runs make 182 calls, report zero mismatches, and remain byte-identical to each other and `oracle/mybase.txt`.
+  Forty-one focused Projectile tests and all 193 Rust tests pass; both managed targets build with zero errors.
+- Added small liquid-bomb types 779, 783, 862 and 863 to the complete bomb pump. Rust owns their 48-pixel
+  prepared hitbox, `Damage`, shared liquid-explosion presentation, final 22-pixel hitbox and ordered tile
+  explosion. Type 1105 now owns the distinct non-bomb branch that reuses the same presentation recipe without
+  bomb mutations. The restored corpus covers 94 active types with 190 targeted Kill calls; paired 600-tick
+  runs make 192 calls, report zero unsupported paths and zero mismatches, and remain byte-identical to each
+  other and `oracle/mybase.txt`. Forty-three focused Projectile tests and all 195 Rust tests pass; both C#
+  targets build with zero errors and the canonical world hash is unchanged.
+- Added type 1020 and the first achievement host command. Rust owns the altitude/owner gate and orders the
+  achievement, tracked-sound shutdown and shared explosion presentation before network destruction. A new
+  fixed-point rewrite records the independent C# achievement event for shadow replay. The automatic client
+  pair executes one player-buff and one achievement command in both modes with zero Projectile mismatches;
+  its differing draw-only RNG/frame fields remain non-semantic client diagnostics. The deterministic corpus
+  now covers 95 active types with 192 targeted calls, and paired 600-tick server runs make 194 calls with zero
+  unsupported paths or mismatches while remaining byte-identical to `oracle/mybase.txt`. Forty-four focused
+  Projectile tests and all 196 Rust tests pass; both managed builds have zero errors and save hashes remain
+  unchanged.
+- Added bomb type 164. Unlike the earlier standard bombs, its preparation intentionally leaves position,
+  dimensions, damage and knockback unchanged; Rust then imports the host `Damage` result, recenters the shared
+  22-pixel presentation/tile-explosion hitbox and completes destruction. The corpus now covers 96 active types
+  with 194 targeted calls; paired 600-tick runs make 196 calls with zero unsupported paths or mismatches and
+  remain byte-identical to `oracle/mybase.txt`. Forty-five focused Projectile tests and all 197 Rust tests pass,
+  and the world hash remains unchanged.
+- Added double-damage bomb types 75 and 102. Rust owns the initial prepared `Damage` request, standard bomb
+  presentation, the second 128-pixel damage hitbox, type-75 damage/knockback override, final 22-pixel hitbox
+  and tile explosion. The first shadow attempt correctly reported an exhausted damage tape, revealing that
+  calls in `Kill_Bombs_DoUsualKillCode` were not instrumented; the rewrite now covers both the main Kill body
+  and helper and reaches a zero-edit fixed point. The accepted corpus covers 98 active types with 196 targeted
+  calls; paired 600-tick runs make 198 calls with zero unsupported paths or mismatches and exactly match
+  `oracle/mybase.txt`. Forty-six focused Projectile tests and all 198 Rust tests pass; both managed targets
+  build with zero errors and the world hash remains unchanged.
+- Added large no-resize bombs 108/1002 and medium explosives 133-138/303/338/339/930. Rust preserves the
+  original rectangular visual geometry for 108/1002 before their 10-pixel final hitbox, while the ten-type
+  medium group uses a dedicated host recipe matching its sound selection, 30 smoke dusts, 40 fire dusts and
+  eight ordered gore spawns. The accepted set reaches 110 active types, 220 targeted Kill calls and 222 calls
+  in paired 600-tick runs. Shadow/live traces have zero unsupported paths or mismatches and exactly match
+  `oracle/mybase.txt`; all 200 Rust tests and both managed builds pass, and the world hash is unchanged.
+- Added the 200-pixel prepared explosive family 139-144/340/341. Rust owns the prepared `Damage` hitbox,
+  exact transition to an 80-pixel effect geometry, dedicated smoke/fire/gore recipe, 10-pixel final hitbox and
+  ordered tile explosion. The corpus reaches 118 active types and 236 targeted Kill calls; paired 600-tick
+  runs make 238 calls with zero unsupported paths or mismatches and remain byte-identical to
+  `oracle/mybase.txt`. Forty-nine focused Projectile tests and all 201 Rust tests pass, both managed targets
+  build with zero errors, and the world hash is unchanged.
+- Added type 1077 and the first ordered world-spread host command. Rust selects the ice-spread variant,
+  computes the tile center with the original truncation, requests radius 4.2 after the exact presentation
+  recipe, and only then requests tile explosion. The accepted corpus reached 119 active types, 238 targeted
+  calls and 240 calls in paired 600-tick runs, with one world-spread command, zero mismatches and traces equal
+  to `oracle/mybase.txt`. All 202 Rust tests passed and the world hash remained unchanged.
+- Extended the same transactional path to types 910/911 and 784-792/799-801/805-807/810/903-906. Rust now
+  owns dirt, water, lava, honey and dry spread selection, exact radii, ordering, geometry and five dedicated
+  presentation recipes. The laboratory was moved away from the world edge after its first run exposed a
+  synthetic-test-only out-of-range call in Terraria's own dirt spread. The accepted interior laboratory
+  reaches 141 active types, 282 targeted calls and 23 ordered world-spread commands; paired 600-tick runs
+  make 284 Kill calls. Both modes report zero unsupported paths and zero mismatches, match each other and
+  `oracle/mybase.txt`, preserve the canonical world hash, and all 203 Rust tests plus both managed builds pass.
+- Added visual bomb types 793-798/808/809. Rust owns their prepared damage pass, 50-pixel presentation
+  geometry, recipe selection, transition to the final 10-pixel hitbox and ordered tile explosion. The host
+  recipe preserves the original smoke, fire, ring and gore RNG order. The accepted corpus reaches 149 active
+  types and 298 targeted calls; paired 600-tick runs make 300 calls with zero unsupported paths or mismatches
+  and remain byte-identical to `oracle/mybase.txt`. All 204 Rust tests and both managed builds pass, and the
+  canonical world hash is unchanged.
+- Added owner-local liquid-ring bombs 776-778/780-782/803/804. Rust selects child types 779/783/862/863,
+  half damage, owner and center, then orders a six-child radial spawn before network destruction and tile
+  explosion. The host preserves the original RNG sequence, child lifetime reductions and presentation.
+  Targeted shadow/live runs make 322 Kill calls, 58 validated spawns and eight liquid-ring commands with zero
+  mismatches; paired 600-tick runs make 324 Kill calls and 60 spawn validations and remain byte-identical to
+  `oracle/mybase.txt`. All 205 Rust tests and both managed builds pass, and the world hash is unchanged.
+- Added special bomb types 773 and 1088. Rust owns scarab direction snapping, the velocity clamp, 80-to-10
+  geometry and the ordered directional tunnel command. For acorns, Rust owns presentation and consumes a
+  read-only host planting probe before selecting either tile placement or reserved item drop. Their mutating
+  branches run only under `PROJECTILE_WORLD_EFFECT_LAB=1`; the disposable shadow/live pair exercises one
+  scarab dig, one acorn probe and one apply command with identical traces and zero mismatches. The normal
+  corpus reaches 159 active types and 326 targeted calls; paired uncontaminated 600-tick runs make 328 calls,
+  exactly match `oracle/mybase.txt`, preserve the world hash, and report zero mismatches. All 207 Rust tests
+  and both managed builds pass.
+- Added projectile Kill types 1054 and 681. Rust now orders the spider-boulder NPC-spawn host service before
+  common destruction and owns the goblin bomb's center-preserving 80-to-22-to-80 geometry, presentation,
+  and two ordered damage calls. The restored corpus reaches 161 active types, 330 targeted calls and 332
+  calls in paired 600-tick runs. Shadow/live traces exactly match each other and `oracle/mybase.txt`, the
+  canonical world hash is unchanged, both managed builds have zero errors, and all 209 Rust tests pass.
+- Added Kill presentation types 873/1012 and the complete AI-style-48 beam family 255/260/290/294/433.
+  Rust owns the exact beam start-delay, owner/network authority, center, movement vector and velocity-derived
+  payload, issuing one particle-orchestra command. The corpus now covers 168 active types, 344 targeted calls
+  and 346 calls in paired 600-tick runs. Shadow/live/baseline traces are byte-identical, five beam commands
+  are exercised with zero mismatches, saves are unchanged, both managed builds pass, and all 211 Rust tests pass.
+- Added type 1085 and types 662/680/685/686/704. Rust owns the broken-mirror old-velocity/position mutation,
+  strict inflated-hitbox player penalty decision, and ordered player-state command; its laboratory restores the
+  affected player field. The adjacent tracked-sound and dust-only deaths use exact host recipes and RNG order.
+  Coverage reaches 174 active types, 356 targeted calls and 358 paired 600-tick calls with zero mismatches,
+  byte-identical baseline traces, unchanged saves, zero managed build errors, and all 213 Rust tests passing.
+- Added types 664/666/668/706 and 614. Rust consumes the packed owner Apprentice-T3 flag, chooses the exact
+  96- or 208-pixel centered hitbox, orders and imports `Damage`, then selects the matching RNG-consuming
+  presentation recipe. Both equipment variants run through the production wrapper and restore the player flag.
+  Coverage reaches 179 active types, 368 targeted and 370 paired 600-tick calls with zero mismatches,
+  byte-identical baseline traces, unchanged saves, zero managed build errors, and all 214 Rust tests passing.
+- Added types 634/635 with a dedicated ordered RNG-discard host command. Rust preserves the original one or
+  two pre-damage selections, recenters the projectile to 50x50, sets both penetration fields to -1, imports
+  the `Damage` delta, and selects the exact crimson explosion recipe. The corpus now covers 181 active types,
+  372 targeted calls and 374 paired 600-tick calls. Shadow, live and `oracle/mybase.txt` traces are
+  byte-identical; all bridges report zero mismatches and unsupported paths, the world hash is unchanged,
+  both managed targets build with zero errors, and all 215 Rust tests pass.
+- Added type 644. Rust orders the Rainbow Crystal explosion service, decides the owner-local damage path,
+  sets friendly state, applies a centered 60x60 hitbox with unlimited penetration, imports `Damage`, and
+  restores the original width, height and penetration around the post-damage center. Coverage reaches 182
+  active types, 374 targeted calls and 376 paired 600-tick calls. Both traces match `oracle/mybase.txt`, all
+  bridges report zero mismatches, the world hash is unchanged, both managed builds pass, and all 216 Rust
+  tests pass.
+- Added type 645. Rust performs the exact `WorldGen.SolidTile(Tile)`-equivalent decision from the native tile
+  mirror and passes only the resulting lighting choice to the visual host recipe. Projectile shadow mode now
+  activates the tile mirror for this dependency. Coverage reaches 183 active types, 376 targeted calls and
+  378 paired 600-tick calls; shadow/live/baseline traces are byte-identical, all mismatch counts are zero,
+  saves are unchanged, both managed builds pass, and all 217 Rust tests pass.
+- Added type 651 and command kind 20. Rust decides the local-owner/local-AI gate, start and end tile
+  coordinates, owner, tool mode and client-network versus server-wiring branch. The preserved C# reference
+  records the exact command through the new fixed-point `projectile-kill-wiring-tape` rewrite; live mode
+  executes it once. Coverage reaches 184 active types, 378 targeted and 380 paired 600-tick calls, with one
+  wiring command, zero mismatches, byte-identical baseline traces, unchanged saves, zero managed build
+  errors, and all 218 Rust tests passing.
+- Added types 661 and 596. Rust owns their centered 160x160 and 60x60 damage geometry, type 661 unlimited
+  penetration, and type 596's classic 30 versus expert 22 damage selection, then imports `Damage` before the
+  exact effects. Coverage reaches 186 active types, 382 targeted calls and 384 paired 600-tick calls. Both
+  traces remain byte-identical to `oracle/mybase.txt`, every mismatch and unsupported count is zero, the
+  world hash is unchanged, both managed builds pass, and all 220 Rust tests pass.
+- Added type 676 and the first explicit external-player command. Rust evaluates the exact client-only
+  active/dead/creative-god/distance gate from packed local-player facts, orders buff 197 for 900 ticks, and
+  shadow mode verifies the command against the independently recorded C# player-buff tape. The restored
+  server corpus now covers 62 active types with 126 one-tick calls; paired 600-tick runs make 128 calls, have
+  zero mismatches and remain byte-identical to `oracle/mybase.txt`. A disposable automatic client pass records
+  `killPlayerBuffCommands=1`, 126 Kill calls, zero unsupported paths and zero Projectile mismatches. Thirty-two
+  focused Projectile tests and all 184 Rust tests pass; both managed targets build with zero errors.
+- Added the six particle-only branches 756, 961, 962, 1036, 1038 and 1116. Rust selects the branch and the
+  host recipe preserves each original particle loop and RNG draw order. The restored corpus now covers 68
+  active types with 138 one-tick calls; paired 600-tick runs make 140 calls, report zero mismatches in every
+  bridge, and match each other and `oracle/mybase.txt`. Thirty-three focused Projectile tests and all 185 Rust
+  tests pass; both managed targets build with zero errors. The first attempted targeted pair intentionally
+  remained logged after it exposed a stale staged native library; rebuilding and staging the production
+  library produced the clean acceptance pair.
+- Added types 949, 1084, 1098 and 1123. Rust owns branch selection while one ordered host recipe preserves
+  the original torch-dust lookup, RGB handling, dust counts and velocity changes. The restored corpus now
+  covers 72 active types with 146 one-tick calls; paired 600-tick runs make 148 calls, report zero mismatches,
+  and match each other and `oracle/mybase.txt`. Thirty-four focused Projectile tests and all 186 Rust tests
+  pass; both managed targets build with zero errors.
+- Added type 659 and types 641/643. Rust owns type 659's AI gate, centered 80x80 damage geometry, imported
+  `Damage` result and exact visual ordering. For the parent-orb deaths, Rust owns the local-owner gate and
+  orders cleanup of child types 642/644; shadow mode verifies the owner/type payload through a new independent
+  tape, while live mode executes it once. The corrected `projectile-kill-child-tape` rewriter transforms both
+  nested branches atomically and reaches a zero-edit fixed point in both private trees. Coverage reaches 189
+  active types, 388 targeted calls and 390 paired 600-tick calls, including two nonzero child-cleanup commands.
+  Shadow/live/baseline traces are byte-identical, mismatch and unsupported counts are zero, the canonical
+  world hash is unchanged, both managed builds have zero errors, and all 222 Rust tests pass. Evidence:
+  `reports/projectile-abi23-kill/child-cleanup-shadow-600.txt`,
+  `reports/projectile-abi23-kill/child-cleanup-live-600.txt`, `reports/run-server-531939.log`, and
+  `reports/run-server-532316.log`.
+- Added types 636, 619 and 617. Rust owns the Frostburn randomized child request, the cloud burst's randomized
+  child group, and the Nebula blast's damage, visuals, keyed-child cleanup and randomized spawn groups through
+  four ordered host commands and three fixed-point tape rewrites. A full validation initially exposed a
+  synthetic-laboratory leak: the saved projectile array was a shallow clone, so child spawns could mutate
+  saved objects and shift later gameplay RNG. The laboratory now uses disposable projectile, dust and gore
+  arrays and restores the original arrays exactly. The final corpus covers 192 active types, 394 targeted
+  calls and 396 paired 600-tick calls. Shadow/live/baseline traces are byte-identical, mismatch and unsupported
+  counts are zero, the world hash is unchanged, both managed builds have zero errors, and all 225 Rust tests
+  pass. Evidence: `reports/projectile-abi23-kill/isolated-full-shadow-600.txt`,
+  `reports/projectile-abi23-kill/isolated-full-live-600.txt`, `reports/run-server-574969.log`, and
+  `reports/run-server-575293.log`.
+- Added type 587 through ordered command 26. Rust owns the rainbow-slime branch and its exact geometry,
+  old-velocity and hue payload; the host performs the NPC color filter/mutation, sound and particles. The
+  restored laboratory proves a real intersecting NPC mutation and restores the slot, and the new rewriter
+  reaches a zero-edit fixed point in both private trees. Coverage reaches 193 active types, 396 targeted
+  calls and 398 paired 600-tick calls. Shadow/live/baseline traces are byte-identical, mismatch and unsupported
+  counts are zero, the world hash is unchanged, both managed builds pass, and all 226 Rust tests pass.
+  Evidence: `reports/projectile-abi23-kill/rainbow-slime-shadow-600.txt`,
+  `reports/projectile-abi23-kill/rainbow-slime-live-600.txt`, `reports/run-server-579754.log`, and
+  `reports/run-server-580045.log`.

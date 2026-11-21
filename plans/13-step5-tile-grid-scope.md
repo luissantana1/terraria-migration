@@ -17,23 +17,23 @@ So the grid is both the guide's recommendation and the unblocker for `Collision`
 
 | | |
 |---|---|
-| `Tile` data fields | **7** (`Tile.cs:10`–`:26`): `type` ushort, `wall` ushort, `liquid` byte, `sTileHeader` ushort, `bTileHeader` byte, `frameX` short, `frameY` short |
-| Packed size | **12 bytes** per tile |
+| `Tile` data fields | **9**: the original seven plus `bTileHeader2` and `bTileHeader3` |
+| Packed size | **14 bytes** of game data; the native shadow uses a 16-byte record with presence and reserved bytes |
 | Methods on `Tile` | **84**, essentially all bit manipulation over `sTileHeader` / `bTileHeader` |
-| Largest world | 6400 × 2400 (`Main.cs:5019`–`:5024`) → 15.36M tiles → **~184 MB** native buffer |
-| `Main.tile[` access sites | **13,490** |
-| Field writes through a `Tile` reference | **2,870** |
-| Direct `Main.tile[..] =` assignments | **366**, of which **330** are `= new Tile(…)` |
+| Allocated array | 8401 × 2401 → 20.17M slots; the 16-byte native mirror is **322,732,816 bytes** |
+| Tile field access sites | **13,458** |
+| Field writes through a `Tile` reference | **2,996** |
+| `Tile[,]` element assignments | **377 per tree**, resolved by semantic type rather than variable name |
 
-Verify the field set before building on it — in particular check `Tile.cs:20`–`:23`, which this count
-reads as comments rather than fields.
+The implementation census corrected the earlier seven-field/12-byte count. The two additional byte
+headers are real state and are now covered by the startup layout assertion and known-value sweep.
 
 ## The architectural fact that makes this tractable
 
 `Tile` is a **class** and `Main.tile` is `Tile[,]` (`Tile.cs:8`, `Main.cs:1691`) — an array of
 *references*. That is what made Step 4 hopeless, and it is what makes Step 5 cheap:
 
-**`Tile` can become a handle over the native buffer by changing `Tile.cs` alone.** If the seven
+**`Tile` can become a handle over the native buffer by changing `Tile.cs` alone.** If the nine
 fields become properties that read and write native memory at an index the handle carries, then the
 **13,490 access sites and 2,870 field-write sites keep compiling unchanged**. The blast radius is one
 file plus the allocation sites — not sixteen thousand call sites.
@@ -83,14 +83,15 @@ localisation. Mitigations to design in from the start, not retrofit:
 - Keep the write-through mirror available as a debugging mode after ownership moves, since it is the
   only thing that can attribute a divergence to a specific write.
 
-## Open questions for the operator, to answer before implementation
+## Implementation result (2026-11-19)
 
-1. **Worst-case memory**: ~184 MB for a large world, on top of the C# grid during write-through
-   (so ~double transiently). Acceptable?
-2. **The 330 edits** live in the gitignored tree. Recipe in `WIRING.md`, or is it time to reconsider
-   how the decompile is managed?
-3. **Scope of the first batch**: layout + write-through + per-tick comparison only, with ownership and
-   `Collision` as later batches. Recommended.
+- Rust allocates the 322,732,816-byte mirror only for tile-grid shadow or Rust-live runs.
+- The semantic rewriter applies all 377 element-assignment hooks and is idempotent in both trees.
+- Two address-taking snapshot sites and the one `ref` swap were the only property-conversion blockers.
+- Aliased `Tile` references are supported with multiple native bindings; clones start unbound.
+- 602 comparisons over the oracle region completed with zero mismatches.
+- After that gate passed, the three-argument `SolidCollision` became the first native grid reader:
+  835 calls, zero mismatches, shadow/live/baseline traces identical. See `plans/19`.
 
 ## Report back
 

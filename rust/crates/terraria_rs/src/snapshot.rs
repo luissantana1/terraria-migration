@@ -101,7 +101,12 @@ pub extern "C" fn trs_snapshot_slots() -> i32 {
 
 /// Store one slot. `wi` and `proj` must point to `WI_SIZE` and `PROJ_SIZE` readable bytes. Returns 0, or -1 on a bad index.
 #[no_mangle]
-pub extern "C" fn trs_snapshot_put(index: i32, present: i32, wi: *const u8, proj: *const u8) -> i32 {
+pub extern "C" fn trs_snapshot_put(
+    index: i32,
+    present: i32,
+    wi: *const u8,
+    proj: *const u8,
+) -> i32 {
     if index < 0 || index as usize >= SLOTS || wi.is_null() || proj.is_null() {
         return -1;
     }
@@ -128,7 +133,11 @@ pub extern "C" fn trs_snapshot_get(index: i32, wi: *mut u8, proj: *mut u8) -> i3
             std::ptr::copy_nonoverlapping(s[i].wi.as_ptr(), wi, WI_SIZE);
             std::ptr::copy_nonoverlapping(s[i].proj.as_ptr(), proj, PROJ_SIZE);
         }
-        if s[i].present { 1 } else { 0 }
+        if s[i].present {
+            1
+        } else {
+            0
+        }
     })
 }
 

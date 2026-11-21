@@ -20,10 +20,12 @@
 //   ORACLE_SETTLE=<n>    update ticks to let the world settle before pinning and recording
 //   ORACLE_SEED=<n>      the pinned seed (default 12345)
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
+using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
 using Terraria.Utilities;
 
@@ -84,6 +86,7 @@ public static class Oracle
 		{
 			return;
 		}
+		ProjectileDefaultsGenerator.RunIfRequested();
 		if (_enabled == -1)
 		{
 			if (++_settle < Setting("ORACLE_SETTLE", 120))
@@ -98,6 +101,11 @@ public static class Oracle
 		}
 		_tick++;
 		Activity();
+		int mirrorX = Math.Max(0, _rectX), mirrorY = Math.Max(0, _rectY);
+		int mirrorW = Math.Max(0, Math.Min(Main.maxTilesX, _rectX + _rectW) - mirrorX);
+		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);
+		TileGridBridge.CompareRegion(mirrorX, mirrorY, mirrorW, mirrorH, _tick);
+		ProjectileBridge.SnapshotTick(_tick);
 		Emit();
 		if (WorldItemSnapshot.On)
 		{
@@ -162,6 +170,27 @@ public static class Oracle
 		PinRandom();
 		// Bring the Rust bridge up once, where its log line lands beside the oracle header.
 		Rust.Available();
+		TileGridBridge.SelfTest(Math.Max(0, _rectX), Math.Max(0, _rectY));
+		TileGridOwnershipSweep();
+		ProjectileBridge.DefaultsSweep();
+		ProjectileBridge.LifecycleSweep();
+		ProjectileBridge.KillCommonSweep();
+		ProjectileBridge.BombPrepareSweep();
+		SolidCollisionSweep();
+		SolidTilesSweep();
+		EmptyTileSweep();
+		WorldPointSolidSweep();
+		WorldGenSolidTileSweep();
+		CanHitSweep();
+		LineSightSweep();
+		LiquidContactSweep();
+		WaterCollisionSweep();
+		MovementCollisionSweep();
+		CollisionSearchSweep();
+		AnyAdvancedCollisionSweep();
+		CollisionCompleteSweep();
+		UnifiedRandomSweep();
+		LiquidBridge.SyntheticSweep();
 		// plans/14: the WorldItem record layout must agree with rust/.../layout.rs before any tick runs.
 		WorldItemLayout.Assert();
 		if (WorldItemSnapshot.On)
@@ -180,6 +209,1170 @@ public static class Oracle
 		PickSweep();
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
+	}
+
+	private static void TileGridOwnershipSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int x=Math.Max(4,Math.Min(Main.maxTilesX-6,_rectX+2)), y=Math.Max(4,Math.Min(Main.maxTilesY-45,_rectY+2));
+		Tile savedA=Main.tile[x,y], savedB=Main.tile[x+1,y];
+		string stage="start";
+		long reads=TileGridOwnershipBridge.Reads,writes=TileGridOwnershipBridge.HostWrites,rust=TileGridOwnershipBridge.RustWrites,binds=TileGridOwnershipBridge.AliasBinds,unbinds=TileGridOwnershipBridge.AliasUnbinds,drains=TileGridOwnershipBridge.Drains,miss=TileGridOwnershipBridge.Mismatches;
+		try
+		{
+			stage="stale";var first=new Tile(); first.type=17; first.wall=23; TileGridBridge.Assign(Main.tile,x,y,first);
+			Tile stale=first; TileGridBridge.Assign(Main.tile,x,y,new Tile());
+			if(stale.type!=17||stale.wall!=23)throw new InvalidOperationException("tile owner stale reference changed after replacement");
+			stage="alias-bind";var shared=new Tile(); shared.type=41; shared.liquid=77; TileGridBridge.Assign(Main.tile,x,y,shared); TileGridBridge.Assign(Main.tile,x+1,y,shared);
+			shared.wall=91;
+			int index=x*Main.tile.GetLength(1)+y;
+			var native=TileGridBridge.ReadRecord(index,false);native.Type=314;native.Liquid=199;native.Present=1;
+			stage="alias-native";TileGridBridge.NativeWriteForTest(index,native);TileGridBridge.DrainNativeChanges();
+			if(Main.tile[x,y].type!=314||Main.tile[x+1,y].type!=314||Main.tile[x,y].liquid!=199)throw new InvalidOperationException("tile owner alias/native propagation failed");
+			stage="alias-detach";TileGridBridge.Assign(Main.tile,x+1,y,new Tile());
+			native.Type=271;TileGridBridge.NativeWriteForTest(index,native);TileGridBridge.DrainNativeChanges();
+			if(Main.tile[x,y].type!=271||Main.tile[x+1,y].type==271)throw new InvalidOperationException("tile owner alias detach failed");
+			stage="presence-create";TileGridBridge.Assign(Main.tile,x,y,null);
+			native.Type=99;native.Present=1;TileGridBridge.NativeWriteForTest(index,native);TileGridBridge.DrainNativeChanges();
+			if(Main.tile[x,y]==null||Main.tile[x,y].type!=99)throw new InvalidOperationException("tile owner native presence creation failed");
+			stage="presence-remove";TileGridBridge.NativeWriteForTest(index,default);TileGridBridge.DrainNativeChanges();
+			if(Main.tile[x,y]!=null)throw new InvalidOperationException("tile owner native presence removal failed");
+			stage="clone";var detached=new Tile();detached.type=555;var clone=(Tile)detached.Clone();if(clone.type!=555)throw new InvalidOperationException("tile owner detached clone failed");
+		}
+		catch(Exception e){throw new InvalidOperationException("tile owner sweep stage="+stage,e);}
+		finally { TileGridBridge.Assign(Main.tile,x,y,savedA);TileGridBridge.Assign(Main.tile,x+1,y,savedB); }
+		TileGridOwnershipBridge.RecordCoverage(6,8);
+		long rd=TileGridOwnershipBridge.Reads-reads,wr=TileGridOwnershipBridge.HostWrites-writes,rw=TileGridOwnershipBridge.RustWrites-rust,ab=TileGridOwnershipBridge.AliasBinds-binds,au=TileGridOwnershipBridge.AliasUnbinds-unbinds,dr=TileGridOwnershipBridge.Drains-drains,mm=TileGridOwnershipBridge.Mismatches-miss;
+		if(wr==0||rw<4||ab==0||au==0||dr<4||mm!=0)throw new InvalidOperationException("tile owner sweep coverage="+rd+","+wr+","+rw+","+ab+","+au+","+dr+" mismatches="+mm);
+		Console.WriteLine("[ORACLE] tile-grid ownership sweep: reads="+rd+" hostWrites="+wr+" rustWrites="+rw+" alias="+ab+"/"+au+" drains="+dr+", 0 mismatches, slots restored");
+	}
+
+	private static void SolidCollisionSweep()
+	{
+		if (!TileGridBridge.On)
+		{
+			return;
+		}
+		int solidType = -1, solidTopType = -1, platformType = -1;
+		int ruleCount = Math.Min(Math.Min(Main.tileSolid.Length, Main.tileSolidTop.Length), Terraria.ID.TileID.Sets.Platforms.Length);
+		for (int i = 0; i < ruleCount; i++)
+		{
+			if (solidType < 0 && Main.tileSolid[i] && !Main.tileSolidTop[i]) solidType = i;
+			if (solidTopType < 0 && Main.tileSolidTop[i] && !Terraria.ID.TileID.Sets.Platforms[i]) solidTopType = i;
+			if (platformType < 0 && Terraria.ID.TileID.Sets.Platforms[i]) platformType = i;
+		}
+		if (solidType < 0 || solidTopType < 0 || platformType < 0) throw new InvalidOperationException("SolidCollision sweep could not find reviewed rule types");
+		int x = Math.Max(4, Math.Min(Main.maxTilesX - 5, _rectX + 10));
+		int y = Math.Max(4, Math.Min(Main.maxTilesY - 45, _rectY + 10));
+		Tile[,] saved = new Tile[6, 6];
+		long calls = SolidCollisionBridge.Calls, mismatches = SolidCollisionBridge.Mismatches;
+		long topCalls = SolidCollisionBridge.TopCalls, topMismatches = SolidCollisionBridge.TopMismatches;
+		try
+		{
+			for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 3; dy++)
+			{
+				TileGridBridge.Assign(saved, dx + 2, dy + 2, Main.tile[x + dx, y + dy]);
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, new Tile());
+			}
+			Tile probe = Main.tile[x, y];
+			probe.type = (ushort)solidType;
+			probe.active(active: true);
+			void Expect(bool expected, float px, float py, int width, int height, string name)
+			{
+				bool actual = Terraria.Collision.SolidCollision(new Microsoft.Xna.Framework.Vector2(px, py), width, height);
+				if (actual != expected) throw new InvalidOperationException("SolidCollision sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void ExpectTop(bool expected, bool acceptTopSurfaces, float px, float py, int width, int height, string name)
+			{
+				bool actual = Terraria.Collision.SolidCollision(new Microsoft.Xna.Framework.Vector2(px, py), width, height, acceptTopSurfaces);
+				if (actual != expected) throw new InvalidOperationException("SolidCollision top sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			Expect(true, x * 16f, y * 16f, 16, 16, "full overlap");
+			Expect(false, (x - 1) * 16f, y * 16f, 16, 16, "strict edge");
+			probe.halfBrick(halfBrick: true);
+			Expect(false, x * 16f, y * 16f, 16, 8, "half-brick upper half");
+			Expect(true, x * 16f, y * 16f + 8f, 16, 8, "half-brick lower half");
+			probe.halfBrick(halfBrick: false);
+			probe.inActive(inActive: true);
+			Expect(false, x * 16f, y * 16f, 16, 16, "actuated");
+			probe.inActive(inActive: false);
+			probe.type = (ushort)solidTopType;
+			Expect(false, x * 16f, y * 16f, 16, 16, "solid-top excluded");
+
+			probe.type = (ushort)solidType;
+			ExpectTop(true, false, x * 16f, y * 16f, 16, 16, "ordinary solid without tops");
+			ExpectTop(true, true, x * 16f, y * 16f, 16, 16, "ordinary solid with tops");
+			ExpectTop(false, true, (x - 1) * 16f, y * 16f, 16, 16, "strict edge");
+			probe.halfBrick(halfBrick: true);
+			ExpectTop(false, true, x * 16f, y * 16f, 16, 8, "half-brick upper half");
+			ExpectTop(true, true, x * 16f, y * 16f + 8f, 16, 8, "half-brick lower half");
+			probe.halfBrick(halfBrick: false);
+			probe.inActive(inActive: true);
+			ExpectTop(false, true, x * 16f, y * 16f, 16, 16, "actuated");
+			probe.inActive(inActive: false);
+
+			probe.type = (ushort)solidTopType;
+			probe.frameY = 0;
+			ExpectTop(false, false, x * 16f, y * 16f, 16, 16, "solid-top rejected");
+			ExpectTop(true, true, x * 16f, y * 16f, 16, 16, "solid-top accepted");
+			probe.frameY = 18;
+			ExpectTop(false, true, x * 16f, y * 16f, 16, 16, "solid-top lower frame rejected");
+
+			probe.type = (ushort)platformType;
+			probe.frameY = 0;
+			int platformWidth = Terraria.ObjectData.TileObjectData.PlatformFrameWidth();
+			probe.frameX = (short)(12 * platformWidth);
+			ExpectTop(false, false, x * 16f, y * 16f, 16, 16, "platform rejected without tops");
+			ExpectTop(true, true, x * 16f, y * 16f, 16, 16, "proper platform frame accepted");
+			probe.frameX = (short)(8 * platformWidth);
+			ExpectTop(false, true, x * 16f, y * 16f, 16, 16, "improper platform frame rejected");
+		}
+		finally
+		{
+			for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 3; dy++)
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, saved[dx + 2, dy + 2]);
+		}
+		long made = SolidCollisionBridge.Calls - calls;
+		long missed = SolidCollisionBridge.Mismatches - mismatches;
+		long topMade = SolidCollisionBridge.TopCalls - topCalls;
+		long topMissed = SolidCollisionBridge.TopMismatches - topMismatches;
+		if (made != 6 || missed != 0) throw new InvalidOperationException("SolidCollision sweep bridge calls=" + made + " mismatches=" + missed);
+		if (topMade != 12 || topMissed != 0) throw new InvalidOperationException("SolidCollision top sweep bridge calls=" + topMade + " mismatches=" + topMissed);
+		Console.WriteLine("[ORACLE] SolidCollision native-grid sweep: " + made + " base cases and " + topMade + " top-surface cases, 0 mismatches, test area restored");
+	}
+
+	private static void SolidTilesSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1, solidTopType = -1;
+		for (int i = 0; i < Math.Min(Main.tileSolid.Length, Main.tileSolidTop.Length); i++)
+		{
+			if (solidType < 0 && Main.tileSolid[i] && !Main.tileSolidTop[i]) solidType = i;
+			if (solidTopType < 0 && Main.tileSolidTop[i]) solidTopType = i;
+		}
+		if (solidType < 0 || solidTopType < 0) throw new InvalidOperationException("SolidTiles sweep could not find reviewed rule types");
+		int x = Math.Max(4, Math.Min(Main.maxTilesX - 5, _rectX + 20));
+		int y = Math.Max(4, Math.Min(Main.maxTilesY - 45, _rectY + 20));
+		Tile[,] saved = new Tile[6, 6];
+		long calls = SolidTilesBridge.Calls, mismatches = SolidTilesBridge.Mismatches;
+		long topCalls = SolidTilesBridge.TopCalls, topMismatches = SolidTilesBridge.TopMismatches;
+		long fullCalls = SolidTilesBridge.FullCalls, fullMismatches = SolidTilesBridge.FullMismatches;
+		try
+		{
+			for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 3; dy++)
+			{
+				TileGridBridge.Assign(saved, dx + 2, dy + 2, Main.tile[x + dx, y + dy]);
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, new Tile());
+			}
+			Tile probe = Main.tile[x, y];
+			probe.type = (ushort)solidType;
+			probe.active(active: true);
+			void Expect(bool expected, int x0, int x1, int y0, int y1, string name)
+			{
+				bool actual = Terraria.Collision.SolidTiles(x0, x1, y0, y1);
+				if (actual != expected) throw new InvalidOperationException("SolidTiles sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void ExpectTop(bool expected, bool allowTop, string name)
+			{
+				bool actual = Terraria.Collision.SolidTiles(x, x, y, y, allowTop);
+				if (actual != expected) throw new InvalidOperationException("SolidTiles top sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void ExpectFull(bool expected, Microsoft.Xna.Framework.Vector2 position, Microsoft.Xna.Framework.Vector2 size, string name)
+			{
+				bool actual = Terraria.Collision.SolidFullTiles(position, size);
+				if (actual != expected) throw new InvalidOperationException("SolidFullTiles sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+
+			Expect(true, x, x, y, y, "ordinary solid");
+			probe.active(active: false);
+			Expect(false, x, x, y, y, "inactive");
+			probe.active(active: true);
+			probe.inActive(inActive: true);
+			Expect(false, x, x, y, y, "actuated");
+			probe.inActive(inActive: false);
+			probe.type = (ushort)solidTopType;
+			Expect(false, x, x, y, y, "solid-top excluded");
+			Expect(false, x, x - 1, y, y, "reversed range");
+			Expect(true, -1, x, y, y, "outside world");
+			TileGridBridge.Assign(Main.tile, x, y, null);
+			Expect(false, x, x, y, y, "null cell");
+			probe = new Tile(); probe.type = (ushort)solidType; probe.active(active: true);
+			TileGridBridge.Assign(Main.tile, x, y, probe);
+			bool versatile = Terraria.Collision.SolidTilesVersatile(x + 1, x, y, y);
+			if (!versatile) throw new InvalidOperationException("SolidTilesVersatile reversed range expected=true actual=false");
+
+			probe.type = (ushort)solidTopType;
+			probe.frameY = 0;
+			ExpectTop(false, false, "solid-top disabled");
+			ExpectTop(true, true, "solid-top enabled");
+			probe.frameY = 18;
+			ExpectTop(false, true, "solid-top lower frame");
+			probe.type = (ushort)solidType;
+			ExpectTop(true, true, "ordinary solid");
+			bool topOutside = Terraria.Collision.SolidTiles(-1, x, y, y, true);
+			if (!topOutside) throw new InvalidOperationException("SolidTiles top outside-world expected=true actual=false");
+
+			Microsoft.Xna.Framework.Vector2 position = new Microsoft.Xna.Framework.Vector2(x * 16f, y * 16f);
+			Microsoft.Xna.Framework.Vector2 size = new Microsoft.Xna.Framework.Vector2(16f, 16f);
+			ExpectFull(true, position, size, "ordinary full block");
+			probe.halfBrick(halfBrick: true);
+			ExpectFull(false, position, size, "half brick");
+			probe.halfBrick(halfBrick: false);
+			for (byte slope = 1; slope <= 4; slope++)
+			{
+				probe.slope(slope);
+				ExpectFull(false, position, size, "slope " + slope);
+			}
+			probe.slope(0);
+			probe.inActive(inActive: true);
+			ExpectFull(false, position, size, "actuated");
+			probe.inActive(inActive: false);
+			probe.type = (ushort)solidTopType;
+			ExpectFull(false, position, size, "solid-top");
+			TileGridBridge.Assign(Main.tile, x, y, null);
+			ExpectFull(false, position, size, "null cell");
+			ExpectFull(false, position, Microsoft.Xna.Framework.Vector2.Zero, "zero size");
+		}
+		finally
+		{
+			for (int dx = -2; dx <= 3; dx++) for (int dy = -2; dy <= 3; dy++)
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, saved[dx + 2, dy + 2]);
+		}
+		long made = SolidTilesBridge.Calls - calls, missed = SolidTilesBridge.Mismatches - mismatches;
+		long topMade = SolidTilesBridge.TopCalls - topCalls, topMissed = SolidTilesBridge.TopMismatches - topMismatches;
+		long fullMade = SolidTilesBridge.FullCalls - fullCalls, fullMissed = SolidTilesBridge.FullMismatches - fullMismatches;
+		if (made != 8 || missed != 0) throw new InvalidOperationException("SolidTiles sweep calls=" + made + " mismatches=" + missed);
+		if (topMade != 5 || topMissed != 0) throw new InvalidOperationException("SolidTiles top sweep calls=" + topMade + " mismatches=" + topMissed);
+		if (fullMade != 10 || fullMissed != 0) throw new InvalidOperationException("SolidFullTiles sweep calls=" + fullMade + " mismatches=" + fullMissed);
+		Console.WriteLine("[ORACLE] SolidTiles native-grid sweep: " + made + " base, " + topMade + " top-surface and " + fullMade + " full-block cases, 0 mismatches, test area restored");
+	}
+
+	private static void EmptyTileSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int playerIndex = -1, npcIndex = -1;
+		for (int i = 254; i >= 0; i--) if (!Main.player[i].active) { playerIndex = i; break; }
+		for (int i = Main.maxNPCs - 1; i >= 0; i--) if (!Main.npc[i].active) { npcIndex = i; break; }
+		if (playerIndex < 0 || npcIndex < 0) throw new InvalidOperationException("EmptyTile sweep requires one inactive player and NPC slot");
+
+		bool Occupied(int tileX, int tileY)
+		{
+			var target = new Microsoft.Xna.Framework.Rectangle(tileX * 16, tileY * 16, 16, 16);
+			for (int i = 0; i < 255; i++)
+			{
+				Player player = Main.player[i];
+				if (player.active && !player.dead && !player.ghost && target.Intersects(new Microsoft.Xna.Framework.Rectangle((int)player.position.X, (int)player.position.Y, player.width, player.height))) return true;
+			}
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC npc = Main.npc[i];
+				if (npc.active && target.Intersects(new Microsoft.Xna.Framework.Rectangle((int)npc.position.X, (int)npc.position.Y, npc.width, npc.height))) return true;
+			}
+			return false;
+		}
+
+		int x = -1, y = -1;
+		for (int dy = 8; dy < 56 && x < 0; dy++) for (int dx = 8; dx < 56; dx++)
+		{
+			int candidateX = Math.Max(2, Math.Min(Main.maxTilesX - 3, _rectX + dx));
+			int candidateY = Math.Max(2, Math.Min(Main.maxTilesY - 3, _rectY + dy));
+			if (!Occupied(candidateX, candidateY)) { x = candidateX; y = candidateY; break; }
+		}
+		if (x < 0) throw new InvalidOperationException("EmptyTile sweep could not find an unoccupied test cell");
+
+		Player testPlayer = Main.player[playerIndex];
+		NPC testNpc = Main.npc[npcIndex];
+		Tile savedTile = Main.tile[x, y];
+		var playerPosition = testPlayer.position; int playerWidth = testPlayer.width, playerHeight = testPlayer.height; bool playerActive = testPlayer.active, playerDead = testPlayer.dead, playerGhost = testPlayer.ghost;
+		var npcPosition = testNpc.position; int npcWidth = testNpc.width, npcHeight = testNpc.height; bool npcActive = testNpc.active;
+		long calls = EmptyTileBridge.Calls, mismatches = EmptyTileBridge.Mismatches;
+		try
+		{
+			Tile probe = new Tile();
+			TileGridBridge.Assign(Main.tile, x, y, probe);
+			void Expect(bool expected, bool ignoreTiles, string name)
+			{
+				bool actual = Terraria.Collision.EmptyTile(x, y, ignoreTiles);
+				if (actual != expected) throw new InvalidOperationException("EmptyTile sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+
+			Expect(true, false, "empty cell");
+			probe.active(active: true);
+			Expect(false, false, "active tile");
+			probe.inActive(inActive: true);
+			Expect(false, false, "actuated active tile");
+			Expect(true, true, "ignored tile");
+			probe.active(active: false); probe.inActive(inActive: false);
+
+			testPlayer.position = new Microsoft.Xna.Framework.Vector2(x * 16, y * 16); testPlayer.width = 16; testPlayer.height = 16; testPlayer.active = true; testPlayer.dead = false; testPlayer.ghost = false;
+			Expect(false, false, "live player overlap");
+			testPlayer.dead = true; Expect(true, false, "dead player ignored");
+			testPlayer.dead = false; testPlayer.ghost = true; Expect(true, false, "ghost player ignored");
+			testPlayer.ghost = false; testPlayer.active = false; Expect(true, false, "inactive player ignored");
+			testPlayer.active = true; testPlayer.position = new Microsoft.Xna.Framework.Vector2((x + 1) * 16, y * 16); Expect(true, false, "player strict edge");
+			testPlayer.active = false;
+
+			testNpc.position = new Microsoft.Xna.Framework.Vector2(x * 16, y * 16); testNpc.width = 16; testNpc.height = 16; testNpc.active = true;
+			Expect(false, false, "active NPC overlap");
+			testNpc.active = false; Expect(true, false, "inactive NPC ignored");
+			testNpc.active = true; testNpc.position = new Microsoft.Xna.Framework.Vector2((x + 1) * 16, y * 16); Expect(true, false, "NPC strict edge");
+		}
+		finally
+		{
+			TileGridBridge.Assign(Main.tile, x, y, savedTile);
+			testPlayer.position = playerPosition; testPlayer.width = playerWidth; testPlayer.height = playerHeight; testPlayer.dead = playerDead; testPlayer.ghost = playerGhost; testPlayer.active = playerActive;
+			testNpc.position = npcPosition; testNpc.width = npcWidth; testNpc.height = npcHeight; testNpc.active = npcActive;
+		}
+		long made = EmptyTileBridge.Calls - calls, missed = EmptyTileBridge.Mismatches - mismatches;
+		if (made != 12 || missed != 0) throw new InvalidOperationException("EmptyTile sweep calls=" + made + " mismatches=" + missed);
+		Console.WriteLine("[ORACLE] EmptyTile native-grid sweep: " + made + " tile/player/NPC cases, 0 mismatches, test state restored");
+	}
+
+	private static void WorldPointSolidSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1, nonSolidType = -1, platformType = -1;
+		int ruleCount = Math.Min(Math.Min(Main.tileSolid.Length, Main.tileSolidTop.Length), Terraria.ID.TileID.Sets.Platforms.Length);
+		for (int i = 0; i < ruleCount; i++)
+		{
+			if (solidType < 0 && Main.tileSolid[i] && !Terraria.ID.TileID.Sets.Platforms[i] && i != 380) solidType = i;
+			if (nonSolidType < 0 && !Main.tileSolid[i]) nonSolidType = i;
+			if (platformType < 0 && Main.tileSolid[i] && Terraria.ID.TileID.Sets.Platforms[i]) platformType = i;
+		}
+		if (solidType < 0 || nonSolidType < 0 || platformType < 0 || Terraria.ID.TileID.Count < 380 || !Main.tileSolid[380])
+			throw new InvalidOperationException("IsWorldPointSolid sweep could not find reviewed rule types");
+
+		int x = Math.Max(3, Math.Min(Main.maxTilesX - 4, _rectX + 14));
+		int y = Math.Max(3, Math.Min(Main.maxTilesY - 4, _rectY + 14));
+		Tile[,] saved = new Tile[3, 3];
+		long calls = WorldPointSolidBridge.Calls, mismatches = WorldPointSolidBridge.Mismatches;
+		int expectedCalls = 0;
+		try
+		{
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++)
+			{
+				TileGridBridge.Assign(saved, dx + 1, dy + 1, Main.tile[x + dx, y + dy]);
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, new Tile());
+			}
+			void Expect(bool expected, float px, float py, bool treatPlatformsAsNonSolid, string name)
+			{
+				expectedCalls++;
+				bool actual = Terraria.Collision.IsWorldPointSolid(new Microsoft.Xna.Framework.Vector2(px, py), treatPlatformsAsNonSolid);
+				if (actual != expected) throw new InvalidOperationException("IsWorldPointSolid sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+
+			TileGridBridge.Assign(Main.tile, x, y, null);
+			Expect(false, x * 16f, y * 16f, false, "null tile");
+			Tile probe = new Tile();
+			TileGridBridge.Assign(Main.tile, x, y, probe);
+			probe.type = (ushort)solidType;
+			Expect(false, x * 16f, y * 16f, false, "inactive tile");
+			probe.active(active: true);
+			Expect(true, x * 16f, y * 16f, false, "full block top-left");
+			Expect(true, x * 16f + 15.5f, y * 16f + 15.5f, false, "full block inner edge");
+			Expect(false, (x + 1) * 16f, y * 16f, false, "coordinate boundary selects neighbor");
+			probe.inActive(inActive: true);
+			Expect(false, x * 16f + 8f, y * 16f + 8f, false, "actuated tile");
+			probe.inActive(inActive: false);
+			probe.type = (ushort)nonSolidType;
+			Expect(false, x * 16f + 8f, y * 16f + 8f, false, "non-solid tile");
+			probe.type = (ushort)solidType;
+
+			probe.halfBrick(halfBrick: true);
+			Expect(false, x * 16f + 4f, y * 16f + 7.999f, false, "half-brick upper half");
+			Expect(true, x * 16f + 4f, y * 16f + 8f, false, "half-brick top edge");
+			probe.halfBrick(halfBrick: false);
+
+			void Slope(byte slope, float yesX, float yesY, float noX, float noY)
+			{
+				probe.slope(slope);
+				Expect(true, x * 16f + yesX, y * 16f + yesY, false, "slope " + slope + " accepted point");
+				Expect(false, x * 16f + noX, y * 16f + noY, false, "slope " + slope + " rejected point");
+			}
+			Slope(1, 4f, 8f, 12f, 4f);
+			Slope(2, 8f, 8f, 4f, 4f);
+			Slope(3, 4f, 4f, 12f, 8f);
+			Slope(4, 12f, 4f, 4f, 8f);
+			probe.slope(0);
+
+			probe.type = (ushort)platformType;
+			Expect(true, x * 16f + 8f, y * 16f + 8f, false, "platform treated solid");
+			Expect(false, x * 16f + 8f, y * 16f + 8f, true, "platform filtered");
+			probe.type = 380;
+			Expect(true, x * 16f + 8f, y * 16f + 8f, false, "type 380 treated solid");
+			Expect(false, x * 16f + 8f, y * 16f + 8f, true, "type 380 special filter");
+
+			Expect(false, 0f, y * 16f, false, "left world margin");
+			Expect(false, (Main.maxTilesX - 1) * 16f, y * 16f, false, "right world margin");
+			Expect(false, float.NaN, y * 16f, false, "NaN coordinate");
+			Expect(false, float.PositiveInfinity, y * 16f, false, "infinite coordinate");
+		}
+		finally
+		{
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++)
+				TileGridBridge.Assign(Main.tile, x + dx, y + dy, saved[dx + 1, dy + 1]);
+		}
+		long made = WorldPointSolidBridge.Calls - calls, missed = WorldPointSolidBridge.Mismatches - mismatches;
+		if (made != expectedCalls || made == 0 || missed != 0)
+			throw new InvalidOperationException("IsWorldPointSolid sweep calls=" + made + " expected=" + expectedCalls + " mismatches=" + missed);
+		Console.WriteLine("[ORACLE] IsWorldPointSolid native-grid sweep: " + made + " block/platform/boundary cases, 0 mismatches, test area restored");
+	}
+
+	private static void WorldGenSolidTileSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1, solidTopType = -1, platformType = -1, noAttachType = -1;
+		int ruleCount = Math.Min(Math.Min(Math.Min(Main.tileSolid.Length, Main.tileSolidTop.Length), Terraria.ID.TileID.Sets.Platforms.Length), Main.tileNoAttach.Length);
+		for (int i = 0; i < ruleCount; i++)
+		{
+			if (solidType < 0 && Main.tileSolid[i] && !Main.tileSolidTop[i] && !Terraria.ID.TileID.Sets.Platforms[i] && !Main.tileNoAttach[i] && i != 10 && i != 380) solidType = i;
+			if (solidTopType < 0 && Main.tileSolidTop[i] && !Terraria.ID.TileID.Sets.Platforms[i]) solidTopType = i;
+			if (platformType < 0 && Main.tileSolid[i] && Terraria.ID.TileID.Sets.Platforms[i]) platformType = i;
+			if (noAttachType < 0 && Main.tileSolid[i] && Main.tileNoAttach[i]) noAttachType = i;
+		}
+		if (solidType < 0 || solidTopType < 0 || platformType < 0 || noAttachType < 0 || !Main.tileSolid[10])
+			throw new InvalidOperationException("WorldGen SolidTile sweep could not find reviewed rule types");
+
+		int x = Math.Max(3, Math.Min(Main.maxTilesX - 4, _rectX + 18));
+		int y = Math.Max(3, Math.Min(Main.maxTilesY - 4, _rectY + 18));
+		Tile saved = Main.tile[x, y];
+		long[] calls = new long[10], mismatches = new long[10];
+		int[] expectedCalls = new int[10];
+		for (int kind = 0; kind < 10; kind++)
+		{
+			calls[kind] = WorldGenSolidTileBridge.Calls(kind);
+			mismatches[kind] = WorldGenSolidTileBridge.Mismatches(kind);
+		}
+		try
+		{
+			void Check(int kind, bool expected, bool actual, string name)
+			{
+				expectedCalls[kind]++;
+				if (actual != expected) throw new InvalidOperationException("WorldGen SolidTile sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void AllAtCenter(bool expected, string name)
+			{
+				Check(0, expected, WorldGen.SolidTile(x, y), name + " SolidTile");
+				Check(1, expected, WorldGen.SolidTile2(x, y), name + " SolidTile2");
+				Check(2, expected, WorldGen.SolidTile3(x, y), name + " SolidTile3");
+				Check(3, expected, WorldGen.SolidTileNoPlatforms(x, y), name + " NoPlatforms");
+				Check(4, expected, WorldGen.SolidTileNoAttach(x, y), name + " NoAttach");
+				Check(5, expected, WorldGen.SolidTileAllowBottomSlope(x, y), name + " AllowBottomSlope");
+				Check(6, expected, WorldGen.SolidTileAllowPlatformTopFrame(x, y), name + " AllowPlatformTopFrame");
+				Check(7, expected, WorldGen.SolidTileAllowTopSlope(x, y), name + " AllowTopSlope");
+				Check(8, expected, WorldGen.SolidTileAllowLeftSlope(x, y), name + " AllowLeftSlope");
+				Check(9, expected, WorldGen.SolidTileAllowRightSlope(x, y), name + " AllowRightSlope");
+			}
+
+			TileGridBridge.Assign(Main.tile, x, y, null);
+			Check(0, true, WorldGen.SolidTile(x, y), "null SolidTile");
+			Check(1, true, WorldGen.SolidTile2(x, y), "null SolidTile2");
+			Check(2, false, WorldGen.SolidTile3(x, y), "null SolidTile3");
+			Check(3, true, WorldGen.SolidTileNoPlatforms(x, y), "null NoPlatforms");
+			Check(4, true, WorldGen.SolidTileNoAttach(x, y), "null NoAttach");
+			Check(5, true, WorldGen.SolidTileAllowBottomSlope(x, y), "null AllowBottomSlope");
+			Check(6, true, WorldGen.SolidTileAllowPlatformTopFrame(x, y), "null AllowPlatformTopFrame");
+			Check(7, true, WorldGen.SolidTileAllowTopSlope(x, y), "null AllowTopSlope");
+			Check(8, true, WorldGen.SolidTileAllowLeftSlope(x, y), "null AllowLeftSlope");
+			Check(9, true, WorldGen.SolidTileAllowRightSlope(x, y), "null AllowRightSlope");
+
+			Tile probe = new Tile();
+			TileGridBridge.Assign(Main.tile, x, y, probe);
+			probe.type = (ushort)solidType; probe.active(active: true);
+			AllAtCenter(true, "ordinary full block");
+			Check(0, true, WorldGen.SolidTile(new Microsoft.Xna.Framework.Point(x, y)), "Point SolidTile adapter");
+			Check(1, true, WorldGen.SolidTile2(new Microsoft.Xna.Framework.Point(x, y)), "Point SolidTile2 adapter");
+			Check(2, true, WorldGen.SolidTile3(new Microsoft.Xna.Framework.Point(x, y)), "Point SolidTile3 adapter");
+			Check(3, true, WorldGen.SolidTileNoPlatforms(new Microsoft.Xna.Framework.Point(x, y)), "Point NoPlatforms adapter");
+
+			probe.inActive(inActive: true);
+			AllAtCenter(false, "actuated block");
+			probe.inActive(inActive: false);
+			probe.type = 10;
+			Check(0, true, WorldGen.SolidTile(x, y, noDoors: false), "door allowed");
+			Check(0, false, WorldGen.SolidTile(x, y, noDoors: true), "door excluded");
+
+			probe.type = (ushort)solidType; probe.halfBrick(halfBrick: true);
+			Check(0, false, WorldGen.SolidTile(x, y), "half SolidTile");
+			Check(1, false, WorldGen.SolidTile2(x, y), "half SolidTile2");
+			Check(2, true, WorldGen.SolidTile3(x, y), "half SolidTile3");
+			Check(4, false, WorldGen.SolidTileNoAttach(x, y), "half NoAttach");
+			Check(5, false, WorldGen.SolidTileAllowBottomSlope(x, y), "half AllowBottomSlope");
+			Check(6, true, WorldGen.SolidTileAllowPlatformTopFrame(x, y), "half AllowPlatformTopFrame");
+			Check(7, true, WorldGen.SolidTileAllowTopSlope(x, y), "half AllowTopSlope");
+			Check(8, false, WorldGen.SolidTileAllowLeftSlope(x, y), "half AllowLeftSlope");
+			Check(9, false, WorldGen.SolidTileAllowRightSlope(x, y), "half AllowRightSlope");
+			probe.halfBrick(halfBrick: false);
+
+			void Slope(byte slope, bool bottom, bool top, bool left, bool right)
+			{
+				probe.slope(slope);
+				Check(0, false, WorldGen.SolidTile(x, y), "slope " + slope + " SolidTile");
+				Check(1, false, WorldGen.SolidTile2(x, y), "slope " + slope + " SolidTile2");
+				Check(2, true, WorldGen.SolidTile3(x, y), "slope " + slope + " SolidTile3");
+				Check(5, bottom, WorldGen.SolidTileAllowBottomSlope(x, y), "slope " + slope + " AllowBottom");
+				Check(7, top, WorldGen.SolidTileAllowTopSlope(x, y), "slope " + slope + " AllowTop");
+				Check(8, left, WorldGen.SolidTileAllowLeftSlope(x, y), "slope " + slope + " AllowLeft");
+				Check(9, right, WorldGen.SolidTileAllowRightSlope(x, y), "slope " + slope + " AllowRight");
+			}
+			Slope(1, false, true, false, true);
+			Slope(2, false, true, true, false);
+			Slope(3, true, false, false, true);
+			Slope(4, true, false, true, false);
+			probe.slope(0);
+
+			probe.type = (ushort)platformType; probe.slope(1);
+			int platformWidth = Terraria.ObjectData.TileObjectData.PlatformFrameWidth();
+			probe.frameX = (short)(12 * platformWidth);
+			Check(3, false, WorldGen.SolidTileNoPlatforms(x, y), "platform excluded");
+			Check(5, true, WorldGen.SolidTileAllowBottomSlope(x, y), "proper platform top slope");
+			Check(6, true, WorldGen.SolidTileAllowPlatformTopFrame(x, y), "proper platform frame");
+			Check(7, false, WorldGen.SolidTileAllowTopSlope(x, y), "platform slope without half");
+			Check(8, false, WorldGen.SolidTileAllowLeftSlope(x, y), "platform left rejected");
+			Check(9, false, WorldGen.SolidTileAllowRightSlope(x, y), "platform right rejected");
+			probe.frameX = (short)(8 * platformWidth);
+			Check(5, false, WorldGen.SolidTileAllowBottomSlope(x, y), "improper platform top slope");
+			Check(6, false, WorldGen.SolidTileAllowPlatformTopFrame(x, y), "improper platform frame");
+			probe.slope(0); probe.halfBrick(halfBrick: true);
+			Check(7, true, WorldGen.SolidTileAllowTopSlope(x, y), "platform half top");
+			probe.halfBrick(halfBrick: false);
+
+			probe.type = (ushort)solidTopType;
+			Check(0, false, WorldGen.SolidTile(x, y), "solid-top SolidTile");
+			Check(2, false, WorldGen.SolidTile3(x, y), "solid-top SolidTile3");
+			Check(3, true, WorldGen.SolidTileNoPlatforms(x, y), "solid-top NoPlatforms");
+			Check(5, true, WorldGen.SolidTileAllowBottomSlope(x, y), "solid-top AllowBottom");
+			Check(6, true, WorldGen.SolidTileAllowPlatformTopFrame(x, y), "solid-top AllowPlatform");
+
+			probe.type = (ushort)noAttachType;
+			Check(4, false, WorldGen.SolidTileNoAttach(x, y), "no-attach type");
+			probe.type = 380;
+			Check(7, true, WorldGen.SolidTileAllowTopSlope(x, y), "type 380 special solid");
+
+			Check(0, false, WorldGen.SolidTile(-1, y), "outside SolidTile");
+			Check(1, false, WorldGen.SolidTile2(-1, y), "outside SolidTile2");
+			Check(2, false, WorldGen.SolidTile3(0, y), "margin SolidTile3");
+			Check(3, true, WorldGen.SolidTileNoPlatforms(-1, y), "outside NoPlatforms");
+			Check(4, false, WorldGen.SolidTileNoAttach(-1, y), "outside NoAttach");
+			Check(5, true, WorldGen.SolidTileAllowBottomSlope(-1, y), "outside AllowBottom");
+			Check(6, true, WorldGen.SolidTileAllowPlatformTopFrame(-1, y), "outside AllowPlatform");
+			Check(7, false, WorldGen.SolidTileAllowTopSlope(-1, y), "outside AllowTop");
+			Check(8, false, WorldGen.SolidTileAllowLeftSlope(-1, y), "outside AllowLeft");
+			Check(9, false, WorldGen.SolidTileAllowRightSlope(-1, y), "outside AllowRight");
+		}
+		finally
+		{
+			TileGridBridge.Assign(Main.tile, x, y, saved);
+		}
+
+		int total = 0;
+		for (int kind = 0; kind < 10; kind++)
+		{
+			long made = WorldGenSolidTileBridge.Calls(kind) - calls[kind];
+			long missed = WorldGenSolidTileBridge.Mismatches(kind) - mismatches[kind];
+			if (made != expectedCalls[kind] || made == 0 || missed != 0)
+				throw new InvalidOperationException("WorldGen SolidTile sweep kind=" + kind + " calls=" + made + " expected=" + expectedCalls[kind] + " mismatches=" + missed);
+			total += expectedCalls[kind];
+		}
+		Console.WriteLine("[ORACLE] WorldGen SolidTile native-grid sweep: " + total + " calls across 10 predicates, 0 mismatches, test tile restored");
+	}
+
+	private static void CanHitSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1, solidTopType = -1;
+		for (int i = 0; i < Math.Min(Main.tileSolid.Length, Main.tileSolidTop.Length); i++)
+		{
+			if (solidType < 0 && Main.tileSolid[i] && !Main.tileSolidTop[i]) solidType = i;
+			if (solidTopType < 0 && Main.tileSolidTop[i]) solidTopType = i;
+		}
+		if (solidType < 0 || solidTopType < 0) throw new InvalidOperationException("CanHit sweep could not find solid rule types");
+
+		int left = Math.Max(3, Math.Min(Main.maxTilesX - 13, _rectX + 30));
+		int top = Math.Max(3, Math.Min(Main.maxTilesY - 48, _rectY + 30));
+		const int width = 10, height = 7;
+		Tile[,] saved = new Tile[width, height];
+		long hitCalls = CanHitBridge.CanHitCalls, hitMisses = CanHitBridge.CanHitMismatches;
+		long lineCalls = CanHitBridge.CanHitLineCalls, lineMisses = CanHitBridge.CanHitLineMismatches;
+		long checkCalls = CanHitBridge.CanHitCheckCalls, checkMisses = CanHitBridge.CanHitCheckMismatches;
+		int expectedHit = 0, expectedLine = 0, expectedCheck = 0;
+		try
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+			{
+				saved[dx, dy] = Main.tile[left + dx, top + dy];
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			Microsoft.Xna.Framework.Point p1 = new Microsoft.Xna.Framework.Point((left + 1) * 16, (top + 3) * 16);
+			Microsoft.Xna.Framework.Point p2 = new Microsoft.Xna.Framework.Point((left + 8) * 16, (top + 3) * 16);
+			Microsoft.Xna.Framework.Vector2 v1 = new Microsoft.Xna.Framework.Vector2(p1.X, p1.Y);
+			Microsoft.Xna.Framework.Vector2 v2 = new Microsoft.Xna.Framework.Vector2(p2.X, p2.Y);
+			void Hit(bool expected, string name)
+			{
+				expectedHit++;
+				bool actual = Collision.CanHit(p1, 0, 0, p2, 0, 0);
+				if (actual != expected) throw new InvalidOperationException("CanHit sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void Line(bool expected, string name)
+			{
+				expectedLine++;
+				bool actual = Collision.CanHitLine(v1, 0, 0, v2, 0, 0);
+				if (actual != expected) throw new InvalidOperationException("CanHitLine sweep " + name + " expected=" + expected + " actual=" + actual);
+			}
+			void Center(ushort type, ushort header)
+			{
+				Tile tile = new Tile(); tile.type = type; tile.sTileHeader = header;
+				TileGridBridge.Assign(Main.tile, left + 5, top + 3, tile);
+			}
+
+			Hit(true, "clear horizontal"); Line(true, "clear horizontal");
+			p2 = new Microsoft.Xna.Framework.Point((left + 1) * 16, (top + 5) * 16); v2 = new Microsoft.Xna.Framework.Vector2(p2.X, p2.Y);
+			Hit(true, "clear vertical"); Line(true, "clear vertical");
+			p2 = new Microsoft.Xna.Framework.Point((left + 8) * 16, (top + 3) * 16); v2 = new Microsoft.Xna.Framework.Vector2(p2.X, p2.Y);
+
+			Center((ushort)solidType, 0x20); Hit(false, "full center"); Line(false, "full center");
+			Center((ushort)solidType, 0x60); Hit(true, "actuated center"); Line(true, "actuated center");
+			Center((ushort)solidTopType, 0x20); Hit(true, "solid-top center"); Line(true, "solid-top center");
+			Center((ushort)solidType, 0x420); Hit(false, "half-brick center"); Line(false, "half-brick center");
+			Center((ushort)solidType, 0x1020); Hit(false, "slope center"); Line(false, "slope center");
+			Center(0, 0);
+
+			Tile upper = new Tile(); upper.type = (ushort)solidType; upper.active(active: true);
+			Tile lower = new Tile(); lower.type = (ushort)solidType; lower.active(active: true);
+			TileGridBridge.Assign(Main.tile, left + 5, top + 2, upper);
+			TileGridBridge.Assign(Main.tile, left + 5, top + 4, lower);
+			Hit(false, "paired side blocks"); Line(false, "three-wide side block");
+			upper.halfBrick(halfBrick: true);
+			Hit(true, "half side opens CanHit pair"); Line(false, "half side still blocks CanHitLine");
+			TileGridBridge.Assign(Main.tile, left + 5, top + 2, new Tile());
+			TileGridBridge.Assign(Main.tile, left + 5, top + 4, new Tile());
+
+			TileGridBridge.Assign(Main.tile, left + 5, top + 3, null);
+			Hit(false, "null center"); Line(false, "null center");
+			TileGridBridge.Assign(Main.tile, left + 5, top + 3, new Tile());
+			expectedHit++;
+			if (!Collision.CanHit(v1, 0, 0, v2, 0, 0)) throw new InvalidOperationException("CanHit Vector2 adapter failed");
+
+			expectedCheck++;
+			if (!Collision.CanHitWithCheck(v1, 0, 0, v2, 0, 0, (x, y) => true)) throw new InvalidOperationException("CanHitWithCheck all-true callback failed");
+			expectedCheck++;
+			if (Collision.CanHitWithCheck(v1, 0, 0, v2, 0, 0, (x, y) => x != left + 5)) throw new InvalidOperationException("CanHitWithCheck false callback failed");
+			expectedCheck++;
+			if (Collision.CanHitWithCheck(v1, 0, 0, v2, 0, 0, (x, y) => { if (x == left + 5) throw new InvalidOperationException("expected callback throw"); return true; })) throw new InvalidOperationException("CanHitWithCheck thrown callback failed");
+			Center((ushort)solidType, 0x20);
+			expectedCheck++;
+			if (Collision.CanHitWithCheck(v1, 0, 0, v2, 0, 0, (x, y) => true)) throw new InvalidOperationException("CanHitWithCheck solid blocker failed");
+		}
+		finally
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, saved[dx, dy]);
+		}
+		long madeHit = CanHitBridge.CanHitCalls - hitCalls, missedHit = CanHitBridge.CanHitMismatches - hitMisses;
+		long madeLine = CanHitBridge.CanHitLineCalls - lineCalls, missedLine = CanHitBridge.CanHitLineMismatches - lineMisses;
+		long madeCheck = CanHitBridge.CanHitCheckCalls - checkCalls, missedCheck = CanHitBridge.CanHitCheckMismatches - checkMisses;
+		if (madeHit != expectedHit || madeHit == 0 || missedHit != 0 || madeLine != expectedLine || madeLine == 0 || missedLine != 0 || madeCheck != expectedCheck || missedCheck != 0)
+			throw new InvalidOperationException("CanHit sweep calls=" + madeHit + "/" + madeLine + "/" + madeCheck + " expected=" + expectedHit + "/" + expectedLine + "/" + expectedCheck + " mismatches=" + missedHit + "/" + missedLine + "/" + missedCheck);
+		Console.WriteLine("[ORACLE] CanHit native-grid sweep: CanHit=" + madeHit + " CanHitLine=" + madeLine + " CanHitWithCheck=" + madeCheck + ", 0 mismatches, test corridor restored");
+	}
+
+	private static void LineSightSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1, houseWall = -1, ordinaryWall = -1;
+		for (int i = 0; i < Main.tileSolid.Length; i++) if (solidType < 0 && Main.tileSolid[i] && !Main.tileSolidTop[i]) solidType = i;
+		for (int i = 1; i < Main.wallHouse.Length; i++)
+		{
+			if (houseWall < 0 && Main.wallHouse[i]) houseWall = i;
+			if (ordinaryWall < 0 && !Main.wallHouse[i]) ordinaryWall = i;
+		}
+		if (solidType < 0 || houseWall < 0 || ordinaryWall < 0) throw new InvalidOperationException("line-sight sweep could not find tile/wall rules");
+		int left = Math.Max(3, Math.Min(Main.maxTilesX - 15, _rectX + 44));
+		int top = Math.Max(3, Math.Min(Main.maxTilesY - 50, _rectY + 44));
+		const int width = 12, height = 9;
+		Tile[,] saved = new Tile[width, height];
+		long hc = LineSightBridge.HitLineCalls, hm = LineSightBridge.HitLineMismatches;
+		long ac = LineSightBridge.SpecificWallCalls, am = LineSightBridge.SpecificWallMismatches;
+		long wc = LineSightBridge.WallLineCalls, wm = LineSightBridge.WallLineMismatches;
+		long sc = LineSightBridge.WallSubstepCalls, sm = LineSightBridge.WallSubstepMismatches;
+		long pc = LineSightBridge.SpecificSubstepCalls, pm = LineSightBridge.SpecificSubstepMismatches;
+		int expectedHit = 0, expectedAny = 0, expectedWall = 0, expectedSubstep = 0, expectedSpecific = 0;
+		try
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+			{
+				saved[dx, dy] = Main.tile[left + dx, top + dy];
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			int x1 = left + 1, y = top + 4, x2 = left + 10;
+			void Hit(bool result, Point point, int ix, int iy, List<Point> ignored, string name)
+			{
+				expectedHit++;
+				bool actual = Collision.HitLine(x1, y, x2, y, ix, iy, ignored, out Point col);
+				if (actual != result || col != point) throw new InvalidOperationException("HitLine sweep " + name + " expected=" + result + "/" + point + " actual=" + actual + "/" + col);
+			}
+			void Any(bool result, ushort wall, string name)
+			{
+				expectedAny++;
+				bool actual = Collision.AnyWallOfTypeOnLine(x1, y, x2, y, wall);
+				if (actual != result) throw new InvalidOperationException("AnyWall sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+			void Wall(Point point, string name)
+			{
+				expectedWall++;
+				Point actual = Collision.HitLineWall(x1, y, x2, y);
+				if (actual != point) throw new InvalidOperationException("HitLineWall sweep " + name + " expected=" + point + " actual=" + actual);
+			}
+			void Substep(int x, int yy, bool result, string name)
+			{
+				expectedSubstep++;
+				bool actual = Collision.HitWallSubstep(x, yy);
+				if (actual != result) throw new InvalidOperationException("HitWallSubstep sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+			void Specific(int x, int yy, ushort wall, bool result, string name)
+			{
+				expectedSpecific++;
+				bool actual = Collision.HitSpecificWallSubstep(x, yy, wall);
+				if (actual != result) throw new InvalidOperationException("HitSpecificWallSubstep sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+
+			Hit(true, new Point(x2, y), 0, 0, new List<Point>(), "clear");
+			Tile center = Main.tile[left + 6, y]; center.type = (ushort)solidType; center.active(active: true);
+			Hit(true, new Point(left + 6, y), 0, 0, new List<Point>(), "center blocker");
+			Hit(true, new Point(x2, y), 0, 0, new List<Point> { new Point(left + 6, y) }, "ignored blocker");
+			center.inActive(inActive: true);
+			Hit(true, new Point(x2, y), 0, 0, new List<Point>(), "actuated blocker");
+			center.inActive(inActive: false); center.active(active: false);
+			TileGridBridge.Assign(Main.tile, left + 6, y - 1, null);
+			Hit(false, new Point(left + 6, y - 1), 0, 0, new List<Point>(), "null side");
+			TileGridBridge.Assign(Main.tile, left + 6, y - 1, new Tile());
+
+			Main.tile[left + 6, y].wall = (ushort)ordinaryWall;
+			Specific(left + 6, y, (ushort)ordinaryWall, true, "matching wall");
+			Specific(left + 6, y, (ushort)houseWall, false, "different wall");
+			Substep(left + 6, y, true, "exposed ordinary wall");
+			Any(true, (ushort)ordinaryWall, "matching wall");
+			Any(false, (ushort)houseWall, "different wall");
+			expectedAny++;
+			if (Collision.AnyWallOfTypeOnLine(x1, y, x1, y, (ushort)ordinaryWall)) throw new InvalidOperationException("AnyWall same-point must be false");
+			Wall(new Point(left + 6, y), "exposed ordinary wall");
+			Main.tile[left + 6, y].wall = 0;
+			Substep(left + 6, y, false, "no wall");
+			Wall(new Point(x2, y), "no wall");
+			Main.tile[left + 6, y].wall = (ushort)houseWall;
+			Substep(left + 6, y, true, "house wall");
+			Wall(new Point(left + 6, y), "house wall");
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++)
+			{
+				Tile tile = Main.tile[left + 6 + dx, y + dy];
+				tile.wall = (ushort)houseWall;
+				tile.type = (ushort)solidType;
+				tile.active(active: true);
+			}
+			Substep(left + 6, y, false, "fully enclosed wall");
+		}
+		finally
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, saved[dx, dy]);
+		}
+		long madeHit = LineSightBridge.HitLineCalls - hc, missedHit = LineSightBridge.HitLineMismatches - hm;
+		long madeAny = LineSightBridge.SpecificWallCalls - ac, missedAny = LineSightBridge.SpecificWallMismatches - am;
+		long madeWall = LineSightBridge.WallLineCalls - wc, missedWall = LineSightBridge.WallLineMismatches - wm;
+		long madeSubstep = LineSightBridge.WallSubstepCalls - sc, missedSubstep = LineSightBridge.WallSubstepMismatches - sm;
+		long madeSpecific = LineSightBridge.SpecificSubstepCalls - pc, missedSpecific = LineSightBridge.SpecificSubstepMismatches - pm;
+		if (madeHit != expectedHit || missedHit != 0 || madeAny != expectedAny || missedAny != 0 || madeWall != expectedWall || missedWall != 0
+			|| madeSubstep != expectedSubstep || madeSubstep == 0 || missedSubstep != 0 || madeSpecific != expectedSpecific || madeSpecific == 0 || missedSpecific != 0)
+			throw new InvalidOperationException("line-sight sweep calls=" + madeHit + "/" + madeAny + "/" + madeWall + "/" + madeSubstep + "/" + madeSpecific
+				+ " expected=" + expectedHit + "/" + expectedAny + "/" + expectedWall + "/" + expectedSubstep + "/" + expectedSpecific
+				+ " mismatches=" + missedHit + "/" + missedAny + "/" + missedWall + "/" + missedSubstep + "/" + missedSpecific);
+		Console.WriteLine("[ORACLE] line-sight native-grid sweep: HitLine=" + madeHit + " AnyWall=" + madeAny + " HitLineWall=" + madeWall
+			+ " HitWallSubstep=" + madeSubstep + " HitSpecificWallSubstep=" + madeSpecific + ", 0 mismatches, corridor restored");
+	}
+
+	private static void LiquidContactSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int solidType = -1;
+		for (int i = 0; i < Main.tileSolid.Length; i++) if (Main.tileSolid[i] && !Main.tileSolidTop[i]) { solidType = i; break; }
+		if (solidType < 0) throw new InvalidOperationException("liquid-contact sweep could not find an ordinary solid tile type");
+		int left = Math.Max(12, Math.Min(Main.maxTilesX - 22, _rectX + 60));
+		int top = Math.Max(12, Math.Min(Main.maxTilesY - 52, _rectY + 60));
+		const int width = 8, height = 8;
+		Tile[,] saved = new Tile[width, height];
+		bool savedHoney = Collision.honey, savedShimmer = Collision.shimmer;
+		long wetCalls = LiquidContactBridge.WetCalls, wetMisses = LiquidContactBridge.WetMismatches;
+		long lavaCalls = LiquidContactBridge.LavaCalls, lavaMisses = LiquidContactBridge.LavaMismatches;
+		long drownCalls = LiquidContactBridge.DrownCalls, drownMisses = LiquidContactBridge.DrownMismatches;
+		long lineCalls = LiquidContactBridge.WaterLineCalls, lineMisses = LiquidContactBridge.WaterLineMismatches;
+		long iterateCalls = LiquidContactBridge.IterateCalls, iterateMisses = LiquidContactBridge.IterateMismatches;
+		int expectedWet = 0, expectedLava = 0, expectedDrown = 0, expectedLine = 0, expectedIterate = 0;
+		try
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+			{
+				saved[dx, dy] = Main.tile[left + dx, top + dy];
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			int x = left + 3, y = top + 3;
+			Vector2 position = new Vector2(x * 16, y * 16);
+			void Clear()
+			{
+				for (int dx = 1; dx < width - 1; dx++) for (int dy = 1; dy < height - 1; dy++)
+					TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			void Liquid(int xx, int yy, byte amount, int kind)
+			{
+				Tile tile = Main.tile[xx, yy]; tile.liquid = amount; tile.liquidType(kind);
+			}
+			void Wet(bool result, bool honey, bool shimmer, string name)
+			{
+				expectedWet++;
+				bool actual = Collision.WetCollision(position, 16, 16);
+				if (actual != result || Collision.honey != honey || Collision.shimmer != shimmer)
+					throw new InvalidOperationException("WetCollision sweep " + name + " expected=" + result + "/" + honey + "/" + shimmer + " actual=" + actual + "/" + Collision.honey + "/" + Collision.shimmer);
+			}
+			void Lava(bool result, string name)
+			{
+				expectedLava++;
+				bool actual = Collision.LavaCollision(position, 16, 16);
+				if (actual != result) throw new InvalidOperationException("LavaCollision sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+			void Drown(Vector2 at, bool includeSlopes, bool result, string name)
+			{
+				expectedDrown++;
+				bool actual = Collision.DrownCollision(at, 16, 16, 1f, includeSlopes);
+				if (actual != result) throw new InvalidOperationException("DrownCollision sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+
+			Wet(false, false, false, "empty"); Lava(false, "empty");
+			foreach (int kind in new[] { 0, 1, 2, 3 })
+			{
+				Clear(); Liquid(x, y, 255, kind);
+				Wet(true, kind == 2, kind == 3, "kind " + kind);
+				if (kind == 0 || kind == 1) Lava(kind == 1, "kind " + kind);
+				Drown(position + new Vector2(0f, 2f), false, kind == 0 || kind == 2, "kind " + kind);
+			}
+
+			Clear(); Liquid(x, y, 255, 0);
+			Tile slope = Main.tile[x, y]; slope.type = (ushort)solidType; slope.active(active: true); slope.slope(1);
+			Vector2 below = new Vector2(x * 16, (y + 1) * 16);
+			Drown(below, false, false, "solid slope excluded");
+			Drown(below, true, true, "solid slope included");
+
+			Clear(); Liquid(x, y - 1, 32, 0);
+			expectedLine++;
+			if (!Collision.GetWaterLine(x, y, out float waterLine) || waterLine != y * 16 - 2) throw new InvalidOperationException("GetWaterLine upper-cell height failed: " + waterLine);
+			Liquid(x, y - 2, 1, 0);
+			expectedLine++;
+			if (Collision.GetWaterLine(x, y, out waterLine) || waterLine != 0f) throw new InvalidOperationException("GetWaterLine cover rejection failed: " + waterLine);
+
+			Clear();
+			for (int yy = y; yy <= y + 2; yy++) Liquid(x, yy, 255, 0);
+			expectedIterate++;
+			if (!Collision.GetWaterLineIterate(x, y + 2, out waterLine) || waterLine != y * 16) throw new InvalidOperationException("GetWaterLineIterate scan failed: " + waterLine);
+
+			Clear();
+			for (int yy = y - 2; yy <= y + 1; yy++) TileGridBridge.Assign(Main.tile, x, yy, null);
+			expectedLine++;
+			if (Collision.GetWaterLine(x, y, out waterLine) || waterLine != 0f) throw new InvalidOperationException("GetWaterLine null initialization failed: " + waterLine);
+		}
+		finally
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++) TileGridBridge.Assign(Main.tile, left + dx, top + dy, saved[dx, dy]);
+			Collision.honey = savedHoney; Collision.shimmer = savedShimmer;
+		}
+		long madeWet = LiquidContactBridge.WetCalls - wetCalls, missedWet = LiquidContactBridge.WetMismatches - wetMisses;
+		long madeLava = LiquidContactBridge.LavaCalls - lavaCalls, missedLava = LiquidContactBridge.LavaMismatches - lavaMisses;
+		long madeDrown = LiquidContactBridge.DrownCalls - drownCalls, missedDrown = LiquidContactBridge.DrownMismatches - drownMisses;
+		long madeLine = LiquidContactBridge.WaterLineCalls - lineCalls, missedLine = LiquidContactBridge.WaterLineMismatches - lineMisses;
+		long madeIterate = LiquidContactBridge.IterateCalls - iterateCalls, missedIterate = LiquidContactBridge.IterateMismatches - iterateMisses;
+		if (madeWet != expectedWet || madeWet == 0 || missedWet != 0 || madeLava != expectedLava || madeLava == 0 || missedLava != 0
+			|| madeDrown != expectedDrown || madeDrown == 0 || missedDrown != 0 || madeLine != expectedLine || madeLine == 0 || missedLine != 0
+			|| madeIterate != expectedIterate || madeIterate == 0 || missedIterate != 0)
+			throw new InvalidOperationException("liquid-contact sweep calls=" + madeWet + "/" + madeLava + "/" + madeDrown + "/" + madeLine + "/" + madeIterate
+				+ " expected=" + expectedWet + "/" + expectedLava + "/" + expectedDrown + "/" + expectedLine + "/" + expectedIterate
+				+ " mismatches=" + missedWet + "/" + missedLava + "/" + missedDrown + "/" + missedLine + "/" + missedIterate);
+		Console.WriteLine("[ORACLE] liquid-contact sweep: Wet=" + madeWet + " Lava=" + madeLava + " Drown=" + madeDrown + " WaterLine=" + madeLine + " Iterate=" + madeIterate + ", 0 mismatches, arena restored");
+	}
+
+	private static void WaterCollisionSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int left = Math.Max(12, Math.Min(Main.maxTilesX - 20, _rectX + 72));
+		int top = Math.Max(12, Math.Min(Main.maxTilesY - 50, _rectY + 72));
+		const int width = 6, height = 6;
+		Tile[,] saved = new Tile[width, height];
+		long calls = WaterCollisionBridge.Calls, misses = WaterCollisionBridge.Mismatches;
+		int expected = 0;
+		try
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++)
+			{
+				saved[dx, dy] = Main.tile[left + dx, top + dy];
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			int x = left + 2, y = top + 3;
+			Vector2 position = new Vector2(x * 16, y * 16 - 20);
+			Vector2 velocity = new Vector2(0f, 10f);
+			void Clear()
+			{
+				for (int dx = 1; dx < width - 1; dx++) for (int dy = 1; dy < height - 1; dy++)
+					TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			void Liquid(int yy, byte amount, int kind)
+			{
+				Tile tile = Main.tile[x, yy]; tile.liquid = amount; tile.liquidType(kind);
+			}
+			void Check(Vector2 at, Vector2 speed, bool fallThrough, bool fall2, bool lavaWalk, Vector2 result, string name)
+			{
+				expected++;
+				Vector2 actual = Collision.WaterCollision(at, speed, 16, 16, fallThrough, fall2, lavaWalk);
+				if (actual != result) throw new InvalidOperationException("WaterCollision sweep " + name + " expected=" + result + " actual=" + actual);
+			}
+
+			Check(position, velocity, false, false, true, velocity, "empty");
+			foreach (int kind in new[] { 0, 2, 3 })
+			{
+				Clear(); Liquid(y, 255, kind);
+				Check(position, velocity, false, false, true, new Vector2(0f, 4f), "walk kind " + kind);
+			}
+			Clear(); Liquid(y, 255, 0);
+			Check(position, velocity, true, false, true, velocity, "fall through");
+			Check(position, velocity, false, true, true, new Vector2(0f, 4f), "fall2 ignored");
+			Clear(); Liquid(y, 255, 1);
+			Check(position, velocity, false, false, false, velocity, "lava walk disabled");
+			Check(position, velocity, false, false, true, new Vector2(0f, 4f), "lava walk enabled");
+			Liquid(y - 1, 1, 0);
+			Check(position, velocity, false, false, true, new Vector2(0f, 2f), "upper liquid surface wins");
+			Clear(); Liquid(y, 31, 0);
+			Vector2 shallowPosition = new Vector2(x * 16, y * 16 - 2);
+			Check(shallowPosition, new Vector2(0f, 2f), false, false, true, Vector2.Zero, "shallow integer surface");
+			Check(new Vector2((x + 1) * 16, position.Y), velocity, false, false, true, velocity, "strict horizontal edge");
+		}
+		finally
+		{
+			for (int dx = 0; dx < width; dx++) for (int dy = 0; dy < height; dy++) TileGridBridge.Assign(Main.tile, left + dx, top + dy, saved[dx, dy]);
+		}
+		long made = WaterCollisionBridge.Calls - calls, mismatches = WaterCollisionBridge.Mismatches - misses;
+		if (made != expected || made == 0 || mismatches != 0)
+			throw new InvalidOperationException("WaterCollision sweep calls=" + made + " expected=" + expected + " mismatches=" + mismatches);
+		Console.WriteLine("[ORACLE] WaterCollision sweep: calls=" + made + ", 0 mismatches, arena restored");
+	}
+
+	private static void MovementCollisionSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int left=Math.Max(12,Math.Min(Main.maxTilesX-20,_rectX+84));
+		int top=Math.Max(12,Math.Min(Main.maxTilesY-50,_rectY+84));
+		Tile[,] saved=new Tile[5,5];
+		long nc=MovementCollisionBridge.NoSlopeCalls,nm=MovementCollisionBridge.NoSlopeMismatches;
+		try
+		{
+			for(int dx=0;dx<5;dx++)for(int dy=0;dy<5;dy++){saved[dx,dy]=Main.tile[left+dx,top+dy];TileGridBridge.Assign(Main.tile,left+dx,top+dy,new Tile());}
+			int solid=-1;for(int i=0;i<Main.tileSolid.Length;i++)if(Main.tileSolid[i]&&!Main.tileSolidTop[i]){solid=i;break;}
+			if(solid<0)throw new InvalidOperationException("movement sweep has no ordinary solid tile type");
+			Tile floor=Main.tile[left+2,top+2];floor.type=(ushort)solid;floor.active(true);
+			Vector2 at=new Vector2((left+2)*16,(top+2)*16-32);
+			Vector2 got=Collision.noSlopeCollision(at,new Vector2(0f,20f),16,16);
+			if(got!=new Vector2(0f,16f)||!Collision.down)throw new InvalidOperationException("noSlopeCollision floor result="+got+" down="+Collision.down);
+			got=Collision.noSlopeCollision(new Vector2((left+2)*16,(top+2)*16+17),new Vector2(0f,-10f),16,16);
+			if(got!=new Vector2(0f,-0.99f)||!Collision.up)throw new InvalidOperationException("noSlopeCollision ceiling result="+got+" up="+Collision.up);
+		}
+		finally{for(int dx=0;dx<5;dx++)for(int dy=0;dy<5;dy++)TileGridBridge.Assign(Main.tile,left+dx,top+dy,saved[dx,dy]);}
+		long calls=MovementCollisionBridge.NoSlopeCalls-nc,misses=MovementCollisionBridge.NoSlopeMismatches-nm;
+		if(calls!=2||misses!=0)throw new InvalidOperationException("movement sweep noSlope calls="+calls+" mismatches="+misses);
+		Console.WriteLine("[ORACLE] movement-collision sweep: noSlope=2, 0 mismatches, arena restored");
+	}
+
+	private static void CollisionSearchSweep()
+	{
+		if (!TileGridBridge.On) return;
+		int left = Math.Max(12, Math.Min(Main.maxTilesX - 24, _rectX + 96));
+		int top = Math.Max(12, Math.Min(Main.maxTilesY - 52, _rectY + 96));
+		const int span = 11;
+		Tile[,] saved = new Tile[span, span];
+		bool savedUp = Collision.up, savedDown = Collision.down, savedStair = Collision.stair;
+		bool savedStairFall = Collision.stairFall, savedSloping = Collision.sloping;
+		long[] calls = new long[6], misses = new long[6];
+		for (int i = 0; i < 6; i++) { calls[i] = CollisionSearchBridge.CallCount(i); misses[i] = CollisionSearchBridge.MismatchCount(i); }
+		int solid = -1;
+		for (int i = 0; i < Main.tileSolid.Length; i++) if (Main.tileSolid[i] && !Main.tileSolidTop[i]) { solid = i; break; }
+		if (solid < 0) throw new InvalidOperationException("collision-search sweep has no ordinary solid tile type");
+		try
+		{
+			for (int dx = 0; dx < span; dx++) for (int dy = 0; dy < span; dy++)
+			{
+				saved[dx, dy] = Main.tile[left + dx, top + dy];
+				TileGridBridge.Assign(Main.tile, left + dx, top + dy, new Tile());
+			}
+			int x = left + 5, y = top + 5;
+			Tile block = Main.tile[x, y]; block.type = (ushort)solid; block.active(true);
+			float tx = x * 16f, ty = y * 16f;
+			bool[] sides = new bool[6];
+			var contacts = new List<Collision.TileContact>();
+			Vector2[] positions =
+			{
+				new Vector2(tx + 16f, ty), new Vector2(tx - 16f, ty),
+				new Vector2(tx, ty + 16f), new Vector2(tx, ty - 16f),
+				new Vector2(tx + 16f, ty - 16f), new Vector2(tx - 16f, ty - 16f)
+			};
+			foreach (Vector2 p in positions)
+			{
+				Collision.BuildTileContacts(p, 16, 16, contacts);
+				foreach (Collision.TileContact contact in contacts) sides[(int)contact.Side] = true;
+			}
+			for (int i = 0; i < sides.Length; i++) if (!sides[i]) throw new InvalidOperationException("BuildTileContacts did not cover side " + i);
+			block.slope(1); Collision.BuildTileContacts(new Vector2(tx, ty - 16f), 16, 16, contacts); block.slope(0);
+
+			Vector2 empty = new Vector2((left + 2) * 16f, (top + 2) * 16f);
+			foreach (float amount in new[] { 8f, 16f, 33f })
+			{
+				float distance = Collision.TileCollisionInStepsOf16(empty, Vector2.UnitX, amount, 16, 16);
+				if (distance != amount) throw new InvalidOperationException("TileCollisionInStepsOf16 clear distance=" + distance + " expected=" + amount);
+			}
+			Rectangle changed;
+			if (!Collision.TryChangingSizeFromBottomCenter(new Rectangle((int)empty.X, (int)empty.Y, 16, 16), 8, 8, out changed) || changed.Width != 8 || changed.Height != 8)
+				throw new InvalidOperationException("TryChangingSize shrink failed: " + changed);
+			if (!Collision.TryChangingSizeFromBottomCenter(new Rectangle((int)empty.X, (int)empty.Y, 16, 16), 32, 32, out changed) || changed.Width != 32 || changed.Height != 32)
+				throw new InvalidOperationException("TryChangingSize clear growth failed: " + changed);
+			TileGridBridge.Assign(Main.tile, left + 1, top + 2, new Tile()); Main.tile[left + 1, top + 2].type = (ushort)solid; Main.tile[left + 1, top + 2].active(true);
+			TileGridBridge.Assign(Main.tile, left + 3, top + 2, new Tile()); Main.tile[left + 3, top + 2].type = (ushort)solid; Main.tile[left + 3, top + 2].active(true);
+			if (Collision.TryChangingSizeFromBottomCenter(new Rectangle((int)empty.X, (int)empty.Y, 16, 16), 64, 16, out changed))
+				throw new InvalidOperationException("TryChangingSize obstructed growth unexpectedly succeeded");
+
+			if (!Collision.IsClearSpotTest(new Vector2((left + 8) * 16f, (top + 2) * 16f), 2f, 8, 8, false, false, 1, true, true))
+				throw new InvalidOperationException("IsClearSpotTest rejected clear space");
+			if (Collision.IsClearSpotTest(new Vector2(tx, ty), 16f, 16, 16))
+				throw new InvalidOperationException("IsClearSpotTest accepted blocked space");
+			for (int direction = 0; direction < 4; direction++)
+				Collision.FindCollisionTile(direction, new Vector2(tx, ty), 16f, 32, 32, false, false, 1, true, true);
+			if (!Collision.FindCollisionDirection(out int foundDirection, new Vector2(tx, ty), 16, 16) || foundDirection < 0 || foundDirection > 3)
+				throw new InvalidOperationException("FindCollisionDirection failed, direction=" + foundDirection);
+		}
+		finally
+		{
+			for (int dx = 0; dx < span; dx++) for (int dy = 0; dy < span; dy++) TileGridBridge.Assign(Main.tile, left + dx, top + dy, saved[dx, dy]);
+			Collision.up = savedUp; Collision.down = savedDown; Collision.stair = savedStair; Collision.stairFall = savedStairFall; Collision.sloping = savedSloping;
+		}
+		int[] expected = { 7, 3, 3, 2, 4, 1 };
+		for (int i = 0; i < 6; i++)
+		{
+			long made = CollisionSearchBridge.CallCount(i) - calls[i], mismatch = CollisionSearchBridge.MismatchCount(i) - misses[i];
+			if (made != expected[i] || mismatch != 0) throw new InvalidOperationException("collision-search sweep helper=" + i + " calls=" + made + " expected=" + expected[i] + " mismatches=" + mismatch);
+		}
+		Console.WriteLine("[ORACLE] collision-search sweep: contacts=7 steps=3 size=3 clear=2 tiles=4 direction=1, 0 mismatches, arena restored");
+	}
+
+	private static void AnyAdvancedCollisionSweep()
+	{
+		if(!TileGridBridge.On)return;
+		int left=Math.Max(12,Math.Min(Main.maxTilesX-20,_rectX+108));int top=Math.Max(12,Math.Min(Main.maxTilesY-50,_rectY+108));const int span=9;
+		Tile[,] saved=new Tile[span,span];bool savedUp=Collision.up,savedDown=Collision.down;
+		long any0=AnyAdvancedCollisionBridge.AnyCalls,anyMiss0=AnyAdvancedCollisionBridge.AnyMismatches;
+		long specific0=AnyAdvancedCollisionBridge.SpecificCalls,specificMiss0=AnyAdvancedCollisionBridge.SpecificMismatches;
+		long advanced0=AnyAdvancedCollisionBridge.AdvancedCalls,advancedMiss0=AnyAdvancedCollisionBridge.AdvancedMismatches;
+		int solid=-1,platform=-1;for(int i=0;i<Main.tileSolid.Length;i++){if(solid<0&&Main.tileSolid[i]&&!Main.tileSolidTop[i])solid=i;if(platform<0&&Main.tileSolidTop[i])platform=i;}
+		if(solid<0||platform<0)throw new InvalidOperationException("any/advanced sweep lacks solid or solid-top rules");
+		try
+		{
+			for(int dx=0;dx<span;dx++)for(int dy=0;dy<span;dy++){saved[dx,dy]=Main.tile[left+dx,top+dy];TileGridBridge.Assign(Main.tile,left+dx,top+dy,new Tile());}
+			int x=left+4,y=top+4;float tx=x*16f,ty=y*16f;Tile block=Main.tile[x,y];block.type=(ushort)solid;block.active(true);
+			void Expect(Vector2 got,Vector2 expected,string name){if(got!=expected)throw new InvalidOperationException(name+" result="+got+" expected="+expected);}
+			Expect(Collision.AnyCollision(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16),new Vector2(0f,16f),"Any floor");
+			Expect(Collision.AnyCollision(new Vector2(tx,ty+17f),new Vector2(0f,-10f),16,16),new Vector2(0f,-0.99f),"Any ceiling");
+			Expect(Collision.AnyCollision(new Vector2(tx-32f,ty),new Vector2(20f,0f),16,16),new Vector2(16f,0f),"Any left wall");
+			Expect(Collision.AnyCollision(new Vector2(tx+31f,ty),new Vector2(-20f,0f),16,16),new Vector2(-15f,0f),"Any right wall");
+			block.type=0;Expect(Collision.AnyCollision(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16),new Vector2(0f,16f),"Any non-solid active");
+			block.inActive(true);Expect(Collision.AnyCollision(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16),new Vector2(0f,20f),"Any actuated ignored");
+			Expect(Collision.AnyCollision(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,true),new Vector2(0f,16f),"Any actuated accepted");block.inActive(false);block.type=(ushort)solid;
+
+			bool[] allow=new bool[Main.tileSolid.Length],deny=new bool[Main.tileSolid.Length];allow[solid]=true;allow[platform]=true;
+			Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,allow),new Vector2(0f,16f),"Specific allowed");
+			Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,deny),new Vector2(0f,20f),"Specific denied");
+			block.inActive(true);Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,allow),new Vector2(0f,20f),"Specific actuated ignored");
+			Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,allow,true),new Vector2(0f,16f),"Specific actuated accepted");block.inActive(false);
+			block.halfBrick(true);Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-24f),new Vector2(0f,20f),16,16,allow),new Vector2(0f,16f),"Specific half brick");block.halfBrick(false);
+			block.type=(ushort)platform;block.frameY=0;Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx-32f,ty),new Vector2(20f,0f),16,16,allow),new Vector2(20f,0f),"Specific solid-top side");
+			Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,allow),new Vector2(0f,16f),"Specific solid-top floor");
+			block.type=(ushort)solid;Expect(Collision.AnyCollisionWithSpecificTiles(new Vector2(tx+31f,ty),new Vector2(-20f,0f),16,16,allow),new Vector2(-15f,0f),"Specific right wall");
+
+			bool[] ignored=new bool[Main.tileSolid.Length];
+			Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16),new Vector2(0f,16f),"Advanced floor");
+			Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty+17f),new Vector2(0f,-10f),16,16),new Vector2(0f,-0.99f),"Advanced ceiling");
+			TileGridBridge.Assign(Main.tile,x-1,y,null);Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx-32f,ty),new Vector2(20f,0f),16,16),new Vector2(16f,0f),"Advanced null-neighbor wall");
+			if(Main.tile[x-1,y]==null)throw new InvalidOperationException("Advanced C# compatibility neighbor was not initialized");
+			Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx+31f,ty),new Vector2(-20f,0f),16,16),new Vector2(-15f,0f),"Advanced right wall");
+			ignored[solid]=true;Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16),new Vector2(0f,20f),"Advanced ignored");ignored[solid]=false;
+			Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,false,false,-1),new Vector2(0f,15.99f),"Advanced reverse gravity");
+			block.type=(ushort)platform;block.frameY=0;Expect(Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty-32f),new Vector2(0f,20f),16,16,true,true),new Vector2(0f,20f),"Advanced platform fall-through");block.type=(ushort)solid;
+			for(byte slope=1;slope<=4;slope++){block.slope(slope);Collision.AdvancedTileCollision(ignored,new Vector2(tx,ty-32f),new Vector2(4f,20f),16,16);}block.slope(0);
+		}
+		finally{for(int dx=0;dx<span;dx++)for(int dy=0;dy<span;dy++)TileGridBridge.Assign(Main.tile,left+dx,top+dy,saved[dx,dy]);Collision.up=savedUp;Collision.down=savedDown;}
+		long any=AnyAdvancedCollisionBridge.AnyCalls-any0,anyMiss=AnyAdvancedCollisionBridge.AnyMismatches-anyMiss0;
+		long specific=AnyAdvancedCollisionBridge.SpecificCalls-specific0,specificMiss=AnyAdvancedCollisionBridge.SpecificMismatches-specificMiss0;
+		long advanced=AnyAdvancedCollisionBridge.AdvancedCalls-advanced0,advancedMiss=AnyAdvancedCollisionBridge.AdvancedMismatches-advancedMiss0;
+		if(any!=7||specific!=8||advanced!=11||anyMiss!=0||specificMiss!=0||advancedMiss!=0)throw new InvalidOperationException("any/advanced sweep calls="+any+","+specific+","+advanced+" mismatches="+anyMiss+","+specificMiss+","+advancedMiss);
+		Console.WriteLine("[ORACLE] any/advanced collision sweep: any=7 specific=8 advanced=11, 0 mismatches, arena and nulls restored");
+	}
+
+	private static void CollisionCompleteSweep()
+	{
+		if(!TileGridBridge.On)return;
+		int left=Math.Max(12,Math.Min(Main.maxTilesX-20,_rectX+124)),top=Math.Max(12,Math.Min(Main.maxTilesY-60,_rectY+124));const int span=12;
+		Tile[,] saved=new Tile[span,span];long r0=CollisionRemainderBridge.Calls,rm0=CollisionRemainderBridge.Mismatches,d0=CollisionEntityBridge.DownCalls,dm0=CollisionEntityBridge.DownMismatches,u0=CollisionEntityBridge.UpCalls,um0=CollisionEntityBridge.UpMismatches,h0=CollisionEffectsBridge.HitCalls,hm0=CollisionEffectsBridge.HitMismatches,s0=CollisionEffectsBridge.StickyCalls,sm0=CollisionEffectsBridge.StickyMismatches;
+		try
+		{
+			for(int x=0;x<span;x++)for(int y=0;y<span;y++){saved[x,y]=Main.tile[left+x,top+y];TileGridBridge.Assign(Main.tile,left+x,top+y,new Tile());}
+			int solid=Array.FindIndex(Main.tileSolid,v=>v);if(solid<0)throw new InvalidOperationException("collision completion sweep has no solid tile");
+			Tile floor=Main.tile[left+5,top+6];floor.type=(ushort)solid;floor.active(true);
+			Collision.CheckLinevLine(Vector2.Zero,new Vector2(10,10),new Vector2(0,10),new Vector2(10,0));
+			Collision.CheckAABBvLineCollision(Vector2.Zero,new Vector2(10,10),new Vector2(-2,5),new Vector2(12,5));
+			Collision.InTileBounds(5,5,0,0,10,10);Collision.GetTileRotation(new Vector2((left+5)*16, (top+6)*16));
+			Entity edge=new NPC{position=new Vector2((left+4)*16,(top+4)*16),width=16,height=16};var points=new List<Point>();Collision.GetEntityEdgeTiles(points,edge);Collision.GetTilesIn(edge.position,edge.BottomRight);Collision.ExpandVertically(left+4,top+4,out _,out _,4,4);
+			Collision.CanTileHurt(0,left+4,top+4,null);Collision.HurtTiles(edge.position,16,16,null);float[] samples=new float[3];Collision.LaserScan(edge.position,Vector2.UnitX,8,64,samples);
+			Vector2 p=new Vector2((left+5)*16, (top+6)*16-30),v=new Vector2(0,1);float step=0,gfx=0;Collision.StepDown(ref p,ref v,16,16,ref step,ref gfx);v.X=2;Collision.StepUp(ref p,ref v,16,16,ref step,ref gfx);
+			floor.type=229;Collision.StickyTiles(new Vector2((left+5)*16,(top+6)*16-8),Vector2.Zero,16,16);floor.type=(ushort)solid;Collision.HitTiles(new Vector2((left+5)*16,(top+6)*16-16),Vector2.Zero,16,16);Collision.HitTilesInACircle(new Vector2((left+5)*16,(top+6)*16-16),Vector2.Zero,16,16);
+			floor.type=421;var item=new WorldItem();item.position=new Vector2((left+5)*16,(top+6)*16-16);item.width=16;item.height=16;Vector2 iv=Vector2.Zero;Collision.ApplyConveyorBeltMovementToVelocity(item,ref iv);Collision.StepConveyorBelt(item,1f);Collision.TryFindingConveyorBeltRising(item,1f);
+			floor.type=443;floor.frameY=0;Collision.SwitchTiles(edge,edge.position,edge.width,edge.height,edge.position,2);
+		}
+		finally{for(int x=0;x<span;x++)for(int y=0;y<span;y++)TileGridBridge.Assign(Main.tile,left+x,top+y,saved[x,y]);}
+		long rc=CollisionRemainderBridge.Calls-r0,rm=CollisionRemainderBridge.Mismatches-rm0,dc=CollisionEntityBridge.DownCalls-d0,dm=CollisionEntityBridge.DownMismatches-dm0,uc=CollisionEntityBridge.UpCalls-u0,um=CollisionEntityBridge.UpMismatches-um0,hc=CollisionEffectsBridge.HitCalls-h0,hm=CollisionEffectsBridge.HitMismatches-hm0,sc=CollisionEffectsBridge.StickyCalls-s0,sm=CollisionEffectsBridge.StickyMismatches-sm0;
+		if(rc<10||dc<1||uc<1||hc<2||sc<1||rm+dm+um+hm+sm!=0)throw new InvalidOperationException("collision-complete sweep calls="+rc+","+dc+","+uc+","+hc+","+sc+" mismatches="+rm+","+dm+","+um+","+hm+","+sm);
+		Console.WriteLine("[ORACLE] collision-complete sweep: readers="+rc+" stepDown="+dc+" stepUp="+uc+" hit="+hc+" sticky="+sc+", 0 mismatches, arena restored");
+	}
+
+	/// Exercises every public UnifiedRandom operation using private streams, never Main.rand.
+	/// Boundary failures are included to prove they throw before either stream advances.
+	private static void UnifiedRandomSweep()
+	{
+		long callsBefore = UnifiedRandomBridge.Calls;
+		long mismatchesBefore = UnifiedRandomBridge.Mismatches;
+		int[] seeds = { int.MinValue, -161803398, -1, 0, 1, 161803398, int.MaxValue };
+		foreach (int seed in seeds)
+		{
+			var random = new UnifiedRandom(seed);
+			for (int i = 0; i < 64; i++) random.Next();
+			for (int i = 0; i < 32; i++) random.Next(0);
+			for (int i = 0; i < 64; i++) random.Next(1 + i * 7919);
+			int[] min = { int.MinValue, -1000, -1, 0, int.MaxValue - 1 };
+			int[] max = { int.MaxValue, 1000, 0, 1, int.MaxValue };
+			for (int i = 0; i < min.Length; i++) random.Next(min[i], max[i]);
+			for (int i = 0; i < 64; i++) random.NextDouble();
+			for (int i = 0; i < 16; i++) { random.Peek(); random.Next(); }
+			foreach (int length in new[] { 0, 1, 2, 31, 256 }) random.NextBytes(new byte[length]);
+			random.SetSeed(seed ^ 0x5a5a5a5a);
+			random.Next();
+			long before = UnifiedRandomBridge.Calls;
+			try { random.Next(-1); throw new InvalidOperationException("UnifiedRandom.Next(-1) did not throw"); } catch (ArgumentOutOfRangeException) { }
+			try { random.Next(1, 0); throw new InvalidOperationException("UnifiedRandom.Next(1,0) did not throw"); } catch (ArgumentOutOfRangeException) { }
+			try { random.NextBytes(null); throw new InvalidOperationException("UnifiedRandom.NextBytes(null) did not throw"); } catch (ArgumentNullException) { }
+			if (UnifiedRandomBridge.Calls != before) throw new InvalidOperationException("invalid RNG input advanced a native stream");
+		}
+		long calls = UnifiedRandomBridge.Calls - callsBefore;
+		long mismatches = UnifiedRandomBridge.Mismatches - mismatchesBefore;
+		if (calls == 0) throw new InvalidOperationException("UnifiedRandom sweep made no native calls");
+		Console.WriteLine("[ORACLE] UnifiedRandom sweep: " + calls + " draws over " + seeds.Length + " seeds, " + mismatches + " mismatches");
 	}
 
 	/// One-shot input sweep for `Main.CalculateDamagePlayersTake` (plans/02).
@@ -1353,6 +2546,8 @@ public static class Oracle
 
 	private static void Close()
 	{
+		ProjectileBridge.Report();
+		TileGridBridge.Report();
 		if (_out != null)
 		{
 			_out.Flush();
