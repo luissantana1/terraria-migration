@@ -4,6 +4,11 @@ Execution of `../RUST_MIGRATION_GUIDE.md`: replace Terraria's C# gameplay code w
 at a time, while the rest keeps running as C#, verifying every replacement against the unmodified
 game before the next one starts.
 
+Moving to another machine or handing the work to another agent? Follow
+[MACHINE_REPLICATION_GUIDE.md](MACHINE_REPLICATION_GUIDE.md). A Git clone alone is not enough:
+the private decompiled trees, reference runtime, sandbox, and oracle baseline must be transferred
+separately and must never be committed.
+
 **This tree is private.** The decompiled code, the game files and anything derived from them are
 never committed, shared or distributed. Nothing here goes into the engine repo.
 
