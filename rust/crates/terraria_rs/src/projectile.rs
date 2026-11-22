@@ -177,6 +177,294 @@ pub const KILL_COMMAND_LEGACY_MAGIC_91_SPAWN: u16 = 39;
 pub const KILL_COMMAND_TYPE80_KILL_TILE: u16 = 40;
 pub const KILL_COMMAND_RESET_STATIC_IMMUNITY: u16 = 41;
 pub const KILL_COMMAND_RETURN_ITEM: u16 = 42;
+pub const KILL_COMMAND_COMPLEX_LEGACY_SPAWN: u16 = 43;
+pub const KILL_COMMAND_AREA_BUFF: u16 = 44;
+pub const KILL_COMMAND_WORLD_CONVERT: u16 = 45;
+pub const KILL_COMMAND_SPAWN_WEBS: u16 = 46;
+pub const KILL_COMMAND_LIGHTNING_PREPARE: u16 = 47;
+pub const KILL_COMMAND_LIGHTNING_CLEAR: u16 = 48;
+pub const KILL_COMMAND_LIGHTNING_TREE_CHILDREN: u16 = 49;
+pub const KILL_COMMAND_K23_SERVICE: u16 = 50;
+pub const KILL_COMMAND_SERAPH_DEATH: u16 = 51;
+pub const KILL_COMMAND_BOBBER_REWARD: u16 = 52;
+pub const KILL_COMMAND_CRACKED_PRESENTATION: u16 = 53;
+pub const KILL_COMMAND_CRACKED_PROBE: u16 = 54;
+pub const KILL_COMMAND_CRACKED_KILL_TILE: u16 = 55;
+pub const KILL_COMMAND_FALLING_PROBE: u16 = 56;
+pub const KILL_COMMAND_FALLING_PLACE: u16 = 57;
+pub const KILL_COMMAND_FALLING_SLOPE: u16 = 58;
+pub const KILL_COMMAND_FALLING_NETWORK: u16 = 59;
+pub const KILL_COMMAND_FALLING_DROP: u16 = 60;
+pub const KILL_COMMAND_HELPER_ITEM_RETURN: u16 = 61;
+pub const KILL_COMMAND_RAINBOW_NPC_COLOR: u16 = 62;
+pub const KILL_COMMAND_RAINBOW_DUST: u16 = 63;
+pub const KILL_COMMAND_K23_RNG_RANGE: u16 = 64;
+pub const KILL_COMMAND_K23_EXACT_SPAWN: u16 = 65;
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RainbowNpcRecord {
+    pub active: u8,
+    pub npc_type: i32,
+    pub rect_x: i32,
+    pub rect_y: i32,
+    pub rect_width: i32,
+    pub rect_height: i32,
+    pub color: [u8; 4],
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct K23TargetNpcRecord {
+    pub active: u8,
+    pub chaseable: u8,
+    pub friendly: u8,
+    pub immortal: u8,
+    pub life_max: i32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub width: i32,
+    pub height: i32,
+}
+
+fn hue2rgb(mut c: f64, t1: f64, t2: f64) -> f64 {
+    if c < 0.0 { c += 1.0; }
+    if c > 1.0 { c -= 1.0; }
+    if 6.0 * c < 1.0 { t1 + (t2 - t1) * 6.0 * c }
+    else if 2.0 * c < 1.0 { t2 }
+    else if 3.0 * c < 2.0 { t1 + (t2 - t1) * (2.0 / 3.0 - c) * 6.0 }
+    else { t1 }
+}
+
+fn rainbow_target_rgb(hue: f32) -> [u8; 3] {
+    let h = hue as f64;
+    let t2 = 1.0f64;
+    let t1 = 0.0f64;
+    [
+        (hue2rgb(h + 1.0 / 3.0, t1, t2) * 255.0).round_ties_even() as u8,
+        (hue2rgb(h, t1, t2) * 255.0).round_ties_even() as u8,
+        (hue2rgb(h - 1.0 / 3.0, t1, t2) * 255.0).round_ties_even() as u8,
+    ]
+}
+
+fn rainbow_lerp_color(source: [u8; 4], hue: f32) -> [u8; 4] {
+    let target = rainbow_target_rgb(hue);
+    let channel = |from: u8, to: u8| (from as f32 + (to as f32 - from as f32) * 0.9) as u8;
+    [channel(source[0], target[0]), channel(source[1], target[1]), channel(source[2], target[2]), 100]
+}
+
+fn rectangles_intersect_strict(a: [i32; 4], b: [i32; 4]) -> bool {
+    a[0] < b[0].wrapping_add(b[2]) && a[0].wrapping_add(a[2]) > b[0]
+        && a[1] < b[1].wrapping_add(b[3]) && a[1].wrapping_add(a[3]) > b[1]
+}
+
+fn falling_tile_payload(projectile_type: i32, ai_0: f32) -> Option<(i32, i32)> {
+    Some(match projectile_type {
+        17 => (0, 2),
+        31 => (53, if ai_0 == 2.0 { 0 } else { 169 }),
+        42 => (53, 0),
+        56 => (112, 370),
+        65 => (112, 0),
+        67 => (116, 408),
+        68 => (116, 0),
+        71 => (123, 424),
+        39 => (59, 0),
+        1081 => (59, 176),
+        40 => (57, 0),
+        109 => (147, 0),
+        179 => (224, 1103),
+        241 => (234, 1246),
+        354 => (234, 0),
+        411 => (330, 71),
+        412 => (331, 72),
+        413 => (332, 73),
+        414 => (333, 74),
+        812 => (495, 4090),
+        _ => return None,
+    })
+}
+
+fn helper_item_payload(record: &ProjectileRecord, remix_world: bool) -> Option<(i32, i32, i32, f32)> {
+    let reserve = 1;
+    let none = 0;
+    Some(match record.projectile_type {
+        171 => {
+            if record.ai[1] == 0.0 { (985, 1, reserve, 0.0) }
+            else if record.ai[1] < 10.0 { (965, (10.0 - record.ai[1]) as i32, reserve, 0.0) }
+            else { return None; }
+        }
+        475 => {
+            if record.ai[1] == 0.0 { (3005, 1, reserve, 0.0) }
+            else if record.ai[1] < 10.0 { (2996, (10.0 - record.ai[1]) as i32, reserve, 0.0) }
+            else { return None; }
+        }
+        505 => {
+            if record.ai[1] == 0.0 { (3079, 1, reserve, 0.0) }
+            else if record.ai[1] < 10.0 { (3077, (10.0 - record.ai[1]) as i32, reserve, 0.0) }
+            else { return None; }
+        }
+        506 => {
+            if record.ai[1] == 0.0 { (3080, 1, reserve, 0.0) }
+            else if record.ai[1] < 10.0 { (3078, (10.0 - record.ai[1]) as i32, reserve, 0.0) }
+            else { return None; }
+        }
+        12 if record.damage > 500 && !remix_world => (75, 1, none, 0.0),
+        155 => (859, 1, none, 0.0),
+        861 => (4743, record.ai[2].max(1.0) as i32, none, -2.0),
+        _ => return None,
+    })
+}
+
+fn k23_visual_recipe(projectile_type: i32) -> Option<i32> {
+    match projectile_type {
+        711 => Some(199), 669 => Some(200), 405 => Some(201), 501 => Some(202),
+        410 => Some(203), 452 => Some(204), 454 => Some(205), 467 => Some(206),
+        468 => Some(207), 485 => Some(208), 484 => Some(209), 483 => Some(210),
+        523 => Some(211), 522 => Some(212), 521 => Some(213), 520 => Some(214),
+        459 | 709 => Some(215), 444 => Some(216), 472 => Some(217),
+        639 | 640 => Some(218), 684 => Some(219), 435 => Some(220), 732 => Some(221),
+        682 => Some(222), 436 => Some(223), 462 => Some(224), 442 => Some(225),
+        440 => Some(226), 606 => Some(227), 449 => Some(228), 495 => Some(229),
+        497 => Some(230), 448 => Some(231),
+        _ => None,
+    }
+}
+
+fn k23_command(kind: u16, first: i32, second: i32) -> KillCommand {
+    let mut command = KillCommand::default();
+    command.kind = kind;
+    command.ints[0] = first;
+    command.ints[1] = second;
+    command
+}
+
+fn k23_rng_range_command(state: &mut KillPumpState, min: i32, max: i32, slot: i32) -> KillCommand {
+    state.tile_ints[0] = min;
+    state.tile_ints[1] = max;
+    state.tile_ints[2] = slot;
+    state.waiting_command = KILL_COMMAND_K23_RNG_RANGE;
+    k23_command(KILL_COMMAND_K23_RNG_RANGE, min, max)
+}
+
+fn k23_exact_spawn_command(
+    record: &ProjectileRecord,
+    projectile_type: i32,
+    damage: i32,
+    velocity_x: f32,
+    velocity_y: f32,
+    knock_back: f32,
+    x: f32,
+    y: f32,
+) -> KillCommand {
+    let mut command = KillCommand::default();
+    command.kind = KILL_COMMAND_K23_EXACT_SPAWN;
+    command.ints[0] = projectile_type;
+    command.ints[1] = damage;
+    command.ints[2] = record.owner;
+    command.floats[0] = x;
+    command.floats[1] = y;
+    command.floats[2] = velocity_x;
+    command.floats[3] = velocity_y;
+    command.floats[4] = knock_back;
+    command
+}
+
+fn xna_normalized_scaled(x: i32, y: i32, scale: f32) -> (f32, f32) {
+    let (x, y) = xna_normalize_f32(x as f32, y as f32);
+    (x * scale, y * scale)
+}
+
+fn xna_normalize_f32(x: f32, y: f32) -> (f32, f32) {
+    let inverse = 1.0f32 / (x * x + y * y).sqrt();
+    (x * inverse, y * inverse)
+}
+
+fn k23_service3_select_targets(
+    record: &ProjectileRecord,
+    context: &KillContext,
+    limit: i32,
+) -> Result<([i32; 7], i32), i32> {
+    if !(4..=7).contains(&limit)
+        || context.max_tiles_x <= 2
+        || context.max_tiles_y <= 41
+        || context.k23_target_npc_count < 0
+        || context.k23_target_npc_count > 200
+        || (context.k23_target_npc_count != 0 && context.k23_target_npcs.is_null())
+    {
+        return Err(-2);
+    }
+    let npcs: &[K23TargetNpcRecord] = if context.k23_target_npc_count == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(context.k23_target_npcs, context.k23_target_npc_count as usize) }
+    };
+    let center_x = record.position_x + record.width as f32 * 0.5;
+    let center_y = record.position_y + record.height as f32 * 0.5;
+    let mut targets = [0; 7];
+    let mut count = 0;
+    for (index, npc) in npcs.iter().enumerate() {
+        let chaseable = npc.active == 1
+            && npc.chaseable == 1
+            && npc.life_max > 5
+            && npc.friendly == 0
+            && (context.let_projectiles_aim_at_target_dummies == 1 || npc.immortal == 0);
+        if !chaseable {
+            continue;
+        }
+        let npc_center_x = npc.position_x + npc.width as f32 * 0.5;
+        let npc_center_y = npc.position_y + npc.height as f32 * 0.5;
+        let dx = center_x - npc_center_x;
+        let dy = center_y - npc_center_y;
+        if (dx * dx + dy * dy).sqrt() > 2000.0 {
+            continue;
+        }
+        if crate::tile_grid::projectile_can_hit_line(
+            record.position_x,
+            record.position_y,
+            record.width,
+            record.height,
+            npc.position_x,
+            npc.position_y,
+            npc.width,
+            npc.height,
+            context.max_tiles_x,
+            context.max_tiles_y,
+        )? {
+            targets[count as usize] = index as i32;
+            count += 1;
+            if count == limit {
+                break;
+            }
+        }
+    }
+    Ok((targets, count))
+}
+
+fn k23_service3_average_direction(state: &mut KillPumpState, context: &KillContext) -> Result<(), i32> {
+    let npcs: &[K23TargetNpcRecord] = if context.k23_target_npc_count == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(context.k23_target_npcs, context.k23_target_npc_count as usize) }
+    };
+    let center_x = state.record.position_x + state.record.width as f32 * 0.5;
+    let center_y = state.record.position_y + state.record.height as f32 * 0.5;
+    let mut x = -1.0f32;
+    let mut y = -1.0f32;
+    for cursor in 0..state.k23_target_count {
+        let index = state.k23_targets[cursor as usize];
+        let Some(npc) = npcs.get(index as usize) else { return Err(-2); };
+        let direction = xna_normalize_f32(
+            npc.position_x + npc.width as f32 * 0.5 - center_x,
+            npc.position_y + npc.height as f32 * 0.5 - center_y,
+        );
+        x += direction.0;
+        y += direction.1;
+    }
+    (x, y) = xna_normalize_f32(x, y);
+    state.k23_vector_x = x;
+    state.k23_vector_y = y;
+    Ok(())
+}
 
 fn world_spread_bomb(projectile_type: i32) -> Option<(i32, i32, f32)> {
     match projectile_type {
@@ -238,6 +526,16 @@ pub struct KillContext {
     pub type80_tile_present: u8,
     pub type80_tile_active: u8,
     pub type80_tile_is_127: u8,
+    pub owner_mount_ability_active: u8,
+    pub item_id_count: i32,
+    pub remix_world: u8,
+    pub rainbow_npcs: *const RainbowNpcRecord,
+    pub rainbow_npc_count: i32,
+    pub k23_target_npcs: *const K23TargetNpcRecord,
+    pub k23_target_npc_count: i32,
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+    pub let_projectiles_aim_at_target_dummies: u8,
 }
 
 #[repr(C, packed)]
@@ -257,10 +555,21 @@ pub struct KillPumpState {
     pub phase: u16,
     pub waiting_command: u16,
     pub effect_step: u16,
+    pub generic_steps: u8,
+    pub tile_effect_step: u8,
+    pub tile_flags: u8,
+    pub tile_reserved: u8,
     pub original_position_x: f32,
     pub original_position_y: f32,
     pub original_time_left: i32,
     pub host_ints: [i32; 4],
+    pub tile_ints: [i32; 4],
+    pub k23_targets: [i32; 7],
+    pub k23_target_count: i32,
+    pub k23_spawn_count: i32,
+    pub k23_loop_index: i32,
+    pub k23_vector_x: f32,
+    pub k23_vector_y: f32,
     pub record: ProjectileRecord,
     pub aux: ProjectileAux,
 }
@@ -272,10 +581,21 @@ impl Default for KillPumpState {
             phase: 0,
             waiting_command: KILL_COMMAND_DONE,
             effect_step: 0,
+            generic_steps: 0,
+            tile_effect_step: 0,
+            tile_flags: 0,
+            tile_reserved: 0,
             original_position_x: 0.0,
             original_position_y: 0.0,
             original_time_left: 0,
             host_ints: [0; 4],
+            tile_ints: [0; 4],
+            k23_targets: [0; 7],
+            k23_target_count: 0,
+            k23_spawn_count: 0,
+            k23_loop_index: 0,
+            k23_vector_x: 0.0,
+            k23_vector_y: 0.0,
             record: ProjectileRecord::default(),
             aux: ProjectileAux::default(),
         }
@@ -1306,6 +1626,10 @@ fn kill_step(
 ) -> Result<(KillPumpState, KillCommand), i32> {
     let my_player = context.my_player;
     let net_mode = context.net_mode;
+    let rainbow_npcs = context.rainbow_npcs;
+    let rainbow_npc_count = context.rainbow_npc_count;
+    let k23_target_npcs = context.k23_target_npcs;
+    let k23_target_npc_count = context.k23_target_npc_count;
     if state.version != 1
         || my_player < 0 || my_player > 255
         || net_mode < 0 || net_mode > 2
@@ -1320,6 +1644,14 @@ fn kill_step(
         || context.local_player_rect_valid > 1
         || context.expert_mode > 1
         || context.projectile_is_pet > 1
+        || context.owner_mount_ability_active > 1
+        || context.remix_world > 1
+        || context.item_id_count < 0
+        || !(0..=200).contains(&rainbow_npc_count)
+        || (rainbow_npc_count != 0 && rainbow_npcs.is_null())
+        || !(0..=200).contains(&k23_target_npc_count)
+        || (k23_target_npc_count != 0 && k23_target_npcs.is_null())
+        || context.let_projectiles_aim_at_target_dummies > 1
     {
         return Err(-2);
     }
@@ -1329,19 +1661,75 @@ fn kill_step(
         if result.status != 0 {
             return Err(-4);
         }
-        if waiting == KILL_COMMAND_DAMAGE || waiting == KILL_COMMAND_SELF_HURT {
+        if waiting == KILL_COMMAND_DAMAGE || waiting == KILL_COMMAND_SELF_HURT || waiting == KILL_COMMAND_LIGHTNING_PREPARE {
             if result.has_projectile_delta != 1 {
                 return Err(-5);
             }
             state.record = result.record;
             state.aux = result.aux;
+            if waiting == KILL_COMMAND_LIGHTNING_PREPARE {
+                state.host_ints[0] = result.ints[0];
+            }
         } else if waiting == KILL_COMMAND_ACORN_PROBE {
             if result.has_projectile_delta != 0 || !matches!(result.ints[0], 0 | 1) {
                 return Err(-5);
             }
             state.host_ints = result.ints;
+        } else if waiting == KILL_COMMAND_CRACKED_PROBE {
+            if result.has_projectile_delta != 0
+                || !matches!(result.ints[0], 0 | 1)
+                || !matches!(result.ints[1], -1 | 0 | 1)
+                || !matches!(result.ints[2], 0 | 1)
+                || result.ints[2] > result.ints[0]
+            {
+                return Err(-5);
+            }
+            state.host_ints = result.ints;
+        } else if waiting == KILL_COMMAND_FALLING_PROBE {
+            let flags = result.ints[2];
+            if result.has_projectile_delta != 0 || !(0..=15).contains(&flags) {
+                return Err(-5);
+            }
+            let Some((mut tile, mut item)) = falling_tile_payload(state.record.projectile_type, state.record.ai[0]) else {
+                return Err(-5);
+            };
+            if state.record.projectile_type == 31 && result.ints[2] & 4 != 0 {
+                item = 169;
+            }
+            if state.record.projectile_type == 109 && result.ints[2] & 8 != 0 {
+                tile = -1;
+                item = 593;
+            }
+            state.tile_ints = [result.ints[0], result.ints[1], tile, item];
+            state.tile_flags = flags as u8;
+        } else if waiting == KILL_COMMAND_K23_RNG_RANGE {
+            let min = state.tile_ints[0];
+            let max = state.tile_ints[1];
+            let slot = state.tile_ints[2];
+            if result.has_projectile_delta != 0
+                || min >= max
+                || !(0..=3).contains(&slot)
+                || result.ints[0] < min
+                || result.ints[0] >= max
+            {
+                return Err(-5);
+            }
+            state.host_ints[slot as usize] = result.ints[0];
+        } else if waiting == KILL_COMMAND_FALLING_PLACE {
+            if result.has_projectile_delta != 0
+                || !matches!(result.ints[0], 0 | 1)
+                || !matches!(result.ints[1], 0 | 1)
+                || result.ints[2] < 0
+                || !matches!(result.ints[3], 0 | 1)
+            {
+                return Err(-5);
+            }
+            state.host_ints = result.ints;
         } else if result.has_projectile_delta != 0 {
             return Err(-5);
+        }
+        if waiting == KILL_COMMAND_BOBBER_REWARD {
+            state.record.ai[1] = 0.0;
         }
         state.waiting_command = KILL_COMMAND_DONE;
     } else if host_result.is_some() {
@@ -1356,7 +1744,7 @@ fn kill_step(
                     return Ok((state, KillCommand::default()));
                 }
                 // Reject before any command or staged mutation can escape.
-                if !matches!(state.record.projectile_type, 2 | 3 | 4 | 5 | 9 | 12 | 14 | 15 | 17 | 20 | 31 | 36 | 42 | 48 | 51 | 54 | 55 | 76 | 77 | 78 | 80 | 82 | 83 | 84 | 88 | 95 | 96 | 100 | 103 | 104 | 110 | 121 | 122 | 123 | 124 | 125 | 126 | 162 | 172 | 180 | 207 | 240 | 242 | 253 | 257 | 259 | 267 | 278 | 279 | 281 | 282 | 283 | 284 | 285 | 286 | 287 | 302 | 321 | 330 | 357 | 389 | 411 | 412 | 413 | 414 | 474 | 477 | 478 | 479 | 503 | 576 | 577 | 597 | 599 | 638 | 660 | 712 | 719 | 761 | 762 | 876 | 909 | 955 | 968 | 981 | 1006) {
+                if !matches!(state.record.projectile_type, 2 | 3 | 4 | 5 | 9 | 12 | 14 | 15 | 16 | 17 | 20 | 21 | 24 | 27 | 31 | 34 | 36 | 38 | 39 | 40 | 41 | 42 | 44 | 45 | 48 | 51 | 54 | 55 | 56 | 65 | 67 | 68 | 69 | 70 | 71 | 76 | 77 | 78 | 79 | 80 | 82 | 83 | 84 | 88 | 95 | 96 | 100 | 102 | 103 | 104 | 109 | 110 | 114 | 115 | 116 | 121 | 122 | 123 | 124 | 125 | 126 | 132 | 155 | 156 | 157 | 162 | 167 | 168 | 169 | 170 | 172 | 173 | 174 | 176 | 179 | 180 | 183 | 207 | 240 | 241 | 242 | 246 | 248 | 253 | 257 | 259 | 267 | 278 | 279 | 281 | 282 | 283 | 284 | 285 | 286 | 287 | 299 | 302 | 306 | 312 | 321 | 325 | 330 | 348 | 350 | 354 | 357 | 360 | 361 | 362 | 363 | 364 | 365 | 366 | 370 | 371 | 374 | 376 | 381 | 382 | 389 | 405 | 410 | 411 | 412 | 413 | 414 | 415 | 416 | 417 | 418 | 435 | 436 | 437 | 438 | 440 | 441 | 442 | 444 | 448 | 449 | 452 | 453 | 454 | 459 | 462 | 467 | 468 | 469 | 471 | 472 | 474 | 477 | 478 | 479 | 483 | 484 | 485 | 495 | 497 | 498 | 501 | 503 | 514 | 520 | 521 | 522 | 523 | 532 | 567 | 568 | 576 | 577 | 583 | 584 | 592 | 593 | 594 | 597 | 599 | 605 | 606 | 621 | 622 | 629 | 638 | 639 | 640 | 660 | 669 | 682 | 684 | 709 | 711 | 712 | 719 | 732 | 736 | 737 | 738 | 760 | 761 | 762 | 775 | 812 | 861 | 876 | 909 | 931 | 932 | 936 | 955 | 968 | 981 | 985 | 986 | 987 | 988 | 989 | 990 | 991 | 992 | 993 | 1006 | 1023 | 1039 | 1047 | 1080 | 1081 | 1091 | 1099 | 1111 | 1117 | 1122) {
                 if !matches!(state.record.projectile_type, -1 | 1 | 6 | 7 | 8 | 10 | 28 | 29 | 30 | 37 | 75 | 81 | 89 | 91 | 92 | 93 | 98 | 99 | 102 | 108 | 117 | 118 | 119 | 120 | 128 | 133 | 134 | 135 | 136 | 137 | 138 | 139 | 140 | 141 | 142 | 143 | 144 | 158 | 159 | 160 | 161 | 164 | 166 | 171 | 177 | 178 | 181 | 184 | 189 | 191 | 192 | 193 | 194 | 195 | 206 | 225 | 227 | 229 | 237 | 239 | 243 | 245 | 249 | 255 | 260 | 261 | 263 | 264 | 265 | 270 | 275 | 276 | 289 | 290 | 291 | 294 | 295 | 303 | 304 | 308 | 309 | 311 | 316 | 318 | 323 | 335 | 336 | 337 | 338 | 339 | 340 | 341 | 343 | 344 | 345 | 346 | 349 | 355 | 358 | 359 | 377 | 378 | 379 | 384 | 385 | 386 | 397 | 399 | 406 | 408 | 424 | 425 | 426 | 433 | 470 | 475 | 478 | 502 | 505 | 506 | 507 | 508 | 510 | 516 | 517 | 519 | 539 | 566 | 572 | 581 | 585 | 587 | 588 | 589 | 590 | 596 | 598 | 601 | 608 | 614 | 616 | 617 | 618 | 619 | 620 | 625 | 626 | 627 | 628 | 631 | 634 | 635 | 636 | 637 | 641 | 643 | 644 | 645 | 651 | 655 | 658 | 659 | 661 | 662 | 664 | 666 | 668 | 671 | 675 | 676 | 680 | 681 | 685 | 686 | 704 | 706 | 710 | 715 | 716 | 717 | 718 | 723 | 724 | 725 | 726 | 727 | 728 | 729 | 731 | 756 | 763 | 772 | 773 | 776 | 777 | 778 | 779 | 780 | 781 | 782 | 783 | 784 | 785 | 786 | 787 | 788 | 789 | 790 | 791 | 792 | 793 | 794 | 795 | 796 | 797 | 798 | 799 | 800 | 801 | 803 | 804 | 805 | 806 | 807 | 808 | 809 | 810 | 811 | 814 | 818 | 819 | 836 | 837 | 856 | 862 | 863 | 868 | 869 | 873 | 903 | 904 | 905 | 906 | 907 | 910 | 911 | 920 | 921 | 926 | 928 | 930 | 937 | 949 | 961 | 962 | 967 | 969 | 971 | 980 | 996 | 1002 | 1005 | 1012 | 1013 | 1014 | 1020 | 1021 | 1024 | 1026 | 1036 | 1037 | 1038 | 1042 | 1048 | 1049 | 1053 | 1054 | 1055 | 1057 | 1073 | 1077 | 1078 | 1084 | 1085 | 1086 | 1087 | 1088 | 1092 | 1097 | 1098 | 1105 | 1115 | 1116 | 1120 | 1123 | 1124 | 1133 | 1134) {
                     return Err(-10);
                 }
@@ -1376,6 +1764,465 @@ fn kill_step(
                 }
             }
             1 => {
+                // Generic arrow equipment state precedes every type-specific Kill branch.
+                if state.generic_steps & 1 == 0 {
+                    state.generic_steps |= 1;
+                    let seraph = state.record.ai_style == 1
+                        && state.record.ai[2].to_bits() & (1 << 3) != 0;
+                    if seraph {
+                        state.waiting_command = KILL_COMMAND_SERAPH_DEATH;
+                        let mut command = KillCommand::default();
+                        command.kind = KILL_COMMAND_SERAPH_DEATH;
+                        command.ints[0] = state.record.owner;
+                        command.floats[0] = state.record.position_x + state.record.width as f32 * 0.5;
+                        command.floats[1] = state.record.position_y + state.record.height as f32 * 0.5;
+                        return Ok((state, command));
+                    }
+                }
+                if state.record.projectile_type == 472 {
+                    if state.effect_step == 0 && net_mode != 1 && context.get_good_world == 1 {
+                        state.effect_step = 1;
+                        state.waiting_command = KILL_COMMAND_SPAWN_WEBS;
+                        let mut command = KillCommand::default();
+                        command.kind = KILL_COMMAND_SPAWN_WEBS;
+                        command.ints[0] = 472;
+                        command.ints[1] = state.record.owner;
+                        command.floats[0] = state.record.position_x;
+                        command.floats[1] = state.record.position_y;
+                        return Ok((state, command));
+                    }
+                    if state.effect_step <= 1 {
+                        state.effect_step = 2;
+                        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+                        return Ok((state, k23_command(KILL_COMMAND_VISUAL_RECIPE, 217, 472)));
+                    }
+                    state.phase = 2;
+                }
+                if matches!(state.record.projectile_type, 1091 | 1117 | 1122) {
+                    match state.effect_step {
+                        0 => {
+                            state.effect_step = 1;
+                            state.waiting_command = KILL_COMMAND_LIGHTNING_PREPARE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_LIGHTNING_PREPARE;
+                            command.ints[0] = state.record.projectile_type;
+                            command.ints[1] = state.record.owner;
+                            command.floats[0] = state.record.ai[2];
+                            return Ok((state, command));
+                        }
+                        1 => {
+                            state.effect_step = 2;
+                            state.waiting_command = KILL_COMMAND_DAMAGE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_DAMAGE;
+                            return Ok((state, command));
+                        }
+                        2 if state.record.projectile_type == 1117 && state.record.local_ai[0] == 3.0 && state.record.owner == my_player => {
+                            state.effect_step = 3;
+                            state.waiting_command = KILL_COMMAND_SELF_HURT;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_SELF_HURT;
+                            return Ok((state, command));
+                        }
+                        2 | 3 => {
+                            state.record.custom_hitbox_present = 0;
+                            state.effect_step = 4;
+                            state.waiting_command = KILL_COMMAND_LIGHTNING_CLEAR;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_LIGHTNING_CLEAR;
+                            command.ints[0] = state.record.projectile_type;
+                            return Ok((state, command));
+                        }
+                        4 if state.record.projectile_type == 1091 && state.record.owner == my_player && state.host_ints[0] == 1 => {
+                            state.effect_step = 5;
+                            state.waiting_command = KILL_COMMAND_LIGHTNING_TREE_CHILDREN;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_LIGHTNING_TREE_CHILDREN;
+                            command.ints[0] = state.record.damage;
+                            command.ints[1] = state.record.owner;
+                            command.floats[0] = state.record.position_x + state.record.width as f32 * 0.5;
+                            command.floats[1] = state.record.position_y + state.record.height as f32 * 0.5;
+                            return Ok((state, command));
+                        }
+                        4 | 5 => state.phase = 2,
+                        _ => return Err(-2),
+                    }
+                }
+                if state.record.projectile_type == 1080 {
+                    match state.effect_step {
+                        0 => {
+                            let x = state.record.position_x as i32;
+                            let y = state.record.position_y as i32;
+                            let right = x.wrapping_add(state.record.width);
+                            let bottom = y.wrapping_add(state.record.height);
+                            let player_right = context.local_player_rect_x.wrapping_add(context.local_player_rect_width);
+                            let player_bottom = context.local_player_rect_y.wrapping_add(context.local_player_rect_height);
+                            let intersects = x < player_right && right > context.local_player_rect_x && y < player_bottom && bottom > context.local_player_rect_y;
+                            state.effect_step = 1;
+                            if net_mode != 2 && context.local_player_dead == 0 && context.local_player_rect_valid == 1 && intersects {
+                                state.waiting_command = KILL_COMMAND_PLAYER_BUFF;
+                                let mut command = KillCommand::default();
+                                command.kind = KILL_COMMAND_PLAYER_BUFF;
+                                command.ints[0] = my_player;
+                                command.ints[1] = 120;
+                                command.ints[2] = 600;
+                                return Ok((state, command));
+                            }
+                            continue;
+                        }
+                        1 => {
+                            state.effect_step = 2;
+                            state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_VISUAL_RECIPE;
+                            command.ints[0] = 191;
+                            command.ints[1] = 1080;
+                            return Ok((state, command));
+                        }
+                        2 => {
+                            state.record.active = 0;
+                            state.phase = 4;
+                            return Ok((state, KillCommand::default()));
+                        }
+                        _ => return Err(-2),
+                    }
+                }
+                if matches!(state.record.projectile_type, 79 | 16 | 34) {
+                    match state.effect_step {
+                        0 => {
+                            state.host_ints[1] = state.record.width;
+                            state.host_ints[2] = state.record.height;
+                            let size = if state.record.projectile_type == 34 { 96 } else { 128 };
+                            resize_projectile_record(&mut state.record, size, size);
+                            state.record.max_penetrate = -1;
+                            state.record.penetrate = -1;
+                            state.effect_step = 1;
+                            state.waiting_command = KILL_COMMAND_DAMAGE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_DAMAGE;
+                            return Ok((state, command));
+                        }
+                        1 => {
+                            let width = state.host_ints[1];
+                            let height = state.host_ints[2];
+                            resize_projectile_record(&mut state.record, width, height);
+                            state.effect_step = 2;
+                            state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_VISUAL_RECIPE;
+                            command.ints[0] = match state.record.projectile_type { 79 => 192, 16 => 193, _ => 194 };
+                            command.ints[1] = state.record.projectile_type;
+                            return Ok((state, command));
+                        }
+                        2 => state.phase = 2,
+                        _ => return Err(-2),
+                    }
+                }
+                if matches!(state.record.projectile_type, 985 | 932 | 931 | 1039 | 1047) {
+                    if state.effect_step == 0 {
+                        state.effect_step = 1;
+                        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+                        let mut command = KillCommand::default();
+                        command.kind = KILL_COMMAND_VISUAL_RECIPE;
+                        command.ints[0] = match state.record.projectile_type { 985 => 195, 932 => 196, 931 | 1039 => 197, _ => 198 };
+                        command.ints[1] = state.record.projectile_type;
+                        return Ok((state, command));
+                    }
+                    state.phase = 2;
+                }
+                // P23-033: the remaining K02/K03 roots. Presentation is replayed by the host from
+                // the preserved C# bodies, while every source-projectile mutation and every decision
+                // about which managed entity service runs remains in this native state machine.
+                let k23_type = state.record.projectile_type;
+                if k23_type != 472 && (k23_visual_recipe(k23_type).is_some()
+                    || matches!(k23_type, 629 | 567 | 568 | 453 | 441)) {
+                    match k23_type {
+                        567 | 568 => match state.effect_step {
+                            0 if state.record.owner == my_player && state.record.ai[1] == 0.0 => {
+                                state.effect_step = 10;
+                                let command = k23_rng_range_command(&mut state, -100, 101, 0);
+                                return Ok((state, command));
+                            }
+                            0 => state.phase = 2,
+                            10 => {
+                                state.effect_step = 11;
+                                let command = k23_rng_range_command(&mut state, -100, 101, 1);
+                                return Ok((state, command));
+                            }
+                            11 => {
+                                state.effect_step = 12;
+                                let command = k23_rng_range_command(&mut state, 569, 572, 2);
+                                return Ok((state, command));
+                            }
+                            12 => {
+                                let (velocity_x, velocity_y) = xna_normalized_scaled(state.host_ints[0], state.host_ints[1], 0.3);
+                                state.effect_step = 13;
+                                state.waiting_command = KILL_COMMAND_K23_EXACT_SPAWN;
+                                let command = k23_exact_spawn_command(
+                                    &state.record,
+                                    state.host_ints[2],
+                                    state.record.damage,
+                                    velocity_x,
+                                    velocity_y,
+                                    0.0,
+                                    state.record.position_x + state.record.width as f32 * 0.5,
+                                    state.record.position_y + state.record.height as f32 * 0.5,
+                                );
+                                return Ok((state, command));
+                            }
+                            13 => state.phase = 2,
+                            _ => return Err(-2),
+                        },
+                        629 | 453 | 441 => {
+                            let service = match k23_type { 629 => 1, 453 => 6, _ => 7 };
+                            if state.effect_step == 0 {
+                                state.effect_step = 1;
+                                let eligible = match k23_type {
+                                    629 => net_mode != 1,
+                                    453 => state.record.owner != my_player && context.owner_mount_ability_active == 1,
+                                    _ => true,
+                                };
+                                if !eligible { state.phase=2; continue; }
+                                state.waiting_command = KILL_COMMAND_K23_SERVICE;
+                                return Ok((state, k23_command(KILL_COMMAND_K23_SERVICE, service, state.original_time_left)));
+                            }
+                            state.phase = 2;
+                        }
+                        711 => match state.effect_step {
+                            0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,199,k23_type))); }
+                            1 if state.record.owner==my_player => { resize_projectile_record(&mut state.record,140,140); state.record.penetrate=-1; state.record.flags_0|=1<<8; state.record.local_npc_hit_cooldown=-1; state.effect_step=2; state.waiting_command=KILL_COMMAND_DAMAGE; return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0))); }
+                            1 | 2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        669 => match state.effect_step {
+                            0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,200,k23_type))); }
+                            1 => { resize_projectile_record(&mut state.record,144,144); state.effect_step=2; state.waiting_command=KILL_COMMAND_K23_SERVICE; return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,11,state.original_time_left))); }
+                            2 => { state.effect_step=3; state.waiting_command=KILL_COMMAND_DAMAGE; return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0))); }
+                            3 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        501 => match state.effect_step {
+                            0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,202,k23_type))); }
+                            1 => { state.record.position_x-=60.0;state.record.position_y-=60.0;state.record.width=state.record.width.wrapping_add(120);state.record.height=state.record.height.wrapping_add(120);state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0))); }
+                            2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        452 => match state.effect_step {
+                            0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,204,k23_type)));}
+                            1 => {resize_projectile_record(&mut state.record,30,30);state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        454 => match state.effect_step {
+                            0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,205,k23_type)));}
+                            1 => {resize_projectile_record(&mut state.record,208,208);state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        467 | 468 => match state.effect_step {
+                            0 => {resize_projectile_record(&mut state.record,176,176);state.effect_step=1;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            1 => {state.effect_step=2;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,if k23_type==467{206}else{207},k23_type)));}
+                            2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        483 => match state.effect_step {
+                            0 if state.record.owner==my_player => {
+                                state.effect_step=10;
+                                let command=k23_rng_range_command(&mut state,4,8,0);
+                                return Ok((state,command));
+                            }
+                            0 => {state.effect_step=1;continue;}
+                            10 => {
+                                state.k23_spawn_count=state.host_ints[0];
+                                let (targets,count)=k23_service3_select_targets(&state.record,&context,state.k23_spawn_count)?;
+                                state.k23_targets=targets;
+                                state.k23_target_count=count;
+                                state.k23_loop_index=0;
+                                if count>1 {
+                                    state.effect_step=11;
+                                    let command=k23_rng_range_command(&mut state,0,count,1);
+                                    return Ok((state,command));
+                                }
+                                k23_service3_average_direction(&mut state,&context)?;
+                                state.effect_step=20;
+                                let command=k23_rng_range_command(&mut state,8,15,1);
+                                return Ok((state,command));
+                            }
+                            11 => {
+                                state.effect_step=12;
+                                let target_count=state.k23_target_count;
+                                let command=k23_rng_range_command(&mut state,0,target_count,2);
+                                return Ok((state,command));
+                            }
+                            12 if state.host_ints[1]==state.host_ints[2] => {
+                                let target_count=state.k23_target_count;
+                                let command=k23_rng_range_command(&mut state,0,target_count,2);
+                                return Ok((state,command));
+                            }
+                            12 => {
+                                let first=state.host_ints[1] as usize;
+                                let second=state.host_ints[2] as usize;
+                                let mut targets=state.k23_targets;
+                                targets.swap(first,second);
+                                state.k23_targets=targets;
+                                state.k23_loop_index+=1;
+                                if state.k23_loop_index<100 {
+                                    state.effect_step=11;
+                                    let target_count=state.k23_target_count;
+                                    let command=k23_rng_range_command(&mut state,0,target_count,1);
+                                    return Ok((state,command));
+                                }
+                                k23_service3_average_direction(&mut state,&context)?;
+                                state.k23_loop_index=0;
+                                state.effect_step=20;
+                                let command=k23_rng_range_command(&mut state,8,15,1);
+                                return Ok((state,command));
+                            }
+                            20 => {
+                                state.effect_step=21;
+                                let command=k23_rng_range_command(&mut state,-100,101,2);
+                                return Ok((state,command));
+                            }
+                            21 => {
+                                state.effect_step=22;
+                                let command=k23_rng_range_command(&mut state,-100,101,3);
+                                return Ok((state,command));
+                            }
+                            22 => {
+                                let speed=state.host_ints[1] as f32;
+                                let mut velocity=xna_normalize_f32(state.host_ints[2] as f32,state.host_ints[3] as f32);
+                                if state.k23_target_count>0 {
+                                    velocity=xna_normalize_f32(velocity.0+state.k23_vector_x,velocity.1+state.k23_vector_y);
+                                    state.k23_target_count-=1;
+                                    let index=state.k23_targets[state.k23_target_count as usize];
+                                    let npcs=unsafe{std::slice::from_raw_parts(context.k23_target_npcs,context.k23_target_npc_count as usize)};
+                                    let npc=npcs.get(index as usize).ok_or(-2)?;
+                                    let center_x=state.record.position_x+state.record.width as f32*0.5;
+                                    let center_y=state.record.position_y+state.record.height as f32*0.5;
+                                    velocity=xna_normalize_f32(npc.position_x+npc.width as f32*0.5-center_x,npc.position_y+npc.height as f32*0.5-center_y);
+                                }
+                                velocity.0*=speed;velocity.1*=speed;
+                                state.effect_step=23;
+                                state.waiting_command=KILL_COMMAND_K23_EXACT_SPAWN;
+                                let command=k23_exact_spawn_command(&state.record,484,(state.record.damage as f64*0.7) as i32,velocity.0,velocity.1,state.record.knock_back*0.7,state.record.position_x+state.record.width as f32*0.5,state.record.position_y+state.record.height as f32*0.5);
+                                return Ok((state,command));
+                            }
+                            23 => {
+                                state.k23_loop_index+=1;
+                                if state.k23_loop_index<state.k23_spawn_count {
+                                    state.effect_step=20;
+                                    let command=k23_rng_range_command(&mut state,8,15,1);
+                                    return Ok((state,command));
+                                }
+                                state.effect_step=1;continue;
+                            }
+                            1 => {state.effect_step=2;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,210,k23_type)));}
+                            2 if state.record.owner==my_player => {state.record.position_x-=50.0;state.record.position_y-=50.0;state.record.width=state.record.width.wrapping_add(100);state.record.height=state.record.height.wrapping_add(1);state.record.penetrate=-1;state.effect_step=3;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            2 | 3 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        521 => match state.effect_step {
+                            0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,213,k23_type)));}
+                            1 if state.record.owner==my_player => {
+                                state.effect_step=10;
+                                state.tile_ints[3]=0;
+                                let command=k23_rng_range_command(&mut state,3,6,0);
+                                return Ok((state,command));
+                            }
+                            1 => state.phase=2,
+                            10 => {
+                                if state.tile_ints[3]>=state.host_ints[0] {state.phase=2;continue;}
+                                state.effect_step=11;
+                                let command=k23_rng_range_command(&mut state,-100,101,1);
+                                return Ok((state,command));
+                            }
+                            11 => {
+                                state.effect_step=12;
+                                let command=k23_rng_range_command(&mut state,-100,101,2);
+                                return Ok((state,command));
+                            }
+                            12 if state.host_ints[1]==0&&state.host_ints[2]==0 => {
+                                state.effect_step=11;
+                                let command=k23_rng_range_command(&mut state,-100,101,1);
+                                return Ok((state,command));
+                            }
+                            12 => {
+                                state.effect_step=13;
+                                let command=k23_rng_range_command(&mut state,70,101,3);
+                                return Ok((state,command));
+                            }
+                            13 => {
+                                let scale=state.host_ints[3] as f32*0.1;
+                                let (velocity_x,velocity_y)=xna_normalized_scaled(state.host_ints[1],state.host_ints[2],scale);
+                                state.effect_step=14;
+                                state.waiting_command=KILL_COMMAND_K23_EXACT_SPAWN;
+                                let command=k23_exact_spawn_command(
+                                    &state.record,
+                                    522,
+                                    (state.record.damage as f64*0.8) as i32,
+                                    velocity_x,
+                                    velocity_y,
+                                    state.record.knock_back*0.8,
+                                    state.record.old_position_x+(state.record.width/2) as f32,
+                                    state.record.old_position_y+(state.record.height/2) as f32,
+                                );
+                                return Ok((state,command));
+                            }
+                            14 => {state.tile_ints[3]+=1;state.effect_step=10;continue;}
+                            _ => return Err(-2),
+                        },
+                        459 | 709 => match state.effect_step {
+                            0 if state.record.scale>=1.0 => {resize_projectile_record(&mut state.record,144,144);state.effect_step=1;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            0 | 1 => {state.effect_step=2;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,215,k23_type)));}
+                            2 if k23_type==709&&state.record.owner==my_player => {state.effect_step=3;state.waiting_command=KILL_COMMAND_K23_SERVICE;return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,5,state.original_time_left)));}
+                            2 | 3 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        444 | 639 | 442 => {
+                            let (recipe,service,eligible) = match k23_type {444=>(216,8,state.record.owner==my_player),639=>(218,9,state.record.owner==my_player),_=>(225,10,state.record.owner==my_player)};
+                            match state.effect_step {
+                                0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,recipe,k23_type)));}
+                                1 if eligible => {state.effect_step=2;state.waiting_command=KILL_COMMAND_K23_SERVICE;return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,service,state.original_time_left)));}
+                                1 | 2 => state.phase=2,
+                                _ => return Err(-2),
+                            }
+                        }
+                        448 => match state.effect_step {
+                            0 => {resize_projectile_record(&mut state.record,112,112);state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,231,k23_type)));}
+                            1 => {state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
+                            2 => state.phase=2,
+                            _ => return Err(-2),
+                        },
+                        _ => {
+                            if state.effect_step==0 {
+                                state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;
+                                return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,k23_visual_recipe(k23_type).ok_or(-2)?,k23_type)));
+                            }
+                            state.phase=2;
+                        }
+                    }
+                }
+                // Fishing cleanup occurs after the early special-death roots and before the later
+                // type dispatch. The host only performs the selected external player/item service.
+                if state.generic_steps & 2 == 0 {
+                    state.generic_steps |= 2;
+                    let bobber = state.record.flags_0 & (1 << 2) != 0;
+                    if state.record.owner == my_player && bobber {
+                        let value = state.record.ai[1];
+                        let item_id_count = if context.item_id_count == 0 { 6196 } else { context.item_id_count };
+                        let item = if value > 0.0 && value < item_id_count as f32 {
+                            value as i32
+                        } else {
+                            -1
+                        };
+                        state.waiting_command = KILL_COMMAND_BOBBER_REWARD;
+                        let mut command = KillCommand::default();
+                        command.kind = KILL_COMMAND_BOBBER_REWARD;
+                        command.ints[0] = state.record.owner;
+                        command.ints[1] = item;
+                        return Ok((state, command));
+                    }
+                }
                 if matches!(state.record.projectile_type, 715 | 716 | 717 | 718) {
                     match state.effect_step {
                         0 => {
@@ -2281,6 +3128,52 @@ fn kill_step(
                     if state.effect_step==0 {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=match state.record.projectile_type{15|321=>165,253=>166,95|96=>167,17=>168,31|42=>169,_=>170};command.ints[1]=state.record.projectile_type;return Ok((state,command));}
                     state.phase=2;
                 }
+                if matches!(state.record.projectile_type, 21 | 39 | 40 | 71 | 109 | 179 | 471 | 532 | 583 | 584 | 1111) {
+                    if state.effect_step==0 {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=match state.record.projectile_type{109=>171,39|71|179|40=>172,21|471|532|1111=>173,583=>174,_=>175};command.ints[1]=state.record.projectile_type;return Ok((state,command));}
+                    state.phase=2;
+                }
+                if matches!(state.record.projectile_type, 24 | 27 | 38 | 41 | 44 | 45) {
+                    if state.effect_step==0 {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=match state.record.projectile_type{24=>176,27=>177,38=>178,44|45=>179,_=>180};command.ints[1]=state.record.projectile_type;return Ok((state,command));}
+                    if state.record.projectile_type==41&&state.effect_step==1&&state.record.owner==my_player {state.record.penetrate=-1;state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=64;state.record.height=64;state.record.position_x-=32.0;state.record.position_y-=32.0;state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));}
+                    state.phase=2;
+                }
+                if matches!(state.record.projectile_type, 183 | 306 | 469 | 514) {
+                    let projectile_type=state.record.projectile_type;
+                    if state.effect_step==0&&projectile_type!=469 {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=match projectile_type{514=>181,306=>182,_=>183};command.ints[1]=projectile_type;return Ok((state,command));}
+                    if projectile_type==514&&state.effect_step==1&&state.record.owner==my_player {state.record.penetrate=-1;state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=112;state.record.height=112;state.record.position_x-=56.0;state.record.position_y-=56.0;state.record.ai[0]=2.0;state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));}
+                    let spawn_step=if projectile_type==469{0}else{1};
+                    if projectile_type!=514&&state.effect_step==spawn_step&&state.record.owner==my_player {state.effect_step=spawn_step+1;state.waiting_command=KILL_COMMAND_COMPLEX_LEGACY_SPAWN;let mut command=KillCommand::default();command.kind=KILL_COMMAND_COMPLEX_LEGACY_SPAWN;command.ints[0]=projectile_type;command.ints[1]=state.record.damage;command.ints[2]=state.record.owner;command.floats[0]=state.record.position_x;command.floats[1]=state.record.position_y;command.floats[2]=state.record.old_velocity_x;command.floats[3]=state.record.old_velocity_y;command.floats[4]=state.record.knock_back;return Ok((state,command));}
+                    state.phase=2;
+                }
+                if matches!(state.record.projectile_type, 167 | 168 | 169 | 170 | 415 | 416 | 417 | 418) {
+                    if state.record.ai_style != 34 { state.phase=2; continue; }
+                    if state.effect_step==0 {
+                        if state.record.owner!=my_player { state.record.time_left=60; }
+                        state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;
+                        let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=184;command.ints[1]=state.record.projectile_type;return Ok((state,command));
+                    }
+                    if state.effect_step==1 {
+                        state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;
+                        state.record.width=192;state.record.height=192;state.record.position_x-=96.0;state.record.position_y-=96.0;state.record.penetrate=-1;
+                        state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));
+                    }
+                    state.phase=2;
+                }
+                if matches!(state.record.projectile_type, 69 | 70 | 114 | 115 | 116 | 132 | 156 | 157 | 173 | 246 | 312 | 370 | 371 | 621 | 936 | 1023) {
+                    let projectile_type=state.record.projectile_type;
+                    if state.effect_step==0 {
+                        if projectile_type==1023 {state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=192;state.record.height=192;state.record.position_x-=96.0;state.record.position_y-=96.0;}
+                        if projectile_type==312 {state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=22;state.record.height=22;state.record.position_x-=11.0;state.record.position_y-=11.0;}
+                        state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;
+                        command.ints[0]=match projectile_type{1023=>185,312=>186,246=>187,69|70|621=>188,370|371|936=>190,_=>189};command.ints[1]=projectile_type;return Ok((state,command));
+                    }
+                    if projectile_type==1023&&state.effect_step==1 {state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));}
+                    if projectile_type==312&&state.effect_step==1 {state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=128;state.record.height=128;state.record.position_x-=64.0;state.record.position_y-=64.0;state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));}
+                    if projectile_type==246&&state.effect_step==1 {state.record.position_x+=(state.record.width/2) as f32;state.record.position_y+=(state.record.height/2) as f32;state.record.width=150;state.record.height=150;state.record.position_x-=75.0;state.record.position_y-=75.0;state.record.penetrate=-1;state.record.max_penetrate=0;state.effect_step=2;state.waiting_command=KILL_COMMAND_DAMAGE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_DAMAGE;return Ok((state,command));}
+                    if projectile_type==246&&state.effect_step==2&&state.record.owner==my_player {state.effect_step=3;state.waiting_command=KILL_COMMAND_LEGACY_CHILD_GROUP;let mut command=KillCommand::default();command.kind=KILL_COMMAND_LEGACY_CHILD_GROUP;command.ints[0]=246;command.ints[1]=state.record.damage;command.ints[2]=state.record.owner;command.floats[0]=state.record.position_x+state.record.width as f32*0.5;command.floats[1]=state.record.position_y+state.record.height as f32*0.5;command.floats[2]=state.record.old_velocity_x;command.floats[3]=state.record.old_velocity_y;command.floats[4]=state.record.knock_back;command.floats[5]=state.record.ai[1];return Ok((state,command));}
+                    if matches!(projectile_type,370|371|936)&&state.effect_step==1&&state.record.owner==my_player {state.effect_step=2;state.waiting_command=KILL_COMMAND_AREA_BUFF;let mut command=KillCommand::default();command.kind=KILL_COMMAND_AREA_BUFF;command.ints[0]=match projectile_type{370=>119,371=>120,_=>320};command.ints[1]=1800;command.ints[2]=state.record.owner;command.floats[0]=state.record.position_x+state.record.width as f32*0.5;command.floats[1]=state.record.position_y+state.record.height as f32*0.5;command.floats[2]=80.0;return Ok((state,command));}
+                    state.phase=2;
+                }
                 if matches!(state.record.projectile_type, 283 | 286) {
                     let projectile_type=state.record.projectile_type;
                     if state.effect_step==0 {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;let mut command=KillCommand::default();command.kind=KILL_COMMAND_VISUAL_RECIPE;command.ints[0]=if projectile_type==283{157}else{158};command.ints[1]=projectile_type;return Ok((state,command));}
@@ -2481,7 +3374,49 @@ fn kill_step(
                             command.floats[4] = state.record.ai[1];
                             return Ok((state, command));
                         }
-                        1 => state.phase = 2,
+                        1 => {
+                            let projectile_rect = [
+                                (state.record.position_x as i32).wrapping_sub(10),
+                                (state.record.position_y as i32).wrapping_sub(10),
+                                state.record.width.wrapping_add(20),
+                                state.record.height.wrapping_add(20),
+                            ];
+                            let npcs: &[RainbowNpcRecord] = if rainbow_npc_count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(rainbow_npcs, rainbow_npc_count as usize) } };
+                            let mut index = state.tile_ints[0].max(0) as usize;
+                            while index < npcs.len() {
+                                let npc = npcs[index];
+                                state.tile_ints[0] = index as i32 + 1;
+                                if npc.active != 0
+                                    && matches!(npc.npc_type, 1 | 16)
+                                    && rectangles_intersect_strict(projectile_rect, [npc.rect_x, npc.rect_y, npc.rect_width, npc.rect_height])
+                                {
+                                    let color = rainbow_lerp_color(npc.color, state.record.ai[1]);
+                                    state.waiting_command = KILL_COMMAND_RAINBOW_NPC_COLOR;
+                                    let mut command = KillCommand::default();
+                                    command.kind = KILL_COMMAND_RAINBOW_NPC_COLOR;
+                                    command.ints[0] = index as i32;
+                                    command.ints[1] = color[0] as i32;
+                                    command.ints[2] = color[1] as i32;
+                                    command.ints[3] = color[2] as i32;
+                                    command.ints[4] = color[3] as i32;
+                                    return Ok((state, command));
+                                }
+                                index += 1;
+                            }
+                            state.effect_step = 2;
+                            state.waiting_command = KILL_COMMAND_RAINBOW_DUST;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_RAINBOW_DUST;
+                            command.ints[0] = state.record.width;
+                            command.ints[1] = state.record.height;
+                            command.floats[0] = state.record.position_x;
+                            command.floats[1] = state.record.position_y;
+                            command.floats[2] = state.record.old_velocity_x;
+                            command.floats[3] = state.record.old_velocity_y;
+                            command.floats[4] = state.record.ai[1];
+                            return Ok((state, command));
+                        }
+                        2 => state.phase = 2,
                         _ => return Err(-2),
                     }
                 }
@@ -3514,6 +4449,172 @@ fn kill_step(
                         return Ok((state, command));
                     }
                 }
+                let no_drop_item = state.record.flags_0 & (1 << 3) != 0;
+                if state.record.owner == my_player
+                    && !no_drop_item
+                    && matches!(state.record.projectile_type, 736 | 737 | 738)
+                    && state.tile_effect_step != u8::MAX
+                {
+                    match state.tile_effect_step {
+                        0 => {
+                            state.tile_effect_step = 1;
+                            state.waiting_command = KILL_COMMAND_CRACKED_PRESENTATION;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_CRACKED_PRESENTATION;
+                            command.ints[0] = state.record.projectile_type;
+                            command.ints[1] = state.record.projectile_type - 736 + 275;
+                            command.floats[0] = state.record.position_x;
+                            command.floats[1] = state.record.position_y;
+                            return Ok((state, command));
+                        }
+                        1 => {
+                            state.tile_effect_step = 2;
+                            state.waiting_command = KILL_COMMAND_CRACKED_PROBE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_CRACKED_PROBE;
+                            command.ints[0] = ((state.record.position_x + state.record.width as f32 * 0.5) / 16.0) as i32;
+                            command.ints[1] = ((state.record.position_y + state.record.height as f32 * 0.5) / 16.0) as i32 + 1;
+                            command.ints[2] = state.record.owner;
+                            return Ok((state, command));
+                        }
+                        2 if state.host_ints[2] == 1 => {
+                            state.tile_effect_step = 3;
+                            state.waiting_command = KILL_COMMAND_CRACKED_KILL_TILE;
+                            let mut command = KillCommand::default();
+                            command.kind = KILL_COMMAND_CRACKED_KILL_TILE;
+                            command.ints[0] = ((state.record.position_x + state.record.width as f32 * 0.5) / 16.0) as i32;
+                            command.ints[1] = ((state.record.position_y + state.record.height as f32 * 0.5) / 16.0) as i32 + 1;
+                            command.ints[2] = if net_mode != 0 { 1 } else { 0 };
+                            return Ok((state, command));
+                        }
+                        2 | 3 => state.tile_effect_step = u8::MAX,
+                        _ => return Err(-2),
+                    }
+                }
+                if state.record.owner == my_player
+                    && !no_drop_item
+                    && state.record.ai_style == 10
+                    && !matches!(state.record.projectile_type, 736 | 737 | 738)
+                    && state.tile_effect_step != u8::MAX
+                {
+                    let Some(_) = falling_tile_payload(state.record.projectile_type, state.record.ai[0]) else {
+                        return Err(-10);
+                    };
+                    loop {
+                        match state.tile_effect_step {
+                            0 => {
+                                state.tile_effect_step = 1;
+                                state.waiting_command = KILL_COMMAND_FALLING_PROBE;
+                                let mut command = KillCommand::default();
+                                command.kind = KILL_COMMAND_FALLING_PROBE;
+                                command.ints[0] = ((state.record.position_x + (state.record.width / 2) as f32) as i32) / 16;
+                                command.ints[1] = ((state.record.position_y + (state.record.height / 2) as f32) as i32) / 16;
+                                command.ints[2] = state.record.projectile_type;
+                                command.floats[0] = state.record.velocity_x;
+                                command.floats[1] = state.record.velocity_y;
+                                return Ok((state, command));
+                            }
+                            1 => {
+                                let [x, y, tile, item] = state.tile_ints;
+                                let active = state.tile_flags & 1 != 0;
+                                let blocked = state.tile_flags & 2 != 0;
+                                if !active && tile >= 0 && !blocked {
+                                    state.tile_effect_step = 2;
+                                    state.waiting_command = KILL_COMMAND_FALLING_PLACE;
+                                    let mut command = KillCommand::default();
+                                    command.kind = KILL_COMMAND_FALLING_PLACE;
+                                    command.ints[0] = x;
+                                    command.ints[1] = y;
+                                    command.ints[2] = tile;
+                                    return Ok((state, command));
+                                }
+                                if item > 0 {
+                                    state.tile_effect_step = 5;
+                                    state.waiting_command = KILL_COMMAND_FALLING_DROP;
+                                    let mut command = KillCommand::default();
+                                    command.kind = KILL_COMMAND_FALLING_DROP;
+                                    command.ints[0] = item;
+                                    command.ints[1] = state.record.owner;
+                                    command.floats[0] = state.record.position_x + state.record.width as f32 * 0.5;
+                                    command.floats[1] = state.record.position_y + state.record.height as f32 * 0.5
+                                        + if !active && tile >= 0 { -2.0 } else { 0.0 };
+                                    return Ok((state, command));
+                                }
+                                state.tile_effect_step = u8::MAX;
+                            }
+                            2 => {
+                                let [x, y, tile, item] = state.tile_ints;
+                                let placed = state.host_ints[0] != 0;
+                                let exact_tile = state.host_ints[1] != 0 && state.host_ints[2] == tile;
+                                if exact_tile {
+                                    if state.host_ints[3] != 0 {
+                                        state.tile_effect_step = 3;
+                                        state.waiting_command = KILL_COMMAND_FALLING_SLOPE;
+                                        let mut command = KillCommand::default();
+                                        command.kind = KILL_COMMAND_FALLING_SLOPE;
+                                        command.ints[0] = x;
+                                        command.ints[1] = y + 1;
+                                        command.ints[2] = if net_mode != 0 { 1 } else { 0 };
+                                        return Ok((state, command));
+                                    }
+                                    state.tile_effect_step = 3;
+                                    continue;
+                                }
+                                if !placed && item > 0 {
+                                    state.tile_effect_step = 5;
+                                    state.waiting_command = KILL_COMMAND_FALLING_DROP;
+                                    let mut command = KillCommand::default();
+                                    command.kind = KILL_COMMAND_FALLING_DROP;
+                                    command.ints[0] = item;
+                                    command.ints[1] = state.record.owner;
+                                    command.floats[0] = state.record.position_x + state.record.width as f32 * 0.5;
+                                    command.floats[1] = state.record.position_y + state.record.height as f32 * 0.5 - 2.0;
+                                    return Ok((state, command));
+                                }
+                                state.tile_effect_step = u8::MAX;
+                            }
+                            3 => {
+                                if net_mode != 0 {
+                                    state.tile_effect_step = 4;
+                                    state.waiting_command = KILL_COMMAND_FALLING_NETWORK;
+                                    let mut command = KillCommand::default();
+                                    command.kind = KILL_COMMAND_FALLING_NETWORK;
+                                    command.ints[0] = state.tile_ints[0];
+                                    command.ints[1] = state.tile_ints[1];
+                                    command.ints[2] = state.tile_ints[2];
+                                    return Ok((state, command));
+                                }
+                                state.tile_effect_step = u8::MAX;
+                            }
+                            4 | 5 => state.tile_effect_step = u8::MAX,
+                            _ => return Err(-2),
+                        }
+                        if state.tile_effect_step == u8::MAX {
+                            break;
+                        }
+                    }
+                }
+                if state.record.owner == my_player
+                    && !no_drop_item
+                    && matches!(state.record.projectile_type, 12 | 155 | 171 | 475 | 505 | 506 | 861)
+                    && state.tile_reserved == 0
+                {
+                    state.tile_reserved = 1;
+                    if let Some((item, stack, ownership, y_offset)) =
+                        helper_item_payload(&state.record, context.remix_world != 0)
+                    {
+                        state.waiting_command = KILL_COMMAND_HELPER_ITEM_RETURN;
+                        let mut command = KillCommand::default();
+                        command.kind = KILL_COMMAND_HELPER_ITEM_RETURN;
+                        command.ints[0] = item;
+                        command.ints[1] = stack;
+                        command.ints[2] = ownership;
+                        command.ints[3] = state.record.owner;
+                        command.floats[0] = state.record.position_x + state.record.width as f32 * 0.5;
+                        command.floats[1] = state.record.position_y + state.record.height as f32 * 0.5 + y_offset;
+                        return Ok((state, command));
+                    }
+                }
                 if state.record.ai_style == 16
                     && (matches!(state.record.projectile_type, 28 | 29 | 30 | 37 | 75 | 102 | 108 | 133 | 134 | 135 | 136 | 137 | 138 | 139 | 140 | 141 | 142 | 143 | 144 | 164 | 303 | 338 | 339 | 340 | 341 | 397 | 470 | 516 | 517 | 519 | 588 | 637 | 776 | 777 | 778 | 779 | 780 | 781 | 782 | 783 | 793 | 794 | 795 | 796 | 797 | 798 | 803 | 804 | 808 | 809 | 862 | 863 | 930 | 1002 | 1077 | 1086 | 1087)
                         || world_spread_bomb(state.record.projectile_type).is_some())
@@ -3527,6 +4628,9 @@ fn kill_step(
                     let mut command = KillCommand::default();
                     command.kind = KILL_COMMAND_EXPLODE_TILES;
                     return Ok((state, command));
+                }
+                if matches!(state.record.projectile_type,69|70|621)&&state.record.owner==my_player&&state.effect_step==1 {
+                    let x=((state.record.position_x+(state.record.width/2) as f32) as i32)/16;let y=((state.record.position_y+(state.record.height/2) as f32) as i32)/16;state.effect_step=2;state.waiting_command=KILL_COMMAND_WORLD_CONVERT;let mut command=KillCommand::default();command.kind=KILL_COMMAND_WORLD_CONVERT;command.ints[0]=x;command.ints[1]=y;command.ints[2]=match state.record.projectile_type{69=>2,70=>1,_=>4};command.ints[3]=4;return Ok((state,command));
                 }
                 state.record.active = 0;
                 state.phase = 4;
@@ -4085,7 +5189,7 @@ mod tests {
         let _test = TEST_LOCK.lock().unwrap();
         let mut record = ProjectileRecord::default();
         record.active = 1;
-        record.projectile_type = 514;
+        record.projectile_type = 9_999;
         record.owner = 2;
         let aux = ProjectileAux::default();
         let context = KillContext { my_player: 2, net_mode: 1, dont_cancel_channel: 0, ..KillContext::default() };
@@ -5982,8 +7086,28 @@ mod tests {
         assert_eq!(payload, (KILL_COMMAND_RAINBOW_SLIME_DEATH, 18, 22, 12.5, -7.25, 3.75, -4.5, 0.625));
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         assert_eq!(trs_projectile_kill_resume(&mut state, &context, &ok, &mut command), 0);
-        let done = command.kind;
-        assert_eq!(done, KILL_COMMAND_DONE);
+        let dust = command.kind;
+        assert_eq!(dust, KILL_COMMAND_RAINBOW_DUST);
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &ok, &mut command), 0);
+        let done = command.kind;assert_eq!(done, KILL_COMMAND_DONE);
+    }
+
+    #[test]
+    fn p23_038_rainbow_slime_filters_npcs_and_owns_ordered_colors() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let npcs=[
+            RainbowNpcRecord{active:1,npc_type:1,rect_x:5,rect_y:5,rect_width:8,rect_height:8,color:[10,20,30,40]},
+            RainbowNpcRecord{active:1,npc_type:16,rect_x:30,rect_y:5,rect_width:8,rect_height:8,color:[1,2,3,4]},
+            RainbowNpcRecord{active:0,npc_type:1,rect_x:5,rect_y:5,rect_width:8,rect_height:8,color:[1,2,3,4]},
+            RainbowNpcRecord{active:1,npc_type:2,rect_x:5,rect_y:5,rect_width:8,rect_height:8,color:[1,2,3,4]},
+            RainbowNpcRecord{active:1,npc_type:16,rect_x:20,rect_y:20,rect_width:8,rect_height:8,color:[255,255,255,255]},
+        ];
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=587;record.position_x=10.0;record.position_y=10.0;record.width=10;record.height=10;record.ai[1]=0.0;
+        let context=KillContext{my_player:7,dont_cancel_channel:1,rainbow_npcs:npcs.as_ptr(),rainbow_npc_count:npcs.len() as i32,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let kind=command.kind;assert_eq!(kind,KILL_COMMAND_RAINBOW_SLIME_DEATH);
+        assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let first=(command.kind,command.ints[0],command.ints[1],command.ints[2],command.ints[3],command.ints[4]);assert_eq!(first,(KILL_COMMAND_RAINBOW_NPC_COLOR,0,230,2,3,100));
+        assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let second=(command.kind,command.ints[0],command.ints[1],command.ints[2],command.ints[3],command.ints[4]);assert_eq!(second,(KILL_COMMAND_RAINBOW_NPC_COLOR,4,255,25,25,100));
+        assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let kind=command.kind;assert_eq!(kind,KILL_COMMAND_RAINBOW_DUST);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);
+        let invalid=KillContext{rainbow_npc_count:201,..KillContext::default()};let mut sentinel=KillCommand{kind:777,..KillCommand::default()};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&invalid,&mut state,&mut sentinel),-2);let kind=sentinel.kind;assert_eq!(kind,777);
     }
 
     #[test]
@@ -7138,6 +8262,21 @@ mod tests {
         let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(15,165),(321,165),(253,166),(95,167),(96,167),(17,168),(31,169),(42,169),(411,170),(412,170),(413,170),(414,170)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
     }
 
+    #[test]
+    fn p23_027_compact_legacy_visuals_select_exact_variants() {
+        let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(109,171),(39,172),(71,172),(179,172),(40,172),(21,173),(471,173),(532,173),(1111,173),(583,174),(584,175)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
+    }
+
+    #[test]
+    fn p23_028_legacy_visuals_and_type41_damage_preserve_order() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(24,176),(27,177),(38,178),(44,179),(45,179),(41,180)] {for owner in if projectile_type==41{[7,8].as_slice()}else{[8].as_slice()} {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=*owner;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if projectile_type==41&&*owner==7{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,-1,75.0,176.0,64,64));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
+    }
+
+    #[test]
+    fn p23_029_complex_legacy_effects_preserve_state_and_command_order() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [514,306,469,183] {for owner in [7,8] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.damage=80;record.knock_back=6.0;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;record.old_velocity_x=3.0;record.old_velocity_y=4.0;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if projectile_type!=469{assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,match projectile_type{514=>181,306=>182,_=>183}));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}if owner==7&&projectile_type==514{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.ai[0]),(KILL_COMMAND_DAMAGE,-1,51.0,152.0,112,112,2.0));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}else if owner==7{assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_COMPLEX_LEGACY_SPAWN,projectile_type,80,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(100.0,200.0,3.0,4.0,6.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
+    }
+
 
     #[test]
     fn type99_item_pair_orders_visual_and_exact_owner_drop() {
@@ -7238,5 +8377,245 @@ mod tests {
         assert_eq!(trs_projectile_kill_resume(&mut state, &context, &ok, &mut command), 0);
         assert_eq!((command.kind, command.ints[0], command.ints[1]), (KILL_COMMAND_VISUAL_RECIPE, 111, 1053));
         assert_eq!((state.record.position_x, state.record.position_y, state.record.width, state.record.height), (83.25, 184.5, 64, 64));
+    }
+
+    #[test]
+    fn p23_030_ai_style_34_variants_preserve_lifetime_integer_center_and_damage_order() {
+        let _test = TEST_LOCK.lock().unwrap();
+        for projectile_type in [167, 168, 169, 170, 415, 416, 417, 418] {
+            for owner in [7, 8] {
+                let mut record = ProjectileRecord::default();
+                record.active = 1; record.projectile_type = projectile_type; record.ai_style = 34;
+                record.owner = owner; record.position_x = 100.0; record.position_y = 200.0;
+                record.width = 15; record.height = 17; record.time_left = 92; record.penetrate = 3;
+                let context = KillContext { my_player: 7, dont_cancel_channel: 1, ..KillContext::default() };
+                let mut state = KillPumpState::default(); let mut command = KillCommand::default();
+                assert_eq!(trs_projectile_kill_begin(&record, &ProjectileAux::default(), &context, &mut state, &mut command), 0);
+                assert_eq!((command.kind, command.ints[0], command.ints[1]), (KILL_COMMAND_VISUAL_RECIPE, 184, projectile_type));
+                let staged_time_left = state.record.time_left;
+                assert_eq!(staged_time_left, if owner == 7 { 0 } else { 60 });
+                let ok = KillHostResult { status: 0, ..KillHostResult::default() };
+                assert_eq!(trs_projectile_kill_resume(&mut state, &context, &ok, &mut command), 0);
+                assert_eq!((command.kind, state.record.position_x, state.record.position_y, state.record.width, state.record.height, state.record.penetrate), (KILL_COMMAND_DAMAGE, 11.0, 112.0, 192, 192, -1));
+                let damage = KillHostResult { status: 0, has_projectile_delta: 1, record: state.record, aux: state.aux, ..KillHostResult::default() };
+                assert_eq!(trs_projectile_kill_resume(&mut state, &context, &damage, &mut command), 0);
+                let done = command.kind; assert_eq!(done, KILL_COMMAND_DONE);
+            }
+        }
+
+        let mut record = ProjectileRecord::default(); record.active = 1; record.projectile_type = 167;
+        record.ai_style = 0; record.owner = 8; record.time_left = 92;
+        let context = KillContext { my_player: 7, dont_cancel_channel: 1, ..KillContext::default() };
+        let mut state = KillPumpState::default(); let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_begin(&record, &ProjectileAux::default(), &context, &mut state, &mut command), 0);
+        let done = command.kind; assert_eq!(done, KILL_COMMAND_DONE);
+    }
+
+    #[test]
+    fn p23_031_final_legacy_roots_preserve_geometry_services_and_order() {
+        let _test = TEST_LOCK.lock().unwrap();
+        let context = KillContext { my_player: 7, dont_cancel_channel: 1, ..KillContext::default() };
+        let ok = KillHostResult { status: 0, ..KillHostResult::default() };
+        for (projectile_type, recipe) in [(1023,185),(312,186),(246,187),(69,188),(70,188),(621,188),(114,189),(115,189),(116,189),(132,189),(156,189),(157,189),(173,189),(370,190),(371,190),(936,190)] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;record.damage=80;record.knock_back=6.0;record.old_velocity_x=3.0;record.old_velocity_y=4.0;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));
+            if projectile_type==1023 {assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height),(11.0,112.0,192,192));}
+            if projectile_type==312 {assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height),(96.0,197.0,22,22));}
+            assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);
+            if matches!(projectile_type,1023|312|246) {
+                let damage_kind=command.kind;assert_eq!(damage_kind,KILL_COMMAND_DAMAGE);
+                let expected=match projectile_type{1023=>(11.0,112.0,192,192,0),312=>(43.0,144.0,128,128,0),_=>(32.0,133.0,150,150,-1)};assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.penetrate),expected);
+                let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);
+            }
+            if projectile_type==246 {assert_eq!((command.kind,command.ints[0],command.floats[0],command.floats[1],command.floats[2],command.floats[3]),(KILL_COMMAND_LEGACY_CHILD_GROUP,246,107.0,208.0,3.0,4.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+            if matches!(projectile_type,69|70|621) {assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2],command.ints[3]),(KILL_COMMAND_WORLD_CONVERT,6,13,match projectile_type{69=>2,70=>1,_=>4},4));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+            if matches!(projectile_type,370|371|936) {assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0],command.floats[1],command.floats[2]),(KILL_COMMAND_AREA_BUFF,match projectile_type{370=>119,371=>120,_=>320},1800,107.5,208.5,80.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+            let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
+        }
+
+        for projectile_type in [69,70,621,370,371,936,246] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;record.width=14;record.height=14;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);
+            if projectile_type==246 {let damage_kind=command.kind;assert_eq!(damage_kind,KILL_COMMAND_DAMAGE);let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}
+            let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
+        }
+    }
+
+    #[test]
+    fn p23_032_k01_roots_preserve_web_lightning_buff_and_damage_order() {
+        let _test = TEST_LOCK.lock().unwrap();
+        let ok = KillHostResult { status: 0, ..KillHostResult::default() };
+
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=472;record.owner=7;record.position_x=12.0;record.position_y=34.0;
+        let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,get_good_world:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();
+        assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0],command.floats[1]),(KILL_COMMAND_SPAWN_WEBS,472,7,12.0,34.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,217));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);}
+
+        for projectile_type in [1122,1091,1117] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.ai[2]=123.0;record.damage=44;record.width=10;record.height=12;record.position_x=20.0;record.position_y=30.0;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0]),(KILL_COMMAND_LIGHTNING_PREPARE,projectile_type,7,123.0));
+            let mut prepared=state.record;prepared.local_ai[0]=if projectile_type==1117{3.0}else{2.0};prepared.penetrate=-1;prepared.max_penetrate=-1;let prepare=KillHostResult{status:0,has_projectile_delta:1,ints:[if projectile_type==1091{1}else{0},0,0,0],record:prepared,aux:state.aux};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&prepare,&mut command),0);{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DAMAGE);}
+            let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);
+            if projectile_type==1117 {{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_SELF_HURT);}let hurt=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&hurt,&mut command),0);}
+            {let kind=command.kind;assert_eq!(kind,KILL_COMMAND_LIGHTNING_CLEAR);}assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);
+            if projectile_type==1091 {assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0],command.floats[1]),(KILL_COMMAND_LIGHTNING_TREE_CHILDREN,44,7,25.0,36.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+            {let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);}
+        }
+
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=1080;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=20;record.height=20;
+        let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,local_player_rect_valid:1,local_player_rect_x:15,local_player_rect_y:25,local_player_rect_width:10,local_player_rect_height:10,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_PLAYER_BUFF,7,120,600));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,191));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);}assert_eq!(state.record.active,0);
+
+        for (projectile_type,size,recipe) in [(79,128,192),(16,128,193),(34,96,194)] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=100.0;record.position_y=200.0;record.width=10;record.height=12;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DAMAGE);}assert_eq!((state.record.width,state.record.height,state.record.penetrate,state.record.max_penetrate),(size,size,-1,-1));let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);assert_eq!((state.record.width,state.record.height,command.kind,command.ints[0]),(10,12,KILL_COMMAND_VISUAL_RECIPE,recipe));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);}
+        }
+    }
+
+    #[test]
+    fn p23_033_k02_k03_roots_are_admitted_and_terminate_transactionally() {
+        let _test = TEST_LOCK.lock().unwrap();
+        let roots=[711,669,405,501,410,629,567,568,452,454,467,468,485,484,483,523,522,521,520,459,709,453,441,444,639,640,684,435,732,682,436,462,442,440,606,449,495,497,448];
+        for projectile_type in roots {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=if matches!(projectile_type,453|483){8}else{7};record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.damage=50;record.penetrate=2;record.time_left=94;record.scale=1.0;record.ai[1]=0.0;
+            let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,owner_mount_ability_active:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");
+            let mut commands=0;let mut saw_recipe=false;let mut saw_service=false;let mut saw_damage=false;
+            while command.kind!=KILL_COMMAND_DONE {
+                commands+=1;assert!(commands<32,"type {projectile_type} did not terminate");saw_recipe|=command.kind==KILL_COMMAND_VISUAL_RECIPE;saw_service|=matches!(command.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE|KILL_COMMAND_K23_EXACT_SPAWN);saw_damage|=command.kind==KILL_COMMAND_DAMAGE;
+                let result=if command.kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else if command.kind==KILL_COMMAND_K23_RNG_RANGE{KillHostResult{status:0,ints:[if command.ints[0]<0{1}else{command.ints[0]},0,0,0],..KillHostResult::default()}}else{KillHostResult{status:0,..KillHostResult::default()}};
+                assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0,"type {projectile_type}");
+            }
+            let final_phase=state.phase;assert_eq!(final_phase,4,"type {projectile_type}");
+            assert_eq!(saw_recipe,k23_visual_recipe(projectile_type).is_some(),"type {projectile_type}");
+            if matches!(projectile_type,629|567|568|453|441|669|521|709|444|639|442){assert!(saw_service,"type {projectile_type}");}
+            if matches!(projectile_type,711|669|501|452|454|467|468|459|709|448){assert!(saw_damage,"type {projectile_type}");}
+        }
+    }
+
+    #[test]
+    fn p23_033_k02_k03_geometry_and_service_gates_match_reference_order() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=501;record.owner=8;record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.time_left=94;
+        let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,202));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,40.0,140.0,140,150));
+
+        for (projectile_type,owner,context,expected) in [
+            (629,7,KillContext{my_player:7,net_mode:1,dont_cancel_channel:1,..KillContext::default()},false),
+            (567,8,KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()},false),
+            (453,8,KillContext{my_player:7,dont_cancel_channel:1,owner_mount_ability_active:0,..KillContext::default()},false),
+            (453,8,KillContext{my_player:7,dont_cancel_channel:1,owner_mount_ability_active:1,..KillContext::default()},true),
+        ] {let mut r=ProjectileRecord::default();r.active=1;r.projectile_type=projectile_type;r.owner=owner;r.ai[1]=0.0;let mut s=KillPumpState::default();let mut c=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&r,&ProjectileAux::default(),&context,&mut s,&mut c),0);assert_eq!(matches!(c.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE),expected,"type {projectile_type}");}
+    }
+
+    #[test]
+    fn p23_final_c1_services_two_and_four_own_rng_and_exact_spawn_payloads() {
+        let _test=TEST_LOCK.lock().unwrap();
+        let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};
+        let ok=KillHostResult{status:0,..KillHostResult::default()};
+
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=567;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=10;record.height=20;record.damage=50;record.ai[1]=0.0;
+        let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_K23_RNG_RANGE,-100,101));
+        for value in [3,4,571] {let result=KillHostResult{status:0,ints:[value,0,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}
+        let expected_velocity=xna_normalized_scaled(3,4,0.3);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_K23_EXACT_SPAWN,571,50,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(15.0,30.0,expected_velocity.0,expected_velocity.1,0.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);
+
+        record.projectile_type=521;record.old_position_x=100.0;record.old_position_y=200.0;record.width=11;record.height=13;record.damage=51;record.knock_back=2.5;
+        let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,213));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_K23_RNG_RANGE,3,6));
+        let count=KillHostResult{status:0,ints:[3,0,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&count,&mut command),0);
+        let expected_velocity=xna_normalized_scaled(3,4,7.0);for _ in 0..3 {for value in [3,4,70] {let result=KillHostResult{status:0,ints:[value,0,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_K23_EXACT_SPAWN,522,40,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(105.0,206.0,expected_velocity.0,expected_velocity.1,2.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+        let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);
+    }
+
+    #[test]
+    fn p23_final_c2_service_three_owns_zero_target_rng_and_exact_spawns() {
+        let _test=TEST_LOCK.lock().unwrap();
+        let context=KillContext{my_player:7,dont_cancel_channel:1,max_tiles_x:100,max_tiles_y:100,..KillContext::default()};
+        let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=483;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=10;record.height=20;record.damage=51;record.knock_back=2.5;
+        let mut state=KillPumpState::default();let mut command=KillCommand::default();
+        assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);
+        assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_K23_RNG_RANGE,4,8));
+        let count=KillHostResult{status:0,ints:[4,0,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&count,&mut command),0);
+        for _ in 0..4 {
+            for value in [8,3,4] {let result=KillHostResult{status:0,ints:[value,0,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}
+            let velocity=xna_normalized_scaled(3,4,8.0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_K23_EXACT_SPAWN,484,35,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(15.0,30.0,velocity.0,velocity.1,1.75));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);
+        }
+        assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,210));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);
+        let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DAMAGE);let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DONE);
+    }
+
+    #[test]
+    fn p23_035_seraph_state_is_native_for_every_default_ai_style_one_type() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let context=KillContext{my_player:7,dont_cancel_channel:1,item_id_count:6196,..KillContext::default()};
+        let mut count=0;
+        for projectile_type in 0..PROJECTILE_TYPES as i32 {
+            let mut record=default_template(projectile_type).unwrap();
+            if record.ai_style!=1 {continue;}count+=1;record.active=1;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=8;record.height=12;record.ai[2]=f32::from_bits(record.ai[2].to_bits()|(1<<3));
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");
+            assert_eq!((command.kind,command.ints[0],command.floats[0],command.floats[1]),(KILL_COMMAND_SERAPH_DEATH,7,14.0,26.0),"type {projectile_type}");
+            assert_eq!(state.generic_steps&1,1,"type {projectile_type}");
+        }
+        assert_eq!(count,160);
+        let mut record=default_template(174).unwrap();record.active=1;record.owner=7;record.ai[2]=f32::from_bits(1<<3);let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let first_kind=command.kind;assert_eq!(first_kind,KILL_COMMAND_SERAPH_DEATH);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let next_kind=command.kind;assert_ne!(next_kind,KILL_COMMAND_SERAPH_DEATH);
+    }
+
+    #[test]
+    fn p23_035_bobber_owner_item_range_and_reset_are_exact() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let context=KillContext{my_player:7,dont_cancel_channel:1,item_id_count:6196,..KillContext::default()};
+        for (value,item) in [(-1.0,-1),(0.0,-1),(0.5,0),(1.0,1),(6195.0,6195),(6196.0,-1),(f32::NAN,-1),(f32::INFINITY,-1)] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=360;record.owner=7;record.flags_0|=1<<2;record.ai[1]=value;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_BOBBER_REWARD,7,item));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!(state.record.ai[1].to_bits(),0.0f32.to_bits());
+        }
+        for projectile_type in [360,361,362,363,364,365,366,381,382,760,775,986,987,988,989,990,991,992,993] {
+            let mut record=default_template(projectile_type).unwrap();record.active=1;record.owner=7;record.ai[1]=1.0;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");let kind=command.kind;assert_eq!(kind,KILL_COMMAND_BOBBER_REWARD,"type {projectile_type}");
+        }
+        let mut remote=default_template(360).unwrap();remote.active=1;remote.owner=8;remote.ai[1]=1.0;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&remote,&ProjectileAux::default(),&context,&mut state,&mut command),0);let remote_kind=command.kind;assert_ne!(remote_kind,KILL_COMMAND_BOBBER_REWARD);
+        let invalid=KillContext{item_id_count:-1,..context};let mut sentinel=KillCommand{kind:777,..KillCommand::default()};assert_eq!(trs_projectile_kill_begin(&remote,&ProjectileAux::default(),&invalid,&mut state,&mut sentinel),-2);let sentinel_kind=sentinel.kind;assert_eq!(sentinel_kind,777);
+    }
+
+    #[test]
+    fn p23_036_all_falling_tile_payloads_and_service_order_are_native() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,..KillContext::default()};
+        let cases=[(17,0,2),(31,53,169),(42,53,0),(56,112,370),(65,112,0),(67,116,408),(68,116,0),(71,123,424),(39,59,0),(1081,59,176),(40,57,0),(109,147,0),(179,224,1103),(241,234,1246),(354,234,0),(411,330,71),(412,331,72),(413,332,73),(414,333,74),(812,495,4090)];
+        for (projectile_type,tile,item) in cases {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.ai_style=10;record.owner=7;record.position_x=32.0;record.position_y=48.0;record.width=16;record.height=16;record.velocity_y=2.0;
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");let mut guard=0;while command.kind!=KILL_COMMAND_FALLING_PROBE {guard+=1;let kind=command.kind;assert!(guard<8,"type {projectile_type} command {kind}");assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}
+            assert_eq!((command.ints[0],command.ints[1],command.ints[2]),(2,3,projectile_type));let probe=KillHostResult{status:0,ints:[2,3,0,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&probe,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_FALLING_PLACE,2,3,tile));let placed=KillHostResult{status:0,ints:[1,1,tile,1],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&placed,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_FALLING_SLOPE,2,4,0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE,"type {projectile_type}");
+
+            let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);while command.kind!=KILL_COMMAND_FALLING_PROBE {assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let blocked_flags=2|if projectile_type==31{4}else{0};let blocked=KillHostResult{status:0,ints:[2,3,blocked_flags,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&blocked,&mut command),0);let expected_item=if projectile_type==31{169}else{item};if expected_item>0{assert_eq!((command.kind,command.ints[0],command.floats[0],command.floats[1]),(KILL_COMMAND_FALLING_DROP,expected_item,40.0,54.0),"type {projectile_type}");}else{let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE,"type {projectile_type}");}
+        }
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=109;record.ai_style=10;record.owner=7;record.width=16;record.height=16;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);while command.kind!=KILL_COMMAND_FALLING_PROBE{assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let far=KillHostResult{status:0,ints:[0,0,8,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&far,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_FALLING_DROP,593));
+    }
+
+    #[test]
+    fn p23_036_cracked_brick_rng_and_tile_kill_are_resumable() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:1,dont_cancel_channel:1,..KillContext::default()};
+        for projectile_type in [736,737,738] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.ai_style=10;record.owner=7;record.position_x=32.0;record.position_y=48.0;record.width=16;record.height=16;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);while command.kind!=KILL_COMMAND_CRACKED_PRESENTATION{assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_CRACKED_PRESENTATION,projectile_type,projectile_type-736+275));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_CRACKED_PROBE,2,4));let hit=KillHostResult{status:0,ints:[1,0,1,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&hit,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_CRACKED_KILL_TILE,2,4,1));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=736;record.ai_style=10;record.owner=7;record.flags_0|=1<<3;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_NETWORK_KILL);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
+        let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=736;record.ai_style=10;record.owner=7;let mut state=KillPumpState::default();let mut command=KillCommand::default();let local=KillContext{net_mode:0,..context};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&local,&mut state,&mut command),0);assert_eq!(trs_projectile_kill_resume(&mut state,&local,&ok,&mut command),0);let invalid=KillHostResult{status:0,ints:[1,2,1,0],..KillHostResult::default()};let phase=state.phase;let step=state.tile_effect_step;assert_eq!(trs_projectile_kill_resume(&mut state,&local,&invalid,&mut command),-5);assert_eq!((state.phase,state.tile_effect_step),(phase,step));
+    }
+
+    #[test]
+    fn p23_037_helper_item_payloads_match_all_source_branches() {
+        let _test=TEST_LOCK.lock().unwrap();
+        for (projectile_type,ai1,ai2,damage,remix,expected) in [
+            (171,0.0,0.0,0,false,Some((985,1,1,0.0))),(171,4.25,0.0,0,false,Some((965,5,1,0.0))),(171,10.0,0.0,0,false,None),
+            (475,0.0,0.0,0,false,Some((3005,1,1,0.0))),(475,9.0,0.0,0,false,Some((2996,1,1,0.0))),
+            (505,0.0,0.0,0,false,Some((3079,1,1,0.0))),(505,8.0,0.0,0,false,Some((3077,2,1,0.0))),
+            (506,0.0,0.0,0,false,Some((3080,1,1,0.0))),(506,7.0,0.0,0,false,Some((3078,3,1,0.0))),
+            (12,0.0,0.0,501,false,Some((75,1,0,0.0))),(12,0.0,0.0,500,false,None),(12,0.0,0.0,501,true,None),
+            (155,0.0,0.0,0,false,Some((859,1,0,0.0))),(861,0.0,0.0,0,false,Some((4743,1,0,-2.0))),(861,0.0,4.9,0,false,Some((4743,4,0,-2.0))),
+        ] {let mut record=ProjectileRecord::default();record.projectile_type=projectile_type;record.ai[1]=ai1;record.ai[2]=ai2;record.damage=damage;assert_eq!(helper_item_payload(&record,remix),expected,"type {projectile_type} ai1 {ai1}");}
+    }
+
+    #[test]
+    fn p23_037_helper_item_command_is_native_and_owner_gated() {
+        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        for (projectile_type,ai1,ai2,damage,item,stack,ownership,y) in [(171,0.0,0.0,0,985,1,1,26.0),(475,5.0,0.0,0,2996,5,1,26.0),(505,0.0,0.0,0,3079,1,1,26.0),(506,9.0,0.0,0,3078,1,1,26.0),(12,0.0,0.0,501,75,1,0,26.0),(155,0.0,0.0,0,859,1,0,26.0),(861,0.0,3.0,0,4743,3,0,24.0)] {
+            let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=8;record.height=12;record.ai[1]=ai1;record.ai[2]=ai2;record.damage=damage;
+            let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");let mut guard=0;while command.kind!=KILL_COMMAND_HELPER_ITEM_RETURN {guard+=1;let kind=command.kind;assert!(guard<16,"type {projectile_type} ended at {kind}");let result=if kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else{ok};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}
+            assert_eq!((command.ints[0],command.ints[1],command.ints[2],command.ints[3],command.floats[0],command.floats[1]),(item,stack,ownership,7,14.0,y),"type {projectile_type}");assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
+            for (owner,no_drop) in [(8,false),(7,true)] {record.owner=owner;if no_drop{record.flags_0|=1<<3;}else{record.flags_0&=!(1<<3);}let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let mut saw=false;for _ in 0..16 {if command.kind==KILL_COMMAND_DONE{break;}saw|=command.kind==KILL_COMMAND_HELPER_ITEM_RETURN;let result=if command.kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else{ok};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}assert!(!saw,"type {projectile_type}");}
+        }
+        let invalid=KillContext{remix_world:2,..KillContext::default()};let record=ProjectileRecord::default();let mut state=KillPumpState::default();let mut command=KillCommand{kind:777,..KillCommand::default()};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&invalid,&mut state,&mut command),-2);let kind=command.kind;assert_eq!(kind,777);
     }
 }

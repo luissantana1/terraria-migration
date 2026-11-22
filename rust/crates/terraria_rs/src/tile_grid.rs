@@ -1134,6 +1134,37 @@ fn can_hit_line(
     }
 }
 
+pub(crate) fn projectile_can_hit_line(
+    position1_x: f32,
+    position1_y: f32,
+    width1: i32,
+    height1: i32,
+    position2_x: f32,
+    position2_y: f32,
+    width2: i32,
+    height2: i32,
+    max_tiles_x: i32,
+    max_tiles_y: i32,
+) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    can_hit_line(
+        grid,
+        position1_x,
+        position1_y,
+        width1,
+        height1,
+        position2_x,
+        position2_y,
+        width2,
+        height2,
+        max_tiles_x,
+        max_tiles_y,
+    )
+}
+
 #[no_mangle]
 pub extern "C" fn trs_can_hit(
     p1x: i32,

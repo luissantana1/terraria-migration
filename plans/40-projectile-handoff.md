@@ -6,14 +6,13 @@ The active objective is still the full Projectile migration through ABI 23-27. D
 Kill corpus as completion. ABI remains 23. ABI 24 (update/movement), ABI 25 (all AI), ABI 26
 (damage/interactions), and ABI 27 (remaining gameplay and scheduler replacement) have not started.
 
-The last full production ABI-23 checkpoint is CP23-001. Local focused acceptance has since reached P23-008S;
-the next full checkpoint remains CP23-002 after five more bounded implementation rows:
+The last full production ABI-23 checkpoint is CP23-005B. Local focused acceptance has since reached
+P23-035; the remaining ABI-23 queue is P23-036 through P23-FINAL-C:
 
-- 194 reviewed active Kill types;
-- 398 targeted Kill calls and 400 calls in each paired 600-tick run;
+- 777 Kill calls in each CP23-005B paired 600-tick run;
 - zero unsupported paths and zero Projectile mismatches;
 - shadow, Rust-live, and `oracle/mybase.txt` traces are byte-identical;
-- 227 Rust tests pass;
+- the current release suite passes 291 Rust tests;
 - client and server builds have zero errors;
 - sandbox and normal save trees are unchanged;
 - evidence is in `reports/projectile-abi23-kill/type616-*-600.txt`,
@@ -26,8 +25,8 @@ The accepted checkpoint and its prior history are recorded in `plans/39-projecti
 ## Active bounded slice
 
 The authoritative queue is `plans/41-projectile-sliced-roadmap.md`. Exactly one row is active. The current
-row is P23-012: port only the owner-gated family 181, 189, 566, 178 and 289. Do not begin P23-013 in the
-same bounded slice.
+row is P23-036: port only the aiStyle-10 falling-tile placement/drop helper and types 736-738 cracked-brick
+behavior. Do not begin P23-037 in the same bounded slice.
 
 P23-000 accepted type 616. Its focused one-tick pair and both 600-tick arms are identical, the full suite
 passes 227 tests, both managed builds have zero errors, and complete pre/post save-tree hashes match. No
@@ -228,7 +227,49 @@ trace equality, and unchanged saves. `run-oracle-server.sh` prints the normal Te
 The latest full checkpoint, CP23-004A/B, passes 277 Rust tests and both managed builds. Its paired 600-tick
 runs make 691 Kill calls per arm with zero unsupported paths or mismatches; both traces match
 `oracle/mybase.txt` byte-for-byte and all save hashes remain unchanged. Focused slices P23-024, P23-025 and
-P23-026 also pass. P23-027 is the active implementation slice. ABI remains 23; do not begin ABI 24 until
+P23-026 also pass. P23-027 subsequently passes with recipes 171-175 and 50 paired Kill calls per arm.
+P23-028 also passes with recipes 176-180 and native type-41 Damage ordering. CP23-005A/B then passes with
+283 Rust tests, both managed builds, 777 paired Kill calls per arm, exact baseline identity and unchanged
+save hashes. P23-029 subsequently passes with recipes 181-183, native type-514 Damage ordering and three
+independently replayed complex-spawn services per arm. P23-030 subsequently passes with recipe 184 and
+native aiStyle-34 lifetime, 192x192 hitbox and Damage ordering for types 167-170 and 415-418. P23-031 is
+also accepted with recipes 185-190, exact legacy Damage geometry, type-246 child spawning, area buffs and
+post-network world conversions. P23-032 is also accepted: commands 46-49 and recipes 191-198 cover the
+remaining K01 gameplay roots, while an idempotently generated managed adapter preserves the original
+trail/dust presentation bodies. Its paired run makes 80 Kill calls per arm with one buff, one web and
+three lightning prepare/clear services, zero unsupported paths or mismatches, baseline-identical tick 0
+and unchanged saves. P23-033 is now accepted as well: recipes 199-231 and command 50 cover the remaining
+K02/K03 roots, with 95 paired Kill calls, 11 independently taped entity services, zero unsupported paths
+or mismatches, baseline-identical tick 0 and unchanged saves. P23-034 then completed the first
+source-authoritative census rather than relying on exercised calls: `tools/audit-projectile-kill.py`
+locks the pristine `Kill` plus `Kill_ExplodeTiles` source hash, expands 438 explicit projectile IDs,
+derives six generic families from the checked-in defaults and classifies all ten cross-entity type tests.
+It found no uncatalogued test, but it proved four bounded repairs remained. P23-035 has now closed the
+generic Seraph/bobber gap with native commands 51/52, exact ai[1] reset ordering, all 19 bobber defaults,
+291 passing Rust tests and a paired 77-call run with one Seraph and 19 bobber commands per arm.
+P23-036 has now closed the aiStyle-10/cracked-brick helper gap with commands 53-60. Rust owns the complete
+falling-tile payload table, placement/drop selection, shape/network ordering and cracked-brick RNG gate;
+managed code supplies only tile-storage and presentation services through independent tapes. The 293-test
+suite, all builds and both fixed points pass. Paired runs make 85 Kill calls with 20 falling probes, 19
+placements and networks, one slope correction, one blocked drop, eight cracked probes and all three
+cracked removals per arm. They report zero unsupported paths/mismatches, match baseline tick 0 at SHA-256
+`1f8a0b7c...e1a6a`, and preserve all ten save hashes. P23-037 then closes every remaining helper item
+return with command 61. Rust selects item, stack, ownership, position and the remix/owner/no-drop gates for
+types 12/155/171/475/505/506/861. The 295-test suite, all builds and fixed points pass; paired runs make 80
+Kill calls and 12 helper returns per arm with zero unsupported paths/mismatches, baseline identity and
+unchanged saves. P23-038 then moves type 587's full-NPC filtering, strict overlap test, HSL/lerp colour
+decision and sound/colour/dust ordering into Rust through commands 62/63. The 296-test suite and both
+managed builds pass. Paired focused runs each emit one NPC-colour and one dust command with zero unsupported
+paths or mismatches; both traces match baseline tick 0 and all ten save hashes remain unchanged. The source
+admission audit now classifies every catalogued cross-entity test as covered. P23-FINAL-A folds every accepted
+incremental transformation into one transactional `projectile-lifecycle` mode. It transforms a clean source in
+one file commit, validates the exact final bridge-call manifest, rejects partial state without writing, applies
+once and reaches zero edits on the second server/client pass. Both managed targets build after certification.
+P23-FINAL-B adds `tools/run-projectile-demo.sh` and a client-side disposable lifecycle arena. Shadow and
+Rust-live arms visibly demonstrate ordinary expiry, child spawning, explosion/Damage ordering and a type-80
+world-tile effect, then restore all tile/projectile/effect storage. Each arm makes four Kill calls and five
+spawns with zero unsupported paths or mismatches; semantic phase traces are identical, all twelve screenshots
+exist, and canonical saves are unchanged. P23-FINAL-C is active. ABI remains 23; do not begin ABI 24 until
 the remaining lifecycle/Kill rows and P23-FINAL-C pass.
 
 ## Known warnings and non-blockers
@@ -238,3 +279,18 @@ the remaining lifecycle/Kill rows and P23-FINAL-C pass.
 - Managed builds have many existing warnings but must have zero errors.
 - ABI 23 is deliberately not marked complete; presentation-only adapters may stay managed, but all gameplay
   decisions required by the plan still have to migrate.
+
+## Closure-audit repair queue
+
+The first P23-FINAL-C audit found that command 50 still delegated gameplay decisions to eleven opaque
+`KillK23Service` branches. P23-FINAL-C1 is accepted: services 2 and 4 now expose ordered RNG command 64
+and exact spawn command 65, so Rust owns the complete child decisions for types 567, 568 and 521. The
+focused pair has 16 RNG commands and five exact spawns per arm, zero mismatches, identical traces, 297
+passing Rust tests and unchanged saves. P23-FINAL-C2 is accepted: type 483 now receives a packed pre-reference
+NPC snapshot, performs eligibility, distance and native line-of-sight selection in Rust, reproduces the exact
+100-step shuffle and emits ordered RNG/exact-spawn commands for type 484. Each focused arm makes two service-3
+calls including one targeted case, 261 shuffle requests, 293 total RNG requests and ten exact spawns with zero
+unsupported paths or mismatches. All 298 Rust tests, three builds, the source audit and both atomic rewrite fixed
+points pass; traces and all ten save hashes are identical. P23-FINAL-C3 is now active and covers only services
+5 and 10: packed cross-projectile selection and mutation decisions. ABI 24 remains forbidden until C3-C5 and
+FINAL-C pass.

@@ -543,8 +543,99 @@ on it.
 80. **PASSED (P23-026):** Recipes 165-170 cover types 15, 321, 253, 95, 96, 17, 31, 42 and 411-414.
    Paired runs make 39 Kill calls per arm with zero unsupported paths or mismatches and baseline-identical
    traces.
-81. **NEXT (P23-027):** Port only types 109, 39, 71, 179, 40, 21, 471, 532, 1111, 583 and 584. Do not
-   begin ABI 24 until every remaining ABI-23 lifecycle/Kill row and the final checkpoint pass.
+81. **PASSED (P23-027):** Recipes 171-175 cover types 109, 39, 71, 179, 40, 21, 471, 532, 1111, 583 and
+   584 with their exact dust types, scales and colors. The focused test and both managed builds pass; paired
+   runs make 50 Kill calls per arm with zero unsupported paths or mismatches, identical traces and
+   baseline-identical tick 0. The sandbox hash is unchanged.
+82. **PASSED (P23-028):** Recipes 176-180 cover types 24, 27, 38, 44, 45 and 41. Rust additionally owns
+   type 41's owner gate, integer-centered 64x64 resize, penetration change and ordered Damage request. The
+   focused test and both managed builds pass; paired runs make 57 Kill calls per arm with zero unsupported
+   paths or mismatches, identical traces and baseline-identical tick 0. All ten save hashes are unchanged.
+83. **PASSED (CP23-005A/B):** All 283 Rust release tests pass; Rust, server and client builds pass; the
+   lifecycle/foundation and affected Kill rewrite modes are zero-edit fixed points in both private trees.
+   Paired 600-tick runs make 777 Kill calls per arm with zero unsupported paths or mismatches. Shadow,
+   Rust-live and `oracle/mybase.txt` are byte-identical, and all ten save hashes are unchanged.
+84. **PASSED (P23-029):** Recipes 181-183 cover the managed visual tails for types 514, 306 and 183.
+   Rust owns type 514's owner gate, integer-centered 112x112 resize, penetration/AI state and ordered
+   Damage request. Command 43 independently records and replays the RNG and child-spawn behavior for
+   types 306, 469 and 183. The focused Rust test, Rust/server/client builds and both rewriter fixed-point
+   checks pass. Paired runs make 65 Kill calls and three complex commands per arm with zero unsupported
+   paths or mismatches; traces match each other and baseline tick 0, and all ten save hashes are unchanged.
+85. **PASSED (P23-030):** Recipe 184 preserves the eight type-specific dust patterns for 167-170 and
+   415-418. Rust owns the `aiStyle == 34` guard, non-owner lifetime reset, integer-centered 192x192 resize,
+   penetration change and ordered Damage request. The focused Rust test, Rust/server/client builds and the
+   Damage-rewriter fixed point pass. Paired runs make 73 Kill calls per arm with zero unsupported paths or
+   mismatches; traces match each other and baseline tick 0, and all ten save hashes are unchanged.
+86. **PASSED (P23-031):** Recipes 185-190 cover the final legacy presentation roots. Rust owns exact
+   integer-centered Damage geometry for 1023, 312 and 246, reuses the independently taped child-group
+   service for type 246, selects the 370/371/936 area buffs, and orders the 69/70/621 world conversions
+   after the network-kill command. The focused Rust test, all three builds and the new five-edit rewriter
+   fixed point pass. Paired runs make 89 Kill calls, one child service, three area buffs and three world
+   conversions per arm with zero unsupported paths or mismatches; traces match baseline tick 0 and all ten
+   save hashes are unchanged.
+87. **PASSED (P23-032):** Rust now owns the remaining K01 gameplay roots: type 472 web authority,
+   1122/1091/1117 lightning prepare/Damage/self-hurt/cleanup/tree-child ordering, type 1080 strict local-player
+   buff and early return, and the 79/16/34 resized Damage paths. Commands 46-49 capture the host-only web
+   and procedural-lightning work; recipes 191-198 retain the exact original presentation bodies through an
+   idempotently generated managed adapter. The 287-test Rust suite, Rust/server/client builds and both
+   rewriter fixed points pass. Paired one-tick runs make 80 Kill calls, one player-buff, one web and three
+   lightning prepare/clear calls per arm with zero unsupported paths or mismatches; traces match baseline
+   tick 0 and all normal/sandbox save hashes remain unchanged.
+88. **PASSED (P23-033):** Rust now admits all 39 remaining K02/K03 root types. Recipes 199-231 replay
+   the exact preserved presentation bodies in a temporary managed view, while Rust owns persistent
+   projectile geometry, penetration, immunity flags, service selection and Damage ordering. Command 50
+   independently records and replays the tower, child-spawn, projectile-group, mount and area-buff host
+   services. The 289-test Rust suite, both managed builds and both rewriter fixed points pass. Paired
+   focused runs make 95 Kill calls and 11 K02/K03 services per arm with zero unsupported paths or
+   mismatches; both traces match baseline tick 0 and all normal/sandbox save hashes remain unchanged.
+89. **PASSED (P23-034):** Added `tools/audit-projectile-kill.py`, an executable census against the
+   untouched `pristine` source and checked-in projectile defaults. It reviews 438 explicit projectile IDs,
+   six generic families and all ten cross-entity type tests; none remain uncatalogued. The audit correctly
+   fails acceptance today because it found missing generic Seraph/bobber behavior, 13 explicit helper IDs,
+   the aiStyle-10/cracked-brick helper algorithms, helper item returns, and type-587 NPC colour mutation.
+   These are now split into P23-035 through P23-038 instead of being hidden behind natural-call coverage.
+90. **PASSED (P23-035):** Native commands 51/52 now own generic aiStyle-1 Seraph selection and the
+   owner-local bobber reward/reset decision for all 19 default bobber types. The 291-test Rust suite, both
+   managed builds and both rewriter fixed points pass. Paired focused runs make 77 Kill calls, one Seraph
+   command and 19 bobber commands per arm with zero unsupported paths or mismatches; both traces match
+   baseline tick 0 and all ten save hashes remain unchanged.
+91. **PASSED (P23-036):** Commands 53-60 move all aiStyle-10 falling-tile payload, placement/drop,
+   support-shape and network decisions plus types 736-738 cracked-brick RNG/removal ordering into Rust.
+   The 293-test Rust suite, all builds and both rewrite fixed points pass. Paired runs make 85 Kill calls,
+   exercise 20 probes, 19 placements/networks, one slope, one blocked drop and all three cracked removals
+   per arm, and report zero unsupported paths or mismatches. Traces match baseline tick 0 and all ten save
+   hashes remain unchanged.
+92. **PASSED (P23-037):** Command 61 moves all remaining helper item-return decisions for types 12, 155,
+   171, 475, 505, 506 and 861 into Rust, including item, stack, ownership, position, remix-world, owner and
+   no-drop gates. The 295-test suite and all builds pass; both rewrites are fixed points. Paired runs make
+   80 Kill calls and 12 helper returns per arm with zero unsupported paths or mismatches, baseline-identical
+   traces and unchanged saves. The pristine-source admission audit now exits zero.
+93. **PASSED (P23-038):** Commands 62/63 move type 587's packed-NPC filtering, strict overlap test,
+   HSL/lerp colour decision and sound/colour/dust ordering into Rust. The 296-test suite and both managed
+   builds pass. Paired focused runs each emit one colour and one dust command with zero unsupported paths
+   or mismatches; their traces match baseline tick 0 and all ten save hashes remain unchanged. Every
+   catalogued cross-entity test is now covered.
+94. **PASSED (P23-FINAL-A):** The new transactional `projectile-lifecycle` mode composes every accepted
+   lifecycle/Kill rewrite in scratch storage, validates the reviewed final bridge-call manifest, and writes
+   the source only after every stage succeeds. A clean source applies once and reaches zero edits on its
+   second pass; both private trees do the same, a deliberately partial manifest is rejected, and both managed
+   builds pass with zero errors.
+95. **PASSED (P23-FINAL-B):** `tools/run-projectile-demo.sh` runs disposable visible shadow and Rust-live
+   client arms. Each demonstrates ordinary expiry, child spawning, explosion/Damage ordering and a type-80
+   tile effect, makes four Kill calls and five spawns with zero unsupported paths/mismatches, captures six
+   screenshots, restores all arena/storage state and leaves canonical saves unchanged. Semantic phases match.
+96. **DEFERRED (P23-FINAL-C):** Run the complete ABI-23 closure gate: release suite/builds, atomic rewrite and
+   source audit, default/shadow/Rust-live 600-tick traces, full coverage, save hashes and final records.
+97. **PASSED (P23-FINAL-C1):** K23 services 2 and 4 now use Rust-owned ordered RNG and exact spawn commands.
+   Types 567, 568 and 521 produced 16 RNG requests and five exact spawns per focused arm with zero
+   unsupported paths/mismatches; all 297 Rust tests, both managed builds and save hashes pass.
+98. **PASSED (P23-FINAL-C2):** Type 483 now uses packed NPC eligibility, distance and native line-of-sight
+   state. Rust owns target selection, the exact 100-step shuffle, RNG order and type-484 child spawns. Each
+   focused arm made two calls including one targeted case, 261 shuffle requests, 293 RNG requests and ten
+   exact spawns with zero unsupported paths/mismatches. All 298 Rust tests, three builds, the source audit,
+   both atomic rewrite fixed points, byte-identical traces and all ten save hashes pass.
+99. **NEXT (P23-FINAL-C3):** Replace K23 services 5 and 10 with packed cross-projectile selection and
+   Rust-owned mutation decisions. Do not begin ABI 24.
 
 ## Complete liquids (ABI 6)
 

@@ -242,6 +242,7 @@ public static class Oracle
 		ScriptedActivity();
 		LiquidDemo.Tick();
 		CollisionDemo.Tick();
+		ProjectileDemo.Tick();
 		int mirrorX = Math.Max(0, _rectX), mirrorY = Math.Max(0, _rectY);
 		int mirrorW = Math.Max(0, Math.Min(Main.maxTilesX, _rectX + _rectW) - mirrorX);
 		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);

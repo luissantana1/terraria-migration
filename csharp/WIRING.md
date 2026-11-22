@@ -656,5 +656,121 @@ the independently replayed Damage command. `ai[0] == -3` remains an exact no-op.
 P23-023 through P23-026 use recipes 152-170. Command 41 routes `ResetStaticImmunityMatching` through an
 independent reference tape before Rust resumes. Command 42 similarly routes the 761/762 returned-item
 request and compares owner, no-drop flag, item type and spawn position. Both services execute only once in
-live mode. CP23-004 validates 691 paired Kill calls per arm with zero unsupported paths or mismatches;
-P23-027 is the next bounded ABI-23 slice.
+live mode. CP23-004 validates 691 paired Kill calls per arm with zero unsupported paths or mismatches.
+
+P23-027 uses visual recipes 171-175 for compact legacy types 109/39/71/179/40/21/471/532/1111/583/584.
+The recipe payload retains the source projectile type so the managed presentation adapter selects dust
+38/53/149/36 exactly, while recipes 174/175 preserve the green and pink color values. No new gameplay host
+command is required. P23-028 is next.
+
+P23-028 uses recipes 176-180 for compact legacy types 24/27/38/44/45/41. Recipe 180 consumes type 41's
+managed presentation RNG first; Rust then applies the owner-local penetration and integer-centered 64x64
+hitbox changes before issuing the existing independently replayed Damage command. CP23-005A is next.
+
+CP23-005A/B validates this boundary with 283 Rust tests, both managed builds, fixed-point lifecycle and Kill
+rewrites, and 777 paired 600-tick Kill calls per arm. Shadow, Rust-live and baseline traces are byte-identical;
+all save hashes remain unchanged. P23-029 is next.
+
+P23-029 uses recipes 181-183 for the visual tails of types 514, 306 and 183. Rust owns type 514's owner
+gate, integer-centered 112x112 resize, penetration/AI state and ordered Damage request. Native command 43
+carries the source state for types 306, 469 and 183 to an independently recorded/replayed managed service,
+which preserves their RNG order, bee modifiers and child projectile setup. Focused shadow and live runs make
+65 Kill calls and three command-43 crossings per arm with zero unsupported paths or mismatches; both traces
+match baseline tick 0 and all ten save hashes remain unchanged. P23-030 is next.
+
+P23-030 uses recipe 184 as the managed presentation adapter for the exact dust geometry of types 167-170
+and 415-418. Rust independently owns the shared `aiStyle == 34` guard, non-owner lifetime reset,
+integer-centered 192x192 resize, penetration mutation and ordered Damage command. Focused shadow and live
+runs make 73 Kill calls per arm with zero unsupported paths or mismatches; traces match baseline tick 0 and
+all ten save hashes remain unchanged. P23-031 is next.
+
+P23-031 uses recipes 185-190 for the remaining compact legacy visuals. Rust owns the staged hitbox and
+Damage changes for 1023/312/246, emits the existing child-group command for type 246, emits command 44 for
+the 370/371/936 area-buff service, and emits command 45 for owner-local 69/70/621 world conversion after
+the network-kill phase. The atomic `projectile-kill-final-legacy-tape` rewrite replaces five host-effect
+sites and is a zero-edit fixed point in both trees. Focused runs make 89 Kill calls, one child service, three
+area buffs and three conversions per arm with zero unsupported paths or mismatches; traces match baseline
+tick 0 and all ten save hashes remain unchanged. P23-032 is next.
+
+P23-032 wires commands 46-49 for type-472 webs and procedural lightning prepare/cleanup/tree-child host
+work. Rust owns the ordering around Damage and optional self-hurt, plus type 1080's strict local-player buff
+and early return and the 79/16/34 damage geometry. Recipes 191-198 preserve presentation through
+`KillK01Presentation`, generated idempotently from the private reference bodies by
+`projectile-kill-k01-tape`. The focused pair makes 80 Kill calls, one buff, one web and three lightning
+prepare/clear calls per arm with zero unsupported paths or mismatches; both traces equal baseline tick 0 and
+all save hashes are unchanged. P23-033 is next.
+
+P23-033 wires visual recipes 199-231 and command 50 for the remaining K02/K03 death roots. The generated
+`KillK23Presentation` method contains the exact preserved source presentation bodies; the bridge executes
+them with gameplay services suppressed against a temporary packed record and restores native-owned state
+afterward. `KillK23Service` retains only managed entity/world services that Rust explicitly selects. The
+shadow tape compares the service id and original lifetime argument before resuming; live mode executes the
+service once. Focused validation records 95 Kill calls and 11 service crossings per arm with zero
+unsupported paths or mismatches and baseline-identical traces. P23-034 is next.
+
+P23-034 adds a source-authoritative completeness check at `tools/audit-projectile-kill.py`. It reads the
+untouched private `pristine/Terraria/Projectile.cs`, the checked-in projectile defaults and the Rust Kill
+admission guard. The check expands numeric ranges, derives aiStyle/bobber families, and inventories
+cross-entity type tests. Its nonzero result is intentional until P23-035..038 close every catalogued gap;
+runtime counters alone are no longer accepted as proof that `Projectile.Kill` is complete.
+
+P23-035 adds command 51 for the generic Seraph-arrow death presentation and command 52 for the
+owner-local bobber reward. Rust reads the packed aiStyle-1 Seraph feature bit and bobber flag, validates the
+runtime item range, and resets bobber `ai[1]` after the host service resumes. The generated
+`KillSeraphPresentation` and `KillBobberReward` helpers contain only the exact managed services retained by
+the host; shadow mode records and compares their owner, position and item payloads. Every default aiStyle-1
+type and all 19 bobber defaults have focused native coverage. Paired validation makes 77 Kill calls, one
+Seraph command and 19 bobber commands per arm with zero unsupported paths or mismatches, baseline-identical
+tick-0 traces and unchanged saves. P23-036 is next.
+
+P23-036 adds native commands 53-60 for the remainder of `Kill_ExplodeTiles` tile behavior. Commands 53-55
+carry cracked-brick presentation, the eligible RNG/tile probe and the ordered tile kill. Commands 56-60
+carry the falling-tile storage probe, forced placement result, support slope correction, placement network
+message and blocked item return. Rust owns the 20-entry tile/item mapping, type-31 AI variant, type-109
+distance gate, type-1081 lateral coordinate adjustment, local-owner/no-drop gates and all command ordering.
+The managed bridge only observes or applies tile storage and host services and records their exact results
+for replay. Focused paired validation covers every command class with zero mismatches and baseline-identical
+output. P23-037 is next.
+
+P23-037 adds command 61 for the eleven remaining `Kill_ExplodeTiles` item-request sites. The packed context
+adds the remix-world bit. Rust owns item/stack/ownership/position and all gates for types 12, 155, 171, 475,
+505, 506 and 861; `ReferenceHelperItemReturn` only executes and records the managed item service. The
+`projectile-kill-helper-item-tape` mode wraps all source sites atomically and reaches zero edits on a second
+pass. Paired validation exercises 12 emitted returns with zero mismatches and baseline-identical output.
+P23-038 completes the type-587 ownership boundary. The bridge captures a packed pre-reference snapshot of
+all NPC slots. Rust filters active type-1/type-16 NPCs using the original strict rectangle intersection,
+computes the HSL rainbow target and 0.9 colour interpolation, and emits command 62 once per matching NPC in
+slot order. Command 26 is now the sound service and command 63 is the dust service, preserving the exact
+sound/colour/dust sequence. Shadow mode compares every selected NPC and final RGBA value; live mode applies
+only Rust-selected colours. Focused shadow/live runs emit one command 62 and one command 63 per arm with
+zero unsupported paths or mismatches and baseline-identical output.
+
+P23-FINAL-A replaces the operational chain of incremental Projectile rewrite commands with the atomic
+`projectile-lifecycle` mode. The mode runs every reviewed stage against a temporary `Projectile.cs`, checks
+the exact final bridge-call-count manifest, and replaces the real file only after the complete chain succeeds.
+Already transformed trees receive a one-time ABI-23 certification marker after the same manifest validation.
+Server and client apply once and report zero edits on their second pass; a partial manifest aborts without a
+write. P23-FINAL-B is next.
+
+P23-FINAL-B adds `ProjectileDemo` to the client oracle and `tools/run-projectile-demo.sh`. The runner copies
+the sandbox into two disposable save roots and runs visible C#-shadow and Projectile-live arms. The demo swaps
+isolated projectile/dust/gore/item storage, snapshots the tile arena and lifecycle maps, exercises ordinary
+expiry, a type-291 child spawn, type-249 explosion/Damage ordering and a type-80 tile mutation, then restores
+every managed/native compatibility surface. Phase hashes exclude presentation pixels but all six screenshots
+per arm are retained. The accepted run has identical semantic phases, four Kill calls and five spawns per arm,
+zero unsupported paths/mismatches, exact restoration and unchanged canonical saves. P23-FINAL-C is next.
+
+P23-FINAL-C1 replaces K23 service 2/4 delegation with command 64 (one bounded RNG request) and command 65
+(one exact child spawn). The C# reference records independent ordered draw/spawn tapes; live mode only draws
+the requested random value or creates the Rust-decided child. Types 567, 568 and 521 have identical focused
+shadow/live counts (16 draws, five spawns), zero mismatches and identical traces. Command 50 remains only for
+services 1, 3 and 5-11 pending P23-FINAL-C2 through C5.
+
+P23-FINAL-C2 removes service 3 from command 50. The Kill context packs all NPC slots with active,
+chaseable, friendly, immortal, life-max, position and hitbox facts plus the target-dummy debug rule. Rust
+reproduces the original eligibility and 2,000-pixel distance filters, calls the internal native `CanHitLine`
+reader without another ABI crossing, performs the exact 100-step target shuffle through command 64 and emits
+the decided type-484 children through command 65. The preserved C# service independently records the same
+RNG/spawn tape. Focused shadow/live arms each make two calls (one targeted), 261 shuffle requests, 293 total
+RNG requests and ten spawns with zero unsupported paths/mismatches and identical traces. Command 50 now
+retains only services 1 and 5-11. P23-FINAL-C3 owns services 5 and 10 next; ABI remains 23.
