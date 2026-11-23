@@ -72,21 +72,35 @@ echo "[run] headless world=$WORLD_PATH ticks=$TICKS out=$OUT log=$LOG"
 cd "$MIG_ROOT/runtime"
 # -world starts immediately instead of showing the interactive world picker; the server otherwise
 # reads from stdin, so stdin is closed to make a stall obvious rather than silent.
-env ORACLE_HASH="$OUT" ORACLE_TICKS="$TICKS" \
-    ./TerrariaServer -world "$WORLD_PATH" -savedirectory "$SANDBOX" -noupnp \
-    > "$LOG" 2>&1 < /dev/null &
+# The wait cap is the only thing a long guarded run needs changed. Default 180 s; a laboratory run
+# that the guard slows down sets ORACLE_WAIT_CAP. Every message below prints the value in force, so a
+# capped log can never be read as having been capped at some other time.
+WAIT_CAP="${ORACLE_WAIT_CAP:-180}"
+# The first line of every log records the configuration that produced it, before any server output.
+# A count can then always be traced to its guard, shadow, live, filter, tick and cap settings.
+cfg() { if [ -n "${!1+x}" ]; then printf '%s=%s' "$1" "${!1}"; else printf '%s=unset' "$1"; fi; }
+{
+  printf '[run-config] build=%s ticks=%s cap=%ss ' "$(md5sum < "$EXE" | cut -c1-12)" "$TICKS" "$WAIT_CAP"
+  cfg PROJECTILE_LAB_GUARD; printf ' '; cfg TILE_GRID_SHADOW; printf ' '; cfg RUST_LIVE; printf ' '
+  cfg PROJECTILE_SHADOW; printf ' '; cfg PROJECTILE_KILL_LAB_FILTER; printf '\n'
+  env ORACLE_HASH="$OUT" ORACLE_TICKS="$TICKS" \
+    ./TerrariaServer -world "$WORLD_PATH" -savedirectory "$SANDBOX" -noupnp < /dev/null 2>&1
+} > "$LOG" &
 RUN_PID=$!
-
-for _ in $(seq 1 180); do
+START=$(date +%s)
+CAPPED=no
+for _ in $(seq 1 "$WAIT_CAP"); do
   kill -0 "$RUN_PID" 2>/dev/null || break
   sleep 1
 done
 
 if kill -0 "$RUN_PID" 2>/dev/null; then
-  echo "[run] still alive after 180s, stopping by pid"
+  CAPPED=yes
+  echo "[run] still alive after ${WAIT_CAP}s (cap), stopping by pid"
   ps -eo pid,args | awk '/TerrariaServer\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill
   wait "$RUN_PID" 2>/dev/null || true
 fi
+echo "[run] wall=$(( $(date +%s) - START ))s cap=${WAIT_CAP}s capped=$CAPPED"
 
 LINES=$(wc -l < "$OUT" 2>/dev/null || echo 0)
 echo "[run] done, $LINES ticks recorded in $OUT"
@@ -95,4 +109,19 @@ if [ "$LINES" -eq 0 ]; then
   echo "[run] --- last 15 lines ---"; tail -15 "$LOG" || true
 fi
 
+# A kill count is reported only from a complete run. The snapshot line is printed at the end of the
+# projectile sweep, so a log without it was cut off (capped, crashed or stalled), and any integer read
+# from it would be a floor presented as a total. Such a run reports no count and exits non-zero.
+INCOMPLETE=0
+if [ "${PROJECTILE_SHADOW:-}" = "1" ]; then
+  SNAPSHOT=$(grep '\[PROJECTILE\] snapshot ticks=' "$LOG" | tail -1 || true)
+  if [ -n "$SNAPSHOT" ]; then
+    echo "[run] kill=$(printf '%s' "$SNAPSHOT" | grep -o ' kill=[0-9]*' | tail -1 | cut -d= -f2)"
+  else
+    INCOMPLETE=1
+    echo "[run] INCOMPLETE RUN: no [PROJECTILE] snapshot in $LOG; no kill count reported"
+  fi
+fi
+
 echo "[check] world  $(md5sum "$HOME/.local/share/Terraria/Worlds/"*.wld 2>/dev/null | head -1 | cut -d' ' -f1) (expect 36be1e8e59558b175afd4db6303424b8)"
+[ "$INCOMPLETE" -eq 0 ] || exit 4

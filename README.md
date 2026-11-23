@@ -10,6 +10,10 @@ the private decompiled trees, reference runtime, sandbox, and oracle baseline mu
 separately and must never be committed.
 The authoritative current Projectile slice and the reserved ABI 23-27 sequence are in
 [plans/41-projectile-sliced-roadmap.md](plans/41-projectile-sliced-roadmap.md).
+Future fixed-world chunk activation, render caching, optional compression, and their performance
+acceptance tests are documented in
+[FUTURE_CHUNK_OPTIMIZATION_GUIDE.md](FUTURE_CHUNK_OPTIMIZATION_GUIDE.md). This is deferred work and
+does not include infinite worlds or disk streaming.
 
 **This tree is private.** The decompiled code, the game files and anything derived from them are
 never committed, shared or distributed. Nothing here goes into the engine repo.

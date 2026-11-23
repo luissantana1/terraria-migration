@@ -87,6 +87,19 @@ public static unsafe class TileGridBridge
 		_records[index] = tile.__TileGridExportBacking();
 	}
 
+	// P23-LAB-004: a guard restore writes a Tile's managed fields by reflection, which skips the setters that publish to the
+	// native record. This republishes the restored backing values through the same export a game write uses.
+	internal static void Resync(Tile[,] array, int x, int y)
+	{
+		Tile tile = array[x, y];
+		if (!On || tile == null || !object.ReferenceEquals(array, Main.tile))
+		{
+			return;
+		}
+		Ensure();
+		WriteAt(tile, checked(x * _height + y));
+	}
+
 	internal static void BindAlias(int index, int canonical)
 	{
 		if (On) TileGridOwnershipBridge.BindAlias(index, canonical);

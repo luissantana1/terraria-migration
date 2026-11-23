@@ -200,6 +200,27 @@ pub const KILL_COMMAND_RAINBOW_NPC_COLOR: u16 = 62;
 pub const KILL_COMMAND_RAINBOW_DUST: u16 = 63;
 pub const KILL_COMMAND_K23_RNG_RANGE: u16 = 64;
 pub const KILL_COMMAND_K23_EXACT_SPAWN: u16 = 65;
+/// P23-FINAL-C3: write `ai[1]`, `velocity` and `netUpdate` on one cross-projectile target chosen by Rust.
+pub const KILL_COMMAND_K23_PROJECTILE_MUTATION: u16 = 66;
+/// P23-FINAL-C3: set `timeLeft` on a projectile this Kill spawned.
+pub const KILL_COMMAND_K23_SPAWN_TIME_LEFT: u16 = 67;
+/// P23-FINAL-C3: start the managed tracked sound at a position; the `SlotId` float returns as its bit pattern.
+pub const KILL_COMMAND_K23_TRACKED_SOUND: u16 = 68;
+/// P23-FINAL-C3: write `localAI[0]` (a float given as its bit pattern) on a projectile this Kill spawned.
+pub const KILL_COMMAND_K23_SPAWN_LOCAL_AI: u16 = 69;
+/// P23-FINAL-C3: exact spawn, as command 65, that also returns the new projectile's slot index.
+pub const KILL_COMMAND_K23_INDEXED_SPAWN: u16 = 70;
+/// P23-FINAL-C4: pillar shield decision for service 1 (type 629): the pillar's `ai[3]` flag, the static it decrements,
+/// the new static value. Managed applies them and then performs the unconditional netUpdate and network send.
+pub const KILL_COMMAND_K23_PILLAR_SHIELD: u16 = 77;
+/// P23-FINAL-C4: mount ability toggled off on the owner's mount, service 6 (type 453). Managed makes the call.
+pub const KILL_COMMAND_MOUNT_ABILITY: u16 = 78;
+/// P23-FINAL-C4: stop the owner's mount ability charge, service 7 (type 441). Managed makes the call.
+pub const KILL_COMMAND_MOUNT_STOP_CHARGE: u16 = 79;
+/// P23-FINAL-C4: a town NPC receives the area buff, service 11 (type 669), in slot order.
+pub const KILL_COMMAND_K23_NPC_BUFF: u16 = 80;
+/// Projectile slots the packed cross-projectile snapshot covers. The pristine service loops are bounded by 1000.
+pub const K23_PROJECTILE_SLOTS: i32 = 1000;
 
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -225,6 +246,60 @@ pub struct K23TargetNpcRecord {
     pub position_y: f32,
     pub width: i32,
     pub height: i32,
+}
+
+/// One projectile slot as the K23 selections read it: `getRect()` truncated as the game does, and `Center`.
+/// P23-FINAL-C4: the pillar NPC at `ai[0]` and the four shield statics it can decrement.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct K23ShieldRecord {
+    pub valid: u8,
+    pub npc_index: i32,
+    pub npc_type: i32,
+    pub solar: i32,
+    pub vortex: i32,
+    pub nebula: i32,
+    pub stardust: i32,
+    pub max: i32,
+}
+
+/// P23-FINAL-C4: `Main.player[Main.myPlayer]` as the area buff sees it.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct K23LocalPlayerRecord {
+    pub valid: u8,
+    pub active: u8,
+    pub dead: u8,
+    pub rect_x: i32,
+    pub rect_y: i32,
+    pub rect_width: i32,
+    pub rect_height: i32,
+}
+
+/// P23-FINAL-C4: one NPC slot as the area buff's town-NPC scan reads it.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct K23TownNpcRecord {
+    pub active: u8,
+    pub town_npc: u8,
+    pub rect_x: i32,
+    pub rect_y: i32,
+    pub rect_width: i32,
+    pub rect_height: i32,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct K23TargetProjectileRecord {
+    pub active: u8,
+    pub owner: i32,
+    pub projectile_type: i32,
+    pub rect_x: i32,
+    pub rect_y: i32,
+    pub rect_width: i32,
+    pub rect_height: i32,
+    pub center_x: f32,
+    pub center_y: f32,
 }
 
 fn hue2rgb(mut c: f64, t1: f64, t2: f64) -> f64 {
@@ -466,6 +541,182 @@ fn k23_service3_average_direction(state: &mut KillPumpState, context: &KillConte
     Ok(())
 }
 
+/// `Rectangle.Intersects` with `this` = (x, y, width, height) and `value` = (other_x, other_y, ...): strict on every edge.
+fn xna_rectangle_intersects(x: i32, y: i32, width: i32, height: i32, other_x: i32, other_y: i32, other_width: i32, other_height: i32) -> bool {
+    other_x < x + width && x < other_x + other_width && other_y < y + height && y < other_y + other_height
+}
+
+/// Next owner-local projectile of `target_type` that service 5 or 10 moves toward the source, in slot order from the
+/// cursor. `getRect()` is compared with an 80x80 box at `(int)Center - 40`, and the velocity is `(Center - other.Center) / 5`.
+fn k23_projectile_mutation_next(state: &mut KillPumpState, context: &KillContext, target_type: i32) -> Result<Option<(i32, f32, f32)>, i32> {
+    if context.k23_target_projectile_count != K23_PROJECTILE_SLOTS || context.k23_target_projectiles.is_null() {
+        return Err(-2);
+    }
+    let slots: &[K23TargetProjectileRecord] = unsafe { std::slice::from_raw_parts(context.k23_target_projectiles, K23_PROJECTILE_SLOTS as usize) };
+    let center_x = state.record.position_x + state.record.width as f32 * 0.5;
+    let center_y = state.record.position_y + state.record.height as f32 * 0.5;
+    let area_x = center_x as i32 - 40;
+    let area_y = center_y as i32 - 40;
+    while state.k23_loop_index < K23_PROJECTILE_SLOTS {
+        let index = state.k23_loop_index;
+        state.k23_loop_index += 1;
+        let other = slots[index as usize];
+        if index == state.record.who_am_i
+            || other.active != 1
+            || other.owner != state.record.owner
+            || other.projectile_type != target_type
+            || !xna_rectangle_intersects(other.rect_x, other.rect_y, other.rect_width, other.rect_height, area_x, area_y, 80, 80)
+        {
+            continue;
+        }
+        let velocity_x = (center_x - other.center_x) / 5.0;
+        let velocity_y = (center_y - other.center_y) / 5.0;
+        return Ok(Some((index, velocity_x, velocity_y)));
+    }
+    Ok(None)
+}
+
+fn k23_projectile_mutation_command(index: i32, velocity_x: f32, velocity_y: f32) -> KillCommand {
+    let mut command = KillCommand::default();
+    command.kind = KILL_COMMAND_K23_PROJECTILE_MUTATION;
+    command.ints[0] = index;
+    command.floats[0] = velocity_x;
+    command.floats[1] = velocity_y;
+    command
+}
+
+/// The owner-local group step shared by services 5 and 10. While selections remain it returns a mutation and stays on
+/// `scan_step`; once they run out it returns the exact spawn of `target_type` at the source center, zero velocity and
+/// knockback 0, and moves to `spawn_done_step`.
+fn k23_group_next(
+    state: &mut KillPumpState,
+    context: &KillContext,
+    target_type: i32,
+    scan_step: u16,
+    spawn_done_step: u16,
+    spawn_kind: u16,
+) -> Result<KillCommand, i32> {
+    if let Some((index, velocity_x, velocity_y)) = k23_projectile_mutation_next(state, context, target_type)? {
+        state.effect_step = scan_step;
+        state.waiting_command = KILL_COMMAND_K23_PROJECTILE_MUTATION;
+        return Ok(k23_projectile_mutation_command(index, velocity_x, velocity_y));
+    }
+    let center_x = state.record.position_x + state.record.width as f32 * 0.5;
+    let center_y = state.record.position_y + state.record.height as f32 * 0.5;
+    let mut command = k23_exact_spawn_command(&state.record, target_type, state.record.damage, 0.0, 0.0, 0.0, center_x, center_y);
+    command.kind = spawn_kind;
+    state.effect_step = spawn_done_step;
+    state.waiting_command = spawn_kind;
+    Ok(command)
+}
+
+/// P23-FINAL-C4, service 1. The pillar NPC's type picks one shield static (solar 517, vortex 422, nebula 507,
+/// stardust 493). The `ai[3]` flag is set when that static is non-zero before this decrement; the static is then
+/// `MathHelper.Clamp(value - 1, 0, max)`. Returns (slot or -1 for a non-pillar, new value, flag).
+fn k23_pillar_decision(context: &KillContext, index: i32) -> Result<(i32, i32, i32), i32> {
+    let shield = context.k23_shield;
+    if shield.valid != 1 || shield.npc_index != index {
+        return Err(-2);
+    }
+    let slot = match shield.npc_type {
+        517 => 0,
+        422 => 1,
+        507 => 2,
+        493 => 3,
+        _ => return Ok((-1, 0, 0)),
+    };
+    let statics = [shield.solar, shield.vortex, shield.nebula, shield.stardust];
+    let before = statics[slot as usize];
+    let value = ((before - 1) as f32).clamp(0.0, shield.max as f32) as i32;
+    Ok((slot, value, if before != 0 { 1 } else { 0 }))
+}
+
+/// P23-FINAL-C4, service 11, player half: `player.active && !player.dead && player.getRect().Intersects(projectile.getRect())`.
+fn k23_local_player_overlaps(record: &ProjectileRecord, context: &KillContext) -> bool {
+    let player = context.k23_local_player;
+    if player.valid != 1 || player.active != 1 || player.dead != 0 {
+        return false;
+    }
+    xna_rectangle_intersects(
+        player.rect_x,
+        player.rect_y,
+        player.rect_width,
+        player.rect_height,
+        record.position_x as i32,
+        record.position_y as i32,
+        record.width,
+        record.height,
+    )
+}
+
+/// P23-FINAL-C4, service 11, town half: the next slot at or after the cursor that is an active town NPC overlapping the
+/// projectile's rect. The scan is in slot order, and the cursor is the state's loop index.
+fn k23_town_next(state: &mut KillPumpState, context: &KillContext) -> Result<Option<i32>, i32> {
+    if context.k23_town_npc_count < 0
+        || context.k23_town_npc_count > 200
+        || (context.k23_town_npc_count != 0 && context.k23_town_npcs.is_null())
+    {
+        return Err(-2);
+    }
+    let npcs: &[K23TownNpcRecord] = if context.k23_town_npc_count == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(context.k23_town_npcs, context.k23_town_npc_count as usize) }
+    };
+    while (state.k23_loop_index as usize) < npcs.len() {
+        let index = state.k23_loop_index;
+        state.k23_loop_index += 1;
+        let npc = npcs[index as usize];
+        if npc.active == 1
+            && npc.town_npc == 1
+            && xna_rectangle_intersects(
+                npc.rect_x,
+                npc.rect_y,
+                npc.rect_width,
+                npc.rect_height,
+                state.record.position_x as i32,
+                state.record.position_y as i32,
+                state.record.width,
+                state.record.height,
+            )
+        {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}
+
+fn k23_pillar_command(index: i32, slot: i32, value: i32, flag: i32) -> KillCommand {
+    k23_command_with(KILL_COMMAND_K23_PILLAR_SHIELD, [index, slot, value, flag])
+}
+
+fn k23_npc_buff_command(index: i32) -> KillCommand {
+    k23_command_with(KILL_COMMAND_K23_NPC_BUFF, [index, 25, 3659, 0])
+}
+
+fn k23_command_with(kind: u16, ints: [i32; 4]) -> KillCommand {
+    let mut command = KillCommand::default();
+    command.kind = kind;
+    command.ints[0] = ints[0];
+    command.ints[1] = ints[1];
+    command.ints[2] = ints[2];
+    command.ints[3] = ints[3];
+    command
+}
+
+fn k23_mount_ability_command(owner: i32, x: f32, y: f32) -> KillCommand {
+    let mut command = KillCommand::default();
+    command.kind = KILL_COMMAND_MOUNT_ABILITY;
+    command.ints[0] = owner;
+    command.floats[0] = x;
+    command.floats[1] = y;
+    command
+}
+
+fn k23_mount_stop_command(owner: i32) -> KillCommand {
+    k23_command_with(KILL_COMMAND_MOUNT_STOP_CHARGE, [owner, 0, 0, 0])
+}
+
 fn world_spread_bomb(projectile_type: i32) -> Option<(i32, i32, f32)> {
     match projectile_type {
         910 | 911 => Some((41, 2, 4.2)),
@@ -533,6 +784,12 @@ pub struct KillContext {
     pub rainbow_npc_count: i32,
     pub k23_target_npcs: *const K23TargetNpcRecord,
     pub k23_target_npc_count: i32,
+    pub k23_target_projectiles: *const K23TargetProjectileRecord,
+    pub k23_target_projectile_count: i32,
+    pub k23_shield: K23ShieldRecord,
+    pub k23_local_player: K23LocalPlayerRecord,
+    pub k23_town_npcs: *const K23TownNpcRecord,
+    pub k23_town_npc_count: i32,
     pub max_tiles_x: i32,
     pub max_tiles_y: i32,
     pub let_projectiles_aim_at_target_dummies: u8,
@@ -1651,6 +1908,9 @@ fn kill_step(
         || (rainbow_npc_count != 0 && rainbow_npcs.is_null())
         || !(0..=200).contains(&k23_target_npc_count)
         || (k23_target_npc_count != 0 && k23_target_npcs.is_null())
+        || context.k23_target_projectile_count < 0
+        || context.k23_target_projectile_count > K23_PROJECTILE_SLOTS
+        || (context.k23_target_projectile_count != 0 && context.k23_target_projectiles.is_null())
         || context.let_projectiles_aim_at_target_dummies > 1
     {
         return Err(-2);
@@ -1715,6 +1975,16 @@ fn kill_step(
                 return Err(-5);
             }
             state.host_ints[slot as usize] = result.ints[0];
+        } else if waiting == KILL_COMMAND_K23_INDEXED_SPAWN {
+            if result.has_projectile_delta != 0 || result.ints[0] < 0 || result.ints[0] >= K23_PROJECTILE_SLOTS {
+                return Err(-5);
+            }
+            state.host_ints[0] = result.ints[0];
+        } else if waiting == KILL_COMMAND_K23_TRACKED_SOUND {
+            if result.has_projectile_delta != 0 {
+                return Err(-5);
+            }
+            state.host_ints[1] = result.ints[0];
         } else if waiting == KILL_COMMAND_FALLING_PLACE {
             if result.has_projectile_delta != 0
                 || !matches!(result.ints[0], 0 | 1)
@@ -1973,33 +2243,77 @@ fn kill_step(
                             13 => state.phase = 2,
                             _ => return Err(-2),
                         },
-                        629 | 453 | 441 => {
-                            let service = match k23_type { 629 => 1, 453 => 6, _ => 7 };
-                            if state.effect_step == 0 {
+                        // P23-FINAL-C4, service 1: the pillar shield decision (type 629).
+                        629 => match state.effect_step {
+                            0 => {
                                 state.effect_step = 1;
-                                let eligible = match k23_type {
-                                    629 => net_mode != 1,
-                                    453 => state.record.owner != my_player && context.owner_mount_ability_active == 1,
-                                    _ => true,
-                                };
-                                if !eligible { state.phase=2; continue; }
-                                state.waiting_command = KILL_COMMAND_K23_SERVICE;
-                                return Ok((state, k23_command(KILL_COMMAND_K23_SERVICE, service, state.original_time_left)));
+                                if net_mode == 1 {
+                                    state.phase = 2;
+                                    continue;
+                                }
+                                let index = state.record.ai[0] as i32;
+                                let (slot, value, flag) = k23_pillar_decision(&context, index)?;
+                                state.waiting_command = KILL_COMMAND_K23_PILLAR_SHIELD;
+                                return Ok((state, k23_pillar_command(index, slot, value, flag)));
                             }
-                            state.phase = 2;
-                        }
+                            _ => state.phase = 2,
+                        },
+                        // P23-FINAL-C4, service 6: the owner's mount ability is toggled off (type 453).
+                        453 => match state.effect_step {
+                            0 => {
+                                state.effect_step = 1;
+                                let eligible = state.record.owner != my_player && context.owner_mount_ability_active == 1;
+                                if !eligible {
+                                    state.phase = 2;
+                                    continue;
+                                }
+                                state.waiting_command = KILL_COMMAND_MOUNT_ABILITY;
+                                let (x, y) = (state.record.position_x, state.record.position_y);
+                                return Ok((state, k23_mount_ability_command(state.record.owner, x, y)));
+                            }
+                            _ => state.phase = 2,
+                        },
+                        // P23-FINAL-C4, service 7: the owner's mount stops its ability charge (type 441).
+                        441 => match state.effect_step {
+                            0 => {
+                                state.effect_step = 1;
+                                state.waiting_command = KILL_COMMAND_MOUNT_STOP_CHARGE;
+                                return Ok((state, k23_mount_stop_command(state.record.owner)));
+                            }
+                            _ => state.phase = 2,
+                        },
                         711 => match state.effect_step {
                             0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,199,k23_type))); }
                             1 if state.record.owner==my_player => { resize_projectile_record(&mut state.record,140,140); state.record.penetrate=-1; state.record.flags_0|=1<<8; state.record.local_npc_hit_cooldown=-1; state.effect_step=2; state.waiting_command=KILL_COMMAND_DAMAGE; return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0))); }
                             1 | 2 => state.phase=2,
                             _ => return Err(-2),
                         },
+                        // P23-FINAL-C4, service 11: the local player's buff on overlap, then the town NPCs in slot
+                        // order, then the damage, as the source orders them (type 669).
                         669 => match state.effect_step {
                             0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,200,k23_type))); }
-                            1 => { resize_projectile_record(&mut state.record,144,144); state.effect_step=2; state.waiting_command=KILL_COMMAND_K23_SERVICE; return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,11,state.original_time_left))); }
-                            2 => { state.effect_step=3; state.waiting_command=KILL_COMMAND_DAMAGE; return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0))); }
-                            3 => state.phase=2,
-                            _ => return Err(-2),
+                            1 => {
+                                resize_projectile_record(&mut state.record,144,144);
+                                state.effect_step=2;
+                                state.k23_loop_index=0;
+                                if k23_local_player_overlaps(&state.record, &context) {
+                                    state.waiting_command=KILL_COMMAND_PLAYER_BUFF;
+                                    return Ok((state,k23_command_with(KILL_COMMAND_PLAYER_BUFF,[my_player,25,3659,0])));
+                                }
+                                continue;
+                            }
+                            2 => {
+                                if net_mode != 1 {
+                                    if let Some(index) = k23_town_next(&mut state, &context)? {
+                                        state.waiting_command=KILL_COMMAND_K23_NPC_BUFF;
+                                        return Ok((state,k23_npc_buff_command(index)));
+                                    }
+                                }
+                                state.effect_step=3;
+                                state.waiting_command=KILL_COMMAND_DAMAGE;
+                                return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));
+                            }
+                            _ => state.phase=2,
                         },
                         501 => match state.effect_step {
                             0 => { state.effect_step=1; state.waiting_command=KILL_COMMAND_VISUAL_RECIPE; return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,202,k23_type))); }
@@ -2174,12 +2488,28 @@ fn kill_step(
                         459 | 709 => match state.effect_step {
                             0 if state.record.scale>=1.0 => {resize_projectile_record(&mut state.record,144,144);state.effect_step=1;state.waiting_command=KILL_COMMAND_DAMAGE;return Ok((state,k23_command(KILL_COMMAND_DAMAGE,0,0)));}
                             0 | 1 => {state.effect_step=2;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,215,k23_type)));}
-                            2 if k23_type==709&&state.record.owner==my_player => {state.effect_step=3;state.waiting_command=KILL_COMMAND_K23_SERVICE;return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,5,state.original_time_left)));}
-                            2 | 3 => state.phase=2,
+                            // P23-FINAL-C3, service 5: owner-local 1110 selections, one 1110 spawn, then the
+                            // timeLeft draw, the tracked sound and localAI[0], in the source's order.
+                            2 if k23_type==709&&state.record.owner==my_player => {state.k23_loop_index=0;state.effect_step=3;continue;}
+                            3 if k23_type==709 => {let command=k23_group_next(&mut state,&context,1110,3,4,KILL_COMMAND_K23_INDEXED_SPAWN)?;return Ok((state,command));}
+                            4 if k23_type==709 => {state.effect_step=5;let command=k23_rng_range_command(&mut state,2,6,3);return Ok((state,command));}
+                            5 if k23_type==709 => {state.effect_step=6;state.waiting_command=KILL_COMMAND_K23_SPAWN_TIME_LEFT;return Ok((state,k23_command(KILL_COMMAND_K23_SPAWN_TIME_LEFT,state.host_ints[0],30*state.host_ints[3])));}
+                            6 if k23_type==709 => {let center_x=state.record.position_x+state.record.width as f32*0.5;let center_y=state.record.position_y+state.record.height as f32*0.5;state.effect_step=7;state.waiting_command=KILL_COMMAND_K23_TRACKED_SOUND;let mut command=KillCommand::default();command.kind=KILL_COMMAND_K23_TRACKED_SOUND;command.floats[0]=center_x;command.floats[1]=center_y;return Ok((state,command));}
+                            7 if k23_type==709 => {state.effect_step=8;state.waiting_command=KILL_COMMAND_K23_SPAWN_LOCAL_AI;return Ok((state,k23_command(KILL_COMMAND_K23_SPAWN_LOCAL_AI,state.host_ints[0],state.host_ints[1])));}
+                            8 if k23_type==709 => state.phase=2,
+                            2 => state.phase=2,
                             _ => return Err(-2),
                         },
-                        444 | 639 | 442 => {
-                            let (recipe,service,eligible) = match k23_type {444=>(216,8,state.record.owner==my_player),639=>(218,9,state.record.owner==my_player),_=>(225,10,state.record.owner==my_player)};
+                        // P23-FINAL-C3, service 10: owner-local 443 selections, then one 443 spawn at the source center.
+                        442 => match state.effect_step {
+                            0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,225,k23_type)));}
+                            1 if state.record.owner==my_player => {state.k23_loop_index=0;state.effect_step=2;continue;}
+                            1 | 3 => state.phase=2,
+                            2 => {let command=k23_group_next(&mut state,&context,443,2,3,KILL_COMMAND_K23_EXACT_SPAWN)?;return Ok((state,command));}
+                            _ => return Err(-2),
+                        },
+                        444 | 639 => {
+                            let (recipe,service,eligible) = match k23_type {444=>(216,8,state.record.owner==my_player),_=>(218,9,state.record.owner==my_player)};
                             match state.effect_step {
                                 0 => {state.effect_step=1;state.waiting_command=KILL_COMMAND_VISUAL_RECIPE;return Ok((state,k23_command(KILL_COMMAND_VISUAL_RECIPE,recipe,k23_type)));}
                                 1 if eligible => {state.effect_step=2;state.waiting_command=KILL_COMMAND_K23_SERVICE;return Ok((state,k23_command(KILL_COMMAND_K23_SERVICE,service,state.original_time_left)));}
@@ -4743,16 +5073,28 @@ mod tests {
 
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
+    /// P23-LAB-001: a panic while holding the shared lock must not fail every later test that takes it.
+    #[test]
+    fn test_lock_recovers_after_a_panic_while_holding_it() {
+        let _ = std::thread::spawn(|| {
+            let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            panic!("deliberate poison for test_lock_recovers_after_a_panic_while_holding_it");
+        })
+        .join();
+        assert!(TEST_LOCK.is_poisoned());
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    }
+
     #[test]
     fn packed_layouts_are_stable_and_nonzero() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         assert_eq!(std::mem::size_of::<ProjectileRecord>(), 273);
         assert_eq!(std::mem::size_of::<ProjectileAux>(), 3995);
     }
 
     #[test]
     fn generated_defaults_have_the_expected_header_and_known_types() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let arrow = default_template(1).unwrap();
         let arrow_width = arrow.width;
         let arrow_height = arrow.height;
@@ -4766,7 +5108,7 @@ mod tests {
 
     #[test]
     fn defaults_preserve_identity_and_patch_random_scale() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut current = Slot::default();
         current.record.present = 1;
         current.record.who_am_i = 17;
@@ -4802,7 +5144,7 @@ mod tests {
 
     #[test]
     fn import_export_round_trips_every_slot() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut records = vec![ProjectileRecord::default(); SLOTS];
         let mut aux = vec![ProjectileAux::default(); SLOTS];
         let mut generations = vec![0; SLOTS];
@@ -4864,7 +5206,7 @@ mod tests {
 
     #[test]
     fn allocation_and_lookup_preserve_key_generation() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         trs_projectile_clear_all();
         let mut slot = -1;
         assert_eq!(trs_projectile_allocate(4, 0, &mut slot), 0);
@@ -4881,7 +5223,7 @@ mod tests {
 
     #[test]
     fn setup_preserves_pooled_state_and_supports_randomized_selection() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         with_store(|store| {
             *store = Store::default();
             for i in 0..ACTIVE_SLOTS {
@@ -4913,7 +5255,7 @@ mod tests {
 
     #[test]
     fn setup_no_pooling_resets_and_bad_draws_roll_back() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         with_store(|store| {
             *store = Store::default();
             store.slots[0].record.present = 1;
@@ -4952,7 +5294,7 @@ mod tests {
 
     #[test]
     fn setup_uses_oldest_nonimportant_slot_when_full_and_transform_validates() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         with_store(|store| {
             *store = Store::default();
             for i in 0..ACTIVE_SLOTS {
@@ -4980,7 +5322,7 @@ mod tests {
 
     #[test]
     fn finalization_covers_rotations_and_gem_staff_feature_bits() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut rotation = ProjectileRecord::default();
         rotation.ai_style = 93;
         rotation.velocity_x = 3.0;
@@ -5033,7 +5375,7 @@ mod tests {
 
     #[test]
     fn spawn_initialization_applies_geometry_source_wet_ai_and_cooldowns() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut current = Slot::default();
         current.record.present = 1;
         current.record.projectile_type = 1;
@@ -5084,7 +5426,7 @@ mod tests {
 
     #[test]
     fn spawn_initialization_validates_random_patches_without_partial_output() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut current = Slot::default();
         current.record.width = 20;
         current.record.height = 20;
@@ -5108,7 +5450,7 @@ mod tests {
 
     #[test]
     fn spawn_initialization_handles_special_ai_frame_and_squire_rules() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut current = Slot::default();
         current.record.width = 8;
         current.record.height = 8;
@@ -5136,7 +5478,7 @@ mod tests {
 
     #[test]
     fn kill_pump_common_path_orders_commands_and_commits_once() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = -1;
@@ -5186,7 +5528,7 @@ mod tests {
 
     #[test]
     fn kill_pump_rejects_unported_types_and_host_failure_transactionally() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 9_999;
@@ -5213,7 +5555,7 @@ mod tests {
 
     #[test]
     fn kill_pump_inactive_path_and_layout_are_stable() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let record = ProjectileRecord::default();
         let aux = ProjectileAux::default();
         let context = KillContext { my_player: 255, net_mode: 0, dont_cancel_channel: 1, ..KillContext::default() };
@@ -5233,7 +5575,7 @@ mod tests {
 
     #[test]
     fn kill_pump_selects_arrow_visual_recipe_before_network_and_destruction() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 1;
@@ -5258,7 +5600,7 @@ mod tests {
 
     #[test]
     fn kill_pump_selects_scaled_dust_recipe_for_types_336_and_345() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [336, 345] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5279,7 +5621,7 @@ mod tests {
 
     #[test]
     fn kill_pump_spawns_owned_children_with_exact_damage_and_knockback() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, child_type, child_damage, child_knock_back) in [
             (237, 238, 101, 2.5),
             (243, 244, 101, 2.5),
@@ -5314,7 +5656,7 @@ mod tests {
 
     #[test]
     fn kill_pump_imports_damage_host_delta_before_resuming() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut state=KillPumpState::default();state.phase=3;state.waiting_command=KILL_COMMAND_DAMAGE;state.record.active=1;state.record.projectile_type=1;state.record.damage=10;
         let mut host_record=state.record;host_record.damage=27;host_record.num_hits=4;
         let result=KillHostResult{status:0,has_projectile_delta:1, ints: [0; 4],record:host_record,aux:ProjectileAux::default()};
@@ -5329,7 +5671,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_249_orders_visual_resize_and_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=249;record.owner=2;record.position_x=10.0;record.position_y=20.0;record.width=20;record.height=40;record.penetrate=3;
         let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();
         assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let kind=command.kind;let recipe=command.ints[0];assert_eq!((kind,recipe),(KILL_COMMAND_VISUAL_RECIPE,19));
@@ -5340,7 +5682,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_818_orders_visual_and_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 818;
@@ -5384,7 +5726,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_710_resizes_then_damages_before_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 710;
@@ -5421,7 +5763,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_856_visualizes_then_resizes_and_damages() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 856;
@@ -5461,7 +5803,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_608_sets_penetration_then_damages_before_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 608;
@@ -5493,7 +5835,7 @@ mod tests {
 
     #[test]
     fn kill_pump_cloud_fragments_share_visuals_and_type_618_sets_dust_ai() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [658, 618, 620] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5520,7 +5862,7 @@ mod tests {
 
     #[test]
     fn kill_pump_small_presentation_families_share_a_host_recipe_without_state_mutation() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [601, 625, 626, 627, 628, 631] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5547,7 +5889,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_539_recenters_damage_hitbox_before_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 539;
@@ -5579,7 +5921,7 @@ mod tests {
 
     #[test]
     fn kill_pump_adjacent_visual_only_branches_share_recipe_27() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [572, 581, 585, 590, 671, 675, 811, 814, 819] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5606,7 +5948,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_676_decides_player_buff_from_packed_player_facts() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 676;
@@ -5648,7 +5990,7 @@ mod tests {
 
     #[test]
     fn kill_pump_particle_only_branches_share_recipe_29() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [756, 961, 962, 1036, 1038, 1116] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5675,7 +6017,7 @@ mod tests {
 
     #[test]
     fn kill_pump_torch_and_arc_particles_share_recipe_30() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [949, 1084, 1098, 1123] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5701,7 +6043,7 @@ mod tests {
 
     #[test]
     fn kill_pump_radial_particle_branches_share_recipe_31() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [920, 921, 926, 937] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5726,7 +6068,7 @@ mod tests {
 
     #[test]
     fn prepare_bomb_to_blow_matches_every_resize_profile() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let groups: &[(&[i32], i32, i32, Option<i32>, f32)] = &[
             (&[28, 37, 516, 519], 128, 128, Some(100), 8.0),
             (&[773], 48, 96, Some(100), 8.0),
@@ -5781,7 +6123,7 @@ mod tests {
 
     #[test]
     fn prepare_bomb_export_is_transactional_and_rejects_nulls() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut input = ProjectileRecord::default();
         input.projectile_type = 29;
         input.position_x = 20.0;
@@ -5805,7 +6147,7 @@ mod tests {
 
     #[test]
     fn kill_pump_bomb_orders_prepare_self_hurt_damage_visuals_and_tiles() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 28;
@@ -5858,7 +6200,7 @@ mod tests {
 
     #[test]
     fn kill_pump_bomb_ai_1000_skips_damage_effects_and_tile_explosion() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 37;
@@ -5887,7 +6229,7 @@ mod tests {
 
     #[test]
     fn kill_pump_bomb_type_588_selects_its_distinct_visual_recipe() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 588;
@@ -5917,7 +6259,7 @@ mod tests {
 
     #[test]
     fn kill_pump_large_bombs_use_visual_geometry_then_restore_final_hitbox() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, visual_size, final_size, damage_value) in [
             (29, 200, 10, 250),
             (470, 250, 10, 250),
@@ -5961,7 +6303,7 @@ mod tests {
 
     #[test]
     fn kill_pump_small_liquid_bombs_share_recipe_35() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [779, 783, 862, 863] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -5995,7 +6337,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_164_keeps_prepare_hitbox_until_standard_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 164;
@@ -6032,7 +6374,7 @@ mod tests {
 
     #[test]
     fn kill_pump_types_75_and_102_order_two_damage_hitboxes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, first_size, first_damage, second_damage) in
             [(75, 12, 31, 60), (102, 128, 40, 40)]
         {
@@ -6077,7 +6419,7 @@ mod tests {
 
     #[test]
     fn kill_pump_types_108_and_1002_use_original_visual_size_then_ten_pixel_final() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [108, 1002] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6116,7 +6458,7 @@ mod tests {
 
     #[test]
     fn kill_pump_medium_explosive_family_uses_recipe_36_and_twenty_two_pixel_final() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [133, 134, 135, 136, 137, 138, 303, 338, 339, 930] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6156,7 +6498,7 @@ mod tests {
 
     #[test]
     fn kill_pump_large_explosive_family_uses_eighty_pixel_visual_then_ten_pixel_final() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [139, 140, 141, 142, 143, 144, 340, 341] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6195,7 +6537,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_1077_orders_ice_spread_before_tile_explosion() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 1077;
@@ -6253,7 +6595,7 @@ mod tests {
 
     #[test]
     fn visual_fifty_bombs_use_recipe_46_and_finish_with_ten_pixel_hitbox() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [793, 794, 795, 796, 797, 798, 808, 809] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6279,7 +6621,7 @@ mod tests {
 
     #[test]
     fn owner_local_liquid_bombs_order_six_child_ring_before_tile_explosion() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, child_type) in [(776, 779), (777, 779), (778, 779), (780, 783), (781, 783), (782, 783), (803, 862), (804, 863)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6310,7 +6652,7 @@ mod tests {
 
     #[test]
     fn scarab_bomb_owns_direction_velocity_visual_and_dig_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 773;
@@ -6343,7 +6685,7 @@ mod tests {
 
     #[test]
     fn acorn_bomb_uses_probe_result_to_choose_plant_or_drop_service() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (can_plant, x, y) in [(1, 20, 30), (0, 0, 0)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6378,7 +6720,7 @@ mod tests {
 
     #[test]
     fn spider_boulder_requests_spawn_before_common_destruction() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 1054;
@@ -6408,7 +6750,7 @@ mod tests {
 
     #[test]
     fn goblin_bomb_orders_prepare_visual_and_second_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 681;
@@ -6441,7 +6783,7 @@ mod tests {
 
     #[test]
     fn kill_pump_ring_and_flame_visuals_use_distinct_recipes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, recipe) in [(873, 51), (1012, 52)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6462,7 +6804,7 @@ mod tests {
 
     #[test]
     fn beam_kill_particle_preserves_delay_owner_and_payload() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, delay) in [(255, 4.0), (260, 3.0), (290, 3.0), (294, 9.0), (433, 0.0)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6487,7 +6829,7 @@ mod tests {
 
     #[test]
     fn broken_mirror_death_owns_motion_and_strict_player_intersection() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 1085;
@@ -6519,7 +6861,7 @@ mod tests {
 
     #[test]
     fn adjacent_sound_and_dust_deaths_select_exact_host_recipes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, recipe) in [(614, 59), (662, 56), (680, 57), (685, 56), (686, 54), (704, 55)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6536,7 +6878,7 @@ mod tests {
 
     #[test]
     fn crimson_explosions_preserve_rng_draws_before_damage_and_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [634, 635] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6587,7 +6929,7 @@ mod tests {
 
     #[test]
     fn rainbow_crystal_explosion_restores_geometry_after_owner_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 644;
@@ -6643,7 +6985,7 @@ mod tests {
 
     #[test]
     fn wiring_tool_death_packs_authority_endpoints_and_tool_mode() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 651;
@@ -6684,7 +7026,7 @@ mod tests {
 
     #[test]
     fn large_crimson_blast_resizes_and_damages_before_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 661;
@@ -6711,7 +7053,7 @@ mod tests {
 
     #[test]
     fn expert_sensitive_blast_selects_damage_before_host_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for expert_mode in [0, 1] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6737,7 +7079,7 @@ mod tests {
 
     #[test]
     fn ai_gated_blast_skips_or_orders_eighty_pixel_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 659;
@@ -6767,7 +7109,7 @@ mod tests {
 
     #[test]
     fn parent_orbs_request_the_exact_owner_child_cleanup() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, child_type) in [(641, 642), (643, 644)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6793,7 +7135,7 @@ mod tests {
 
     #[test]
     fn frostburn_trail_death_orders_visuals_then_one_randomized_child_request() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 636;
@@ -6826,7 +7168,7 @@ mod tests {
 
     #[test]
     fn cloud_burst_orders_visuals_then_a_packed_random_child_group() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 619;
@@ -6855,7 +7197,7 @@ mod tests {
 
     #[test]
     fn nebula_blast_orders_damage_visual_keyed_cleanup_and_random_groups() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 617;
@@ -6893,7 +7235,7 @@ mod tests {
 
     #[test]
     fn apprentice_explosions_pack_equipment_dependent_damage_hitbox() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for upgraded in [0, 1] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -6919,7 +7261,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_1105_reuses_liquid_explosion_visuals_without_bomb_mutation() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 1105;
@@ -6959,7 +7301,7 @@ mod tests {
 
     #[test]
     fn kill_pump_type_1020_orders_achievement_sound_and_shared_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (owner, y, expect_achievement) in [(7, 600.0, true), (2, 600.0, false), (7, 700.0, false)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7003,7 +7345,7 @@ mod tests {
 
     #[test]
     fn clear_all_recreates_active_slots_and_preserves_sentinel() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         with_store(|store| {
             *store = Store::default();
             store.slots[3].record.active = 1;
@@ -7029,7 +7371,7 @@ mod tests {
 
     #[test]
     fn static_immunity_capacity_retry_does_not_partially_write() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let source = [4u32, 8, 15, 16, 23, 42];
         assert_eq!(trs_projectile_import_static_immunity(source.as_ptr(), 6), 0);
         let mut output = [99u32; 6];
@@ -7049,7 +7391,7 @@ mod tests {
 
     #[test]
     fn invalid_bulk_inputs_are_transactional() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         trs_projectile_clear_all();
         assert_eq!(
             trs_projectile_import_all(
@@ -7066,7 +7408,7 @@ mod tests {
 
     #[test]
     fn rainbow_slime_death_packs_exact_host_effect_geometry_and_color_input() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 587;
@@ -7094,7 +7436,7 @@ mod tests {
 
     #[test]
     fn p23_038_rainbow_slime_filters_npcs_and_owns_ordered_colors() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         let npcs=[
             RainbowNpcRecord{active:1,npc_type:1,rect_x:5,rect_y:5,rect_width:8,rect_height:8,color:[10,20,30,40]},
             RainbowNpcRecord{active:1,npc_type:16,rect_x:30,rect_y:5,rect_width:8,rect_height:8,color:[1,2,3,4]},
@@ -7112,7 +7454,7 @@ mod tests {
 
     #[test]
     fn type_616_centers_visual_geometry_before_damage() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 616;
@@ -7135,7 +7477,7 @@ mod tests {
 
     #[test]
     fn ai147_probe_stages_exact_geometry_and_damage_order_for_types_715_to_718() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, expected_size, expected_x, expected_y) in [
             (715, 128, 43.25, -69.5),
             (716, 128, 43.25, -69.5),
@@ -7165,7 +7507,7 @@ mod tests {
 
     #[test]
     fn ai147_probe_rejects_unsupported_types_and_bad_pointers_transactionally() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut input = ProjectileRecord::default();
         input.projectile_type = 714;
         let mut output = ProjectileRecord::default();
@@ -7183,7 +7525,7 @@ mod tests {
 
     #[test]
     fn ai147_explosion_probe_follows_damage_with_exact_host_payload() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, ai, expected_size) in [(715, 0.0, 128), (716, 1.0, 128), (717, 5.0, 240), (718, 6.0, 240)] {
             let mut input = ProjectileRecord::default();
             input.projectile_type = projectile_type;
@@ -7207,7 +7549,7 @@ mod tests {
 
     #[test]
     fn ai147_explosion_probe_rejects_unstaged_and_invalid_inputs_transactionally() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut input = ProjectileRecord::default();
         input.projectile_type = 715;
         input.width = 127;
@@ -7228,7 +7570,7 @@ mod tests {
 
     #[test]
     fn ai147_kill_pump_orders_sound_damage_service_and_native_tile_rules() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, expected_size, expected_radius) in [(715, 128, 0), (716, 128, 3), (717, 240, 0), (718, 240, 5)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7276,7 +7618,7 @@ mod tests {
 
     #[test]
     fn ai147_tile_effect_requires_local_owner_and_destructive_types() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.owner = 7;
         record.width = 128;
@@ -7293,7 +7635,7 @@ mod tests {
 
     #[test]
     fn type589_kill_selects_color_and_exact_visual_recipe_payload() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (ai, expected_color) in [(-1.0, 0), (0.0, 0), (1.0, 1), (2.0, 2), (3.0, 3), (4.0, 4), (5.0, 0), (f32::NAN, 0)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7324,7 +7666,7 @@ mod tests {
 
     #[test]
     fn type502_kill_preserves_trail_and_requests_rainbow_dust_recipe() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 502;
@@ -7358,7 +7700,7 @@ mod tests {
 
     #[test]
     fn pure_dust_deaths_select_exact_type836_and_type1092_recipes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, recipe, width, height) in [(836, 74, 22, 18), (1092, 75, 14, 28)] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7388,7 +7730,7 @@ mod tests {
 
     #[test]
     fn type510_orders_visuals_then_local_owner_spawn_burst() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for owner in [7, 8] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7424,7 +7766,7 @@ mod tests {
 
     #[test]
     fn world_randomization_deaths_gate_service_by_network_mode() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [868, 869, 996] {
             for net_mode in [0, 1, 2] {
                 let mut record = ProjectileRecord::default();
@@ -7455,7 +7797,7 @@ mod tests {
 
     #[test]
     fn type408_selects_exact_dust_and_gore_recipe_without_state_mutation() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = ProjectileRecord::default();
         record.active = 1;
         record.projectile_type = 408;
@@ -7485,7 +7827,7 @@ mod tests {
 
     #[test]
     fn type385_orders_visuals_then_exact_close_spawn_for_both_difficulties() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (expert_mode, direction, expected_damage, expected_x, expected_velocity_x) in
             [(0, 1, 40, 90.0, -0.01), (1, -1, 25, 150.0, 0.01)]
         {
@@ -7516,7 +7858,7 @@ mod tests {
 
     #[test]
     fn types424_to_426_center_scaled_geometry_and_order_visual_damage_tail() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [424, 425, 426] {
             let mut record = ProjectileRecord::default();
             record.active = 1;
@@ -7550,7 +7892,7 @@ mod tests {
 
     #[test]
     fn types1037_and_1049_order_network_sound_resize_damage_and_wet_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type, final_size, expected_x, expected_y, wet) in
             [(1037, 64, -6.75, -0.5, 0), (1049, 112, -30.75, -24.5, 1)]
         {
@@ -7588,7 +7930,7 @@ mod tests {
 
     #[test]
     fn legacy_visual_family_selects_exact_recipes_and_gates_child_groups() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe, expects_group) in [(399, 84, true), (323, 85, false), (378, 86, false), (1097, 87, true)] {
             let mut record = ProjectileRecord::default();
@@ -7635,7 +7977,7 @@ mod tests {
 
     #[test]
     fn weapon_death_family_selects_exact_recipes_and_type837_sound_gate() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context = KillContext { my_player: 7, net_mode: 0, dont_cancel_channel: 1, ..KillContext::default() };
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(270, 88), (837, 88), (265, 89), (355, 90), (304, 91), (263, 92), (261, 93), (928, 94)] {
@@ -7671,7 +8013,7 @@ mod tests {
 
     #[test]
     fn legacy_child_effect_family_preserves_visual_gates_and_type229_group_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context = KillContext { my_player: 7, net_mode: 0, dont_cancel_channel: 1, ..KillContext::default() };
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe, dust_type) in [(229, 95, 0), (239, 96, 154), (245, 96, 114), (264, 96, 54), (206, 97, 0), (225, 97, 0), (227, 98, 0), (120, 99, 0)] {
@@ -7719,7 +8061,7 @@ mod tests {
 
     #[test]
     fn dense_random_visual_family_selects_exact_host_recipes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context = KillContext { my_player: 7, net_mode: 0, dont_cancel_channel: 1, ..KillContext::default() };
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(181, 100), (189, 100), (566, 100), (178, 101), (289, 102)] {
@@ -7745,7 +8087,7 @@ mod tests {
 
     #[test]
     fn chain_visual_family_selects_exact_host_recipes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context = KillContext { my_player: 7, net_mode: 0, dont_cancel_channel: 1, ..KillContext::default() };
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(475, 103), (505, 103), (506, 103), (171, 103), (1124, 104), (166, 105), (158, 106), (159, 106), (160, 106), (161, 106)] {
@@ -7767,7 +8109,7 @@ mod tests {
 
     #[test]
     fn type117_orders_visual_before_owner_local_child_pair() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         let mut record = ProjectileRecord::default();
         record.active = 1;
@@ -7803,7 +8145,7 @@ mod tests {
 
     #[test]
     fn non_pet_visual_roots_preserve_dynamic_pet_gate() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(191, 108), (192, 108), (193, 108), (194, 108), (1024, 109), (93, 110)] {
             let mut record = ProjectileRecord::default();
@@ -7846,7 +8188,7 @@ mod tests {
 
     #[test]
     fn type99_visual_state_group_orders_network_spider_and_velocity_mutation() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for projectile_type in [99, 1013, 727, 1021, 1054, 1055] {
             let mut record = ProjectileRecord::default();
@@ -7897,7 +8239,7 @@ mod tests {
 
     #[test]
     fn types_1005_and_763_preserve_per_iteration_velocity_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, count, scale, recipe) in
             [(1005, 10, 1.6f32, 112), (763, 4, 1.9f32, 113)]
@@ -7939,7 +8281,7 @@ mod tests {
 
     #[test]
     fn type_772_orders_visual_velocity_and_owner_geode_drop() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         let mut record = ProjectileRecord::default();
         record.active = 1;
@@ -7977,7 +8319,7 @@ mod tests {
 
     #[test]
     fn type_1078_orders_random_item_sound_resize_damage_and_visuals() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         let mut record = ProjectileRecord::default();
         record.active = 1;
@@ -8010,7 +8352,7 @@ mod tests {
 
     #[test]
     fn type_655_orders_visual_velocity_and_wet_or_dry_spawn_service() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for wet in [0u8, 1u8] {
             let mut record = ProjectileRecord::default();
@@ -8054,7 +8396,7 @@ mod tests {
 
     #[test]
     fn types_728_and_729_select_their_visual_recipes_without_state_changes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(728, 118), (729, 119)] {
             let mut record = ProjectileRecord::default();
@@ -8081,7 +8423,7 @@ mod tests {
 
     #[test]
     fn types_724_725_726_907_and_1133_share_visual_recipe_without_state_changes() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for projectile_type in [724, 725, 726, 907, 1133] {
             let mut record = ProjectileRecord::default();
@@ -8108,7 +8450,7 @@ mod tests {
 
     #[test]
     fn type_723_orders_visual_then_owner_ai_gated_item_request() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (owner, my_player, ai2, expect_drop) in [(7, 7, 1.0, true), (8, 7, 1.0, false), (7, 7, 0.0, false)] {
             let mut record = ProjectileRecord::default();
@@ -8137,7 +8479,7 @@ mod tests {
 
     #[test]
     fn legacy_magic_visual_and_tracked_sound_roots_keep_state_and_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(967, 122), (1026, 123), (177, 124)] {
             let mut record = ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;
@@ -8155,7 +8497,7 @@ mod tests {
 
     #[test]
     fn types_91_and_92_order_visual_then_exact_owner_ai_spawn_gate() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (projectile_type,owner,my_player,ai0,expect_spawn) in [(91,7,7,0.0,true),(92,7,7,1.0,true),(92,7,7,0.0,false),(91,8,7,0.0,false)] {
             let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.damage=90;record.knock_back=2.5;record.position_x=20.25;record.position_y=30.5;record.ai[0]=ai0;
             let context=KillContext{my_player,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();
@@ -8168,119 +8510,119 @@ mod tests {
 
     #[test]
     fn type_89_orders_visual_then_owner_gated_two_child_service() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (owner,my_player,expect_spawn) in [(7,7,true),(8,7,false)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=89;record.owner=owner;record.damage=91;record.knock_back=2.5;record.position_x=20.25;record.position_y=30.5;record.velocity_x=3.25;record.velocity_y=-4.5;let context=KillContext{my_player,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,126));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if expect_spawn{assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_LEGACY_MAGIC_91_SPAWN,89,91,owner));assert_eq!((command.floats[0],command.floats[1],command.floats[4],command.floats[5]),(20.25,30.5,3.25,-4.5));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn legacy_state_visual_roots_select_exact_recipes_without_mutation() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (projectile_type,recipe) in [(118,127),(119,127),(128,127),(359,127),(309,128),(308,129)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;record.position_x=20.25;record.position_y=30.5;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn type_1120_resizes_rewrites_immunity_damages_and_restores_size() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=1120;record.owner=8;record.position_x=100.0;record.position_y=200.0;record.width=22;record.height=22;record.penetrate=3;record.max_penetrate=4;record.local_npc_hit_cooldown=9;let mut aux=ProjectileAux::default();aux.local_npc_immunity[0]=9;aux.local_npc_immunity[1]=8;aux.local_npc_immunity[2]=-1;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&aux,&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,130));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.penetrate,state.record.max_penetrate),(KILL_COMMAND_DAMAGE,55.0,155.0,112,112,-1,-1));let immunity=state.aux.local_npc_immunity;assert_eq!((immunity[0],immunity[1],immunity[2]),(9,0,0));let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height),(100.0,200.0,22,22));let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=1120;record.owner=8;record.position_x=100.0;record.position_y=200.0;record.width=22;record.height=22;record.penetrate=3;record.max_penetrate=4;record.local_npc_hit_cooldown=9;let mut aux=ProjectileAux::default();aux.local_npc_immunity[0]=9;aux.local_npc_immunity[1]=8;aux.local_npc_immunity[2]=-1;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&aux,&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,130));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.penetrate,state.record.max_penetrate),(KILL_COMMAND_DAMAGE,55.0,155.0,112,112,-1,-1));let immunity=state.aux.local_npc_immunity;assert_eq!((immunity[0],immunity[1],immunity[2]),(9,0,0));let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height),(100.0,200.0,22,22));let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
     }
 
     #[test]
     fn p23_019_presentation_roots_select_recipes_without_state_mutation() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (projectile_type,recipe) in [(731,131),(1115,132),(337,133),(377,134),(379,134)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;record.ai[0]=37.5;record.position_x=20.25;record.position_y=30.5;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type,37.5));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn gem_staff_aoe_uses_feature_bits_and_restores_hitbox_after_damage() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (bits,expected_damage) in [(8u32,35),(8|16,58),(8|4,43),(8|32,70),(8|16|32,70),(8|32|128,35)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=121;record.owner=8;record.ai[0]=f32::from_bits(bits);record.position_x=100.0;record.position_y=200.0;record.width=22;record.height=22;record.damage=100;record.knock_back=4.0;record.penetrate=3;record.max_penetrate=4;record.local_npc_hit_cooldown=9;let mut aux=ProjectileAux::default();aux.local_npc_immunity[0]=9;aux.local_npc_immunity[1]=8;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&aux,&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[2]),(KILL_COMMAND_VISUAL_RECIPE,135,1));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.width,state.record.height,state.record.damage,state.record.knock_back,state.record.penetrate,state.record.max_penetrate),(KILL_COMMAND_DAMAGE,160,160,expected_damage,1.4,-1,-1));let immunity=state.aux.local_npc_immunity;assert_eq!((immunity[0],immunity[1]),(9,0));let damage=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&damage,&mut command),0);assert_eq!((state.record.position_x,state.record.position_y,state.record.width,state.record.height),(100.0,200.0,22,22));let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn type80_orders_optional_visual_before_prestate_tile_kill() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (ai0,first_kind) in [(0.0,KILL_COMMAND_VISUAL_RECIPE),(-1.0,KILL_COMMAND_TYPE80_KILL_TILE)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=80;record.ai[0]=ai0;record.position_x=160.0;record.position_y=320.0;let context=KillContext{my_player:7,dont_cancel_channel:1,type80_tile_x:10,type80_tile_y:20,type80_tile_present:1,type80_tile_active:1,type80_tile_is_127:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let first=command.kind;assert_eq!(first,first_kind);if first_kind==KILL_COMMAND_VISUAL_RECIPE{let recipe=command.ints[0];assert_eq!(recipe,136);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_TYPE80_KILL_TILE,10,20));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=80;record.ai[0]=-1.0;let context=KillContext{my_player:7,dont_cancel_channel:1,type80_tile_present:1,type80_tile_active:0,type80_tile_is_127:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
     }
 
     #[test]
     fn p23_020_elemental_visual_roots_select_exact_shared_recipes() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(76,137),(77,137),(78,137),(55,138),(719,138),(51,139),(267,139),(2,140),(82,140)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(76,137),(77,137),(78,137),(55,138),(719,138),(51,139),(267,139),(2,140),(82,140)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn types477_and479_emit_one_ordered_hit_tiles_recipe() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [477,479] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.position_x=20.0;record.position_y=30.0;record.velocity_x=2.5;record.velocity_y=-1.5;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,141,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [477,479] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.position_x=20.0;record.position_y=30.0;record.velocity_x=2.5;record.velocity_y=-1.5;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,141,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn p23_021_legacy_roots_select_exact_visual_recipes() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(474,142),(172,143),(103,144),(278,145),(3,146),(48,146),(54,146),(599,146),(909,146),(330,147),(4,148),(5,149)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(474,142),(172,143),(103,144),(278,145),(3,146),(48,146),(54,146),(599,146),(909,146),(330,147),(4,148),(5,149)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=8;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(state.record,record);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn falling_star_roots_select_recipe_and_type503_halves_velocity_once() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [9,12,503,955] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.velocity_x=6.0;record.velocity_y=-10.0;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,150,projectile_type));let expected=if projectile_type==503{(3.0,-5.0)}else{(6.0,-10.0)};assert_eq!((state.record.velocity_x,state.record.velocity_y),expected);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [9,12,503,955] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.velocity_x=6.0;record.velocity_y=-10.0;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,150,projectile_type));let expected=if projectile_type==503{(3.0,-5.0)}else{(6.0,-10.0)};assert_eq!((state.record.velocity_x,state.record.velocity_y),expected);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn type281_orders_visual_then_conditional_damage_and_hostile_flag() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (ai0,damage,visual,damages,hostile) in [(-3.0,50,false,false,false),(-2.0,50,true,true,true),(0.0,50,true,true,false),(0.0,0,true,false,false)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=281;record.ai[0]=ai0;record.damage=damage;record.position_x=100.0;record.position_y=200.0;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if visual{assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,151));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}if damages{assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,45.0,147.0,128,128));assert_eq!((state.record.flags_0&(1<<6)!=0),hostile);let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (ai0,damage,visual,damages,hostile) in [(-3.0,50,false,false,false),(-2.0,50,true,true,true),(0.0,50,true,true,false),(0.0,0,true,false,false)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=281;record.ai[0]=ai0;record.damage=damage;record.position_x=100.0;record.position_y=200.0;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if visual{assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,151));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}if damages{assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,45.0,147.0,128,128));assert_eq!((state.record.flags_0&(1<<6)!=0),hostile);let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn types162_and240_order_visual_before_persistent_damage_hitbox() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe,size,x,y) in [(162,152,144,37.0,139.0),(240,153,96,61.0,163.0)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.position_x=100.0;record.position_y=200.0;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if projectile_type==162{assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,77.0,179.0,64,64));let first=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&first,&mut command),0);}assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,recipe));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,x,y,size,size));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe,size,x,y) in [(162,152,144,37.0,139.0),(240,153,96,61.0,163.0)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.position_x=100.0;record.position_y=200.0;record.width=18;record.height=22;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if projectile_type==162{assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,77.0,179.0,64,64));let first=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&first,&mut command),0);}assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,recipe));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,x,y,size,size));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn p23_023v_selects_presentation_and_hit_tiles_recipes() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(282,154),(284,155),(285,156),(287,156)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(282,154),(284,155),(285,156),(287,156)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn p23_023d2_orders_damage_motion_and_static_immunity_reset() {
-        let _test=TEST_LOCK.lock().unwrap();for projectile_type in [283,286] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.old_velocity_x=3.0;record.old_velocity_y=4.0;record.id_static_npc_hit_cooldown=17;let context=KillContext{my_player:7,dont_cancel_channel:1,game_update_count:1000,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();let ok=KillHostResult{status:0,..KillHostResult::default()};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,if projectile_type==283{157}else{158}));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.width,state.record.height,state.record.id_static_npc_hit_cooldown),(KILL_COMMAND_DAMAGE,80,80,5));let local_ai_1=state.record.local_ai[1];assert_eq!(local_ai_1,-1.0);let damage_count=if projectile_type==283{3}else{1};for damage_index in 0..damage_count {let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);if damage_index+1<damage_count{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DAMAGE);}}assert_eq!((command.kind,command.ints[0] as u32,command.ints[1]),(KILL_COMMAND_RESET_STATIC_IMMUNITY,1017,0));if projectile_type==283{assert_eq!((state.record.active,state.record.position_x,state.record.position_y),(1,142.0,271.0));}assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());for projectile_type in [283,286] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.old_velocity_x=3.0;record.old_velocity_y=4.0;record.id_static_npc_hit_cooldown=17;let context=KillContext{my_player:7,dont_cancel_channel:1,game_update_count:1000,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();let ok=KillHostResult{status:0,..KillHostResult::default()};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,if projectile_type==283{157}else{158}));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.width,state.record.height,state.record.id_static_npc_hit_cooldown),(KILL_COMMAND_DAMAGE,80,80,5));let local_ai_1=state.record.local_ai[1];assert_eq!(local_ai_1,-1.0);let damage_count=if projectile_type==283{3}else{1};for damage_index in 0..damage_count {let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);if damage_index+1<damage_count{let kind=command.kind;assert_eq!(kind,KILL_COMMAND_DAMAGE);}}assert_eq!((command.kind,command.ints[0] as u32,command.ints[1]),(KILL_COMMAND_RESET_STATIC_IMMUNITY,1017,0));if projectile_type==283{assert_eq!((state.record.active,state.record.position_x,state.record.position_y),(1,142.0,271.0));}assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
     }
 
     #[test]
     fn p23_024_shared_hit_tiles_family_selects_recipe_156() {
-        let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for projectile_type in [14,20,36,83,84,88,100,104,110,180,207,242,257,259,279,302,357,389,576,577,876,968] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,156,projectile_type));}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for projectile_type in [14,20,36,83,84,88,100,104,110,180,207,242,257,259,279,302,357,389,576,577,876,968] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,156,projectile_type));}
     }
 
     #[test]
     fn p23_025v_special_visual_tails_select_exact_recipes() {
-        let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(981,159),(1006,160),(660,161),(712,162),(638,163)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(981,159),(1006,160),(660,161),(712,162),(638,163)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
     }
 
     #[test]
     fn p23_025i_return_items_obey_owner_and_no_drop_gate() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,item) in [(761,4343),(762,4344)] {for (owner,no_drop,returns) in [(7,false,true),(8,false,false),(7,true,false)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.position_x=10.0;record.position_y=20.0;record.width=8;record.height=12;if no_drop{record.flags_0|=1<<3;}let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,164));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if returns{assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0],command.floats[1]),(KILL_COMMAND_RETURN_ITEM,item,owner,14.0,26.0));}else{let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,item) in [(761,4343),(762,4344)] {for (owner,no_drop,returns) in [(7,false,true),(8,false,false),(7,true,false)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.position_x=10.0;record.position_y=20.0;record.width=8;record.height=12;if no_drop{record.flags_0|=1<<3;}let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,164));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if returns{assert_eq!((command.kind,command.ints[0],command.ints[1],command.floats[0],command.floats[1]),(KILL_COMMAND_RETURN_ITEM,item,owner,14.0,26.0));}else{let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}}
     }
 
     #[test]
     fn p23_026_compact_legacy_visuals_select_exact_variants() {
-        let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(15,165),(321,165),(253,166),(95,167),(96,167),(17,168),(31,169),(42,169),(411,170),(412,170),(413,170),(414,170)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(15,165),(321,165),(253,166),(95,167),(96,167),(17,168),(31,169),(42,169),(411,170),(412,170),(413,170),(414,170)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
     }
 
     #[test]
     fn p23_027_compact_legacy_visuals_select_exact_variants() {
-        let _test=TEST_LOCK.lock().unwrap();let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(109,171),(39,172),(71,172),(179,172),(40,172),(21,173),(471,173),(532,173),(1111,173),(583,174),(584,175)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};for (projectile_type,recipe) in [(109,171),(39,172),(71,172),(179,172),(40,172),(21,173),(471,173),(532,173),(1111,173),(583,174),(584,175)] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));}
     }
 
     #[test]
     fn p23_028_legacy_visuals_and_type41_damage_preserve_order() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(24,176),(27,177),(38,178),(44,179),(45,179),(41,180)] {for owner in if projectile_type==41{[7,8].as_slice()}else{[8].as_slice()} {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=*owner;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if projectile_type==41&&*owner==7{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,-1,75.0,176.0,64,64));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for (projectile_type,recipe) in [(24,176),(27,177),(38,178),(44,179),(45,179),(41,180)] {for owner in if projectile_type==41{[7,8].as_slice()}else{[8].as_slice()} {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=*owner;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_VISUAL_RECIPE,recipe,projectile_type));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);if projectile_type==41&&*owner==7{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,-1,75.0,176.0,64,64));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
     }
 
     #[test]
     fn p23_029_complex_legacy_effects_preserve_state_and_command_order() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [514,306,469,183] {for owner in [7,8] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.damage=80;record.knock_back=6.0;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;record.old_velocity_x=3.0;record.old_velocity_y=4.0;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if projectile_type!=469{assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,match projectile_type{514=>181,306=>182,_=>183}));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}if owner==7&&projectile_type==514{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.ai[0]),(KILL_COMMAND_DAMAGE,-1,51.0,152.0,112,112,2.0));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}else if owner==7{assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_COMPLEX_LEGACY_SPAWN,projectile_type,80,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(100.0,200.0,3.0,4.0,6.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};for projectile_type in [514,306,469,183] {for owner in [7,8] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=owner;record.damage=80;record.knock_back=6.0;record.position_x=100.0;record.position_y=200.0;record.width=15;record.height=17;record.old_velocity_x=3.0;record.old_velocity_y=4.0;let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);if projectile_type!=469{assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,match projectile_type{514=>181,306=>182,_=>183}));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}if owner==7&&projectile_type==514{assert_eq!((command.kind,state.record.penetrate,state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.record.ai[0]),(KILL_COMMAND_DAMAGE,-1,51.0,152.0,112,112,2.0));let result=KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}else if owner==7{assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_COMPLEX_LEGACY_SPAWN,projectile_type,80,7));assert_eq!((command.floats[0],command.floats[1],command.floats[2],command.floats[3],command.floats[4]),(100.0,200.0,3.0,4.0,6.0));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}}
     }
 
 
     #[test]
     fn type99_item_pair_orders_visual_and_exact_owner_drop() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, item) in [(1014, 29), (1057, 5523)] {
             let mut record = ProjectileRecord::default();
@@ -8317,7 +8659,7 @@ mod tests {
 
     #[test]
     fn type1048_orders_visual_velocity_and_poop_spread() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         let mut record = ProjectileRecord::default();
         record.active = 1;
@@ -8358,7 +8700,7 @@ mod tests {
 
     #[test]
     fn type1053_stages_exact_sixty_four_pixel_visual_geometry() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         let mut record = ProjectileRecord::default();
         record.active = 1;
@@ -8381,7 +8723,7 @@ mod tests {
 
     #[test]
     fn p23_030_ai_style_34_variants_preserve_lifetime_integer_center_and_damage_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for projectile_type in [167, 168, 169, 170, 415, 416, 417, 418] {
             for owner in [7, 8] {
                 let mut record = ProjectileRecord::default();
@@ -8413,7 +8755,7 @@ mod tests {
 
     #[test]
     fn p23_031_final_legacy_roots_preserve_geometry_services_and_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context = KillContext { my_player: 7, dont_cancel_channel: 1, ..KillContext::default() };
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
         for (projectile_type, recipe) in [(1023,185),(312,186),(246,187),(69,188),(70,188),(621,188),(114,189),(115,189),(116,189),(132,189),(156,189),(157,189),(173,189),(370,190),(371,190),(936,190)] {
@@ -8443,7 +8785,7 @@ mod tests {
 
     #[test]
     fn p23_032_k01_roots_preserve_web_lightning_buff_and_damage_order() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let ok = KillHostResult { status: 0, ..KillHostResult::default() };
 
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=472;record.owner=7;record.position_x=12.0;record.position_y=34.0;
@@ -8472,27 +8814,29 @@ mod tests {
 
     #[test]
     fn p23_033_k02_k03_roots_are_admitted_and_terminate_transactionally() {
-        let _test = TEST_LOCK.lock().unwrap();
+        let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let roots=[711,669,405,501,410,629,567,568,452,454,467,468,485,484,483,523,522,521,520,459,709,453,441,444,639,640,684,435,732,682,436,462,442,440,606,449,495,497,448];
+        // Types 709 and 442 read the packed projectile snapshot (P23-FINAL-C3); an empty one selects nothing.
+        let empty_projectiles=vec![K23TargetProjectileRecord::default();K23_PROJECTILE_SLOTS as usize];
         for projectile_type in roots {
             let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=if matches!(projectile_type,453|483){8}else{7};record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.damage=50;record.penetrate=2;record.time_left=94;record.scale=1.0;record.ai[1]=0.0;
-            let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,owner_mount_ability_active:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");
+            let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,owner_mount_ability_active:1,k23_target_projectiles:empty_projectiles.as_ptr(),k23_target_projectile_count:K23_PROJECTILE_SLOTS,k23_shield:K23ShieldRecord{valid:1,npc_index:0,npc_type:999,solar:0,vortex:0,nebula:0,stardust:0,max:100},..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");
             let mut commands=0;let mut saw_recipe=false;let mut saw_service=false;let mut saw_damage=false;
             while command.kind!=KILL_COMMAND_DONE {
-                commands+=1;assert!(commands<32,"type {projectile_type} did not terminate");saw_recipe|=command.kind==KILL_COMMAND_VISUAL_RECIPE;saw_service|=matches!(command.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE|KILL_COMMAND_K23_EXACT_SPAWN);saw_damage|=command.kind==KILL_COMMAND_DAMAGE;
+                commands+=1;assert!(commands<32,"type {projectile_type} did not terminate");saw_recipe|=command.kind==KILL_COMMAND_VISUAL_RECIPE;saw_service|=matches!(command.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE|KILL_COMMAND_K23_EXACT_SPAWN|KILL_COMMAND_K23_PILLAR_SHIELD|KILL_COMMAND_MOUNT_ABILITY|KILL_COMMAND_MOUNT_STOP_CHARGE);saw_damage|=command.kind==KILL_COMMAND_DAMAGE;
                 let result=if command.kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else if command.kind==KILL_COMMAND_K23_RNG_RANGE{KillHostResult{status:0,ints:[if command.ints[0]<0{1}else{command.ints[0]},0,0,0],..KillHostResult::default()}}else{KillHostResult{status:0,..KillHostResult::default()}};
                 assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0,"type {projectile_type}");
             }
             let final_phase=state.phase;assert_eq!(final_phase,4,"type {projectile_type}");
             assert_eq!(saw_recipe,k23_visual_recipe(projectile_type).is_some(),"type {projectile_type}");
-            if matches!(projectile_type,629|567|568|453|441|669|521|709|444|639|442){assert!(saw_service,"type {projectile_type}");}
+            if matches!(projectile_type,629|567|568|453|441|521|709|444|639|442){assert!(saw_service,"type {projectile_type}");}
             if matches!(projectile_type,711|669|501|452|454|467|468|459|709|448){assert!(saw_damage,"type {projectile_type}");}
         }
     }
 
     #[test]
     fn p23_033_k02_k03_geometry_and_service_gates_match_reference_order() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=501;record.owner=8;record.position_x=100.0;record.position_y=200.0;record.width=20;record.height=30;record.time_left=94;
         let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);assert_eq!((command.kind,command.ints[0]),(KILL_COMMAND_VISUAL_RECIPE,202));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,state.record.position_x,state.record.position_y,state.record.width,state.record.height),(KILL_COMMAND_DAMAGE,40.0,140.0,140,150));
 
@@ -8501,12 +8845,12 @@ mod tests {
             (567,8,KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()},false),
             (453,8,KillContext{my_player:7,dont_cancel_channel:1,owner_mount_ability_active:0,..KillContext::default()},false),
             (453,8,KillContext{my_player:7,dont_cancel_channel:1,owner_mount_ability_active:1,..KillContext::default()},true),
-        ] {let mut r=ProjectileRecord::default();r.active=1;r.projectile_type=projectile_type;r.owner=owner;r.ai[1]=0.0;let mut s=KillPumpState::default();let mut c=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&r,&ProjectileAux::default(),&context,&mut s,&mut c),0);assert_eq!(matches!(c.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE),expected,"type {projectile_type}");}
+        ] {let mut r=ProjectileRecord::default();r.active=1;r.projectile_type=projectile_type;r.owner=owner;r.ai[1]=0.0;let mut s=KillPumpState::default();let mut c=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&r,&ProjectileAux::default(),&context,&mut s,&mut c),0);assert_eq!(matches!(c.kind,KILL_COMMAND_K23_SERVICE|KILL_COMMAND_K23_RNG_RANGE|KILL_COMMAND_K23_PILLAR_SHIELD|KILL_COMMAND_MOUNT_ABILITY|KILL_COMMAND_MOUNT_STOP_CHARGE),expected,"type {projectile_type}");}
     }
 
     #[test]
     fn p23_final_c1_services_two_and_four_own_rng_and_exact_spawn_payloads() {
-        let _test=TEST_LOCK.lock().unwrap();
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};
         let ok=KillHostResult{status:0,..KillHostResult::default()};
 
@@ -8524,7 +8868,7 @@ mod tests {
 
     #[test]
     fn p23_final_c2_service_three_owns_zero_target_rng_and_exact_spawns() {
-        let _test=TEST_LOCK.lock().unwrap();
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let context=KillContext{my_player:7,dont_cancel_channel:1,max_tiles_x:100,max_tiles_y:100,..KillContext::default()};
         let ok=KillHostResult{status:0,..KillHostResult::default()};
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=483;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=10;record.height=20;record.damage=51;record.knock_back=2.5;
@@ -8542,7 +8886,7 @@ mod tests {
 
     #[test]
     fn p23_035_seraph_state_is_native_for_every_default_ai_style_one_type() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         let context=KillContext{my_player:7,dont_cancel_channel:1,item_id_count:6196,..KillContext::default()};
         let mut count=0;
         for projectile_type in 0..PROJECTILE_TYPES as i32 {
@@ -8558,7 +8902,7 @@ mod tests {
 
     #[test]
     fn p23_035_bobber_owner_item_range_and_reset_are_exact() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         let context=KillContext{my_player:7,dont_cancel_channel:1,item_id_count:6196,..KillContext::default()};
         for (value,item) in [(-1.0,-1),(0.0,-1),(0.5,0),(1.0,1),(6195.0,6195),(6196.0,-1),(f32::NAN,-1),(f32::INFINITY,-1)] {
             let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=360;record.owner=7;record.flags_0|=1<<2;record.ai[1]=value;
@@ -8574,7 +8918,7 @@ mod tests {
 
     #[test]
     fn p23_036_all_falling_tile_payloads_and_service_order_are_native() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,..KillContext::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:0,dont_cancel_channel:1,..KillContext::default()};
         let cases=[(17,0,2),(31,53,169),(42,53,0),(56,112,370),(65,112,0),(67,116,408),(68,116,0),(71,123,424),(39,59,0),(1081,59,176),(40,57,0),(109,147,0),(179,224,1103),(241,234,1246),(354,234,0),(411,330,71),(412,331,72),(413,332,73),(414,333,74),(812,495,4090)];
         for (projectile_type,tile,item) in cases {
             let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.ai_style=10;record.owner=7;record.position_x=32.0;record.position_y=48.0;record.width=16;record.height=16;record.velocity_y=2.0;
@@ -8588,7 +8932,7 @@ mod tests {
 
     #[test]
     fn p23_036_cracked_brick_rng_and_tile_kill_are_resumable() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:1,dont_cancel_channel:1,..KillContext::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};let context=KillContext{my_player:7,net_mode:1,dont_cancel_channel:1,..KillContext::default()};
         for projectile_type in [736,737,738] {let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.ai_style=10;record.owner=7;record.position_x=32.0;record.position_y=48.0;record.width=16;record.height=16;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);while command.kind!=KILL_COMMAND_CRACKED_PRESENTATION{assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);}assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_CRACKED_PRESENTATION,projectile_type,projectile_type-736+275));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1]),(KILL_COMMAND_CRACKED_PROBE,2,4));let hit=KillHostResult{status:0,ints:[1,0,1,0],..KillHostResult::default()};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&hit,&mut command),0);assert_eq!((command.kind,command.ints[0],command.ints[1],command.ints[2]),(KILL_COMMAND_CRACKED_KILL_TILE,2,4,1));assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);}
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=736;record.ai_style=10;record.owner=7;record.flags_0|=1<<3;let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_NETWORK_KILL);assert_eq!(trs_projectile_kill_resume(&mut state,&context,&ok,&mut command),0);let done=command.kind;assert_eq!(done,KILL_COMMAND_DONE);
         let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=736;record.ai_style=10;record.owner=7;let mut state=KillPumpState::default();let mut command=KillCommand::default();let local=KillContext{net_mode:0,..context};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&local,&mut state,&mut command),0);assert_eq!(trs_projectile_kill_resume(&mut state,&local,&ok,&mut command),0);let invalid=KillHostResult{status:0,ints:[1,2,1,0],..KillHostResult::default()};let phase=state.phase;let step=state.tile_effect_step;assert_eq!(trs_projectile_kill_resume(&mut state,&local,&invalid,&mut command),-5);assert_eq!((state.phase,state.tile_effect_step),(phase,step));
@@ -8596,7 +8940,7 @@ mod tests {
 
     #[test]
     fn p23_037_helper_item_payloads_match_all_source_branches() {
-        let _test=TEST_LOCK.lock().unwrap();
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         for (projectile_type,ai1,ai2,damage,remix,expected) in [
             (171,0.0,0.0,0,false,Some((985,1,1,0.0))),(171,4.25,0.0,0,false,Some((965,5,1,0.0))),(171,10.0,0.0,0,false,None),
             (475,0.0,0.0,0,false,Some((3005,1,1,0.0))),(475,9.0,0.0,0,false,Some((2996,1,1,0.0))),
@@ -8609,7 +8953,7 @@ mod tests {
 
     #[test]
     fn p23_037_helper_item_command_is_native_and_owner_gated() {
-        let _test=TEST_LOCK.lock().unwrap();let ok=KillHostResult{status:0,..KillHostResult::default()};
+        let _test=TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());let ok=KillHostResult{status:0,..KillHostResult::default()};
         for (projectile_type,ai1,ai2,damage,item,stack,ownership,y) in [(171,0.0,0.0,0,985,1,1,26.0),(475,5.0,0.0,0,2996,5,1,26.0),(505,0.0,0.0,0,3079,1,1,26.0),(506,9.0,0.0,0,3078,1,1,26.0),(12,0.0,0.0,501,75,1,0,26.0),(155,0.0,0.0,0,859,1,0,26.0),(861,0.0,3.0,0,4743,3,0,24.0)] {
             let mut record=ProjectileRecord::default();record.active=1;record.projectile_type=projectile_type;record.owner=7;record.position_x=10.0;record.position_y=20.0;record.width=8;record.height=12;record.ai[1]=ai1;record.ai[2]=ai2;record.damage=damage;
             let context=KillContext{my_player:7,dont_cancel_channel:1,..KillContext::default()};let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0,"type {projectile_type}");let mut guard=0;while command.kind!=KILL_COMMAND_HELPER_ITEM_RETURN {guard+=1;let kind=command.kind;assert!(guard<16,"type {projectile_type} ended at {kind}");let result=if kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else{ok};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}
@@ -8617,5 +8961,315 @@ mod tests {
             for (owner,no_drop) in [(8,false),(7,true)] {record.owner=owner;if no_drop{record.flags_0|=1<<3;}else{record.flags_0&=!(1<<3);}let mut state=KillPumpState::default();let mut command=KillCommand::default();assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&context,&mut state,&mut command),0);let mut saw=false;for _ in 0..16 {if command.kind==KILL_COMMAND_DONE{break;}saw|=command.kind==KILL_COMMAND_HELPER_ITEM_RETURN;let result=if command.kind==KILL_COMMAND_DAMAGE{KillHostResult{status:0,has_projectile_delta:1,record:state.record,aux:state.aux,..KillHostResult::default()}}else{ok};assert_eq!(trs_projectile_kill_resume(&mut state,&context,&result,&mut command),0);}assert!(!saw,"type {projectile_type}");}
         }
         let invalid=KillContext{remix_world:2,..KillContext::default()};let record=ProjectileRecord::default();let mut state=KillPumpState::default();let mut command=KillCommand{kind:777,..KillCommand::default()};assert_eq!(trs_projectile_kill_begin(&record,&ProjectileAux::default(),&invalid,&mut state,&mut command),-2);let kind=command.kind;assert_eq!(kind,777);
+    }
+}
+
+#[cfg(test)]
+mod k23_group_tests {
+    fn kind(command: &KillCommand) -> u16 {
+        command.kind
+    }
+
+    use super::*;
+
+    fn empty_slots() -> Vec<K23TargetProjectileRecord> {
+        vec![K23TargetProjectileRecord::default(); K23_PROJECTILE_SLOTS as usize]
+    }
+
+    fn put(slots: &mut [K23TargetProjectileRecord], index: usize, active: u8, owner: i32, projectile_type: i32, x: i32, y: i32) {
+        slots[index] = K23TargetProjectileRecord {
+            active,
+            owner,
+            projectile_type,
+            rect_x: x,
+            rect_y: y,
+            rect_width: 20,
+            rect_height: 20,
+            center_x: x as f32 + 10.0,
+            center_y: y as f32 + 10.0,
+        };
+    }
+
+    /// Slots for the selection: 3 and 10 match type `group`; the rest are the decoys each named below.
+    fn selection_slots(group: i32) -> Vec<K23TargetProjectileRecord> {
+        let mut slots = empty_slots();
+        put(&mut slots, 3, 1, 7, group, 60, 160);
+        put(&mut slots, 4, 1, 8, group, 60, 160);
+        put(&mut slots, 5, 1, 7, group + 1, 60, 160);
+        put(&mut slots, 6, 0, 7, group, 60, 160);
+        put(&mut slots, 7, 1, 7, group, 300, 300);
+        put(&mut slots, 9, 1, 7, group, 50, 170);
+        put(&mut slots, 10, 1, 7, group, 140, 240);
+        put(&mut slots, 12, 1, 7, group, 60, 160);
+        slots
+    }
+
+    fn group_context(slots: &[K23TargetProjectileRecord]) -> KillContext {
+        KillContext {
+            my_player: 7,
+            net_mode: 0,
+            dont_cancel_channel: 1,
+            k23_target_projectiles: slots.as_ptr(),
+            k23_target_projectile_count: slots.len() as i32,
+            ..KillContext::default()
+        }
+    }
+
+    fn source(projectile_type: i32, owner: i32, who_am_i: i32) -> ProjectileRecord {
+        let mut record = ProjectileRecord::default();
+        record.active = 1;
+        record.projectile_type = projectile_type;
+        record.owner = owner;
+        record.who_am_i = who_am_i;
+        record.position_x = 100.7;
+        record.position_y = 200.2;
+        record.width = 20;
+        record.height = 20;
+        record.damage = 33;
+        record.time_left = 94;
+        record
+    }
+
+    fn resume(state: &mut KillPumpState, context: &KillContext, host: KillHostResult) -> KillCommand {
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(state, context, &host, &mut command), 0);
+        command
+    }
+
+    #[test]
+    fn k23_rectangle_test_is_strict_on_every_edge() {
+        assert!(xna_rectangle_intersects(0, 0, 10, 10, 9, 9, 80, 80));
+        assert!(!xna_rectangle_intersects(0, 0, 10, 10, 10, 0, 80, 80));
+        assert!(!xna_rectangle_intersects(0, 0, 10, 10, 0, 10, 80, 80));
+    }
+
+    #[test]
+    fn k23_mutation_selects_owner_type_overlap_and_truncated_center() {
+        let slots = selection_slots(1110);
+        let context = group_context(&slots);
+        let mut state = KillPumpState::default();
+        state.record = source(709, 7, 12);
+        let mut found = Vec::new();
+        while let Some(item) = k23_projectile_mutation_next(&mut state, &context, 1110).unwrap() {
+            found.push(item);
+        }
+        // Centre (110.7, 210.2) truncates to (110, 210), so the box is [70, 150) x [170, 250).
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0], (3, (110.7f32 - 70.0) / 5.0, (210.2f32 - 170.0) / 5.0));
+        assert_eq!(found[1], (10, (110.7f32 - 150.0) / 5.0, (210.2f32 - 250.0) / 5.0));
+    }
+
+    #[test]
+    fn k23_mutation_rejects_a_snapshot_that_is_not_the_full_slot_count() {
+        let slots = selection_slots(1110);
+        let mut context = group_context(&slots);
+        context.k23_target_projectile_count = 999;
+        let mut state = KillPumpState::default();
+        state.record = source(709, 7, 12);
+        assert!(k23_projectile_mutation_next(&mut state, &context, 1110).is_err());
+    }
+
+    #[test]
+    fn k23_service5_orders_mutations_spawn_draw_timer_sound_and_local_ai() {
+        let slots = selection_slots(1110);
+        let context = group_context(&slots);
+        let mut state = KillPumpState::default();
+        state.record = source(709, 7, 12);
+        state.phase = 1;
+        state.effect_step = 2;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!((kind(&command), command.ints[0]), (KILL_COMMAND_K23_PROJECTILE_MUTATION, 3));
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!((kind(&command), command.ints[0]), (KILL_COMMAND_K23_PROJECTILE_MUTATION, 10));
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!(kind(&command), KILL_COMMAND_K23_INDEXED_SPAWN);
+        assert_eq!((command.ints[0], command.ints[1], command.ints[2]), (1110, 33, 7));
+        assert_eq!(
+            (command.floats[0], command.floats[1], command.floats[2], command.floats[3], command.floats[4]),
+            (110.7, 210.2, 0.0, 0.0, 0.0)
+        );
+
+        let spawned = KillHostResult { ints: [55, 0, 0, 0], ..KillHostResult::default() };
+        let command = resume(&mut state, &context, spawned);
+        assert_eq!((kind(&command), command.ints[0], command.ints[1]), (KILL_COMMAND_K23_RNG_RANGE, 2, 6));
+        let draw = KillHostResult { ints: [4, 0, 0, 0], ..KillHostResult::default() };
+        let command = resume(&mut state, &context, draw);
+        assert_eq!((kind(&command), command.ints[0], command.ints[1]), (KILL_COMMAND_K23_SPAWN_TIME_LEFT, 55, 120));
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!(kind(&command), KILL_COMMAND_K23_TRACKED_SOUND);
+        assert_eq!((command.floats[0], command.floats[1]), (110.7, 210.2));
+        let slot_bits = 0.75f32.to_bits() as i32;
+        let sound = KillHostResult { ints: [slot_bits, 0, 0, 0], ..KillHostResult::default() };
+        let command = resume(&mut state, &context, sound);
+        assert_eq!((kind(&command), command.ints[0], command.ints[1]), (KILL_COMMAND_K23_SPAWN_LOCAL_AI, 55, slot_bits));
+    }
+
+    #[test]
+    fn k23_service10_orders_mutation_then_plain_spawn_only_for_the_owner() {
+        let slots = selection_slots(443);
+        let context = group_context(&slots);
+        let mut state = KillPumpState::default();
+        state.record = source(442, 7, 12);
+        state.phase = 1;
+        state.effect_step = 1;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!((kind(&command), command.ints[0]), (KILL_COMMAND_K23_PROJECTILE_MUTATION, 3));
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!((kind(&command), command.ints[0]), (KILL_COMMAND_K23_PROJECTILE_MUTATION, 10));
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_eq!(kind(&command), KILL_COMMAND_K23_EXACT_SPAWN);
+        assert_eq!((command.ints[0], command.ints[1], command.ints[2]), (443, 33, 7));
+        assert_eq!((command.floats[0], command.floats[1], command.floats[4]), (110.7, 210.2, 0.0));
+    }
+
+    #[test]
+    fn k23_service6_toggles_the_owner_mount_only_when_its_ability_is_active() {
+        let mut record = source(453, 0, 12);
+        let mut state = KillPumpState::default();
+        state.record = record;
+        state.phase = 1;
+        state.effect_step = 0;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let eligible = KillContext { my_player: 255, owner_mount_ability_active: 1, ..KillContext::default() };
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(&mut state, &eligible, &KillHostResult::default(), &mut command), 0);
+        assert_eq!(kind(&command), KILL_COMMAND_MOUNT_ABILITY);
+        let owner = command.ints[0];
+        assert_eq!(owner, 0);
+
+        record.owner = 0;
+        let mut state = KillPumpState::default();
+        state.record = record;
+        state.phase = 1;
+        state.effect_step = 0;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let inactive = KillContext { my_player: 255, owner_mount_ability_active: 0, ..KillContext::default() };
+        assert_eq!(trs_projectile_kill_resume(&mut state, &inactive, &KillHostResult::default(), &mut command), 0);
+        assert_ne!(kind(&command), KILL_COMMAND_MOUNT_ABILITY);
+    }
+
+    fn pillar_context(npc_type: i32, solar: i32, vortex: i32) -> KillContext {
+        KillContext {
+            my_player: 255,
+            k23_shield: K23ShieldRecord { valid: 1, npc_index: 3, npc_type, solar, vortex, nebula: 0, stardust: 0, max: 100 },
+            ..KillContext::default()
+        }
+    }
+
+    #[test]
+    fn k23_service1_decrements_the_pillar_static_and_gates_ai3_on_the_pre_decrement_value() {
+        // Solar pillar with a non-zero shield: the static steps down, and the pillar's ai[3] flag is set.
+        assert_eq!(k23_pillar_decision(&pillar_context(517, 5, 0), 3).unwrap(), (0, 4, 1));
+        // Vortex pillar with a zero shield: the clamp keeps the static at zero and the flag stays clear.
+        assert_eq!(k23_pillar_decision(&pillar_context(422, 0, 0), 3).unwrap(), (1, 0, 0));
+        // The clamp to the maximum: 500 steps to 499, then to the maximum of 100, and the flag is still set.
+        assert_eq!(k23_pillar_decision(&pillar_context(517, 500, 0), 3).unwrap(), (0, 100, 1));
+        // A non-pillar NPC changes no static; a snapshot of a different NPC is refused.
+        assert_eq!(k23_pillar_decision(&pillar_context(999, 5, 0), 3).unwrap(), (-1, 0, 0));
+        assert!(k23_pillar_decision(&pillar_context(517, 5, 0), 4).is_err());
+    }
+
+    #[test]
+    fn k23_service1_pump_emits_one_pillar_command_with_its_decision() {
+        let context = pillar_context(517, 5, 0);
+        let mut state = KillPumpState::default();
+        state.record = source(629, 7, 12);
+        state.record.ai[0] = 3.0;
+        state.phase = 1;
+        state.effect_step = 0;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!(kind(&command), KILL_COMMAND_K23_PILLAR_SHIELD);
+        assert_eq!((command.ints[0], command.ints[1], command.ints[2], command.ints[3]), (3, 0, 4, 1));
+    }
+
+    #[test]
+    fn k23_service7_stops_the_owner_mount_charge_without_a_gate() {
+        let context = KillContext { my_player: 255, ..KillContext::default() };
+        let mut state = KillPumpState::default();
+        state.record = source(441, 0, 12);
+        state.phase = 1;
+        state.effect_step = 0;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!(kind(&command), KILL_COMMAND_MOUNT_STOP_CHARGE);
+        let owner = command.ints[0];
+        assert_eq!(owner, 0);
+    }
+
+    #[test]
+    fn k23_service11_buffs_the_local_player_then_each_overlapping_town_npc_in_slot_order() {
+        let towns = [
+            K23TownNpcRecord { active: 1, town_npc: 1, rect_x: -20000, rect_y: -20000, rect_width: 18, rect_height: 40 },
+            K23TownNpcRecord { active: 1, town_npc: 0, rect_x: -20000, rect_y: -20000, rect_width: 18, rect_height: 40 },
+            K23TownNpcRecord { active: 0, town_npc: 1, rect_x: -20000, rect_y: -20000, rect_width: 18, rect_height: 40 },
+            K23TownNpcRecord { active: 1, town_npc: 1, rect_x: -20000, rect_y: -20000, rect_width: 18, rect_height: 40 },
+        ];
+        let player = K23LocalPlayerRecord { valid: 1, active: 1, dead: 0, rect_x: -20000, rect_y: -20000, rect_width: 20, rect_height: 42 };
+        let context = KillContext {
+            my_player: 0,
+            net_mode: 0,
+            k23_local_player: player,
+            k23_town_npcs: towns.as_ptr(),
+            k23_town_npc_count: towns.len() as i32,
+            ..KillContext::default()
+        };
+        let mut state = KillPumpState::default();
+        state.record = source(669, 1, 12);
+        state.record.position_x = -20000.0;
+        state.record.position_y = -20000.0;
+        state.phase = 1;
+        state.effect_step = 1;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!((kind(&command), command.ints[0], command.ints[1], command.ints[2]), (KILL_COMMAND_PLAYER_BUFF, 0, 25, 3659));
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!((kind(&command), command.ints[0], command.ints[1], command.ints[2]), (KILL_COMMAND_K23_NPC_BUFF, 0, 25, 3659));
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!((kind(&command), command.ints[0]), (KILL_COMMAND_K23_NPC_BUFF, 3));
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!(kind(&command), KILL_COMMAND_DAMAGE);
+    }
+
+    #[test]
+    fn k23_service11_skips_the_town_half_in_the_client_net_mode() {
+        let towns = [K23TownNpcRecord { active: 1, town_npc: 1, rect_x: -20000, rect_y: -20000, rect_width: 18, rect_height: 40 }];
+        let context = KillContext {
+            my_player: 0,
+            net_mode: 1,
+            k23_town_npcs: towns.as_ptr(),
+            k23_town_npc_count: 1,
+            ..KillContext::default()
+        };
+        let mut state = KillPumpState::default();
+        state.record = source(669, 1, 12);
+        state.record.position_x = -20000.0;
+        state.record.position_y = -20000.0;
+        state.phase = 1;
+        state.effect_step = 1;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let mut command = KillCommand::default();
+        assert_eq!(trs_projectile_kill_resume(&mut state, &context, &KillHostResult::default(), &mut command), 0);
+        assert_eq!(kind(&command), KILL_COMMAND_DAMAGE);
+    }
+
+    #[test]
+    fn k23_service10_does_nothing_for_a_non_owner() {
+        let slots = selection_slots(443);
+        let context = group_context(&slots);
+        let mut state = KillPumpState::default();
+        state.record = source(442, 9, 12);
+        state.phase = 1;
+        state.effect_step = 1;
+        state.waiting_command = KILL_COMMAND_VISUAL_RECIPE;
+        let command = resume(&mut state, &context, KillHostResult::default());
+        assert_ne!(kind(&command), KILL_COMMAND_K23_PROJECTILE_MUTATION);
+        assert_ne!(kind(&command), KILL_COMMAND_K23_EXACT_SPAWN);
     }
 }

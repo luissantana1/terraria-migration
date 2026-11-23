@@ -5500,3 +5500,567 @@ all screenshots. Evidence: `reports/collision-complete-20261120/` and
   `reports/projectile-p23-final-c2/`.
 - ABI remains 23. P23-FINAL-C3 (K23 services 5 and 10) is next; ABI 24 remains blocked. This handoff is being
   committed and pushed at the user's request.
+
+## P23-FINAL-C3: K23 services 5 and 10 (Rust-owned cross-projectile decisions)
+
+Scope: only services 5 (type 709, pristine Projectile.cs:74768-74791) and 10 (type 442, pristine :74938-74955).
+Both were opaque `KillK23Service` branches. Rust now owns the selection, the velocities, the spawn parameters and
+the draw range. Managed code keeps the spawns, the `Main.rand` draw value, the `timeLeft` and `localAI[0]` writes,
+and the tracked sound, each through an independently recorded tape.
+
+Protocol (new commands 66-70; command 64 and the shared exact-spawn tape are reused):
+- 66 mutation: `ai[1] = 1`, `velocity`, `netUpdate` on one target index, one command per match in slot order.
+- 70 indexed spawn: the exact spawn of command 65 plus the new slot index. Command 65 is unchanged for C1/C2.
+- 64 draw `Main.rand.Next(2, 6)` into `host_ints[3]`, then 67 `timeLeft = 30 * draw`.
+- 68 tracked sound at the source centre; the `SlotId` float returns as its bit pattern.
+- 69 `localAI[0]` on the spawned projectile, from those bits.
+- Type 442 uses 66 for each match, then a plain 65 spawn of 443 with zero velocity and knockback 0.
+
+Rust helpers: `xna_rectangle_intersects` (strict `Rectangle.Intersects`), `k23_projectile_mutation_next` (the
+owner/type/overlap predicate over an 80x80 box at `(int)Center - 40`, velocity `(Center - other.Center) / 5`),
+`k23_group_next` (mutations, then the spawn). The packed snapshot is `K23TargetProjectileRecord` (1000 slots:
+active, owner, type, `getRect()`, `Center`), passed through `KillContext`; a count other than 1000 fails closed.
+
+Two defects found and fixed while validating:
+- The shadow run reported a mismatch. `Kill` runs the reference before the snapshot, so the reference's own
+  1110 spawn was in the snapshot and Rust selected it. The snapshot is now packed before the reference runs.
+- The projectiles a laboratory run spawns stayed in `Main.projectile`, so a later sweep selected them. The
+  group sweep now clears the array, installs its neighbours, and restores the original array contents.
+
+Tests: `k23_group_tests` adds six: strict rectangle edges, selection with each decoy (other owner, other type,
+inactive, outside the box, edge touch, self) and the truncated centre, the fail-closed count, the full type-709
+sequence, the type-442 sequence, and the non-owner gate. `p23_033` now supplies the empty snapshot for types 709
+and 442; without it the test panicked while holding `TEST_LOCK`, which poisoned the lock and failed 57 tests.
+
+Evidence (focused pair, `PROJECTILE_KILL_LAB_FILTER=709,442`, one tick, Kingdom_of_Hoodlums):
+- Shadow and Rust-live traces are byte-identical; tick 0 equals `oracle/mybase.txt`.
+- Per arm: 61 Kill calls (the filter does not stop the other sweeps), two service-5 and two service-10 calls, two
+  mutation commands (one per type's neighbour), two draws, two indexed spawns, two exact spawns, two tracked sounds,
+  four field writes, zero unsupported paths, zero mismatches.
+- Rust suite 304 passed. Server and host builds: zero errors. `projectile-lifecycle` dry run: zero edits on
+  server and host. World `36be1e8e59558b175afd4db6303424b8` and player `f46dbbab3237b4372ebc3bdc4cfbe7dc` unchanged.
+
+Not covered here, and recorded as such:
+- Live mode builds the snapshot before the Kill, so it assumes nothing in the pre-service steps (the 709
+  damage and visual recipe, the 442 visual recipe) moves another projectile. The shadow run only checks this for
+  the laboratory cases.
+- No full 600-tick checkpoint: that belongs to the next checkpoint row, not this slice.
+- No commit.
+
+## P23-LAB-001: laboratory storage inventory (written before code)
+
+Method: the bridge's reference methods (`ProjectileBridge.cs`, `Reference*`, lines 847-1230) were scanned for
+writes to each shared storage, with each write attributed to the reference that contains it. The private bodies
+that the references delegate to (`projectile.Kill*Reference()`, in `server/Terraria/Projectile.cs`) write the
+same categories and are covered by the same rows. Survival requirement: **identity** = the same object must come
+back in the same slot; **value** = its fields must come back equal. "Both" is required where a stale object would
+keep being used.
+
+| # | Storage | Written by (reference families) | Snapshot granularity | Must survive | Guard covers |
+|---|---|---|---|---|---|
+| 1 | `Main.projectile` (array and element objects) | NewProjectile in K23Service, ExactSpawn, ComplexLegacySpawn, KillChildren, KillKeyedChildren, LegacyChildGroup, LegacyMagic91Spawn, RandomCloud/Frostburn/Nebula, Type510Burst, Type385Spawn; neighbour mutation (C3 services 5/10) | array reference, each slot's object reference, each object's fields (arrays by value) | both | yes |
+| 2 | `Main.dust` | NewDust in RainbowSlimeDust and private bodies | as 1 | both | yes |
+| 3 | `Main.gore` | NewGore in private bodies | as 1 | both | yes |
+| 4 | `Main.item` (WorldItem) | NewItem in FallingDrop, GeodeDrop, HelperItemReturn, ReturnedItem, Type1078RandomItem, Type655Spawns, Type723ItemDrop, Type99ItemDrop | as 1 | both | yes |
+| 5 | `Main.npc` | NewNPC in K23Service, AreaBuff, RainbowNpcColor, RainbowSlimeDeath, Type655Spawns; `npc.color` writes | as 1 | both | yes |
+| 6 | `Main.tile` window `[0,16)x[0,16)` | WorldGen writes in CrackedKillTile, FallingProbeObserved, FallingSlope, Type385Spawn, Type1053PlaceLava, WorldConvert, WorldRandomization | cell reference, tile object fields | both | yes, **window only** |
+| 7 | `Projectile.slotGenerations` and `Projectile.keyToIndex` (projectile key registry) | written as slots are allocated and freed by NewProjectile and Kill (the key-to-slot map and per-slot generations) | array values | value | yes |
+| 8 | `Main.rand` (object and cursor) | ReferenceK23Next (taped); direct `Main.rand` draws in LegacyChildGroup, LegacyMagic91Spawn, RandomCloud/Frostburn/Nebula, Type510Burst, GeodeDrop, Type1078RandomItem, Type655Spawns, WorldRandomization, ComplexLegacySpawn | object reference, object fields (inext, SeedArray) | both | yes |
+| 9 | `Main` primitive statics (for example `windCounter`, `myPlayer`, `netMode`, `NoPooling`, `getGoodWorld`) | assigned by the laboratory and by the private bodies | field value | value | yes; **not** reference-typed statics |
+| 10 | `Main.player[0]` fields (buffs, `statLife`, bad-luck fields) | AddBuff in PlayerBuff and AreaBuff | object fields; arrays by value | value | yes, **player 0 only** |
+| 11 | Tracked-sound slots | PlayTrackedSound in K23Service (service 5), RainbowSlimeSound, PlaySound in several | `SoundEngine` private collections | identity | **no**: not enumerable from outside `SoundEngine` |
+| 12 | Achievements | ReferenceAchievement (tape; the host effect is `Main.Achievements`) | `Main.Achievements` object | value | **no**: not enumerated |
+| 13 | Network queue | ProjectileNetUpdate, Wiring, FallingNetwork, FallingSlope, CrackedKillTile, WorldRandomization (`NetMessage`) | `NetMessage` buffers | n/a | **no**: headless with no clients; not hashed |
+| 14 | Liquid and wiring statics beyond the arrays in row 7 | Type1053PlaceLava and Wiring, through private bodies | — | — | **no**: only what lies in the row-6 window is covered |
+| 15 | `Player` other than `[0]`, and reference-typed fields of the objects in rows 1-5 | inventory-item writes and buff lists | identity only | identity | **no**: reference fields are identity-only |
+
+**Found outside the reference list, and not covered by this row:** `LifecycleSweep` (`ProjectileBridge.cs`, around
+line 282) saves `Main.projectile` with a **shallow** `Clone()` and restores it by copying references back. That
+is the leak 1 pattern. It is a separate harness and is not under the guard. Whether it runs `Kill` on the saved
+objects has to be checked; this is recorded rather than fixed here.
+
+Gap statement: a storage nobody enumerated is caught only by the fingerprint, and only inside the windows it
+covers. Rows 11-14 and the reference fields in row 15 remain uncovered. Those gaps are named, not closed.
+
+## P23-LAB-001: the laboratory guard (results)
+
+Mechanism: `LaboratoryGuard.Run` brackets every laboratory `Kill`. It captures each storage in the inventory above,
+runs the body, restores every storage (identity and value), and fingerprints each storage again. A storage whose
+fingerprint differs from its pre-run value has leaked, and the run fails at once, naming the storage. The fingerprint
+covers the projectile, dust, gore, item and NPC slots, the tile window, the projectile key registry, `Main.rand`,
+the primitive `Main` statics, and `Main.player[0]`. Enabled with `PROJECTILE_LAB_GUARD=1`. Self-test:
+`PROJECTILE_LAB_GUARD_SELFTEST=1`.
+
+Cost: the guarded focused shadow arm takes about 106 s and the live arm about 125 s. The unguarded arm takes about 51 s.
+The guard is gated for that reason.
+
+Self-test (`[LAB-GUARD] selftest`): each of the ten storages was dirtied and restored, and every storage reported
+`dirtied=True restored=True`.
+
+Historical leaks, reintroduced one at a time with `PROJECTILE_LAB_LEAK`, each run with the guard on:
+
+| Leak | Reintroduced by | Caught at | Detector output |
+|---|---|---|---|
+| 1 shallow projectile array clone | `shallow-clone`: laboratory uses a shallow clone and the guard restores slot references only | the first run that mutates a shared projectile: `Kill type=709` | `leaked storage=Main.projectile` |
+| 2 tile window not isolated around the type-1053 reference | `unisolated-tiles`: neither the existing type-1053 restore nor the guard's tile restore runs | the first type-1053 run | `Kill type=1053 leaked storage=tiles[0,16)^2` |
+| 3 spawns survive between runs | `uncleared-projectiles`: projectile slots are not restored between runs, and the group sweep does not clear the array | the first run that spawns: `Kill type=709` | `leaked storage=Main.projectile` |
+
+Control: the same filters with no leak give zero leaks. Revert: after unsetting the three switches, the guarded
+focused shadow run is byte-identical to the earlier guarded run, and the unguarded focused shadow run is
+byte-identical to the C3 focused trace. Both match baseline tick 0.
+
+Focused pair, guarded, `PROJECTILE_KILL_LAB_FILTER=709,442`, one tick: shadow and live traces byte-identical; 61 Kill
+calls per arm; zero unsupported paths; zero mismatches; zero leaks.
+
+Rust: 305 tests pass. The lock `TEST_LOCK` is now taken with `unwrap_or_else(|poisoned| poisoned.into_inner())`
+(143 sites), so one panic no longer fails every later test. The new test `test_lock_recovers_after_a_panic_while_holding_it`
+poisons the lock on purpose and takes it again.
+
+Builds: Rust release library, server and host each compile with zero errors. `projectile-lifecycle` dry run: zero edits
+on the server tree and on the host tree. Save files unchanged: `a2.plr` `f46dbbab`, `Kingdom_of_Hoodlums.wld` `36be1e8e`
+(normal) and `af696f24` (sandbox), `The_Dope_Base.wld` `f09c68e0`, `The_Stormy_Forge_of_Gossip.wld` `903f8d6f`. These are
+the hashes recorded earlier in this session. The full ten-hash set was not recorded before this row, so it is not claimed here.
+
+Not covered (named, not closed):
+- Storages not enumerated or not hashed: tracked-sound slots in `SoundEngine`; `Main.Achievements`; the `NetMessage`
+  queue; liquid and wiring statics outside the row-6 window; other players and the inventory items reached through
+  reference-typed fields (identity only).
+- The tile window is `[0,16)^2`. Other tile regions a reference writes are not isolated (for example the falling and cracked
+  references, which write at their own positions).
+- `LifecycleSweep` saves `Main.projectile` with a shallow clone (`ProjectileBridge.cs`, around line 282). It is outside
+  the guard. Whether it runs `Kill` on the saved objects is not checked here.
+- The guard only brackets `Kill`. The other laboratory entry points (for example `LifecycleSweep`, the demo, and the
+  `Ai147` sweep run outside `KillCommonSweep`) are not bracketed.
+- The fingerprint is broad but reflective. A reference-typed field contributes identity only, so a mutation inside a
+  referenced object that is not itself a storage row is not seen.
+
+## P23-LAB-002: LifecycleSweep isolation (result)
+
+Repair: `LifecycleSweep` (`ProjectileBridge.cs`, around line 279) no longer takes a shallow `Projectile[]` clone. The
+body swaps in a fresh `Projectile[]` whose slots are new objects, as `KillCommonSweep` does, and the finally restores the
+original array object by reference. Lines 283-284 (`generations` and `keys`, which are value arrays) are unchanged. The
+sweep is bracketed by `LaboratoryGuard.RunSweep`, which fingerprints the storages before its own restore.
+
+Finding that changed the reproduction: under the repaired code the sweep sets `Main.NoPooling = true`. With pooling off,
+`NewProjectile` always allocates a new object into the slot (`Projectile.NewProjectile`, pristine `Projectile.cs`, the
+`Main.NoPooling` branch), so a shallow clone cannot reach a shared object. The clone is latent in this sweep. The
+reintroduced defect therefore turns pooling back on (`PROJECTILE_LAB_LEAK=lifecycle-shallow-clone` sets
+`NoPooling = false`), which is the production condition in which the clone corrupts state. The first attempt, with the
+shallow clone alone, was not caught, because nothing changed; that outcome is recorded here, not hidden.
+
+Acceptance (guard on, `PROJECTILE_KILL_LAB_FILTER=709,442`, one tick, Kingdom_of_Hoodlums):
+- Reintroduced: `[LAB-GUARD] sweep=LifecycleSweep footprint=Main.projectile` and
+  `[PROJECTILE] MISMATCH tick -1 LifecycleSweep leaked storage=Main.projectile`, before any Kill runs.
+- Clean control: `footprint=clean`, zero leaks. Byte-identical to the LAB-001 guarded output.
+- Revert: the clean run after the reintroduction is byte-identical to the control.
+- Focused guarded pair: shadow and `RUST_LIVE=1` byte-identical; 61 Kill calls per arm; zero unsupported paths; zero
+  mismatches; zero leaks; tick 0 identical to `oracle/mybase.txt`.
+
+Builds and checks: Rust suite 305 passed; Rust library, server and host zero errors; `projectile-lifecycle` dry run zero
+edits on the server and host trees.
+
+Save pre-set and post-set (9 files, `reports/lab002/save-preset.md` and `save-postset.md`): identical. The files are
+`a2.plr`, the normal `Kingdom_of_Hoodlums.wld`, `The_Dope_Base.wld` and `The_Stormy_Forge_of_Gossip.wld` (4), and the
+sandbox `Kingdom_of_Hoodlums.wld`, `probe_expert.wld`, `probe_hard.wld`, `The_Dope_Base.wld` and `The_Stormy_Forge_of_Gossip.wld` (5).
+
+Not in this row (the next row): `Main.Achievements` (reachable through the Kill pump's case 10, counted as
+`_killAchievementCommands`, and persistent outside every save file hashed here) and the six tracked-sound sites.
+
+## P23-LAB-002 addendum: the NoPooling invariant, and how to read a silent reintroduction
+
+**Correction to LAB-002's diagnosis.** The repair report described the shallow clone as live in `LifecycleSweep`. It was
+not. At HEAD `LifecycleSweep` already saved `Main.NoPooling` (ProjectileBridge.cs:281), set it `true` (:284) and restored it
+(:293), before LAB-002. Under that flag `Projectile.NewProjectile` allocates a new object into the chosen slot rather than
+reusing the existing one (pristine `Projectile.cs`, the `Main.NoPooling` branch of `NewProjectile`). No slot in a shallow
+clone can therefore alias an object the sweep mutates, and the clone was never live in this sweep. The first reintroduction,
+with the clone alone, was not caught because nothing changed; that is the result, and it was reported as such. The
+reproduction that is caught (the clone with pooling on) is a constructed production condition, not the sweep as it stands.
+The correction is that the repair converts "safe because a flag was set three lines earlier" into "safe by construction".
+That is a real gain, but a smaller one than the report first claimed.
+
+**The invariant.** `LifecycleSweep`'s safety depended on `Main.NoPooling == true` during the sweep. Nothing stated it. The
+invariant is now written down: a laboratory sweep that spawns into a slot array it does not own must either run with
+`NoPooling == true` or use a disposable array (the KillCommonSweep and LifecycleSweep swap). A change that clears the flag
+inside such a sweep, or that adds a sweep which spawns into a shared array without the swap, reopens the exposure for real.
+The flag has a second reader: the Rust setup call (`trs_projectile_setup` receives `Main.NoPooling` as an input,
+ProjectileBridge.cs:2544 at HEAD 2432). So clearing it does not only affect the sweep's allocation: it changes the setup path
+as well.
+
+**The transferable rule.** When a guard reports nothing after a defect is reintroduced, that is a finding, not a pass and not
+a failure of the reintroduction. It means one of two things, and both have to be ruled out before anything is concluded:
+- the guard does not cover the path the defect lives on (a coverage gap, which goes in the inventory);
+- the defect is not reachable on that path under the current conditions (a latent defect, which has to be made reachable by
+  reproducing its production condition, not by forcing the symptom).
+The LAB-002 work did the second check (the `NoPooling` read at :284 showed the clone could not reach a shared object) and then
+built the condition under which it could. Only after that did the guard's catch count as evidence. Future leak reproductions
+should record which of the two cases was found, next to the result.
+
+## P23-LAB-003: achievements and tracked sounds (inventory extension)
+
+**Measured first, before any design.** These facts changed the design:
+- `Main.Achievements` is **null in the dedicated server**. The manager is created in `Main.ClientInitialize`
+  (`Main.cs`, around line 10811), which the server never calls. Probe: `[LAB-GUARD] probe achievements manager null=True`.
+- `SoundEngine.PlayTrackedSound` returns `SlotId.Invalid` when `Main.dedServ` is set or audio is unsupported
+  (`SoundEngine.cs`, the `PlayTrackedSound` overloads). Probe: `probe tracked-sound dedServ=True returnedInvalid=True`.
+- A completed achievement saves `achievements.dat` in `Main.SavePath` through `AchievementManager.Save()`. Nothing in the
+  dedicated server reaches that path, because the manager does not exist there. The lab's `-savedirectory` is the sandbox.
+  Neither `achievements.dat` file existed before this row, in the sandbox or in `~/.local/share/Terraria`, and neither
+  exists after the measured runs in the operator's profile.
+- `TO_INFINITY_AND_BEYOND` has one condition, `Do` (`AchievementInitializer.cs`, around line 375), so its completion is
+  fully observable through the public `Achievement.IsCompleted`.
+
+**Inventory (added rows).**
+
+| # | Storage | Written by | Granularity | Must survive | Snapshot / restore | Status in this build |
+|---|---|---|---|---|---|---|
+| 12 | `Main.Achievements` (completion of each achievement) | Kill pump case 10 and `ReferenceAchievement` (type 1020 path), `Complete()` on any condition | per achievement: `IsCompleted` through the public API; partial progress is not public | value | restore through `Achievement.ClearProgress()` **only** for an achievement that was incomplete before the run; an achievement that was complete is detected only | **absent** in the server (the manager is null). Covered in the guard by a null-safe section. Exercised only against a standalone manager. |
+| 13 | `achievements.dat` (save file in `Main.SavePath`) | `AchievementManager.Save()`, run by every completion | file bytes | value | **detect only**: the guard cannot write the file back | **absent** in the server. Covered by a path-based section that detects a change to the sandbox file. |
+| 14–19 | Tracked-sound sites (six) | `ReferenceK23Service` service 5 (`SlotId` into `localAI[0]`), `ReferenceRainbowSlimeSound`, `OnAchievementCompleted`, and the private bodies | `SoundEngine` tracked-slot table | identity | not sampled | **inert in the server**: every site receives `SlotId.Invalid`. The value written into `localAI[0]` is that constant, not state. The storage is unobservable through the public API and the server never writes it. |
+
+**Restore and detection, per storage (the distinction the brief asked for).**
+- Main achievement state: detected and restored for an achievement that was incomplete at run start; detected only for one
+  that was complete.
+- `achievements.dat`: detected only.
+- Tracked sounds: neither (not reachable in the server; see the probe).
+
+**Reproductions, each with the guard on, filter `709,442`, shadow, one tick.** LAB-002's rule applied: a silent
+reintroduction is a finding, and the cause is established before the result is reported.
+
+| Reintroduction | Result | Cause |
+|---|---|---|
+| `PROJECTILE_LAB_LEAK=achievement` (`Main.Achievements.GetCondition(...).Complete()` inside the service-5 reference) | `System.NullReferenceException`, no leak report | **Not reachable as state in the server.** `Main.Achievements` is null, so the call throws. The guard reports nothing because nothing changed. |
+| `PROJECTILE_LAB_LEAK=sound` (`PlayTrackedSound` inside the service-5 reference) | no leak report; `injected tracked sound invalid=True` | **Not reachable as state in the server.** The call returns `SlotId.Invalid` and writes no tracked slot. The guard has no storage to watch, so it stays silent. |
+| `PROJECTILE_LAB_LEAK=achievement-standalone` (the same completion, on a standalone `AchievementManager`, inside the guarded Kill) | `Kill type=709 leaked storage=standalone achievements,achievements.dat (standalone) unrestored=achievements.dat (standalone)`, and also the shared-path `achievements.dat` | **Covered and reachable.** The in-memory state was restored and does not appear in `unrestored`. The file cannot be restored and does. The shared-path entry is the same file, so the same change is reported once more. |
+
+**Self-test** (`PROJECTILE_LAB_GUARD_SELFTEST=1`, sandbox only):
+- Main achievement state and `achievements.dat`: `absent (not created in this build)`.
+- standalone achievements: `dirtied=True restored=True`.
+- standalone `achievements.dat`: `dirtied=True restored=False`, which is detect-only.
+- The self-test removes the sandbox `achievements.dat` it creates, so later runs start from the state they found.
+
+**Clean control and revert.** The clean control (filter `709,442`, guard on, shadow) is byte-identical to the LAB-002
+control, with zero leaks. The focused guarded pair is shadow and `RUST_LIVE=1` byte-identical, with 61 Kill calls per arm,
+zero unsupported paths, zero mismatches and zero leaks. Tick 0 is identical to `oracle/mybase.txt`.
+
+**Bounds, stated as bounds.**
+1. Type 1020, which reaches the achievement path, is **not in the laboratory list**. The real completion path is never
+   exercised by any focused or checkpoint run. Covering it needs that type added, which is a separate row.
+2. In the server build the achievement and file sections are absent by construction. The **only** place the
+   dirty-and-restore is exercised for `Main.Achievements` is the standalone manager, which is not the storage the
+   game uses. A client build, where `ClientInitialize` creates the manager, would be needed to observe the real one. The
+   client build is not run in this environment (standing rule: no client launches).
+3. Partial achievement progress is not observable through the public API. The guard sees completion of the whole achievement.
+4. Tracked sounds are unobservable in the server and cannot be reached there. The client build, where sounds play, is the
+   only place they matter, and it is not run here.
+5. The file section detects a change to the save file by path. It cannot tell which manager wrote it.
+
+**Save pre-set and post-set.** Captured before any change (`reports/lab003/save-preset.md`) and after
+(`reports/lab003/save-postset.md`). The 9 files are identical. The operator's profile has no `achievements.dat`
+before or after.
+
+**Builds and checks.** Rust suite 305 passed. Rust library, server and host zero errors. `projectile-lifecycle`
+dry run zero edits on the server and host trees.
+
+## P23-LAB-003 addendum: the client execution, and what the evidence does and does not show
+
+Two client-build runs (`reports/run-host-379412.log`, `reports/run-host-379906.log`) report `killAchievementCommands=1`, so the
+achievement path has executed once in the client arm, which the server never does. Both used the sandbox as their save
+directory (`-savedirectory`). A search of the whole filesystem finds no `achievements.dat`.
+
+What this supports: the client execution left no achievement file on disk. What it does not show: whether the completion
+ran. The counter counts issued commands, and `Complete()` does nothing when the condition is already complete, which would also
+produce no save. So "harmless" is not established by the file search alone. The measured statement is "no file was
+written and none exists now". The client arm has no guard, and the gap is recorded as a named gap in STEPS.md.
+
+## P23-FINAL-C4: K23 services 1, 6, 7 and 11
+
+**Probe first (natural oracle world, `PROJECTILE_C4_PROBE=1`, read before the laboratory swaps anything):**
+- Pillar statics `ShieldStrengthTowerSolar/Vortex/Nebula/Stardust` are all 0; `ShieldStrengthTowerMax` is 100 (a computed
+  property). Active pillar NPCs (types 517, 422, 507, 493): 0. So service 1's decision branches are **inert in the natural
+  world**. Only its unconditional `netUpdate` and `NetMessage.SendData(101)` run.
+- Active NPCs: 2, both town NPCs. `Main.npc` is swapped for fresh objects by the laboratory, so **no laboratory Kill can see
+  them**. The natural town half of service 11 is inert in the laboratory.
+- `netMode` 2, `myPlayer` 255. Players 0 and 1 are inactive, and each has a mount object. The local player's buff half
+  of service 11 is inert naturally. Service 6 is ineligible naturally, because the owner's mount ability is not active.
+  Service 7 has no gate, so it is reachable naturally on player 0's mount.
+
+Each service is therefore reached in the laboratory through a fixture, not through the natural world. The fixtures install
+the state the service reads, inside the disposable arrays, and restore every value they touch (`C4ServiceSweep`):
+- service 1: two pillars (`type 517` with solar 5, and `type 422` with vortex 0), with their statics set and restored;
+- services 6 and 7: `Main.player[0].mount` is replaced by a disposable `Mount` in the toggled-on state, using type 8. Type
+  8 sets its ability flag from the toggle only when the mounted player is not the local player, so no projectile and no
+  sound is created;
+- service 11: a town NPC for the NPC half (with the local player inactive), and the local player set to player 0 for the
+  player half (with the local player restored afterwards).
+
+**Decisions, effects and tapes.**
+- Service 1 (type 629): Rust selects the pillar from the packed NPC type, decides the non-zero test (the `ai[3]` flag, taken
+  from the pre-decrement value) and the clamp `Clamp(value - 1, 0, max)`. Command 77 carries the NPC index, the static slot,
+  the new value and the flag. Managed applies them, then performs the unconditional netUpdate and network send. Reference:
+  `ReferenceK23Service` service 1, written from the rule. Tape: `K23Pillars`.
+- Service 6 (type 453): Rust decides eligibility (not the owner, owner's ability active); command 78 carries the owner and
+  the projectile's position. Managed calls `UseAbility(…, toggleOn: false)`. Tape: `K23Mounts` (kind 0).
+- Service 7 (type 441): command 79 carries the owner; managed calls `StopAbilityCharge()`. Tape: `K23Mounts` (kind 1).
+- Service 11 (type 669): the player half is Rust's intersection test on the packed local player (command 6, the existing
+  player-buff command); the town half is an ordered scan of the packed NPC slots in slot order, when `netMode != 1` (command
+  80, one per overlapping active town NPC). The player buff reuses `ReferencePlayerBuff`'s tape. Tape: `K23NpcBuffs`.
+
+**The ordering finding (found by service 6's shadow mismatch, fixed in the bridge).** `KillRun` built the pump's context
+after the shadow reference had run. The reference's own `UseAbility(…, false)` cleared the owner's ability flag, so shadow
+read a flag that live did not see, and the Rust eligibility differed. The context is now built before the reference. The
+rule this states: **the pump's context must be built from the state a live Kill reads**, which is the state before the
+reference. Earlier focused results (C1 to C3) were produced with the old order. The byte-identical 709/442 control after the
+move (`reports/c4/control-709-442.txt` against `reports/lab003/control2.txt`) shows no change for those types; the other
+types' earlier runs were not repeated.
+
+**Calls per service (guarded focused pair, `PROJECTILE_KILL_LAB_FILTER=629,453,441,669`, one tick, shadow and live identical):**
+
+| Service | Type | Kill calls | Commands | Notes |
+|---|---|---|---|---|
+| 1 | 629 | 3 | 3 × command 77 | the fixtures run two pillars; the big run runs one |
+| 6 | 453 | 1 | 1 × command 78 | the fixture's mount is toggled on |
+| 7 | 441 | 2 | 2 × command 79 | no gate; one fixture and one big run |
+| 11 | 669 | 3 | 1 × command 80, 1 × command 6 | the town fixture and the local-player fixture |
+
+Zero unsupported paths, zero mismatches, zero leaks, zero exceptions. Tick 0 is identical to `oracle/mybase.txt`.
+
+**Unit tests (Rust):** service 1 (the decision table, including the pre-decrement flag, the clamp, the non-pillar case and the
+refused snapshot, and the pump's command); service 6 (eligibility, both ways); service 7 (no gate); service 11 (the player
+half, the ordered town scan with its inactive and non-town slots, and the client net-mode skip). Two P23-033 tests were
+updated: they expected command 50 for these services. The 669 type no longer asserts a service command, because it has no
+overlap in that test's context. The suite has 311 tests.
+
+**Reintroductions (LAB-002 discipline, guard on):**
+
+| Reintroduction | Guard report | Result after the sweep | Classification |
+|---|---|---|---|
+| `c4-pillar-leak`: the reference decrements the solar static one extra time inside the Kill | none | solar reads 5 after the Kill, its pre-run value (repaired) | **covered and reachable, repaired silently.** The restore covers the statics; the guard reports only a failed restore or an uncovered storage, by design |
+| `c4-uncovered-mount`: the service 7 reference sets player 1's mount active | none | `player 1 mount active after the sweep=True` (persists) | **uncovered.** No guard section covers player 1's mount, so the change is neither restored nor reported. Coverage gap |
+
+**Guard additions:** `NPC.ShieldStrengthTower*` (four statics, by value) and `Main.player[0].mount` (by value, with its
+self-test). The second covers only player 0's mount; the lab's fixtures use no other owner, so that is the covered set.
+
+**Named bounds, not closed here:**
+- Only player 0's mount is under the guard. Any service that toggles another player's mount is uncovered (the
+  `c4-uncovered-mount` result above).
+- Services 1 and 11 do not fire in the natural server world; they are exercised by fixtures. The natural world is inert for
+  them, and that is recorded as a fact, not as coverage.
+- A restorable leak is repaired silently by design. The detector sees failed restores and uncovered storages, not repaired
+  ones. Any future claim of "the guard caught it" needs a coverage argument, not a silent-run argument.
+
+**Save pre-set and post-set.** Captured before (`reports/c4/save-preset.md`) and after (`reports/c4/save-postset.md`). The
+sandbox and normal save files are identical. Neither `achievements.dat` exists.
+
+**Builds and checks.** Rust library builds. Server and host build at zero errors. `projectile-lifecycle` dry run: zero
+edits on the server tree and on the host tree.
+
+## P23-LAB-004: context ordering audit (partial, row not passed)
+
+**Result, in one line.** The 587 false mismatch is fixed and its ordering question is settled (safe). The audit's coverage of the full lab is not established: the current build's unfiltered audited run executes 5 kill calls, not the ~513 the earlier build executed, and that difference is not explained. Part 3 (owner-slot guard coverage) is not started.
+
+**Separate finding, not part of this row: invariant under the tile-grid shadow.** Reproduction (guard irrelevant):
+`TILE_GRID_SHADOW=1 PROJECTILE_SHADOW=1 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1`, with or without `PROJECTILE_LAB_GUARD=1`. The server log then shows 23 lines of
+`Invariant Failed: Item spawned on server with ReserveForLocalPlayer but no local player context` (csharp `server/Terraria/WorldItem.cs`, `ApplySpawnOwnership`). Mechanism: `Item.cs` passes `_DefaultAssignItemsToNewPlayer ?? Main.myPlayer`, and the lab leaves `Main.myPlayer` at 255 on the server while the tile-grid sweep runs. Plain runs without `TILE_GRID_SHADOW` show 0. The guarded audited runs also show `Invariant Failed: SyncProjectile owner (255) must match spawner (0)`. Not chased in this row; open.
+
+**Restore-based guard risk class (new).** A restore-based guard can roll back a legitimate write that downstream code expects to persist. It happened once: `ArraySection.Restore` copies NPC fields back in place, so it erased the rainbow kill's `NPC.color.A` write before the sweep's post-kill check read it. The check failed with `Kill type=587 did not mutate the target NPC color` on every guarded run, and never on unguarded runs. Every guard-protected sweep must now answer: does anything downstream read state the guard restores? Fix applied for 587: the alpha is recorded inside the guard's body lambda, after the whole `KillRun` (reference and pump commands), before restore, and the check reads the recorded value. Shadow and live both pass (zero mismatches) on the rebuilt server.
+
+**587 ordering, settled from source.** `Projectile.Kill` for 587 calls `ProjectileBridge.ReferenceRainbowSlimeDeath`, which for each NPC reads `active`, `type`, the rect and `color` (through `Color.Lerp(npc.color, …)`) and only then writes `npc.color` (`ReferenceRainbowNpcColor`). Each NPC is written once. The pre-reference `RainbowNpcs` snapshot therefore holds exactly the values the source reads, so the audit's "changed after snapshot" flag is a write-after-read, not a stale read. The earlier 587 results stand.
+
+**Audit results.** Two unfiltered audited runs on the same flags:
+- 25739 (earlier build): kill=513, audit flags `type=587 changed=RainbowNpcs` only.
+- Current build, twice (40342, 45396): kill=5, audit flags 587 (`RainbowNpcs`), 709 and 442 (`K23TargetProjectiles`), 629 (`K23Shield`), 453 (`OwnerMountAbilityActive`), with 15 invariant lines.
+The 709, 442, 629 and 453 flags are write-after-snapshot on the C3/C4 fields. Those services were ordered deliberately (the C4 defect) and checked by focused shadow==live pairs, but this row has not re-verified each one. The one-type answer is retracted, because the current-build coverage is not the full lab.
+
+**Verification after the fix (focused 587, guard on, tile grid off):** shadow and live byte-identical, zero `MISMATCH`, zero `pump facts differ`, tick 0 matches `reports/lab004/t0-base.txt`.
+
+**Save check.** Real saves (`~/.local/share/Terraria`) match `reports/lab004/save-preset.md` (a2.plr, Kingdom_of_Hoodlums, The_Dope_Base, The_Stormy_Forge_of_Gossip). The sandbox world changes on every run by design and is not a real-save check.
+
+**Run-script limitation (recorded, not changed).** `tools/run-oracle-server.sh` hard-caps the server at 180 s and then kills it. A guarded unfiltered run legitimately exceeds that cap, so it is killed, not failed. The output then looks dead rather than wrong, with "0 ticks recorded". A scratch copy with a 1500 s cap completed the same run (1 tick). Whether the cap becomes configurable is a separate decision.
+
+**Not done in this row:** part 1's writer table for the 44 kill-context fields; the complete audit (blocked on the coverage question above); part 3 (owner-slot guard coverage) and its downstream-read survey; the C4 field re-verification for 709, 442, 629, 453.
+
+### P23-LAB-004 addendum: the 513 → 5 question, settled
+
+**The "5 kills" reading was a grep error.** `grep ' kill=[0-9]*'` matched the first `kill=` in the log, which was `[C4-FIXTURE] … solar after kill=5`. The snapshot line's `kill=` is the real count. The earlier "current build runs 5 kills" statement in this row is withdrawn.
+
+**The real drop (513 → 902) was a false mismatch that truncated the kill sweep.** `KillCommonSweepBody` iterates over all kill types. The 587 check `if(type==587&&rainbowNpc.color.A!=100){Fail(…);return;}` exits that whole loop, so every kill type after 587 never ran. Measured:
+- Reverted alpha edits, rebuilt, same flags on the 1500 s script: `kill=513`, `MISMATCH` for 587. This reproduces the earlier run exactly.
+- Fixed build, same flags, same script: `kill=902`, the 587 mismatch gone.
+So the earlier 513 figure was the truncated count, and the fix restored coverage. It is not a regression in the current tree, and the 180 s cap is not the explanation (every run in this comparison used the 1500 s script).
+
+**Control, unguarded (`TILE_GRID_SHADOW=1 PROJECTILE_SHADOW=1`, 1500 s script):** `kill=962`, zero `MISMATCH`, 23 invariant lines (10 `Item spawned on server …`, 13 `SyncProjectile owner …`).
+
+**Guarded, same as the audited run (`+ PROJECTILE_LAB_GUARD=1 PROJECTILE_CONTEXT_AUDIT=1`):** `kill=902`, 15 invariant lines (2 `Item spawned`, 13 `SyncProjectile`), and four mismatch events not in the control:
+- `[PROJECTILE] MISMATCH … Kill cracked-brick laboratory did not reach RNG success type=736`
+- `[EMPTY-TILE] MISMATCH tile=(1,5)` (summary `calls=111 mismatches=7`)
+- `[WORLDGEN-SOLID-TILE] MISMATCH SolidTile call=26784 tile=(3,4)`
+- `[LIQUID-CONTACT] MISMATCH WetCollision call=282`
+
+These four appear only with the guard on, so the guard is the leading suspect. Not classified yet. Also unexplained: the guarded run reaches 902 kills against the control's 962. Both facts are open, and neither is attributed to the audit.
+
+**Invariant rate.** The tile-grid invariant is not rare: 23 lines in one tick of the unguarded control, 15 in the guarded run. Both kinds (`Item spawned on server with ReserveForLocalPlayer…` and `SyncProjectile owner (255) must match spawner (0)`) appear in every full run. This is recorded with the separate finding above.
+
+**Status.** The 587 measurement was the coverage check, and it is now answered. The audit's claim about 709, 442, 629 and 453 is not re-verified, per the peer's instruction. Records and re-verification of those flags wait until the guard-only mismatches are classified. The guard's restore is the suspect and needs its own row.
+
+### P23-LAB-004 addendum 2: the guard's tile window disturbs the run
+
+**Void by construction: the 587-only audit result.** The 513-kill run ended its kill sweep at type 587 (the `Fail(...); return;` in `KillCommonSweepBody`). It could not have flagged any type after 587, so "only 587 changed" was guaranteed by the truncation and says nothing about the other types. Every audit conclusion drawn from that run is void, not merely uncertain.
+
+**Ablation: the tile-window section is the cause of the four guard-only mismatches and most of the kill shortfall.** One variable changed: `list.Add(TileSection());` removed from `LaboratoryGuard.cs` (built, run, then restored byte-identically from backup, and rebuilt). Same flags as the guarded run (`TILE_GRID_SHADOW=1 PROJECTILE_SHADOW=1 PROJECTILE_LAB_GUARD=1`, 1500 s script):
+
+| Configuration | kills | `MISMATCH` events | invariant lines (Item spawned / SyncProjectile) |
+|---|---|---|---|
+| Unguarded control | 962 | 0 | 23 (10 / 13) |
+| Guarded, tile section on | 902 | 4 (EMPTY-TILE (1,5), WORLDGEN-SOLID-TILE (3,4), LIQUID-CONTACT, type 736 RNG) | 15 (2 / 13) |
+| Guarded, tile section off | 957 | 0 | 23 (10 / 13) |
+
+Removing only the tile section restores the control's mismatch count and invariant counts exactly, and brings the kill count to 957, against the control's 962. The remaining 5 are unexplained. The four mismatches are tile reads, and both coordinates lie in the restored `[0,16)²` window. The `Item spawned` difference (10 against 2) follows the same switch, so the tile restore also changes that invariant's count.
+
+**Mechanism, stated at the level measured.** The tile section restores the captured `Tile` objects in place after the bracket. That rolls back tile writes made by the reference, which later code in the same sweep reads. The specific writer and reader pair is not identified; that is the next step, not a claim made here.
+
+**The tile section's own detection value is now in question.** It is a restore, so it both protects tile storage and disturbs it. Removing it loses that storage's coverage, which must be weighed against the disturbance. No decision is made here.
+
+**Acceptance requirement added (from the peer's review, accepted).** A guarded run must produce a trace identical to an unguarded run apart from the guard's own reporting lines. LAB-001's acceptance proved the guard detects (three reintroduced leaks caught), and it never proved the guard does not disturb. That omission cost two rows: the 587 alpha and the tile window. This row fails the requirement at the tile section and is not passed.
+
+**Invariant rate, corrected.** The tile-grid invariant fires on every full run, not occasionally: 23 lines in the unguarded control and 15 in the guarded run, in one tick each. With the tile section off, the guarded count matches the control.
+
+**Open:** identify the tile writer and reader pair; decide whether the tile section is kept, bounded, or narrowed; explain the remaining 5-kill gap (957 against 962); then re-verify the 709, 442, 629 and 453 flags on a run that passes the requirement. Parts 1 and 3 and C5 wait.
+
+### P23-LAB-004 addendum 3: write-through restore, and what the kill gap is
+
+**Restore-point move: not available.** The tile restore already runs at the end of the guarded bracket, which is after the whole kill. A later restore would widen the bracket across kills, so it is not a fix.
+
+**Write-through restore (experiment, guarded, tile section on): three of four mismatches cleared.** After `RestoreObject` each tile's `type` property is re-assigned, which writes the native record (`Tile.type` setter → `__TileGridChanged` → `TileGridBridge.WriteAt`). Result, same flags as before:
+
+| Configuration | kills | mismatches | invariant lines (Item spawned / SyncProjectile) |
+|---|---|---|---|
+| Unguarded control | 962 | 0 | 23 (10 / 13) |
+| Guarded, tiles on, no write-through | 902 | 4 | 15 (2 / 13) |
+| Guarded, tiles on, write-through | 902 | 1 (type 736) | 15 (2 / 13) |
+| Guarded, tiles off | 957 | 0 | 23 (10 / 13) |
+
+- `EMPTY-TILE`, `WORLDGEN-SOLID-TILE`, `LIQUID-CONTACT` cleared. These are tile-grid comparison failures between the managed `Tile` and the native record, which the restore left disagreeing. This confirms the representation-divergence mechanism.
+- Type 736 (cracked brick) remains. It is a gameplay read, not a comparison. The check reads the tile after the bracket restores it, so the tile it expects to have fallen is back in place. This is the 587 class again: read after restore.
+
+**The 902 kill count is the 736 truncation.** The 736 check is `Fail(...); return;` in `KillCommonSweepBody`, the same loop that 587 truncated. The tiles-off run passes 736 and reaches 957. So the kill shortfall is one early return, not a separate mechanism.
+
+**Structural hazard, recorded.** `KillCommonSweepBody` has 18 `Fail(...); return;` sites. Any one failing check ends coverage for every later kill type, and the only visible sign is a smaller kill count. The kill count is therefore a required, reported invariant of every run: a run that does not reach the full type list is not a valid measurement, whatever its mismatch count.
+
+**Other tile-reading checks in the same body, to verify under the same class:** `Kill type-80 laboratory did not remove tile` reads a tile the kill removes, so it is the same restore-before-read risk.
+
+**Standing rule (peer's framing, adopted):** a restore must go through the same path the game writes through. Three distinct failures share that root: 587's alpha read from a different place than it was restored to; tiles restored by a field write that skips the native propagation; and tile reads taken after the bracket rolled them back.
+
+**Candidate guard change, not committed:** the write-through line in `TileSection`'s restore is an experiment marked `//EXPERIMENT`. It clears three of four mismatches and is the mechanism-correct restore. It still needs (a) cleanup into a named, commented restore step, (b) a live-mode check, since in live mode reads come from the native record, and (c) the 736 and type-80 reads moved to capture inside the body, as 587 was.
+
+**Not done:** the five-kill gap (957 against 962) is not yet bisected. The projectile/dust/gore/item/NPC, player, `Main.rand` and key-registry sections are untested one at a time. The four flags (709, 442, 629, 453) are not re-verified.
+
+### P23-LAB-004 addendum 4: write-through verified live; type 736 still open
+
+**Write-through is named and verified in live mode.** The `//EXPERIMENT` line is now `TileGridBridge.Resync(Main.tile, x, y)` after each tile's `RestoreObject` (the republish goes through `WriteAt`, the same export a game write takes; the managed `Tile` setter is not used, because in live mode its getter returns the native record and would re-impose the kill's value). Guarded shadow and guarded live full runs, unfiltered, 1500 s script, one tick:
+
+| Run | kill calls | mismatches | invariant lines | trace |
+|---|---|---|---|---|
+| Guarded shadow | 918 | 1 (type 736) | 15 | identical to the unguarded control |
+| Guarded live | 918 | 1 (type 736) | 15 | identical to the guarded shadow and to the control |
+
+The three tile-comparison mismatches (`EMPTY-TILE`, `WORLDGEN-SOLID-TILE`, `LIQUID-CONTACT`) are absent in both modes.
+
+**Type 736 is not a read after restore.** Its observation was moved inside the kill body (`ObserveKill`, the 587 template). The diagnostic shows the cracked tile at (8,9) still type 481, active, on all 16 attempts, observed inside the body. The kill does not remove it, in the guarded run only. The earlier unguarded control removes it (its check passes and the sweep reaches 962).
+
+**Hypotheses ruled out:**
+- Read after the guard's restore: moving the read inside the body did not clear it.
+- The `Main.rand` restore starving the 16-attempt retry: disabling only the `Main.rand` section left the 16 failures and the kill count at 918.
+
+**Still open, not identified:** why the tile section's presence changes whether the reference removes this tile. The probe is eligible (owner is the local player, tile active, cracked) and the removal is `WorldGen.KillTile`, so the failure is inside that removal path under the guard. A fix for 736 is not made, and it must not be made by weakening the check.
+
+**Kill count.** The guarded run's kill count is 918, not 962 (unguarded) and not 957 (tile section off). The 736 failure truncates the kill sweep (`Fail(...); return;`), so the shortfall is that truncation until 736 is resolved.
+
+**Not done:** the five-kill bisect (it is only meaningful after 736 is resolved, since the truncation hides the later kill types); the re-verification of the 709, 442, 629 and 453 flags; the retrospective record (the full 600-tick kill counts 500, 543, 593 and 777 are monotone and each matches the oracle baseline; focused counts vary by filter and most entries do not name the filter, so no full-run drop is unexplained, while focused counts cannot be compared across rows as recorded).
+
+## P23-LAB-004, addendum 5: harness defects, the kill count is not coverage, and the 736 scope
+
+Stopped here on purpose: no C5, and no further guarded runs until this is read. Nothing is committed.
+
+### 1. The harness could report a number from an incomplete run and could not say what produced it
+
+Two defects, both present for the whole history of the laboratory.
+
+- **Incomplete runs produced counts.** A server cut off by the wait cap prints no `[PROJECTILE] snapshot` line, but any reader grepping for `kill=` got a plausible integer from whatever partial output existed. The cap message also said `after 180s` in a copy that waited 1500 s.
+- **Configuration was not recorded.** Logs did not say whether `PROJECTILE_LAB_GUARD`, `TILE_GRID_SHADOW` or `RUST_LIVE` was set, so any comparison of two counts had to be reconstructed from memory.
+
+Duration audit of every server log in `reports/` (birth to last write):
+
+- Six logs at 180 s (`run-server-19653`, `21721`, `32177`, `32621`, `33632`, `35015`) end with `Terminated` and have no snapshot. These are the cap-killed runs. They report no count.
+- Every log with a snapshot completed. Unguarded one-tick arms ran 48–115 s. Guarded arms ran 300–615 s, including the 513, 902, 918 and 957 counts. None of them was cut at 180 s.
+- The earlier figure "guard costs about +55 s per arm" (plans/44, line 30) was wrong. Corrected there to about 10x wall clock.
+- The guarded run in flight at the time (`run-server-88459`, guarded, 1050 kills) predates the configuration header. Its configuration is known only from this session's record. It finished in about 11 minutes, under the 1500 s wait.
+
+Repairs, in `tools/run-oracle-server.sh`:
+
+- The first line of each log is `[run-config] build=<md5> ticks=… cap=… PROJECTILE_LAB_GUARD=… TILE_GRID_SHADOW=… RUST_LIVE=… PROJECTILE_SHADOW=… PROJECTILE_KILL_LAB_FILTER=…`, with unset variables printed as `unset`.
+- A kill count is reported only when the snapshot line exists. Otherwise the run prints `INCOMPLETE RUN … no kill count reported` and exits 4.
+- Every cap message prints the cap in force, and the run prints `wall=… cap=… capped=yes|no`.
+
+Not done: the scratchpad `run-long.sh` is still a separate copy with the 1500 literal and the old message. It needs to become a thin wrapper that passes `ORACLE_WAIT_CAP`. The gate guards only the script's own report; anyone grepping a log by hand still gets an integer.
+
+### 2. The kill count is not a coverage measure
+
+Test: the snapshot line records `ticks=`. In every log examined (`run-server-25199`, `53682`, `87895`, `88459`) it is `ticks=1`. The duration hypothesis (more elapsed ticks under the slower guard) is therefore ruled out from data already on disk, without any new run.
+
+Why the count moves anyway: the count is the number of `Kill` calls in the sweep, and the sweep is not fixed. The cracked-brick loop (`ProjectileBridge.cs`, the `foreach(int type in new[]{736,737,738})` and `for(int attempt=0;attempt<16&&!removed;attempt++)`) makes up to 16 attempts, each with two `Kill` calls, and stops early on success. How many attempts run depends on the outcome, so the count depends on the outcome. The guarded run (1050) and the unguarded control (970) differ because the guard changes that outcome. The guard does not add coverage.
+
+The 962 control (earlier recording) and the 970 control come from different code states. The 736 loop's kill calls changed between them, so the 8-kill difference is a code change, not a reproducibility failure. The four-run reproducibility test was started and stopped before it ran: the pre-conversion build produced one partial run, which was killed by pid and its output removed.
+
+**Proposed coverage metric, to be adopted for every future row, not yet implemented.** Distinct kill types whose laboratory body reached its commit comparison, divided by the size of the static type list that `KillCommonSweepBody` enumerates. The denominator is fixed by the source, so it cannot drift with outcomes. The numerator needs one counter per type in the sweep, which is a code change and needs no run to define.
+
+### 3. 736: a scope and a sharper hypothesis, not a quarantine yet
+
+The mismatch text is `Kill cracked-brick laboratory did not reach RNG success type=736`. It is a laboratory precondition check, not a tile comparison. Earlier write-through and read-placement work was aimed at a comparison that was not running.
+
+Facts from the source and the guarded run:
+
+- Only one probe in the sweep draws from `Main.rand`: `ProbeCrackedTile` (`ProjectileBridge.cs`), which draws `Main.rand.Next(2)` and requires `0`. Eligibility also needs `Main.myPlayer == owner`, an active tile and a cracked-brick tile type.
+- The family that shares this loop and probe is `{736, 737, 738}`.
+- Under the guard, 736 fails on all 16 attempts. 737 and 738 raise no mismatch, so they pass under the same guard in the same loop.
+
+Consequences:
+
+- The exclusion is one type of a three-type family, not the family. Quarantining "the family" would exclude two types that pass.
+- Disabling the `Main.rand` restore did not clear the failure. That is the one hypothesis that would explain 16 failures from one stream, so it is weakened, though not ruled out, because eligibility was not logged per attempt.
+- Sharper hypothesis: the guard's per-body restore resets the stream, so the 16 draws for 736 are identical. If 736's draw is `1`, all 16 fail. 737 and 738 start from a later stream position and draw `0`. This predicts identical draws across the 16 attempts of 736, and different draws for 737 and 738.
+- Test: log the eligibility and draw per attempt inside the guarded run. That needs one guarded run, so it waits for an explicit go-ahead.
+
+Scope statement for the row: under `PROJECTILE_LAB_GUARD=1`, type 736 cannot reach its cracked-brick setup, and the reason is RNG stream position in this loop, which the guard controls. It is a harness limitation. It is not a port divergence. It is an RNG-gated laboratory setup, the class of validation the rewritten plan retires. It is the first concrete case in this row where the laboratory, not the port, is what fails.
+
+### 4. Plan row
+
+P23-LAB-004 remains **OPEN (partial)**. Changes to what it says:
+
+- Retired as open questions: the five-kill gap, the 962/970 discrepancy, and "736 truncates the sweep". The sweep no longer truncates at 736 (the `Fail; return` sites now record and continue), and the count is not coverage.
+- Open: the coverage metric (defined above, not implemented); the 736 per-attempt log (needs a guarded run); the `run-long.sh` wrapper; the owner-slot guard coverage and the context-ordering audit (parts 1 and 3 of the original row), which have not started.
+
+## P23-LAB-004, addendum 6: cracked-brick laboratory changed from retry to outcome search (baseline change)
+
+**This is a change to what the laboratory certifies, not an improvement to an existing certificate. The old 736/737/738 records are superseded by this entry, not extended by it.** Anything that cites the old 736/737/738 cracked-brick result must say which version it cites.
+
+**Old predicate:** "this type reached a `0` draw". The lab retried `Main.rand.Next(2)` up to 16 times and passed when the tile was removed. It certified the removal path only when the RNG cooperated, and said nothing about the path where the tile survives. Under the guard the per-body restore returns the stream to the same position on every attempt, so a failure was not distinguishable from a port defect.
+
+**New predicate:** "both draw branches were exercised": for each of 736, 737 and 738, the lab found a candidate seed whose body removes the tile, and a candidate whose body leaves it in place. A type that finds no seed for either branch fails the run loudly.
+
+**Mechanism, and what was rejected.** Forcing the draw by seeding `FindSeed(2, draw)` was rejected. `KillCrackedBrickPresentation` runs before the probe and `Dust.NewDust` (`server/Terraria/Dust.cs`, around lines 75–220) draws from `Main.rand` several times, so the first draw of a seeded stream is not the probe's draw. Modelling the presentation's draws was rejected: it would copy decompiled game code into the repo, and would rot into a wrong assertion when that method changes. The adopted mechanism searches by outcome. For each target, it tries seeds `0..63` (`CrackedSeedBound`), runs the kill once per candidate, and keeps the first candidate whose outcome matches. No seed is hard-coded; the search runs every time.
+
+**Result** (`reports/lab004/outcome-guard.txt`, `reports/lab004/outcome-noguard.txt`, one tick each, `TILE_GRID_SHADOW=1 PROJECTILE_SHADOW=1`):
+
+| Arm | Config line | Kill count | MISMATCH | Invariant lines | Wall clock |
+|---|---|---|---|---|---|
+| Guarded | `[run-config] build=f89cf79b84bc ticks=1 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=1 RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset` | 963 | 0 | 23 | 602 s |
+| Unguarded | `[run-config] build=f89cf79b84bc ticks=1 cap=1500s PROJECTILE_LAB_GUARD=unset TILE_GRID_SHADOW=1 RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset` | 963 | 0 | 23 | 56 s |
+
+The two traces are byte-identical (`cmp`). No `found no seed` failure in either run, and `killUnsupported=0`. The guarded and unguarded counts agree for 736, 737 and 738, which is the prediction this change was made to test. The earlier guarded run (1050 kills, one mismatch at 736) used the retry loop and is superseded for these types.
+
+**What this does not establish.**
+- The kill count is still outcome-dependent. The search stops at the first candidate that matches, so the count depends on the seed-to-outcome map. It is no longer dependent on the guard. The fixed-denominator metric from addendum 5 is still needed; the count is not a coverage measure.
+- Only one candidate seed range was searched (`0..63`). The number found per branch was not logged, so the search length for each type is unknown from the logs.
+- The `1` branch being found by search means the tile-survival path was exercised. It does not show that the draw consumed by the probe was `1`; that is not observed.
+
+**Changes in the tree:** `csharp/common/PortDiag/ProjectileBridge.cs` (`CrackedSeedBound`, and the search loop at the `736,737,738` foreach). Build `csc exit=0 errors=0 warnings=697`. Nothing is committed.

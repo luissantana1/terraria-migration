@@ -774,3 +774,36 @@ the decided type-484 children through command 65. The preserved C# service indep
 RNG/spawn tape. Focused shadow/live arms each make two calls (one targeted), 261 shuffle requests, 293 total
 RNG requests and ten spawns with zero unsupported paths/mismatches and identical traces. Command 50 now
 retains only services 1 and 5-11. P23-FINAL-C3 owns services 5 and 10 next; ABI remains 23.
+
+## P23-FINAL-C3: K23 services 5 and 10
+
+Commands 66-70 and the cross-projectile snapshot are documented in LOG.md, "P23-FINAL-C3". Shape of the
+exchange per type: type 709 runs 66 for each owner-local 1110 overlap, then 70 (spawn 1110, returns the slot),
+64 (`Main.rand.Next(2, 6)`), 67 (`timeLeft = 30 * draw`), 68 (tracked sound, returns the `SlotId` bits) and 69
+(`localAI[0]`). Type 442 runs 66 for each owner-local 443 overlap, then 65 (plain spawn of 443 at the centre).
+
+The shadow reference is `ProjectileBridge.ReferenceK23Service` for services 5 and 10. It records the mutation,
+exact-spawn, RNG, field and sound tapes. Its laboratory is `K23ProjectileGroupSweep`, which clears the projectile
+array and restores it afterwards. The packed snapshot is built before the reference runs (see LOG.md).
+
+## P23-LAB-001: laboratory guard
+
+`csharp/common/PortDiag/LaboratoryGuard.cs` brackets every laboratory `Kill` (`ProjectileBridge.Kill` runs `KillRun` inside
+`LaboratoryGuard.Run` while `KillCommonSweep` is active). Environment:
+- `PROJECTILE_LAB_GUARD=1` turns the bracket on (expensive: about +55 s per focused arm).
+- `PROJECTILE_LAB_GUARD_SELFTEST=1` dirties and restores each storage, and prints one `[LAB-GUARD] selftest` line per storage.
+- `PROJECTILE_LAB_LEAK=shallow-clone|unisolated-tiles|uncleared-projectiles` reintroduces one historical leak, for the detector's proof only. Never set in a real run.
+Storage inventory and survival rules: LOG.md, "P23-LAB-001: laboratory storage inventory".
+
+## P23-FINAL-C4: K23 services 1, 6, 7 and 11
+
+Commands: 77 pillar shield (`ints`: NPC index, static slot or -1, new value, `ai[3]` flag), 78 mount ability toggled off
+(`ints[0]` owner; `floats` the projectile's position), 79 mount stop charge (`ints[0]` owner), 80 NPC area buff (`ints`:
+slot, buff 25, time 3659). Service 1 and service 6 and 7 decide in Rust; service 11 decides both halves in Rust, and its
+player half reuses command 6.
+
+Packed facts, built before the reference runs (`KillRun`): `K23Shield` (type 629), `K23LocalPlayer` and `K23TownNpcs`
+(type 669). The pump's context is built before the reference runs too, so shadow reads what live reads.
+
+Fixtures and probes: `C4ServiceSweep` (in `ProjectileBridge.cs`), and `PROJECTILE_C4_PROBE=1` for the natural-world
+measurements. LOG.md, "P23-FINAL-C4", has the measured facts and the reachability reasoning.

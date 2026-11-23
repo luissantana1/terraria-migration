@@ -661,3 +661,18 @@ on it.
 - ABI 21: sticky, tile-impact, and switch command ownership.
 - Validate with `COLLISION_COMPLETE_SHADOW=1`, the 600-tick server oracle, and
   `./tools/run-collision-demo.sh Kingdom_of_Hoodlums`.
+
+## Named gap: the achievement storage is never observed by any guard (P23-LAB-003)
+
+The real achievement state, `Main.Achievements`, exists only in the **client** build (`Main.ClientInitialize`). The
+dedicated server, where every laboratory run happens, never creates it. The laboratory guard protects the build where the
+storage does not exist, and does not run in the build where it does. No guard, checkpoint or save check covers the real
+storage. The `achievements.dat` file is not observed by any save check either.
+
+Evidence: the server probe reports the manager null; the client logs (`reports/run-host-379412.log`,
+`reports/run-host-379906.log`) show `killAchievementCommands=1`, so the path has executed once in the client arm. Neither
+run left an `achievements.dat` anywhere on this machine. That is measured. Whether the completion itself ran is not
+recorded, because the counter counts issued commands, not completions.
+
+This is a limit of a server-only laboratory, not a defect in LAB-003. Closing it needs a client-build laboratory with the
+guard on, which the standing rule (no client launches) does not allow here. The gap stays open until the operator decides.

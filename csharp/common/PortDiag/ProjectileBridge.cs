@@ -68,7 +68,11 @@ internal unsafe struct NativeProjectileSpawnInputs
 
 	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeRainbowNpcRecord { internal byte Active;internal int Type,RectX,RectY,RectWidth,RectHeight;internal byte R,G,B,A; }
 	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23TargetNpcRecord { internal byte Active,Chaseable,Friendly,Immortal;internal int LifeMax;internal float PositionX,PositionY;internal int Width,Height; }
-	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode,ProjectileIsPet;internal uint GameUpdateCount;internal int Type80TileX,Type80TileY;internal byte Type80TilePresent,Type80TileActive,Type80TileIs127,OwnerMountAbilityActive;internal int ItemIdCount;internal byte RemixWorld;internal IntPtr RainbowNpcs;internal int RainbowNpcCount;internal IntPtr K23TargetNpcs;internal int K23TargetNpcCount,MaxTilesX,MaxTilesY;internal byte LetProjectilesAimAtTargetDummies; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23TargetProjectileRecord { internal byte Active;internal int Owner,Type,RectX,RectY,RectWidth,RectHeight;internal float CenterX,CenterY; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23ShieldRecord { internal byte Valid;internal int NpcIndex,NpcType,Solar,Vortex,Nebula,Stardust,Max; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23LocalPlayerRecord { internal byte Valid,Active,Dead;internal int RectX,RectY,RectWidth,RectHeight; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23TownNpcRecord { internal byte Active,TownNpc;internal int RectX,RectY,RectWidth,RectHeight; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode,ProjectileIsPet;internal uint GameUpdateCount;internal int Type80TileX,Type80TileY;internal byte Type80TilePresent,Type80TileActive,Type80TileIs127,OwnerMountAbilityActive;internal int ItemIdCount;internal byte RemixWorld;internal IntPtr RainbowNpcs;internal int RainbowNpcCount;internal IntPtr K23TargetNpcs;internal int K23TargetNpcCount;internal IntPtr K23TargetProjectiles;internal int K23TargetProjectileCount;internal NativeK23ShieldRecord K23Shield;internal NativeK23LocalPlayerRecord K23LocalPlayer;internal IntPtr K23TownNpcs;internal int K23TownNpcCount;internal int MaxTilesX,MaxTilesY;internal byte LetProjectilesAimAtTargetDummies; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillResult { internal int Status;internal byte HasProjectileDelta;internal fixed int Ints[4];internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillCommand { internal ushort Kind,Reserved;internal fixed int Ints[8];internal fixed float Floats[16]; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillState
@@ -110,7 +114,7 @@ internal static unsafe class ProjectileBridge
 	private static int[] _generations,_roundGenerations,_keys,_roundKeys;
 	private static uint[] _staticImmunity,_roundStaticImmunity;
 	private static int _mode=-1;
-	private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killExplodeTileCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killRainbowNpcColorCommands,_killRainbowDustCommands,_killAi147ExplosionCommands,_killType510BurstCommands,_killWorldRandomizationCommands,_killType385SpawnCommands,_killProjectileNetUpdateCommands,_killLegacyChildGroupCommands,_killType99ItemDropCommands,_killType1053PlaceLavaCommands,_killGeodeDropCommands,_killType1078RandomItemCommands,_killType655SpawnCommands,_killType723ItemDropCommands,_killLegacyMagic91SpawnCommands,_killType80KillTileCommands,_killStaticImmunityResetCommands,_killReturnedItemCommands,_killComplexLegacySpawnCommands,_killAreaBuffCommands,_killWorldConvertCommands,_killSpawnWebCommands,_killLightningPrepareCommands,_killLightningClearCommands,_killLightningTreeCommands,_killK23ServiceCommands,_killK23RngCommands,_killK23ExactSpawnCommands,_killK23Service3Calls,_killK23Service3TargetedCalls,_killK23Service3ShuffleCommands,_killSeraphCommands,_killBobberCommands,_killCrackedPresentationCommands,_killCrackedProbeCommands,_killCrackedTileCommands,_killFallingProbeCommands,_killFallingPlaceCommands,_killFallingSlopeCommands,_killFallingNetworkCommands,_killFallingDropCommands,_killHelperItemReturnCommands,_bombPrepareCalls;
+	private static long _searchKills;private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killExplodeTileCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killRainbowNpcColorCommands,_killRainbowDustCommands,_killAi147ExplosionCommands,_killType510BurstCommands,_killWorldRandomizationCommands,_killType385SpawnCommands,_killProjectileNetUpdateCommands,_killLegacyChildGroupCommands,_killType99ItemDropCommands,_killType1053PlaceLavaCommands,_killGeodeDropCommands,_killType1078RandomItemCommands,_killType655SpawnCommands,_killType723ItemDropCommands,_killLegacyMagic91SpawnCommands,_killType80KillTileCommands,_killStaticImmunityResetCommands,_killReturnedItemCommands,_killComplexLegacySpawnCommands,_killAreaBuffCommands,_killWorldConvertCommands,_killSpawnWebCommands,_killLightningPrepareCommands,_killLightningClearCommands,_killLightningTreeCommands,_killK23ServiceCommands,_killK23RngCommands,_killK23ExactSpawnCommands,_killK23Service5Calls,_killK23Service10Calls,_killC4Service1Calls,_killC4Service6Calls,_killC4Service7Calls,_killC4Service11Calls,_killC4PillarCommands,_killC4MountAbilityCommands,_killC4MountStopCommands,_killC4NpcBuffCommands,_killK23MutationCommands,_killK23FieldCommands,_killK23SoundCommands,_killK23IndexedSpawnCommands,_killK23Service3Calls,_killK23Service3TargetedCalls,_killK23Service3ShuffleCommands,_killSeraphCommands,_killBobberCommands,_killCrackedPresentationCommands,_killCrackedProbeCommands,_killCrackedTileCommands,_killFallingProbeCommands,_killFallingPlaceCommands,_killFallingSlopeCommands,_killFallingNetworkCommands,_killFallingDropCommands,_killHelperItemReturnCommands,_bombPrepareCalls;
 	private static string _first;
 	[ThreadStatic] private static Projectile _lastDefaultsProjectile;
 	[ThreadStatic] private static NativeProjectileRecord _lastDefaultsRecord;
@@ -146,7 +150,13 @@ internal static unsafe class ProjectileBridge
 	private struct LightningTreeTapeEntry { internal int Damage,Owner;internal float X,Y; }
 	private struct K23ServiceTapeEntry { internal int Service,Argument; }
 	private struct K23RngTapeEntry { internal int Min,Max,Value; }
-	private struct K23ExactSpawnTapeEntry { internal int Type,Damage,Owner;internal float X,Y,VelocityX,VelocityY,KnockBack; }
+	private struct K23ExactSpawnTapeEntry { internal int Type,Damage,Owner,Index;internal float X,Y,VelocityX,VelocityY,KnockBack; }
+	private struct K23MutationTapeEntry { internal int Index;internal float VelocityX,VelocityY; }
+	private struct K23FieldTapeEntry { internal int Field,Index,Value; }
+	private struct K23SoundTapeEntry { internal float X,Y;internal int Bits; }
+	private struct K23PillarTapeEntry { internal int Index,Slot,Value,Ai3; }
+	private struct K23MountTapeEntry { internal int Kind,Owner;internal float X,Y; }
+	private struct K23NpcBuffTapeEntry { internal int Index,Buff,Time; }
 	private struct SeraphTapeEntry { internal int Owner;internal float X,Y; }
 	private struct BobberTapeEntry { internal int Owner,Item; }
 	private struct CrackedPresentationTapeEntry { internal int Type,Dust;internal float X,Y; }
@@ -159,7 +169,7 @@ internal static unsafe class ProjectileBridge
 	private struct FallingDropTapeEntry { internal int Item,Owner;internal float X,Y; }
 	private struct HelperItemReturnTapeEntry { internal int Item,Stack,Ownership,Owner;internal float X,Y; }
 	private struct AcornProbe { internal int CanPlant,X,Y; }
-	private sealed class KillTape { internal readonly List<NativeProjectileRecord> DamageRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> DamageAux=new List<NativeProjectileAux>();internal readonly List<NativeProjectileRecord> SelfHurtRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> SelfHurtAux=new List<NativeProjectileAux>();internal readonly List<PlayerBuffTapeEntry> PlayerBuffs=new List<PlayerBuffTapeEntry>();internal readonly List<int> Achievements=new List<int>();internal readonly List<WorldSpreadTapeEntry> WorldSpreads=new List<WorldSpreadTapeEntry>();internal readonly List<WiringTapeEntry> Wirings=new List<WiringTapeEntry>();internal readonly List<KillChildrenTapeEntry> KillChildren=new List<KillChildrenTapeEntry>();internal readonly List<RandomSpawnTapeEntry> RandomSpawns=new List<RandomSpawnTapeEntry>();internal readonly List<RandomCloudTapeEntry> RandomClouds=new List<RandomCloudTapeEntry>();internal readonly List<KeyedChildTapeEntry> KeyedChildren=new List<KeyedChildTapeEntry>();internal readonly List<NebulaSpawnTapeEntry> NebulaSpawns=new List<NebulaSpawnTapeEntry>();internal readonly List<RainbowSlimeTapeEntry> RainbowSlimes=new List<RainbowSlimeTapeEntry>();internal readonly List<RainbowNpcColorTapeEntry> RainbowNpcColors=new List<RainbowNpcColorTapeEntry>();internal readonly List<Ai147ExplosionTapeEntry> Ai147Explosions=new List<Ai147ExplosionTapeEntry>();internal readonly List<Type510BurstTapeEntry> Type510Bursts=new List<Type510BurstTapeEntry>();internal readonly List<WorldRandomizationTapeEntry> WorldRandomizations=new List<WorldRandomizationTapeEntry>();internal readonly List<Type385SpawnTapeEntry> Type385Spawns=new List<Type385SpawnTapeEntry>();internal readonly List<int> ProjectileNetUpdates=new List<int>();internal readonly List<LegacyChildGroupTapeEntry> LegacyChildGroups=new List<LegacyChildGroupTapeEntry>();internal readonly List<Type99ItemDropTapeEntry> Type99ItemDrops=new List<Type99ItemDropTapeEntry>();internal readonly List<Type1053LavaTapeEntry> Type1053Lava=new List<Type1053LavaTapeEntry>();internal readonly List<GeodeDropTapeEntry> GeodeDrops=new List<GeodeDropTapeEntry>();internal readonly List<Type1078RandomItemTapeEntry> Type1078RandomItems=new List<Type1078RandomItemTapeEntry>();internal readonly List<Type655SpawnTapeEntry> Type655Spawns=new List<Type655SpawnTapeEntry>();internal readonly List<Type723ItemDropTapeEntry> Type723ItemDrops=new List<Type723ItemDropTapeEntry>();internal readonly List<LegacyMagic91SpawnTapeEntry> LegacyMagic91Spawns=new List<LegacyMagic91SpawnTapeEntry>();internal readonly List<long> StaticImmunityResets=new List<long>();internal readonly List<ReturnedItemTapeEntry> ReturnedItems=new List<ReturnedItemTapeEntry>();internal readonly List<ComplexLegacySpawnTapeEntry> ComplexLegacySpawns=new List<ComplexLegacySpawnTapeEntry>();internal readonly List<AreaBuffTapeEntry> AreaBuffs=new List<AreaBuffTapeEntry>();internal readonly List<WorldConvertTapeEntry> WorldConverts=new List<WorldConvertTapeEntry>();internal readonly List<SpawnWebsTapeEntry> SpawnWebs=new List<SpawnWebsTapeEntry>();internal readonly List<LightningPrepareTapeEntry> LightningPrepares=new List<LightningPrepareTapeEntry>();internal readonly List<int> LightningClears=new List<int>();internal readonly List<LightningTreeTapeEntry> LightningTrees=new List<LightningTreeTapeEntry>();internal readonly List<K23ServiceTapeEntry> K23Services=new List<K23ServiceTapeEntry>();internal readonly List<K23RngTapeEntry> K23Rng=new List<K23RngTapeEntry>();internal readonly List<K23ExactSpawnTapeEntry> K23ExactSpawns=new List<K23ExactSpawnTapeEntry>();internal readonly List<SeraphTapeEntry> SeraphDeaths=new List<SeraphTapeEntry>();internal readonly List<BobberTapeEntry> BobberRewards=new List<BobberTapeEntry>();internal readonly List<CrackedPresentationTapeEntry> CrackedPresentations=new List<CrackedPresentationTapeEntry>();internal readonly List<CrackedProbeTapeEntry> CrackedProbes=new List<CrackedProbeTapeEntry>();internal readonly List<CrackedTileTapeEntry> CrackedTiles=new List<CrackedTileTapeEntry>();internal readonly List<FallingProbeTapeEntry> FallingProbes=new List<FallingProbeTapeEntry>();internal readonly List<FallingPlaceTapeEntry> FallingPlaces=new List<FallingPlaceTapeEntry>();internal readonly List<FallingSlopeTapeEntry> FallingSlopes=new List<FallingSlopeTapeEntry>();internal readonly List<FallingNetworkTapeEntry> FallingNetworks=new List<FallingNetworkTapeEntry>();internal readonly List<FallingDropTapeEntry> FallingDrops=new List<FallingDropTapeEntry>();internal readonly List<HelperItemReturnTapeEntry> HelperItemReturns=new List<HelperItemReturnTapeEntry>();internal int DamageCursor,SelfHurtCursor,PlayerBuffCursor,AchievementCursor,WorldSpreadCursor,WiringCursor,KillChildrenCursor,RandomSpawnCursor,RandomCloudCursor,KeyedChildCursor,NebulaSpawnCursor,RainbowSlimeCursor,RainbowNpcColorCursor,Ai147ExplosionCursor,Type510BurstCursor,WorldRandomizationCursor,Type385SpawnCursor,ProjectileNetUpdateCursor,LegacyChildGroupCursor,Type99ItemDropCursor,Type1053LavaCursor,GeodeDropCursor,Type1078RandomItemCursor,Type655SpawnCursor,Type723ItemDropCursor,LegacyMagic91SpawnCursor,StaticImmunityResetCursor,ReturnedItemCursor,ComplexLegacySpawnCursor,AreaBuffCursor,WorldConvertCursor,SpawnWebsCursor,LightningPrepareCursor,LightningClearCursor,LightningTreeCursor,K23ServiceCursor,K23RngCursor,K23ExactSpawnCursor,SeraphCursor,BobberCursor,CrackedPresentationCursor,CrackedProbeCursor,CrackedTileCursor,FallingProbeCursor,FallingPlaceCursor,FallingSlopeCursor,FallingNetworkCursor,FallingDropCursor,HelperItemReturnCursor; }
+	private sealed class KillTape { internal readonly List<NativeProjectileRecord> DamageRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> DamageAux=new List<NativeProjectileAux>();internal readonly List<NativeProjectileRecord> SelfHurtRecords=new List<NativeProjectileRecord>();internal readonly List<NativeProjectileAux> SelfHurtAux=new List<NativeProjectileAux>();internal readonly List<PlayerBuffTapeEntry> PlayerBuffs=new List<PlayerBuffTapeEntry>();internal readonly List<int> Achievements=new List<int>();internal readonly List<WorldSpreadTapeEntry> WorldSpreads=new List<WorldSpreadTapeEntry>();internal readonly List<WiringTapeEntry> Wirings=new List<WiringTapeEntry>();internal readonly List<KillChildrenTapeEntry> KillChildren=new List<KillChildrenTapeEntry>();internal readonly List<RandomSpawnTapeEntry> RandomSpawns=new List<RandomSpawnTapeEntry>();internal readonly List<RandomCloudTapeEntry> RandomClouds=new List<RandomCloudTapeEntry>();internal readonly List<KeyedChildTapeEntry> KeyedChildren=new List<KeyedChildTapeEntry>();internal readonly List<NebulaSpawnTapeEntry> NebulaSpawns=new List<NebulaSpawnTapeEntry>();internal readonly List<RainbowSlimeTapeEntry> RainbowSlimes=new List<RainbowSlimeTapeEntry>();internal readonly List<RainbowNpcColorTapeEntry> RainbowNpcColors=new List<RainbowNpcColorTapeEntry>();internal readonly List<Ai147ExplosionTapeEntry> Ai147Explosions=new List<Ai147ExplosionTapeEntry>();internal readonly List<Type510BurstTapeEntry> Type510Bursts=new List<Type510BurstTapeEntry>();internal readonly List<WorldRandomizationTapeEntry> WorldRandomizations=new List<WorldRandomizationTapeEntry>();internal readonly List<Type385SpawnTapeEntry> Type385Spawns=new List<Type385SpawnTapeEntry>();internal readonly List<int> ProjectileNetUpdates=new List<int>();internal readonly List<LegacyChildGroupTapeEntry> LegacyChildGroups=new List<LegacyChildGroupTapeEntry>();internal readonly List<Type99ItemDropTapeEntry> Type99ItemDrops=new List<Type99ItemDropTapeEntry>();internal readonly List<Type1053LavaTapeEntry> Type1053Lava=new List<Type1053LavaTapeEntry>();internal readonly List<GeodeDropTapeEntry> GeodeDrops=new List<GeodeDropTapeEntry>();internal readonly List<Type1078RandomItemTapeEntry> Type1078RandomItems=new List<Type1078RandomItemTapeEntry>();internal readonly List<Type655SpawnTapeEntry> Type655Spawns=new List<Type655SpawnTapeEntry>();internal readonly List<Type723ItemDropTapeEntry> Type723ItemDrops=new List<Type723ItemDropTapeEntry>();internal readonly List<LegacyMagic91SpawnTapeEntry> LegacyMagic91Spawns=new List<LegacyMagic91SpawnTapeEntry>();internal readonly List<long> StaticImmunityResets=new List<long>();internal readonly List<ReturnedItemTapeEntry> ReturnedItems=new List<ReturnedItemTapeEntry>();internal readonly List<ComplexLegacySpawnTapeEntry> ComplexLegacySpawns=new List<ComplexLegacySpawnTapeEntry>();internal readonly List<AreaBuffTapeEntry> AreaBuffs=new List<AreaBuffTapeEntry>();internal readonly List<WorldConvertTapeEntry> WorldConverts=new List<WorldConvertTapeEntry>();internal readonly List<SpawnWebsTapeEntry> SpawnWebs=new List<SpawnWebsTapeEntry>();internal readonly List<LightningPrepareTapeEntry> LightningPrepares=new List<LightningPrepareTapeEntry>();internal readonly List<int> LightningClears=new List<int>();internal readonly List<LightningTreeTapeEntry> LightningTrees=new List<LightningTreeTapeEntry>();internal readonly List<K23ServiceTapeEntry> K23Services=new List<K23ServiceTapeEntry>();internal readonly List<K23RngTapeEntry> K23Rng=new List<K23RngTapeEntry>();internal readonly List<K23ExactSpawnTapeEntry> K23ExactSpawns=new List<K23ExactSpawnTapeEntry>();internal readonly List<K23MutationTapeEntry> K23Mutations=new List<K23MutationTapeEntry>();internal readonly List<K23FieldTapeEntry> K23Fields=new List<K23FieldTapeEntry>();internal readonly List<K23SoundTapeEntry> K23Sounds=new List<K23SoundTapeEntry>();internal readonly List<K23PillarTapeEntry> K23Pillars=new List<K23PillarTapeEntry>();internal readonly List<K23MountTapeEntry> K23Mounts=new List<K23MountTapeEntry>();internal readonly List<K23NpcBuffTapeEntry> K23NpcBuffs=new List<K23NpcBuffTapeEntry>();internal readonly List<SeraphTapeEntry> SeraphDeaths=new List<SeraphTapeEntry>();internal readonly List<BobberTapeEntry> BobberRewards=new List<BobberTapeEntry>();internal readonly List<CrackedPresentationTapeEntry> CrackedPresentations=new List<CrackedPresentationTapeEntry>();internal readonly List<CrackedProbeTapeEntry> CrackedProbes=new List<CrackedProbeTapeEntry>();internal readonly List<CrackedTileTapeEntry> CrackedTiles=new List<CrackedTileTapeEntry>();internal readonly List<FallingProbeTapeEntry> FallingProbes=new List<FallingProbeTapeEntry>();internal readonly List<FallingPlaceTapeEntry> FallingPlaces=new List<FallingPlaceTapeEntry>();internal readonly List<FallingSlopeTapeEntry> FallingSlopes=new List<FallingSlopeTapeEntry>();internal readonly List<FallingNetworkTapeEntry> FallingNetworks=new List<FallingNetworkTapeEntry>();internal readonly List<FallingDropTapeEntry> FallingDrops=new List<FallingDropTapeEntry>();internal readonly List<HelperItemReturnTapeEntry> HelperItemReturns=new List<HelperItemReturnTapeEntry>();internal int DamageCursor,SelfHurtCursor,PlayerBuffCursor,AchievementCursor,WorldSpreadCursor,WiringCursor,KillChildrenCursor,RandomSpawnCursor,RandomCloudCursor,KeyedChildCursor,NebulaSpawnCursor,RainbowSlimeCursor,RainbowNpcColorCursor,Ai147ExplosionCursor,Type510BurstCursor,WorldRandomizationCursor,Type385SpawnCursor,ProjectileNetUpdateCursor,LegacyChildGroupCursor,Type99ItemDropCursor,Type1053LavaCursor,GeodeDropCursor,Type1078RandomItemCursor,Type655SpawnCursor,Type723ItemDropCursor,LegacyMagic91SpawnCursor,StaticImmunityResetCursor,ReturnedItemCursor,ComplexLegacySpawnCursor,AreaBuffCursor,WorldConvertCursor,SpawnWebsCursor,LightningPrepareCursor,LightningClearCursor,LightningTreeCursor,K23ServiceCursor,K23RngCursor,K23ExactSpawnCursor,K23MutationCursor,K23FieldCursor,K23SoundCursor,K23PillarCursor,K23MountCursor,K23NpcBuffCursor,SeraphCursor,BobberCursor,CrackedPresentationCursor,CrackedProbeCursor,CrackedTileCursor,FallingProbeCursor,FallingPlaceCursor,FallingSlopeCursor,FallingNetworkCursor,FallingDropCursor,HelperItemReturnCursor; }
 	[ThreadStatic] private static Stack<KillTape> _killTapeStack;
 	[ThreadStatic] private static bool _killPresentationOnly;
 	internal delegate int NewProjectileReference(IEntitySource source,float x,float y,float speedX,float speedY,int type,int damage,float knockBack,int owner,float ai0,float ai1,float ai2,NewProjectileModifier modifier);
@@ -275,13 +285,24 @@ internal static unsafe class ProjectileBridge
 	internal static void LifecycleSweep()
 	{
 		if(!On)return;Ensure();
-		Projectile[] savedProjectiles=(Projectile[])Main.projectile.Clone();
+		bool wasActive=LaboratoryGuard.Active;LaboratoryGuard.Active=true;try{LaboratoryGuard.RunSweep("LifecycleSweep",LifecycleSweepBody);}finally{LaboratoryGuard.Active=wasActive;}
+	}
+
+	private static void LifecycleSweepBody()
+	{
+		Projectile[] savedProjectiles=Main.projectile;
 		int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();
 		int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();
 		bool savedNoPooling=Main.NoPooling;UnifiedRandom savedRandom=Main.rand;
+		// P23-LAB-002: the disposable swap of KillCommonSweep. The sweep spawns into new objects; the original array object and
+		// the objects inside it are never touched, and the finally restores the array by reference.
+		if(LaboratoryGuard.Leak=="lifecycle-shallow-clone")Main.projectile=(Projectile[])savedProjectiles.Clone();
+		else{Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}}
 		try
 		{
-			Main.NoPooling=true;Main.rand=new UnifiedRandom(24681357);IEntitySource source=new EntitySource_DebugCommand();float x=Main.spawnTileX*16f,y=(Main.spawnTileY-4)*16f;
+			// Pooling is off in the repaired sweep, so NewProjectile always allocates a new object and the clone cannot reach a shared
+			// object. The reintroduced defect turns pooling back on, which is the production condition in which the clone corrupts state.
+			Main.NoPooling=LaboratoryGuard.Leak!="lifecycle-shallow-clone";Main.rand=new UnifiedRandom(24681357);IEntitySource source=new EntitySource_DebugCommand();float x=Main.spawnTileX*16f,y=(Main.spawnTileY-4)*16f;
 			Projectile.NewProjectile(source,x,y,3f,-2f,1,17,1.5f,Main.myPlayer,1f,2f,3f);
 			Projectile.NewProjectile(source,x,y,4f,-3f,206,21,2f,Main.myPlayer);
 			Projectile.NewProjectile(source,x,y,1f,-1f,249,0,0f,Main.myPlayer);
@@ -290,18 +311,24 @@ internal static unsafe class ProjectileBridge
 		}
 		finally
 		{
-			Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Array.Copy(savedProjectiles,Main.projectile,savedProjectiles.Length);Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);
+			Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);
 			SyncFromManaged(-1,"LifecycleSweep restore");
 		}
 	}
 
 	internal static void KillCommonSweep()
 	{
-		if(!On)return;Ensure();UnifiedRandom savedRandom=Main.rand;int savedMyPlayer=Main.myPlayer;Player badLuckPlayer=Main.player[0];int savedBadLuck=badLuckPlayer.brokenMirrorBadLuckTime;bool savedApprenticeT3=badLuckPlayer.setApprenticeT3,savedNoPooling=Main.NoPooling;Projectile[] savedProjectiles=Main.projectile;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;WorldItem[] savedItems=Main.item;NPC[] savedNpcs=Main.npc;const int type1053TileSpan=16;Tile[,] savedType1053TileRefs=new Tile[type1053TileSpan,type1053TileSpan],savedType1053TileValues=new Tile[type1053TileSpan,type1053TileSpan];for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile tile=Main.tile[x,y];savedType1053TileRefs[x,y]=tile;savedType1053TileValues[x,y]=tile==null?null:(Tile)tile.Clone();}int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Main.item=new WorldItem[savedItems.Length];for(int i=0;i<Main.item.Length;i++)Main.item[i]=new WorldItem();Main.npc=new NPC[savedNpcs.Length];for(int i=0;i<Main.npc.Length;i++){Main.npc[i]=new NPC();Main.npc[i].whoAmI=i;}Array.Clear(generations,0,generations.Length);Array.Clear(keys,0,keys.Length);SyncFromManaged(-1,"KillCommonSweep isolate");UnifiedRandom labRandom=new UnifiedRandom(97531);UnifiedRandomBridge.BeginUntracked(labRandom);try{Main.rand=labRandom;Main.NoPooling=true;Projectile p=new Projectile();p.active=false;p.type=-1;p.owner=0;p.whoAmI=777;p.position=new Vector2(31.5f,42.25f);p.timeLeft=91;
+		if(Environment.GetEnvironmentVariable("PROJECTILE_C4_PROBE")=="1")C4Probe();
+		LaboratoryGuard.Active=true;try{KillCommonSweepBody();}finally{LaboratoryGuard.Active=false;}
+	}
+
+	private static void KillCommonSweepBody()
+	{
+		if(!On)return;Ensure();UnifiedRandom savedRandom=Main.rand;int savedMyPlayer=Main.myPlayer;Player badLuckPlayer=Main.player[0];int savedBadLuck=badLuckPlayer.brokenMirrorBadLuckTime;bool savedApprenticeT3=badLuckPlayer.setApprenticeT3,savedNoPooling=Main.NoPooling;Projectile[] savedProjectiles=Main.projectile;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;WorldItem[] savedItems=Main.item;NPC[] savedNpcs=Main.npc;const int type1053TileSpan=16;Tile[,] savedType1053TileRefs=new Tile[type1053TileSpan,type1053TileSpan],savedType1053TileValues=new Tile[type1053TileSpan,type1053TileSpan];for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile tile=Main.tile[x,y];savedType1053TileRefs[x,y]=tile;savedType1053TileValues[x,y]=tile==null?null:(Tile)tile.Clone();}int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();if(LaboratoryGuard.Leak=="shallow-clone")Main.projectile=(Projectile[])savedProjectiles.Clone();else{Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}}Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Main.item=new WorldItem[savedItems.Length];for(int i=0;i<Main.item.Length;i++)Main.item[i]=new WorldItem();Main.npc=new NPC[savedNpcs.Length];for(int i=0;i<Main.npc.Length;i++){Main.npc[i]=new NPC();Main.npc[i].whoAmI=i;}Array.Clear(generations,0,generations.Length);Array.Clear(keys,0,keys.Length);SyncFromManaged(-1,"KillCommonSweep isolate");LaboratoryGuard.SelfTest();UnifiedRandom labRandom=new UnifiedRandom(97531);UnifiedRandomBridge.BeginUntracked(labRandom);try{Main.rand=labRandom;Main.NoPooling=true;Projectile p=new Projectile();p.active=false;p.type=-1;p.owner=0;p.whoAmI=777;p.position=new Vector2(31.5f,42.25f);p.timeLeft=91;
 		NativeProjectileRecord before=default,csharp=default,rust;NativeProjectileAux beforeAux=default,csharpAux=default,rustAux;Pack(p,ref before,ref beforeAux);p.Kill();Pack(p,ref csharp,ref csharpAux);
 		NativeProjectileKillContext context=MakeKillContext(ref before);context.DontCancelChannel=0;int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
-		if(status==-10){_killUnsupported++;Fail(-1,"Kill common path unexpectedly unsupported");return;}
-		if(status!=0||command.Kind!=0){Fail(-1,"Kill common begin status="+status+" command="+command.Kind);return;}
+		if(status==-10){_killUnsupported++;Fail(-1,"Kill common path unexpectedly unsupported");}
+		if(status!=0||command.Kind!=0){Fail(-1,"Kill common begin status="+status+" command="+command.Kind);}
 		status=trs_projectile_kill_commit(&state,out rust,out rustAux);
 		if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux))Fail(-1,"Kill common commit status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));
 
@@ -313,7 +340,7 @@ internal static unsafe class ProjectileBridge
 			if(type==472||type==1122||type==1091||type==1117)continue; // Exercised below through the production pump only.
 			bool worldRandomizationType=type==868||type==869||type==996;if(worldRandomizationType&&Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")!="1")continue;
 			bool spawnType=type==237||type==243||type==291||type==295||type==478,beamType=type==255||type==260||type==290||type==294||type==433,apprenticeType=type==664||type==666||type==668||type==706,rngDiscardType=type==634||type==635,childCleanupType=type==641||type==643,randomSpawnType=type==385||type==510||type==636||type==619||type==617,damageResizeType=type>=424&&type<=426,largeDamageType=type==1037||type==1049,legacyChildType=type==399||type==1097||type==229||type==246,type99Group=type==99||type==1013||type==727||type==1014||type==1021||type==1048||type==1053||type==1054||type==1055||type==1057,complexLegacyType=type==514||type==306||type==469||type==183,variantExplosionType=(type>=167&&type<=170)||(type>=415&&type<=418),variantLocalOwner=type>=167&&type<=170,finalLegacyOwnerType=type==246||type==69||type==70||type==621||type==370||type==371||type==936;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=type==773?0:(type==1020&&Main.netMode!=2)?Main.myPlayer:((type==283||type==286||spawnType||beamType||childCleanupType||randomSpawnType||damageResizeType||largeDamageType||legacyChildType||type99Group||complexLegacyType||variantLocalOwner||finalLegacyOwnerType||type==772||type==117||type==644||type==651)?Main.myPlayer:(Main.myPlayer+1)%256);p.whoAmI=778;p.position=new Vector2(47.5f,58.25f);p.timeLeft=92;if(type==283||type==286||type==469||type==246)p.oldVelocity=new Vector2(3f,4f);if(type==385){p.ai[1]=2f;p.position=new Vector2((Main.spawnTileX+20)*16f,(Main.spawnTileY-30)*16f);p.direction=1;}if(type==1097)p.ai[1]=1f;if(type==239||type==245||type==264)p.velocity=new Vector2(p.velocity.X,2f);if(type==206)p.alpha=200;if(damageResizeType||largeDamageType){p.scale=1.25f;p.direction=-1;}if(type==502)for(int trail=0;trail<p.oldPos.Length;trail++)p.oldPos[trail]=new Vector2(20f+trail*3f,30f+trail*2f);if(beamType){p.localAI[0]=20f;p.localAI[1]=2f;p.localAI[2]=3f;}if(type==651){p.localAI[0]=1f;p.ai[0]=3f;p.ai[1]=3f;p.position=new Vector2(48f-p.width*0.5f,48f-p.height*0.5f);}if(type==773||type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=805&&type<=807)||type==810||(type>=903&&type<=906))p.position=new Vector2(1600f,1600f);if(type==676&&Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length&&Main.player[Main.myPlayer]!=null)p.Center=Main.player[Main.myPlayer].Center;
-			int savedNetModeForType=Main.netMode,savedMyPlayerForType=Main.myPlayer;NPC rainbowNpc=null;bool rainbowActive=false;int rainbowType=0,rainbowWidth=0,rainbowHeight=0;Vector2 rainbowPosition=default(Vector2);Color rainbowColor=default(Color);if(type==587){for(int i=Main.maxNPCs-1;i>=0;i--)if(!Main.npc[i].active){rainbowNpc=Main.npc[i];break;}if(rainbowNpc==null){Fail(-1,"Kill type=587 has no inactive NPC laboratory slot");return;}rainbowActive=rainbowNpc.active;rainbowType=rainbowNpc.type;rainbowWidth=rainbowNpc.width;rainbowHeight=rainbowNpc.height;rainbowPosition=rainbowNpc.position;rainbowColor=rainbowNpc.color;rainbowNpc.active=true;rainbowNpc.type=1;rainbowNpc.width=16;rainbowNpc.height=16;rainbowNpc.position=p.position;p.ai[1]=0.625f;}if(type==1085){Main.netMode=1;Main.myPlayer=0;p.Center=badLuckPlayer.Center;}before=default;beforeAux=default;csharp=default;csharpAux=default;Pack(p,ref before,ref beforeAux);if(type==1054)Main.netMode=1;try{p.Kill();if(type==587&&rainbowNpc.color.A!=100){Fail(-1,"Kill type=587 did not mutate the target NPC color");return;}}finally{if(rainbowNpc!=null){rainbowNpc.active=rainbowActive;rainbowNpc.type=rainbowType;rainbowNpc.width=rainbowWidth;rainbowNpc.height=rainbowHeight;rainbowNpc.position=rainbowPosition;rainbowNpc.color=rainbowColor;}Main.netMode=savedNetModeForType;Main.myPlayer=savedMyPlayerForType;}Pack(p,ref csharp,ref csharpAux);
+			int savedNetModeForType=Main.netMode,savedMyPlayerForType=Main.myPlayer;NPC rainbowNpc=null;bool rainbowActive=false;int rainbowType=0,rainbowWidth=0,rainbowHeight=0;Vector2 rainbowPosition=default(Vector2);Color rainbowColor=default(Color);if(type==587){for(int i=Main.maxNPCs-1;i>=0;i--)if(!Main.npc[i].active){rainbowNpc=Main.npc[i];break;}if(rainbowNpc==null){Fail(-1,"Kill type=587 has no inactive NPC laboratory slot");continue;}rainbowActive=rainbowNpc.active;rainbowType=rainbowNpc.type;rainbowWidth=rainbowNpc.width;rainbowHeight=rainbowNpc.height;rainbowPosition=rainbowNpc.position;rainbowColor=rainbowNpc.color;rainbowNpc.active=true;rainbowNpc.type=1;rainbowNpc.width=16;rainbowNpc.height=16;rainbowNpc.position=p.position;p.ai[1]=0.625f;}if(type==1085){Main.netMode=1;Main.myPlayer=0;p.Center=badLuckPlayer.Center;}before=default;beforeAux=default;csharp=default;csharpAux=default;Pack(p,ref before,ref beforeAux);if(type==1054)Main.netMode=1;try{KillTargetNpc=rainbowNpc;KillTargetAlpha=-1;p.Kill();if(type==587&&(KillTargetAlpha>=0?KillTargetAlpha:rainbowNpc.color.A)!=100){Fail(-1,"Kill type=587 did not mutate the target NPC color");continue;}}finally{KillTargetNpc=null;KillTargetAlpha=-1;if(rainbowNpc!=null){rainbowNpc.active=rainbowActive;rainbowNpc.type=rainbowType;rainbowNpc.width=rainbowWidth;rainbowNpc.height=rainbowHeight;rainbowNpc.position=rainbowPosition;rainbowNpc.color=rainbowColor;}Main.netMode=savedNetModeForType;Main.myPlayer=savedMyPlayerForType;}Pack(p,ref csharp,ref csharpAux);
 			status=trs_projectile_kill_begin(&before,&beforeAux,&context,out state,out command);_killCalls++;
 			bool spreadBomb=type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=803&&type<=810)||(type>=903&&type<=906);bool bombType=type==28||type==37||type==516||type==519||type==30||type==397||type==517||type==588||type==681||type==29||type==470||type==637||type==1086||type==1087||type==779||type==783||type==862||type==863||type==164||type==108||type==1002||type==773||(type>=133&&type<=144)||type==303||type==338||type==339||type==340||type==341||type==930||type==1077||(type>=776&&type<=782)||(type>=793&&type<=798)||type==803||type==804||type==808||type==809||spreadBomb;ushort expected=(ushort)((type==6||type==7||type==8||type==10)?0:type==587?26:type==469?43:(type99Group||type==772)?1:rngDiscardType?19:(beamType||spawnType||childCleanupType||randomSpawnType||damageResizeType||largeDamageType||legacyChildType||type==644||type==651)?1:(type==1020&&Main.netMode!=2)?1:type==1020?8:(type==596||type==659||type==661||type==710||type==608||type==539||apprenticeType||bombType)?5:3);
 			if(type==162)expected=5;
@@ -322,7 +349,7 @@ internal static unsafe class ProjectileBridge
 			if(type==969)expected=8;
 			if(type==1134)expected=0;
 			if(before.Owner==context.MyPlayer&&context.DontCancelChannel==0)expected=1;
-			if(status!=0||command.Kind!=expected){Fail(-1,"Kill type="+type+" begin status="+status+" command="+command.Kind+" expected="+expected);return;}
+			if(status!=0||command.Kind!=expected){Fail(-1,"Kill type="+type+" begin status="+status+" command="+command.Kind+" expected="+expected);continue;}
 			bool expectSpawn=spawnType,sawSpawn=command.Kind==4,expectBeam=beamType,sawBeam=command.Kind==17,expectDamage=type==79||type==16||type==34||type==162||type==240||type==283||type==286||type==514||type==1023||type==312||type==246||variantExplosionType||damageResizeType||largeDamageType||type==249||type==818||type==596||type==616||type==617||type==659||type==661||type==710||type==856||type==608||type==539||type==644||rngDiscardType||apprenticeType||bombType,sawDamage=command.Kind==5,expectBuff=type==676&&context.NetMode!=2&&context.LocalPlayerActive!=0&&context.LocalPlayerDead==0&&context.LocalPlayerCreativeGodMode==0,sawBuff=command.Kind==6,expectLegacy=legacyChildType,sawLegacy=command.Kind==32,expectComplex=type==306||type==469||type==183,sawComplex=command.Kind==43,expectArea=type==370||type==371||type==936,sawArea=command.Kind==44,expectConvert=type==69||type==70||type==621,sawConvert=command.Kind==45;NativeProjectileKillResult result=new NativeProjectileKillResult{Status=0};int commands=0;
 			while(command.Kind!=0&&commands++<512)
 			{
@@ -336,19 +363,19 @@ internal static unsafe class ProjectileBridge
 				if(command.Kind==43)sawComplex=true;
 				if(command.Kind==44)sawArea=true;
 				if(command.Kind==45)sawConvert=true;
-				if(status!=0){Fail(-1,"Kill type="+type+" resume status="+status+" after="+commands);return;}
+				if(status!=0){Fail(-1,"Kill type="+type+" resume status="+status+" after="+commands);break;}
 			}
-			if(command.Kind!=0){Fail(-1,"Kill type="+type+" command pump did not terminate");return;}
-			if(expectSpawn&&!sawSpawn){Fail(-1,"Kill type="+type+" did not emit child spawn command");return;}
-			if(expectDamage&&!sawDamage){Fail(-1,"Kill type="+type+" did not emit damage command");return;}
-			if(expectBuff&&!sawBuff){Fail(-1,"Kill type="+type+" did not emit player buff command");return;}
-			if(expectBeam&&!sawBeam){Fail(-1,"Kill type="+type+" did not emit beam particle command");return;}
-			if(expectLegacy&&!sawLegacy){Fail(-1,"Kill type="+type+" did not emit legacy child-group command");return;}
-			if(expectComplex&&!sawComplex){Fail(-1,"Kill type="+type+" did not emit complex legacy spawn command");return;}
-			if(expectArea&&!sawArea){Fail(-1,"Kill type="+type+" did not emit area-buff command");return;}
-			if(expectConvert&&!sawConvert){Fail(-1,"Kill type="+type+" did not emit world-convert command");return;}
+			if(command.Kind!=0){Fail(-1,"Kill type="+type+" command pump did not terminate");continue;}
+			if(expectSpawn&&!sawSpawn){Fail(-1,"Kill type="+type+" did not emit child spawn command");continue;}
+			if(expectDamage&&!sawDamage){Fail(-1,"Kill type="+type+" did not emit damage command");continue;}
+			if(expectBuff&&!sawBuff){Fail(-1,"Kill type="+type+" did not emit player buff command");continue;}
+			if(expectBeam&&!sawBeam){Fail(-1,"Kill type="+type+" did not emit beam particle command");continue;}
+			if(expectLegacy&&!sawLegacy){Fail(-1,"Kill type="+type+" did not emit legacy child-group command");continue;}
+			if(expectComplex&&!sawComplex){Fail(-1,"Kill type="+type+" did not emit complex legacy spawn command");continue;}
+			if(expectArea&&!sawArea){Fail(-1,"Kill type="+type+" did not emit area-buff command");continue;}
+			if(expectConvert&&!sawConvert){Fail(-1,"Kill type="+type+" did not emit world-convert command");continue;}
 			status=trs_projectile_kill_commit(&state,out rust,out rustAux);
-			if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux)){Fail(-1,"Kill type="+type+" commit status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));return;}
+			if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux)){Fail(-1,"Kill type="+type+" commit status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));continue;}
 		}
 		// Web and lightning roots depend on host-only procedural geometry. Their production wrappers
 		// record the exact prepare delta and independently replay Rust's command sequence. Type 1080
@@ -369,6 +396,9 @@ internal static unsafe class ProjectileBridge
 			p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=(type==711||type==567||type==568||type==483||type==521||type==709||type==444||type==639||type==442)?Main.myPlayer:(Main.myPlayer+1)%256;p.whoAmI=796;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;if(type==567||type==568)p.ai[1]=0f;if(type==629)p.ai[0]=0f;p.Kill();
 		}
 		K23Service3TargetSweep(labRandom);
+		K23ProjectileGroupSweep(labRandom);
+		C4ServiceSweep(labRandom);
+		Console.WriteLine("[C4-FIXTURE] player 1 mount active after the sweep="+Main.player[1].mount.Active);
 		// P23-035: state-driven generic roots, including every default bobber type. A negative
 		// bobber item exercises sonar cleanup and ai[1] reset without modifying player inventory.
 		string genericStateFilter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool seraphSelected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(174==int.Parse(value)){seraphSelected=true;break;}if(seraphSelected){p=new Projectile();p.SetDefaults(174);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=797;p.position=new Vector2(79.5f,90.25f);p.timeLeft=94;p.ai[2]=BitConverter.ToSingle(BitConverter.GetBytes(8),0);p.Kill();}
@@ -377,7 +407,7 @@ internal static unsafe class ProjectileBridge
 		// retry their deterministic RNG probe only until their own cracked tile is removed. Reset the
 		// disposable laboratory stream here so earlier presentation services cannot change retry coverage.
 		labRandom.SetSeed(97531);const int fallingX=8,fallingY=8;foreach(int type in new[]{17,31,42,56,65,67,68,71,39,1081,40,109,179,241,354,411,412,413,414,812}){bool selected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;Tile target=new Tile(),support=new Tile();support.type=(ushort)(type==56?314:1);support.active(true);if(type==67)support.halfBrick(true);TileGridBridge.Assign(Main.tile,fallingX,fallingY,target);TileGridBridge.Assign(Main.tile,fallingX,fallingY+1,support);p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=799;p.position=new Vector2(fallingX*16f,fallingY*16f);p.velocity=new Vector2(0f,2f);p.timeLeft=94;p.Kill();}
-		foreach(int type in new[]{736,737,738}){bool selected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;bool removed=false;for(int attempt=0;attempt<16&&!removed;attempt++){Tile cracked=new Tile();cracked.type=481;cracked.active(true);TileGridBridge.Assign(Main.tile,fallingX,fallingY+1,cracked);p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=800;p.Center=new Vector2(fallingX*16f+8f,fallingY*16f+8f);p.timeLeft=94;p.Kill();removed=Main.tile[fallingX,fallingY+1]==null||!Main.tile[fallingX,fallingY+1].active();}if(!removed){Fail(-1,"Kill cracked-brick laboratory did not reach RNG success type="+type);return;}}
+		foreach(int type in new[]{736,737,738}){bool selected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;for(int target=0;target<2;target++){bool wantRemoved=target==0;bool found=false;int tried=0;for(int candidate=0;candidate<CrackedSeedBound&&!found;candidate++){long beforeCandidate=_killCalls;tried++;Main.rand=new UnifiedRandom(candidate);Tile cracked=new Tile();cracked.type=481;cracked.active(true);TileGridBridge.Assign(Main.tile,fallingX,fallingY+1,cracked);p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=800;p.Center=new Vector2(fallingX*16f+8f,fallingY*16f+8f);p.timeLeft=94;found=ObserveKill(()=>Main.tile[fallingX,fallingY+1]==null||!Main.tile[fallingX,fallingY+1].active(),()=>p.Kill())==wantRemoved;if(!found){_killCalls=beforeCandidate;_searchKills++;}}Console.WriteLine("[PROJECTILE] cracked-search type="+type+" removed="+wantRemoved+" candidates="+tried+" found="+found+" bound="+CrackedSeedBound);if(!found){Fail(-1,"Kill cracked-brick laboratory found no seed within "+CrackedSeedBound+" for removed="+wantRemoved+" type="+type);}}}
 		// P23-037: both stack-count branches plus every unconditional/special helper return.
 		int[] helperTypes={171,171,475,475,505,505,506,506,12,155,861,861};float[] helperAi1={0f,5f,0f,5f,0f,5f,0f,5f,0f,0f,0f,0f};float[] helperAi2={0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,0f,3f};for(int helperIndex=0;helperIndex<helperTypes.Length;helperIndex++){int type=helperTypes[helperIndex];bool selected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=796;p.position=new Vector2(80f,96f);p.timeLeft=94;p.ai[1]=helperAi1[helperIndex];p.ai[2]=helperAi2[helperIndex];if(type==12)p.damage=501;p.Kill();}bool select155=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(155==int.Parse(value)){select155=true;break;}if(select155){p=new Projectile();p.SetDefaults(155);p.active=true;p.owner=Main.myPlayer;p.whoAmI=795;p.noDropItem=true;p.timeLeft=94;p.Kill();}
 		// Exercise type 655's wet item branch independently from the dry NPC branch above.
@@ -393,7 +423,7 @@ internal static unsafe class ProjectileBridge
 		// Exercise the gem AOE resize/Damage branch (bits 3 and 4: explosion plus 0.6 damage multiplier).
 		p=new Projectile();p.SetDefaults(121);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=788;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;p.ai[0]=BitConverter.ToSingle(BitConverter.GetBytes(24),0);p.Kill();
 		// Exercise type 80's active type-127 tile removal and restore the exact object afterward.
-		int type80X=Math.Max(10,Math.Min(Main.maxTilesX-11,Main.spawnTileX+100)),type80Y=Math.Max(10,Math.Min(Main.maxTilesY-11,Main.spawnTileY+20));Tile type80Saved=Main.tile[type80X,type80Y];try{Tile testTile=new Tile();testTile.type=127;testTile.active(true);TileGridBridge.Assign(Main.tile,type80X,type80Y,testTile);p=new Projectile();p.SetDefaults(80);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=789;p.position=new Vector2(type80X*16f,type80Y*16f);p.timeLeft=93;p.ai[0]=0f;p.Kill();if(Main.tile[type80X,type80Y]!=null&&Main.tile[type80X,type80Y].active()){Fail(-1,"Kill type-80 laboratory did not remove tile");return;}}finally{TileGridBridge.Assign(Main.tile,type80X,type80Y,type80Saved);}
+		int type80X=Math.Max(10,Math.Min(Main.maxTilesX-11,Main.spawnTileX+100)),type80Y=Math.Max(10,Math.Min(Main.maxTilesY-11,Main.spawnTileY+20));Tile type80Saved=Main.tile[type80X,type80Y];try{Tile testTile=new Tile();testTile.type=127;testTile.active(true);TileGridBridge.Assign(Main.tile,type80X,type80Y,testTile);p=new Projectile();p.SetDefaults(80);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=789;p.position=new Vector2(type80X*16f,type80Y*16f);p.timeLeft=93;p.ai[0]=0f;if(ObserveKill(()=>Main.tile[type80X,type80Y]!=null&&Main.tile[type80X,type80Y].active(),()=>p.Kill())){Fail(-1,"Kill type-80 laboratory did not remove tile");}}finally{TileGridBridge.Assign(Main.tile,type80X,type80Y,type80Saved);}
 		foreach(int type in new[]{91,92}){p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=786;p.position=new Vector2(79.5f,90.25f);p.timeLeft=93;if(type==92)p.ai[0]=1f;p.Kill();}
 		p=new Projectile();p.SetDefaults(89);p.active=true;p.owner=Main.myPlayer;p.whoAmI=787;p.position=new Vector2(79.5f,90.25f);p.velocity=new Vector2(3.25f,-4.5f);p.timeLeft=93;p.Kill();
 		// These branches call Damage twice with different hitboxes. Exercise the production wrapper so
@@ -412,7 +442,7 @@ internal static unsafe class ProjectileBridge
 		// The owner-local scarab path mutates a long tile corridor, so only run it in a disposable effects lab.
 		if(Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")=="1"){Main.myPlayer=0;p=new Projectile();p.SetDefaults(773);p.active=true;p.owner=0;p.whoAmI=781;p.position=new Vector2(1600f,1600f);p.velocity=new Vector2(2f,-1f);p.timeLeft=95;p.Kill();p=new Projectile();p.SetDefaults(1088);p.active=true;p.owner=0;p.whoAmI=782;p.position=new Vector2(1600f,1600f);p.timeLeft=96;p.Kill();Main.myPlayer=savedMyPlayer;}
 		Ai147KillSweep();
-		}finally{for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile original=savedType1053TileRefs[x,y],snapshot=savedType1053TileValues[x,y];if(!object.ReferenceEquals(Main.tile[x,y],original))TileGridBridge.Assign(Main.tile,x,y,original);if(original!=null)original.CopyFrom(snapshot);}badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Main.item=savedItems;Main.npc=savedNpcs;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
+		}finally{if(LaboratoryGuard.Leak!="unisolated-tiles")for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile original=savedType1053TileRefs[x,y],snapshot=savedType1053TileValues[x,y];if(!object.ReferenceEquals(Main.tile[x,y],original))TileGridBridge.Assign(Main.tile,x,y,original);if(original!=null)original.CopyFrom(snapshot);}badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Main.item=savedItems;Main.npc=savedNpcs;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
 	}
 
 	private static void K23Service3TargetSweep(UnifiedRandom labRandom)
@@ -431,6 +461,33 @@ internal static unsafe class ProjectileBridge
 		{
 			for(int i=0;i<savedNpcs.Length;i++)Main.npc[i]=savedNpcs[i];
 			for(int x=0;x<spanX;x++)for(int y=0;y<spanY;y++)TileGridBridge.Assign(Main.tile,left+x,top+y,savedTiles[x,y]);
+		}
+	}
+
+	/// P23-FINAL-C3: owner-local neighbours for services 5 (type 709) and 10 (type 442). One same-owner, same-type neighbour
+	/// overlaps the source and is selected; a different owner, an inactive slot and a distant one must be left alone.
+	private static void K23ProjectileGroupSweep(UnifiedRandom labRandom)
+	{
+		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		foreach(int type in new[]{709,442})
+		{
+			bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
+			int groupType=type==709?1110:443;Projectile[] saved=(Projectile[])Main.projectile.Clone();if(LaboratoryGuard.Leak!="uncleared-projectiles")for(int i=0;i<Main.projectile.Length;i++)Main.projectile[i]=new Projectile();
+			try
+			{
+				labRandom.SetSeed(98200+type);
+				Projectile source=new Projectile();source.SetDefaults(type);source.active=true;source.owner=Main.myPlayer;source.whoAmI=791;source.position=new Vector2(-20000f,-20000f);source.timeLeft=94;
+				Projectile match=new Projectile();match.SetDefaults(groupType);match.active=true;match.owner=source.owner;match.whoAmI=700;match.position=source.position;
+				Projectile otherOwner=new Projectile();otherOwner.SetDefaults(groupType);otherOwner.active=true;otherOwner.owner=(source.owner+1)%256;otherOwner.whoAmI=701;otherOwner.position=source.position;
+				Projectile inactive=new Projectile();inactive.SetDefaults(groupType);inactive.active=false;inactive.owner=source.owner;inactive.whoAmI=702;inactive.position=source.position;
+				Projectile distant=new Projectile();distant.SetDefaults(groupType);distant.active=true;distant.owner=source.owner;distant.whoAmI=703;distant.position=new Vector2(source.position.X+400f,source.position.Y);
+				Main.projectile[700]=match;Main.projectile[701]=otherOwner;Main.projectile[702]=inactive;Main.projectile[703]=distant;
+				source.Kill();
+			}
+			finally
+			{
+				Array.Copy(saved,Main.projectile,saved.Length);
+			}
 		}
 	}
 
@@ -463,7 +520,106 @@ internal static unsafe class ProjectileBridge
 		}
 	}
 
+	/// Every laboratory `Kill` is one laboratory run, bracketed by the guard (LaboratoryGuard.cs). Outside the laboratory the
+	/// guard is inactive and `KillRun` is the whole call.
 	internal static void Kill(Projectile projectile,KillReference reference)
+	{
+		if(!LaboratoryGuard.Active){KillRun(projectile,reference);return;}
+		LaboratoryGuard.Run("Kill type="+projectile.type,()=>{KillRun(projectile,reference);if(KillTargetNpc!=null)KillTargetAlpha=KillTargetNpc.color.A;if(KillObservation!=null){KillObservedValue=KillObservation();KillObservedSet=true;}});
+	}
+
+	/// P23-LAB-004: an independent capture of what a Kill's pump reads, taken before its reference runs. The pump's own context is
+	/// built from the same rules in KillRun. A correct run matches this capture exactly. A context or buffer that is built, or
+	/// packed, after a reference has run differs from it, and VerifyKillFacts names the field.
+	private sealed class KillFacts
+	{
+		internal NativeProjectileKillContext Scalars;
+		internal NativeK23TargetProjectileRecord[] Projectiles;
+		internal NativeK23TargetNpcRecord[] K23Npcs;
+		internal NativeK23TownNpcRecord[] TownNpcs;
+		internal NativeRainbowNpcRecord[] Rainbow;
+	}
+
+	private static KillFacts CaptureKillFacts(Projectile projectile,ref NativeProjectileRecord before)
+	{
+		KillFacts facts=new KillFacts();
+		facts.Scalars=MakeKillContext(ref before);
+		int type80TileX=(int)before.PositionX/16,type80TileY=(int)before.PositionY/16;byte type80Present=0,type80Active=0,type80Is127=0;if(before.Type==80&&type80TileX>=0&&type80TileY>=0&&type80TileX<Main.maxTilesX&&type80TileY<Main.maxTilesY){Tile tile=Main.tile[type80TileX,type80TileY];if(tile!=null){type80Present=1;type80Active=(byte)(tile.active()?1:0);type80Is127=(byte)(tile.type==127?1:0);}}
+		facts.Scalars.Type80TileX=type80TileX;facts.Scalars.Type80TileY=type80TileY;facts.Scalars.Type80TilePresent=type80Present;facts.Scalars.Type80TileActive=type80Active;facts.Scalars.Type80TileIs127=type80Is127;
+		if(before.Type==629){int shieldIndex=(int)projectile.ai[0];bool valid=shieldIndex>=0&&shieldIndex<Main.maxNPCs&&Main.npc[shieldIndex]!=null;NPC pillar=valid?Main.npc[shieldIndex]:null;facts.Scalars.K23Shield=new NativeK23ShieldRecord{Valid=B(valid),NpcIndex=shieldIndex,NpcType=pillar==null?0:pillar.type,Solar=NPC.ShieldStrengthTowerSolar,Vortex=NPC.ShieldStrengthTowerVortex,Nebula=NPC.ShieldStrengthTowerNebula,Stardust=NPC.ShieldStrengthTowerStardust,Max=NPC.ShieldStrengthTowerMax};}
+		if(before.Type==669){int localIndex=Main.myPlayer;Player local=localIndex>=0&&localIndex<Main.player.Length?Main.player[localIndex]:null;bool localValid=local!=null;facts.Scalars.K23LocalPlayer=new NativeK23LocalPlayerRecord{Valid=B(localValid),Active=B(localValid&&local.active),Dead=B(localValid&&local.dead),RectX=localValid?local.getRect().X:0,RectY=localValid?local.getRect().Y:0,RectWidth=localValid?local.getRect().Width:0,RectHeight=localValid?local.getRect().Height:0};}
+		if(before.Type==587){int count=Main.maxNPCs;facts.Scalars.RainbowNpcCount=count;facts.Rainbow=new NativeRainbowNpcRecord[count];for(int i=0;i<count;i++){NPC npc=Main.npc[i];Rectangle rect=npc==null?default(Rectangle):npc.getRect();Color color=npc==null?default(Color):npc.color;facts.Rainbow[i]=new NativeRainbowNpcRecord{Active=(byte)(npc!=null&&npc.active?1:0),Type=npc==null?0:npc.type,RectX=rect.X,RectY=rect.Y,RectWidth=rect.Width,RectHeight=rect.Height,R=color.R,G=color.G,B=color.B,A=color.A};}}
+		if(before.Type==483){int count=Main.maxNPCs;facts.Scalars.K23TargetNpcCount=count;facts.K23Npcs=new NativeK23TargetNpcRecord[count];for(int i=0;i<count;i++){NPC npc=Main.npc[i];facts.K23Npcs[i]=new NativeK23TargetNpcRecord{Active=B(npc!=null&&npc.active),Chaseable=B(npc!=null&&npc.chaseable),Friendly=B(npc!=null&&npc.friendly),Immortal=B(npc!=null&&npc.immortal),LifeMax=npc==null?0:npc.lifeMax,PositionX=npc==null?0f:npc.position.X,PositionY=npc==null?0f:npc.position.Y,Width=npc==null?0:npc.width,Height=npc==null?0:npc.height};}}
+		if(before.Type==709||before.Type==442){facts.Scalars.K23TargetProjectileCount=1000;facts.Projectiles=new NativeK23TargetProjectileRecord[1000];for(int i=0;i<1000;i++){Projectile other=Main.projectile[i];facts.Projectiles[i]=other==null?default(NativeK23TargetProjectileRecord):new NativeK23TargetProjectileRecord{Active=B(other.active),Owner=other.owner,Type=other.type,RectX=other.getRect().X,RectY=other.getRect().Y,RectWidth=other.getRect().Width,RectHeight=other.getRect().Height,CenterX=other.Center.X,CenterY=other.Center.Y};}}
+		if(before.Type==669){facts.Scalars.K23TownNpcCount=Main.maxNPCs;facts.TownNpcs=new NativeK23TownNpcRecord[Main.maxNPCs];for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];facts.TownNpcs[i]=npc==null?default(NativeK23TownNpcRecord):new NativeK23TownNpcRecord{Active=B(npc.active),TownNpc=B(npc.townNPC),RectX=npc.getRect().X,RectY=npc.getRect().Y,RectWidth=npc.getRect().Width,RectHeight=npc.getRect().Height};}}
+		return facts;
+	}
+
+	/// The pump's context and its pointed buffers, compared with the capture. Pointer fields are compared through the buffers they
+	/// name, so the pointer values themselves are not compared. Returns the names of the facts that differ.
+	private static void VerifyKillFacts(KillFacts facts,NativeProjectileKillContext context,Projectile projectile,ref NativeProjectileRecord before)
+	{
+		List<string> differing=new List<string>();
+		foreach(FieldInfo field in typeof(NativeProjectileKillContext).GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic))
+		{
+			if(field.FieldType==typeof(IntPtr))continue;
+			if(!Equals(field.GetValue(facts.Scalars),field.GetValue(context)))differing.Add(field.Name);
+		}
+		if(facts.Projectiles!=null)
+		{
+			NativeK23TargetProjectileRecord* p=(NativeK23TargetProjectileRecord*)context.K23TargetProjectiles;
+			if(p==null)differing.Add("K23TargetProjectiles");else for(int i=0;i<facts.Projectiles.Length;i++)if(!p[i].Equals(facts.Projectiles[i])){differing.Add("K23TargetProjectiles[slot "+i+"]");break;}
+		}
+		if(facts.K23Npcs!=null)
+		{
+			NativeK23TargetNpcRecord* p=(NativeK23TargetNpcRecord*)context.K23TargetNpcs;
+			if(p==null)differing.Add("K23TargetNpcs");else for(int i=0;i<facts.K23Npcs.Length;i++)if(!p[i].Equals(facts.K23Npcs[i])){differing.Add("K23TargetNpcs[slot "+i+"]");break;}
+		}
+		if(facts.TownNpcs!=null)
+		{
+			NativeK23TownNpcRecord* p=(NativeK23TownNpcRecord*)context.K23TownNpcs;
+			if(p==null)differing.Add("K23TownNpcs");else for(int i=0;i<facts.TownNpcs.Length;i++)if(!p[i].Equals(facts.TownNpcs[i])){differing.Add("K23TownNpcs[slot "+i+"]");break;}
+		}
+		if(facts.Rainbow!=null)
+		{
+			NativeRainbowNpcRecord* p=(NativeRainbowNpcRecord*)context.RainbowNpcs;
+			if(p==null)differing.Add("RainbowNpcs");else for(int i=0;i<facts.Rainbow.Length;i++)if(!p[i].Equals(facts.Rainbow[i])){differing.Add("RainbowNpcs[slot "+i+"]");break;}
+		}
+		if(differing.Count>0)LaboratoryGuard.ContextDiffers(projectile.type,differing);
+	}
+
+	/// Audit mode (PROJECTILE_CONTEXT_AUDIT=1): the facts a reference changes between the capture and its end. Printed, not failed.
+	private static void AuditKillFacts(KillFacts facts,Projectile projectile,ref NativeProjectileRecord before)
+	{
+		KillFacts after=CaptureKillFacts(projectile,ref before);
+		List<string> changed=new List<string>();
+		foreach(FieldInfo field in typeof(NativeProjectileKillContext).GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic))
+		{
+			if(field.FieldType==typeof(IntPtr))continue;
+			if(!Equals(field.GetValue(facts.Scalars),field.GetValue(after.Scalars)))changed.Add(field.Name);
+		}
+		if(facts.Projectiles!=null)for(int i=0;i<facts.Projectiles.Length;i++)if(!facts.Projectiles[i].Equals(after.Projectiles[i])){changed.Add("K23TargetProjectiles");break;}
+		if(facts.K23Npcs!=null)for(int i=0;i<facts.K23Npcs.Length;i++)if(!facts.K23Npcs[i].Equals(after.K23Npcs[i])){changed.Add("K23TargetNpcs");break;}
+		if(facts.TownNpcs!=null)for(int i=0;i<facts.TownNpcs.Length;i++)if(!facts.TownNpcs[i].Equals(after.TownNpcs[i])){changed.Add("K23TownNpcs");break;}
+		if(facts.Rainbow!=null)for(int i=0;i<facts.Rainbow.Length;i++)if(!facts.Rainbow[i].Equals(after.Rainbow[i])){changed.Add("RainbowNpcs");break;}
+		if(changed.Count>0)Console.WriteLine("[CONTEXT-AUDIT] type="+projectile.type+" changed="+string.Join(",",changed));
+	}
+
+	// P23-LAB-004: the rainbow target's alpha as the reference left it. The guard restores Main.npc after the reference, which
+	// would otherwise erase the write before the sweep reads it.
+	private const int CrackedSeedBound=64;
+	private static NPC KillTargetNpc;private static int KillTargetAlpha=-1;
+
+	// P23-LAB-004: a read of the world after a kill, taken inside the guard's body so a restore cannot roll it back (the 587 template).
+	private static Func<bool> KillObservation;private static bool KillObservedValue,KillObservedSet;
+	private static bool ObserveKill(Func<bool> observe,Action kill)
+	{
+		KillObservation=observe;KillObservedSet=false;
+		try{kill();}finally{KillObservation=null;}
+		return KillObservedSet?KillObservedValue:observe();
+	}
+
+	private static void KillRun(Projectile projectile,KillReference reference)
 	{
 		if(!On){reference();return;}
 		Ensure();NativeProjectileRecord before=default,csharp=default,rust;NativeProjectileAux beforeAux=default,csharpAux=default,rustAux;
@@ -471,12 +627,28 @@ internal static unsafe class ProjectileBridge
 		NativeRainbowNpcRecord* rainbowNpcs=null;int rainbowNpcCount=0;if(before.Type==587){rainbowNpcCount=Main.maxNPCs;if(rainbowNpcCount>200){Fail(-1,"Kill type=587 NPC capacity "+rainbowNpcCount);if(Live)reference();return;}NativeRainbowNpcRecord* rainbowNpcStorage=stackalloc NativeRainbowNpcRecord[200];rainbowNpcs=rainbowNpcStorage;for(int i=0;i<rainbowNpcCount;i++){NPC npc=Main.npc[i];Rectangle rect=npc==null?default(Rectangle):npc.getRect();Color color=npc==null?default(Color):npc.color;rainbowNpcs[i]=new NativeRainbowNpcRecord{Active=(byte)(npc!=null&&npc.active?1:0),Type=npc==null?0:npc.type,RectX=rect.X,RectY=rect.Y,RectWidth=rect.Width,RectHeight=rect.Height,R=color.R,G=color.G,B=color.B,A=color.A};}}
 		NativeK23TargetNpcRecord* k23TargetNpcs=null;int k23TargetNpcCount=0;if(before.Type==483){k23TargetNpcCount=Main.maxNPCs;if(k23TargetNpcCount>200){Fail(-1,"Kill type=483 NPC capacity "+k23TargetNpcCount);if(Live)reference();return;}NativeK23TargetNpcRecord* k23TargetNpcStorage=stackalloc NativeK23TargetNpcRecord[200];k23TargetNpcs=k23TargetNpcStorage;for(int i=0;i<k23TargetNpcCount;i++){NPC npc=Main.npc[i];k23TargetNpcs[i]=new NativeK23TargetNpcRecord{Active=B(npc!=null&&npc.active),Chaseable=B(npc!=null&&npc.chaseable),Friendly=B(npc!=null&&npc.friendly),Immortal=B(npc!=null&&npc.immortal),LifeMax=npc==null?0:npc.lifeMax,PositionX=npc==null?0f:npc.position.X,PositionY=npc==null?0f:npc.position.Y,Width=npc==null?0:npc.width,Height=npc==null?0:npc.height};}}
 		int type80TileX=(int)before.PositionX/16,type80TileY=(int)before.PositionY/16;byte type80Present=0,type80Active=0,type80Is127=0;if(before.Type==80&&type80TileX>=0&&type80TileY>=0&&type80TileX<Main.maxTilesX&&type80TileY<Main.maxTilesY){Tile tile=Main.tile[type80TileX,type80TileY];if(tile!=null){type80Present=1;type80Active=(byte)(tile.active()?1:0);type80Is127=(byte)(tile.type==127?1:0);}}
+		// P23-FINAL-C3: every projectile slot's owner, type, truncated rect and center, for the services 5 and 10 selections.
+		NativeK23TargetProjectileRecord* k23TargetProjectiles=null;int k23TargetProjectileCount=0;if(before.Type==709||before.Type==442){k23TargetProjectileCount=1000;NativeK23TargetProjectileRecord* k23TargetProjectileStorage=stackalloc NativeK23TargetProjectileRecord[1000];k23TargetProjectiles=k23TargetProjectileStorage;for(int i=0;i<k23TargetProjectileCount;i++){Projectile other=Main.projectile[i];k23TargetProjectiles[i]=other==null?default(NativeK23TargetProjectileRecord):new NativeK23TargetProjectileRecord{Active=B(other.active),Owner=other.owner,Type=other.type,RectX=other.getRect().X,RectY=other.getRect().Y,RectWidth=other.getRect().Width,RectHeight=other.getRect().Height,CenterX=other.Center.X,CenterY=other.Center.Y};}}
+		// P23-FINAL-C4: the pillar, the local player and the town NPCs, read before the reference runs. The reference mutates
+		// the same statics, NPCs and buffs, so the decision is made from the state the source would have read.
+		NativeK23ShieldRecord k23Shield=default;NativeK23LocalPlayerRecord k23LocalPlayer=default;NativeK23TownNpcRecord* k23TownNpcs=null;int k23TownNpcCount=0;
+		if(before.Type==629){int shieldIndex=(int)projectile.ai[0];bool valid=shieldIndex>=0&&shieldIndex<Main.maxNPCs&&Main.npc[shieldIndex]!=null;NPC pillar=valid?Main.npc[shieldIndex]:null;k23Shield=new NativeK23ShieldRecord{Valid=B(valid),NpcIndex=shieldIndex,NpcType=pillar==null?0:pillar.type,Solar=NPC.ShieldStrengthTowerSolar,Vortex=NPC.ShieldStrengthTowerVortex,Nebula=NPC.ShieldStrengthTowerNebula,Stardust=NPC.ShieldStrengthTowerStardust,Max=NPC.ShieldStrengthTowerMax};}
+		if(before.Type==669){int localIndex=Main.myPlayer;Player local=localIndex>=0&&localIndex<Main.player.Length?Main.player[localIndex]:null;bool localValid=local!=null;k23LocalPlayer=new NativeK23LocalPlayerRecord{Valid=B(localValid),Active=B(localValid&&local.active),Dead=B(localValid&&local.dead),RectX=localValid?local.getRect().X:0,RectY=localValid?local.getRect().Y:0,RectWidth=localValid?local.getRect().Width:0,RectHeight=localValid?local.getRect().Height:0};k23TownNpcCount=Main.maxNPCs;if(k23TownNpcCount>200){Fail(-1,"Kill type=669 NPC capacity "+k23TownNpcCount);if(Live)reference();return;}NativeK23TownNpcRecord* k23TownNpcStorage=stackalloc NativeK23TownNpcRecord[200];k23TownNpcs=k23TownNpcStorage;for(int i=0;i<k23TownNpcCount;i++){NPC npc=Main.npc[i];k23TownNpcs[i]=npc==null?default(NativeK23TownNpcRecord):new NativeK23TownNpcRecord{Active=B(npc.active),TownNpc=B(npc.townNPC),RectX=npc.getRect().X,RectY=npc.getRect().Y,RectWidth=npc.getRect().Width,RectHeight=npc.getRect().Height};}}
 		AcornProbe acornProbe=before.Type==1088?ProbeAcorn(projectile):default(AcornProbe);bool live=Live;KillTape tape=null;
+		// Built before the reference runs, so the pump reads the state a live Kill reads. A reference that changes a fact the pump
+		// reads (the owner's mount ability, for one) would otherwise make shadow and live decide differently.
+		NativeProjectileKillContext context=LaboratoryGuard.Leak=="context-after-reference"?default(NativeProjectileKillContext):MakeKillContext(ref before);
+		bool detect=LaboratoryGuard.Enabled&&LaboratoryGuard.Active;KillFacts facts=detect?CaptureKillFacts(projectile,ref before):null;
 		if(!live){tape=new KillTape();if(_killTapeStack==null)_killTapeStack=new Stack<KillTape>();_killTapeStack.Push(tape);try{reference();}finally{_killTapeStack.Pop();}Pack(projectile,ref csharp,ref csharpAux);}
-		NativeProjectileKillContext context=MakeKillContext(ref before);
+		if(LaboratoryGuard.Leak=="context-after-reference")context=MakeKillContext(ref before);
+		if(LaboratoryGuard.Leak=="c3-snapshot-after-reference"&&k23TargetProjectiles!=null)for(int i=0;i<k23TargetProjectileCount;i++){Projectile other=Main.projectile[i];k23TargetProjectiles[i]=other==null?default(NativeK23TargetProjectileRecord):new NativeK23TargetProjectileRecord{Active=B(other.active),Owner=other.owner,Type=other.type,RectX=other.getRect().X,RectY=other.getRect().Y,RectWidth=other.getRect().Width,RectHeight=other.getRect().Height,CenterX=other.Center.X,CenterY=other.Center.Y};}
+		if(detect&&LaboratoryGuard.Audit&&live==false)AuditKillFacts(facts,projectile,ref before);
 		context.RainbowNpcs=(IntPtr)rainbowNpcs;context.RainbowNpcCount=rainbowNpcCount;
 		context.K23TargetNpcs=(IntPtr)k23TargetNpcs;context.K23TargetNpcCount=k23TargetNpcCount;
+		context.K23TargetProjectiles=(IntPtr)k23TargetProjectiles;context.K23TargetProjectileCount=k23TargetProjectileCount;
+		context.K23Shield=k23Shield;context.K23LocalPlayer=k23LocalPlayer;context.K23TownNpcs=(IntPtr)k23TownNpcs;context.K23TownNpcCount=k23TownNpcCount;
 		context.Type80TileX=type80TileX;context.Type80TileY=type80TileY;context.Type80TilePresent=type80Present;context.Type80TileActive=type80Active;context.Type80TileIs127=type80Is127;
+		if(facts!=null)VerifyKillFacts(facts,context,projectile,ref before);
 		int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
 		if(status==-10)
 		{
@@ -545,7 +717,7 @@ internal static unsafe class ProjectileBridge
 			if(command.Kind==62)_killRainbowNpcColorCommands++;
 			if(command.Kind==63)_killRainbowDustCommands++;
 			if(command.Kind==64){_killK23RngCommands++;if(before.Type==483&&command.Ints[0]==0&&command.Ints[1]>1&&command.Ints[1]<=7)k23Service3ShuffleCommands++;}
-			if(command.Kind==65)_killK23ExactSpawnCommands++;
+			if(command.Kind==65)_killK23ExactSpawnCommands++;if(command.Kind==77)_killC4PillarCommands++;if(command.Kind==78)_killC4MountAbilityCommands++;if(command.Kind==79)_killC4MountStopCommands++;if(command.Kind==80)_killC4NpcBuffCommands++;if(command.Kind==66)_killK23MutationCommands++;if(command.Kind==67||command.Kind==69)_killK23FieldCommands++;if(command.Kind==68)_killK23SoundCommands++;if(command.Kind==70)_killK23IndexedSpawnCommands++;
 			NativeProjectileKillResult result;
 			if(live){NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);result=ExecuteKillCommand(projectile,ref command);}
 			else if(command.Kind==5)
@@ -701,6 +873,34 @@ internal static unsafe class ProjectileBridge
 			{
 				if(tape==null||tape.K23ExactSpawnCursor>=tape.K23ExactSpawns.Count){Fail(-1,"Kill K23 exact-spawn tape exhausted type="+before.Type);return;}K23ExactSpawnTapeEntry entry=tape.K23ExactSpawns[tape.K23ExactSpawnCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||!SameFloat(entry.X,command.Floats[0])||!SameFloat(entry.Y,command.Floats[1])||!SameFloat(entry.VelocityX,command.Floats[2])||!SameFloat(entry.VelocityY,command.Floats[3])||!SameFloat(entry.KnockBack,command.Floats[4])){Fail(-1,"Kill K23 exact-spawn mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
 			}
+			else if(command.Kind==66)
+			{
+				if(tape==null||tape.K23MutationCursor>=tape.K23Mutations.Count){Fail(-1,"Kill K23 mutation tape exhausted type="+before.Type);return;}K23MutationTapeEntry entry=tape.K23Mutations[tape.K23MutationCursor++];if(entry.Index!=command.Ints[0]||!SameFloat(entry.VelocityX,command.Floats[0])||!SameFloat(entry.VelocityY,command.Floats[1])){Fail(-1,"Kill K23 mutation command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==67||command.Kind==69)
+			{
+				if(tape==null||tape.K23FieldCursor>=tape.K23Fields.Count){Fail(-1,"Kill K23 field tape exhausted type="+before.Type);return;}K23FieldTapeEntry entry=tape.K23Fields[tape.K23FieldCursor++];if(entry.Field!=(command.Kind==67?0:1)||entry.Index!=command.Ints[0]||entry.Value!=command.Ints[1]){Fail(-1,"Kill K23 field command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==68)
+			{
+				if(tape==null||tape.K23SoundCursor>=tape.K23Sounds.Count){Fail(-1,"Kill K23 sound tape exhausted type="+before.Type);return;}K23SoundTapeEntry entry=tape.K23Sounds[tape.K23SoundCursor++];if(!SameFloat(entry.X,command.Floats[0])||!SameFloat(entry.Y,command.Floats[1])){Fail(-1,"Kill K23 sound command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};result.Ints[0]=entry.Bits;
+			}
+			else if(command.Kind==70)
+			{
+				if(tape==null||tape.K23ExactSpawnCursor>=tape.K23ExactSpawns.Count){Fail(-1,"Kill K23 exact-spawn tape exhausted type="+before.Type);return;}K23ExactSpawnTapeEntry entry=tape.K23ExactSpawns[tape.K23ExactSpawnCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||!SameFloat(entry.X,command.Floats[0])||!SameFloat(entry.Y,command.Floats[1])||!SameFloat(entry.VelocityX,command.Floats[2])||!SameFloat(entry.VelocityY,command.Floats[3])||!SameFloat(entry.KnockBack,command.Floats[4])){Fail(-1,"Kill K23 indexed-spawn mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};result.Ints[0]=entry.Index;
+			}
+			else if(command.Kind==77)
+			{
+				if(tape==null||tape.K23PillarCursor>=tape.K23Pillars.Count){Fail(-1,"Kill K23 pillar tape exhausted type="+before.Type);return;}K23PillarTapeEntry entry=tape.K23Pillars[tape.K23PillarCursor++];if(entry.Index!=command.Ints[0]||entry.Slot!=command.Ints[1]||entry.Value!=command.Ints[2]||entry.Ai3!=command.Ints[3]){Fail(-1,"Kill K23 pillar command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==78||command.Kind==79)
+			{
+				if(tape==null||tape.K23MountCursor>=tape.K23Mounts.Count){Fail(-1,"Kill K23 mount tape exhausted type="+before.Type);return;}K23MountTapeEntry entry=tape.K23Mounts[tape.K23MountCursor++];if(entry.Kind!=(command.Kind==78?0:1)||entry.Owner!=command.Ints[0]||(command.Kind==78&&(!SameFloat(entry.X,command.Floats[0])||!SameFloat(entry.Y,command.Floats[1])))){Fail(-1,"Kill K23 mount command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
+			else if(command.Kind==80)
+			{
+				if(tape==null||tape.K23NpcBuffCursor>=tape.K23NpcBuffs.Count){Fail(-1,"Kill K23 NPC buff tape exhausted type="+before.Type);return;}K23NpcBuffTapeEntry entry=tape.K23NpcBuffs[tape.K23NpcBuffCursor++];if(entry.Index!=command.Ints[0]||entry.Buff!=command.Ints[1]||entry.Time!=command.Ints[2]){Fail(-1,"Kill K23 NPC buff command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
 			else if(command.Kind==51)
 			{
 				if(tape==null||tape.SeraphCursor>=tape.SeraphDeaths.Count){Fail(-1,"Kill Seraph tape exhausted type="+before.Type);return;}SeraphTapeEntry entry=tape.SeraphDeaths[tape.SeraphCursor++];if(entry.Owner!=command.Ints[0]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill Seraph command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
@@ -762,7 +962,7 @@ internal static unsafe class ProjectileBridge
 			if(status!=0){Fail(-1,"Kill resume status="+status+" type="+before.Type+" command="+command.Kind);return;}
 		}
 		if(command.Kind!=0){Fail(-1,"Kill command pump exceeded bound type="+before.Type);return;}
-		if(before.Type==483){_killK23Service3Calls++;_killK23Service3ShuffleCommands+=k23Service3ShuffleCommands;if(k23Service3ShuffleCommands>0)_killK23Service3TargetedCalls++;}
+		if(before.Type==629)_killC4Service1Calls++;if(before.Type==453)_killC4Service6Calls++;if(before.Type==441)_killC4Service7Calls++;if(before.Type==669)_killC4Service11Calls++;if(before.Type==709)_killK23Service5Calls++;if(before.Type==442)_killK23Service10Calls++;if(before.Type==483){_killK23Service3Calls++;_killK23Service3ShuffleCommands+=k23Service3ShuffleCommands;if(k23Service3ShuffleCommands>0)_killK23Service3TargetedCalls++;}
 		if(!live&&tape!=null&&(tape.DamageCursor!=tape.DamageRecords.Count||tape.SelfHurtCursor!=tape.SelfHurtRecords.Count||tape.PlayerBuffCursor!=tape.PlayerBuffs.Count||tape.AchievementCursor!=tape.Achievements.Count||tape.WorldSpreadCursor!=tape.WorldSpreads.Count||tape.WiringCursor!=tape.Wirings.Count||tape.KillChildrenCursor!=tape.KillChildren.Count||tape.RandomSpawnCursor!=tape.RandomSpawns.Count||tape.RandomCloudCursor!=tape.RandomClouds.Count||tape.KeyedChildCursor!=tape.KeyedChildren.Count||tape.NebulaSpawnCursor!=tape.NebulaSpawns.Count||tape.RainbowSlimeCursor!=tape.RainbowSlimes.Count||tape.Ai147ExplosionCursor!=tape.Ai147Explosions.Count||tape.Type510BurstCursor!=tape.Type510Bursts.Count||tape.WorldRandomizationCursor!=tape.WorldRandomizations.Count||tape.Type385SpawnCursor!=tape.Type385Spawns.Count||tape.ProjectileNetUpdateCursor!=tape.ProjectileNetUpdates.Count||tape.LegacyChildGroupCursor!=tape.LegacyChildGroups.Count||tape.Type99ItemDropCursor!=tape.Type99ItemDrops.Count||tape.Type1053LavaCursor!=tape.Type1053Lava.Count||tape.GeodeDropCursor!=tape.GeodeDrops.Count)){Fail(-1,"Kill command tape not fully consumed type="+before.Type+" damage="+tape.DamageCursor+"/"+tape.DamageRecords.Count+" selfHurt="+tape.SelfHurtCursor+"/"+tape.SelfHurtRecords.Count+" buffs="+tape.PlayerBuffCursor+"/"+tape.PlayerBuffs.Count+" achievements="+tape.AchievementCursor+"/"+tape.Achievements.Count+" worldSpreads="+tape.WorldSpreadCursor+"/"+tape.WorldSpreads.Count+" wirings="+tape.WiringCursor+"/"+tape.Wirings.Count+" childCleanups="+tape.KillChildrenCursor+"/"+tape.KillChildren.Count+" randomSpawns="+tape.RandomSpawnCursor+"/"+tape.RandomSpawns.Count+" randomClouds="+tape.RandomCloudCursor+"/"+tape.RandomClouds.Count+" keyedChildren="+tape.KeyedChildCursor+"/"+tape.KeyedChildren.Count+" nebulaSpawns="+tape.NebulaSpawnCursor+"/"+tape.NebulaSpawns.Count+" rainbowSlimes="+tape.RainbowSlimeCursor+"/"+tape.RainbowSlimes.Count+" ai147Explosions="+tape.Ai147ExplosionCursor+"/"+tape.Ai147Explosions.Count+" type510Bursts="+tape.Type510BurstCursor+"/"+tape.Type510Bursts.Count+" worldRandomizations="+tape.WorldRandomizationCursor+"/"+tape.WorldRandomizations.Count+" type385Spawns="+tape.Type385SpawnCursor+"/"+tape.Type385Spawns.Count+" projectileNetUpdates="+tape.ProjectileNetUpdateCursor+"/"+tape.ProjectileNetUpdates.Count+" legacyChildGroups="+tape.LegacyChildGroupCursor+"/"+tape.LegacyChildGroups.Count+" type99ItemDrops="+tape.Type99ItemDropCursor+"/"+tape.Type99ItemDrops.Count+" type1053Lava="+tape.Type1053LavaCursor+"/"+tape.Type1053Lava.Count+" geodeDrops="+tape.GeodeDropCursor+"/"+tape.GeodeDrops.Count);return;}
 		status=trs_projectile_kill_commit(&state,out rust,out rustAux);
 		if(status!=0){Fail(-1,"Kill commit status="+status+" type="+before.Type);return;}
@@ -781,6 +981,8 @@ internal static unsafe class ProjectileBridge
 		if(!live&&tape!=null&&tape.LightningTreeCursor!=tape.LightningTrees.Count){Fail(-1,"Kill lightning-tree tape not fully consumed type="+before.Type);return;}
 		if(!live&&tape!=null&&tape.K23ServiceCursor!=tape.K23Services.Count){Fail(-1,"Kill K02/K03 service tape not fully consumed type="+before.Type+" services="+tape.K23ServiceCursor+"/"+tape.K23Services.Count);return;}
 		if(!live&&tape!=null&&tape.K23RngCursor!=tape.K23Rng.Count){Fail(-1,"Kill K23 RNG tape not fully consumed type="+before.Type+" draws="+tape.K23RngCursor+"/"+tape.K23Rng.Count);return;}
+		if(!live&&tape!=null&&tape.K23PillarCursor!=tape.K23Pillars.Count){Fail(-1,"Kill K23 pillar tape not fully consumed type="+before.Type);return;}if(!live&&tape!=null&&tape.K23MountCursor!=tape.K23Mounts.Count){Fail(-1,"Kill K23 mount tape not fully consumed type="+before.Type);return;}if(!live&&tape!=null&&tape.K23NpcBuffCursor!=tape.K23NpcBuffs.Count){Fail(-1,"Kill K23 NPC buff tape not fully consumed type="+before.Type);return;}
+		if(!live&&tape!=null&&tape.K23MutationCursor!=tape.K23Mutations.Count){Fail(-1,"Kill K23 mutation tape not fully consumed type="+before.Type);return;}if(!live&&tape!=null&&tape.K23FieldCursor!=tape.K23Fields.Count){Fail(-1,"Kill K23 field tape not fully consumed type="+before.Type);return;}if(!live&&tape!=null&&tape.K23SoundCursor!=tape.K23Sounds.Count){Fail(-1,"Kill K23 sound tape not fully consumed type="+before.Type);return;}
 		if(!live&&tape!=null&&tape.K23ExactSpawnCursor!=tape.K23ExactSpawns.Count){Fail(-1,"Kill K23 exact-spawn tape not fully consumed type="+before.Type+" spawns="+tape.K23ExactSpawnCursor+"/"+tape.K23ExactSpawns.Count);return;}
 		if(!live&&tape!=null&&tape.SeraphCursor!=tape.SeraphDeaths.Count){Fail(-1,"Kill Seraph tape not fully consumed type="+before.Type);return;}
 		if(!live&&tape!=null&&tape.BobberCursor!=tape.BobberRewards.Count){Fail(-1,"Kill bobber tape not fully consumed type="+before.Type);return;}
@@ -855,6 +1057,75 @@ internal static unsafe class ProjectileBridge
 			}
 			return;
 		}
+		if(service==1)
+		{
+			// P23-FINAL-C4 reference, service 1: the pillar shield, from the rule rather than from the preserved body. The pillar's
+			// type selects one shield static; `ai[3]` is set when that static was non-zero before the decrement; the static becomes
+			// Clamp(value - 1, 0, max). The netUpdate and the network send run whatever the type.
+			NPC pillar=Main.npc[(int)projectile.ai[0]];int slot=-1,value=0,flag=0;
+			switch(pillar.type){case 517:slot=0;break;case 422:slot=1;break;case 507:slot=2;break;case 493:slot=3;break;}
+			if(slot>=0)
+			{
+				int shieldBefore=slot==0?NPC.ShieldStrengthTowerSolar:slot==1?NPC.ShieldStrengthTowerVortex:slot==2?NPC.ShieldStrengthTowerNebula:NPC.ShieldStrengthTowerStardust;
+				if(shieldBefore!=0){pillar.ai[3]=1f;flag=1;}
+				value=(int)MathHelper.Clamp(shieldBefore-1,0f,NPC.ShieldStrengthTowerMax);
+				if(slot==0)NPC.ShieldStrengthTowerSolar=value;else if(slot==1)NPC.ShieldStrengthTowerVortex=value;else if(slot==2)NPC.ShieldStrengthTowerNebula=value;else NPC.ShieldStrengthTowerStardust=value;
+			}
+			if(LaboratoryGuard.Leak=="c4-pillar-leak")NPC.ShieldStrengthTowerSolar--;
+			pillar.netUpdate=true;NetMessage.SendData(101);
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Pillars.Add(new K23PillarTapeEntry{Index=(int)projectile.ai[0],Slot=slot,Value=value,Ai3=flag});
+			return;
+		}
+		if(service==6)
+		{
+			// P23-FINAL-C4 reference, service 6: the owner's mount ability is toggled off. The gate is the caller's (Rust decides it).
+			Player owner=Main.player[projectile.owner];owner.mount.UseAbility(owner,projectile.position,false);
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Mounts.Add(new K23MountTapeEntry{Kind=0,Owner=projectile.owner,X=projectile.position.X,Y=projectile.position.Y});
+			return;
+		}
+		if(service==7)
+		{
+			// P23-FINAL-C4 reference, service 7: the owner's mount stops its ability charge.
+			Player owner=Main.player[projectile.owner];owner.mount.StopAbilityCharge();
+			if(LaboratoryGuard.Leak=="c4-uncovered-mount"){Main.player[1].mount.SetMount(8,Main.player[1]);Console.WriteLine("[C4-LEAK] player 1 mount active="+Main.player[1].mount.Active);}
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Mounts.Add(new K23MountTapeEntry{Kind=1,Owner=projectile.owner});
+			return;
+		}
+		if(service==11)
+		{
+			// P23-FINAL-C4 reference, service 11: the local player's buff on overlap, then every active town NPC overlapping the
+			// projectile, in slot order, when the net mode is not the client mode.
+			Player local=Main.player[Main.myPlayer];
+			if(local.active&&!local.dead&&local.getRect().Intersects(projectile.getRect()))ReferencePlayerBuff(local,25,3659);
+			if(Main.netMode!=1)for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(npc.active&&npc.townNPC&&projectile.getRect().Intersects(npc.getRect())){npc.AddBuff(25,3659);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23NpcBuffs.Add(new K23NpcBuffTapeEntry{Index=i,Buff=25,Time=3659});}}
+			return;
+		}
+		if(service==5||service==10)
+		{
+			// P23-FINAL-C3 reference: the owner-local group behind service 5 (type 1110, pristine Projectile.cs:74768-74791) and
+			// service 10 (type 443, pristine :74938-74955), re-derived from the rules rather than transcribed from the bodies.
+			int groupType=service==5?1110:443;Vector2 center=projectile.Center;Rectangle area=new Rectangle((int)center.X-40,(int)center.Y-40,80,80);
+			for(int i=0;i<1000;i++)
+			{
+				Projectile other=Main.projectile[i];
+				if(i==projectile.whoAmI||!other.active||other.owner!=projectile.owner||other.type!=groupType||!other.getRect().Intersects(area))continue;
+				other.ai[1]=1f;other.velocity=(center-other.Center)/5f;other.netUpdate=true;
+				if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Mutations.Add(new K23MutationTapeEntry{Index=i,VelocityX=other.velocity.X,VelocityY=other.velocity.Y});
+			}
+			if(service==5&&LaboratoryGuard.Leak=="achievement-standalone")LaboratoryGuard.InjectStandaloneCompletion();
+			if(service==5&&LaboratoryGuard.Leak=="achievement")Main.Achievements.GetCondition("TO_INFINITY_AND_BEYOND","Do").Complete();
+			if(service==5&&LaboratoryGuard.Leak=="sound"){SlotId injected=Terraria.Audio.SoundEngine.PlayTrackedSound(SoundID.DD2_SkyDragonsFuryCircle,center);Console.WriteLine("[LAB-GUARD] injected tracked sound invalid="+(injected.ToFloat()==SlotId.Invalid.ToFloat()));}
+			if(service==10){ReferenceK23ExactSpawn(projectile,center.X,center.Y,0f,0f,443,projectile.damage,0f,projectile.owner);return;}
+			int spawned=ReferenceK23ExactSpawn(projectile,center.X,center.Y,0f,0f,1110,projectile.damage,0f,projectile.owner);
+			int timeLeft=30*ReferenceK23Next(2,6);Main.projectile[spawned].timeLeft=timeLeft;
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Fields.Add(new K23FieldTapeEntry{Field=0,Index=spawned,Value=timeLeft});
+			SlotId slot=Terraria.Audio.SoundEngine.PlayTrackedSound(SoundID.DD2_SkyDragonsFuryCircle,center);
+			int slotBits=BitConverter.SingleToInt32Bits(slot.ToFloat());
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Sounds.Add(new K23SoundTapeEntry{X=center.X,Y=center.Y,Bits=slotBits});
+			Main.projectile[spawned].localAI[0]=slot.ToFloat();
+			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Fields.Add(new K23FieldTapeEntry{Field=1,Index=spawned,Value=slotBits});
+			return;
+		}
 		projectile.KillK23Service(service,argument);
 		if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Services.Add(new K23ServiceTapeEntry{Service=service,Argument=argument});
 	}
@@ -869,9 +1140,9 @@ internal static unsafe class ProjectileBridge
 		return *(int*)&left==*(int*)&right;
 	}
 
-	private static void ReferenceK23ExactSpawn(Projectile projectile,float x,float y,float velocityX,float velocityY,int type,int damage,float knockBack,int owner)
+	private static int ReferenceK23ExactSpawn(Projectile projectile,float x,float y,float velocityX,float velocityY,int type,int damage,float knockBack,int owner)
 	{
-		Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,velocityX,velocityY,type,damage,knockBack,owner);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23ExactSpawns.Add(new K23ExactSpawnTapeEntry{Type=type,Damage=damage,Owner=owner,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack});
+		int index=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,velocityX,velocityY,type,damage,knockBack,owner);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23ExactSpawns.Add(new K23ExactSpawnTapeEntry{Type=type,Damage=damage,Owner=owner,Index=index,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack});return index;
 	}
 
 	internal static void ReferenceSeraphDeath(Projectile projectile)
@@ -2205,6 +2476,33 @@ internal static unsafe class ProjectileBridge
 			{Color color=Main.hslToRgb(projectile.ai[1],1f,0.5f);color.A=200;ReferenceRainbowSlimeDust(projectile,color);break;}
 		case 64:
 			if(command.Ints[0]>=command.Ints[1])return new NativeProjectileKillResult{Status=-1};result.Ints[0]=Main.rand.Next(command.Ints[0],command.Ints[1]);if(Environment.GetEnvironmentVariable("PROJECTILE_LAB_TRACE")=="1")Console.WriteLine("[PROJECTILE-K23-RNG] live type="+projectile.type+" range="+command.Ints[0]+".."+command.Ints[1]+" value="+result.Ints[0]);break;
+		case 77:
+			if(command.Ints[0]<0||command.Ints[0]>=Main.maxNPCs)return new NativeProjectileKillResult{Status=-1};
+			if(command.Ints[3]!=0)Main.npc[command.Ints[0]].ai[3]=1f;
+			if(command.Ints[1]==0)NPC.ShieldStrengthTowerSolar=command.Ints[2];else if(command.Ints[1]==1)NPC.ShieldStrengthTowerVortex=command.Ints[2];else if(command.Ints[1]==2)NPC.ShieldStrengthTowerNebula=command.Ints[2];else if(command.Ints[1]==3)NPC.ShieldStrengthTowerStardust=command.Ints[2];
+			Main.npc[command.Ints[0]].netUpdate=true;NetMessage.SendData(101);break;
+		case 78:
+			if(command.Ints[0]<0||command.Ints[0]>=Main.player.Length)return new NativeProjectileKillResult{Status=-1};
+			Main.player[command.Ints[0]].mount.UseAbility(Main.player[command.Ints[0]],new Vector2(command.Floats[0],command.Floats[1]),false);break;
+		case 79:
+			if(command.Ints[0]<0||command.Ints[0]>=Main.player.Length)return new NativeProjectileKillResult{Status=-1};
+			Main.player[command.Ints[0]].mount.StopAbilityCharge();break;
+		case 80:
+			if(command.Ints[0]<0||command.Ints[0]>=Main.maxNPCs)return new NativeProjectileKillResult{Status=-1};
+			Main.npc[command.Ints[0]].AddBuff(command.Ints[1],command.Ints[2]);break;
+		case 66:
+			if(command.Ints[0]<0||command.Ints[0]>=1000)return new NativeProjectileKillResult{Status=-1};
+			Main.projectile[command.Ints[0]].ai[1]=1f;Main.projectile[command.Ints[0]].velocity=new Vector2(command.Floats[0],command.Floats[1]);Main.projectile[command.Ints[0]].netUpdate=true;break;
+		case 67:
+			if(command.Ints[0]<0||command.Ints[0]>=1000)return new NativeProjectileKillResult{Status=-1};
+			Main.projectile[command.Ints[0]].timeLeft=command.Ints[1];break;
+		case 68:
+			result.Ints[0]=BitConverter.SingleToInt32Bits(Terraria.Audio.SoundEngine.PlayTrackedSound(SoundID.DD2_SkyDragonsFuryCircle,new Vector2(command.Floats[0],command.Floats[1])).ToFloat());break;
+		case 69:
+			if(command.Ints[0]<0||command.Ints[0]>=1000)return new NativeProjectileKillResult{Status=-1};
+			Main.projectile[command.Ints[0]].localAI[0]=BitConverter.Int32BitsToSingle(command.Ints[1]);break;
+		case 70:
+			result.Ints[0]=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);break;
 		case 65:
 			Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);break;
 		default: throw new InvalidOperationException("Unknown projectile Kill command "+command.Kind);
@@ -2603,6 +2901,104 @@ internal static unsafe class ProjectileBridge
 	private static bool F(uint bits,int bit)=>(bits&(1u<<bit))!=0;
 	private static ulong TextHash(string value){if(value==null)return 0;ulong h=1469598103934665603UL;for(int i=0;i<value.Length;i++){ushort c=value[i];h=(h^(byte)c)*1099511628211UL;h=(h^(byte)(c>>8))*1099511628211UL;}return h;}
 	private static void Set(ref uint bits,int bit,bool value){if(value)bits|=1u<<bit;}
+	/// P23-FINAL-C4: fixtures for services 1, 6, 7 and 11. The natural world has no pillars (all four shield statics are 0,
+	/// with no pillar NPC), an inactive local player, and no active mount ability, so each fixture installs the state its service
+	/// reads inside the laboratory's disposable arrays. Every value a fixture touches is restored before the sweep returns.
+	private static void C4ServiceSweep(UnifiedRandom labRandom)
+	{
+		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		foreach(int type in new[]{629,453,441,669})
+		{
+			bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
+			labRandom.SetSeed(99100+type);
+			if(type==629)C4PillarFixtures(labRandom);
+			else if(type==453||type==441)C4MountFixture(labRandom,type);
+			else C4AreaBuffFixtures(labRandom);
+		}
+	}
+
+	/// Service 1: two pillar variants. Variant one decrements a non-zero solar shield (`ai[3]` is set); variant two decrements a
+	/// zero vortex shield (no flag, the value stays zero).
+	private static void C4PillarFixtures(UnifiedRandom labRandom)
+	{
+		int savedSolar=NPC.ShieldStrengthTowerSolar,savedVortex=NPC.ShieldStrengthTowerVortex;NPC savedA=Main.npc[3],savedB=Main.npc[4];
+		try
+		{
+			NPC pillarA=new NPC();pillarA.whoAmI=3;pillarA.type=517;pillarA.active=true;pillarA.position=new Vector2(-20000f,-20000f);pillarA.width=20;pillarA.height=40;Main.npc[3]=pillarA;
+			NPC pillarB=new NPC();pillarB.whoAmI=4;pillarB.type=422;pillarB.active=true;pillarB.position=new Vector2(-20000f,-20000f);pillarB.width=20;pillarB.height=40;Main.npc[4]=pillarB;
+			for(int variant=0;variant<2;variant++)
+			{
+				NPC.ShieldStrengthTowerSolar=variant==0?5:savedSolar;NPC.ShieldStrengthTowerVortex=variant==1?0:savedVortex;
+				labRandom.SetSeed(99110+variant);
+				Projectile p=new Projectile();p.SetDefaults(629);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=790+variant;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;p.ai[0]=variant==0?3f:4f;
+				p.Kill();
+				Console.WriteLine("[C4-FIXTURE] pillar variant="+variant+" solar after kill="+NPC.ShieldStrengthTowerSolar+" vortex after kill="+NPC.ShieldStrengthTowerVortex);
+			}
+		}
+		finally
+		{
+			NPC.ShieldStrengthTowerSolar=savedSolar;NPC.ShieldStrengthTowerVortex=savedVortex;Main.npc[3]=savedA;Main.npc[4]=savedB;
+		}
+	}
+
+	/// Services 6 and 7: the owner's mount is replaced, for the duration of the fixture, by a disposable mount in the
+	/// toggled-on ability state. Type 8 sets its ability flag from the toggle when the mounted player is not the local
+	/// player, so the call changes only the disposable mount.
+	private static void C4MountFixture(UnifiedRandom labRandom,int type)
+	{
+		Player owner=Main.player[0];Mount savedMount=owner.mount;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();
+		try
+		{
+			labRandom.SetSeed(99120+type);
+			Mount fresh=new Mount();owner.mount=fresh;fresh.SetMount(8,owner);fresh.UseAbility(owner,Vector2.Zero,true);
+			Console.WriteLine("[C4-FIXTURE] mount type="+8+" abilityActive="+fresh.AbilityActive+" owner.whoAmI="+owner.whoAmI+" myPlayer="+Main.myPlayer);
+			Projectile p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=791;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;
+			p.Kill();
+		}
+		finally
+		{
+			owner.mount=savedMount;Array.Copy(savedBuffType,owner.buffType,savedBuffType.Length);Array.Copy(savedBuffTime,owner.buffTime,savedBuffTime.Length);
+		}
+	}
+
+	/// Service 11: a town-NPC variant (the NPC half, with the player inactive), and a local-player variant (the player half,
+	/// with the local player set to player 0 for the fixture and restored afterwards).
+	private static void C4AreaBuffFixtures(UnifiedRandom labRandom)
+	{
+		NPC savedTown=Main.npc[5];int savedMyPlayer=Main.myPlayer;Player player=Main.player[0];bool savedActive=player.active,savedDead=player.dead;Vector2 savedPosition=player.position;int savedWidth=player.width,savedHeight=player.height;
+		try
+		{
+			labRandom.SetSeed(99130);
+			NPC town=new NPC();town.whoAmI=5;town.type=22;town.townNPC=true;town.active=true;town.position=new Vector2(-20000f,-20000f);town.width=18;town.height=40;Main.npc[5]=town;
+			Projectile p=new Projectile();p.SetDefaults(669);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=792;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;
+			p.Kill();
+			Main.npc[5]=savedTown;
+			labRandom.SetSeed(99131);
+			Main.myPlayer=0;player.active=true;player.dead=false;player.position=new Vector2(-20000f,-20000f);player.width=20;player.height=42;
+			Projectile q=new Projectile();q.SetDefaults(669);q.active=true;q.owner=(Main.myPlayer+1)%256;q.whoAmI=793;q.position=new Vector2(-20000f,-20000f);q.timeLeft=94;
+			q.Kill();
+		}
+		finally
+		{
+			Main.npc[5]=savedTown;Main.myPlayer=savedMyPlayer;player.active=savedActive;player.dead=savedDead;player.position=savedPosition;player.width=savedWidth;player.height=savedHeight;
+		}
+	}
+
+	/// P23-FINAL-C4 probe: reads the real world before the laboratory swaps anything, so the services can be claimed reachable
+	/// only on measured facts. Prints the pillar statics, the pillar NPCs, the town NPCs, and the player slots' mounts.
+	private static void C4Probe()
+	{
+		int pillars=0,towns=0,activeNpcs=0;for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(npc==null||!npc.active)continue;activeNpcs++;if(npc.type==517||npc.type==422||npc.type==507||npc.type==493)pillars++;if(npc.townNPC)towns++;}
+		Console.WriteLine("[C4-PROBE] shieldSolar="+NPC.ShieldStrengthTowerSolar+" vortex="+NPC.ShieldStrengthTowerVortex+" nebula="+NPC.ShieldStrengthTowerNebula+" stardust="+NPC.ShieldStrengthTowerStardust+" max="+NPC.ShieldStrengthTowerMax);
+		Console.WriteLine("[C4-PROBE] activeNpcs="+activeNpcs+" pillarNpcs="+pillars+" townNpcs="+towns+" maxNPCs="+Main.maxNPCs+" netMode="+Main.netMode+" myPlayer="+Main.myPlayer);
+		for(int i=0;i<2;i++){Player player=Main.player[i];Console.WriteLine("[C4-PROBE] player="+i+" active="+player.active+" dead="+player.dead+" mountNull="+(player.mount==null)+" rect="+player.getRect());}
+	}
+
+	/// LaboratoryGuard reports a leaked storage through the same failure path as a Kill mismatch.
+	internal static void LaboratoryFail(string detail){Fail(-1,detail);}
+	internal static int[] LabSlotGenerations(){return (int[])GenerationsField.GetValue(null);}
+	internal static int[,] LabKeyToIndex(){return (int[,])KeyMapField.GetValue(null);}
+
 	private static void Fail(long tick,string detail){_mismatches++;if(_first==null){_first="tick "+tick+" "+detail;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+_first);}}
 	internal static long DemoKillCalls=>_killCalls;
 	internal static long DemoUnsupportedKills=>_killUnsupported;
@@ -2617,6 +3013,6 @@ internal static unsafe class ProjectileBridge
 	{
 		int[] generations=(int[])GenerationsField.GetValue(null);int[,] keys=(int[,])KeyMapField.GetValue(null);Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"ProjectileDemo restore");
 	}
-	internal static void Report(){if(On)Console.WriteLine("[PROJECTILE] snapshot ticks="+_ticks+" slots="+_slots+" defaults="+_defaultCalls+" finalize="+_finalizeCalls+" transform="+_transformCalls+" spawn="+_spawnCalls+" modifierCommands="+_modifierCommands+" kill="+_killCalls+" killUnsupported="+_killUnsupported+" killPlayerBuffCommands="+_killPlayerBuffCommands+" killAchievementCommands="+_killAchievementCommands+" killWorldSpreadCommands="+_killWorldSpreadCommands+" killLiquidRingCommands="+_killLiquidRingCommands+" killScarabDigCommands="+_killScarabDigCommands+" killAcornProbeCommands="+_killAcornProbeCommands+" killAcornApplyCommands="+_killAcornApplyCommands+" killSpiderCommands="+_killSpiderCommands+" killBeamCommands="+_killBeamCommands+" killBrokenMirrorCommands="+_killBrokenMirrorCommands+" killRngDiscardCommands="+_killRngDiscardCommands+" killExplodeTileCommands="+_killExplodeTileCommands+" killWiringCommands="+_killWiringCommands+" killChildCommands="+_killChildCommands+" killRandomSpawnCommands="+_killRandomSpawnCommands+" killRandomGroupCommands="+_killRandomGroupCommands+" killKeyedChildCommands="+_killKeyedChildCommands+" killNebulaGroupCommands="+_killNebulaGroupCommands+" killRainbowSlimeCommands="+_killRainbowSlimeCommands+" killRainbowNpcColorCommands="+_killRainbowNpcColorCommands+" killRainbowDustCommands="+_killRainbowDustCommands+" killAi147ExplosionCommands="+_killAi147ExplosionCommands+" killType510BurstCommands="+_killType510BurstCommands+" killWorldRandomizationCommands="+_killWorldRandomizationCommands+" killType385SpawnCommands="+_killType385SpawnCommands+" killProjectileNetUpdateCommands="+_killProjectileNetUpdateCommands+" killLegacyChildGroupCommands="+_killLegacyChildGroupCommands+" killType99ItemDropCommands="+_killType99ItemDropCommands+" killType1053PlaceLavaCommands="+_killType1053PlaceLavaCommands+" killGeodeDropCommands="+_killGeodeDropCommands+" killType1078RandomItemCommands="+_killType1078RandomItemCommands+" killType655SpawnCommands="+_killType655SpawnCommands+" bombPrepare="+_bombPrepareCalls+" lifecycle oldest="+_oldestCalls+" lookup="+_lookupCalls+" allocate="+_allocateCalls+" setup="+_setupCalls+" clear="+_clearCalls+" mismatches="+_mismatches+(_first==null?"":" first=\""+_first+"\""));}
-	internal static void ReportType723(){if(On)Console.WriteLine("[PROJECTILE] killType723ItemDropCommands="+_killType723ItemDropCommands+" killLegacyMagic91SpawnCommands="+_killLegacyMagic91SpawnCommands+" killType80KillTileCommands="+_killType80KillTileCommands+" killStaticImmunityResetCommands="+_killStaticImmunityResetCommands+" killReturnedItemCommands="+_killReturnedItemCommands+" killComplexLegacySpawnCommands="+_killComplexLegacySpawnCommands+" killAreaBuffCommands="+_killAreaBuffCommands+" killWorldConvertCommands="+_killWorldConvertCommands+" killSpawnWebCommands="+_killSpawnWebCommands+" killLightningPrepareCommands="+_killLightningPrepareCommands+" killLightningClearCommands="+_killLightningClearCommands+" killLightningTreeCommands="+_killLightningTreeCommands+" killK23ServiceCommands="+_killK23ServiceCommands+" killK23RngCommands="+_killK23RngCommands+" killK23ExactSpawnCommands="+_killK23ExactSpawnCommands+" killK23Service3Calls="+_killK23Service3Calls+" killK23Service3TargetedCalls="+_killK23Service3TargetedCalls+" killK23Service3ShuffleCommands="+_killK23Service3ShuffleCommands+" killSeraphCommands="+_killSeraphCommands+" killBobberCommands="+_killBobberCommands+" killCrackedPresentationCommands="+_killCrackedPresentationCommands+" killCrackedProbeCommands="+_killCrackedProbeCommands+" killCrackedTileCommands="+_killCrackedTileCommands+" killFallingProbeCommands="+_killFallingProbeCommands+" killFallingPlaceCommands="+_killFallingPlaceCommands+" killFallingSlopeCommands="+_killFallingSlopeCommands+" killFallingNetworkCommands="+_killFallingNetworkCommands+" killFallingDropCommands="+_killFallingDropCommands+" killHelperItemReturnCommands="+_killHelperItemReturnCommands);}
+	internal static void Report(){if(On)Console.WriteLine("[PROJECTILE] snapshot ticks="+_ticks+" slots="+_slots+" defaults="+_defaultCalls+" finalize="+_finalizeCalls+" transform="+_transformCalls+" spawn="+_spawnCalls+" modifierCommands="+_modifierCommands+" kill="+_killCalls+" searchKills="+_searchKills+" killUnsupported="+_killUnsupported+" killPlayerBuffCommands="+_killPlayerBuffCommands+" killAchievementCommands="+_killAchievementCommands+" killWorldSpreadCommands="+_killWorldSpreadCommands+" killLiquidRingCommands="+_killLiquidRingCommands+" killScarabDigCommands="+_killScarabDigCommands+" killAcornProbeCommands="+_killAcornProbeCommands+" killAcornApplyCommands="+_killAcornApplyCommands+" killSpiderCommands="+_killSpiderCommands+" killBeamCommands="+_killBeamCommands+" killBrokenMirrorCommands="+_killBrokenMirrorCommands+" killRngDiscardCommands="+_killRngDiscardCommands+" killExplodeTileCommands="+_killExplodeTileCommands+" killWiringCommands="+_killWiringCommands+" killChildCommands="+_killChildCommands+" killRandomSpawnCommands="+_killRandomSpawnCommands+" killRandomGroupCommands="+_killRandomGroupCommands+" killKeyedChildCommands="+_killKeyedChildCommands+" killNebulaGroupCommands="+_killNebulaGroupCommands+" killRainbowSlimeCommands="+_killRainbowSlimeCommands+" killRainbowNpcColorCommands="+_killRainbowNpcColorCommands+" killRainbowDustCommands="+_killRainbowDustCommands+" killAi147ExplosionCommands="+_killAi147ExplosionCommands+" killType510BurstCommands="+_killType510BurstCommands+" killWorldRandomizationCommands="+_killWorldRandomizationCommands+" killType385SpawnCommands="+_killType385SpawnCommands+" killProjectileNetUpdateCommands="+_killProjectileNetUpdateCommands+" killLegacyChildGroupCommands="+_killLegacyChildGroupCommands+" killType99ItemDropCommands="+_killType99ItemDropCommands+" killType1053PlaceLavaCommands="+_killType1053PlaceLavaCommands+" killGeodeDropCommands="+_killGeodeDropCommands+" killType1078RandomItemCommands="+_killType1078RandomItemCommands+" killType655SpawnCommands="+_killType655SpawnCommands+" bombPrepare="+_bombPrepareCalls+" lifecycle oldest="+_oldestCalls+" lookup="+_lookupCalls+" allocate="+_allocateCalls+" setup="+_setupCalls+" clear="+_clearCalls+" mismatches="+_mismatches+(_first==null?"":" first=\""+_first+"\""));}
+	internal static void ReportType723(){if(On)Console.WriteLine("[PROJECTILE] killType723ItemDropCommands="+_killType723ItemDropCommands+" killLegacyMagic91SpawnCommands="+_killLegacyMagic91SpawnCommands+" killType80KillTileCommands="+_killType80KillTileCommands+" killStaticImmunityResetCommands="+_killStaticImmunityResetCommands+" killReturnedItemCommands="+_killReturnedItemCommands+" killComplexLegacySpawnCommands="+_killComplexLegacySpawnCommands+" killAreaBuffCommands="+_killAreaBuffCommands+" killWorldConvertCommands="+_killWorldConvertCommands+" killSpawnWebCommands="+_killSpawnWebCommands+" killLightningPrepareCommands="+_killLightningPrepareCommands+" killLightningClearCommands="+_killLightningClearCommands+" killLightningTreeCommands="+_killLightningTreeCommands+" killK23ServiceCommands="+_killK23ServiceCommands+" killK23RngCommands="+_killK23RngCommands+" killK23ExactSpawnCommands="+_killK23ExactSpawnCommands+" killK23Service3Calls="+_killK23Service3Calls+" killK23Service3TargetedCalls="+_killK23Service3TargetedCalls+" killK23Service3ShuffleCommands="+_killK23Service3ShuffleCommands+" killSeraphCommands="+_killSeraphCommands+" killBobberCommands="+_killBobberCommands+" killCrackedPresentationCommands="+_killCrackedPresentationCommands+" killCrackedProbeCommands="+_killCrackedProbeCommands+" killCrackedTileCommands="+_killCrackedTileCommands+" killFallingProbeCommands="+_killFallingProbeCommands+" killFallingPlaceCommands="+_killFallingPlaceCommands+" killFallingSlopeCommands="+_killFallingSlopeCommands+" killFallingNetworkCommands="+_killFallingNetworkCommands+" killFallingDropCommands="+_killFallingDropCommands+" killHelperItemReturnCommands="+_killHelperItemReturnCommands+" killK23Service5Calls="+_killK23Service5Calls+" killK23Service10Calls="+_killK23Service10Calls+" killK23MutationCommands="+_killK23MutationCommands+" killK23FieldCommands="+_killK23FieldCommands+" killK23SoundCommands="+_killK23SoundCommands+" killK23IndexedSpawnCommands="+_killK23IndexedSpawnCommands+" killC4Service1Calls="+_killC4Service1Calls+" killC4Service6Calls="+_killC4Service6Calls+" killC4Service7Calls="+_killC4Service7Calls+" killC4Service11Calls="+_killC4Service11Calls+" killC4PillarCommands="+_killC4PillarCommands+" killC4MountAbilityCommands="+_killC4MountAbilityCommands+" killC4MountStopCommands="+_killC4MountStopCommands+" killC4NpcBuffCommands="+_killC4NpcBuffCommands);}
 }
