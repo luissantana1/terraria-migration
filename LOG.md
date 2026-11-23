@@ -6064,3 +6064,24 @@ The two traces are byte-identical (`cmp`). No `found no seed` failure in either 
 - The `1` branch being found by search means the tile-survival path was exercised. It does not show that the draw consumed by the probe was `1`; that is not observed.
 
 **Changes in the tree:** `csharp/common/PortDiag/ProjectileBridge.cs` (`CrackedSeedBound`, and the search loop at the `736,737,738` foreach). Build `csc exit=0 errors=0 warnings=697`. Nothing is committed.
+
+## P23-LAB-004, addendum 7: search work separated from certified kills; search length logged; run-long.sh is a wrapper
+
+**Certified kill count.** The seed search's failed candidates are setup, not certification. Each candidate's `Kill` that does not match its target is rolled back out of `_killCalls` and counted in a separate `searchKills` tally (`ProjectileBridge.cs`, the cracked-brick search loop, `beforeCandidate` / `_searchKills`). The snapshot line now carries `kill=` (certified) and `searchKills=` (setup). A certified count from a fixed source sweep therefore no longer varies with how many candidates a search tried.
+
+**Search length.** Each type and target prints one line: `[PROJECTILE] cracked-search type=T removed=R candidates=N found=F bound=64`.
+
+**Results** (one tick each, `TILE_GRID_SHADOW=1 PROJECTILE_SHADOW=1`, build `4ff3c409952f`):
+
+| Arm | Config line | kill (certified) | searchKills | MISMATCH | Invariant lines | Wall clock |
+|---|---|---|---|---|---|---|
+| Guarded | `[run-config] build=4ff3c409952f ticks=1 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=1 RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset` | 960 | 3 | 0 | 23 | 598 s |
+| Unguarded | `[run-config] build=4ff3c409952f ticks=1 cap=1500s PROJECTILE_LAB_GUARD=unset TILE_GRID_SHADOW=1 RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset` | 960 | 3 | 0 | 23 | 59 s |
+
+The traces are byte-identical. Search lengths, identical in both arms: 736, 737 and 738 each found the removed branch at candidate 2 (`candidates=2`) and the surviving branch at candidate 1 (`candidates=1`). The bound of 64 is far from reached. The 963 recorded in addendum 6 counted the three failed candidates; 960 is the same sweep with setup work excluded. This is a reporting change, not a change in what is certified.
+
+**`tools/run-oracle-server.sh`** (the repo script, which prints the config header, the incomplete-run gate and the wall clock) is now the only run logic. The scratchpad `run-long.sh` is a thin wrapper that sets `ORACLE_WAIT_CAP` (default 1500) and execs the repo script. The pre-wrapper copy is kept at `scratchpad/run-long.pre-wrapper.sh`.
+
+**Not done in this addendum.**
+- The per-type coverage counter from addendum 5, over the static type list of `KillCommonSweepBody`, is not implemented. The certified count above is still a count of kill calls, not a count of types that reached their comparison.
+- Part 1 of the original row (the writer table for the 44 `KillContext` fields) and part 3 (owner-slot guard coverage) have not started.
