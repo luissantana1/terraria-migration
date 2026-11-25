@@ -34,7 +34,17 @@ Historical entry point: P25-000 established that all 210 styles exist and record
 P25-AI-001 then implemented its detached A-G continuation but left style 1 production admission open for
 exact presentation recipes. The current CP150 state below supersedes the early 13-style dispatcher snapshot.
 
-**Current ABI-25 state:** CP150 is accepted. Exactly 150/210 styles are native-routed and 60 remain. The
+**Current ABI-25 state (2026-11-25): 152 of 210 styles are admitted and 58 remain.** HEAD is `1c2f266`,
+in sync with `origin/master`. Styles 2 and 3 were admitted after CP150, and `P25-STACK-001` is closed; the
+release suite is **434 tests, green under the default `cargo test`** with `RUST_MIN_STACK` and
+`on_big_stack` both removed. The exported native ABI is still **24**. **The active row is `P25-AI-005`
+(style 5):** phase A (blocks 1-6, pristine 24085-24206) passes 8 fixtures with four classified controls;
+phases B, C and D remain, then the admission row, then styles 6 and 7, then `CP25-155`. The method rules
+established during styles 2, 3 and 5 are in `STEPS.md` under "Active Projectile ABI-25 status" and in
+`plans/48-projectile-ai-dispatch.md`; read them before writing a fixture, because each one was paid for by a
+defect that reached a green result first.
+
+**Historical CP150 state (superseded by the paragraph above).** CP150 is accepted. Exactly 150/210 styles are native-routed and 60 remained at that point. The
 post-146 batch adds style 54 peer separation/return/targeting, style 12 lava bounce and falling state, style 8
 lava reflection and final motion, and style 4 fade/child selection. The 389-test release suite passes under
 the normal parallel harness after shared Projectile/tile tests were given one consistent lock order. Rust,
@@ -46,7 +56,7 @@ scheduler transactions, shadow makes 978 Kill calls, ten save hashes are unchang
 Evidence is ignored under `reports/projectile-abi25/checkpoint-150/`; the four focused logs are
 `run-server-498848.log`, `run-server-502772.log`, `run-server-505522.log` and `run-server-507296.log`.
 
-**The sole active row is `P25-AI-002`.** Then process styles 3, 5, 6 and 7 and run `CP25-155`. Style 1 remains
+**At CP150 the sole active row was `P25-AI-002`;** styles 2 and 3 are now admitted and `P25-AI-005` is active. Style 1 remains
 open only for its exact presentation recipes and final production differential. The complete remaining list
 is in `plans/41-projectile-sliced-roadmap.md`; implementation details and checkpoint history are in
 `plans/48-projectile-ai-dispatch.md` and `plans/39-projectile-ownership.md`; managed/native ownership is in
@@ -405,9 +415,11 @@ see the 2026-11-23 status section at the top. C3 covered only services 5 and 10:
 selection and mutation decisions. The closure condition was satisfied, and P24-000 and P24-001 are accepted.
 P24-005 may begin, but no later ABI-24 row should start until liquid-contact state is accepted.
 
-## 2026-11-24 current AI checkpoint
+## Historical AI checkpoint 135 (2026-11-24; superseded — see the current state at the top of this file)
 
-This section supersedes the stale style-1-only queue above. The dispatcher admits 135/210 styles; 75 remain.
-`CP25-135` passes 381 Rust tests, both managed builds, paired 600-tick shadow/live trace equality against
+**This section is history and must not be read as current.** It previously claimed to supersede the queue
+above it while stating a lower style count than the status block at the top, which made the file
+self-contradictory for two rows; that is why the label is now explicit. At the time, the dispatcher admitted
+135/210 styles with 75 remaining. `CP25-135` passes 381 Rust tests, both managed builds, paired 600-tick shadow/live trace equality against
 `oracle/mybase.txt`, and ten unchanged save hashes. Continue bounded rows from
 `plans/48-projectile-ai-dispatch.md`; do not begin ABI 26 until P25-FINAL closes.

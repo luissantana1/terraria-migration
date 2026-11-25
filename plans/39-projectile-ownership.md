@@ -473,7 +473,7 @@ exercises ordinary movement/collision as well as lifecycle effects; it reports f
 120 authoritative client scheduler transactions, identical phases and exact restoration. P25-000, the AI
 dispatch census, is next.
 
-### ABI-25 CP150 handoff
+### ABI-25 CP150 handoff (historical; 152/210 styles are admitted as of 2026-11-25)
 
 CP150 accepts 150 of 210 AI styles while keeping the exported ABI at 24. The post-146 routes are style 54
 (peer separation, return and targeting), style 12 (lava bounce and falling variants), style 8 (lava reflection
@@ -487,4 +487,8 @@ Default, shadow, Projectile-live and full Rust-live produce four 600-tick traces
 hash `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Live mode completes 718
 authoritative scheduler transactions, shadow records 978 Kill calls, all mismatch/unsupported/fatal counts are
 zero, all ten save hashes are unchanged and no process survives. Evidence is ignored under
-`reports/projectile-abi25/checkpoint-150/`. The sole next row is `P25-AI-002`; ABI 26 remains out of scope.
+`reports/projectile-abi25/checkpoint-150/`. `P25-AI-002` was the next row at that point.
+
+**Since CP150:** styles 2 and 3 are admitted, taking the dispatcher to **152/210** with 58 remaining, and
+`P25-STACK-001` is closed, taking the suite to 434 tests green under the default `cargo test`. The active row
+is `P25-AI-005`. ABI 26 remains out of scope until `P25-FINAL` passes.

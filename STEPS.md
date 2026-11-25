@@ -771,7 +771,7 @@ state-import repair makes guarded restore transactional across both C# and Rust 
 suite, both managed builds, census and focused differential evidence pass. Continue ABI 25 only; do not begin
 ABI 26 and do not claim Projectile completion until the managed AI fallback reaches zero and P25-FINAL passes.
 
-## Active Projectile ABI-25 status (checkpoint 150)
+## Historical Projectile ABI-25 status (checkpoint 150; superseded by the current status below)
 
 150 of 210 AI styles now have native routes; 60 remain. Styles 54, 12, 8 and 4 add Rust-owned peer
 separation/return/targeting, lava bounce and falling decisions, lava reflection/general motion, and fade/child
@@ -782,3 +782,47 @@ helpers, and both private trees are lifecycle fixed points. Default, shadow, Pro
 each record 600 baseline-identical ticks; live completes 718 authoritative scheduler transactions, shadow
 records 978 Kill calls, ten save hashes are unchanged and no process survives. ABI stays 24. **NEXT:
 `P25-AI-002` only**, then styles 3, 5, 6 and 7 and `CP25-155`; do not begin ABI 26.
+
+## Active Projectile ABI-25 status (2026-11-25)
+
+**152 of 210 AI styles are admitted; 58 remain.** Style 2 (`P25-AI-002`) and style 3 (`P25-AI-003`) were
+admitted after CP150, and `P25-STACK-001` is closed. The exported native ABI is still **24**: only
+`P25-FINAL` raises it to 25, and ABI 26 must not begin before that.
+
+**Suite: 434 tests, green under the default `cargo test`.** `P25-STACK-001` removed both stack
+accommodations — `RUST_MIN_STACK` is in no config and `on_big_stack` is gone. Do not reintroduce either.
+
+**NEXT: `P25-AI-005` (style 5).** Phase A (blocks 1-6, pristine 24085-24206) passes its 8 fixtures with
+`unexpected=0 result=PASS` and four classified controls. Phases B (block 7), C (block 8) and D (blocks 9-12)
+remain, then the admission row. Then styles 6 and 7, then `CP25-155`. Style 6 carries the only deferred
+`WorldGen` dependencies in the projectile surface and its row plan must name them before any of it is written.
+
+**What a reader must not re-derive.** The method hardened substantially during styles 2, 3 and 5, and the
+rules below are not optional polish — each was paid for with a defect that reached a green result first. They
+are stated in full in `plans/48-projectile-ai-dispatch.md` and `LOG.md`:
+
+- **A control that passes means exactly one of three things, and nothing else can produce it:** the mutated
+  value is not on the dependency path to any compared field (an equivalent mutant), the branch does not
+  execute, or the field is not compared. Only the third devalues work already done.
+- **Above that sits a precondition: the running artifact must be built from the source under test.** A
+  restored source with a stale cdylib looks correct and behaves mutated. A restore is complete only when the
+  source is proved clean *and* the library is rebuilt from it, with the build's own output as proof.
+- **Comparisons default on for all styles.** A style-gated comparison is a defect waiting for the next style.
+  Two were found this way: the phase-A comparator masking position, direction, spriteDirection and `ai[2]`
+  across every style 3 phase, and the RNG-tail comparison gated to styles 2 and 3 so style 5's draws went
+  uncompared. Masks are opt-in per phase, never inherited.
+- **Unconditional writes belong in the first phase.** A split that defers a write executed on every path
+  forces every earlier phase to mask the fields it touches. This includes an `if`/`else` that writes the same
+  field on both branches, which disguises itself as type-specific.
+- **A case name is a claim and needs checking like any other.** Three cases so far did not test what their
+  names said.
+- **Boundary and range constants need a case at the boundary**, or the mutation is an equivalent mutant.
+- **Presentation slices create before the draws and finish after**, because `Dust.NewDust` consumes
+  `Main.rand` before it returns.
+
+**Two known ceilings, which are not owed work.** Sound is uncompared method-wide: a sound is presentation,
+not state, so no mutation can make the comparator fail on it, and every sound call is covered by trace only.
+And the guarded arms are a regression net, not proof of production behaviour — they carry a projectile in
+only 29 of 600 ticks, so they cannot distinguish a correct native route from one that is never called.
+Production exercise is deferred to `P25-FINAL`, which must deliberately spawn every style and assert a
+per-style live dispatch count above zero.

@@ -994,7 +994,7 @@ position, velocity, size and direction for Rust-owned style-32 overlap ordering.
 calls `trs_rng_import_state` after restoring a managed RNG root, preventing guard-only cursor divergence. The
 state import is diagnostic plumbing and does not increment gameplay draw counts or change ABI 24.
 
-## Projectile ABI-25 checkpoint 150
+## Historical Projectile ABI-25 checkpoint 150 (superseded; see the current state below)
 
 The dispatcher now admits 150/210 styles. The post-146 context routes are style 54 (peer separation, owner
 return, native-grid visibility and NPC targeting), style 12 (lava bounce, deterministic RNG state, falling
@@ -1009,4 +1009,21 @@ release suite passes 389 tests. Rust, server and client builds pass; the census 
 helpers; both `projectile-lifecycle` dry runs report zero edits. Four 600-tick modes match the baseline hash
 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`; live completes 718 authoritative
 scheduler transactions, shadow records 978 Kill calls, and mismatch/unsupported/fatal counts are zero. ABI
-remains 24. `P25-AI-002` is the sole next row; ABI 26 is not wired.
+remains 24. `P25-AI-002` was the next row at that point; ABI 26 is not wired.
+
+## Projectile ABI-25 current state (2026-11-25)
+
+The dispatcher admits **152/210 styles**; 58 remain. Style 2 added the inline style-2 branch as phases A-E,
+and style 3 added `AI_003_Boomerang` as seven phases; both are admitted on fixture and control evidence with
+their per-phase control granularity stated rather than claimed uniformly. `P25-STACK-001` then changed how
+continuation state crosses the boundary: 991 return sites now return state by reference instead of by value.
+No `repr(C, packed)` layout and no FFI signature changed, so that row is not an ABI change, and the
+transactional resumes still advance a copy so a failed resume leaves stored state untouched.
+
+C# remains the executor for explicitly requested sound, particle and spawn services and does not repeat
+Rust-owned gameplay state. Presentation IDs now run to 537; check the highest `case` in
+`ProjectileBridge.cs` before claiming a free value rather than assuming the next integer. Style 1 remains
+disabled in production until its presentation recipes and final differential admission are complete.
+
+The release suite passes **434 tests** under the plain `cargo test`. ABI remains 24. `P25-AI-005` is the
+active row; ABI 26 is not wired and must not begin before `P25-FINAL`.

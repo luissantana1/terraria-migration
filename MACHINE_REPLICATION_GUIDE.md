@@ -396,9 +396,12 @@ cargo build --release 2>&1 | tee "$MIG_ROOT/reports/machine-replication/rust-bui
 test -s target/release/libterraria_rs.so
 ```
 
-At this handoff the complete suite is expected to contain 389 tests. A
-different count must be reconciled with `plans/40-projectile-handoff.md`; do not declare success
-only because Cargo exited zero.
+At this handoff the complete suite is expected to contain **434 tests**, passing under the plain
+`cargo test` with no environment variable. A different count must be reconciled with
+`plans/40-projectile-handoff.md`; do not declare success only because Cargo exited zero. If the suite
+overflows the stack, do **not** set `RUST_MIN_STACK` — `P25-STACK-001` removed that accommodation
+deliberately, and an overflow means a regression in how continuation state is returned, not a missing
+variable.
 
 ### Gate C: managed builds
 
@@ -542,21 +545,32 @@ Before editing, the receiving agent must read these in order:
 Then inspect `git status`, the ignored private trees, and the last validation reports. Do not assume
 that private generated sources can be recreated from Git.
 
-### Exact active checkpoint on 2026-11-24
+### Exact active state on 2026-11-25
 
 - Native ABI is **24**. ABI 23 lifecycle/Kill and ABI 24 update/movement are closed.
-- CP150 is accepted: **150/210** AI styles are native-routed and 60 remain.
+- **152/210** AI styles are admitted and 58 remain. CP150 was accepted at 150; styles 2 (`P25-AI-002`) and
+  3 (`P25-AI-003`) were admitted after it, and `P25-STACK-001` is closed. HEAD is `1c2f266`.
 - The latest accepted styles are 54, 12, 8 and 4, covering peer return/targeting, lava/falling behavior,
   lava reflection/motion, and fade/child selection.
-- The release suite contains **389 passing tests**. Rust, server and client builds pass; managed builds have
-  zero errors. The census reports 210 styles and 147 helpers with nothing missing, and both lifecycle rewrite
+- The release suite contains **434 passing tests**, green under the default `cargo test` with no
+  environment variable; `RUST_MIN_STACK` and `on_big_stack` are both gone and must not return. Rust, server
+  and client builds pass; managed builds have zero errors. The census reports 210 styles and 147 helpers with nothing missing, and both lifecycle rewrite
   checks are fixed points.
 - Default, shadow, Projectile-live and full Rust-live each have 600 rows and match `oracle/mybase.txt` at
   SHA-256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Live completes 718
   authoritative transactions, shadow records 978 Kill calls, mismatch/unsupported/fatal counts are zero,
   all ten save hashes are unchanged, and no process survives.
 - Style 1 remains open for exact presentation recipes and final differential admission.
-- **The sole active row is `P25-AI-002`.** Styles 3, 5, 6 and 7 follow, then `CP25-155`.
+- **The active row is `P25-AI-005` (style 5).** Phase A (blocks 1-6, pristine 24085-24206) passes 8 fixtures
+  with four classified controls; phases B, C and D remain, then the admission row. Styles 6 and 7 follow,
+  then `CP25-155`. Style 6 carries the projectile surface's only deferred `WorldGen` dependencies — two
+  `AttemptToGrowTreeFromSapling` sites and seven `Convert` sites, measured in `pristine/Terraria/Projectile.cs`
+  — which stay ordered managed services.
+- **Before writing any fixture, read the method rules** in `STEPS.md` under "Active Projectile ABI-25 status"
+  and in `plans/48-projectile-ai-dispatch.md`. They are not style-specific advice: a control that passes has
+  exactly three possible causes, the running artifact must be proved built from the source under test,
+  comparisons default on for all styles, unconditional writes belong in the first phase, and a case name is a
+  claim that needs checking. Each rule exists because a defect reached a green result without it.
 - Do not start ABI 26 until every AI style and `P25-FINAL` pass. ABI 27 remains later gameplay completion.
 
 The exact implementation notes are in `plans/40-projectile-handoff.md`; the sole active marker and
