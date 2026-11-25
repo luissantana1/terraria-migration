@@ -109,9 +109,9 @@ neighboring branch merely because the code is nearby.
 | P23-LAB-002 | **PASSED** | Replace LifecycleSweep's shallow Projectile[] clone with the KillCommonSweep disposable swap and bring LifecycleSweep inside LaboratoryGuard (sweep bracket, footprint checked before the guard's restore) | the clone at ProjectileBridge.cs:282 is replaced by a fresh Projectile[] with new objects, restored by array reference; lines 283-284 untouched; the reintroduced clone is caught at the sweep, before any Kill: `LifecycleSweep leaked storage=Main.projectile`, but only with pooling on, because the repaired sweep sets NoPooling=true and then the clone is latent; clean control `footprint=clean`, zero leaks and byte-identical to the LAB-001 guarded output; guarded focused pair shadow and live byte-identical with 61 Kill calls, zero unsupported paths, mismatches and leaks, tick 0 identical to baseline; 305 Rust tests; server, host and library build clean; lifecycle zero-edit fixed points on both trees; save pre-set and post-set identical (9 files, reports/lab002/save-preset.md and save-postset.md) | local working tree | P23-FINAL-C4 |
 | P23-LAB-003 | **PASSED** | Extend the laboratory inventory to Main.Achievements and the six tracked-sound sites, with a dirty-and-restore or dirty-and-detect test for each that can be exercised | measured first: the achievement manager is null in the dedicated server (created in ClientInitialize), PlayTrackedSound returns SlotId.Invalid under dedServ; guard sections for achievement state (restore exact only for an achievement incomplete before the run; detect only otherwise) and for achievements.dat (detect only), both null-safe; self-test exercises the logic only against a standalone manager in the sandbox, which is removed afterwards; reproductions: the Main achievement completion throws NullReferenceException (not reachable as state in the server), the tracked-sound call returns Invalid (not reachable), and the standalone completion inside a guarded Kill is detected at the run (in-memory restored, file unrestored); clean control byte-identical to LAB-002; guarded focused pair identical, zero leaks; 305 Rust tests; server, host and library build clean; lifecycle zero-edit fixed points; save pre-set and post-set identical | local working tree | P23-FINAL-C4 |
 | P23-FINAL-C4 | **PASSED** | Replace opaque K23 services 1, 6, 7 and 11 with Rust-owned decisions and explicit host effects | probed first in the oracle world: pillar statics 0, no pillar NPC, two real town NPCs that the lab's fresh NPC arrays hide, local player 255 inactive, owner mount ability inactive; fixtures in disposable arrays, each restoring what it touched; calls per service in the guarded focused pair: service 1 three Kill calls and three pillar commands, service 6 one Kill and one mount-ability command, service 7 two Kills and two stop commands, service 11 three Kills with one NPC buff and one player buff; zero unsupported paths, mismatches, leaks and exceptions; shadow and live byte-identical; tick 0 identical to baseline; the pump context is now built before the reference, so shadow reads the state live reads; reintroductions: the restorable pillar decrement is repaired silently (statics back at 5), and the uncovered player-1 mount change persists after the sweep, which is a coverage gap; 311 Rust tests; server, host and library clean; lifecycle zero-edit on both trees; save pre-set and post-set identical | local working tree | P23-FINAL-C5 |
-| P23-LAB-004 | **OPEN (partial)** | Context-ordering audit: which references change pump-read facts; generic before/after detector; widen guard player coverage to the owner slot | Tile write-through restore verified in shadow and live (3 of 4 tile mismatches cleared, traces identical to control); Sweep no longer truncates (18 Fail-return sites record and continue). Kill count is not coverage: it depends on outcome-dependent 16-attempt retries, and every log records ticks=1. Proposed metric (distinct types reaching commit over the static type list) not yet implemented. Cracked-brick 736/737/738 now certify both draw branches by outcome search (LOG.md addendum 6, a baseline change: old records superseded); guarded and unguarded kill counts agree (963/963, identical traces), so the old 736 guard failure is gone. The kill count is still outcome-dependent and is not a coverage measure. Harness: config header, incomplete-run gate and cap reporting added; run-long.sh wrapper not done. Five-kill bisect, the 962/970 gap and "736 truncation" retired as questions. Owner-slot coverage and context-ordering audit not started | see LOG.md P23-LAB-004 and addenda 1-5 | — |
-| P23-FINAL-C5 | **NEXT** | Replace opaque K23 services 1, 6, 7 and 11 with packed entity decisions and explicit host effects | pending | pending | P23-FINAL-C5 |
-| P23-FINAL-C | **PENDING** | Close ABI 23 with full paired validation and documentation | zero unsupported Kill paths and mismatches, no opaque gameplay-decision services | pending | P24-000 |
+| P23-LAB-004 | **PASSED** | Finish the context writer audit, validate the generic pre-reference detector, widen guard coverage to dynamic owner/local slots, and add fixed per-type coverage | complete 44-field writer table; focused guarded audit; all three deliberate defects detected with exact fact/storage names; guarded shadow/live arms 960 certified Kills + 3 search Kills, fixed coverage 509/509, identical 2/1 cracked search lengths, zero unsupported/mismatch/leak, byte-identical traces and baseline-identical tick 0; 311 Rust tests, three builds, source census and both rewrite fixed points pass; ten save hashes unchanged | local working tree; `reports/projectile-p23-lab-004/` | P23-FINAL-C5 |
+| P23-FINAL-C5 | **PASSED** | Replace the final opaque K23 services 8 and 9 with Rust-owned aim, slot-order, lifetime and spawn decisions | command 65 owns type-444 gravity-aware screen/mouse aim and localAI-selected spawn; command 81 owns type-639 next-slot/update-loop lifetime adjustment plus exact type-640 spawn AI; focused shadow/live arms each make three calls per service and three AI-bearing spawns, with zero opaque service commands, unsupported paths or mismatches; traces are byte-identical and baseline-identical at tick 0; 313 Rust tests, three builds, source census, both rewrite fixed points and ten save hashes pass | local working tree; `reports/projectile-p23-final-c5/` | P23-FINAL-C |
+| P23-FINAL-C | **PASSED — ABI 23 CLOSED** | Close ABI 23 with full paired validation and documentation | 313 Rust tests and all release builds pass; source census has no missing IDs/unreviewed cross-entity tests; both atomic rewrites are fixed points; default, guarded shadow and guarded Rust-live traces each contain 600 ticks and are byte-identical to `oracle/mybase.txt`; both guarded arms make 966 certified Kills plus 3 search Kills, cover 509/509 types, make zero opaque service calls, and report zero unsupported paths, mismatches or leaks; all ten save hashes unchanged | local working tree; `reports/projectile-p23-final-c/` | P24-000 |
 
 The census slice expands the table before further Kill implementation. Each generated row must name
 its exact projectile types and external services; “finish the remaining Kill branches” is never a
@@ -122,29 +122,107 @@ valid executable row.
 The reserved slice order is fixed. Split a row before implementation if its source census exceeds
 the slice bound; use suffixes such as `P24-006A` and `P24-006B`.
 
-1. `P24-000`: ABI layout and update snapshot extensions only.
-2. `P24-001`: native outer-slot iteration skeleton without gameplay authority.
-3. `P24-002`: extra-update ordering and per-slot early-return state.
-4. `P24-003`: lifetime, active-state and Kill ordering.
-5. `P24-004`: old-position/rotation trail advancement.
-6. `CP24-001A/B`: first five-slice build and runtime checkpoints.
-7. `P24-005`: wet, honey and shimmer state transitions.
-8. `P24-006`: wind and basic position integration.
-9. `P24-007`: tile-collision composition through the internal Rust collision core.
-10. `P24-008`: section and network-update decisions.
-11. `P24-009`: resumable update host-command pump.
-12. `CP24-002A/B`: second checkpoint pair.
-13. `P24-FINAL`: atomic scheduler rewrite and ABI 24 acceptance.
+1. **PASSED — `P24-000`:** ABI 24 layout and update-snapshot extensions. Packed tick-global state plus all
+   255 owner-player records round-trip transactionally; 315 Rust tests, three release builds, source census,
+   both rewrite fixed points and paired one-tick traces pass with unchanged saves. No update behavior moved.
+2. **PASSED — `P24-001`:** native outer-slot iteration skeleton without gameplay authority. Each scheduler
+   snapshot emits exactly 1,000 ordered visits for slots 0-999, excludes sentinel slot 1000, and compares
+   imported presence/activity/identity facts with `authoritative=0`. Capacity failure is transactional. The
+   317-test suite, three builds, audits, paired one-tick traces and save checks pass.
+3. **PASSED — `P24-002`:** transactional per-slot plans reproduce missing/inactive/no-substep early returns,
+   exact `extraUpdates + 1` pass ordering, `numUpdates` values and type-640 delay decrements. Natural one-tick
+   arms visit 1,000 inactive slots; a restored five-slot laboratory covers four scheduled steps, all three
+   early-return classes and two delayed steps. All 319 tests, three builds, audits, paired traces and saves pass.
+4. **PASSED — `P24-003`:** a resumable checkpoint preserves inactive exit, DD2 lifetime compensation,
+   unchecked lifetime arithmetic, separate time-expiry/penetration Kill ordering, returned Kill state and
+   inactive/local/nonlocal continuation. Six restored cases issue three ordered Kill requests in both arms.
+   All 321 tests, three builds, audits, paired traces and save checks pass; authority remains disabled.
+5. **PASSED — `P24-004`:** detached transactional history updates cover modes 0–5, variable trail storage,
+   mode-3 smoothing, mode-4 owner movement and the mode-1 stationary presentation decision. Targeted arms
+   cover all modes with zero mismatches; 323 tests and all focused gates pass.
+6. **PASSED — `CP24-001A/B`:** 323 tests, three builds, source audit and both rewrite fixed points pass;
+   default, shadow, Projectile-live and Rust-live 600-tick traces are byte-identical to the baseline and all
+   ten save hashes remain unchanged.
+7. **PASSED — `P24-005`:** native-grid liquid contact plus deterministic contact-fed validation owns water,
+   lava, honey and shimmer entry/exit state, cooldowns, type-specific destruction/transform decisions and
+   ordered splash/Shimmer commands. The 325-test suite, three builds, audits, paired traces and ten save hashes pass.
+8. **PASSED — `P24-006`:** phase-separated immunity, pre-AI prefix/minion/world-boundary state,
+   post-AI wind/owner gates and non-colliding integration/direction decisions. All 328 tests and focused gates pass.
+9. **PASSED — `P24-007D3`:** A/B and the pure D1/D2 subsets are implemented: collision setup,
+   platform fall-through, ordinary/wet/high-speed native-grid motion, final position/slope correction,
+   ordered tile-cut/cracked candidate scanning, toy-break decisions, and the context-free response
+   families. The typed resumable D3 pump now covers all remaining context-dependent response families with
+   exact payloads for targeting, LOS, RNG, spawned projectiles, portals, cross-projectile mutation, acorn
+   queries, impacts and presentation. Fourteen restored fixtures cover every D3 family bit (`0x3FFF`) and
+   issue 39 ordered commands with zero mismatches. The 344-test suite, three builds, source audit, paired
+   focused traces and save checks pass. P24-007 is complete and is integrated by accepted P24-009.
+10. **PASSED — `P24-008`:** owner throttling, `netUpdate`/`netUpdate2`, `netSpam`
+   and ordered skipped-client section reconciliation are native and transactionally tested. Four managed
+   fixtures and two Rust tests pass; P24-009 now integrates these decisions.
+11. **PASSED — `P24-009`:** the detached resumable scheduler now composes common state, liquid transitions,
+   trails, native movement/collision responses, temporary AI and Damage services, lifetime/Kill ordering and
+   network reconciliation. Packed state preserves up to 256 ordered network commands. Failures before the
+   first host effect remain recoverable; a host failure after an effect returns an explicit fatal state and
+   cannot replay the tick. The restored fixture issues AI, acorn query, Kill and Damage in order, and the
+   separate fault injection proves the fatal boundary. All 346 tests, three builds, source audit, paired
+   focused traces and save checks pass; authority remains disabled.
+12. **PASSED — `CP24-002A/B`:** 346 tests, three builds, source census and both lifecycle fixed points pass.
+   Default, shadow, Projectile-live and full Rust-live each record 600 ticks byte-identical to the baseline.
+   The disposable two-pass Projectile demo has identical phases, 12 screenshots and exact restoration; all
+   canonical save hashes are unchanged and no process survives.
+13. **PASSED — `P24-FINAL`; ABI 24 CLOSED:** Rust owns the fixed 0–999 outer walk, complete substep order,
+   common state, trails, liquids, wind, movement/collision, lifetime and network decisions. Uncommon bounce,
+   NPC release, particle and presentation effects, tile cutting/cracked blocks, toy breaking and mode-4
+   switch checks are explicit ordered host commands. `Main.UpdateWorld_Projectiles` enters one resumable bulk
+   scheduler; inactive slots require no ABI crossing, active slots are captured immediately before use, and
+   state-changing services refresh later slots before Rust resumes. `PROJECTILE_LIVE=1` and `RUST_LIVE=1`
+   select this path; the preserved C# scheduler remains the default reference. The atomic rewrite is a
+   zero-edit fixed point in both trees. A strengthened client gate found and repaired the ordinary
+   advance-then-Kill collision fallback plus first-class Kill/Damage/portal command routing. All 354 release
+   tests and three builds pass. Default, shadow,
+   Projectile-live and full Rust-live 600-tick traces have SHA-256
+   `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`, exactly the baseline; live runs
+   report 718 authoritative bulk transactions, zero Projectile mismatches/unsupported Kill paths, and
+   unchanged saves. The optimized Projectile-live run is 76 s versus 72 s shadow. The final two-pass client
+   demonstration now includes ordinary moving-projectile collision and has identical phases, five paired
+   Kill calls, six paired spawns, 120 live scheduler transactions, zero mismatches/unsupported paths, exact
+   restoration and unchanged canonical saves. Historical successor: `P25-000`, the complete AI dispatch census.
 
 ## ABI 25: AI dispatch
 
-1. `P25-000` inventories every dispatched AI style and all type-specific branches.
-2. IDs `P25-AI-001` through `P25-AI-210` are reserved for one AI style each; absent styles are
-   marked `not present`, never silently skipped.
-3. A style over the slice bound is divided by state-machine phase (`A`, `B`, `C`) before coding.
-4. A new external service gets its own `CMD` slice before the style can be admitted.
-5. Every five completed implementation slices receive `CP25-NNN-A/B` build/runtime checkpoints.
-6. `P25-FINAL` differentially sweeps every present AI style and closes ABI 25.
+1. **PASSED — `P25-000`:** `tools/audit-projectile-ai.py` inventories every dispatched AI style and all
+   type-specific branches without copying private bodies. All styles 1–210 are present, 147 reachable AI helpers
+   are identified, style 99's two dispatch branches are grouped, and every row records source range, helper,
+   type-family and host-service metadata. Source SHA-256 is
+   `537bdb6aeda382c06398531ffc77c374760bb040357cad22f15bf1ee3f279973`. Historical successor: `P25-AI-001`.
+2. **IN PROGRESS — native style admission:** 150/210 styles are production-routed. Style 1's detached A-G
+   continuation remains blocked on exact presentation recipes; all other admitted styles use native state
+   decisions and explicit typed services. Sixty styles remain.
+3. **PASSED — `CP25-150`:** styles 54, 12, 8 and 4 close the post-146 batch. The 389-test Rust suite,
+   release library, both managed builds, complete census and both lifecycle rewrite fixed points pass.
+   Default, shadow, Projectile-live and full Rust-live each record 600 ticks byte-identical to
+   `oracle/mybase.txt`; all ten save hashes remain unchanged and no process survives.
+4. IDs through `P25-AI-210` stay reserved for one AI style each; absent styles are marked `not present`, never
+   silently skipped. A style over the slice bound is divided at exact state-machine boundaries.
+5. A new external service gets its own `CMD` slice before the style can be admitted.
+6. Every five completed implementation slices receive `CP25-NNN-A/B` build/runtime checkpoints.
+7. `P25-FINAL` differentially sweeps every present AI style and closes ABI 25.
+
+`CP25-150` evidence is under ignored `reports/projectile-abi25/checkpoint-150/`. Styles 54, 12, 8 and 4
+respectively own peer separation/return/targeting; lava bounce and falling state; lava reflection and final
+motion; and fade/child selection. Focused logs are `run-server-498848.log`, `run-server-502772.log`,
+`run-server-505522.log` and `run-server-507296.log`. The accepted traces all hash to
+`54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`; live mode completes 718
+authoritative scheduler transactions and the shadow laboratory makes 978 Kill calls with zero mismatches,
+unsupported paths or fatal failures. The shared Rust test stores now use one consistent projectile-then-grid
+lock order, so the 389-test suite also passes under its normal parallel harness.
+
+Remaining styles, in admission order, are: 1, 2, 3, 5, 6, 7, 9, 10, 14, 15, 16, 19, 22, 25, 26, 29,
+35, 39, 45, 53, 60, 61, 62, 66, 67, 75, 79, 81, 84, 88, 92, 99, 100, 102, 108, 112, 113, 117,
+118, 120, 121, 124, 140, 142, 144, 147, 150, 155, 156, 158, 160, 163, 165, 169, 177, 190, 197,
+204, 205 and 206. Style 1 remains open for exact presentation recipes and its final production differential.
+**NEXT: `P25-AI-002` only.** Then admit styles 3, 5, 6 and 7, followed by `CP25-155`. ABI 26 remains
+forbidden until all 210 styles and `P25-FINAL` pass.
 
 ## ABI 26: damage and interactions
 
@@ -162,4 +240,4 @@ reconciliation, and the one-call `Main.UpdateProjectiles` replacement. These are
 through `P27-011`, with checkpoint pairs after slices 005 and 010. `P27-FINAL` runs the complete
 projectile demonstration and marks gameplay ownership complete; presentation-only adapters remain C#.
 
-**Checkpoint rule (P23-LAB-002):** `PROJECTILE_LAB_GUARD=1` is mandatory for every `CP`-prefixed row and every 600-tick paired run. It is optional in ordinary slices, where it costs about 55 s per focused arm. A checkpoint that runs without the guard is not a checkpoint.
+**Checkpoint rule (P23-LAB-002):** `PROJECTILE_LAB_GUARD=1` is mandatory for every `CP`-prefixed row and every 600-tick paired run. It is optional in ordinary slices. Current measurements put a guarded full laboratory arm at roughly 530-610 seconds versus 52-59 seconds unguarded, so budget about 10x wall time. A checkpoint that runs without the guard is not a checkpoint.

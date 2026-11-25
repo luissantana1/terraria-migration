@@ -61,8 +61,11 @@ The full `reports/` directory is regenerable and is currently much larger than t
 continue the active Projectile checkpoint without copying all historical reports, transfer at least:
 
 ```text
-terraria-migration/reports/projectile-p23-final-c2/
-terraria-migration/reports/projectile-demo-20261121-214825/
+terraria-migration/reports/projectile-abi25/checkpoint-150/
+terraria-migration/reports/run-server-498848.log
+terraria-migration/reports/run-server-502772.log
+terraria-migration/reports/run-server-505522.log
+terraria-migration/reports/run-server-507296.log
 ```
 
 ### Safe to omit
@@ -106,8 +109,11 @@ tar --zstd -cpf "$TRANSFER_DIR/terraria-private.tar.zst" \
   terraria-migration/pristine \
   terraria-migration/runtime \
   terraria-migration/oracle \
-  terraria-migration/reports/projectile-p23-final-c2 \
-  terraria-migration/reports/projectile-demo-20261121-214825
+  terraria-migration/reports/projectile-abi25/checkpoint-150 \
+  terraria-migration/reports/run-server-498848.log \
+  terraria-migration/reports/run-server-502772.log \
+  terraria-migration/reports/run-server-505522.log \
+  terraria-migration/reports/run-server-507296.log
 
 tar --zstd -cpf "$TRANSFER_DIR/ref-sandbox-1.tar.zst" \
   -C /home/luis/.cache ref-sandbox-1
@@ -117,9 +123,8 @@ sha256sum terraria-private.tar.zst ref-sandbox-1.tar.zst > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-If the optional visible-demo directory is absent, remove only that entry from the archive command.
-Do not omit the C2 report, source trees, `terraria-reference`, `runtime`, `oracle/mybase.txt`, or the
-sandbox.
+If a focused log is absent, remove only that log from the archive command. Do not omit the CP150 report,
+source trees, `terraria-reference`, `runtime`, `oracle/mybase.txt`, or the sandbox.
 
 For a full evidence transfer, replace the two selected report entries with
 `terraria-migration/reports`. Do not add the Git repository itself to this archive.
@@ -353,7 +358,11 @@ find "$HOME/.local/share/Terraria/Worlds" -type f -print0 2>/dev/null \
   > reports/machine-replication/normal-worlds-before.sha256
 ```
 
-`HEAD` and `origin/master` should match before the new agent starts changing code.
+At this handoff local `master` is `707d0df` and `origin/master` is `c70c065`; local history is one commit ahead
+and the ABI-25 implementation also has extensive uncommitted tracked changes. A fresh clone therefore does
+**not** contain CP150 yet. On another machine, do not resume implementation until the user has explicitly
+committed and pushed this working tree, or has privately transferred the complete working tree by another
+approved method. On the current machine, preserve the dirty tree and continue without destructive cleanup.
 
 ### Gate B: Rust
 
@@ -364,7 +373,7 @@ cargo build --release 2>&1 | tee "$MIG_ROOT/reports/machine-replication/rust-bui
 test -s target/release/libterraria_rs.so
 ```
 
-At this handoff the complete suite is expected to contain 298 tests. A
+At this handoff the complete suite is expected to contain 389 tests. A
 different count must be reconciled with `plans/40-projectile-handoff.md`; do not declare success
 only because Cargo exited zero.
 
@@ -450,7 +459,7 @@ sibling of `terraria-migration`, not inside it.
 
 Build Rust in release mode, confirm `libterraria_rs.so` exists, and inspect both runtime `.exe.config`
 files. Their `<dllmap>` targets must be absolute destination paths. The C# and Rust sides currently
-expect ABI 23.
+expect ABI 24.
 
 ### `runtime/Content` or `runtime/lib64` is broken
 
@@ -502,21 +511,22 @@ Before editing, the receiving agent must read these in order:
 Then inspect `git status`, the ignored private trees, and the last validation reports. Do not assume
 that private generated sources can be recreated from Git.
 
-### Exact active checkpoint on 2026-11-21
+### Exact active checkpoint on 2026-11-24
 
-- Native ABI remains **23**.
-- ABI 23 is not complete, and ABI 24 must not begin yet.
-- P23-FINAL-C2 is accepted. Type 483's NPC eligibility, distance/line-of-sight selection, exact
-  100-step shuffle, RNG order and type-484 child spawns are Rust-owned.
-- The accepted focused arms each make two service-3 calls including one targeted case, 261 shuffle
-  requests, 293 total RNG requests and ten exact spawns with zero unsupported paths or mismatches.
-- The complete suite contains 298 passing Rust tests; Rust/server/client builds, source audit,
-  atomic rewrite fixed points, trace identity and all ten save hashes pass.
-- **NEXT is P23-FINAL-C3 only:** replace K23 services 5 and 10 with packed cross-projectile
-  selection and Rust-owned mutation decisions.
-- Then execute C4 (services 1/6/7/11), C5 (services 8/9), and P23-FINAL-C. Only after ABI 23 closes
-  may the receiving agent begin the reserved ABI 24 update/movement slices, followed by ABI 25 AI,
-  ABI 26 damage/interactions and ABI 27 remaining gameplay/scheduler completion.
+- Native ABI is **24**. ABI 23 lifecycle/Kill and ABI 24 update/movement are closed.
+- CP150 is accepted: **150/210** AI styles are native-routed and 60 remain.
+- The latest accepted styles are 54, 12, 8 and 4, covering peer return/targeting, lava/falling behavior,
+  lava reflection/motion, and fade/child selection.
+- The release suite contains **389 passing tests**. Rust, server and client builds pass; managed builds have
+  zero errors. The census reports 210 styles and 147 helpers with nothing missing, and both lifecycle rewrite
+  checks are fixed points.
+- Default, shadow, Projectile-live and full Rust-live each have 600 rows and match `oracle/mybase.txt` at
+  SHA-256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Live completes 718
+  authoritative transactions, shadow records 978 Kill calls, mismatch/unsupported/fatal counts are zero,
+  all ten save hashes are unchanged, and no process survives.
+- Style 1 remains open for exact presentation recipes and final differential admission.
+- **The sole active row is `P25-AI-002`.** Styles 3, 5, 6 and 7 follow, then `CP25-155`.
+- Do not start ABI 26 until every AI style and `P25-FINAL` pass. ABI 27 remains later gameplay completion.
 
 The exact implementation notes are in `plans/40-projectile-handoff.md`; the sole active marker and
 the full ABI 23-27 order are authoritative in `plans/41-projectile-sliced-roadmap.md`.

@@ -63,6 +63,15 @@ impl UnifiedRandom {
         self.inext = 0;
     }
 
+    fn import_state(&mut self, inext: u32, seed_array: [i32; 56]) -> Result<(), ()> {
+        if inext > 55 {
+            return Err(());
+        }
+        self.inext = inext;
+        self.seed_array = seed_array;
+        Ok(())
+    }
+
     fn internal_sample(&mut self) -> i32 {
         let mut num = self.inext + 1;
         if num > 55 {
@@ -227,6 +236,27 @@ pub extern "C" fn trs_rng_set_seed(handle: u64, seed: i32) -> i32 {
     guarded(|| with_rng(handle, |r| r.set_seed(seed)).map_or_else(|e| e, |_| OK))
 }
 
+#[no_mangle]
+pub extern "C" fn trs_rng_import_state(
+    handle: u64,
+    inext: u32,
+    seed_array: *const i32,
+    len: i32,
+) -> i32 {
+    if len != 56 || seed_array.is_null() || inext > 55 {
+        return BAD_ARGUMENT;
+    }
+    let mut imported = [0i32; 56];
+    unsafe {
+        imported.copy_from_slice(std::slice::from_raw_parts(seed_array, 56));
+    }
+    guarded(|| match with_rng(handle, |r| r.import_state(inext, imported)) {
+        Ok(Ok(())) => OK,
+        Ok(Err(())) => BAD_ARGUMENT,
+        Err(e) => e,
+    })
+}
+
 macro_rules! out_call {
     ($name:ident, $ty:ty, |$rng:ident| $body:expr) => {
         #[no_mangle]
@@ -356,6 +386,41 @@ mod tests {
         assert_eq!(trs_rng_create(2, &mut replacement), OK);
         assert_ne!(handle, replacement);
         assert_eq!(trs_rng_destroy(replacement), OK);
+    }
+
+    #[test]
+    fn imported_state_resumes_exact_stream() {
+        let mut source = UnifiedRandom::new(731);
+        for _ in 0..19 {
+            source.next();
+        }
+        let mut handle = 0;
+        assert_eq!(trs_rng_create(0, &mut handle), OK);
+        assert_eq!(
+            trs_rng_import_state(handle, source.inext, source.seed_array.as_ptr(), 56),
+            OK
+        );
+        for _ in 0..100 {
+            let mut actual = 0;
+            assert_eq!(trs_rng_next(handle, &mut actual), OK);
+            assert_eq!(actual, source.next());
+        }
+        assert_eq!(trs_rng_destroy(handle), OK);
+    }
+
+    #[test]
+    fn rejected_import_does_not_mutate_state() {
+        let mut handle = 0;
+        assert_eq!(trs_rng_create(91, &mut handle), OK);
+        let mut expected = UnifiedRandom::new(91);
+        let state = [7i32; 56];
+        assert_eq!(trs_rng_import_state(handle, 56, state.as_ptr(), 56), BAD_ARGUMENT);
+        assert_eq!(trs_rng_import_state(handle, 0, state.as_ptr(), 55), BAD_ARGUMENT);
+        assert_eq!(trs_rng_import_state(handle, 0, std::ptr::null(), 56), BAD_ARGUMENT);
+        let mut actual = 0;
+        assert_eq!(trs_rng_next(handle, &mut actual), OK);
+        assert_eq!(actual, expected.next());
+        assert_eq!(trs_rng_destroy(handle), OK);
     }
 
     #[test]

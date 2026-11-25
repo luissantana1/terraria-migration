@@ -128,12 +128,15 @@ internal static class Program
 			}
 		}
 		bool projectileLifecycleMode = mode == "projectile-lifecycle";
+		bool projectileUpdateMode = mode == "projectile-update";
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
+		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
 		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
+		if (projectileUpdateMode) mode = "projectile-update";
 
 		var refs = new List<string>();
 		var sources = new List<string>();
@@ -183,6 +186,7 @@ internal static class Program
 		if (mode == "collision-switch-final") return RewriteCollisionSwitchFinal(trees, texts, apply);
 		if (mode == "projectile-lifecycle") return RewriteProjectileLifecycle(trees, texts, apply);
 		if (mode == "projectile-lifecycle-foundation") return RewriteProjectileLifecycleFoundation(trees, texts, apply);
+		if (mode == "projectile-update") return RewriteProjectileUpdate(trees, texts, apply);
 		if (mode == "projectile-kill-foundation") return RewriteProjectileKillFoundation(trees, texts, apply);
 		if (mode == "projectile-kill-damage-tape") return RewriteProjectileKillDamageTape(trees, texts, apply);
 		if (mode == "projectile-kill-player-buff-tape") return RewriteProjectileKillPlayerBuffTape(trees, texts, apply);
@@ -1371,6 +1375,52 @@ internal static class Program
 		{
 			Directory.Delete(temporaryRoot, true);
 		}
+	}
+
+	private static int RewriteProjectileUpdate(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Projectile.cs"));
+		var mainTree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Main.cs"));
+		if(tree==null||mainTree==null){Console.Error.WriteLine("projectile-update: expected exactly one Terraria/Projectile.cs and Main.cs");return 4;}
+		var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Projectile");
+		var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		var current=methods.SingleOrDefault(m=>m.Identifier.ValueText=="Update"&&m.ParameterList.Parameters.Count==1);
+		var reference=methods.SingleOrDefault(m=>m.Identifier.ValueText=="UpdateCSharp"&&m.ParameterList.Parameters.Count==1);
+		string[] adapterNames={"__PortDiagPreAI","__PortDiagAI","__PortDiagPostMovement","__PortDiagDamage","__PortDiagPostDamage","__PortDiagShimmer","__PortDiagEarthExplosion","__PortDiagMinionDragonRepair","__PortDiagTransformType","__PortDiagUpdateReference","__PortDiagImpactExplosion","__PortDiagSleepyExplosion","__PortDiagFlameBurstPresentation","__PortDiagD3Presentation"};
+		int adapterCount=adapterNames.Count(name=>methods.Any(m=>m.Identifier.ValueText==name));
+		bool wrapped=current!=null&&current.Body!=null&&current.Body.ToFullString().Contains("ProjectileBridge.Update(this",StringComparison.Ordinal);
+		bool mainWrapped=texts[mainTree.FilePath].Contains("ProjectileBridge.UpdateAll()",StringComparison.Ordinal);
+		if(adapterCount!=0&&adapterCount<8){Console.Error.WriteLine("projectile-update: partial host-adapter surface; nothing written");return 4;}
+		if(wrapped&&reference!=null&&adapterCount==adapterNames.Length&&mainWrapped){Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if((wrapped!=(reference!=null))||current==null||current.Body==null){Console.Error.WriteLine("projectile-update: partial or divergent transformation; nothing written");return 4;}
+		var adapterSource=new[]{
+@"internal void __PortDiagPreAI(){if(!noEnchantmentVisuals)UpdateEnchantmentVisuals();}",
+@"internal void __PortDiagAI(){if(active)AI();}",
+@"internal void __PortDiagPostMovement(){if(!active)return;ProjLight();if(!npcProj&&friendly&&Main.player[owner].magicQuiver&&extraUpdates<1&&arrow)extraUpdates=1;if(type==2||type==82)Dust.NewDust(new Vector2(position.X,position.Y),width,height,6,0f,0f,100);else if(type==172)Dust.NewDust(new Vector2(position.X,position.Y),width,height,135,0f,0f,100);else if(type==103){int d=Dust.NewDust(new Vector2(position.X,position.Y),width,height,75,0f,0f,100);if(Main.rand.Next(2)==0){Main.dust[d].noGravity=true;Main.dust[d].scale*=2f;}}else if(type==278){int d=Dust.NewDust(new Vector2(position.X,position.Y),width,height,169,0f,0f,100);if(Main.rand.Next(2)==0){Main.dust[d].noGravity=true;Main.dust[d].scale*=1.5f;}}else if(type==4){if(Main.rand.Next(5)==0)Dust.NewDust(new Vector2(position.X,position.Y),width,height,14,0f,0f,150,default(Color),1.1f);}else if(type==5){int d=Main.rand.Next(3);Dust.NewDust(position,width,height,d==0?15:d==1?57:58,velocity.X*0.5f,velocity.Y*0.5f,150,default(Color),1.2f);}}",
+@"internal void __PortDiagDamage(){Damage();}",
+@"internal void __PortDiagPostDamage(){if(type==434&&localAI[0]==0f&&numUpdates==0){extraUpdates=1;velocity=Vector2.Zero;localAI[0]=1f;localAI[1]=0.9999f;netUpdate=true;}if(Main.netMode!=1&&(type==99||type==1013||type==1047||type==655||type==727||type==1014||type==1021||type==1048||type==1053||type==1054||type==1055||type==1057))Collision.SwitchTiles(this,position,width,height,oldPosition,3);}",
+@"internal void __PortDiagShimmer(){Shimmer();}",
+@"internal void __PortDiagEarthExplosion(){MakeBoulderOfEarthExplosion();}",
+@"internal void __PortDiagMinionDragonRepair(){if(((ProjectileKey)ai[0]).TryGet(out var proj)){if(proj.type!=625)proj.localAI[1]=localAI[1];proj=Main.projectile[(int)localAI[1]];proj.ai[0]=ai[0];proj.ai[1]=1f;proj.netUpdate=true;}else Invariant.Assert(condition:false,""Stardust Dragon Broke"");}",
+@"internal void __PortDiagTransformType(int value){TransformType(value);}",
+@"internal void __PortDiagUpdateReference(int value){UpdateCSharp(value);}",
+@"internal void __PortDiagImpactExplosion(float velocityX,float velocityY){Point start=TopLeft.ToTileCoordinates();Point end=BottomRight.ToTileCoordinates();CreateImpactExplosion(2,Center,ref start,ref end,width,out var shockwaves);CreateImpactExplosion2_FlailTileCollision(Center,shockwaves,new Vector2(velocityX,velocityY));}",
+@"internal void __PortDiagSleepyExplosion(){Point start=TopLeft.ToTileCoordinates();Point end=BottomRight.ToTileCoordinates();end.Y++;CreateImpactExplosion_SleepyOctopod(8,Bottom,ref start,ref end,width,out var shockwaves);CreateImpactExplosion2_SleepyOctopod(Bottom-velocity*10f,shockwaves);}",
+@"internal void __PortDiagFlameBurstPresentation(bool initialize){if(initialize)localAI[1]=SoundEngine.PlayTrackedSound(SoundID.DD2_FlameburstTowerShot,Center).ToFloat();ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(localAI[1]));if(sound==null)localAI[1]=SlotId.Invalid.ToFloat();else sound.Position=Center;int count=type==666?2:type==668?3:1;for(int i=0;i<count;i++)if(Main.rand.Next(2)!=0){Dust dust=Dust.NewDustDirect(position,width,height,6,velocity.X*.2f,velocity.Y*.2f,100,default(Color),2f);dust.noGravity=true;dust.velocity*=.3f;if(Main.rand.Next(1)==0){dust.velocity.Y+=(float)Math.Sign(dust.velocity.Y)*1.2f;dust.fadeIn+=.5f;}}}",
+@"internal bool __PortDiagD3Presentation(int recipe){if(recipe==301){ParticleOrchestrator.RequestParticleSpawn(clientOnly:false,ParticleOrchestraType.PaladinsHammerShockwave,new ParticleOrchestraSettings{PositionInWorld=position,MovementVector=Size},owner);return true;}if(recipe==1047){RainbowBoulder_HighlightNearbyTreasure();ParticleOrchestrator.RequestParticleSpawn(clientOnly:false,ParticleOrchestraType.RainbowBoulder4,new ParticleOrchestraSettings{PositionInWorld=Center,MovementVector=velocity});return true;}return false;}"
+		};
+		var adapters=adapterSource.Select(source=>(MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(source)).Where(adapter=>!methods.Any(m=>m.Identifier.ValueText==adapter.Identifier.ValueText)).ToList();
+		var rebuilt=new List<MemberDeclarationSyntax>();
+		if(wrapped){rebuilt.AddRange(cls.Members);rebuilt.AddRange(adapters);}
+		else{
+			var wrapper=(MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(@"public void Update(int i){global::Terraria.PortDiag.ProjectileBridge.Update(this,i,UpdateCSharp);}");wrapper=wrapper.WithTriviaFrom(current);
+			var renamed=MakePrivate(current.WithIdentifier(SyntaxFactory.Identifier(current.Identifier.LeadingTrivia,"UpdateCSharp",current.Identifier.TrailingTrivia)));
+			foreach(var member in cls.Members){if(member==current){rebuilt.Add(wrapper);rebuilt.Add(renamed);}else rebuilt.Add(member);}rebuilt.AddRange(adapters);
+		}
+		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();
+		string mainOutput=texts[mainTree.FilePath];
+		if(!mainWrapped){var mainRoot=mainTree.GetRoot();var updateWorld=mainRoot.DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="UpdateWorld_Projectiles"&&m.ParameterList.Parameters.Count==0);var loop=updateWorld?.Body?.Statements.OfType<ForStatementSyntax>().SingleOrDefault(f=>f.Condition!=null&&f.Condition.ToString().Contains("i < 1000",StringComparison.Ordinal));if(loop==null){Console.Error.WriteLine("projectile-update: Main.UpdateWorld_Projectiles loop is missing or divergent; nothing written");return 4;}var guarded=SyntaxFactory.IfStatement(SyntaxFactory.ParseExpression("!global::Terraria.PortDiag.ProjectileBridge.UpdateAll()"),SyntaxFactory.Block(loop.WithoutLeadingTrivia())).WithTriviaFrom(loop);mainOutput=mainRoot.ReplaceNode(loop,guarded).ToFullString();}
+		if(apply){File.WriteAllText(tree.FilePath,output);File.WriteAllText(mainTree.FilePath,mainOutput);}int edits=(wrapped?0:1)+(mainWrapped?0:1);Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": "+edits+" edit(s) in "+edits+" file(s)");return 0;
 	}
 
 	private static int RewriteProjectileLifecycleFoundation(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)

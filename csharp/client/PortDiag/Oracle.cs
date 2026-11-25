@@ -742,6 +742,8 @@ public static class Oracle
 	private static void Close()
 	{
 		ProjectileBridge.Report();
+		ProjectileBridge.ReportUpdate();
+		ProjectileBridge.ReportUpdateCompletion();
 		ProjectileBridge.ReportType723();
 		TileGridBridge.Report();
 		if (_out != null)

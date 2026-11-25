@@ -87,6 +87,18 @@ public static unsafe class TileGridBridge
 		_records[index] = tile.__TileGridExportBacking();
 	}
 
+	// P23-LAB-004: keep the client guard's restored managed Tile fields and native mirror in sync.
+	internal static void Resync(Tile[,] array, int x, int y)
+	{
+		Tile tile = array[x, y];
+		if (!On || tile == null || !object.ReferenceEquals(array, Main.tile))
+		{
+			return;
+		}
+		Ensure();
+		WriteAt(tile, checked(x * _height + y));
+	}
+
 	internal static void BindAlias(int index, int canonical)
 	{
 		if (On) TileGridOwnershipBridge.BindAlias(index, canonical);

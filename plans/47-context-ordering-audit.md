@@ -23,9 +23,10 @@ the context reads — but that is an inference, not a measurement.
 ## Part 1 — audit by context field, not by type
 
 **Do not audit ~200 references asking "does this touch anything the context reads".** That is
-error-prone and unbounded. Invert it: the context is a **closed set of 44 fields**
-(`KillContext`, `rust/crates/terraria_rs/src/projectile.rs:751`). For each field, ask **what writes the
-state behind it**. Fifteen or so are plausibly reference-mutable; the rest are world constants.
+error-prone and unbounded. Invert it: at LAB-004 the context was a **closed set of 44 fields**
+(`KillContext`, `rust/crates/terraria_rs/src/projectile.rs`). P23-FINAL-C5 later extended that closed set
+to 52; its eight-field addendum is below. For each field, ask **what writes the state behind it**.
+Fifteen or so are plausibly reference-mutable; the rest are world constants.
 
 Likely candidates, to confirm rather than assume:
 
@@ -37,6 +38,93 @@ Likely candidates, to confirm rather than assume:
 - `rainbow_npcs`, `rainbow_npc_count` — the rainbow-slime reference mutates NPC colour
 - `k23_target_npcs/count`, `k23_target_projectiles/count`, `k23_shield`, `k23_local_player`,
   `k23_town_npcs/count` — the C1–C4 packed snapshots
+
+### Completed 44-field writer table
+
+The managed capture is `csharp/common/PortDiag/ProjectileBridge.cs:200-208` and the conditional packed
+captures are at `:562-573`. The preserved reference begins at `server/Terraria/Projectile.cs:78391`;
+the service dispatcher relevant to C3/C4 is at `:88444-88639`. “Static” below means that no reachable
+preserved `Kill` path assigns the source. “Rerun” names the smallest fixture family that must be
+measured with `PROJECTILE_CONTEXT_AUDIT=1`; it does not claim that every type using the value writes it.
+
+| # | `KillContext` field | Managed source | Possible writer during reference | Reachable / clearance |
+|---:|---|---|---|---|
+| 1 | `MyPlayer` | `Main.myPlayer` | laboratory scaffolding only | Static in a single reference; main-static guard; analysis |
+| 2 | `NetMode` | `Main.netMode` | laboratory scaffolding only | Static in a single reference; main-static guard; analysis |
+| 3 | `DontCancelChannel` | `ProjectileID.Sets.DontCancelChannelOnKill[type]` | immutable ID rule table | No reference writer; analysis |
+| 4 | `LocalPlayerActive` | `Main.player[Main.myPlayer].active` | player/entity host effects | Plausible through service 11; rerun 669 |
+| 5 | `LocalPlayerDead` | same player `.dead` | player damage/death host effects | Plausible through player effects; rerun 669 |
+| 6 | `LocalPlayerCreativeGodMode` | same player `.creativeGodMode` | no Kill assignment found | Analysis; rerun 669 confirms stable packed player |
+| 7 | `GetGoodWorld` | `Main.getGoodWorld` | no Kill assignment | Static; analysis |
+| 8 | `RocketsSkipDamageForPlayers` | projectile ID rule table | immutable ID rule table | No reference writer; analysis |
+| 9 | `LocalPlayerCenterX` | local player center | position-changing host effects | Plausible player mutation; rerun 669 |
+| 10 | `LocalPlayerCenterY` | local player center | position-changing host effects | Plausible player mutation; rerun 669 |
+| 11 | `OwnerPlayerCenterX` | owner player center | owner host effects | Plausible owner mutation; rerun 453, 441, 664 |
+| 12 | `OwnerPlayerCenterY` | owner player center | owner host effects | Plausible owner mutation; rerun 453, 441, 664 |
+| 13 | `OwnerPlayerValid` | owner bounds/null test | array-slot replacement only | Guarded identity; rerun owner fixtures |
+| 14 | `OwnerSetApprenticeT3` | owner `.setApprenticeT3` | laboratory toggles it around type 664 | Known mutable fixture input, not reference output; rerun 664 |
+| 15 | `LocalPlayerRectValid` | local player bounds/null test | array-slot replacement only | Guarded identity; rerun 669 |
+| 16 | `LocalPlayerRectX` | local player rectangle | player position mutation | Plausible; rerun 669 |
+| 17 | `LocalPlayerRectY` | local player rectangle | player position mutation | Plausible; rerun 669 |
+| 18 | `LocalPlayerRectWidth` | local player rectangle | player size mutation | Plausible; rerun 669 |
+| 19 | `LocalPlayerRectHeight` | local player rectangle | player size mutation | Plausible; rerun 669 |
+| 20 | `WireToolMode` | `WiresUI.Settings.ToolMode` | UI/tool state, no Kill writer | Static; analysis |
+| 21 | `ExpertMode` | `Main.expertMode` | no Kill assignment | Static; analysis |
+| 22 | `ProjectileIsPet` | `Main.projPet[type]` | immutable projectile rule table | No reference writer; analysis |
+| 23 | `GameUpdateCount` | `Main.GameUpdateCount` | outer game clock only | Cannot advance inside synchronous reference; analysis |
+| 24 | `Type80TileX` | pre-Kill projectile position | projectile record, captured before reference | Reference can move/destroy projectile, but coordinate is from `before`; analysis |
+| 25 | `Type80TileY` | pre-Kill projectile position | same as above | Same clearance; analysis |
+| 26 | `Type80TilePresent` | `Main.tile[x,y]` | type-80 reference kills its tile | Reachable and reference-mutable; rerun 80 |
+| 27 | `Type80TileActive` | tile `.active()` | type-80 reference kills its tile | Reachable and reference-mutable; rerun 80 |
+| 28 | `Type80TileIs127` | tile type | WorldGen tile mutation | Reachable with type 80; rerun 80 |
+| 29 | `OwnerMountAbilityActive` | owner mount ability flag | service 6 calls `UseAbility(false)` (`Projectile.cs:88593`) | Known historical mutation; rerun 453 and negative proof |
+| 30 | `ItemIdCount` | `ItemID.Count` | compile-time content registry | No runtime writer; analysis |
+| 31 | `RemixWorld` | `Main.remixWorld` | world mode fixed after load | No Kill assignment; analysis |
+| 32 | `RainbowNpcs` | packed `Main.npc` records | type 587 changes target colour | Reachable and reference-mutable; rerun 587 |
+| 33 | `RainbowNpcCount` | `Main.maxNPCs` | fixed process capacity | Static; analysis (buffer contents rerun 587) |
+| 34 | `K23TargetNpcs` | packed NPC eligibility/geometry | type 483 chooses a target and spawns 484 | No NPC mutation in service 3; rerun 483 |
+| 35 | `K23TargetNpcCount` | `Main.maxNPCs` | fixed process capacity | Static; analysis (buffer contents rerun 483) |
+| 36 | `K23TargetProjectiles` | packed projectile slots | services 5/10 mutate matching projectiles | Known historical mutation; rerun 709 and 442; C3 negative proof |
+| 37 | `K23TargetProjectileCount` | fixed 1000-slot scan | no writer | Static; analysis |
+| 38 | `K23Shield` | pillar NPC plus four shield statics | service 1 decrements shield and mutates pillar | Reachable and reference-mutable; rerun 629 |
+| 39 | `K23LocalPlayer` | packed local player state/rect | service 11 buffs local player | Reachable player mutation; rerun 669 |
+| 40 | `K23TownNpcs` | packed town-NPC state/rect | service 11 buffs overlapping NPCs | Reachable NPC mutation; rerun 669 |
+| 41 | `K23TownNpcCount` | `Main.maxNPCs` | fixed process capacity | Static; analysis (buffer contents rerun 669) |
+| 42 | `MaxTilesX` | `Main.maxTilesX` | world allocation only | No Kill writer; analysis |
+| 43 | `MaxTilesY` | `Main.maxTilesY` | world allocation only | No Kill writer; analysis |
+| 44 | `LetProjectilesAimAtTargetDummies` | debug option | operator/debug configuration only | No reference writer; analysis |
+
+The conservative reference-mutable candidate rerun set is therefore **11 unique projectile types**:
+`80, 441, 442, 453, 483, 587, 629, 664, 669, 709, 1080`. Type 1080 is included because its
+fixture deliberately changes the local-player rectangle around the reference even though the body
+does not retain that change. The remaining 498 fixed-denominator types are cleared by the writer
+analysis plus the generic before/after detector.
+
+### C5 extension: eight additional scalar fields
+
+P23-FINAL-C5 extends the closed context from 44 to 52 fields. The same pre-reference scalar detector
+automatically covers them; no pointed buffer was added.
+
+| # | `KillContext` field | Managed source | Possible writer during reference | Clearance |
+|---:|---|---|---|---|
+| 45 | `ScreenPositionX` | `Main.screenPosition.X` | presentation/camera state only | service-8 fixture, type 444; stable |
+| 46 | `ScreenPositionY` | `Main.screenPosition.Y` | presentation/camera state only | service-8 fixture, type 444; stable |
+| 47 | `OwnerGravityDirection` | owner player `.gravDir` | player host effects could change it | both service-8 gravity fixtures; stable and guarded owner slot |
+| 48 | `MouseX` | `Main.mouseX` | input loop only | synchronous service-8 reference cannot advance input; fixture stable |
+| 49 | `MouseY` | `Main.mouseY` | input loop only | same clearance |
+| 50 | `ScreenHeight` | `Main.screenHeight` | renderer/window resize only | synchronous service-8 reference cannot resize; fixture stable |
+| 51 | `ProjectileUpdateLoopIndex` | `Main.ProjectileUpdateLoopIndex` | outer projectile scheduler only | service-9 fixtures cover `-1` and an active loop index; stable |
+| 52 | `NextProjectileSlot` | `Projectile.GetNextSlot()` before reference | service-9 reference spawns a projectile and would change it | captured before reference; both slot-order branches compare exactly |
+
+The service-9 field is another instance of the audited bug class: packing `NextProjectileSlot` after the
+reference would observe the child the reference just created. C5 therefore keeps `MakeKillContext` before
+the reference and validates the exact lifetime result against the independent spawn tape.
+
+The guarded audit measured actual changes for type 587 (`RainbowNpcs`), 709/442
+(`K23TargetProjectiles`), 629 (`K23Shield`), 453 (`OwnerMountAbilityActive`), and 80
+(`Type80TileActive`, `Type80TileIs127`). The other candidate fixtures were stable. Thus eight
+context/buffer facts across five type families were cleared dynamically, while the remaining rows were
+cleared by the writer audit and the same generic detector running throughout the final corpus.
 
 For each field: name the writers, and say whether any is reachable from a reference. Then **re-run only
 the types whose references can reach a field that is actually read for them.** Record the count of
@@ -79,6 +167,26 @@ reintroductions caught and reverted; the widened player coverage. Plus the stand
 guarded pair byte-identical to baseline tick 0 with zero unsupported paths, mismatches and leaks; full
 Rust suite; three builds at zero errors; `projectile-lifecycle` a zero-edit fixed point in both trees;
 save pre-set captured first and compared.
+
+## Acceptance evidence (2026-11-23)
+
+- `context-after-reference`, filtered to type 453, reported exactly `OwnerMountAbilityActive`.
+- `c3-snapshot-after-reference`, filtered to type 709, reported
+  `K23TargetProjectiles[slot 0]`.
+- `owner-mount-unrestored`, filtered to type 441, reported exactly `Main.player[1].mount` as both
+  leaked and unrestored. Clean execution restored it silently.
+- The guard now captures valid distinct slots in `{0, projectile.owner, Main.myPlayer}` before the
+  body and protects both the player object and its mount. Invalid/sentinel indices are ignored.
+- The checked-in sorted denominator contains 509 unique Kill types. Both clean guarded arms reported
+  `expected=509 compared=509 missing= unexpected=`. Filtered diagnostics reported `fixed=disabled`.
+- Clean guarded shadow/live arms completed in 591/604 seconds with 960 certified Kills, 3 search
+  Kills, zero unsupported paths, mismatches, or leaks. Their traces are byte-identical and both equal
+  baseline tick 0. All six cracked-brick searches retained the same 2/1 candidate lengths.
+- All 311 release Rust tests passed; Rust library, server, client, and rewriter built with zero errors;
+  the source census reported no missing explicit IDs or unreviewed cross-entity tests; both private
+  `projectile-lifecycle` checks reported zero edits. All ten normal/sandbox hashes remained identical.
+
+P23-LAB-004 is accepted. ABI remains 23; P23-FINAL-C5 is next.
 
 ## Do not
 

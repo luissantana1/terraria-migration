@@ -517,6 +517,16 @@ fn solid3(g: &Grid, x: i32, y: i32, max_x: i32, max_y: i32) -> Result<bool, i32>
         && *g.solid.get(ty).ok_or(BAD_ARGUMENT)? != 0
         && *g.solid_top.get(ty).ok_or(BAD_ARGUMENT)? == 0)
 }
+
+pub(crate) fn projectile_expand_vertically(x:i32,y:i32,max_up:i32,max_down:i32,max_x:i32,max_y:i32)->Result<(i32,i32),i32>{
+    if !((x>=10&&x<max_x-10)&&(y>=10&&y<max_y-10)){return Ok((y,y))}
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());
+    let g=lock.as_ref().ok_or(BAD_ARGUMENT)?;
+    let(mut top,mut bottom)=(y,y);
+    for _ in 0..max_up.max(0){if top<=0||top<10{break}let Some(t)=tile(g,x,top)else{break};if t.present==0||solid3(g,x,top,max_x,max_y).unwrap_or(true){break}top-=1}
+    for _ in 0..max_down.max(0){if bottom>=max_y-10{break}let Some(t)=tile(g,x,bottom)else{break};if t.present==0||solid3(g,x,bottom,max_x,max_y).unwrap_or(true){break}bottom+=1}
+    Ok((top,bottom))
+}
 #[no_mangle]
 pub extern "C" fn trs_expand_vertically(
     x: i32,
@@ -1087,6 +1097,16 @@ fn step_up(
         }
     }
     Ok(e)
+}
+
+pub(crate) fn projectile_step_up(
+    input: TrsEntityState,
+    max_x: i32,
+    max_y: i32,
+) -> Result<TrsEntityState, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(BAD_ARGUMENT); };
+    step_up(g, input, 1, false, 0, max_x, max_y)
 }
 
 #[no_mangle]

@@ -396,5 +396,95 @@ P23-FINAL-C2 removes service 3 from that blocker set. The ABI now carries packed
 facts, while Rust owns type 483's distance/line-of-sight selection, exact rejection shuffle, RNG sequence and
 type-484 spawn payloads. Focused validation covers both zero-target and targeted states with two calls, 261
 shuffle requests, 293 total RNG requests and ten exact spawns per arm. All 298 Rust tests, three builds,
-source audit, rewrite fixed points, trace comparison and save hashes pass. Remaining opaque blockers are
-services 1 and 5-11; P23-FINAL-C3 addresses services 5 and 10 next.
+source audit, rewrite fixed points, trace comparison and save hashes pass.
+
+P23-FINAL-C3 and C4 subsequently remove services 5/10 and 1/6/7/11. Rust now owns their packed
+cross-projectile selection, mutations, RNG and spawn decisions, pillar shield arithmetic, mount decisions,
+and local-player/town-NPC buff selection. The current release suite has 311 passing tests, and the accepted
+guarded pairs, managed builds, rewrite fixed points, baseline comparisons and save checks pass.
+
+P23-LAB-004 is accepted. Its 44-field writer table, generic pre-reference detector, three negative proofs,
+dynamic owner/local player guard, transactional tile restore, deterministic cracked-brick outcome search,
+and fixed 509-type denominator all pass. The clean guarded shadow/live arms each report 960 certified Kills,
+3 search Kills, 509/509 coverage and zero unsupported paths, mismatches or leaks; traces and saves are exact.
+P23-FINAL-C5 is accepted. Rust now owns service 8's gravity-aware screen/mouse aim and type selected by
+`localAI[0]`, plus service 9's next-free-slot/update-loop lifetime adjustment and the full type-640 spawn
+payload including `ai[0..1]`. Focused paired evidence has three calls per service, no opaque command-50
+work, zero unsupported paths/mismatches, exact traces and unchanged saves. The release suite has 313 tests.
+P23-FINAL-C closes ABI 23. Default, guarded shadow and guarded Rust-live 600-tick traces are identical to
+each other and the stored baseline. Both guarded arms cover 509/509 types with 966 certified Kills, 3 search
+Kills, zero opaque K23 service calls, zero unsupported paths, mismatches or leaks. The 313-test suite, all
+builds/audits/fixed points and all ten save hashes pass. P24-000 is accepted: ABI 24 now imports and exactly
+round-trips the packed tick-global update context and 255 owner-player records, with transactional validation
+and no update-loop authority. The 315-test suite, three builds, source audit, rewrite fixed points, paired
+one-tick traces and save checks pass. P24-001 is accepted: Rust emits the fixed 0-999 slot walk, excludes the
+sentinel, and compares imported presence/activity/identity without making a gameplay decision. Both focused
+arms report one iteration, 1,000 visits and `authoritative=0`; 317 tests, builds, audits, traces and saves pass.
+P24-002 is accepted. Rust transactionally plans every slot's missing/inactive/no-substep result, exact
+`extraUpdates + 1` pass sequence, `numUpdates` state and type-640 delay decrements without mutating gameplay.
+Natural one-tick shadow/live arms each observe 1,000 inactive slots; the restored targeted probe covers four
+scheduled steps, three early returns and two delayed steps. All 319 tests, three builds, audits, trace
+comparisons and save checks pass.
+P24-003 is accepted. Its resumable checkpoint owns the end-of-substep lifetime ordering: inactive exit,
+DD2 compensation, wrapping decrement, independent time-expiry and penetration Kill requests, returned Kill
+state, and inactive/local/nonlocal continuation. Six restored cases produce three ordered requests in both
+arms with zero mismatches. All 321 tests, three builds, audits, trace and save checks pass. P24-004 is now
+the sole active row: old-position/rotation trail advancement only.
+P24-004 and CP24-001 are accepted. Rust owns modes 0–5 history updates, mode-3 smoothing, mode-4 owner
+movement and the mode-1 stationary presentation decision in detached transactional storage. The 323-test
+suite and all builds/audits pass; four 600-tick modes match the baseline and saves are unchanged. P24-005 is
+the sole active row: wet, honey and shimmer state transitions only.
+P24-005 is accepted. Rust now reads contacts through the native tile grid in production and owns water,
+lava, honey and shimmer entry/exit flags, wet cooldowns, type-155 exit velocity, water destruction, type-2
+transform, type-34/type-80 exceptions and ordered presentation/Shimmer commands. A separate contact-fed
+validation seam covers every transition without world mutation. All 325 tests, three builds, audits,
+paired one-tick traces and all ten save hashes pass. P24-006 is the sole active row.
+
+P24-006 is accepted. Subsequent focused work completes P24-007 setup, native-grid movement, final slope
+correction, tile-effect candidate scans and all collision responses, and implements P24-008 network
+decisions. The D3 pump covers every context-dependent family through typed resumable host requests; its
+14 fixtures issue 39 ordered commands and cover family mask `0x3FFF` with zero mismatches. All per-type
+update rules are imported for P24-009. The full suite is 346 tests and the focused shadow/live traces match.
+P24-009 is accepted. Its detached scheduler pump composes the verified phases, carries ordered host work,
+supports the full 256-command network ceiling and makes post-effect failure fatal instead of replaying the
+tick. CP24-002 passes its complete four-mode server and two-pass client gate. P24-FINAL is next; ABI 24
+authority is therefore still disabled.
+
+P24-FINAL is accepted and ABI 24 is closed. Rust now owns the fixed 0–999 update walk, complete extra-update
+loop, type-640 delays, common state, trails, liquid transitions, wind, movement/collision, lifetime and network
+decisions. All collision presentations and effects, tile cutting/cracked blocks, toy breaking and pressure
+switch checks are represented as ordered host commands. `Main.UpdateWorld_Projectiles` enters one resumable
+bulk boundary; inactive slots do not cross the ABI, while active slot capture and later-slot refresh preserve
+managed mutations made by AI, Damage, Kill and other services. Ordinary `PROJECTILE_LIVE=1` and `RUST_LIVE=1`
+now select native authority; default execution remains the preserved C# reference.
+
+The strengthened client gate initially exposed one ordinary aiStyle-1 collision omission: Rust reached the
+generic response without advancing the collided position or requesting Kill, and the queued D2 Kill path was
+not routed as a first-class scheduler command. The final repair implements the preserved advance-then-Kill
+fallback, skips it for correct-slope projectiles, and routes collision Kill, Damage and portal effects through
+their explicit commands.
+
+All 354 release tests, the native build and both managed builds pass. The source census is clean and the
+atomic update rewrite is a zero-edit fixed point in both private trees. All four 600-tick modes match
+`oracle/mybase.txt` byte-for-byte, live arms report 718 authoritative bulk transactions with zero Projectile
+mismatches or unsupported Kill paths, and saves are unchanged. Projectile-live measures 76 seconds versus
+72 seconds shadow after removing inactive-slot crossings. The strengthened final two-pass client demonstration
+exercises ordinary movement/collision as well as lifecycle effects; it reports five Kill calls, six spawns,
+120 authoritative client scheduler transactions, identical phases and exact restoration. P25-000, the AI
+dispatch census, is next.
+
+### ABI-25 CP150 handoff
+
+CP150 accepts 150 of 210 AI styles while keeping the exported ABI at 24. The post-146 routes are style 54
+(peer separation, return and targeting), style 12 (lava bounce and falling variants), style 8 (lava reflection
+and final motion), and style 4 (fade state and child selection). Rust owns their gameplay decisions; managed
+code executes only the ordered presentation, audio and spawn services selected by the native continuation.
+
+The normal parallel release suite passes all 389 tests. Tests using the process-global Projectile and tile
+stores now take one projectile-then-grid lock order, removing a test-only shared-state race. Rust, server and
+client builds pass with zero managed errors; the 210-style census and both lifecycle rewrite fixed points pass.
+Default, shadow, Projectile-live and full Rust-live produce four 600-tick traces identical to the baseline
+hash `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Live mode completes 718
+authoritative scheduler transactions, shadow records 978 Kill calls, all mismatch/unsupported/fatal counts are
+zero, all ten save hashes are unchanged and no process survives. Evidence is ignored under
+`reports/projectile-abi25/checkpoint-150/`. The sole next row is `P25-AI-002`; ABI 26 remains out of scope.

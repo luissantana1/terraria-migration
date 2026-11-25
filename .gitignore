@@ -50,3 +50,9 @@
 # cost"); if it is ever re-run, rewrite the harness to call Collision.SolidCollision rather than a
 # transcription -- which also times the game's code instead of our copy of it.
 /csharp/server/PortDiag/CopyCost.cs
+
+# Python bytecode from the audit tooling.
+__pycache__/
+
+# Rust-side run reports, same reasoning as /reports/ above.
+/rust/reports/

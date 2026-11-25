@@ -3,14 +3,22 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
 using ReLogic.Utilities;
 using Terraria.DataStructures;
 using Terraria.Utilities;
 using Terraria.ID;
 using Terraria.Enums;
 using Terraria.GameContent;
+using Terraria.GameContent.Events;
 using Terraria.GameContent.Drawing;
 using Terraria.GameContent.UI;
+using Terraria.GameContent.Golf;
+using Terraria.Audio;
+using Terraria.Graphics;
+using Terraria.Graphics.Shaders;
+using Terraria.Graphics.Effects;
+using Terraria.Physics;
 
 namespace Terraria.PortDiag;
 
@@ -53,6 +61,200 @@ internal unsafe struct NativeProjectileAux
 }
 
 [StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateSnapshot
+{
+	internal uint Version;
+	internal int NetMode,MyPlayer,ProjectileUpdateLoopIndex;
+	internal uint GameUpdateCount;
+	internal int MaxTilesX,MaxTilesY;
+	internal float LeftWorld,RightWorld,TopWorld,BottomWorld;
+	internal double WorldSurface;
+	internal float WindSpeedCurrent,WindPhysicsStrength;
+	internal uint Flags;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdatePlayer
+{
+	internal byte Present,Active,Dead,Ghost,Channel,CreativeGodMode;
+	internal float PositionX,PositionY;
+	internal int Width,Height;
+	internal float MinionDamage;
+	internal int NumMinions;
+	internal float SlotsMinions;
+	internal int MaxMinions;
+	internal float GravityDirection;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateVisit
+{
+	internal int Slot;
+	internal byte Present,Active;
+	internal int WhoAmI;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdatePlan
+{
+	internal int Slot;
+	internal byte Disposition;
+	internal int InitialExtraUpdates,StepCount,FirstNumUpdates,FinalNumUpdates,DelayedSteps;
+	internal float FinalAi1;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateLifetimeInput
+{
+	internal byte Active,IsDd2Turret,Dd2Ongoing;
+	internal int TimeLeft,Penetrate,Owner,MyPlayer;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateLifetimeResult
+{
+	internal int Status;
+	internal byte Active;
+	internal int TimeLeft,Penetrate;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateLifetimeState
+{
+	internal uint Version;
+	internal byte Phase,Active;
+	internal int TimeLeft,Penetrate,Owner,MyPlayer,KillRequests;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateLifetimeCommand
+{
+	internal byte Kind,Reason,Disposition,Active;
+	internal int TimeLeft,Penetrate,KillRequests;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateTrailInput
+{
+	internal int Mode;
+	internal float OwnerDeltaX,OwnerDeltaY;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateTrailCommand
+{
+	internal byte Kind;
+	internal int ProjectileType;
+	internal float PositionX,PositionY,Rotation;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateLiquidInput
+{
+	internal int MaxTilesX,MaxTilesY;
+	internal byte DestroyedByWater;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal unsafe struct NativeProjectileUpdateLiquidCommands
+{
+	internal byte Count;
+	internal fixed byte Kinds[8];
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileUpdateCommonInput
+{
+	internal byte Phase;
+	internal int WhoAmI,MyPlayer,MaxNpcs;
+	internal float LeftWorld,RightWorld,TopWorld,BottomWorld;
+	internal double WorldSurface;
+	internal float WindSpeedCurrent,WindPhysicsStrength;
+	internal byte WindPhysics;
+	internal sbyte WindImmunity;
+	internal byte IsGolfBall,CenterTilePresent;
+	internal ushort CenterTileWall;
+	internal byte OwnerValid,OwnerActive,OwnerDead;
+	internal float OwnerCenterX,OwnerCenterY,OwnerMinionDamage;
+	internal int OwnerNumMinions;
+	internal float OwnerSlotsMinions;
+	internal int OwnerMaxMinions;
+	internal float WetVelocityX,WetVelocityY;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal unsafe struct NativeProjectileUpdateCommonResult
+{
+	internal byte CommandCount;
+	internal fixed byte CommandKinds[4];
+	internal byte Disposition;
+	internal int OwnerNumMinions;
+	internal float OwnerSlotsMinions;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileMovementSetupInput
+{
+	internal byte ProjectileIsPet,FallingBlockNoPlatformFall;
+	internal sbyte ForcePlateDetection;
+	internal byte IsPhaseblade;
+	internal float OwnerBottomY;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileMovementSetupResult
+{
+	internal byte FallThrough,IgnoreDoors,PlateDetectionDisabled,PlateDetectionForced;
+	internal float ResizeAnchorX,ResizeAnchorY;
+	internal int CollisionWidth,CollisionHeight;
+	internal float CollisionPositionX,CollisionPositionY;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileMovementCoreInput
+{
+	internal NativeProjectileMovementSetupResult Setup;
+	internal int MaxTilesX,MaxTilesY;
+	internal float WetVelocityX,WetVelocityY;
+}
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
+internal struct NativeProjectileMovementCoreResult
+{
+	internal float WetVelocityX,WetVelocityY,CollisionPositionX,CollisionPositionY;
+	internal byte Collided,Segmented,Up,Down,Stair,StairFall,Sloping;
+	internal int SegmentCount;
+}
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionResponseInput { internal float LastVelocityX,LastVelocityY;internal int MyPlayer,NetMode;internal byte CorrectSlopeCollision;internal int StartPositionDelay; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileCollisionResponseResult { internal byte Supported,CommandCount;internal fixed byte CommandKinds[4]; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionNpc { internal byte Active,Chaseable;internal int Index;internal float PositionX,PositionY;internal int Width,Height;internal float VelocityX,VelocityY; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionPeer { internal byte Active;internal int Index,Owner,Type,TimeLeft;internal float PositionX,PositionY;internal int Width,Height; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAi001Input { internal int MyPlayer,NetMode,MaxTilesX,MaxTilesY;internal double WorldSurface;internal int ProjectileFrames;internal byte StyleFlag3,StyleFlag4,ExpertMode; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiPlayer { internal byte Active,Dead,Hostile,Immune,MoonLeech,CreativeGod,Channel,NoItems,CCed,MountAbilityCharging,MountAbilityActive,CrystalLeaf,SporeSac,TitaniumStorm,PetEater,PetDestroyer,PetCultist,BlueFairy,RedFairy,GreenFairy,LightOrb,ControlUp,ControlDown,ControlUseItem,HeldItemPresent,MagicLantern,StormTiger,AbigailMinion;internal float CenterX,CenterY,PositionX,PositionY,OldPositionX,OldPositionY,GfxOffY,NetOffsetX,NetOffsetY,GravDir,MountedCenterX,MountedCenterY,RotatedMountedCenterX,RotatedMountedCenterY,VelocityX,VelocityY;internal int Width,Height,Index,Team,Direction,SelectedItemMana,MountType,CrystalLeafCooldown;internal float MiscCounterNormalized;internal int SelectedItemPick,HeldItemType,HeldItemShoot;internal float SelectedItemShootSpeed;internal int OwnedProjectileCount;internal float HeadgearOffsetX,HeadgearOffsetY;internal byte DryadWard,AccSentryBackpack,SetHuntressT2,SetHuntressT3;internal int AccSentryBackpackCooldown;internal byte SetSquireT2,SetSquireT3,BallistaPanic;internal int MinionAttackTarget;internal byte SetApprenticeT2,SetMonkT2,SetMonkT3;internal int SlowMagicUseTime;internal float SlowMagicUseRate;internal int HeldItemUseAnimation;internal byte InputLeft,InputRight,InputUp,InputDown;internal int DashDelay;internal byte Raven; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiNpc { internal byte Active,Chaseable,DontTakeDamage,Friendly,CountsAsCritter,Wet;internal int Index,Type;internal float PositionX,PositionY;internal int Width,Height;internal float VelocityX,VelocityY,Rotation;internal int SpriteDirection,Direction;internal byte TownNpc;internal int Life,LifeMax,Damage,OwnerImmunity;internal float Ai0;internal byte DryadBane;internal int DryadWardTime,DryadBaneTime; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiPeer { internal byte Active,Reserved0,Reserved1,Reserved2;internal int Index,Type;internal float PositionX,PositionY; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextPeer { internal byte Active,Reserved0,Reserved1,Reserved2;internal int Index,Owner,Type,TimeLeft;internal float PositionX,PositionY,VelocityX,VelocityY;internal int Width,Height,Direction; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleInput { internal int MyPlayer,NetMode,ProjectileFrames,MaxTilesX,MaxTilesY;internal byte OwnerValid,OwnerSetSolar,TargetPlayerValid,LocalUnlockedBiomeTorches,ExpertMode;internal int OwnerMiscCounter;internal float OwnerCenterX,OwnerCenterY,OwnerVelocityX,OwnerVelocityY,WindForVisuals,TargetPlayerCenterX,TargetPlayerCenterY,MouseWorldX,MouseWorldY;internal double TimeForVisualEffects; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiSimpleInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiContextInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3Input { internal float LastVelocityX,LastVelocityY,WetVelocityX,WetVelocityY;internal int MyPlayer,NetMode,MaxTilesX,MaxTilesY;internal byte Phaseblade;internal float ClosestPlayerX,ClosestPlayerY,ClosestPlayerVelocityX,ClosestPlayerVelocityY;internal int MaxViewWidth,MaxViewHeight;internal byte TreasureValid;internal int TreasureX,TreasureY; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3HostResult { internal int Status,IntValue;internal float FloatValue;internal byte BoolValue; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileCollisionD3State { internal uint Version;internal ushort Phase,WaitingCommand;internal int Cursor,Count,Chosen;internal float RandomAngle;internal fixed int Targets[9];internal NativeProjectileCollisionD3Input Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileSchedulerInput { internal NativeProjectileUpdateCommonInput Common;internal NativeProjectileUpdateTrailInput Trail;internal NativeProjectileMovementSetupInput MovementSetup;internal NativeProjectileMovementCoreInput Movement;internal NativeProjectileCollisionResponseInput Response;internal NativeProjectileCollisionD3Input D3;internal NativeProjectileNetworkInput Network;internal byte LavaContact,WetContact,HoneyContact,ShimmerContact,DestroyedByWater,IsDd2Turret,Dd2Ongoing; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileSchedulerHostResult { internal int Status;internal byte HasProjectileDelta;internal int IntValue;internal float FloatValue;internal byte BoolValue;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileSchedulerState { internal uint Version;internal ushort Phase,WaitingCommand;internal byte EffectStarted,Reserved;internal ushort CommandCursor,CommandCount;internal int CompletedSubsteps;internal fixed byte CommandKinds[8];internal NativeProjectileSchedulerInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux;internal NativeProjectileCollisionD3State D3State;internal NativeProjectileUpdateLifetimeState LifetimeState;internal fixed int NetworkTargets[256];internal int NetworkProjectile;internal float CollisionAi1,CollisionLocalAi1,CollisionLocalAi2;internal int CollisionScanX,CollisionScanY,CollisionScanX0,CollisionScanX1,CollisionScanY0,CollisionScanY1;internal byte CollisionScanKind;internal int CollisionRandomDraw;internal byte CollisionSegmented; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileBatchSchedulerState { internal uint Version;internal int Slot;internal byte WaitingSlot,Complete;internal NativeProjectileSchedulerState Scheduler; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileNetworkInput { internal int MyPlayer,NetMode;internal byte ProcessOwner,FinalizeTick; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileNetworkCommand { internal int Target,Projectile; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileFinalPositionInput { internal int MaxTilesX,MaxTilesY;internal float WetVelocityX,WetVelocityY;internal byte IsGolfBall; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileFinalPositionResult { internal byte Moved,SlopeApplied,Up,Down,Stair,StairFall,Sloping; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionEffectsInput { internal float CollisionX,CollisionY,LastVelocityX,LastVelocityY;internal int MaxTilesX,MaxTilesY,CollisionWidth,CollisionHeight;internal byte Collided,BreaksFromToy,OwnerLocal,CanCut,Combat;internal int RandomDraw3; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileTileCandidate { internal int X,Y;internal byte Kind; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionEffectsResult { internal byte KillSelf;internal int CandidateCount; }
+[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileUpdateRule { internal sbyte TrailingMode,WindImmunity,ForcePlate;internal ushort Flags; }
+
+[StructLayout(LayoutKind.Sequential,Pack=1)]
 internal unsafe struct NativeProjectileSpawnInputs
 {
 	internal float X,Y,SpeedX,SpeedY;
@@ -72,7 +274,7 @@ internal unsafe struct NativeProjectileSpawnInputs
 	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23ShieldRecord { internal byte Valid;internal int NpcIndex,NpcType,Solar,Vortex,Nebula,Stardust,Max; }
 	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23LocalPlayerRecord { internal byte Valid,Active,Dead;internal int RectX,RectY,RectWidth,RectHeight; }
 	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeK23TownNpcRecord { internal byte Active,TownNpc;internal int RectX,RectY,RectWidth,RectHeight; }
-	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode,ProjectileIsPet;internal uint GameUpdateCount;internal int Type80TileX,Type80TileY;internal byte Type80TilePresent,Type80TileActive,Type80TileIs127,OwnerMountAbilityActive;internal int ItemIdCount;internal byte RemixWorld;internal IntPtr RainbowNpcs;internal int RainbowNpcCount;internal IntPtr K23TargetNpcs;internal int K23TargetNpcCount;internal IntPtr K23TargetProjectiles;internal int K23TargetProjectileCount;internal NativeK23ShieldRecord K23Shield;internal NativeK23LocalPlayerRecord K23LocalPlayer;internal IntPtr K23TownNpcs;internal int K23TownNpcCount;internal int MaxTilesX,MaxTilesY;internal byte LetProjectilesAimAtTargetDummies; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileKillContext { internal int MyPlayer,NetMode;internal byte DontCancelChannel,LocalPlayerActive,LocalPlayerDead,LocalPlayerCreativeGodMode,GetGoodWorld,RocketsSkipDamageForPlayers;internal float LocalPlayerCenterX,LocalPlayerCenterY,OwnerPlayerCenterX,OwnerPlayerCenterY;internal byte OwnerPlayerValid,OwnerSetApprenticeT3,LocalPlayerRectValid;internal int LocalPlayerRectX,LocalPlayerRectY,LocalPlayerRectWidth,LocalPlayerRectHeight,WireToolMode;internal byte ExpertMode,ProjectileIsPet;internal uint GameUpdateCount;internal int Type80TileX,Type80TileY;internal byte Type80TilePresent,Type80TileActive,Type80TileIs127,OwnerMountAbilityActive;internal int ItemIdCount;internal byte RemixWorld;internal IntPtr RainbowNpcs;internal int RainbowNpcCount;internal IntPtr K23TargetNpcs;internal int K23TargetNpcCount;internal IntPtr K23TargetProjectiles;internal int K23TargetProjectileCount;internal NativeK23ShieldRecord K23Shield;internal NativeK23LocalPlayerRecord K23LocalPlayer;internal IntPtr K23TownNpcs;internal int K23TownNpcCount;internal int MaxTilesX,MaxTilesY;internal byte LetProjectilesAimAtTargetDummies;internal float ScreenPositionX,ScreenPositionY,OwnerGravityDirection;internal int MouseX,MouseY,ScreenHeight,ProjectileUpdateLoopIndex,NextProjectileSlot; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillResult { internal int Status;internal byte HasProjectileDelta;internal fixed int Ints[4];internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillCommand { internal ushort Kind,Reserved;internal fixed int Ints[8];internal fixed float Floats[16]; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileKillState
@@ -84,6 +286,59 @@ internal static unsafe class ProjectileBridge
 {
 	private const int Slots=1001, ActiveSlots=1000, KeyRows=256, TrailSlots=120;
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_layout(out int recordSize,out int auxSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_layout(out int snapshotSize,out int playerSize,out int playerCount);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_rule_layout(out int ruleSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_set_rules(NativeProjectileUpdateRule* rules,int count);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_set_tile_rules(byte* cracked,byte* toys,int count);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_iteration_layout(out int visitSize,out int visitCount);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_plan_layout(out int planSize,out int planCount);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_lifetime_layout(out int inputSize,out int resultSize,out int stateSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_trail_layout(out int inputSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_liquid_layout(out int inputSize,out int commandsSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_common_layout(out int inputSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_movement_setup_layout(out int inputSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_movement_core_layout(out int inputSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_layout(out int inputSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_d3_layout(out int inputSize,out int npcSize,out int peerSize,out int stateSize,out int hostSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_scheduler_layout(out int inputSize,out int stateSize,out int resultSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai001_layout(out int inputSize,out int playerSize,out int npcSize,out int peerSize,out int hostSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai001_start(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileAi001Input* input,NativeProjectileAiPlayer* players,int playerCount,NativeProjectileAiNpc* npcs,int npcCount,NativeProjectileAiPeer* peers,int peerCount,out ulong handle,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai001_resume(ulong handle,NativeProjectileSchedulerHostResult* result,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai001_snapshot(ulong handle,out NativeProjectileRecord record,out NativeProjectileAux aux,out byte complete);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai001_destroy(ulong handle);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_pure_detached(NativeProjectileRecord* record,int projectileFrames,out NativeProjectileRecord output);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_simple_layout(out int inputSize,out int stateSize,out int hostSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_simple_start(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileAiSimpleInput* input,out NativeProjectileAiSimpleState state,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_simple_resume(NativeProjectileAiSimpleState* state,NativeProjectileSchedulerHostResult* result,out NativeProjectileAiSimpleState outputState,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_context_layout(out int inputSize,out int stateSize,out int playerSize,out int npcSize,out int peerSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_context_start(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileAiContextInput* input,NativeProjectileAiPlayer* players,int playerCount,NativeProjectileAiNpc* npcs,int npcCount,NativeProjectileAiContextPeer* peers,int peerCount,out NativeProjectileAiContextState state,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_context_resume(NativeProjectileAiContextState* state,NativeProjectileSchedulerHostResult* result,NativeProjectileAiPlayer* players,int playerCount,NativeProjectileAiNpc* npcs,int npcCount,NativeProjectileAiContextPeer* peers,int peerCount,out NativeProjectileAiContextState outputState,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_network_layout(out int inputSize,out int commandSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_final_position_layout(out int inputSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_effects_layout(out int inputSize,out int candidateSize,out int resultSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_import(NativeProjectileUpdateSnapshot* snapshot,NativeProjectileUpdatePlayer* players,int playerCount);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_export(out NativeProjectileUpdateSnapshot snapshot,NativeProjectileUpdatePlayer* players,int playerCapacity,out int requiredPlayers);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_iteration(NativeProjectileUpdateVisit* visits,int visitCapacity,out int requiredVisits);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_plan(NativeProjectileUpdatePlan* plans,int planCapacity,out int requiredPlans);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_lifetime_begin(NativeProjectileUpdateLifetimeInput* input,out NativeProjectileUpdateLifetimeState state,out NativeProjectileUpdateLifetimeCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_lifetime_resume(NativeProjectileUpdateLifetimeState* state,NativeProjectileUpdateLifetimeResult* result,out NativeProjectileUpdateLifetimeCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_trail_detached(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileUpdateTrailInput* input,out NativeProjectileAux outputAux,out NativeProjectileUpdateTrailCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_liquid_from_contacts_detached(NativeProjectileRecord* record,byte destroyedByWater,byte lavaContact,byte wetContact,byte honeyContact,byte shimmerContact,out NativeProjectileRecord outputRecord,out NativeProjectileUpdateLiquidCommands commands);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_common_detached(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileUpdateCommonInput* input,out NativeProjectileRecord outputRecord,out NativeProjectileAux outputAux,out NativeProjectileUpdateCommonResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_movement_setup_detached(NativeProjectileRecord* record,NativeProjectileMovementSetupInput* input,out NativeProjectileMovementSetupResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_movement_core_detached(NativeProjectileRecord* record,NativeProjectileMovementCoreInput* input,out NativeProjectileRecord outputRecord,out NativeProjectileMovementCoreResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_d1_detached(NativeProjectileRecord* record,NativeProjectileCollisionResponseInput* input,out NativeProjectileRecord outputRecord,out NativeProjectileCollisionResponseResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_d2_detached(NativeProjectileRecord* record,NativeProjectileCollisionResponseInput* input,out NativeProjectileRecord outputRecord,out NativeProjectileCollisionResponseResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_d3_start(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileCollisionD3Input* input,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,NativeProjectileCollisionD3State* state,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_response_d3_resume(NativeProjectileCollisionD3State* state,NativeProjectileCollisionD3HostResult* host,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,NativeProjectileCollisionD3State* outputState,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_scheduler_start(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileSchedulerInput* input,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,byte* players,byte* sections,int playerCount,NativeProjectileSchedulerState* state,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_scheduler_resume(NativeProjectileSchedulerState* state,NativeProjectileSchedulerHostResult* result,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,byte* players,byte* sections,int playerCount,NativeProjectileSchedulerState* outputState,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_batch_scheduler_layout(out int stateSize);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_batch_scheduler_start(NativeProjectileRecord* records,NativeProjectileAux* aux,NativeProjectileSchedulerInput* inputs,int count,byte* players,byte* sections,int playerCount,NativeProjectileBatchSchedulerState* state,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_batch_scheduler_resume(NativeProjectileBatchSchedulerState* state,NativeProjectileSchedulerHostResult* result,NativeProjectileRecord* records,NativeProjectileAux* aux,NativeProjectileSchedulerInput* inputs,int count,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,byte* players,byte* sections,int playerCount,NativeProjectileBatchSchedulerState* outputState,out NativeProjectileKillCommand command);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_network_detached(NativeProjectileRecord* record,NativeProjectileAux* aux,NativeProjectileNetworkInput* input,byte* players,byte* sections,int count,out NativeProjectileRecord outputRecord,out NativeProjectileAux outputAux,NativeProjectileNetworkCommand* commands,int capacity,out int required);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_final_position_detached(NativeProjectileRecord* record,NativeProjectileFinalPositionInput* input,out NativeProjectileRecord outputRecord,out NativeProjectileFinalPositionResult result);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_collision_effects_detached(NativeProjectileRecord* record,NativeProjectileCollisionEffectsInput* input,byte* ignore,byte* cracked,byte* toys,int ruleCount,NativeProjectileTileCandidate* candidates,int capacity,out int required,out NativeProjectileCollisionEffectsResult result);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_import_all(NativeProjectileRecord* records,NativeProjectileAux* aux,int* generations,int* keys,int count);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_export_all(NativeProjectileRecord* records,NativeProjectileAux* aux,int* generations,int* keys,int count);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_import_static_immunity(uint* values,int count);
@@ -109,12 +364,42 @@ internal static unsafe class ProjectileBridge
 	private static readonly MethodInfo RainbowExplosionMethod=typeof(Projectile).GetMethod("DoRainbowCrystalStaffExplosion",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SpawnWebsMethod=typeof(Projectile).GetMethod("SpawnWebs",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo LightningLiquidMethod=typeof(Projectile).GetMethod("SpawnLightningLiquidElectrificationParticles",BindingFlags.NonPublic|BindingFlags.Instance,null,Type.EmptyTypes,null);
+	private static readonly MethodInfo RainbowTreasureMethod=typeof(Projectile).GetMethod("RainbowBoulder_GetTreasureCoords",BindingFlags.NonPublic|BindingFlags.Instance);
+	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
 	private static NativeProjectileAux[] _aux,_roundAux;
 	private static int[] _generations,_roundGenerations,_keys,_roundKeys;
 	private static uint[] _staticImmunity,_roundStaticImmunity;
+	private static NativeProjectileUpdateSnapshot _updateSnapshot,_roundUpdateSnapshot;
+	private static NativeProjectileUpdatePlayer[] _updatePlayers,_roundUpdatePlayers;
+	private static NativeProjectileUpdateVisit[] _roundUpdateVisits;
+	private static NativeProjectileUpdatePlan[] _roundUpdatePlans;
+	private static NativeProjectileCollisionNpc[] _schedulerNpcs;
+	private static NativeProjectileCollisionPeer[] _schedulerPeers;
+	private static NativeProjectileAiPlayer[] _aiContextPlayers;
+	private static NativeProjectileAiNpc[] _aiContextNpcs;
+	private static NativeProjectileAiContextPeer[] _aiContextPeers;
+	private static Projectile _aiContextSource;
+	private static byte[] _schedulerPlayers,_schedulerSections;
+	private static NativeProjectileSchedulerInput[] _batchSchedulerInputs;
+	[ThreadStatic] private static IntPtr _schedulerStateMemory;
+	[ThreadStatic] private static IntPtr _batchSchedulerStateMemory;
 	private static int _mode=-1;
-	private static long _searchKills;private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killExplodeTileCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killRainbowNpcColorCommands,_killRainbowDustCommands,_killAi147ExplosionCommands,_killType510BurstCommands,_killWorldRandomizationCommands,_killType385SpawnCommands,_killProjectileNetUpdateCommands,_killLegacyChildGroupCommands,_killType99ItemDropCommands,_killType1053PlaceLavaCommands,_killGeodeDropCommands,_killType1078RandomItemCommands,_killType655SpawnCommands,_killType723ItemDropCommands,_killLegacyMagic91SpawnCommands,_killType80KillTileCommands,_killStaticImmunityResetCommands,_killReturnedItemCommands,_killComplexLegacySpawnCommands,_killAreaBuffCommands,_killWorldConvertCommands,_killSpawnWebCommands,_killLightningPrepareCommands,_killLightningClearCommands,_killLightningTreeCommands,_killK23ServiceCommands,_killK23RngCommands,_killK23ExactSpawnCommands,_killK23Service5Calls,_killK23Service10Calls,_killC4Service1Calls,_killC4Service6Calls,_killC4Service7Calls,_killC4Service11Calls,_killC4PillarCommands,_killC4MountAbilityCommands,_killC4MountStopCommands,_killC4NpcBuffCommands,_killK23MutationCommands,_killK23FieldCommands,_killK23SoundCommands,_killK23IndexedSpawnCommands,_killK23Service3Calls,_killK23Service3TargetedCalls,_killK23Service3ShuffleCommands,_killSeraphCommands,_killBobberCommands,_killCrackedPresentationCommands,_killCrackedProbeCommands,_killCrackedTileCommands,_killFallingProbeCommands,_killFallingPlaceCommands,_killFallingSlopeCommands,_killFallingNetworkCommands,_killFallingDropCommands,_killHelperItemReturnCommands,_bombPrepareCalls;
+	private static long _updateIterationCalls;
+	private static long _updatePlanCalls,_updatePlannedSteps,_updateEarlyReturns,_updateDelayedSteps;
+	private static long _updatePlanTargetedCalls,_updateTargetedPlannedSteps,_updateTargetedEarlyReturns,_updateTargetedDelayedSteps;
+	private static long _updateLifetimeCalls,_updateLifetimeKillRequests,_updateLifetimeTimeKills,_updateLifetimePenetrationKills,_updateLifetimeInactive,_updateLifetimeLocal,_updateLifetimeNonlocal;
+	private static long _updateTrailCalls,_updateTrailPresentationCommands;private static int _updateTrailModes;
+	private static long _updateLiquidCalls,_updateLiquidCommands;private static int _updateLiquidContacts,_updateLiquidCommandKinds;
+	private static long _updateCommonCalls,_updateCommonCommands;private static int _updateCommonPhases,_updateCommonCommandKinds;
+	private static long _movementSetupCalls;private static int _movementFallRules,_movementDimensionRules,_movementPlateRules;
+	private static long _movementCoreCalls,_movementCoreCollisions,_movementCoreSegments;private static int _movementCoreFamilies;
+	private static long _collisionResponseCalls,_collisionResponseCommands,_collisionResponseD3Calls,_collisionResponseD3Commands,_networkCalls,_networkCommands,_finalPositionCalls,_finalSlopeCalls,_collisionEffectsCalls,_collisionEffectCandidates;private static int _collisionResponseFamilies,_collisionResponseCommandKinds,_collisionResponseD3Families,_collisionResponseD3CommandKinds,_networkRules,_finalPositionRules,_collisionEffectRules;
+	private static long _schedulerCalls,_schedulerCommands,_schedulerFatalProofs,_schedulerAuthoritativeCalls,_aiPureCalls,_aiSimpleCalls,_aiContextCalls;private static int _schedulerCommandKinds,_aiPureStyles,_aiSimpleStyles;
+	private static long _searchKills;private static long _ticks,_slots,_mismatches,_oldestCalls,_lookupCalls,_allocateCalls,_setupCalls,_clearCalls,_defaultCalls,_finalizeCalls,_transformCalls,_spawnCalls,_modifierCommands,_killCalls,_killUnsupported,_killPlayerBuffCommands,_killAchievementCommands,_killWorldSpreadCommands,_killLiquidRingCommands,_killScarabDigCommands,_killAcornProbeCommands,_killAcornApplyCommands,_killSpiderCommands,_killBeamCommands,_killBrokenMirrorCommands,_killRngDiscardCommands,_killExplodeTileCommands,_killWiringCommands,_killChildCommands,_killRandomSpawnCommands,_killRandomGroupCommands,_killKeyedChildCommands,_killNebulaGroupCommands,_killRainbowSlimeCommands,_killRainbowNpcColorCommands,_killRainbowDustCommands,_killAi147ExplosionCommands,_killType510BurstCommands,_killWorldRandomizationCommands,_killType385SpawnCommands,_killProjectileNetUpdateCommands,_killLegacyChildGroupCommands,_killType99ItemDropCommands,_killType1053PlaceLavaCommands,_killGeodeDropCommands,_killType1078RandomItemCommands,_killType655SpawnCommands,_killType723ItemDropCommands,_killLegacyMagic91SpawnCommands,_killType80KillTileCommands,_killStaticImmunityResetCommands,_killReturnedItemCommands,_killComplexLegacySpawnCommands,_killAreaBuffCommands,_killWorldConvertCommands,_killSpawnWebCommands,_killLightningPrepareCommands,_killLightningClearCommands,_killLightningTreeCommands,_killK23ServiceCommands,_killK23RngCommands,_killK23ExactSpawnCommands,_killK23Service5Calls,_killK23Service10Calls,_killC4Service1Calls,_killC4Service6Calls,_killC4Service7Calls,_killC4Service11Calls,_killC4PillarCommands,_killC4MountAbilityCommands,_killC4MountStopCommands,_killC4NpcBuffCommands,_killC5Service8Calls,_killC5Service9Calls,_killC5ExactSpawnAiCommands,_killK23MutationCommands,_killK23FieldCommands,_killK23SoundCommands,_killK23IndexedSpawnCommands,_killK23Service3Calls,_killK23Service3TargetedCalls,_killK23Service3ShuffleCommands,_killSeraphCommands,_killBobberCommands,_killCrackedPresentationCommands,_killCrackedProbeCommands,_killCrackedTileCommands,_killFallingProbeCommands,_killFallingPlaceCommands,_killFallingSlopeCommands,_killFallingNetworkCommands,_killFallingDropCommands,_killHelperItemReturnCommands,_bombPrepareCalls;
+	private static readonly SortedSet<int> ComparedKillTypes=new SortedSet<int>();
+	// P23-LAB-004: the sorted, unique denominator generated from the unfiltered KillCommonSweep fixtures and checked in.
+	private static readonly int[] ExpectedKillTypes={1,2,3,4,5,6,7,8,9,10,12,14,15,16,17,20,21,24,27,28,29,30,31,34,36,37,38,39,40,41,42,44,45,48,51,54,55,56,65,67,68,69,70,71,75,76,77,78,79,80,81,82,83,84,88,89,91,92,93,95,96,98,99,100,102,103,104,108,109,110,114,115,116,117,118,119,120,121,122,123,124,125,126,128,132,133,134,135,136,137,138,139,140,141,142,143,144,155,156,157,158,159,160,161,162,164,166,167,168,169,170,171,172,173,174,177,178,179,180,181,183,184,189,191,192,193,194,195,206,207,225,227,229,237,239,240,241,242,243,245,246,249,253,255,257,259,260,261,263,264,265,267,270,275,276,278,279,281,282,283,284,285,286,287,289,290,291,294,295,302,303,304,306,308,309,311,312,316,318,321,323,330,335,336,337,338,339,340,341,343,344,345,346,349,354,355,357,358,359,360,361,362,363,364,365,366,370,371,377,378,379,381,382,384,385,386,389,397,399,405,406,408,410,411,412,413,414,415,416,417,418,424,425,426,433,435,436,440,441,442,444,448,449,452,453,454,459,462,467,468,469,470,471,472,474,475,477,478,479,483,484,485,495,497,501,502,503,505,506,507,508,510,514,516,517,519,520,521,522,523,532,539,566,567,568,572,576,577,581,583,584,585,587,588,589,590,596,597,598,599,601,606,608,614,616,617,618,619,620,621,625,626,627,628,629,631,634,635,636,637,638,639,640,641,643,644,645,651,655,658,659,660,661,662,664,666,668,669,671,675,676,680,681,682,684,685,686,704,706,709,710,711,712,715,716,717,718,719,723,724,725,726,727,728,729,731,732,736,737,738,756,760,761,762,763,772,773,775,776,777,778,779,780,781,782,783,784,785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,800,801,803,804,805,806,807,808,809,810,811,812,814,818,819,836,837,856,861,862,863,873,876,903,904,905,906,907,909,910,911,920,921,926,928,930,931,932,936,937,949,955,961,962,967,968,969,971,980,981,985,986,987,988,989,990,991,992,993,1002,1005,1006,1012,1013,1014,1020,1021,1023,1024,1026,1036,1037,1038,1039,1042,1047,1048,1049,1053,1054,1055,1057,1073,1077,1078,1080,1081,1084,1085,1086,1087,1088,1091,1092,1097,1098,1105,1111,1115,1116,1117,1120,1122,1123,1124,1133,1134};
 	private static string _first;
 	[ThreadStatic] private static Projectile _lastDefaultsProjectile;
 	[ThreadStatic] private static NativeProjectileRecord _lastDefaultsRecord;
@@ -150,7 +435,7 @@ internal static unsafe class ProjectileBridge
 	private struct LightningTreeTapeEntry { internal int Damage,Owner;internal float X,Y; }
 	private struct K23ServiceTapeEntry { internal int Service,Argument; }
 	private struct K23RngTapeEntry { internal int Min,Max,Value; }
-	private struct K23ExactSpawnTapeEntry { internal int Type,Damage,Owner,Index;internal float X,Y,VelocityX,VelocityY,KnockBack; }
+	private struct K23ExactSpawnTapeEntry { internal int Type,Damage,Owner,Index;internal float X,Y,VelocityX,VelocityY,KnockBack,Ai0,Ai1; }
 	private struct K23MutationTapeEntry { internal int Index;internal float VelocityX,VelocityY; }
 	private struct K23FieldTapeEntry { internal int Field,Index,Value; }
 	private struct K23SoundTapeEntry { internal float X,Y;internal int Bits; }
@@ -185,22 +470,46 @@ internal static unsafe class ProjectileBridge
 	{
 		if(_records!=null)return;
 		if(trs_projectile_layout(out int rs,out int ax)!=0||rs!=sizeof(NativeProjectileRecord)||ax!=sizeof(NativeProjectileAux))throw new InvalidOperationException("Projectile native layout mismatch: native="+rs+"/"+ax+" managed="+sizeof(NativeProjectileRecord)+"/"+sizeof(NativeProjectileAux));
+		if(trs_projectile_update_layout(out int us,out int ups,out int upc)!=0||us!=sizeof(NativeProjectileUpdateSnapshot)||ups!=sizeof(NativeProjectileUpdatePlayer)||upc!=255)throw new InvalidOperationException("Projectile update layout mismatch: native="+us+"/"+ups+"/"+upc+" managed="+sizeof(NativeProjectileUpdateSnapshot)+"/"+sizeof(NativeProjectileUpdatePlayer)+"/255");
+		if(trs_projectile_update_rule_layout(out int urs)!=0||urs!=sizeof(NativeProjectileUpdateRule))throw new InvalidOperationException("Projectile update-rule layout mismatch: native="+urs+" managed="+sizeof(NativeProjectileUpdateRule));
+		if(trs_projectile_update_iteration_layout(out int uvs,out int uvc)!=0||uvs!=sizeof(NativeProjectileUpdateVisit)||uvc!=ActiveSlots)throw new InvalidOperationException("Projectile update iteration layout mismatch: native="+uvs+"/"+uvc+" managed="+sizeof(NativeProjectileUpdateVisit)+"/"+ActiveSlots);
+		if(trs_projectile_update_plan_layout(out int ups2,out int upc2)!=0||ups2!=sizeof(NativeProjectileUpdatePlan)||upc2!=ActiveSlots)throw new InvalidOperationException("Projectile update plan layout mismatch: native="+ups2+"/"+upc2+" managed="+sizeof(NativeProjectileUpdatePlan)+"/"+ActiveSlots);
+		if(trs_projectile_update_lifetime_layout(out int uli,out int ulr,out int uls,out int ulc)!=0||uli!=sizeof(NativeProjectileUpdateLifetimeInput)||ulr!=sizeof(NativeProjectileUpdateLifetimeResult)||uls!=sizeof(NativeProjectileUpdateLifetimeState)||ulc!=sizeof(NativeProjectileUpdateLifetimeCommand))throw new InvalidOperationException("Projectile update lifetime layout mismatch: native="+uli+"/"+ulr+"/"+uls+"/"+ulc+" managed="+sizeof(NativeProjectileUpdateLifetimeInput)+"/"+sizeof(NativeProjectileUpdateLifetimeResult)+"/"+sizeof(NativeProjectileUpdateLifetimeState)+"/"+sizeof(NativeProjectileUpdateLifetimeCommand));
+		if(trs_projectile_update_trail_layout(out int uti,out int utc)!=0||uti!=sizeof(NativeProjectileUpdateTrailInput)||utc!=sizeof(NativeProjectileUpdateTrailCommand))throw new InvalidOperationException("Projectile update trail layout mismatch: native="+uti+"/"+utc+" managed="+sizeof(NativeProjectileUpdateTrailInput)+"/"+sizeof(NativeProjectileUpdateTrailCommand));
+		if(trs_projectile_update_liquid_layout(out int uqli,out int uqlc)!=0||uqli!=sizeof(NativeProjectileUpdateLiquidInput)||uqlc!=sizeof(NativeProjectileUpdateLiquidCommands))throw new InvalidOperationException("Projectile update liquid layout mismatch: native="+uqli+"/"+uqlc+" managed="+sizeof(NativeProjectileUpdateLiquidInput)+"/"+sizeof(NativeProjectileUpdateLiquidCommands));
+		if(trs_projectile_update_common_layout(out int uci,out int ucr)!=0||uci!=sizeof(NativeProjectileUpdateCommonInput)||ucr!=sizeof(NativeProjectileUpdateCommonResult))throw new InvalidOperationException("Projectile update common layout mismatch: native="+uci+"/"+ucr+" managed="+sizeof(NativeProjectileUpdateCommonInput)+"/"+sizeof(NativeProjectileUpdateCommonResult));
+		if(trs_projectile_movement_setup_layout(out int msi,out int msr)!=0||msi!=sizeof(NativeProjectileMovementSetupInput)||msr!=sizeof(NativeProjectileMovementSetupResult))throw new InvalidOperationException("Projectile movement setup layout mismatch: native="+msi+"/"+msr+" managed="+sizeof(NativeProjectileMovementSetupInput)+"/"+sizeof(NativeProjectileMovementSetupResult));
+		if(trs_projectile_movement_core_layout(out int mci,out int mcr)!=0||mci!=sizeof(NativeProjectileMovementCoreInput)||mcr!=sizeof(NativeProjectileMovementCoreResult))throw new InvalidOperationException("Projectile movement core layout mismatch: native="+mci+"/"+mcr+" managed="+sizeof(NativeProjectileMovementCoreInput)+"/"+sizeof(NativeProjectileMovementCoreResult));
+		if(trs_projectile_collision_response_layout(out int cri,out int crr)!=0||cri!=sizeof(NativeProjectileCollisionResponseInput)||crr!=sizeof(NativeProjectileCollisionResponseResult))throw new InvalidOperationException("Projectile collision response layout mismatch: native="+cri+"/"+crr+" managed="+sizeof(NativeProjectileCollisionResponseInput)+"/"+sizeof(NativeProjectileCollisionResponseResult));
+		if(trs_projectile_collision_response_d3_layout(out int d3i,out int d3n,out int d3p,out int d3s,out int d3h)!=0||d3i!=sizeof(NativeProjectileCollisionD3Input)||d3n!=sizeof(NativeProjectileCollisionNpc)||d3p!=sizeof(NativeProjectileCollisionPeer)||d3s!=sizeof(NativeProjectileCollisionD3State)||d3h!=sizeof(NativeProjectileCollisionD3HostResult))throw new InvalidOperationException("Projectile collision response D3 layout mismatch: native="+d3i+"/"+d3n+"/"+d3p+"/"+d3s+"/"+d3h);
+		if(trs_projectile_scheduler_layout(out int psi,out int pss,out int psr,out int psc)!=0||psi!=sizeof(NativeProjectileSchedulerInput)||pss!=sizeof(NativeProjectileSchedulerState)||psr!=sizeof(NativeProjectileSchedulerHostResult)||psc!=sizeof(NativeProjectileKillCommand))throw new InvalidOperationException("Projectile scheduler layout mismatch: native="+psi+"/"+pss+"/"+psr+"/"+psc+" managed="+sizeof(NativeProjectileSchedulerInput)+"/"+sizeof(NativeProjectileSchedulerState)+"/"+sizeof(NativeProjectileSchedulerHostResult)+"/"+sizeof(NativeProjectileKillCommand));
+		if(trs_projectile_ai001_layout(out int ai1i,out int ai1p,out int ai1n,out int ai1r,out int ai1h,out int ai1c)!=0||ai1i!=sizeof(NativeProjectileAi001Input)||ai1p!=sizeof(NativeProjectileAiPlayer)||ai1n!=sizeof(NativeProjectileAiNpc)||ai1r!=sizeof(NativeProjectileAiPeer)||ai1h!=sizeof(NativeProjectileSchedulerHostResult)||ai1c!=sizeof(NativeProjectileKillCommand))throw new InvalidOperationException("Projectile AI-001 native layout mismatch: native="+ai1i+"/"+ai1p+"/"+ai1n+"/"+ai1r+"/"+ai1h+"/"+ai1c);
+		if(trs_projectile_ai_simple_layout(out int aisi,out int aiss,out int aish,out int aisc)!=0||aisi!=sizeof(NativeProjectileAiSimpleInput)||aiss!=sizeof(NativeProjectileAiSimpleState)||aish!=sizeof(NativeProjectileSchedulerHostResult)||aisc!=sizeof(NativeProjectileKillCommand))throw new InvalidOperationException("Projectile simple AI native layout mismatch: native="+aisi+"/"+aiss+"/"+aish+"/"+aisc);
+		if(trs_projectile_ai_context_layout(out int aici,out int aics,out int aicp,out int aicn,out int aicr)!=0||aici!=sizeof(NativeProjectileAiContextInput)||aics!=sizeof(NativeProjectileAiContextState)||aicp!=sizeof(NativeProjectileAiPlayer)||aicn!=sizeof(NativeProjectileAiNpc)||aicr!=sizeof(NativeProjectileAiContextPeer))throw new InvalidOperationException("Projectile context AI native layout mismatch: native="+aici+"/"+aics+"/"+aicp+"/"+aicn+"/"+aicr);
+		if(trs_projectile_batch_scheduler_layout(out int pbss)!=0||pbss!=sizeof(NativeProjectileBatchSchedulerState))throw new InvalidOperationException("Projectile batch scheduler layout mismatch: native="+pbss+" managed="+sizeof(NativeProjectileBatchSchedulerState));
+		if(trs_projectile_network_layout(out int pni,out int pnc)!=0||pni!=sizeof(NativeProjectileNetworkInput)||pnc!=sizeof(NativeProjectileNetworkCommand))throw new InvalidOperationException("Projectile network layout mismatch: native="+pni+"/"+pnc+" managed="+sizeof(NativeProjectileNetworkInput)+"/"+sizeof(NativeProjectileNetworkCommand));
+		if(trs_projectile_final_position_layout(out int fpi,out int fpr)!=0||fpi!=sizeof(NativeProjectileFinalPositionInput)||fpr!=sizeof(NativeProjectileFinalPositionResult))throw new InvalidOperationException("Projectile final-position layout mismatch: native="+fpi+"/"+fpr+" managed="+sizeof(NativeProjectileFinalPositionInput)+"/"+sizeof(NativeProjectileFinalPositionResult));
+		if(trs_projectile_collision_effects_layout(out int cei,out int cec,out int cer)!=0||cei!=sizeof(NativeProjectileCollisionEffectsInput)||cec!=sizeof(NativeProjectileTileCandidate)||cer!=sizeof(NativeProjectileCollisionEffectsResult))throw new InvalidOperationException("Projectile collision-effects layout mismatch: native="+cei+"/"+cec+"/"+cer+" managed="+sizeof(NativeProjectileCollisionEffectsInput)+"/"+sizeof(NativeProjectileTileCandidate)+"/"+sizeof(NativeProjectileCollisionEffectsResult));
 		if(trs_projectile_kill_layout(out int kc,out int ks,out int kcmd,out int kr)!=0||kc!=sizeof(NativeProjectileKillContext)||ks!=sizeof(NativeProjectileKillState)||kcmd!=sizeof(NativeProjectileKillCommand)||kr!=sizeof(NativeProjectileKillResult))throw new InvalidOperationException("Projectile Kill native layout mismatch");
 		_records=new NativeProjectileRecord[Slots];_roundRecords=new NativeProjectileRecord[Slots];
 		_aux=new NativeProjectileAux[Slots];_roundAux=new NativeProjectileAux[Slots];
 		_generations=new int[Slots];_roundGenerations=new int[Slots];
 		_keys=new int[KeyRows*Slots];_roundKeys=new int[KeyRows*Slots];
 		_staticImmunity=new uint[Projectile.perIDStaticNPCImmunity.Length];_roundStaticImmunity=new uint[_staticImmunity.Length];
+		_updatePlayers=new NativeProjectileUpdatePlayer[255];_roundUpdatePlayers=new NativeProjectileUpdatePlayer[255];_roundUpdateVisits=new NativeProjectileUpdateVisit[ActiveSlots];_roundUpdatePlans=new NativeProjectileUpdatePlan[ActiveSlots];
+		_aiContextPlayers=new NativeProjectileAiPlayer[255];_aiContextNpcs=new NativeProjectileAiNpc[Main.maxNPCs];_aiContextPeers=new NativeProjectileAiContextPeer[1000];
+		NativeProjectileUpdateRule[] rules=new NativeProjectileUpdateRule[ProjectileID.Count];for(int i=0;i<rules.Length;i++){ushort flags=0;if(Main.projPet[i])flags|=1;if(ProjectileID.Sets.FallingBlockDoesNotFallThroughPlatforms[i])flags|=2;if(ProjectileID.Sets.IsAGolfBall[i])flags|=4;if(ProjectileID.Sets.BreaksFromToyBreaker[i])flags|=8;if(ProjectileID.Sets.IsAPhaseblade[i])flags|=16;if(ProjectileID.Sets.IsDestroyedByWater[i])flags|=32;bool? wind=ProjectileID.Sets.WindPhysicsImmunity[i],plate=ProjectileID.Sets.ForcePlateDetection[i];rules[i]=new NativeProjectileUpdateRule{TrailingMode=(sbyte)ProjectileID.Sets.TrailingMode[i],WindImmunity=wind.HasValue?(sbyte)(wind.Value?1:0):(sbyte)-1,ForcePlate=plate.HasValue?(sbyte)(plate.Value?1:0):(sbyte)-1,Flags=flags};}fixed(NativeProjectileUpdateRule* pRules=rules)if(trs_projectile_update_set_rules(pRules,rules.Length)!=0)throw new InvalidOperationException("Projectile update rules rejected");
+		int tileRuleCount=Math.Max(TileID.Sets.CrackedBricks.Length,TileID.Sets.BreaksToys.Length);byte[] cracked=new byte[tileRuleCount],toys=new byte[tileRuleCount];for(int i=0;i<TileID.Sets.CrackedBricks.Length;i++)cracked[i]=B(TileID.Sets.CrackedBricks[i]);for(int i=0;i<TileID.Sets.BreaksToys.Length;i++)toys[i]=B(TileID.Sets.BreaksToys[i]);fixed(byte* pCracked=cracked,pToys=toys)if(trs_projectile_collision_set_tile_rules(pCracked,pToys,tileRuleCount)!=0)throw new InvalidOperationException("Projectile collision tile rules rejected");
 	}
 
 	private static NativeProjectileKillContext MakeKillContext(ref NativeProjectileRecord record)
 	{
-		NativeProjectileKillContext context=new NativeProjectileKillContext{MyPlayer=Main.myPlayer,NetMode=Main.netMode,DontCancelChannel=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.DontCancelChannelOnKill[record.Type])?1:0),GetGoodWorld=B(Main.getGoodWorld),RocketsSkipDamageForPlayers=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.RocketsSkipDamageForPlayers[record.Type])?1:0),WireToolMode=(int)WiresUI.Settings.ToolMode,ExpertMode=B(Main.expertMode),ProjectileIsPet=(byte)((record.Type>=0&&record.Type<Main.projPet.Length&&Main.projPet[record.Type])?1:0),GameUpdateCount=Main.GameUpdateCount,ItemIdCount=ItemID.Count,RemixWorld=B(Main.remixWorld),MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,LetProjectilesAimAtTargetDummies=B(Terraria.Testing.DebugOptions.LetProjectilesAimAtTargetDummies)};
+		NativeProjectileKillContext context=new NativeProjectileKillContext{MyPlayer=Main.myPlayer,NetMode=Main.netMode,DontCancelChannel=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.DontCancelChannelOnKill[record.Type])?1:0),GetGoodWorld=B(Main.getGoodWorld),RocketsSkipDamageForPlayers=(byte)((record.Type>=0&&record.Type<ProjectileID.Count&&ProjectileID.Sets.RocketsSkipDamageForPlayers[record.Type])?1:0),WireToolMode=(int)WiresUI.Settings.ToolMode,ExpertMode=B(Main.expertMode),ProjectileIsPet=(byte)((record.Type>=0&&record.Type<Main.projPet.Length&&Main.projPet[record.Type])?1:0),GameUpdateCount=Main.GameUpdateCount,ItemIdCount=ItemID.Count,RemixWorld=B(Main.remixWorld),MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,LetProjectilesAimAtTargetDummies=B(Terraria.Testing.DebugOptions.LetProjectilesAimAtTargetDummies),ScreenPositionX=Main.screenPosition.X,ScreenPositionY=Main.screenPosition.Y,MouseX=Main.mouseX,MouseY=Main.mouseY,ScreenHeight=Main.screenHeight,ProjectileUpdateLoopIndex=Main.ProjectileUpdateLoopIndex,NextProjectileSlot=record.Type==639?Projectile.GetNextSlot():0};
 		if(Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length)
 		{
 			Player player=Main.player[Main.myPlayer];if(player!=null){context.LocalPlayerActive=(byte)(player.active?1:0);context.LocalPlayerDead=(byte)(player.dead?1:0);context.LocalPlayerCreativeGodMode=(byte)(player.creativeGodMode?1:0);context.LocalPlayerCenterX=player.Center.X;context.LocalPlayerCenterY=player.Center.Y;Rectangle rect=player.getRect();context.LocalPlayerRectValid=1;context.LocalPlayerRectX=rect.X;context.LocalPlayerRectY=rect.Y;context.LocalPlayerRectWidth=rect.Width;context.LocalPlayerRectHeight=rect.Height;}
 		}
-		if(record.Owner>=0&&record.Owner<Main.player.Length&&Main.player[record.Owner]!=null){context.OwnerPlayerValid=1;context.OwnerPlayerCenterX=Main.player[record.Owner].Center.X;context.OwnerPlayerCenterY=Main.player[record.Owner].Center.Y;context.OwnerSetApprenticeT3=(byte)(Main.player[record.Owner].setApprenticeT3?1:0);context.OwnerMountAbilityActive=(byte)(Main.player[record.Owner].mount.AbilityActive?1:0);}
+		if(record.Owner>=0&&record.Owner<Main.player.Length&&Main.player[record.Owner]!=null){context.OwnerPlayerValid=1;context.OwnerPlayerCenterX=Main.player[record.Owner].Center.X;context.OwnerPlayerCenterY=Main.player[record.Owner].Center.Y;context.OwnerSetApprenticeT3=(byte)(Main.player[record.Owner].setApprenticeT3?1:0);context.OwnerMountAbilityActive=(byte)(Main.player[record.Owner].mount.AbilityActive?1:0);context.OwnerGravityDirection=Main.player[record.Owner].gravDir;}
 		return context;
 	}
 
@@ -235,10 +544,12 @@ internal static unsafe class ProjectileBridge
 
 	internal static void SnapshotTick(long tick)
 	{
-		if(!On)return;Ensure();PackManaged();
+		if(!On)return;Ensure();PackManaged();PackUpdateSnapshot();
 		fixed(NativeProjectileRecord* r=_records)fixed(NativeProjectileAux* a=_aux)fixed(int* g=_generations)fixed(int* k=_keys)
 			if(trs_projectile_import_all(r,a,g,k,Slots)!=0){Fail(tick,"import failed");return;}
 		fixed(uint* s=_staticImmunity)if(trs_projectile_import_static_immunity(s,_staticImmunity.Length)!=0){Fail(tick,"static immunity import failed");return;}
+		fixed(NativeProjectileUpdateSnapshot* u=&_updateSnapshot)fixed(NativeProjectileUpdatePlayer* p=_updatePlayers)
+			if(trs_projectile_update_import(u,p,_updatePlayers.Length)!=0){Fail(tick,"update snapshot import failed");return;}
 		fixed(NativeProjectileRecord* r=_roundRecords)fixed(NativeProjectileAux* a=_roundAux)fixed(int* g=_roundGenerations)fixed(int* k=_roundKeys)
 			if(trs_projectile_export_all(r,a,g,k,Slots)!=0){Fail(tick,"export failed");return;}
 		_ticks++;
@@ -251,7 +562,1034 @@ internal static unsafe class ProjectileBridge
 			if(status!=0||required!=_staticImmunity.Length)Fail(tick,"static immunity export status="+status+" required="+required);
 		}
 		for(int i=0;i<_staticImmunity.Length;i++)if(_staticImmunity[i]!=_roundStaticImmunity[i]){Fail(tick,"static immunity "+i+" differs");break;}
+		fixed(NativeProjectileUpdatePlayer* p=_roundUpdatePlayers)
+		{
+			int status=trs_projectile_update_export(out _roundUpdateSnapshot,p,_roundUpdatePlayers.Length,out int required);
+			if(status!=0||required!=_updatePlayers.Length)Fail(tick,"update snapshot export status="+status+" required="+required);
+		}
+		if(!UpdateSnapshotEqual(ref _updateSnapshot,ref _roundUpdateSnapshot))Fail(tick,"update snapshot differs after native round trip");
+		for(int i=0;i<_updatePlayers.Length;i++)if(!UpdatePlayerEqual(ref _updatePlayers[i],ref _roundUpdatePlayers[i])){Fail(tick,"update player "+i+" differs after native round trip");break;}
+		fixed(NativeProjectileUpdateVisit* visits=_roundUpdateVisits)
+		{
+			int status=trs_projectile_update_iteration(visits,_roundUpdateVisits.Length,out int required);
+			if(status!=0||required!=ActiveSlots)Fail(tick,"update iteration status="+status+" required="+required);
+			else
+			{
+				_updateIterationCalls++;
+				for(int i=0;i<ActiveSlots;i++)
+				{
+					NativeProjectileUpdateVisit visit=_roundUpdateVisits[i];
+					if(visit.Slot!=i||visit.Present!=_records[i].Present||visit.Active!=_records[i].Active||visit.WhoAmI!=_records[i].WhoAmI){Fail(tick,"update iteration slot "+i+" differs visit="+visit.Slot+" present="+visit.Present+" active="+visit.Active+" whoAmI="+visit.WhoAmI);break;}
+				}
+			}
+		}
+		fixed(NativeProjectileUpdatePlan* plans=_roundUpdatePlans)
+		{
+			int status=trs_projectile_update_plan(plans,_roundUpdatePlans.Length,out int required);
+			if(status!=0||required!=ActiveSlots)Fail(tick,"update plan status="+status+" required="+required);
+			else
+			{
+				_updatePlanCalls++;
+				for(int i=0;i<ActiveSlots;i++)
+				{
+					NativeProjectileUpdatePlan expected=ExpectedUpdatePlan(i,ref _records[i]);NativeProjectileUpdatePlan actual=_roundUpdatePlans[i];
+					if(actual.Disposition!=3)_updateEarlyReturns++;_updatePlannedSteps+=actual.StepCount;_updateDelayedSteps+=actual.DelayedSteps;
+					if(actual.Slot!=expected.Slot||actual.Disposition!=expected.Disposition||actual.InitialExtraUpdates!=expected.InitialExtraUpdates||actual.StepCount!=expected.StepCount||actual.FirstNumUpdates!=expected.FirstNumUpdates||actual.FinalNumUpdates!=expected.FinalNumUpdates||actual.DelayedSteps!=expected.DelayedSteps||FloatBits(actual.FinalAi1)!=FloatBits(expected.FinalAi1)){Fail(tick,"update plan slot "+i+" differs disposition="+actual.Disposition+" steps="+actual.StepCount+" first="+actual.FirstNumUpdates+" final="+actual.FinalNumUpdates+" delayed="+actual.DelayedSteps);break;}
+				}
+			}
+		}
 		LifecycleChecks(tick);
+	}
+
+	internal static void Update(Projectile projectile,int slot,Action<int> reference)
+	{
+		// The production native path enters once at Main.UpdateWorld_Projectiles. Calls that reach
+		// this adapter are the managed fallback/reference path and must not cross the ABI per slot.
+		reference(slot);
+	}
+
+	/// Executes the fixed 0..999 walk through one resumable native scheduler boundary. It returns
+	/// false until isolated ABI-24 authority is explicitly enabled, allowing Main to run its exact
+	/// original try/catch loop as the safe fallback.
+	internal static bool UpdateAll()
+	{
+		if(!Live&&Environment.GetEnvironmentVariable("PROJECTILE_ABI24_EXPERIMENTAL")!="1")return false;
+		Ensure();if(_batchSchedulerInputs==null)_batchSchedulerInputs=new NativeProjectileSchedulerInput[ActiveSlots];if(_batchSchedulerStateMemory==IntPtr.Zero)_batchSchedulerStateMemory=Marshal.AllocHGlobal(sizeof(NativeProjectileBatchSchedulerState)*2);if(_schedulerPlayers==null){_schedulerPlayers=new byte[255];_schedulerSections=new byte[255];}
+		NativeProjectileBatchSchedulerState* state=(NativeProjectileBatchSchedulerState*)_batchSchedulerStateMemory,output=state+1;int status,activeSlot=-1,steps=0;NativeProjectileKillCommand command;
+		fixed(NativeProjectileRecord* records=_records)fixed(NativeProjectileAux* aux=_aux)fixed(NativeProjectileSchedulerInput* inputs=_batchSchedulerInputs)
+		{
+			for(int i=0;i<ActiveSlots;i++){Pack(Main.projectile[i],ref _records[i],ref _aux[i]);_batchSchedulerInputs[i]=SchedulerInput(Main.projectile[i],i);}
+			fixed(byte* initialPlayers=_schedulerPlayers,initialSections=_schedulerSections)status=trs_projectile_batch_scheduler_start(records,aux,inputs,ActiveSlots,initialPlayers,initialSections,255,state,out command);
+			while(status==0&&command.Kind!=0&&command.Kind!=299&&steps++<200000)
+			{
+				int slot=command.Kind==298?command.Ints[0]:state->Slot;
+				if(slot<0||slot>=ActiveSlots)throw new InvalidOperationException("ABI-24 batch scheduler returned invalid slot="+slot+" command="+command.Kind);
+				if(activeSlot>=0&&activeSlot!=slot){NativeProjectileRecord committed=records[activeSlot];NativeProjectileAux committedAux=aux[activeSlot];Apply(Main.projectile[activeSlot],ref committed,ref committedAux);}
+				activeSlot=slot;Projectile projectile=Main.projectile[slot];NativeProjectileSchedulerHostResult result=default;
+				if(command.Kind==298){Pack(projectile,ref records[slot],ref aux[slot]);_batchSchedulerInputs[slot]=SchedulerInput(projectile,slot);result.HasProjectileDelta=1;result.Record=records[slot];result.Aux=aux[slot];}
+				else{NativeProjectileSchedulerState inner=state->Scheduler;result=ExecuteSchedulerCommand(projectile,&inner,ref command);_schedulerCommands++;_schedulerCommandKinds|=command.Kind>=200&&command.Kind<=207?1<<((int)command.Kind-200):1<<8;for(int i=slot+1;i<ActiveSlots;i++){Pack(Main.projectile[i],ref _records[i],ref _aux[i]);_batchSchedulerInputs[i]=SchedulerInput(Main.projectile[i],i);}}
+				bool entities=SchedulerNeedsD3(projectile);PackSchedulerContext(projectile,entities);
+				fixed(NativeProjectileCollisionNpc* npcs=_schedulerNpcs)fixed(NativeProjectileCollisionPeer* peers=_schedulerPeers)fixed(byte* players=_schedulerPlayers,sections=_schedulerSections)
+					status=trs_projectile_batch_scheduler_resume(state,&result,records,aux,inputs,ActiveSlots,npcs,entities?_schedulerNpcs.Length:0,peers,entities?_schedulerPeers.Length:0,players,sections,255,output,out command);
+				NativeProjectileBatchSchedulerState* swap=state;state=output;output=swap;
+			}
+			if(activeSlot>=0){NativeProjectileRecord committed=records[activeSlot];NativeProjectileAux committedAux=aux[activeSlot];Apply(Main.projectile[activeSlot],ref committed,ref committedAux);}
+		}
+		if(status!=0||command.Kind==299||command.Kind!=0||state->Complete==0)throw new InvalidOperationException("ABI-24 batch scheduler failed slot="+state->Slot+" status="+status+" command="+command.Kind+" steps="+steps);
+		_schedulerCalls++;_schedulerAuthoritativeCalls++;return true;
+	}
+
+	private static NativeProjectileSchedulerInput SchedulerInput(Projectile projectile,int slot)
+	{
+		int type=projectile.type,owner=projectile.owner;Player player=owner>=0&&owner<Main.player.Length?Main.player[owner]:null;
+		bool? wind=type>=0&&type<ProjectileID.Count?ProjectileID.Sets.WindPhysicsImmunity[type]:null,plate=type>=0&&type<ProjectileID.Count?ProjectileID.Sets.ForcePlateDetection[type]:null;
+		float cx=projectile.position.X+projectile.width*0.5f,cy=projectile.position.Y+projectile.height*0.5f;int tx=(int)cx/16,ty=(int)cy/16;Tile center=tx>=0&&tx<Main.maxTilesX&&ty>=0&&ty<Main.maxTilesY?Main.tile[tx,ty]:null;
+		NativeProjectileSchedulerInput input=default;
+		input.Common=new NativeProjectileUpdateCommonInput{WhoAmI=slot,MyPlayer=Main.myPlayer,MaxNpcs=Main.maxNPCs,LeftWorld=Main.leftWorld,RightWorld=Main.rightWorld,TopWorld=Main.topWorld,BottomWorld=Main.bottomWorld,WorldSurface=Main.worldSurface,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,WindPhysics=B(Main.windPhysics),WindImmunity=wind.HasValue?(sbyte)(wind.Value?1:0):(sbyte)-1,IsGolfBall=B(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.IsAGolfBall[type]),CenterTilePresent=B(center!=null),CenterTileWall=center==null?(ushort)0:center.wall,OwnerValid=B(player!=null),OwnerActive=B(player!=null&&player.active),OwnerDead=B(player!=null&&player.dead),OwnerCenterX=player==null?0f:player.Center.X,OwnerCenterY=player==null?0f:player.Center.Y,OwnerMinionDamage=player==null?0f:player.minionDamage,OwnerNumMinions=player==null?0:player.numMinions,OwnerSlotsMinions=player==null?0f:player.slotsMinions,OwnerMaxMinions=player==null?0:player.maxMinions};
+		input.Trail=new NativeProjectileUpdateTrailInput{Mode=type>=0&&type<ProjectileID.Count?ProjectileID.Sets.TrailingMode[type]:-1,OwnerDeltaX=player==null?0f:player.position.X-player.oldPosition.X,OwnerDeltaY=player==null?0f:player.position.Y-player.oldPosition.Y};
+		input.MovementSetup=new NativeProjectileMovementSetupInput{ProjectileIsPet=B(type>=0&&type<Main.projPet.Length&&Main.projPet[type]),FallingBlockNoPlatformFall=B(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.FallingBlockDoesNotFallThroughPlatforms[type]),ForcePlateDetection=plate.HasValue?(sbyte)(plate.Value?1:0):(sbyte)-1,IsPhaseblade=B(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.IsAPhaseblade[type]),OwnerBottomY=player==null?0f:player.position.Y+player.height};
+		input.Movement=new NativeProjectileMovementCoreInput{MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY};
+		input.Response=new NativeProjectileCollisionResponseInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,CorrectSlopeCollision=B(projectile.correctSlopeCollision),StartPositionDelay=type==290?3:type==294?9:0};
+		int closest=Player.FindClosest(projectile.position,projectile.width,projectile.height);Player closestPlayer=closest>=0&&closest<Main.player.Length?Main.player[closest]:null;
+		input.D3=new NativeProjectileCollisionD3Input{MyPlayer=Main.myPlayer,NetMode=Main.netMode,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,Phaseblade=input.MovementSetup.IsPhaseblade,ClosestPlayerX=closestPlayer==null?cx:closestPlayer.Center.X,ClosestPlayerY=closestPlayer==null?cy:closestPlayer.Center.Y,ClosestPlayerVelocityX=closestPlayer==null?0f:closestPlayer.velocity.X,ClosestPlayerVelocityY=closestPlayer==null?0f:closestPlayer.velocity.Y,MaxViewWidth=Main.screenWidth,MaxViewHeight=Main.screenHeight};
+		if(type==1047&&RainbowTreasureMethod!=null&&closestPlayer!=null){Rectangle area=Utils.CenteredRectangle(closestPlayer.Center,Main.MaxWorldViewSize.ToVector2());area.X/=16;area.Y/=16;area.Width/=16;area.Height/=16;object[] args={area,default(Point)};if((bool)RainbowTreasureMethod.Invoke(projectile,args)){Point point=(Point)args[1];input.D3.TreasureValid=1;input.D3.TreasureX=point.X;input.D3.TreasureY=point.Y;}}
+		input.Network=new NativeProjectileNetworkInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode};
+		input.DestroyedByWater=B(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.IsDestroyedByWater[type]);input.IsDd2Turret=B(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.IsADD2Turret[type]);input.Dd2Ongoing=B(DD2Event.Ongoing);
+		return input;
+	}
+
+	private static bool SchedulerNeedsD3(Projectile projectile)
+	{
+		int type=projectile.type;return (type>=121&&type<=126)||type==225||type==261||type==285||type==301||type==383||type==477||type==597||type==601||type==727||type==928||type==1047||type==1088||projectile.aiStyle==15||(type>=0&&type<ProjectileID.Count&&ProjectileID.Sets.IsAPhaseblade[type]);
+	}
+
+	private static void PackSchedulerContext(Projectile projectile,bool includeEntities)
+	{
+		if(_schedulerNpcs==null)_schedulerNpcs=new NativeProjectileCollisionNpc[Main.maxNPCs];if(_schedulerPeers==null)_schedulerPeers=new NativeProjectileCollisionPeer[Main.projectile.Length];if(_schedulerPlayers==null){_schedulerPlayers=new byte[255];_schedulerSections=new byte[255];}
+		if(includeEntities){for(int i=0;i<_schedulerNpcs.Length;i++){NPC npc=Main.npc[i];_schedulerNpcs[i]=new NativeProjectileCollisionNpc{Active=B(npc!=null&&npc.active),Chaseable=B(npc!=null&&npc.CanBeChasedBy(projectile)),Index=i,PositionX=npc==null?0f:npc.position.X,PositionY=npc==null?0f:npc.position.Y,Width=npc==null?0:npc.width,Height=npc==null?0:npc.height,VelocityX=npc==null?0f:npc.velocity.X,VelocityY=npc==null?0f:npc.velocity.Y};}for(int i=0;i<_schedulerPeers.Length;i++){Projectile peer=Main.projectile[i];_schedulerPeers[i]=new NativeProjectileCollisionPeer{Active=B(peer!=null&&peer.active),Index=i,Owner=peer==null?255:peer.owner,Type=peer==null?0:peer.type,TimeLeft=peer==null?0:peer.timeLeft,PositionX=peer==null?0f:peer.position.X,PositionY=peer==null?0f:peer.position.Y,Width=peer==null?0:peer.width,Height=peer==null?0:peer.height};}}
+		Point section=projectile.NetSectionCoordinates;for(int i=0;i<255;i++){Player player=i<Main.player.Length?Main.player[i]:null;_schedulerPlayers[i]=B(player!=null&&player.active);_schedulerSections[i]=B(Main.netMode==2&&i<Netplay.Clients.Length&&Netplay.Clients[i]!=null&&Netplay.Clients[i].IsSectionActive(section));}
+	}
+
+	private static void RunNativeUpdate(Projectile projectile,int slot)
+	{
+		Ensure();bool entitiesPacked=SchedulerNeedsD3(projectile);PackSchedulerContext(projectile,entitiesPacked);NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);NativeProjectileSchedulerInput input=SchedulerInput(projectile,slot);
+		if(_schedulerStateMemory==IntPtr.Zero)_schedulerStateMemory=Marshal.AllocHGlobal(sizeof(NativeProjectileSchedulerState)*2);
+		NativeProjectileSchedulerState* state=(NativeProjectileSchedulerState*)_schedulerStateMemory,output=state+1;
+		fixed(NativeProjectileCollisionNpc* npcs=_schedulerNpcs)fixed(NativeProjectileCollisionPeer* peers=_schedulerPeers)fixed(byte* players=_schedulerPlayers,sections=_schedulerSections){int npcCount=entitiesPacked?_schedulerNpcs.Length:0,peerCount=entitiesPacked?_schedulerPeers.Length:0;int status=trs_projectile_scheduler_start(&record,&aux,&input,npcs,npcCount,peers,peerCount,players,sections,255,state,out NativeProjectileKillCommand command);int steps=0;while(status==0&&command.Kind!=0&&command.Kind!=299&&steps++<4096){NativeProjectileSchedulerHostResult result=ExecuteSchedulerCommand(projectile,state,ref command);if(!entitiesPacked&&SchedulerNeedsD3(projectile)){PackSchedulerContext(projectile,true);entitiesPacked=true;npcCount=_schedulerNpcs.Length;peerCount=_schedulerPeers.Length;}status=trs_projectile_scheduler_resume(state,&result,npcs,npcCount,peers,peerCount,players,sections,255,output,out command);NativeProjectileSchedulerState* swap=state;state=output;output=swap;}if(status!=0||command.Kind==299||command.Kind!=0)throw new InvalidOperationException("ABI-24 projectile scheduler failed slot="+slot+" status="+status+" command="+command.Kind+" steps="+steps);NativeProjectileRecord finalRecord=state->Record;NativeProjectileAux finalAux=state->Aux;Apply(projectile,ref finalRecord,ref finalAux);}
+	}
+
+	private static NativeProjectileSchedulerHostResult ExecuteSchedulerCommand(Projectile projectile,NativeProjectileSchedulerState* state,ref NativeProjectileKillCommand command)
+	{
+		NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord record=state->Record;NativeProjectileAux aux=state->Aux;Apply(projectile,ref record,ref aux);
+		try
+		{
+			switch(command.Kind)
+			{
+			case 200: ExecuteSchedulerAi(projectile);break;
+			case 201: projectile.__PortDiagDamage();break;
+			case 202: ExecuteSchedulerComponent(projectile,state,command.Ints[0],command.Ints[1]);break;
+			case 203: projectile.Kill();break;
+			case 204: NetMessage.SendData(27,command.Ints[0],-1,null,command.Ints[1]);break;
+			case 205: projectile.__PortDiagPreAI();break;
+			case 206: projectile.__PortDiagPostMovement();break;
+			case 207: projectile.__PortDiagPostDamage();break;
+			case 100: projectile.Kill();break;
+			case 101:
+				if(command.Ints[0]==300&&command.Ints[1]==300)Collision.HitTilesInACircle(new Vector2(command.Floats[0],command.Floats[1]),new Vector2(command.Floats[2],command.Floats[3]),300,300);
+				else Collision.HitTiles(new Vector2(command.Floats[0],command.Floats[1]),new Vector2(command.Floats[2],command.Floats[3]),(int)command.Floats[4],(int)command.Floats[5]);
+				break;
+			case 102: ExecuteSchedulerSound(ref command);break;
+			case 103: result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);break;
+			case 104: result.FloatValue=Main.rand.NextFloat();break;
+			case 105: Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);break;
+			case 106: PortalHelper.TryPlacingPortal(projectile,new Vector2(command.Floats[0],command.Floats[1]),new Vector2(command.Floats[2],command.Floats[3]));break;
+			case 107: if(!projectile.__PortDiagD3Presentation(command.Ints[0]))ExecutePhasebladePresentation(projectile);break;
+			case 108: projectile.__PortDiagImpactExplosion(command.Floats[2],command.Floats[3]);break;
+			case 109: result.BoolValue=B(ProbeAcorn(projectile).CanPlant!=0);break;
+			case 110: if(command.Ints[0]>=0&&command.Ints[0]<Main.projectile.Length)Main.projectile[command.Ints[0]].timeLeft=command.Ints[1];break;
+			case 111: projectile.__PortDiagEarthExplosion();break;
+			case 112: Terraria.Chat.ChatHelper.BroadcastChatMessage(Terraria.Localization.NetworkText.FromKey("Game.BallBounceResult",Terraria.Localization.NetworkText.FromKey(Lang.GetProjectileName(command.Ints[0]).Key),command.Floats[0]),Terraria.Chat.ChatColors.ServerMessage);break;
+			case 113: NPC.ReleaseNPC((int)command.Floats[0],(int)command.Floats[1],614,command.Ints[1],command.Ints[0]);break;
+			case 114: ExecuteCollisionParticle(ref command);break;
+			case 115: ExecuteCollisionPresentation(projectile);break;
+			case 116: ExecuteCollisionTileCandidate(projectile,command.Ints[0],command.Ints[1],command.Ints[2]);break;
+			case 117: Collision.SwitchTiles(projectile,new Vector2(command.Floats[0],command.Floats[1]),command.Ints[0],command.Ints[1],new Vector2(command.Floats[2],command.Floats[3]),4);break;
+			default: throw new NotSupportedException("ABI-24 host command "+command.Kind+" is not implemented");
+			}
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;
+		}
+		catch(Exception exception){result.Status=-90;Console.Error.WriteLine("[projectile abi24] host command "+command.Kind+" failed: "+exception.Message);}
+		return result;
+	}
+
+	private static void ExecuteSchedulerAi(Projectile projectile)
+	{
+		if(projectile.aiStyle==145){ExecuteSchedulerStyle145Ai(projectile);return;}
+		if(projectile.aiStyle==192){ExecuteSchedulerStyle192Ai(projectile);return;}
+		if(projectile.aiStyle==125){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==126){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==13){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==27){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==28){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==90){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==89){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==64){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==149){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==138){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==134){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==130){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==123){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==137){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==191){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==208){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==198){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==195){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==203){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==32){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==54){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==12){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==8){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==4){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==11||projectile.aiStyle==170){ExecuteSchedulerSimpleAi(projectile);return;}
+		if(projectile.aiStyle==196){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==161||projectile.aiStyle==182){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==51||projectile.aiStyle==47||projectile.aiStyle==52||projectile.aiStyle==55||projectile.aiStyle==59||projectile.aiStyle==65||projectile.aiStyle==69||projectile.aiStyle==70||projectile.aiStyle==73||projectile.aiStyle==76||projectile.aiStyle==80||projectile.aiStyle==82||projectile.aiStyle==83||projectile.aiStyle==85||projectile.aiStyle==87||projectile.aiStyle==114||projectile.aiStyle==119||projectile.aiStyle==122){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==17||projectile.aiStyle==18||projectile.aiStyle==20||projectile.aiStyle==36||projectile.aiStyle==42||projectile.aiStyle==63||projectile.aiStyle==71||projectile.aiStyle==93||projectile.aiStyle==97||projectile.aiStyle==101||projectile.aiStyle==105||projectile.aiStyle==107||projectile.aiStyle==109||projectile.aiStyle==110||projectile.aiStyle==111||projectile.aiStyle==127||projectile.aiStyle==128||projectile.aiStyle==129||projectile.aiStyle==132||projectile.aiStyle==133||projectile.aiStyle==136||projectile.aiStyle==148||projectile.aiStyle==152||projectile.aiStyle==154||projectile.aiStyle==157||projectile.aiStyle==171||projectile.aiStyle==164||projectile.aiStyle==174||projectile.aiStyle==175||projectile.aiStyle==176||projectile.aiStyle==180||projectile.aiStyle==185||projectile.aiStyle==200){ExecuteSchedulerContextAi(projectile);return;}
+		if(projectile.aiStyle==21||projectile.aiStyle==23||projectile.aiStyle==24||projectile.aiStyle==30||projectile.aiStyle==31||projectile.aiStyle==33||projectile.aiStyle==34||projectile.aiStyle==37||projectile.aiStyle==38||projectile.aiStyle==40||projectile.aiStyle==41||projectile.aiStyle==43||projectile.aiStyle==44||projectile.aiStyle==46||projectile.aiStyle==48||projectile.aiStyle==49||projectile.aiStyle==50||projectile.aiStyle==57||projectile.aiStyle==68||projectile.aiStyle==72||projectile.aiStyle==74||projectile.aiStyle==77||projectile.aiStyle==78||projectile.aiStyle==86||projectile.aiStyle==91||projectile.aiStyle==94||projectile.aiStyle==96||projectile.aiStyle==98||projectile.aiStyle==103||projectile.aiStyle==104||projectile.aiStyle==106||projectile.aiStyle==115||projectile.aiStyle==116||projectile.aiStyle==131||projectile.aiStyle==135||projectile.aiStyle==139||projectile.aiStyle==141||projectile.aiStyle==143||projectile.aiStyle==151||projectile.aiStyle==153||projectile.aiStyle==159||projectile.aiStyle==162||projectile.aiStyle==166||projectile.aiStyle==167||projectile.aiStyle==168||projectile.aiStyle==172||projectile.aiStyle==178||projectile.aiStyle==179||projectile.aiStyle==181||projectile.aiStyle==184||projectile.aiStyle==186||projectile.aiStyle==187||projectile.aiStyle==188||projectile.aiStyle==189||projectile.aiStyle==193||projectile.aiStyle==194||projectile.aiStyle==199||projectile.aiStyle==201||projectile.aiStyle==202||projectile.aiStyle==209||projectile.aiStyle==210){ExecuteSchedulerSimpleAi(projectile);return;}
+		if(projectile.aiStyle!=56&&projectile.aiStyle!=58&&projectile.aiStyle!=95&&projectile.aiStyle!=146&&projectile.aiStyle!=173&&projectile.aiStyle!=183&&projectile.aiStyle!=207){projectile.__PortDiagAI();return;}
+		NativeProjectileRecord before=default;NativeProjectileAux aux=default;Pack(projectile,ref before,ref aux);
+		int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;int status=trs_projectile_ai_pure_detached(&before,frames,out NativeProjectileRecord after);
+		if(status!=0)throw new InvalidOperationException("ABI-25 pure AI failed style="+projectile.aiStyle+" status="+status);
+		Apply(projectile,ref after,ref aux);
+	}
+
+	private static void ExecuteSchedulerStyle145Ai(Projectile projectile)
+	{
+		PackAiContext(projectile);NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);NativeProjectileAiContextInput input=BuildContextAiInput(projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0);
+		fixed(NativeProjectileAiPlayer* players=_aiContextPlayers)fixed(NativeProjectileAiNpc* npcs=_aiContextNpcs)fixed(NativeProjectileAiContextPeer* peers=_aiContextPeers){int status=trs_projectile_ai_context_start(&record,&aux,&input,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState state,out NativeProjectileKillCommand command);int steps=0;while(status==0&&command.Kind!=0&&steps++<16){NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);if(command.Kind==2)projectile.Kill();else if(command.Kind==3&&command.Ints[0]==475)ExecuteStyle111Presentation(projectile,command.Floats[0],command.Floats[1]);else throw new NotSupportedException("ABI-25 style 145 command "+command.Kind);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;status=trs_projectile_ai_context_resume(&state,&result,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState output,out command);state=output;}if(status!=0||command.Kind!=0)throw new InvalidOperationException("ABI-25 style 145 failed status="+status+" command="+command.Kind);NativeProjectileRecord final=state.Record;NativeProjectileAux finalAux=state.Aux;Apply(projectile,ref final,ref finalAux);}
+	}
+
+	private static void ExecuteSchedulerStyle192Ai(Projectile projectile)
+	{
+		PackAiContext(projectile);NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);NativeProjectileAiContextInput input=BuildContextAiInput(projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0);
+		fixed(NativeProjectileAiPlayer* players=_aiContextPlayers)fixed(NativeProjectileAiNpc* npcs=_aiContextNpcs)fixed(NativeProjectileAiContextPeer* peers=_aiContextPeers){int status=trs_projectile_ai_context_start(&record,&aux,&input,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState state,out NativeProjectileKillCommand command);int steps=0;while(status==0&&command.Kind!=0&&steps++<16){NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);if(command.Kind==2)projectile.Kill();else if(command.Kind==3&&command.Ints[0]==475)ExecuteStyle111Presentation(projectile,command.Floats[0],command.Floats[1]);else if(command.Kind==24){int item=Item.NewItem(new EntitySource_Gift(projectile),new Vector2(command.Floats[0],command.Floats[1]),command.Ints[0]);Main.item[item].velocity=Vector2.Zero;}else throw new NotSupportedException("ABI-25 style 192 command "+command.Kind);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;status=trs_projectile_ai_context_resume(&state,&result,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState output,out command);state=output;}if(status!=0||command.Kind!=0)throw new InvalidOperationException("ABI-25 style 192 failed status="+status+" command="+command.Kind);NativeProjectileRecord final=state.Record;NativeProjectileAux finalAux=state.Aux;Apply(projectile,ref final,ref finalAux);}
+	}
+
+	private static void PackAiContext(Projectile projectile)
+	{
+		_aiContextSource=projectile;
+		for(int i=0;i<_aiContextPlayers.Length;i++){Player player=i<Main.player.Length?Main.player[i]:null;int selected=player==null?0:player.selectedItem;Item held=player==null?null:player.HeldItem;int mana=player!=null&&selected>=0&&selected<player.inventory.Length?player.inventory[selected].mana:0;Vector2 mounted=player==null?Vector2.Zero:player.MountedCenter,rotated=player==null?Vector2.Zero:player.RotatedRelativePoint(mounted);int bodyHeight=player==null?1:player.bodyFrame.Height;if(bodyHeight==0)bodyHeight=1;Vector2 head=player==null?Vector2.Zero:Main.OffsetsPlayerHeadgear[player.bodyFrame.Y/bodyHeight];_aiContextPlayers[i]=player==null?default:new NativeProjectileAiPlayer{Active=B(player.active),Dead=B(player.dead),Hostile=B(player.hostile),Immune=B(player.immune),MoonLeech=B(player.moonLeech),CreativeGod=B(player.creativeGodMode),Channel=B(player.channel),NoItems=B(player.noItems),CCed=B(player.CCed),MountAbilityCharging=B(player.mount.AbilityCharging),MountAbilityActive=B(player.mount.AbilityActive),CrystalLeaf=B(player.crystalLeaf),SporeSac=B(player.sporeSac),TitaniumStorm=B(player.hasTitaniumStormBuff),PetEater=B(player.petFlagEaterOfWorldsPet),PetDestroyer=B(player.petFlagDestroyerPet),PetCultist=B(player.petFlagLunaticCultistPet),BlueFairy=B(player.blueFairy),RedFairy=B(player.redFairy),GreenFairy=B(player.greenFairy),LightOrb=B(player.lightOrb),ControlUp=B(player.controlUp),ControlDown=B(player.controlDown),ControlUseItem=B(player.controlUseItem),HeldItemPresent=B(held!=null),MagicLantern=B(player.magicLantern),StormTiger=B(player.stormTiger),AbigailMinion=B(player.abigailMinion),CenterX=player.Center.X,CenterY=player.Center.Y,PositionX=player.position.X,PositionY=player.position.Y,OldPositionX=player.oldPosition.X,OldPositionY=player.oldPosition.Y,GfxOffY=player.gfxOffY,NetOffsetX=player.netOffset.X,NetOffsetY=player.netOffset.Y,GravDir=player.gravDir,MountedCenterX=mounted.X,MountedCenterY=mounted.Y,RotatedMountedCenterX=rotated.X,RotatedMountedCenterY=rotated.Y,VelocityX=player.velocity.X,VelocityY=player.velocity.Y,Width=player.width,Height=player.height,Index=player.whoAmI,Team=player.team,Direction=player.direction,SelectedItemMana=mana,MountType=player.mount.Type,CrystalLeafCooldown=player.crystalLeafCooldown,MiscCounterNormalized=player.miscCounterNormalized,HeldItemType=held==null?0:held.type,HeldItemShoot=held==null?0:held.shoot,OwnedProjectileCount=projectile.type>=0&&projectile.type<player.ownedProjectileCounts.Length?player.ownedProjectileCounts[projectile.type]:0,HeadgearOffsetX=head.X,HeadgearOffsetY=head.Y,DryadWard=B(player.FindBuffIndex(165)!=-1),AccSentryBackpack=B(player.accSentryBackpack),SetHuntressT2=B(player.setHuntressT2),SetHuntressT3=B(player.setHuntressT3),AccSentryBackpackCooldown=player.accSentryBackpackGrabCooldown,SetSquireT2=B(player.setSquireT2),SetSquireT3=B(player.setSquireT3),BallistaPanic=B(player.ballistaPanic),MinionAttackTarget=player.MinionAttackTargetNPC,SetApprenticeT2=B(player.setApprenticeT2),SetMonkT2=B(player.setMonkT2),SetMonkT3=B(player.setMonkT3),SlowMagicUseTime=player.GetSlowMagicUseTime(10),SlowMagicUseRate=player.GetSlowMagicUseRate(),HeldItemUseAnimation=held==null?0:held.useAnimation,InputLeft=B(player.LocalInputCache.controlLeft),InputRight=B(player.LocalInputCache.controlRight),InputUp=B(player.LocalInputCache.controlUp),InputDown=B(player.LocalInputCache.controlDown)};}
+		for(int i=0;i<_aiContextPlayers.Length;i++){Player player=i<Main.player.Length?Main.player[i]:null;if(player==null)continue;NativeProjectileAiPlayer packed=_aiContextPlayers[i];packed.DashDelay=player.dashDelay;packed.Raven=B(player.raven);_aiContextPlayers[i]=packed;}
+		for(int i=0;i<_aiContextNpcs.Length;i++){NPC npc=i<Main.npc.Length?Main.npc[i]:null;int ward=npc==null?-1:npc.FindBuffIndex(165),bane=npc==null?-1:npc.FindBuffIndex(186);_aiContextNpcs[i]=npc==null?default:new NativeProjectileAiNpc{Active=B(npc.active),Chaseable=B(npc.CanBeChasedBy(projectile)),DontTakeDamage=B(npc.dontTakeDamage),Friendly=B(npc.friendly),CountsAsCritter=B(npc.type>=0&&npc.type<NPCID.Sets.CountsAsCritter.Length&&NPCID.Sets.CountsAsCritter[npc.type]),Wet=B(npc.wet),Index=i,Type=npc.type,PositionX=npc.position.X,PositionY=npc.position.Y,Width=npc.width,Height=npc.height,VelocityX=npc.velocity.X,VelocityY=npc.velocity.Y,Rotation=npc.rotation,SpriteDirection=npc.spriteDirection,Direction=npc.direction,TownNpc=B(npc.townNPC),Life=npc.life,LifeMax=npc.lifeMax,Damage=npc.damage,Ai0=npc.ai[0],DryadBane=B(npc.dryadBane),DryadWardTime=ward<0?0:npc.buffTime[ward],DryadBaneTime=bane<0?0:npc.buffTime[bane]};}
+		for(int i=0;i<_aiContextNpcs.Length;i++){NPC npc=i<Main.npc.Length?Main.npc[i]:null;NativeProjectileAiNpc packed=_aiContextNpcs[i];if(npc!=null&&projectile.owner>=0&&projectile.owner<npc.immune.Length)packed.OwnerImmunity=npc.immune[projectile.owner];_aiContextNpcs[i]=packed;}
+		for(int i=0;i<_aiContextPlayers.Length;i++){Player player=i<Main.player.Length?Main.player[i]:null;if(player==null)continue;int selected=player.selectedItem;NativeProjectileAiPlayer packed=_aiContextPlayers[i];if(selected>=0&&selected<player.inventory.Length){packed.SelectedItemPick=player.inventory[selected].pick;packed.SelectedItemShootSpeed=player.inventory[selected].shootSpeed;}_aiContextPlayers[i]=packed;}
+		for(int i=0;i<_aiContextPeers.Length;i++){Projectile peer=Main.projectile[i];_aiContextPeers[i]=peer==null?default:new NativeProjectileAiContextPeer{Active=B(peer.active),Index=i,Owner=peer.owner,Type=peer.type,TimeLeft=peer.timeLeft,PositionX=peer.position.X,PositionY=peer.position.Y,VelocityX=peer.velocity.X,VelocityY=peer.velocity.Y,Width=peer.width,Height=peer.height,Direction=peer.direction};}
+	}
+
+	private static NativeProjectileAiContextInput BuildContextAiInput(int frames)
+	{
+		Projectile projectile=_aiContextSource;
+		Player local=Main.LocalPlayer;bool portal=projectile.aiStyle==114;return new NativeProjectileAiContextInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,DayRate=Main.dayRate,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MouseTextColor=Main.mouseTextColor,CrystalLeafDamage=Player.crystalLeafDamage,CrystalLeafKnockback=Player.crystalLeafKB,LocalPlayerPositionY=local==null?0f:local.position.Y,MouseWorldX=Main.screenPosition.X+Main.mouseX,MouseWorldY=Main.screenPosition.Y+Main.mouseY,ReverseMouseWorldY=Main.screenPosition.Y+Main.screenHeight-Main.mouseY,WorldSurface=Main.worldSurface,DayTime=B(Main.dayTime),RemixWorld=B(Main.remixWorld),PortalInWorld=B(!portal||WorldGen.InWorld((int)projectile.Center.X/16,(int)projectile.Center.Y/16,40)),PortalSupported=B(!portal||PortalHelper.SupportedTilesAreFine(projectile.Center,projectile.ai[0])),ExpertMode=B(Main.expertMode),GoodWorld=B(Main.getGoodWorld),MouseRight=B(Main.mouseRight),MouseRightRelease=B(Main.mouseRightRelease),DiscoHue=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X,Difficulty=(int)Main.Difficulty};
+	}
+
+	private static void ExecuteSchedulerContextAi(Projectile projectile)
+	{
+		PackAiContext(projectile);NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;NativeProjectileAiContextInput input=BuildContextAiInput(frames);fixed(NativeProjectileAiPlayer* players=_aiContextPlayers)fixed(NativeProjectileAiNpc* npcs=_aiContextNpcs)fixed(NativeProjectileAiContextPeer* peers=_aiContextPeers){int status=trs_projectile_ai_context_start(&record,&aux,&input,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState state,out NativeProjectileKillCommand command);int steps=0;while(status==0&&command.Kind!=0&&steps++<256){NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);else if(command.Kind==5)result.FloatValue=Main.rand.NextFloat();else if(command.Kind==2){projectile.Kill();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==3&&command.Ints[0]==418)ExecuteStyle200Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==444)ExecuteStyle83Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==445)ExecuteStyle65Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==446)ExecuteStyle52Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==447)ExecuteStyle59Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==448)ExecuteStyle114Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==450)ExecuteStyle196Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==451)ExecuteStyle161Presentation(projectile,command.Ints[1],command.Ints[2]!=0,command.Ints[3]!=0);else if(command.Kind==3&&command.Ints[0]==452)ExecuteStyle182Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==453)ExecuteStyle87Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==454)ExecuteStyle69Player(projectile,command.Ints[1],command.Ints[2]);else if(command.Kind==3&&command.Ints[0]==455)Dust.QuickDust(projectile.Center,Color.Red);else if(command.Kind==3&&command.Ints[0]==456)ExecuteStyle76Local(projectile,command.Ints[1],command.Ints[2]!=0);else if(command.Kind==3&&command.Ints[0]==457)ExecuteStyle76Remote(projectile,command.Ints[1],command.Ints[2],command.Ints[3]!=0);else if(command.Kind==3&&command.Ints[0]==420)ExecuteStyle180Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==437)SoundEngine.PlayTrackedSound(SoundID.DD2_SkeletonSummoned,projectile.Center);else if(command.Kind==3&&command.Ints[0]==438)SoundEngine.PlayTrackedSound(SoundID.DD2_DarkMageHealImpact,projectile.Center);else if(command.Kind==3&&command.Ints[0]==441)ExecuteStyle136Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==442)Star.StarFall(projectile.position.X);else if(command.Kind==3&&command.Ints[0]==458)Main.CurrentFrameFlags.HadAnActiveInteractableProjectile=true;else if(command.Kind==3&&command.Ints[0]==459)ExecuteStyle18Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==460)ExecuteStyle107Presentation(projectile,command.Ints[1],command.Ints[2]);else if(command.Kind==3&&command.Ints[0]==461)ExecuteStyle128Presentation(projectile,command.Ints[1]!=0,command.Ints[2]);else if(command.Kind==3&&command.Ints[0]==462)ExecuteStyle129Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==463)ExecuteStyle105Presentation(projectile,command.Floats[0]);else if(command.Kind==3&&command.Ints[0]==464)ExecuteStyle154Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==465)ExecuteStyle20Presentation(projectile,command.Ints[1],command.Ints[2]!=0);else if(command.Kind==3&&command.Ints[0]==466)ExecuteStyle71Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==467)ExecuteStyle171Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==468)ExecuteStyle11Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==469)ExecuteStyle132Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==470)ExecuteStyle152Sound(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==471)ExecuteStyle152Presentation(projectile,command.Ints[1],command.Ints[2]!=0,new Vector2(command.Floats[0],command.Floats[1]));else if(command.Kind==3&&command.Ints[0]==472)ExecuteStyle36Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==473)ExecuteStyle73Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==474)ExecuteStyle164Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==475)ExecuteStyle111Presentation(projectile,command.Floats[0],command.Floats[1]);else if(command.Kind==3&&command.Ints[0]==476)ExecuteStyle13Host(projectile,command.Ints[1],command.Ints[2],command.Ints[3],command.Ints[4],command.Floats[0]);else if(command.Kind==3&&command.Ints[0]==477)ExecuteStyle27Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==478)ExecuteStyle28Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==479)ExecuteStyle90Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==480)ExecuteStyle89Presentation(projectile,command.Ints[1]);else if(command.Kind==3&&(command.Ints[0]==481||command.Ints[0]==482))ExecuteStyle149Presentation(projectile,command.Ints[0]);else if(command.Kind==3&&(command.Ints[0]==483||command.Ints[0]==484))ExecuteStyle138Presentation(projectile,command.Ints[0]);else if(command.Kind==3&&command.Ints[0]==485)ExecuteStyle134Presentation(projectile);else if(command.Kind==3&&command.Ints[0]==486)ExecuteStyle130Presentation(projectile,command.Ints[1]!=0);else if(command.Kind==3&&(command.Ints[0]==487||command.Ints[0]==488))ExecuteStyle137Presentation(projectile,command.Ints[0],command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==489)ExecuteStyle123Presentation(projectile);else if(command.Kind==3&&command.Ints[0]>=490&&command.Ints[0]<=493)ExecuteStyle191Presentation(projectile,command.Ints[0]);else if(command.Kind==3&&command.Ints[0]==494)ExecuteStyle208Presentation(projectile,command.Ints[1],command.Floats[0]);else if(command.Kind==3&&command.Ints[0]==495)ExecuteStyle198Particle(projectile,command.Floats[0],command.Floats[1]);else if(command.Kind==3&&command.Ints[0]==496)ExecuteStyle12Presentation(projectile,command.Ints[1]);else if(command.Kind==4)Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2],command.Floats[5],command.Floats[6]);else if(command.Kind==6)NPC.lazyNPCOwnedProjectileSearchArray[command.Ints[0]]=command.Ints[1];else if(command.Kind==7){NPC npc=Main.npc[command.Ints[0]];npc.life+=command.Ints[1];npc.HealEffect(command.Ints[1]);npc.netUpdate=true;npcs[command.Ints[0]].Life=npc.life;}else if(command.Kind==8)Main.player[command.Ints[0]].CheckMana(command.Ints[1],true);else if(command.Kind==10){Player target=Main.player[command.Ints[0]];int amount=command.Ints[1];target.HealEffect(amount,false);target.statLife+=amount;if(target.statLife>target.statLifeMax2)target.statLife=target.statLifeMax2;NetMessage.SendData(66,-1,-1,null,command.Ints[0],amount);}else if(command.Kind==11){bool duplicate=false;for(int i=0;i<1000;i++){Projectile other=Main.projectile[i];if(other.active&&i!=command.Ints[0]&&other.type==command.Ints[1]&&other.owner==command.Ints[2]&&other.timeLeft>command.Ints[3]){duplicate=true;break;}}result.BoolValue=B(duplicate);}else if(command.Kind==12)Main.player[command.Ints[0]].AddBuff(command.Ints[1],command.Ints[2]);else if(command.Kind==13){projectile.__PortDiagDamage();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==14){Projectile target;float key=command.Ints[1]==1?projectile.ai[1]:projectile.ai[0];if(((ProjectileKey)key).TryGetActive(command.Ints[0],out target)){result.BoolValue=1;NativeProjectileRecord targetRecord=default;NativeProjectileAux targetAux=default;Pack(target,ref targetRecord,ref targetAux);result.Record=targetRecord;result.Aux=targetAux;}}else if(command.Kind==15)Main.player[command.Ints[0]].crystalLeafCooldown=command.Ints[1];else if(command.Kind==16)result.BoolValue=B(ExecuteStyle17Placement(projectile,command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3]));else if(command.Kind==17){int peer=command.Ints[0];if(peer<0||peer>=1000)throw new InvalidOperationException("invalid AI peer");Main.projectile[peer].Kill();_aiContextPeers[peer].Active=0;}else if(command.Kind==18){Player pet=Main.player[command.Ints[0]];if(command.Ints[1]==883)pet.petFlagEaterOfWorldsPet=false;else if(command.Ints[1]==887)pet.petFlagDestroyerPet=false;else if(command.Ints[1]==893)pet.petFlagLunaticCultistPet=false;}else if(command.Kind==20)Main.projectile[command.Ints[0]].timeLeft=command.Ints[1];else if(command.Kind==22){Player owner=Main.player[command.Ints[0]];if(command.Ints[1]==831)owner.stormTiger=false;else if(command.Ints[1]==970)owner.abigailMinion=false;}else if(command.Kind==23)Main.npc[command.Ints[0]].AddBuff(command.Ints[1],command.Ints[2]);else if(command.Kind==25){int npcIndex=NPC.NewNPC(projectile.GetNPCSource_FromThis(),(int)command.Floats[0],(int)command.Floats[1],command.Ints[0]);result.IntValue=npcIndex;if(npcIndex>=0&&npcIndex<Main.maxNPCs){NPC spawned=Main.npc[npcIndex];if((command.Ints[1]&1)!=0){spawned.velocity=new Vector2(command.Floats[2],command.Floats[3]);spawned.netUpdate=true;}if((command.Ints[1]&2)!=0){spawned.ai[2]=command.Floats[4];spawned.ai[3]=command.Floats[5];}}}else if(command.Kind==26){result.IntValue=ExecuteStyle149GolfStep(projectile);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==28){ExecuteStyle138Reposition(projectile);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==29)ExecuteStyle208Player(projectile,command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3],command.Ints[4]!=0,command.Floats[0]);else if(command.Kind==30)ExecuteStyle198Player(projectile,command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3],command.Ints[4]!=0,true);else throw new NotSupportedException("ABI-25 context AI command "+command.Kind);status=trs_projectile_ai_context_resume(&state,&result,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState output,out command);state=output;}if(status!=0||command.Kind!=0)throw new InvalidOperationException("ABI-25 context AI failed style="+projectile.aiStyle+" status="+status+" command="+command.Kind);NativeProjectileRecord final=state.Record;NativeProjectileAux finalAux=state.Aux;Apply(projectile,ref final,ref finalAux);}
+	}
+
+	private static void ExecuteStyle180Presentation(Projectile projectile,bool playSound)
+	{
+		if(playSound){SoundEngine.PlaySound(SoundID.Item159,projectile.Center);return;}Vector2 vector=projectile.rotation.ToRotationVector2();Vector3 light=Main.hslToRgb((projectile.ai[0]/(MathF.PI*2f)+projectile.localAI[0]/180f)%1f,1f,.85f).ToVector3()*projectile.scale;float distance=800f*projectile.scale;DelegateMethods.v3_1=light;for(float amount=0f;amount<=1f;amount+=1f/12f){Point point=(projectile.Center+vector*distance*amount).ToTileCoordinates();DelegateMethods.CastLightOpen(point.X,point.Y);}
+	}
+
+	private static void ExecuteStyle191Presentation(Projectile p,int recipe)
+	{
+		if(recipe==490){SoundEngine.PlaySound(SoundID.Item8,p.position);return;}
+		Player player=Main.player[p.owner];
+		if(recipe==491){float f=p.rotation+Main.rand.NextFloatDirection()*(MathF.PI/2f)*.7f;Vector2 point=p.Center+f.ToRotationVector2()*84f*p.scale;if(Main.rand.Next(5)==0){Dust d=Dust.NewDustPerfect(point,14,null,150,default(Color),1.4f);d.noLight=d.noLightEmittance=true;}for(int i=0;(float)i<3f*p.Opacity;i++){Vector2 n=p.velocity.SafeNormalize(Vector2.UnitX);int type=Main.rand.NextFloat()<p.Opacity?75:27;Dust d=Dust.NewDustPerfect(point,type,p.velocity*.2f+n*3f,100,default(Color),1.4f);d.noGravity=true;d.customData=p.Opacity*.2f;}return;}
+		float from=p.localAI[0]/p.ai[1];float angle=p.rotation+Main.rand.NextFloatDirection()*(MathF.PI/2f)*.9f;Vector2 position=p.Center+angle.ToRotationVector2()*85f*p.scale;(angle+p.ai[0]*(MathF.PI/2f)).ToRotationVector2();Color green=new Color(64,220,96),blue=new Color(15,84,125);Lighting.AddLight(p.Center+p.rotation.ToRotationVector2()*85f*p.scale,green.ToVector3());
+		if(recipe==492){for(int i=0;i<3;i++)if(Main.rand.NextFloat()<p.Opacity+.1f){Color.Lerp(Color.Lerp(Color.Lerp(blue,green,Utils.Remap(from,0f,.6f,0f,1f)),Color.White,Utils.Remap(from,.6f,.8f,0f,.5f)),Color.White,Main.rand.NextFloat()*.3f);Dust d=Dust.NewDustPerfect(position,107,p.velocity*.7f,100,default(Color)*p.Opacity,.8f*p.Opacity);d.scale*=.7f;d.velocity+=player.velocity*.1f;d.position-=d.velocity*6f;}return;}
+		for(int i=0;i<4;i++){float side=Main.rand.NextFloatDirection(),weight=1f-Math.Abs(side);angle=p.rotation+side*(MathF.PI/2f)*.9f;position=p.Center+angle.ToRotationVector2()*85f*p.scale;Color.Lerp(Color.Lerp(Color.Lerp(blue,green,Utils.Remap(from,0f,.6f,0f,1f)),Color.White,Utils.Remap(from,.6f,.8f,0f,.5f)),Color.White,Main.rand.NextFloat()*.3f);Dust d=Dust.NewDustPerfect(position,107,p.velocity.RotatedBy(side*(MathF.PI/4f))*.2f*Main.rand.NextFloat(),100,default(Color),1.4f*weight);d.velocity+=player.velocity*.1f;d.position-=d.velocity*Main.rand.NextFloat()*3f;}
+	}
+
+	private static void ExecuteStyle208Presentation(Projectile p,int bits,float oldAi)
+	{
+		if(p.aiStyle==195){ExecuteStyle195Presentation(p,bits!=0,oldAi);return;}
+		if(p.aiStyle==203){ExecuteStyle203Presentation(p,bits);return;}
+		if((bits&1)!=0)SoundEngine.PlaySound(SoundID.GlacierFang_Charging,p.Center);
+		if((bits&2)!=0){SoundEngine.PlaySound(SoundID.GlacierFang_Muzzle,p.Center,.2f);for(int i=0;i<15;i++)if(Main.rand.Next(2)==0){int index=Dust.NewDust(p.position,p.width,p.height,197);Main.dust[index].velocity*=.5f;Main.dust[index].noGravity=true;Main.dust[index].velocity=Main.rand.NextVector2Circular(4f,2f).RotatedBy(p.velocity.ToRotation())+p.velocity*Main.rand.NextFloat();}}
+		Lighting.AddLight(p.Center,new Vector3(.2f,.5f,.8f)*Utils.Remap(p.ai[0],0f,60f,.5f,1f));int count=1,chance=3;if((int)oldAi!=(int)p.ai[0]&&(int)p.ai[0]%20==0&&p.ai[1]==0f&&p.ai[0]<50f){count=20;chance=1;}for(int i=0;i<count;i++)if(Main.rand.Next(chance)==0){int index=Dust.NewDust(p.position,p.width,p.height,197);Main.dust[index].velocity*=.5f;Main.dust[index].noGravity=true;if(p.ai[1]==0f){Vector2 v=Main.rand.NextVector2Circular(4f,2f).RotatedBy(p.velocity.ToRotation());Main.dust[index].velocity=v;if(chance!=1)Main.dust[index].position=p.Center-v*15f;}}
+	}
+
+	private static void ExecuteStyle203Presentation(Projectile p,int phase)
+	{
+		Color color=p.AI_203_GetLightningColor();
+		if(phase==2031)
+		{
+			Dust dust=Dust.NewDustPerfect(p.Center,306);dust.noGravity=true;dust.velocity*=1.5f;dust.alpha=127;dust.color=new Color(color.R,color.G,color.B,0);dust.scale=2.4f;if(p.velocity.Length()<4f){if(dust.velocity.Y>0f)dust.velocity.Y*=-1f;dust.position+=dust.velocity*8f;}Dust clone=Dust.CloneDust(dust);clone.color=new Color(255,255,255,0);clone.scale=1.4f;return;
+		}
+		Vector2 targetVelocity=Vector2.Zero;int packed=(int)p.ai[0];if(packed>=0&&packed<Main.maxNPCs)targetVelocity=Main.npc[packed].velocity;else if(packed<=-2){int player=-packed-2;if(player>=0&&player<Main.maxPlayers)targetVelocity=Main.player[player].velocity;}
+		int duration=p.type==1117?30:240;float progress=p.ai[1]/duration,growth=Utils.Remap(progress,0f,.5f,0f,1f),light=(float)Math.Sqrt(1.0-Math.Pow(growth-1f,2.0))*.3f;Lighting.AddLight(p.Center,color.ToVector3()*light);
+		if(p.ai[1]==(int)(duration*.15f)){SoundEngine.PlaySound(SoundID.NPCHit34,p.Center,0f,MathHelper.Lerp(.4f,1f,Main.SceneState.outsideWeatherEffectIntensity));for(int i=0;i<5;i++)ParticleOrchestrator.RequestParticleSpawn(true,ParticleOrchestraType.StormlightningWindup,new ParticleOrchestraSettings{PositionInWorld=p.Center,MovementVector=targetVelocity,UniqueInfoPiece=(int)color.PackedValue});}
+		if(Main.rand.NextFloat()<=progress*.2f)ParticleOrchestrator.RequestParticleSpawn(true,ParticleOrchestraType.StormlightningWindup,new ParticleOrchestraSettings{PositionInWorld=p.Center,MovementVector=targetVelocity,UniqueInfoPiece=(int)color.PackedValue});
+		for(int i=0;i<3;i++)if(Main.rand.Next(4)==0&&Main.rand.NextFloat()<=growth*growth*.13f){Dust d=Dust.NewDustDirect(p.position,p.width,p.height,306,0f,0f,0,new Color(color.R,color.G,color.B,0));d.velocity=new Vector2(0f,-4f).RotatedByRandom(MathF.PI/2f)*(.5f+.2f*Main.rand.NextFloatDirection());d.scale=1.8f;d.fadeIn=0f;d.noGravity=Main.rand.Next(3)!=0;d.noLight=d.noLightEmittance=true;Dust c=Dust.CloneDust(d);c.color=new Color(255,255,255,0);c.scale=1.3f;}
+		float ending=Utils.Remap(progress,.7f,1f,0f,1f);for(int side=-1;side<=1;side+=2)if(Main.rand.Next(4)==0&&Main.rand.NextFloat()<=ending*.2f){Dust d=Dust.NewDustPerfect(p.Center,306,new Vector2(0f,-4f).RotatedBy(MathF.PI/4f*side*(1f-ending)));d.color=new Color(color.R,color.G,color.B,0);d.scale=1.8f;d.fadeIn=0f;d.noGravity=Main.rand.Next(3)!=0;d.noLight=d.noLightEmittance=true;Dust c=Dust.CloneDust(d);c.color=new Color(255,255,255,0);c.scale=1.3f;}
+		for(int i=0;i<2;i++)if(Main.rand.Next(4)==0&&Main.rand.NextFloat()<=.2f){Dust d=Dust.NewDustPerfect(p.Center,226);d.HackFrame(278);d.color=color;d.customData=d.color;d.velocity*=1f+Main.rand.NextFloat()*2.5f;d.velocity+=new Vector2(0f,-2f);d.fadeIn=0f;d.scale=.4f+Main.rand.NextFloat()*.5f;d.velocity.X*=2f;d.velocity=Main.rand.NextVector2Circular(3f,2f)+new Vector2(0f,-2f);d.noLight=d.noLightEmittance=true;d.position-=d.velocity*3f;}
+	}
+
+	private static void ExecuteStyle208Player(Projectile p,int owner,int direction,int heldProjectile,int dummyTime,bool clearChannel,float itemRotation)
+	{
+		Player player=Main.player[owner];player.ChangeDir(direction);player.heldProj=heldProjectile;player.SetDummyItemTime(dummyTime);player.itemRotation=itemRotation;if(clearChannel)player.channel=false;
+	}
+
+	private static void ExecuteStyle198Particle(Projectile p,float x,float y)
+	{
+		if(p.aiStyle==12){ExecuteStyle12Presentation(p,(int)x);return;}
+		if(p.aiStyle==8){ExecuteStyle8Presentation(p,(int)x);return;}
+		if(p.aiStyle==4){ExecuteStyle4Host(p,(int)x);return;}
+		Player player=Main.player[p.owner];ParticleOrchestrator.RequestParticleSpawn(false,ParticleOrchestraType.DeadCellsFlint,new ParticleOrchestraSettings{PositionInWorld=new Vector2(x,y)+new Vector2(16f)*player.Directions,UniqueInfoPiece=0,MovementVector=new Vector2(32f,player.gravDir)});
+	}
+
+	private static void ExecuteStyle4Host(Projectile projectile,int action)
+	{
+		if(action==1){SoundEngine.PlaySound(projectile.type==494?SoundID.Item101:SoundID.Item8,projectile.Center);return;}
+		if(action==2)
+		{
+			if(projectile.type>=150&&projectile.type<=152){for(int i=0;i<8;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,7,projectile.velocity.X*.025f,projectile.velocity.Y*.025f,200,default(Color),1.3f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.5f;}}
+			else if(projectile.type==493||projectile.type==494){for(int i=0;i<8;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,Main.rand.Next(68,71),projectile.velocity.X*.025f,projectile.velocity.Y*.025f,200,default(Color),1.3f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.5f;}}
+			else{for(int i=0;i<3;i++)Dust.NewDust(projectile.position,projectile.width,projectile.height,18,projectile.velocity.X*.025f,projectile.velocity.Y*.025f,170,default(Color),1.2f);Dust.NewDust(projectile.position,projectile.width,projectile.height,14,0f,0f,170,default(Color),1.1f);}
+			return;
+		}
+		int damage=projectile.damage;float knockBack=projectile.knockBack;if(action==493){damage=(int)((double)damage*1.25);knockBack*=1.25f;}int child=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.position.X+projectile.velocity.X+projectile.width/2f,projectile.position.Y+projectile.velocity.Y+projectile.height/2f,projectile.velocity.X,projectile.velocity.Y,action,damage,knockBack,projectile.owner,0f,projectile.ai[1]+1f);NetMessage.SendData(27,-1,-1,null,child);
+	}
+
+	private static void ExecuteStyle8Presentation(Projectile projectile,int action)
+	{
+		if(action==1){SoundEngine.PlaySound(SoundID.Item20,projectile.position);return;}
+		if(action==2)
+		{
+			for(int i=0;i<4;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);Main.dust[index].velocity*=.6f;Main.dust[index].velocity.Y-=2f;}
+			if(Main.rand.Next(3)==0){int gore=Gore.NewGore(projectile.position,Vector2.Zero,Main.rand.Next(61,64));Main.gore[gore].position.X-=6f;Main.gore[gore].velocity*=.4f;Main.gore[gore].velocity.Y--;}
+			return;
+		}
+		if(projectile.type==27)
+		{
+			if(projectile.ai[1]==1f&&Main.rand.Next(2)==0){int index=Dust.NewDust(projectile.Center,0,0,31,0f,0f,100,default(Color),.8f);Main.dust[index].velocity*=.2f;}
+			if(projectile.ai[1]==0f||Main.rand.Next(5)==0){for(int i=0;i<5;i++){float x=projectile.velocity.X/3f*i,y=projectile.velocity.Y/3f*i;int margin=4,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,172,0f,0f,100,default(Color),1.2f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=.1f;Main.dust[index].velocity+=projectile.velocity*.1f;Main.dust[index].position.X-=x;Main.dust[index].position.Y-=y;}if(Main.rand.Next(5)==0){int margin=4,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,172,0f,0f,100,default(Color),.6f);Main.dust[index].velocity*=.25f;Main.dust[index].velocity+=projectile.velocity*.5f;}}
+			return;
+		}
+		if(projectile.type==502){Lighting.AddLight(projectile.Center,(.5f+Main.DiscoR/255f)/2f,(.5f+Main.DiscoG/255f)/2f,(.5f+Main.DiscoB/255f)/2f);return;}
+		if(projectile.type==95||projectile.type==96){int index=Dust.NewDust(projectile.position+projectile.velocity,projectile.width,projectile.height,75,projectile.velocity.X,projectile.velocity.Y,100,default(Color),3f*projectile.scale);Main.dust[index].noGravity=true;return;}
+		if(projectile.type==253){for(int i=0;i<2;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,135,projectile.velocity.X*.2f,projectile.velocity.Y*.2f,100,default(Color),2f);Main.dust[index].noGravity=true;Main.dust[index].velocity.X*=.3f;Main.dust[index].velocity.Y*=.3f;}return;}
+		for(int i=0;i<2;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,projectile.velocity.X*.2f,projectile.velocity.Y*.2f,100,default(Color),2f);if(projectile.type==258&&Main.getGoodWorld)Main.dust[index].noLight=true;Main.dust[index].noGravity=true;Main.dust[index].velocity.X*=.3f;Main.dust[index].velocity.Y*=.3f;}
+	}
+
+	private static void ExecuteStyle12Presentation(Projectile projectile,int bits)
+	{
+		if((bits&1)!=0)SoundEngine.PlaySound(SoundID.Item17,projectile.position);
+		if((bits&2)!=0)
+		{
+			for(int i=0;i<3;i++){float x=projectile.velocity.X/3f*i,y=projectile.velocity.Y/3f*i;int margin=14,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,170,0f,0f,100);Main.dust[index].noGravity=true;Main.dust[index].velocity*=.1f;Main.dust[index].velocity+=projectile.velocity*.5f;Main.dust[index].position.X-=x;Main.dust[index].position.Y-=y;}
+			if(Main.rand.Next(8)==0){int margin=16,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,170,0f,0f,100,default(Color),.5f);Main.dust[index].velocity*=.25f;Main.dust[index].velocity+=projectile.velocity*.5f;}
+		}
+		if((bits&4)!=0)
+		{
+			for(int i=0;i<4;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);Main.dust[index].velocity*=.6f;Main.dust[index].velocity.Y-=2f;}
+			if(Main.rand.Next(3)==0){int gore=Gore.NewGore(projectile.position,Vector2.Zero,Main.rand.Next(61,64));Main.gore[gore].position.X-=6f;Main.gore[gore].velocity*=.4f;Main.gore[gore].velocity.Y--;}
+		}
+		if((bits&8)!=0)
+		{
+			if(projectile.ai[1]==1f&&Main.rand.Next(2)==0){int index=Dust.NewDust(projectile.Center,0,0,31,0f,0f,100,default(Color),.8f);Main.dust[index].velocity*=.1f;}
+			if(projectile.ai[1]!=0f&&Main.rand.Next(2)!=0)return;
+			for(int i=0;i<3;i++){float x=projectile.velocity.X/3f*i,y=projectile.velocity.Y/3f*i;int margin=6,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,172,0f,0f,100,default(Color),1.2f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=.3f;Main.dust[index].velocity+=projectile.velocity*.5f;Main.dust[index].position.X-=x;Main.dust[index].position.Y-=y;}
+			if(Main.rand.Next(8)==0){int margin=6,index=Dust.NewDust(projectile.position+new Vector2(margin),projectile.width-margin*2,projectile.height-margin*2,172,0f,0f,100,default(Color),.75f);Main.dust[index].velocity*=.5f;Main.dust[index].velocity+=projectile.velocity*.5f;}
+		}
+	}
+
+	private static void ExecuteStyle198Player(Projectile p,int owner,int direction,int heldProjectile,int dummyTime,bool charging,bool mutate)
+	{
+		Player player=Main.player[owner];Vector2 savedLocation=player.itemLocation;player.ChangeDir(direction);player.heldProj=heldProjectile;if(charging){int useAnimation=player.HeldItem.useAnimation;if(p.ai[1]==30f)SoundEngine.PlaySound(SoundID.DeadCellsFlintCharge,player.Center);player.itemAnimationMax=useAnimation;player.SetDummyItemTime(dummyTime);player.itemLocation.Y+=Main.rand.Next(2);if(Main.rand.Next(10)==0)Dust.NewDustPerfect(player.itemLocation+new Vector2(41*player.direction,-41f*player.gravDir).RotatedBy(player.itemRotation)+Main.rand.NextVector2Circular(12f,12f),228,new Vector2(0f,Main.rand.NextFloat()*-8f-2f),127,new Color(255,180,0,0),1.3f+Main.rand.NextFloat()).noGravity=true;}else player.SetDummyItemTime(dummyTime);if(!mutate)player.itemLocation=savedLocation;
+	}
+
+	private static void ExecuteStyle195Audio(Projectile p,float volume,float pitch)
+	{
+		ActiveSound active=SoundEngine.GetActiveSound(SlotId.FromFloat(p.localAI[2]));if(active==null&&volume!=0f){SlotId slot=SoundEngine.PlayTrackedLoopedSound(SoundID.JimsDrone,p.Center,new ProjectileAudioTracker(p).IsActiveAndInGame);p.localAI[2]=slot.ToFloat();active=SoundEngine.GetActiveSound(slot);}if(active!=null){active.Volume=volume;active.Position=p.Center;active.Pitch=pitch;}
+	}
+
+	private static void ExecuteStyle195Presentation(Projectile p,bool local,float down)
+	{
+		if(local)Main.DroneCameraTracker.Track(p);Lighting.AddLight(p.Center,Vector3.One*.3f);if(down!=48f)for(int i=0;i<2;i++)if(Main.rand.NextFloat()<.66f){Vector2 point=p.position+new Vector2(0f,down)+new Vector2(p.width/2f,p.height);Vector2 v=Main.rand.NextVector2CircularEdge(2.5f,1f)*.5f;if(v.Y>0f)v.Y*=-1f;Dust.NewDustPerfect(point,Main.rand.Next(2)==0?31:16,v,127);}p.CheckSectionsInCaseOwnerIsWatching();
+	}
+
+	private static void ExecuteStyle136Presentation(Projectile projectile,int npcIndex)
+	{
+		NPC npc=Main.npc[npcIndex];float start=Math.Min(projectile.ai[0]/40f,1f),end=Math.Max((projectile.ai[0]-38f)/40f,0f);Vector2 direction=projectile.rotation.ToRotationVector2();DelegateMethods.v3_1=new Vector3(1.2f,1f,.3f);Utils.PlotTileLine(projectile.Center+direction*400f*end,projectile.Center+direction*400f*start,16f,DelegateMethods.CastLight);Utils.PlotTileLine(projectile.Center+direction.RotatedBy(.19634954631328583)*400f*end,projectile.Center+direction.RotatedBy(.19634954631328583)*400f*start,16f,DelegateMethods.CastLight);Utils.PlotTileLine(projectile.Center+direction.RotatedBy(-.19634954631328583)*400f*end,projectile.Center+direction.RotatedBy(-.19634954631328583)*400f*start,16f,DelegateMethods.CastLight);
+		if(end==0f&&start>.1f)for(int i=0;i<3;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6);dust.fadeIn=1.5f;dust.velocity=direction.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/12f))*(.5f+Main.rand.NextFloat()*2.5f)*15f+npc.velocity*2f;dust.noLight=true;dust.noGravity=true;dust.alpha=200;}
+		if(Main.rand.Next(5)==0&&projectile.ai[0]>=15f){Gore gore=Gore.NewGoreDirect(projectile.Center+direction*300f-Utils.RandomVector2(Main.rand,-20f,20f),Vector2.Zero,61+Main.rand.Next(3),.5f);gore.velocity*=.3f;gore.velocity+=direction*4f;}
+		Dust trail=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,31);trail.fadeIn=1.5f;trail.scale=.4f;trail.velocity=direction.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/12f))*(.5f+Main.rand.NextFloat()*2.5f)*15f+npc.velocity*2f;trail.velocity*=.3f;trail.noLight=true;trail.noGravity=true;float amount=Main.rand.NextFloat();trail.position=Vector2.Lerp(projectile.Center+direction*400f*end,projectile.Center+direction*400f*start,amount)+direction.RotatedBy(1.5707963705062866)*(20f+100f*(amount-.5f));
+	}
+
+	private static void ExecuteStyle135Presentation(Projectile projectile)
+	{
+		Projectile temporary=new Projectile();temporary.SetDefaults(projectile.type);temporary.aiStyle=135;temporary.ai[0]=projectile.ai[0]-1f;temporary.Center=projectile.Center;temporary.__PortDiagAI();
+	}
+
+	private static void ExecuteStyle83Presentation(Projectile projectile)
+	{
+		for(int i=0;i<2;i++){float angle=MathHelper.Clamp((float)Main.rand.NextDouble()-.5f,-.5f,.5f);Vector2 offset=new Vector2(-projectile.width*.65f*projectile.scale,0f).RotatedBy(angle*(MathF.PI*2f)).RotatedBy(projectile.velocity.ToRotation());int index=Dust.NewDust(projectile.Center-Vector2.One*5f,10,10,229,-projectile.velocity.X/3f,-projectile.velocity.Y/3f,150,Color.Transparent,.7f);Main.dust[index].velocity=Vector2.Zero;Main.dust[index].position=projectile.Center+offset;Main.dust[index].noGravity=true;}
+	}
+
+	private static void ExecuteStyle65Presentation(Projectile projectile)
+	{
+		const int count=6;for(int i=0;i<count;i++){Vector2 point=Vector2.Normalize(projectile.velocity)*new Vector2(projectile.width/2f,projectile.height)*.75f;point=point.RotatedBy((i-(count/2-1))*Math.PI/count)+projectile.Center;Vector2 random=((float)(Main.rand.NextDouble()*MathF.PI)-MathF.PI/2f).ToRotationVector2()*Main.rand.Next(3,8);int index=Dust.NewDust(point+random,0,0,172,random.X*2f,random.Y*2f,100,default(Color),1.4f);Main.dust[index].noGravity=true;Main.dust[index].noLight=true;Main.dust[index].velocity/=4f;Main.dust[index].velocity-=projectile.velocity;}
+	}
+
+	private static void ExecuteStyle52Presentation(Projectile projectile)
+	{
+		int count=projectile.type==305?3:5,dustType=projectile.type==305?183:175;float step=projectile.type==305?.334f:.2f,scale=projectile.type==305?1.1f:1.3f;for(int i=0;i<count;i++){float x=projectile.velocity.X*step*i,y=-projectile.velocity.Y*step*i;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,0f,0f,100,default(Color),scale);Main.dust[index].noGravity=true;Main.dust[index].velocity*=0f;Main.dust[index].position.X-=x;Main.dust[index].position.Y-=y;}
+	}
+
+	private static void ExecuteStyle59Presentation(Projectile projectile)
+	{
+		for(int i=0;i<5;i++){float x=projectile.velocity.X*.2f*i,y=-projectile.velocity.Y*.2f*i;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,175,0f,0f,100,default(Color),1.3f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=0f;Main.dust[index].position.X-=x;Main.dust[index].position.Y-=y;}
+	}
+
+	private static void ExecuteStyle114Presentation(Projectile projectile,bool sync)
+	{
+		if(sync){PortalHelper.SyncPortalSections(projectile.Center,1);return;}if(projectile.alpha==0){Color color=PortalHelper.GetPortalColor(projectile.owner,(int)projectile.ai[1]);Lighting.AddLight(projectile.Center+projectile.velocity*3f,color.ToVector3()*.5f);}
+	}
+
+	private static void ExecuteStyle196Presentation(Projectile projectile,bool initialSound)
+	{
+		if(projectile.aiStyle==30){ExecuteStyle30Presentation(projectile);return;}
+		if(projectile.aiStyle==42){Lighting.AddLight(projectile.position,.35f,.35f,.1f);return;}
+		if(projectile.aiStyle==127){ExecuteStyle127Presentation(projectile,initialSound);return;}
+		if(projectile.aiStyle==80){ExecuteStyle80Presentation(projectile);return;}
+		if(projectile.aiStyle==82){ExecuteStyle82Presentation(projectile);return;}
+		if(projectile.aiStyle==119){ExecuteStyle119Presentation(projectile);return;}
+		if(initialSound)SoundEngine.PlaySound(SoundID.Item17,projectile.Center);Vector3 color=projectile.type==1116?new Vector3(0f,.6f,.6f):new Vector3(.5f,0f,.2f);if(projectile.type==1116)Lighting.AddLight(projectile.Center,color*Utils.Remap(projectile.timeLeft,120f,0f,1f,0f));else if(projectile.ai[0]>=10f)Lighting.AddLight(projectile.Center,color);
+	}
+
+	private static void ExecuteStyle161Presentation(Projectile projectile,int owner,bool changeDirection,bool playSound)
+	{
+		if(projectile.aiStyle==51){ExecuteStyle51Presentation(projectile,owner!=0,changeDirection);return;}
+		Player player=Main.player[owner];if(changeDirection)player.ChangeDir(projectile.velocity.X>0f?1:-1);player.heldProj=projectile.whoAmI;if(projectile.type!=1127)return;Color color=new Color(32,108,0,0);Lighting.AddLight(projectile.Center,color.ToVector3());float angle=projectile.rotation-MathF.PI/2f;Vector2 point=projectile.position+Vector2.UnitY*projectile.gfxOffY;int duration=(int)(16f*projectile.ai[1])+5;float travel=Math.Min(projectile.ai[0],(int)(16f*projectile.ai[1]));point+=angle.ToRotationVector2()*Utils.Remap(projectile.ai[1],1f,1f/3f,10f,Utils.Remap(projectile.ai[0],0f,duration,30f,90f));point+=projectile.velocity*Math.Max(0f,projectile.ai[0]-travel);int dust=Dust.NewDust(point,projectile.width,projectile.height,157);Main.dust[dust].noGravity=true;Main.dust[dust].velocity=projectile.velocity*Main.rand.NextFloat();Main.dust[dust].scale=1f+Main.rand.NextFloat()*.5f*Utils.Remap(projectile.ai[1],1f,1f/3f,.75f,.5f);if(playSound)SoundEngine.PlaySound(SoundID.Item1,projectile.Center);
+	}
+
+	private static void ExecuteStyle182Presentation(Projectile projectile,bool initialSound)
+	{
+		if(projectile.aiStyle==55){ExecuteStyle55Presentation(projectile);return;}
+		if(initialSound){SoundEngine.PlaySound(SoundID.Item169,projectile.Center);return;}Player player=Main.player[projectile.owner];float progress=Utils.GetLerpValue(0f,1f,projectile.localAI[0]/60f,true);if(projectile.localAI[0]/60f<1f){FinalFractalHelper.FinalFractalProfile profile=FinalFractalHelper.GetFinalFractalProfile((int)projectile.ai[1]);Vector2 direction=(projectile.rotation-MathF.PI/2f).ToRotationVector2();int count=1+(int)(projectile.velocity.Length()/100f);count=(int)(count*Utils.GetLerpValue(0f,.5f,progress,true)*Utils.GetLerpValue(1f,.5f,progress,true));if(count<1)count=1;for(int i=0;i<count;i++)profile.dustMethod(projectile.Center+direction*profile.trailWidth*MathHelper.Lerp(.5f,1f,Main.rand.NextFloat()),projectile.rotation-MathF.PI/2f+MathF.PI/2f*projectile.spriteDirection,player.velocity);Vector3 color=profile.trailColor.ToVector3();Lighting.AddLight(projectile.Center,color*.5f*projectile.Opacity);Lighting.AddLight(player.MountedCenter,Vector3.Lerp(Vector3.One,color,.7f)*projectile.Opacity*.15f);}
+	}
+
+	private static void ExecuteStyle87Presentation(Projectile projectile)
+	{
+		float count=projectile.width*projectile.height*.0045f;for(int i=0;i<count;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,75,0f,0f,100);Main.dust[index].noGravity=true;Main.dust[index].velocity*=.5f;Main.dust[index].velocity.Y-=.5f;Main.dust[index].scale=1.4f;Main.dust[index].position.X+=6f;Main.dust[index].position.Y-=2f;}
+	}
+
+	private static void ExecuteStyle69Player(Projectile projectile,int owner,int direction)
+	{
+		Player player=Main.player[owner];Vector2 delta=player.Center-projectile.Center;player.SetDummyItemTime(10);player.ChangeDir(direction);player.itemRotation=(delta*-direction).ToRotation();
+	}
+
+	private static void ExecuteStyle76Local(Projectile projectile,int owner,bool channel)
+	{
+		Player player=Main.player[owner];player.heldProj=projectile.whoAmI;player.mount.AimAbility(player,projectile.position);if(!channel)player.mount.UseAbility(player,projectile.position,false);
+	}
+
+	private static void ExecuteStyle76Remote(Projectile projectile,int owner,int type,bool charging)
+	{
+		Player player=Main.player[owner];player.heldProj=projectile.whoAmI;if(type==441&&!charging)player.mount.StartAbilityCharge(player);else if(type==453&&!player.mount.AbilityActive)player.mount.UseAbility(player,projectile.position,false);player.mount.AimAbility(player,projectile.position);
+	}
+
+	private static bool ExecuteStyle17Placement(Projectile projectile,int x,int y,int style,int direction)
+	{
+		TileObject data;if(!TileObject.CanPlace(x,y,85,style,direction,out data)||!TileObject.Place(data))return false;NetMessage.SendObjectPlacement(-1,x,y,data.type,data.style,data.alternate,data.random,direction);SoundEngine.PlaySound(0,x*16,y*16);int sign=Sign.ReadSign(x,y);if(sign>=0){Sign.TextSign(sign,projectile.miscText);NetMessage.SendData(47,-1,-1,null,sign,0f,(int)(byte)new BitsByte(true));}return true;
+	}
+
+	private static void ExecuteStyle18Presentation(Projectile projectile,int kind)
+	{
+		if(kind==0){SoundEngine.PlaySound(SoundID.Item8,projectile.position);return;}
+		if(kind==1){Lighting.AddLight(projectile.Center,.3f,.25f,.1f);return;}
+		if(kind==2){for(int i=0;i<6;i++){Dust dust=Dust.NewDustDirect(projectile.Bottom,1,1,269,Main.rand.Next(-10,11),Main.rand.Next(-10,11),100,Color.White,1.5f);dust.noLight=true;dust.noGravity=true;}return;}
+		if(kind==3){if(projectile.ai[0]==2f&&Main.rand.Next(5)==0){Gore gore=Gore.NewGoreDirect(projectile.TopLeft+Main.rand.NextVector2Square(0f,1f)*projectile.Size,new Vector2(projectile.velocity.X*1.5f,-Main.rand.NextFloat()*16f),Utils.SelectRandom<int>(Main.rand,1007,1008,1008));gore.timeLeft=60;gore.alpha=50;gore.velocity.X+=projectile.velocity.X;}if(Main.rand.Next(15)==0){Dust dust=Dust.NewDustDirect(projectile.Left,projectile.width,4,269,0f,0f,0,Color.White,1.2f);dust.velocity.X=projectile.velocity.X*.5f;dust.velocity.Y=.5f+projectile.velocity.Y*.25f;dust.noLight=true;}return;}
+		for(int i=0;i<2;i++){int dust=Dust.NewDust(projectile.position,projectile.width,projectile.height,27,0f,0f,100);Main.dust[dust].noGravity=true;}
+	}
+
+	private static void ExecuteStyle107Presentation(Projectile projectile,int kind,int index)
+	{
+		if(kind==0){Lighting.AddLight(projectile.Center,.5f,.1f,.3f);return;}
+		if(kind==1){float scale=.5f;if(projectile.timeLeft<120)scale=1.1f;if(projectile.timeLeft<60)scale=1.6f;Dust dust=Main.dust[Dust.NewDust(projectile.Center,0,0,27,0f,-2f)];dust.position=projectile.Center+Vector2.UnitY.RotatedBy(index*MathF.PI*2f/3f+projectile.ai[1])*10f;dust.noGravity=true;dust.velocity=projectile.DirectionFrom(dust.position);dust.scale=scale;dust.fadeIn=.5f;dust.alpha=200;return;}
+		for(int i=0;i<10;i++){Dust dust=Main.dust[Dust.NewDust(projectile.position,projectile.width,projectile.height,Utils.SelectRandom<int>(Main.rand,27,6),0f,-2f)];dust.noGravity=true;if(dust.position!=projectile.Center)dust.velocity=projectile.DirectionTo(dust.position)*3f;}
+	}
+
+	private static void ExecuteStyle128Presentation(Projectile projectile,bool sound,int kind)
+	{
+		Color color=Color.White;if(kind==0){if(sound)SoundEngine.PlaySound(SoundID.Item60,projectile.Center);if(projectile.localAI[1]<30f){float amount=Main.rand.NextFloat();Vector2 shape=new Vector2(MathHelper.Lerp(.1f,1f,Main.rand.NextFloat()),MathHelper.Lerp(-.5f,.9f,amount));shape.X*=MathHelper.Lerp(2.2f,.6f,amount);shape.X*=-1f;Vector2 offset=new Vector2(2f,10f);Vector2 point=projectile.Center+new Vector2(60f,200f)*shape*.5f+offset;Dust dust=Main.dust[Dust.NewDust(point,0,0,269)];dust.position=point;dust.customData=projectile.Center+offset;dust.fadeIn=1f;dust.scale=.3f;if(shape.X>-1.2f)dust.velocity.X=1f+Main.rand.NextFloat();dust.velocity.Y=Main.rand.NextFloat()*-.5f-1f;}return;}if(projectile.alpha==0)Lighting.AddLight(projectile.Center,color.ToVector3()*.5f);for(int i=0;i<2;i++)if(Main.rand.Next(10)==0){Vector2 velocity=Vector2.UnitY.RotatedBy(i*MathF.PI).RotatedBy(projectile.rotation);Dust dust=Main.dust[Dust.NewDust(projectile.Center,0,0,267,0f,0f,225,color,1.5f)];dust.noGravity=true;dust.noLight=true;dust.scale=projectile.Opacity*projectile.localAI[0];dust.position=projectile.Center;dust.velocity=velocity*2.5f;}for(int i=0;i<2;i++)if(Main.rand.Next(10)==0){Vector2 velocity=Vector2.UnitY.RotatedBy(i*MathF.PI);Dust dust=Main.dust[Dust.NewDust(projectile.Center,0,0,267,0f,0f,225,color,1.5f)];dust.noGravity=true;dust.noLight=true;dust.scale=projectile.Opacity*projectile.localAI[0];dust.position=projectile.Center;dust.velocity=velocity*2.5f;}
+	}
+
+	private static void ExecuteStyle129Presentation(Projectile projectile,int index)
+	{
+		float scale=.5f;if(projectile.timeLeft<120)scale=1.1f;if(projectile.timeLeft<60)scale=1.6f;Dust dust=Main.dust[Dust.NewDust(projectile.Center,0,0,27,0f,-2f)];dust.position=projectile.Center+Vector2.UnitY.RotatedBy(index*MathF.PI*2f/3f+projectile.ai[1])*10f;dust.noGravity=true;dust.velocity=projectile.DirectionFrom(dust.position);dust.scale=scale;dust.fadeIn=.5f;dust.alpha=200;
+	}
+
+	private static void ExecuteStyle105Presentation(Projectile projectile,float factor)
+	{
+		Lighting.AddLight(projectile.Center,.2f*factor,.275f*factor,.075f*factor);
+	}
+
+	private static void ExecuteStyle154Presentation(Projectile projectile,int kind)
+	{
+		if(kind==0){Main.CurrentFrameFlags.HadAnActiveInteractableProjectile=true;return;}new Terraria.GameContent.VoidLensHelper(projectile).Update();
+	}
+
+	private static void ExecuteStyle20Presentation(Projectile projectile,int kind,bool pick)
+	{
+		Player player=Main.player[projectile.owner];if(kind==0){SoundEngine.PlaySound(pick?SoundID.Item190:SoundID.Item189,projectile.position);return;}if(kind==1){if(projectile.velocity.X>0f)player.ChangeDir(1);else if(projectile.velocity.X<0f)player.ChangeDir(-1);player.ChangeDir(projectile.direction);player.heldProj=projectile.whoAmI;player.SetDummyItemTime(2);player.itemRotation=(float)Math.Atan2(projectile.velocity.Y*projectile.direction,projectile.velocity.X*projectile.direction);return;}int dust=Dust.NewDust(projectile.position+projectile.velocity*Main.rand.Next(6,10)*.1f,projectile.width,projectile.height,31,0f,0f,80,default(Color),1.4f);Main.dust[dust].position.X-=4f;Main.dust[dust].noGravity=true;Main.dust[dust].velocity*=.2f;Main.dust[dust].velocity.Y=-Main.rand.Next(7,13)*.15f;
+	}
+
+	private static void ExecuteStyle71Presentation(Projectile projectile)
+	{
+		const int count=6;for(int i=0;i<count;i++){Vector2 point=Vector2.Normalize(projectile.velocity)*new Vector2(projectile.width,projectile.height)/2f;point=point.RotatedBy((i-(count/2-1))*Math.PI/count)+projectile.Center;Vector2 offset=((float)(Main.rand.NextDouble()*3.1415927410125732)-MathF.PI/2f).ToRotationVector2()*Main.rand.Next(3,8);int dust=Dust.NewDust(point+offset,0,0,217,offset.X*2f,offset.Y*2f,100,default(Color),1.4f);Main.dust[dust].noGravity=true;Main.dust[dust].noLight=true;Main.dust[dust].velocity/=4f;Main.dust[dust].velocity-=projectile.velocity;}Lighting.AddLight((int)projectile.Center.X/16,(int)projectile.Center.Y/16,.1f,.4f,.6f);
+	}
+
+	private static void ExecuteStyle171Presentation(Projectile projectile)
+	{
+		int alpha=projectile.alpha;projectile.alpha=0;Color color=projectile.type==1039?projectile.GetConstellationColor():projectile.GetFairyQueenWeaponsColor();projectile.alpha=alpha;for(int i=0;i<3;i++){Dust dust=Dust.NewDustPerfect(projectile.Center,267,Main.rand.NextVector2CircularEdge(3f,3f)*(Main.rand.NextFloat()*.5f+.5f),0,color);dust.scale*=1.2f;dust.noGravity=true;}
+	}
+
+	private static void ExecuteStyle11Presentation(Projectile projectile)
+	{
+		int type=projectile.type==86?73:projectile.type==87?74:56;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,type,0f,0f,200,default(Color),.8f);Main.dust[index].velocity*=.3f;Main.dust[index].shader=GameShaders.Armor.GetSecondaryShader(Main.player[projectile.owner].cLight,Main.player[projectile.owner]);
+	}
+
+	private static void ExecuteStyle132Presentation(Projectile projectile)
+	{
+		float timer=projectile.localAI[0],stage=projectile.localAI[1];if(stage==0f){if(timer==0f)SoundEngine.PlayTrackedSound(SoundID.DD2_DefeatScene,projectile.Center);if(timer==105f)for(int i=0;i<20;i++){float amount=i/20f;Vector2 velocity=new Vector2(Main.rand.NextFloat()*10f,0f).RotatedBy(amount*-MathF.PI+Main.rand.NextFloat()*.1f-.05f);Gore gore=Gore.NewGoreDirect(projectile.Center+velocity*3f,velocity,Utils.SelectRandom<int>(Main.rand,1027,1028,1029,1030));if(gore.velocity.Y>0f)gore.velocity*=-.5f;if(gore.velocity.Y< -5f)gore.velocity.Y*=.8f;gore.velocity.Y*=1.1f;gore.velocity.X*=.88f;}if(!Main.dedServ){if(!Filters.Scene["CrystalDestructionVortex"].IsActive())Filters.Scene.Activate("CrystalDestructionVortex",default(Vector2));if(!Filters.Scene["CrystalDestructionColor"].IsActive())Filters.Scene.Activate("CrystalDestructionColor",default(Vector2));float intensity=Math.Min(1f,timer/120f);Filters.Scene["CrystalDestructionColor"].GetShader().UseIntensity(intensity);Filters.Scene["CrystalDestructionVortex"].GetShader().UseIntensity(intensity*2f).UseProgress(0f).UseTargetPosition(projectile.Center);}}else if(stage==1f&&!Main.dedServ){if(!Filters.Scene["CrystalDestructionVortex"].IsActive())Filters.Scene.Activate("CrystalDestructionVortex",default(Vector2));if(!Filters.Scene["CrystalDestructionColor"].IsActive())Filters.Scene.Activate("CrystalDestructionColor",default(Vector2));Filters.Scene["CrystalDestructionColor"].GetShader().UseIntensity(1f);Filters.Scene["CrystalDestructionVortex"].GetShader().UseIntensity(2f).UseProgress(0f).UseTargetPosition(projectile.Center);}else if(stage==2f&&Main.netMode!=2)Filters.Scene["CrystalDestructionVortex"].GetShader().UseIntensity(2f).UseProgress(timer/300f*30f);else if(stage==3f&&!Main.dedServ){Filters.Scene.Deactivate("CrystalDestructionVortex");Filters.Scene.Deactivate("CrystalDestructionColor");}if(stage>=1f)for(int i=0;i<1+(int)(-projectile.velocity.Y);i++)if(Main.rand.Next(2)==0){float y=Main.rand.NextFloat()*(-projectile.velocity.Y);Vector2 offset=new Vector2(Main.rand.NextFloat()*.1f-.05f,0f);offset.X+=(float)Math.Sin((projectile.position.Y+y)*.01f+6.2831854820251465*(Main.rand.Next(3)/3.0))*.5f;offset.X=MathHelper.Lerp(Main.rand.NextFloat()-.5f,offset.X,MathHelper.Clamp(-projectile.velocity.Y,0f,1f));offset.Y=.5f-Math.Abs(offset.X);offset*=new Vector2(100f,50f);offset.Y+=y;Dust dust=Dust.NewDustPerfect(projectile.Center+offset,27,Vector2.Zero,0,Color.White*.1f,1.1f);dust.velocity.Y=Main.rand.NextFloat()*2f;dust.fadeIn=.1f;}
+	}
+
+	private static void ExecuteStyle152Sound(Projectile projectile,int sound)
+	{
+		SoundEngine.PlaySound(sound==1?SoundID.Item1:SoundID.Item9,projectile.position);
+	}
+
+	private static void ExecuteStyle152Presentation(Projectile projectile,int type,bool initial,Vector2 velocity)
+	{
+		if(type==977||type==1045){if(Main.rand.Next(8)==0){Dust dust=Dust.NewDustDirect(projectile.Center,0,0,type==977?172:229,velocity.X*.1f,velocity.Y*.1f,100,default(Color),.9f);dust.noGravity=true;dust.position=projectile.Center;dust.velocity=Main.rand.NextVector2Circular(1f,1f)+velocity*.5f;}return;}if(type!=976)return;if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,40,0f,0f,0,default(Color),1.2f);dust.noGravity=true;dust.velocity=velocity*.5f;}if(initial){Vector2 direction=velocity.SafeNormalize(Vector2.UnitY);for(int i=0;i<10;i++)Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,40,0f,0f,0,default(Color),.7f).velocity=direction.RotatedBy(Main.rand.NextFloat()*MathF.PI*2f*.25f)*(Main.rand.NextFloat()*3f);}
+	}
+
+	private static void ExecuteStyle36Presentation(Projectile projectile)
+	{
+		for(int i=0;i<3;i++){float x=projectile.velocity.X/3f*i,y=projectile.velocity.Y/3f*i;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,184);Main.dust[index].position.X=projectile.Center.X-x;Main.dust[index].position.Y=projectile.Center.Y-y;Main.dust[index].velocity*=0f;Main.dust[index].scale=.5f;}
+	}
+
+	private static void ExecuteStyle73Presentation(Projectile projectile)
+	{
+		projectile.__PortDiagAI();
+	}
+
+	private static void ExecuteStyle164Presentation(Projectile projectile)
+	{
+		SoundEngine.PlaySound(SoundID.AbigailUpgrade,projectile.Center);
+	}
+
+	private static void ExecuteStyle111Presentation(Projectile projectile,float radius,float timer)
+	{
+		if(projectile.aiStyle==54){if(Main.myPlayer>=0&&Main.myPlayer<Main.player.Length)Main.player[Main.myPlayer].raven=false;return;}
+		if(projectile.aiStyle==125){ExecuteStyle125Player(projectile);return;}
+		if(projectile.aiStyle==126){ExecuteStyle126Presentation(projectile,(int)radius);return;}
+		if(projectile.aiStyle==157){ExecuteStyle157Presentation(projectile,(int)radius);return;}
+		if(projectile.aiStyle==145){ExecuteStyle145Presentation(projectile,(int)radius);return;}
+		if(projectile.aiStyle==192){ExecuteStyle192Presentation(projectile,timer);return;}
+		int dustType=163;if(projectile.ai[2]==1f){float amount=(float)Math.Sin(timer%120f*MathF.PI*2f/120f)*.5f+.5f;if(Main.rand.NextFloat()<amount)dustType=70;}if(Main.rand.Next(4)==0){Vector2 direction=new Vector2(Main.rand.Next(-10,11),Main.rand.Next(-10,11));float speed=Main.rand.Next(3,9);direction.Normalize();int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,0f,0f,100);Main.dust[index].noGravity=true;Main.dust[index].position=projectile.Center+direction*radius;if(Main.rand.Next(8)==0){Main.dust[index].velocity=direction*-speed*3f;Main.dust[index].scale+=.5f;}else Main.dust[index].velocity=direction*-speed;}if(Main.rand.Next(2)==0){Vector2 direction=new Vector2(Main.rand.Next(-10,11),Main.rand.Next(-10,11));float speed=Main.rand.Next(3,9);direction.Normalize();int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,dustType,0f,0f,100,default(Color),1.5f);Main.dust[index].noGravity=true;Main.dust[index].position=projectile.Center+direction*30f;if(Main.rand.Next(8)==0){Main.dust[index].velocity=direction*-speed*3f;Main.dust[index].scale+=.5f;}else Main.dust[index].velocity=direction*-speed;}
+	}
+
+	private static void ExecuteStyle125Player(Projectile projectile)
+	{
+		Player player=Main.player[projectile.owner];if(projectile.owner==Main.myPlayer&&Main.mouseRight&&Main.mouseRightRelease){player.mouseInterface=true;Main.blockMouse=true;}int direction=Math.Sign(player.velocity.X);if(direction!=0)player.ChangeDir(direction);player.heldProj=projectile.whoAmI;player.SetDummyItemTime(2);player.itemRotation=0f;
+	}
+
+	private static void ExecuteStyle13Host(Projectile projectile,int stage,int owner,int dummy,int direction,float rotation)
+	{
+		Player player=Main.player[owner];
+		if(stage==0){if(dummy!=0)player.SetDummyItemTime(5);if(direction!=0)player.ChangeDir(direction);return;}
+		if(stage==1){Collision.HitTilesInACircle(new Vector2(projectile.position.X-100f,projectile.position.Y-100f),projectile.velocity,200,200);SoundEngine.PlaySound(SoundID.Item14,projectile.position);return;}
+		if(stage==2)player.itemRotation=rotation;
+	}
+
+	private static void ExecuteStyle27Presentation(Projectile projectile,int bits)
+	{
+		if((bits&1)!=0){float amount=Utils.Remap(projectile.localAI[0],2f,0f,1f,0f);if(Main.rand.Next(2)==0&&Main.rand.NextFloat()+.2f<amount){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y+4f),8,8,27,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),1f+.6f*Main.rand.NextFloat());Main.dust[d].velocity*=-.5f;Main.dust[d].position+=Main.dust[d].velocity*5f;Main.dust[d].position+=Main.rand.NextVector2Circular(16f,16f);Main.dust[d].velocity*=-1f;}}
+		if((bits&2)!=0)for(int i=5;i<25;i++){float x=projectile.velocity.X*(30f/i)*80f,y=projectile.velocity.Y*(30f/i)*80f;int d=Dust.NewDust(new Vector2(projectile.position.X-x,projectile.position.Y-y),8,8,27,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),.9f);Main.dust[d].velocity*=.25f;Main.dust[d].velocity-=projectile.velocity*5f;}
+		if((bits&4)!=0){int kind=Main.rand.Next(3);int d=Dust.NewDust(new Vector2(projectile.position.X-projectile.velocity.X*4f+2f,projectile.position.Y+2f-projectile.velocity.Y*4f),8,8,kind==0?15:kind==1?57:58,0f,0f,100,default(Color),1.25f);Main.dust[d].velocity*=.1f;}
+		if((bits&8)!=0){Vector2 p=new Vector2(projectile.position.X-projectile.velocity.X*4f+2f,projectile.position.Y+2f-projectile.velocity.Y*4f);int d=Dust.NewDust(p,8,8,107,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),1.25f);Main.dust[d].velocity*=-.25f;d=Dust.NewDust(p,8,8,107,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),1.25f);Main.dust[d].velocity*=-.25f;Main.dust[d].position-=projectile.velocity*.5f;}
+		if((bits&16)!=0){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y+4f),8,8,27,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),.6f);Main.dust[d].velocity*=-.25f;}
+		if((bits&32)!=0){int d=Dust.NewDust(new Vector2(projectile.position.X-projectile.velocity.X*5f+2f,projectile.position.Y+2f-projectile.velocity.Y*5f),8,8,64,projectile.oldVelocity.X,projectile.oldVelocity.Y,100,default(Color),1.5f);Main.dust[d].velocity*=-.25f;Main.dust[d].noGravity=true;}
+		if((bits&64)!=0)SoundEngine.PlaySound(projectile.type==132?SoundID.Item60:SoundID.Item8,projectile.position);
+	}
+
+	private static void ExecuteStyle28Presentation(Projectile projectile,int bits)
+	{
+		if((bits&1)!=0){Vector2 p=projectile.position-projectile.velocity.SafeNormalize(Vector2.Zero)*5f;int d=Dust.NewDust(p,projectile.width,projectile.height,2,projectile.velocity.X,projectile.velocity.Y,0,default(Color),.7f+Main.rand.Next(-5,5)*.01f);Main.dust[d].alpha=50;Main.dust[d].fadeIn=.5f;Main.dust[d].noGravity=true;Main.dust[d].velocity=projectile.velocity*.25f;}
+		if((bits&2)!=0){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,219,projectile.velocity.X,projectile.velocity.Y,0,default(Color),.35f+Main.rand.Next(-5,5)*.01f);Main.dust[d].noGravity=true;Main.dust[d].velocity=projectile.velocity*1.5f;}
+		if((bits&4)!=0)for(int i=0;i<3;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,137,projectile.velocity.X,projectile.velocity.Y,Main.rand.Next(0,101),default(Color),1f+Main.rand.Next(-20,40)*.01f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;}
+		if((bits&8)!=0)for(int i=0;i<2;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,92,projectile.velocity.X,projectile.velocity.Y,50,default(Color),1.2f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;}
+		if((bits&16)!=0)for(int i=0;i<3;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,92,projectile.velocity.X,projectile.velocity.Y,50,default(Color),1.2f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;}
+		if((bits&32)!=0)for(int i=0;i<3;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,185,projectile.velocity.X,projectile.velocity.Y,50,default(Color),1.2f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;}
+		if((bits&64)!=0)for(int i=0;i<6;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,106,projectile.velocity.X,projectile.velocity.Y,100);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.1f+Main.rand.Next(4)*.1f;Main.dust[d].scale*=1f+Main.rand.Next(5)*.1f;}
+		if((bits&128)!=0){for(int i=0;i<10;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,219,projectile.velocity.X,projectile.velocity.Y,0,default(Color),.4f+Main.rand.Next(-20,40)*.01f);Main.dust[d].noGravity=true;Main.dust[d].velocity=(projectile.velocity*.5f).RotatedByRandom(.5);}SoundEngine.PlaySound(SoundID.Item60,projectile.position);}
+		if((bits&256)!=0)ParticleOrchestrator.RequestParticleSpawn(true,ParticleOrchestraType.DeadCellsBarnacleShotFiring,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=projectile.velocity});
+		if((bits&512)!=0)SoundEngine.PlaySound(SoundID.Item28,projectile.position);
+	}
+
+	private static void ExecuteStyle90Presentation(Projectile projectile,bool scan)
+	{
+		Lighting.AddLight(projectile.position,.35f,.35f,.1f);if(!scan)return;int radius=17;if((projectile.Center-Main.player[Main.myPlayer].Center).Length()>=Main.screenWidth+radius*16)return;int cx=(int)projectile.Center.X/16,cy=(int)projectile.Center.Y/16;for(int x=cx-radius;x<=cx+radius;x++)for(int y=cy-radius;y<=cy+radius;y++)if(Main.rand.Next(4)==0&&new Vector2(cx-x,cy-y).Length()<radius&&x>0&&x<Main.maxTilesX-1&&y>0&&y<Main.maxTilesY-1&&Main.tile[x,y]!=null&&Main.tile[x,y].active()&&Main.IsTileSpelunkable(Main.tile[x,y])){int d=Dust.NewDust(new Vector2(x*16,y*16),16,16,204,0f,0f,150,default(Color),.3f);Main.dust[d].fadeIn=.75f;Main.dust[d].velocity*=.1f;Main.dust[d].noLight=true;}
+	}
+
+	private static void ExecuteStyle89Presentation(Projectile projectile,int bits)
+	{
+		if((bits&1)!=0)SoundEngine.PlaySound(SoundID.Item123,projectile.position);
+		if((bits&2)!=0)for(int i=0;i<2;i++){float speed=Main.rand.Next(2,4),scale=projectile.scale;if(i==1){scale*=.42f;speed*=-.75f;}Vector2 v=new Vector2(Main.rand.Next(-10,11),Main.rand.Next(-10,11));v.Normalize();int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,228,0f,0f,100,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].noLight=true;Main.dust[d].position=projectile.Center+v*204f*scale;if(Main.rand.Next(8)==0){Main.dust[d].velocity=v*-speed*2f;Main.dust[d].scale+=.5f;}else Main.dust[d].velocity=v*-speed;}
+		if((bits&4)!=0){float speed=Main.rand.Next(1,3);Vector2 v=new Vector2(Main.rand.Next(-10,11),Main.rand.Next(-10,11));v.Normalize();int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,228,0f,0f,100,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].noLight=true;Main.dust[d].position=projectile.Center;if(Main.rand.Next(2)==0){Main.dust[d].velocity=v*speed*2f;Main.dust[d].scale+=.5f;}else Main.dust[d].velocity=v*speed;Main.dust[d].fadeIn=2f;}
+		if((bits&8)!=0)Lighting.AddLight(projectile.Center,1.1f,.9f,.4f);
+	}
+
+	private static int ExecuteStyle149GolfStep(Projectile projectile)
+	{
+		BallStepResult step=GolfHelper.StepGolfBall(projectile,ref projectile.localAI[0]);
+		return (int)step.State;
+	}
+
+	private static void ExecuteStyle149Presentation(Projectile projectile,int recipe)
+	{
+		if(recipe==481){bool? force=ProjectileID.Sets.ForcePlateDetection[135];if((!force.HasValue||force.Value)&&projectile.localAI[1]!=0f)Collision.SwitchTiles(projectile,projectile.position,projectile.width,projectile.height,projectile.oldPosition,4);}
+		else if(recipe==482)projectile.CheckSectionsInCaseOwnerIsWatching();
+	}
+
+	private static void ExecuteStyle138Presentation(Projectile projectile,int recipe)
+	{
+		if(recipe==483)Lighting.AddLight(projectile.Center,.6f,.5f,.3f);
+		else if(recipe==484)SoundEngine.PlayTrackedSound(SoundID.DD2_ExplosiveTrapExplode);
+	}
+
+	private static void ExecuteStyle134Presentation(Projectile projectile)
+	{
+		SoundEngine.PlayTrackedSound(SoundID.DD2_BallistaTowerShot,projectile.Center);
+	}
+
+	private static void ExecuteStyle130Presentation(Projectile p,bool loose)
+	{
+		float light=1f;int baseWidth=3,embers=1;if(p.type==665){light=1.2f;baseWidth=2;embers=2;}else if(p.type==667){light=1.5f;baseWidth=2;embers=3;}
+		if(p.type!=663&&p.type!=665&&p.type!=667)return;
+		Lighting.AddLight(p.Center,new Vector3(.4f,.2f,.1f)*light);Lighting.AddLight(p.Bottom+new Vector2(0f,-10f),new Vector3(.4f,.2f,.1f)*light);
+		Rectangle foot=new Rectangle((int)p.position.X+p.width/4,(int)p.position.Y+p.height-16,p.width/4*baseWidth,6);if(p.direction==1)foot.X-=p.width/4;
+		if(loose&&Main.rand.Next(2)==0){Dust d=Dust.NewDustDirect(foot.TopLeft()+new Vector2(-2f,-2f),foot.Width+4,foot.Height+4,270,-p.direction*2,-2f,200,new Color(255,255,255,0));d.fadeIn=.6f+Main.rand.NextFloat()*.6f;d.scale=.4f;d.noGravity=true;d.noLight=true;d.velocity=Vector2.Zero;d.velocity.X=-p.direction*Main.rand.NextFloat()*d.fadeIn;}
+		Rectangle flame=new Rectangle((int)p.Center.X,(int)p.Bottom.Y,p.width/4,10);if(p.direction==-1)flame.X-=flame.Width;flame.X+=p.direction*4;flame.Y-=p.height-10;
+		for(int i=0;i<embers;i++)if(Main.rand.Next(5)==0){Dust d=Dust.NewDustDirect(flame.TopLeft(),flame.Width,flame.Height,6);d.fadeIn=p.type==667?1.1f:1f;d.scale=1f;d.noGravity=true;d.noLight=true;d.velocity*=p.type==667?2.4f:2f;}
+	}
+
+	private static void ExecuteStyle137Presentation(Projectile p,int recipe,bool carried)
+	{
+		if(recipe==487){SoundEngine.PlayTrackedSound(SoundID.DD2_LightningAuraZap,p.Center);return;}
+		object customData=carried&&p.owner>=0&&p.owner<Main.player.Length?Main.player[p.owner]:null;
+		DelegateMethods.v3_1=new Vector3(.2f,.7f,1f);Utils.PlotTileLine(p.Center+Vector2.UnitX*-40f,p.Center+Vector2.UnitX*40f,80f,DelegateMethods.CastLightOpen);
+		Vector2 source=new Vector2(p.Top.X,p.position.Y+40f);
+		for(int i=0;i<4;i++)if(Main.rand.Next(6)==0){Vector2 unit=Main.rand.NextVector2Unit();if(Math.Abs(unit.X)>=.12f){Vector2 target=p.Center+unit*new Vector2((p.height-40)/2);if(!WorldGen.SolidTile((int)target.X/16,(int)target.Y/16)&&p.AI_137_LightningAura_CanHit(target)){Dust dust=Dust.NewDustDirect(target,0,0,226,0f,0f,100);dust.position=target;dust.velocity=(source-dust.position).SafeNormalize(Vector2.Zero);dust.scale=.7f;dust.fadeIn=1f;dust.noGravity=true;dust.noLight=true;dust.customData=customData;}}}
+		if(!carried)for(int i=0;i<4;i++)if(Main.rand.Next(10)==0){Dust dust=Dust.NewDustDirect(source-new Vector2(8f,0f),16,p.height/2-40,226,0f,0f,100);dust.velocity*=.6f;dust.velocity+=Vector2.UnitY*-2f;dust.scale=.7f;dust.noGravity=true;dust.noLight=true;dust.customData=customData;}
+	}
+
+	private static void ExecuteStyle123Presentation(Projectile p)
+	{
+		if(p.type==641){Lighting.AddLight(p.Center,new Vector3(.3f,.9f,.7f)*p.Opacity);if(Main.rand.Next(2)==0){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,229)];d.noGravity=true;d.position=p.Center-v*Main.rand.Next(10,21);d.velocity=v.RotatedBy(1.5707963705062866)*6f;d.scale=.5f+Main.rand.NextFloat();d.fadeIn=.5f;d.customData=p.Center;}if(Main.rand.Next(2)==0){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,240)];d.noGravity=true;d.position=p.Center-v*30f;d.velocity=v.RotatedBy(-1.5707963705062866)*3f;d.scale=.5f+Main.rand.NextFloat();d.fadeIn=.5f;d.customData=p.Center;}if(p.ai[0]<0f){int index=Dust.NewDust(p.Center-Vector2.One*8f,16,16,229,p.velocity.X/2f,p.velocity.Y/2f);Main.dust[index].velocity*=2f;Main.dust[index].noGravity=true;Main.dust[index].scale=Utils.SelectRandom<float>(Main.rand,.8f,1.65f);Main.dust[index].customData=p;}}
+		if(p.type==643&&p.alpha==0&&Main.rand.Next(15)==0){Dust d=Main.dust[Dust.NewDust(p.Top,0,0,261,0f,0f,100)];d.velocity.X=0f;d.noGravity=true;d.fadeIn=1f;d.position=p.Center+Vector2.UnitY.RotatedByRandom(6.2831854820251465)*(4f*Main.rand.NextFloat()+26f);d.scale=.5f;}
+	}
+
+	private static void ExecuteStyle138Reposition(Projectile projectile)
+	{
+		if(projectile.aiStyle==195)
+		{
+			float pulse=Utils.Remap(projectile.localAI[0],0f,5f,0f,1f)*Utils.Remap(projectile.localAI[0],5f,15f,1f,0f);
+			float volume=MathHelper.Clamp(Math.Max(Utils.Remap(projectile.localAI[1],0f,100f,0f,25f),pulse*12f),0f,100f);
+			float pitch=MathHelper.Clamp(Utils.Remap(projectile.localAI[1],0f,100f,-1f,1f)+pulse,-1f,1f);
+			ExecuteStyle195Audio(projectile,volume,pitch);
+			return;
+		}
+		Main.player[projectile.owner].accSentryBackpackGrabCooldown=2;
+		SentryRepositionMethod.Invoke(projectile,null);
+	}
+
+	private static void ExecuteStyle126Presentation(Projectile projectile,int bits)
+	{
+		int sign=Math.Sign(projectile.velocity.Y),custom=sign==-1?0:1;
+		if((bits&1)!=0)for(int i=0;i<3;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100);Main.dust[index].scale=.1f+Main.rand.Next(5)*.1f;Main.dust[index].fadeIn=1.5f+Main.rand.Next(5)*.1f;Main.dust[index].noGravity=true;Main.dust[index].position=projectile.Center+new Vector2(0f,-projectile.height/2).RotatedBy(projectile.rotation)*1.1f;}
+		if((bits&2)!=0){if(projectile.localAI[1]==0f){int first=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Bottom+new Vector2(-50f,-10f),-Vector2.UnitY,projectile.type,projectile.damage,projectile.knockBack,projectile.owner);Main.projectile[first].localAI[1]=-1f;int second=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Bottom+new Vector2(50f,-10f),-Vector2.UnitY,projectile.type,projectile.damage,projectile.knockBack,projectile.owner);Main.projectile[second].localAI[1]=1f;}else{int direction=Math.Sign(projectile.localAI[1]);int child=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Bottom+new Vector2(50*direction,-10f),-Vector2.UnitY,projectile.type,projectile.damage,projectile.knockBack,projectile.owner);Main.projectile[child].localAI[1]=projectile.localAI[1]+direction;}}
+		if((bits&4)!=0){for(int i=0;i<60;i++){int type=Utils.SelectRandom<int>(Main.rand,6,259,158);int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,type,0f,-2.5f*-sign);Main.dust[index].alpha=200;Main.dust[index].velocity*=new Vector2(.3f,2f);Main.dust[index].velocity.Y+=2*sign;Main.dust[index].scale+=Main.rand.NextFloat();Main.dust[index].position=new Vector2(projectile.Center.X,projectile.Center.Y+projectile.height*.5f*-sign);Main.dust[index].customData=custom;if(sign==-1&&Main.rand.Next(4)!=0)Main.dust[index].velocity.Y-=.2f;}SoundEngine.PlaySound(SoundID.Item34,projectile.position);}
+		if((bits&8)==0)return;
+		if(sign==1)for(int i=0;i<9;i++){int type=Utils.SelectRandom<int>(Main.rand,6,259,158);int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,type,0f,-2.5f*-sign);Main.dust[index].alpha=200;Main.dust[index].velocity*=new Vector2(.3f,2f);Main.dust[index].velocity.Y+=2*sign;Main.dust[index].scale+=Main.rand.NextFloat();Main.dust[index].position=new Vector2(projectile.Center.X,projectile.Center.Y+projectile.height*.5f*-sign);Main.dust[index].customData=custom;}
+		int visible=(int)(projectile.ai[1]/60f*projectile.height)*3;if(visible>projectile.height)visible=projectile.height;Vector2 area=projectile.position+(sign==-1?new Vector2(0f,projectile.height-visible):Vector2.Zero),edge=projectile.position+(sign==-1?new Vector2(0f,projectile.height):Vector2.Zero);
+		for(int i=0;i<6;i++)if(Main.rand.Next(3)<2){int index=Dust.NewDust(area,projectile.width,visible,6,0f,0f,90,default(Color),2.5f);Main.dust[index].noGravity=true;Main.dust[index].fadeIn=1f;if(Main.dust[index].velocity.Y>0f)Main.dust[index].velocity.Y*=-1f;if(Main.rand.Next(6)<3){Main.dust[index].position.Y=MathHelper.Lerp(Main.dust[index].position.Y,edge.Y,.5f);Main.dust[index].velocity*=5f;Main.dust[index].velocity.Y-=3f;Main.dust[index].position.X=projectile.Center.X;Main.dust[index].noGravity=false;Main.dust[index].noLight=true;Main.dust[index].fadeIn=.4f;Main.dust[index].scale*=.3f;}else Main.dust[index].velocity=projectile.DirectionFrom(Main.dust[index].position)*Main.dust[index].velocity.Length()*.25f;Main.dust[index].velocity.Y*=-sign;Main.dust[index].customData=custom;}
+		for(int i=0;i<6;i++)if(!(Main.rand.NextFloat()<.5f)){int type=Utils.SelectRandom<int>(Main.rand,6,259,158);int index=Dust.NewDust(area,projectile.width,visible,type,0f,-2.5f*-sign);Main.dust[index].alpha=200;Main.dust[index].velocity*=new Vector2(.6f,1.5f);Main.dust[index].scale+=Main.rand.NextFloat();if(sign==-1&&Main.rand.Next(4)!=0)Main.dust[index].velocity.Y-=.2f;Main.dust[index].customData=custom;}
+	}
+
+	private static void ExecuteStyle145Presentation(Projectile projectile,int bits)
+	{
+		if((bits&32)!=0){if(projectile.soundDelay==0){projectile.soundDelay=-1;projectile.localAI[1]=SoundEngine.PlayTrackedSound(SoundID.DD2_BookStaffTwisterLoop,projectile.Center).ToFloat();}ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[1]));if(sound!=null){sound.Position=projectile.Center;sound.Volume=1f-Math.Max(projectile.ai[0]-285f,0f)/15f;}else projectile.localAI[1]=SlotId.Invalid.ToFloat();return;}
+		Vector2 top=projectile.Top,bottom=projectile.Bottom,center=Vector2.Lerp(top,bottom,.5f),size=new Vector2((bottom.Y-top.Y)*.2f,bottom.Y-top.Y);
+		if(projectile.ai[0]<270f){float amount=Main.rand.NextFloat();Vector2 shape=new Vector2(MathHelper.Lerp(.1f,1f,Main.rand.NextFloat()),MathHelper.Lerp(-1f,.9f,amount));shape.X*=MathHelper.Lerp(2.2f,.6f,amount);shape.X*=-1f;Vector2 point=center+size*shape*.5f+new Vector2(6f,10f);Dust dust=Main.dust[Dust.NewDust(point,0,0,274)];dust.position=point;dust.fadeIn=1.3f;dust.scale=.87f;dust.alpha=211;if(shape.X> -1.2f)dust.velocity.X=1f+Main.rand.NextFloat();dust.noGravity=true;dust.velocity.Y=Main.rand.NextFloat()*-.5f-1.3f;dust.velocity.X+=projectile.velocity.X*2.1f;dust.noLight=true;}
+		Vector2 bottomDust=projectile.Bottom+new Vector2(-25f,-25f);for(int i=0;i<4;i++){Dust dust=Dust.NewDustDirect(bottomDust,50,25,31,projectile.velocity.X,-2f,100);dust.fadeIn=1.1f;dust.noGravity=true;}
+		if(Main.rand.Next(5)==0){Gore gore=Gore.NewGoreDirect(projectile.TopLeft+Main.rand.NextVector2Square(0f,1f)*projectile.Size,new Vector2(projectile.velocity.X*1.5f,-Main.rand.NextFloat()*16f),Utils.SelectRandom<int>(Main.rand,1007,1008,1008));gore.timeLeft=60;gore.alpha=50;gore.velocity.X+=projectile.velocity.X;}
+		if(Main.rand.Next(7)==0){Gore gore=Gore.NewGoreDirect(projectile.TopLeft+Main.rand.NextVector2Square(0f,1f)*projectile.Size,new Vector2(projectile.velocity.X*1.5f,-Main.rand.NextFloat()*16f),Utils.SelectRandom<int>(Main.rand,1007,1008,1008));gore.timeLeft=0;gore.alpha=80;}
+		if(Main.rand.Next(7)==0){Gore gore=Gore.NewGoreDirect(projectile.TopLeft+Main.rand.NextVector2Square(0f,1f)*projectile.Size,new Vector2(projectile.velocity.X*1.5f,-Main.rand.NextFloat()*16f),Utils.SelectRandom<int>(Main.rand,1007,1008,1008));gore.timeLeft=0;gore.alpha=80;}
+	}
+
+	private static void ExecuteStyle192Presentation(Projectile projectile,float end)
+	{
+		if(projectile.Opacity>0f&&projectile.Opacity<1f){Rectangle r=Utils.CenteredRectangle(projectile.Center+new Vector2(0f,20f),new Vector2(32f));Dust dust=Dust.NewDustDirect(r.TopLeft(),r.Width,r.Height,263,0f,0f,100,new Color(80,200,255),.6f);dust.noGravity=true;dust.fadeIn=.9f;dust.velocity=new Vector2(0f,-.3f);}
+		if(projectile.ai[0]<=130f&&projectile.ai[0]>=60f){float amount=Utils.Remap(projectile.ai[0],60f,130f,0f,1f);if(Main.rand.NextFloat()<amount*.5f){Rectangle r=Utils.CenteredRectangle(projectile.Center,new Vector2(70f)*amount);Dust dust=Dust.NewDustDirect(r.TopLeft(),r.Width,r.Height,263,0f,0f,100,new Color(80,200,255),.6f);dust.noGravity=true;dust.fadeIn=.9f;dust.velocity=Main.rand.NextVector2Circular(2f,2f);}for(float step=0f;step<1f;step+=.5f)if(Main.rand.NextFloat()<.5f){Dust dust=Dust.NewDustPerfect(projectile.Center,263,(-Vector2.UnitY).RotatedBy(((-amount*(3f-amount*.6f)+step+Main.rand.NextFloatDirection()*.05f*(1f-amount))*MathF.PI*2f))*(2f+Main.rand.NextFloat()+Main.rand.NextFloat()*3f*amount),30,new Color(80,200,255));dust.noGravity=true;dust.fadeIn=1.1f;}}
+		if(projectile.ai[0]<=60f){float amount=Utils.Remap(projectile.ai[0],0f,60f,0f,1f);for(float step=0f;step<1f;step+=.5f)if(Main.rand.NextFloat()<.5f){Dust dust=Dust.NewDustPerfect(projectile.Center,263,(-Vector2.UnitY).RotatedBy(((-amount*3f+step+Main.rand.NextFloatDirection()*.05f)*MathF.PI*2f))*(2f*amount+Main.rand.NextFloat()*amount),100,new Color(80,200,255),2f-amount);dust.noGravity=true;dust.fadeIn=1.1f;}if(projectile.ai[0]==58f)for(float step=0f;step<1f;step+=1f/12f){Dust dust=Dust.NewDustPerfect(projectile.Center,263,(-Vector2.UnitY).RotatedBy(((-amount*2f+step+Main.rand.NextFloatDirection()*.05f)*MathF.PI*2f))*(amount+Main.rand.NextFloat()*amount*2f),100,new Color(80,200,255),.8f);dust.noGravity=true;dust.fadeIn=1.2f;}}
+		if(projectile.ai[0]>=end-20f){float amount=Utils.Remap(projectile.ai[0],end-20f,end,.25f,1f);Rectangle r=Utils.CenteredRectangle(projectile.Center+new Vector2(0f,30f+amount*-20f),new Vector2(82f,72f)*amount);for(int i=0;i<5;i++){Dust dust=Dust.NewDustDirect(r.TopLeft(),r.Width,r.Height,263,0f,amount*-4f,100,new Color(80,200,255)*.75f,.1f);dust.noGravity=true;dust.fadeIn=.6f+Main.rand.NextFloat()*.3f;dust.velocity=new Vector2(0f,-.3f);}Rectangle r2=Utils.CenteredRectangle(projectile.Center+new Vector2(0f,40f),new Vector2(32f));Dust floor=Dust.NewDustDirect(r2.TopLeft(),r2.Width,r2.Height,263,0f,0f,100,new Color(80,200,255),.6f);floor.noGravity=true;floor.fadeIn=.9f;floor.velocity=new Vector2(0f,-.3f);}
+		if(Main.rand.Next(6)==0&&projectile.ai[0]>=90f&&projectile.ai[0]<540f){Rectangle r=Utils.CenteredRectangle(projectile.Center,new Vector2(104f));Dust dust=Dust.NewDustDirect(r.TopLeft(),r.Width,r.Height,263,0f,0f,100,new Color(80,200,255),.6f);dust.noGravity=true;dust.fadeIn=.9f;dust.velocity=new Vector2(0f,-.3f);}
+	}
+
+	private static void ExecuteStyle157Presentation(Projectile projectile,int bits)
+	{
+		if((bits&16)!=0){Lighting.AddLight(projectile.Center,new Vector3(.5f,.1f,.1f)*projectile.scale);return;}
+		int dustType=5,secondary=0,initialA=30,initialB=30,fadeInCount=2,fadeOutCount=2;float velocityScale=1f,randomScale=1f,forwardScale=0f,forwardDistance=0f;
+		if(projectile.type==961){dustType=16;velocityScale=.75f;initialA=5;initialB=5;fadeInCount=0;fadeOutCount=0;}
+		else if(projectile.type==1041){dustType=228;velocityScale=.25f;initialA=3;initialB=2;fadeInCount=0;fadeOutCount=0;randomScale=.5f;forwardScale=2f;forwardDistance=60f;}
+		Vector2 forward=projectile.rotation.ToRotationVector2();
+		if((bits&1)!=0){for(int i=0;i<initialA;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(24f,24f),dustType,projectile.velocity*velocityScale*MathHelper.Lerp(.2f,.7f,Main.rand.NextFloat()));dust.velocity+=Main.rand.NextVector2Circular(.5f,.5f)*randomScale;dust.velocity+=forward*Main.rand.NextFloat()*forwardScale;dust.position+=forward*Main.rand.NextFloat()*forwardDistance;dust.scale=.8f+Main.rand.NextFloat()*.5f;}for(int i=0;i<initialB;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(24f,24f),secondary!=0?secondary:dustType,Main.rand.NextVector2Circular(2f,2f)+projectile.velocity*velocityScale*MathHelper.Lerp(.2f,.5f,Main.rand.NextFloat()));dust.velocity+=Main.rand.NextVector2Circular(.5f,.5f)*randomScale;dust.scale=.8f+Main.rand.NextFloat()*.5f;dust.velocity+=forward*Main.rand.NextFloat()*forwardScale;dust.position+=forward*Main.rand.NextFloat()*forwardDistance;dust.fadeIn=1f;}SoundEngine.PlaySound(projectile.type==961?SoundID.DeerclopsIceAttack:projectile.type==1041?SoundID.DeadCellsFlintWave:SoundID.Item60,projectile.Center);}
+		if((bits&2)!=0)for(int i=0;i<fadeInCount;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(16f,16f),dustType,projectile.velocity*velocityScale*MathHelper.Lerp(.2f,.5f,Main.rand.NextFloat()));dust.velocity+=Main.rand.NextVector2Circular(.5f,.5f);dust.velocity*=.5f;dust.scale=.8f+Main.rand.NextFloat()*.5f;}
+		if((bits&4)!=0)for(int i=0;i<fadeOutCount;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(16f,16f),dustType,projectile.velocity*velocityScale*MathHelper.Lerp(.2f,.5f,Main.rand.NextFloat()));dust.velocity+=Main.rand.NextVector2Circular(.5f,.5f);dust.velocity*=.5f;dust.scale=.8f+Main.rand.NextFloat()*.5f;}
+	}
+
+	private static void ExecuteStyle51Presentation(Projectile projectile,bool special,bool initialSound)
+	{
+		if(special){if(projectile.localAI[0]<=4f)return;for(int i=0;i<5;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,175,0f,0f,100,default(Color),2f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=0f;}return;}if(initialSound)SoundEngine.PlaySound(SoundID.Item8,projectile.position);for(int i=0;i<9;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,175,0f,0f,100,default(Color),1.3f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=0f;}
+	}
+
+	private static void ExecuteStyle55Presentation(Projectile projectile)
+	{
+		int inset=8,index=Dust.NewDust(projectile.position+new Vector2(inset),projectile.width-inset*2,projectile.height-inset*2,6);Main.dust[index].velocity*=.5f;Main.dust[index].velocity+=projectile.velocity*.5f;Main.dust[index].noGravity=true;Main.dust[index].noLight=true;Main.dust[index].scale=1.4f;
+	}
+
+	private static void ExecuteStyle80Presentation(Projectile projectile)
+	{
+		int count=projectile.ai[0]==1f&&projectile.localAI[1]==0f?8:projectile.ai[0]!=0f&&projectile.localAI[1]%5f==0f?4:0;for(int i=0;i<count;i++){Vector2 point=Vector2.UnitX*-8f;point+=-Vector2.UnitY.RotatedBy(i*MathF.PI/4f)*new Vector2(2f,count==8?8f:4f);point=point.RotatedBy(projectile.rotation-MathF.PI/2f);int index=Dust.NewDust(projectile.Center,0,0,228);Main.dust[index].scale=1.5f;Main.dust[index].noGravity=true;Main.dust[index].position=projectile.Center+point;Main.dust[index].velocity=Vector2.Zero;}for(int i=0;i<1f+projectile.ai[0];i++){Vector2 point=Vector2.UnitY.RotatedBy(projectile.rotation)*8f*(i+1);int index=Dust.NewDust(projectile.Center,0,0,228);Main.dust[index].position=projectile.Center+point;Main.dust[index].scale=1f;Main.dust[index].noGravity=true;}
+	}
+
+	private static void ExecuteStyle82Presentation(Projectile projectile)
+	{
+		int index=Dust.NewDust(projectile.Center-Vector2.One*5f,10,10,229,-projectile.velocity.X/3f,-projectile.velocity.Y/3f,150,Color.Transparent,1.2f);Main.dust[index].noGravity=true;
+	}
+
+	private static void ExecuteStyle30Presentation(Projectile projectile)
+	{
+		int inset=5;Color color=projectile.type==907?new Color(255,255,0):projectile.frame==0?new Color(255,100,100):projectile.frame==1?new Color(100,255,100):projectile.frame==2?new Color(100,100,255):new Color(255,255,100);int index=Dust.NewDust(projectile.position+new Vector2(inset),projectile.width-inset*2,projectile.height-inset*2,43,0f,0f,254,color);Main.dust[index].velocity=projectile.velocity*.75f;
+	}
+
+	private static void ExecuteStyle119Presentation(Projectile projectile)
+	{
+		int index=Dust.NewDust(projectile.Center,8,8,86);Main.dust[index].position=projectile.Center;Main.dust[index].velocity=projectile.velocity;Main.dust[index].noGravity=true;Main.dust[index].scale=1.5f;Projectile target;if(((ProjectileKey)projectile.ai[1]).TryGetActive(617,out target))Main.dust[index].customData=target;
+	}
+
+	private static void ExecuteStyle127Presentation(Projectile projectile,bool sound)
+	{
+		if(sound)SoundEngine.PlaySound(SoundID.Item82,projectile.Center);float limit=projectile.type==657?300f:900f;if(projectile.ai[0]>=limit-120f)return;float valueA=-.5f,valueB=.9f,amount=Main.rand.NextFloat();Vector2 factor=new Vector2(MathHelper.Lerp(.1f,1f,Main.rand.NextFloat()),MathHelper.Lerp(valueA,valueB,amount));factor.X*=MathHelper.Lerp(2.2f,.6f,amount);factor.X*=-1f;Vector2 extent=new Vector2(projectile.height*.2f,projectile.height);Vector2 center=projectile.Center,offset=new Vector2(6f,10f);Vector2 point=center+extent*factor*.5f+offset;Dust dust=Dust.NewDustDirect(point,0,0,269);dust.position=point;dust.customData=center+offset;dust.fadeIn=1f;dust.scale=.3f;if(factor.X>-1.2f)dust.velocity.X=1f+Main.rand.NextFloat();dust.velocity.Y=Main.rand.NextFloat()*-.5f-1f;
+	}
+
+	private static void ExecuteSchedulerSimpleAi(Projectile projectile)
+	{
+		NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;NativeProjectileAiSimpleInput input=BuildSimpleAiInput(ref record,frames);int status=trs_projectile_ai_simple_start(&record,&aux,&input,out NativeProjectileAiSimpleState state,out NativeProjectileKillCommand command);int steps=0;
+		while(status==0&&command.Kind!=0&&steps++<16)
+		{
+			NativeProjectileSchedulerHostResult result=default;
+			NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);
+			if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);
+			else if(command.Kind==5)result.FloatValue=Main.rand.NextFloat();
+			else if(command.Kind==2){NativeProjectileRecord current=state.Record;NativeProjectileAux currentAux=state.Aux;Apply(projectile,ref current,ref currentAux);projectile.Kill();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
+			else if(command.Kind==3&&command.Ints[0]==380)SoundEngine.PlaySound(SoundID.Item34,projectile.position);
+			else if(command.Kind==3&&command.Ints[0]==381){DelegateMethods.v3_1=new Vector3(1.3f,.9f,.2f);Utils.PlotTileLine(projectile.Top,projectile.Bottom,2f,DelegateMethods.CastLightOpen);}
+			else if(command.Kind==3&&command.Ints[0]==382)Lighting.AddLight(projectile.Center,new Vector3(.075f,.3f,.15f));
+			else if(command.Kind==3&&command.Ints[0]==383){for(int i=0;i<2;i++){int dustIndex=Dust.NewDust(projectile.Center,0,0,228,0f,0f,100);Main.dust[dustIndex].noGravity=true;Main.dust[dustIndex].position+=new Vector2(4f);Main.dust[dustIndex].scale+=Main.rand.NextFloat();}}
+			else if(command.Kind==3&&command.Ints[0]==384){for(int i=0;i<2;i++)if(Main.rand.Next(3)!=0){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,170,0f,0f,100);Dust dust=Main.dust[dustIndex];dust.position=(dust.position+projectile.Center)/2f;dust.noGravity=true;dust.velocity*=.1f;if(i==1)dust.position+=projectile.velocity/2f;dust.scale*=(800f-projectile.ai[0])/800f+.1f;}}
+			else if(command.Kind==3&&command.Ints[0]==385){for(int i=0;(float)i<projectile.scale*10f;i++){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,27,projectile.velocity.X,projectile.velocity.Y,100,default(Color),1.1f);Dust dust=Main.dust[dustIndex];dust.position=(dust.position+projectile.Center)/2f;dust.noGravity=true;dust.velocity*=.1f;}}
+			else if(command.Kind==3&&command.Ints[0]==386){if(Main.rand.Next(3)==0){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,27,0f,0f,80);Main.dust[dustIndex].noGravity=true;Main.dust[dustIndex].velocity*=.2f;}if(command.Ints[1]!=0){Main.musicPitch=projectile.ai[0];SoundEngine.PlaySound(SoundID.Item26,projectile.position);}}
+			else if(command.Kind==3&&command.Ints[0]==387){Dust dust=Dust.NewDustPerfect(projectile.Center,267);dust.fadeIn=1f;dust.noGravity=true;dust.alpha=100;dust.color=projectile.GetFairyQueenWeaponsColor(1f,command.Floats[0]);dust.noLightEmittance=true;dust.scale*=1.5f;}
+			else if(command.Kind==3&&command.Ints[0]==388){int first=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100);Main.dust[first].scale=.1f+Main.rand.Next(5)*.1f;Main.dust[first].fadeIn=1.5f+Main.rand.Next(5)*.1f;Main.dust[first].noGravity=true;if(!projectile.wet){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100);dust.scale=1f+Main.rand.Next(5)*.1f;dust.position.X+=Main.rand.Next(-40,41)*.1f;dust.position.Y+=Main.rand.Next(-40,41)*.1f;dust.noGravity=true;}Lighting.AddLight(projectile.Center,1f,0f,0f);}
+			else if(command.Kind==3&&command.Ints[0]==389){SoundEffectInstance sound=SoundEngine.PlaySound(SoundID.Item60,projectile.Center);if(sound!=null)sound.Volume*=.15f*projectile.ai[0];}
+			else if(command.Kind==3&&command.Ints[0]==390){Vector2 vector=projectile.rotation.ToRotationVector2();float distance=46f*projectile.scale;Dust dust=Dust.NewDustPerfect(Vector2.Lerp(projectile.Center-vector*distance,projectile.Center+vector*distance,projectile.localAI[0]/36f),278,vector.RotatedBy(MathF.PI*2f*Main.rand.NextFloatDirection()*.02f)*8f*Main.rand.NextFloat(),0,new Color(60,0,150),.7f*command.Floats[0]);dust.noGravity=true;dust.noLight=dust.noLightEmittance=true;}
+			else if(command.Kind==3&&command.Ints[0]==391){if(command.Ints[1]!=0){SoundEngine.PlaySound(6,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<8;i++){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,157);Main.dust[dustIndex].noGravity=true;Main.dust[dustIndex].velocity*=3f;Main.dust[dustIndex].scale=1.5f;Main.dust[dustIndex].velocity+=projectile.velocity*Main.rand.NextFloat();}}if(command.Ints[2]!=0){float progress=1f-projectile.timeLeft/180f;float hue=((progress*-6f*.85f+.33f)%1f+1f)%1f;Color color=Main.hslToRgb(hue,1f,.5f);color=Color.Lerp(color,Color.Red,Utils.Remap(hue,.33f,.7f,0f,1f));color=Color.Lerp(color,Color.Lerp(Color.LimeGreen,Color.Gold,.3f),(int)color.R/255f);ParticleOrchestrator.RequestParticleSpawn(clientOnly:false,ParticleOrchestraType.ChlorophyteLeafCrystalShot,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=projectile.velocity,UniqueInfoPiece=(byte)(Main.rgbToHsl(color).X*255f)});}}
+			else if(command.Kind==3&&command.Ints[0]==392){for(int i=0;i<command.Ints[1];i++){Dust dust=Dust.NewDustDirect(projectile.Center,3,6,216,0f,-2f);dust.velocity.X*=.5f;dust.velocity.Y=-Math.Abs(dust.velocity.Y);dust.position-=dust.velocity;dust.scale=.8f;}for(int i=0;i<command.Ints[2];i++){Gore gore=Gore.NewGoreDirect(projectile.Center,Vector2.UnitY*-3f+Main.rand.NextVector2Circular(1f,1f),Main.rand.Next(580,583));gore.velocity.Y=-Math.Abs(gore.velocity.Y);}}
+			else if(command.Kind==3&&command.Ints[0]==393){if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item9,projectile.position);Vector2 screen=new Vector2(Main.screenWidth,Main.screenHeight);if(projectile.Hitbox.Intersects(Utils.CenteredRectangle(Main.screenPosition+screen/2f,screen+new Vector2(400f)))&&Main.rand.Next(6)==0)Gore.NewGore(projectile.position,projectile.velocity*.2f,Utils.SelectRandom<int>(Main.rand,16,17,17,17));for(int i=0;i<2;i++)if(Main.rand.Next(8)==0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,228,0f,0f,127);dust.velocity*=.25f;dust.scale=1.3f;dust.noGravity=true;dust.velocity+=projectile.velocity.RotatedBy(MathF.PI/8f*(1f-2f*i))*.2f;}}
+			else if(command.Kind==3&&command.Ints[0]==394){Dust dust=Dust.NewDustPerfect(projectile.Center,278,null,100,Color.Lerp(projectile.GetFirstFractalColor(),Color.White,command.Floats[0]));dust.scale=.7f;dust.noGravity=true;dust.velocity*=.5f;dust.velocity+=projectile.velocity*2f;}
+			else if(command.Kind==3&&command.Ints[0]==395)ExecutePrincessWeaponPresentation(projectile);
+			else if(command.Kind==3&&command.Ints[0]==396)ExecuteFireExplosionPresentation(projectile);
+			else if(command.Kind==3&&command.Ints[0]==397)Lighting.AddLight(projectile.Center,Color.HotPink.ToVector3()*.3f);
+			else if(command.Kind==3&&command.Ints[0]==398)projectile.__PortDiagSleepyExplosion();
+			else if(command.Kind==3&&command.Ints[0]==399){projectile.__PortDiagFlameBurstPresentation(command.Ints[1]!=0);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
+			else if(command.Kind==3&&command.Ints[0]==400)ExecuteYoyoShotSound(projectile);
+			else if(command.Kind==3&&command.Ints[0]==401)ExecuteYoyoShotDust(projectile);
+			else if(command.Kind==3&&command.Ints[0]==402)ExecuteStyle23Dust(projectile,command.Floats[0]);
+			else if(command.Kind==3&&command.Ints[0]==403)ExecuteStyle24Initial(projectile,command.Ints[1]!=0);
+			else if(command.Kind==3&&command.Ints[0]==404)ExecuteStyle24Dust(projectile,command.Ints[1]);
+			else if(command.Kind==3&&command.Ints[0]==405)SoundEngine.PlaySound(SoundID.Item14,projectile.position);
+			else if(command.Kind==3&&command.Ints[0]==406)ExecuteStyle49Explosion(projectile);
+			else if(command.Kind==3&&command.Ints[0]==407)ExecuteStyle68Dust(projectile);
+			else if(command.Kind==3&&command.Ints[0]==408)Lighting.AddLight(projectile.Center,new Vector3(1f,.6f,.1f)*(1f-projectile.alpha/255f));
+			else if(command.Kind==3&&command.Ints[0]==409){if(Main.rand.Next(3)!=0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,projectile.velocity.X,projectile.velocity.Y);dust.scale=.6f;dust.fadeIn=1.1f;dust.noGravity=true;dust.noLight=true;}}
+			else if(command.Kind==3&&command.Ints[0]==410){Dust dust=Dust.NewDustPerfect(projectile.Center,267);dust.fadeIn=1f;dust.noGravity=true;dust.alpha=100;dust.color=Color.Lerp(projectile.AI_171_GetColor(),Color.White,Main.rand.NextFloat()*.4f);dust.noLightEmittance=true;dust.scale*=1.5f;}
+			else if(command.Kind==3&&command.Ints[0]==411)projectile.SelfHurtPlayers();
+			else if(command.Kind==3&&command.Ints[0]==412){if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item8,projectile.Center);int type=command.Ints[2];for(int i=0;i<4;i++){int d=Dust.NewDust(projectile.position+projectile.velocity/4f*i,4,4,type,0f,0f,100);if(Main.rand.Next(3)!=0)Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;if(type==66){Main.dust[d].color=new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB);Main.dust[d].noGravity=true;}}}
+			else if(command.Kind==3&&command.Ints[0]==413){int x=command.Ints[1],y=command.Ints[2];Main.tile[x,y].frameY=(short)command.Ints[3];NetMessage.SendTileSquare(projectile.owner,x,y,1);}
+			else if(command.Kind==3&&command.Ints[0]==414){if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item8,projectile.Center);int type=TorchID.Dust[command.Ints[2]];for(int i=0;i<4;i++){int d=Dust.NewDust(projectile.position+projectile.velocity/4f*i,4,4,type,0f,0f,100);if(Main.rand.Next(3)!=0)Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;Main.dust[d].scale*=1.1f;Main.dust[d].noLightEmittance=true;Main.dust[d].fullBright=true;if(type==66){Main.dust[d].color=new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB);Main.dust[d].noGravity=true;}}}
+			else if(command.Kind==3&&command.Ints[0]==415)ExecuteStyle193Presentation(projectile,command.Ints[1]!=0);
+			else if(command.Kind==3&&command.Ints[0]==416){if(command.Ints[1]!=0)projectile.localAI[1]=SoundEngine.PlayTrackedSound(SoundID.DD2_GhastlyGlaiveImpactGhost,projectile.Center).ToFloat();ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[1]));if(sound==null)projectile.localAI[1]=SlotId.Invalid.ToFloat();else sound.Position=projectile.Center;Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
+			else if(command.Kind==3&&command.Ints[0]==417){Vector2 vector=projectile.velocity.SafeNormalize(Vector2.UnitY);float progress=projectile.ai[0]/60f;for(int i=0;i<2;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=vector*2f;dust.position=projectile.Center+vector.RotatedBy(progress*(MathF.PI*2f)*2f+i/2f*(MathF.PI*2f))*7f;dust.scale=1f+.6f*Main.rand.NextFloat();dust.velocity+=vector*3f;dust.noGravity=true;}}
+			else if(command.Kind==3&&command.Ints[0]==419)ExecuteStyle162Presentation(projectile,new Vector2(command.Floats[0],command.Floats[1]));
+			else if(command.Kind==3&&command.Ints[0]==421){ExecuteStyle77Sound(projectile);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
+			else if(command.Kind==3&&command.Ints[0]==422)ExecuteStyle77Dust(projectile,command.Floats[0]);
+			else if(command.Kind==3&&command.Ints[0]==423)SoundEngine.PlaySound(SoundID.Item8,projectile.position);
+			else if(command.Kind==3&&command.Ints[0]==424)ExecuteStyle34Presentation(projectile,command.Ints[1]);
+			else if(command.Kind==3&&command.Ints[0]==425)ExecuteStyle31Presentation(projectile,command.Ints[1],command.Ints[2],command.Floats[0]);
+			else if(command.Kind==9)WorldGen.Convert(command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3]);
+			else if(command.Kind==3&&command.Ints[0]==426)ExecuteStyle40Presentation(projectile,command.Ints[1]!=0);
+			else if(command.Kind==3&&command.Ints[0]==427){ExecuteStyle187Sound(projectile,command.Ints[1]!=0);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
+			else if(command.Kind==3&&command.Ints[0]==428)ExecuteStyle189Presentation(projectile,command.Ints[1]!=0);
+			else if(command.Kind==3&&command.Ints[0]==429)ExecuteStyle33Presentation(projectile,command.Ints[1],command.Floats[0],command.Floats[1]);
+			else if(command.Kind==3&&command.Ints[0]==430){if(Main.rand.Next(5)==0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,226,0f,0f,150,default(Color),.8f);dust.noGravity=true;dust.velocity*=1.2f;}Lighting.AddLight(projectile.Center,.3f,.6f,.8f);}
+			else if(command.Kind==3&&command.Ints[0]==431)ExecuteStyle44Flame(projectile,command.Ints[1]!=0);
+			else if(command.Kind==3&&command.Ints[0]==432)ExecuteStyle50Presentation(projectile,command.Ints[1],command.Ints[2]!=0,command.Floats[0]);
+			else if(command.Kind==3&&command.Ints[0]==433)Lighting.AddLight(projectile.Center,.3f,.75f,.9f);
+			else if(command.Kind==3&&command.Ints[0]==434)ExecuteStyle86Beam(projectile);
+			else if(command.Kind==3&&command.Ints[0]==435)SoundEngine.PlaySound(SoundID.Item120,projectile.position);
+			else if(command.Kind==3&&command.Ints[0]==436)NPC.NewNPC(projectile.GetNPCSource_FromThis(),(int)projectile.Center.X,(int)projectile.Bottom.Y,command.Ints[1]);
+			else if(command.Kind==3&&command.Ints[0]==439){int item=Item.NewItem(projectile.GetItemSource_FromThis(),(int)projectile.Center.X,(int)projectile.Center.Y,0,0,73);Main.item[item].velocity=Vector2.UnitY.RotatedByRandom(MathF.PI*2f)*new Vector2(3f,2f)*(Main.rand.NextFloat()*.5f+.5f)-Vector2.UnitY;}
+			else if(command.Kind==3&&command.Ints[0]==440)ExecuteStyle94Presentation(projectile);
+			else if(command.Kind==3&&command.Ints[0]==443)ExecuteStyle135Presentation(projectile);
+			else if(command.Kind==3&&command.Ints[0]==449)SoundEngine.PlaySound(SoundID.Item28,projectile.position);
+			else if(command.Kind==3&&command.Ints[0]==450)ExecuteStyle196Presentation(projectile,command.Ints[1]!=0);
+			else if(command.Kind==4)Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2],command.Floats[5],command.Floats[6]);
+			else throw new NotSupportedException("ABI-25 simple AI command "+command.Kind);
+			status=trs_projectile_ai_simple_resume(&state,&result,out NativeProjectileAiSimpleState output,out command);state=output;
+		}
+		if(status!=0||command.Kind!=0)throw new InvalidOperationException("ABI-25 simple AI failed style="+projectile.aiStyle+" status="+status+" command="+command.Kind);
+		NativeProjectileRecord final=state.Record;NativeProjectileAux finalAux=state.Aux;Apply(projectile,ref final,ref finalAux);
+	}
+
+	private static NativeProjectileAiSimpleInput BuildSimpleAiInput(ref NativeProjectileRecord record,int frames)
+	{
+		Player owner=record.Owner>=0&&record.Owner<Main.player.Length?Main.player[record.Owner]:null;int targetIndex=(int)record.Ai[0];Player target=targetIndex>=0&&targetIndex<Main.player.Length?Main.player[targetIndex]:null;bool targetValid=target!=null&&target.active&&!target.dead;return new NativeProjectileAiSimpleInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,OwnerValid=B(owner!=null),OwnerSetSolar=B(owner!=null&&owner.setSolar),OwnerMiscCounter=owner==null?0:owner.miscCounter,OwnerCenterX=owner==null?0f:owner.Center.X,OwnerCenterY=owner==null?0f:owner.Center.Y,OwnerVelocityX=owner==null?0f:owner.velocity.X,OwnerVelocityY=owner==null?0f:owner.velocity.Y,WindForVisuals=Main.WindForVisuals,TargetPlayerValid=B(targetValid),TargetPlayerCenterX=targetValid?target.Center.X:0f,TargetPlayerCenterY=targetValid?target.Center.Y:0f,LocalUnlockedBiomeTorches=B(Main.LocalPlayer.unlockedBiomeTorches),TimeForVisualEffects=Main.timeForVisualEffects};
+	}
+
+	private static void ExecuteStyle162Presentation(Projectile projectile,Vector2 target)
+	{
+		for(int i=0;i<2;i++)if(Main.rand.Next(19)==0){Vector2 point=projectile.Center+projectile.DirectionTo(target).SafeNormalize(Vector2.UnitY)*100f;Dust dust=Dust.NewDustPerfect(projectile.Center+projectile.Size*Main.rand.NextVector2Square(0f,1f),278,Main.rand.NextVector2Circular(3f,3f),100,Color.White*.4f);dust.velocity.Y-=.6f;dust.velocity+=projectile.velocity*.1f;Main.rand.Next(5);dust.velocity=(point-projectile.Center)*.05f;dust.fadeIn=0f;dust.scale=.7f;dust.noGravity=true;}if(Main.rand.Next(2)==0){Dust dust=Main.dust[Dust.NewDust(projectile.position,projectile.width,projectile.height,269)];dust.fadeIn=.7f;dust.scale=.4f;dust.velocity+=projectile.velocity*.001f;dust.noLight=true;}
+	}
+
+	private static void ExecuteStyle77Sound(Projectile projectile)
+	{
+		ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[0]));if(sound!=null){if(sound.Volume==0f){sound.Stop();projectile.localAI[0]=SlotId.Invalid.ToFloat();}sound.Volume=Math.Max(0f,sound.Volume-.05f);}else projectile.localAI[0]=SlotId.Invalid.ToFloat();
+	}
+
+	private static void ExecuteStyle77Dust(Projectile projectile,float extent)
+	{
+		float outer=55f*extent,inner=11f*extent;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,226,0f,0f,100,default(Color),.5f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=2f;Main.dust[index].position=((float)Main.rand.NextDouble()*(MathF.PI*2f)).ToRotationVector2()*(inner+.5f*(float)Main.rand.NextDouble()*outer)+projectile.Center;Main.dust[index].velocity=Main.dust[index].velocity/2f+Vector2.Normalize(Main.dust[index].position-projectile.Center);if(Main.rand.Next(2)==0){index=Dust.NewDust(projectile.position,projectile.width,projectile.height,226,0f,0f,100,default(Color),.9f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=1.2f;Main.dust[index].position=((float)Main.rand.NextDouble()*(MathF.PI*2f)).ToRotationVector2()*(inner+.5f*(float)Main.rand.NextDouble()*outer)+projectile.Center;Main.dust[index].velocity=Main.dust[index].velocity/2f+Vector2.Normalize(Main.dust[index].position-projectile.Center);}if(Main.rand.Next(4)==0){index=Dust.NewDust(projectile.position,projectile.width,projectile.height,226,0f,0f,100,default(Color),.7f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=1.2f;Main.dust[index].position=((float)Main.rand.NextDouble()*(MathF.PI*2f)).ToRotationVector2()*(inner+.5f*(float)Main.rand.NextDouble()*outer)+projectile.Center;Main.dust[index].velocity=Main.dust[index].velocity/2f+Vector2.Normalize(Main.dust[index].position-projectile.Center);}
+	}
+
+	private static void ExecuteStyle34Presentation(Projectile projectile,int variant)
+	{
+		if(variant==1){for(int i=0;i<8;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.8f);Dust dust=Main.dust[index];dust.noGravity=true;dust.velocity*=3f;dust.fadeIn=.5f;dust.position+=projectile.velocity/2f;dust.velocity+=projectile.velocity/4f+Main.player[projectile.owner].velocity*.1f;}return;}int count=variant==2?3:1;for(int i=0;i<count;i++){float offset=20f-i*5f;int index=Dust.NewDust(new Vector2(projectile.position.X+2f,projectile.position.Y+offset),8,8,6,projectile.velocity.X,projectile.velocity.Y,100,default(Color),1.2f);Dust dust=Main.dust[index];dust.noGravity=true;dust.velocity*=.2f;dust.position=dust.position.RotatedBy(projectile.rotation,projectile.Center);}
+	}
+
+	private static void ExecuteStyle31Presentation(Projectile projectile,int dustType,int offset,float scale)
+	{
+		int index=Dust.NewDust(new Vector2(projectile.position.X-offset,projectile.position.Y-offset),projectile.width+offset*2,projectile.height+offset*2,dustType,projectile.velocity.X*.2f,projectile.velocity.Y*.2f,100);Dust dust=Main.dust[index];dust.noGravity=true;dust.scale*=1.75f;dust.velocity.X*=2f;dust.velocity.Y*=2f;dust.scale*=scale;
+	}
+
+	private static void ExecuteStyle40Presentation(Projectile projectile,bool initial)
+	{
+		Dust dust=Dust.NewDustPerfect(initial?projectile.Center+projectile.velocity*3f:projectile.Center,31,projectile.velocity*.35f,100,default(Color),1.2f);dust.velocity=dust.velocity.RotatedByRandom(.15000000596046448);dust.fadeIn=0f;if(initial)dust.velocity+=Main.player[projectile.owner].velocity;
+	}
+
+	private static void ExecuteStyle187Sound(Projectile projectile,bool play)
+	{
+		if(play)projectile.localAI[1]=SoundEngine.PlayTrackedSound(SoundID.DD2_GhastlyGlaiveImpactGhost,projectile.Center).ToFloat();ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[1]));if(sound==null)projectile.localAI[1]=SlotId.Invalid.ToFloat();else sound.Position=projectile.Center;
+	}
+
+	private static void ExecuteStyle189Presentation(Projectile projectile,bool playSound)
+	{
+		if(playSound)SoundEngine.PlaySound(SoundID.DD2_ExplosiveTrapExplode,projectile.Center);float radius=8f;bool small=projectile.type==1125;float spread=small?.3f:.6f;if(projectile.ai[0]==1f){for(int i=0;i<20;i++){int type=small?6:Utils.SelectRandom<int>(Main.rand,6,259,158);Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(radius,radius),type,projectile.velocity.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/4f)*spread)*(2f+5f*Main.rand.NextFloat()),200,default(Color),1f+Main.rand.NextFloat());dust.customData=0;}int count=Main.rand.Next(3,7);if(small)count/=3;for(int i=0;i<count*5;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(radius,radius),31,projectile.velocity.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/4f)*spread)*(2f+5f*Main.rand.NextFloat()),50,default(Color),1f+Main.rand.NextFloat());dust.noGravity=true;dust.velocity*=3f;}for(int i=0;i<count;i++){Gore gore=Gore.NewGorePerfect(projectile.Center+Main.rand.NextVector2Circular(radius,radius)-new Vector2(16f),projectile.velocity.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/4f)*spread)*(4f*Main.rand.NextFloat()),61+Main.rand.Next(3));if(small)gore.velocity*=1.7f;}}
+		for(int i=0;i<(small?1:2);i++)if(Main.rand.Next(3)<2){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(radius,radius),6,projectile.velocity.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/4f))*(1.5f+2f*Main.rand.NextFloat()),90,default(Color),2.5f);dust.noGravity=true;dust.fadeIn=1f;if(Main.rand.Next(6)<3){dust.noGravity=false;dust.noLight=true;dust.fadeIn=.4f;dust.scale*=.3f;}else dust.velocity=projectile.DirectionFrom(dust.position)*dust.velocity.Length()*.25f;dust.customData=0;}
+		for(int i=0;i<2;i++)if(!(Main.rand.NextFloat()<.5f)){int type=small?6:Utils.SelectRandom<int>(Main.rand,6,259,158);Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(radius,radius),type,projectile.velocity.RotatedBy(Main.rand.NextFloatDirection()*(MathF.PI/4f)*.5f)*(1f+2f*Main.rand.NextFloat()),200,default(Color),1f+Main.rand.NextFloat());dust.velocity*=new Vector2(.6f,1.5f);dust.customData=0;}
+	}
+
+	private static void ExecuteStyle33Presentation(Projectile projectile,int variant,float nx,float ny)
+	{
+		if(variant==2){if((projectile.Center-Main.player[Main.myPlayer].Center).Length()<Main.screenWidth+480)Main.instance.SpelunkerProjectileHelper.AddSpotToCheck(projectile.Center);return;}short type=127;switch(projectile.type){case 310:type=187;break;case 1008:type=169;break;case 1009:type=75;break;case 1010:type=66;break;case 1011:type=310;break;}int index=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y-2f),6,6,type,projectile.velocity.X,projectile.velocity.Y,100,default(Color),1.6f);Dust dust=Main.dust[index];dust.noGravity=true;dust.position.X-=nx;dust.position.Y-=ny;dust.velocity.X-=nx;dust.velocity.Y-=ny;if(projectile.type==1010){dust.color=Main.hslToRgb(Main.GlobalTimeWrappedHourly*.6f%1f,1f,.5f);dust.scale*=.5f;dust.velocity*=.75f;}
+	}
+
+	private static void ExecuteStyle44Flame(Projectile projectile,bool playSound)
+	{
+		if(playSound)SoundEngine.PlaySound(SoundID.Item8,projectile.position);for(int i=0;i<4;i++){Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Square(-4f,4f),157,projectile.velocity*.25f,0,default(Color),.4f);dust.noGravity=true;dust.scale=1.4f;}
+	}
+
+	private static void ExecuteStyle50Presentation(Projectile projectile,int variant,bool playSound,float count)
+	{
+		if(playSound)SoundEngine.PlaySound(variant==1?SoundID.Item20:SoundID.Item74,projectile.position);if(variant==1||variant==2){int amount=variant==1?10:8;for(int i=0;i<amount;i++){int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,174,0f,0f,100,default(Color),1.2f);Main.dust[index].noGravity=true;Main.dust[index].velocity*=.5f;Main.dust[index].velocity+=projectile.velocity*.1f;}return;}for(int i=0;i<count;i++){float x=Main.rand.Next(-10,11),y=Main.rand.Next(-10,11),speed=Main.rand.Next(3,9),length=(float)Math.Sqrt(x*x+y*y);x*=speed/length;y*=speed/length;int index=Dust.NewDust(projectile.position,projectile.width,projectile.height,174,0f,0f,100,default(Color),1.5f);Main.dust[index].noGravity=true;Main.dust[index].position=projectile.Center+new Vector2(Main.rand.Next(-10,11),Main.rand.Next(-10,11));Main.dust[index].velocity=new Vector2(x,y);}
+	}
+
+	private static void ExecuteStyle86Beam(Projectile projectile)
+	{
+		Vector2 ray=new Vector2(0f,-720f).RotatedBy(projectile.velocity.ToRotation());float progress=projectile.ai[0]%45f/45f;Vector2 arm=ray*progress;for(int i=0;i<6;i++){Vector2 point=projectile.Center+arm.RotatedBy(i*(MathF.PI*2f)/6f);Lighting.AddLight(point,.3f,.75f,.9f);for(int j=0;j<2;j++){int index=Dust.NewDust(point+Utils.RandomVector2(Main.rand,-8f,8f)/2f,8,8,197,0f,0f,100,Color.Transparent);Main.dust[index].noGravity=true;}}
+	}
+
+	private static void ExecuteStyle94Presentation(Projectile projectile)
+	{
+		if(projectile.alpha<90&&Main.rand.Next(3)==0){Vector2 radius=new Vector2(projectile.width,projectile.height)*projectile.scale*.85f/2f;Vector2 offset=Vector2.UnitY.RotatedByRandom(MathF.PI*2f)*radius;int index=Dust.NewDust(projectile.Center+offset,0,0,246);Main.dust[index].position=projectile.Center+offset;Main.dust[index].velocity=Vector2.Zero;}Lighting.AddLight(projectile.Center,.8f*.3f,181f/255f*.3f,72f/255f*.3f);
+	}
+
+	private static void ExecutePrincessWeaponPresentation(Projectile projectile)
+	{
+		float progress=projectile.ai[0]/60f;int radius=projectile.width/2;Color color=Main.hslToRgb(.92f,1f,.5f)*projectile.Opacity;float offset=6f,speed=2f;
+		if(progress<.9f)for(int pass=0;pass<2;pass++)for(int i=0;i<3;i++)if(Main.rand.Next(2)==0){Vector2 radial=Vector2.UnitX.RotatedBy(Main.rand.NextFloat()*(MathF.PI*2f));Vector2 tangent=radial.RotatedBy(.7853981852531433);Vector2 position=projectile.Center+radial*(radius*projectile.scale)+tangent*(pass==0?offset:-offset);int index=Dust.NewDust(position,0,0,267,0f,0f,0,color);Dust dust=Main.dust[index];dust.position=position;dust.noGravity=true;dust.scale=.3f;dust.fadeIn=Main.rand.NextFloat()*1.2f*projectile.scale;dust.velocity=tangent*projectile.scale*(pass==0?-speed:speed);dust.scale*=projectile.scale;if(pass==0)dust.velocity+=projectile.velocity*.5f;else dust.velocity=projectile.velocity*.5f;if(pass==0)dust.position+=dust.velocity*-5f;if(index!=6000){Dust clone=Dust.CloneDust(index);clone.scale/=2f;clone.fadeIn*=.85f;clone.color=Color.White;}}
+		if(progress<.95f&&Main.rand.Next(4)==0){Vector2 radial=Vector2.UnitX.RotatedBy(Main.rand.NextFloat()*(MathF.PI*2f)+MathF.PI/2f)*(radius*projectile.scale);ParticleOrchestrator.RequestParticleSpawn(clientOnly:true,ParticleOrchestraType.PrincessWeapon,new ParticleOrchestraSettings{PositionInWorld=projectile.Center+radial,MovementVector=projectile.velocity},projectile.owner);}
+		if(projectile.ai[0]==50f)for(float step=0f;step<1f;step+=.25f){Vector2 radial=Vector2.UnitX.RotatedBy(MathF.PI*2f*step);ParticleOrchestrator.RequestParticleSpawn(clientOnly:true,ParticleOrchestraType.PrincessWeapon,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=radial},projectile.owner);ParticleOrchestrator.RequestParticleSpawn(clientOnly:true,ParticleOrchestraType.PrincessWeapon,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=radial*2f},projectile.owner);}
+	}
+
+	private static void ExecuteFireExplosionPresentation(Projectile projectile)
+	{
+		SoundEngine.PlaySound(SoundID.Item14,projectile.position);
+		for(int i=0;i<4;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);Main.dust[d].position=projectile.Center+Vector2.UnitY.RotatedByRandom(MathF.PI)*(float)Main.rand.NextDouble()*projectile.width/2f;}
+		for(int i=0;i<30;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,200,default(Color),3.7f);Main.dust[d].position=projectile.Center+Vector2.UnitY.RotatedByRandom(MathF.PI)*(float)Main.rand.NextDouble()*projectile.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),1.5f);Main.dust[d].position=projectile.Center+Vector2.UnitY.RotatedByRandom(MathF.PI)*(float)Main.rand.NextDouble()*projectile.width/2f;Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=2.5f;}
+		for(int i=0;i<10;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,0,default(Color),2.7f);Main.dust[d].position=projectile.Center+Vector2.UnitX.RotatedByRandom(MathF.PI).RotatedBy(projectile.velocity.ToRotation())*projectile.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;}
+		for(int i=0;i<10;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,0,default(Color),1.5f);Main.dust[d].position=projectile.Center+Vector2.UnitX.RotatedByRandom(MathF.PI).RotatedBy(projectile.velocity.ToRotation())*projectile.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;}
+		for(int i=0;i<2;i++){int g=Gore.NewGore(projectile.position+new Vector2(projectile.width*Main.rand.Next(100)/100f,projectile.height*Main.rand.Next(100)/100f)-Vector2.One*10f,default(Vector2),Main.rand.Next(61,64));Main.gore[g].position=projectile.Center+Vector2.UnitY.RotatedByRandom(MathF.PI)*(float)Main.rand.NextDouble()*projectile.width/2f;Main.gore[g].velocity*=.3f;Main.gore[g].velocity.X+=Main.rand.Next(-10,11)*.05f;Main.gore[g].velocity.Y+=Main.rand.Next(-10,11)*.05f;}
+	}
+
+	private static void ExecuteYoyoShotSound(Projectile projectile)
+	{
+		const float volume=.3f;if(Main.rand.Next(100)==0){if(Main.rand.Next(6)==0)SoundEngine.PlaySound(15,(int)projectile.position.X,(int)projectile.position.Y,0,volume,.1f-Main.rand.NextFloat()*.2f);else SoundEngine.PlaySound(36,(int)projectile.position.X,(int)projectile.position.Y,-1,volume,.1f-Main.rand.NextFloat()*.2f);}else SoundEngine.PlaySound(SoundID.Item20,projectile.Center,.08f);
+	}
+
+	private static void ExecuteYoyoShotDust(Projectile projectile)
+	{
+		for(int i=0;i<8;i++){int type=33;bool alternate=Main.rand.Next(3)==0;if(alternate)type=302;Dust dust=Dust.NewDustPerfect(projectile.Center+Main.rand.NextVector2Circular(8f,8f),type,projectile.velocity);dust.scale=1f+1.5f*Main.rand.NextFloat();dust.velocity=dust.velocity.RotatedBy(Main.rand.NextFloatDirection()*MathF.PI*2f*.15f);dust.velocity*=.7f;if(alternate){dust.scale=1.2f;dust.fadeIn=0f;dust.velocity*=.63f;dust.noGravity=true;dust.noLight=true;dust.noLightEmittance=true;}else{dust.velocity*=.5f+.5f*Main.rand.NextFloat();dust.velocity*=.65f;dust.noGravity=Main.rand.Next(4)!=0;if(dust.noGravity)dust.velocity*=2f;}}
+	}
+
+	private static void ExecuteStyle23Dust(Projectile projectile,float amount)
+	{
+		int type=projectile.type==101?75:6;if(type==6||Main.rand.Next(2)==0){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,type,projectile.velocity.X*.2f,projectile.velocity.Y*.2f,100);Dust dust=Main.dust[d];if(Main.rand.Next(3)!=0||(type==75&&Main.rand.Next(3)==0)){dust.noGravity=true;dust.scale*=3f;dust.velocity.X*=2f;dust.velocity.Y*=2f;}dust.scale*=projectile.type==188?1.25f:1.5f;dust.velocity.X*=1.2f;dust.velocity.Y*=1.2f;dust.scale*=amount;if(type==75){dust.velocity+=projectile.velocity;if(!dust.noGravity)dust.velocity*=.5f;}}
+	}
+
+	private static void ExecuteStyle24Initial(Projectile projectile,bool sound)
+	{
+		if(sound)SoundEngine.PlaySound(13,(int)projectile.position.X,(int)projectile.position.Y,0,.35f);for(int i=0;i<6;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,70);Main.dust[d].noGravity=true;Main.dust[d].velocity*=2.5f;Main.dust[d].scale*=.9f;}
+	}
+
+	private static void ExecuteStyle24Dust(Projectile projectile,int type)
+	{
+		if(Main.rand.Next(4)!=0)return;int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,type);Main.dust[d].noGravity=true;Main.dust[d].velocity*=.5f;Main.dust[d].scale*=.9f;if(type==57){Main.dust[d].noLight=true;Main.dust[d].noLightEmittance=true;}
+	}
+
+	private static void ExecuteStyle49Explosion(Projectile projectile)
+	{
+		for(int i=0;i<10;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100,default(Color),1.5f);Main.dust[d].velocity*=.5f;Main.dust[d].velocity+=projectile.velocity*.1f;}for(int i=0;i<5;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;Main.dust[d].velocity+=projectile.velocity*.2f;d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6,0f,0f,100);Main.dust[d].velocity*=2f;Main.dust[d].velocity+=projectile.velocity*.3f;}int gore=Gore.NewGore(projectile.position-new Vector2(10f),default(Vector2),Main.rand.Next(61,64));Main.gore[gore].position+=projectile.velocity*1.25f;Main.gore[gore].scale=1.5f;Main.gore[gore].velocity+=projectile.velocity*.5f;Main.gore[gore].velocity*=.02f;
+	}
+
+	private static void ExecuteStyle68Dust(Projectile projectile)
+	{
+		if(projectile.type==399){Vector2 point=new Vector2(projectile.direction==-1?-4f:4f,-8f).RotatedBy(projectile.rotation);int d=Dust.NewDust(projectile.Center+point-Vector2.One*5f,4,4,6);Main.dust[d].scale=1.5f;Main.dust[d].noGravity=true;Main.dust[d].velocity=Main.dust[d].velocity*.25f+Vector2.Normalize(point);Main.dust[d].velocity=Main.dust[d].velocity.RotatedBy(-MathF.PI/2f*projectile.direction);}if(projectile.type==669)for(int i=0;i<2;i++){Vector2 point=new Vector2(MathHelper.Lerp(-8f,8f,Main.rand.NextFloat()),-4f).RotatedBy(projectile.rotation);int d=Dust.NewDust(projectile.Center+point-Vector2.One*5f,4,4,4);Main.dust[d].scale=.8f-Main.rand.NextFloat()*.2f;Main.dust[d].velocity=Main.dust[d].velocity*.25f+Vector2.Normalize(point);Main.dust[d].velocity=Main.dust[d].velocity.RotatedBy(-MathF.PI/2f*projectile.direction);Main.dust[d].color=Utils.SelectRandom<Color>(Main.rand,new Color(255,255,255,110),new Color(245,200,30,110));}
+	}
+
+	private static void ExecuteStyle193Presentation(Projectile projectile,bool playSound)
+	{
+		if(playSound)SoundEngine.PlaySound(SoundID.FoxparksFlame,projectile.Center);bool alternate=projectile.ai[0]==1f;int firstLimit=alternate?60:50;int radius=projectile.type==1106?15:60;float chance=(projectile.type==1106?.125f:.25f);
+		if(projectile.localAI[0]<firstLimit&&Main.rand.NextFloat()<chance){short type=(short)(alternate?135:6);Dust dust=Dust.NewDustDirect(projectile.Center+Main.rand.NextVector2Circular(radius,radius)*Utils.Remap(projectile.localAI[0],0f,72f,.5f,1f),4,4,type,projectile.velocity.X*.2f,projectile.velocity.Y*.2f,100);if(Main.rand.Next(4)==0){dust.noGravity=true;dust.scale*=3f;dust.velocity.X*=2f;dust.velocity.Y*=2f;}else dust.scale*=1.5f;dust.scale*=1.5f;dust.velocity*=1.2f;dust.velocity+=projectile.velocity*Utils.Remap(projectile.localAI[0],0f,45f,1f,.1f)*Utils.Remap(projectile.localAI[0],0f,6f,.1f,1f);dust.customData=1;}
+		if(!alternate&&projectile.localAI[0]>=50f&&Main.rand.NextFloat()<.5f){Vector2 ownerCenter=Main.player[projectile.owner].Center;Vector2 vector=(projectile.Center-ownerCenter).SafeNormalize(Vector2.Zero).RotatedByRandom(.19634954631328583)*7f;Dust dust=Dust.NewDustDirect(projectile.Center+Main.rand.NextVector2Circular(50f,50f)-vector*2f,4,4,31,0f,0f,150,new Color(80,80,80));dust.noGravity=true;dust.velocity=vector;dust.scale*=1.1f+Main.rand.NextFloat()*.2f;dust.customData=-.3f-.15f*Main.rand.NextFloat();}
+	}
+
+	private static void ExecuteStyle200Presentation(Projectile projectile)
+	{
+		for(int i=0;i<2;i++){Dust dust=Dust.NewDustDirect(projectile.Center,1,1,329);dust.velocity*=.1f;if(Main.rand.Next(2)==0){dust.scale=Main.rand.NextFloat()*.5f+.5f;dust.velocity+=projectile.velocity;dust.noGravity=true;}else{dust.scale=Main.rand.NextFloat()*.4f+.4f;dust.velocity*=.5f;dust.velocity+=projectile.velocity/2f;}}
+	}
+
+	private static void ExecuteSchedulerComponent(Projectile projectile,NativeProjectileSchedulerState* state,int domain,int kind)
+	{
+		if(domain==1)
+		{
+			if(kind==1){NetMessage.TrySendData(29,-1,projectile.whoAmI,null,projectile.key,float.NaN,float.NaN);return;}
+			if(kind==2||kind==3){projectile.Kill();return;}
+			if(kind==4){projectile.__PortDiagMinionDragonRepair();return;}
+			if(kind==5){int owner=projectile.owner;if(owner>=0&&owner<Main.player.Length&&Main.player[owner]!=null){Main.player[owner].numMinions=state->Input.Common.OwnerNumMinions;Main.player[owner].slotsMinions=state->Input.Common.OwnerSlotsMinions;}return;}
+		}
+		else if(domain==2)
+		{
+			if(kind==1||kind==3){projectile.Kill();return;}
+			if(kind==2){projectile.__PortDiagTransformType(1);projectile.light=0f;return;}
+			if(kind==12){projectile.__PortDiagShimmer();return;}
+			if(kind>=4&&kind<=10){ExecuteLiquidPresentation(projectile,kind);return;}
+		}
+		else if(domain==3&&kind==1){ExecuteTrailPresentation(projectile);return;}
+		else if(domain==4)
+		{
+			if(kind==1){projectile.Kill();return;}
+			if(kind==7){projectile.__PortDiagDamage();return;}
+		}
+		throw new NotSupportedException("ABI-24 component domain="+domain+" kind="+kind+" is not implemented");
+	}
+
+	private static void ExecuteLiquidPresentation(Projectile projectile,int kind)
+	{
+		bool entering=kind>=4&&kind<=7;bool shimmer=kind==4||kind==8,honey=kind==5||kind==9,lava=kind==7;int dustType=shimmer?308:honey?152:lava?35:Dust.dustWater();float y=projectile.position.Y+projectile.height/2f-(entering||shimmer||honey||lava?8f:0f);
+		for(int i=0;i<10;i++)
+		{
+			int d=Dust.NewDust(new Vector2(projectile.position.X-6f,y),projectile.width+12,24,dustType);Dust dust=Main.dust[d];dust.velocity.Y-=lava?1.5f:honey?1f:4f;dust.velocity.X*=2.5f;dust.scale=1.3f;if(!shimmer)dust.alpha=100;dust.noGravity=true;
+			if(shimmer){switch(Main.rand.Next(6)){case 0:dust.color=new Color(255,255,210);break;case 1:dust.color=new Color(190,245,255);break;case 2:dust.color=new Color(255,150,255);break;default:dust.color=new Color(190,175,255);break;}SoundEngine.PlaySound(19,(int)projectile.position.X,(int)projectile.position.Y,entering?4:5);}
+		}
+		if(!shimmer)SoundEngine.PlaySound(19,(int)projectile.position.X,(int)projectile.position.Y);
+	}
+
+	private static void ExecuteTrailPresentation(Projectile projectile)
+	{
+		if(projectile.oldPos==null||projectile.oldPos.Length==0||projectile.velocity!=Vector2.Zero||(projectile.type!=466&&projectile.type!=580))return;float angle=projectile.rotation+MathF.PI/2f+(Main.rand.Next(2)==1?-1f:1f)*(MathF.PI/2f);float speed=(float)Main.rand.NextDouble()*2f+2f;Vector2 velocity=new Vector2((float)Math.Cos(angle)*speed,(float)Math.Sin(angle)*speed);int d=Dust.NewDust(projectile.oldPos[projectile.oldPos.Length-1],0,0,229,velocity.X,velocity.Y);Main.dust[d].noGravity=true;Main.dust[d].scale=1.7f;
+	}
+
+	private static void ExecuteSchedulerSound(ref NativeProjectileKillCommand command)
+	{
+		Vector2 position=new Vector2(command.Floats[0],command.Floats[1]);int sound=command.Ints[0];
+		if(sound==114)SoundEngine.PlaySound(SoundID.Item114,position);else if(sound==115)SoundEngine.PlaySound(SoundID.Item115,position);else if(sound==14)SoundEngine.PlaySound(SoundID.Item14,position);else if(sound==-1047)SoundEngine.PlaySound(SoundID.RainbowBoulder,(int)position.X,(int)position.Y);else SoundEngine.PlaySound(sound,(int)position.X,(int)position.Y);
+	}
+
+	private static void ExecuteCollisionParticle(ref NativeProjectileKillCommand command)
+	{
+		ParticleOrchestraType type=command.Ints[0]==294?ParticleOrchestraType.ShadowbeamFriendly:ParticleOrchestraType.ShadowbeamHostile;
+		ParticleOrchestrator.BroadcastOrRequestParticleSpawn(type,new ParticleOrchestraSettings{PositionInWorld=new Vector2(command.Floats[0],command.Floats[1]),MovementVector=new Vector2(command.Floats[2],command.Floats[3]),UniqueInfoPiece=(int)(command.Floats[4]*1000f)});
+	}
+
+	private static void ExecuteCollisionPresentation(Projectile projectile)
+	{
+		if(projectile.type==502){SoundEngine.PlaySound(37,(int)projectile.position.X,(int)projectile.position.Y,5+(int)projectile.ai[0]);return;}
+		if(projectile.type==116){SoundEngine.PlaySound(SoundID.Item10,projectile.position);for(int i=0;i<30;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,64,0f,0f,100,Color.White,1.8f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=(float)Main.rand.Next(1,7);}return;}
+		if(projectile.type==1048){SoundEngine.PlaySound(SoundID.Item177,(int)projectile.position.X,(int)projectile.position.Y);for(int i=0;i<10;i++){Vector2 point=Main.rand.NextVector2FromRectangle(projectile.Hitbox);Dust.NewDust(point-Vector2.One,2,2,322,-projectile.velocity.X*0.5f,-projectile.velocity.Y*0.5f);}for(int i=0;i<2+Main.rand.Next(2);i++){Vector2 point=Main.rand.NextVector2FromRectangle(projectile.Hitbox);ParticleOrchestrator.RequestParticleSpawn(clientOnly:true,ParticleOrchestraType.PooFly,new ParticleOrchestraSettings{PositionInWorld=point-projectile.velocity});}return;}
+		throw new NotSupportedException("ABI-24 collision presentation type="+projectile.type);
+	}
+
+	private static void ExecuteCollisionTileCandidate(Projectile projectile,int x,int y,int kind)
+	{
+		if(x<0||x>=Main.maxTilesX||y<0||y>=Main.maxTilesY||projectile.owner<0||projectile.owner>=Main.player.Length)return;Tile tile=Main.tile[x,y];if(tile==null||!tile.active())return;bool[] ignore=Main.player[projectile.owner].GetTileCutIgnorance(allowRegrowth:false,projectile.trap);int type=tile.type;if(type<0||type>=ignore.Length||ignore[type])return;if(kind==1&&type!=484)return;if(kind==2&&(type>=TileID.Sets.CrackedBricks.Length||!TileID.Sets.CrackedBricks[type]))return;if(!WorldGen.CanCutTile(x,y,TileCuttingContext.AttackProjectile))return;WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);
+	}
+
+	private static void ExecutePhasebladePresentation(Projectile projectile)
+	{
+		if(projectile.type==1074)
+		{
+			for(int i=0;i<15;i++){int type=Main.rand.Next(2)==0?43:57;Dust dust;if(Main.rand.Next(10)==0){dust=Dust.NewDustPerfect(projectile.Center,type,null,255);dust.color=new Color(255,255,255,0);dust.scale*=0.5f;dust.velocity*=0.7f;dust.velocity.Y-=3f;dust.position.X+=Main.rand.Next(-4,6);}else{dust=Dust.NewDustPerfect(projectile.Center,type,null,255);dust.color=new Color(200,200,200,0);if(Main.rand.Next(4)==0)dust.noGravity=true;dust.scale*=0.5f;dust.velocity.Y*=0.15f;dust.velocity.Y-=0.6f;dust.velocity.X*=0.6f;dust.position.X+=Main.rand.Next(-4,6);dust.velocity.X=dust.position.X<projectile.Center.X?-Math.Abs(dust.velocity.X):Math.Abs(dust.velocity.X);}dust.position.Y+=6f+Main.rand.Next(300)*0.1f;}
+			return;
+		}
+		int dustType=0;Color phase=Color.Black;switch(projectile.type){case 1059:case 1065:dustType=88;break;case 1060:case 1066:dustType=90;break;case 1061:case 1067:dustType=89;break;case 1062:case 1068:dustType=86;break;case 1064:case 1070:dustType=87;break;case 1063:case 1069:dustType=91;break;case 1071:case 1072:dustType=138;break;case 1075:case 1076:dustType=325;break;case 1101:case 1102:dustType=267;phase=Item.GetPhaseColor(projectile.type);break;}
+		for(int i=0;i<5;i++){Dust dust=Dust.NewDustPerfect(projectile.Center,dustType);dust.color=phase==Color.Black?new Color(255,255,255,255):phase;if(Main.rand.Next(10)==0){dust.scale*=0.45f;dust.velocity*=0.7f;dust.velocity.X*=1.2f;dust.velocity.Y-=3.5f;if(dustType==267){dust.velocity*=2f;dust.noGravity=true;}}else{dust.velocity*=0.3f;dust.scale*=0.7f;dust.noGravity=true;dust.velocity.Y-=0.5f;}dust.position.X+=Main.rand.Next(-2,4);if(dustType!=138)dust.position.X++;dust.position.Y+=6f+Main.rand.Next(projectile.height<42?240:320)*0.1f;}
 	}
 
 	internal static void DefaultsSweep()
@@ -324,6 +1662,7 @@ internal static unsafe class ProjectileBridge
 
 	private static void KillCommonSweepBody()
 	{
+		ComparedKillTypes.Clear();
 		if(!On)return;Ensure();UnifiedRandom savedRandom=Main.rand;int savedMyPlayer=Main.myPlayer;Player badLuckPlayer=Main.player[0];int savedBadLuck=badLuckPlayer.brokenMirrorBadLuckTime;bool savedApprenticeT3=badLuckPlayer.setApprenticeT3,savedNoPooling=Main.NoPooling;Projectile[] savedProjectiles=Main.projectile;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;WorldItem[] savedItems=Main.item;NPC[] savedNpcs=Main.npc;const int type1053TileSpan=16;Tile[,] savedType1053TileRefs=new Tile[type1053TileSpan,type1053TileSpan],savedType1053TileValues=new Tile[type1053TileSpan,type1053TileSpan];for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile tile=Main.tile[x,y];savedType1053TileRefs[x,y]=tile;savedType1053TileValues[x,y]=tile==null?null:(Tile)tile.Clone();}int[] generations=(int[])GenerationsField.GetValue(null);int[] savedGenerations=(int[])generations.Clone();int[,] keys=(int[,])KeyMapField.GetValue(null);int[,] savedKeys=(int[,])keys.Clone();if(LaboratoryGuard.Leak=="shallow-clone")Main.projectile=(Projectile[])savedProjectiles.Clone();else{Main.projectile=new Projectile[savedProjectiles.Length];for(int i=0;i<Main.projectile.Length;i++){Main.projectile[i]=new Projectile();Main.projectile[i].whoAmI=i;}}Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Main.item=new WorldItem[savedItems.Length];for(int i=0;i<Main.item.Length;i++)Main.item[i]=new WorldItem();Main.npc=new NPC[savedNpcs.Length];for(int i=0;i<Main.npc.Length;i++){Main.npc[i]=new NPC();Main.npc[i].whoAmI=i;}Array.Clear(generations,0,generations.Length);Array.Clear(keys,0,keys.Length);SyncFromManaged(-1,"KillCommonSweep isolate");LaboratoryGuard.SelfTest();UnifiedRandom labRandom=new UnifiedRandom(97531);UnifiedRandomBridge.BeginUntracked(labRandom);try{Main.rand=labRandom;Main.NoPooling=true;Projectile p=new Projectile();p.active=false;p.type=-1;p.owner=0;p.whoAmI=777;p.position=new Vector2(31.5f,42.25f);p.timeLeft=91;
 		NativeProjectileRecord before=default,csharp=default,rust;NativeProjectileAux beforeAux=default,csharpAux=default,rustAux;Pack(p,ref before,ref beforeAux);p.Kill();Pack(p,ref csharp,ref csharpAux);
 		NativeProjectileKillContext context=MakeKillContext(ref before);context.DontCancelChannel=0;int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
@@ -398,6 +1737,7 @@ internal static unsafe class ProjectileBridge
 		K23Service3TargetSweep(labRandom);
 		K23ProjectileGroupSweep(labRandom);
 		C4ServiceSweep(labRandom);
+		C5ServiceSweep(labRandom);
 		Console.WriteLine("[C4-FIXTURE] player 1 mount active after the sweep="+Main.player[1].mount.Active);
 		// P23-035: state-driven generic roots, including every default bobber type. A negative
 		// bobber item exercises sonar cleanup and ai[1] reset without modifying player inventory.
@@ -442,7 +1782,20 @@ internal static unsafe class ProjectileBridge
 		// The owner-local scarab path mutates a long tile corridor, so only run it in a disposable effects lab.
 		if(Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")=="1"){Main.myPlayer=0;p=new Projectile();p.SetDefaults(773);p.active=true;p.owner=0;p.whoAmI=781;p.position=new Vector2(1600f,1600f);p.velocity=new Vector2(2f,-1f);p.timeLeft=95;p.Kill();p=new Projectile();p.SetDefaults(1088);p.active=true;p.owner=0;p.whoAmI=782;p.position=new Vector2(1600f,1600f);p.timeLeft=96;p.Kill();Main.myPlayer=savedMyPlayer;}
 		Ai147KillSweep();
+		ReportKillTypeCoverage();
 		}finally{if(LaboratoryGuard.Leak!="unisolated-tiles")for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile original=savedType1053TileRefs[x,y],snapshot=savedType1053TileValues[x,y];if(!object.ReferenceEquals(Main.tile[x,y],original))TileGridBridge.Assign(Main.tile,x,y,original);if(original!=null)original.CopyFrom(snapshot);}badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Main.item=savedItems;Main.npc=savedNpcs;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
+	}
+
+	private static void ReportKillTypeCoverage()
+	{
+		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		string compared=string.Join(",",ComparedKillTypes);
+		if(filter!=null){Console.WriteLine("[PROJECTILE] type-coverage fixed=disabled filter="+filter+" compared="+ComparedKillTypes.Count+" types="+compared);return;}
+		SortedSet<int> expected=new SortedSet<int>(ExpectedKillTypes),missing=new SortedSet<int>(expected);missing.ExceptWith(ComparedKillTypes);
+		SortedSet<int> unexpected=new SortedSet<int>(ComparedKillTypes);unexpected.ExceptWith(expected);
+		Console.WriteLine("[PROJECTILE] type-coverage expected="+expected.Count+" compared="+ComparedKillTypes.Count+" missing="+string.Join(",",missing)+" unexpected="+string.Join(",",unexpected));
+		Console.WriteLine("[PROJECTILE] type-coverage compared-types="+compared);
+		if(expected.Count==0||missing.Count!=0||unexpected.Count!=0||expected.Count!=ComparedKillTypes.Count)Fail(-1,"Kill fixed type coverage incomplete expected="+expected.Count+" compared="+ComparedKillTypes.Count+" missing="+string.Join(",",missing)+" unexpected="+string.Join(",",unexpected));
 	}
 
 	private static void K23Service3TargetSweep(UnifiedRandom labRandom)
@@ -525,7 +1878,8 @@ internal static unsafe class ProjectileBridge
 	internal static void Kill(Projectile projectile,KillReference reference)
 	{
 		if(!LaboratoryGuard.Active){KillRun(projectile,reference);return;}
-		LaboratoryGuard.Run("Kill type="+projectile.type,()=>{KillRun(projectile,reference);if(KillTargetNpc!=null)KillTargetAlpha=KillTargetNpc.color.A;if(KillObservation!=null){KillObservedValue=KillObservation();KillObservedSet=true;}});
+		int ownerSlot=projectile.owner,localPlayerSlot=Main.myPlayer;
+		LaboratoryGuard.Run("Kill type="+projectile.type,ownerSlot,localPlayerSlot,()=>{KillRun(projectile,reference);if(KillTargetNpc!=null)KillTargetAlpha=KillTargetNpc.color.A;if(KillObservation!=null){KillObservedValue=KillObservation();KillObservedSet=true;}});
 	}
 
 	/// P23-LAB-004: an independent capture of what a Kill's pump reads, taken before its reference runs. The pump's own context is
@@ -717,7 +2071,7 @@ internal static unsafe class ProjectileBridge
 			if(command.Kind==62)_killRainbowNpcColorCommands++;
 			if(command.Kind==63)_killRainbowDustCommands++;
 			if(command.Kind==64){_killK23RngCommands++;if(before.Type==483&&command.Ints[0]==0&&command.Ints[1]>1&&command.Ints[1]<=7)k23Service3ShuffleCommands++;}
-			if(command.Kind==65)_killK23ExactSpawnCommands++;if(command.Kind==77)_killC4PillarCommands++;if(command.Kind==78)_killC4MountAbilityCommands++;if(command.Kind==79)_killC4MountStopCommands++;if(command.Kind==80)_killC4NpcBuffCommands++;if(command.Kind==66)_killK23MutationCommands++;if(command.Kind==67||command.Kind==69)_killK23FieldCommands++;if(command.Kind==68)_killK23SoundCommands++;if(command.Kind==70)_killK23IndexedSpawnCommands++;
+			if(command.Kind==65)_killK23ExactSpawnCommands++;if(command.Kind==81){_killK23ExactSpawnCommands++;_killC5ExactSpawnAiCommands++;}if(command.Kind==77)_killC4PillarCommands++;if(command.Kind==78)_killC4MountAbilityCommands++;if(command.Kind==79)_killC4MountStopCommands++;if(command.Kind==80)_killC4NpcBuffCommands++;if(command.Kind==66)_killK23MutationCommands++;if(command.Kind==67||command.Kind==69)_killK23FieldCommands++;if(command.Kind==68)_killK23SoundCommands++;if(command.Kind==70)_killK23IndexedSpawnCommands++;
 			NativeProjectileKillResult result;
 			if(live){NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);result=ExecuteKillCommand(projectile,ref command);}
 			else if(command.Kind==5)
@@ -901,6 +2255,10 @@ internal static unsafe class ProjectileBridge
 			{
 				if(tape==null||tape.K23NpcBuffCursor>=tape.K23NpcBuffs.Count){Fail(-1,"Kill K23 NPC buff tape exhausted type="+before.Type);return;}K23NpcBuffTapeEntry entry=tape.K23NpcBuffs[tape.K23NpcBuffCursor++];if(entry.Index!=command.Ints[0]||entry.Buff!=command.Ints[1]||entry.Time!=command.Ints[2]){Fail(-1,"Kill K23 NPC buff command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
 			}
+			else if(command.Kind==81)
+			{
+				if(tape==null||tape.K23ExactSpawnCursor>=tape.K23ExactSpawns.Count){Fail(-1,"Kill C5 exact-spawn-ai tape exhausted type="+before.Type);return;}K23ExactSpawnTapeEntry entry=tape.K23ExactSpawns[tape.K23ExactSpawnCursor++];if(entry.Type!=command.Ints[0]||entry.Damage!=command.Ints[1]||entry.Owner!=command.Ints[2]||!SameFloat(entry.X,command.Floats[0])||!SameFloat(entry.Y,command.Floats[1])||!SameFloat(entry.VelocityX,command.Floats[2])||!SameFloat(entry.VelocityY,command.Floats[3])||!SameFloat(entry.KnockBack,command.Floats[4])||!SameFloat(entry.Ai0,command.Floats[5])||!SameFloat(entry.Ai1,command.Floats[6])){Fail(-1,"Kill C5 exact-spawn-ai mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
+			}
 			else if(command.Kind==51)
 			{
 				if(tape==null||tape.SeraphCursor>=tape.SeraphDeaths.Count){Fail(-1,"Kill Seraph tape exhausted type="+before.Type);return;}SeraphTapeEntry entry=tape.SeraphDeaths[tape.SeraphCursor++];if(entry.Owner!=command.Ints[0]||entry.X!=command.Floats[0]||entry.Y!=command.Floats[1]){Fail(-1,"Kill Seraph command mismatch type="+before.Type);return;}result=new NativeProjectileKillResult{Status=0};
@@ -962,7 +2320,7 @@ internal static unsafe class ProjectileBridge
 			if(status!=0){Fail(-1,"Kill resume status="+status+" type="+before.Type+" command="+command.Kind);return;}
 		}
 		if(command.Kind!=0){Fail(-1,"Kill command pump exceeded bound type="+before.Type);return;}
-		if(before.Type==629)_killC4Service1Calls++;if(before.Type==453)_killC4Service6Calls++;if(before.Type==441)_killC4Service7Calls++;if(before.Type==669)_killC4Service11Calls++;if(before.Type==709)_killK23Service5Calls++;if(before.Type==442)_killK23Service10Calls++;if(before.Type==483){_killK23Service3Calls++;_killK23Service3ShuffleCommands+=k23Service3ShuffleCommands;if(k23Service3ShuffleCommands>0)_killK23Service3TargetedCalls++;}
+		if(before.Type==629)_killC4Service1Calls++;if(before.Type==453)_killC4Service6Calls++;if(before.Type==441)_killC4Service7Calls++;if(before.Type==669)_killC4Service11Calls++;if(before.Type==444)_killC5Service8Calls++;if(before.Type==639)_killC5Service9Calls++;if(before.Type==709)_killK23Service5Calls++;if(before.Type==442)_killK23Service10Calls++;if(before.Type==483){_killK23Service3Calls++;_killK23Service3ShuffleCommands+=k23Service3ShuffleCommands;if(k23Service3ShuffleCommands>0)_killK23Service3TargetedCalls++;}
 		if(!live&&tape!=null&&(tape.DamageCursor!=tape.DamageRecords.Count||tape.SelfHurtCursor!=tape.SelfHurtRecords.Count||tape.PlayerBuffCursor!=tape.PlayerBuffs.Count||tape.AchievementCursor!=tape.Achievements.Count||tape.WorldSpreadCursor!=tape.WorldSpreads.Count||tape.WiringCursor!=tape.Wirings.Count||tape.KillChildrenCursor!=tape.KillChildren.Count||tape.RandomSpawnCursor!=tape.RandomSpawns.Count||tape.RandomCloudCursor!=tape.RandomClouds.Count||tape.KeyedChildCursor!=tape.KeyedChildren.Count||tape.NebulaSpawnCursor!=tape.NebulaSpawns.Count||tape.RainbowSlimeCursor!=tape.RainbowSlimes.Count||tape.Ai147ExplosionCursor!=tape.Ai147Explosions.Count||tape.Type510BurstCursor!=tape.Type510Bursts.Count||tape.WorldRandomizationCursor!=tape.WorldRandomizations.Count||tape.Type385SpawnCursor!=tape.Type385Spawns.Count||tape.ProjectileNetUpdateCursor!=tape.ProjectileNetUpdates.Count||tape.LegacyChildGroupCursor!=tape.LegacyChildGroups.Count||tape.Type99ItemDropCursor!=tape.Type99ItemDrops.Count||tape.Type1053LavaCursor!=tape.Type1053Lava.Count||tape.GeodeDropCursor!=tape.GeodeDrops.Count)){Fail(-1,"Kill command tape not fully consumed type="+before.Type+" damage="+tape.DamageCursor+"/"+tape.DamageRecords.Count+" selfHurt="+tape.SelfHurtCursor+"/"+tape.SelfHurtRecords.Count+" buffs="+tape.PlayerBuffCursor+"/"+tape.PlayerBuffs.Count+" achievements="+tape.AchievementCursor+"/"+tape.Achievements.Count+" worldSpreads="+tape.WorldSpreadCursor+"/"+tape.WorldSpreads.Count+" wirings="+tape.WiringCursor+"/"+tape.Wirings.Count+" childCleanups="+tape.KillChildrenCursor+"/"+tape.KillChildren.Count+" randomSpawns="+tape.RandomSpawnCursor+"/"+tape.RandomSpawns.Count+" randomClouds="+tape.RandomCloudCursor+"/"+tape.RandomClouds.Count+" keyedChildren="+tape.KeyedChildCursor+"/"+tape.KeyedChildren.Count+" nebulaSpawns="+tape.NebulaSpawnCursor+"/"+tape.NebulaSpawns.Count+" rainbowSlimes="+tape.RainbowSlimeCursor+"/"+tape.RainbowSlimes.Count+" ai147Explosions="+tape.Ai147ExplosionCursor+"/"+tape.Ai147Explosions.Count+" type510Bursts="+tape.Type510BurstCursor+"/"+tape.Type510Bursts.Count+" worldRandomizations="+tape.WorldRandomizationCursor+"/"+tape.WorldRandomizations.Count+" type385Spawns="+tape.Type385SpawnCursor+"/"+tape.Type385Spawns.Count+" projectileNetUpdates="+tape.ProjectileNetUpdateCursor+"/"+tape.ProjectileNetUpdates.Count+" legacyChildGroups="+tape.LegacyChildGroupCursor+"/"+tape.LegacyChildGroups.Count+" type99ItemDrops="+tape.Type99ItemDropCursor+"/"+tape.Type99ItemDrops.Count+" type1053Lava="+tape.Type1053LavaCursor+"/"+tape.Type1053Lava.Count+" geodeDrops="+tape.GeodeDropCursor+"/"+tape.GeodeDrops.Count);return;}
 		status=trs_projectile_kill_commit(&state,out rust,out rustAux);
 		if(status!=0){Fail(-1,"Kill commit status="+status+" type="+before.Type);return;}
@@ -990,8 +2348,9 @@ internal static unsafe class ProjectileBridge
 		if(!live&&tape!=null&&(tape.FallingProbeCursor!=tape.FallingProbes.Count||tape.FallingPlaceCursor!=tape.FallingPlaces.Count||tape.FallingSlopeCursor!=tape.FallingSlopes.Count||tape.FallingNetworkCursor!=tape.FallingNetworks.Count||tape.FallingDropCursor!=tape.FallingDrops.Count)){Fail(-1,"Kill falling-tile tape not fully consumed type="+before.Type);return;}
 		if(!live&&tape!=null&&tape.HelperItemReturnCursor!=tape.HelperItemReturns.Count){Fail(-1,"Kill helper item-return tape not fully consumed type="+before.Type);return;}
 		if(!live&&tape!=null&&tape.RainbowNpcColorCursor!=tape.RainbowNpcColors.Count){Fail(-1,"Kill rainbow NPC-colour tape not fully consumed type="+before.Type);return;}
-		if(live)Apply(projectile,ref rust,ref rustAux);
+		if(live){Apply(projectile,ref rust,ref rustAux);if(before.Type>=0)ComparedKillTypes.Add(before.Type);}
 		else if(!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux))Fail(-1,"Kill type="+before.Type+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));
+		else if(before.Type>=0)ComparedKillTypes.Add(before.Type);
 	}
 
 	internal static void ReferenceDamage(Projectile projectile,DamageReference reference)
@@ -1087,6 +2446,7 @@ internal static unsafe class ProjectileBridge
 		{
 			// P23-FINAL-C4 reference, service 7: the owner's mount stops its ability charge.
 			Player owner=Main.player[projectile.owner];owner.mount.StopAbilityCharge();
+			if(LaboratoryGuard.Leak=="owner-mount-unrestored"){owner.mount.Dismount(owner,true);Console.WriteLine("[LAB-FAULT] owner mount left dirty slot="+projectile.owner);}
 			if(LaboratoryGuard.Leak=="c4-uncovered-mount"){Main.player[1].mount.SetMount(8,Main.player[1]);Console.WriteLine("[C4-LEAK] player 1 mount active="+Main.player[1].mount.Active);}
 			if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23Mounts.Add(new K23MountTapeEntry{Kind=1,Owner=projectile.owner});
 			return;
@@ -1098,6 +2458,23 @@ internal static unsafe class ProjectileBridge
 			Player local=Main.player[Main.myPlayer];
 			if(local.active&&!local.dead&&local.getRect().Intersects(projectile.getRect()))ReferencePlayerBuff(local,25,3659);
 			if(Main.netMode!=1)for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(npc.active&&npc.townNPC&&projectile.getRect().Intersects(npc.getRect())){npc.AddBuff(25,3659);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23NpcBuffs.Add(new K23NpcBuffTapeEntry{Index=i,Buff=25,Time=3659});}}
+			return;
+		}
+		if(service==8)
+		{
+			// P23-FINAL-C5 reference: derive the aim point from screen/mouse state, with the owner's reversed-gravity Y rule.
+			Vector2 aim=Main.screenPosition+new Vector2(Main.mouseX,Main.mouseY);
+			if(Main.player[projectile.owner].gravDir==-1f)aim.Y=Main.screenHeight-Main.mouseY+Main.screenPosition.Y;
+			Vector2 velocity=Vector2.Normalize(aim-projectile.Center)*projectile.localAI[1];
+			ReferenceK23ExactSpawn(projectile,projectile.Center.X,projectile.Center.Y,velocity.X,velocity.Y,(int)projectile.localAI[0],projectile.damage,projectile.knockBack,projectile.owner);
+			return;
+		}
+		if(service==9)
+		{
+			// P23-FINAL-C5 reference: lifetime is ordered against the first inactive projectile slot at this exact point.
+			int lifetime=argument+1,nextSlot=Projectile.GetNextSlot();
+			if(Main.ProjectileUpdateLoopIndex<nextSlot&&Main.ProjectileUpdateLoopIndex!=-1)lifetime++;
+			ReferenceK23ExactSpawn(projectile,projectile.localAI[0],projectile.localAI[1],projectile.ai[0],projectile.ai[1],640,projectile.damage,projectile.knockBack,projectile.owner,0f,lifetime);
 			return;
 		}
 		if(service==5||service==10)
@@ -1140,9 +2517,9 @@ internal static unsafe class ProjectileBridge
 		return *(int*)&left==*(int*)&right;
 	}
 
-	private static int ReferenceK23ExactSpawn(Projectile projectile,float x,float y,float velocityX,float velocityY,int type,int damage,float knockBack,int owner)
+	private static int ReferenceK23ExactSpawn(Projectile projectile,float x,float y,float velocityX,float velocityY,int type,int damage,float knockBack,int owner,float ai0=0f,float ai1=0f)
 	{
-		int index=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,velocityX,velocityY,type,damage,knockBack,owner);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23ExactSpawns.Add(new K23ExactSpawnTapeEntry{Type=type,Damage=damage,Owner=owner,Index=index,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack});return index;
+		int index=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),x,y,velocityX,velocityY,type,damage,knockBack,owner,ai0,ai1);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().K23ExactSpawns.Add(new K23ExactSpawnTapeEntry{Type=type,Damage=damage,Owner=owner,Index=index,X=x,Y=y,VelocityX=velocityX,VelocityY=velocityY,KnockBack=knockBack,Ai0=ai0,Ai1=ai1});return index;
 	}
 
 	internal static void ReferenceSeraphDeath(Projectile projectile)
@@ -2505,6 +3882,8 @@ internal static unsafe class ProjectileBridge
 			result.Ints[0]=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);break;
 		case 65:
 			Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);break;
+		case 81:
+			Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2],command.Floats[5],command.Floats[6]);break;
 		default: throw new InvalidOperationException("Unknown projectile Kill command "+command.Kind);
 		}
 		return result;
@@ -2832,7 +4211,618 @@ internal static unsafe class ProjectileBridge
 			for(int i=0;i<_roundKeys.Length;i++)if(_roundKeys[i]!=0){Fail(tick,"clear key "+i+" not zero");break;}
 			if(!RecordEqual(ref _roundRecords[ActiveSlots],ref _records[ActiveSlots])||!AuxEqual(ref _roundAux[ActiveSlots],ref _aux[ActiveSlots]))Fail(tick,"clear changed sentinel");
 			RestoreNative(tick);
+			UpdatePlanChecks(tick);
+			UpdateLifetimeChecks(tick);
+			UpdateTrailChecks(tick);
+			UpdateLiquidChecks(tick);
+			UpdateCommonChecks(tick);
+			MovementSetupChecks(tick);
+			CollisionResponseChecks(tick);
+			CollisionResponseD3Checks(tick);
+			NetworkChecks(tick);
+			SchedulerChecks(tick);
+			AiPureChecks(tick);
 		}
+	}
+
+	private static void AiPureChecks(long tick)
+	{
+		NativeProjectileRecord record=default;record.Present=1;record.Active=1;record.AiStyle=56;record.VelocityX=-3f;record.VelocityY=4f;record.Rotation=9f;record.Ai[0]=0.25f;record.Ai[1]=-1f;RunAiPureCase(tick,"style-56-init",ref record,1);
+		record.LocalAi[0]=1f;record.VelocityX=12f;record.VelocityY=5f;RunAiPureCase(tick,"style-56-established",ref record,1);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=58;record.Alpha=20;record.VelocityX=2f;record.VelocityY=-0.05f;record.Ai[1]=30f;RunAiPureCase(tick,"style-58-transition",ref record,2);
+		record.Ai[0]=1f;record.VelocityX=-2f;record.VelocityY=3.5f;RunAiPureCase(tick,"style-58-clamp",ref record,2);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=95;record.Alpha=130;record.VelocityX=4f;record.VelocityY=2f;record.Wet=1;record.Ai[0]=31f;record.LocalAi[0]=3f;RunAiPureCase(tick,"style-95-wet",ref record,4);
+		record.Wet=0;record.Ai[0]=30f;record.LocalAi[0]=2f;record.VelocityY=-9f;RunAiPureCase(tick,"style-95-dry",ref record,4);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=146;record.PositionX=12.5f;record.Ai[0]=7f;RunAiPureCase(tick,"style-146-empty",ref record,8);
+		record.AiStyle=207;record.Rotation=2.25f;RunAiPureCase(tick,"style-207-empty",ref record,16);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=183;record.Type=880;record.VelocityX=-10f;record.VelocityY=4f;record.Frame=3;RunAiPureCase(tick,"style-183-state",ref record,32);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=173;record.Type=933;record.TimeLeft=630;record.VelocityX=5f;record.VelocityY=-2f;record.Ai[0]=.001f;RunAiPureCase(tick,"style-173-rainbow",ref record,64);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=104;record.Type=565;record.Scale=.8f;record.Alpha=100;record.FrameCounter=6;record.VelocityX=2f;record.VelocityY=1f;RunAiSimpleCase(tick,"style-104-grow",ref record,1);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=106;record.Type=569;record.Owner=7;record.Alpha=100;record.VelocityX=-2f;record.VelocityY=3f;record.Ai[0]=20f;RunAiSimpleCase(tick,"style-106-fade",ref record,2);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=209;record.Type=1129;record.Width=1;record.Height=2;record.Ai[0]=10f;record.Ai[1]=16f;record.Ai[2]=24f;RunAiSimpleCase(tick,"style-209-size",ref record,4);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=41;record.VelocityX=5f;record.Rotation=1f;RunAiSimpleCase(tick,"style-41-rng",ref record,8);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=57;record.Type=343;record.Owner=Main.myPlayer;record.Alpha=255;record.VelocityX=2f;record.VelocityY=3f;record.Ai[0]=29f;RunAiSimpleCase(tick,"style-57-rng-state",ref record,16);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=74;record.ExtraUpdates=1;record.LocalAi[0]=.5f;record.LocalAi[1]=.9f;RunAiSimpleCase(tick,"style-74-decay",ref record,32);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=38;record.Type=187;record.Ai[0]=2f;RunAiSimpleCase(tick,"style-38-counter",ref record,64);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=172;record.Type=932;record.LocalAi[1]=20f;record.Scale=1f;record.Alpha=0;RunAiSimpleCase(tick,"style-172-form",ref record,128);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=139;record.Type=710;record.Alpha=100;record.Frame=0;record.FrameCounter=1;RunAiSimpleCase(tick,"style-139-explosion-frame",ref record,256);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=72;record.Alpha=100;record.VelocityX=3f;record.VelocityY=-2f;record.LocalAi[0]=4f;RunAiSimpleCase(tick,"style-72-random-scale",ref record,512);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=201;record.Direction=1;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=10f;RunAiSimpleCase(tick,"style-201-thrown-melee",ref record,1024);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=78;record.Owner=Main.myPlayer;record.TimeLeft=120;record.Alpha=20;record.VelocityX=4f;record.VelocityY=1f;record.Ai[0]=1.25f;RunAiSimpleCase(tick,"style-78-steering",ref record,2048);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=115;record.Alpha=100;record.VelocityX=3f;record.VelocityY=-2f;record.Rotation=.5f;record.Ai[1]=10f;RunAiSimpleCase(tick,"style-115-light-state",ref record,4096);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=98;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=2f;record.Ai[0]=100f;record.Ai[1]=80f;RunAiSimpleCase(tick,"style-98-target-flight",ref record,8192);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=96;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=10f;RunAiSimpleCase(tick,"style-96-falling-effect",ref record,16384);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=91;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;record.LocalAi[0]=.2f;record.Ai[0]=.5f;record.Ai[1]=-.25f;RunAiSimpleCase(tick,"style-91-shrinking-effect",ref record,32768);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=21;record.Direction=-1;record.SpriteDirection=1;record.SoundDelay=0;record.VelocityX=8f;record.VelocityY=-3f;record.Ai[0]=1f;record.Ai[2]=.25f;RunAiSimpleCase(tick,"style-21-music-note",ref record,65536);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=181;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=4f;RunAiSimpleCase(tick,"style-181-fairy-shot",ref record,131072);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=199;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Direction=-1;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-199-meteor",ref record,262144);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=188;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.SoundDelay=2;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=1.25f;RunAiSimpleCase(tick,"style-188-lights-bane",ref record,524288);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=43;record.Type=227;record.Owner=Main.myPlayer;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.SoundDelay=2;record.FrameCounter=1;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-43-crystal-shot",ref record,1048576);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=153;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Ai[0]=0f;RunAiSimpleCase(tick,"style-153-toilet-pop",ref record,2097152);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=151;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Direction=-1;record.SoundDelay=3;record.Alpha=150;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-151-super-star",ref record,4194304);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=168;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=.05f;record.LocalAi[0]=10f;RunAiSimpleCase(tick,"style-168-first-fractal",ref record,8388608);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=186;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=20f;RunAiSimpleCase(tick,"style-186-princess",ref record,16777216);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=178;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-178-fire-explosion",ref record,33554432);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=116;record.Owner=Main.myPlayer;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=100;record.Ai[1]=.25f;RunAiSimpleCase(tick,"style-116-solar-orbit",ref record,67108864);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=167;record.Type=856;record.Owner=Main.myPlayer;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=300f;record.Ai[1]=200f;RunAiSimpleCase(tick,"style-167-sparkle-guitar",ref record,134217728);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=141;record.Type=711;record.PositionX=10f;record.PositionY=20f;record.Width=64;record.Height=64;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-141-sleepy-explosion",ref record,268435456);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=131;record.Type=664;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=100;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-131-flameburst",ref record,536870912);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=210;record.Type=1130;record.Owner=Main.myPlayer;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-210-yoyo-shot",ref record,1073741824);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=23;record.Type=188;record.Direction=-1;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.TimeLeft=100;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=8f;RunAiSimpleCase(tick,"style-23-spirit-heal",ref record,int.MinValue);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=24;record.Type=94;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Scale=1f;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[1]=20f;RunAiSimpleCase(tick,"style-24-fade",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=49;record.Direction=1;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=2f;RunAiSimpleCase(tick,"style-49-explosion",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=68;record.Type=399;record.Direction=-1;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.TimeLeft=2;record.Alpha=20;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=14f;RunAiSimpleCase(tick,"style-68-javelin",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=166;record.Type=855;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.TimeLeft=80;record.Alpha=20;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-166-dove",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=194;record.Type=1029;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.TimeLeft=30;record.Alpha=100;record.VelocityX=1f;record.VelocityY=-1f;record.Ai[0]=Main.myPlayer;RunAiSimpleCase(tick,"style-194-horseman-pumpkin",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=37;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-37-flail-chain",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=179;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=.7f;record.Ai[1]=.2f;record.LocalAi[0]=59f;RunAiSimpleCase(tick,"style-179-fairy-lance",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=184;record.Owner=Main.myPlayer==0?1:0;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;record.Ai[0]=6f;record.Ai[1]=8f;RunAiSimpleCase(tick,"style-184-bad-torch-luck",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=202;record.Owner=Main.myPlayer;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;record.Ai[0]=0f;record.Ai[1]=Main.spawnTileX;record.Ai[2]=Main.spawnTileY;RunAiSimpleCase(tick,"style-202-torch-helper",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=193;record.Type=1106;record.Owner=Main.myPlayer;record.WhoAmI=3;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;record.LocalAi[0]=59f;RunAiSimpleCase(tick,"style-193-flamethrower",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=143;record.PositionX=10f;record.PositionY=20f;record.Width=14;record.Height=14;record.Alpha=125;record.VelocityX=-3f;record.VelocityY=4f;record.Ai[0]=9f;record.LocalAi[1]=SlotId.Invalid.ToFloat();RunAiSimpleCase(tick,"style-143-ghast",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=159;record.Owner=Main.myPlayer;record.TimeLeft=100;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=4f;record.VelocityY=-1f;record.OldVelocityX=4f;RunAiSimpleCase(tick,"style-159-paper-airplane",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=162;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=100;record.VelocityX=6f;record.VelocityY=-2f;record.Ai[1]=60f;RunAiSimpleCase(tick,"style-162-tiger-pounce",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=77;record.PositionX=10f;record.PositionY=20f;record.Width=80;record.Height=80;record.Alpha=100;record.FrameCounter=2;record.LocalAi[0]=SlotId.Invalid.ToFloat();record.Ai[0]=29f;RunAiSimpleCase(tick,"style-77-rainbow-crystal",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=48;record.Type=290;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=16;record.Height=16;RunAiSimpleCase(tick,"style-48-flameburst-tower-shot",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=34;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=24;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[1]=1f;RunAiSimpleCase(tick,"style-34-launch-burst",ref record,0);record.Ai[0]=4f;record.Ai[1]=0f;record.Type=415;RunAiSimpleCase(tick,"style-34-special-trail",ref record,0);record.Ai[0]=0f;record.Type=1;RunAiSimpleCase(tick,"style-34-default-trail",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=31;record.Type=147;record.Owner=Main.myPlayer==0?1:0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.TimeLeft=200;record.Direction=-1;record.Ai[0]=8f;RunAiSimpleCase(tick,"style-31-biome-conversion",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=40;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=100;record.VelocityX=8f;record.VelocityY=-5f;RunAiSimpleCase(tick,"style-40-leaf-blower",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=187;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=100;record.VelocityX=8f;record.VelocityY=-5f;record.Ai[0]=10f;record.LocalAi[1]=SlotId.Invalid.ToFloat();RunAiSimpleCase(tick,"style-187-shadow-hand",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=189;record.Type=1125;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.SoundDelay=2;record.Alpha=100;record.Scale=1f;record.Frame=1;record.FrameCounter=0;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=3f;record.Ai[1]=1.25f;RunAiSimpleCase(tick,"style-189-volcano",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=33;record.Type=163;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Alpha=80;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=1f;record.Ai[1]=2f;record.LocalAi[1]=29f;RunAiSimpleCase(tick,"style-33-wisp",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=44;record.Type=732;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=100;record.Frame=0;record.FrameCounter=2;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-44-spirit-flame",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=50;record.Type=296;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.LocalAi[0]=1f;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=100f;RunAiSimpleCase(tick,"style-50-magic-effect",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=46;record.Type=249;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=16;record.Height=16;record.TimeLeft=100;record.LocalAi[0]=1f;record.Rotation=.5f;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-46-lost-soul",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=86;record.Type=464;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=100;record.LocalAi[1]=1f;record.Rotation=.5f;record.Ai[0]=10f;record.Ai[1]=1f;RunAiSimpleCase(tick,"style-86-cultist-lightning",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=103;record.Type=564;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=100;record.Scale=1f;record.Ai[0]=5f;record.Ai[1]=1.2f;RunAiSimpleCase(tick,"style-103-dd2-spawn",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=94;record.Type=511;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=100;record.Scale=1f;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=10f;record.Ai[1]=15f;RunAiSimpleCase(tick,"style-94-heart",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=135;record.Type=922;record.PositionX=100f;record.PositionY=120f;record.Width=16;record.Height=16;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=2f;RunAiSimpleCase(tick,"style-135-ogre-stomp",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=170;record.Type=911;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=8;record.Height=8;record.TimeLeft=99;record.VelocityX=.5f;record.VelocityY=.25f;record.Ai[1]=1f;RunAiSimpleCase(tick,"style-170-fairy-glowstick",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=30;record.Type=907;record.Owner=Main.myPlayer;record.WhoAmI=2;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Damage=30;record.KnockBack=2f;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=9f;RunAiSimpleCase(tick,"style-30-flower-petal",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=30;record.Type=335;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.VelocityX=.1f;record.VelocityY=.1f;record.Ai[0]=2f;record.Ai[1]=1f;RunAiSimpleCase(tick,"style-30-rainbow-gem",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=30;record.Type=1;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=250;record.VelocityX=3f;record.VelocityY=-2f;RunAiSimpleCase(tick,"style-30-fade",ref record,0);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=109;record.Type=582;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;record.LocalAi[0]=10f;RunAiContextCase(tick,"style-109-warmup",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=110;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;record.Ai[0]=Main.maxNPCs-1;RunAiContextCase(tick,"style-110-invalid-town-target",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=200;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;RunAiContextCase(tick,"style-200-bird-droppings",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=176;record.Type=919;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=4f;RunAiContextCase(tick,"style-176-no-target",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=180;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Alpha=100;record.VelocityX=3f;record.VelocityY=4f;record.Ai[0]=.7f;record.Ai[1]=Main.maxNPCs-1;RunAiContextCase(tick,"style-180-sun-dance",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=185;record.Owner=Main.myPlayer==0?1:0;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;RunAiContextCase(tick,"style-185-nonlocal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=133;record.Type=673;record.PositionX=10f;record.PositionY=20f;record.Width=32;record.Height=32;record.Alpha=255;record.Ai[0]=10f;RunAiContextCase(tick,"style-133-dd2-portal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=93;record.Type=502;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;record.Alpha=100;record.VelocityX=3f;record.VelocityY=4f;record.Ai[1]=20f;RunAiContextCase(tick,"style-93-bone-javelin",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=136;record.Type=711;record.PositionX=10f;record.PositionY=20f;record.Width=32;record.Height=32;record.Ai[0]=20f;record.Ai[1]=Main.maxNPCs-1;RunAiContextCase(tick,"style-136-betsy-breath",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=148;record.Type=720;record.Owner=Main.myPlayer==0?1:0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.LocalAi[0]=1f;record.Ai[0]=10f;record.Ai[1]=-1f;RunAiContextCase(tick,"style-148-star-spawner",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=52;record.Type=305;record.Owner=Main.myPlayer;record.PositionX=10000f;record.PositionY=10000f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=0f;record.Ai[1]=10f;RunAiContextCase(tick,"style-52-heal-orb",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=59;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=-1f;record.Ai[1]=10f;RunAiContextCase(tick,"style-59-homing-orb",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=65;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Alpha=150;record.VelocityX=3f;record.VelocityY=-2f;record.LocalAi[0]=11f;RunAiContextCase(tick,"style-65-spirit",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=83;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Alpha=35;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=30f;RunAiContextCase(tick,"style-83-nebula",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=114;record.Type=601;record.Owner=255;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=32;record.Height=32;record.Alpha=100;record.Ai[0]=0f;RunAiContextCase(tick,"style-114-portal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=196;record.Type=1116;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.TimeLeft=100;record.Scale=1f;record.VelocityX=3f;record.VelocityY=-2f;record.LocalAi[0]=1f;record.Ai[0]=10f;RunAiContextCase(tick,"style-196-petal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=161;record.Type=1127;record.Owner=0;record.WhoAmI=0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.SoundDelay=3;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=2f;record.Ai[1]=1f;RunAiContextCase(tick,"style-161-rapier",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=182;record.Type=933;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Alpha=255;record.VelocityX=60f;record.VelocityY=-10f;record.Ai[0]=20f;record.Ai[1]=0f;RunAiContextCase(tick,"style-182-final-fractal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=70;record.PositionX=10f;record.PositionY=20f;record.Width=8;record.Height=8;record.Alpha=100;record.Scale=1f;record.VelocityX=3f;record.VelocityY=-2f;RunAiContextCase(tick,"style-70-homing",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=69;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;record.Alpha=100;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[1]=1f;RunAiContextCase(tick,"style-69-tether",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=76;record.Type=441;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;RunAiContextCase(tick,"style-76-mount-aim",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=85;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;record.Alpha=100;record.Ai[0]=Main.maxNPCs;record.Ai[1]=0f;RunAiContextCase(tick,"style-85-beam",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=87;record.Owner=Main.myPlayer==0?1:0;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;record.TimeLeft=100;record.Ai[0]=20f;record.Ai[1]=30f;RunAiContextCase(tick,"style-87-pillar",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=122;record.Type=631;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=12;record.Height=12;record.Alpha=100;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=-1f;RunAiContextCase(tick,"style-122-nebula-bolt",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=51;record.Type=297;record.PositionX=10000f;record.PositionY=10000f;record.Width=8;record.Height=8;record.VelocityX=3f;record.VelocityY=-2f;RunAiContextCase(tick,"style-51-special-homing",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=55;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=Main.maxNPCs-1;RunAiContextCase(tick,"style-55-critter-filter",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=80;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=1f;record.Ai[1]=0f;record.LocalAi[1]=10f;RunAiContextCase(tick,"style-80-homing-blade",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=82;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.Alpha=20;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=2f;record.Ai[1]=0f;record.Ai[2]=10f;RunAiContextCase(tick,"style-82-player-dive",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=101;record.Type=591;record.Owner=0;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.VelocityX=0f;record.VelocityY=-2f;record.Ai[0]=0f;RunAiContextCase(tick,"style-101-player-anchor",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=101;record.Type=536;record.Owner=0;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=0f;RunAiContextCase(tick,"style-101-projectile-key",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=119;record.Type=618;record.Owner=0;record.PositionX=10000f;record.PositionY=10000f;record.Width=16;record.Height=16;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=1f;record.Ai[1]=0f;RunAiContextCase(tick,"style-119-parent-orb",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=127;record.Type=657;record.Owner=Main.myPlayer;record.PositionX=Main.spawnTileX*16f;record.PositionY=(Main.spawnTileY-10)*16f;record.Width=16;record.Height=16;record.SoundDelay=0;record.Ai[0]=10f;RunAiContextCase(tick,"style-127-desert-tornado",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=42;record.Type=226;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=22;record.Height=42;RunAiContextCase(tick,"style-42-crystal-leaf-inactive",ref record);
+		Player crystalOwner=Main.player[0];bool savedCrystalLeaf=crystalOwner.crystalLeaf;int savedCrystalCooldown=crystalOwner.crystalLeafCooldown;
+		try{crystalOwner.crystalLeaf=true;crystalOwner.crystalLeafCooldown=1;record=default;record.Present=1;record.Active=1;record.AiStyle=42;record.Type=226;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=22;record.Height=42;record.Scale=1f;RunAiContextCase(tick,"style-42-crystal-leaf-active",ref record);}
+		finally{crystalOwner.crystalLeaf=savedCrystalLeaf;crystalOwner.crystalLeafCooldown=savedCrystalCooldown;}
+		record=default;record.Present=1;record.Active=1;record.AiStyle=17;record.Type=201;record.Owner=0;record.PositionX=10f;record.PositionY=20f;record.Width=20;record.Height=20;record.Direction=1;record.VelocityX=2f;RunAiContextCase(tick,"style-17-sign-remote",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=97;record.Type=533;record.Owner=0;record.WhoAmI=999;record.PositionX=10000f;record.PositionY=10000f;record.Width=24;record.Height=24;record.Direction=1;record.VelocityX=2f;record.VelocityY=-1f;RunAiContextCase(tick,"style-97-interactable-remote",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=18;record.Type=263;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Direction=1;record.TimeLeft=90;record.VelocityX=2f;record.VelocityY=-1f;RunAiContextCase(tick,"style-18-fading-rotation",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=18;record.Type=44;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Direction=1;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[1]=1f;RunAiContextCase(tick,"style-18-default",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=18;record.Type=1092;record.PositionX=10f;record.PositionY=20f;record.Width=16;record.Height=16;record.Direction=1;record.Frame=9;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=1f;record.Ai[1]=10f;record.Ai[2]=0f;RunAiContextCase(tick,"style-18-boulder",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=107;record.Type=575;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.TimeLeft=100;record.VelocityX=2f;record.Ai[0]=0f;RunAiContextCase(tick,"style-107-nebula",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=107;record.Type=596;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.TimeLeft=100;record.VelocityX=2f;record.Ai[0]=0f;RunAiContextCase(tick,"style-107-explosion",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=128;record.Type=656;record.Owner=0;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.Alpha=100;record.Scale=1f;record.LocalAi[0]=0f;record.LocalAi[1]=34f;RunAiContextCase(tick,"style-128-crystal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=128;record.Type=656;record.Owner=Main.myPlayer;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.Alpha=0;record.Scale=1f;record.LocalAi[0]=0.8f;record.LocalAi[1]=59f;RunAiContextCase(tick,"style-128-crystal-spawn",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=129;record.Type=659;record.Owner=Main.myPlayer;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.TimeLeft=300;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=-2f;record.LocalAi[0]=1f;RunAiContextCase(tick,"style-129-nebula-pickup",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=105;record.Type=567;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.Alpha=100;record.Scale=1f;record.TimeLeft=300;record.VelocityX=.2f;record.VelocityY=-.1f;record.Ai[0]=10f;record.LocalAi[0]=89f;record.LocalAi[1]=60f;RunAiContextCase(tick,"style-105-spore-sac",ref record);
+		Projectile titaniumPeer=Main.projectile[997];titaniumPeer.active=true;titaniumPeer.owner=0;titaniumPeer.type=908;titaniumPeer.whoAmI=997;Player titaniumOwner=Main.player[0];bool savedTitanium=titaniumOwner.hasTitaniumStormBuff;try{titaniumOwner.hasTitaniumStormBuff=true;record=default;record.Present=1;record.Active=1;record.AiStyle=175;record.Type=908;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.Scale=1f;record.TimeLeft=300;RunAiContextCase(tick,"style-175-titanium-shard",ref record);}finally{titaniumOwner.hasTitaniumStormBuff=savedTitanium;titaniumPeer.active=false;}
+		Projectile lensPeer=Main.projectile[996];lensPeer.active=true;lensPeer.owner=Main.myPlayer;lensPeer.type=734;lensPeer.whoAmI=996;lensPeer.timeLeft=100;try{record=default;record.Present=1;record.Active=1;record.AiStyle=154;record.Type=734;record.Owner=Main.myPlayer;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.Alpha=100;record.Scale=1f;record.TimeLeft=200;RunAiContextCase(tick,"style-154-void-lens",ref record);}finally{lensPeer.active=false;}
+		record=default;record.Present=1;record.Active=1;record.AiStyle=63;record.Type=380;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=30;record.Height=30;record.Direction=1;record.VelocityX=.4f;record.VelocityY=0f;RunAiContextCase(tick,"style-63-ground-minion",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=20;record.Type=252;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Direction=1;record.Scale=1f;record.SoundDelay=0;record.VelocityX=4f;record.VelocityY=-1f;RunAiContextCase(tick,"style-20-drill",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=71;record.Type=408;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.VelocityX=4f;record.VelocityY=-1f;record.LocalAi[1]=10f;RunAiContextCase(tick,"style-71-homing-flare",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=171;record.Type=931;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.TimeLeft=238;record.VelocityX=4f;record.VelocityY=-1f;record.Flags0=1u<<6;record.Ai[0]=0f;RunAiContextCase(tick,"style-171-rainbow-spawn",ref record);
+		record.TimeLeft=100;RunAiContextCase(tick,"style-171-rainbow-homing",ref record);
+		Player fairyOwner=Main.player[0];bool savedBlueFairy=fairyOwner.blueFairy;try{fairyOwner.blueFairy=true;record=default;record.Present=1;record.Active=1;record.AiStyle=11;record.Type=72;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=30;record.VelocityX=4f;record.VelocityY=-1f;RunAiContextCase(tick,"style-11-blue-fairy",ref record);}finally{fairyOwner.blueFairy=savedBlueFairy;}
+		record=default;record.Present=1;record.Active=1;record.AiStyle=132;record.Type=672;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.VelocityY=-1f;record.LocalAi[0]=10f;record.LocalAi[1]=1f;RunAiContextCase(tick,"style-132-crystal-scene",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=152;record.Type=977;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=150;record.SoundDelay=0;record.ExtraUpdates=1;record.VelocityX=4f;record.VelocityY=-1f;record.Ai[0]=.2f;RunAiContextCase(tick,"style-152-super-star-slash",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=36;record.Type=307;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Alpha=100;record.ExtraUpdates=1;record.VelocityX=4f;record.VelocityY=-1f;record.Ai[0]=31f;RunAiContextCase(tick,"style-36-homing-spirit",ref record);
+		record.Type=189;record.Wet=1;record.HoneyWet=0;record.ShimmerWet=0;RunAiContextCase(tick,"style-36-water-kill",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=157;record.Type=756;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Scale=1f;record.Alpha=255;record.VelocityX=3f;record.VelocityY=-2f;record.Ai[0]=0f;record.Ai[1]=1f;RunAiContextCase(tick,"style-157-sharp-tear",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=145;record.Type=710;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=40;record.Height=180;record.Scale=1f;record.VelocityX=1f;record.VelocityY=2f;record.Ai[0]=10f;record.LocalAi[1]=SlotId.Invalid.ToFloat();RunAiContextCase(tick,"style-145-book-storm",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=192;record.Type=1105;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=40;record.Height=60;record.Scale=1f;record.Frame=1;record.Ai[0]=57f;RunAiContextCase(tick,"style-192-jumino",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=125;record.Type=650;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.VelocityX=3f;record.VelocityY=-2f;record.LocalAi[1]=1f;RunAiContextCase(tick,"style-125-builder",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=126;record.Type=670;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=64;record.VelocityY=1f;record.Ai[0]=1f;record.Ai[1]=10f;record.LocalAi[0]=1f;record.LocalAi[1]=3f;RunAiContextCase(tick,"style-126-sand-tornado",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=13;record.Type=23;record.Owner=0;record.WhoAmI=998;record.PositionX=Main.player[0].Center.X+200f;record.PositionY=Main.player[0].Center.Y;record.Width=20;record.Height=20;record.Alpha=0;record.Flags0=1u<<15;record.VelocityX=-5f;record.VelocityY=1f;record.Ai[1]=11f;RunAiContextCase(tick,"style-13-returning-projectile",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=27;record.Type=115;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=8;record.Height=8;record.Scale=1f;record.Alpha=0;record.Direction=1;record.VelocityX=2f;record.VelocityY=-1f;record.OldVelocityX=2f;record.OldVelocityY=-1f;RunAiContextCase(tick,"style-27-fairy-bell",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=28;record.Type=1026;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=12;record.Height=12;record.TimeLeft=20;record.VelocityX=-2f;record.VelocityY=1f;record.LocalAi[0]=7f;RunAiContextCase(tick,"style-28-barnacle-shot",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=90;record.Type=492;record.Owner=0;record.WhoAmI=998;record.PositionX=Main.player[0].Center.X+300f;record.PositionY=Main.player[0].Center.Y-100f;record.Width=20;record.Height=20;record.TimeLeft=30;record.VelocityX=-2f;record.VelocityY=1f;RunAiContextCase(tick,"style-90-magic-lantern",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=89;record.Type=490;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.Alpha=100;record.Scale=1f;record.Ai[0]=10f;record.Ai[1]=-1f;RunAiContextCase(tick,"style-89-celestial-portal",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=64;record.Type=385;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=150;record.Height=42;record.Alpha=120;record.Scale=1f;record.Direction=1;record.SpriteDirection=1;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=0f;record.Ai[1]=-1f;record.LocalAi[0]=1f;RunAiContextCase(tick,"style-64-stardust-cell",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=149;record.Type=135;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.OldPositionX=9998f;record.OldPositionY=10000f;record.Width=12;record.Height=12;record.TimeLeft=20;record.Scale=1f;record.VelocityX=2f;record.VelocityY=0f;record.Ai[1]=0f;RunAiContextCase(tick,"style-149-golf-ball",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=138;record.Type=692;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=24;record.Height=24;record.TimeLeft=20;record.Scale=1f;record.Flags0=1u<<15;record.Ai[2]=-1f;record.LocalAi[0]=2f;RunAiContextCase(tick,"style-138-explosive-trap",ref record);
+		Player sentryOwner=Main.player[0];bool savedSentryBackpack=sentryOwner.accSentryBackpack;int savedSentryCooldown=sentryOwner.accSentryBackpackGrabCooldown;try{sentryOwner.accSentryBackpack=true;sentryOwner.accSentryBackpackGrabCooldown=0;record=default;record.Present=1;record.Active=1;record.AiStyle=138;record.Type=692;record.Owner=0;record.WhoAmI=998;record.PositionX=sentryOwner.position.X;record.PositionY=sentryOwner.position.Y;record.Width=24;record.Height=24;record.TimeLeft=20;record.Scale=1f;record.Flags0=(1u<<5)|(1u<<15);record.Ai[2]=0f;record.LocalAi[0]=2f;RunAiContextCase(tick,"style-138-carried-trap",ref record);}finally{sentryOwner.accSentryBackpack=savedSentryBackpack;sentryOwner.accSentryBackpackGrabCooldown=savedSentryCooldown;}
+		NPC savedTrapTarget=Main.npc[198];try{Main.npc[198]=new NPC();Main.npc[198].whoAmI=198;Main.npc[198].active=true;Main.npc[198].type=1;Main.npc[198].life=100;Main.npc[198].lifeMax=100;Main.npc[198].damage=10;Main.npc[198].position=new Vector2(10010f,9960f);Main.npc[198].width=20;Main.npc[198].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=138;record.Type=692;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=24;record.Height=24;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Flags0=1u<<15;record.Ai[2]=-1f;record.LocalAi[0]=0f;RunAiContextCase(tick,"style-138-targeted-trap",ref record);}finally{Main.npc[198]=savedTrapTarget;}
+		NPC savedBallistaTarget=Main.npc[197];try{Main.npc[197]=new NPC();Main.npc[197].whoAmI=197;Main.npc[197].active=true;Main.npc[197].type=1;Main.npc[197].life=100;Main.npc[197].lifeMax=100;Main.npc[197].damage=10;Main.npc[197].position=new Vector2(10200f,10000f);Main.npc[197].width=20;Main.npc[197].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=134;record.Type=677;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=24;record.Height=24;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Direction=1;record.SpriteDirection=1;record.Flags0=1u<<15;record.Ai[0]=1f;record.Ai[1]=5f;record.Ai[2]=-1f;RunAiContextCase(tick,"style-134-ballista-shot",ref record);}finally{Main.npc[197]=savedBallistaTarget;}
+		NPC savedFlameTarget=Main.npc[196];try{Main.npc[196]=new NPC();Main.npc[196].whoAmI=196;Main.npc[196].active=true;Main.npc[196].type=1;Main.npc[196].life=100;Main.npc[196].lifeMax=100;Main.npc[196].damage=10;Main.npc[196].position=new Vector2(10200f,9960f);Main.npc[196].width=20;Main.npc[196].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=130;record.Type=663;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=30;record.Height=50;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Direction=1;record.SpriteDirection=1;record.Flags0=1u<<15;record.Ai[0]=2f;record.Ai[1]=12f;record.Ai[2]=-1f;RunAiContextCase(tick,"style-130-flameburst-shot",ref record);}finally{Main.npc[196]=savedFlameTarget;}
+		NPC savedAuraTarget=Main.npc[195];try{Main.npc[195]=new NPC();Main.npc[195].whoAmI=195;Main.npc[195].active=true;Main.npc[195].type=1;Main.npc[195].life=100;Main.npc[195].lifeMax=100;Main.npc[195].damage=10;Main.npc[195].position=new Vector2(10080f,10080f);Main.npc[195].width=20;Main.npc[195].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=137;record.Type=688;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=200;record.Height=200;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Flags0=1u<<15;record.Ai[0]=29f;record.Ai[2]=-1f;record.LocalAi[0]=1f;RunAiContextCase(tick,"style-137-lightning-aura",ref record);}finally{Main.npc[195]=savedAuraTarget;}
+		NPC savedFloatingTarget=Main.npc[194];try{Main.npc[194]=new NPC();Main.npc[194].whoAmI=194;Main.npc[194].active=true;Main.npc[194].type=1;Main.npc[194].life=100;Main.npc[194].lifeMax=100;Main.npc[194].damage=10;Main.npc[194].position=new Vector2(10200f,10000f);Main.npc[194].velocity=new Vector2(1f,-.5f);Main.npc[194].width=20;Main.npc[194].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=123;record.Type=641;record.Owner=0;record.WhoAmI=998;record.Key=0x12345678u;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Direction=1;record.Flags0=1u<<15;record.Ai[0]=9f;record.Ai[1]=194f;record.Ai[2]=-1f;RunAiContextCase(tick,"style-123-floating-turret",ref record);record.Type=643;record.Ai[0]=4f;record.Ai[1]=194f;RunAiContextCase(tick,"style-123-floating-crystal",ref record);}finally{Main.npc[194]=savedFloatingTarget;}
+		record=default;record.Present=1;record.Active=1;record.AiStyle=191;record.Type=973;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=80;record.Height=80;record.TimeLeft=20;record.Damage=0;record.Scale=1f;record.VelocityX=4f;record.VelocityY=-1f;record.Ai[0]=1f;record.Ai[1]=20f;record.Ai[2]=1f;record.LocalAi[0]=10f;RunAiContextCase(tick,"style-191-true-nights-edge",ref record);
+		record.Type=985;record.Width=60;record.Height=60;record.Damage=30;record.PositionX=10000f;record.PositionY=10000f;record.VelocityX=4f;record.VelocityY=-1f;record.LocalAi[0]=10f;record.LocalAi[1]=0f;RunAiContextCase(tick,"style-191-true-excalibur",ref record);
+		Player glacierPlayer=Main.player[0];bool glacierChannel=glacierPlayer.channel,glacierNoItems=glacierPlayer.noItems;int glacierDirection=glacierPlayer.direction,glacierHeld=glacierPlayer.heldProj,glacierItemTime=glacierPlayer.itemTime,glacierItemAnimation=glacierPlayer.itemAnimation,glacierItemAnimationMax=glacierPlayer.itemAnimationMax;float glacierRotation=glacierPlayer.itemRotation;try{glacierPlayer.channel=true;glacierPlayer.noItems=false;record=default;record.Present=1;record.Active=1;record.AiStyle=208;record.Type=1134;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=40;record.Height=40;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.VelocityX=4f;record.VelocityY=-1f;record.Ai[0]=1f;record.Ai[1]=0f;RunAiContextCase(tick,"style-208-glacier-charge",ref record);}finally{glacierPlayer.channel=glacierChannel;glacierPlayer.noItems=glacierNoItems;glacierPlayer.direction=glacierDirection;glacierPlayer.heldProj=glacierHeld;glacierPlayer.itemTime=glacierItemTime;glacierPlayer.itemAnimation=glacierItemAnimation;glacierPlayer.itemAnimationMax=glacierItemAnimationMax;glacierPlayer.itemRotation=glacierRotation;}
+		Player flintPlayer=Main.player[0];bool flintActive=flintPlayer.active,flintChannel=flintPlayer.channel;int flintUseAnimation=flintPlayer.HeldItem.useAnimation,flintDirection=flintPlayer.direction,flintHeld=flintPlayer.heldProj,flintItemTime=flintPlayer.itemTime,flintItemAnimation=flintPlayer.itemAnimation,flintItemAnimationMax=flintPlayer.itemAnimationMax;Vector2 flintLocation=flintPlayer.itemLocation;try{flintPlayer.active=true;flintPlayer.channel=true;flintPlayer.HeldItem.useAnimation=20;record=default;record.Present=1;record.Active=1;record.AiStyle=198;record.Type=1042;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=40;record.Height=40;record.TimeLeft=20;record.Damage=30;record.KnockBack=2f;record.Scale=1f;record.Direction=1;record.Ai[0]=1f;record.Ai[1]=1f;RunAiContextCase(tick,"style-198-flint-recovery",ref record);record.Ai[0]=0f;record.Ai[1]=29f;RunAiContextCase(tick,"style-198-flint-charge",ref record);}finally{flintPlayer.active=flintActive;flintPlayer.channel=flintChannel;flintPlayer.HeldItem.useAnimation=flintUseAnimation;flintPlayer.direction=flintDirection;flintPlayer.heldProj=flintHeld;flintPlayer.itemTime=flintItemTime;flintPlayer.itemAnimation=flintItemAnimation;flintPlayer.itemAnimationMax=flintItemAnimationMax;flintPlayer.itemLocation=flintLocation;}
+		int droneOwner=Main.myPlayer==0?1:0;Player dronePlayer=Main.player[droneOwner];bool droneDead=dronePlayer.dead;try{dronePlayer.dead=false;record=default;record.Present=1;record.Active=1;record.AiStyle=195;record.Type=1124;record.Owner=droneOwner;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=20;record.Scale=1f;record.Direction=1;record.VelocityX=2f;record.VelocityY=0f;record.Ai[0]=0f;record.Ai[1]=0f;record.LocalAi[0]=0f;record.LocalAi[1]=0f;RunAiContextCase(tick,"style-195-jims-drone-grounded",ref record);}finally{dronePlayer.dead=droneDead;}
+		NPC savedStormTarget=Main.npc[193];try{Main.npc[193]=new NPC();Main.npc[193].whoAmI=193;Main.npc[193].active=true;Main.npc[193].type=1;Main.npc[193].life=100;Main.npc[193].lifeMax=100;Main.npc[193].damage=10;Main.npc[193].position=new Vector2(10008f,10008f);Main.npc[193].width=20;Main.npc[193].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=203;record.Type=1117;record.Owner=Main.myPlayer==0?1:0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=40;record.Scale=1f;record.Ai[0]=-1f;record.Ai[1]=1f;RunAiContextCase(tick,"style-203-storm-lightning-target",ref record);}finally{Main.npc[193]=savedStormTarget;}
+		record=default;record.Present=1;record.Active=1;record.AiStyle=32;record.Type=185;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=20;record.VelocityX=1f;record.VelocityY=1f;record.Ai[0]=19f;RunAiContextCase(tick,"style-32-beach-ball-clear",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=54;record.Type=1;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=20;record.Direction=1;record.VelocityX=1f;record.VelocityY=-1f;record.Ai[0]=1f;RunAiContextCase(tick,"style-54-minion-return",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=12;record.Type=280;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=32;record.Height=32;record.TimeLeft=20;record.Scale=1f;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=4f;RunAiContextCase(tick,"style-12-special-falling",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=12;record.Type=22;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.TimeLeft=20;record.Scale=1f;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[0]=4f;RunAiContextCase(tick,"style-12-generic-falling",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=8;record.Type=27;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.TimeLeft=20;record.Scale=1f;record.Direction=1;record.VelocityX=2f;record.VelocityY=-1f;record.Ai[1]=1f;RunAiContextCase(tick,"style-8-lava-projectile",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=8;record.Type=502;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.TimeLeft=20;record.Scale=1f;record.Direction=1;record.VelocityX=2f;record.VelocityY=1f;record.Ai[1]=19f;RunAiContextCase(tick,"style-8-disco-projectile",ref record);
+		record=default;record.Present=1;record.Active=1;record.AiStyle=4;record.Type=493;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=14;record.Height=14;record.TimeLeft=20;record.Scale=1f;record.Alpha=169;record.VelocityX=2f;record.VelocityY=1f;record.Ai[0]=1f;record.LocalAi[0]=1f;RunAiContextCase(tick,"style-4-fade-presentation",ref record);
+		Projectile magnetPeer=Main.projectile[995];magnetPeer.active=true;magnetPeer.owner=Main.myPlayer;magnetPeer.type=254;magnetPeer.whoAmI=995;magnetPeer.timeLeft=100;try{record=default;record.Present=1;record.Active=1;record.AiStyle=47;record.Type=254;record.Owner=Main.myPlayer;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=200;record.Damage=40;record.KnockBack=2f;record.VelocityX=3f;record.VelocityY=-1f;record.LocalAi[0]=8f;for(int i=0;i<Main.maxNPCs;i++)if(Main.npc[i].CanBeChasedBy(null)){record.PositionX=Main.npc[i].Center.X-10f;record.PositionY=Main.npc[i].Center.Y-10f;break;}RunAiContextCase(tick,"style-47-magnet-sphere",ref record);}finally{magnetPeer.active=false;}
+		int style73X=Main.spawnTileX,style73Y=Main.spawnTileY-20;Tile savedStyle73=Main.tile[style73X,style73Y];try{Main.tile[style73X,style73Y]=new Tile();Main.tile[style73X,style73Y].active(true);Main.tile[style73X,style73Y].type=338;record=default;record.Present=1;record.Active=1;record.AiStyle=73;record.Type=419;record.Owner=0;record.WhoAmI=998;record.PositionX=style73X*16f;record.PositionY=style73Y*16f;record.Width=20;record.Height=20;record.TimeLeft=60;record.Ai[0]=style73X;record.Ai[1]=style73Y;RunAiContextCase(tick,"style-73-anchored-portal",ref record);}finally{Main.tile[style73X,style73Y]=savedStyle73;}
+		Player abigailOwner=Main.player[0];bool savedAbigail=abigailOwner.abigailMinion;int savedAbigailCount=abigailOwner.ownedProjectileCounts[970];Projectile abigailPeer=Main.projectile[994];bool savedAbigailPeer=abigailPeer.active;try{abigailOwner.abigailMinion=true;abigailOwner.ownedProjectileCounts[970]=2;abigailPeer.active=true;abigailPeer.owner=0;abigailPeer.type=970;abigailPeer.whoAmI=994;record=default;record.Present=1;record.Active=1;record.AiStyle=164;record.Type=970;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.TimeLeft=30;RunAiContextCase(tick,"style-164-abigail-gem",ref record);}finally{abigailOwner.abigailMinion=savedAbigail;abigailOwner.ownedProjectileCounts[970]=savedAbigailCount;abigailPeer.active=savedAbigailPeer;}
+		NPC savedDryad=Main.npc[199];try{Main.npc[199]=new NPC();Main.npc[199].whoAmI=199;Main.npc[199].active=true;Main.npc[199].type=20;Main.npc[199].ai[0]=14f;Main.npc[199].position=new Vector2(10000f,10000f);Main.npc[199].width=20;Main.npc[199].height=40;record=default;record.Present=1;record.Active=1;record.AiStyle=111;record.Type=687;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=20;record.Height=20;record.Scale=1f;record.Ai[0]=29f;record.Ai[1]=199f;RunAiContextCase(tick,"style-111-dryad-ward",ref record);}finally{Main.npc[199]=savedDryad;}
+		Player petOwner=Main.player[0];bool savedPet=petOwner.petFlagEaterOfWorldsPet,savedPetDead=petOwner.dead;try{petOwner.petFlagEaterOfWorldsPet=true;petOwner.dead=false;record=default;record.Present=1;record.Active=1;record.AiStyle=174;record.Type=883;record.Owner=0;record.WhoAmI=998;record.PositionX=10000f;record.PositionY=10000f;record.Width=30;record.Height=30;record.Direction=1;record.TrailLength=10;record.VelocityX=2f;RunAiContextCase(tick,"style-174-multisegment-pet",ref record);petOwner.dead=true;petOwner.petFlagEaterOfWorldsPet=true;RunAiContextCase(tick,"style-174-multisegment-pet-dead",ref record);}finally{petOwner.petFlagEaterOfWorldsPet=savedPet;petOwner.dead=savedPetDead;}
+	}
+
+	internal static void AiDispatchSweep()
+	{
+		if(!On)return;Ensure();AiPureChecks(-1);
+	}
+
+	private static void RunAiSimpleCase(long tick,string name,ref NativeProjectileRecord record,int styleBit)
+	{
+		bool[] activeBefore=new bool[Main.projectile.Length];for(int i=0;i<activeBefore.Length;i++)activeBefore[i]=Main.projectile[i].active;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();
+		NativeProjectileAux aux=default;Projectile reference=new Projectile();NativeProjectileRecord input=record;Apply(reference,ref input,ref aux);NativeProjectileRecord source=default;NativeProjectileAux sourceAux=default;Pack(reference,ref source,ref sourceAux);UnifiedRandom saved=Main.rand;float savedPitch=Main.musicPitch;NativeProjectileRecord expected=default;NativeProjectileAux expectedAux=default;int status=-99;NativeProjectileAiSimpleState state=default;NativeProjectileKillCommand command=default;bool untracked=false;
+		try{UnifiedRandom first=new UnifiedRandom(24680);UnifiedRandomBridge.BeginUntracked(first);untracked=true;Main.rand=first;reference.__PortDiagAI();Pack(reference,ref expected,ref expectedAux);UnifiedRandomBridge.EndUntracked();untracked=false;UnifiedRandom second=new UnifiedRandom(24680);UnifiedRandomBridge.BeginUntracked(second);untracked=true;Main.rand=second;int frames=source.Type>=0&&source.Type<Main.projFrames.Length?Main.projFrames[source.Type]:0;NativeProjectileAiSimpleInput nativeInput=BuildSimpleAiInput(ref source,frames);status=trs_projectile_ai_simple_start(&source,&sourceAux,&nativeInput,out state,out command);int steps=0;while(status==0&&command.Kind!=0&&steps++<16){NativeProjectileSchedulerHostResult result=default;if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);else if(command.Kind==5)result.FloatValue=Main.rand.NextFloat();else if(command.Kind==3&&command.Ints[0]==426)ExecuteStyle40Presentation(reference,command.Ints[1]!=0);else if(command.Kind==3&&(command.Ints[0]==399||command.Ints[0]==416||command.Ints[0]==421||command.Ints[0]==427)){result.Record=state.Record;result.Aux=state.Aux;if(command.Ints[0]==399||command.Ints[0]==416||command.Ints[0]==427)result.Record.LocalAi[1]=expected.LocalAi[1];else result.Record.LocalAi[0]=expected.LocalAi[0];result.HasProjectileDelta=1;}else if(command.Kind==3&&command.Ints[0]==450)ExecuteStyle196Presentation(reference,command.Ints[1]!=0);else if(command.Kind!=3&&command.Kind!=4&&command.Kind!=9)throw new InvalidOperationException("unexpected simple fixture command "+command.Kind);status=trs_projectile_ai_simple_resume(&state,&result,out NativeProjectileAiSimpleState output,out command);state=output;}UnifiedRandomBridge.EndUntracked();untracked=false;}
+		finally{if(untracked)UnifiedRandomBridge.EndUntracked();Main.rand=saved;Main.musicPitch=savedPitch;Main.dust=savedDust;Main.gore=savedGore;for(int i=0;i<activeBefore.Length;i++)if(!activeBefore[i]&&Main.projectile[i].active)Main.projectile[i].active=false;}
+		_aiSimpleCalls++;_aiSimpleStyles|=styleBit;NativeProjectileRecord actual=state.Record;if(status!=0||command.Kind!=0||!RecordEqual(ref expected,ref actual))Fail(tick,"AI simple "+name+" status="+status+" command="+command.Kind+" recordByte="+FirstRecordDifference(ref expected,ref actual)+" expectedPosition="+expected.PositionX+","+expected.PositionY+" actualPosition="+actual.PositionX+","+actual.PositionY+" expectedVelocity="+expected.VelocityX+","+expected.VelocityY+" actualVelocity="+actual.VelocityX+","+actual.VelocityY+" expectedVelocityBits="+FloatBits(expected.VelocityX)+","+FloatBits(expected.VelocityY)+" actualVelocityBits="+FloatBits(actual.VelocityX)+","+FloatBits(actual.VelocityY)+" velocityBits="+FloatBits(expected.VelocityX)+","+FloatBits(expected.VelocityY)+"/"+FloatBits(actual.VelocityX)+","+FloatBits(actual.VelocityY)+" expectedRotation="+expected.Rotation+" actualRotation="+actual.Rotation+" expectedAlpha="+expected.Alpha+" actualAlpha="+actual.Alpha+" expectedAi="+expected.Ai[0]+","+expected.Ai[1]+" actualAi="+actual.Ai[0]+","+actual.Ai[1]);
+	}
+
+	private static void RunAiContextCase(long tick,string name,ref NativeProjectileRecord record)
+	{
+		bool[] activeBefore=new bool[Main.projectile.Length];for(int i=0;i<activeBefore.Length;i++)activeBefore[i]=Main.projectile[i].active;Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();
+		NativeProjectileAux aux=default;Projectile reference=new Projectile();NativeProjectileRecord input=record;Apply(reference,ref input,ref aux);PackAiContext(reference);NativeProjectileRecord source=default;NativeProjectileAux sourceAux=default;Pack(reference,ref source,ref sourceAux);UnifiedRandom saved=Main.rand;NativeProjectileRecord expected=default;NativeProjectileAux expectedAux=default;int status=-99;NativeProjectileAiContextState state=default;NativeProjectileKillCommand command=default;bool untracked=false;
+		try{UnifiedRandom first=new UnifiedRandom(24680);UnifiedRandomBridge.BeginUntracked(first);untracked=true;Main.rand=first;reference.__PortDiagAI();Pack(reference,ref expected,ref expectedAux);UnifiedRandomBridge.EndUntracked();untracked=false;UnifiedRandom second=new UnifiedRandom(24680);UnifiedRandomBridge.BeginUntracked(second);untracked=true;Main.rand=second;NativeProjectileAiContextInput nativeInput=BuildContextAiInput(source.Type>=0&&source.Type<Main.projFrames.Length?Main.projFrames[source.Type]:0);fixed(NativeProjectileAiPlayer* players=_aiContextPlayers)fixed(NativeProjectileAiNpc* npcs=_aiContextNpcs)fixed(NativeProjectileAiContextPeer* peers=_aiContextPeers){status=trs_projectile_ai_context_start(&source,&sourceAux,&nativeInput,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out state,out command);int steps=0;while(status==0&&command.Kind!=0&&steps++<256){NativeProjectileSchedulerHostResult result=default;if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);else if(command.Kind==5)result.FloatValue=Main.rand.NextFloat();else if(command.Kind==2){if(state.Record.AiStyle==36||state.Record.AiStyle==145){result.Record=state.Record;result.Record.Active=0;result.Record.TimeLeft=0;result.Aux=state.Aux;}else{result.Record=expected;result.Aux=expectedAux;}result.HasProjectileDelta=1;}else if(command.Kind==14){Projectile target;float key=command.Ints[1]==1?reference.ai[1]:reference.ai[0];if(((ProjectileKey)key).TryGetActive(command.Ints[0],out target)){result.BoolValue=1;NativeProjectileRecord targetRecord=default;NativeProjectileAux targetAux=default;Pack(target,ref targetRecord,ref targetAux);result.Record=targetRecord;result.Aux=targetAux;}}else if(command.Kind==15){}else if(command.Kind==16){result.BoolValue=0;}else if(command.Kind==17){}else if(command.Kind==18){}else if(command.Kind==20){}else if(command.Kind==22){}else if(command.Kind==23){}else if(command.Kind==3&&command.Ints[0]==459)ExecuteStyle18Presentation(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==460)ExecuteStyle107Presentation(reference,command.Ints[1],command.Ints[2]);else if(command.Kind==3&&command.Ints[0]==461)ExecuteStyle128Presentation(reference,command.Ints[1]!=0,command.Ints[2]);else if(command.Kind==3&&command.Ints[0]==462)ExecuteStyle129Presentation(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==463)ExecuteStyle105Presentation(reference,command.Floats[0]);else if(command.Kind==3&&command.Ints[0]==464)ExecuteStyle154Presentation(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==465)ExecuteStyle20Presentation(reference,command.Ints[1],command.Ints[2]!=0);else if(command.Kind==3&&command.Ints[0]==466)ExecuteStyle71Presentation(reference);else if(command.Kind==3&&command.Ints[0]==467)ExecuteStyle171Presentation(reference);else if(command.Kind==3&&command.Ints[0]==468)ExecuteStyle11Presentation(reference);else if(command.Kind==3&&command.Ints[0]==469)ExecuteStyle132Presentation(reference);else if(command.Kind==3&&command.Ints[0]==470)ExecuteStyle152Sound(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==471)ExecuteStyle152Presentation(reference,command.Ints[1],command.Ints[2]!=0,new Vector2(command.Floats[0],command.Floats[1]));else if(command.Kind==3&&command.Ints[0]==472)ExecuteStyle36Presentation(reference);else if(command.Kind==3&&command.Ints[0]==473)ExecuteStyle73Presentation(reference);else if(command.Kind==3&&command.Ints[0]==474)ExecuteStyle164Presentation(reference);else if(command.Kind==3&&command.Ints[0]==475)ExecuteStyle111Presentation(reference,command.Floats[0],command.Floats[1]);else if(command.Kind==3&&command.Ints[0]==476){}else if(command.Kind==3&&command.Ints[0]==477)ExecuteStyle27Presentation(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==478)ExecuteStyle28Presentation(reference,command.Ints[1]);else if(command.Kind==3&&command.Ints[0]==479)ExecuteStyle90Presentation(reference,command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==480)ExecuteStyle89Presentation(reference,command.Ints[1]);else if(command.Kind==3&&(command.Ints[0]==481||command.Ints[0]==482)){}else if(command.Kind==3&&(command.Ints[0]==483||command.Ints[0]==484))ExecuteStyle138Presentation(reference,command.Ints[0]);else if(command.Kind==3&&command.Ints[0]==485)ExecuteStyle134Presentation(reference);else if(command.Kind==3&&command.Ints[0]==486)ExecuteStyle130Presentation(reference,command.Ints[1]!=0);else if(command.Kind==3&&(command.Ints[0]==487||command.Ints[0]==488))ExecuteStyle137Presentation(reference,command.Ints[0],command.Ints[1]!=0);else if(command.Kind==3&&command.Ints[0]==489)ExecuteStyle123Presentation(reference);else if(command.Kind==3&&command.Ints[0]>=490&&command.Ints[0]<=493)ExecuteStyle191Presentation(reference,command.Ints[0]);else if(command.Kind==3&&command.Ints[0]==494)ExecuteStyle208Presentation(reference,command.Ints[1],command.Floats[0]);else if(command.Kind==3&&command.Ints[0]==495)ExecuteStyle198Particle(reference,command.Floats[0],command.Floats[1]);else if(command.Kind==25){result.IntValue=0;}else if(command.Kind==26){Projectile golf=new Projectile();NativeProjectileRecord golfRecord=state.Record;NativeProjectileAux golfAux=state.Aux;Apply(golf,ref golfRecord,ref golfAux);result.IntValue=ExecuteStyle149GolfStep(golf);Pack(golf,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==28){Projectile sentry=new Projectile();NativeProjectileRecord sentryRecord=state.Record;NativeProjectileAux sentryAux=state.Aux;Apply(sentry,ref sentryRecord,ref sentryAux);ExecuteStyle138Reposition(sentry);Pack(sentry,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}else if(command.Kind==30)ExecuteStyle198Player(reference,command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3],command.Ints[4]!=0,false);else if(command.Kind!=3&&command.Kind!=4&&command.Kind!=6&&command.Kind!=7&&command.Kind!=8&&command.Kind!=29)throw new InvalidOperationException("unexpected context fixture command "+command.Kind);status=trs_projectile_ai_context_resume(&state,&result,players,_aiContextPlayers.Length,npcs,_aiContextNpcs.Length,peers,_aiContextPeers.Length,out NativeProjectileAiContextState output,out command);state=output;}}UnifiedRandomBridge.EndUntracked();untracked=false;}
+		finally{if(untracked)UnifiedRandomBridge.EndUntracked();Main.rand=saved;Main.dust=savedDust;Main.gore=savedGore;for(int i=0;i<activeBefore.Length;i++)if(!activeBefore[i]&&Main.projectile[i].active)Main.projectile[i].active=false;}
+		_aiContextCalls++;NativeProjectileRecord actual=state.Record;if(status!=0||command.Kind!=0||!RecordEqual(ref expected,ref actual))Fail(tick,"AI context "+name+" status="+status+" command="+command.Kind+" recordByte="+FirstRecordDifference(ref expected,ref actual)+" expectedPosition="+expected.PositionX+","+expected.PositionY+" actualPosition="+actual.PositionX+","+actual.PositionY+" expectedVelocity="+expected.VelocityX+","+expected.VelocityY+" actualVelocity="+actual.VelocityX+","+actual.VelocityY+" velocityBits="+FloatBits(expected.VelocityX)+","+FloatBits(expected.VelocityY)+"/"+FloatBits(actual.VelocityX)+","+FloatBits(actual.VelocityY)+" expectedRotation="+expected.Rotation+" actualRotation="+actual.Rotation+" expectedAlpha="+expected.Alpha+" actualAlpha="+actual.Alpha+" expectedAi="+expected.Ai[0]+","+expected.Ai[1]+" actualAi="+actual.Ai[0]+","+actual.Ai[1]);
+	}
+
+	private static void RunAiPureCase(long tick,string name,ref NativeProjectileRecord record,int styleBit)
+	{
+		NativeProjectileAux aux=default;Projectile reference=new Projectile();NativeProjectileRecord expectedInput=record;Apply(reference,ref expectedInput,ref aux);NativeProjectileRecord source=default;NativeProjectileAux sourceAux=default;Pack(reference,ref source,ref sourceAux);reference.__PortDiagAI();NativeProjectileRecord expected=default;NativeProjectileAux expectedAux=default;Pack(reference,ref expected,ref expectedAux);
+		int frames=source.Type>=0&&source.Type<Main.projFrames.Length?Main.projFrames[source.Type]:0;int status=trs_projectile_ai_pure_detached(&source,frames,out NativeProjectileRecord actual);_aiPureCalls++;_aiPureStyles|=styleBit;
+		if(status!=0||!RecordEqual(ref expected,ref actual))Fail(tick,"AI pure "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expected,ref actual));
+	}
+
+	private static void UpdatePlanChecks(long tick)
+	{
+		const int Count=5;
+		NativeProjectileRecord[] saved=new NativeProjectileRecord[Count];
+		for(int i=0;i<Count;i++)saved[i]=_records[i];
+		try
+		{
+			NativeProjectileRecord record=_records[0];record.Present=0;record.Active=0;_records[0]=record;
+			record=_records[1];record.Present=1;record.Active=0;record.ExtraUpdates=4;_records[1]=record;
+			record=_records[2];record.Present=1;record.Active=1;record.ExtraUpdates=-1;record.NumUpdates=17;_records[2]=record;
+			record=_records[3];record.Present=1;record.Active=1;record.Type=640;record.ExtraUpdates=2;record.NumUpdates=9;record.Ai[1]=1.5f;_records[3]=record;
+			record=_records[4];record.Present=1;record.Active=1;record.Type=1;record.ExtraUpdates=0;record.NumUpdates=5;record.Ai[1]=0f;_records[4]=record;
+			fixed(NativeProjectileRecord* r=_records)fixed(NativeProjectileAux* a=_aux)fixed(int* g=_generations)fixed(int* k=_keys)
+				if(trs_projectile_import_all(r,a,g,k,Slots)!=0){Fail(tick,"targeted update-plan import failed");return;}
+			fixed(NativeProjectileUpdateSnapshot* snapshot=&_updateSnapshot)fixed(NativeProjectileUpdatePlayer* players=_updatePlayers)
+				if(trs_projectile_update_import(snapshot,players,_updatePlayers.Length)!=0){Fail(tick,"targeted update-plan snapshot import failed");return;}
+			fixed(NativeProjectileUpdatePlan* plans=_roundUpdatePlans)
+			{
+				int status=trs_projectile_update_plan(plans,_roundUpdatePlans.Length,out int required);
+				if(status!=0||required!=ActiveSlots){Fail(tick,"targeted update plan status="+status+" required="+required);return;}
+				_updatePlanTargetedCalls++;
+				for(int i=0;i<Count;i++)
+				{
+					NativeProjectileUpdatePlan expected=ExpectedUpdatePlan(i,ref _records[i]);NativeProjectileUpdatePlan actual=_roundUpdatePlans[i];
+					if(actual.Disposition!=3)_updateTargetedEarlyReturns++;_updateTargetedPlannedSteps+=actual.StepCount;_updateTargetedDelayedSteps+=actual.DelayedSteps;
+					if(actual.Slot!=expected.Slot||actual.Disposition!=expected.Disposition||actual.InitialExtraUpdates!=expected.InitialExtraUpdates||actual.StepCount!=expected.StepCount||actual.FirstNumUpdates!=expected.FirstNumUpdates||actual.FinalNumUpdates!=expected.FinalNumUpdates||actual.DelayedSteps!=expected.DelayedSteps||FloatBits(actual.FinalAi1)!=FloatBits(expected.FinalAi1)){Fail(tick,"targeted update plan slot "+i+" differs disposition="+actual.Disposition+" steps="+actual.StepCount+" first="+actual.FirstNumUpdates+" final="+actual.FinalNumUpdates+" delayed="+actual.DelayedSteps);return;}
+				}
+			}
+		}
+		finally
+		{
+			for(int i=0;i<Count;i++)_records[i]=saved[i];
+			RestoreNative(tick);
+		}
+	}
+
+	private static void UpdateLifetimeChecks(long tick)
+	{
+		RunLifetimeCase(tick,"inactive",new NativeProjectileUpdateLifetimeInput{Active=0,TimeLeft=9,Penetrate=1,Owner=2,MyPlayer=2},new NativeProjectileUpdateLifetimeResult[0],new byte[0],0,0,9,1);
+		RunLifetimeCase(tick,"local",new NativeProjectileUpdateLifetimeInput{Active=1,TimeLeft=9,Penetrate=1,Owner=2,MyPlayer=2},new NativeProjectileUpdateLifetimeResult[0],new byte[0],2,1,8,1);
+		RunLifetimeCase(tick,"dd2-overflow",new NativeProjectileUpdateLifetimeInput{Active=1,IsDd2Turret=1,Dd2Ongoing=1,TimeLeft=int.MaxValue,Penetrate=1,Owner=2,MyPlayer=2},new NativeProjectileUpdateLifetimeResult[0],new byte[0],2,1,int.MaxValue,1);
+		RunLifetimeCase(tick,"time-then-penetration",new NativeProjectileUpdateLifetimeInput{Active=1,TimeLeft=1,Penetrate=0,Owner=2,MyPlayer=2},new[]{new NativeProjectileUpdateLifetimeResult{Status=0,Active=0,TimeLeft=0,Penetrate=0},new NativeProjectileUpdateLifetimeResult{Status=0,Active=0,TimeLeft=0,Penetrate=0}},new byte[]{1,2},0,0,0,0);
+		RunLifetimeCase(tick,"penetration-nonlocal",new NativeProjectileUpdateLifetimeInput{Active=1,TimeLeft=8,Penetrate=0,Owner=3,MyPlayer=2},new[]{new NativeProjectileUpdateLifetimeResult{Status=0,Active=1,TimeLeft=7,Penetrate=5}},new byte[]{2},1,1,7,5);
+		RunLifetimeCase(tick,"nonlocal",new NativeProjectileUpdateLifetimeInput{Active=1,TimeLeft=8,Penetrate=1,Owner=3,MyPlayer=2},new NativeProjectileUpdateLifetimeResult[0],new byte[0],1,1,7,1);
+	}
+
+	private static void RunLifetimeCase(long tick,string name,NativeProjectileUpdateLifetimeInput input,NativeProjectileUpdateLifetimeResult[] results,byte[] reasons,byte expectedDisposition,byte expectedActive,int expectedTimeLeft,int expectedPenetrate)
+	{
+		NativeProjectileUpdateLifetimeState state;NativeProjectileUpdateLifetimeCommand command;
+		int status=trs_projectile_update_lifetime_begin(&input,out state,out command);_updateLifetimeCalls++;
+		if(status!=0){Fail(tick,"update lifetime "+name+" begin status="+status);return;}
+		if(results.Length!=reasons.Length){Fail(tick,"update lifetime "+name+" invalid managed fixture");return;}
+		for(int i=0;i<results.Length;i++)
+		{
+			if(command.Kind!=1||command.Reason!=reasons[i]){Fail(tick,"update lifetime "+name+" command "+i+" kind="+command.Kind+" reason="+command.Reason);return;}
+			_updateLifetimeKillRequests++;if(command.Reason==1)_updateLifetimeTimeKills++;else if(command.Reason==2)_updateLifetimePenetrationKills++;
+			NativeProjectileUpdateLifetimeResult result=results[i];status=trs_projectile_update_lifetime_resume(&state,&result,out command);
+			if(status!=0){Fail(tick,"update lifetime "+name+" resume "+i+" status="+status);return;}
+		}
+		if(command.Kind!=0||command.Disposition!=expectedDisposition||command.Active!=expectedActive||command.TimeLeft!=expectedTimeLeft||command.Penetrate!=expectedPenetrate||command.KillRequests!=reasons.Length){Fail(tick,"update lifetime "+name+" final kind="+command.Kind+" disposition="+command.Disposition+" active="+command.Active+" timeLeft="+command.TimeLeft+" penetrate="+command.Penetrate+" kills="+command.KillRequests);return;}
+		if(command.Disposition==0)_updateLifetimeInactive++;else if(command.Disposition==1)_updateLifetimeNonlocal++;else if(command.Disposition==2)_updateLifetimeLocal++;
+	}
+
+	private static void UpdateTrailChecks(long tick)
+	{
+		NativeProjectileRecord record=default;record.PositionX=1f;record.PositionY=2f;record.VelocityX=3f;record.VelocityY=4f;record.Rotation=0.75f;record.SpriteDirection=-1;record.TrailLength=4;record.Type=1;
+		NativeProjectileAux aux=default;float* x=aux.OldPosX;float* y=aux.OldPosY;float* r=aux.OldRot;int* d=aux.OldSpriteDirection;for(int i=0;i<4;i++){x[i]=10f+i*10f;y[i]=11f+i*10f;r[i]=0.1f+i*0.1f;d[i]=i+1;}
+		for(int mode=0;mode<=5;mode++)
+		{
+			NativeProjectileRecord current=record;if(mode==1)current.FrameCounter=0;if(mode==4)current.NumUpdates=0;
+			RunTrailCase(tick,"mode-"+mode,ref current,ref aux,new NativeProjectileUpdateTrailInput{Mode=mode,OwnerDeltaX=1f,OwnerDeltaY=2f});
+		}
+		NativeProjectileRecord stationary=record;stationary.Type=466;stationary.VelocityX=0f;stationary.VelocityY=0f;stationary.FrameCounter=0;
+		RunTrailCase(tick,"stationary-466",ref stationary,ref aux,new NativeProjectileUpdateTrailInput{Mode=1});
+		NativeProjectileRecord noTrail=record;noTrail.TrailLength=0;RunTrailCase(tick,"no-trail",ref noTrail,ref aux,new NativeProjectileUpdateTrailInput{Mode=-1});
+	}
+
+	private static void RunTrailCase(long tick,string name,ref NativeProjectileRecord record,ref NativeProjectileAux aux,NativeProjectileUpdateTrailInput input)
+	{
+		NativeProjectileAux expected=ExpectedTrail(ref record,ref aux,input,out NativeProjectileUpdateTrailCommand expectedCommand);
+		int status;NativeProjectileAux actual;NativeProjectileUpdateTrailCommand actualCommand;
+		NativeProjectileRecord recordCopy=record;NativeProjectileAux auxCopy=aux;status=trs_projectile_update_trail_detached(&recordCopy,&auxCopy,&input,out actual,out actualCommand);
+		_updateTrailCalls++;if(input.Mode>=0)_updateTrailModes|=1<<input.Mode;if(actualCommand.Kind!=0)_updateTrailPresentationCommands++;
+		if(status!=0||!AuxEqual(ref expected,ref actual)||actualCommand.Kind!=expectedCommand.Kind||actualCommand.ProjectileType!=expectedCommand.ProjectileType||FloatBits(actualCommand.PositionX)!=FloatBits(expectedCommand.PositionX)||FloatBits(actualCommand.PositionY)!=FloatBits(expectedCommand.PositionY)||FloatBits(actualCommand.Rotation)!=FloatBits(expectedCommand.Rotation))Fail(tick,"update trail "+name+" status="+status+" auxByte="+FirstAuxDifference(ref expected,ref actual)+" command="+actualCommand.Kind+"/"+expectedCommand.Kind);
+	}
+
+	private static NativeProjectileAux ExpectedTrail(ref NativeProjectileRecord record,ref NativeProjectileAux source,NativeProjectileUpdateTrailInput input,out NativeProjectileUpdateTrailCommand command)
+	{
+		NativeProjectileAux next=source;command=default;int length=record.TrailLength,mode=input.Mode;if(mode<0)return next;
+		float* x=next.OldPosX;float* y=next.OldPosY;float* r=next.OldRot;int* d=next.OldSpriteDirection;
+		{
+			bool update=mode!=1||record.FrameCounter==0||(x[0]==0f&&y[0]==0f);if(!update)return next;
+			bool full=mode>=2;for(int i=length-1;i>0;i--){x[i]=x[i-1];y[i]=y[i-1];if(full){r[i]=r[i-1];d[i]=d[i-1];}}
+			x[0]=record.PositionX;y[0]=record.PositionY;if(full){r[0]=mode==5?new Vector2(record.VelocityX,record.VelocityY).ToRotation():record.Rotation;d[0]=record.SpriteDirection;}
+			if(mode==1&&record.VelocityX==0f&&record.VelocityY==0f&&(record.Type==466||record.Type==580))command=new NativeProjectileUpdateTrailCommand{Kind=1,ProjectileType=record.Type,PositionX=x[length-1],PositionY=y[length-1],Rotation=record.Rotation};
+			if(mode==3){for(int i=1;i<length;i++)if(x[i]!=0f||y[i]!=0f){Vector2 previous=new Vector2(x[i-1],y[i-1]),current=new Vector2(x[i],y[i]);if(Vector2.Distance(current,previous)>2f){current=Vector2.Lerp(current,previous,0.65f);x[i]=current.X;y[i]=current.Y;}r[i]=(previous-current).SafeNormalize(Vector2.Zero).ToRotation();}}
+			else if(mode==4&&record.NumUpdates==0){for(int i=1;i<length;i++)if(x[i]!=0f||y[i]!=0f){x[i]+=input.OwnerDeltaX;y[i]+=input.OwnerDeltaY;}}
+		}
+		return next;
+	}
+
+	private static void UpdateLiquidChecks(long tick)
+	{
+		NativeProjectileRecord record=default;record.Type=1;record.Light=0.75f;
+		RunLiquidCase(tick,"water",ref record,false,false,true,false,false);
+		RunLiquidCase(tick,"lava",ref record,false,true,true,false,false);
+		RunLiquidCase(tick,"honey",ref record,false,false,true,true,false);
+		RunLiquidCase(tick,"shimmer",ref record,false,false,true,false,true);
+		NativeProjectileRecord leaving=record;leaving.Wet=1;RunLiquidCase(tick,"leave-water",ref leaving,false,false,false,false,false);
+		NativeProjectileRecord type155=record;type155.Type=155;type155.Wet=1;type155.VelocityY=6f;RunLiquidCase(tick,"type-155-leave",ref type155,false,false,false,false,false);
+		NativeProjectileRecord sensitive=record;sensitive.Type=2;sensitive.Wet=1;RunLiquidCase(tick,"destroy-transform",ref sensitive,true,false,true,false,false);
+		NativeProjectileRecord extinguished=record;extinguished.Type=34;extinguished.Wet=1;extinguished.LavaWet=1;RunLiquidCase(tick,"type-34",ref extinguished,false,true,true,false,false);
+		NativeProjectileRecord hostile=record;hostile.Type=80;hostile.Ai[0]=0f;RunLiquidCase(tick,"type-80",ref hostile,false,true,true,false,false);
+		NativeProjectileRecord ignored=record;ignored.Flags0|=1u<<17;ignored.ShimmerWet=1;ignored.WetCount=3;RunLiquidCase(tick,"ignore-water",ref ignored,false,true,true,true,true);
+		foreach(int type in new[]{242,302,638}){NativeProjectileRecord forced=record;forced.Type=type;forced.Wet=1;RunLiquidCase(tick,"forced-dry-"+type,ref forced,false,false,false,false,false);}
+	}
+
+	private static void RunLiquidCase(long tick,string name,ref NativeProjectileRecord record,bool destroyed,bool lava,bool wet,bool honey,bool shimmer)
+	{
+		NativeProjectileRecord expected=record;NativeProjectileUpdateLiquidCommands expectedCommands=default;ExpectedLiquid(ref expected,destroyed,lava,wet,honey,shimmer,ref expectedCommands);
+		NativeProjectileRecord source=record,actual;NativeProjectileUpdateLiquidCommands actualCommands;
+		int status=trs_projectile_update_liquid_from_contacts_detached(&source,B(destroyed),B(lava),B(wet),B(honey),B(shimmer),out actual,out actualCommands);
+		_updateLiquidCalls++;if(lava)_updateLiquidContacts|=1;if(wet)_updateLiquidContacts|=2;if(honey)_updateLiquidContacts|=4;if(shimmer)_updateLiquidContacts|=8;
+		_updateLiquidCommands+=actualCommands.Count;for(int i=0;i<actualCommands.Count;i++)_updateLiquidCommandKinds|=1<<actualCommands.Kinds[i];
+		if(status!=0||!RecordEqual(ref expected,ref actual)||!LiquidCommandsEqual(ref expectedCommands,ref actualCommands))Fail(tick,"update liquid "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expected,ref actual)+" commands="+LiquidCommandText(ref actualCommands)+"/"+LiquidCommandText(ref expectedCommands));
+	}
+
+	private static void ExpectedLiquid(ref NativeProjectileRecord record,bool destroyed,bool lavaContact,bool wetContact,bool honeyContact,bool shimmerContact,ref NativeProjectileUpdateLiquidCommands commands)
+	{
+		if(record.Type==242||record.Type==302||record.Type==638)record.Wet=0;
+		if((record.Flags0&(1u<<17))==0)
+		{
+			bool lava=lavaContact,wet=wetContact;if(lava)record.LavaWet=1;if(honeyContact)record.HoneyWet=1;if(shimmerContact)record.ShimmerWet=1;
+			if(record.Wet!=0&&record.LavaWet==0){if(destroyed)LiquidPush(ref commands,1);if(record.Type==2){LiquidPush(ref commands,2);record.Light=0f;}}
+			if(record.Type==34&&record.LavaWet!=0){wet=false;record.Wet=0;record.LavaWet=0;}
+			if(record.Type==80){wet=false;record.Wet=0;if(lava&&record.Ai[0]>=0f)LiquidPush(ref commands,3);}
+			if(wet){if(record.Type!=155&&record.WetCount==0&&record.Wet==0)LiquidPush(ref commands,(byte)(!lava?(record.ShimmerWet!=0?4:record.HoneyWet!=0?5:6):7));record.Wet=1;}
+			else if(record.Wet!=0){record.Wet=0;if(record.Type==155)record.VelocityY*=0.5f;else if(record.LavaWet!=0)record.LavaWet=0;else if(record.WetCount==0){record.WetCount=10;LiquidPush(ref commands,(byte)(record.ShimmerWet!=0?8:record.HoneyWet!=0?9:10));}}
+			if(record.Wet==0){record.LavaWet=0;record.HoneyWet=0;record.ShimmerWet=0;}if(record.WetCount>0)record.WetCount--;
+		}
+		if(record.ShimmerWet!=0)LiquidPush(ref commands,12);
+	}
+
+	private static void LiquidPush(ref NativeProjectileUpdateLiquidCommands commands,byte kind){if(commands.Count>=8)throw new InvalidOperationException("liquid command overflow");fixed(byte* kinds=commands.Kinds)kinds[commands.Count++]=kind;}
+	private static bool LiquidCommandsEqual(ref NativeProjectileUpdateLiquidCommands a,ref NativeProjectileUpdateLiquidCommands b){if(a.Count!=b.Count)return false;fixed(byte* x=a.Kinds,y=b.Kinds)for(int i=0;i<a.Count;i++)if(x[i]!=y[i])return false;return true;}
+	private static string LiquidCommandText(ref NativeProjectileUpdateLiquidCommands value){string text="[";fixed(byte* kinds=value.Kinds)for(int i=0;i<value.Count;i++)text+=(i==0?"":",")+kinds[i];return text+"]";}
+
+	private static void UpdateCommonChecks(long tick)
+	{
+		NativeProjectileRecord record=default;NativeProjectileAux aux=default;record.Flags0=1u<<9;aux.PlayerImmune[0]=2;aux.PlayerImmune[1]=-1;aux.LocalNpcImmunity[0]=1;aux.LocalNpcImmunity[1]=3;aux.LocalNpcImmunity[2]=4;
+		NativeProjectileUpdateCommonInput input=CommonInput(0);input.MaxNpcs=2;RunCommonCase(tick,"immunity",ref record,ref aux,input);
+		record=default;aux=default;record.Active=1;record.PositionX=10f;record.PositionY=10f;record.Width=8;record.Height=8;record.Flags0=(1u<<14)|(1u<<12);record.NumUpdates=-1;record.Owner=7;record.OriginalDamage=100;record.MinionSlots=1.5f;record.VelocityX=6f;record.VelocityY=2f;record.GfxOffY=20f;record.StepSpeed=0.5f;record.SoundDelay=2;
+		input=CommonInput(1);input.WhoAmI=12;input.MyPlayer=7;input.OwnerValid=1;input.OwnerActive=1;input.OwnerMinionDamage=1.25f;input.OwnerNumMinions=3;input.OwnerSlotsMinions=2f;input.OwnerMaxMinions=10;RunCommonCase(tick,"prefix-minion",ref record,ref aux,input);
+		NativeProjectileRecord over=record;over.Type=626;NativeProjectileUpdateCommonInput overInput=input;overInput.OwnerSlotsMinions=9f;RunCommonCase(tick,"minion-over-cap",ref over,ref aux,overInput);
+		NativeProjectileRecord boundary=default;boundary.Active=1;boundary.PositionX=float.NaN;boundary.PositionY=20f;boundary.Width=10;boundary.Height=20;boundary.Flags0=1u<<14;boundary.Owner=2;NativeProjectileUpdateCommonInput boundaryInput=CommonInput(1);boundaryInput.OwnerValid=1;boundaryInput.OwnerActive=1;boundaryInput.OwnerCenterX=50f;boundaryInput.OwnerCenterY=60f;RunCommonCase(tick,"boundary-teleport",ref boundary,ref aux,boundaryInput);boundaryInput.OwnerDead=1;RunCommonCase(tick,"boundary-kill",ref boundary,ref aux,boundaryInput);
+		NativeProjectileRecord wind=default;wind.Active=1;wind.AiStyle=1;wind.PositionX=20f;wind.PositionY=20f;wind.Width=10;wind.Height=10;wind.VelocityX=1f;wind.Owner=255;NativeProjectileUpdateCommonInput windInput=CommonInput(2);windInput.WorldSurface=10;windInput.WindSpeedCurrent=-0.5f;windInput.WindPhysicsStrength=0.2f;windInput.WindPhysics=1;windInput.CenterTilePresent=1;windInput.OwnerValid=1;windInput.OwnerActive=1;RunCommonCase(tick,"wind",ref wind,ref aux,windInput);windInput.WindImmunity=1;RunCommonCase(tick,"wind-immune",ref wind,ref aux,windInput);windInput.WindImmunity=-1;wind.Owner=2;windInput.OwnerActive=0;RunCommonCase(tick,"owner-inactive",ref wind,ref aux,windInput);
+		NativeProjectileRecord integrate=wind;integrate.Owner=255;integrate.Wet=1;integrate.VelocityX=-3f;integrate.VelocityY=4f;integrate.Direction=1;NativeProjectileUpdateCommonInput integrateInput=CommonInput(3);integrateInput.WetVelocityX=-1f;integrateInput.WetVelocityY=2f;RunCommonCase(tick,"integrate-wet",ref integrate,ref aux,integrateInput);integrate.AiStyle=3;integrate.Ai[0]=1f;RunCommonCase(tick,"manual-direction",ref integrate,ref aux,integrateInput);
+	}
+
+	private static NativeProjectileUpdateCommonInput CommonInput(byte phase){return new NativeProjectileUpdateCommonInput{Phase=phase,MyPlayer=255,MaxNpcs=200,LeftWorld=0f,RightWorld=1000f,TopWorld=0f,BottomWorld=1000f,WindImmunity=-1};}
+
+	private static void RunCommonCase(long tick,string name,ref NativeProjectileRecord record,ref NativeProjectileAux aux,NativeProjectileUpdateCommonInput input)
+	{
+		NativeProjectileRecord expectedRecord=record;NativeProjectileAux expectedAux=aux;NativeProjectileUpdateCommonResult expected=ExpectedCommon(ref expectedRecord,ref expectedAux,input);
+		NativeProjectileRecord source=record,actualRecord;NativeProjectileAux sourceAux=aux,actualAux;NativeProjectileUpdateCommonResult actual;int status=trs_projectile_update_common_detached(&source,&sourceAux,&input,out actualRecord,out actualAux,out actual);
+		_updateCommonCalls++;_updateCommonPhases|=1<<input.Phase;_updateCommonCommands+=actual.CommandCount;for(int i=0;i<actual.CommandCount;i++)_updateCommonCommandKinds|=1<<actual.CommandKinds[i];
+		if(status!=0||!RecordEqual(ref expectedRecord,ref actualRecord)||!AuxEqual(ref expectedAux,ref actualAux)||!CommonResultEqual(ref expected,ref actual))Fail(tick,"update common "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expectedRecord,ref actualRecord)+" auxByte="+FirstAuxDifference(ref expectedAux,ref actualAux)+" commands="+CommonCommandText(ref actual)+"/"+CommonCommandText(ref expected));
+	}
+
+	private static NativeProjectileUpdateCommonResult ExpectedCommon(ref NativeProjectileRecord record,ref NativeProjectileAux aux,NativeProjectileUpdateCommonInput input)
+	{
+		NativeProjectileUpdateCommonResult result=default;result.OwnerNumMinions=input.OwnerNumMinions;result.OwnerSlotsMinions=input.OwnerSlotsMinions;
+		if(input.Phase==0){for(int i=0;i<255;i++)if(aux.PlayerImmune[i]>0)aux.PlayerImmune[i]--;if((record.Flags0&(1u<<9))!=0)for(int i=0;i<input.MaxNpcs;i++)if(aux.LocalNpcImmunity[i]>0)aux.LocalNpcImmunity[i]--;return result;}
+		if(input.Phase==1)
+		{
+			bool outside=record.AiStyle!=3&&(record.PositionX<=input.LeftWorld||record.PositionX+record.Width>=input.RightWorld||record.PositionY<=input.TopWorld||record.PositionY+record.Height>=input.BottomWorld||float.IsNaN(record.PositionX)||float.IsNaN(record.PositionY));
+			if(outside){if((record.Flags0&(1u<<14))!=0&&input.OwnerValid!=0&&input.OwnerActive!=0&&input.OwnerDead==0){record.PositionX=input.OwnerCenterX-record.Width*0.5f;record.PositionY=input.OwnerCenterY-record.Height*0.5f;record.Flags0|=1u<<12;}else{record.Active=0;CommonPush(ref result,1);}result.Disposition=1;return result;}
+			bool minion=(record.Flags0&(1u<<14))!=0,sentry=(record.Flags0&(1u<<5))!=0;if(record.NumUpdates==-1&&(minion||sentry))record.Damage=(int)(record.OriginalDamage*input.OwnerMinionDamage+0.000005f);
+			if(minion&&record.NumUpdates==-1&&record.Type!=625&&record.Type!=628){record.MinionPos=input.OwnerNumMinions;if(input.OwnerSlotsMinions+record.MinionSlots>input.OwnerMaxMinions&&record.Owner==input.MyPlayer){if(record.Type==626||record.Type==627)CommonPush(ref result,4);CommonPush(ref result,3);}else{result.OwnerNumMinions=input.OwnerNumMinions+1;result.OwnerSlotsMinions=input.OwnerSlotsMinions+record.MinionSlots;CommonPush(ref result,5);}}
+			float amount=1f+Math.Abs(record.VelocityX)/3f;if(record.GfxOffY>0f){record.GfxOffY-=amount*record.StepSpeed;if(record.GfxOffY<0f)record.GfxOffY=0f;}else if(record.GfxOffY<0f){record.GfxOffY+=amount*record.StepSpeed;if(record.GfxOffY>0f)record.GfxOffY=0f;}if(record.GfxOffY>16f)record.GfxOffY=16f;if(record.GfxOffY< -16f)record.GfxOffY=-16f;record.OldVelocityX=record.VelocityX;record.OldVelocityY=record.VelocityY;record.WhoAmI=input.WhoAmI;if(record.SoundDelay>0)record.SoundDelay--;record.Flags0&=~(1u<<12);return result;
+		}
+		if(input.Phase==2){float centerY=record.PositionY+record.Height*0.5f,wind=input.WindSpeedCurrent*input.WindPhysicsStrength;if(CommonUsesWind(ref record,input)&&centerY<input.WorldSurface*16.0&&input.CenterTilePresent!=0&&input.CenterTileWall==0&&((record.VelocityX>0f&&input.WindSpeedCurrent<0f)||(record.VelocityX<0f&&input.WindSpeedCurrent>0f)||Math.Abs(record.VelocityX)<Math.Abs(wind)*180f)&&Math.Abs(record.VelocityX)<16f)record.VelocityX+=wind;if(record.Owner<255&&(input.OwnerValid==0||input.OwnerActive==0))CommonPush(ref result,2);return result;}
+		bool excluded=record.AiStyle==4||record.AiStyle==38||record.AiStyle==84||record.AiStyle==148||(record.AiStyle==7&&record.Ai[0]==2f)||((record.Type==440||record.Type==449||record.Type==606)&&record.Ai[1]==1f)||(record.AiStyle==93&&record.Ai[0]<0f)||record.Type==540||record.Type==756||record.Type==818||record.Type==856||record.Type==961||record.Type==1041||record.Type==1125||record.Type==933||record.Type==1100||input.IsGolfBall!=0;if(!excluded&&(record.Flags0&(1u<<15))==0){if(record.Wet!=0){record.PositionX+=input.WetVelocityX;record.PositionY+=input.WetVelocityY;}else{record.PositionX+=record.VelocityX;record.PositionY+=record.VelocityY;}}if(CommonAutoDirection(ref record))record.Direction=record.VelocityX<0f?-1:1;return result;
+	}
+
+	private static bool CommonUsesWind(ref NativeProjectileRecord record,NativeProjectileUpdateCommonInput input){if(input.WindPhysics==0)return false;if(input.WindImmunity>=0)return input.WindImmunity==0;switch(record.AiStyle){case 1:case 2:case 8:case 10:case 14:case 16:case 17:case 21:case 24:case 28:case 29:case 32:case 33:case 34:case 35:case 49:case 72:case 93:case 96:case 106:return true;default:return false;}}
+	private static bool CommonAutoDirection(ref NativeProjectileRecord record){return !((record.AiStyle==3&&record.Ai[0]==1f)||(record.AiStyle==7&&record.Ai[0]==1f)||(record.AiStyle==13&&record.Ai[0]==1f)||record.AiStyle==65||record.AiStyle==69||record.AiStyle==114||record.AiStyle==123||record.AiStyle==112||record.AiStyle==67||record.AiStyle==26||record.AiStyle==15||record.AiStyle==150||(record.Flags1&(1u<<1))!=0);}
+	private static void CommonPush(ref NativeProjectileUpdateCommonResult result,byte kind){result.CommandKinds[result.CommandCount++]=kind;}
+	private static bool CommonResultEqual(ref NativeProjectileUpdateCommonResult a,ref NativeProjectileUpdateCommonResult b){if(a.CommandCount!=b.CommandCount||a.Disposition!=b.Disposition||a.OwnerNumMinions!=b.OwnerNumMinions||FloatBits(a.OwnerSlotsMinions)!=FloatBits(b.OwnerSlotsMinions))return false;for(int i=0;i<a.CommandCount;i++)if(a.CommandKinds[i]!=b.CommandKinds[i])return false;return true;}
+	private static string CommonCommandText(ref NativeProjectileUpdateCommonResult value){string text="[";for(int i=0;i<value.CommandCount;i++)text+=(i==0?"":",")+value.CommandKinds[i];return text+"]";}
+
+	private static void MovementSetupChecks(long tick)
+	{
+		NativeProjectileRecord record=default;record.PositionX=100f;record.PositionY=200f;record.Width=20;record.Height=30;record.Scale=1f;NativeProjectileMovementSetupInput input=new NativeProjectileMovementSetupInput{ForcePlateDetection=-1,OwnerBottomY=220f};RunMovementSetupCase(tick,"base",ref record,input,1,1,0);
+		input.ProjectileIsPet=1;RunMovementSetupCase(tick,"pet",ref record,input,2,1,0);input.OwnerBottomY=260f;RunMovementSetupCase(tick,"pet-below",ref record,input,4,1,0);input.ProjectileIsPet=0;
+		foreach(int type in new[]{378,281,253,24,9,1037,1049,12,15,13,663,665,667,677,678,679,688,689,690,691,692,693,1105}){record.Type=type;RunMovementSetupCase(tick,"fall-false-"+type,ref record,input,8,0,0);}foreach(int type in new[]{317,373,759}){record.Type=type;RunMovementSetupCase(tick,"fall-true-"+type,ref record,input,16,0,0);}
+		record.Type=1;record.AiStyle=10;input.FallingBlockNoPlatformFall=1;RunMovementSetupCase(tick,"falling-block",ref record,input,32,0,0);input.FallingBlockNoPlatformFall=0;record.AiStyle=0;
+		foreach(int type in new[]{1023,822,689,28,617,533}){record.Type=type;record.Ai[0]=type==533?6f:0f;record.Scale=type==617?1.25f:1f;RunMovementSetupCase(tick,"dimensions-"+type,ref record,input,0,1,0);}record.Type=1;input.IsPhaseblade=1;RunMovementSetupCase(tick,"phaseblade",ref record,input,0,2,0);input.IsPhaseblade=0;
+		input.ForcePlateDetection=0;RunMovementSetupCase(tick,"plate-disabled",ref record,input,0,0,1);input.ForcePlateDetection=1;RunMovementSetupCase(tick,"plate-forced",ref record,input,0,0,2);
+	}
+
+	private static void RunMovementSetupCase(long tick,string name,ref NativeProjectileRecord record,NativeProjectileMovementSetupInput input,int fallRule,int dimensionRule,int plateRule)
+	{
+		NativeProjectileMovementSetupResult expected=ExpectedMovementSetup(ref record,input),actual;NativeProjectileRecord source=record;int status=trs_projectile_movement_setup_detached(&source,&input,out actual);_movementSetupCalls++;_movementFallRules|=fallRule;_movementDimensionRules|=dimensionRule;_movementPlateRules|=plateRule;
+		if(status!=0||!MovementSetupEqual(ref expected,ref actual))Fail(tick,"movement setup "+name+" status="+status+" actual="+MovementSetupText(ref actual)+" expected="+MovementSetupText(ref expected));
+	}
+
+	private static NativeProjectileMovementSetupResult ExpectedMovementSetup(ref NativeProjectileRecord record,NativeProjectileMovementSetupInput input)
+	{
+		bool fall=true;float bottom=record.PositionY+record.Height;if(input.ProjectileIsPet!=0){fall=false;if(input.OwnerBottomY-12f>bottom)fall=true;}if(record.Type==500||record.Type==653||record.Type==1018){fall=false;if(input.OwnerBottomY>bottom+4f)fall=true;}if(record.Type==378)fall=false;if(record.AiStyle==62||record.AiStyle==66||record.Type==317||record.Type==373)fall=true;if(record.Type==281||record.Type==253)fall=false;if(record.AiStyle==53)fall=false;if(record.AiStyle==197)fall=true;if(record.Type==9||record.Type==1037||record.Type==1049||record.Type==12||record.Type==15||record.Type==13)fall=false;if(record.AiStyle==10&&input.FallingBlockNoPlatformFall!=0)fall=false;if(record.Type==24)fall=false;if(record.AiStyle==99&&record.Ai[0]==-2f)fall=false;switch(record.Type){case 663:case 665:case 667:case 677:case 678:case 679:case 688:case 689:case 690:case 691:case 692:case 693:case 1105:fall=false;break;case 759:fall=true;break;case 1020:float angle=MathHelper.WrapAngle(record.Rotation);fall=angle>=MathHelper.PiOver2||angle< -MathHelper.PiOver2;break;}if((record.Flags1&(1u<<3))!=0)fall=(record.Flags1&(1u<<4))!=0;
+		Projectile projectile=new Projectile();projectile.position=new Vector2(record.PositionX,record.PositionY);projectile.width=record.Width;projectile.height=record.Height;projectile.type=record.Type;projectile.aiStyle=record.AiStyle;projectile.ai[0]=record.Ai[0];projectile.scale=record.Scale;projectile.GetCollisionParams(out Vector2 anchor,out int width,out int height);if(input.IsPhaseblade!=0&&width==record.Width&&height==record.Height){width=10;height=10;}
+		float centerX=record.PositionX+record.Width*0.5f,centerY=record.PositionY+record.Height*0.5f;return new NativeProjectileMovementSetupResult{FallThrough=B(fall),IgnoreDoors=input.ProjectileIsPet,PlateDetectionDisabled=B(input.ForcePlateDetection==0),PlateDetectionForced=B(input.ForcePlateDetection==1),ResizeAnchorX=anchor.X,ResizeAnchorY=anchor.Y,CollisionWidth=width,CollisionHeight=height,CollisionPositionX=centerX-width*anchor.X,CollisionPositionY=centerY-height*anchor.Y};
+	}
+
+	private static bool MovementSetupEqual(ref NativeProjectileMovementSetupResult a,ref NativeProjectileMovementSetupResult b){return a.FallThrough==b.FallThrough&&a.IgnoreDoors==b.IgnoreDoors&&a.PlateDetectionDisabled==b.PlateDetectionDisabled&&a.PlateDetectionForced==b.PlateDetectionForced&&FloatBits(a.ResizeAnchorX)==FloatBits(b.ResizeAnchorX)&&FloatBits(a.ResizeAnchorY)==FloatBits(b.ResizeAnchorY)&&a.CollisionWidth==b.CollisionWidth&&a.CollisionHeight==b.CollisionHeight&&FloatBits(a.CollisionPositionX)==FloatBits(b.CollisionPositionX)&&FloatBits(a.CollisionPositionY)==FloatBits(b.CollisionPositionY);}
+	private static string MovementSetupText(ref NativeProjectileMovementSetupResult value){return value.FallThrough+"/"+value.IgnoreDoors+"/"+value.PlateDetectionDisabled+"/"+value.PlateDetectionForced+" anchor="+value.ResizeAnchorX.ToString("R")+","+value.ResizeAnchorY.ToString("R")+" size="+value.CollisionWidth+","+value.CollisionHeight+" pos="+value.CollisionPositionX.ToString("R")+","+value.CollisionPositionY.ToString("R");}
+
+	/// The server oracle calls this while its restored collision arena contains one ordinary floor tile.
+	internal static void MovementCoreLaboratory(long tick,int tileX,int tileY)
+	{
+		if(!On)return;Ensure();float x=tileX*16f,top=tileY*16f;NativeProjectileRecord record=default;record.Active=1;record.PositionX=x;record.PositionY=top-16f;record.Width=16;record.Height=16;record.VelocityY=8f;record.Flags0=1u<<15;record.Flags1=1u<<2;NativeProjectileMovementCoreInput input=MovementCoreInput(ref record);RunMovementCoreCase(tick,"ordinary",ref record,input,1);
+		record.PositionY=top-32f;record.VelocityY=20f;input=MovementCoreInput(ref record);RunMovementCoreCase(tick,"segmented",ref record,input,2);
+		record.PositionY=top-16f;record.VelocityY=8f;record.Wet=1;input=MovementCoreInput(ref record);input.WetVelocityY=8f;RunMovementCoreCase(tick,"wet",ref record,input,4);
+		record=default;record.Active=1;record.PositionX=x;record.PositionY=top-24f;record.Width=16;record.Height=16;record.VelocityY=8f;record.Flags0=1u<<15;record.Flags1=1u<<2;RunFinalPositionCase(tick,"slope-correction",ref record,new NativeProjectileFinalPositionInput{MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,WetVelocityY=8f},1);
+		record.AiStyle=4;RunFinalPositionCase(tick,"excluded",ref record,new NativeProjectileFinalPositionInput{MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,WetVelocityY=8f},2);
+		CollisionEffectsLaboratory(tick,tileX,tileY);
+	}
+
+	private static NativeProjectileMovementCoreInput MovementCoreInput(ref NativeProjectileRecord record){return new NativeProjectileMovementCoreInput{Setup=new NativeProjectileMovementSetupResult{FallThrough=0,IgnoreDoors=0,ResizeAnchorX=0.5f,ResizeAnchorY=0.5f,CollisionWidth=record.Width,CollisionHeight=record.Height,CollisionPositionX=record.PositionX,CollisionPositionY=record.PositionY},MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,WetVelocityX=record.VelocityX,WetVelocityY=record.VelocityY};}
+
+	private static void RunMovementCoreCase(long tick,string name,ref NativeProjectileRecord record,NativeProjectileMovementCoreInput input,int family)
+	{
+		bool up=Collision.up,down=Collision.down,stair=Collision.stair,stairFall=Collision.stairFall,sloping=Collision.sloping;try{NativeProjectileRecord expectedRecord=record;NativeProjectileMovementCoreResult expected=ExpectedMovementCore(ref expectedRecord,input);NativeProjectileRecord source=record,actualRecord;NativeProjectileMovementCoreResult actual;int status=trs_projectile_movement_core_detached(&source,&input,out actualRecord,out actual);_movementCoreCalls++;_movementCoreFamilies|=family;if(actual.Collided!=0)_movementCoreCollisions++;_movementCoreSegments+=actual.SegmentCount;if(status!=0||!RecordEqual(ref expectedRecord,ref actualRecord)||!MovementCoreEqual(ref expected,ref actual))Fail(tick,"movement core "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expectedRecord,ref actualRecord)+" actual="+MovementCoreText(ref actual)+" expected="+MovementCoreText(ref expected));}finally{Collision.up=up;Collision.down=down;Collision.stair=stair;Collision.stairFall=stairFall;Collision.sloping=sloping;}}
+
+	private static NativeProjectileMovementCoreResult ExpectedMovementCore(ref NativeProjectileRecord record,NativeProjectileMovementCoreInput input)
+	{
+		NativeProjectileMovementCoreResult result=new NativeProjectileMovementCoreResult{WetVelocityX=input.WetVelocityX,WetVelocityY=input.WetVelocityY,CollisionPositionX=input.Setup.CollisionPositionX,CollisionPositionY=input.Setup.CollisionPositionY};Vector2 vector=new Vector2(result.CollisionPositionX,result.CollisionPositionY),last=new Vector2(record.VelocityX,record.VelocityY),velocity=last;int width=input.Setup.CollisionWidth,height=input.Setup.CollisionHeight;bool fall=input.Setup.FallThrough!=0,ignoreDoors=input.Setup.IgnoreDoors!=0;
+		if(record.Wet!=0){Vector2 original=velocity;velocity=Collision.TileCollision(vector,velocity,width,height,fall,fall,1,ignoreDoors);float scale=record.ShimmerWet!=0?0.375f:record.HoneyWet!=0?0.25f:0.5f;Vector2 wet=velocity*scale;if(velocity.X!=original.X)wet.X=velocity.X;if(velocity.Y!=original.Y)wet.Y=velocity.Y;result.WetVelocityX=wet.X;result.WetVelocityY=wet.Y;}
+		else{int step=Math.Min(width,height);if(step<3)step=3;if(step>16)step=16;float remaining=velocity.Length();if(remaining>step){result.Segmented=1;Vector2 probe=Collision.TileCollision(vector,velocity,width,height,fall,fall,1,ignoreDoors);Vector2 direction=velocity.SafeNormalize(Vector2.Zero);if(probe.Y==0f)direction.Y=0f;Vector2 sum=Vector2.Zero;while(remaining>0f&&result.SegmentCount<300){result.SegmentCount++;float amount=Math.Min(remaining,step);remaining-=amount;Vector2 value=Collision.TileCollision(vector,direction*amount,width,height,fall,fall,1,ignoreDoors,false,true);vector+=value;velocity=value;sum+=velocity;}velocity=sum;if(Math.Abs(velocity.X-last.X)<0.0001f)velocity.X=last.X;if(Math.Abs(velocity.Y-last.Y)<0.0001f)velocity.Y=last.Y;}else velocity=Collision.TileCollision(vector,velocity,width,height,fall,fall,1,ignoreDoors);}
+		result.Up=B(Collision.up);result.Down=B(Collision.down);result.Stair=B(Collision.stair);result.StairFall=B(Collision.stairFall);result.Sloping=B(Collision.sloping);if(last!=velocity)result.Collided=1;record.VelocityX=velocity.X;record.VelocityY=velocity.Y;result.CollisionPositionX=vector.X;result.CollisionPositionY=vector.Y;return result;
+	}
+
+	private static bool MovementCoreEqual(ref NativeProjectileMovementCoreResult a,ref NativeProjectileMovementCoreResult b){return FloatBits(a.WetVelocityX)==FloatBits(b.WetVelocityX)&&FloatBits(a.WetVelocityY)==FloatBits(b.WetVelocityY)&&FloatBits(a.CollisionPositionX)==FloatBits(b.CollisionPositionX)&&FloatBits(a.CollisionPositionY)==FloatBits(b.CollisionPositionY)&&a.Collided==b.Collided&&a.Segmented==b.Segmented&&a.Up==b.Up&&a.Down==b.Down&&a.Stair==b.Stair&&a.StairFall==b.StairFall&&a.Sloping==b.Sloping&&a.SegmentCount==b.SegmentCount;}
+	private static string MovementCoreText(ref NativeProjectileMovementCoreResult value){return "wet="+value.WetVelocityX.ToString("R")+","+value.WetVelocityY.ToString("R")+" pos="+value.CollisionPositionX.ToString("R")+","+value.CollisionPositionY.ToString("R")+" flags="+value.Collided+value.Segmented+value.Up+value.Down+value.Stair+value.StairFall+value.Sloping+" segments="+value.SegmentCount;}
+
+	private static void RunFinalPositionCase(long tick,string name,ref NativeProjectileRecord record,NativeProjectileFinalPositionInput input,int rule)
+	{
+		bool up=Collision.up,down=Collision.down,stair=Collision.stair,stairFall=Collision.stairFall,sloping=Collision.sloping;try{NativeProjectileRecord expectedRecord=record;NativeProjectileFinalPositionResult expected=ExpectedFinalPosition(ref expectedRecord,input);NativeProjectileRecord source=record,actualRecord;NativeProjectileFinalPositionResult actual;int status=trs_projectile_final_position_detached(&source,&input,out actualRecord,out actual);_finalPositionCalls++;_finalPositionRules|=rule;if(actual.SlopeApplied!=0)_finalSlopeCalls++;if(status!=0||!RecordEqual(ref expectedRecord,ref actualRecord)||!FinalPositionEqual(ref expected,ref actual))Fail(tick,"final position "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expectedRecord,ref actualRecord)+" result="+FinalPositionText(ref actual)+"/"+FinalPositionText(ref expected));}finally{Collision.up=up;Collision.down=down;Collision.stair=stair;Collision.stairFall=stairFall;Collision.sloping=sloping;}
+	}
+
+	private static NativeProjectileFinalPositionResult ExpectedFinalPosition(ref NativeProjectileRecord record,NativeProjectileFinalPositionInput input)
+	{
+		NativeProjectileFinalPositionResult result=default;bool excluded=record.AiStyle==4||record.AiStyle==38||record.AiStyle==84||record.AiStyle==148||(record.AiStyle==7&&record.Ai[0]==2f)||((record.Type==440||record.Type==449||record.Type==606)&&record.Ai[1]==1f)||(record.AiStyle==93&&record.Ai[0]<0f)||record.Type==540||record.Type==756||record.Type==818||record.Type==856||record.Type==961||record.Type==1041||record.Type==1125||record.Type==933||record.Type==1100||input.IsGolfBall!=0;if(excluded)return result;if(record.Wet!=0){record.PositionX+=input.WetVelocityX;record.PositionY+=input.WetVelocityY;}else{record.PositionX+=record.VelocityX;record.PositionY+=record.VelocityY;}result.Moved=1;if(F(record.Flags1,2)&&F(record.Flags0,15)){bool fall=record.AiStyle==62||record.Type==317||record.Type==387||record.Type==388||record.Type==533||record.Type==759||record.Type==1098;Projectile p=new Projectile();Apply(p,ref record,ref UnsafeZeroAux);p.GetCollisionParams(out Vector2 anchor,out int width,out int height);Vector2 offset=new Vector2(record.Width,record.Height)*0.5f-new Vector2(width,height)*anchor;Vector4 slope=Collision.SlopeCollision(new Vector2(record.PositionX,record.PositionY)+offset,new Vector2(record.VelocityX,record.VelocityY),width,height,0f,fall);record.PositionX=slope.X-offset.X;record.PositionY=slope.Y-offset.Y;record.VelocityX=slope.Z;record.VelocityY=slope.W;result.SlopeApplied=1;result.Up=B(Collision.up);result.Down=B(Collision.down);result.Stair=B(Collision.stair);result.StairFall=B(Collision.stairFall);result.Sloping=B(Collision.sloping);}return result;
+	}
+	private static NativeProjectileAux UnsafeZeroAux;
+	private static bool FinalPositionEqual(ref NativeProjectileFinalPositionResult a,ref NativeProjectileFinalPositionResult b){return a.Moved==b.Moved&&a.SlopeApplied==b.SlopeApplied&&a.Up==b.Up&&a.Down==b.Down&&a.Stair==b.Stair&&a.StairFall==b.StairFall&&a.Sloping==b.Sloping;}
+	private static string FinalPositionText(ref NativeProjectileFinalPositionResult value){return value.Moved+"/"+value.SlopeApplied+"/"+value.Up+value.Down+value.Stair+value.StairFall+value.Sloping;}
+
+	private static void CollisionEffectsLaboratory(long tick,int tileX,int tileY)
+	{
+		Tile tile=Main.tile[tileX,tileY];ushort savedType=tile.type;bool savedActive=tile.active();try{tile.type=484;tile.active(true);int count=Math.Max(1200,Main.tileSolid.Length);byte[] ignore=new byte[count],cracked=new byte[count],toys=new byte[count];cracked[484]=1;toys[484]=1;NativeProjectileRecord record=default;record.PositionX=tileX*16f;record.PositionY=tileY*16f-16f;record.Width=16;record.Height=16;record.VelocityY=8f;NativeProjectileCollisionEffectsInput input=new NativeProjectileCollisionEffectsInput{CollisionX=record.PositionX,CollisionY=record.PositionY,LastVelocityY=8f,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,CollisionWidth=16,CollisionHeight=16,Collided=1,BreaksFromToy=1,OwnerLocal=1,CanCut=1,Combat=1,RandomDraw3=0};RunCollisionEffectsCase(tick,"both",ref record,input,ignore,cracked,toys,2,3);input.RandomDraw3=1;RunCollisionEffectsCase(tick,"ordinary-only",ref record,input,ignore,cracked,toys,1,1);input.OwnerLocal=0;RunCollisionEffectsCase(tick,"toy-only",ref record,input,ignore,cracked,toys,0,4);}finally{tile.type=savedType;tile.active(savedActive);}
+	}
+
+	private static void RunCollisionEffectsCase(long tick,string name,ref NativeProjectileRecord record,NativeProjectileCollisionEffectsInput input,byte[] ignore,byte[] cracked,byte[] toys,int expectedCount,int rule)
+	{
+		fixed(byte* pIgnore=ignore,pCracked=cracked,pToys=toys){NativeProjectileRecord source=record;NativeProjectileTileCandidate* candidates=stackalloc NativeProjectileTileCandidate[8];int status=trs_projectile_collision_effects_detached(&source,&input,pIgnore,pCracked,pToys,ignore.Length,candidates,8,out int required,out NativeProjectileCollisionEffectsResult result);_collisionEffectsCalls++;_collisionEffectRules|=rule;_collisionEffectCandidates+=required;bool ordered=required==expectedCount;for(int i=0;ordered&&i<required;i++)ordered=candidates[i].X==(int)(record.PositionX/16f)&&candidates[i].Y==(int)((record.PositionY+16f)/16f)&&candidates[i].Kind==(byte)(i+1);if(status!=0||required!=expectedCount||result.CandidateCount!=expectedCount||result.KillSelf!=1||!ordered)Fail(tick,"collision effects "+name+" status="+status+" required="+required+"/"+expectedCount+" result="+result.KillSelf+"/"+result.CandidateCount);if(expectedCount>0){status=trs_projectile_collision_effects_detached(&source,&input,pIgnore,pCracked,pToys,ignore.Length,null,0,out required,out result);if(status!=1||required!=expectedCount)Fail(tick,"collision effects "+name+" capacity status="+status+" required="+required+"/"+expectedCount);}}
+	}
+
+	private static void CollisionResponseChecks(long tick)
+	{
+		NativeProjectileCollisionResponseInput input=new NativeProjectileCollisionResponseInput{LastVelocityX=4f,LastVelocityY=6f,MyPlayer=7,NetMode=0};
+		NativeProjectileRecord record=default;record.Type=1020;RunCollisionResponseCase(tick,"type-1020",ref record,input,1);
+		record=default;record.Type=532;record.Penetrate=3;RunCollisionResponseCase(tick,"type-532",ref record,input,2);
+		record=default;record.Type=451;record.VelocityX=1f;record.VelocityY=2f;RunCollisionResponseCase(tick,"type-451",ref record,input,4);
+		record=default;record.Type=405;record.LocalAi[0]=1f;RunCollisionResponseCase(tick,"type-405",ref record,input,8);
+		record=default;record.Type=663;record.PositionX=10f;record.PositionY=20f;record.VelocityX=1f;record.VelocityY=2f;RunCollisionResponseCase(tick,"type-663",ref record,input,16);
+		record=default;record.Type=999;RunCollisionResponseCase(tick,"unsupported",ref record,input,32);
+		record=default;record.Type=604;RunCollisionResponseD2Case(tick,"d2-type-604",ref record,input,64);
+		record=default;record.Type=379;RunCollisionResponseD2Case(tick,"d2-type-379",ref record,input,128);
+		record=default;record.Type=969;RunCollisionResponseD2Case(tick,"d2-type-969",ref record,input,256);
+		record=default;record.AiStyle=17;RunCollisionResponseD2Case(tick,"d2-ai-17",ref record,input,512);
+		record=default;record.Type=1023;RunCollisionResponseD2Case(tick,"d2-type-1023",ref record,input,1024);
+		record=default;record.Type=36;record.Penetrate=1;RunCollisionResponseD2Case(tick,"d2-type-36",ref record,input,2048);
+		record=default;record.Type=155;record.Ai[1]=11f;RunCollisionResponseD2Case(tick,"d2-type-155",ref record,input,4096);
+	}
+
+	private static void CollisionResponseD3Checks(long tick)
+	{
+		NativeProjectileCollisionD3Input input=new NativeProjectileCollisionD3Input{LastVelocityX=4f,LastVelocityY=6f,MyPlayer=7,NetMode=0,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,ClosestPlayerX=160f,ClosestPlayerY=160f,MaxViewWidth=1920,MaxViewHeight=1080};
+		NativeProjectileRecord record=default;record.Type=225;record.Ai[1]=3f;record.Damage=100;RunCollisionResponseD3Case(tick,"target-kill",ref record,input,null,0,null,0,new ushort[]{100},1);
+		record=default;record.Type=727;record.Owner=7;record.Width=16;record.Height=16;record.VelocityX=4f;RunCollisionResponseD3Case(tick,"rng-spawn",ref record,input,null,0,null,0,new ushort[]{101,102,103,104,105,105,105},2);
+		NativeProjectileCollisionPeer* peers=stackalloc NativeProjectileCollisionPeer[3];peers[0]=new NativeProjectileCollisionPeer{Active=1,Index=0,Owner=7,Type=928,TimeLeft=100};peers[1]=new NativeProjectileCollisionPeer{Active=1,Index=1,Owner=7,Type=928,TimeLeft=60};peers[2]=new NativeProjectileCollisionPeer{Active=1,Index=2,Owner=7,Type=928,TimeLeft=50};record=default;record.Type=928;record.WhoAmI=0;record.Owner=7;record.TimeLeft=100;RunCollisionResponseD3Case(tick,"cross-projectile",ref record,input,null,0,peers,3,new ushort[]{110},4);
+		record=default;record.Type=1088;RunCollisionResponseD3Case(tick,"acorn",ref record,input,null,0,null,0,new ushort[]{109,100},8);
+		record=default;record.Type=601;record.Owner=7;record.Alpha=1;record.Ai[1]=1f;record.VelocityX=1f;record.VelocityY=2f;RunCollisionResponseD3Case(tick,"portal",ref record,input,null,0,null,0,new ushort[]{102,106,100},16);
+		record=default;record.AiStyle=15;record.Ai[0]=1f;record.Width=20;record.Height=20;RunCollisionResponseD3Case(tick,"flail-impact",ref record,input,null,0,null,0,new ushort[]{108,101,102},32);
+		record=default;record.Type=261;record.Width=16;record.Height=16;RunCollisionResponseD3Case(tick,"earth-explosion",ref record,input,null,0,null,0,new ushort[]{101,101,101,101,101,101,101,101,101,101,102,111},64);
+		record=default;record.Type=383;record.Ai[1]=10f;RunCollisionResponseD3Case(tick,"circle-impact",ref record,input,null,0,null,0,new ushort[]{101,102},128);
+		record=default;record.Type=301;record.Owner=7;RunCollisionResponseD3Case(tick,"hammer-presentation",ref record,input,null,0,null,0,new ushort[]{107},256);
+		record=default;record.Type=1074;input.Phaseblade=1;record.VelocityX=4f;RunCollisionResponseD3Case(tick,"phaseblade",ref record,input,null,0,null,0,new ushort[]{107},512);input.Phaseblade=0;
+		float targetX=Main.spawnTileX*16f,targetY=Main.spawnTileY*16f-48f;NativeProjectileCollisionNpc* npcs=stackalloc NativeProjectileCollisionNpc[1];npcs[0]=new NativeProjectileCollisionNpc{Active=1,Chaseable=1,Index=3,PositionX=targetX+20f,PositionY=targetY,Width=20,Height=40};record=default;record.Type=225;record.Damage=100;record.PositionX=targetX;record.PositionY=targetY;record.Width=10;record.Height=10;RunCollisionResponseD3Case(tick,"target-aim",ref record,input,npcs,1,null,0,new ushort[0],1024);
+		record=default;record.Type=477;record.Owner=7;record.Penetrate=3;record.Damage=100;record.PositionX=targetX;record.PositionY=targetY;record.Width=10;record.Height=10;RunCollisionResponseD3Case(tick,"retarget-rng",ref record,input,npcs,1,null,0,new ushort[]{103},2048);
+		record=default;record.Type=1047;record.Owner=7;record.Width=20;record.Height=20;RunCollisionResponseD3Case(tick,"rainbow-smart",ref record,input,npcs,1,null,0,new ushort[]{101,102,107},4096);
+		float gemBits=0f;*(int*)&gemBits=5;record=default;record.Type=121;record.Owner=7;record.Width=10;record.Height=10;record.Penetrate=2;record.Ai[0]=gemBits;RunCollisionResponseD3Case(tick,"gem-homing",ref record,input,npcs,1,null,0,new ushort[]{101,102},8192);
+	}
+
+	private static void RunCollisionResponseD3Case(long tick,string name,ref NativeProjectileRecord record,NativeProjectileCollisionD3Input input,NativeProjectileCollisionNpc* npcs,int npcCount,NativeProjectileCollisionPeer* peers,int peerCount,ushort[] expected,int family)
+	{
+		IntPtr allocation=Marshal.AllocHGlobal(sizeof(NativeProjectileCollisionD3State)*2);try{NativeProjectileCollisionD3State* state=(NativeProjectileCollisionD3State*)allocation,output=state+1;NativeProjectileAux aux=default;NativeProjectileRecord source=record;int status=trs_projectile_collision_response_d3_start(&source,&aux,&input,npcs,npcCount,peers,peerCount,state,out NativeProjectileKillCommand command);_collisionResponseD3Calls++;_collisionResponseD3Families|=family;int step=0;
+		while(status==0&&command.Kind!=0&&step<64){if(step>=expected.Length||command.Kind!=expected[step]){Fail(tick,"collision response D3 "+name+" command["+step+"]="+command.Kind+" expected="+(step<expected.Length?expected[step]:0));break;}_collisionResponseD3Commands++;NativeProjectileCollisionD3HostResult host=default;if(command.Kind==103)host.IntValue=state->Record.Type==727?3:0;else if(command.Kind==104)host.FloatValue=0.25f;else if(command.Kind==109)host.BoolValue=1;status=trs_projectile_collision_response_d3_resume(state,&host,npcs,npcCount,peers,peerCount,output,out command);NativeProjectileCollisionD3State* swap=state;state=output;output=swap;step++;}
+		if(status!=0||command.Kind!=0||step!=expected.Length)Fail(tick,"collision response D3 "+name+" status="+status+" steps="+step+"/"+expected.Length+" final="+command.Kind);
+		if(name=="rng-spawn"&&FloatBits(state->Record.VelocityY)!=FloatBits(-6f*0.65f))Fail(tick,"collision response D3 spawn bounce="+state->Record.VelocityY.ToString("R"));
+		if(name=="flail-impact"&&(state->Record.Ai[0]!=5f||state->Record.LocalNPCHitCooldown!=10))Fail(tick,"collision response D3 flail state");
+		if((name=="target-aim"||name=="retarget-rng"||name=="gem-homing")&&!F(state->Record.Flags0,12))Fail(tick,"collision response D3 "+name+" did not select target");}finally{Marshal.FreeHGlobal(allocation);}
+	}
+
+	private static void RunCollisionResponseCase(long tick,string name,ref NativeProjectileRecord record,NativeProjectileCollisionResponseInput input,int family)
+	{
+		NativeProjectileRecord expected=record;NativeProjectileCollisionResponseResult expectedResult=ExpectedCollisionResponseD1(ref expected,input);NativeProjectileRecord source=record,actual;NativeProjectileCollisionResponseResult actualResult;int status=trs_projectile_collision_response_d1_detached(&source,&input,out actual,out actualResult);_collisionResponseCalls++;_collisionResponseFamilies|=family;_collisionResponseCommands+=actualResult.CommandCount;for(int i=0;i<actualResult.CommandCount;i++)_collisionResponseCommandKinds|=1<<actualResult.CommandKinds[i];
+		if(status!=0||!RecordEqual(ref expected,ref actual)||!CollisionResponseResultEqual(ref expectedResult,ref actualResult))Fail(tick,"collision response "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expected,ref actual)+" commands="+CollisionResponseText(ref actualResult)+"/"+CollisionResponseText(ref expectedResult));
+	}
+
+	private static NativeProjectileCollisionResponseResult ExpectedCollisionResponseD1(ref NativeProjectileRecord record,NativeProjectileCollisionResponseInput input)
+	{
+		NativeProjectileCollisionResponseResult result=default;result.Supported=1;float lastX=input.LastVelocityX,lastY=input.LastVelocityY,vx=record.VelocityX,vy=record.VelocityY;
+		if(record.Type==1020){if(vx!=lastX&&Math.Abs(lastX)>1f)vx=-lastX*0.25f;if(vy!=lastY&&Math.Abs(lastY)>1f)vy=-lastY*0.25f;}
+		else if(record.Type==532){bool hit=false;if(vx!=lastX){vx=lastX*-0.75f;hit=true;}if((vy!=lastY&&lastY>2f)||vy==0f){vy=lastY*-0.75f;hit=true;}if(hit){float before=(float)Math.Sqrt(lastX*lastX+lastY*lastY),after=(float)Math.Sqrt(vx*vx+vy*vy),ratio=before/after;if(ratio==0f)ratio=1f;vx/=ratio;vy/=ratio;record.Penetrate--;CollisionResponsePush(ref result,2);}}
+		else if(record.Type==451){record.Ai[0]=1f;record.Ai[1]=0f;record.Flags0|=1u<<12;vx=lastX/2f;vy=lastY/2f;}
+		else if(record.Type==405){record.LocalAi[0]+=1f;if(record.LocalAi[0]<2f){if(vx!=lastX)vx=-lastX;if(vy!=lastY)vy=-lastY;}else CollisionResponsePush(ref result,1);}
+		else if(record.Type==663){record.PositionX+=vx;record.PositionY+=vy;vx=0f;vy=0f;}
+		else result.Supported=0;
+		record.VelocityX=vx;record.VelocityY=vy;return result;
+	}
+
+	private static void CollisionResponsePush(ref NativeProjectileCollisionResponseResult result,byte kind){result.CommandKinds[result.CommandCount++]=kind;}
+	private static bool CollisionResponseResultEqual(ref NativeProjectileCollisionResponseResult a,ref NativeProjectileCollisionResponseResult b){if(a.Supported!=b.Supported||a.CommandCount!=b.CommandCount)return false;for(int i=0;i<a.CommandCount;i++)if(a.CommandKinds[i]!=b.CommandKinds[i])return false;return true;}
+	private static string CollisionResponseText(ref NativeProjectileCollisionResponseResult value){string text=value.Supported+"[";for(int i=0;i<value.CommandCount;i++)text+=(i==0?"":",")+value.CommandKinds[i];return text+"]";}
+
+	private static void RunCollisionResponseD2Case(long tick,string name,ref NativeProjectileRecord record,NativeProjectileCollisionResponseInput input,int family)
+	{
+		NativeProjectileRecord expected=record;NativeProjectileCollisionResponseResult expectedResult=ExpectedCollisionResponseD2(ref expected,input);NativeProjectileRecord source=record,actual;NativeProjectileCollisionResponseResult actualResult;int status=trs_projectile_collision_response_d2_detached(&source,&input,out actual,out actualResult);_collisionResponseCalls++;_collisionResponseFamilies|=family;_collisionResponseCommands+=actualResult.CommandCount;for(int i=0;i<actualResult.CommandCount;i++)_collisionResponseCommandKinds|=1<<actualResult.CommandKinds[i];
+		if(status!=0||!RecordEqual(ref expected,ref actual)||!CollisionResponseResultEqual(ref expectedResult,ref actualResult))Fail(tick,"collision response "+name+" status="+status+" recordByte="+FirstRecordDifference(ref expected,ref actual)+" commands="+CollisionResponseText(ref actualResult)+"/"+CollisionResponseText(ref expectedResult));
+	}
+
+	private static NativeProjectileCollisionResponseResult ExpectedCollisionResponseD2(ref NativeProjectileRecord record,NativeProjectileCollisionResponseInput input)
+	{
+		NativeProjectileCollisionResponseResult result=default;result.Supported=1;float lx=input.LastVelocityX,ly=input.LastVelocityY,vx=record.VelocityX,vy=record.VelocityY;bool cx=vx!=lx,cy=vy!=ly;
+		if(record.Type==604){if(cx)vx=-lx;if(cy)vy=-ly;}
+		else if(record.Type==379){if(cx)vx=lx*-0.6f;if(cy&&ly>2f)vy=ly*-0.6f;}
+		else if(record.Type==969){if(cx&&Math.Abs(lx)>1f)vx=lx*-0.75f;if(cy&&Math.Abs(ly)>1f)vy=ly*-0.75f;}
+		else if(record.AiStyle==17){if(cx)vx=lx*-0.75f;if(cy&&ly>1.5f)vy=ly*-0.7f;}
+		else if(record.Type==1023){bool hit=false;if(cx){bool small=Math.Abs(vx-lx)<5f;vx=-lx;if(small)vx=vx<0f?-5f:5f;record.LocalAi[1]=1f;hit=true;}if(cy){bool small=ly>0f&&ly<5f;vy=-ly;if(small)vy=-5f;record.LocalAi[1]=1f;hit=true;}if(hit){CollisionResponsePush(ref result,2);CollisionResponsePush(ref result,3);}}
+		else if(record.Type==36){if(record.Penetrate>1){CollisionResponsePush(ref result,2);CollisionResponsePush(ref result,3);record.Penetrate--;if(cx)vx=-lx;if(cy)vy=-ly;}else CollisionResponsePush(ref result,1);}
+		else if(record.Type==155){if(record.Ai[1]>10f)CollisionResponsePush(ref result,4);record.Ai[1]=0f;if(cx)vx=lx*-0.6f;if(cy&&ly>2f)vy=ly*-0.6f;}
+		else result.Supported=0;record.VelocityX=vx;record.VelocityY=vy;return result;
+	}
+
+	private static void SchedulerChecks(long tick)
+	{
+		NativeProjectileRecord record=default;record.Present=1;record.Active=1;record.WhoAmI=4;record.Type=1088;record.Owner=7;record.PositionX=Main.spawnTileX*16f;record.PositionY=Main.spawnTileY*16f-64f;record.Width=10;record.Height=10;record.VelocityX=1f;record.TimeLeft=10;record.Penetrate=1;
+		NativeProjectileSchedulerInput input=default;input.Common=new NativeProjectileUpdateCommonInput{WhoAmI=4,MyPlayer=7,MaxNpcs=Main.maxNPCs,LeftWorld=0f,RightWorld=Main.maxTilesX*16f,TopWorld=0f,BottomWorld=Main.maxTilesY*16f,WorldSurface=Main.worldSurface,OwnerValid=1,OwnerActive=1,OwnerCenterX=record.PositionX,OwnerCenterY=record.PositionY};input.Trail.Mode=-1;input.Movement=new NativeProjectileMovementCoreInput{Setup=new NativeProjectileMovementSetupResult{ResizeAnchorX=0.5f,ResizeAnchorY=0.5f,CollisionWidth=10,CollisionHeight=10,CollisionPositionX=record.PositionX,CollisionPositionY=record.PositionY},MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,WetVelocityX=1f};input.Response=new NativeProjectileCollisionResponseInput{MyPlayer=7,NetMode=Main.netMode};input.D3=new NativeProjectileCollisionD3Input{MyPlayer=7,NetMode=Main.netMode,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MaxViewWidth=1920,MaxViewHeight=1080};input.Network=new NativeProjectileNetworkInput{MyPlayer=7,NetMode=Main.netMode};
+		byte[] players=new byte[255],sections=new byte[255];NativeProjectileAux aux=default;IntPtr allocation=Marshal.AllocHGlobal(sizeof(NativeProjectileSchedulerState)*2);try{NativeProjectileSchedulerState* state=(NativeProjectileSchedulerState*)allocation,output=state+1;fixed(byte* pPlayers=players,pSections=sections){int status=trs_projectile_scheduler_start(&record,&aux,&input,null,0,null,0,pPlayers,pSections,255,state,out NativeProjectileKillCommand command);_schedulerCalls++;int steps=0;while(status==0&&command.Kind!=0&&command.Kind!=299&&steps<16){_schedulerCommands++;_schedulerCommandKinds|=command.Kind>=200&&command.Kind<=207?1<<((int)command.Kind-200):1<<8;NativeProjectileSchedulerHostResult host=default;status=trs_projectile_scheduler_resume(state,&host,null,0,null,0,pPlayers,pSections,255,output,out command);NativeProjectileSchedulerState* swap=state;state=output;output=swap;steps++;}if(status!=0||command.Kind!=0||steps!=5||state->Record.TimeLeft!=9||state->Phase!=16||state->CompletedSubsteps!=1)Fail(tick,"scheduler pump status="+status+" steps="+steps+" final="+command.Kind+" phase="+state->Phase+" substeps="+state->CompletedSubsteps+" time="+state->Record.TimeLeft);
+			status=trs_projectile_scheduler_start(&record,&aux,&input,null,0,null,0,pPlayers,pSections,255,state,out command);NativeProjectileSchedulerHostResult failed=new NativeProjectileSchedulerHostResult{Status=-77};if(status==0)status=trs_projectile_scheduler_resume(state,&failed,null,0,null,0,pPlayers,pSections,255,output,out command);if(status!=0||command.Kind!=299||output->Phase!=ushort.MaxValue)Fail(tick,"scheduler fatal proof status="+status+" command="+command.Kind+" phase="+output->Phase);else _schedulerFatalProofs++;}}
+		finally{Marshal.FreeHGlobal(allocation);}
+		if(Environment.GetEnvironmentVariable("PROJECTILE_ABI24_EXPERIMENTAL")=="1")ExperimentalSchedulerCase(tick);
+	}
+
+	private static void ExperimentalSchedulerCase(long tick)
+	{
+		NativeProjectileRecord source=default;source.Present=1;source.Active=1;source.WhoAmI=4;source.Type=0;source.Owner=255;source.PositionX=Main.spawnTileX*16f;source.PositionY=Main.spawnTileY*16f-96f;source.Width=10;source.Height=10;source.TimeLeft=10;source.Penetrate=1;source.Flags0=(1u<<17)|(1u<<29);NativeProjectileAux sourceAux=default;
+		Projectile native=new Projectile(),managed=new Projectile();NativeProjectileRecord left=source,right=source;NativeProjectileAux leftAux=sourceAux,rightAux=sourceAux;Apply(native,ref left,ref leftAux);Apply(managed,ref right,ref rightAux);
+		RunNativeUpdate(native,4);managed.__PortDiagUpdateReference(4);Pack(native,ref left,ref leftAux);Pack(managed,ref right,ref rightAux);_schedulerAuthoritativeCalls++;
+		if(!RecordEqual(ref left,ref right)||!AuxEqual(ref leftAux,ref rightAux))Fail(tick,"experimental scheduler differs recordByte="+FirstRecordDifference(ref left,ref right)+" auxByte="+FirstAuxDifference(ref leftAux,ref rightAux));
+	}
+
+	private static void NetworkChecks(long tick)
+	{
+		NativeProjectileAux aux=default;byte* players=stackalloc byte[255],sections=stackalloc byte[255];NativeProjectileRecord record=default;record.Active=1;record.Owner=7;record.WhoAmI=42;record.NetSpam=10;record.Flags0=(1u<<12)|(1u<<13);RunNetworkCase(tick,"owner-send",ref record,ref aux,new NativeProjectileNetworkInput{MyPlayer=7,NetMode=1,ProcessOwner=1},players,sections,1);
+		record=default;record.Active=1;record.Owner=7;record.WhoAmI=43;record.NetSpam=60;record.Flags0=1u<<12;RunNetworkCase(tick,"owner-throttle",ref record,ref aux,new NativeProjectileNetworkInput{MyPlayer=7,NetMode=1,ProcessOwner=1},players,sections,2);
+		record=default;record.Active=1;record.Owner=8;record.WhoAmI=44;record.NetSpam=10;record.Flags0=1u<<12;RunNetworkCase(tick,"non-owner",ref record,ref aux,new NativeProjectileNetworkInput{MyPlayer=7,NetMode=1,ProcessOwner=1},players,sections,4);
+		record=default;record.Active=1;record.WhoAmI=17;record.Flags0=1u<<12;aux=default;aux.NetSyncSkipped[3]=1;aux.NetSyncSkipped[8]=1;players[3]=players[8]=1;sections[3]=sections[8]=1;RunNetworkCase(tick,"server-reconcile",ref record,ref aux,new NativeProjectileNetworkInput{MyPlayer=0,NetMode=2,FinalizeTick=1},players,sections,8);
+	}
+
+	private static void RunNetworkCase(long tick,string name,ref NativeProjectileRecord record,ref NativeProjectileAux aux,NativeProjectileNetworkInput input,byte* players,byte* sections,int rule)
+	{
+		NativeProjectileRecord expectedRecord=record;NativeProjectileAux expectedAux=aux;NativeProjectileNetworkCommand* expectedCommands=stackalloc NativeProjectileNetworkCommand[255];int expectedCount=ExpectedNetwork(ref expectedRecord,ref expectedAux,input,players,sections,expectedCommands);NativeProjectileNetworkCommand* actualCommands=stackalloc NativeProjectileNetworkCommand[255];NativeProjectileRecord sourceRecord=record,actualRecord;NativeProjectileAux sourceAux=aux,actualAux;int status=trs_projectile_network_detached(&sourceRecord,&sourceAux,&input,players,sections,255,out actualRecord,out actualAux,actualCommands,255,out int required);_networkCalls++;_networkRules|=rule;_networkCommands+=required;
+		bool commandsEqual=required==expectedCount;for(int i=0;commandsEqual&&i<required;i++)commandsEqual=actualCommands[i].Target==expectedCommands[i].Target&&actualCommands[i].Projectile==expectedCommands[i].Projectile;
+		if(status!=0||required!=expectedCount||!RecordEqual(ref expectedRecord,ref actualRecord)||!AuxEqual(ref expectedAux,ref actualAux)||!commandsEqual)Fail(tick,"network "+name+" status="+status+" required="+required+"/"+expectedCount+" recordByte="+FirstRecordDifference(ref expectedRecord,ref actualRecord)+" auxByte="+FirstAuxDifference(ref expectedAux,ref actualAux));
+		if(expectedCount>0){status=trs_projectile_network_detached(&sourceRecord,&sourceAux,&input,players,sections,255,out actualRecord,out actualAux,null,0,out required);if(status!=1||required!=expectedCount)Fail(tick,"network "+name+" capacity status="+status+" required="+required+"/"+expectedCount);}
+	}
+
+	private static int ExpectedNetwork(ref NativeProjectileRecord record,ref NativeProjectileAux aux,NativeProjectileNetworkInput input,byte* players,byte* sections,NativeProjectileNetworkCommand* commands)
+	{
+		int count=0;if(input.ProcessOwner!=0&&record.Active!=0&&record.Owner==input.MyPlayer){if(F(record.Flags0,13))record.Flags0|=1u<<12;if(F(record.Flags0,12)){if(record.NetSpam<60){record.NetSpam+=5;commands[count++]=new NativeProjectileNetworkCommand{Target=-1,Projectile=record.WhoAmI};record.Flags0&=~(1u<<13);}else record.Flags0|=1u<<13;}if(record.NetSpam>0)record.NetSpam--;}
+		if(input.FinalizeTick!=0){if(record.Active!=0&&input.NetMode==2)for(int i=0;i<255;i++)if(aux.NetSyncSkipped[i]!=0&&players[i]!=0&&sections[i]!=0)commands[count++]=new NativeProjectileNetworkCommand{Target=i,Projectile=record.WhoAmI};record.Flags0&=~(1u<<12);}return count;
 	}
 
 	private static void ExportRoundTrip(long tick,string operation)
@@ -2853,6 +4843,29 @@ internal static unsafe class ProjectileBridge
 		int[] generations=(int[])GenerationsField.GetValue(null);Array.Copy(generations,_generations,Math.Min(generations.Length,Slots));
 		int[,] keys=(int[,])KeyMapField.GetValue(null);for(int s=0;s<KeyRows;s++)for(int i=0;i<Slots;i++)_keys[s*Slots+i]=keys[s,i];
 		Buffer.BlockCopy(Projectile.perIDStaticNPCImmunity,0,_staticImmunity,0,_staticImmunity.Length*sizeof(uint));
+	}
+
+	private static void PackUpdateSnapshot()
+	{
+		uint flags=0;Set(ref flags,0,Main.ignoreErrors);Set(ref flags,1,Main.gamePaused);Set(ref flags,2,Main.gameMenu);Set(ref flags,3,Main.dedServ);Set(ref flags,4,Main.getGoodWorld);Set(ref flags,5,Main.remixWorld);
+		_updateSnapshot=new NativeProjectileUpdateSnapshot{Version=1,NetMode=Main.netMode,MyPlayer=Main.myPlayer,ProjectileUpdateLoopIndex=Main.ProjectileUpdateLoopIndex,GameUpdateCount=Main.GameUpdateCount,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,LeftWorld=Main.leftWorld,RightWorld=Main.rightWorld,TopWorld=Main.topWorld,BottomWorld=Main.bottomWorld,WorldSurface=Main.worldSurface,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,Flags=flags};
+		for(int i=0;i<_updatePlayers.Length;i++)
+		{
+			Player p=i<Main.player.Length?Main.player[i]:null;if(p==null){_updatePlayers[i]=default;continue;}
+			_updatePlayers[i]=new NativeProjectileUpdatePlayer{Present=1,Active=B(p.active),Dead=B(p.dead),Ghost=B(p.ghost),Channel=B(p.channel),CreativeGodMode=B(p.creativeGodMode),PositionX=p.position.X,PositionY=p.position.Y,Width=p.width,Height=p.height,MinionDamage=p.minionDamage,NumMinions=p.numMinions,SlotsMinions=p.slotsMinions,MaxMinions=p.maxMinions,GravityDirection=p.gravDir};
+		}
+	}
+
+	private static NativeProjectileUpdatePlan ExpectedUpdatePlan(int slot,ref NativeProjectileRecord record)
+	{
+		NativeProjectileUpdatePlan plan=new NativeProjectileUpdatePlan{Slot=slot,InitialExtraUpdates=record.ExtraUpdates,FirstNumUpdates=record.NumUpdates,FinalNumUpdates=record.NumUpdates,FinalAi1=record.Ai[1]};
+		if(record.Present==0){plan.Disposition=0;return plan;}
+		if(record.Active==0){plan.Disposition=1;return plan;}
+		if(record.ExtraUpdates<0){plan.Disposition=2;plan.FirstNumUpdates=record.ExtraUpdates;plan.FinalNumUpdates=record.ExtraUpdates;return plan;}
+		if(record.ExtraUpdates>=4096)throw new InvalidOperationException("Unsupported projectile extraUpdates="+record.ExtraUpdates+" slot="+slot);
+		plan.Disposition=3;plan.StepCount=record.ExtraUpdates+1;plan.FirstNumUpdates=record.ExtraUpdates-1;plan.FinalNumUpdates=-1;
+		if(record.Type==640){int remaining=plan.StepCount;while(remaining>0&&plan.FinalAi1>0f){plan.FinalAi1-=1f;plan.DelayedSteps++;remaining--;}}
+		return plan;
 	}
 
 	internal static void Pack(Projectile p,ref NativeProjectileRecord r,ref NativeProjectileAux a)
@@ -2893,9 +4906,12 @@ internal static unsafe class ProjectileBridge
 
 	private static bool RecordEqual(ref NativeProjectileRecord a,ref NativeProjectileRecord b){fixed(NativeProjectileRecord* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileRecord);i++)if(bx[i]!=by[i])return false;}return true;}
 	private static bool AuxEqual(ref NativeProjectileAux a,ref NativeProjectileAux b){fixed(NativeProjectileAux* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileAux);i++)if(bx[i]!=by[i])return false;}return true;}
+	private static bool UpdateSnapshotEqual(ref NativeProjectileUpdateSnapshot a,ref NativeProjectileUpdateSnapshot b){fixed(NativeProjectileUpdateSnapshot* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileUpdateSnapshot);i++)if(bx[i]!=by[i])return false;}return true;}
+	private static bool UpdatePlayerEqual(ref NativeProjectileUpdatePlayer a,ref NativeProjectileUpdatePlayer b){fixed(NativeProjectileUpdatePlayer* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileUpdatePlayer);i++)if(bx[i]!=by[i])return false;}return true;}
 	private static int FirstRecordDifference(ref NativeProjectileRecord a,ref NativeProjectileRecord b){fixed(NativeProjectileRecord* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileRecord);i++)if(bx[i]!=by[i])return i;}return -1;}
 	private static int FirstAuxDifference(ref NativeProjectileAux a,ref NativeProjectileAux b){fixed(NativeProjectileAux* x=&a,y=&b){byte* bx=(byte*)x,by=(byte*)y;for(int i=0;i<sizeof(NativeProjectileAux);i++)if(bx[i]!=by[i])return i;}return -1;}
 	private static byte B(bool v)=>v?(byte)1:(byte)0;
+	private static int FloatBits(float value)=>*(int*)&value;
 	private static float IntBitsToFloat(int bits)=>*(float*)&bits;
 	private static bool V(byte v)=>v!=0;
 	private static bool F(uint bits,int bit)=>(bits&(1u<<bit))!=0;
@@ -2914,6 +4930,39 @@ internal static unsafe class ProjectileBridge
 			if(type==629)C4PillarFixtures(labRandom);
 			else if(type==453||type==441)C4MountFixture(labRandom,type);
 			else C4AreaBuffFixtures(labRandom);
+		}
+	}
+
+	/// P23-FINAL-C5: explicit service-8 aim and service-9 slot-order fixtures. Both branches use disposable global state and
+	/// restore it before returning, while LaboratoryGuard independently verifies the surrounding managed storage.
+	private static void C5ServiceSweep(UnifiedRandom labRandom)
+	{
+		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool run444=filter==null,run639=filter==null;
+		if(filter!=null)foreach(string value in filter.Split(',')){int type=int.Parse(value);if(type==444)run444=true;if(type==639)run639=true;}
+		int savedMyPlayer=Main.myPlayer,savedMouseX=Main.mouseX,savedMouseY=Main.mouseY,savedScreenHeight=Main.screenHeight,savedLoop=Main.ProjectileUpdateLoopIndex;Vector2 savedScreen=Main.screenPosition;Player owner=Main.player[0];float savedGravity=owner.gravDir;Projectile savedSlot0=Main.projectile[0];
+		try
+		{
+			Main.myPlayer=0;Main.screenPosition=new Vector2(101.25f,202.5f);Main.mouseX=37;Main.mouseY=61;Main.screenHeight=720;
+			if(run444)for(int variant=0;variant<2;variant++)
+			{
+				labRandom.SetSeed(99200+variant);owner.gravDir=variant==0?1f:-1f;
+				Projectile p=new Projectile();p.SetDefaults(444);p.active=true;p.owner=0;p.whoAmI=793;p.position=new Vector2(320.25f,410.5f);p.timeLeft=94;p.damage=37;p.knockBack=2.25f;p.localAI[0]=1f;p.localAI[1]=variant==0?7.5f:11.25f;p.Kill();
+				Console.WriteLine("[C5-FIXTURE] service8 gravity="+owner.gravDir+" mouse="+Main.mouseX+","+Main.mouseY);
+			}
+			if(run639)
+			{
+				Projectile occupied=new Projectile();occupied.active=true;occupied.whoAmI=0;Main.projectile[0]=occupied;
+				for(int variant=0;variant<2;variant++)
+				{
+					labRandom.SetSeed(99210+variant);Main.ProjectileUpdateLoopIndex=variant==0?-1:0;
+					Projectile p=new Projectile();p.SetDefaults(639);p.active=true;p.owner=0;p.whoAmI=794;p.position=new Vector2(420f,510f);p.timeLeft=94;p.damage=41;p.knockBack=3.5f;p.ai[0]=2.75f;p.ai[1]=-4.25f;p.localAI[0]=612.5f;p.localAI[1]=713.25f;p.Kill();
+					Console.WriteLine("[C5-FIXTURE] service9 loop="+Main.ProjectileUpdateLoopIndex+" next="+Projectile.GetNextSlot());
+				}
+			}
+		}
+		finally
+		{
+			Main.projectile[0]=savedSlot0;owner.gravDir=savedGravity;Main.myPlayer=savedMyPlayer;Main.mouseX=savedMouseX;Main.mouseY=savedMouseY;Main.screenHeight=savedScreenHeight;Main.screenPosition=savedScreen;Main.ProjectileUpdateLoopIndex=savedLoop;
 		}
 	}
 
@@ -2946,13 +4995,13 @@ internal static unsafe class ProjectileBridge
 	/// player, so the call changes only the disposable mount.
 	private static void C4MountFixture(UnifiedRandom labRandom,int type)
 	{
-		Player owner=Main.player[0];Mount savedMount=owner.mount;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();
+		const int ownerSlot=1;Player owner=Main.player[ownerSlot];Mount savedMount=owner.mount;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();
 		try
 		{
 			labRandom.SetSeed(99120+type);
 			Mount fresh=new Mount();owner.mount=fresh;fresh.SetMount(8,owner);fresh.UseAbility(owner,Vector2.Zero,true);
 			Console.WriteLine("[C4-FIXTURE] mount type="+8+" abilityActive="+fresh.AbilityActive+" owner.whoAmI="+owner.whoAmI+" myPlayer="+Main.myPlayer);
-			Projectile p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=791;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;
+			Projectile p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=ownerSlot;p.whoAmI=791;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;
 			p.Kill();
 		}
 		finally
@@ -2999,11 +5048,12 @@ internal static unsafe class ProjectileBridge
 	internal static int[] LabSlotGenerations(){return (int[])GenerationsField.GetValue(null);}
 	internal static int[,] LabKeyToIndex(){return (int[,])KeyMapField.GetValue(null);}
 
-	private static void Fail(long tick,string detail){_mismatches++;if(_first==null){_first="tick "+tick+" "+detail;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+_first);}}
+	private static void Fail(long tick,string detail){_mismatches++;string message="tick "+tick+" "+detail;if(_first==null){_first=message;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}else if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1")Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}
 	internal static long DemoKillCalls=>_killCalls;
 	internal static long DemoUnsupportedKills=>_killUnsupported;
 	internal static long DemoMismatches=>_mismatches;
 	internal static long DemoSpawnCalls=>_spawnCalls;
+	internal static long DemoSchedulerAuthoritativeCalls=>_schedulerAuthoritativeCalls;
 	internal static void DemoBeginStorage(out int[] savedGenerations,out int[,] savedKeys)
 	{
 		Ensure();int[] generations=(int[])GenerationsField.GetValue(null);int[,] keys=(int[,])KeyMapField.GetValue(null);
@@ -3013,6 +5063,8 @@ internal static unsafe class ProjectileBridge
 	{
 		int[] generations=(int[])GenerationsField.GetValue(null);int[,] keys=(int[,])KeyMapField.GetValue(null);Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"ProjectileDemo restore");
 	}
+	internal static void ReportUpdate(){if(On)Console.WriteLine("[PROJECTILE-UPDATE] iterationCalls="+_updateIterationCalls+" visits="+(_updateIterationCalls*ActiveSlots)+" planCalls="+_updatePlanCalls+" plannedSteps="+_updatePlannedSteps+" earlyReturns="+_updateEarlyReturns+" delayedSteps="+_updateDelayedSteps+" targetedCalls="+_updatePlanTargetedCalls+" targetedSteps="+_updateTargetedPlannedSteps+" targetedEarlyReturns="+_updateTargetedEarlyReturns+" targetedDelayedSteps="+_updateTargetedDelayedSteps+" lifetimeCalls="+_updateLifetimeCalls+" lifetimeKillRequests="+_updateLifetimeKillRequests+" lifetimeTimeKills="+_updateLifetimeTimeKills+" lifetimePenetrationKills="+_updateLifetimePenetrationKills+" lifetimeInactive="+_updateLifetimeInactive+" lifetimeLocal="+_updateLifetimeLocal+" lifetimeNonlocal="+_updateLifetimeNonlocal+" trailCalls="+_updateTrailCalls+" trailModes=0x"+_updateTrailModes.ToString("X")+" trailPresentationCommands="+_updateTrailPresentationCommands+" liquidCalls="+_updateLiquidCalls+" liquidContacts=0x"+_updateLiquidContacts.ToString("X")+" liquidCommands="+_updateLiquidCommands+" liquidCommandKinds=0x"+_updateLiquidCommandKinds.ToString("X")+" commonCalls="+_updateCommonCalls+" commonPhases=0x"+_updateCommonPhases.ToString("X")+" commonCommands="+_updateCommonCommands+" commonCommandKinds=0x"+_updateCommonCommandKinds.ToString("X")+" movementSetupCalls="+_movementSetupCalls+" movementFallRules=0x"+_movementFallRules.ToString("X")+" movementDimensionRules=0x"+_movementDimensionRules.ToString("X")+" movementPlateRules=0x"+_movementPlateRules.ToString("X")+" movementCoreCalls="+_movementCoreCalls+" movementCoreFamilies=0x"+_movementCoreFamilies.ToString("X")+" movementCoreCollisions="+_movementCoreCollisions+" movementCoreSegments="+_movementCoreSegments+" collisionResponseCalls="+_collisionResponseCalls+" collisionResponseFamilies=0x"+_collisionResponseFamilies.ToString("X")+" collisionResponseCommands="+_collisionResponseCommands+" collisionResponseCommandKinds=0x"+_collisionResponseCommandKinds.ToString("X")+" collisionResponseD3Calls="+_collisionResponseD3Calls+" collisionResponseD3Families=0x"+_collisionResponseD3Families.ToString("X")+" collisionResponseD3Commands="+_collisionResponseD3Commands+" networkCalls="+_networkCalls+" networkRules=0x"+_networkRules.ToString("X")+" networkCommands="+_networkCommands+" schedulerCalls="+_schedulerCalls+" schedulerCommands="+_schedulerCommands+" schedulerCommandKinds=0x"+_schedulerCommandKinds.ToString("X")+" schedulerFatalProofs="+_schedulerFatalProofs+" authoritative="+_schedulerAuthoritativeCalls+" aiPureCalls="+_aiPureCalls+" aiPureStyles=0x"+_aiPureStyles.ToString("X")+" aiSimpleCalls="+_aiSimpleCalls+" aiSimpleStyles=0x"+_aiSimpleStyles.ToString("X")+" aiContextCalls="+_aiContextCalls);}
+	internal static void ReportUpdateCompletion(){if(On)Console.WriteLine("[PROJECTILE-UPDATE-COMPLETION] finalPositionCalls="+_finalPositionCalls+" finalPositionRules=0x"+_finalPositionRules.ToString("X")+" finalSlopeCalls="+_finalSlopeCalls+" collisionEffectsCalls="+_collisionEffectsCalls+" collisionEffectRules=0x"+_collisionEffectRules.ToString("X")+" collisionEffectCandidates="+_collisionEffectCandidates);}
 	internal static void Report(){if(On)Console.WriteLine("[PROJECTILE] snapshot ticks="+_ticks+" slots="+_slots+" defaults="+_defaultCalls+" finalize="+_finalizeCalls+" transform="+_transformCalls+" spawn="+_spawnCalls+" modifierCommands="+_modifierCommands+" kill="+_killCalls+" searchKills="+_searchKills+" killUnsupported="+_killUnsupported+" killPlayerBuffCommands="+_killPlayerBuffCommands+" killAchievementCommands="+_killAchievementCommands+" killWorldSpreadCommands="+_killWorldSpreadCommands+" killLiquidRingCommands="+_killLiquidRingCommands+" killScarabDigCommands="+_killScarabDigCommands+" killAcornProbeCommands="+_killAcornProbeCommands+" killAcornApplyCommands="+_killAcornApplyCommands+" killSpiderCommands="+_killSpiderCommands+" killBeamCommands="+_killBeamCommands+" killBrokenMirrorCommands="+_killBrokenMirrorCommands+" killRngDiscardCommands="+_killRngDiscardCommands+" killExplodeTileCommands="+_killExplodeTileCommands+" killWiringCommands="+_killWiringCommands+" killChildCommands="+_killChildCommands+" killRandomSpawnCommands="+_killRandomSpawnCommands+" killRandomGroupCommands="+_killRandomGroupCommands+" killKeyedChildCommands="+_killKeyedChildCommands+" killNebulaGroupCommands="+_killNebulaGroupCommands+" killRainbowSlimeCommands="+_killRainbowSlimeCommands+" killRainbowNpcColorCommands="+_killRainbowNpcColorCommands+" killRainbowDustCommands="+_killRainbowDustCommands+" killAi147ExplosionCommands="+_killAi147ExplosionCommands+" killType510BurstCommands="+_killType510BurstCommands+" killWorldRandomizationCommands="+_killWorldRandomizationCommands+" killType385SpawnCommands="+_killType385SpawnCommands+" killProjectileNetUpdateCommands="+_killProjectileNetUpdateCommands+" killLegacyChildGroupCommands="+_killLegacyChildGroupCommands+" killType99ItemDropCommands="+_killType99ItemDropCommands+" killType1053PlaceLavaCommands="+_killType1053PlaceLavaCommands+" killGeodeDropCommands="+_killGeodeDropCommands+" killType1078RandomItemCommands="+_killType1078RandomItemCommands+" killType655SpawnCommands="+_killType655SpawnCommands+" bombPrepare="+_bombPrepareCalls+" lifecycle oldest="+_oldestCalls+" lookup="+_lookupCalls+" allocate="+_allocateCalls+" setup="+_setupCalls+" clear="+_clearCalls+" mismatches="+_mismatches+(_first==null?"":" first=\""+_first+"\""));}
-	internal static void ReportType723(){if(On)Console.WriteLine("[PROJECTILE] killType723ItemDropCommands="+_killType723ItemDropCommands+" killLegacyMagic91SpawnCommands="+_killLegacyMagic91SpawnCommands+" killType80KillTileCommands="+_killType80KillTileCommands+" killStaticImmunityResetCommands="+_killStaticImmunityResetCommands+" killReturnedItemCommands="+_killReturnedItemCommands+" killComplexLegacySpawnCommands="+_killComplexLegacySpawnCommands+" killAreaBuffCommands="+_killAreaBuffCommands+" killWorldConvertCommands="+_killWorldConvertCommands+" killSpawnWebCommands="+_killSpawnWebCommands+" killLightningPrepareCommands="+_killLightningPrepareCommands+" killLightningClearCommands="+_killLightningClearCommands+" killLightningTreeCommands="+_killLightningTreeCommands+" killK23ServiceCommands="+_killK23ServiceCommands+" killK23RngCommands="+_killK23RngCommands+" killK23ExactSpawnCommands="+_killK23ExactSpawnCommands+" killK23Service3Calls="+_killK23Service3Calls+" killK23Service3TargetedCalls="+_killK23Service3TargetedCalls+" killK23Service3ShuffleCommands="+_killK23Service3ShuffleCommands+" killSeraphCommands="+_killSeraphCommands+" killBobberCommands="+_killBobberCommands+" killCrackedPresentationCommands="+_killCrackedPresentationCommands+" killCrackedProbeCommands="+_killCrackedProbeCommands+" killCrackedTileCommands="+_killCrackedTileCommands+" killFallingProbeCommands="+_killFallingProbeCommands+" killFallingPlaceCommands="+_killFallingPlaceCommands+" killFallingSlopeCommands="+_killFallingSlopeCommands+" killFallingNetworkCommands="+_killFallingNetworkCommands+" killFallingDropCommands="+_killFallingDropCommands+" killHelperItemReturnCommands="+_killHelperItemReturnCommands+" killK23Service5Calls="+_killK23Service5Calls+" killK23Service10Calls="+_killK23Service10Calls+" killK23MutationCommands="+_killK23MutationCommands+" killK23FieldCommands="+_killK23FieldCommands+" killK23SoundCommands="+_killK23SoundCommands+" killK23IndexedSpawnCommands="+_killK23IndexedSpawnCommands+" killC4Service1Calls="+_killC4Service1Calls+" killC4Service6Calls="+_killC4Service6Calls+" killC4Service7Calls="+_killC4Service7Calls+" killC4Service11Calls="+_killC4Service11Calls+" killC4PillarCommands="+_killC4PillarCommands+" killC4MountAbilityCommands="+_killC4MountAbilityCommands+" killC4MountStopCommands="+_killC4MountStopCommands+" killC4NpcBuffCommands="+_killC4NpcBuffCommands);}
+	internal static void ReportType723(){if(On)Console.WriteLine("[PROJECTILE] killType723ItemDropCommands="+_killType723ItemDropCommands+" killLegacyMagic91SpawnCommands="+_killLegacyMagic91SpawnCommands+" killType80KillTileCommands="+_killType80KillTileCommands+" killStaticImmunityResetCommands="+_killStaticImmunityResetCommands+" killReturnedItemCommands="+_killReturnedItemCommands+" killComplexLegacySpawnCommands="+_killComplexLegacySpawnCommands+" killAreaBuffCommands="+_killAreaBuffCommands+" killWorldConvertCommands="+_killWorldConvertCommands+" killSpawnWebCommands="+_killSpawnWebCommands+" killLightningPrepareCommands="+_killLightningPrepareCommands+" killLightningClearCommands="+_killLightningClearCommands+" killLightningTreeCommands="+_killLightningTreeCommands+" killK23ServiceCommands="+_killK23ServiceCommands+" killK23RngCommands="+_killK23RngCommands+" killK23ExactSpawnCommands="+_killK23ExactSpawnCommands+" killK23Service3Calls="+_killK23Service3Calls+" killK23Service3TargetedCalls="+_killK23Service3TargetedCalls+" killK23Service3ShuffleCommands="+_killK23Service3ShuffleCommands+" killSeraphCommands="+_killSeraphCommands+" killBobberCommands="+_killBobberCommands+" killCrackedPresentationCommands="+_killCrackedPresentationCommands+" killCrackedProbeCommands="+_killCrackedProbeCommands+" killCrackedTileCommands="+_killCrackedTileCommands+" killFallingProbeCommands="+_killFallingProbeCommands+" killFallingPlaceCommands="+_killFallingPlaceCommands+" killFallingSlopeCommands="+_killFallingSlopeCommands+" killFallingNetworkCommands="+_killFallingNetworkCommands+" killFallingDropCommands="+_killFallingDropCommands+" killHelperItemReturnCommands="+_killHelperItemReturnCommands+" killK23Service5Calls="+_killK23Service5Calls+" killK23Service10Calls="+_killK23Service10Calls+" killK23MutationCommands="+_killK23MutationCommands+" killK23FieldCommands="+_killK23FieldCommands+" killK23SoundCommands="+_killK23SoundCommands+" killK23IndexedSpawnCommands="+_killK23IndexedSpawnCommands+" killC4Service1Calls="+_killC4Service1Calls+" killC4Service6Calls="+_killC4Service6Calls+" killC4Service7Calls="+_killC4Service7Calls+" killC4Service11Calls="+_killC4Service11Calls+" killC4PillarCommands="+_killC4PillarCommands+" killC4MountAbilityCommands="+_killC4MountAbilityCommands+" killC4MountStopCommands="+_killC4MountStopCommands+" killC4NpcBuffCommands="+_killC4NpcBuffCommands+" killC5Service8Calls="+_killC5Service8Calls+" killC5Service9Calls="+_killC5Service9Calls+" killC5ExactSpawnAiCommands="+_killC5ExactSpawnAiCommands);}
 }

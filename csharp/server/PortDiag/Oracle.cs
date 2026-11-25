@@ -170,6 +170,13 @@ public static class Oracle
 		PinRandom();
 		// Bring the Rust bridge up once, where its log line lands beside the oracle header.
 		Rust.Available();
+		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY") == "1")
+		{
+			ProjectileBridge.AiDispatchSweep();
+			_enabled = 1;
+			Console.WriteLine("[ORACLE] projectile AI-only fixture mode, " + (_limit > 0 ? _limit : 1) + " tick(s)");
+			return;
+		}
 		TileGridBridge.SelfTest(Math.Max(0, _rectX), Math.Max(0, _rectY));
 		TileGridOwnershipSweep();
 		ProjectileBridge.DefaultsSweep();
@@ -1178,6 +1185,7 @@ public static class Oracle
 			if(got!=new Vector2(0f,16f)||!Collision.down)throw new InvalidOperationException("noSlopeCollision floor result="+got+" down="+Collision.down);
 			got=Collision.noSlopeCollision(new Vector2((left+2)*16,(top+2)*16+17),new Vector2(0f,-10f),16,16);
 			if(got!=new Vector2(0f,-0.99f)||!Collision.up)throw new InvalidOperationException("noSlopeCollision ceiling result="+got+" up="+Collision.up);
+			ProjectileBridge.MovementCoreLaboratory(-1,left+2,top+2);
 		}
 		finally{for(int dx=0;dx<5;dx++)for(int dy=0;dy<5;dy++)TileGridBridge.Assign(Main.tile,left+dx,top+dy,saved[dx,dy]);}
 		long calls=MovementCollisionBridge.NoSlopeCalls-nc,misses=MovementCollisionBridge.NoSlopeMismatches-nm;
@@ -2547,6 +2555,8 @@ public static class Oracle
 	private static void Close()
 	{
 		ProjectileBridge.Report();
+		ProjectileBridge.ReportUpdate();
+		ProjectileBridge.ReportUpdateCompletion();
 		ProjectileBridge.ReportType723();
 		TileGridBridge.Report();
 		if (_out != null)

@@ -21,6 +21,7 @@ namespace Terraria.PortDiag
 	///   shallow-clone        the projectile array is a shallow clone and only slot references are restored
 	///   unisolated-tiles    the tile window is neither restored nor isolated around the type-1053 reference
 	///   uncleared-projectiles  projectile slots are not restored between runs, so spawns survive
+	///   owner-mount-unrestored  the captured dynamic owner mount is deliberately not restored
 	internal static class LaboratoryGuard
 	{
 		private static readonly bool _enabled = Environment.GetEnvironmentVariable("PROJECTILE_LAB_GUARD") == "1";
@@ -65,12 +66,13 @@ namespace Terraria.PortDiag
 			ProjectileBridge.LaboratoryFail("Kill type=" + projectileType + " pump facts differ from their pre-reference capture: " + string.Join(",", names));
 		}
 
-		/// Run `body` as one laboratory Kill. The body may change the storages it is given; the guard restores them, then
-		/// fails the run if any storage still differs from its pre-run fingerprint. Outside a laboratory, or with the guard
-		/// off, `body` runs unchanged.
-		internal static void Run(string label, Action body)
+		/// Run `body` as one laboratory Kill. Owner and local slots are values captured by the caller before the body.
+		/// Valid distinct slots beyond the permanently covered player 0 receive dynamic player and mount sections.
+		/// The body may change the storages it is given; the guard restores them, then fails the run if any storage still
+		/// differs from its pre-run fingerprint. Outside a laboratory, or with the guard off, `body` runs unchanged.
+		internal static void Run(string label, int ownerSlot, int localPlayerSlot, Action body)
 		{
-			Bracket(label, body, false);
+			Bracket(label, body, false, ownerSlot, localPlayerSlot);
 		}
 
 		/// Run `body` as one laboratory sweep, which must leave the storages as it found them. Its own restore is trusted
@@ -78,10 +80,10 @@ namespace Terraria.PortDiag
 		/// would have repaired it. This is what catches a sweep that mutates a shared object.
 		internal static void RunSweep(string label, Action body)
 		{
-			Bracket(label, body, true);
+			Bracket(label, body, true, -1, -1);
 		}
 
-		private static void Bracket(string label, Action body, bool mustBeUntouched)
+		private static void Bracket(string label, Action body, bool mustBeUntouched, int ownerSlot, int localPlayerSlot)
 		{
 			if (!_enabled || !Active)
 			{
@@ -89,7 +91,9 @@ namespace Terraria.PortDiag
 				return;
 			}
 			Runs++;
-			List<Section> sections = Sections();
+			List<Section> sections = new List<Section>(Sections());
+			AddDynamicPlayerSections(sections, ownerSlot, true);
+			if (localPlayerSlot != ownerSlot) AddDynamicPlayerSections(sections, localPlayerSlot, false);
 			object[] tokens = new object[sections.Count];
 			ulong[] before = new ulong[sections.Count];
 			for (int i = 0; i < sections.Count; i++)
@@ -99,7 +103,12 @@ namespace Terraria.PortDiag
 			}
 			try
 			{
-				body();
+				// Guarded fixtures restore their managed RNG cursor below. Suppress the independent
+				// native shadow while that cursor is transactional, otherwise the two cursors diverge
+				// after the restore. The Kill command tape still checks every draw and its ordering.
+				UnifiedRandomBridge.BeginSuppressed();
+				try { body(); }
+				finally { UnifiedRandomBridge.EndSuppressed(); }
 			}
 			finally
 			{
@@ -120,6 +129,13 @@ namespace Terraria.PortDiag
 					ProjectileBridge.LaboratoryFail(detail);
 				}
 			}
+		}
+
+		private static void AddDynamicPlayerSections(List<Section> sections, int slot, bool owner)
+		{
+			if (slot <= 0 || Main.player == null || slot >= Main.player.Length || Main.player[slot] == null) return;
+			sections.Add(PlayerSection(slot));
+			sections.Add(PlayerMountSection(slot, owner));
 		}
 
 		/// The storages whose fingerprint differs from `before`, comma-separated, or null when none differ.
@@ -238,11 +254,14 @@ namespace Terraria.PortDiag
 			list.Add(ArraySection("Main.npc", () => Main.npc, a => Main.npc = (NPC[])a, i => Main.npc[5].life += 1, true, false));
 			list.Add(TileSection());
 			list.Add(SlotRegistrySection());
-			list.Add(RandSection());
+			list.Add(RandSection("Main.rand", () => Main.rand, value => Main.rand = value));
+			FieldInfo soundRandom = typeof(Terraria.Audio.SoundStyle).GetField("_random", BindingFlags.Static | BindingFlags.NonPublic);
+			if (soundRandom == null) throw new MissingFieldException("Terraria.Audio.SoundStyle", "_random");
+			list.Add(RandSection("SoundStyle._random", () => (UnifiedRandom)soundRandom.GetValue(null), value => soundRandom.SetValue(null, value)));
 			list.Add(MainStaticsSection());
-			list.Add(PlayerSection());
+			list.Add(PlayerSection(0));
 			list.Add(NpcPillarSection());
-			list.Add(PlayerMountSection());
+			list.Add(PlayerMountSection(0, false));
 			list.Add(AchievementFileSection("achievements.dat", () => Main.Achievements, "TO_INFINITY_AND_BEYOND"));
 			list.Add(AchievementStateSection("Main.Achievements", () => Main.Achievements, "TO_INFINITY_AND_BEYOND", "Do"));
 			if (_leak == "achievement-standalone" && Main.SavePath.Contains("ref-sandbox"))
@@ -400,26 +419,29 @@ namespace Terraria.PortDiag
 			};
 		}
 
-		/// `Main.rand` is one stream shared with WorldGen.genRand. Its identity and its cursor (inext, SeedArray) are restored.
-		private static Section RandSection()
+		/// A managed RNG's identity and cursor (inext and SeedArray) are restored. Main.rand and
+		/// WorldGen.genRand normally begin aliased, but laboratory assignments can split them, so
+		/// both roots must be captured independently.
+		private static Section RandSection(string name, Func<UnifiedRandom> get, Action<UnifiedRandom> set)
 		{
 			return new Section
 			{
-				Name = "Main.rand",
-				Capture = () => new RandToken { Obj = Main.rand, Snap = CaptureObject(Main.rand) },
+				Name = name,
+				Capture = () => { UnifiedRandom value = get(); return new RandToken { Obj = value, Snap = CaptureObject(value) }; },
 				Restore = token =>
 				{
 					RandToken t = (RandToken)token;
-					Main.rand = (UnifiedRandom)t.Obj;
+					set((UnifiedRandom)t.Obj);
 					RestoreObject(t.Snap);
+					UnifiedRandomBridge.ResyncFromManaged((UnifiedRandom)t.Obj);
 				},
 				Hash = () =>
 				{
 					ulong h = 14695981039346656037UL;
-					MixRoot(ref h, Main.rand);
+					MixRoot(ref h, get());
 					return h;
 				},
-				Dirty = () => Main.rand.Next(),
+				Dirty = () => get().Next(),
 			};
 		}
 
@@ -464,26 +486,26 @@ namespace Terraria.PortDiag
 			};
 		}
 
-		/// `Main.player[0]`: its fields by value, its arrays by value, and the slot reference.
-		private static Section PlayerSection()
+		/// One `Main.player` slot: its fields by value, its arrays by value, and the slot reference.
+		private static Section PlayerSection(int slot)
 		{
 			return new Section
 			{
-				Name = "Main.player[0]",
-				Capture = () => new PlayerToken { Slot = Main.player[0], Snap = CaptureObject(Main.player[0]) },
+				Name = "Main.player[" + slot + "]",
+				Capture = () => new PlayerToken { Slot = Main.player[slot], Snap = CaptureObject(Main.player[slot]) },
 				Restore = token =>
 				{
 					PlayerToken t = (PlayerToken)token;
-					Main.player[0] = (Player)t.Slot;
+					Main.player[slot] = (Player)t.Slot;
 					RestoreObject(t.Snap);
 				},
 				Hash = () =>
 				{
 					ulong h = 14695981039346656037UL;
-					MixRoot(ref h, Main.player[0]);
+					MixRoot(ref h, Main.player[slot]);
 					return h;
 				},
-				Dirty = () => Main.player[0].statLife++,
+				Dirty = () => Main.player[slot].statLife++,
 			};
 		}
 
@@ -616,22 +638,22 @@ namespace Terraria.PortDiag
 			};
 		}
 
-		/// The owner-candidate mount object of `Main.player[0]`, by value. The player section holds the mount only as a
+		/// One player slot's mount object, by value. The player section holds the mount only as a
 		/// reference, so a change to the mount's own fields would otherwise be invisible.
-		private static Section PlayerMountSection()
+		private static Section PlayerMountSection(int slot, bool dynamicOwner)
 		{
 			return new Section
 			{
-				Name = "Main.player[0].mount",
-				Capture = () => CaptureObject(Main.player[0].mount),
-				Restore = token => RestoreObject((ObjectSnap)token),
+				Name = "Main.player[" + slot + "].mount",
+				Capture = () => CaptureObject(Main.player[slot].mount),
+				Restore = token => { if (!dynamicOwner || _leak != "owner-mount-unrestored") RestoreObject((ObjectSnap)token); },
 				Hash = () =>
 				{
 					ulong h = 14695981039346656037UL;
-					MixRoot(ref h, Main.player[0].mount);
+					MixRoot(ref h, Main.player[slot].mount);
 					return h;
 				},
-				Dirty = () => Main.player[0].mount.SetMount(8, Main.player[0]),
+				Dirty = () => Main.player[slot].mount.SetMount(8, Main.player[slot]),
 			};
 		}
 

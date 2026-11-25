@@ -1,10 +1,117 @@
-# Projectile Migration Handoff (2026-11-21)
+# Projectile Migration Handoff (updated 2026-11-24)
 
-## Objective and current boundary
+## Status as of 2026-11-24 (read this first)
 
-The active objective is still the full Projectile migration through ABI 23-27. Do **not** treat the current
-Kill corpus as completion. ABI remains 23. ABI 24 (update/movement), ABI 25 (all AI), ABI 26
-(damage/interactions), and ABI 27 (remaining gameplay and scheduler replacement) have not started.
+This section supersedes anything below it that disagrees. Sections further down were written on
+2026-11-21 and describe rows that have since closed; they are kept as history. The authoritative
+queue is still `plans/41-projectile-sliced-roadmap.md`, exactly one row active.
+
+**Repository state.** `HEAD` is `707d0df`. `origin/master` is `c70c065`, one commit behind: `707d0df`
+(LOG.md addendum 7) is committed locally and **not pushed**, because the push was denied by a
+permission classifier. The remote has one branch and no tags. Before 2026-11-23 both sides sat at
+`f0a06ca`; nothing was ever unpulled.
+
+**Active milestone: ABI 25 AI admission. ABI 23 and ABI 24 are closed; the native ABI remains 24 until the AI interface is
+defined.** P24-FINAL now owns the fixed 0–999 outer walk, exact substep order, common state, trails, liquids,
+wind, native-grid movement/collision, lifetime and network decisions. All formerly open collision effects,
+tile-cut/cracked scans, toy collision and pressure-switch decisions are ordered Rust commands. The main loop
+enters one resumable bulk scheduler; inactive slots do not cross the ABI, active slots are captured just before
+use, and later slots are refreshed after state-changing host services. `PROJECTILE_LIVE=1` and `RUST_LIVE=1`
+select native authority; the default path remains the preserved C# reference.
+
+Final evidence: 354/354 release tests; release Rust library; zero-error server and host builds; clean source
+census; zero-edit `projectile-update` rewrites in both trees; default, shadow, Projectile-live and full
+Rust-live 600-tick traces byte-identical to `oracle/mybase.txt` (SHA-256
+`54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`); 718 authoritative live bulk
+transactions; zero Projectile mismatches/unsupported Kill paths; unchanged saves; and a passing two-pass
+visible demo with identical semantic phases, ordinary movement/collision, five paired Kill calls, six paired
+spawns, 120 live scheduler transactions and exact restoration. The optimized Projectile-live benchmark is
+76 seconds versus 72 seconds shadow. Evidence is ignored under `reports/projectile-p24-final-acceptance/` and
+`reports/projectile-demo-20261124-002404/`. The final repair added the ordinary advance-then-Kill collision
+fallback and explicit queued Kill/Damage/portal routing after this stronger demo exposed both omissions.
+
+Historical entry point: P25-000 established that all 210 styles exist and records 147 reachable helpers.
+P25-AI-001 then implemented its detached A-G continuation but left style 1 production admission open for
+exact presentation recipes. The current CP150 state below supersedes the early 13-style dispatcher snapshot.
+
+**Current ABI-25 state:** CP150 is accepted. Exactly 150/210 styles are native-routed and 60 remain. The
+post-146 batch adds style 54 peer separation/return/targeting, style 12 lava bounce and falling state, style 8
+lava reflection and final motion, and style 4 fade/child selection. The 389-test release suite passes under
+the normal parallel harness after shared Projectile/tile tests were given one consistent lock order. Rust,
+server and client builds pass; the census reports all 210 styles and 147 helpers with nothing missing; both
+private trees are lifecycle fixed points. Default, shadow, Projectile-live and full Rust-live each record 600
+ticks byte-identical to `oracle/mybase.txt`, SHA-256
+`54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Live makes 718 authoritative
+scheduler transactions, shadow makes 978 Kill calls, ten save hashes are unchanged, and no process survives.
+Evidence is ignored under `reports/projectile-abi25/checkpoint-150/`; the four focused logs are
+`run-server-498848.log`, `run-server-502772.log`, `run-server-505522.log` and `run-server-507296.log`.
+
+**The sole active row is `P25-AI-002`.** Then process styles 3, 5, 6 and 7 and run `CP25-155`. Style 1 remains
+open only for its exact presentation recipes and final production differential. The complete remaining list
+is in `plans/41-projectile-sliced-roadmap.md`; implementation details and checkpoint history are in
+`plans/48-projectile-ai-dispatch.md` and `plans/39-projectile-ownership.md`; managed/native ownership is in
+`csharp/WIRING.md`. ABI remains 24 and ABI 26 must not begin before all styles and `P25-FINAL` pass.
+
+**Accepted since the 2026-11-21 sections below:** P23-FINAL-C3 through FINAL-C and LAB-001 through LAB-004.
+The newest work is uncommitted. Evidence is in `LOG.md`, `plans/43` through `plans/47`, and the two final
+report directories.
+
+**The cracked-brick fix (736/737/738), and what it changed about the predicate.** The laboratory used
+to retry an RNG draw up to 16 times waiting for `Main.rand.Next(2)==0`. Under the guard, the per-body
+restore returns the stream to the same position every attempt, so all 16 draws were identical and
+type 736 could never reach its setup — reported as `did not reach RNG success`, which is a laboratory
+precondition failure, not a port divergence. It now searches for the outcome instead: for each type
+and each target branch it tries seeds up to `CrackedSeedBound` (64) and keeps the first whose kill
+produces the wanted result. A seeded-draw design was rejected because `KillCrackedBrickPresentation`
+runs three `Dust.NewDust` calls before the probe, so modelling the stream would mean copying game code
+into this repo. **Baseline change:** the predicate moved from "reached a `0` draw" to "both draw
+branches exercised", so the old 736/737/738 records are superseded, not extended. Verified: both arms
+on build `4ff3c409952f`, 960 certified kills, 3 search kills, zero mismatches, byte-identical traces,
+every branch finding its seed at candidate 1 or 2 against the bound of 64. If those search lengths
+ever climb, something in the body changed the stream — that is the early warning before the bound fails.
+
+**Harness facts worth knowing before you run anything.**
+
+- A guarded arm costs about 10x wall clock, not the "+55 s" an older plan claimed: 52–59 s unguarded,
+  530–610 s guarded. Budget accordingly.
+- **A log is complete if and only if it contains the `[PROJECTILE] snapshot` line.** A run killed by
+  the wait cap prints no snapshot, logs no `Fail`, and still leaves a plausible integer for anyone
+  grepping for a count. Six such logs exist in `reports/` and report nothing.
+- Every log now opens with `[run-config] build=… ticks=… cap=… PROJECTILE_LAB_GUARD=… TILE_GRID_SHADOW=…
+  RUST_LIVE=… PROJECTILE_SHADOW=… PROJECTILE_KILL_LAB_FILTER=…`, and a count is reported only when the
+  snapshot line exists. Quote that line when recording a result rather than restating settings in prose.
+- `tools/run-oracle-server.sh` is the only run logic. The scratchpad `run-long.sh` is a thin wrapper
+  that sets `ORACLE_WAIT_CAP` (default 1500) and execs it.
+- The kill count is **not** a coverage measure unless the sweep length is fixed. It was outcome-dependent
+  for the laboratory's whole history, which is why several earlier count comparisons meant less than
+  they appeared to.
+
+**Retired — do not reopen.** The five-kill gap (957 vs 962), the 962/970 control discrepancy, and
+"736 truncates the sweep". All three were artefacts of an outcome-dependent count. Also retired: the
+per-attempt draw log for the "737 and 738 pass only by luck" hypothesis — it is moot now that no type
+depends on stream position, and guarded-equals-unguarded is the stronger check.
+
+**Standing constraints.** The decompiled tree is copyrighted: cite method and line, never copy — see
+the `CopyCost.cs` precedent in `.gitignore`. No game assets in any repo. Never commit from `server/`,
+`host/`, `pristine/`, `runtime/` or `oracle/`. Reference runs must pass
+`-savedirectory /home/luis/.cache/ref-sandbox-1`. Never write into the live Steam install. Real saves
+must not change: world md5 `36be1e8e59558b175afd4db6303424b8`, player md5 `f46dbbab3237b4372ebc3bdc4cfbe7dc`.
+Commit only when the user asks, and push nothing without asking. **Never use `pkill -f`** — use
+`ps -eo pid,args | awk '/Terraria\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill`.
+Fetch at the start of a working session, before the first edit.
+
+**Outstanding beyond this row.** The look-and-feel baseline capture (`PORT_PLAN.md` §9 step 1) is still
+undone and is the only task where delay destroys data — it records what the game currently looks and
+plays like, and that reference gets harder to reconstruct as the engine changes underneath it. Open
+decisions: whether `WorldGen` migrates; netcode compatibility with vanilla clients; the tier C
+statistical ranges; and whether the laboratory guard extends to the client arm, where `Main.Achievements`
+actually exists (it is null in the server).
+
+## Historical objective and boundary record (superseded by the status above)
+
+The active objective is still the full Projectile migration through ABI 23-27. ABI 23 lifecycle/Kill and
+ABI 24 update/movement are complete; this is not completion of the whole Projectile module. ABI 25 (all AI),
+ABI 26 (damage/interactions), and ABI 27 (remaining gameplay and compatibility completion) have not started.
 
 The last full production ABI-23 checkpoint is CP23-005B. Local focused acceptance has since reached
 P23-035; the remaining ABI-23 queue is P23-036 through P23-FINAL-C:
@@ -22,11 +129,10 @@ P23-035; the remaining ABI-23 queue is P23-036 through P23-FINAL-C:
 The accepted checkpoint and its prior history are recorded in `plans/39-projectile-ownership.md`,
 `STEPS.md`, `csharp/WIRING.md`, and `LOG.md`.
 
-## Active bounded slice
+## Historical bounded slice record (superseded by the CP150 status above)
 
-The authoritative queue is `plans/41-projectile-sliced-roadmap.md`. Exactly one row is active. The current
-row is P23-036: port only the aiStyle-10 falling-tile placement/drop helper and types 736-738 cracked-brick
-behavior. Do not begin P23-037 in the same bounded slice.
+At the time of this record the row was P23-036. It is closed history, not the current queue. The sole current
+row is `P25-AI-002` as stated above and in `plans/41-projectile-sliced-roadmap.md`.
 
 P23-000 accepted type 616. Its focused one-tick pair and both 600-tick arms are identical, the full suite
 passes 227 tests, both managed builds have zero errors, and complete pre/post save-tree hashes match. No
@@ -269,16 +375,19 @@ P23-FINAL-B adds `tools/run-projectile-demo.sh` and a client-side disposable lif
 Rust-live arms visibly demonstrate ordinary expiry, child spawning, explosion/Damage ordering and a type-80
 world-tile effect, then restore all tile/projectile/effect storage. Each arm makes four Kill calls and five
 spawns with zero unsupported paths or mismatches; semantic phase traces are identical, all twelve screenshots
-exist, and canonical saves are unchanged. P23-FINAL-C is active. ABI remains 23; do not begin ABI 24 until
-the remaining lifecycle/Kill rows and P23-FINAL-C pass.
+exist, and canonical saves are unchanged. P23-FINAL-C subsequently passed the complete ABI-23 closure gate.
+P24-000 extended the layout and advanced the native ABI to 24. P24-001 added the observational 0-999 slot
+walk without authority. P24-002 added transactional extra-update plans, and P24-003 added the resumable
+lifetime/Kill-order checkpoint, both without authority. P24-004 and CP24-001 are accepted; P24-005 is now
+the sole active row.
 
 ## Known warnings and non-blockers
 
 - Rust tests currently emit five existing `unused_unsafe` warnings.
 - Release library build emits one existing unused-import warning in `snapshot.rs`.
 - Managed builds have many existing warnings but must have zero errors.
-- ABI 23 is deliberately not marked complete; presentation-only adapters may stay managed, but all gameplay
-  decisions required by the plan still have to migrate.
+- ABI 23 lifecycle/Kill and ABI 24 update/movement are complete. Presentation-only adapters remain managed by
+  design; ABI 25-27 still cover AI, damage/interactions and the remaining gameplay/compatibility work.
 
 ## Closure-audit repair queue
 
@@ -291,6 +400,14 @@ NPC snapshot, performs eligibility, distance and native line-of-sight selection 
 100-step shuffle and emits ordered RNG/exact-spawn commands for type 484. Each focused arm makes two service-3
 calls including one targeted case, 261 shuffle requests, 293 total RNG requests and ten exact spawns with zero
 unsupported paths or mismatches. All 298 Rust tests, three builds, the source audit and both atomic rewrite fixed
-points pass; traces and all ten save hashes are identical. P23-FINAL-C3 is now active and covers only services
-5 and 10: packed cross-projectile selection and mutation decisions. ABI 24 remains forbidden until C3-C5 and
-FINAL-C pass.
+points pass; traces and all ten save hashes are identical. P23-FINAL-C3 through C5 and FINAL-C are accepted;
+see the 2026-11-23 status section at the top. C3 covered only services 5 and 10: packed cross-projectile
+selection and mutation decisions. The closure condition was satisfied, and P24-000 and P24-001 are accepted.
+P24-005 may begin, but no later ABI-24 row should start until liquid-contact state is accepted.
+
+## 2026-11-24 current AI checkpoint
+
+This section supersedes the stale style-1-only queue above. The dispatcher admits 135/210 styles; 75 remain.
+`CP25-135` passes 381 Rust tests, both managed builds, paired 600-tick shadow/live trace equality against
+`oracle/mybase.txt`, and ten unchanged save hashes. Continue bounded rows from
+`plans/48-projectile-ai-dispatch.md`; do not begin ABI 26 until P25-FINAL closes.

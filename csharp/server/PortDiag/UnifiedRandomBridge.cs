@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.Win32.SafeHandles;
 using Terraria.Utilities;
 
@@ -36,6 +37,9 @@ public static class UnifiedRandomBridge
 	[ThreadStatic] private static List<int> _capturedInts;
 	[ThreadStatic] private static int _untrackedDepth;
 	[ThreadStatic] private static UnifiedRandom _untrackedOwner;
+	[ThreadStatic] private static int _suppressedDepth;
+	private static readonly FieldInfo InextField = typeof(UnifiedRandom).GetField("inext", BindingFlags.Instance | BindingFlags.NonPublic);
+	private static readonly FieldInfo SeedArrayField = typeof(UnifiedRandom).GetField("SeedArray", BindingFlags.Instance | BindingFlags.NonPublic);
 
 	public static long Calls => _calls;
 	public static long Mismatches => _mismatches;
@@ -58,12 +62,15 @@ public static class UnifiedRandomBridge
 		_untrackedOwner=owner;_untrackedDepth++;
 	}
 	internal static void EndUntracked() { if (_untrackedDepth <= 0) throw new InvalidOperationException("RNG untracked scope is not active"); if(--_untrackedDepth==0)_untrackedOwner=null; }
-	private static bool IsUntracked(UnifiedRandom owner) => _untrackedDepth!=0&&ReferenceEquals(_untrackedOwner,owner);
+	internal static void BeginSuppressed() { _suppressedDepth++; }
+	internal static void EndSuppressed() { if(_suppressedDepth<=0)throw new InvalidOperationException("RNG suppressed scope is not active");_suppressedDepth--; }
+	private static bool IsUntracked(UnifiedRandom owner) => _suppressedDepth!=0||_untrackedDepth!=0&&ReferenceEquals(_untrackedOwner,owner);
 	private static bool Live => Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_create(int seed, out ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_destroy(ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_set_seed(ulong handle, int seed);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_import_state(ulong handle, uint inext, [In] int[] seedArray, int length);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_peek(ulong handle, out int value);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_next(ulong handle, out int value);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_next_max(ulong handle, int max, out int value);
@@ -94,6 +101,17 @@ public static class UnifiedRandomBridge
 		int status = trs_rng_set_seed(state.Handle.Value, seed);
 		if (status != 0) Mismatch("SetSeed", "seed=" + seed, status);
 		Tape("seed", seed.ToString());
+	}
+
+	internal static void ResyncFromManaged(UnifiedRandom owner)
+	{
+		if (owner == null || !Rust.Available() || InextField == null || SeedArrayField == null) return;
+		State state = Get(owner, 0);
+		if (state == null) return;
+		uint inext = Convert.ToUInt32(InextField.GetValue(owner));
+		int[] seedArray = (int[])SeedArrayField.GetValue(owner);
+		int status = seedArray == null ? -2 : trs_rng_import_state(state.Handle.Value, inext, seedArray, seedArray.Length);
+		if (status != 0) Mismatch("ImportState", "inext=" + inext + " length=" + (seedArray == null ? -1 : seedArray.Length), status);
 	}
 
 	public static int Peek(UnifiedRandom owner, int csharp) => IntCall(owner, "Peek", "", csharp, (ulong h, out int value) => trs_rng_peek(h, out value));

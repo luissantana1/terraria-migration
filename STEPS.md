@@ -308,15 +308,15 @@ on it.
 19. **PASSED:** ABI 18 migrates `AnyCollision`, `AnyCollisionWithSpecificTiles`, and
    `AdvancedTileCollision`. The restored lab makes 7/8/11 calls with zero mismatches; all deterministic
    traces match, both rewriter targets are fixed points, and saves are unchanged. Natural coverage is zero.
-20. **NEXT:** steps, conveyors, hazards, switches, sticky tiles, and the remaining ordered host-side
-   collision effects.
+20. **COMPLETED BY STEP 21:** steps, conveyors, hazards, switches, sticky tiles, and the remaining
+   ordered host-side collision effects.
 21. **PASSED:** ABI 21 completes substantive `Collision.cs` algorithms. The restored lab and visible
    collision course cover geometry, hazards, steps, conveyors and ordered effects with zero mismatches.
 22. **PASSED:** ABI 22 adds opt-in Rust tile ownership with managed compatibility handles, sparse aliases,
    centralized native mutation, and a transactional journal. The ownership lab has nonzero coverage for all
    paths and zero mismatches; four 600-tick modes match `oracle/mybase.txt`; saves remain unchanged.
-23. **NEXT:** Projectile gameplay ownership. WorldGen, renderer, networking implementation, threading,
-   Vulkan, SDL3, and WebAssembly remain separate later systems.
+23. **IN PROGRESS:** Projectile gameplay ownership. WorldGen, renderer, networking implementation,
+   threading, Vulkan, SDL3, and WebAssembly remain separate later systems.
 24. **IN PROGRESS:** ABI 23 bulk Projectile storage is wired and its round-trip/lifecycle laboratory passes.
    Complete SetDefaults, spawn/finalization, transformation, destruction, and the atomic rewriter before
    advancing the accepted ABI. ABIs 24–27 then move update/movement, AI, damage, and remaining gameplay.
@@ -472,15 +472,18 @@ on it.
 56. **PASSED (P23-015V):** Recipes 112 and 113 cover types 1005 and 763 while Rust preserves the exact ten
    `1.6f` and four `1.9f` per-iteration velocity multiplications. Both builds and the focused test pass; the
    paired runs make 22 Kill calls with zero unsupported paths or mismatches and identical baseline tick 0.
-57. **NEXT (P23-015G):** Port only type 772 and its independently recorded geode item/RNG service.
+57. **QUEUED THEN COMPLETED IN STEP 58 (P23-015G):** Port only type 772 and its independently recorded
+   geode item/RNG service.
 58. **PASSED (P23-015G):** Recipe 114 and command 35 cover type 772's visuals, six exact velocity
    multiplications and owner-local two-item geode drop. Both rewrites reach a zero-edit fixed point; paired
    runs make 20 Kill calls and one geode command with zero unsupported paths or mismatches.
-59. **NEXT (P23-015R):** Port only type 1078, including its random item request, resize and Damage ordering.
+59. **QUEUED THEN COMPLETED IN STEP 60 (P23-015R):** Port only type 1078, including its random item
+   request, resize and Damage ordering.
 60. **PASSED (P23-015R):** Command 36 and recipes 115/116 preserve type 1078's random item request,
    tracked-sound RNG, exact two-stage resize, owner Damage and wet-dependent visuals. The focused pair makes
    20 Kill calls and one random-item command with zero unsupported paths or mismatches.
-61. **NEXT (P23-015S):** Port only type 655 and its wet item/dry NPC spawning service.
+61. **QUEUED THEN COMPLETED IN STEP 62 (P23-015S):** Port only type 655 and its wet item/dry NPC
+   spawning service.
 62. **PASSED (P23-015S):** Recipe 117 and command 37 cover type 655's exact velocity changes plus both wet
    item and dry NPC branches. The laboratory now isolates `Main.npc`; paired runs make 21 Kill calls and two
    spawn commands with zero unsupported paths or mismatches and identical baseline tick 0.
@@ -624,8 +627,8 @@ on it.
    client arms. Each demonstrates ordinary expiry, child spawning, explosion/Damage ordering and a type-80
    tile effect, makes four Kill calls and five spawns with zero unsupported paths/mismatches, captures six
    screenshots, restores all arena/storage state and leaves canonical saves unchanged. Semantic phases match.
-96. **DEFERRED (P23-FINAL-C):** Run the complete ABI-23 closure gate: release suite/builds, atomic rewrite and
-   source audit, default/shadow/Rust-live 600-tick traces, full coverage, save hashes and final records.
+96. **PASSED LATER AT STEP 103 (P23-FINAL-C):** Complete ABI-23 closure gate: release suite/builds, atomic
+   rewrite and source audit, default/shadow/Rust-live 600-tick traces, full coverage, save hashes and records.
 97. **PASSED (P23-FINAL-C1):** K23 services 2 and 4 now use Rust-owned ordered RNG and exact spawn commands.
    Types 567, 568 and 521 produced 16 RNG requests and five exact spawns per focused arm with zero
    unsupported paths/mismatches; all 297 Rust tests, both managed builds and save hashes pass.
@@ -634,8 +637,89 @@ on it.
    focused arm made two calls including one targeted case, 261 shuffle requests, 293 RNG requests and ten
    exact spawns with zero unsupported paths/mismatches. All 298 Rust tests, three builds, the source audit,
    both atomic rewrite fixed points, byte-identical traces and all ten save hashes pass.
-99. **NEXT (P23-FINAL-C3):** Replace K23 services 5 and 10 with packed cross-projectile selection and
-   Rust-owned mutation decisions. Do not begin ABI 24.
+99. **PASSED (P23-FINAL-C3):** K23 services 5 and 10 now use packed projectile snapshots and Rust-owned
+   selection, mutation, RNG and spawn decisions. The accepted focused pairs have zero unsupported paths or
+   mismatches, baseline-identical tick 0 and unchanged saves.
+100. **PASSED (P23-FINAL-C4):** Services 1, 6, 7 and 11 now use packed pillar, player, mount and town-NPC
+   facts with Rust-owned decisions and explicit host effects. The 311-test Rust suite, all three builds,
+   guarded focused pairs, rewrite fixed points and save comparisons pass.
+101. **PASSED (P23-LAB-004):** Completed the 44-field writer table and focused context audit; both historical
+   ordering defects and the dynamic owner-mount restoration fault are detected by exact name. The guard now
+   covers valid distinct owner/local player slots. Clean guarded shadow/live arms each report 960 certified
+   Kills, 3 search Kills, fixed coverage 509/509, zero unsupported paths/mismatches/leaks, byte-identical
+   traces and unchanged saves; all 311 Rust tests, three builds, source census and rewrite fixed points pass.
+102. **PASSED (P23-FINAL-C5):** Rust now owns service 8's gravity-aware screen/mouse aim and localAI-selected
+   child, and service 9's next-slot/update-loop lifetime adjustment plus exact type-640 spawn AI. Focused
+   shadow/live arms each make three calls per service and three AI-bearing spawn commands with zero opaque
+   services, unsupported paths or mismatches; traces match each other and baseline tick 0. All 313 Rust tests,
+   three builds, source census, rewrite fixed points and ten save hashes pass.
+103. **PASSED — ABI 23 CLOSED (P23-FINAL-C):** All 313 Rust tests, release builds, source census and both
+   rewrite fixed points pass. Default, guarded shadow and guarded Rust-live each produce 600 ticks identical
+   to `oracle/mybase.txt`. Both guarded arms report 966 certified Kills, 3 search Kills, 509/509 type coverage,
+   zero opaque services, unsupported paths, mismatches or leaks, and all ten save hashes remain unchanged.
+104. **PASSED (P24-000):** Advanced the native ABI to 24 and added transactional packed import/export for
+   tick-global update facts plus all 255 owner-player records. All 315 Rust tests, three release builds,
+   source audit, rewrite fixed points and paired one-tick traces pass; saves are unchanged. No update behavior moved.
+105. **PASSED (P24-001):** Added the observational native 0-999 slot walk. Both focused arms report one
+   iteration, exactly 1,000 ordered visits and `authoritative=0`; sentinel slot 1000 is excluded. All 317
+   Rust tests, three builds, audits, trace comparisons and save checks pass.
+106. **PASSED (P24-002):** Added transactional observational plans for missing/inactive/no-substep slots,
+   exact extra-update pass order, `numUpdates` and type-640 delay state. Natural arms report 1,000 inactive
+   slots; the restored five-slot probe covers four steps, three early returns and two delayed steps. All 319
+   tests, three builds, audits, paired traces and save checks pass.
+107. **PASSED (P24-003):** Added a resumable end-of-substep lifetime checkpoint covering inactive exit,
+   DD2 compensation, wrapping time decrement, separate time-expiry/penetration Kill requests, returned Kill
+   state and inactive/local/nonlocal continuation. Six restored cases issue three ordered requests per arm.
+   All 321 tests, three builds, audits, paired traces and save checks pass; authority remains disabled.
+108. **PASSED (P24-004):** Added transactional trail modes 0–5, mode-3 smoothing, mode-4 owner movement and
+   mode-1 stationary presentation selection. All targeted comparisons and the 323-test suite pass.
+109. **PASSED (CP24-001):** Three builds, source audit and rewrite fixed points pass; default, shadow,
+   Projectile-live and Rust-live 600-tick traces match the baseline and all save hashes remain unchanged.
+110. **PASSED (P24-005):** Added native-grid liquid contacts and complete water/lava/honey/shimmer state,
+     cooldown, special-type and ordered command decisions. All 325 tests, builds, audits and paired evidence pass.
+111. **PASSED (P24-006):** Rust owns the phase-separated immunity, pre-AI prefix/minion/boundary,
+     post-AI wind/owner and non-colliding integration/direction decisions. All 328 tests and gates pass.
+112. **PASSED (P24-007):** Native collision setup, ordinary/wet/high-speed movement, final slope
+   correction, tile candidate scans and all response families pass focused differential tests. D3's typed
+   resumable pump covers all 14 context-dependent fixtures and 39 ordered commands with zero mismatches.
+113. **IMPLEMENTED, AWAITING CHECKPOINT (P24-008):** Native owner throttling and skipped-client section
+   reconciliation pass focused transactional tests.
+114. **PASSED (P24-007D3):** All family bits (`0x3FFF`) are covered; 344 Rust tests, three builds, paired
+   focused traces and save checks pass.
+115. **PASSED (P24-009):** The detached scheduler pump composes common, liquid, trail, collision, temporary
+   AI/Damage, lifetime/Kill and network phases with ordered host commands and an explicit post-effect fatal
+   boundary. The focused fixture issues four commands, the negative proof reaches fatal state, and all 346
+   Rust tests, three builds, paired traces and save checks pass.
+116. **PASSED (CP24-002A/B):** All 346 tests, three builds, audits and fixed points pass. Four 600-tick
+   modes match the baseline exactly; the two-pass client demo has identical phases, 12 screenshots and exact
+   restoration; save hashes are unchanged.
+117. **PASSED — ABI 24 CLOSED (P24-FINAL):** Rust owns the fixed 0–999 update walk and all ABI-24 gameplay
+   phases. The main loop uses one resumable bulk boundary; inactive slots add no crossing, and active slot
+   capture plus later-slot refresh preserves in-tick managed effects. All collision presentation/effect,
+   cutting/cracked, toy and switch work is explicit ordered host work. Normal Projectile-live and Rust-live
+   flags now select native authority. The strengthened visible gate found and repaired the ordinary
+   advance-then-Kill fallback and queued Kill/Damage/portal routing. All 354 tests, three builds, source audit
+   and both update rewrite fixed
+   points pass. Four 600-tick traces are baseline-identical; live arms report 718 authoritative transactions,
+   zero mismatches/unsupported paths and unchanged saves. Projectile-live is 76 s versus 72 s shadow. The
+   two-pass client demo passes with identical ordinary movement/collision phases, five paired Kill calls, six
+   paired spawns, 120 live scheduler transactions, exact restoration and unchanged canonical saves.
+118. **PASSED (P25-000):** Added the reproducible AI census. All styles 1–210 are present, with 147 reachable
+   helpers and complete source-range, type-family and host-service metadata; missing styles are zero.
+119. **IN PROGRESS (P25-AI-001):** The detached native continuation now covers phases A-G. Seventeen focused
+   tests cover ordered RNG/Kill/spawn requests, native player/NPC targeting and tile-grid line-of-sight, all
+   state phases, rotation and charm behavior. Its opaque handle API is transactional. Exact presentation recipes
+   and paired production differential fixtures remain before style 1 can become authoritative.
+120. **PROVISIONAL (P25 dispatcher roots):** Styles 38, 41, 56, 57, 58, 74, 95, 104, 106, 146, 183, 207
+   and 209 now run through detached or resumable RNG/Kill/sound/spawn native paths in Projectile-live mode.
+   Sixteen guarded managed/native fixtures passed with zero mismatches in a one-tick server run. The full
+   release suite is 373/373 and both managed builds have zero errors. Kill/spawn fixtures and a paired 600-tick
+   checkpoint remain required; ABI stays 24 and every other unaccepted style still uses managed AI.
+121. **PASSED (CP25-135):** The production dispatcher now admits 135/210 styles. Styles 13, 27, 28, 64,
+   89, 90 and 149 closed the latest group. The 381-test release suite and both managed builds pass; paired
+   600-tick shadow/live traces equal `oracle/mybase.txt` at SHA-256
+   `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`; ten save hashes are unchanged.
+   ABI remains 24; 75 styles and P25-FINAL remain.
 
 ## Complete liquids (ABI 6)
 
@@ -676,3 +760,25 @@ recorded, because the counter counts issued commands, not completions.
 
 This is a limit of a server-only laboratory, not a defect in LAB-003. Closing it needs a client-build laboratory with the
 guard on, which the standing rule (no client launches) does not allow here. The gap stays open until the operator decides.
+# Historical Projectile ABI-25 status at checkpoint 140 (superseded by CP150)
+
+Checkpoint 140 is accepted: 140 of 210 AI styles have native routes, 70 remain. Paired 600-tick shadow/live traces match `oracle/mybase.txt` byte-for-byte after hardening fixture dust/gore isolation. Continue the bounded post-140 AI groups; ABI 26 remains forbidden until P25-FINAL.
+
+## Historical Projectile ABI-25 status (checkpoint 146; superseded by CP150)
+
+146 of 210 AI styles now have native routes; 64 remain. Style 32 is the latest accepted route. The exact RNG
+state-import repair makes guarded restore transactional across both C# and Rust streams. The 385-test release
+suite, both managed builds, census and focused differential evidence pass. Continue ABI 25 only; do not begin
+ABI 26 and do not claim Projectile completion until the managed AI fallback reaches zero and P25-FINAL passes.
+
+## Active Projectile ABI-25 status (checkpoint 150)
+
+150 of 210 AI styles now have native routes; 60 remain. Styles 54, 12, 8 and 4 add Rust-owned peer
+separation/return/targeting, lava bounce and falling decisions, lava reflection/general motion, and fade/child
+selection. The focused differential fixtures report zero Projectile and RNG mismatches. The complete release
+suite passes 389 tests under the normal parallel harness; shared Projectile/tile tests use one consistent
+projectile-then-grid lock order. Rust, server and client builds pass, the census finds all 210 styles and 147
+helpers, and both private trees are lifecycle fixed points. Default, shadow, Projectile-live and full Rust-live
+each record 600 baseline-identical ticks; live completes 718 authoritative scheduler transactions, shadow
+records 978 Kill calls, ten save hashes are unchanged and no process survives. ABI stays 24. **NEXT:
+`P25-AI-002` only**, then styles 3, 5, 6 and 7 and `CP25-155`; do not begin ABI 26.

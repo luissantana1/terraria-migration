@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Visible two-pass client validation for ABI-23 Projectile lifecycle and Kill ownership.
+# Visible two-pass client validation for ABI-23 lifecycle/Kill and ABI-24 bulk update ownership.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,6 +44,8 @@ for arm in shadow rust-live;do
   grep -Eq '^spawn_calls=[5-9][0-9]*$|^spawn_calls=[5-9]$' "$dir/demo-result.txt" 2>/dev/null||STATUS=1
   grep -q '^unsupported=0$' "$dir/demo-result.txt" 2>/dev/null||STATUS=1
   grep -q '^mismatches=0$' "$dir/demo-result.txt" 2>/dev/null||STATUS=1
+  grep -q '^movement=true$' "$dir/demo-result.txt" 2>/dev/null||STATUS=1
+  if [ "$arm" = rust-live ];then grep -Eq '^scheduler_authoritative=[1-9][0-9]*$' "$dir/demo-result.txt" 2>/dev/null||STATUS=1;fi
   cmp -s "$dir/save-before.sha256" "$dir/save-after.sha256"||STATUS=1
   for shot in 00-setup 01-expiry 02-child 03-explosion 04-world-effect 05-restored;do [ -s "$dir/$shot.png" ]||STATUS=1;done
 done
@@ -66,7 +68,7 @@ cat > "$OUT/REPORT.md" <<EOF
 - Shadow/live semantic phases: $PHASES
 - Canonical saves: $SAVES
 - Disposable saves: \`$CACHE\`
-- Demonstrated: ordinary expiry, child spawning, explosion/Damage ordering, type-80 world-tile effect, and exact arena/storage restoration.
+- Demonstrated: native-authoritative ordinary movement, ordinary expiry, child spawning, explosion/Damage ordering, type-80 world-tile effect, and exact arena/storage restoration.
 
 Screenshots, semantic phase traces, complete client logs, bridge logs, build output, test output and save hashes are stored beside this report.
 EOF

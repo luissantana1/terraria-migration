@@ -197,6 +197,24 @@ pub(crate) fn grid() -> &'static Mutex<Option<Grid>> {
     GRID.get_or_init(|| Mutex::new(None))
 }
 
+pub(crate) fn projectile_tile_presence_wall(x:i32,y:i32)->Result<(u8,u16),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((0,0))}
+    let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present,tile.wall))
+}
+
+pub(crate) fn projectile_tile_active_type(x:i32,y:i32)->Result<(bool,u16),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0))}
+    let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0&&tile.s_header&0x20!=0,tile.tile_type))
+}
+
+pub(crate) fn projectile_tile_liquid(x:i32,y:i32)->Result<(bool,u8,u8),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0,0))}
+    let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0,tile.liquid,(tile.b_header>>5)&3))
+}
+
 pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {
@@ -220,6 +238,60 @@ pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     let half_brick = tile.s_header & 0x400 != 0;
     let slope = (tile.s_header & 0x7000) >> 12;
     Ok(active && !inactive && solid != 0 && solid_top == 0 && !half_brick && slope == 0)
+}
+
+/// Reproduces the vertical solid-tile searches used when a lightning-aura sentry
+/// first expands its hit box.  The returned tuple is `(center_y, height)`; `None`
+/// means the 500-tile downward search did not find a supporting tile.
+pub(crate) fn projectile_lightning_aura_bounds(
+    center_x: f32,
+    center_y: f32,
+    maximum_height_tiles: i32,
+) -> Result<Option<(f32, i32)>, i32> {
+    if maximum_height_tiles <= 0 {
+        return Err(BAD_ARGUMENT);
+    }
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let origin_x = (center_x as i32) / 16;
+    let origin_y = (center_y as i32) / 16;
+    let solid = |x: i32, y: i32| -> bool {
+        if x < 0 || y < 0 || x as usize >= grid.width || y as usize >= grid.height {
+            return false;
+        }
+        let tile = grid.records[x as usize * grid.height + y as usize];
+        if tile.present == 0 || tile.s_header & 0x20 == 0 || tile.s_header & 0x40 != 0 {
+            return false;
+        }
+        grid.solid.get(tile.tile_type as usize).copied().unwrap_or(0) != 0
+    };
+    let mut floor_y = None;
+    for offset in 0..500 {
+        let y = origin_y + offset;
+        if solid(origin_x, y) {
+            floor_y = Some(y);
+            break;
+        }
+    }
+    let Some(floor_y) = floor_y else { return Ok(None) };
+    let mut ceiling_y = None;
+    for offset in 0..maximum_height_tiles {
+        let y = floor_y - 1 - offset;
+        if solid(origin_x, y) {
+            ceiling_y = Some(y);
+            break;
+        }
+    }
+    let ceiling_y = ceiling_y.unwrap_or(origin_y - maximum_height_tiles - 1);
+    let floor = grid.records[origin_x as usize * grid.height + floor_y as usize];
+    let half_brick_offset = if floor.s_header & 0x400 != 0 { 8.0 } else { 0.0 };
+    let new_center_y = floor_y as f32 * 16.0 + half_brick_offset;
+    let raw_height = (new_center_y - ceiling_y as f32 * 16.0) as i32;
+    let height = raw_height
+        .min(maximum_height_tiles * 16)
+        .max(if maximum_height_tiles == 14 { 8 * 16 } else { 4 * 16 })
+        * 2;
+    Ok(Some((new_center_y, height)))
 }
 
 fn projectile_type385_spawn_tile_in(grid: &Grid, center_x: f32, center_y: f32) -> Result<(i32, i32), i32> {
@@ -2274,6 +2346,23 @@ fn lava_collision(
     Ok(false)
 }
 
+pub(crate) fn projectile_liquid_contacts(
+    position_x: f32,
+    position_y: f32,
+    width: i32,
+    height: i32,
+    max_tiles_x: i32,
+    max_tiles_y: i32,
+) -> Result<(bool, bool, bool, bool), i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    let lava = lava_collision(grid, position_x, position_y, width, height, max_tiles_x, max_tiles_y)?;
+    let (wet, honey, shimmer) = wet_collision(grid, position_x, position_y, width, height, max_tiles_x, max_tiles_y)?;
+    Ok((lava, wet, honey, shimmer))
+}
+
 fn drown_collision(
     grid: &Grid,
     position_x: f32,
@@ -2493,6 +2582,10 @@ pub extern "C" fn trs_lava_collision(
     })
 }
 
+pub(crate) fn projectile_lava_collision(position_x:f32,position_y:f32,width:i32,height:i32,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};lava_collision(grid,position_x,position_y,width,height,max_tiles_x,max_tiles_y)
+}
+
 #[no_mangle]
 pub extern "C" fn trs_drown_collision(
     position_x: f32,
@@ -2681,7 +2774,7 @@ pub extern "C" fn trs_water_collision(
 const MOVEMENT_TILE: i32 = 0;
 const MOVEMENT_NO_SLOPE: i32 = 1;
 
-fn tile_collision(
+pub(crate) fn tile_collision(
     grid: &Grid,
     mode: i32,
     position_x: f32,
@@ -3112,7 +3205,7 @@ pub extern "C" fn trs_walk_down_slope(
     })
 }
 
-fn slope_collision(
+pub(crate) fn slope_collision(
     grid: &Grid,
     px: f32,
     py: f32,
@@ -3509,7 +3602,7 @@ fn compose_slope(
     Ok(v)
 }
 
-fn any_collision(
+pub(crate) fn any_collision(
     grid: &Grid,
     px: f32,
     py: f32,
@@ -5311,6 +5404,18 @@ fn solid_collision(
     Ok(false)
 }
 
+pub(crate) fn projectile_solid_collision(position_x:f32,position_y:f32,width:i32,height:i32,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());
+    let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    solid_collision(grid,position_x,position_y,width,height,max_tiles_x,max_tiles_y,false)
+}
+
+pub(crate) fn projectile_wet_collision(position_x:f32,position_y:f32,width:i32,height:i32,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());
+    let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    wet_collision(grid,position_x,position_y,width,height,max_tiles_x,max_tiles_y).map(|value|value.0)
+}
+
 /// Native reader for the three-argument `Collision.SolidCollision` overload.
 #[no_mangle]
 pub extern "C" fn trs_solid_collision(
@@ -5434,6 +5539,26 @@ fn solid_tiles(
     }
     Ok(false)
 }
+
+pub(crate) fn projectile_solid_tiles_point(world_x: f32, world_y: f32) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    let x = (world_x as i32) / 16;
+    let y = (world_y as i32) / 16;
+    solid_tiles(grid, x, x, y, y, grid.width as i32, grid.height as i32, false)
+}
+
+pub(crate) fn projectile_flint_surface(x:i32, mut y:i32, ceiling:bool)->Result<Option<i32>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    let walkable=|x:i32,y:i32|->Result<bool,i32>{if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(false)}let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(true)}let index=tile.tile_type as usize;let Some(&solid)=grid.solid.get(index)else{return Err(BAD_ARGUMENT)};Ok(tile.s_header&0x20!=0&&tile.s_header&0x40==0&&solid!=0)};
+    if ceiling{for _ in 0..10{if y>grid.height as i32-10||!walkable(x,y)?{break}y+=1}for _ in 0..10{if y<10||walkable(x,y)?{break}y-=1}}
+    else{for _ in 0..10{if y<10||!walkable(x,y)?{break}y-=1}for _ in 0..10{if y>grid.height as i32-10||walkable(x,y)?{break}y+=1}}
+    Ok(if walkable(x,y)?{Some(y)}else{None})
+}
+
+pub(crate) fn projectile_tile_collision_basic(position_x:f32,position_y:f32,velocity_x:f32,velocity_y:f32,width:i32,height:i32,max_tiles_x:i32,max_tiles_y:i32)->Result<(f32,f32),i32>{let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};let(x,y,_,_)=tile_collision(grid,MOVEMENT_TILE,position_x,position_y,velocity_x,velocity_y,width,height,false,false,1,false,false,false,max_tiles_x,max_tiles_y)?;Ok((x,y))}
 
 /// Native reader for both integer-region `Collision.SolidTiles` overloads.
 #[no_mangle]
@@ -5602,9 +5727,9 @@ pub extern "C" fn trs_tile_grid_hash_region(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    static TEST_GRID_LOCK: Mutex<()> = Mutex::new(());
+    pub(crate) static TEST_GRID_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn tile_layout_is_exactly_the_nine_decompiled_fields() {
@@ -7422,6 +7547,23 @@ mod tests {
             ),
             Ok((0.0, -0.99, true, false))
         );
+    }
+
+    #[test]
+    fn p24_007b_projectile_core_covers_ordinary_wet_and_segmented_motion() {
+        let grid=collision_grid();let setup=crate::projectile::ProjectileMovementSetupResult{fall_through:0,collision_width:16,collision_height:16,collision_position_x:48.0,collision_position_y:32.0,..crate::projectile::ProjectileMovementSetupResult::default()};
+        let input=crate::projectile::ProjectileMovementCoreInput{setup,max_tiles_x:8,max_tiles_y:48,wet_velocity_x:0.0,wet_velocity_y:20.0};
+        let record=crate::projectile::ProjectileRecord{position_x:48.0,position_y:32.0,width:16,height:16,velocity_y:20.0,flags_0:1<<15,..crate::projectile::ProjectileRecord::default()};
+        let(next,result)=crate::projectile::movement_core_with_grid(record,input,&grid).unwrap();let velocity_y=next.velocity_y;assert_eq!((velocity_y,result.collided,result.segmented,result.down),(16.0,1,1,0));
+        let wet=crate::projectile::ProjectileRecord{wet:1,..record};let(next,result)=crate::projectile::movement_core_with_grid(wet,input,&grid).unwrap();let velocity_y=next.velocity_y;assert_eq!((velocity_y,result.wet_velocity_y,result.collided),(16.0,16.0,1));
+        let slow=crate::projectile::ProjectileRecord{velocity_y:8.0,..record};let(next,result)=crate::projectile::movement_core_with_grid(slow,input,&grid).unwrap();let velocity_y=next.velocity_y;assert_eq!((velocity_y,result.segmented,result.collided),(8.0,0,0));
+    }
+
+    #[test]
+    fn p24_007b_projectile_core_preserves_skip_and_correct_slope_paths() {
+        let grid=collision_grid();let setup=crate::projectile::ProjectileMovementSetupResult{collision_width:16,collision_height:16,collision_position_x:48.0,collision_position_y:32.0,..crate::projectile::ProjectileMovementSetupResult::default()};let input=crate::projectile::ProjectileMovementCoreInput{setup,max_tiles_x:8,max_tiles_y:48,..crate::projectile::ProjectileMovementCoreInput::default()};
+        let skipped=crate::projectile::ProjectileRecord{projectile_type:466,local_ai:[0.0,1.0,0.0],position_x:48.0,position_y:32.0,width:16,height:16,velocity_y:20.0,flags_0:1<<15,..crate::projectile::ProjectileRecord::default()};let(next,result)=crate::projectile::movement_core_with_grid(skipped,input,&grid).unwrap();let velocity_y=next.velocity_y;assert_eq!((velocity_y,result.collided),(20.0,0));
+        let correct=crate::projectile::ProjectileRecord{flags_1:1<<2,projectile_type:1,local_ai:[0.0;3],..skipped};let(next,result)=crate::projectile::movement_core_with_grid(correct,input,&grid).unwrap();let velocity_y=next.velocity_y;assert_eq!((velocity_y,result.sloping),(16.0,0));
     }
 
     #[test]
