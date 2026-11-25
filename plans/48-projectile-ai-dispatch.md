@@ -440,3 +440,473 @@ The 139 figure comes from one run.
 
 `tools/check-lifecycle.sh` passes on both trees. Its failure path on the pristine tree is unexercised. Exercising it
 would require changing the stock reference, which the project forbids, so the path is known and accepted, not verified.
+
+## P25-AI-003 phase split (AI style 3)
+
+**Scope from the census.** `tools/audit-projectile-ai.py --markdown`: style 3 is private lines 23940–23943, a four-line
+dispatch to `AI_003_Boomerang`. Pristine helper lines 39575–40361 (787 lines). Types: 6, 19, 33, 106, 113, 182, 272, 301,
+320, 333, 383, 866, 867, 1000, 1074. Host-service categories: player, npc, tile, worldgen, rng, sound, dust-gore, lighting.
+
+**Measured from the helper.** 22 RNG draw sites (including `Next(1)`, which still consumes a draw), 3 Kill calls, 15
+dust, 12 sound, 11 player reads, 7 NPC reads, 10 `netUpdate` writes, 1 `CanHit`, 1 world-generation check, 2 lighting
+writes. The helper has six top-level blocks, and the largest is a single 320-line `if (ai[0] == 0)` statement. It does not
+fit one row, so it is split. Phase boundaries are pristine line numbers (rel = helper line − 39575 + 1):
+
+| Phase | Pristine lines | Contents |
+|---|---|---|
+| A | 39577–39733 | sound block (39577–39600); type chain 19/1000/867/33/320/6/113 (39601–39694); phaseblade prelude with lighting (39695–39733) |
+| B1 | 39734–39751 | `ai[0]==0` prelude: flag, `ai[1]`, type 106 |
+| B2 | 39752–39819 | phaseblade chase inside `ai[0]==0` |
+| B3 | 39820–39931 | type 320/383 and type 182 (NPC homing, `CanBeChasedBy`, `CanHit`) |
+| B4 | 39932–40054 | type 866, type 301, generic `ai[1] >= 30`; 40054 is the closing brace of the `if (ai[0]==0f)` block that B1 opens at 39734, so it belongs to B4 |
+| C1 | 40055–40077 | phaseblade with `ai[0] == 2` |
+| C2 | 40078–40275 | default `else` branch: type families 1000/19/33/182/866/106/272/333/301/320/383 and owner/myPlayer logic |
+| D | 40276–40360 | final chain 106/866/383/301 and the non-phaseblade tail |
+
+Every line of 39577–40360 belongs to exactly one phase; this was checked by script (no gaps, no overlaps). The method
+spans 39575–40361: 39575 is the signature, 39576 the opening brace and 40361 the closing brace. Phase A starts at 39577
+and D ends at 40360 by design, so the exclusions at both ends are the braces of the method itself. The dispatch at
+23940–23943 belongs to no phase. Phases fall
+through in order, and the `else` chain of the outer `if` means exactly one branch runs per call.
+
+**Host reads that need typed services, not local state:** `ProjectileID.Sets.IsAPhaseblade` (immutable rule table),
+`Item.GetPhaseColor` (immutable colour table), `WorldGen.InWorld` (tile-grid query), `Lighting.AddLight` (presentation,
+ordered command), `Main.player[owner]` and `Main.player[owner].HeldItem.shoot` (player snapshot), `CanBeChasedBy` and
+`Collision.CanHit` (NPC snapshot and native can-hit), `Main.npc` (NPC snapshot), and the presentation services for
+dust, sound and lighting. Each needs an explicit context field with a writer note in `plans/47`, or a typed command.
+
+**Fixture rule.** Each phase is compared on the full packed record (all three flag words, `netUpdate`, `netSpam`,
+`active`, `damage`, `knockBack`, `timeLeft`), the aux state, dust and gore by value, and the RNG stream, using the
+laboratory with the managed method. Phase inputs are chosen so that the later phases are no-ops, as style 2's were, and each
+phase has a control that must fail.
+
+### P25-AI-003 phase A status (AI-only fixtures; not routed to production)
+
+- **Scope of phase A:** pristine lines 39577–39733: the sound block, the type chain for 19, 1000, 867, 33, 320, 6 and
+  113, and the phaseblade prelude (including `WorldGen.InWorld`, the rotation wrap, the held-item trigger and lighting).
+  Presentation IDs 510–521. The continuation is `ai3_advance` in `projectile.rs`. The dispatcher routes style 3 to it,
+  but no production path sends style 3 to the context pump, so production is unchanged.
+- **Comparator:** the whole packed record, with the three flag words, `netUpdate` and `timeLeft` compared. The mask
+  covers only fields written by the later blocks (B–D) and never by phase A: velocity, rotation, `soundDelay`,
+  `ai[1]`, `ai[2]`, direction, sprite direction, position, `scale` and `localAI`. Aux state, dust and gore are compared
+  by value. The masks come back when phase D lands. Every masked field is listed in
+  `RecordEqualPhaseA3`.
+- **Not compared in phase A:** the RNG stream after the call. The later blocks draw after phase A, so the tail check is
+  off for style 3 until phase D. Phase A's RNG outcomes are checked through the dust they produce and the sound effects.
+- **Owner placement:** the owner stands 200 px right of each case's projectile. That keeps the 3000 px distance kill and
+  the owner-intersection kill (both later-phase effects) from firing. The owner position is restored afterwards.
+- **Coverage (measured):** a temporary trace of presentation IDs showed every ID 510–521 at least once, both branches
+  of 519 (the `Next(2)` outcome), the dust-type switch of 513 and 520 for 15, 57 and 58, and both lighting tile values
+  (0 outside the world, 31 inside).
+- **Controls:** (1) a spurious `netUpdate` in the sound block produced 38 mismatches; (2) a changed dust-19 speed
+  produced mismatches in the dust cases. Both were reverted. The clean run has zero mismatches, zero exceptions and
+  one snapshot.
+- **Limits stated, not hidden:** sound effects and lighting writes are presentation and are not compared, so their
+  order is fixed only by the command sequence (the same limit as style 2). Phase A does not compare the RNG stream.
+  Phase A does not exercise style 3 end to end in production, and it cannot until phases B–D and the admission row.
+- **Next:** phase B1 (pristine 39734–39751), its fixtures first, with the same controls.
+- **Rust tests:** four in `projectile::ai003_phase_a_tests` (the 301 pitch sound, the 1000 draw order, the phaseblade
+  prelude with tile coordinates, and the rotation wrap being limited to phaseblades). The release suite passes 430/430
+  (426 previous plus these four), checked on the final tree.
+
+### P25-AI-003 host-service classification (per PORT_PLAN.md §7, 2026-11-25)
+
+This split is load-bearing now. Each category is either native-capable today, or an ordered managed service that stays
+managed. Each category is classified by capability, not by the class that happens to contain the call.
+
+| Category | Style 3 use | Class | Status |
+|---|---|---|---|
+| player | `Main.player[owner]` reads: active, dead, position, size, `controlUseItem`, held item's shoot flag | read | native, from the context snapshot (flag read at build) |
+| npc | `Main.npc` reads: active, townNPC, `CanBeChasedBy`, position, size | read | native, from the context NPC snapshot |
+| tile | `Collision.CanHit` (phase B3, 182 homing branch) | tile-grid query | native, through the ported tile grid. Reachability in B3 is still to be verified before its service is built. |
+| worldgen | `WorldGen.InWorld` (phase A) | world-bounds check, not generation | native against `max_tiles_x/y` in context. Not a deferred dependency. |
+| rng | 22 draw sites | RNG | native; draws stay in source order |
+| sound | 12 `SoundEngine.PlaySound` sites | presentation | ordered managed service (commands 510, 511, 519-style IDs) |
+| dust-gore | 15 `Dust.NewDust` and their post-creation writes | presentation | ordered managed service (IDs 512–520) |
+| lighting | `Lighting.AddLight` (phase A prelude) | presentation | ordered managed service (ID 521) |
+
+Netcode writes (`netUpdate`, `netSpam`) are projectile net state, owned by ABI 24, and stay in the comparator. No style 3
+phase calls `NetMessage.Send*`. No style 3 phase reads or parses `MessageBuffer`, so neither deferred decision is touched.
+
+### P25-AI-003 phase B1 status (AI-only fixtures; not routed to production)
+
+- **Scope:** pristine 39734–39751: `if (ai[0]==0f)` with the flag, the `ai[1]` increment, and the type 106 reset.
+  The continuation is phases 50–52 in `ai3_advance`. Phase 50 runs B1 only when `ai[0]` is zero. Any other value stops,
+  because the C branch is not ported. The phaseblade prelude now ends in phase 50 instead of finishing.
+- **Mask:** phase A's mask, except `ai[1]`, which B1 writes. B1 cases compare `ai[1]`.
+- **Fixtures:** type 106 reset at 44 (to 45, then zero, with `netUpdate`); type 106 below the threshold (10); type 7
+  increments (3 to 4, and 28 to 29 so the B4 generic branch at 30 cannot run). Zero mismatches on the clean run.
+- **Controls:** (1) the flag test pointed at type 7 instead of 866 failed the increment cases; (2) the reset writing
+  `ai[1]` = 1 instead of 0 failed the 106 reset case (two mismatches). Both reverted. Rust tests:
+  `projectile::ai003_phase_a_tests` now has five tests, including two for B1.
+- **Not covered by B1, and why:**
+  - **The flag-off branch (type 866)** is not a B1 fixture. Its B4 branch creates dust, which B1 does not port. The
+    flag-off branch will be covered by the B4 fixture.
+  - **The threshold 45 cannot be isolated in B1.** From 30 upward, the B4 generic branch (`ai[1] >= 30`) resets `ai[1]`
+    for type 106 before the threshold can matter, and a boundary fixture at 43 (to 44) then mismatches on B4's writes,
+    not on B1's. The threshold is verified when B4 lands. The reset control above shows that B1's reset action is
+    checked, but not the threshold value.
+
+### P25-AI-003 phase B2 status (AI-only fixtures; not routed to production)
+
+- **Scope:** pristine 39752–39819, the phaseblade chase inside the `ai[0]==0` block. Phase 53 in `ai3_advance`. B2 is
+  reached after B1 whatever B1 does, because the `ai[0]==0` block was entered before B1 ran. B2 runs only for phaseblade
+  types (`self_phaseblade`). Presentation IDs 522 (Item7), 523 (Item7 with pitch −0.3) and 524 (Item15).
+- **Both branches are ported as written.** Validated: the `ai[1] < 30` branch. Not validated: the `ai[1] >= 30` branch,
+  because the B4 generic branch (`ai[1] >= 30`) runs after it and resets `ai[0]` and `ai[1]`. The `ai[1] >= 30` branch is
+  validated when B4 lands. Sound 522 is emitted only by that branch, so it is also unvalidated for now.
+- **Mask for B2:** velocity, rotation and `soundDelay` are unmasked (B2 writes them), as is `ai[1]`. These fields are
+  masked only in phase A. The B2 fixtures use inputs where B3 (types 320, 383, 182), B4's generic branch and D (its
+  phaseblade rule is `!IsAPhaseblade`, which is false) change none of them, so the clean run is evidence for that claim.
+  Presentation (sound) and the RNG tail are not compared, as before.
+- **Fixtures:** a phaseblade type found from the live table, at `ai[1]` = 5, inside the world and owned by the local
+  player. Cases: the chase at direction +1 and at −1; a sound already on cooldown (`soundDelay` = 3, so no sound); and,
+  when the live table marks 1074 as a phaseblade, the 1074 pitch branch. Zero mismatches on the clean run.
+- **Coverage (measured by a temporary trace, since removed):** 523 (1074 pitch) and 524 (Item15) are emitted; the
+  cooldown case emits no sound. 522 and the `ai[1] >= 30` branch are not covered, for the reason above.
+- **Control:** the else-branch rotation step changed from 0.4 to 0.41 fails all four B2 cases (eight mismatch lines
+  across two ticks). Reverted; the clean run passes again.
+- **Rust test:** `b2_turns_a_phaseblade_by_its_direction_and_sounds_once_per_cooldown`. Suite: 432/432.
+
+**B3 (pristine 39820–39931), native phases 60, 70–72.** Phase 53 (B2) now hands non-phaseblade types to phase 60,
+because the B2 branch and the B3 chain are exclusive (`if IsAPhaseblade` / `else if`). Phase 60 is `type == 320 || 383`
+(helper `ai3_chain_320`, which ends the chain). Phase 70 is `type == 182` (dust roll at 71, helper `ai3_chain_182` at 72).
+Other types end at 99: their links (866, 301 and the generic `ai[1] >= 30`) are B4.
+
+- **Ported as written:** 320/383 velocity (`+0.5`, the 383 `+0.35` rise, `*0.95`, clamp 16) when `ai[1] >= 10`, and the 383
+  `Distance > 800` owner test. 182 dust 57 on `Next(2) == 0` (presentation 525, a new dust ID in the managed executor), direction,
+  the NPC loop for `10 < ai[1] < 360` (nearest chaseable NPC that `CanHit` reaches; `CanHit` uses the integer `width/2` offset
+  of pristine 39870, `Distance` uses `Center`), the no-target fallback, and the steering with step 0.25 and the 0.5 overshoot.
+- **NPC target source:** `NativeProjectileAiNpc.chaseable`, which is the packed `CanBeChasedBy` result (A9 in plan 47).
+  No new field. `CanHit` is the native tile grid `projectile_can_hit` (integer point overload).
+- **Fixtures (AI-only, `RunAi3B3Cases`):** 320 chase (`ai[1]` 10), below threshold (8), velocity clamp (20); 383 rise and fall.
+  182 with no target (dust and no-dust by seed search), threshold (`ai[1]` 9 → 10, the loop does not run), a nearer
+  unchaseable NPC beside the chaseable one, chase at `ai[1]` 30 (the reset is not taken because a target is found), and out
+  of range (1500 px). Zero mismatches on the clean run.
+- **Rotation is masked in B3 cases.** Pristine 40354 and 40359 (phase D) add `0.4 * direction` to rotation, and C2 (40021–40036)
+  sets it from velocity, so the managed reference differs in rotation alone. Velocity, position and `ai` are compared.
+  This is ledger L7.
+- **Staleness check:** `NpcSnapshotStale` runs after each managed run and compares the live `active`, `friendly`,
+  `dontTakeDamage` and `CanBeChasedBy` with the snapshot. The clean run reports `npcSnapshotStale=False` on every case.
+  Control `style-3-b3-182-stale-snapshot-control` flips the packed `chaseable` of slot 5 and fails as an expected failure
+  (`npcSnapshotStale=True`, native velocity 1.25,0 against 1.25,0.25).
+- **Found and fixed during B3:** presentation 525 was outside the executor's `510..524` range in the lab loop and in production,
+  so the dust was never created on the native side (the first symptom was `dust 6000`, the slot where the managed `NewDust`
+  returned its none value). Both ranges now end at 525.
+- **Not covered:** 383 distance reset and the 182 `ai[1] >= 30` reset with no target. Both set `ai[0] = 1`, which enters the
+  block after `ai[0] == 0` (C and D). Blocked line of sight (a tile wall between the projectile and the NPC) is not covered:
+  the lab world has no walls at those positions. These are ledger rows L5, L6 and L8.
+- **Stack measurement (release, production):** `ProjectileAiContextState` is 4387 bytes (`ProjectileAux` is 3995 of them) and is
+  `repr(C, packed)`, passed to C# by pointer, so its layout is part of the ABI. In the release cdylib,
+  `trs_projectile_ai_context_start`/`resume` and `projectile_ai_context_advance` have frames of about 12.8 KB, and the style 2
+  and 3 phase functions about 250 bytes each. The production path is therefore not at risk from these continuations on a
+  thread of a few megabytes. The overflow is debug-only: by-value moves of the 4.4 KB state, multiplied by the temporaries of
+  a large match, make debug frames hundreds of kilobytes.
+- **Test-only accommodation:** the test drivers (`finish3`, `drive3`, the style 2 `drive`) run on a 64 MiB scoped thread, and
+  the suite passes with `RUST_MIN_STACK=268435456`. The default `cargo test` still overflows in some style 2 tests that call the
+  continuation directly. Run the suite with `RUST_MIN_STACK=268435456 cargo test -p terraria_rs` until `P25-STACK-001` lands (the variable is in no config, on purpose). This is a test-harness limit, not a production requirement and not a constraint on the native code.
+  The cure is to pass the state by `&mut` inside the continuation, which keeps the FFI layout. That change touches every arm of
+  styles 2 and 3, so it is a separate task, not part of B3.
+
+**B4 and the order of the remaining phases (finding, before any B4 code).** Two dependencies in the pristine structure
+change the order the ledger assumes:
+
+1. **The reset in the generic link cannot be validated without C2.** The `else if (ai[1] >= 30f)` link (pristine 40048)
+   sets `ai[0] = 1`. Every other `ai[0]` value takes the `else` branches after the `ai[0] == 0` block (pristine 40055 onwards),
+   so the managed reference of a reset case runs the default `else` branch (C2, 40078–40275). L3, L5 and L6 all reach C2, so
+   they close with C2, not with B4 alone.
+2. **D runs unconditionally after the chain.** The final block (pristine 40276–40360) is outside the `if`/`else` chain. It
+   writes rotation for every non-phaseblade type (40354, 40359), and for 866 and 301 it creates dust with `Main.rand`
+   draws (40289–40349). A B4 fixture for 866 or 301 therefore compares D's dust and RNG effects, and they are not ported.
+
+Consequence: B4 cannot be accepted while L3 (C2), and the 866 and 301 fixtures (D), are open. The order that works is
+C1 and C2 (the `ai[0] != 0` branches, including the reset's default `else`), then D, then B4 with all of its rows closed.
+Ordering is a decision for the plan owner, recorded here so it is not re-derived.
+
+**Apparatus change (recorded as a change to the measuring apparatus, not to the port).** Found while accepting C2.
+- **Old handler:** for a kill command from a style outside 2, 36 and 145, the laboratory's `RunAiContextCaseSeeded` set the
+  native result to the managed final record (`result.Record = expected`). After a kill, the native continuation resumed on
+  that record, so any steps after the kill were applied again on top of the managed result.
+- **New handler:** style 3 takes the style 2 path. The kill is applied to a copy of the native state (`Projectile.Kill()` on
+  the native record), and the native continuation continues from its own state.
+- **Failure it exposed:** `style-3-c2-owner-far-kill` (distance above 3000 px). Velocity was applied twice: native
+  1.8,-0.4 against managed 1.4,-1.2. The port was right; the handler was replaying the reference's post-kill steps.
+- **Why the fix is in the harness:** the port's kill phases (82 and 84) were already correct under the new handler, which
+  is why the clean run passes. The old handler could have hidden a real kill-path divergence, because it made native agree
+  with managed by construction.
+- **Question answered:** did any earlier phase exercise a kill under the old handler? The managed method calls `Kill()` only
+  at 40211, 40216 and 40272, all inside C2 (40078–40275). Phases A, B1, B2, B3 and C1 contain no kill, so no case in them
+  reached the old handler. The two C2 kill cases did reach it (`owner-far-kill` and `phaseblade-owner-overlap`). The C2
+  acceptance is under the new handler: the clean criterion run PASSes with both cases. The A-to-C2 re-run that closes L7 runs
+  under the new handler as well, so it answers the question for every phase.
+
+**D's type-301 dust depends on B4's type-301 link (finding, before writing the dust branch).** Pristine 40016 sets
+`scale = 1.75f` in the 301 link of B4, and D's dust branch (pristine 40307–40355, `num37 = 16f * scale`) reads it. The same
+B4 link moves `Center` (40031, `MountedCenter - velocity`), sets rotation (40021, 40036) and resets `ai[0]` and `ai[1]` at
+`ai[1] >= 60` (40034–40037). So D's 301 dust cannot be validated before the 301 link of B4 is ported. The agreed order
+(D, then B4) needs this one exception: the 301 link of B4 goes before D's 301 dust. This is a plan change and is pending
+the plan owner's decision. The other D branches (106, 866, 383 and the tail) do not depend on B4 and are validated.
+
+**B4 type-301 link: partial landing (not B4).** Ported: the 301 link (pristine 40014–40047, the `scale = 1.75` write, rotation,
+`Center` move for `ai[1] < 30`, the `ai[1] == 20` sound, and the `ai[1] >= 60` reset). And D's 301 dust for `ai[0] == 0`
+(pristine 40311–40355). The laboratory run for these cases passes the criterion (`unexpected=0`, `result=PASS`). The 866 link
+(`FindTargetWithLineOfSight`) and the generic reset are **not** ported, so B4 is not accepted. L3, L5 and L6 stay open. A
+green 301 case does not mean B4 passes.
+
+**`scale` is inherited state only in the record, and the dust cannot observe it.** Pristine 40016 writes `scale = 1.75f` in
+the 301 link, and D's dust (40320, `16f * scale`) sits under `if (ai[0] == 0)` (40311). Both run in the same call, link first,
+so the dust always reads a scale written in that call; a cross-tick inherited value is never read. The fixture
+`style-3-b4-301-dust-inherited-scale` (input 0.5) is kept as a **forced-state differential over a configuration that cannot
+occur in production**. It checks that the link overwrites the input before the read. It is not a parity requirement, and it
+is not evidence of coverage, because the branch it exercises cannot be reached with an inherited scale.
+
+**Draw order, a standing hazard for every presentation slice.** `Dust.NewDust` draws `Main.rand` on its on-screen path
+(Dust.cs 118–139) before it returns, so a presentation that creates dust consumes random draws. A presentation that runs
+after the continuation has already drawn its random values shifts the sequence and writes different values. Found here
+in the 301 dust, and the same shape as the seed design that style 2 had to abandon. **Rule for every presentation slice:
+create the object before the continuation's random draws, and finish it (values, flags, position) after them.** Style 3's
+301 dust follows the rule: presentations 533 and 535 create, 534 and 536 finish.
+
+**Reset-at-sixty: checked against the pristine source, and the ai[0] threading hypothesis is closed.** The reset case
+creates no dust by construction. In the 301 link, `if (ai[1] >= 60f)` (40039) sets `ai[0] = 1f` (40041) and `ai[1] = 0f`
+(40042). D's 301 branch returns at 40307 only for `ai[0] == -1000f`, then reaches the dust guard `if (ai[0] == 0f)` (40311),
+which is now false. So no dust block runs, and both sides agree for the right reason. One correction to the chain as first
+stated: the reset is **not** inside the `if (ai[0] != -1000f)` block (40027–40038). Both are at the same depth (five tabs),
+and the `}` at 40038 closes the sentinel block before 40039 opens the reset. The reset is guarded only by the owner-active
+check, which encloses both. Our port reaches the link only with `ai[0] == 0`, so the two readings agree in this port. The
+D code does read the `ai[0]` that the link wrote: the state carries forward between phases, so there is no staleness defect.
+Checked and closed.
+
+**Control rule (a requirement, not advice).** A control must mutate a value on the dependency path from the case's inputs to
+a compared field. The phase note must name the constant mutated and the field it moves, and why the compared output depends
+on it. "A control was run and it failed" is not enough: the reason it had to fail is the evidence. A control that passes may be
+an **equivalent mutant**: a mutation that is observationally identical on the chosen inputs. A passing equivalent mutant looks
+exactly like a validated branch, so it must be rejected, not accepted. Example from this row: the 866 steering constant 12
+was mutated to 12.1. It only sets the length of the target vector, while the steering step is a fixed 0.25 that depends on
+the sign of the difference. The mutant passed, so it was rejected, and the step itself (0.25 to 0.26) was mutated instead,
+which fails all five 866 cases.
+
+**Control granularity per phase (what each control actually achieved).** Only controls run in this row are listed. Anything
+else is marked owed.
+
+| Phase | Control run | Mutated value and the field it moves | Achieved |
+|---|---|---|---|
+| A | from the earlier session, not re-verified here | see the earlier notes | owed re-verification |
+| B1 | none in this row | — | owed |
+| B2 | rotation step 0.4 to 0.41 | the else-branch step moves `rotation` | fails `high-sound-else` and `high-1074-sound`; rotation branch covered |
+| B3 | staleness control (flip the packed `chaseable` of slot 5) | the snapshot read at 40271 moves the 182 target | expected fail; snapshot consumption covered; the 320/383 and 182 steering are not controlled in this row |
+| C1 | velocity factor 0.5 to 0.51 | halving of negative `velocity.Y` | fails four cases; the fall case passes as expected (branch not taken) |
+| C2 | x steering accel to accel times 1.01 | the x step moves `velocity.X` | fails eleven cases; 383 excluded (own branch) |
+| D (866) | rotation plus 0.001 | `rotation` written from velocity | fails both 866 D cases |
+| B4 (866) | steering constant 12 to 12.1 | target length only: **equivalent mutant, passed, rejected** | none (equivalent) |
+| B4 (866) | steering step 0.25 to 0.26 | the sign-dependent step moves `velocity.X` | fails all five 866 cases; clean run after restore PASS with the sign-crossing case |
+| B4 (301) | none yet | — | **owed**; the 301 link and dust are not yet controlled |
+| D (tail rotation) | none in this row | — | **owed** |
+| D (sentinel early return) | fixture added | the early return is a branch; no mutation | **owed** |
+
+So: the 301 link, the 301 dust, and the D tail rotation have no control in this row, and B1 has none. Style 3 cannot be
+admitted while any owed row is open.
+
+**Generic reset and L3, L5, L6 (status, not closed).** The generic reset (pristine 40048) is ported. Clean criterion PASS on the
+restored build. Its threshold control (30 to 31) fails the boundary case `style-3-generic-1000-at-thirty` on both ticks, so the
+threshold constant is pinned. The rows are **not closed**, because each needs its own control on its own constant:
+- **L3** (type 106 at 43, resets through the generic link at 44): a passing fixture. Owed: a control on the reset value
+  (`ai[0] = 1` at 40050) that must fail `style-3-generic-106-l3`.
+- **L5** (383 with owner more than 800 px away, reset at 39836): a passing fixture. Owed: a control on the 800 constant at
+  39834 that must fail `style-3-l5-383-owner-far`.
+- **L6** (182 with no target at ai[1] 31, reset at 39886): a passing fixture. Owed: a control on the reset value at 39886 that
+  must fail `style-3-l6-182-no-target-reset`. A threshold control here would be equivalent (31 also resets), so the value is the
+  one to mutate.
+
+**L3, L5, L6 discharged (style 3 queue).** Each control mutated one constant on the path to a compared field, in one batched
+run; each mutant failed exactly its intended cases on both ticks; restores were proven against the pre-mutation copy; the
+clean rerun passed.
+- **L3** (reset value at 40050, the generic link, laboratory line `ai[0] = 1`): mutated `ai[0]` to 2. `ai[0]` is a compared
+  field, and D reads it. Failed `style-3-generic-106-l3` and `style-3-generic-1000-at-thirty`.
+- **L5** (the 800 constant at 39834, the 383 owner-distance test): mutated 800 to 1100. The far-owner case is about 1002 px
+  away, so 800 and 1000 both reset it and 1100 does not. The compared field is `ai[0]`. Failed `style-3-l5-383-owner-far`.
+- **L6** (reset value at 39886, the 182 no-target reset): mutated `ai[0]` to 2. Failed `style-3-l6-182-no-target-reset`.
+- **Generic threshold** (30 at 40048): mutated to 31, failed `style-3-generic-1000-at-thirty` (the boundary input).
+
+**B1 threshold is an equivalent mutant (recorded, not a control).** At `ai[1] = 45` after the increment, the B1 reset
+(type 106) and the generic link (`ai[1] >= 30`) set the same three fields, and nothing between them reads `ai[1]`. Moving the
+B1 threshold from 45 to 46 therefore produces identical output for every input. It cannot be controlled. The B1 control must
+mutate the reset value instead (the `ai[0] = 1` in the 106 branch), which is observable: the reset case then carries a wrong
+`ai[0]` into D.
+
+**Two ticks, two owner states (the reset-at-sixty puzzle, resolved by a probe).** The laboratory runs every case at two
+ticks. The pre-tick (tick −1) finds player 0 inactive, and the first real tick (tick 0) finds it active. A probe at the
+start of the 301 block read `active=False` at tick −1 and `active=True` at tick 0. The 301 link's owner-active body (pristine
+40017–40046, the gate) is therefore skipped at tick −1 and runs at tick 0. The mismatch that puzzled us appeared only at
+tick −1: the inactive owner skips the reset, `ai[0]` stays 0, and D's dust block runs on both sides. That is the inactive
+path, reached and compared correctly. At tick 0 the reset fires and the case passes. Consequences:
+- Every fixture has an inactive instance (tick −1) and an active instance (tick 0). The tick-0 instances are the ones that
+  exercise the owner-active body of the 301 link.
+- The scale write (40016) sits outside the gate, so the scale control validates only that statement. It does not cover the
+  gated body. The gated body's own controls are owed (see the table below).
+- The 1.76 to 1.77 dust mutant failed the reset-at-sixty case at tick −1 only. That is the inactive path reaching the dust
+  constant, which validates that constant on that path. The managed side keeps 1.76 (the mutant is in the port only).
+
+**Owed controls for the owner-active body of the 301 link (not yet run).** Each must mutate a value on a compared path and
+name the field it moves: the reset value `ai[0] = 1` (inside the gate, the reset at 40041) moves `ai[0]`, which D reads; the
+`PI / 30` step (40029–40030, `ai[1] < 30`) moves `rotation`; the `MountedCenter` move (40032) moves `position`.
+
+**Owner-active body of the 301 link: discharged (two batched mutants, clean rerun PASS).**
+- Reset value at 40041 (the `ai[1] >= 60` reset inside the owner gate): `ai[0]` mutated from 1 to 2, a compared field that D
+  reads. Failed `style-3-b4-301-reset-at-sixty` at tick 0 only.
+- `PI / 30` step at 40029–40030 (`ai[1] < 30`): `PI / 30` mutated to `PI / 31`, moving `rotation`. Failed
+  `style-3-b4-301-rotation-one`, `style-3-b4-301-sound-twenty` (ai[1] = 20, also below 30) and `style-3-sound-301-quiet`, at
+  tick 0 only.
+- The `MountedCenter` move at 40032 is **not yet controlled**. It is still owed.
+
+**Tick −1 is a harness setup window, not a game state (classification).** The oracle's `_tick` starts at −1. `Init()` runs only
+after the `ORACLE_SETTLE` counter (120 updates) has elapsed, and the first counted tick is 0. So tick −1 is a pre-tick created by
+the harness, and player 0's inactive state there reflects setup, not a modelled game state. The inactive-owner path is
+production-reachable (for example after a disconnect), but tick −1 supplies it under a forced setup. Standing: tick −1
+instances are a **forced-state differential**, not parity. Parity evidence for the inactive path is the `owner-inactive` case,
+which deactivates the owner at tick 0, mid-game.
+
+**Every case runs at both ticks.** Tick −1 finds the owner inactive and tick 0 finds it active, so owner-gated bodies are
+reached at tick 0 across the laboratory. A single-tick mental model of the laboratory gives the wrong coverage picture.
+
+**Probe removal (honest gap).** The owner-state probe line added in `ProjectileBridge.cs` was removed by pattern (one
+occurrence removed, zero remain). I did not snapshot the C# file before adding the probe, so a full diff against a pre-probe
+copy is not available. The removal is established by absence of the probe string and by the single pattern match, not by a
+diff.
+
+**Comparator mask finding (style 3 only; blast radius bounded).** The phase-A comparator `RecordEqualPhaseA3` masked
+`PositionX`, `PositionY`, `Direction`, `SpriteDirection` and `Ai[2]` unconditionally, and every style 3 phase set
+`_ai3PhaseA = true`. So within style 3, those five fields were uncompared in A, B1, B2, B3, C1, C2, D, both B4 links and the
+generic branch. The reduced comparator is selected only when `expected.AiStyle == 3` (ProjectileBridge.cs, the
+`_ai3PhaseA && expected.AiStyle==3 ? RecordEqualPhaseA3 : RecordEqual` selection in `RunAiContextCaseSeeded`). Every other style,
+style 2 included, went through the full `RecordEqual`. So style 2's admission and the 151 admitted styles are not implicated, and
+no retrofit is owed. Evidence: the `MountedCenter` control (`+0.5` on x) passed when position was masked and failed the three
+`ai[1] < 30` 301 cases once it was compared.
+
+The five unconditional masks are removed: the placement fields are compared in every phase. The full laboratory run with them
+compared reports `unexpected=0 result=PASS`. The `MountedCenter` control, with position compared, fails exactly
+`style-3-b4-301-rotation-one`, `style-3-b4-301-sound-twenty` and `style-3-sound-301-quiet`, on tick 0 only, and the restore is
+proven.
+
+**Mask design rule (for every remaining style).** A mask is opt-in per phase, and the default is full comparison. A phase that
+needs a reduced comparison names the fields it excludes and the reason. A phase must not inherit a mask by forgetting to clear
+it. The defect here was a phase-A comparator left active for every later phase, not the mask itself.
+
+**Control rule, extended (taxonomy).** A control that passes means exactly one of three things: the mutant does not reach a
+compared field (equivalent mutant), the branch does not execute in any case, or the field is not compared. A passing control
+must name which of the three was excluded. The third case also invalidates other phases that used the same comparator.
+
+**Mask defaults inverted (second blind-spot class, style 3 only).** Four comparator masks defaulted to `true`: `Ai1`,
+`LocalAi`, `Scale` and `Sound`. Phase A and B1 never cleared them, so those fields were uncompared in those phases. The defaults
+are now `false` (full comparison). The full laboratory run with them compared passes, so the fields were correct and simply
+unchecked. Phase-A sound delay is now controlled: the sound-delay mutant (8 to 9, non-301 types) fails 98 unexpected cases,
+covering phase-A and B1 sound cases and the other non-301, non-383 cases that reach the sound block. The clean rerun after
+restore reports `unexpected=0 result=PASS`. Restore proven against the pre-mutation copy. Each remaining mask now opts in per
+case with an explicit reason.
+
+**Sentinel early return (closed).** Disabling the early return in D's type-301 arm (the `ai[0] == -1000` return) fails
+`style-3-d-301-sentinel-early-return` on both ticks, through its own mutant. The mutated return moves `rotation`, which is
+compared; the case itself is a type 301 and is not touched by the sound-delay mutant, so the attribution is clean.
+
+**D tail rotation (controlled).** The non-phaseblade tail (pristine 40357) adds `0.4 * direction` to rotation. The mutant
+(0.4 to 0.41) fails 38 cases on both ticks. The set is exactly the non-phaseblade cases that reach the tail, excluding the types
+with their own D branches (106, 866, 383 and 301) and the phaseblade cases. Rotation is compared everywhere, so the failure is
+attributable to the tail constant. Restore proven against the pre-mutation copy.
+
+**Tick −1 negative audit (recorded, whether or not anything is found).** Question: is there an owed row whose only evidence
+occurs at tick −1 (the harness settle window, a forced state)? Checked row by row:
+- B2 rotation, C1 velocity, C2 steering, 866 steering (both constants), 866 D dust, generic threshold, L3, L5, L6, the B1 reset
+  value, the MountedCenter move, the 301 dust, 301 scale, the owner-body reset and PI/30 controls, the sentinel early return,
+  the phase-A sound delay, the D tail rotation: each has at least one failing or passing instance at tick 0.
+- The owner-body controls (reset value, PI/30, MountedCenter) fail at tick 0 only. Tick 0 is the first real tick with the owner
+  active, so that evidence is production-like.
+- The 301 dust mutant fails dust, dust-inherited-scale and owner-inactive at both ticks, and reset-at-sixty at tick −1 only.
+  The row is not tick −1 only, because the dust constant is controlled at tick 0 through the other cases.
+Result: **no owed row depends only on tick −1.** Every row stands on tick-0 evidence.
+
+**866 reset and 301 `ai[1] == 1` (controlled).** Batched controls (866 reset value `ai[0]` 1 to 2; 301 rotation pi/4 to pi/5):
+the 866 mutant fails `style-3-b4-866-reset-at-thirty` and `style-3-b4-866-remote-owner-reset` on both ticks. The 301 mutant fails
+only `style-3-sound-301-quiet` on tick 0. **Label correction:** `style-3-b4-301-rotation-one` is not an `ai[1] == 1` case. B1
+increments `ai[1]` before the link, so input 1 reaches the link as 2 and takes the `PI / 30` path. The `ai[1] == 1` branch is
+covered by `quiet` (input 0, arriving as 1). The case label is kept, and this note supersedes it.
+
+**Presentation-only effects (declared, not controlled).** The sound at 301 `ai[1] == 20` (presentation 532) is a sound, not
+compared state, so the comparator cannot control it. It is covered by trace (the case reaches the sound branch) and is declared
+as presentation-only, as for B2's sound.
+
+**Admission status (style 3): not admitted.** Gates passed: the four guarded arms (default, shadow, projectile-live, rust-live)
+are byte-identical to `oracle/mybase.txt` (SHA-256 `54776527…`); the client build has zero errors; the census reports
+`missing=none`; `tools/check-lifecycle.sh` passes on both trees; all ten save hashes match `saves-after.sha256`; no server
+survives. Rows still open, because the bar is a control behind every branch, and an uncontrolled constant is an open row:
+- **B3 320/383 steering constants** (velocity +0.5, the 383 +0.35, `*0.95`, the clamp at 16, the 800 distance reset): no control.
+- **B3 182 steering constants** (speed 16, accel 1.2, the 0.25 steps): no control.
+- **866 target search** (the 800 range and the 10 to 360 `localAI` gate in `FindTargetWithLineOfSight`): no control.
+- **301 sound (`ai[1] == 20`):** presentation-only, declared above.
+
+**Restore rule (complete).** A restore is complete only when two things hold. First, the source is proved clean: a diff against
+the pre-mutation copy is empty, and a fixed-string grep for the mutant finds nothing. Second, the artifact that runs is built
+from that source: the cdylib (`rust/target/release/libterraria_rs.so`) is rebuilt after the last source edit, shown by its build
+output or by a timestamp newer than the source file. A stale cdylib is a tree that looks correct and behaves mutated. The
+question is never only "is the source right" but "was the thing I measured built from the source I reasoned about". This is the
+same class as leaving a probe in the tree.
+
+**Backwards audit (stale-artifact attribution).** Question: did any control's failure set exceed its intended cases, so that a
+live mutant from an earlier control could have been credited to the wrong constant? Result: no control's recorded failure set
+exceeded its intended cases, so no attribution is in doubt. One run was affected: the boundary-fixture run that followed the
+866-reset and 301-rotation control. Its cdylib was not rebuilt after that restore, and it failed the two 866 reset cases
+cases and `sound-301-quiet`, which were not boundary cases. That broader set announced the stale artifact. It was rerun on a
+rebuilt cdylib and passes (`unexpected=0 result=PASS`), so it is not used as evidence. Every other run was rebuilt from its
+restored source before the next run.
+
+**Status (style 3): admitted.** The admission entry is in `LOG.md` ("P25-AI-003 (style 3): admission entry"), with the per-phase
+control granularity, the comparator bound to style 3 by line 4585, the production-exercise deferral (29 of 600 projectile ticks;
+native context calls 97 in the three shadow-enabled arms, identical to CP150, with the default arm's counter not printed), the
+case-name finding, and the sound limitation as a method-wide ceiling. The final clean criterion run on the restored build passes.
+Not started: `P25-STACK-001`, then styles 5, 6 and 7, then `CP25-155`.
+
+**Unreachable branches (standing note).** When a branch is unreachable, it is recorded here, at the point where coverage
+would otherwise look incomplete. An unreachable branch is not a missing fixture. Each entry states the reason and what the
+port does with it.
+
+| Pristine | Branch | Why unreachable | Native |
+|---|---|---|---|
+| 40027 `if (ai[0] != -1000f)` (inside the 301 link) | the false side (`ai[0] == -1000` inside the link) | the link is inside `if (ai[0] == 0f)` (39734–40054), and nothing earlier in that block writes `ai[0]` for type 301, so `ai[0]` is 0 here and the guard is always true | **omitted as dead code.** The link runs its body unconditionally, which is the true side of the stock check. No fixture for the false side. |
+| 40307–40309 `if (ai[0] == -1000f) return` in D | the early return, reached with the sentinel `ai[0]` at entry | **reachable, not unreachable.** An entry with `ai[0] == -1000` skips the B block and runs the C branch (C2 for type 301), and then D returns early. This row was wrongly marked unreachable; a fixture covers it (`style-3-d-301-sentinel-early-return`). | ported; fixture present |
+
+**The sentinel sub-case of the reset is unreachable (checked, no fixture).** The 301 link sits inside `if (ai[0] == 0f)`,
+which opens at pristine 39734 and closes at 40054, so it runs only when `ai[0]` is zero at entry. For type 301, nothing
+earlier in the same call writes `ai[0]`: B1 writes it only for type 106, B2 only for phaseblades, and B3 only for 320, 383
+and 182. So inside the link `ai[0]` is always zero, and the guard `if (ai[0] != -1000f)` at 40027 is always true on every
+reachable path. The configuration `ai[0] == -1000` with `ai[1] >= 60` cannot reach the link at all, because the enclosing
+block is skipped. The sentinel itself is written at 22934 by another branch, outside this block. Consequence for the port:
+the link omits the 40027 guard, because it is always true here, and D's early return at 40307 is reachable only when the
+call began with the sentinel, which never runs the link. No case is added for it. The reset at 40039 is reached only with
+`ai[0] == 0`, which is what the fixtures exercise.
+
+**Stale comparison buffer (hypothesis checked).** The reset-at-sixty case showed the same sentinel values as the dust
+cases. The hypothesis was a comparison buffer not reset between cases. It does not apply: `RunAiContextCaseSeeded` allocates
+fresh `Main.dust` arrays for the managed and native runs in every case. The identical values came from identical seeds and
+geometry, and they disappeared when the draw order was fixed. What is not verified: whether the reset case should write
+any dust at all (the guard after the reset is `ai[0] == 0`, which is false). That is a question for the reset-case check, not
+closed by this note.
+
+### P25-AI-003 deferred-validation ledger
+
+Every item that is ported but not yet validated is a row here. The **Deferred because** column says why a row is open: either a later phase owns the behaviour (the row names that phase, and the fixture belongs there), or the fixture costs effort. A fixture-cost row must be discharged in the phase that introduced it and may not cross a phase boundary. B4 is not accepted while any row is open. A row that
+cannot be discharged becomes a named limitation in the admission entry, not silence. This table is kept current in each
+phase, not rebuilt at B4.
+
+| ID | Unvalidated item | Owed by | Deferred because | Discharge fixture | Status |
+|---|---|---|---|---|---|
+| L1 | B2 `ai[1] >= 30` branch (velocity steering and both rotation sub-branches, the clamp, direction ±1) | B2 | fixture cost; discharged in B2 | phaseblade at `ai[1]` = 34 (becomes 35): else with velocity −5; rotation plus, large plus, minus, minus-low; velocity clamp | **DISCHARGED** (B2 pass). Clean run zero mismatches. Control: rotation factor 4.0→4.1 fails `high-rotation-plus` (2 mismatch lines). |
+| L2 | Sound 522 (Item7, type 1074, inside L1's branch) | B2 | fixture cost; discharged in B2 | 1074 at `ai[1]` 34, velocity −5 | **DISCHARGED** (B2 pass). Sound is not state: coverage by trace only, 522 emitted twice. |
+| L3 | B1 threshold 45 (106 reset) | B4 (the generic link at pristine 40048) | later phase owns it: B4 (generic link, pristine 40048) | type 106, `ai[1]` = 43 (becomes 44): the reference resets through the generic link; native must match once it is ported | **OPEN, owed to B4.** Observable only with the generic link ported. |
+| L4 | Type 866 flag-off branch, with the dust its B4 link creates | B4 (the 866 link at pristine 39932) | later phase owns it: B4 (866 link, pristine 39932) | type 866, `ai[0]` = 0, `ai[1]` = 44 (flag off, no increment), B4 link ported | **OPEN, owed to B4.** |
+| L5 | 383 distance reset (`Distance > 800` sets `ai[0] = 1`) | C and D (the `ai[0] == 1` path after the `ai[0] == 0` block) | later phase owns it: C (ai[0] == 1 path) | type 383, `ai[1]` 10, owner more than 800 px away; compare after C2 and D land | **OPEN, owed to C.** Not covered by B3 fixtures. |
+| L6 | 182 reset with no target (`ai[1] >= 30` sets `ai[0] = 1`, `ai[1] = 0`) | C and D (as L5) | later phase owns it: C (ai[0] == 1 path) | type 182, `ai[1]` 30 (becomes 31), no chaseable NPC in reach | **OPEN, owed to C.** |
+| L7 | Rotation in style 3 B3 cases (masked; written by C2 at 40021–40036 and by the unconditional tail at 40354 and 40359, which runs for every non-phaseblade type) | D (the tail), and C2 for its own rotation writes | **Closure condition, not D's cases alone:** when D lands, the rotation mask comes off, and **every earlier phase's fixtures are re-run with rotation compared**: A, B1, B2, B3, C1 and C2. Until that re-run passes, rotation is unvalidated across the whole style. **Control required:** with the mask off, a deliberate rotation perturbation in an earlier phase (for example the B2 rotation step 0.4 changed to 0.41) must fail that phase's fixture. A mask removed without that control is not closed. | **OPEN, owed to D.** |
+| L8 | Blocked line of sight (`CanHit` false by a solid tile column) | B3 | fixture cost; must close in B3 | solid tiles at x 26-30, y 16-22 between the projectile (x 300) and NPC (x 600) (`style-3-b3-182-wall-blocks`), with a cleared-column control (`style-3-b3-182-wall-cleared`). Managed-reference asserts: blocked velocity y = 0; cleared velocity y != 0. Each assertion logs a PASS line. | **DISCHARGED** (B3). The laboratory run logged both PASS lines (blocked y=0; cleared y=0.25) and no mismatch. |
+
+Correction recorded: L1 and L2 were filed as B4 items in the B2 section. They were not. Phaseblade types never reach
+the later links of the same `if`/`else if` chain (pristine 39752, 39820, 39841, 39932, 40014, 40048), so B2's branch
+has no dependency on B4 and was discharged in the B2 pass.

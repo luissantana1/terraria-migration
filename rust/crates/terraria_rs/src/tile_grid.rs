@@ -402,6 +402,8 @@ pub extern "C" fn trs_empty_tile(
     npc_count: i32,
     out_result: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(players, player_count as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if out_result.is_null()
             || (ignore_tiles != 0 && ignore_tiles != 1)
@@ -415,12 +417,12 @@ pub extern "C" fn trs_empty_tile(
         let players = if player_count == 0 {
             &[]
         } else {
-            unsafe { std::slice::from_raw_parts(players, player_count as usize) }
+            unsafe { crate::ffi_slice::slice(players, player_count as usize) }
         };
         let npcs = if npc_count == 0 {
             &[]
         } else {
-            unsafe { std::slice::from_raw_parts(npcs, npc_count as usize) }
+            unsafe { crate::ffi_slice::slice(npcs, npc_count as usize) }
         };
         let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_ref() else {
@@ -558,6 +560,7 @@ pub extern "C" fn trs_tile_grid_drain_changes(
     capacity: i32,
     out_count: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(output, capacity as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if capacity < 0 || out_count.is_null() || (capacity > 0 && output.is_null()) {
             return BAD_ARGUMENT;
@@ -571,7 +574,7 @@ pub extern "C" fn trs_tile_grid_drain_changes(
             return WRONG_SIZE;
         }
         if !grid.dirty.is_empty() {
-            let out = unsafe { std::slice::from_raw_parts_mut(output, capacity as usize) };
+            let out = unsafe { crate::ffi_slice::slice_mut(output, capacity as usize) };
             for (slot, (&index, &record)) in out.iter_mut().zip(grid.dirty.iter()) {
                 *slot = TileChange {
                     index: index as i32,
@@ -595,6 +598,12 @@ pub extern "C" fn trs_tile_grid_set_collision_completion_rules(
     hot: *const u8,
     len: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(conveyor, len) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(ignored_step, len) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(bleeding, len) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(suffocate, len) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(immediate, len) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(hot, len) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if len <= 0
             || conveyor.is_null()
@@ -611,12 +620,12 @@ pub extern "C" fn trs_tile_grid_set_collision_completion_rules(
         let Some(g) = lock.as_mut() else {
             return BAD_ARGUMENT;
         };
-        g.conveyor_direction = unsafe { std::slice::from_raw_parts(conveyor, n) }.to_vec();
-        g.ignored_by_npc_step_up = unsafe { std::slice::from_raw_parts(ignored_step, n) }.to_vec();
-        g.touch_damage_bleeding = unsafe { std::slice::from_raw_parts(bleeding, n) }.to_vec();
-        g.suffocate = unsafe { std::slice::from_raw_parts(suffocate, n) }.to_vec();
-        g.touch_damage_immediate = unsafe { std::slice::from_raw_parts(immediate, n) }.to_vec();
-        g.touch_damage_hot = unsafe { std::slice::from_raw_parts(hot, n) }.to_vec();
+        g.conveyor_direction = unsafe { crate::ffi_slice::slice(conveyor, n) }.to_vec();
+        g.ignored_by_npc_step_up = unsafe { crate::ffi_slice::slice(ignored_step, n) }.to_vec();
+        g.touch_damage_bleeding = unsafe { crate::ffi_slice::slice(bleeding, n) }.to_vec();
+        g.suffocate = unsafe { crate::ffi_slice::slice(suffocate, n) }.to_vec();
+        g.touch_damage_immediate = unsafe { crate::ffi_slice::slice(immediate, n) }.to_vec();
+        g.touch_damage_hot = unsafe { crate::ffi_slice::slice(hot, n) }.to_vec();
         OK
     })
 }
@@ -629,12 +638,14 @@ pub extern "C" fn trs_tile_grid_set_solid_rules(
     solid_top: *const u8,
     len: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(solid, len as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(solid_top, len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if solid.is_null() || solid_top.is_null() || len <= 0 {
             return BAD_ARGUMENT;
         }
-        let solid = unsafe { std::slice::from_raw_parts(solid, len as usize) };
-        let solid_top = unsafe { std::slice::from_raw_parts(solid_top, len as usize) };
+        let solid = unsafe { crate::ffi_slice::slice(solid, len as usize) };
+        let solid_top = unsafe { crate::ffi_slice::slice(solid_top, len as usize) };
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
             return BAD_ARGUMENT;
@@ -656,11 +667,12 @@ pub extern "C" fn trs_tile_grid_set_platform_rules(
     len: i32,
     platform_frame_width: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(platforms, len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if platforms.is_null() || len <= 0 || platform_frame_width <= 0 {
             return BAD_ARGUMENT;
         }
-        let platforms = unsafe { std::slice::from_raw_parts(platforms, len as usize) };
+        let platforms = unsafe { crate::ffi_slice::slice(platforms, len as usize) };
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
             return BAD_ARGUMENT;
@@ -675,11 +687,12 @@ pub extern "C" fn trs_tile_grid_set_platform_rules(
 /// Copies Terraria's immutable `Main.tileNoAttach` classification.
 #[no_mangle]
 pub extern "C" fn trs_tile_grid_set_no_attach_rules(no_attach: *const u8, len: i32) -> i32 {
+    if crate::ffi_slice::is_bad(no_attach, len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if no_attach.is_null() || len <= 0 {
             return BAD_ARGUMENT;
         }
-        let no_attach = unsafe { std::slice::from_raw_parts(no_attach, len as usize) };
+        let no_attach = unsafe { crate::ffi_slice::slice(no_attach, len as usize) };
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
             return BAD_ARGUMENT;
@@ -693,11 +706,12 @@ pub extern "C" fn trs_tile_grid_set_no_attach_rules(no_attach: *const u8, len: i
 /// Copies `TileID.Sets.ForAdvancedCollision.ClosedDoors`, used by `TileCollision`.
 #[no_mangle]
 pub extern "C" fn trs_tile_grid_set_closed_door_rules(closed_doors: *const u8, len: i32) -> i32 {
+    if crate::ffi_slice::is_bad(closed_doors, len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if closed_doors.is_null() || len <= 0 {
             return BAD_ARGUMENT;
         }
-        let rules = unsafe { std::slice::from_raw_parts(closed_doors, len as usize) };
+        let rules = unsafe { crate::ffi_slice::slice(closed_doors, len as usize) };
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
             return BAD_ARGUMENT;
@@ -711,11 +725,12 @@ pub extern "C" fn trs_tile_grid_set_closed_door_rules(closed_doors: *const u8, l
 /// Copies Terraria's immutable `Main.wallHouse` classification for wall-line queries.
 #[no_mangle]
 pub extern "C" fn trs_tile_grid_set_wall_house_rules(wall_house: *const u8, len: i32) -> i32 {
+    if crate::ffi_slice::is_bad(wall_house, len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if wall_house.is_null() || len <= 0 {
             return BAD_ARGUMENT;
         }
-        let rules = unsafe { std::slice::from_raw_parts(wall_house, len as usize) };
+        let rules = unsafe { crate::ffi_slice::slice(wall_house, len as usize) };
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
             return BAD_ARGUMENT;
@@ -1493,6 +1508,7 @@ pub extern "C" fn trs_can_hit_with_check(
     max_y: i32,
     out_result: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(tape, tape_count as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if out_result.is_null() || tape_count < 0 || (tape_count > 0 && tape.is_null()) {
             return BAD_ARGUMENT;
@@ -1500,7 +1516,7 @@ pub extern "C" fn trs_can_hit_with_check(
         let tape = if tape_count == 0 {
             &[]
         } else {
-            unsafe { std::slice::from_raw_parts(tape, tape_count as usize) }
+            unsafe { crate::ffi_slice::slice(tape, tape_count as usize) }
         };
         let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_ref() else {
@@ -1831,6 +1847,7 @@ pub extern "C" fn trs_hit_line(
     out_x: *mut i32,
     out_y: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(targets, target_count as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if out_result.is_null()
             || out_x.is_null()
@@ -1843,7 +1860,7 @@ pub extern "C" fn trs_hit_line(
         let targets = if target_count == 0 {
             &[]
         } else {
-            unsafe { std::slice::from_raw_parts(targets, target_count as usize) }
+            unsafe { crate::ffi_slice::slice(targets, target_count as usize) }
         };
         let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_ref() else {
@@ -3909,6 +3926,7 @@ pub extern "C" fn trs_any_collision_specific(
     out_x: *mut f32,
     out_y: *mut f32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(types, types_len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if out_x.is_null()
             || out_y.is_null()
@@ -3921,7 +3939,7 @@ pub extern "C" fn trs_any_collision_specific(
         let rules = if types_len == 0 {
             &[][..]
         } else {
-            unsafe { std::slice::from_raw_parts(types, types_len as usize) }
+            unsafe { crate::ffi_slice::slice(types, types_len as usize) }
         };
         let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(g) = lock.as_ref() else {
@@ -3972,6 +3990,7 @@ pub extern "C" fn trs_advanced_tile_collision(
     out_up: *mut i32,
     out_down: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(ignored, ignored_len as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if out_x.is_null()
             || out_y.is_null()
@@ -3987,7 +4006,7 @@ pub extern "C" fn trs_advanced_tile_collision(
         let rules = if ignored_len == 0 {
             &[][..]
         } else {
-            unsafe { std::slice::from_raw_parts(ignored, ignored_len as usize) }
+            unsafe { crate::ffi_slice::slice(ignored, ignored_len as usize) }
         };
         let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(g) = lock.as_ref() else {
@@ -4932,6 +4951,9 @@ pub extern "C" fn trs_liquid_pump_entries(
     out_command_count: *mut i32,
     out_processed: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(entries, entry_count as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(deltas, delta_capacity as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(commands, command_capacity as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if entries.is_null()
             || cursor.is_null()
@@ -4954,7 +4976,7 @@ pub extern "C" fn trs_liquid_pump_entries(
             return BAD_ARGUMENT;
         }
         let raw_state = unsafe { *state };
-        let raw_entries = unsafe { std::slice::from_raw_parts_mut(entries, entry_count as usize) };
+        let raw_entries = unsafe { crate::ffi_slice::slice_mut(entries, entry_count as usize) };
         let original_entries = raw_entries[start as usize..end as usize].to_vec();
         let mut lock = grid().lock().unwrap_or_else(|e| e.into_inner());
         let Some(grid) = lock.as_mut() else {
@@ -5055,7 +5077,7 @@ pub extern "C" fn trs_liquid_pump_entries(
             return crate::liquid_bridge::OUTPUT_FULL;
         }
         if !changed.is_empty() {
-            let out = unsafe { std::slice::from_raw_parts_mut(deltas, delta_capacity as usize) };
+            let out = unsafe { crate::ffi_slice::slice_mut(deltas, delta_capacity as usize) };
             for (dst, index) in out.iter_mut().zip(changed.iter().copied()) {
                 let tile = grid.records[index];
                 *dst = LiquidPumpDelta {
@@ -5071,7 +5093,7 @@ pub extern "C" fn trs_liquid_pump_entries(
         }
         if !emitted.is_empty() {
             let out =
-                unsafe { std::slice::from_raw_parts_mut(commands, command_capacity as usize) };
+                unsafe { crate::ffi_slice::slice_mut(commands, command_capacity as usize) };
             for (dst, command) in out.iter_mut().zip(emitted) {
                 *dst = pump_command(command);
             }
@@ -5112,6 +5134,7 @@ pub extern "C" fn trs_liquid_quick_settle_at(
     out_final_y: *mut i32,
     out_original_kind: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(deltas, delta_capacity as i32) { return BAD_ARGUMENT; }
     crate::guard(|| {
         if origin_x < 0
             || origin_y < 0
@@ -5303,7 +5326,7 @@ pub extern "C" fn trs_liquid_quick_settle_at(
             return crate::liquid_bridge::OUTPUT_FULL;
         }
         if count > 0 {
-            let output = unsafe { std::slice::from_raw_parts_mut(deltas, delta_capacity as usize) };
+            let output = unsafe { crate::ffi_slice::slice_mut(deltas, delta_capacity as usize) };
             for (slot, (&index, _)) in output.iter_mut().zip(journal.iter()) {
                 let xx = (index / grid.height) as i32;
                 let yy = (index % grid.height) as i32;
@@ -5710,7 +5733,7 @@ pub extern "C" fn trs_tile_grid_hash_region(
             for yy in y..y + height {
                 let record = &grid.records[xx * grid.height + yy];
                 let bytes = unsafe {
-                    std::slice::from_raw_parts(
+                    crate::ffi_slice::slice(
                         std::ptr::from_ref(record).cast::<u8>(),
                         RECORD_SIZE as usize,
                     )

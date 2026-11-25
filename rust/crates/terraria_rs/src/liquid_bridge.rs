@@ -106,6 +106,8 @@ pub extern "C" fn trs_liquid_update_entry(
     command_capacity: i32,
     out_command_count: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(tiles, tile_count as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(commands, command_capacity as i32) { return BAD_ARGUMENT; }
     if tiles.is_null()
         || entry.is_null()
         || state.is_null()
@@ -120,7 +122,7 @@ pub extern "C" fn trs_liquid_update_entry(
         return BAD_ARGUMENT;
     }
     catch_unwind(AssertUnwindSafe(|| unsafe {
-        let input_tiles = slice::from_raw_parts(tiles, tile_count as usize);
+        let input_tiles = crate::ffi_slice::slice(tiles, tile_count as usize);
         let mut working_tiles = input_tiles.to_vec();
         let mut region = Region {
             x: region_x,
@@ -156,7 +158,7 @@ pub extern "C" fn trs_liquid_update_entry(
             return OUTPUT_FULL;
         }
         if command_capacity > 0 {
-            let output = slice::from_raw_parts_mut(commands, command_capacity as usize);
+            let output = crate::ffi_slice::slice_mut(commands, command_capacity as usize);
             for (dst, src) in output.iter_mut().zip(emitted) {
                 *dst = match src {
                     Command::AddWater(x, y) => TrsLiquidCommand {
@@ -181,7 +183,7 @@ pub extern "C" fn trs_liquid_update_entry(
                 };
             }
         }
-        slice::from_raw_parts_mut(tiles, tile_count as usize).copy_from_slice(&working_tiles);
+        crate::ffi_slice::slice_mut(tiles, tile_count as usize).copy_from_slice(&working_tiles);
         *entry = TrsLiquidEntry {
             x: e.x,
             y: e.y,
@@ -206,6 +208,8 @@ pub extern "C" fn trs_liquid_delete_entry(
     out_command_count: *mut i32,
     out_keep: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(tiles, 5 as i32) { return BAD_ARGUMENT; }
+    if crate::ffi_slice::is_bad(commands, command_capacity as i32) { return BAD_ARGUMENT; }
     if tiles.is_null()
         || tile_count != 5
         || entry.is_null()
@@ -218,7 +222,7 @@ pub extern "C" fn trs_liquid_delete_entry(
         return BAD_ARGUMENT;
     }
     catch_unwind(AssertUnwindSafe(|| unsafe {
-        let input = slice::from_raw_parts(tiles, 5);
+        let input = crate::ffi_slice::slice(tiles, 5);
         let mut t = input.to_vec();
         let e = *entry;
         let open =
@@ -276,7 +280,7 @@ pub extern "C" fn trs_liquid_delete_entry(
             return OUTPUT_FULL;
         }
         if command_capacity > 0 {
-            let out = slice::from_raw_parts_mut(commands, command_capacity as usize);
+            let out = crate::ffi_slice::slice_mut(commands, command_capacity as usize);
             let mut at = 0;
             for (x, y) in emitted {
                 out[at] = TrsLiquidCommand {
@@ -300,7 +304,7 @@ pub extern "C" fn trs_liquid_delete_entry(
         if keep {
             (*entry).kill = 0;
         }
-        slice::from_raw_parts_mut(tiles, 5).copy_from_slice(&t);
+        crate::ffi_slice::slice_mut(tiles, 5).copy_from_slice(&t);
         OK
     }))
     .unwrap_or(PANICKED)

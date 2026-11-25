@@ -243,12 +243,13 @@ pub extern "C" fn trs_rng_import_state(
     seed_array: *const i32,
     len: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(seed_array, 56 as i32) { return BAD_ARGUMENT; }
     if len != 56 || seed_array.is_null() || inext > 55 {
         return BAD_ARGUMENT;
     }
     let mut imported = [0i32; 56];
     unsafe {
-        imported.copy_from_slice(std::slice::from_raw_parts(seed_array, 56));
+        imported.copy_from_slice(crate::ffi_slice::slice(seed_array, 56));
     }
     guarded(|| match with_rng(handle, |r| r.import_state(inext, imported)) {
         Ok(Ok(())) => OK,
@@ -311,6 +312,7 @@ pub extern "C" fn trs_rng_next_range(handle: u64, min: i32, max: i32, out: *mut 
 
 #[no_mangle]
 pub extern "C" fn trs_rng_next_bytes(handle: u64, bytes: *mut u8, len: i32) -> i32 {
+    if crate::ffi_slice::is_bad(bytes, len as i32) { return BAD_ARGUMENT; }
     if len < 0 || (len > 0 && bytes.is_null()) {
         return BAD_ARGUMENT;
     }
@@ -318,7 +320,7 @@ pub extern "C" fn trs_rng_next_bytes(handle: u64, bytes: *mut u8, len: i32) -> i
         let slice = if len == 0 {
             &mut []
         } else {
-            unsafe { std::slice::from_raw_parts_mut(bytes, len as usize) }
+            unsafe { crate::ffi_slice::slice_mut(bytes, len as usize) }
         };
         with_rng(handle, |r| r.next_bytes(slice)).map_or_else(|e| e, |_| OK)
     })

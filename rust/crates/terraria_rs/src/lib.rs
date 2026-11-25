@@ -17,6 +17,7 @@ pub mod collision_remaining;
 /// as failed rather than as a result, which is why gameplay replacements return a status and write
 /// their output through a pointer instead of returning the value directly.
 pub mod layout;
+pub mod ffi_slice;
 pub mod liquid;
 pub mod liquid_bridge;
 pub mod liquid_scheduler;

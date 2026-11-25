@@ -647,6 +647,7 @@ pub struct ProjectileAiPlayer {
     pub mounted_center_y:f32,
     pub rotated_mounted_center_x:f32,
     pub rotated_mounted_center_y:f32,
+    pub melee_speed:f32,
     pub velocity_x:f32,
     pub velocity_y:f32,
     pub width:i32,
@@ -1554,7 +1555,7 @@ pub const P25_AI_GOLF_STEP:u16=26;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2231,14 +2232,17 @@ fn ai2_advance_chain(mut state:ProjectileAiContextState,host_value:i32,players:&
             }else{state.phase=50;ai2_advance_chain(state,host_value,players,npcs)}
         }
         41=>{
-            // The managed loop breaks after its first kill; every other player is tested in slot order.
-            if state.scratch_0>=PLAYER_SLOTS as i32{state.phase=50;return ai2_advance_chain(state,host_value,players,npcs)}
-            let slot=state.scratch_0 as usize;let other=players[slot];
-            let hitbox_x=state.record.position_x as i32;let hitbox_y=state.record.position_y as i32;
-            let other_x=other.position_x as i32;let other_y=other.position_y as i32;
-            let hit=other.active!=0&&other.dead==0&&(other.index!=state.record.owner||!(state.record.local_ai[0]<30.0))&&strict_rect_intersects(hitbox_x,hitbox_y,state.record.width,state.record.height,other_x,other_y,other.width,other.height);
-            if hit{state.phase=42;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
-            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+            // The managed loop breaks after its first kill; every other player is tested in slot order. This is a loop, not a
+            // recursion per player: one continuation frame per slot overflowed the debug stack.
+            while state.scratch_0<PLAYER_SLOTS as i32{
+                let slot=state.scratch_0 as usize;let other=players[slot];
+                let hitbox_x=state.record.position_x as i32;let hitbox_y=state.record.position_y as i32;
+                let other_x=other.position_x as i32;let other_y=other.position_y as i32;
+                let hit=other.active!=0&&other.dead==0&&(other.index!=state.record.owner||!(state.record.local_ai[0]<30.0))&&strict_rect_intersects(hitbox_x,hitbox_y,state.record.width,state.record.height,other_x,other_y,other.width,other.height);
+                if hit{state.phase=42;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+                state.scratch_0+=1;
+            }
+            state.phase=50;ai2_advance_chain(state,host_value,players,npcs)
         }
         42=>{state.phase=50;ai2_advance_chain(state,host_value,players,npcs)}
         50=>{
@@ -2297,11 +2301,14 @@ fn ai2_advance_chain(mut state:ProjectileAiContextState,host_value:i32,players:&
         }
         101=>{
             // Town NPCs in slot order; a hit kills the projectile and returns from the managed method at once.
-            if state.scratch_0>=NPC_SLOTS as i32{state.phase=102;return ai2_advance_chain(state,host_value,players,npcs)}
+            // Loop, not recursion: one continuation frame per slot overflowed the debug stack.
+            while state.scratch_0<NPC_SLOTS as i32{
             let npc=npcs[state.scratch_0 as usize];
             let hit=npc.active!=0&&npc.town_npc!=0&&strict_rect_intersects(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,npc.position_x as i32,npc.position_y as i32,npc.width,npc.height);
             if hit{state.phase=99;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
-            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+            state.scratch_0+=1;
+            }
+            state.phase=102;ai2_advance_chain(state,host_value,players,npcs)
         }
         102=>{
             if state.input.net_mode==1{state.scratch_0=0;state.phase=103;ai2_advance_chain(state,host_value,players,npcs)}
@@ -2309,12 +2316,14 @@ fn ai2_advance_chain(mut state:ProjectileAiContextState,host_value:i32,players:&
         }
         103=>{
             // Only a client runs this loop. A player that is not on the owner's opposing team kills the projectile.
-            if state.scratch_0>=PLAYER_SLOTS as i32{state.phase=105;return ai2_advance_chain(state,host_value,players,npcs)}
+            while state.scratch_0<PLAYER_SLOTS as i32{
             let slot=state.scratch_0 as usize;let other=players[slot];let owner=players[state.record.owner as usize];
             let opposing=owner.hostile!=0&&other.hostile!=0&&(if other.team!=0{other.team!=owner.team}else{true});
             let hit=slot as i32!=state.record.owner&&other.active!=0&&!opposing&&strict_rect_intersects(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,other.position_x as i32,other.position_y as i32,other.width,other.height);
             if hit{state.phase=99;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
-            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+            state.scratch_0+=1;
+            }
+            state.phase=105;ai2_advance_chain(state,host_value,players,npcs)
         }
         105=>{
             state.record.ai[0]+=1.0;if state.record.ai[0]>=20.0{state.record.velocity_y+=0.3;state.record.velocity_x*=0.98}
@@ -2381,12 +2390,555 @@ fn ai2_advance_chain(mut state:ProjectileAiContextState,host_value:i32,players:&
     }
 }
 
+// P25-AI-003 phase A (pristine lines 39577-39733): the sound block, the type chain for 19, 1000, 867, 33, 320, 6 and
+// 113, and the phaseblade prelude. The reference is one method, so the continuation is not routed to production yet;
+// fixtures run it through the dispatcher in AI-only mode. Phase B-D blocks are not implemented and end here.
+fn ai3_present(mut state:ProjectileAiContextState,id:i32,floats:&[f32],ints:&[i32])->(ProjectileAiContextState,KillCommand){
+    state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=id;
+    for(index,value)in ints.iter().enumerate(){command.ints[index+1]=*value}
+    for(index,value)in floats.iter().enumerate(){command.floats[index]=*value}
+    (state,command)
+}
+
+fn ai3_draw(mut state:ProjectileAiContextState,max:i32,next:u16)->(ProjectileAiContextState,KillCommand){
+    state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=max;(state,command)
+}
+
+fn ai3_advance(mut state:ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    let t=state.record.projectile_type;
+    let pos=[state.record.position_x,state.record.position_y];
+    let vel=[state.record.velocity_x,state.record.velocity_y];
+    let size=[state.record.width,state.record.height];
+    match state.phase{
+        0=>{
+            // if (type != 383 && !IsAPhaseblade[type] && soundDelay == 0)
+            if t!=383&&state.input.self_phaseblade==0&&state.record.sound_delay==0{
+                if t==301{
+                    if state.record.ai[0]!=-1000.0&&state.record.ai[0]!=0.0{
+                        state.record.sound_delay=10;if state.record.extra_updates>0{state.record.sound_delay*=state.record.extra_updates+1}
+                        state.phase=1;return Ok(ai3_present(state,511,&pos,&[]))
+                    }
+                }else{
+                    state.record.sound_delay=8;if state.record.extra_updates>0{state.record.sound_delay*=state.record.extra_updates+1}
+                    state.phase=1;return Ok(ai3_present(state,510,&pos,&[]))
+                }
+            }
+            state.phase=1;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        1=>{
+            match t{
+                19=>{state.phase=2;state.scratch_0=0;ai3_advance(state,host_value,host_float,players,npcs)}
+                1000=>{state.phase=3;ai3_advance(state,host_value,host_float,players,npcs)}
+                867=>{let (s,c)=ai3_draw(state,3,20);Ok((s,c))}
+                33=>{let (s,c)=ai3_draw(state,1,22);Ok((s,c))}
+                320=>{let (s,c)=ai3_draw(state,3,24);Ok((s,c))}
+                6=>{let (s,c)=ai3_draw(state,5,28);Ok((s,c))}
+                113=>{let (s,c)=ai3_draw(state,1,31);Ok((s,c))}
+                _=>{state.phase=40;ai3_advance(state,host_value,host_float,players,npcs)}
+            }
+        }
+        // type 19: for (i < 2) dust 6 at 2f scale, then the post-creation velocity scale.
+        2=>{
+            if state.scratch_0<2{state.scratch_0+=1;let f=[pos[0],pos[1],vel[0]*0.2,vel[1]*0.2];Ok(ai3_present(state,512,&f,&size))}
+            else{state.phase=40;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        // type 1000: if (Next(3)==0) { switch (Next(3)) { default: ...; case 1: ...; case 2: ... } }
+        3=>{let (s,c)=ai3_draw(state,3,4);Ok((s,c))}
+        4=>{
+            if host_value==0{let (s,c)=ai3_draw(state,3,5);Ok((s,c))}
+            else{state.phase=40;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        5=>{
+            match host_value{
+                1=>{state.phase=14;ai3_advance(state,host_value,host_float,players,npcs)}
+                2=>{state.phase=15;ai3_advance(state,host_value,host_float,players,npcs)}
+                _=>{let (s,c)=ai3_draw(state,3,17);Ok((s,c))}
+            }
+        }
+        14=>{let f=[pos[0],pos[1],vel[0],vel[1]];state.phase=10;Ok(ai3_present(state,514,&f,&size))}
+        15=>{let f=[pos[0],pos[1],vel[0]*0.15,vel[1]*0.15,vel[0]*0.05,vel[1]*0.05];state.phase=10;Ok(ai3_present(state,515,&f,&size))}
+        17=>{
+            let dust_type=match host_value{1=>57,2=>58,_=>15};
+            let f=[pos[0],pos[1],vel[0]*0.25,vel[1]*0.25];state.phase=10;
+            Ok(ai3_present(state,513,&f,&[dust_type,size[0],size[1]]))
+        }
+        // type 867: if (Next(3)==0) dust 165
+        20=>{
+            if host_value==0{let f=[pos[0],pos[1],vel[0],vel[1]];state.phase=10;Ok(ai3_present(state,516,&f,&size))}
+            else{state.phase=10;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        // type 33: if (Next(1)==0) dust 40
+        22=>{
+            if host_value==0{let f=[pos[0],pos[1],vel[0]*0.25,vel[1]*0.25];state.phase=10;Ok(ai3_present(state,517,&f,&size))}
+            else{state.phase=10;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        // type 320: if (Next(3)==0) { dust 5 ; if (Next(2)==0) {scale, velocity} else {noGravity} }
+        24=>{
+            if host_value==0{let f=[pos[0],pos[1],vel[0]*0.25,vel[1]*0.25];state.phase=25;Ok(ai3_present(state,518,&f,&size))}
+            else{state.phase=10;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        25=>{let (s,c)=ai3_draw(state,2,26);Ok((s,c))}
+        // The branch is the draw of Next(2): 0 takes the scale-and-slow branch, which is recorded as 1.
+        26=>{state.phase=10;Ok(ai3_present(state,519,&[],&[if host_value==0{1}else{0}]))}
+        // type 6: if (Next(5)==0) { dust of type switch(Next(3)) }
+        28=>{
+            if host_value==0{let (s,c)=ai3_draw(state,3,29);Ok((s,c))}
+            else{state.phase=10;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        29=>{
+            let dust_type=match host_value{0=>15,1=>57,_=>58};
+            let f=[pos[0],pos[1],vel[0]*0.25,vel[1]*0.25];state.phase=10;
+            Ok(ai3_present(state,520,&f,&[dust_type,size[0],size[1]]))
+        }
+        // type 113: if (Next(1)==0) { dust 76 then dust 15 }
+        31=>{
+            if host_value==0{let f=[pos[0],pos[1],vel[0]*0.15,vel[1]*0.15,vel[0]*0.05,vel[1]*0.05];state.phase=10;Ok(ai3_present(state,515,&f,&size))}
+            else{state.phase=10;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        10=>{state.phase=40;ai3_advance(state,host_value,host_float,players,npcs)}
+        // The phaseblade prelude (only for phaseblade types).
+        40=>{
+            if state.input.self_phaseblade==0{state.phase=50;return ai3_advance(state,host_value,host_float,players,npcs)}
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            let mine=state.input.my_player==owner;
+            let center=[state.record.position_x+state.record.width as f32/2f32,state.record.position_y+state.record.height as f32/2f32];
+            // Center.ToTileCoordinates() is (int)X >> 4; InWorld(p, 10) is a bounds check against the world size.
+            let tile_x=(center[0]as i32)>>4;let tile_y=(center[1]as i32)>>4;
+            let in_world=tile_x>=10&&tile_x<state.input.max_tiles_x-10&&tile_y>=10&&tile_y<state.input.max_tiles_y-10;
+            if mine&&state.record.ai[0]!=1.0&&!in_world{state.record.ai[0]=1.0;state.record.flags_0|=1<<12}
+            if state.record.time_left<5&&player.active!=0&&player.dead==0{
+                state.record.time_left=5;
+                if mine&&state.record.ai[0]!=1.0{state.record.ai[0]=1.0;state.record.flags_0|=1<<12}
+            }
+            if (state.record.rotation as f64)< std::f64::consts::PI* -2.0{state.record.rotation+=std::f32::consts::PI*2.0}
+            if (state.record.rotation as f64)> std::f64::consts::PI*2.0{state.record.rotation-=std::f32::consts::PI*2.0}
+            if state.input.held_shoot_phaseblade!=0&&mine&&state.record.ai[0]!=1.0&&player.active!=0&&player.dead==0&&player.control_use_item!=0{
+                state.record.ai[0]=1.0;state.record.flags_0|=1<<12
+            }
+            // Color = GetPhaseColor(type) * 0.5f, read from the host as its channel bytes; r = (int)R / 255f.
+            let r=state.input.phase_color_r as f32/255.0;let g=state.input.phase_color_g as f32/255.0;let b=state.input.phase_color_b as f32/255.0;
+            if t!=1074{
+                let light_x=(center[0]/16.0)as i32;let light_y=(center[1]/16.0)as i32;
+                state.phase=42;let f=[r,g,b];
+                return Ok(ai3_present(state,521,&f,&[light_x,light_y]))
+            }
+            state.phase=50;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        42=>{
+            let center_x=state.record.position_x+state.record.width as f32/2f32;let center_y=state.record.position_y+state.record.height as f32/2f32;
+            let light_x=(center_x/16.0)as i32;let light_y=(center_y/16.0)as i32;
+            let f=[state.input.phase_color_r as f32/255.0,state.input.phase_color_g as f32/255.0,state.input.phase_color_b as f32/255.0];
+            state.phase=50;Ok(ai3_present(state,521,&f,&[light_x,light_y-1]))
+        }
+        // The ai[0]==0 block (pristine 39734-40054). Phase B1 is its prelude: flag, ai[1] increment, and the type 106
+        // reset (pristine 39734-39751). The statements after it (B2-B4) are not ported yet. Any other ai[0] value takes
+        // the C branch, which is not ported, so the continuation stops there.
+        50=>{
+            // else-if chain after the ai[0] == 0 block: C1 for a phaseblade with ai[0] == 2 (pristine 40055), else C2 (40078).
+            if state.record.ai[0]!=0.0{state.phase=if state.input.self_phaseblade!=0&&state.record.ai[0]==2.0{80}else{81};return ai3_advance(state,host_value,host_float,players,npcs)}
+            state.phase=51;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        51=>{
+            // bool flag = true; if (type == 866) flag = false; if (flag) ai[1]++;
+            if t!=866{state.record.ai[1]+=1.0}
+            state.phase=52;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        52=>{
+            // if (type == 106 && ai[1] >= 45f) { ai[0] = 1f; ai[1] = 0f; netUpdate = true; }
+            if t==106&&state.record.ai[1]>=45.0{state.record.ai[0]=1.0;state.record.ai[1]=0.0;state.record.flags_0|=1<<12}
+            state.phase=53;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // Phase B2 (pristine 39752-39819): the phaseblade chase inside the ai[0]==0 block. Its ai[1] >= 30 branch
+        // is ported as written, but it is validated only with B4, because the B4 generic branch runs after it.
+        53=>{
+            if state.input.self_phaseblade==0{state.phase=60;return ai3_advance(state,host_value,host_float,players,npcs)}
+            state.phase=100;
+            if state.record.ai[1]>=30.0{
+                state.record.velocity_y+=1.0;state.record.velocity_x*=0.96;
+                if state.record.velocity_y>16.0{state.record.velocity_y=16.0}
+                if state.record.velocity_y>0.0{
+                    if state.record.direction>0{
+                        if state.record.rotation<=2.335{state.record.rotation=(state.record.rotation*4.0+2.335)/5.0}
+                        else{state.record.rotation=(state.record.rotation*9.0+2.335+std::f32::consts::PI*2.0)/10.0}
+                    }else if state.record.rotation>= -3.948{state.record.rotation=(state.record.rotation*4.0-3.948)/5.0}
+                    else{state.record.rotation=(state.record.rotation*9.0-3.948-std::f32::consts::PI*2.0)/10.0}
+                }else{
+                    state.record.rotation+=0.4*(state.record.direction as f32);
+                    if t==1074{
+                        if state.record.sound_delay==0{state.record.sound_delay=9;let pos=[state.record.position_x,state.record.position_y];return Ok(ai3_present(state,522,&pos,&[]))}
+                    }else if state.record.sound_delay==0{state.record.sound_delay=14;let pos=[state.record.position_x,state.record.position_y];return Ok(ai3_present(state,524,&pos,&[]))}
+                }
+            }else{
+                state.record.rotation+=0.4*(state.record.direction as f32);
+                if t==1074{
+                    if state.record.sound_delay==0{state.record.sound_delay=11;let pos=[state.record.position_x,state.record.position_y];return Ok(ai3_present(state,523,&pos,&[]))}
+                }else if state.record.sound_delay==0{state.record.sound_delay=14;let pos=[state.record.position_x,state.record.position_y];return Ok(ai3_present(state,524,&pos,&[]))}
+            }
+            Ok((state,KillCommand::default()))
+        }
+        // C1 (pristine 40055-40077): a phaseblade with ai[0] == 2. Sound 527 is Item182 for type 1074 (which also sets localAI[0] = -1),
+        // otherwise 524 (Item15). Both play once, on the first tick with localAI[1] == 0.
+        80=>{
+            if state.record.velocity_y<0.0{state.record.velocity_y*=0.5}
+            state.record.rotation=2.335;state.record.velocity_x=0.0;state.record.velocity_y+=1.0;
+            if state.record.local_ai[1]==0.0{
+                state.record.local_ai[1]=1.0;
+                if t==1074{state.record.local_ai[0]=-1.0;state.phase=100;Ok(ai3_present(state,527,&pos,&[]))}
+                else{state.phase=100;Ok(ai3_present(state,524,&pos,&[]))}
+            }else{state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        // C2 (pristine 40078-40275): the default else branch for ai[0] != 0.
+        // 81: phaseblade facing and rotation, and the sound once per cooldown (pristine 40079-40104).
+        81=>{
+            if state.input.self_phaseblade!=0{
+                let owner=state.record.owner;
+                if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+                let player=players[owner as usize];
+                let center_x=state.record.position_x+state.record.width as f32/2f32;
+                state.record.direction=if center_x<player.center_x{-1}else{1};
+                // Vector2.ToRotation() is (float)Math.Atan2(y, x), so the angle is computed in double.
+                state.record.rotation=((state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32)-2.335;
+                if state.record.local_ai[0]<=0.0{
+                    // 1074: Item182 at -0.2 when localAI[0] < 0, otherwise Item7 at -0.5. Other phaseblades: Item15.
+                    let sound=if t==1074{if state.record.local_ai[0]<0.0{526}else{528}}else{524};
+                    state.record.local_ai[0]=1.0;state.phase=82;
+                    return Ok(ai3_present(state,sound,&pos,&[]))
+                }
+            }
+            state.phase=82;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // 82: tileCollide off, the speed table, melee scaling, and the distance kills (pristine 40105-40170 and 40189-40213).
+        82=>{
+            state.record.flags_0&=!(1<<15);
+            let (speed,_accel,_dx,_dy,distance)=c2_geometry(&state,players)?;
+            let kill=if state.input.self_phaseblade!=0{false}else if t==301{distance>6000.0}else{distance>3000.0};
+            // Phaseblades only update extraUpdates from distance, and never kill on distance (pristine 40196-40201).
+            if state.input.self_phaseblade!=0{state.record.extra_updates=0;let mut e=(distance/3000.0)as i32;if t==1074{e+=1}if e>20{e=20}state.record.extra_updates=e}
+            let _=speed;
+            if kill{state.phase=83;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            state.phase=83;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // 83: the steering step toward the owner (pristine 40216-40270).
+        83=>{
+            let (speed,accel,dx,dy,distance)=c2_geometry(&state,players)?;
+            let _=distance;
+            let scale=speed/distance;
+            let target_x=dx*scale;let target_y=dy*scale;
+            if t==383{
+                let vx5=target_x-state.record.velocity_x;let vy5=target_y-state.record.velocity_y;
+                if vx5!=0.0||vy5!=0.0{
+                    let len=(vx5*vx5+vy5*vy5).sqrt();
+                    let nx=vx5/len;let ny=vy5/len;
+                    let step=accel.min(len);
+                    state.record.velocity_x+=nx*step;state.record.velocity_y+=ny*step;
+                }
+            }else{
+                if state.record.velocity_x<target_x{state.record.velocity_x+=accel;if state.record.velocity_x<0.0&&target_x>0.0{state.record.velocity_x+=accel}}
+                else if state.record.velocity_x>target_x{state.record.velocity_x-=accel;if state.record.velocity_x>0.0&&target_x<0.0{state.record.velocity_x-=accel}}
+                if state.record.velocity_y<target_y{state.record.velocity_y+=accel;if state.record.velocity_y<0.0&&target_y>0.0{state.record.velocity_y+=accel}}
+                else if state.record.velocity_y>target_y{state.record.velocity_y-=accel;if state.record.velocity_y>0.0&&target_y<0.0{state.record.velocity_y-=accel}}
+            }
+            state.phase=84;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // 84: Kill() when the projectile overlaps its owner, and only on the owner's client (pristine 40271-40274).
+        84=>{
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            let overlaps=strict_rect_intersects(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,player.position_x as i32,player.position_y as i32,player.width,player.height);
+            if state.input.my_player==owner&&overlaps{state.phase=85;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            state.phase=85;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        85=>{state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)}
+        // D (pristine 40276-40360): the tail after the chain, which runs for every call.
+        // 100: type 106 and 866, 383, 301 (ai[0] == -1000 returns; other ai[0] adds rotation), and the non-phaseblade tail.
+        100=>{
+            let dir=state.record.direction as f32;
+            match t{
+                106=>{state.record.rotation+=0.3*dir;Ok((state,KillCommand::default()))}
+                // type 866: rotation = velocity angle; Next(2) == 0 creates dust 212 (presentation 529, pristine 40284-40291).
+                866=>{state.record.rotation=((state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32);let (s,c)=ai3_draw(state,2,101);Ok((s,c))}
+                // type 383: rotation from the unit velocity (ai[0] == 0) or from the vector to the owner (pristine 40293-40306).
+                383=>{
+                    if state.record.ai[0]==0.0{
+                        let (ux,uy)=safe_normalize(state.record.velocity_x,state.record.velocity_y);
+                        state.record.rotation=((uy as f64).atan2(ux as f64)as f32)+1.57;
+                    }else{
+                        let owner=state.record.owner;
+                        if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+                        let player=players[owner as usize];
+                        let center_x=state.record.position_x+state.record.width as f32/2f32;let center_y=state.record.position_y+state.record.height as f32/2f32;
+                        let (ux,uy)=safe_normalize(center_x-player.center_x,center_y-player.center_y);
+                        state.record.rotation=((uy as f64).atan2(ux as f64)as f32)+1.57;
+                    }
+                    Ok((state,KillCommand::default()))
+                }
+                // type 301 (pristine 40307-40355): ai[0] == -1000 leaves the method; ai[0] == 0 creates dust (not ported yet, see
+                // phase 110); any other ai[0] adds 0.4 * direction.
+                301=>{
+                    if state.record.ai[0]==-1000.0{return Ok((state,KillCommand::default()))}
+                    if state.record.ai[0]!=0.0{state.record.rotation+=0.4*dir;Ok((state,KillCommand::default()))}
+                    else{state.scratch_0=0;state.phase=110;ai3_advance(state,host_value,host_float,players,npcs)}
+                }
+                // The non-phaseblade tail (pristine 40357): every other non-phaseblade type adds 0.4 * direction.
+                _=>{
+                    if state.input.self_phaseblade==0{state.record.rotation+=0.4*dir;}
+                    Ok((state,KillCommand::default()))
+                }
+            }
+        }
+        // 101: the 866 dust, when Next(2) was zero (pristine 40286-40291).
+        101=>{
+            if host_value==0{let f=[pos[0],pos[1]];state.phase=99;Ok(ai3_present(state,529,&f,&size))}
+            else{Ok((state,KillCommand::default()))}
+        }
+        // B4, 301 link (pristine 40014-40047). A partial landing: the type 301 link only. 866 and the generic reset are not ported.
+        // scale = 1.75 comes before the owner check, so it is written even when the owner is inactive (pristine 40016).
+        300=>{
+            state.record.scale=1.75;
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            if player.active==0||player.dead!=0{state.phase=100;return ai3_advance(state,host_value,host_float,players,npcs)}
+            if state.record.ai[1]==20.0{
+                // PlaySound(Item1, Center) (pristine 40026-40027), before any movement.
+                let center=[state.record.position_x+state.record.width as f32/2f32,state.record.position_y+state.record.height as f32/2f32];
+                state.phase=301;return Ok(ai3_present(state,532,&center,&[]))
+            }
+            state.phase=301;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        301=>{
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            let pi=std::f32::consts::PI;
+            if state.record.ai[1]==1.0{state.record.rotation=((state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32)-pi/4.0-pi/2.0}
+            if state.record.ai[1]<30.0{
+                state.record.rotation+=(state.record.direction as f32)*(pi/30.0);
+                // Center = MountedCenter - velocity: the setter places position at the centre minus half the size.
+                let center_x=player.mounted_center_x-state.record.velocity_x;let center_y=player.mounted_center_y-state.record.velocity_y;
+                state.record.position_x=center_x-state.record.width as f32/2f32;state.record.position_y=center_y-state.record.height as f32/2f32;
+            }else{
+                state.record.rotation=((state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32)+pi/4.0;
+            }
+            if state.record.ai[1]>=60.0{state.record.ai[0]=1.0;state.record.ai[1]=0.0;state.record.velocity_x=0.0;state.record.velocity_y=0.0;state.record.flags_0|=1<<12}
+            state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // D's 301 dust (pristine 40307-40355). num35 and num36 depend on ai[1]: 10 and 1.76 from 30 up, otherwise 0 and 0.3.
+        // Draw order is the managed order: Next(2) for dust 57, NextFloat (rnd1), Next(3) [NextFloat (rnd2)], sign Next(2);
+        // then Next(3) for dust 43, NextFloat, Next(3) [NextFloat], sign Next(2). Dust is created by presentation 530 (57) and 531 (43).
+        110=>{
+            let (num35,_num36)=ai3_301_dust_terms(state.record.ai[1]);
+            if state.scratch_0>=num35{state.phase=99;return Ok((state,KillCommand::default()))}
+            let (s,c)=ai3_draw(state,2,111);Ok((s,c))
+        }
+        111=>{if host_value==0{let f=[state.record.position_x,state.record.position_y,state.record.velocity_x*0.2,state.record.velocity_y*0.2];let ints=[state.record.width,state.record.height];state.phase=120;Ok(ai3_present(state,533,&f,&ints))}else{state.phase=130;ai3_advance(state,host_value,host_float,players,npcs)}}
+        120=>{let (s,c)=ai3_float_draw(state,121);Ok((s,c))}
+        121=>{state.scratch_1=host_float.to_bits()as i32;let (s,c)=ai3_draw(state,3,122);Ok((s,c))}
+        122=>{if host_value==0{let (s,c)=ai3_float_draw(state,123);Ok((s,c))}else{let (s,c)=ai3_draw(state,2,124);Ok((s,c))}}
+        123=>{state.scratch_2=host_float.to_bits()as i32;let (s,c)=ai3_draw(state,2,125);Ok((s,c))}
+        124=>{let (_n,num36)=ai3_301_dust_terms(state.record.ai[1]);ai3_301_dust(state,534,host_value,false,1.0,num36)}
+        125=>{let (_n,num36)=ai3_301_dust_terms(state.record.ai[1]);let rnd2=f32::from_bits(state.scratch_2 as u32);ai3_301_dust(state,534,host_value,true,rnd2,num36)}
+        130=>{let (s,c)=ai3_draw(state,3,131);Ok((s,c))}
+        131=>{if host_value==0{let f=[state.record.position_x,state.record.position_y,state.record.velocity_x*0.2,state.record.velocity_y*0.2];let ints=[state.record.width,state.record.height];state.phase=140;Ok(ai3_present(state,535,&f,&ints))}else{state.phase=150;ai3_advance(state,host_value,host_float,players,npcs)}}
+        140=>{let (s,c)=ai3_float_draw(state,141);Ok((s,c))}
+        141=>{state.scratch_1=host_float.to_bits()as i32;let (s,c)=ai3_draw(state,3,142);Ok((s,c))}
+        142=>{if host_value==0{let (s,c)=ai3_float_draw(state,143);Ok((s,c))}else{let (s,c)=ai3_draw(state,2,144);Ok((s,c))}}
+        143=>{state.scratch_2=host_float.to_bits()as i32;let (s,c)=ai3_draw(state,2,145);Ok((s,c))}
+        144=>{let (_n,num36)=ai3_301_dust_terms(state.record.ai[1]);ai3_301_dust(state,536,host_value,false,1.0,num36)}
+        145=>{let (_n,num36)=ai3_301_dust_terms(state.record.ai[1]);let rnd2=f32::from_bits(state.scratch_2 as u32);ai3_301_dust(state,536,host_value,true,rnd2,num36)}
+        150=>{state.scratch_0+=1;state.phase=110;ai3_advance(state,host_value,host_float,players,npcs)}
+        // B4, 866 link (pristine 39932-40013): target search while owned and damaging, then steering toward the target or the
+        // point ahead of the projectile. The reset at localAI[0] >= 30 (60 for a remote owner) is pristine 39961-39969.
+        310=>{
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            if state.input.my_player==owner&&state.record.damage>0{
+                let previous=state.record.ai[1];
+                if state.record.local_ai[0]>=10.0&&state.record.local_ai[0]<=360.0{state.record.ai[1]=ai3_find_target(&state,npcs)?as f32}
+                else{state.record.ai[1]=-1.0}
+                if state.record.ai[1]!=previous{state.record.flags_0|=1<<12}
+            }
+            state.record.local_ai[0]+=1.0;
+            state.phase=311;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        311=>{
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let index=state.record.ai[1]as i32;
+            let center_x=state.record.position_x+state.record.width as f32*0.5;
+            let center_y=state.record.position_y+state.record.height as f32*0.5;
+            let (target_x,target_y)=if (0..NPC_SLOTS as i32).contains(&index)&&npcs[index as usize].chaseable!=0{
+                let npc=npcs[index as usize];
+                (npc.position_x+npc.width as f32*0.5,npc.position_y+npc.height as f32*0.5)
+            }else{
+                let limit=if state.input.my_player==owner{30.0f32}else{60.0};
+                if state.record.local_ai[0]>=limit{state.record.ai[0]=1.0;state.record.ai[1]=0.0;state.record.flags_0|=1<<12}
+                (center_x+state.record.velocity_x*100.0,center_y+state.record.velocity_y*100.0)
+            };
+            let mut dx=target_x-center_x;let mut dy=target_y-center_y;
+            let scale=12.0/(dx*dx+dy*dy).sqrt();dx*=scale;dy*=scale;
+            if state.record.velocity_x<dx{state.record.velocity_x+=0.25;if state.record.velocity_x<0.0&&dx>0.0{state.record.velocity_x+=0.5}}
+            else if state.record.velocity_x>dx{state.record.velocity_x-=0.25;if state.record.velocity_x>0.0&&dx<0.0{state.record.velocity_x-=0.5}}
+            if state.record.velocity_y<dy{state.record.velocity_y+=0.25;if state.record.velocity_y<0.0&&dy>0.0{state.record.velocity_y+=0.5}}
+            else if state.record.velocity_y>dy{state.record.velocity_y-=0.25;if state.record.velocity_y>0.0&&dy<0.0{state.record.velocity_y-=0.5}}
+            state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)
+        }
+        // Phase B3a (pristine 39820-39840): else if (type == 320 || type == 383). Its helper ends the chain.
+        60=>{if t==320||t==383{return ai3_chain_320(state,host_value,host_float,players,npcs)}state.phase=70;ai3_advance(state,host_value,host_float,players,npcs)}
+        // Phase B3b (pristine 39841-39931): else if (type == 182). Its helper ends the chain.
+        70=>{
+            if t!=182{
+                // B4 in pristine else-if order: 866 (ported), then 301 (ported), then the generic reset at 40048 (ported here).
+                if t==866{state.phase=310;return ai3_advance(state,host_value,host_float,players,npcs)}
+                if t==301{state.phase=300;return ai3_advance(state,host_value,host_float,players,npcs)}
+                // else if (ai[1] >= 30f) { ai[0] = 1f; ai[1] = 0f; netUpdate = true; }
+                if state.record.ai[1]>=30.0{state.record.ai[0]=1.0;state.record.ai[1]=0.0;state.record.flags_0|=1<<12}
+                state.phase=100;return ai3_advance(state,host_value,host_float,players,npcs)
+            }
+            let (s,c)=ai3_draw(state,2,71);Ok((s,c))
+        }
+        // if (Main.rand.Next(2) == 0) dust 57 at position, velocity *= 0.1, noGravity (pristine 39842-39849).
+        71=>{
+            if host_value==0{let f=[pos[0],pos[1]];state.phase=72;Ok(ai3_present(state,525,&f,&size))}
+            else{state.phase=72;ai3_advance(state,host_value,host_float,players,npcs)}
+        }
+        72=>ai3_chain_182(state,host_value,host_float,players,npcs),
+        _=>Ok((state,KillCommand::default())),
+    }
+}
+
+// D's 301 dust constants (pristine 40319-40326): ten draws of dust 57 and 43 from ai[1] >= 30, otherwise none.
+fn ai3_301_dust_terms(ai1:f32)->(i32,f32){if ai1>=30.0{(10,1.76)}else{(0,0.3)}}
+
+// Float RNG request (NextFloat, command kind 5), then continue at `next` with the value in host_float.
+fn ai3_float_draw(mut state:ProjectileAiContextState,next:u16)->(ProjectileAiContextState,KillCommand){
+    state.phase=next;state.waiting=P25_AI_RNG_FLOAT;(state,p25_ai_command(P25_AI_RNG_FLOAT))
+}
+
+// Dust creation for D's 301 branch. Presentation 530 is dust 57 and 531 is dust 43; the managed side does the vector
+// arithmetic with these inputs, so the bits match by construction. The continuation then goes to phase 130 (dust 43
+// check) for 57, and to phase 150 for 43.
+fn ai3_301_dust(mut state:ProjectileAiContextState,id:i32,sign:i32,has_rnd2:bool,rnd2:f32,num36:f32)->Result<(ProjectileAiContextState,KillCommand),i32>{
+    let num37=16.0f32*state.record.scale;
+    let rnd1=f32::from_bits(state.scratch_1 as u32);
+    let floats=[state.record.position_x,state.record.position_y,state.record.velocity_x,state.record.velocity_y,num36,rnd1,rnd2,num37];
+    let ints=[state.record.width,state.record.height,sign,has_rnd2 as i32];
+    state.phase=if id==534{130}else{150};
+    Ok(ai3_present(state,id,&floats,&ints))
+}
+
+// FindTargetWithLineOfSight with the default range of 800 and no ignore list (pristine 46476). Each NPC that can be chased, is
+// not in the projectile's local immunity, is nearer than the best so far, and is reached by Collision.CanHit from the
+// projectile's top-left corner (targeter.position, not its centre). Returns the NPC index or -1.
+fn ai3_find_target(state:&ProjectileAiContextState,npcs:&[ProjectileAiNpc])->Result<i32,i32>{
+    let mut best=800.0f32;let mut result=-1i32;
+    let center_x=state.record.position_x+state.record.width as f32*0.5;
+    let center_y=state.record.position_y+state.record.height as f32*0.5;
+    for(index,npc)in npcs.iter().enumerate(){
+        if npc.chaseable==0||state.aux.local_npc_immunity[index]!=0{continue}
+        let dx=center_x-(npc.position_x+npc.width as f32*0.5);let dy=center_y-(npc.position_y+npc.height as f32*0.5);
+        let distance=(dx*dx+dy*dy).sqrt();
+        if distance<best&&crate::tile_grid::projectile_can_hit(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,npc.position_x as i32,npc.position_y as i32,npc.width,npc.height)?{best=distance;result=index as i32}
+    }
+    Ok(result)
+}
+
+// Vector2.SafeNormalize: the zero vector stays zero, otherwise the vector is divided by its length.
+fn safe_normalize(x:f32,y:f32)->(f32,f32){
+    let length=(x*x+y*y).sqrt();
+    if length==0.0{(0.0,0.0)}else{(x/length,y/length)}
+}
+
+// C2 parameters (pristine 40097-40170 table, 40154-40170 melee scaling, 40172-40180 geometry).
+// Returns (speed, acceleration, owner-minus-center x, owner-minus-center y, distance to the owner).
+fn c2_geometry(state:&ProjectileAiContextState,players:&[ProjectileAiPlayer])->Result<(f32,f32,f32,f32,f32),i32>{
+    let t=state.record.projectile_type;
+    let phaseblade=state.input.self_phaseblade!=0;
+    let (mut speed,mut accel,flag3)=if phaseblade{(40.0f32,3.0f32,false)}else{match t{
+        1000=>(9.5,0.4,true),19=>(20.0,1.5,true),33=>(18.0,1.2,true),182|866|106=>(16.0,1.2,true),272=>(20.0,1.5,true),
+        333=>(12.0,0.6,true),301|320=>(15.0,3.0,true),383=>(16.0,4.0,true),_=>(9.0,0.4,true)}};
+    let owner=state.record.owner;
+    if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+    let player=players[owner as usize];
+    // OwnedBySomeone is !npcProj && !trap: flags_0 bit 31 and bit 30.
+    let owned=state.record.flags_0&(1<<31)==0&&state.record.flags_0&(1<<30)==0;
+    if owned&&flag3{
+        // Utils.Remap(1.5, 0, 1, 1, toMax) with toMax = 1 / meleeSpeed, clamped to [1, 10].
+        let to_max=1.0f32/player.melee_speed;
+        let mut scale=(1.5f32-0.0)/(1.0-0.0)*(to_max-1.0)+1.0;
+        if scale>10.0{scale=10.0}
+        if scale<1.0{scale=1.0}
+        speed*=scale;accel*=scale;
+    }
+    let center_x=state.record.position_x+state.record.width as f32*0.5;
+    let center_y=state.record.position_y+state.record.height as f32*0.5;
+    let dx=player.position_x+(player.width/2)as f32-center_x;
+    let dy=player.position_y+(player.height/2)as f32-center_y;
+    let distance=(dx*dx+dy*dy).sqrt();
+    Ok((speed,accel,dx,dy,distance))
+}
+
+// Pristine 39820-39840. The chain ends after this link (the else-if branches are exclusive).
+fn ai3_chain_320(mut state:ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    let t=state.record.projectile_type;
+    if state.record.ai[1]>=10.0{
+        state.record.velocity_y+=0.5;
+        if t==383&&state.record.velocity_y<0.0{state.record.velocity_y+=0.35}
+        state.record.velocity_x*=0.95;
+        if state.record.velocity_y>16.0{state.record.velocity_y=16.0}
+        if t==383{
+            // Distance(Center, Main.player[owner].Center) > 800f
+            let owner=state.record.owner;
+            if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            let dx=(state.record.position_x+state.record.width as f32/2f32)-player.center_x;
+            let dy=(state.record.position_y+state.record.height as f32/2f32)-player.center_y;
+            if (dx*dx+dy*dy).sqrt()>800.0{state.record.ai[0]=1.0;state.record.flags_0|=1<<12}
+        }
+    }
+    state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)
+}
+
+// Pristine 39850-39931, after the dust roll. The chain ends after this link.
+fn ai3_chain_182(mut state:ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    if state.record.velocity_x>0.0{state.record.sprite_direction=1}else if state.record.velocity_x<0.0{state.record.sprite_direction=-1}
+    // CanHit uses integer width/2 (pristine 39870); Distance uses Center = width/2f (Entity.cs:50).
+    let hit_x=state.record.position_x+(state.record.width/2)as f32;let hit_y=state.record.position_y+(state.record.height/2)as f32;
+    let self_x=state.record.position_x+state.record.width as f32/2f32;let self_y=state.record.position_y+state.record.height as f32/2f32;
+    let mut best=800.0f32;let mut found=false;let mut tx=0.0f32;let mut ty=0.0f32;
+    if state.record.ai[1]>10.0&&state.record.ai[1]<360.0{
+        for npc in npcs.iter().copied(){
+            if npc.chaseable==0{continue}
+            let nx=npc.position_x+(npc.width/2)as f32;let ny=npc.position_y+(npc.height/2)as f32;
+            let dx=self_x-(npc.position_x+npc.width as f32/2f32);let dy=self_y-(npc.position_y+npc.height as f32/2f32);
+            let distance=(dx*dx+dy*dy).sqrt();
+            if distance<best&&crate::tile_grid::projectile_can_hit(hit_x as i32,hit_y as i32,1,1,npc.position_x as i32,npc.position_y as i32,npc.width,npc.height)?{best=distance;tx=nx;ty=ny;found=true}
+        }
+    }
+    if !found{
+        tx=state.record.position_x+(state.record.width/2)as f32+state.record.velocity_x*100.0;
+        ty=state.record.position_y+(state.record.height/2)as f32+state.record.velocity_y*100.0;
+        if state.record.ai[1]>=30.0{state.record.ai[0]=1.0;state.record.ai[1]=0.0;state.record.flags_0|=1<<12}
+    }
+    let mut dx=tx-self_x;let mut dy=ty-self_y;
+    let scale=12.0/(dx*dx+dy*dy).sqrt();dx*=scale;dy*=scale;
+    if state.record.velocity_x<dx{state.record.velocity_x+=0.25;if state.record.velocity_x<0.0&&dx>0.0{state.record.velocity_x+=0.5}}
+    else if state.record.velocity_x>dx{state.record.velocity_x-=0.25;if state.record.velocity_x>0.0&&dx<0.0{state.record.velocity_x-=0.5}}
+    if state.record.velocity_y<dy{state.record.velocity_y+=0.25;if state.record.velocity_y<0.0&&dy>0.0{state.record.velocity_y+=0.5}}
+    else if state.record.velocity_y>dy{state.record.velocity_y-=0.25;if state.record.velocity_y>0.0&&dy<0.0{state.record.velocity_y-=0.5}}
+    state.phase=100;ai3_advance(state,host_value,host_float,players,npcs)
+}
+
 fn projectile_ai_context_advance(mut state:ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<(ProjectileAiContextState,KillCommand),i32>{
     let my_player=state.input.my_player;let net_mode=state.input.net_mode;if state.version!=1||!(0..=255).contains(&my_player)||!(0..=2).contains(&net_mode)||state.input.projectile_frames<0||state.input.day_rate<0||state.input.day_time>1||state.input.remix_world>1||state.input.portal_in_world>1||state.input.portal_supported>1||state.input.expert_mode>1||state.input.good_world>1||state.input.mouse_right>1||state.input.mouse_right_release>1||players.len()!=PLAYER_SLOTS||npcs.len()!=NPC_SLOTS||peers.len()!=ACTIVE_SLOTS||players.iter().any(|player|player.active>1||player.dead>1||player.hostile>1||player.immune>1||player.moon_leech>1||player.creative_god>1||player.channel>1||player.no_items>1||player.cced>1||player.mount_ability_charging>1||player.mount_ability_active>1||player.crystal_leaf>1||player.spore_sac>1||player.titanium_storm>1||player.pet_eater>1||player.pet_destroyer>1||player.pet_cultist>1||player.blue_fairy>1||player.red_fairy>1||player.green_fairy>1||player.light_orb>1||player.control_up>1||player.control_down>1||player.control_use_item>1||player.held_item_present>1||player.magic_lantern>1||player.storm_tiger>1||player.abigail_minion>1||player.dryad_ward>1||player.acc_sentry_backpack>1||player.set_huntress_t2>1||player.set_huntress_t3>1||player.set_squire_t2>1||player.set_squire_t3>1||player.ballista_panic>1||player.set_apprentice_t2>1||player.set_monk_t2>1||player.set_monk_t3>1)||npcs.iter().any(|npc|npc.active>1||npc.chaseable>1||npc.dont_take_damage>1||npc.friendly>1||npc.counts_as_critter>1||npc.town_npc>1||npc.wet>1||npc.dryad_bane>1)||peers.iter().any(|peer|peer.active>1){return Err(-2)}
     if players.iter().any(|player|player.input_left>1||player.input_right>1||player.input_up>1||player.input_down>1){return Err(-2)}
     if matches!(state.record.ai_style,51|55|69|76|80|85|87|122|127){let simple=ProjectileAiSimpleState{version:state.version,phase:state.phase,waiting:state.waiting,scratch_0:state.scratch_0,scratch_1:state.scratch_1,scratch_2:state.scratch_2,input:ProjectileAiSimpleInput{my_player:state.input.my_player,net_mode:state.input.net_mode,projectile_frames:state.input.projectile_frames,max_tiles_x:state.input.max_tiles_x,max_tiles_y:state.input.max_tiles_y,mouse_world_x:state.input.mouse_world_x,mouse_world_y:state.input.mouse_world_y,expert_mode:state.input.expert_mode,..ProjectileAiSimpleInput::default()},record:state.record,aux:state.aux};let(next,command)=projectile_ai_simple_advance_with_context(simple,host,players,npcs)?;state.phase=next.phase;state.waiting=next.waiting;state.scratch_0=next.scratch_0;state.scratch_1=next.scratch_1;state.scratch_2=next.scratch_2;state.record=next.record;state.aux=next.aux;return Ok((state,command))}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;let mut host_record=ProjectileRecord::default();let mut host_aux=ProjectileAux::default();if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}host_record=result.record;host_aux=result.aux;if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
     if state.record.ai_style==2{return ai2_advance(state,host_value,host_float,players,npcs)}
+    if state.record.ai_style==3{return ai3_advance(state,host_value,host_float,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
@@ -2574,8 +3126,12 @@ fn projectile_ai_context_advance(mut state:ProjectileAiContextState,host:Option<
 }
 
 #[no_mangle]pub extern "C" fn trs_projectile_ai_context_layout(input_size:*mut i32,state_size:*mut i32,player_size:*mut i32,npc_size:*mut i32,peer_size:*mut i32)->i32{if input_size.is_null()||state_size.is_null()||player_size.is_null()||npc_size.is_null()||peer_size.is_null(){return -1}unsafe{*input_size=std::mem::size_of::<ProjectileAiContextInput>()as i32;*state_size=std::mem::size_of::<ProjectileAiContextState>()as i32;*player_size=std::mem::size_of::<ProjectileAiPlayer>()as i32;*npc_size=std::mem::size_of::<ProjectileAiNpc>()as i32;*peer_size=std::mem::size_of::<ProjectileAiContextPeer>()as i32}0}
-#[no_mangle]pub extern "C" fn trs_projectile_ai_context_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,peers:*const ProjectileAiContextPeer,peer_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{if record.is_null()||aux.is_null()||input.is_null()||players.is_null()||npcs.is_null()||peers.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32||peer_count!=ACTIVE_SLOTS as i32{return -1}let ps=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let ns=unsafe{std::slice::from_raw_parts(npcs,NPC_SLOTS)};let rs=unsafe{std::slice::from_raw_parts(peers,ACTIVE_SLOTS)};let state=ProjectileAiContextState{version:1,input:unsafe{std::ptr::read_unaligned(input)},record:unsafe{std::ptr::read_unaligned(record)},aux:unsafe{std::ptr::read_unaligned(aux)},..ProjectileAiContextState::default()};let(next,command)=match projectile_ai_context_advance(state,None,ps,ns,rs){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command_out,command)}0}
-#[no_mangle]pub extern "C" fn trs_projectile_ai_context_resume(state:*const ProjectileAiContextState,host:*const ProjectileSchedulerHostResult,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,peers:*const ProjectileAiContextPeer,peer_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{if state.is_null()||host.is_null()||players.is_null()||npcs.is_null()||peers.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32||peer_count!=ACTIVE_SLOTS as i32{return -1}let ps=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let ns=unsafe{std::slice::from_raw_parts(npcs,NPC_SLOTS)};let rs=unsafe{std::slice::from_raw_parts(peers,ACTIVE_SLOTS)};let state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};let(next,command)=match projectile_ai_context_advance(state,Some(host),ps,ns,rs){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command_out,command)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_ai_context_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,peers:*const ProjectileAiContextPeer,peer_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, ACTIVE_SLOTS as i32) { return -1; }if record.is_null()||aux.is_null()||input.is_null()||players.is_null()||npcs.is_null()||peers.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32||peer_count!=ACTIVE_SLOTS as i32{return -1}let ps=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let ns=unsafe{crate::ffi_slice::slice(npcs,NPC_SLOTS)};let rs=unsafe{crate::ffi_slice::slice(peers,ACTIVE_SLOTS)};let state=ProjectileAiContextState{version:1,input:unsafe{std::ptr::read_unaligned(input)},record:unsafe{std::ptr::read_unaligned(record)},aux:unsafe{std::ptr::read_unaligned(aux)},..ProjectileAiContextState::default()};let(next,command)=match projectile_ai_context_advance(state,None,ps,ns,rs){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command_out,command)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_ai_context_resume(state:*const ProjectileAiContextState,host:*const ProjectileSchedulerHostResult,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,peers:*const ProjectileAiContextPeer,peer_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, ACTIVE_SLOTS as i32) { return -1; }if state.is_null()||host.is_null()||players.is_null()||npcs.is_null()||peers.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32||peer_count!=ACTIVE_SLOTS as i32{return -1}let ps=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let ns=unsafe{crate::ffi_slice::slice(npcs,NPC_SLOTS)};let rs=unsafe{crate::ffi_slice::slice(peers,ACTIVE_SLOTS)};let state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};let(next,command)=match projectile_ai_context_advance(state,Some(host),ps,ns,rs){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command_out,command)}0}
 
 const P24_SCHED_SLOT_SNAPSHOT:u16=298;
 
@@ -2993,7 +3549,7 @@ fn k23_service3_select_targets(
     let npcs: &[K23TargetNpcRecord] = if context.k23_target_npc_count == 0 {
         &[]
     } else {
-        unsafe { std::slice::from_raw_parts(context.k23_target_npcs, context.k23_target_npc_count as usize) }
+        unsafe { crate::ffi_slice::slice(context.k23_target_npcs, context.k23_target_npc_count as usize) }
     };
     let center_x = record.position_x + record.width as f32 * 0.5;
     let center_y = record.position_y + record.height as f32 * 0.5;
@@ -3038,10 +3594,12 @@ fn k23_service3_select_targets(
 }
 
 fn k23_service3_average_direction(state: &mut KillPumpState, context: &KillContext) -> Result<(), i32> {
+    // Also validated by the kill entry (trs_projectile_kill_* context check); repeated here so the borrow is self-guarding.
+    if crate::ffi_slice::is_bad(context.k23_target_npcs, context.k23_target_npc_count) { return Err(-2); }
     let npcs: &[K23TargetNpcRecord] = if context.k23_target_npc_count == 0 {
         &[]
     } else {
-        unsafe { std::slice::from_raw_parts(context.k23_target_npcs, context.k23_target_npc_count as usize) }
+        unsafe { crate::ffi_slice::slice(context.k23_target_npcs, context.k23_target_npc_count as usize) }
     };
     let center_x = state.record.position_x + state.record.width as f32 * 0.5;
     let center_y = state.record.position_y + state.record.height as f32 * 0.5;
@@ -3074,7 +3632,7 @@ fn k23_projectile_mutation_next(state: &mut KillPumpState, context: &KillContext
     if context.k23_target_projectile_count != K23_PROJECTILE_SLOTS || context.k23_target_projectiles.is_null() {
         return Err(-2);
     }
-    let slots: &[K23TargetProjectileRecord] = unsafe { std::slice::from_raw_parts(context.k23_target_projectiles, K23_PROJECTILE_SLOTS as usize) };
+    let slots: &[K23TargetProjectileRecord] = unsafe { crate::ffi_slice::slice(context.k23_target_projectiles, K23_PROJECTILE_SLOTS as usize) };
     let center_x = state.record.position_x + state.record.width as f32 * 0.5;
     let center_y = state.record.position_y + state.record.height as f32 * 0.5;
     let area_x = center_x as i32 - 40;
@@ -3183,7 +3741,7 @@ fn k23_town_next(state: &mut KillPumpState, context: &KillContext) -> Result<Opt
     let npcs: &[K23TownNpcRecord] = if context.k23_town_npc_count == 0 {
         &[]
     } else {
-        unsafe { std::slice::from_raw_parts(context.k23_town_npcs, context.k23_town_npc_count as usize) }
+        unsafe { crate::ffi_slice::slice(context.k23_town_npcs, context.k23_town_npc_count as usize) }
     };
     while (state.k23_loop_index as usize) < npcs.len() {
         let index = state.k23_loop_index;
@@ -3780,8 +4338,11 @@ pub extern "C" fn trs_projectile_update_layout(
 
 #[no_mangle]pub extern "C" fn trs_projectile_update_rule_layout(rule_size:*mut i32)->i32{if rule_size.is_null(){return -1}unsafe{*rule_size=std::mem::size_of::<ProjectileUpdateRule>() as i32;}0}
 
-#[no_mangle]pub extern "C" fn trs_projectile_update_set_rules(rules:*const ProjectileUpdateRule,count:i32)->i32{if rules.is_null()||count<=0{return -1}let rules=unsafe{std::slice::from_raw_parts(rules,count as usize)};for rule in rules{let trailing=rule.trailing_mode;let wind=rule.wind_immunity;let plate=rule.force_plate;let flags=rule.flags;if !(-1..=5).contains(&trailing)||!(-1..=1).contains(&wind)||!(-1..=1).contains(&plate)||flags&!(UPDATE_RULE_PET|UPDATE_RULE_FALLING_NO_PLATFORM|UPDATE_RULE_GOLF|UPDATE_RULE_BREAKS_TOY|UPDATE_RULE_PHASEBLADE|UPDATE_RULE_DESTROYED_BY_WATER)!=0{return -2}}let next=rules.to_vec();with_store(|store|store.update_rules=next);0}
-#[no_mangle]pub extern "C" fn trs_projectile_collision_set_tile_rules(cracked:*const u8,toys:*const u8,count:i32)->i32{if cracked.is_null()||toys.is_null()||count<=0{return -1}let cracked=unsafe{std::slice::from_raw_parts(cracked,count as usize)};let toys=unsafe{std::slice::from_raw_parts(toys,count as usize)};if cracked.iter().chain(toys).any(|&v|v>1){return -2}let next_cracked=cracked.to_vec();let next_toys=toys.to_vec();with_store(|store|{store.collision_cracked=next_cracked;store.collision_toys=next_toys});0}
+#[no_mangle]pub extern "C" fn trs_projectile_update_set_rules(rules:*const ProjectileUpdateRule,count:i32)->i32{
+    if crate::ffi_slice::is_bad(rules, count as i32) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};for rule in rules{let trailing=rule.trailing_mode;let wind=rule.wind_immunity;let plate=rule.force_plate;let flags=rule.flags;if !(-1..=5).contains(&trailing)||!(-1..=1).contains(&wind)||!(-1..=1).contains(&plate)||flags&!(UPDATE_RULE_PET|UPDATE_RULE_FALLING_NO_PLATFORM|UPDATE_RULE_GOLF|UPDATE_RULE_BREAKS_TOY|UPDATE_RULE_PHASEBLADE|UPDATE_RULE_DESTROYED_BY_WATER)!=0{return -2}}let next=rules.to_vec();with_store(|store|store.update_rules=next);0}
+#[no_mangle]pub extern "C" fn trs_projectile_collision_set_tile_rules(cracked:*const u8,toys:*const u8,count:i32)->i32{
+    if crate::ffi_slice::is_bad(cracked, count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(toys, count as i32) { return -1; }if cracked.is_null()||toys.is_null()||count<=0{return -1}let cracked=unsafe{crate::ffi_slice::slice(cracked,count as usize)};let toys=unsafe{crate::ffi_slice::slice(toys,count as usize)};if cracked.iter().chain(toys).any(|&v|v>1){return -2}let next_cracked=cracked.to_vec();let next_toys=toys.to_vec();with_store(|store|{store.collision_cracked=next_cracked;store.collision_toys=next_toys});0}
 
 #[no_mangle]
 pub extern "C" fn trs_projectile_update_iteration_layout(
@@ -3933,11 +4494,12 @@ pub extern "C" fn trs_projectile_update_import(
     players: *const ProjectileUpdatePlayer,
     player_count: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
     if snapshot.is_null() || players.is_null() || player_count != PLAYER_SLOTS as i32 {
         return -1;
     }
     let snapshot = unsafe { *snapshot };
-    let players = unsafe { std::slice::from_raw_parts(players, PLAYER_SLOTS) };
+    let players = unsafe { crate::ffi_slice::slice(players, PLAYER_SLOTS) };
     if !valid_update_snapshot(&snapshot) || players.iter().any(|player| !valid_update_player(player)) {
         return -2;
     }
@@ -4981,8 +5543,12 @@ fn collision_response_d3(mut state:ProjectileCollisionD3State,host:Option<Projec
 }
 
 #[no_mangle]pub extern "C" fn trs_projectile_collision_response_d3_layout(input_size:*mut i32,npc_size:*mut i32,peer_size:*mut i32,state_size:*mut i32,host_size:*mut i32)->i32{if input_size.is_null()||npc_size.is_null()||peer_size.is_null()||state_size.is_null()||host_size.is_null(){return -1}unsafe{*input_size=std::mem::size_of::<ProjectileCollisionD3Input>()as i32;*npc_size=std::mem::size_of::<ProjectileCollisionNpc>()as i32;*peer_size=std::mem::size_of::<ProjectileCollisionPeer>()as i32;*state_size=std::mem::size_of::<ProjectileCollisionD3State>()as i32;*host_size=std::mem::size_of::<ProjectileCollisionD3HostResult>()as i32;}0}
-#[no_mangle]pub extern "C" fn trs_projectile_collision_response_d3_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileCollisionD3Input,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,state_out:*mut ProjectileCollisionD3State,command:*mut KillCommand)->i32{if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let input=unsafe{std::ptr::read_unaligned(input)};let net_mode=input.net_mode;let my_player=input.my_player;if !(0..=2).contains(&net_mode)||!(0..=255).contains(&my_player)||input.max_tiles_x<=0||input.max_tiles_y<40||input.phaseblade>1{return -2}let ns=if npc_count==0{&[]}else{unsafe{std::slice::from_raw_parts(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{std::slice::from_raw_parts(peers,peer_count as usize)}};let mut state=ProjectileCollisionD3State::default();state.record=unsafe{std::ptr::read_unaligned(record)};state.aux=unsafe{std::ptr::read_unaligned(aux)};state.input=input;let(next,cmd)=match collision_response_d3(state,None,ns,ps){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
-#[no_mangle]pub extern "C" fn trs_projectile_collision_response_d3_resume(state:*const ProjectileCollisionD3State,host:*const ProjectileCollisionD3HostResult,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,state_out:*mut ProjectileCollisionD3State,command:*mut KillCommand)->i32{if state.is_null()||host.is_null()||state_out.is_null()||command.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};let ns=if npc_count==0{&[]}else{unsafe{std::slice::from_raw_parts(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{std::slice::from_raw_parts(peers,peer_count as usize)}};let(next,cmd)=match collision_response_d3(state,Some(host),ns,ps){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_collision_response_d3_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileCollisionD3Input,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,state_out:*mut ProjectileCollisionD3State,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let input=unsafe{std::ptr::read_unaligned(input)};let net_mode=input.net_mode;let my_player=input.my_player;if !(0..=2).contains(&net_mode)||!(0..=255).contains(&my_player)||input.max_tiles_x<=0||input.max_tiles_y<40||input.phaseblade>1{return -2}let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};let mut state=ProjectileCollisionD3State::default();state.record=unsafe{std::ptr::read_unaligned(record)};state.aux=unsafe{std::ptr::read_unaligned(aux)};state.input=input;let(next,cmd)=match collision_response_d3(state,None,ns,ps){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_collision_response_d3_resume(state:*const ProjectileCollisionD3State,host:*const ProjectileCollisionD3HostResult,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,state_out:*mut ProjectileCollisionD3State,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }if state.is_null()||host.is_null()||state_out.is_null()||command.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};let(next,cmd)=match collision_response_d3(state,Some(host),ns,ps){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
 
 fn scheduler_component(state:&ProjectileSchedulerState,domain:i32,kind:u8)->KillCommand{
     if matches!(domain,P24_SCHED_DOMAIN_COLLISION|P24_SCHED_DOMAIN_COLLISION_D2){
@@ -5087,8 +5653,16 @@ fn scheduler_advance(mut state:ProjectileSchedulerState,host:Option<ProjectileSc
 }
 
 #[no_mangle]pub extern "C" fn trs_projectile_scheduler_layout(input_size:*mut i32,state_size:*mut i32,result_size:*mut i32,command_size:*mut i32)->i32{if input_size.is_null()||state_size.is_null()||result_size.is_null()||command_size.is_null(){return -1}unsafe{*input_size=std::mem::size_of::<ProjectileSchedulerInput>()as i32;*state_size=std::mem::size_of::<ProjectileSchedulerState>()as i32;*result_size=std::mem::size_of::<ProjectileSchedulerHostResult>()as i32;*command_size=std::mem::size_of::<KillCommand>()as i32}0}
-#[no_mangle]pub extern "C" fn trs_projectile_scheduler_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileSchedulerInput,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,players:*const u8,sections:*const u8,player_count:i32,state_out:*mut ProjectileSchedulerState,command:*mut KillCommand)->i32{if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command.is_null()||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let ns=if npc_count==0{&[]}else{unsafe{std::slice::from_raw_parts(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{std::slice::from_raw_parts(peers,peer_count as usize)}};let pls=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let secs=unsafe{std::slice::from_raw_parts(sections,PLAYER_SLOTS)};let mut state=ProjectileSchedulerState::default();state.record=unsafe{std::ptr::read_unaligned(record)};state.aux=unsafe{std::ptr::read_unaligned(aux)};state.input=unsafe{std::ptr::read_unaligned(input)};if [state.input.lava_contact,state.input.wet_contact,state.input.honey_contact,state.input.shimmer_contact,state.input.destroyed_by_water,state.input.is_dd2_turret,state.input.dd2_ongoing].iter().any(|&v|v>1){return -2}let(next,cmd)=match scheduler_advance(state,None,ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
-#[no_mangle]pub extern "C" fn trs_projectile_scheduler_resume(state:*const ProjectileSchedulerState,result:*const ProjectileSchedulerHostResult,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,players:*const u8,sections:*const u8,player_count:i32,state_out:*mut ProjectileSchedulerState,command:*mut KillCommand)->i32{if state.is_null()||result.is_null()||state_out.is_null()||command.is_null()||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let ns=if npc_count==0{&[]}else{unsafe{std::slice::from_raw_parts(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{std::slice::from_raw_parts(peers,peer_count as usize)}};let pls=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let secs=unsafe{std::slice::from_raw_parts(sections,PLAYER_SLOTS)};let current=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(result)};let(next,cmd)=match scheduler_advance(current,Some(host),ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_scheduler_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileSchedulerInput,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,players:*const u8,sections:*const u8,player_count:i32,state_out:*mut ProjectileSchedulerState,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, PLAYER_SLOTS as i32) { return -1; }if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command.is_null()||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};let pls=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let secs=unsafe{crate::ffi_slice::slice(sections,PLAYER_SLOTS)};let mut state=ProjectileSchedulerState::default();state.record=unsafe{std::ptr::read_unaligned(record)};state.aux=unsafe{std::ptr::read_unaligned(aux)};state.input=unsafe{std::ptr::read_unaligned(input)};if [state.input.lava_contact,state.input.wet_contact,state.input.honey_contact,state.input.shimmer_contact,state.input.destroyed_by_water,state.input.is_dd2_turret,state.input.dd2_ongoing].iter().any(|&v|v>1){return -2}let(next,cmd)=match scheduler_advance(state,None,ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
+#[no_mangle]pub extern "C" fn trs_projectile_scheduler_resume(state:*const ProjectileSchedulerState,result:*const ProjectileSchedulerHostResult,npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,players:*const u8,sections:*const u8,player_count:i32,state_out:*mut ProjectileSchedulerState,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, PLAYER_SLOTS as i32) { return -1; }if state.is_null()||result.is_null()||state_out.is_null()||command.is_null()||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};let pls=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let secs=unsafe{crate::ffi_slice::slice(sections,PLAYER_SLOTS)};let current=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(result)};let(next,cmd)=match scheduler_advance(current,Some(host),ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,next);std::ptr::write_unaligned(command,cmd)}0}
 
 #[no_mangle]
 pub extern "C" fn trs_projectile_batch_scheduler_layout(state_size:*mut i32)->i32{
@@ -5112,8 +5686,10 @@ fn batch_seek(mut batch:ProjectileBatchSchedulerState,records:*mut ProjectileRec
 /// lazily so earlier projectile commands can affect later slot snapshots exactly as in the managed loop.
 #[no_mangle]
 pub extern "C" fn trs_projectile_batch_scheduler_start(records:*mut ProjectileRecord,aux:*mut ProjectileAux,inputs:*const ProjectileSchedulerInput,count:i32,players:*const u8,sections:*const u8,player_count:i32,state_out:*mut ProjectileBatchSchedulerState,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, PLAYER_SLOTS as i32) { return -1; }
     if records.is_null()||aux.is_null()||inputs.is_null()||count!=ACTIVE_SLOTS as i32||players.is_null()||sections.is_null()||player_count!=PLAYER_SLOTS as i32||state_out.is_null()||command.is_null(){return -1}
-    let pls=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let secs=unsafe{std::slice::from_raw_parts(sections,PLAYER_SLOTS)};
+    let pls=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let secs=unsafe{crate::ffi_slice::slice(sections,PLAYER_SLOTS)};
     let(state,next)=match batch_seek(ProjectileBatchSchedulerState::default(),records,aux,inputs,pls,secs){Ok(v)=>v,Err(e)=>return e};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command,next)}0
 }
 
@@ -5124,10 +5700,14 @@ pub extern "C" fn trs_projectile_batch_scheduler_resume(
     npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,
     players:*const u8,sections:*const u8,player_count:i32,
     state_out:*mut ProjectileBatchSchedulerState,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, PLAYER_SLOTS as i32) { return -1; }
     if state.is_null()||result.is_null()||records.is_null()||aux.is_null()||inputs.is_null()||count!=ACTIVE_SLOTS as i32||state_out.is_null()||command.is_null()||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}
-    let ns=if npc_count==0{&[]}else{unsafe{std::slice::from_raw_parts(npcs,npc_count as usize)}};
-    let ps=if peer_count==0{&[]}else{unsafe{std::slice::from_raw_parts(peers,peer_count as usize)}};
-    let pls=unsafe{std::slice::from_raw_parts(players,PLAYER_SLOTS)};let secs=unsafe{std::slice::from_raw_parts(sections,PLAYER_SLOTS)};
+    let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};
+    let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};
+    let pls=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let secs=unsafe{crate::ffi_slice::slice(sections,PLAYER_SLOTS)};
     let mut batch=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(result)};
     if batch.version!=1||batch.complete>1||batch.waiting_slot>1||batch.slot<0||batch.slot>ACTIVE_SLOTS as i32{return -2}
     if batch.complete!=0{return -2}
@@ -5167,8 +5747,10 @@ fn projectile_network(mut record:ProjectileRecord,aux:ProjectileAux,input:Projec
 }
 
 #[no_mangle]pub extern "C" fn trs_projectile_network_detached(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileNetworkInput,players:*const u8,sections:*const u8,count:i32,output_record:*mut ProjectileRecord,output_aux:*mut ProjectileAux,commands:*mut ProjectileNetworkCommand,capacity:i32,required:*mut i32)->i32{
+    if crate::ffi_slice::is_bad(players, count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, count as i32) { return -1; }
     if record.is_null()||aux.is_null()||input.is_null()||players.is_null()||sections.is_null()||required.is_null()||count!=PLAYER_SLOTS as i32||capacity<0{return -1}if capacity>0&&commands.is_null(){return -1}
-    let record=unsafe{std::ptr::read_unaligned(record)};let aux=unsafe{std::ptr::read_unaligned(aux)};let input=unsafe{std::ptr::read_unaligned(input)};let players=unsafe{std::slice::from_raw_parts(players,count as usize)};let sections=unsafe{std::slice::from_raw_parts(sections,count as usize)};let(next,next_aux,next_commands)=match projectile_network(record,aux,input,players,sections){Ok(v)=>v,Err(e)=>return e};unsafe{*required=next_commands.len() as i32;}if capacity<(next_commands.len() as i32){return 1}if output_record.is_null()||output_aux.is_null(){return -1}unsafe{std::ptr::write_unaligned(output_record,next);std::ptr::write_unaligned(output_aux,next_aux);if !next_commands.is_empty(){std::ptr::copy_nonoverlapping(next_commands.as_ptr(),commands,next_commands.len());}}0
+    let record=unsafe{std::ptr::read_unaligned(record)};let aux=unsafe{std::ptr::read_unaligned(aux)};let input=unsafe{std::ptr::read_unaligned(input)};let players=unsafe{crate::ffi_slice::slice(players,count as usize)};let sections=unsafe{crate::ffi_slice::slice(sections,count as usize)};let(next,next_aux,next_commands)=match projectile_network(record,aux,input,players,sections){Ok(v)=>v,Err(e)=>return e};unsafe{*required=next_commands.len() as i32;}if capacity<(next_commands.len() as i32){return 1}if output_record.is_null()||output_aux.is_null(){return -1}unsafe{std::ptr::write_unaligned(output_record,next);std::ptr::write_unaligned(output_aux,next_aux);if !next_commands.is_empty(){std::ptr::copy_nonoverlapping(next_commands.as_ptr(),commands,next_commands.len());}}0
 }
 
 fn final_position_with_grid(mut record:ProjectileRecord,input:ProjectileFinalPositionInput,grid:&crate::tile_grid::Grid)->Result<(ProjectileRecord,ProjectileFinalPositionResult),i32>{let mut result=ProjectileFinalPositionResult::default();let excluded=matches!(record.ai_style,4|38|84|148)||(record.ai_style==7&&record.ai[0]==2.0)||(matches!(record.projectile_type,440|449|606)&&record.ai[1]==1.0)||(record.ai_style==93&&record.ai[0]<0.0)||matches!(record.projectile_type,540|756|818|856|961|1041|1125|933|1100)||input.is_golf_ball!=0;if excluded{return Ok((record,result))}if record.wet!=0{record.position_x+=input.wet_velocity_x;record.position_y+=input.wet_velocity_y}else{record.position_x+=record.velocity_x;record.position_y+=record.velocity_y}result.moved=1;if record.flags_1&(1<<2)!=0&&record.flags_0&(1<<15)!=0{let mut fall=record.ai_style==62;if matches!(record.projectile_type,317|387|388|533|759|1098){fall=true}let setup=movement_setup(record,ProjectileMovementSetupInput{force_plate_detection:-1,..ProjectileMovementSetupInput::default()});let offset_x=record.width as f32*0.5-setup.collision_width as f32*setup.resize_anchor_x;let offset_y=record.height as f32*0.5-setup.collision_height as f32*setup.resize_anchor_y;let value=crate::tile_grid::slope_collision(grid,record.position_x+offset_x,record.position_y+offset_y,record.velocity_x,record.velocity_y,setup.collision_width,setup.collision_height,0.0,fall,false,input.max_tiles_x,input.max_tiles_y)?;record.position_x=value.0[0]-offset_x;record.position_y=value.0[1]-offset_y;record.velocity_x=value.0[2];record.velocity_y=value.0[3];result.slope_applied=1;result.up=value.1 as u8;result.down=value.2 as u8;result.stair=value.3 as u8;result.stair_fall=value.4 as u8;result.sloping=value.5 as u8;}Ok((record,result))}
@@ -5178,7 +5760,10 @@ fn final_position_with_grid(mut record:ProjectileRecord,input:ProjectileFinalPos
 fn collision_effects_with_grid(record:ProjectileRecord,input:ProjectileCollisionEffectsInput,ignore:&[u8],cracked:&[u8],toys:&[u8],grid:&crate::tile_grid::Grid)->Result<(ProjectileCollisionEffectsResult,Vec<ProjectileTileCandidate>),i32>{let random_draw_3=input.random_draw_3;if input.collided>1||input.breaks_from_toy>1||input.owner_local>1||input.can_cut>1||input.combat>1||!(0..3).contains(&random_draw_3)||input.collision_width<=0||input.collision_height<=0||input.max_tiles_x<=0||input.max_tiles_y<40||input.max_tiles_x as usize>grid.width||input.max_tiles_y as usize>grid.height{return Err(-2)}let mut result=ProjectileCollisionEffectsResult::default();let mut candidates=Vec::new();if input.collided==0{return Ok((result,candidates))}if input.breaks_from_toy!=0{let value=crate::tile_grid::any_collision(grid,input.collision_x,input.collision_y,input.last_velocity_x,input.last_velocity_y,input.collision_width,input.collision_height,Some(toys),false,input.max_tiles_x,input.max_tiles_y)?;if value!=(input.last_velocity_x,input.last_velocity_y){result.kill_self=1;}}
     if input.owner_local!=0&&input.can_cut!=0&&input.combat!=0{let x0=((record.position_x+record.velocity_x-1.0) as i32/16).max(0);let x1=(((record.position_x+record.width as f32+record.velocity_x+1.0)/16.0) as i32+1).min(input.max_tiles_x);let y0=((record.position_y+record.velocity_y-1.0) as i32/16).max(0);let y1=(((record.position_y+record.height as f32+record.velocity_y+1.0)/16.0) as i32+1).min(input.max_tiles_y);for kind in 1..=2{if kind==2&&input.random_draw_3!=0{continue}for x in x0..x1{for y in y0..y1{let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0||tile.s_header&0x20==0{continue}let t=tile.tile_type as usize;if t>=ignore.len()||t>=cracked.len(){return Err(-2)}if ignore[t]!=0{continue}let selected=if kind==1{t==484}else{cracked[t]!=0};if selected{candidates.push(ProjectileTileCandidate{x,y,kind});}}}}}result.candidate_count=candidates.len() as i32;Ok((result,candidates))}
 
-#[no_mangle]pub extern "C" fn trs_projectile_collision_effects_detached(record:*const ProjectileRecord,input:*const ProjectileCollisionEffectsInput,ignore:*const u8,cracked:*const u8,toys:*const u8,rule_count:i32,candidates:*mut ProjectileTileCandidate,capacity:i32,required:*mut i32,result:*mut ProjectileCollisionEffectsResult)->i32{if record.is_null()||input.is_null()||ignore.is_null()||cracked.is_null()||toys.is_null()||required.is_null()||result.is_null()||rule_count<=0||capacity<0{return -1}if capacity>0&&candidates.is_null(){return -1}let record=unsafe{std::ptr::read_unaligned(record)};let input=unsafe{std::ptr::read_unaligned(input)};let ignore=unsafe{std::slice::from_raw_parts(ignore,rule_count as usize)};let cracked=unsafe{std::slice::from_raw_parts(cracked,rule_count as usize)};let toys=unsafe{std::slice::from_raw_parts(toys,rule_count as usize)};if ignore.iter().chain(cracked).chain(toys).any(|&v|v>1){return -2}let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return crate::tile_grid::BAD_ARGUMENT};let(next,next_candidates)=match collision_effects_with_grid(record,input,ignore,cracked,toys,grid){Ok(v)=>v,Err(e)=>return e};unsafe{*required=next_candidates.len() as i32;}if capacity<next_candidates.len() as i32{return 1}unsafe{if !next_candidates.is_empty(){std::ptr::copy_nonoverlapping(next_candidates.as_ptr(),candidates,next_candidates.len());}std::ptr::write_unaligned(result,next);}0}
+#[no_mangle]pub extern "C" fn trs_projectile_collision_effects_detached(record:*const ProjectileRecord,input:*const ProjectileCollisionEffectsInput,ignore:*const u8,cracked:*const u8,toys:*const u8,rule_count:i32,candidates:*mut ProjectileTileCandidate,capacity:i32,required:*mut i32,result:*mut ProjectileCollisionEffectsResult)->i32{
+    if crate::ffi_slice::is_bad(ignore, rule_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(cracked, rule_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(toys, rule_count as i32) { return -1; }if record.is_null()||input.is_null()||ignore.is_null()||cracked.is_null()||toys.is_null()||required.is_null()||result.is_null()||rule_count<=0||capacity<0{return -1}if capacity>0&&candidates.is_null(){return -1}let record=unsafe{std::ptr::read_unaligned(record)};let input=unsafe{std::ptr::read_unaligned(input)};let ignore=unsafe{crate::ffi_slice::slice(ignore,rule_count as usize)};let cracked=unsafe{crate::ffi_slice::slice(cracked,rule_count as usize)};let toys=unsafe{crate::ffi_slice::slice(toys,rule_count as usize)};if ignore.iter().chain(cracked).chain(toys).any(|&v|v>1){return -2}let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return crate::tile_grid::BAD_ARGUMENT};let(next,next_candidates)=match collision_effects_with_grid(record,input,ignore,cracked,toys,grid){Ok(v)=>v,Err(e)=>return e};unsafe{*required=next_candidates.len() as i32;}if capacity<next_candidates.len() as i32{return 1}unsafe{if !next_candidates.is_empty(){std::ptr::copy_nonoverlapping(next_candidates.as_ptr(),candidates,next_candidates.len());}std::ptr::write_unaligned(result,next);}0}
 
 #[no_mangle]
 pub extern "C" fn trs_projectile_import_all(
@@ -5188,6 +5773,10 @@ pub extern "C" fn trs_projectile_import_all(
     key_to_index: *const i32,
     count: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(records, SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(aux, SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(generations, SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(key_to_index, 256 * SLOTS as i32) { return -1; }
     if !valid_count(count)
         || records.is_null()
         || aux.is_null()
@@ -5196,10 +5785,10 @@ pub extern "C" fn trs_projectile_import_all(
     {
         return -1;
     }
-    let records = unsafe { std::slice::from_raw_parts(records, SLOTS) };
-    let aux = unsafe { std::slice::from_raw_parts(aux, SLOTS) };
-    let generations = unsafe { std::slice::from_raw_parts(generations, SLOTS) };
-    let keys = unsafe { std::slice::from_raw_parts(key_to_index, 256 * SLOTS) };
+    let records = unsafe { crate::ffi_slice::slice(records, SLOTS) };
+    let aux = unsafe { crate::ffi_slice::slice(aux, SLOTS) };
+    let generations = unsafe { crate::ffi_slice::slice(generations, SLOTS) };
+    let keys = unsafe { crate::ffi_slice::slice(key_to_index, 256 * SLOTS) };
     if records.iter().any(|record| {
         let trail_length = record.trail_length;
         trail_length < 0 || trail_length > TRAIL_SLOTS as i32
@@ -5253,10 +5842,11 @@ pub extern "C" fn trs_projectile_export_all(
 
 #[no_mangle]
 pub extern "C" fn trs_projectile_import_static_immunity(values: *const u32, count: i32) -> i32 {
+    if crate::ffi_slice::is_bad(values, count as i32) { return -1; }
     if count < 0 || (count > 0 && values.is_null()) {
         return -1;
     }
-    let values = unsafe { std::slice::from_raw_parts(values, count as usize) };
+    let values = unsafe { crate::ffi_slice::slice(values, count as usize) };
     with_store(|store| store.static_immunity = values.to_vec());
     0
 }
@@ -5381,6 +5971,7 @@ pub extern "C" fn trs_projectile_setup(
     output_index: *mut i32,
     output_draws_used: *mut i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(draws, draw_count as i32) { return -1; }
     if !(0..=255).contains(&spawner)
         || no_pooling > 1
         || randomize_slots > 1
@@ -5391,7 +5982,8 @@ pub extern "C" fn trs_projectile_setup(
     {
         return -1;
     }
-    let draws = unsafe { std::slice::from_raw_parts(draws, draw_count as usize) };
+    // A zero-length draw list may come with a null pointer; from_raw_parts requires a non-null pointer even for length 0.
+    let draws: &[i32] = if draw_count == 0 { &[] } else { unsafe { crate::ffi_slice::slice(draws, draw_count as usize) } };
     with_store(|store| {
         let mut next = store.clone();
         let mut index = ACTIVE_SLOTS;
@@ -5590,6 +6182,7 @@ pub extern "C" fn trs_projectile_spawn_initialize_detached(
     output_record: *mut ProjectileRecord,
     output_aux: *mut ProjectileAux,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(owner_cooldowns, owner_cooldown_count as i32) { return -1; }
     if current_record.is_null()
         || current_aux.is_null()
         || input.is_null()
@@ -5611,7 +6204,7 @@ pub extern "C" fn trs_projectile_spawn_initialize_detached(
         None
     } else {
         Some(unsafe {
-            std::slice::from_raw_parts(owner_cooldowns, owner_cooldown_count as usize)
+            crate::ffi_slice::slice(owner_cooldowns, owner_cooldown_count as usize)
         })
     };
     match spawn_initialize(current, input, cooldowns) {
@@ -5633,6 +6226,7 @@ pub extern "C" fn trs_projectile_spawn_initialize_slot(
     owner_cooldowns: *const i32,
     owner_cooldown_count: i32,
 ) -> i32 {
+    if crate::ffi_slice::is_bad(owner_cooldowns, owner_cooldown_count as i32) { return -1; }
     if !(0..SLOTS as i32).contains(&slot)
         || input.is_null()
         || owner_cooldown_count < 0
@@ -5645,7 +6239,7 @@ pub extern "C" fn trs_projectile_spawn_initialize_slot(
         None
     } else {
         Some(unsafe {
-            std::slice::from_raw_parts(owner_cooldowns, owner_cooldown_count as usize)
+            crate::ffi_slice::slice(owner_cooldowns, owner_cooldown_count as usize)
         })
     };
     with_store(|store| match spawn_initialize(store.slots[slot as usize], input, cooldowns) {
@@ -6370,7 +6964,7 @@ fn kill_step(
                                     velocity=xna_normalize_f32(velocity.0+state.k23_vector_x,velocity.1+state.k23_vector_y);
                                     state.k23_target_count-=1;
                                     let index=state.k23_targets[state.k23_target_count as usize];
-                                    let npcs=unsafe{std::slice::from_raw_parts(context.k23_target_npcs,context.k23_target_npc_count as usize)};
+                                    let npcs=unsafe{crate::ffi_slice::slice(context.k23_target_npcs,context.k23_target_npc_count as usize)};
                                     let npc=npcs.get(index as usize).ok_or(-2)?;
                                     let center_x=state.record.position_x+state.record.width as f32*0.5;
                                     let center_y=state.record.position_y+state.record.height as f32*0.5;
@@ -7693,7 +8287,7 @@ fn kill_step(
                                 state.record.width.wrapping_add(20),
                                 state.record.height.wrapping_add(20),
                             ];
-                            let npcs: &[RainbowNpcRecord] = if rainbow_npc_count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(rainbow_npcs, rainbow_npc_count as usize) } };
+                            let npcs: &[RainbowNpcRecord] = if rainbow_npc_count == 0 { &[] } else { unsafe { crate::ffi_slice::slice(rainbow_npcs, rainbow_npc_count as usize) } };
                             let mut index = state.tile_ints[0].max(0) as usize;
                             while index < npcs.len() {
                                 let npc = npcs[index];
@@ -14529,6 +15123,13 @@ mod k23_group_tests {
 }
 
 #[cfg(test)]
+fn on_big_stack<T: Send>(body: impl FnOnce() -> T + Send) -> T {
+    // The style 2 and style 3 continuations recurse once per phase hop, and debug frames are large, so the test drivers run on a
+    // roomier stack. This is a test-harness accommodation, not a production requirement on the native code.
+    std::thread::scope(|scope| std::thread::Builder::new().stack_size(64 << 20).spawn_scoped(scope, body).expect("spawn").join().expect("driver panicked"))
+}
+
+#[cfg(test)]
 mod ai002_native_tests {
     use super::*;
 
@@ -14571,6 +15172,14 @@ mod ai002_native_tests {
     // Drives the continuation the way the C# pump does: RNG requests are answered by `answer`, every other command
     // is recorded and answered with an empty host result. A default command (kind 0) ends the style.
     fn drive(
+        state: ProjectileAiContextState,
+        players: &[ProjectileAiPlayer],
+        answer: impl Fn(&KillCommand) -> (i32, f32) + Send,
+    ) -> (ProjectileAiContextState, Vec<KillCommand>) {
+        on_big_stack(move || drive_inner(state, players, answer))
+    }
+
+    fn drive_inner(
         mut state: ProjectileAiContextState,
         players: &[ProjectileAiPlayer],
         answer: impl Fn(&KillCommand) -> (i32, f32),
@@ -15190,3 +15799,185 @@ mod ai002_native_tests {
         assert!(presentations(&commands, 509).is_empty());
     }
 }
+
+#[cfg(test)]
+mod ai003_phase_a_tests {
+    use super::*;
+
+    fn npc_table() -> Vec<ProjectileAiNpc> {
+        vec![ProjectileAiNpc::default(); NPC_SLOTS]
+    }
+
+    fn record3(projectile_type: i32, ai0: f32) -> ProjectileRecord {
+        ProjectileRecord { projectile_type, owner: 0, position_x: 300.0, position_y: 300.0, width: 16, height: 16, velocity_x: 2.0, velocity_y: -1.0, direction: 1, sprite_direction: 1, alpha: 255, time_left: 600, ai: [ai0, 0.0, 0.0], ..ProjectileRecord::default() }
+    }
+
+    fn context3(record: ProjectileRecord, self_phaseblade: u8) -> ProjectileAiContextState {
+        ProjectileAiContextState {
+            version: 1,
+            input: ProjectileAiContextInput { my_player: 0, projectile_frames: 1, max_tiles_x: 4200, max_tiles_y: 1200, self_phaseblade, ..ProjectileAiContextInput::default() },
+            record,
+            ..ProjectileAiContextState::default()
+        }
+    }
+
+    // Drives phase A the way the pump does: RNG requests are answered by `answer`, other commands get empty results.
+    fn drive3(state: ProjectileAiContextState, answer: impl FnMut(&KillCommand) -> i32 + Send) -> Vec<KillCommand> {
+        on_big_stack(move || drive3_inner(state, answer))
+    }
+
+    fn drive3_inner(mut state: ProjectileAiContextState, mut answer: impl FnMut(&KillCommand) -> i32) -> Vec<KillCommand> {
+        let players = vec![ProjectileAiPlayer::default(); PLAYER_SLOTS];
+        let mut commands = Vec::new();
+        let mut host = 0;
+        for _ in 0..256 {
+            let (next, command) = ai3_advance(state, host, 0.0, &players, &npc_table()).expect("phase A");
+            state = next;
+            if command.kind == P25_AI_DONE {
+                return commands;
+            }
+            host = if command.kind == P25_AI_RNG_RANGE { answer(&command) } else { 0 };
+            commands.push(command);
+        }
+        panic!("phase A did not finish");
+    }
+
+    #[test]
+    fn type_301_pitch_sound_only_above_the_first_ai_values() {
+        let commands = drive3(context3(record3(301, 5.0), 0), |_| 0);
+        assert_eq!(commands.iter().filter(|c| c.kind == P25_AI_PRESENTATION).map(|c| c.ints[0]).collect::<Vec<_>>(), vec![511]);
+        let quiet = drive3(context3(record3(301, 0.0), 0), |_| 0);
+        assert!(quiet.iter().all(|c| c.kind != P25_AI_PRESENTATION || c.ints[0] != 511));
+    }
+
+    #[test]
+    fn type_1000_chooses_its_dust_through_the_draw_order() {
+        // Outer draw 0 enters the block, inner switch draw 1 selects case 1 (dust 267, no second inner draw).
+        let mut draws = vec![0, 1].into_iter();
+        let commands = drive3(context3(record3(1000, 5.0), 0), |_| draws.next().unwrap());
+        assert!(commands.iter().any(|c| c.kind == P25_AI_PRESENTATION && c.ints[0] == 514));
+    }
+
+    #[test]
+    fn phaseblade_outside_the_world_sets_ai0_and_lights_with_tile_coordinates() {
+        let mut record = record3(7, 0.0);
+        record.position_x = 5.0;
+        record.position_y = 5.0;
+        let mut state = context3(record, 1);
+        state.input.phase_color_r = 255;
+        let commands = drive3(state, |_| 0);
+        assert!(commands.iter().any(|c| c.kind == P25_AI_PRESENTATION && c.ints[0] == 521 && c.ints[1] == 0));
+    }
+
+    // Runs phase A and B1 to completion with empty host results and returns the final state.
+    fn finish3(state: ProjectileAiContextState) -> ProjectileAiContextState {
+        on_big_stack(move || finish3_inner(state))
+    }
+
+    fn finish3_inner(mut state: ProjectileAiContextState) -> ProjectileAiContextState {
+        let players = vec![ProjectileAiPlayer::default(); PLAYER_SLOTS];
+        for _ in 0..256 {
+            let (next, command) = ai3_advance(state, 0, 0.0, &players, &npc_table()).expect("phase A and B1");
+            state = next;
+            if { command.kind } == P25_AI_DONE {
+                return state;
+            }
+        }
+        panic!("did not finish");
+    }
+
+    #[test]
+    fn b4_301_reset_at_sixty_sets_ai0_and_emits_no_dust() {
+        let mut record = record3(301, 0.0);
+        record.ai[1] = 60.0;
+        record.scale = 1.0;
+        let mut state = context3(record, 0);
+        state.input.my_player = 0;
+        let mut players = vec![ProjectileAiPlayer::default(); PLAYER_SLOTS];
+        players[0].active = 1;
+        let npcs = npc_table();
+        let commands = on_big_stack(move || {
+            let mut state = state;
+            let mut host = 0;
+            let mut host_float = 0.0f32;
+            let mut commands = Vec::new();
+            for _ in 0..256 {
+                let (next, command) = ai3_advance(state, host, host_float, &players, &npcs).expect("301 reset");
+                state = next;
+                if command.kind == P25_AI_DONE { return (state, commands); }
+                host = if command.kind == P25_AI_RNG_RANGE { 1 } else { 0 };
+                host_float = if command.kind == P25_AI_RNG_FLOAT { 0.5 } else { 0.0 };
+                commands.push(command);
+            }
+            panic!("did not finish");
+        });
+        let (finished, commands) = commands;
+        assert_eq!({ finished.record.ai[0] }, 1.0, "the reset must set ai[0] = 1");
+        assert_eq!({ finished.record.ai[1] }, 0.0, "the reset must set ai[1] = 0");
+        let dust = commands.iter().filter(|c| c.kind == P25_AI_PRESENTATION && matches!(c.ints[0], 533|534|535|536)).count();
+        assert_eq!(dust, 0, "the reset case must create no dust");
+    }
+
+    #[test]
+    fn b4_866_steers_toward_an_owned_target_and_reaches_the_steering_phase() {
+        let mut record = record3(866, 0.0);
+        record.damage = 1;
+        record.local_ai[0] = 10.0;
+        record.velocity_x = 1.0;
+        record.velocity_y = -2.0;
+        // No NPC: the search returns -1 without a line-of-sight query, and the fallback steering point still runs phase 311.
+        let npcs = npc_table();
+        let mut state = context3(record, 0);
+        state.input.my_player = 0;
+        let players = vec![ProjectileAiPlayer::default(); PLAYER_SLOTS];
+        let finished = on_big_stack(move || {
+            let mut state = state;
+            let mut host = 0;
+            for _ in 0..256 {
+                let (next, command) = ai3_advance(state, host, 0.0, &players, &npcs).expect("866 continuation");
+                state = next;
+                if command.kind == P25_AI_DONE { return state; }
+                host = if command.kind == P25_AI_RNG_RANGE { 1 } else { 0 };
+            }
+            panic!("did not finish");
+        });
+        assert_eq!({ finished.record.ai[1] }, -1.0, "the search finds no target without an NPC");
+        assert!(finished.record.velocity_x != 1.0 || finished.record.velocity_y != -2.0, "the steering phase (311) must move the projectile");
+    }
+
+    #[test]
+    fn b1_resets_a_type_106_at_its_threshold_and_increments_other_types() {
+        let mut reset = record3(106, 0.0);
+        reset.ai[1] = 44.0;
+        let reset_state = finish3(context3(reset, 0));
+        assert_eq!({ reset_state.record.ai[0] }, 1.0);
+        assert_eq!({ reset_state.record.ai[1] }, 0.0);
+        let mut increment = record3(7, 0.0);
+        increment.ai[1] = 3.0;
+        let increment_state = finish3(context3(increment, 0));
+        assert_eq!({ increment_state.record.ai[1] }, 4.0);
+    }
+
+    #[test]
+    fn b2_turns_a_phaseblade_by_its_direction_and_sounds_once_per_cooldown() {
+        let mut phaseblade = record3(7, 0.0);
+        phaseblade.ai[1] = 5.0;
+        phaseblade.direction = -1;
+        let mut state = context3(phaseblade, 1);
+        state.input.my_player = 0;
+        let finished = finish3(state);
+        // Else branch: rotation += 0.4 * direction, then one chase sound (Item15) that starts the 14-tick cooldown.
+        assert!((finished.record.rotation - (-0.4)).abs() < 1e-6);
+        assert_eq!({ finished.record.sound_delay }, 14);
+    }
+
+    #[test]
+    fn rotation_is_wrapped_into_one_turn_only_for_phaseblades() {
+        let mut record = record3(7, 5.0);
+        record.rotation = 7.0;
+        let (state, _) = ai3_advance(context3(record, 0), 0, 0.0, &vec![ProjectileAiPlayer::default(); PLAYER_SLOTS], &npc_table()).expect("phase A");
+        // Type 7 is not a phaseblade, so the prelude that wraps rotation does not run.
+        assert!((state.record.rotation - 7.0).abs() < 1e-6);
+    }
+}
+

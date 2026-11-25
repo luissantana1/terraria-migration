@@ -211,3 +211,20 @@ The fields are appended to the end of both structs, so the existing fields keep 
 check (`trs_projectile_ai_context_layout`) covers the new size on both sides. A stale cdylib that has not
 been rebuilt still reports the old size and fails that check at startup, as described in
 `MACHINE_REPLICATION_GUIDE.md`.
+
+## ABI 25 AI context: fields added by P25-AI-003 (style 3)
+
+Packed by `PackAiPhaseFacts` (`csharp/common/PortDiag/ProjectileBridge.cs`) at context build, before the reference or
+the native continuation runs. The three phaseblade and phase-colour values come from the live host's own tables. No table
+is copied into tracked source.
+
+| # | AI context field | Managed source | Possible writer during reference | Clearance |
+|---:|---|---|---|---|
+| A4 | `self_phaseblade` (`SelfPhaseblade`, 0/1) | `ProjectileID.Sets.IsAPhaseblade[type]` | immutable ID rule table; no writer | Read at build from the live table. Phase A fixtures `style-3-phaseblade-*` use a phaseblade type found from the same table. |
+| A5 | `held_shoot_phaseblade` (`HeldShootPhaseblade`, 0/1) | `ProjectileID.Sets.IsAPhaseblade[Main.player[owner].HeldItem.shoot]` | player inventory (host); the reference does not write it | Read at build. Fixture `style-3-phaseblade-held-control` installs a real item whose shoot type is a phaseblade, found from the item data, and restores the inventory. |
+| A6–A8 | `phase_color_r`, `phase_color_g`, `phase_color_b` (`PhaseColorR/G/B`) | channels of `Item.GetPhaseColor(type) * 0.5f` | immutable colour table; no writer | Read at build from the live host; the native code divides by 255 as the reference does. |
+| A9 | NPC `can_be_chased` (`Chaseable`, one per NPC slot) | `NPC.CanBeChasedBy(projectile)` (NPC.cs:91304): active, chaseable, `lifeMax > 5`, not `dontTakeDamage`, not friendly, and `DebugOptions.LetProjectilesAimAtTargetDummies` or not immortal | reads only; the style 3 managed run writes none of the six inputs (checked after every lab run) | Evaluated host-side in `PackAiContext`, before the managed run. The dummy option is consumed there, so it needs no context field of its own. Staleness check: after each managed run the live predicate is compared with the snapshot, and a difference fails the case. Control `style-3-b3-182-stale-snapshot-control` flips the packed value and must fail. |
+
+Existing fields reused, not added: `max_tiles_x` and `max_tiles_y` (the bounds of `WorldGen.InWorld`, which is a native
+bounds check and not a typed command), `my_player`, and the player snapshot (`active`, `dead`, `control_use_item`,
+`position`, `width`, `height`).

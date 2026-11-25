@@ -6707,3 +6707,130 @@ acceptable, so the failure path is known and accepted but not verified.
 
 **Status.** Style 2 is the 151st admitted style, and 59 styles remain. NEXT is `P25-AI-003` (style 3), then styles 5,
 6 and 7, then `CP25-155`. ABI remains 24 until `P25-FINAL`.
+
+**Finding: FFI slice borrows across the crate (spans closed modules; modules 2 and 3 are not reopened).** A sweep of
+`crates/terraria_rs` found 62 `std::slice::from_raw_parts` / `from_raw_parts_mut` sites: 30 in `projectile.rs`,
+24 in `tile_grid.rs`, 6 in `liquid_bridge.rs`, 2 in `unified_random.rs`. Each one borrowed a caller-supplied array with a
+caller-supplied count. Two defects follow from that shape:
+
+- `from_raw_parts` is undefined behaviour for a null pointer even with length 0. An empty C# array can marshal as a null
+  pointer, so `count == 0` with a null pointer reaches the borrow. The draw list of
+  `trs_projectile_setup` (the case fixed first) is one such pointer.
+- A negative count cast with `as usize` becomes a huge length.
+
+The fix has two parts. `crates/terraria_rs/src/ffi_slice.rs` makes a zero length return the empty slice without touching
+the pointer, and provides `is_bad(ptr, count)` for a negative count or a null pointer with a positive count. Each entry
+point that borrows now returns its error code for `is_bad` before it borrows; the code is `-1` in `projectile.rs`, `1`
+(`tile_grid`'s `BAD_ARGUMENT`) in `tile_grid.rs`, and `-2` in `liquid_bridge.rs` and `unified_random.rs`. Thirty-five
+entry functions gained a guard automatically, and two were guarded by hand (`trs_tile_grid_set_collision_completion_rules`
+and the K23 average-direction helper). Pointers that were already checked against a fixed slot count (`trs_projectile_ai_context_*`
+require `npc_count == NPC_SLOTS`) and the K23 kill-context pointers (validated in the kill entry) keep their existing checks.
+
+Limits of this record: the sweep was by grep and by script, not by a complete audit of each call's callers, and it did not
+measure the pre-change count of unguarded sites exactly, so the per-site numbers above are the sites, not the defects.
+Modules 2 and 3 (`tile_grid.rs`, `liquid_bridge.rs`) carry the fix, and anyone deciding about those modules should treat
+this entry as part of their history.
+
+**Finding: stack use of the continuation state.** `ProjectileAiContextState` is 4387 bytes, passed to C# by pointer with a
+`repr(C, packed)` layout. Release frames of `trs_projectile_ai_context_*` are about 12.8 KB; the style 2 and 3 phase
+functions are about 250 bytes each. That is not a production risk on a thread of a few megabytes. The default 2 MiB test
+stack still overflows some style 2 tests in debug, because by-value moves of the state multiply through debug temporaries.
+The suite passes with a 256 MiB test stack, which is not recorded as a requirement. The remedy, passing the state by
+`&mut` inside the continuation without changing the FFI layout, is a separate task.
+
+
+**Finding: a passing control can be an equivalent mutant (applies to every style).** While validating the style 3 B4 866
+link, a steering control passed: the target constant 12 was mutated to 12.1, and the criterion reported PASS. The mutated
+value only sets the length of the target vector, and the steering step is a fixed 0.25 that depends on the sign of the
+difference. The output is therefore identical for these inputs, so the mutant is equivalent, and its pass said nothing about
+the branch. Per-case managed-velocity probes confirmed the steering does run (the target case moves from (1, -2) to
+(1.25, -1.25)), so the cause was the choice of mutation, not reachability and not the comparator. The control was rejected
+and replaced by a mutation of the step (0.25 to 0.26), which fails all five 866 cases.
+
+The rule now recorded in plan 48: a control must mutate a value on the dependency path from the case inputs to a compared
+field, and the note must name the constant and the field it moves. A control that passes is not evidence until that
+justification is written. This applies to every style, because the method is the same for all of them.
+
+
+**Finding: a passing control has exactly one of three explanations (applies to every style).** Across this row, three controls
+passed when they should have failed, each for a different reason, and each needed a different remedy:
+1. **Equivalent mutant.** The mutated constant does not reach any compared field (866: the target length, where the step is
+   sign-dependent). Remedy: mutate a value on the dependency path, and name it.
+2. **Branch not executed.** The owner-active gate of the 301 link was unsatisfied at tick −1, so its body was never run in
+   that instance. Remedy: run the branch in a state where it executes, which here was tick 0.
+3. **Field not compared.** The phase-A comparator masked position, direction, sprite direction and `ai[2]` unconditionally.
+   Remedy: compare the field. This case invalidates other phases that share the comparator, so it is the one that needs a
+   bounded blast-radius check. Here the bound is style 3 only, because only style 3 selects the reduced comparator.
+
+The control rule now requires a passing control to name which of the three it excludes. Masks are opt-in per phase, with full
+comparison as the default.
+
+
+**Precondition for interpreting any control, above the three-way check.** A control result, pass or fail, is about the program
+that ran. Before reading a control, establish that the running artifact was built from the source under test. A stale cdylib
+produces a result that belongs to a different program than the one reasoned about. This precedes the taxonomy: equivalent
+mutant, branch not executed, and field not compared all explain a pass only once the artifact is known to be the right one.
+Here the precondition failed once (a restore without a rebuild) and announced itself by a failure set broader than the boundary
+cases. The rule is a restore is complete only when the source is clean and the cdylib is rebuilt after the last edit.
+
+
+**P25-AI-003 (style 3): admission entry.** Admitted on fixture and control evidence, with the granularity below stated per
+phase rather than claimed uniformly. The admitted-styles count moves by one (style 3, as the 152nd, in the roadmap line).
+
+*Hard gates (all passed):* the four guarded 600-tick arms (default, shadow, projectile-live, rust-live) are byte-identical to
+`oracle/mybase.txt` (SHA-256 `54776527…`); the client build has zero errors; the census reports `missing=none`;
+`tools/check-lifecycle.sh` passes on both trees; the ten canonical save hashes match `saves-after.sha256`; no server survives.
+The final clean criterion run on the restored build reports `unexpected=0 expected_set_matched=true result=PASS`.
+
+*Per-phase control granularity (what each phase's control actually achieved):*
+- **A:** sound delay (8 to 9, non-301 types) controlled under the full comparator (98 unexpected, the reach of the sound block);
+  sound, position, direction, sprite direction, ai[1], localAI and scale compared.
+- **B1:** the reset value (1 to 2) controlled, failing `style-3-b1-106-reset` on both ticks. The threshold 45 is an equivalent
+  mutant: the B1 reset and the generic link set the same three fields, so it cannot be controlled and is recorded as such.
+- **B2:** rotation step (0.4 to 0.41) controlled, failing the two high-sound-else cases.
+- **B3, 320/383 chain:** the +0.5 (fails 320 and 383 cases), the 383 +0.35, the 0.95 factor, the clamp 16 (16.5 fails only the
+  clamp case), the threshold 10 (11 fails only the exact-threshold case), and the 383 800 reset (L5). The clamp hides a 0.01
+  step, so it is observable only at a boundary case, which exists.
+- **B3, 182 chain:** the x step 0.25 (0.26), the y step (0.26; fails only cases where y velocity differs from the target, the
+  sign-dependence), the gate ai[1] > 10 (9) and < 360 (359), and the 800 range (810); each with a case inside or at its boundary.
+  The L6 no-target reset is controlled (value 2).
+- **B3 staleness:** the packed `chaseable` of slot 5 is flipped; the case must fail as an expected failure, and it does.
+- **B3 blocked line of sight (L8):** the tile column between projectile and NPC; the managed reference rejects the target, and
+  the cleared control reacquires it; both pass with PASS markers.
+- **B4, 866:** steering (step 0.25 on x and y, and the constant 12 rejected as an equivalent mutant: it sets target length only,
+  and the step is sign-based), the reset value (ai[0] 1 to 2, failing both 866 reset cases on both ticks), the localAI gate
+  (9 and 359 each fail only their boundary case), the 800 range (810 fails only the 802 case). The D 866 rotation (+0.001) and
+  dust are controlled.
+- **B4, 301:** the scale write (1.75 to 1.76, outside the owner gate, so it validates only that statement), the dust constant
+  (1.76 to 1.77, validated on the inactive path at tick -1 and the active path at tick 0), the owner-body reset value (ai[0] to
+  2, tick 0), the PI/30 step (PI/31, tick 0), the MountedCenter move (+0.5 on x, fails the three ai[1] < 30 cases at tick 0), and
+  the ai[1] == 1 branch (covered by the `quiet` case, pi/4 to pi/5, tick 0). The `owner-inactive` case is the production-style
+  evidence for the inactive path: it deactivates the owner at tick 0 mid-game.
+- **B4, generic reset:** the threshold 30 (31 fails the boundary case) and the reset value (L3, L5, L6 batched controls).
+- **D:** type 106 rotation (covered by fixtures, **no control**), 866 rotation and dust (controlled), 383 rotation (covered by
+  fixtures, **no control**), 301 dust (controlled), the tail rotation (0.4 to 0.41, 38 cases), and the
+  sentinel early return (fails its case on both ticks).
+- **Presentation-only:** the sound at 301 `ai[1] == 20` (presentation 532) and every other sound call; see the limitation below.
+
+*Comparator bound (style 3 only).* Through the phase-A comparator (`RecordEqualPhaseA3`), position, direction, sprite direction
+and `ai[2]` were masked unconditionally, and the other four masks defaulted to masking, across every style 3 phase, until those
+masks were removed and the defaults inverted. The reduced comparator is selected only when `expected.AiStyle == 3`
+(`_ai3PhaseA && expected.AiStyle==3` at ProjectileBridge.cs line 4585). Every other style, style 2 included, went through the full
+`RecordEqual`. So the admitted 151 are not implicated, and no retrofit is owed.
+
+*Production exercise (deferred to P25-FINAL).* The arms carry a projectile in 29 of 600 ticks (verified). The native context-call
+count is 97 in the three shadow-enabled arms (shadow, projectile-live, rust-live), identical to the CP150 reference
+(verified); the default arm prints no counter. So style 3 made no native AI dispatch calls in those arms, which means the arms did
+not exercise style 3's native path. The precise per-style statement awaits `P25-FINAL`'s live dispatch census, which is the
+instrument that will settle it.
+
+*Limitations.* (1) Sound is uncompared throughout the method: a sound is presentation, not state, so no mutation can make the
+comparator fail on it. Every sound call in every remaining style is covered by trace only, and the 301 sound at `ai[1] == 20` is
+an instance. This is a ceiling on what the method can establish, not an owed control. (2) Production exercise is deferred to
+`P25-FINAL`, as stated above.
+
+*Case-name finding (beside the three-cause taxonomy).* Two cases did not test what their names claimed. `style-3-b4-301-reset-at-sixty`
+at tick -1 runs the inactive owner, so the reset is skipped and D's dust runs; its tick-0 instance tests the reset. And
+`style-3-b4-301-rotation-one` reaches the link as ai[1] = 2 (B1 increments first), so it takes the `PI / 30` path, not the
+`ai[1] == 1` branch; `style-3-sound-301-quiet` (input 0, arriving as 1) is the case that covers that branch. A case name is a
+claim and needs checking like any other.
