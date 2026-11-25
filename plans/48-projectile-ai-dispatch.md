@@ -127,3 +127,316 @@ unchanged. Seventy-five styles remain. ABI stays 24 until all 210 styles and `P2
   142, 144, 147, 150, 155, 156, 158, 160, 163, 165, 169, 177, 190, 197, 204, 205 and 206.
 - **NEXT: `P25-AI-002` only.** Styles 3, 5, 6 and 7 follow, then `CP25-155`. Style 1 stays open for exact
   presentation recipes and its final production differential. ABI remains 24; ABI 26 must not begin.
+
+## P25-AI-002 phase split (corrected)
+
+Style 2 is one inline branch of `Projectile.AI()`, not a separate helper: private source lines 24667
+(`else if (aiStyle == 2)`) through 25348 (its closing brace). The body is lines 24669–25347. The split below
+assigns every body line to exactly one phase, at top-level statement boundaries. Phases fall through in order.
+
+| Phase | Lines | Top-level statement families |
+|---|---|---|
+| A | 24669–24725 | wind prelude (24669); type 93 dust prelude (24678); type 968 (24686); type 304 fade-in prelude (24709); types 1085 and 510 and default rotation (24714) |
+| B | 24726–24946 | types 909, 162, 281, 240 |
+| C | 24947–25108 | types 497, 861, 249, 347, 501 |
+| D | 25109–25264 | types 504/954/979, 69/70/621, 166, 300, 306 |
+| E | 25265–25347 | type 304 family, 370/371/936, default branch, velocity.Y clamp, type 54 dust tail |
+
+**Obligation (closed in phase E, see the status section below):** rotation for types 93 and 304 is not
+verified by phase A. The managed default branch (E) rewrites `rotation` for types 93 and 304 after phase A runs,
+so the phase A fixtures compare those two types on dust and RNG effects only. Phase D's default-branch rotation
+must be checked for types 93 and 304 against the full managed method, including the `ai[0] < num29` gate that
+decides whether the rewrite happens. Until that row closes, rotation for types 93 and 304 is unverified and the
+row cannot be recorded as passing.
+
+Corrections to the earlier draft: types 1085 and 510 sit in the rotation statement at 24714–24725 (phase A),
+not in 25109–25158. Type 504/954/979 occupies 25109–25158 and belongs to phase D.
+
+**Type 304 is two sites, not a duplication.** The prelude at 24709 (fade-in, `localAI[0]`) is phase A; the family
+at 25265 (`ai[0]` motion and fade) is phase E. Do not merge them.
+
+### Site inventory (absolute private line numbers)
+
+- **RNG draws (10):** 24678 (type 93, `Next(5)`), 24696 and 24699 (type 968 dust `NextFloat`), 24747 (909,
+  `Next(6)`), 24807 / 24871 / 24935 (gore `Next(61,64)` in 162 / 281 / 240), 25130 (504 family `Next(100)`),
+  25307 (default branch, `28 + Next(6)`), 25344 (type 54 `Next(20)`).
+  Phase A: 24678, 24696, 24699. Phase B: 24747, 24807, 24871, 24935. Phase D: 25130. Phase E: 25307, 25344.
+- **Kill (5):** 24992 and 25027 (type 861, C), 25123 (504 family, D), 25186 and 25196 (type 166, D).
+- **Dust (15):** 24680, 24696 (A); 24785, 24793, 24799, 24849, 24857, 24863, 24913, 24921, 24927 (B);
+  24949 (C); 25132 (D); 25250 (D); 25346 (E).
+- **Gore (3):** 24807, 24871, 24935 (all B).
+- **Sound (4):** 24760, 24824, 24888 (B); 25223 (D).
+- **Other host reads:** `Main.netMode` 24745, 25190 and `Main.myPlayer` 24979, 25180; `Main.player`/`Main.npc`
+  scans 24986–24990 and 25184–25194; `Main.projFrames` 25051; wind `Main.windSpeedCurrent` and
+  `Main.windPhysicsStrength` 24674.
+
+### Presentation slice (prerequisite)
+
+Dust, gore and sound become typed host commands with exact payloads that Rust orders. C# executes and returns;
+drawing stays where it is. The slice is admitted before phase A begins. Rust decides whether, when, with what
+parameters, and in what order each call happens. The post-creation field writes that follow some dust and gore
+calls are presentation state and travel as part of their command payload, not as Rust-side physics.
+
+### Admission rule
+
+RNG draws are owned by Rust and issued in source order. Fixtures are deterministic by construction. A draw that
+is the first after seeding uses `FindSeed(max, wanted)`. A draw that follows intervening stream consumption uses
+the bounded candidate-seed search. Fixtures must not wait for an outcome to occur.
+
+### P25-AI-002 status (uncommitted)
+
+- **Presentation slice (IDs 497–509):** C# executors are in `csharp/common/PortDiag/ProjectileBridge.cs` and
+  dispatch from both the production context pump and the laboratory case. IDs 497–499 are exercised by phase A;
+  500–509 are exercised when phases B–E are admitted.
+- **Phase A (lines 24669–24725):** native continuation `ai2_advance_a` in `rust/crates/terraria_rs/src/projectile.rs`.
+  The context input gained `wind_speed_current`, `wind_physics_strength` and `wind_physics` at the end, mirrored in
+  `NativeProjectileAiContextInput`. The dispatcher routes style 2 to phase A only; the C# bridge does not send
+  style 2 to the context pump, so production is unchanged.
+- **Evidence:** `PROJECTILE_AI_ONLY=1 PROJECTILE_SHADOW=1 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1`
+  runs the phase A cases against the managed reference: type 968 burst and established, type 93 spawn and quiet
+  (RNG forced with `FindSeed(5,0)` and `FindSeed(5,1)`), type 304 fade, types 1085 and 510 rotation, the wind-on
+  type 968 burst, and a wind-on default type. Zero mismatches. A negative control that flipped the native wind sign
+  produced six mismatches, including the dust check on the wind burst; the sign was then restored.
+- **Comparison scope:** phase A owns rotation, alpha, frame and localAI[0]. The managed default branch rewrites rotation
+  for types 93 and 304 after phase A, so those types are checked by their dust and RNG effects instead. Velocity and
+  ai[0] belong to later phases and are not compared in phase A.
+- **Test-lock fix (test-only):** three tests (`p25_checkpoint_145_styles_enter_native_command_pumps`,
+  `p25_ai001a_player_homing_owns_los_targeting_and_steering`, `p25_ai001a_nebula_bolts_own_npc_los_acquisition_and_smoothing`)
+  took the tile-grid test lock before the projectile test lock, the reverse of the order CP150 requires. They now take
+  the projectile lock first. Before the fix the parallel suite hung intermittently; with it, 60 of 60 parallel runs pass.
+- **Release suite:** 389/389 before the style 2 unit tests; with the phase A and phase B tests (eighteen in
+  `projectile::ai002_native_tests`), 407/407. The server build has zero errors.
+- **Regression net for phases A and B:** the Rust tests drive `ai2_advance` directly (wind term and flag validation,
+  the type 93 roll, the type 968 scale and velocity pairs and their order, the established-burst skip, owner
+  rejection, the 304 prelude, and the 1085/510/default rotation chain). The oracle-only fixture mode is the
+  differential check against the managed method, and it is run before any phase A change is accepted.
+
+### P25-AI-002 phase B status (uncommitted)
+
+- **Scope:** private lines 24726–24946, the families 909, 162, 281 and 240 of the first if/else-if chain. Native
+  continuation `ai2_advance_chain`, reached from phase A's rotation through `ai2_advance`. Each call runs at most
+  one family, so an unmatched type falls through to the phase that owns it.
+- **Shared path for 162, 281 and 240:** the thresholds (18/0.28/0.99, or 16/0.18/0.991 for 240), burst counts
+  (10 pairs of dust31, 5 of dust6, 1 gore at scale 1.5; 7, 3, 1 at 1.25 for 240) and gore scales come from one
+  constant table by type.
+- **netUpdate:** the 909 roll sets `netUpdate`, which is bit 12 of `flags_0` in the packed record. The first fixture
+  run caught its absence (one differing byte, offset 206). The continuation now sets it.
+- **Evidence:** the laboratory compares phase B types against the full managed method, not only the owned fields.
+  This is valid because the default branch and the velocity clamp do nothing for these types at the velocities used.
+  Dust, gore and the RNG tail are compared too. Result: `PROJECTILE_AI_ONLY=1 PROJECTILE_SHADOW=1
+  tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1`, zero mismatches across all style 2 cases.
+- **Not in phase B:** type 497, 861, 249, 347, 501 (phase C), the default branch and the 304 family (phase E), and
+  the type 54 tail. The type 304 rotation obligation on phase D still stands.
+- **Phase C blocker recorded for the next step:** type 861 calls `Colliding`, which for this style checks
+  `Rectangle.Intersects` and then `Collision.CanHit` between the two top-left corners. Phase C needs a native
+  `CanHit` for that pair, and its laboratory case needs the native side to perform its own Kill rather than
+  returning the managed final record.
+
+### P25-AI-002 phases A–E: comparator, controls and status (uncommitted)
+
+**Comparator.** Every style 2 laboratory case now compares the whole packed projectile record, including `flags_0`,
+`flags_1` and `flags_2` (netUpdate is bit 12 of `flags_0`), the auxiliary state (immunity arrays, net-sync flags and
+the old-position arrays), every dust and gore slot by value, and the RNG stream after the call. The phase A mask
+that excluded velocity, `ai[0]` and rotation for types 93 and 304 is gone: the default branch (phase E) is native,
+so the full method is now compared for every case. The earlier phase A pass compared only rotation, alpha, frame,
+localAI[0], dust and the RNG tail. It did not compare flags or auxiliary state, so it was not a complete pass. The
+universal re-run is clean.
+
+**Controls, each run and reverted.** Every control produced the expected mismatch:
+- A: a spurious `flags_0` bit 12 in phase A made six style 2 cases fail, at record byte 206.
+- B: the missing netUpdate in the 909 roll (first run) failed at byte 206.
+- C: removing the owner condition in type 861 failed the owner-overlap case, which the first version of the
+  fixtures did not exercise. That gap was found by the control and closed by adding the case.
+- D: disabling the town-NPC hit in type 166 failed the town-kill case.
+- E: a velocity clamp of 31 instead of 32 failed the default clamp case.
+
+**Rotation obligation for types 93 and 304.** Closed. The default branch and the 304 family are phase E in the
+split above, not phase D. The obligation was written against D because the phase table listed the default branch
+under E; this was a misattribution, and the check now sits where the rewrite happens. Phase E's full-record
+comparison covers rotation for both types.
+
+**Type 861 needs no CanHit.** The premise that `Colliding` consults `Collision.CanHit` for type 861 is wrong.
+`Colliding` (`server/Terraria/Projectile.cs`, from line 15558) takes the `aiStyle != 15` branch. Type 861 matches no
+gem, type-keyed, or style-keyed branch, so control falls through to the generic `myRect.Intersects(targetRect)` at
+line 16112. Its only other inputs are the (int)-truncated position and size of the two hitboxes, which the native
+strict-intersection helper already computes. Phase C therefore needs no CMD slice and no new context field, and the
+plan 47 table has nothing to add for it.
+
+**Phase status.**
+- A (lines 24669–24725): passes, under the universal comparator.
+- B (lines 24726–24946): passes.
+- C (lines 24947–25108: 497, 861, 249, 347, 501): passes. Type 861's kill is performed by the native side on its own
+  projectile copy, not taken from the managed final record. The laboratory performs that kill for style 2.
+- D (lines 25109–25264: 504/954/979, 69/70/621, 166, 300, 306): passes. Each `Kill(); return;` in type 166 is
+  terminal: the continuation goes to done and skips the velocity clamp and the type 54 tail, as the reference does.
+- E (lines 25265–25347: 304 family, 370/371/936, default branch, velocity clamp, type 54 tail): passes. A shared
+  tail phase applies the clamp and the type 54 roll after every family, except the terminal returns above.
+
+**Not compared, and why.**
+- Sound effects (`SoundEngine.PlaySound`) are presentation calls with no state. They are not recorded or compared.
+  Their order is fixed by the command sequence, and the laboratory does not intercept them.
+- Side effects of a native `Kill` on other objects (tiles, other projectiles, NPCs) are compared only through the
+  projectile record and the dust and gore arrays. The ABI 23 Kill laboratory covers the other side effects.
+- Client branches (`netMode == 1`). Both client paths are now compared. The 909 roll-gate on a client passes. The type
+  166 client player kill passes. Its first run diverged, and that divergence is recorded in full in the next section.
+  The case is an ordinary passing case, not an exclusion.
+- Sound effects. Sound calls are not compared. Their order is fixed only by the command sequence, and the laboratory
+  cannot intercept `SoundEngine` without modifying the reference. Sound is presentation with no game state, so this
+  does not bear on synchronisation, but it is a real limit and is stated here.
+- Side effects of a native `Kill` on tiles, other projectiles and NPCs. The style 2 laboratory compares the projectile
+  record plus dust and gore only. Those side effects are covered by the four guarded 600-tick arms, not by style 2
+  fixtures. **The row is not admitted on fixtures alone**; the arms are the evidence for this limit.
+- Style 2 writes no `Main.player` or `Main.npc` state other than through `Kill` (reads only), so no player or NPC
+  comparison is needed beyond the kill result.
+
+**Test count.** The Rust suite is 426/426, with 37 style 2 tests in `projectile::ai002_native_tests`.
+
+### Type 166 client kill: the divergence, its cause, and the withdrawn hypothesis
+
+- **What was seen.** On the first run of the client kill case (type 166, `netMode == 1`, `ai[1] = 0`), the native side
+  killed the projectile and the managed reference did not. Managed `ai[0]` ended at 5, native at 4. Active byte, dust
+  and the RNG tail all differed. The divergence was reported as `recordByte=1`, `dust 0` and `rng tail`.
+- **Cause.** A bug in phase D's own control flow. The reference nests the client loop (`netMode == 1`, over players)
+  inside `if (owner == Main.myPlayer && ai[1] == 1)`. The continuation sent every `ai[1] != 1` call straight to the
+  client loop, so the native side killed a projectile the reference never touched. Fixed by routing that case past
+  the loop.
+- **Hypothesis withdrawn.** Earlier this section attributed the divergence to the laboratory killing a fresh copy
+  of the projectile while production kills the real object. The fix shows the fresh-copy kill agrees with the reference
+  under `netMode == 1`. The hypothesis is wrong, and it is withdrawn.
+- **ABI 23.** The divergence is not evidence against ABI 23. It came from style 2's own continuation, and the
+  underlying Kill path agreed once the continuation was correct. Nothing here reopens ABI 23.
+- **Controls.** With `ai[1] = 0` the case tested only the skip path, and its control could not fail. With `ai[1] = 1`
+  the case enters the block, passes, and the control (disabling the client loop) produces six mismatches.
+- **The expected-fail mechanism** (`ExpectedFailures` in `ProjectileBridge.cs`, used through `FailCase`) remains in the
+  laboratory. Its set is empty, so no case is excluded. Style 2 is admitted with **zero** excluded cases.
+
+### P25-AI-002 row validation (final build)
+
+**Result: not accepted.** Four arms, the census, the save check and the release suite pass. Two items block acceptance:
+the pristine lifecycle dry run reports one edit, and an intermittent shadow-run divergence is unresolved. Style 2 is
+not admitted and NEXT stays on `P25-AI-002`.
+
+- **Release suite:** 426 of 426, with 37 style 2 tests. Rust library, server and client (`build-host.sh`) builds each
+  report zero errors.
+- **Census:** `styles=210`, `style_min=1`, `style_max=210`, `missing=none`, source SHA-256
+  `537bdb6aeda382c06398531ffc77c374760bb040357cad22f15bf1ee3f279973` (`reports/projectile-abi25/p25-ai-002/census.txt`).
+- **Four guarded 600-tick arms**, each byte-identical to `oracle/mybase.txt`, with SHA-256
+  `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`:
+  - default: 600 ticks, no snapshot line by design (the projectile laboratory is off, as in CP150's default log), zero mismatches.
+  - shadow: snapshot present, zero mismatches, Rust shadow 6164190 calls with zero mismatches (CP150: 6164190).
+  - projectile-live: snapshot present, zero mismatches, 718 authoritative transactions (CP150: 718).
+  - rust-live: snapshot present, zero mismatches, 718 authoritative transactions.
+  - No `unexpectedly unsupported` marker, no exception, and no fatal failure in any arm. The `schedulerFatalProofs=1` counter in the snapshot is a proof count, not a failure.
+  - `killUnsupported` is 10 in the shadow arm, against CP150's 8. These are by-design fallbacks for Kill types the native path does not handle, and the two extra are from the style 2 laboratory's own kills. This is a counter, not a failure marker, and the bar is read as markers.
+- **Run-config lines** (`reports/projectile-abi25/p25-ai-002/run-configs.txt`, in order default, shadow, projectile-live, rust-live):
+  ```
+  [run-config] build=d22d172a2c53 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+  [run-config] build=d22d172a2c53 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset
+  [run-config] build=d22d172a2c53 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+  [run-config] build=d22d172a2c53 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=1 PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+  ```
+
+- **Saves:** all ten hashes match the CP150 before-set (`reports/projectile-abi25/p25-ai-002/saves-after.sha256`). The user's world (`36be1e8e…`) and player (`f46dbbab…`) md5s are the named values.
+- **No Terraria process survives** after the arms.
+- **Lifecycle:** server tree, zero edits (fixed point). **Pristine tree, ONE edit, not applied.** `pristine/Terraria/Projectile.cs`
+  still contains `velocity.X = (velocity.Y = 0f);`, the pattern rule at `tools/rewriter/Rewriter.cs:93`. The file is
+  unmodified since 16 October. The rewrite would change the stock reference, so I have not applied it. This is an
+  open decision for the user, and the row cannot pass the "both trees report zero" bar until it is made.
+
+#### Intermittent divergence in lab-enabled shadow runs (open)
+
+- **Observed.** Two of 11 unguarded shadow runs with the style 2 laboratory enabled diverged from baseline (lines 555 and
+  569). Both differ only in the `rng=` field of the trace, which is `Main.rand.inext`, the generator index. The world
+  hash on those lines matches. Runs before the tail-draw fix and after it both show the pattern. The other nine runs,
+  including four of four on the final build and all four final arms, are identical.
+- **Without the style 2 laboratory.** Eight unguarded shadow runs with the single `RunAi2PhaseACases(tick)` call
+  disabled were all identical. That is suggestive, not conclusive: 0 of 8 against 2 of 11 is not a statistical result.
+- **Not explained.** The laboratory has no time-based or unseeded source that I could find. The divergence is not
+  reproduced on demand. Two candidate causes are untested: the `netMode == 1` case (909 client) and the `Main.item`
+  swap. Bisecting would need about an hour of runs per configuration.
+- **Consequence.** The final arms pass, but one intermittent pass in four cannot rule out the effect. A decision is
+  needed: either locate the source, or move the style 2 per-tick laboratory cases out of the tick path and keep them in
+  the AI-only fixture mode.
+
+#### Two limitations, stated explicitly
+
+- **Sound calls are not compared.** Their order is fixed only by the command sequence. The laboratory cannot intercept
+  `SoundEngine` without modifying the reference, and sound is presentation, not game state.
+- **Style 2 fixtures compare the projectile record, aux state, dust and gore, and the RNG stream.** They do not compare
+  the side effects of a native `Kill` on tiles, other projectiles or NPCs. Those are covered by the four 600-tick arms,
+  not by fixtures. **The row is not admitted on fixtures alone.**
+
+#### Type 166 client kill: the record
+
+- The first run of this case diverged, and the cause was my phase D control flow. The client loop sat outside the
+  `ai[1] == 1` guard in the continuation. Fixed. The case is an ordinary passing case and is not excluded.
+- **Withdrawn hypothesis.** The fresh-copy explanation was wrong: a fresh-copy kill agrees with the reference under
+  `netMode == 1`. This is not a finding against ABI 23. ABI 23 is not reopened.
+- The `ExpectedFailures` mechanism stays in the laboratory with an empty set, so no style 2 case is excluded.
+
+#### Process notes
+
+- Stop a server with `ps -eo pid,args | awk '/TerrariaServer\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill`, the
+  pattern documented in `MACHINE_REPLICATION_GUIDE.md`. The earlier `Terraria\.bin\.x86_64` pattern does not match the real
+  process name, so a stop with it silently left the server running. Never use `pkill -f`.
+
+#### Pristine is a stock reference, not a rewrite target
+
+`pristine/` holds the unmodified decompiled source. It is local-only, and it exists so that any question about what the
+original did can be answered from an untouched file. The rewriter's job is to transform stock into the server tree, so
+one pending hand-decided edit on pristine is the correct state. Zero edits there would mean the reference had been
+changed. The `projectile-lifecycle` check is therefore split (`tools/check-lifecycle.sh`, dry run only):
+- server tree: zero edits and no pending manual decision (the fixed point);
+- pristine tree: exactly one pending decision, the known `ManualEdits` entry `Projectile.cs: velocity.X = (velocity.Y = 0f);`,
+  and no atomic stamp. Any other pending decision, or a stamp, fails the check.
+
+Do not apply the pristine edit. It is recorded here so nobody applies it later.
+
+### P25-AI-002 final status (build `8a4ef7ce9767`): admission held
+
+- **Determinism closed.** The style 2 per-tick laboratory cases run only in AI-only mode (`PROJECTILE_AI_ONLY=1`), so they
+  are off the tick path in shadow and live runs. Eleven of eleven unguarded lab-enabled shadow runs match
+  `oracle/mybase.txt`. Before the move, two of eleven runs had diverged in the generator index.
+- **Four guarded arms** match `oracle/mybase.txt` at the recorded SHA-256, with zero mismatches and no failure markers.
+  Run configs are in `reports/projectile-abi25/p25-ai-002/run-configs.txt`. The ten saves are unchanged.
+- **Admission held.** The live arms do not exercise style 2 on the native production path. Their native context-call
+  count is 97, equal to CP150's count. The trace has a projectile in 29 of 600 ticks, and none is style 2. The routing
+  is in place (`ProjectileBridge.cs`, the scheduler routing list, line 753), but nothing demonstrates it end to end. A
+  decision is needed: accept on fixture and regression evidence, or add a live validation with a style 2 projectile.
+- **Pristine rule.** See the section above. The lifecycle check is `tools/check-lifecycle.sh`.
+- **Kill pattern.** `ps -eo pid,args | awk '/TerrariaServer\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill`, with
+  `pkill -f` never used. The guide carries the same rule.
+
+### P25-AI-002 admitted; limits of the evidence
+
+**Admitted.** Style 2 is the 151st admitted style, on the plan 48 bar: differential fixtures for its type-specific
+branches, RNG requests and command categories. The production exercise is deferred to `P25-FINAL`. Nothing in this
+row's evidence shows style 2 running end to end in production. The routing is in place, but no run here sends a
+style 2 projectile through it.
+
+#### Named limitation: checkpoint arms are a weak regression net for most styles (all checkpoints, CP150 included)
+
+Byte-identical traces are strong evidence for what they touch, but the 600-tick arms cannot exercise a style that
+the natural world never spawns. Two numbers show this for the current arms. The live arms have a projectile in 29 of
+600 ticks, and none is style 2. The native context-call count is 97, identical to CP150's, so the arms cannot tell a
+correct native route from one that is never called. CP150's arms have the same property, so this is a limit of the
+whole checkpoint record, not something specific to style 2. A check that cannot fail tells you nothing, and that is
+the reason the arms alone cannot support a claim about live production behaviour.
+
+#### Consequence for `P25-FINAL`
+
+The 210-style sweep in `P25-FINAL` is not a formality. It is the only live evidence that will exist for nearly every
+admitted style. It must not rely on the natural 600-tick world. It needs a scenario that deliberately spawns every
+style and asserts, for each style, a native route count greater than zero. That is a census of live dispatch, not a
+trace comparison. This is the requirement; it is not built now, because it belongs to `P25-FINAL`'s row.
+
+#### Confirmation
+
+The earlier build had 139 native context calls, against 97 now. The 42 extra calls were the style 2 laboratory on the
+tick path, and moving the cases removed exactly them. That is independent evidence for the blocker-2 leak diagnosis.
+The 139 figure comes from one run.
+
+#### Pristine assertion: failure path unexercised
+
+`tools/check-lifecycle.sh` passes on both trees. Its failure path on the pristine tree is unexercised. Exercising it
+would require changing the stock reference, which the project forbids, so the path is known and accepted, not verified.

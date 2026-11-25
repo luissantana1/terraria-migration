@@ -1554,7 +1554,7 @@ pub const P25_AI_GOLF_STEP:u16=26;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2051,11 +2051,342 @@ fn projectile_ai4_advance(mut state:ProjectileAiContextState,host_value:i32)->Re
     }
 }
 
+// P25-AI-002 phase A (private lines 24669-24725): wind, the type 93 dust roll, the type 968 dust burst, the
+// type 304 fade prelude and the rotation chain, in source order. Phases B-E are not admitted, so the dispatcher
+// routes style 2 here only for the phases that exist; the C# bridge does not yet send style 2 to this path.
+fn ai2_safe_normalize(x:f32,y:f32)->(f32,f32){if x==0.0&&y==0.0{(0.0,0.0)}else{xna_normalize_f32(x,y)}}
+
+fn ai2_advance_a(mut state:ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    match state.phase{
+        0=>{
+            if state.input.wind_physics>1{return Err(-2)}
+            if state.input.wind_physics==1{state.record.velocity_x+=state.input.wind_speed_current*state.input.wind_physics_strength}
+            if state.record.projectile_type==93{state.phase=1;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=5;return Ok((state,command))}
+            state.phase=2;ai2_advance_a(state,host_value,host_float,players,npcs)
+        }
+        1=>{
+            state.phase=2;
+            if host_value==0{
+                let sx=state.record.velocity_x*0.2+((state.record.direction*3)as f32);let sy=state.record.velocity_y*0.2;
+                state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=497;command.ints[1]=state.record.width;command.ints[2]=state.record.height;command.floats[0]=state.record.position_x;command.floats[1]=state.record.position_y;command.floats[2]=sx;command.floats[3]=sy;
+                return Ok((state,command))
+            }
+            ai2_advance_a(state,host_value,host_float,players,npcs)
+        }
+        2=>{
+            if state.record.projectile_type!=968{state.phase=7;return ai2_advance_a(state,host_value,host_float,players,npcs)}
+            if state.record.local_ai[0]==0.0{state.record.local_ai[0]=1.0;state.scratch_0=0;state.phase=3;return ai2_advance_a(state,host_value,host_float,players,npcs)}
+            state.phase=8;ai2_advance_a(state,host_value,host_float,players,npcs)
+        }
+        3=>{
+            if state.scratch_0>=8{state.phase=8;return ai2_advance_a(state,host_value,host_float,players,npcs)}
+            state.phase=4;state.waiting=P25_AI_RNG_FLOAT;Ok((state,p25_ai_command(P25_AI_RNG_FLOAT)))
+        }
+        4=>{
+            let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-2)}
+            let player=players[owner as usize];
+            let scale=0.75f32+host_float*0.3f32;
+            let center_x=state.record.position_x+state.record.width as f32/2f32;let center_y=state.record.position_y+state.record.height as f32/2f32;
+            let (normal_x,normal_y)=ai2_safe_normalize(state.record.velocity_x,state.record.velocity_y);
+            let spawn_x=(center_x+(-8f32))+normal_x*25f32;let spawn_y=(center_y+(-8f32))+normal_y*25f32;
+            let length=(player.velocity_x*player.velocity_x+player.velocity_y*player.velocity_y).sqrt();
+            let num2=p25_remap(length,0.0,3.0,0.0,0.5);
+            state.phase=5;state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=498;
+            command.floats[0]=spawn_x;command.floats[1]=spawn_y;command.floats[2]=state.record.velocity_x;command.floats[3]=state.record.velocity_y;command.floats[4]=scale;command.floats[5]=0.2f32+num2;
+            command.floats[6]=state.record.velocity_x;command.floats[7]=state.record.velocity_y;command.floats[8]=player.velocity_x;command.floats[9]=player.velocity_y;
+            Ok((state,command))
+        }
+        5=>{state.phase=6;state.waiting=P25_AI_RNG_FLOAT;Ok((state,p25_ai_command(P25_AI_RNG_FLOAT)))}
+        6=>{
+            let multiplier=0f32+host_float*1f32;
+            state.scratch_0+=1;state.phase=3;state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=499;command.floats[0]=multiplier;
+            Ok((state,command))
+        }
+        8=>{state.record.alpha=(state.record.alpha-50).max(0);state.record.frame=state.record.ai[1]as i32;state.phase=7;ai2_advance_a(state,host_value,host_float,players,npcs)}
+        7=>{
+            if state.record.projectile_type==304&&state.record.local_ai[0]==0.0{state.record.local_ai[0]+=1.0;state.record.alpha=0}
+            state.phase=9;ai2_advance_a(state,host_value,host_float,players,npcs)
+        }
+        9=>{
+            let direction=state.record.direction as f32;
+            if state.record.projectile_type==1085{state.record.rotation+=direction*0.4}
+            else if state.record.projectile_type==510{state.record.rotation+=state.record.velocity_x.abs()*0.04*direction}
+            else{state.record.rotation+=(state.record.velocity_x.abs()+state.record.velocity_y.abs())*0.03*direction}
+            state.phase=10;ai2_advance(state,host_value,host_float,players,npcs)
+        }
+        _=>Ok((state,KillCommand::default())),
+    }
+}
+
+// P25-AI-002 phase B (private lines 24726-24946): the first if/else-if families of the chain. The chain is a single
+// if/else-if statement, so exactly one family runs per call; a type outside phase B's families falls through to the
+// phase that owns it. Types 162, 281 and 240 share one path whose thresholds, burst counts and gore scale depend on the
+// type. Phase B does not yet include the default branch, the later families or the type 54 tail.
+fn ai2_advance(state:ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    if state.phase>=10{ai2_advance_chain(state,host_value,players,npcs)}else{ai2_advance_a(state,host_value,host_float,players,npcs)}
+}
+
+fn ai2_present(mut state:ProjectileAiContextState,id:i32,floats:&[f32],ints:&[i32])->(ProjectileAiContextState,KillCommand){
+    state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=id;
+    for(index,value)in ints.iter().enumerate(){command.ints[index+1]=*value}
+    for(index,value)in floats.iter().enumerate(){command.floats[index]=*value}
+    (state,command)
+}
+
+fn ai2_dust_floats(record:&ProjectileRecord)->[f32;4]{[record.position_x,record.position_y,record.velocity_x,record.velocity_y]}
+
+// Dust counts (31, 6 pair, gore) and the gore scale of each burst.
+fn ai2_burst_spec(projectile_type:i32)->(i32,i32,i32,f32){if projectile_type==240{(7,3,1,1.25)}else{(10,5,1,1.5)}}
+
+// Ai[0] threshold, and the Y addition and X factor applied once it is reached.
+fn ai2_flicker_constants(projectile_type:i32)->(f32,f32,f32){if projectile_type==240{(16.0,0.18,0.991)}else{(18.0,0.28,0.99)}}
+
+fn ai2_advance_chain(mut state:ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<(ProjectileAiContextState,KillCommand),i32>{
+    let t=state.record.projectile_type;
+    match state.phase{
+        10=>{
+            match t{
+                909=>{state.phase=11;ai2_advance_chain(state,host_value,players,npcs)}
+                162|281|240=>{state.phase=20;ai2_advance_chain(state,host_value,players,npcs)}
+                497=>{state.phase=30;ai2_advance_chain(state,host_value,players,npcs)}
+                861=>{state.phase=40;ai2_advance_chain(state,host_value,players,npcs)}
+                249=>{state.phase=70;ai2_advance_chain(state,host_value,players,npcs)}
+                347=>{state.phase=71;ai2_advance_chain(state,host_value,players,npcs)}
+                501=>{state.phase=72;ai2_advance_chain(state,host_value,players,npcs)}
+                504|954|979=>{state.phase=80;ai2_advance_chain(state,host_value,players,npcs)}
+                69|70|621=>{state.phase=90;ai2_advance_chain(state,host_value,players,npcs)}
+                166=>{state.phase=100;ai2_advance_chain(state,host_value,players,npcs)}
+                300=>{state.phase=110;ai2_advance_chain(state,host_value,players,npcs)}
+                306=>{state.phase=120;ai2_advance_chain(state,host_value,players,npcs)}
+                304=>{state.phase=130;ai2_advance_chain(state,host_value,players,npcs)}
+                370|371|936=>{state.phase=140;ai2_advance_chain(state,host_value,players,npcs)}
+                _=>{state.phase=150;ai2_advance_chain(state,host_value,players,npcs)}
+            }
+        }
+        11=>{
+            state.record.ai[0]+=1.0;if state.record.ai[0]>=38.0{state.record.velocity_y+=0.4;state.record.velocity_x*=0.97}
+            state.phase=12;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        12=>{
+            if state.input.net_mode!=1&&state.record.ai[1]==0.0{state.phase=13;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=6;return Ok((state,command))}
+            state.phase=15;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        13=>{state.record.ai[1]=(1+host_value)as f32;state.record.flags_0|=1<<12;state.phase=15;ai2_advance_chain(state,host_value,players,npcs)}
+        15=>{if state.record.ai[1]>0.0{state.record.frame=state.record.ai[1]as i32-1}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        20=>{
+            state.phase=21;
+            if state.record.ai[1]==0.0{state.record.ai[1]=1.0;let f=[state.record.position_x,state.record.position_y];let (state,command)=ai2_present(state,504,&f,&[]);return Ok((state,command))}
+            ai2_advance_chain(state,host_value,players,npcs)
+        }
+        21=>{
+            let (threshold,y_add,x_factor)=ai2_flicker_constants(t);
+            state.record.ai[0]+=1.0;
+            if state.record.ai[0]>=threshold{state.record.velocity_y+=y_add;state.record.velocity_x*=x_factor}
+            if state.record.ai[0]>2.0{state.record.alpha=0;if state.record.ai[0]==3.0{state.scratch_0=0;state.phase=22;return ai2_advance_chain(state,host_value,players,npcs)}}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        22=>{
+            let (dust31,_,_,_)=ai2_burst_spec(t);
+            if state.scratch_0<dust31{state.scratch_0+=1;let f=ai2_dust_floats(&state.record);let i=[state.record.width,state.record.height];return Ok(ai2_present(state,500,&f,&i))}
+            state.scratch_0=0;state.phase=23;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        23=>{
+            let (_,pairs,_,_)=ai2_burst_spec(t);
+            if state.scratch_0<pairs{state.phase=24;let f=ai2_dust_floats(&state.record);let i=[state.record.width,state.record.height];return Ok(ai2_present(state,501,&f,&i))}
+            state.scratch_0=0;state.phase=26;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        24=>{
+            state.scratch_0+=1;state.phase=23;
+            let f=ai2_dust_floats(&state.record);let i=[state.record.width,state.record.height];Ok(ai2_present(state,502,&f,&i))
+        }
+        26=>{
+            let (_,_,gores,_)=ai2_burst_spec(t);
+            if state.scratch_0<gores{state.phase=27;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=61;command.ints[1]=64;return Ok((state,command))}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        27=>{
+            let (_,_,_,scale)=ai2_burst_spec(t);
+            state.scratch_0+=1;state.phase=26;
+            let f=[state.record.position_x-10.0,state.record.position_y-10.0,state.record.velocity_x,state.record.velocity_y,scale];
+            Ok(ai2_present(state,503,&f,&[host_value]))
+        }
+        30=>{
+            let f=ai2_dust_floats(&state.record);let center_x=state.record.position_x+state.record.width as f32/2f32;let center_y=state.record.position_y+state.record.height as f32/2f32;
+            let i=[state.record.width,state.record.height];
+            state.phase=31;let (state,command)=ai2_present(state,506,&[f[0],f[1],f[2],f[3],center_x,center_y,f[2],f[3]],&i);Ok((state,command))
+        }
+        31=>{
+            state.record.ai[0]+=1.0;
+            if state.record.ai[0]>=30.0{state.record.velocity_x*=0.99;state.record.velocity_y+=0.5}
+            else{state.record.rotation=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32+1.57}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        70=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=0.0{state.record.velocity_y+=0.25}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        71=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=5.0{state.record.velocity_y+=0.25}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        72=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=18.0{state.record.velocity_x*=0.995;state.record.velocity_y+=0.2}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        40=>{
+            if state.input.my_player==state.record.owner{
+                state.record.local_ai[0]+=1.0;if state.record.local_ai[0]>30.0{state.record.local_ai[0]=30.0}
+                state.scratch_0=0;state.phase=41;ai2_advance_chain(state,host_value,players,npcs)
+            }else{state.phase=50;ai2_advance_chain(state,host_value,players,npcs)}
+        }
+        41=>{
+            // The managed loop breaks after its first kill; every other player is tested in slot order.
+            if state.scratch_0>=PLAYER_SLOTS as i32{state.phase=50;return ai2_advance_chain(state,host_value,players,npcs)}
+            let slot=state.scratch_0 as usize;let other=players[slot];
+            let hitbox_x=state.record.position_x as i32;let hitbox_y=state.record.position_y as i32;
+            let other_x=other.position_x as i32;let other_y=other.position_y as i32;
+            let hit=other.active!=0&&other.dead==0&&(other.index!=state.record.owner||!(state.record.local_ai[0]<30.0))&&strict_rect_intersects(hitbox_x,hitbox_y,state.record.width,state.record.height,other_x,other_y,other.width,other.height);
+            if hit{state.phase=42;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        42=>{state.phase=50;ai2_advance_chain(state,host_value,players,npcs)}
+        50=>{
+            if state.record.velocity_y==0.0{state.record.velocity_x*=0.95}else{state.record.velocity_x*=0.995}
+            state.phase=51;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        51=>{if state.record.velocity_x.abs()<0.5{state.record.velocity_x=0.0}state.phase=52;ai2_advance_chain(state,host_value,players,npcs)}
+        52=>{
+            state.phase=53;
+            if state.record.velocity_x==0.0&&state.record.velocity_y==0.0{state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            ai2_advance_chain(state,host_value,players,npcs)
+        }
+        53=>{
+            state.record.velocity_y+=0.1;
+            if state.record.ai[1]==1.0{state.record.frame=0;state.record.frame_counter=0;state.record.rotation+=(state.record.velocity_x.abs()+state.record.velocity_y.abs())*0.03*(state.record.direction as f32);state.phase=160;return ai2_advance_chain(state,host_value,players,npcs)}
+            state.phase=54;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        54=>{
+            if state.record.frame==0{state.record.frame=1}
+            state.record.frame_counter+=1;
+            if state.record.frame_counter>4{state.record.frame_counter=0;state.record.frame+=1;if state.record.frame>=state.input.projectile_frames{state.record.frame=1}}
+            state.record.rotation=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32+std::f32::consts::FRAC_PI_4;
+            state.record.sprite_direction=if state.record.velocity_x<0.0{-1}else{1};
+            if state.record.sprite_direction==-1{state.record.rotation+=std::f32::consts::FRAC_PI_2}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        80=>{state.record.alpha=255;state.record.ai[0]+=1.0;state.phase=81;ai2_advance_chain(state,host_value,players,npcs)}
+        81=>{
+            if state.record.ai[0]<=3.0{state.phase=86;return ai2_advance_chain(state,host_value,players,npcs)}
+            let mut chance=100i32;
+            if state.record.ai[0]>20.0{
+                let num21=state.record.ai[0]-20.0;chance=(100f32*(1f32-num21/40f32))as i32;
+                if num21>=40f32{state.scratch_1=chance;state.phase=82;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            }
+            if state.record.ai[0]<=10.0{chance=(state.record.ai[0]as i32)*10}
+            state.scratch_1=chance;state.phase=84;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=100;Ok((state,command))
+        }
+        82=>{state.phase=84;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=100;Ok((state,command))}
+        84=>{
+            if host_value<state.scratch_1{
+                let dust_type=if t==979{135}else{6};state.phase=85;
+                let f=[state.record.position_x,state.record.position_y,state.record.position_x+state.record.width as f32/2f32,state.record.position_y+state.record.height as f32/2f32,state.record.velocity_x,state.record.velocity_y];
+                return Ok(ai2_present(state,507,&f,&[dust_type,state.record.width,state.record.height]))
+            }
+            state.phase=86;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        85=>{state.phase=86;ai2_advance_chain(state,host_value,players,npcs)}
+        86=>{
+            if state.record.ai[0]>=20.0{state.record.velocity_x*=0.99;state.record.velocity_y+=0.1}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        90=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=10.0{state.record.velocity_y+=0.25;state.record.velocity_x*=0.99}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        100=>{
+            if state.input.my_player==state.record.owner&&state.record.ai[1]==1.0{state.scratch_0=0;state.phase=101;ai2_advance_chain(state,host_value,players,npcs)}
+            else{state.phase=105;ai2_advance_chain(state,host_value,players,npcs)}
+        }
+        101=>{
+            // Town NPCs in slot order; a hit kills the projectile and returns from the managed method at once.
+            if state.scratch_0>=NPC_SLOTS as i32{state.phase=102;return ai2_advance_chain(state,host_value,players,npcs)}
+            let npc=npcs[state.scratch_0 as usize];
+            let hit=npc.active!=0&&npc.town_npc!=0&&strict_rect_intersects(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,npc.position_x as i32,npc.position_y as i32,npc.width,npc.height);
+            if hit{state.phase=99;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        102=>{
+            if state.input.net_mode==1{state.scratch_0=0;state.phase=103;ai2_advance_chain(state,host_value,players,npcs)}
+            else{state.phase=105;ai2_advance_chain(state,host_value,players,npcs)}
+        }
+        103=>{
+            // Only a client runs this loop. A player that is not on the owner's opposing team kills the projectile.
+            if state.scratch_0>=PLAYER_SLOTS as i32{state.phase=105;return ai2_advance_chain(state,host_value,players,npcs)}
+            let slot=state.scratch_0 as usize;let other=players[slot];let owner=players[state.record.owner as usize];
+            let opposing=owner.hostile!=0&&other.hostile!=0&&(if other.team!=0{other.team!=owner.team}else{true});
+            let hit=slot as i32!=state.record.owner&&other.active!=0&&!opposing&&strict_rect_intersects(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,other.position_x as i32,other.position_y as i32,other.width,other.height);
+            if hit{state.phase=99;state.waiting=P25_AI_KILL;return Ok((state,p25_ai_command(P25_AI_KILL)))}
+            state.scratch_0+=1;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        105=>{
+            state.record.ai[0]+=1.0;if state.record.ai[0]>=20.0{state.record.velocity_y+=0.3;state.record.velocity_x*=0.98}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        110=>{
+            state.phase=111;
+            if state.record.ai[0]==0.0{let f=[state.record.position_x,state.record.position_y];return Ok(ai2_present(state,505,&f,&[]))}
+            ai2_advance_chain(state,host_value,players,npcs)
+        }
+        111=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=60.0{state.record.velocity_y+=0.2;state.record.velocity_x*=0.99}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        120=>{
+            if state.record.alpha<=200{state.scratch_0=0;state.phase=121;ai2_advance_chain(state,host_value,players,npcs)}
+            else{state.phase=125;ai2_advance_chain(state,host_value,players,npcs)}
+        }
+        121=>{
+            if state.scratch_0<4{
+                let n=state.scratch_0 as f32;let offset_x=state.record.velocity_x/4f32*n;let offset_y=state.record.velocity_y/4f32*n;
+                state.scratch_0+=1;state.phase=121;
+                let f=[state.record.position_x,state.record.position_y,state.record.position_x+state.record.width as f32/2f32,state.record.position_y+state.record.height as f32/2f32,offset_x,offset_y];
+                return Ok(ai2_present(state,508,&f,&[state.record.width,state.record.height]))
+            }
+            state.phase=125;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        125=>{
+            state.record.alpha-=50;if state.record.alpha<0{state.record.alpha=0}
+            state.record.rotation=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32+0.785;
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        130=>{
+            state.record.ai[0]+=1.0;
+            if state.record.ai[0]>=30.0{state.record.alpha+=10;state.record.damage=((state.record.damage as f32)*0.9f32)as i32;state.record.knock_back*=0.9;if state.record.alpha>=255{state.record.active=0}}
+            if state.record.ai[0]<30.0{state.record.rotation=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32+1.57}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        140=>{state.record.ai[0]+=1.0;if state.record.ai[0]>=15.0{state.record.velocity_y+=0.3;state.record.velocity_x*=0.98}state.phase=160;ai2_advance_chain(state,host_value,players,npcs)}
+        150=>{
+            // The default branch draws its 93 interval before the tick increment; every other type uses 20.
+            if state.record.projectile_type==93{state.phase=151;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=6;return Ok((state,command))}
+            state.scratch_1=20;state.phase=152;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        151=>{state.scratch_1=28+host_value;state.phase=152;ai2_advance_chain(state,host_value,players,npcs)}
+        152=>{
+            let t=state.record.projectile_type;
+            state.record.ai[0]+=1.0;
+            if state.record.ai[0]>=state.scratch_1 as f32{
+                if t==93{state.record.ai[0]=40.0}
+                state.record.velocity_y+=0.4;state.record.velocity_x*=0.97;
+            }else if matches!(t,48|54|93|520|599){state.record.rotation=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64)as f32+1.57}
+            state.phase=160;ai2_advance_chain(state,host_value,players,npcs)
+        }
+        160=>{
+            // Shared tail of the chain: the velocity clamp, then the type 54 dust roll.
+            if state.record.velocity_y>32.0{state.record.velocity_y=32.0}
+            if state.record.projectile_type==54{state.phase=161;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=20;return Ok((state,command))}
+            state.phase=99;Ok((state,KillCommand::default()))
+        }
+        161=>{
+            state.phase=99;
+            if host_value==0{let sx=state.record.velocity_x*0.1;let sy=state.record.velocity_y*0.1;let f=[state.record.position_x,state.record.position_y,sx,sy];return Ok(ai2_present(state,509,&f,&[state.record.width,state.record.height]))}
+            Ok((state,KillCommand::default()))
+        }
+        _=>Ok((state,KillCommand::default())),
+    }
+}
+
 fn projectile_ai_context_advance(mut state:ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<(ProjectileAiContextState,KillCommand),i32>{
     let my_player=state.input.my_player;let net_mode=state.input.net_mode;if state.version!=1||!(0..=255).contains(&my_player)||!(0..=2).contains(&net_mode)||state.input.projectile_frames<0||state.input.day_rate<0||state.input.day_time>1||state.input.remix_world>1||state.input.portal_in_world>1||state.input.portal_supported>1||state.input.expert_mode>1||state.input.good_world>1||state.input.mouse_right>1||state.input.mouse_right_release>1||players.len()!=PLAYER_SLOTS||npcs.len()!=NPC_SLOTS||peers.len()!=ACTIVE_SLOTS||players.iter().any(|player|player.active>1||player.dead>1||player.hostile>1||player.immune>1||player.moon_leech>1||player.creative_god>1||player.channel>1||player.no_items>1||player.cced>1||player.mount_ability_charging>1||player.mount_ability_active>1||player.crystal_leaf>1||player.spore_sac>1||player.titanium_storm>1||player.pet_eater>1||player.pet_destroyer>1||player.pet_cultist>1||player.blue_fairy>1||player.red_fairy>1||player.green_fairy>1||player.light_orb>1||player.control_up>1||player.control_down>1||player.control_use_item>1||player.held_item_present>1||player.magic_lantern>1||player.storm_tiger>1||player.abigail_minion>1||player.dryad_ward>1||player.acc_sentry_backpack>1||player.set_huntress_t2>1||player.set_huntress_t3>1||player.set_squire_t2>1||player.set_squire_t3>1||player.ballista_panic>1||player.set_apprentice_t2>1||player.set_monk_t2>1||player.set_monk_t3>1)||npcs.iter().any(|npc|npc.active>1||npc.chaseable>1||npc.dont_take_damage>1||npc.friendly>1||npc.counts_as_critter>1||npc.town_npc>1||npc.wet>1||npc.dryad_bane>1)||peers.iter().any(|peer|peer.active>1){return Err(-2)}
     if players.iter().any(|player|player.input_left>1||player.input_right>1||player.input_up>1||player.input_down>1){return Err(-2)}
     if matches!(state.record.ai_style,51|55|69|76|80|85|87|122|127){let simple=ProjectileAiSimpleState{version:state.version,phase:state.phase,waiting:state.waiting,scratch_0:state.scratch_0,scratch_1:state.scratch_1,scratch_2:state.scratch_2,input:ProjectileAiSimpleInput{my_player:state.input.my_player,net_mode:state.input.net_mode,projectile_frames:state.input.projectile_frames,max_tiles_x:state.input.max_tiles_x,max_tiles_y:state.input.max_tiles_y,mouse_world_x:state.input.mouse_world_x,mouse_world_y:state.input.mouse_world_y,expert_mode:state.input.expert_mode,..ProjectileAiSimpleInput::default()},record:state.record,aux:state.aux};let(next,command)=projectile_ai_simple_advance_with_context(simple,host,players,npcs)?;state.phase=next.phase;state.waiting=next.waiting;state.scratch_0=next.scratch_0;state.scratch_1=next.scratch_1;state.scratch_2=next.scratch_2;state.record=next.record;state.aux=next.aux;return Ok((state,command))}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;let mut host_record=ProjectileRecord::default();let mut host_aux=ProjectileAux::default();if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}host_record=result.record;host_aux=result.aux;if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
+    if state.record.ai_style==2{return ai2_advance(state,host_value,host_float,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
@@ -13485,8 +13816,8 @@ mod tests {
 
     #[test]
     fn p25_checkpoint_145_styles_enter_native_command_pumps(){
-        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let _test=TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());
+        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let mut tiles=std::ptr::null_mut();assert_eq!(crate::tile_grid::trs_tile_grid_allocate(64,64,std::mem::size_of::<crate::tile_grid::TileRecord>()as i32,&mut tiles),0);let solid=[0u8;512];let top=[0u8;512];assert_eq!(crate::tile_grid::trs_tile_grid_set_solid_rules(solid.as_ptr(),top.as_ptr(),512),0);
         let mut players=[ProjectileAiPlayer::default();PLAYER_SLOTS];let mut npcs=[ProjectileAiNpc::default();NPC_SLOTS];let peers=[ProjectileAiContextPeer::default();ACTIVE_SLOTS];players[0]=ProjectileAiPlayer{active:1,index:0,channel:1,grav_dir:1.0,rotated_mounted_center_x:100.0,rotated_mounted_center_y:100.0,held_item_use_animation:20,..ProjectileAiPlayer::default()};players[1]=ProjectileAiPlayer{active:1,index:1,grav_dir:1.0,..ProjectileAiPlayer::default()};
         let state=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:7,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:191,projectile_type:973,owner:0,width:80,height:80,damage:30,scale:1.0,velocity_x:4.0,velocity_y:-1.0,ai:[1.0,20.0,1.0],local_ai:[10.0,0.0,0.0],..ProjectileRecord::default()},..ProjectileAiContextState::default()};let(_,command)=projectile_ai_context_advance(state,None,&players,&npcs,&peers).unwrap();assert_eq!((command.kind,command.ints[0]),(P25_AI_PRESENTATION,491));
@@ -13524,8 +13855,8 @@ mod tests {
 
     #[test]
     fn p25_ai001a_player_homing_owns_los_targeting_and_steering(){
-        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let _test=TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());
+        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let mut tiles=std::ptr::null_mut();
         assert_eq!(crate::tile_grid::trs_tile_grid_allocate(64,64,std::mem::size_of::<crate::tile_grid::TileRecord>()as i32,&mut tiles),0);
         let solid=[0u8,1u8];let solid_top=[0u8;2];
@@ -13578,8 +13909,8 @@ mod tests {
 
     #[test]
     fn p25_ai001a_nebula_bolts_own_npc_los_acquisition_and_smoothing(){
-        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let _test=TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());
+        let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
         let mut tiles=std::ptr::null_mut();assert_eq!(crate::tile_grid::trs_tile_grid_allocate(64,64,std::mem::size_of::<crate::tile_grid::TileRecord>()as i32,&mut tiles),0);
         let solid=[0u8,1u8];let solid_top=[0u8;2];assert_eq!(crate::tile_grid::trs_tile_grid_set_solid_rules(solid.as_ptr(),solid_top.as_ptr(),2),0);
         for index in 0..64*64{unsafe{*tiles.add(index)=crate::tile_grid::TileRecord{present:1,..crate::tile_grid::TileRecord::default()}}}
@@ -14194,5 +14525,668 @@ mod k23_group_tests {
     fn p25_style4_owns_fade_variant_and_child_selection() {
         let players=[ProjectileAiPlayer::default();PLAYER_SLOTS];let npcs=[ProjectileAiNpc::default();NPC_SLOTS];let peers=[ProjectileAiContextPeer::default();ACTIVE_SLOTS];let fading=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:4,projectile_type:493,owner:0,alpha:169,ai:[1.0,0.0,0.0],local_ai:[1.0,0.0,0.0],velocity_x:2.0,velocity_y:1.0,..ProjectileRecord::default()},..ProjectileAiContextState::default()};let(next,visual)=projectile_ai_context_advance(fading,None,&players,&npcs,&peers).unwrap();let recipe=visual.ints[0];let action=visual.floats[0];assert_eq!((recipe,action),(495,2.0));let(done,command)=projectile_ai_context_advance(next,Some(ProjectileSchedulerHostResult::default()),&players,&npcs,&peers).unwrap();let kind=command.kind;let alpha=done.record.alpha;assert_eq!(kind,0);assert_eq!(alpha,173);
         let spawning=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:4,projectile_type:494,owner:0,alpha:100,ai:[0.0,8.0,0.0],velocity_x:2.0,velocity_y:1.0,..ProjectileRecord::default()},..ProjectileAiContextState::default()};let(waiting,rng)=projectile_ai_context_advance(spawning,None,&players,&npcs,&peers).unwrap();let kind=rng.kind;assert_eq!(kind,P25_AI_RNG_RANGE);let(_,spawn)=projectile_ai_context_advance(waiting,Some(ProjectileSchedulerHostResult{int_value:1,..ProjectileSchedulerHostResult::default()}),&players,&npcs,&peers).unwrap();let recipe=spawn.ints[0];let child=spawn.floats[0];assert_eq!((recipe,child),(495,493.0));
+    }
+}
+
+#[cfg(test)]
+mod ai002_native_tests {
+    use super::*;
+
+    const TOLERANCE: f32 = 1e-4;
+
+    fn record(projectile_type: i32, velocity_x: f32, velocity_y: f32) -> ProjectileRecord {
+        ProjectileRecord {
+            projectile_type,
+            owner: 0,
+            position_x: 100.0,
+            position_y: 100.0,
+            width: 16,
+            height: 16,
+            velocity_x,
+            velocity_y,
+            direction: 1,
+            sprite_direction: 1,
+            alpha: 255,
+            time_left: 600,
+            ..ProjectileRecord::default()
+        }
+    }
+
+    fn players() -> Vec<ProjectileAiPlayer> {
+        let mut players = vec![ProjectileAiPlayer::default(); PLAYER_SLOTS];
+        players[0].velocity_x = 2.0;
+        players[0].velocity_y = -1.5;
+        players
+    }
+
+    fn context(record: ProjectileRecord) -> ProjectileAiContextState {
+        ProjectileAiContextState {
+            version: 1,
+            input: ProjectileAiContextInput { my_player: 0, projectile_frames: 1, ..ProjectileAiContextInput::default() },
+            record,
+            ..ProjectileAiContextState::default()
+        }
+    }
+
+    // Drives the continuation the way the C# pump does: RNG requests are answered by `answer`, every other command
+    // is recorded and answered with an empty host result. A default command (kind 0) ends the style.
+    fn drive(
+        mut state: ProjectileAiContextState,
+        players: &[ProjectileAiPlayer],
+        answer: impl Fn(&KillCommand) -> (i32, f32),
+    ) -> (ProjectileAiContextState, Vec<KillCommand>) {
+        let mut commands = Vec::new();
+        let npcs = vec![ProjectileAiNpc::default(); NPC_SLOTS];
+        let (mut host_value, mut host_float) = (0, 0.0f32);
+        for _ in 0..512 {
+            let (next, command) = ai2_advance(state, host_value, host_float, players, &npcs).expect("phase A continuation");
+            state = next;
+            if command.kind == P25_AI_DONE {
+                return (state, commands);
+            }
+            (host_value, host_float) = match command.kind {
+                P25_AI_RNG_RANGE | P25_AI_RNG_FLOAT => answer(&command),
+                _ => (0, 0.0),
+            };
+            commands.push(command);
+        }
+        panic!("phase A continuation did not finish");
+    }
+
+    fn assert_close(actual: f32, expected: f32) {
+        assert!((actual - expected).abs() < TOLERANCE, "actual {actual} expected {expected}");
+    }
+
+    fn presentations(commands: &[KillCommand], id: i32) -> Vec<KillCommand> {
+        commands.iter().copied().filter(|c| c.kind == P25_AI_PRESENTATION && c.ints[0] == id).collect()
+    }
+
+    #[test]
+    fn wind_term_adds_speed_times_strength_before_rotation() {
+        let mut state = context(record(7, 3.0, -1.5));
+        state.input.wind_physics = 1;
+        state.input.wind_speed_current = 0.5;
+        state.input.wind_physics_strength = 2.0;
+        let (state, commands) = drive(state, &players(), |_| panic!("no RNG expected"));
+        assert!(commands.is_empty());
+        let record = state.record;
+        assert_close(record.velocity_x, 4.0);
+        assert_close(record.velocity_y, -1.5);
+        // Default rotation: (|vx| + |vy|) * 0.03 * direction, using the wind-adjusted velocity.
+        assert_close(record.rotation, (4.0 + 1.5) * 0.03);
+    }
+
+    #[test]
+    fn wind_off_leaves_velocity_unchanged() {
+        let state = context(record(7, 3.0, -1.5));
+        let (state, _) = drive(state, &players(), |_| panic!("no RNG expected"));
+        assert_close(state.record.velocity_x, 3.0);
+    }
+
+    #[test]
+    fn wind_flag_outside_zero_or_one_is_rejected() {
+        let mut state = context(record(7, 3.0, -1.5));
+        state.input.wind_physics = 2;
+        assert_eq!(ai2_advance_a(state, 0, 0.0, &players(), &npc_table()).err(), Some(-2));
+    }
+
+    #[test]
+    fn type_93_spawns_dust_on_a_zero_roll_with_wind_adjusted_speed() {
+        // The roll of five comes first; the default branch then draws its six-sided interval, which this test ignores.
+        let (_, commands) = drive(context(record(93, 2.0, -1.0)), &players(), |command| {
+            assert_eq!({ command.ints[0] }, 0);
+            if { command.ints[1] } == 5 { (0, 0.0) } else { (3, 0.0) }
+        });
+        let spawns = presentations(&commands, 497);
+        assert_eq!(spawns.len(), 1);
+        let spawn = spawns[0];
+        assert_close(spawn.floats[0], 100.0);
+        assert_close(spawn.floats[1], 100.0);
+        assert_close(spawn.floats[2], 2.0 * 0.2 + 3.0);
+        assert_close(spawn.floats[3], -1.0 * 0.2);
+        assert_eq!((spawn.ints[1], spawn.ints[2]), (16, 16));
+    }
+
+    #[test]
+    fn type_93_stays_quiet_on_a_nonzero_roll() {
+        let (_, commands) = drive(context(record(93, 2.0, -1.0)), &players(), |_| (3, 0.0));
+        assert!(presentations(&commands, 497).is_empty());
+    }
+
+    #[test]
+    fn type_968_burst_runs_eight_scale_and_velocity_pairs_in_order() {
+        let (state, commands) = drive(context(record(968, 3.0, -1.5)), &players(), |command| {
+            assert_eq!({command.kind}, P25_AI_RNG_FLOAT);
+            (0, 0.5)
+        });
+        // Eight iterations of: float draw (scale), spawn command, float draw (velocity), finish command.
+        assert_eq!(commands.len(), 32);
+        for (index, pair) in commands.chunks(4).enumerate() {
+            assert_eq!({pair[0].kind}, P25_AI_RNG_FLOAT, "iteration {index}");
+            assert_eq!((pair[1].kind, pair[1].ints[0]), (P25_AI_PRESENTATION, 498), "iteration {index}");
+            assert_eq!({pair[2].kind}, P25_AI_RNG_FLOAT, "iteration {index}");
+            assert_eq!((pair[3].kind, pair[3].ints[0]), (P25_AI_PRESENTATION, 499), "iteration {index}");
+            assert_close(pair[3].floats[0], 0.5);
+        }
+        let spawn = presentations(&commands, 498)[0];
+        // Scale 0.75 + draw * 0.3 with a draw of 0.5.
+        assert_close(spawn.floats[4], 0.9);
+        // Player speed (2, -1.5) gives length 2.5, so num2 = 0.5 * 2.5 / 3 and factor = 0.2 + num2.
+        assert_close(spawn.floats[5], 0.2 + 0.5 * 2.5 / 3.0);
+        // Spawn point: (centre - 8) + normalised velocity * 25, centre = position + size / 2.
+        let normal_x = 3.0 / (3.0f32 * 3.0 + 1.5 * 1.5).sqrt();
+        assert_close(spawn.floats[0], (108.0 - 8.0) + normal_x * 25.0);
+        assert_close(spawn.floats[8], 2.0);
+        assert_close(spawn.floats[9], -1.5);
+        let record = state.record;
+        assert_eq!({record.alpha}, 205);
+        assert_eq!({record.frame}, 0);
+        assert_close(record.local_ai[0], 1.0);
+    }
+
+    #[test]
+    fn type_968_established_burst_skips_the_loop_and_only_fades_and_frames() {
+        let mut record = record(968, 3.0, -1.5);
+        record.local_ai[0] = 1.0;
+        record.ai[1] = 5.0;
+        let (state, commands) = drive(context(record), &players(), |_| panic!("no RNG expected"));
+        assert!(commands.is_empty());
+        let record = state.record;
+        assert_eq!({record.alpha}, 205);
+        assert_eq!({record.frame}, 5);
+    }
+
+    #[test]
+    fn type_968_burst_rejects_an_owner_outside_the_player_table() {
+        let mut record = record(968, 3.0, -1.5);
+        record.owner = PLAYER_SLOTS as i32;
+        // The scale draw comes first, exactly as in the source order; the owner is read after it.
+        let (state, command) = ai2_advance_a(context(record), 0, 0.0, &players(), &npc_table()).expect("scale draw");
+        assert_eq!({ command.kind }, P25_AI_RNG_FLOAT);
+        assert_eq!(ai2_advance_a(state, 0, 0.5, &players(), &npc_table()).err(), Some(-2));
+    }
+
+    #[test]
+    fn type_304_fade_prelude_sets_local_state_and_clears_alpha() {
+        let (state, commands) = drive(context(record(304, 1.0, 1.0)), &players(), |_| panic!("no RNG expected"));
+        assert!(commands.is_empty());
+        let record = state.record;
+        assert_close(record.local_ai[0], 1.0);
+        assert_eq!({record.alpha}, 0);
+    }
+
+    #[test]
+    fn rotation_chain_selects_the_tile_1085_510_and_default_formulas() {
+        let cases = [
+            (1085, -0.4),
+            (510, 2.0 * 0.04 * -1.0 * 1.0),
+            (7, (2.0 + 2.0) * 0.03 * -1.0),
+        ];
+        for (projectile_type, expected) in cases {
+            let mut record = record(projectile_type, 2.0, 2.0);
+            record.direction = -1;
+            let (state, _) = drive(context(record), &players(), |_| panic!("no RNG expected"));
+            assert_close(state.record.rotation, expected);
+        }
+    }
+
+    fn chain_ids(commands: &[KillCommand]) -> Vec<i32> {
+        commands.iter().map(|c| if c.kind == P25_AI_PRESENTATION { c.ints[0] } else { -(c.kind as i32) }).collect()
+    }
+
+    #[test]
+    fn type_909_adds_gravity_from_tick_38_and_draws_one_roll_for_its_frame() {
+        let mut record = record(909, 1.0, -1.0);
+        record.ai[0] = 37.0;
+        record.ai[1] = 0.0;
+        let (state, commands) = drive(context(record), &players(), |command| {
+            assert_eq!((command.ints[0], command.ints[1]), (0, 6));
+            (2, 0.0)
+        });
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_RNG_RANGE as i32)]);
+        let record = state.record;
+        assert_close(record.ai[0], 38.0);
+        assert_close(record.ai[1], 3.0);
+        assert_close(record.velocity_x, 0.97);
+        assert_close(record.velocity_y, -0.6);
+        assert_eq!({ record.frame }, 2);
+        // The roll sets netUpdate, which is flags bit 12 in the packed record.
+        assert_ne!({ record.flags_0 } & (1 << 12), 0);
+    }
+
+    #[test]
+    fn type_909_keeps_its_roll_when_already_set_and_skips_gravity_before_tick_38() {
+        let mut record = record(909, 1.0, -1.0);
+        record.ai[0] = 5.0;
+        record.ai[1] = 2.0;
+        let (state, commands) = drive(context(record), &players(), |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+        let record = state.record;
+        assert_close(record.velocity_x, 1.0);
+        assert_close(record.velocity_y, -1.0);
+        assert_eq!({ record.frame }, 1);
+    }
+
+    #[test]
+    fn type_909_does_not_roll_on_a_client() {
+        let mut record = record(909, 1.0, -1.0);
+        record.ai[0] = 5.0;
+        let mut state = context(record);
+        state.input.net_mode = 1;
+        let (state, commands) = drive(state, &players(), |_| panic!("no roll expected on a client"));
+        assert!(commands.is_empty());
+        assert_close(state.record.ai[1], 0.0);
+    }
+
+    #[test]
+    fn type_162_burst_orders_sound_dust_pairs_then_one_gore_with_scale_one_and_a_half() {
+        let mut record = record(162, 1.0, -1.0);
+        record.ai[0] = 2.0;
+        record.ai[1] = 0.0;
+        let (state, commands) = drive(context(record), &players(), |command| {
+            assert_eq!((command.ints[0], command.ints[1]), (61, 64));
+            (61, 0.0)
+        });
+        let mut expected = vec![504];
+        expected.extend(std::iter::repeat(500).take(10));
+        for _ in 0..5 {
+            expected.push(501);
+            expected.push(502);
+        }
+        expected.push(-(P25_AI_RNG_RANGE as i32));
+        expected.push(503);
+        assert_eq!(chain_ids(&commands), expected);
+        let gore = *commands.last().unwrap();
+        assert_close(gore.floats[4], 1.5);
+        assert_eq!({ gore.ints[1] }, 61);
+        assert_close(gore.floats[0], 100.0 - 10.0);
+        assert_eq!({ state.record.alpha }, 0);
+        assert_close(state.record.ai[0], 3.0);
+    }
+
+    #[test]
+    fn type_240_burst_uses_seven_three_one_and_scale_one_and_a_quarter() {
+        let mut record = record(240, 1.0, -1.0);
+        record.ai[0] = 2.0;
+        record.ai[1] = 1.0;
+        let (_, commands) = drive(context(record), &players(), |_| (62, 0.0));
+        let mut expected = Vec::new();
+        expected.extend(std::iter::repeat(500).take(7));
+        for _ in 0..3 {
+            expected.push(501);
+            expected.push(502);
+        }
+        expected.push(-(P25_AI_RNG_RANGE as i32));
+        expected.push(503);
+        assert_eq!(chain_ids(&commands), expected);
+        assert_close(commands.last().unwrap().floats[4], 1.25);
+    }
+
+    #[test]
+    fn type_162_velocity_change_at_tick_18_happens_without_a_burst() {
+        let mut record = record(162, 1.0, -1.0);
+        record.ai[0] = 17.0;
+        record.ai[1] = 1.0;
+        let (state, commands) = drive(context(record), &players(), |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+        assert_close(state.record.velocity_y, -1.0 + 0.28);
+        assert_close(state.record.velocity_x, 0.99);
+    }
+
+    #[test]
+    fn type_240_uses_its_own_tick_16_threshold() {
+        let mut record = record(240, 1.0, -1.0);
+        record.ai[0] = 15.0;
+        record.ai[1] = 1.0;
+        let (state, _) = drive(context(record), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, -1.0 + 0.18);
+        assert_close(state.record.velocity_x, 0.991);
+    }
+
+    #[test]
+    fn types_outside_phase_b_fall_through_without_chain_commands() {
+        let (_, commands) = drive(context(record(7, 1.0, 1.0)), &players(), |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+    }
+
+    fn drive_with_npcs(
+        state: ProjectileAiContextState,
+        players: &[ProjectileAiPlayer],
+        npcs: &[ProjectileAiNpc],
+    ) -> (ProjectileAiContextState, Vec<KillCommand>) {
+        let mut commands = Vec::new();
+        let (mut host_value, mut host_float) = (0, 0.0f32);
+        let mut state = state;
+        for _ in 0..512 {
+            let (next, command) = ai2_advance(state, host_value, host_float, players, npcs).expect("phase continuation");
+            state = next;
+            if command.kind == P25_AI_DONE {
+                return (state, commands);
+            }
+            (host_value, host_float) = (0, 0.0);
+            commands.push(command);
+        }
+        panic!("phase continuation did not finish");
+    }
+
+    fn npc_table() -> Vec<ProjectileAiNpc> {
+        vec![ProjectileAiNpc::default(); NPC_SLOTS]
+    }
+
+    fn indexed_players() -> Vec<ProjectileAiPlayer> {
+        let mut players = players();
+        for (slot, player) in players.iter_mut().enumerate() {
+            player.index = slot as i32;
+        }
+        players
+    }
+
+    #[test]
+    fn type_497_emits_dust_then_rotates_until_tick_30_and_then_accelerates() {
+        let mut early = record(497, 2.0, -1.0);
+        early.ai[0] = 2.0;
+        let (state, commands) = drive(context(early), &players(), |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![506]);
+        let dust = commands[0];
+        assert_close(dust.floats[4], 100.0 + 8.0);
+        assert_close(dust.floats[5], 100.0 + 8.0);
+        assert_close(state.record.rotation, (-1.0f32).atan2(2.0) + 1.57);
+
+        let mut late = record(497, 2.0, -1.0);
+        late.ai[0] = 29.0;
+        let (state, _) = drive(context(late), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_x, 2.0 * 0.99);
+        assert_close(state.record.velocity_y, -1.0 + 0.5);
+    }
+
+    #[test]
+    fn types_249_347_and_501_add_their_gravity_or_drag_only_after_their_ticks() {
+        let mut record249 = record(249, 1.0, 1.0);
+        record249.ai[0] = -2.0;
+        let (state, _) = drive(context(record249), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, 1.0);
+        let mut record347 = record(347, 1.0, 1.0);
+        record347.ai[0] = 4.0;
+        let (state, _) = drive(context(record347), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, 1.25);
+        let mut record501 = record(501, 1.0, 1.0);
+        record501.ai[0] = 17.0;
+        let (state, _) = drive(context(record501), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_x, 0.995);
+        assert_close(state.record.velocity_y, 1.2);
+    }
+
+    #[test]
+    fn type_861_kills_for_an_intersecting_other_player_and_then_keeps_going() {
+        let mut record = record(861, 2.0, 1.0);
+        record.owner = 0;
+        record.local_ai[0] = 5.0;
+        let mut players = indexed_players();
+        players[3].active = 1;
+        players[3].index = 3;
+        players[3].position_x = 100.0;
+        players[3].position_y = 100.0;
+        players[3].width = 20;
+        players[3].height = 20;
+        let mut state = context(record);
+        state.input.my_player = 0;
+        let (state, commands) = drive(state, &players, |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_KILL as i32)]);
+        assert_close(state.record.local_ai[0], 6.0);
+        // The managed method continues after its kill, so the velocity and frame steps still run.
+        assert_close(state.record.velocity_y, 1.0 + 0.1);
+    }
+
+    #[test]
+    fn type_861_owner_only_pass_does_not_kill_and_steps_frames_and_rotation() {
+        let mut record = record(861, 2.0, 1.0);
+        record.owner = 0;
+        record.frame = 1;
+        record.frame_counter = 4;
+        let mut state = context(record);
+        state.input.my_player = 0;
+        state.input.projectile_frames = 3;
+        let (state, commands) = drive(state, &indexed_players(), |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+        let record = state.record;
+        // Counter 4 -> 5 triggers the frame step: counter resets, frame 1 -> 2, below the frame count of 3.
+        assert_eq!({ record.frame_counter }, 0);
+        assert_eq!({ record.frame }, 2);
+        assert_eq!({ record.sprite_direction }, 1);
+        // Velocity is 2.0 * 0.995 after the drag step and 1.0 + 0.1 after gravity; the frame step uses both.
+        assert_close(record.rotation, (1.1f32).atan2(2.0 * 0.995) + std::f32::consts::FRAC_PI_4);
+    }
+
+    #[test]
+    fn type_861_kills_when_it_stops_moving_and_ai1_one_skips_the_animation() {
+        let mut record = record(861, 0.1, 0.0);
+        record.owner = 0;
+        record.ai[1] = 1.0;
+        record.frame = 3;
+        let mut state = context(record);
+        state.input.my_player = 0;
+        let (state, commands) = drive(state, &indexed_players(), |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_KILL as i32)]);
+        let record = state.record;
+        assert_eq!({ record.frame }, 0);
+        assert_close(record.velocity_x, 0.0);
+        assert_close(record.velocity_y, 0.1);
+    }
+
+    fn draws(commands: &[KillCommand]) -> Vec<i32> {
+        commands.iter().filter(|c| c.kind == P25_AI_RNG_RANGE).map(|c| c.ints[1]).collect()
+    }
+
+    #[test]
+    fn type_504_rolls_for_dust_during_its_fade_and_then_speeds_up() {
+        let mut record = record(504, 1.0, -1.0);
+        record.ai[0] = 24.0;
+        let (state, commands) = drive(context(record), &players(), |command| {
+            assert_eq!((command.ints[0], command.ints[1]), (0, 100));
+            (0, 0.0)
+        });
+        // Tick 25 is 5 of 40 into the fade, so the chance is 100 * (1 - 5/40) = 87 and a roll of 0 spawns dust.
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_RNG_RANGE as i32), 507]);
+        assert_eq!({ commands[1].ints[1] }, 6);
+        assert_eq!({ state.record.alpha }, 255);
+        assert_close(state.record.ai[0], 25.0);
+        assert_close(state.record.velocity_x, 0.99);
+        assert_close(state.record.velocity_y, -0.9);
+    }
+
+    #[test]
+    fn type_504_kills_at_tick_60_and_its_roll_has_no_chance_left() {
+        let mut record = record(504, 1.0, -1.0);
+        record.ai[0] = 59.0;
+        let (state, commands) = drive(context(record), &players(), |_| (0, 0.0));
+        // Kill first, then the roll. At tick 60 the chance is 100 * (1 - 40/40) = 0, so no dust is spawned.
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_KILL as i32), -(P25_AI_RNG_RANGE as i32)]);
+        assert_close(state.record.ai[0], 60.0);
+    }
+
+    #[test]
+    fn type_979_uses_dust_135_and_skips_dust_when_the_roll_misses() {
+        let mut record = record(979, 1.0, -1.0);
+        record.ai[0] = 4.0;
+        let (_, commands) = drive(context(record), &players(), |_| (50, 0.0));
+        // Tick 5 has a chance of 50, so a roll of 50 misses.
+        assert!(presentations(&commands, 507).is_empty());
+        let mut hit = record_for_type_979();
+        hit.ai[0] = 4.0;
+        let (_, commands) = drive(context(hit), &players(), |_| (49, 0.0));
+        assert_eq!(commands.iter().filter(|c| c.kind == P25_AI_PRESENTATION && c.ints[0] == 507).count(), 1);
+        assert_eq!({ presentations(&commands, 507)[0].ints[1] }, 135);
+    }
+
+    fn record_for_type_979() -> ProjectileRecord {
+        record(979, 1.0, -1.0)
+    }
+
+    #[test]
+    fn type_69_adds_gravity_and_drag_from_tick_10() {
+        let mut record = record(69, 1.0, -1.0);
+        record.ai[0] = 9.0;
+        let (state, _) = drive(context(record), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, -0.75);
+        assert_close(state.record.velocity_x, 0.99);
+    }
+
+    #[test]
+    fn type_166_kills_for_a_town_npc_and_returns_before_its_tail() {
+        let mut record = record(166, 1.0, -1.0);
+        record.ai[1] = 1.0;
+        record.ai[0] = 4.0;
+        let mut state = context(record);
+        state.input.my_player = 0;
+        let mut npcs = npc_table();
+        npcs[3].active = 1;
+        npcs[3].town_npc = 1;
+        npcs[3].position_x = 100.0;
+        npcs[3].position_y = 100.0;
+        npcs[3].width = 20;
+        npcs[3].height = 20;
+        let (state, commands) = drive_with_npcs(state, &indexed_players(), &npcs);
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_KILL as i32)]);
+        // The managed method returns at the kill, so the increment and the velocity step never run.
+        assert_close(state.record.ai[0], 4.0);
+        assert_close(state.record.velocity_y, -1.0);
+    }
+
+    #[test]
+    fn type_166_client_kills_a_player_not_on_the_owners_opposing_team_only_when_ai1_is_one() {
+        let mut record = record(166, 1.0, -1.0);
+        record.ai[0] = 4.0;
+        record.ai[1] = 1.0;
+        let mut state = context(record);
+        state.input.my_player = 0;
+        state.input.net_mode = 1;
+        let mut players = indexed_players();
+        players[0].hostile = 0;
+        players[2].active = 1;
+        players[2].position_x = 100.0;
+        players[2].position_y = 100.0;
+        players[2].width = 20;
+        players[2].height = 20;
+        let (_, commands) = drive(state.clone(), &players, |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![-(P25_AI_KILL as i32)]);
+        // The client loop sits inside the ai[1] == 1 guard, so ai[1] == 0 never reaches it.
+        let mut idle = state;
+        idle.record.ai[1] = 0.0;
+        let (_, commands) = drive(idle, &players, |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+    }
+
+    #[test]
+    fn type_300_plays_its_sound_only_on_the_first_tick() {
+        let (state, commands) = drive(context(record(300, 1.0, 1.0)), &players(), |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![505]);
+        assert_close(state.record.ai[0], 1.0);
+        let mut later = record(300, 1.0, 1.0);
+        later.ai[0] = 5.0;
+        let (_, commands) = drive(context(later), &players(), |_| panic!("no roll expected"));
+        assert!(commands.is_empty());
+    }
+
+    #[test]
+    fn type_306_spawns_four_trail_dust_while_faint_and_then_fades_and_turns() {
+        let mut fading = record(306, 2.0, 1.0);
+        fading.alpha = 100;
+        let (state, commands) = drive(context(fading), &players(), |_| panic!("no roll expected"));
+        assert_eq!(chain_ids(&commands), vec![508, 508, 508, 508]);
+        for (index, command) in commands.iter().enumerate() {
+            assert_close(command.floats[4], 2.0 / 4.0 * index as f32);
+            assert_close(command.floats[5], 1.0 / 4.0 * index as f32);
+        }
+        assert_eq!({ state.record.alpha }, 50);
+        assert_close(state.record.rotation, 1.0f32.atan2(2.0) + 0.785);
+
+        let mut opaque = record(306, 2.0, 1.0);
+        opaque.alpha = 255;
+        let (state, commands) = drive(context(opaque), &players(), |_| panic!("no trail expected"));
+        assert!(commands.is_empty());
+        assert_eq!({ state.record.alpha }, 205);
+    }
+
+    #[test]
+    fn type_304_fades_from_tick_30_and_turns_only_before_it() {
+        let mut early = record(304, 2.0, 1.0);
+        early.ai[0] = 4.0;
+        let (state, _) = drive(context(early), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.rotation, 1.0f32.atan2(2.0) + 1.57);
+        let mut fading = record(304, 2.0, 1.0);
+        fading.ai[0] = 29.0;
+        // localAI[0] = 1 skips the prelude that clears alpha on the first tick.
+        fading.local_ai[0] = 1.0;
+        fading.alpha = 250;
+        fading.damage = 10;
+        fading.knock_back = 1.0;
+        let (state, _) = drive(context(fading), &players(), |_| panic!("no roll expected"));
+        assert_eq!({ state.record.alpha }, 260);
+        assert_eq!({ state.record.active }, 0);
+        assert_eq!({ state.record.damage }, 9);
+        assert_close(state.record.knock_back, 0.9);
+    }
+
+    #[test]
+    fn types_370_371_and_936_accelerate_downward_from_tick_15() {
+        let mut rec = record(370, 2.0, 1.0);
+        rec.ai[0] = 14.0;
+        let (state, _) = drive(context(rec), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, 1.3);
+        assert_close(state.record.velocity_x, 2.0 * 0.98);
+    }
+
+    #[test]
+    fn default_branch_accelerates_at_its_interval_and_turns_only_for_listed_types() {
+        let mut rec = record(7, 2.0, 1.0);
+        rec.ai[0] = 19.0;
+        let (state, _) = drive(context(rec), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, 1.4);
+        assert_close(state.record.velocity_x, 2.0 * 0.97);
+
+        let mut listed = record(48, 2.0, 1.0);
+        listed.ai[0] = 2.0;
+        let (state, _) = drive(context(listed), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.rotation, 1.0f32.atan2(2.0) + 1.57);
+        let mut unlisted = record(7, 2.0, 1.0);
+        unlisted.ai[0] = 2.0;
+        let (state, _) = drive(context(unlisted), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.rotation, (2.0f32 + 1.0) * 0.03);
+    }
+
+    #[test]
+    fn type_93_interval_comes_from_its_six_sided_roll() {
+        let mut rec = record(93, 2.0, 1.0);
+        rec.ai[0] = 0.0;
+        // A roll of 0 gives an interval of 28, so tick 1 is still before the fall.
+        let (state, commands) = drive(context(rec), &players(), |command| {
+            if { command.ints[1] } == 5 { (3, 0.0) } else { (0, 0.0) }
+        });
+        assert!(presentations(&commands, 497).is_empty());
+        assert_close(state.record.velocity_y, 1.0);
+        assert_close(state.record.ai[0], 1.0);
+    }
+
+    #[test]
+    fn velocity_is_clamped_to_32_before_the_type_54_roll() {
+        let mut rec = record(7, 0.0, 40.0);
+        rec.ai[0] = 0.0;
+        let (state, _) = drive(context(rec), &players(), |_| panic!("no roll expected"));
+        assert_close(state.record.velocity_y, 32.0);
+    }
+
+    #[test]
+    fn type_54_rolls_for_dust_after_the_clamp_and_only_on_a_zero_roll() {
+        let mut rec = record(54, 2.0, 1.0);
+        rec.ai[0] = 0.0;
+        let (_, commands) = drive(context(rec), &players(), |command| {
+            assert_eq!({ command.ints[1] }, 20);
+            (0, 0.0)
+        });
+        assert_eq!(chain_ids(&commands).last().copied(), Some(509));
+        let mut quiet = record(54, 2.0, 1.0);
+        quiet.ai[0] = 0.0;
+        let (_, commands) = drive(context(quiet), &players(), |_| (5, 0.0));
+        assert!(presentations(&commands, 509).is_empty());
     }
 }

@@ -195,9 +195,9 @@ the slice bound; use suffixes such as `P24-006A` and `P24-006B`.
    are identified, style 99's two dispatch branches are grouped, and every row records source range, helper,
    type-family and host-service metadata. Source SHA-256 is
    `537bdb6aeda382c06398531ffc77c374760bb040357cad22f15bf1ee3f279973`. Historical successor: `P25-AI-001`.
-2. **IN PROGRESS — native style admission:** 150/210 styles are production-routed. Style 1's detached A-G
+2. **IN PROGRESS — native style admission:** 151/210 styles are admitted, style 2 the 151st (2026-11-25). Style 1's detached A-G
    continuation remains blocked on exact presentation recipes; all other admitted styles use native state
-   decisions and explicit typed services. Sixty styles remain.
+   decisions and explicit typed services. Fifty-nine styles remain.
 3. **PASSED — `CP25-150`:** styles 54, 12, 8 and 4 close the post-146 batch. The 389-test Rust suite,
    release library, both managed builds, complete census and both lifecycle rewrite fixed points pass.
    Default, shadow, Projectile-live and full Rust-live each record 600 ticks byte-identical to
@@ -217,12 +217,13 @@ authoritative scheduler transactions and the shadow laboratory makes 978 Kill ca
 unsupported paths or fatal failures. The shared Rust test stores now use one consistent projectile-then-grid
 lock order, so the 389-test suite also passes under its normal parallel harness.
 
-Remaining styles, in admission order, are: 1, 2, 3, 5, 6, 7, 9, 10, 14, 15, 16, 19, 22, 25, 26, 29,
+Remaining styles, in admission order, are: 1, 3, 5, 6, 7, 9, 10, 14, 15, 16, 19, 22, 25, 26, 29,
 35, 39, 45, 53, 60, 61, 62, 66, 67, 75, 79, 81, 84, 88, 92, 99, 100, 102, 108, 112, 113, 117,
 118, 120, 121, 124, 140, 142, 144, 147, 150, 155, 156, 158, 160, 163, 165, 169, 177, 190, 197,
 204, 205 and 206. Style 1 remains open for exact presentation recipes and its final production differential.
-**NEXT: `P25-AI-002` only.** Then admit styles 3, 5, 6 and 7, followed by `CP25-155`. ABI 26 remains
-forbidden until all 210 styles and `P25-FINAL` pass.
+**NEXT: `P25-AI-003` (style 3), then styles 5, 6 and 7, then `CP25-155`.** Style 2 is admitted on fixture and
+regression evidence (`LOG.md`, 2026-11-25). Its production exercise is deferred to `P25-FINAL`; nothing in its row
+shows it running end to end in production. ABI 26 remains forbidden until all 210 styles and `P25-FINAL` pass.
 
 ## ABI 26: damage and interactions
 

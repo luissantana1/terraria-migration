@@ -22,6 +22,15 @@ single automated process that reproduces every decompiler fix and the current pa
   directories. Do not use `git clean`, `git reset --hard`, or similar cleanup commands here.
 - Do not use `pkill -f` to stop Terraria. The existing launchers use a narrowly matched process
   command because broad matching has killed the controlling agent shell before.
+- To stop a running server, match the real process name `TerrariaServer.bin.x86_64` (the guard in
+  `tools/run-oracle-server.sh` uses the same name):
+
+  ```bash
+  ps -eo pid,args | awk '/TerrariaServer\.bin\.x86_64/ && !/awk/ {print $1}' | xargs -r kill
+  ```
+
+  Do not use `Terraria\.bin\.x86_64` as the pattern. It does not match `TerrariaServer.bin.x86_64`, so the stop
+  silently leaves the server running. Check afterwards with `ps -eo args | awk '/TerrariaServer/ && !/awk/'`.
 
 The tracked `.gitignore` is a safety boundary, not an indication that ignored files are disposable.
 
@@ -460,6 +469,14 @@ sibling of `terraria-migration`, not inside it.
 Build Rust in release mode, confirm `libterraria_rs.so` exists, and inspect both runtime `.exe.config`
 files. Their `<dllmap>` targets must be absolute destination paths. The C# and Rust sides currently
 expect ABI 24.
+
+**Rebuild the cdylib with `cargo build --release`, not `cargo test`.** The server loads
+`rust/target/release/libterraria_rs.so` through the dllmap. `cargo test --release` builds only the test
+binary and leaves that library untouched, so after a Rust or struct change the server still loads the old
+library. The symptom is a native layout mismatch at startup, such as
+`Projectile context AI native layout mismatch: native=...`, even though both sides were edited together.
+Check `ls -l rust/target/release/libterraria_rs.so` against the time of your last Rust edit before debugging
+the layout itself. The `runtime/libterraria_rs.so` file is not what the config loads.
 
 ### `runtime/Content` or `runtime/lib64` is broken
 

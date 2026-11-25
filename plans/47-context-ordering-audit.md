@@ -194,3 +194,20 @@ P23-LAB-004 is accepted. ABI remains 23; P23-FINAL-C5 is next.
 - Re-run every type blindly. The audit exists to make the re-run list small and justified.
 - Weaken `KillCommonSweep`, the LAB-001 guard or the LAB-002 repair.
 - Commit, unless the operator asks.
+
+## ABI 25 AI context: fields added by P25-AI-002
+
+The AI context (`ProjectileAiContextInput`, mirrored as `NativeProjectileAiContextInput`) is a separate
+struct from the ABI 23 `KillContext` above. Its fields are packed at the start of each style's context
+call by `BuildContextAiInput` (`csharp/common/PortDiag/ProjectileBridge.cs`), before the native pump runs.
+
+| # | AI context field | Managed source | Possible writer during reference | Clearance |
+|---:|---|---|---|---|
+| A1 | `wind_speed_current` (`WindSpeedCurrent`) | `Main.windSpeedCurrent` | world-level only: `WorldGen`, `Cloud`, `Netplay`, `MessageBuffer`, `WorldFile`, and the main-loop wind update | No writer inside `Projectile.AI()` or its helpers; read-only in the reference. Fixture `style-2-968-wind` and `style-2-wind-default` compare the result with wind on. |
+| A2 | `wind_physics_strength` (`WindPhysicsStrength`) | `Main.windPhysicsStrength` | configuration constant (`Main.cs:1351`) | No writer inside the AI path; same fixtures. |
+| A3 | `wind_physics` (`WindPhysics`, 0/1) | `Main.windPhysics` | configuration flag (`Main.cs:1349`) | No writer inside the AI path; same fixtures. |
+
+The fields are appended to the end of both structs, so the existing fields keep their offsets. The layout
+check (`trs_projectile_ai_context_layout`) covers the new size on both sides. A stale cdylib that has not
+been rebuilt still reports the old size and fails that check at startup, as described in
+`MACHINE_REPLICATION_GUIDE.md`.

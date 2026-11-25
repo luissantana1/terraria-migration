@@ -1187,6 +1187,18 @@ internal static class Program
 		var tree=trees.SingleOrDefault(t=>t.FilePath.Replace('\\','/').EndsWith("/Terraria/Collision.cs"));if(tree==null)return 4;var root=tree.GetRoot();var cls=root.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c=>c.Identifier.ValueText=="Collision");var methods=cls.Members.OfType<MethodDeclarationSyntax>().ToList();bool marker=texts[tree.FilePath].Contains("CollisionEffectsBridge.FinishSwitch(");bool reference=methods.Any(m=>m.Identifier.ValueText=="SwitchTilesCSharp");if(marker!=reference){Console.Error.WriteLine("collision-switch-final: partial transformation");return 4;}if(marker){Console.WriteLine("collision-switch-final "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}var method=methods.Single(m=>m.Identifier.ValueText=="SwitchTiles"&&m.ParameterList.Parameters.Count==6);const string wrapper=@"public static bool SwitchTiles(Entity entity,Vector2 Position,int Width,int Height,Vector2 oldPosition,int objType){global::Terraria.PortDiag.CollisionEffectsBridge.Begin();bool csharp=SwitchTilesCSharp(entity,Position,Width,Height,oldPosition,objType);return global::Terraria.PortDiag.CollisionEffectsBridge.FinishSwitch(Position,Width,Height,oldPosition,objType,csharp);}";var renamed=MakePrivate(method.WithIdentifier(SyntaxFactory.Identifier("SwitchTilesCSharp")));var inv=renamed.DescendantNodes().OfType<InvocationExpressionSyntax>().ToList();renamed=renamed.ReplaceNodes(inv,(o,r)=>{string text=r.Expression.ToString();if(text=="Wiring.HitSwitch")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceHitSwitch"));if(text=="NetMessage.SendData")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceSendData"));if(text=="WorldGen.KillTile")return r.WithExpression(SyntaxFactory.ParseExpression("global::Terraria.PortDiag.CollisionEffectsBridge.ReferenceKillTile"));return r;});var rebuilt=new List<MemberDeclarationSyntax>();foreach(var m in cls.Members){if(m==method){rebuilt.Add(SyntaxFactory.ParseMemberDeclaration(wrapper).WithTriviaFrom(method));rebuilt.Add(renamed);}else rebuilt.Add(m);}var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();if(apply)File.WriteAllText(tree.FilePath,output);Console.WriteLine("collision-switch-final "+(apply?"applied":"would apply")+": 1 edit(s) in 1 file(s)");return 0;
 	}
 
+	// Lists the ManualEdits decisions still pending in a Projectile.cs text, and whether the atomic stamp is present.
+	// The lifecycle check compares this report: the server tree has no pending decision and a stamp; the pristine
+	// stock reference keeps exactly the one known pending decision and no stamp. Pristine is never a rewrite target.
+	private static void ReportLifecyclePending(string original)
+	{
+		foreach (var me in ManualEdits)
+		{
+			if (original.Contains(me.Item2, StringComparison.Ordinal)) Console.WriteLine("  pending manual edit: " + me.Item1 + ": " + me.Item2);
+		}
+		Console.WriteLine("  atomic stamp: " + (original.StartsWith("// PortDiag projectile-lifecycle ABI23 atomic rewrite\n", StringComparison.Ordinal) ? "present" : "missing"));
+	}
+
 	private static int RewriteProjectileLifecycle(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
 	{
 		var sourceTree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Projectile.cs"));
@@ -1312,6 +1324,7 @@ internal static class Program
 			}
 			if (apply) File.WriteAllText(sourcePath, atomicStamp + original);
 			Console.WriteLine("projectile-lifecycle " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+			ReportLifecyclePending(original);
 			return 0;
 		}
 		string temporaryRoot = Path.Combine(Path.GetTempPath(), "terraria-projectile-lifecycle-" + Guid.NewGuid().ToString("N"));
@@ -1364,6 +1377,7 @@ internal static class Program
 			}
 			if (apply) File.WriteAllText(sourcePath, current);
 			Console.WriteLine("projectile-lifecycle " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s)");
+			ReportLifecyclePending(original);
 			return 0;
 		}
 		catch (Exception exception)
@@ -2733,6 +2747,14 @@ internal static class Program
 			if (apply) File.WriteAllText(g.Key, text);
 		}
 		Console.WriteLine(stage + (apply ? " applied" : " would apply") + ": " + total + " edit(s) in " + byFile.Count() + " file(s)");
+		// Names every edited file and counts the edits that are exactly a ManualEdits replacement in that file. The
+		// lifecycle check compares this against the expected set: the server tree expects no edits, the pristine tree
+		// expects exactly the one known manual edit. Pristine is a stock reference, not a rewrite target.
+		foreach (var g in byFile)
+		{
+			int known = g.Count(e => ManualEdits.Any(me => g.Key.EndsWith(me.Item1) && e.text == me.Item3));
+			Console.WriteLine("  file " + System.IO.Path.GetFileName(g.Key) + ": " + g.Count() + " edit(s), " + known + " known manual");
+		}
 		return 0;
 	}
 

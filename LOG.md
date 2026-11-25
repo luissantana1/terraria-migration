@@ -6574,3 +6574,136 @@ no Terraria process survives. Evidence is ignored under `reports/projectile-abi2
 ABI remains 24. Sixty styles and P25-FINAL remain; the sole next row is `P25-AI-002`, followed by styles 3,
 5, 6 and 7 and then `CP25-155`. Style 1 remains open for exact presentation recipes and final differential
 admission. ABI 26 has not begun. No commit or push was performed.
+
+## 2026-11-24 — Test-lock order fix (test-only)
+
+**Change.** Three tests in `rust/crates/terraria_rs/src/projectile.rs` took the tile-grid test lock
+(`tile_grid::tests::TEST_GRID_LOCK`) before the projectile test lock (`PROJECTILE_TEST_LOCK`), the reverse of the
+projectile-then-grid order CP150 requires:
+
+- `p25_checkpoint_145_styles_enter_native_command_pumps`
+- `p25_ai001a_player_homing_owns_los_targeting_and_steering`
+- `p25_ai001a_nebula_bolts_own_npc_los_acquisition_and_smoothing`
+
+Each now acquires the projectile test lock first and the grid lock second. The change is test-only and alters no
+production behaviour.
+
+**Mechanism.** A test holding the grid lock can call code that takes the store lock, and a test holding the
+projectile lock can take the store and then the grid. With the orders inverted, the two can deadlock. The race is
+timing-dependent, so the suite usually passes and only occasionally hangs. A failing run showed 12 `p25_*` tests
+blocked with no CPU use. The baseline (`cf9899c`) passed its one parallel run; the hang appeared in the working tree, and the
+changes there only shifted thread timing, since the blocked tests' code was untouched.
+
+**Evidence.** Before the fix, the parallel suite hung in the runs measured. After the fix, 60 of 60 parallel runs
+of the same test binary pass (0.04 s each). Single-threaded: 389 of 389.
+
+**Why it matters.** The lock order is a project-wide invariant. An intermittent parallel hang is easy to attribute to
+a flaky test, so this entry exists to make the cause findable next time.
+
+## 2026-11-24 — P25-AI-002: Projectile AI style 2, validated but not accepted
+
+**Scope.** Style 2 (private lines 24667–25348) is native in phases A–E: wind and the type 93/968/304 prelude
+(A); families 909, 162, 281, 240 (B); 497, 861, 249, 347, 501 (C); 504/954/979, 69/70/621, 166, 300, 306 (D);
+the 304 family, 370/371/936, the default branch, the velocity clamp and the type 54 tail (E). The C# presentation
+services for dust, gore and sound are IDs 497–509. The AI context gained three wind fields, documented in
+`plans/47`. Plan 48 holds the phase split, the comparator, the controls and the open items.
+
+**Fixture evidence.** Every style 2 laboratory case compares the whole packed record (flags, `netUpdate`, damage
+and knockback included), the aux state, dust and gore by value, and the RNG stream. Each phase has a control that
+produced the expected failure. The 166 client case now passes as an ordinary case.
+
+**Arms.** Four guarded 600-tick arms on build `d22d172a2c53`, all byte-identical to `oracle/mybase.txt` (SHA-256
+`54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`), with zero mismatches and zero exceptions. Both
+live arms record 718 authoritative transactions, and the shadow Rust tally matches CP150's 6164190 calls.
+
+**Two corrections on the way.** A global edit reached other styles' terminal returns; it was reverted, and the diff
+was checked to contain no other style's changes. The laboratory leaked items: the style 2 kills spawned into
+`Main.item`, which was not isolated, so tick 0 showed four items against zero. The item array is now swapped per case.
+The RNG tail draws were counted by the shadow as 26 extra calls; they are now made in untracked scopes, and the
+shadow tally matches CP150.
+
+**Not accepted.** Two items block acceptance:
+1. `projectile-lifecycle` reports zero edits on the server tree and **one edit on the pristine tree**
+   (`pristine/Terraria/Projectile.cs`, pattern `velocity.X = (velocity.Y = 0f);`, unmodified since 16 October). The
+   rewrite would change the stock reference, so it has not been applied. The user must decide.
+2. An intermittent divergence in lab-enabled shadow runs: 2 of 11 unguarded runs differed only in the `rng=`
+   index on lines 555 and 569, with identical world hashes. Eight runs with the style 2 laboratory call disabled were
+   all identical. The cause is not found.
+
+**Limitations.** Sound calls are not compared. The style 2 fixtures do not compare the side effects of a native Kill
+on tiles, other projectiles or NPCs; the arms cover those. The row is not admitted on fixtures alone.
+
+**Withdrawn.** The type 166 client divergence was first attributed to the laboratory killing a fresh projectile copy.
+That hypothesis is wrong. The cause was a control-flow bug in phase D, now fixed. ABI 23 is not implicated and is
+not reopened.
+
+**Status.** NEXT remains `P25-AI-002`. Style 2 is not counted as admitted, and the native ABI remains 24.
+
+## 2026-11-25 — P25-AI-002: determinism closed, lifecycle split, admission held
+
+**Blocker 1 closed by decision.** `pristine/` is the stock decompiled reference and is not a rewrite target. Its one
+pending `ManualEdits` decision (`Projectile.cs`, `velocity.X = (velocity.Y = 0f);`) must stay unapplied. The lifecycle
+check is now `tools/check-lifecycle.sh`: the server tree must report zero edits, and the pristine tree must report
+exactly that one known pending decision and no atomic stamp. The rewriter's lifecycle summary names the pending
+decisions and the stamp status. `tools/check-lifecycle.sh` passes on both trees.
+
+**Blocker 2 closed by move.** The style 2 per-tick laboratory cases ran on the tick path in shadow and live modes.
+They now run only in AI-only fixture mode (`PROJECTILE_AI_ONLY=1`). With them on the tick path, 2 of 11 unguarded
+shadow runs had shifted the generator index on lines 555 and 569 with identical world hashes. With them off, 8 of 8
+runs were identical. With them in AI-only mode only, 11 of 11 unguarded lab-enabled shadow runs are byte-identical to
+`oracle/mybase.txt`, with zero failure markers. The RNG tail draws and the item leak, both found earlier, are fixed.
+
+**Four guarded 600-tick arms** on build `8a4ef7ce9767`: default, shadow, projectile-live and Rust-live are each
+byte-identical to `oracle/mybase.txt`, SHA-256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`,
+with zero mismatches, zero unexpected-unsupported markers and zero exceptions. Live arms record 718 authoritative
+transactions. Run configs:
+    [run-config] build=8a4ef7ce9767 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+    [run-config] build=8a4ef7ce9767 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=1 PROJECTILE_KILL_LAB_FILTER=unset
+    [run-config] build=8a4ef7ce9767 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=unset PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+    [run-config] build=8a4ef7ce9767 ticks=600 cap=1500s PROJECTILE_LAB_GUARD=1 TILE_GRID_SHADOW=unset RUST_LIVE=1 PROJECTILE_SHADOW=unset PROJECTILE_KILL_LAB_FILTER=unset
+
+Ten save hashes unchanged against the CP150 before-set. User world and player md5s are `36be1e8e…` and `f46dbbab…`.
+No Terraria process survives. Census: 210 styles, range 1–210, `missing=none`. Release suite 426/426 (no Rust change
+since that run). Server and client builds have zero errors.
+
+**Admission is held, not granted.** The arms do not exercise style 2 on the native production path. The routing for
+style 2 is in place (`ProjectileBridge.cs`, the scheduler routing list). But the live arms' native context-call count
+is 97, exactly CP150's count, and the aiSimpleCalls count is 66, also CP150's. The trace shows a projectile in 29 of
+600 ticks and none in the rest, and none of those is style 2. The earlier superseded build reached 139 context calls
+only because the style 2 laboratory was on the tick path. So the four arms show no regression, but no live evidence
+shows that a style 2 projectile runs through the native production path. Style 2 is validated by fixtures in AI-only
+mode and by the arms as a regression check. It is not yet demonstrated end to end. NEXT remains `P25-AI-002`.
+
+**Routing for the next decision.** Either accept style 2 on fixture and regression evidence and say so in the record,
+or add a live validation that places a style 2 projectile in the world and checks that the native context count rises.
+
+## 2026-11-25 — P25-AI-002: style 2 admitted as the 151st style
+
+**Admission.** Style 2 is admitted under the plan 48 bar: differential fixtures cover its type-specific branches, RNG
+requests and command categories. The fixtures compare the whole packed record (flags included), aux state, dust and
+gore by value, and the RNG stream, and each phase carries a control that produced the expected failure. Admission is
+on fixture and regression evidence. The production exercise is deferred to `P25-FINAL`, the row that sweeps all 210
+styles for live evidence. This row's evidence does not show style 2 running end to end in production. Its routing is
+in place (`ProjectileBridge.cs`, the scheduler routing list, line 753), but no run here sends a style 2 projectile
+through it. The arms show no regression, which is a different claim.
+
+**What the arms do and do not show.** The four guarded arms are byte-identical to `oracle/mybase.txt` on build
+`8a4ef7ce9767`, at SHA-256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`. Their live counts are
+97 native context calls and 66 simple calls, both identical to CP150. The trace has a projectile in 29 of 600 ticks,
+and none is style 2. Those arms therefore do not test most of the admitted styles either. This limitation applies to
+all checkpoint evidence, CP150 included, and it is recorded in plan 48.
+
+**Confirmation of the blocker-2 fix.** An earlier build, with the style 2 laboratory on the tick path, reached 139
+native context calls. The build now admitted has 97. The difference, 42 calls, is the laboratory's own calls, and
+moving the cases to AI-only mode removed exactly those. That is independent evidence for the leak diagnosis, and it
+is a cleaner proof than the 11-of-11 determinism set alone. The 139 figure comes from one run.
+
+**Determinism set.** Eleven of eleven unguarded lab-enabled shadow runs are byte-identical to `oracle/mybase.txt`,
+with no failure markers. The set was run on the build the four arms used.
+
+**Pristine assertion.** The lifecycle check (`tools/check-lifecycle.sh`) passes on both trees. Its failure path on
+the pristine tree is unexercised. Exercising it would require changing the stock reference, which is not
+acceptable, so the failure path is known and accepted but not verified.
+
+**Status.** Style 2 is the 151st admitted style, and 59 styles remain. NEXT is `P25-AI-003` (style 3), then styles 5,
+6 and 7, then `CP25-155`. ABI remains 24 until `P25-FINAL`.
