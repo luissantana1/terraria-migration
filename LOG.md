@@ -6834,3 +6834,100 @@ at tick -1 runs the inactive owner, so the reset is skipped and D's dust runs; i
 `style-3-b4-301-rotation-one` reaches the link as ai[1] = 2 (B1 increments first), so it takes the `PI / 30` path, not the
 `ai[1] == 1` branch; `style-3-sound-301-quiet` (input 0, arriving as 1) is the case that covers that branch. A case name is a
 claim and needs checking like any other.
+
+## P25-STACK-001 (continuation state by `&mut`): PASSED, and the row's premise was wrong
+
+2026-11-25. The row is closed. Its stated premise and scope would have fixed nothing, so the measurements
+are recorded here in full, ahead of the result.
+
+### The premise, and what was measured
+
+`plans/41` (row `P25-STACK-001`), `plans/48` and `MACHINE_REPLICATION_GUIDE.md` all said the debug overflow
+was "in some style 2 tests", caused by by-value moves of `ProjectileAiContextState` through "every arm of
+styles 2 and 3", with the fix scoped to those arms plus `projectile_ai_context_advance`.
+
+Measured with no environment variable, one process per test: **142 of 434 tests overflowed** a 2 MiB thread,
+134 in `projectile::tests` and 8 in `projectile::k23_group_tests`. **None was a style 2 or style 3 test.**
+Styles 2 and 3 did not overflow because their drivers already ran on a 64 MiB scoped thread (`on_big_stack`),
+which is why the defect never appeared there.
+
+A gdb backtrace at the fault settled the mechanism. The overflow is **one frame, not accumulated depth**:
+
+```
+#0 kill_step (projectile.rs:6434)
+#1 trs_projectile_kill_begin (projectile.rs:9589)
+#2 kill_pump_inactive_path_and_layout_are_stable (projectile.rs:10617)
+```
+
+Three frames into the crate. `kill_step`'s epilogue restores `0x251498` = **2,430,104 bytes**: a single frame
+larger than the whole thread. `kill_step` is ABI 23 (CLOSED), 3,115 lines, and `KillPumpState` was **already**
+passed by `&mut`. The cost was the *return* type, `Result<(KillPumpState, KillCommand), i32>`, materialised at
+**266** return sites at 4,474 bytes each, none of which debug reuses.
+
+Debug frames before, with their owners: `ai001_prelude_advance` 10,590,584 (style 1); `kill_step` 2,430,104
+(ABI 23); `projectile_ai_simple_advance_with_context` 1,669,608; `projectile_ai_context_advance` 1,295,560;
+`ai3_advance` 966,616; `scheduler_advance` 657,240 (ABI 24); `ai2_advance_chain` 510,776. Styles 2 and 3 were
+about 1.5 MB of some 18 MB, on no overflowing path.
+
+Struct sizes (gdb `ptype /o`): `ProjectileSchedulerState` 10038, `ProjectileAiContextState` 4387,
+`KillPumpState` 4374, `KillHostResult` 4289, `ProjectileAiSimpleState` 4361, `ProjectileAux` 3995,
+`ProjectileRecord` 273, `KillContext` 213, `KillCommand` 100.
+
+So the plan's **mechanism** was right (by-value large state multiplied through the temporaries of a large
+match) and its **function list** was wrong. The scope was widened to the functions that actually hold the
+frames, on the plan owner's decision of 2026-11-25, taken on these measurements.
+
+### What changed
+
+`kill_step`, `scheduler_emit_queued`, `scheduler_advance`, `ai001_prelude_advance`,
+`projectile_ai_simple_advance` and `_with_context`, `projectile_ai_context_advance`, and all 73
+`ProjectileAiContextState` continuations (styles 2 and 3 among them) now take `&mut` state and return
+`Result<KillCommand, i32>`, or `Option<KillCommand>` for `scheduler_emit_queued`. 991 by-value return sites
+were rewritten by a paren-balanced transformer that aborts rather than guess, never by line regex. Every
+`repr(C, packed)` layout and every FFI signature is unchanged, so **there is no ABI change**.
+
+**Transactional semantics preserved on purpose.** `trs_projectile_ai001_resume` must leave the stored state
+untouched when a resume fails (the opaque-handle guarantee), so it advances a copy and publishes it only on
+success. The same care was taken for `trs_projectile_kill_begin`/`resume`, the two scheduler FFI entries and
+the batch-slot path: each left its output untouched on `Err` before, and each still does. Two test sites that
+relied on `Copy` to call a continuation twice from the same input now take an explicit copy, so they still
+test what they tested.
+
+### Evidence
+
+1. `cargo test -p terraria_rs` is **434 of 434 green with no environment variable**. **0 of 434** tests
+   overflow at 2 MiB, checked one process per test, against 142 before. `cargo test --release` is 434/434.
+   The `RUST_MIN_STACK` note is removed from `MACHINE_REPLICATION_GUIDE.md`, `plans/48` and `plans/41`.
+2. One guarded 600-tick arm, `PROJECTILE_LAB_GUARD=1` confirmed in its run-config line (build
+   `55a3b8f707c0`, cap 180s), records 600 ticks with SHA-256
+   `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`, byte-identical to `oracle/mybase.txt`.
+   Zero `unexpectedly unsupported`, exception and fatal-failure markers; no snapshot line, which is by design
+   for the default arm, as in CP150's default log. All six sandbox save hashes are unchanged, the world and
+   player md5s are the named `36be1e8e…` and `f46dbbab…`, and no `TerrariaServer.bin.x86_64` survives.
+3. Release frames re-measured. `trs_projectile_ai_context_start`/`resume` and
+   `trs_projectile_kill_begin`/`resume` are **4,096 bytes** each, down from about 12,800; 4,096 is the largest
+   frame anywhere in the release cdylib. The largest debug frame is now about 615 KB (a test function), against
+   2,430,104 before: about 3.4x headroom on a 2 MiB thread.
+
+### Both test-harness accommodations are retired
+
+`RUST_MIN_STACK` is needed nowhere and is in no config. `on_big_stack`, the 64 MiB scoped thread, is
+**deleted**; the drivers call their inner functions directly. Its own comment called it "a test-harness
+accommodation, not a production requirement", and that is now true of nothing in the suite.
+
+### The row's scheduling rationale did not survive the measurement
+
+`plans/41` scheduled this row now because "its cost scales with the number of admitted styles: two styles
+today, sixty if deferred to `P25-FINAL`". The cost was in fact concentrated in `kill_step` (266 sites) and
+`ai001_prelude_advance` (58), both fixed in size and independent of how many styles are admitted. What scales
+is the per-style arms, at 11-16 sites each, which is the cheap part. Doing the row now was still right, because
+`projectile_ai_context_advance` does grow by a few return sites per admitted style, but the urgency argument as
+written was not supported by the numbers, and it should not be reused as written.
+
+### Limitation
+
+The guarded arm is the same regression net described for styles 2 and 3: it carries a projectile in 29 of 600
+ticks, so it shows that this refactor changed no observable behaviour on the paths the arm walks, not that
+every converted continuation is exercised. That is adequate for a behaviour-preserving signature change whose
+real proof is the 434-test suite, and it is not evidence about live per-style dispatch, which remains
+`P25-FINAL`'s business.

@@ -221,11 +221,55 @@ Remaining styles, in admission order, are: 1, 3, 5, 6, 7, 9, 10, 14, 15, 16, 19,
 35, 39, 45, 53, 60, 61, 62, 66, 67, 75, 79, 81, 84, 88, 92, 99, 100, 102, 108, 112, 113, 117,
 118, 120, 121, 124, 140, 142, 144, 147, 150, 155, 156, 158, 160, 163, 165, 169, 177, 190, 197,
 204, 205 and 206. Style 1 remains open for exact presentation recipes and its final production differential.
-**LIVE DEFECT, read first:** the **debug** `cargo test` overflows its stack in some style 2 tests on the default 2 MiB test thread. The debug suite is green only with `RUST_MIN_STACK=268435456 cargo test -p terraria_rs`. The release gate, `cargo test --release`, passes with no variable (432 tests). The variable is deliberately not in any cargo config. This is stated in `MACHINE_REPLICATION_GUIDE.md` (Gate B), `plans/48` and the row `P25-STACK-001` below. The production cdylib is not affected: release frames are about 12.8 KB.
+**Stack defect: CLOSED by `P25-STACK-001`.** The debug `cargo test` needs no environment variable; `RUST_MIN_STACK` is not set anywhere and is not needed. All 434 tests pass on the default 2 MiB test thread, checked one process per test. The attribution in the old note was wrong and is corrected in the row below: no style 2 or style 3 test ever overflowed.
 
-**Style 3 (`P25-AI-003`) admitted on fixture and control evidence (`LOG.md`, admission entry). NEXT: `P25-STACK-001`, before style 5.** Then styles 5, 6, 7, then `CP25-155`.
+**Style 3 (`P25-AI-003`) admitted on fixture and control evidence (`LOG.md`, admission entry). `P25-STACK-001` PASSED (see the row below). NEXT: `P25-AI-005`.** Then styles 6 and 7, then `CP25-155`.
 
-**P25-STACK-001: pass continuation state by `&mut` (rationale: do it now, while the cost is 2 styles; each admitted style raises it).** Style 2 and 3 continuations take and return `ProjectileAiContextState` (4387 bytes, `ProjectileAux` 3995 of them) by value. In debug builds the by-value moves multiply through the temporaries of large matches, which overflows the default 2 MiB test thread. Release frames (about 12.8 KB at the entries, about 250 bytes per phase hop) are not at risk. The change: the internal continuation functions take `&mut ProjectileAiContextState` and return a `KillCommand`; the FFI entries keep the `repr(C, packed)` layout unchanged, so there is no ABI change. Scope: every arm of styles 2 and 3 (`ai2_advance*`, `ai3_*`, `projectile_ai_context_advance`) and the helpers they call. Evidence required: (1) `cargo test -p terraria_rs` green with **no** environment variable, and the `RUST_MIN_STACK` note removed from the guide, `plans/48` and this row; (2) a guarded arm showing no behaviour change against `oracle/mybase.txt` (SHA-256 54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71); (3) release frame sizes re-measured and recorded. Not started. Timing is fixed by the peer decision: after style 3 admission and before style 5. Style 2 is admitted on fixture and
+**P25-STACK-001: PASSED (2026-11-25). Continuation state is passed by `&mut`.** The row's stated premise was wrong and the
+measurements are recorded here, because the wrong premise would have produced a change that fixed nothing.
+
+**What the premise said:** the debug overflow was "in some style 2 tests", caused by by-value moves of `ProjectileAiContextState`
+through "every arm of styles 2 and 3", and the fix was scoped to those arms plus `projectile_ai_context_advance`.
+
+**What was measured.** With no variable, 142 of 434 tests overflowed a 2 MiB thread (134 in `projectile::tests`, 8 in
+`projectile::k23_group_tests`); **0 were style 2 or style 3 tests.** Styles 2 and 3 never overflowed because their drivers
+already ran on a 64 MiB scoped thread. A gdb backtrace at the fault showed the overflow is a **single frame**, three frames
+into the crate: `kill_step` (ABI 23, `projectile.rs:6434`, 3,115 lines) had a debug frame of **2,430,104 bytes**, larger than
+the whole thread on its own. The cause is 266 by-value `Ok((state, command))` return sites, each a non-reused debug stack slot
+of 4,474 bytes. `KillPumpState` was already passed by `&mut`; it was the *return* type that cost the stack.
+
+**Measured debug frames before, and who owned them:** `ai001_prelude_advance` 10,590,584 (style 1); `kill_step` 2,430,104
+(ABI 23); `projectile_ai_simple_advance_with_context` 1,669,608; `projectile_ai_context_advance` 1,295,560; `ai3_advance`
+966,616; `scheduler_advance` 657,240 (ABI 24); `ai2_advance_chain` 510,776. Styles 2 and 3 were ~1.5 MB of ~18 MB and sat on
+no overflowing path, so the scope as written would have left all 142 tests overflowing.
+
+**Scope actually converted** (decided by the plan owner, 2026-11-25, on these measurements): `kill_step`,
+`scheduler_emit_queued` and `scheduler_advance`, `ai001_prelude_advance`, `projectile_ai_simple_advance`/`_with_context`,
+`projectile_ai_context_advance` and all 73 `ProjectileAiContextState` continuations (styles 2 and 3 included). Each now takes
+`&mut` state and returns `Result<KillCommand, i32>` (or `Option<KillCommand>`); 991 by-value return sites were rewritten with
+balanced-paren matching, never by line regex. The `repr(C, packed)` layouts and every FFI signature are unchanged, so there is
+no ABI change.
+
+**Transactional semantics preserved deliberately.** `trs_projectile_ai001_resume` must leave the stored state untouched when a
+resume fails, so it advances a copy and publishes it only on success; the same for `trs_projectile_kill_*`, the scheduler FFI
+entries and the batch-slot path, each of which left its output untouched on `Err` before and still does.
+
+**Evidence.** (1) `cargo test -p terraria_rs` is **434/434 green with no environment variable**, and **0 of 434** tests
+overflow at 2 MiB checked one process per test (was 142). `cargo test --release` is 434/434. The `RUST_MIN_STACK` note is
+removed from `MACHINE_REPLICATION_GUIDE.md`, `plans/48` and this row. (2) A guarded 600-tick arm is byte-identical to
+`oracle/mybase.txt` (see the row's log entry). (3) Release frames re-measured: the FFI entries
+`trs_projectile_ai_context_start`/`resume` and `trs_projectile_kill_begin`/`resume` are **4,096 bytes** each, down from about
+12,800; the largest frame anywhere in the release cdylib is 4,096 bytes. Largest debug frame is now about 615 KB, against
+2,430,104 before.
+
+**Both test-harness accommodations retired.** `RUST_MIN_STACK` is gone, and `on_big_stack` (the 64 MiB scoped thread) is
+deleted, with the drivers calling their inner functions directly.
+
+**The row's scheduling rationale did not survive the measurement, and this is recorded so it is not reused.** The row was
+scheduled now because "its cost scales with the number of admitted styles: two styles today, sixty if deferred". The cost was
+in fact concentrated in `kill_step` (266 sites) and `ai001_prelude_advance` (58), both fixed in size and independent of how
+many styles are admitted. What scales is the per-style arms, at 11-16 sites each: the cheap part. Doing the row now was still
+right, because the dispatcher it also converts does grow per style, but the urgency argument as written was not supported.
 regression evidence (`LOG.md`, 2026-11-25). Its production exercise is deferred to `P25-FINAL`; nothing in its row
 shows it running end to end in production. ABI 26 remains forbidden until all 210 styles and `P25-FINAL` pass.
 

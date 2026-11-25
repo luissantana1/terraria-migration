@@ -375,17 +375,17 @@ approved method. On the current machine, preserve the dirty tree and continue wi
 
 ### Gate B: Rust
 
-**Known defect (live until `P25-STACK-001` lands):** the **debug** test build (`cargo test`, no `--release`) overflows its stack in some
-style 2 tests on the default 2 MiB test thread. The release gate below (`cargo test --release`) passes with no variable (432 tests). Run the suite with the larger test stack, exactly:
+The debug suite needs no environment variable. `P25-STACK-001` closed the stack defect by passing the
+continuation state by `&mut`, so run it exactly:
 
 ```bash
 cd "$MIG_ROOT/rust"
-RUST_MIN_STACK=268435456 cargo test -p terraria_rs
+cargo test -p terraria_rs
 ```
 
-The variable is a run-time setting for this one command. It is not in any cargo config, on purpose. The reason is in
-`plans/41-projectile-sliced-roadmap.md` (row `P25-STACK-001`) and `plans/48-projectile-ai-dispatch.md`. The production
-cdylib is not affected (release frames are about 12.8 KB).
+Do not set `RUST_MIN_STACK`. It is in no cargo config and is no longer needed: all 434 tests pass on the
+default 2 MiB test thread, and none of them needs more (checked one process per test). The largest debug
+frame is about 615 KB, and the largest release frame in the cdylib is 4,096 bytes.
 
 The release-profile check of the same suite is:
 

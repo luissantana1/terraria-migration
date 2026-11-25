@@ -602,11 +602,11 @@ Other types end at 99: their links (866, 301 and the generic `ai[1] >= 30`) are 
   and 3 phase functions about 250 bytes each. The production path is therefore not at risk from these continuations on a
   thread of a few megabytes. The overflow is debug-only: by-value moves of the 4.4 KB state, multiplied by the temporaries of
   a large match, make debug frames hundreds of kilobytes.
-- **Test-only accommodation:** the test drivers (`finish3`, `drive3`, the style 2 `drive`) run on a 64 MiB scoped thread, and
-  the suite passes with `RUST_MIN_STACK=268435456`. The default `cargo test` still overflows in some style 2 tests that call the
-  continuation directly. Run the suite with `RUST_MIN_STACK=268435456 cargo test -p terraria_rs` until `P25-STACK-001` lands (the variable is in no config, on purpose). This is a test-harness limit, not a production requirement and not a constraint on the native code.
-  The cure is to pass the state by `&mut` inside the continuation, which keeps the FFI layout. That change touches every arm of
-  styles 2 and 3, so it is a separate task, not part of B3.
+- **Test-only accommodation: removed by `P25-STACK-001`.** Both accommodations are gone. The drivers no longer run on a
+  64 MiB scoped thread (`on_big_stack` is deleted), and `RUST_MIN_STACK` is not needed anywhere. See the `P25-STACK-001`
+  section below, which also corrects the attribution recorded here: **no style 2 or style 3 test ever overflowed.** The
+  overflowing tests were the ABI 23 kill-pump tests and the style 1 tests, and the cause was a single 2.43 MB frame in
+  `kill_step`, not the style 2 and 3 arms.
 
 **B4 and the order of the remaining phases (finding, before any B4 code).** Two dependencies in the pristine structure
 change the order the ledger assumes:
