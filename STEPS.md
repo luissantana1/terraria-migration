@@ -820,6 +820,21 @@ are stated in full in `plans/48-projectile-ai-dispatch.md` and `LOG.md`:
 - **Presentation slices create before the draws and finish after**, because `Dust.NewDust` consumes
   `Main.rand` before it returns.
 
+**Open finding, 2026-11-25: twelve admitted styles have void kill evidence.** The laboratory's
+command-kind-2 handler routed only a whitelist of styles to the native-copy path; every other style fell into
+an `else` that set the native result to *the managed final record*, so the kill comparison agreed by
+construction and could not fail. Styles **42, 69, 73, 76, 85, 101, 110, 114, 119, 148, 175 and 176** have
+fixtures that issue kills and took that path, all admitted at or before CP150. Styles **36 and 145** take a
+separate shortcut that forces `Active=0` and `TimeLeft=0` into the native record, so the two fields that
+matter most for a kill are the ones left unverified.
+
+The whitelist is being removed so the native-copy path is the default for every style — a whitelist here is
+the same defect as a style-gated comparison. Those twelve styles plus 36 and 145 are being re-run under the
+corrected handler to produce a failure list; **no admission has been changed and nothing has been fixed
+pending that list.** The audit covered the AI-only fixtures only: kills in the shadow and live arms are **not**
+audited, so the twelve-style list is not exhaustive. Do not read CP150's kill evidence as settled until this
+closes, and do not admit further styles on the uncorrected handler.
+
 **Two known ceilings, which are not owed work.** Sound is uncompared method-wide: a sound is presentation,
 not state, so no mutation can make the comparator fail on it, and every sound call is covered by trace only.
 And the guarded arms are a regression net, not proof of production behaviour — they carry a projectile in
