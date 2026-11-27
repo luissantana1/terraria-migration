@@ -12,7 +12,8 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class ProjectileBridge
 {
 	private static readonly long[] _liveAiNative=new long[256],_liveAiManaged=new long[256];
-	private static readonly List<int> _censusSlots=new List<int>();
+	private static readonly List<int> _censusSlots=new List<int>(),_censusNpcSlots=new List<int>();
+	private static int _censusNpcSpawned;
 	private static int _censusNextType=1,_censusSpawned,_censusSpawnFailed,_censusSkipped;
 	private static readonly SortedSet<int> _censusStyles=new SortedSet<int>();
 	private const int CensusFirstTick=5,CensusBatch=50,CensusBatchTicks=20;
@@ -28,6 +29,9 @@ internal static unsafe partial class ProjectileBridge
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1"||tick<CensusFirstTick||(tick-CensusFirstTick)%CensusBatchTicks!=0)return;
 		foreach(int slot in _censusSlots)if(Main.projectile[slot].active)Main.projectile[slot].active=false;
 		_censusSlots.Clear();
+		foreach(int slot in _censusNpcSlots)if(Main.npc[slot].active)Main.npc[slot].active=false;
+		_censusNpcSlots.Clear();
+		bool damageCensus=Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1";
 		// The owner (Main.player[myPlayer], never updated on a server) never resets its minion slots, so after the first minion
 		// every later one would be killed before its AI runs; reset them per batch.
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS_STYLES")!=null){Player census=Main.player[Main.myPlayer];census.slotsMinions=0f;census.numMinions=0;}
@@ -44,16 +48,26 @@ internal static unsafe partial class ProjectileBridge
 			try
 			{
 				int slot=Projectile.NewProjectile((Terraria.DataStructures.IEntitySource)null,at.X+(n%10)*48f,at.Y-(n/10)*48f,3f,-1f,type,10,1f,Main.myPlayer);
-				if(slot>=0&&slot<Main.maxProjectiles&&Main.projectile[slot].active){_censusSlots.Add(slot);_censusSpawned++;_censusStyles.Add(Main.projectile[slot].aiStyle);}
+				if(slot>=0&&slot<Main.maxProjectiles&&Main.projectile[slot].active){_censusSlots.Add(slot);_censusSpawned++;_censusStyles.Add(Main.projectile[slot].aiStyle);if(damageCensus)CensusSpawnTarget(Main.projectile[slot],n);}
 				else _censusSpawnFailed++;
 			}
 			catch(Exception exception){_censusSpawnFailed++;Console.Error.WriteLine("[PROJECTILE-CENSUS] spawn type="+type+" threw "+exception.GetType().Name+": "+exception.Message);}
 		}
 	}
 
+	// PROJECTILE_DAMAGE_CENSUS=1 (with the AI census): a hittable NPC on every census projectile, so friendly projectiles hit
+	// something; every fifth is a plain blue slime (it can die), the rest blue slimes with a large life pool.
+	private static void CensusSpawnTarget(Projectile projectile,int n)
+	{
+		Vector2 c=projectile.Center;int index=NPC.NewNPC(NPC.GetSpawnSourceForNaturalSpawn(),(int)c.X,(int)c.Y+12,1);
+		if(index<0||index>=Main.maxNPCs||!Main.npc[index].active)return;
+		NPC npc=Main.npc[index];if(n%5!=0){npc.lifeMax=100000;npc.life=100000;}_censusNpcSlots.Add(index);_censusNpcSpawned++;
+	}
+
 	internal static void ReportAiCensus()
 	{
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1")return;
+		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
 		List<int> missing=new List<int>(),managed=new List<int>();
 		foreach(int style in _censusStyles){if(style!=0&&_liveAiNative[style]==0)missing.Add(style);if(_liveAiManaged[style]>0&&style!=0)managed.Add(style);}
 		long native=0,fallback=0;for(int s=1;s<_liveAiNative.Length;s++){native+=_liveAiNative[s];fallback+=_liveAiManaged[s];}

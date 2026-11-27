@@ -8642,3 +8642,28 @@ no_tile_collide, owner_melee_hit_ok, id_static_ready, can_be_hit_by_owner, alt_i
 (owner_kill_guide, owner_kill_clothier, difficulty_value); the damage pump packs only the owner and active NPCs.
 `reports/projectile-abi26/smoke-p26-003/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; census, no
 crash. Not counted: how many hits reach command 232 in the live arms (the evidence is the matching hashes).
+
+## P26-004: the PvE hit in Rust, smoke passes (2026-11-27)
+
+The rest of `Damage_PVE_Inner` after Colliding (pristine 12681-14349) runs in Rust (`projectile/damage_hit.rs`, damage-pump
+phases 100-251, cross-yield locals in the new `ProjectileAiContextState.hit[16]`). Rust owns the decisions and arithmetic in
+pristine order: zapping-jellyfish gate, reflection decision, 442/963/283/1091 branches, knockback, armor penetration, num7
+multipliers (Stardust Dragon, Storm Tiger, 818, 963, 301, bees), crit rolls (melee/ranged/magic, monk sets, golem backpack),
+`Main.DamageVar` with luck, every per-type damage/direction/velocity reaction (aiStyle 3/16/39/50/68/93/99/113, 509's burst,
+951, 497, 624, phaseblades, expert and cultist resistances...), the per-hit damage falloff table, `checkArmorPenetration`,
+melee enchantments 6/7, flag10, the Harpy charm bits, the lucky coin rolls, immunity decisions (local array written by Rust;
+`immune[owner]`, ID-static and the dragon head's array through 263), penetration, `numHits` and the after-hit state chain.
+Random draws go through commands 1/5 (order kept). Managed services (adapter `__PortDiagDamageHit`, kinds 238-269):
+jellyfish damage, 876's chaos block, ReflectProjectile, 1091's seed heal, timer crit, tag ModifyHit/Apply/OnHit, StatusNPC,
+Counterweight, KeyBrand, 710's WorldUtils.Find, LightDisc_Bounce, AI_113_UpdateDrawLayer, banner, EverySomeYoyoHits,
+snapping-stone strikes, parry clear, TryDoingOnHitEffects, UpdateNPC_BuffSetFlags, the strike (StrikeNPC + kill attempt +
+DPS + tag OnHit), Horseman's pumpkin, lucky-coin item, 999's bee, the 545/554/546/555 yoyo procs block, the flag10
+lifesteal/set-bonus/whip proc block, javelins, Betsy sharpnel, FindTargetWithLineOfSight, owner writes, 699/728/477;
+presentations 1000-1003. Command 232 (`__PortDiagDamagePveHit`) is retired. New NPC fields (defense, knock_back_resist,
+hit_bits; life/life_max/velocity now packed), input fields `dmg_*` (filled per projectile in `FillDamageInput`).
+Census: `PROJECTILE_DAMAGE_CENSUS=1` (with the AI census) puts a blue slime on every census projectile;
+`[PROJECTILE-DAMAGE-CENSUS] nativePveHits=` counts strikes issued by the native path.
+`reports/projectile-abi26/smoke-p26-004b/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; census and damage
+census, no crash or exception (their 1 MISMATCH is the known SetDefaults type-242 line, as in p26-003). Native PvE hits:
+3 in the plain census, **993** in the damage census (1,129 slime targets). Builds 0 errors; 450 Rust tests (new
+`arrow_hit_walks_the_native_pipeline`). Not validated against managed Inner (port first, validate later).
