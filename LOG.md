@@ -8667,3 +8667,39 @@ Census: `PROJECTILE_DAMAGE_CENSUS=1` (with the AI census) puts a blue slime on e
 census, no crash or exception (their 1 MISMATCH is the known SetDefaults type-242 line, as in p26-003). Native PvE hits:
 3 in the plain census, **993** in the damage census (1,129 slime targets). Builds 0 errors; 450 Rust tests (new
 `arrow_hit_walks_the_native_pipeline`). Not validated against managed Inner (port first, validate later).
+
+## P26-005: CutTiles, powders, PvP and EvP in Rust; commands 231/233 retired, smoke passes (2026-11-27)
+
+The rest of `Projectile.Damage` runs in Rust (`projectile/damage_other.rs`), in `Damage()`'s order: gate, hitbox, CutTiles
+(phases 20-23), powders (30-31), the PvE pack (270) and PvE when owner == myPlayer, then `Damage_PVP` (300-320) and
+`Damage_EVP` (400-420; `Main.DamageVar` as a shared sub-machine, 600-602). Rust owns:
+- CutTiles: `CanCutTiles`, the branch choice and geometry (461/632/642, 756, 927, 802..., 611, 697/707, style 190/191 lines;
+  style 19's `AI_019_Spears_GetExtensionHitbox`; the position box), `Utils.PlotTileLine`/`PlotLine`'s visit order with
+  `DelegateMethods.CutTiles`' stop rule, `CutTilesAt`'s box and per-tile decision (tileCut, `TileCutIgnore` for
+  dontHurtNature, 1052's trunks/323, 1047's 231) and `WorldGen.CanCutTile`, read from the write-through tile grid.
+- Powders (10, 11, 463): which NPCs intersect and which reaction applies.
+- PvP: the hostile/team/immunity/playerImmune gates, CanHitWithMeleeWeapon, Colliding, the style 3/16/68 reactions, gravestone
+  death-reason index, 41's timeLeft, the melee crit roll, DamageVar with luck, 856's Stellar Tune, 476/950 direction, the
+  289 enchant spawn, `playerImmune[i] = 40`, penetrate and the style 7/13/69 after-hit state.
+- EvP: SkipDamage_EVP, the cooldown kind, the 281/1073/1078 gates, Colliding, the hit direction, the damage chain (DamageVar
+  with -luck, banner factor, resistCold, hostileDamageScaling unless reflected, x2, Dead Man's Sweater), 961's own damage,
+  dodgeable, and 435/436/437/681/682's after-hit state.
+Host services (C# `DamageOtherService`, kinds 270-288): 270 PvE pack, 271/272 the whip's collision points
+(`FillWhipControlPoints`), 273 the tile break (`KillTile` + `SendData(17)` with `CurrentlyMining`), 274 the powder reactions
+(`Transform`, smoke/unlock, `AttemptToConvertNPCToEvil`), 275 pack players, 276 `StatusPvP`, 277 `TryDoingOnHitEffects`,
+278 `Player.Hurt` (pvp, with the death reason), 279/280 ghost/vampire heal, 281 `SendPlayerHurt`, 282 pack the local player
+(+ its noAggro/spaceGun/resistCold/deadMansSweater bits and the projectile's hostileDamageScaling sample), 283
+`CanParryAgainst`, 284 1091's `Heal(80)`, 285 banner effect, 286 `Player.Hurt` (EvP), 287 `StatusPlayer`, 288 the trap source;
+presentation 1004 (`SpawnHitVisuals` on the local player). New rewriter adapter `__PortDiagDamagePlayerHit` (the private
+`SpawnHitVisuals`/`TryDoingOnHitEffects` on a player), applied to both trees; `__PortDiagDamageCut`/`__PortDiagDamageOther`
+are unused now. Players are packed only for PvP (all, when Main.player[myPlayer] is hostile and damage > 0; the victim again
+after its strike) and EvP (the local player). New input fields `dmg_item_animation`, `dmg_item_animation_max`,
+`dmg_melee_speed`; new OB bits 8192 dontHurtNature, 16384 ghostHeal; SET bits 512 IsAGravestone, 1024 SkipDamage_EVP, 2048
+IsAGolfBall; tile flag bit 3 `TileCutIgnore.IgnoreDontHurtNature`. The damage census also plants cuttable grass (tile 3) in
+the empty cells around each census projectile.
+`reports/projectile-abi26/smoke-p26-005/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; census and damage
+census, no crash or exception (1 MISMATCH each: the known SetDefaults recordByte 163 (minionPos) line, first hit on type 188
+in the damage census). Damage census: nativePveHits=988, tilesCut=859 (7,369 plants placed); the plain census cut 12 world
+tiles natively. nativePvpHits=0 and nativeEvpHits=0: the oracle is a dedicated server (myPlayer 255, netMode 2), so EvP never
+runs and PvP needs a hostile client player; neither is exercised yet. Builds 0 errors; 453 Rust tests (new
+`plot_line_matches_pristine_order`, `spear_extension_box`, `arrow_pvp_strike_walks_the_native_pipeline`). Not validated.

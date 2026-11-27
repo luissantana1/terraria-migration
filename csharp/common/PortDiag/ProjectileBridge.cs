@@ -236,7 +236,7 @@ internal struct NativeProjectileMovementCoreResult
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextPeer { internal byte Active,Reserved0,Reserved1,Reserved2;internal int Index,Owner,Type,TimeLeft;internal float PositionX,PositionY,VelocityX,VelocityY;internal int Width,Height,Direction,AiStyle;internal float Ai0,LocalAi0,Ai1; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleInput { internal int MyPlayer,NetMode,ProjectileFrames,MaxTilesX,MaxTilesY;internal byte OwnerValid,OwnerSetSolar,TargetPlayerValid,LocalUnlockedBiomeTorches,ExpertMode;internal int OwnerMiscCounter;internal float OwnerCenterX,OwnerCenterY,OwnerVelocityX,OwnerVelocityY,WindForVisuals,TargetPlayerCenterX,TargetPlayerCenterY,MouseWorldX,MouseWorldY;internal double TimeForVisualEffects;internal byte RemixWorld;internal int WorldSurface; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiSimpleInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
-	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation;internal double TimeForVisualEffects;internal byte OwnerStardustDragon;internal uint OwnerPetFlags;internal byte TrailSettled,OwnerStardustGuardian;internal float OwnerRestX,OwnerRestY,YoyoRange,YoyoTopSpeed;internal byte OwnerYoyoString,OwnerMagicString;internal int TileFrame665;internal byte MapFullscreen,FlailReverse,OwnerTwinsMinion,OwnerDeadlySphere;internal float WhipTime;internal byte NoTrapsWorld;internal int Owned650,Owned888,Owned895;internal uint OwnerMinionFlags;internal int AbigailDamage,Owned970;internal byte StrongBees;internal byte Ai67Flag,Ai67Petting,OwnerMountHidden;internal int StormTigerDamage,MouseDeltaX,MouseDeltaY;internal float Ai75SlowMagicScalar;internal byte Ai75MountBlocks;internal int Ai75TileTargetX,Ai75TileTargetY;internal byte Ai75TileTargetActive;internal int Ai75TileBoost,Ai75TileRangeX,Ai75TileRangeY,Ai75ItemDamage;internal float Ai75MagicDamage;internal byte Ai75HasAmmo;internal int Ai75PhoenixCounter,Ai75MouseY;internal byte ProjPet;internal byte OwnerKillGuide,OwnerKillClothier;internal float DifficultyValue;internal uint DmgOwnerBits,DmgProjSets;internal int DmgArmorPen,DmgMeleeCrit,DmgRangedCrit,DmgMagicCrit;internal float DmgLuck;internal int DmgOwned831,DmgMeleeEnchant;internal float DmgOwnerCenterX,DmgOwnerCenterY,DmgOwnerPositionX,DmgOwnerPositionY;internal int DmgOwnerWidth,DmgOwnerHeight,DmgOwnerDirection;internal float DmgOwnerSpeed; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation;internal double TimeForVisualEffects;internal byte OwnerStardustDragon;internal uint OwnerPetFlags;internal byte TrailSettled,OwnerStardustGuardian;internal float OwnerRestX,OwnerRestY,YoyoRange,YoyoTopSpeed;internal byte OwnerYoyoString,OwnerMagicString;internal int TileFrame665;internal byte MapFullscreen,FlailReverse,OwnerTwinsMinion,OwnerDeadlySphere;internal float WhipTime;internal byte NoTrapsWorld;internal int Owned650,Owned888,Owned895;internal uint OwnerMinionFlags;internal int AbigailDamage,Owned970;internal byte StrongBees;internal byte Ai67Flag,Ai67Petting,OwnerMountHidden;internal int StormTigerDamage,MouseDeltaX,MouseDeltaY;internal float Ai75SlowMagicScalar;internal byte Ai75MountBlocks;internal int Ai75TileTargetX,Ai75TileTargetY;internal byte Ai75TileTargetActive;internal int Ai75TileBoost,Ai75TileRangeX,Ai75TileRangeY,Ai75ItemDamage;internal float Ai75MagicDamage;internal byte Ai75HasAmmo;internal int Ai75PhoenixCounter,Ai75MouseY;internal byte ProjPet;internal byte OwnerKillGuide,OwnerKillClothier;internal float DifficultyValue;internal uint DmgOwnerBits,DmgProjSets;internal int DmgArmorPen,DmgMeleeCrit,DmgRangedCrit,DmgMagicCrit;internal float DmgLuck;internal int DmgOwned831,DmgMeleeEnchant;internal float DmgOwnerCenterX,DmgOwnerCenterY,DmgOwnerPositionX,DmgOwnerPositionY;internal int DmgOwnerWidth,DmgOwnerHeight,DmgOwnerDirection;internal float DmgOwnerSpeed;internal int DmgItemAnimation,DmgItemAnimationMax;internal float DmgMeleeSpeed; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal unsafe struct NativeProjectileAiContextState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiContextInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux;internal fixed int Extra[8];internal fixed int Hit[16]; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3Input { internal float LastVelocityX,LastVelocityY,WetVelocityX,WetVelocityY;internal int MyPlayer,NetMode,MaxTilesX,MaxTilesY;internal byte Phaseblade;internal float ClosestPlayerX,ClosestPlayerY,ClosestPlayerVelocityX,ClosestPlayerVelocityY;internal int MaxViewWidth,MaxViewHeight;internal byte TreasureValid;internal int TreasureX,TreasureY; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3HostResult { internal int Status,IntValue;internal float FloatValue;internal byte BoolValue; }
@@ -552,7 +552,7 @@ internal static unsafe partial class ProjectileBridge
 	private static void ImportTileFlags()
 	{
 		if(Main.tileRope[213])_tileFlagsReady=true;
-		byte[] tileFlags=new byte[TileID.Count];for(int i=0;i<tileFlags.Length;i++)tileFlags[i]=(byte)((Main.tileRope[i]?1:0)|(TileID.Sets.Platforms[i]?2:0)|(Main.tileCut[i]?4:0));
+		byte[] tileFlags=new byte[TileID.Count];for(int i=0;i<tileFlags.Length;i++)tileFlags[i]=(byte)((Main.tileRope[i]?1:0)|(TileID.Sets.Platforms[i]?2:0)|(Main.tileCut[i]?4:0)|(TileID.Sets.TileCutIgnore.IgnoreDontHurtNature[i]?8:0));
 		fixed(byte* pFlags=tileFlags)if(trs_projectile_set_tile_flags(pFlags,tileFlags.Length)!=0)throw new InvalidOperationException("Projectile tile flags rejected");
 	}
 
@@ -923,6 +923,9 @@ internal static unsafe partial class ProjectileBridge
 		return 3;
 	}
 
+	// ABI 26 P26-005: CutTiles, the powders, Damage_PVP and Damage_EVP run in Rust too (damage_other.rs). Commands 231 and 233
+	// (adapters __PortDiagDamageCut/__PortDiagDamageOther) are retired; 270 packs the PvE context (owner == myPlayer), 271-288
+	// are DamageOtherService's services, presentation 1004 and service 277 go through the adapter __PortDiagDamagePlayerHit.
 	// ABI 26 (P26-001..004): Projectile.Damage through Rust. P26-004: the PvE hit itself runs in Rust (damage_hit.rs); its host
 	// services are 238-269 and presentations 1000-1003, all executed by the adapter __PortDiagDamageHit (DamageHitService),
 	// plus Main.rand (1, 5), Kill (2) and spawns (4). Command 232 (the managed Damage_PVE_Inner) is retired.
@@ -934,22 +937,26 @@ internal static unsafe partial class ProjectileBridge
 	// victim keeps its pre-strike entry because pristine keeps reading targetNPC after it dies).
 	private static void ExecuteSchedulerDamage(Projectile projectile)
 	{
+		if(!_tileFlagsReady&&Main.tileRope[213])ImportTileFlags();
 		_aiContextSource=projectile;PackAiPhaseFacts(projectile);NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);
 		int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;NativeProjectileAiContextInput input=BuildContextAiInput(frames);
+		// The powders (10, 11, 463) read the NPC table before the PvE pack (270).
+		if((projectile.type==10||projectile.type==11||projectile.type==463)&&Main.netMode!=1)PackDamageContext(projectile);
 		fixed(NativeProjectileAiPlayer* players=_damagePlayers)fixed(NativeProjectileAiNpc* npcs=_damageNpcs)
 		{
 			FillDamageInput(projectile,ref input);int status=trs_projectile_damage_start(&record,&aux,&input,players,_damagePlayers.Length,npcs,_damageNpcs.Length,out NativeProjectileAiContextState state,out NativeProjectileKillCommand command);int steps=0;
 			while(status==0&&command.Kind!=0&&steps++<1000000)
 			{
 				NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);
-				if(command.Kind==231){projectile.__PortDiagDamageCut(new Rectangle(command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3]),command.Ints[4]!=0);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;if(projectile.owner==Main.myPlayer&&projectile.damage>0)PackDamageContext(projectile);}
+				if(command.Kind==270){if(projectile.damage>0)PackDamageContext(projectile);else if(projectile.owner>=0&&projectile.owner<255)PackDamagePlayer(projectile.owner);}
+				else if(command.Kind>=271&&command.Kind<=288){DamageOtherService(projectile,ref command,ref result);if(command.Kind>=274){Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}}
+				else if(command.Kind==3&&command.Ints[0]==1004)projectile.__PortDiagDamagePlayerHit(0,command.Ints[1]);
 				else if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);
 				else if(command.Kind==5)result.FloatValue=Main.rand.NextFloat();
 				else if(command.Kind==2){projectile.Kill();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
 				else if(command.Kind==4)Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2],command.Floats[5],command.Floats[6]);
 				else if(command.Kind==3&&command.Ints[0]>=1000&&command.Ints[0]<=1003)DamageHitService(projectile,command.Ints[0],command.Ints[1],command.Ints[2],0,0,0,0f,0f,ref result);
 				else if(command.Kind>=238&&command.Kind<=269){DamageHitService(projectile,command.Kind,command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3],command.Ints[4],command.Floats[0],command.Floats[1],ref result);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;if(command.Kind==257){_nativePveHits++;int victim=command.Ints[0];NativeProjectileAiNpc kept=_damageNpcs[victim];PackDamageContext(projectile);_damageNpcs[victim]=kept;}}
-				else if(command.Kind==233){projectile.__PortDiagDamageOther(new Rectangle(command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3]),command.Floats[0],command.Ints[4]!=0,command.Ints[5]!=0);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;}
 				else if(command.Kind==234)result.IntValue=DamageStardustHead(projectile);
 				else if(command.Kind==235)result.BoolValue=B(projectile.Colliding(new Rectangle(command.Ints[0],command.Ints[1],command.Ints[2],command.Ints[3]),new Rectangle(command.Ints[4],command.Ints[5],command.Ints[6],command.Ints[7])));
 				else if(command.Kind==236){bool sibling=false;for(int i=0;i<1000;i++){Projectile other=Main.projectile[i];if(other.active&&other.type!=projectile.type&&other.owner==projectile.owner&&(other.type==35||other.type==26)){sibling=true;break;}}result.BoolValue=B(sibling);}
@@ -970,7 +977,40 @@ internal static unsafe partial class ProjectileBridge
 		return -1;
 	}
 
-	internal static long _nativePveHits;
+	internal static long _nativePveHits,_nativePvpHits,_nativeEvpHits,_nativeTilesCut;
+	// P26-005's host services (damage_other.rs): the whip's collision points, the tile break with its net sync, the powders'
+	// NPC transforms, the PvP strike (StatusPvP, on-hit effects, Hurt with its death reason, the heals, SendPlayerHurt) and the
+	// EvP reactions of the local player (parry, 1091's heal, banner, Hurt, StatusPlayer, the trap source). Rust decides when.
+	private static void DamageOtherService(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
+	{
+		int i=command.Ints[0];
+		switch(command.Kind)
+		{
+			case 271:projectile.WhipPointsForCollision.Clear();Projectile.FillWhipControlPoints(projectile,projectile.WhipPointsForCollision,null,getActualCollisionPoints:true);result.IntValue=projectile.WhipPointsForCollision.Count;return;
+			case 272:{Vector2 point=projectile.WhipPointsForCollision[i];result.FloatValue=point.X;result.IntValue=BitConverter.SingleToInt32Bits(point.Y);return;}
+			case 273:{int x=command.Ints[0],y=command.Ints[1];Terraria.GameContent.Achievements.AchievementsHelper.CurrentlyMining=true;DelegateMethods.tilecut_0=Terraria.Enums.TileCuttingContext.AttackProjectile;DelegateMethods.tileCutIgnore=Main.player[projectile.owner].GetTileCutIgnorance(allowRegrowth:false,projectile.trap);
+				try{WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);}finally{Terraria.GameContent.Achievements.AchievementsHelper.CurrentlyMining=false;}_nativeTilesCut++;return;}
+			case 274:{NPC npc=Main.npc[i];int kind=command.Ints[1];
+				if(kind==0)npc.Transform(441);
+				else if(kind==1){npc.Transform(683);Vector2 vector=npc.Center-new Vector2(20f);Utils.PoofOfSmoke(vector);if(Main.netMode==2)NetMessage.SendData(106,-1,-1,null,(int)vector.X,vector.Y);if(!NPC.unlockedSlimeYellowSpawn){NPC.unlockedSlimeYellowSpawn=true;if(Main.netMode==2)NetMessage.SendData(7);}}
+				else npc.AttemptToConvertNPCToEvil(kind==3);return;}
+			case 275:for(int p=0;p<_damagePlayers.Length;p++)PackDamagePlayer(p);return;
+			case 276:projectile.StatusPvP(i);return;
+			case 277:projectile.__PortDiagDamagePlayerHit(1,i);return;
+			case 278:{Player player=Main.player[i];result.IntValue=(int)player.Hurt(PlayerDeathReason.ByProjectile(command.Ints[1],projectile.whoAmI),command.Ints[2],command.Ints[3],pvp:true,quiet:false,command.Ints[4]!=0,-1,command.Ints[5]!=0);PackDamagePlayer(i);_nativePvpHits++;return;}
+			case 279:{Player player=Main.player[i];projectile.ghostHeal(command.Ints[1],new Vector2(player.Center.X,player.Center.Y),player);return;}
+			case 280:{Player player=Main.player[i];projectile.vampireHeal(command.Ints[1],new Vector2(player.Center.X,player.Center.Y),player);return;}
+			case 281:NetMessage.SendPlayerHurt(i,PlayerDeathReason.ByProjectile(command.Ints[1],projectile.whoAmI),command.Ints[2],command.Ints[3],command.Ints[4]!=0,pvp:true,ImmunityCooldownID.General);return;
+			case 282:{PackDamagePlayer(i);Player player=Main.player[i];int bits=0;if(player.npcTypeNoAggro[1])bits|=1;if(player.spaceGun)bits|=2;if(player.resistCold)bits|=4;if(player.deadMansSweater)bits|=8;result.IntValue=bits;result.FloatValue=projectile.hostileDamageScaling.Sample(Main.Difficulty);return;}
+			case 283:{Player player=Main.player[i];result.BoolValue=B(player.CanParryAgainst(player.Hitbox,projectile.Hitbox,projectile.velocity));return;}
+			case 284:Main.player[i].Heal(80);return;
+			case 285:if(Main.player[i].GetBannerBuffEffect(command.Ints[1],out var effect)){result.BoolValue=1;result.FloatValue=effect.DamageReceived.Sample(Main.Difficulty);}return;
+			case 286:{Player player=Main.player[i];double hurt=player.Hurt(PlayerDeathReason.ByProjectile(command.Ints[1],projectile.whoAmI),command.Ints[2],command.Ints[3],pvp:false,quiet:false,Crit:false,command.Ints[4],command.Ints[5]!=0);result.IntValue=hurt>0.0?1:0;result.BoolValue=B(player.dead);_nativeEvpHits++;return;}
+			case 287:projectile.StatusPlayer(Main.player[i]);return;
+			case 288:{Player player=Main.player[i];player.trapDebuffSource=true;if(player.dead)Terraria.GameContent.Achievements.AchievementsHelper.HandleSpecialEvent(player,4);return;}
+		}
+		throw new NotSupportedException("ABI-26 damage service "+command.Kind);
+	}
 	// One P26-004 hit service or presentation through the adapter, with the victim moved by its netOffset as
 	// Damage_StartIteratingNPC does. Results: IntValue (the service's return), BoolValue (its int out), FloatValue (its float out).
 	private static void DamageHitService(Projectile projectile,int kind,int victim,int a,int b,int c,int d,float f,float g,ref NativeProjectileSchedulerHostResult result)
@@ -986,13 +1026,14 @@ internal static unsafe partial class ProjectileBridge
 	{
 		int owner=projectile.owner;if(owner<0||owner>255)return;Player op=Main.player[owner];int t=projectile.type;bool inSet=t>0&&t<ProjectileID.Count;
 		uint ob=0;if(Main.hardMode)ob|=1;if(op.setMonkT2)ob|=2;if(op.setMonkT3)ob|=4;if(op.accGolemSentryBackpack)ob|=8;if(op.accTimerCrit)ob|=16;if(Main.noLightningSeed&&Main.moreLightningSeed)ob|=32;if(Terraria.Testing.DebugOptions.LetProjectilesAimAtTargetDummies)ob|=64;
-		if(op.accPyroclast)ob|=128;if(op.accSnappingStone)ob|=256;if(op.accArmletOfRuin)ob|=512;if(op.parryDamageBuff)ob|=1024;if(op.hasLuckyCoin)ob|=2048;if(Terraria.Testing.DebugOptions.NoDamageVar)ob|=4096;
-		uint ps=0;if(t>=0&&t<ProjectileID.Count){if(ProjectileID.Sets.IsAWhip[t])ps|=1;if(ProjectileID.Sets.AllowsContactDamageFromJellyfish[t])ps|=2;if(ProjectileID.Sets.SentryShot[t])ps|=16;if(ProjectileID.Sets.IsAPhaseblade[t])ps|=32;if(ProjectileID.Sets.DontApplyParryDamageBuff[t])ps|=128;if(ProjectileID.Sets.ImmediatelyUpdatesNPCBuffFlags[t])ps|=256;if(ProjectileID.Sets.CultistIsResistantTo[t])ps|=64;}
+		if(op.accPyroclast)ob|=128;if(op.accSnappingStone)ob|=256;if(op.accArmletOfRuin)ob|=512;if(op.parryDamageBuff)ob|=1024;if(op.hasLuckyCoin)ob|=2048;if(Terraria.Testing.DebugOptions.NoDamageVar)ob|=4096;if(op.dontHurtNature)ob|=8192;if(op.ghostHeal)ob|=16384;
+		uint ps=0;if(t>=0&&t<ProjectileID.Count){if(ProjectileID.Sets.IsAWhip[t])ps|=1;if(ProjectileID.Sets.AllowsContactDamageFromJellyfish[t])ps|=2;if(ProjectileID.Sets.SentryShot[t])ps|=16;if(ProjectileID.Sets.IsAPhaseblade[t])ps|=32;if(ProjectileID.Sets.DontApplyParryDamageBuff[t])ps|=128;if(ProjectileID.Sets.ImmediatelyUpdatesNPCBuffFlags[t])ps|=256;if(ProjectileID.Sets.CultistIsResistantTo[t])ps|=64;if(ProjectileID.Sets.IsAGravestone[t])ps|=512;if(ProjectileID.Sets.SkipDamage_EVP[t])ps|=1024;if(ProjectileID.Sets.IsAGolfBall[t])ps|=2048;}
 		if(inSet){if(ProjectileID.Sets.StardustDragon[t])ps|=4;if(ProjectileID.Sets.StormTiger[t])ps|=8;}
 		input.DmgOwnerBits=ob;input.DmgProjSets=ps;input.DmgArmorPen=op.GetArmorPenetration(projectile.melee);input.DmgMeleeCrit=op.meleeCrit;input.DmgRangedCrit=op.rangedCrit;input.DmgMagicCrit=op.magicCrit;input.DmgLuck=op.luck;
 		input.DmgOwned831=op.ownedProjectileCounts[831];input.DmgMeleeEnchant=op.meleeEnchant;Vector2 center=op.Center;input.DmgOwnerCenterX=center.X;input.DmgOwnerCenterY=center.Y;input.DmgOwnerPositionX=op.position.X;input.DmgOwnerPositionY=op.position.Y;
 		input.DmgOwnerWidth=op.width;input.DmgOwnerHeight=op.height;input.DmgOwnerDirection=op.direction;input.DmgOwnerSpeed=op.velocity.Length();
 		input.Owned970=op.ownedProjectileCounts[970];input.StrongBees=B(op.strongBees);
+		input.DmgItemAnimation=op.itemAnimation;input.DmgItemAnimationMax=op.itemAnimationMax;input.DmgMeleeSpeed=op.meleeSpeed;
 	}
 
 	// The damage pump's lean context: the owner's slot (when it is a player) and every active NPC with the fields
@@ -1000,7 +1041,7 @@ internal static unsafe partial class ProjectileBridge
 	private static void PackDamageContext(Projectile projectile)
 	{
 		int owner=projectile.owner;Player op=owner>=0&&owner<255?Main.player[owner]:null;
-		if(op!=null){Vector2 mounted=op.MountedCenter;_damagePlayers[owner]=new NativeProjectileAiPlayer{Active=B(op.active),Dead=B(op.dead),Index=owner,PositionX=op.position.X,PositionY=op.position.Y,CenterX=op.Center.X,CenterY=op.Center.Y,Width=op.width,Height=op.height,Direction=op.direction,GravDir=op.gravDir,MountedCenterX=mounted.X,MountedCenterY=mounted.Y,VelocityX=op.velocity.X,VelocityY=op.velocity.Y};}
+		if(op!=null)PackDamagePlayer(owner);
 		int head=DamageStardustHead(projectile);int[] alt=head>=0?Main.projectile[head].localNPCImmunity:null;bool idStatic=projectile.usesIDStaticNPCImmunity;
 		for(int i=0;i<_damageNpcs.Length;i++)
 		{
@@ -1009,6 +1050,14 @@ internal static unsafe partial class ProjectileBridge
 				OwnerImmunity=owner>=0&&owner<npc.immune.Length?npc.immune[owner]:0,AiStyle=npc.aiStyle,Ai2=npc.ai[2],DontTakeDamageFromHostiles=B(npc.dontTakeDamageFromHostiles),TrapImmune=B(npc.trapImmune),Immortal=B(npc.immortal),NoTileCollide=B(npc.noTileCollide),
 				OwnerMeleeHitOk=B(op==null||op.CanHitNPCWithMeleeHit(i)),IdStaticReady=B(idStatic&&Projectile.IsNPCIndexImmuneToProjectileType(projectile.immunityIdentity,i)),CanBeHitByOwner=B(op==null||op.CanNPCBeHitByPlayerOrPlayerProjectile(npc,projectile)),AltImmunity=alt==null?0:alt[i],NetOffsetX=npc.netOffset.X,NetOffsetY=npc.netOffset.Y,Life=npc.life,LifeMax=npc.lifeMax,VelocityX=npc.velocity.X,VelocityY=npc.velocity.Y,Defense=npc.defense,KnockBackResist=npc.knockBackResist,HitBits=DamageNpcBits(npc,projectile)};
 		}
+	}
+
+	// One player for the damage pump (the owner at 270; every player for PvP at 275 and the victim again after its strike; the
+	// local player for EvP at 282).
+	private static void PackDamagePlayer(int i)
+	{
+		Player p=Main.player[i];Vector2 mounted=p.MountedCenter;
+		_damagePlayers[i]=new NativeProjectileAiPlayer{Active=B(p.active),Dead=B(p.dead),Hostile=B(p.hostile),Immune=B(p.immune),Team=p.team,Index=i,PositionX=p.position.X,PositionY=p.position.Y,CenterX=p.Center.X,CenterY=p.Center.Y,Width=p.width,Height=p.height,Direction=p.direction,GravDir=p.gravDir,MountedCenterX=mounted.X,MountedCenterY=mounted.Y,VelocityX=p.velocity.X,VelocityY=p.velocity.Y};
 	}
 
 	private static uint DamageNpcBits(NPC npc,Projectile projectile)

@@ -48,7 +48,7 @@ internal static unsafe partial class ProjectileBridge
 			try
 			{
 				int slot=Projectile.NewProjectile((Terraria.DataStructures.IEntitySource)null,at.X+(n%10)*48f,at.Y-(n/10)*48f,3f,-1f,type,10,1f,Main.myPlayer);
-				if(slot>=0&&slot<Main.maxProjectiles&&Main.projectile[slot].active){_censusSlots.Add(slot);_censusSpawned++;_censusStyles.Add(Main.projectile[slot].aiStyle);if(damageCensus)CensusSpawnTarget(Main.projectile[slot],n);}
+				if(slot>=0&&slot<Main.maxProjectiles&&Main.projectile[slot].active){_censusSlots.Add(slot);_censusSpawned++;_censusStyles.Add(Main.projectile[slot].aiStyle);if(damageCensus){CensusSpawnTarget(Main.projectile[slot],n);CensusPlantTiles(Main.projectile[slot]);}}
 				else _censusSpawnFailed++;
 			}
 			catch(Exception exception){_censusSpawnFailed++;Console.Error.WriteLine("[PROJECTILE-CENSUS] spawn type="+type+" threw "+exception.GetType().Name+": "+exception.Message);}
@@ -64,10 +64,23 @@ internal static unsafe partial class ProjectileBridge
 		NPC npc=Main.npc[index];if(n%5!=0){npc.lifeMax=100000;npc.life=100000;}_censusNpcSlots.Add(index);_censusNpcSpawned++;
 	}
 
+	// P26-005: cuttable grass plants (tile 3) in the empty cells around every census projectile, so CutTiles' native walk has
+	// something to cut (tilesCut). Only empty cells are used; the plants stay cut.
+	private static int _censusPlants;
+	private static void CensusPlantTiles(Projectile projectile)
+	{
+		Point c=projectile.Center.ToTileCoordinates();
+		for(int x=c.X-1;x<=c.X+1;x++)for(int y=c.Y-1;y<=c.Y+1;y++)
+		{
+			if(x<1||y<1||x>=Main.maxTilesX-1||y>=Main.maxTilesY-1)continue;Tile old=Main.tile[x,y];if(old!=null&&old.active())continue;
+			Tile plant=new Tile();if(old!=null)plant.CopyFrom(old);plant.active(true);plant.type=3;plant.frameX=0;plant.frameY=0;TileGridBridge.Assign(Main.tile,x,y,plant);TileGridBridge.Resync(Main.tile,x,y);_censusPlants++;
+		}
+	}
+
 	internal static void ReportAiCensus()
 	{
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1")return;
-		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
+		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" nativePvpHits="+_nativePvpHits+" nativeEvpHits="+_nativeEvpHits+" tilesCut="+_nativeTilesCut+" plantsPlaced="+_censusPlants+" netMode="+Main.netMode+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
 		List<int> missing=new List<int>(),managed=new List<int>();
 		foreach(int style in _censusStyles){if(style!=0&&_liveAiNative[style]==0)missing.Add(style);if(_liveAiManaged[style]>0&&style!=0)managed.Add(style);}
 		long native=0,fallback=0;for(int s=1;s<_liveAiNative.Length;s++){native+=_liveAiNative[s];fallback+=_liveAiManaged[s];}

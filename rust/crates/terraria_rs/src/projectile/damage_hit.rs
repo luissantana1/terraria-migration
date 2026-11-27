@@ -342,7 +342,8 @@ mod tests {
     fn arrow_hit_walks_the_native_pipeline(){
         let players=vec![ProjectileAiPlayer{active:1,..ProjectileAiPlayer::default()};PLAYER_SLOTS];let mut npcs=vec![ProjectileAiNpc::default();NPC_SLOTS];
         npcs[3]=ProjectileAiNpc{active:1,index:3,projectile_type:1,position_x:100.0,position_y:100.0,width:20,height:20,life:50,life_max:50,can_be_hit_by_owner:1,owner_melee_hit_ok:1,..ProjectileAiNpc::default()};
-        let flags=(1u32<<1)|(1<<8)|(1<<25)|(1<<15);
+        // minion (bit 14) keeps CutTiles out: the unit tests have no tile grid.
+        let flags=(1u32<<1)|(1<<8)|(1<<25)|(1<<15)|(1<<14);
         let record=ProjectileRecord{active:1,projectile_type:1,ai_style:1,owner:0,damage:10,knock_back:2.0,penetrate:1,max_penetrate:1,position_x:100.0,position_y:100.0,width:10,height:10,velocity_x:5.0,direction:1,flags_0:flags,..ProjectileRecord::default()};
         let mut state=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,net_mode:0,max_tiles_x:100,max_tiles_y:100,dmg_ranged_crit:4,..ProjectileAiContextInput::default()},record,..ProjectileAiContextState::default()};
         let mut kinds=Vec::new();let mut cmd=projectile_damage_advance(&mut state,None,&players,&npcs).unwrap();let mut strike=None;
@@ -353,7 +354,7 @@ mod tests {
             cmd=projectile_damage_advance(&mut state,Some(h),&players,&npcs).unwrap();
         }
         let last=cmd.kind;assert_eq!(last,0);
-        assert_eq!(kinds,vec![P26_DAMAGE_CUT,P25_AI_RNG_RANGE,P26_HIT_TAG_MODIFY,P25_AI_RNG_RANGE,1000,P26_HIT_BANNER,1001,P26_HIT_STATUS,P26_HIT_ON_HIT_EFFECTS,P26_HIT_STRIKE,P26_HIT_ON_HIT_PROCS,P26_DAMAGE_OTHER]);
+        assert_eq!(kinds,vec![P26_DAMAGE_PACK,P25_AI_RNG_RANGE,P26_HIT_TAG_MODIFY,P25_AI_RNG_RANGE,1000,P26_HIT_BANNER,1001,P26_HIT_STATUS,P26_HIT_ON_HIT_EFFECTS,P26_HIT_STRIKE,P26_HIT_ON_HIT_PROCS]);
         assert_eq!(strike,Some((3,10,1,0,2.0,10)));
         let r=state.record;let(pen,hits,ai2)=(r.penetrate,r.num_hits,r.ai[2].to_bits());assert_eq!((pen,hits,ai2&3),(0,1,3));
     }

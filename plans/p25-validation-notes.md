@@ -41,3 +41,9 @@ stay open here for that phase.
 - Type 482 (style 87): the sweep fixture lacks command 11 when owned by player 255.
 - A crashed oracle server hangs on the crash dialog (zenity, no display) until ORACLE_WAIT_CAP; the census wrapper kills
   it on the "Server crash" line.
+
+## ABI 26 open coverage gaps
+- PvP and enemy-vs-player hits (P26-005) run in Rust but are untested in game: the oracle is a dedicated server (no local
+  player, so EvP never runs; PvP needs a hostile client player). Only Rust unit tests cover them. A client-side play test
+  is the first real exercise.
+- P26-004's hit path is not compared against the managed Inner; the hashes only show normal play is unchanged.

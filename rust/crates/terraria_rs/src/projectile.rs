@@ -1201,10 +1201,13 @@ fn ai1_context_advance(state:&mut ProjectileAiContextState,host:Option<Projectil
 // Damage_GetHitbox (with the localAI[0] reset of 301/383/262). P26-002/003: Rust also owns the multiplier
 // (Damage_GetProjectileSpecificDamageMultiplier), Damage_PVE's eligibility loop and Damage_PVE_Inner's gates up to and
 // including Colliding. P26-004: the hit itself (the rest of Damage_PVE_Inner) runs in Rust too (damage_hit.rs, phases
-// 100-251, host services 238-269); command 232 (`__PortDiagDamagePveHit`, the managed Inner) is retired. The host still runs
-// CutTiles and the powders (231) and PvP/EvP (233), in Damage()'s order. Command 230 (`__PortDiagDamageRest`) is retired.
+// 100-251, host services 238-269); command 232 (`__PortDiagDamagePveHit`, the managed Inner) is retired. Command 230
+// (`__PortDiagDamageRest`) is retired. P26-005: CutTiles, the powders, Damage_PVP and Damage_EVP run in Rust too
+// (damage_other.rs: phases 20-31 and 300-420, host services 270-288, presentation 1004); 231 and 233 are retired.
+// Pump order: 0 gate/hitbox, 20 CutTiles, 30 powders, 1 the PvE pack (270) when owner == myPlayer, 12 multiplier, 3-8 PvE,
+// 10 then PvP (300, owner == myPlayer) and EvP (400), 11 done.
 // Cross-yield slots: extra[0..4] the hitbox, extra[4] the multiplier bits, extra[5] the NPC cursor, extra[6] the
-// Stardust Dragon head whose localNPCImmunity 626-628 use (-1: their own).
+// Stardust Dragon head whose localNPCImmunity 626-628 use (-1: their own), extra[7] the PvP player cursor.
 pub const P26_DAMAGE_REST:u16=230;
 pub const P26_DAMAGE_CUT:u16=231;
 pub const P26_DAMAGE_PVE_HIT:u16=232;
@@ -1414,9 +1417,12 @@ fn projectile_damage_advance(state:&mut ProjectileAiContextState,host:Option<Pro
     loop{match state.phase{
         0=>{if !damage_can_deal(&state.record,&state.input){return Ok(KillCommand::default())}let input=state.input;let b=damage_hitbox(&mut state.record,&input);state.extra[0]=b.0;state.extra[1]=b.1;state.extra[2]=b.2;state.extra[3]=b.3;state.extra[4]=1.0f32.to_bits()as i32;state.extra[6]=-1;
             let r=&state.record;let cut=r.flags_0&(1<<8)!=0&&r.owner==state.input.my_player&&r.flags_0&(1<<31)==0&&r.flags_0&(1<<14)==0&&r.projectile_type!=1054;
-            state.phase=1;state.waiting=P26_DAMAGE_CUT;let mut c=p25_ai_command(P26_DAMAGE_CUT);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=cut as i32;return Ok(c)}
-        1=>{if state.record.owner!=state.input.my_player{state.phase=10;continue}
-            let r=state.record;if r.ai_style==15&&r.ai[0]==0.0&&(r.projectile_type==26||r.projectile_type==35){state.phase=2;state.waiting=P26_DAMAGE_FLAIL_SIBLING;return Ok(p25_ai_command(P26_DAMAGE_FLAIL_SIBLING))}
+            if cut&&can_cut_tiles(r,state.input.dmg_proj_sets){cut_begin(state)}else{state.phase=30}}
+        20..=23=>{let h=hv;hv=ProjectileSchedulerHostResult::default();if let Some(c)=cut_step(state,&h)?{return Ok(c)}state.phase=30}
+        30=>{if powders_wanted(state){state.hit=[0;16];state.phase=31}else{state.phase=1}}
+        31=>{if let Some(c)=powder_step(state,npcs)?{return Ok(c)}state.phase=1}
+        1=>{if state.record.owner!=state.input.my_player{state.phase=10;continue}state.phase=12;state.waiting=P26_DAMAGE_PACK;return Ok(p25_ai_command(P26_DAMAGE_PACK))}
+        12=>{let r=state.record;if r.ai_style==15&&r.ai[0]==0.0&&(r.projectile_type==26||r.projectile_type==35){state.phase=2;state.waiting=P26_DAMAGE_FLAIL_SIBLING;return Ok(p25_ai_command(P26_DAMAGE_FLAIL_SIBLING))}
             let ov=damage_owner(state,players).map(|p|(p.velocity_x,p.velocity_y)).unwrap_or((0.0,0.0));state.extra[4]=damage_multiplier(&r,&state.input,ov,false).to_bits()as i32;state.phase=3}
         2=>{let r=state.record;let ov=damage_owner(state,players).map(|p|(p.velocity_x,p.velocity_y)).unwrap_or((0.0,0.0));state.extra[4]=damage_multiplier(&r,&state.input,ov,hv.bool_value!=0).to_bits()as i32;state.phase=3}
         3=>{if state.record.damage<=0{state.phase=10;continue}state.extra[5]=0;
@@ -1427,15 +1433,11 @@ fn projectile_damage_advance(state:&mut ProjectileAiContextState,host:Option<Pro
         8=>{let i=state.extra[5];if hv.bool_value==0{state.extra[5]=i+1;state.phase=5;continue}if !(0..NPC_SLOTS as i32).contains(&i)||i as usize>=npcs.len(){return Err(-2)}
             if let Some(c)=damage_try_collide(state,players,npcs,i as usize)?{if c.kind==P26_HIT_BEGIN{continue}return Ok(c)}state.extra[5]=i+1;state.phase=5}
         100..=251=>{let h=hv;hv=ProjectileSchedulerHostResult::default();if let Some(c)=damage_hit_advance(state,&h,npcs)?{return Ok(c)}}
-        10=>return projectile_damage_advance_tail(state),
+        10=>{state.phase=if state.record.owner==state.input.my_player{300}else{400}}
+        300..=420|600..=602=>{let h=hv;hv=ProjectileSchedulerHostResult::default();if let Some(c)=other_advance(state,&h,players)?{return Ok(c)}if state.phase!=11{return Err(-4)}}
         11=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
-}
-// Damage_PVP (owner == myPlayer) and Damage_EVP (netMode != 2) on the host (233), with Rust's multiplier.
-fn projectile_damage_advance_tail(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
-    let pvp=state.record.owner==state.input.my_player;let evp=state.input.net_mode!=2;state.phase=11;if !pvp&&!evp{return Ok(KillCommand::default())}
-    let b=damage_rect(state);state.waiting=P26_DAMAGE_OTHER;let mut c=p25_ai_command(P26_DAMAGE_OTHER);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=pvp as i32;c.ints[5]=evp as i32;c.floats[0]=f32::from_bits(state.extra[4]as u32);Ok(c)
 }
 #[no_mangle]pub extern "C" fn trs_projectile_damage_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
     if crate::ffi_slice::is_bad(players,PLAYER_SLOTS as i32){return -1}if crate::ffi_slice::is_bad(npcs,NPC_SLOTS as i32){return -1}
@@ -1992,7 +1994,9 @@ pub const P25_AI_SENTRY_REPOSITION:u16=28;
 pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32,pub proj_pet:u8,pub owner_kill_guide:u8,pub owner_kill_clothier:u8,pub difficulty_value:f32,
     // P26-004 (the PvE hit; filled by the damage pump only): OB_*/SET_* bits (damage_hit.rs) and the owner's (Main.player[owner]) combat numbers.
     pub dmg_owner_bits:u32,pub dmg_proj_sets:u32,pub dmg_armor_pen:i32,pub dmg_melee_crit:i32,pub dmg_ranged_crit:i32,pub dmg_magic_crit:i32,pub dmg_luck:f32,pub dmg_owned_831:i32,pub dmg_melee_enchant:i32,
-    pub dmg_owner_center_x:f32,pub dmg_owner_center_y:f32,pub dmg_owner_position_x:f32,pub dmg_owner_position_y:f32,pub dmg_owner_width:i32,pub dmg_owner_height:i32,pub dmg_owner_direction:i32,pub dmg_owner_speed:f32}
+    pub dmg_owner_center_x:f32,pub dmg_owner_center_y:f32,pub dmg_owner_position_x:f32,pub dmg_owner_position_y:f32,pub dmg_owner_width:i32,pub dmg_owner_height:i32,pub dmg_owner_direction:i32,pub dmg_owner_speed:f32,
+    // P26-005 (CutTiles' spear extension): Main.player[owner]'s itemAnimation, itemAnimationMax and meleeSpeed.
+    pub dmg_item_animation:i32,pub dmg_item_animation_max:i32,pub dmg_melee_speed:f32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
@@ -4646,7 +4650,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;
+mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -8274,10 +8278,11 @@ pub extern "C" fn trs_projectile_update_layout(
 // WallID.Sets.AllowsWind, imported once at Ensure (style 160: WorldGen.InAPlaceWithWind).
 #[no_mangle]pub extern "C" fn trs_projectile_set_wall_wind_rules(rules:*const u8,count:i32)->i32{
     if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.wall_allows_wind=next);0}
-// Per tile type: bit 0 Main.tileRope, bit 1 TileID.Sets.Platforms, bit 2 Main.tileCut. Imported once at Ensure.
-pub const TILE_FLAG_ROPE:u8=1;pub const TILE_FLAG_PLATFORM:u8=2;pub const TILE_FLAG_CUT:u8=4;
+// Per tile type: bit 0 Main.tileRope, bit 1 TileID.Sets.Platforms, bit 2 Main.tileCut, bit 3 TileID.Sets.TileCutIgnore.IgnoreDontHurtNature
+// (ABI 26 CutTiles). Imported once at Ensure.
+pub const TILE_FLAG_ROPE:u8=1;pub const TILE_FLAG_PLATFORM:u8=2;pub const TILE_FLAG_CUT:u8=4;pub const TILE_FLAG_CUT_IGNORE_NATURE:u8=8;
 #[no_mangle]pub extern "C" fn trs_projectile_set_tile_flags(flags:*const u8,count:i32)->i32{
-    if crate::ffi_slice::is_bad(flags, count) { return -1; }if flags.is_null()||count<=0{return -1}let flags=unsafe{crate::ffi_slice::slice(flags,count as usize)};if flags.iter().any(|&v|v>7){return -2}let next=flags.to_vec();with_store(|store|store.tile_flags=next);0}
+    if crate::ffi_slice::is_bad(flags, count) { return -1; }if flags.is_null()||count<=0{return -1}let flags=unsafe{crate::ffi_slice::slice(flags,count as usize)};if flags.iter().any(|&v|v>15){return -2}let next=flags.to_vec();with_store(|store|store.tile_flags=next);0}
 fn tile_flag(tile_type:u16,flag:u8)->bool{with_store(|store|store.tile_flags.get(tile_type as usize).copied().unwrap_or(0)&flag!=0)}
 // WorldGen.GetRopeEnds(x, y, out top, out bottom) with treatEmptyAsTheRopeEnd = false and range 5.
 fn rope_ends(x:i32,y:i32,max_x:i32,max_y:i32)->Result<(i32,i32),i32>{

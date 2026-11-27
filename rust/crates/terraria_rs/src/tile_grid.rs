@@ -236,6 +236,14 @@ pub(crate) fn projectile_tile_cell(x:i32,y:i32)->Result<Option<(bool,u16,u8)>,i3
     Ok(Some((tile.s_header&0x20!=0,tile.tile_type,((tile.s_header&0x7000)>>12)as u8)))
 }
 
+// ABI 26 CutTiles: one cell as (active, type, wall, frameX), or None outside the grid or for a null `Main.tile` entry.
+pub(crate) fn projectile_cut_cell(x:i32,y:i32)->Result<Option<(bool,u16,u16,i16)>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(None)}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(None)}
+    Ok(Some((tile.s_header&0x20!=0,tile.tile_type,tile.wall,tile.frame_x)))
+}
+
 // One cell for WorldGen.InAPlaceWithWind: (present, liquid, wall). Out of range reads as absent.
 pub(crate) fn projectile_wind_cell(x:i32,y:i32)->Result<(bool,u8,u16),i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
