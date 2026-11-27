@@ -840,6 +840,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==190)return 1; // P25-AI-190 (port first, validate later)
 		if(aiStyle==121)return 1; // P25-AI-121 (port first, validate later)
 		if(aiStyle==10)return 1; // P25-AI-010 (port first, validate later)
+		if(aiStyle==92)return 1; // P25-AI-092 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1998,6 +1999,16 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 92: 80 a peer cloud's velocity, 81 the gas trap's poison pulse (Floats[0] the radius).
+		case 80: Main.projectile[command.Ints[0]].velocity=new Vector2(command.Floats[0],command.Floats[1]);return true;
+		case 81:
+		{
+			float radius=command.Floats[0];
+			if(Main.netMode!=2){Player local=Main.LocalPlayer;if(local.active&&!local.dead&&local.Center.Distance(projectile.Center)<=radius)projectile.ApplyBuffTo(local,20,2940);}
+			if(Main.netMode==1)return true;
+			for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(npc.active&&!npc.buffImmune[20]&&npc.Center.Distance(projectile.Center)<=radius)npc.AddBuff(20,2940);}
+			return true;
+		}
 		// Style 10: 78 KillTile with the sync on any net mode, 79 SlopeTile with its sync.
 		case 78: WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);return true;
 		case 79: WorldGen.SlopeTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,14,x,y);return true;
@@ -2154,6 +2165,8 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 92: 613 the gas trap's opening particle.
+		if(command.Kind==3&&command.Ints[0]==613){ParticleOrchestrator.BroadcastParticleSpawn(ParticleOrchestraType.GasTrap,new ParticleOrchestraSettings{PositionInWorld=projectile.Center,MovementVector=Vector2.Zero});return true;}
 		// Style 10: 612 the falling block's dust, by type.
 		if(command.Kind==3&&command.Ints[0]==612){ExecuteStyle10Dust(projectile);return true;}
 		// Style 121: 610 the sparkle roll, 611 the head's fade-in dusts.

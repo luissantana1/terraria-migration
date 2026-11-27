@@ -1644,6 +1644,8 @@ pub const P25_AI_SWING_EFFECTS:u16=76;
 pub const P25_AI_STARDUST_BODY:u16=77;
 pub const P25_AI_KILL_TILE_NET_SYNC:u16=78;
 pub const P25_AI_SLOPE_TILE_SYNC:u16=79;
+pub const P25_AI_PEER_VELOCITY:u16=80;
+pub const P25_AI_GAS_TRAP_BUFF:u16=81;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2687,6 +2689,63 @@ fn ai10_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
             state.phase=7}
         6=>{state.record.position_y-=16.0;state.phase=5}
         7=>{let r=&mut state.record;if gem{if r.frame==0{r.rotation-=0.1}else if r.frame==1{r.rotation+=0.1}else{r.rotation+=0.15}}else{r.rotation+=0.1}if r.velocity_y>10.0{r.velocity_y=10.0}return Ok(KillCommand::default())}
+        _=>return Err(-4),
+    }}
+}
+
+// Style 92, the clouds: 511-513 smoke, 1007 the gas trap, 1128 the spore cloud (pristine inline aiStyle == 92).
+// Phase 0-1: 1128's frame roll, 1007's particle (613); 2 the lifetime, growth, opacity, spin and drag; 3 the peer push
+// (one host command 80 per touching peer, scratch_0 the next slot); 4 the wall dodge (IsWorldPointSolid); 5 1007's buff
+// pulse (host command 81 with the radius); 98 pristine's post-Kill ai[0] write.
+fn ai92_advance(state:&mut ProjectileAiContextState,host_value:i32,peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let gas=t==1007;let smoke=(511..=513).contains(&t);let spore=t==1128;let pi=std::f32::consts::PI;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let limit=|r:&ProjectileRecord|if gas{80.0}else if spore{if r.ai[1]==0.0{220.0}else{r.ai[1]}}else{260.0f32};
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let len=|x:f32,y:f32|(x*x+y*y).sqrt();
+    let opacity=|r:&mut ProjectileRecord,v:f32|{r.alpha=clamp_xna((1.0-v)*255.0,0.0,255.0)as i32};
+    let solid=|x:f32,y:f32|crate::tile_grid::projectile_world_point_solid(x,y,true,mx,my);
+    loop{match state.phase{
+        0=>{state.phase=1;if spore&&state.record.ai[0]==0.0{state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=state.input.projectile_frames;state.scratch_1=1;return Ok(c)}}
+        1=>{let r=&mut state.record;if state.scratch_1==1{r.frame=host_value;state.scratch_1=0}r.flags_0&=!(1<<15);state.phase=2;
+            if state.input.net_mode!=1&&gas&&r.local_ai[0]==0.0{if r.direction==0{r.direction=1}state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=613;return Ok(c)}}
+        2=>{let r=&mut state.record;r.ai[0]+=1.0;if r.ai[1]>=1.0{r.ai[0]+=2.0}let top=limit(r);if r.ai[0]>top{state.phase=98;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            let f=r.ai[0]/top;
+            if gas{r.scale=p25_remap(f,0.0,0.95,1.0,6.0);let(cx,cy)=center(r);r.width=(50.0*r.scale)as i32;r.height=(50.0*r.scale)as i32;r.position_x=cx-r.width as f32/2.0;r.position_y=cy-r.height as f32/2.0;
+                opacity(r,clamp_xna(p25_remap(f,0.0,0.25,0.0,1.0)*p25_remap(f,0.75,1.0,1.0,0.0),0.0,1.0)*0.85)}
+            else if spore{r.scale=p25_remap(f,0.0,0.1,0.25,1.1);let(cx,cy)=center(r);r.width=(30.0*r.scale/1.1)as i32;r.height=r.width;r.position_x=cx-r.width as f32/2.0;r.position_y=cy-r.height as f32/2.0;
+                opacity(r,p25_remap(f,0.0,0.25,0.0,1.0)*p25_remap(f,0.5,1.0,1.0,0.0)*0.75);r.velocity_y-=0.01}
+            else{opacity(r,p25_remap(f,0.0,0.3,0.0,1.0)*p25_remap(f,0.3,1.0,1.0,0.0)*0.7)}
+            r.local_ai[0]+=r.direction as f32;r.rotation=r.who_am_i as f32*0.4002029+r.local_ai[0]*(pi*2.0)/480.0;
+            if gas{r.velocity_x=0.0;r.velocity_y=0.0}else if spore{r.velocity_x*=0.97;r.velocity_y*=0.97}else{r.velocity_x*=0.96;r.velocity_y*=0.96}
+            state.scratch_0=0;state.phase=if smoke||spore{3}else{4}}
+        3=>{let r=&mut state.record;let(rx,ry)=(r.position_x as i32,r.position_y as i32);
+            while state.scratch_0<ACTIVE_SLOTS as i32{let i=state.scratch_0;state.scratch_0+=1;if i==r.who_am_i{continue}let q=peers[i as usize];
+                let qt=q.projectile_type;if q.active==0||(smoke&&!(511..=513).contains(&qt))||(spore&&qt!=1128){continue}
+                if !strict_rect_intersects(rx,ry,r.width,r.height,q.position_x as i32,q.position_y as i32,q.width,q.height){continue}
+                let(cx,cy)=center(r);let(mut vx,mut vy)=(q.position_x+q.width as f32/2.0-cx,q.position_y+q.height as f32/2.0-cy);if vx==0.0&&vy==0.0{if i<r.who_am_i{vx=-1.0;vy=1.0}else{vx=1.0;vy=-1.0}}
+                let(nvx,nvy);
+                if smoke{let(ux,uy)=safe_normalize_or(vx,vy,(1.0,0.0));let(px,py)=(ux*0.005,uy*0.005);r.velocity_x+=((r.velocity_x-px)-r.velocity_x)*0.6;r.velocity_y+=((r.velocity_y-py)-r.velocity_y)*0.6;
+                    nvx=q.velocity_x+((q.velocity_x+px)-q.velocity_x)*0.6;nvy=q.velocity_y+((q.velocity_y+py)-q.velocity_y)*0.6}
+                else{let d=len(vx,vy);let(ux,uy)=xna_normalize_f32(vx,vy);let k=(r.width as f32-d).max(0.0)/r.width as f32;let(px,py)=(ux*k*0.005,uy*k*0.005);r.velocity_x-=px;r.velocity_y-=py;nvx=q.velocity_x+px;nvy=q.velocity_y+py}
+                state.waiting=P25_AI_PEER_VELOCITY;let mut c=p25_ai_command(P25_AI_PEER_VELOCITY);c.ints[0]=i;c.floats[0]=nvx;c.floats[1]=nvy;return Ok(c)}
+            state.phase=4}
+        4=>{let r=&mut state.record;let(ux,uy)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));let(cx,cy)=center(r);let(px,py)=(cx+ux*16.0,cy+uy*16.0);
+            if !gas&&solid(px,py)?{
+                let speed=len(r.velocity_x,r.velocity_y);let mut done=false;
+                let steer=|r:&mut ProjectileRecord,tx:f32,ty:f32|{let(nx,ny)=xna_normalize_f32(tx-cx,ty-cy);r.velocity_x=nx*speed;r.velocity_y=ny*speed};
+                if spore{
+                    if ux.abs()>uy.abs(){let(fx,fy)=(ux,0.0-uy);
+                        if !solid(cx+fx*16.0,cy+fy*16.0)?{r.velocity_x=fx*speed;r.velocity_y=fy*speed;done=true}
+                        else if !solid(px,py-16.0)?{steer(r,px,py-16.0);done=true}else if !solid(px,py+16.0)?{steer(r,px,py+16.0);done=true}
+                        else if !solid(px,py-32.0)?{steer(r,px,py-32.0);done=true}else if !solid(px,py+32.0)?{steer(r,px,py+32.0);done=true}}
+                    if !done{let(fx,fy)=(0.0-ux,uy);let(qx,qy)=(cx+fx*16.0,cy+fy*16.0);
+                        if !solid(qx,qy)?{r.velocity_x=fx*speed;r.velocity_y=fy*speed;done=true}else if !solid(qx-16.0,qy)?{steer(r,qx-16.0,qy);done=true}else if !solid(qx+16.0,qy)?{steer(r,qx+16.0,qy);done=true}
+                        if !done{r.velocity_x+=((r.velocity_x-ux*1.0)-r.velocity_x)*0.5;r.velocity_y+=((r.velocity_y-uy*1.0)-r.velocity_y)*0.5}}}
+                else{r.velocity_x+=((r.velocity_x-ux*1.0)-r.velocity_x)*0.5;r.velocity_y+=((r.velocity_y-uy*1.0)-r.velocity_y)*0.5}}
+            if !gas{return Ok(KillCommand::default())}state.phase=5}
+        5=>{let r=&mut state.record;let f=r.ai[0]/limit(r);let radius=clamp_xna(p25_remap(f,0.0,0.2,0.0,1.0),0.0,1.0)*180.0;if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}
+            if !(r.local_ai[1]<=0.0){return Ok(KillCommand::default())}r.local_ai[1]=15.0;state.phase=99;state.waiting=P25_AI_GAS_TRAP_BUFF;let mut c=p25_ai_command(P25_AI_GAS_TRAP_BUFF);c.floats[0]=radius;return Ok(c)}
+        98=>{let top=limit(&state.record);state.record.ai[0]=top;return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
 }
@@ -4793,6 +4852,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==190{return ai190_advance(state,players)}
     if state.record.ai_style==121{return ai121_advance(state,host_value,players,npcs)}
     if state.record.ai_style==10{return ai10_advance(state,host_value,players)}
+    if state.record.ai_style==92{return ai92_advance(state,host_value,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

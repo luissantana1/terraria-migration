@@ -263,6 +263,11 @@ pub(crate) fn projectile_tile_solid_block(x:i32,y:i32,nactive:bool,except:u16)->
     Ok(on&&tile.tile_type!=except&&grid.solid.get(t).copied().unwrap_or(0)!=0&&grid.solid_top.get(t).copied().unwrap_or(0)==0)
 }
 
+// Collision.IsWorldPointSolid(point, treatPlatformsAsNonSolid) on the native grid.
+pub(crate) fn projectile_world_point_solid(x:f32,y:f32,platforms_open:bool,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    is_world_point_solid(grid,x,y,platforms_open,max_tiles_x,max_tiles_y,grid.solid.len()as i32)
+}
 pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {
