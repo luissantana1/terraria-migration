@@ -8626,3 +8626,19 @@ projectile-specific multiplier, PvE, PvP, EvP). New exports `trs_projectile_dama
 The AI pumps' command 13 still calls managed `Damage`. Rewriter applied to both trees (adapter only).
 `reports/projectile-abi26/smoke-p26-001/`: default, projectile-live and rust-live arms hash `mybase`, 0 MISMATCH; the live
 census (every type, Damage included) runs with no crash. Builds 0 errors; 449 tests.
+
+## P26-002/003: PvE eligibility, iteration and collision in Rust, smoke passes (2026-11-27)
+
+`projectile_damage_advance` now runs `Damage()` in pristine order: gate, hitbox, CutTiles/powders (host 231, Rust decides
+the CutTiles condition), then for the local owner the projectile-specific multiplier (`damage_multiplier`) and the PvE
+loop (`damage_pve_scan`: melee-hit-cooldown flag, the damage <= 0 exit, local/ID-static immunity (626-628 use the
+dragon head's array, host 234), dontTakeDamage/ZappingJellyfish, aiStyle 112, the opening gates of `Damage_PVE_Inner`,
+`CanHitWithMeleeWeapon`, the 414 inflate, netOffset), and `Colliding` (`damage_colliding`). Branches that need managed
+state ask the host to run `Colliding` (235: whips, 871, aiStyle 137/19/203, and 15/697/707 with a non-player owner);
+236 checks another flail, 237 the non-player-owner melee check. A colliding NPC gets the managed rest of
+`Damage_PVE_Inner` through host 232 (adapter `__PortDiagDamagePveHit`, returning keepIterating); PvP and EvP through 233
+(`__PortDiagDamageOther`). New NPC fields (ai_style, ai_2, dont_take_damage_from_hostiles, trap_immune, immortal,
+no_tile_collide, owner_melee_hit_ok, id_static_ready, can_be_hit_by_owner, alt_immunity, net_offset) and inputs
+(owner_kill_guide, owner_kill_clothier, difficulty_value); the damage pump packs only the owner and active NPCs.
+`reports/projectile-abi26/smoke-p26-003/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; census, no
+crash. Not counted: how many hits reach command 232 in the live arms (the evidence is the matching hashes).

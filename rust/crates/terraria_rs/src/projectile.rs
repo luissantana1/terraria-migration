@@ -691,7 +691,9 @@ pub struct ProjectileAiPlayer {
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8,pub old_pos1_x:f32,pub old_pos1_y:f32,pub gfx_off_y:f32,pub behind_tiles:u8 }
+pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8,pub old_pos1_x:f32,pub old_pos1_y:f32,pub gfx_off_y:f32,pub behind_tiles:u8,
+    // ABI 26 damage pump only (packed by the host's PackDamageContext; zero elsewhere).
+    pub ai_style:i32,pub ai_2:f32,pub dont_take_damage_from_hostiles:u8,pub trap_immune:u8,pub immortal:u8,pub no_tile_collide:u8,pub owner_melee_hit_ok:u8,pub id_static_ready:u8,pub can_be_hit_by_owner:u8,pub alt_immunity:i32,pub net_offset_x:f32,pub net_offset_y:f32 }
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1194,9 +1196,20 @@ fn ai1_context_advance(state:&mut ProjectileAiContextState,host:Option<Projectil
 }
 
 // ABI 26: Projectile.Damage (port first, smoke checks only). P26-001: Rust owns Damage_CanDealDamage and
-// Damage_GetHitbox (with the localAI[0] reset of 301/383/262); C# runs the rest of Damage with that hitbox through host
-// command 230 (`__PortDiagDamageRest`: CutTiles, powders, the multiplier, PvE, PvP, EvP), returning the projectile.
+// Damage_GetHitbox (with the localAI[0] reset of 301/383/262). P26-002/003: Rust also owns the multiplier
+// (Damage_GetProjectileSpecificDamageMultiplier), Damage_PVE's eligibility loop and Damage_PVE_Inner's gates up to and
+// including Colliding; a hit runs the managed Damage_PVE_Inner in full (232). The host still runs CutTiles and the
+// powders (231) and PvP/EvP (233), in Damage()'s order. Command 230 (`__PortDiagDamageRest`) is retired.
+// Cross-yield slots: extra[0..4] the hitbox, extra[4] the multiplier bits, extra[5] the NPC cursor, extra[6] the
+// Stardust Dragon head whose localNPCImmunity 626-628 use (-1: their own).
 pub const P26_DAMAGE_REST:u16=230;
+pub const P26_DAMAGE_CUT:u16=231;
+pub const P26_DAMAGE_PVE_HIT:u16=232;
+pub const P26_DAMAGE_OTHER:u16=233;
+pub const P26_DAMAGE_STARDUST_HEAD:u16=234;
+pub const P26_DAMAGE_COLLIDING:u16=235;
+pub const P26_DAMAGE_FLAIL_SIBLING:u16=236;
+pub const P26_DAMAGE_MELEE_CHECK:u16=237;
 fn damage_can_deal(r:&ProjectileRecord,input:&ProjectileAiContextInput)->bool{
     let(t,s)=(r.projectile_type,r.ai_style);let(a0,a1,a2)=(r.ai[0],r.ai[1],r.ai[2]);let(l0,l1,l2)=(r.local_ai[0],r.local_ai[1],r.local_ai[2]);let speed=((r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y)as f64).sqrt()as f32;
     let t451=t==451&&a0!=0.0&&(r.penetrate==0||((a0-1.0)as i32)/r.penetrate==0||a1<5.0);
@@ -1220,25 +1233,218 @@ fn damage_hitbox(r:&mut ProjectileRecord,input:&ProjectileAiContextInput)->(i32,
     if t==188{inflate(&mut b,20,20)}if r.ai_style==29{inflate(&mut b,4,4)}if t==967{inflate(&mut b,10,10)}
     b
 }
-fn projectile_damage_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>)->Result<KillCommand,i32>{
-    if state.waiting!=P25_AI_DONE{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}state.waiting=P25_AI_DONE}
-    else if host.is_some(){return Err(-2)}
-    match state.phase{
-        0=>{if !damage_can_deal(&state.record,&state.input){return Ok(KillCommand::default())}let input=state.input;let b=damage_hitbox(&mut state.record,&input);
-            state.phase=1;state.waiting=P26_DAMAGE_REST;let mut c=p25_ai_command(P26_DAMAGE_REST);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;Ok(c)}
-        1=>Ok(KillCommand::default()),
-        _=>Err(-4),
+// Damage_GetProjectileSpecificDamageMultiplier (pristine 14503-14639). `sibling`: another live 26/35 of the owner (host 236).
+fn damage_multiplier(r:&ProjectileRecord,input:&ProjectileAiContextInput,owner_velocity:(f32,f32),sibling:bool)->f32{
+    let t=r.projectile_type;let mut num=1.0f32;let speed=((r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y)as f64).sqrt()as f32;
+    if matches!(t,134|137|140|143|776|780|793|796|799|784|787|790|246)&&r.time_left>3{num*=2.0}
+    if matches!(t,135|138|141|144|778|782|795|798|801|786|789|792)&&speed<0.5{num*=3.0}
+    if r.ai_style==15&&r.ai[0]==0.0{num*=1.2;if (t==26||t==35)&&sibling{num*=0.8}}
+    if r.ai_style==15&&(r.ai[0]==1.0||r.ai[0]==2.0){num*=2.0}
+    if matches!(t,877|879|878){num=0.1+v_len(owner_velocity)/7.0*0.9}
+    if t==968{num=match r.ai[1]as i32{0|2|17=>1.5,3=>0.1,7=>0.25,9=>0.75,10..=16=>0.5,18=>1.6,19=>1.8,20|23=>1.9,21=>1.7,22=>2.0,_=>1.0}}
+    if t==533&&r.local_ai[2]>=40.0{num*=0.5}if t==1024&&r.ai[0]==2.0{num*=1.5}if t==1023&&r.local_ai[1]>0.0{num*=1.33}
+    // Utils.Remap(Main.Difficulty, GameDifficultyLevel.Classic (1), GameDifficultyLevel.Master (3), 1, 3).
+    if t==1091{num*=p25_remap(input.difficulty_value,1.0,3.0,1.0,3.0)}
+    num
+}
+
+// XNA Rectangle helpers for Colliding: (x, y, width, height).
+type DRect=(i32,i32,i32,i32);
+fn v_len(v:(f32,f32))->f32{((v.0*v.0+v.1*v.1)as f64).sqrt()as f32}
+fn r_intersects(a:DRect,b:DRect)->bool{strict_rect_intersects(a.0,a.1,a.2,a.3,b.0,b.1,b.2,b.3)}
+fn r_inflate(a:&mut DRect,h:i32,v:i32){a.0-=h;a.1-=v;a.2+=h*2;a.3+=v*2}
+fn r_center(a:DRect)->(i32,i32){(a.0+a.2/2,a.1+a.3/2)}
+fn r_closest(a:DRect,p:(f32,f32))->(f32,f32){let mut r=p;if r.0<a.0 as f32{r.0=a.0 as f32}if r.0>(a.0+a.2)as f32{r.0=(a.0+a.2)as f32}if r.1<a.1 as f32{r.1=a.1 as f32}if r.1>(a.1+a.3)as f32{r.1=(a.1+a.3)as f32}r}
+fn r_centered(c:(f32,f32),s:(f32,f32))->DRect{((c.0-s.0/2.0)as i32,(c.1-s.1/2.0)as i32,s.0 as i32,s.1 as i32)}
+fn d_aabb_line(t:DRect,ls:(f32,f32),le:(f32,f32),w:f32)->bool{crate::line_width_collision([t.0 as f32,t.1 as f32],[t.2 as f32,t.3 as f32],[ls.0,ls.1],[le.0,le.1],w,0.0).0}
+fn d_cone_fits(p:(f32,f32),c:(f32,f32),len:f32,rot:f32,max:f32)->bool{let sp=(p.0-c.0,p.1-c.1);let(x,y)=rotated_by(sp.0,sp.1,(0.0-rot)as f64);let a=to_rotation(x,y);if a<0.0-max||a>max{return false}v_len(sp)<len}
+fn d_cone_fast(t:DRect,c:(f32,f32),len:f32,rot:f32,max:f32)->bool{let rv=to_rotation_vector(rot);let p=(c.0+rv.0*len,c.1+rv.1*len);d_cone_fits(r_closest(t,p),c,len,rot,max)}
+fn d_cone_slow(t:DRect,c:(f32,f32),len:f32,rot:f32,max:f32)->bool{let rv=to_rotation_vector(rot);let p=(c.0+rv.0*len,c.1+rv.1*len);let(l,tp,r,b)=(t.0 as f32,t.1 as f32,(t.0+t.2)as f32,(t.1+t.3)as f32);
+    d_cone_fits(r_closest(t,p),c,len,rot,max)||d_cone_fits((l,tp),c,len,rot,max)||d_cone_fits((r,tp),c,len,rot,max)||d_cone_fits((l,b),c,len,rot,max)||d_cone_fits((r,b),c,len,rot,max)}
+fn d_can_hit_points(a:(f32,f32),b:(i32,i32))->Result<bool,i32>{crate::tile_grid::projectile_can_hit(a.0 as i32,a.1 as i32,0,0,b.0,b.1,0,0)}
+fn d_lance(p:(f32,f32))->DRect{(p.0 as i32-150,p.1 as i32-150,300,300)}
+
+// Projectile.Colliding (pristine 15422-16207). Ok(None): the branch needs managed state (whips, 871's pellet storm,
+// style 137's lightning aura, style 19's spear extension, style 203's storm lightning, or an owner outside 0..255), so
+// the host runs Colliding itself (235).
+fn damage_colliding(r:&ProjectileRecord,aux:&ProjectileAux,owner:Option<ProjectileAiPlayer>,mut my:DRect,mut t:DRect,max_tiles:(i32,i32))->Result<Option<bool>,i32>{
+    let ty=r.projectile_type;let s=r.ai_style;let(a0,a1)=(r.ai[0],r.ai[1]);let scale=r.scale;let vel=(r.velocity_x,r.velocity_y);
+    let c=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let hb=(r.position_x as i32,r.position_y as i32,r.width,r.height);
+    let opx=aux.old_pos_x;let opy=aux.old_pos_y;let orot=aux.old_rot;let trail=(r.trail_length.max(0)as usize).min(TRAIL_SLOTS);
+    let pi=std::f32::consts::PI;let add=|a:(f32,f32),b:(f32,f32)|(a.0+b.0,a.1+b.1);let mul=|a:(f32,f32),k:f32|(a.0*k,a.1*k);let sub=|a:(f32,f32),b:(f32,f32)|(a.0-b.0,a.1-b.1);
+    let tc=r_center(t);let tcf=(tc.0 as f32,tc.1 as f32);
+    if s==15{
+        if a0==0.0{let Some(p)=owner else{return Ok(None)};let mc=(p.mounted_center_x,p.mounted_center_y);let v=r_closest(t,mc);let mut d=sub(v,mc);let mut num=0.8f32;if p.grav_dir>0.0&&d.1>0.0{num*=0.5}d.1/=num;return Ok(Some(v_len(d)<=55.0))}
+    }else if matches!(ty,121|122|123|124|597|125|126){
+        let bits=a0.to_bits();let fast=bits&2!=0;let bigger=bits&64!=0;
+        if fast{for i in 1..=5usize{if i>=TRAIL_SLOTS{break}let mut rc=my;let v=(opx[i],opy[i]);if v.0==0.0&&v.1==0.0{break}rc.0=v.0 as i32;rc.1=v.1 as i32;if bigger{r_inflate(&mut rc,30,30)}
+            if r_intersects(rc,t)&&crate::tile_grid::projectile_can_hit(rc.0,rc.1,rc.2,rc.3,t.0,t.1,t.2,t.3)?{return Ok(Some(true))}}}
+        if bigger{r_inflate(&mut my,30,30)}if !r_intersects(my,t){return Ok(Some(false))}return Ok(Some(d_can_hit_points(c,tc)?));
+    }else if ty==1115{let n=p25_remap(a0,0.0,60.0,0.0,22.0)as i32;r_inflate(&mut my,n,n);if a1!=1.0{return Ok(Some(false))}}
+    else if ty==454{if a0>=0.0&&a0<60.0&&a1!=-1.0{return Ok(Some(false))}}
+    else if ty==1124{if a0<15.0{return Ok(Some(false))}}
+    else if ty==965{if r.alpha>64{return Ok(Some(false))}let rv=to_rotation_vector(r.rotation);let o=mul(mul(rv,-30.0),r.sprite_direction as f32);my.0+=o.0 as i32;my.1+=o.1 as i32}
+    else if matches!(ty,294|77|76|78){r_inflate(&mut my,10,10)}
+    else if ty==301{r_inflate(&mut my,22,22)}
+    else if ty==1116{r_inflate(&mut my,5,5)}
+    else if ty==554{r_inflate(&mut my,24,24)}
+    else{
+        if ty==452&&a0<2.0{return Ok(Some(false))}
+        if ty==698{r_inflate(&mut my,70,0);my.0+=vel.0 as i32*30;let mut at=my;at.1-=70;at.0+=vel.0 as i32*20;r_inflate(&mut at,-30,0);if r_intersects(at,t){return Ok(Some(true))}}
+        else if ty==973{let v4=r_closest(t,c);let v=sub(v4,c);let num7=100.0*scale;if v_len(v)<num7&&d_can_hit_points(c,tc)?{return Ok(Some(true))}}
+        else if ty==85||ty==1106{if !r_intersects(my,t){return Ok(Some(false))}return Ok(Some(d_can_hit_points(c,tc)?))}
+        else if ty==985{if d_cone_fast(t,c,90.0*scale,r.rotation,pi/4.0)&&d_can_hit_points(c,tc)?{return Ok(Some(true))}}
+        else if s==190{
+            let len=94.0*scale;let n11=pi*2.0/25.0*a0;let n12=r.rotation+n11;let n13=p25_remap(r.local_ai[0],a1*0.3,a1*0.5,1.0,0.0);let n14=n12-pi/4.0*a0*n13;
+            if d_cone_slow(t,c,len,n12,pi/4.0){return Ok(Some(true))}return Ok(Some(n13>0.0&&d_cone_slow(t,c,len,n14,pi/4.0)));
+        }
+        else if ty==623{if a0==2.0{let r2=r_centered(add(c,((r.direction*40)as f32,0.0)),(80.0,40.0));if r_intersects(t,r2){return Ok(Some(true))}}}
+        else if ty==933||ty==1100{
+            let mut k=14usize;while k<trail{let n16=r.local_ai[0]-k as f32;if !(n16<0.0)&&!(n16>60.0){let v5=(opx[k]+r.width as f32/2.0,opy[k]+r.height as f32/2.0);let v6=to_rotation_vector(orot[k]+pi/2.0);
+                if r_intersects(d_lance(v5),t)&&d_aabb_line(t,sub(v5,mul(v6,40.0)),add(v5,mul(v6,40.0)),20.0){return Ok(Some(true))}}k+=15}
+            let v7=to_rotation_vector(r.rotation+pi/2.0);return Ok(Some(r_intersects(d_lance((r.position_x,r.position_y)),t)&&d_aabb_line(t,sub(c,mul(v7,40.0)),add(c,mul(v7,40.0)),20.0)));
+        }
+        else if ty==927{let mut f=0.0f32;let n=safe_normalize_or(vel.0,vel.1,(0.0,0.0));while f<=1.0{let n20=p25_remap(f,0.0,1.0,0.0,5.0);let mut at=my;let v8=mul(mul(mul(n,r.width as f32),n20),scale);at.0+=v8.0 as i32;at.1+=v8.1 as i32;if r_intersects(at,t){return Ok(Some(true))}f+=0.05}}
+        else if matches!(ty,877|878|879){let f=r.rotation-pi/4.0-pi/2.0-(if r.sprite_direction==1{pi}else{pi/2.0});let le=add(c,mul(to_rotation_vector(f),95.0));
+            return Ok(Some(r_intersects(d_lance((r.position_x,r.position_y)),t)&&d_aabb_line(t,c,le,23.0*scale)))}
+        else if ty==974{let n22=46.0*scale;let v9=to_rotation_vector(r.rotation);let mut h=hb;r_inflate(&mut h,n22 as i32,n22 as i32);return Ok(Some(r_intersects(h,t)&&d_aabb_line(t,sub(c,mul(v9,n22)),add(c,mul(v9,n22)),8.0*scale)))}
+        else if ty==919||ty==932{let v10=to_rotation_vector(r.rotation);return Ok(Some(r_intersects(d_lance((r.position_x,r.position_y)),t)&&d_aabb_line(t,sub(c,mul(v10,40.0)),add(c,mul(v10,40.0)),8.0)))}
+        else if ty==923{let n26=scale*0.7;let v12=mul(to_rotation_vector(r.rotation),scale);
+            return Ok(Some(d_aabb_line(t,c,add(c,mul(v12,510.0)),n26*100.0)||d_aabb_line(t,c,add(c,mul(v12,660.0)),n26*60.0)||d_aabb_line(t,c,add(c,mul(v12,800.0)),n26*10.0)))}
+        else if ty==598&&t.2>8&&t.3>8{let(w,h)=(t.2/8,t.3/8);r_inflate(&mut t,-w,-h)}
+        else if ty==872{let mut l=0usize;while l<50&&l<TRAIL_SLOTS{let v=(opx[l],opy[l]);if !(v.0==0.0&&v.1==0.0){let mut h=hb;h.0=v.0 as i32;h.1=v.1 as i32;if r_intersects(h,t){return Ok(Some(true))}}l+=2}return Ok(Some(false))}
+        else if ty==871||matches!(ty,847|841|848|849|912|913|914|915|952|1028|1029|1030|1031|1032|1033|1034|1035|1104){return Ok(None)}
+        else if ty==614&&t.2>8&&t.3>8{let(w,h)=(t.2/8,t.3/8);r_inflate(&mut t,-w,-h)}
+        else if ty==963&&a0>=2.0{r_inflate(&mut t,30,30)}
+        else if ty==758{if a0==2.0{let at=r_centered(add(c,((r.sprite_direction*30)as f32,0.0)),(50.0,20.0));if r_intersects(at,t){return Ok(Some(true))}}}
+        else if matches!(ty,1093|1112|1118){if a0==2.0{let at=r_centered(add(c,((r.sprite_direction*8)as f32,0.0)),(20.0,20.0));if r_intersects(at,t){return Ok(Some(true))}}}
+        else if ty==636&&t.2>8&&t.3>8{let(w,h)=(t.2/8,t.3/8);r_inflate(&mut t,-w,-h)}
+        else if ty==607{my.0+=vel.0 as i32;my.1+=vel.1 as i32}
+        else if ty==661{let mc=r_center(my);let mcf=(mc.0 as f32,mc.1 as f32);if v_len(sub(mcf,tcf))>500.0||!crate::tile_grid::projectile_can_hit_line(mcf.0,mcf.1,0,0,tcf.0,tcf.1,0,0,max_tiles.0,max_tiles.1)?{return Ok(Some(false))}}
+        else if s==137||s==19{return Ok(None)}
+        else if matches!(ty,756|961|1041|1125){if a0<0.0{return Ok(Some(false))}let le=add(c,mul(mul(safe_normalize_or(vel.0,vel.1,(0.0,-1.0)),200.0),scale));return Ok(Some(d_aabb_line(t,c,le,22.0*scale)))}
+        else if s==203{return Ok(None)}
+    }
+    if r_intersects(my,t){return Ok(Some(true))}
+    let lp=r.local_ai[1];
+    match ty{
+        461|632|537=>Ok(Some(d_aabb_line(t,c,add(c,mul(vel,lp)),22.0*scale))),
+        697|707=>{let Some(p)=owner else{return Ok(None)};let n35=if ty==697{73.0}else{110.0};let mc=(p.mounted_center_x,p.mounted_center_y);let v=r_closest(t,mc);Ok(Some(v_len(sub(v,mc))<=n35))}
+        699=>{let sign=if vel.0>0.0{1.0}else if vel.0<0.0{-1.0}else{0.0};let f=r.rotation-pi/4.0*sign+(if r.sprite_direction==-1{pi}else{0.0});Ok(Some(d_aabb_line(t,c,add(c,mul(to_rotation_vector(f),-95.0)),23.0*scale)))}
+        642=>Ok(Some(d_aabb_line(t,c,add(c,mul(vel,lp)),30.0*scale))),
+        802|842|938|939|940|941|942|943|944|945|1127=>{let n39=if ty==1127{28.0}else{6.0};Ok(Some(d_aabb_line(t,c,add(c,mul(vel,n39)),10.0*scale)))}
+        455=>{if r.local_ai[0]<20.0{return Ok(Some(false))}Ok(Some(d_aabb_line(t,c,add(c,mul(vel,lp)),36.0*scale)))}
+        611=>{let le=add(add(c,vel),mul(safe_normalize_or(vel.0,vel.1,(0.0,0.0)),48.0));Ok(Some(d_aabb_line(t,c,le,16.0*scale)))}
+        684=>{let n=safe_normalize_or(vel.0,vel.1,(0.0,1.0));let v=rotated_by(n.0,n.1,-1.5707963705062866);let v17=mul(v,scale);Ok(Some(d_aabb_line(t,sub(c,mul(v17,40.0)),add(c,mul(v17,40.0)),16.0*scale)))}
+        687=>{let mut n42=a0/25.0;if n42>1.0{n42=1.0}let mut n43=(a0-38.0)/40.0;if n43<0.0{n43=0.0}let rv=to_rotation_vector(r.rotation);Ok(Some(d_aabb_line(t,add(c,mul(mul(rv,400.0),n43)),add(c,mul(mul(rv,400.0),n42)),40.0*scale)))}
+        466|580|686|711=>{if ty==711&&r.penetrate==-1{return Ok(Some(false))}let mut k=0usize;while k<trail&&(opx[k]!=0.0||opy[k]!=0.0){my.0=opx[k]as i32;my.1=opy[k]as i32;if r_intersects(my,t){return Ok(Some(true))}k+=1}Ok(Some(false))}
+        464 if a1!=1.0=>{let v18=rotated_by(0.0,-720.0,to_rotation(vel.0,vel.1)as f64);let n46=a0%45.0/45.0;let sp=mul(v18,n46);
+            for k in 0..6{let n48=k as f32*(pi*2.0)/6.0;let(x,y)=rotated_by(sp.0,sp.1,n48 as f64);if r_intersects(r_centered(add(c,(x,y)),(30.0,30.0)),t){return Ok(Some(true))}}Ok(Some(false))}
+        _=>Ok(Some(false)),
     }
 }
-#[no_mangle]pub extern "C" fn trs_projectile_damage_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
-    if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command_out.is_null(){return -1}
-    let mut state=ProjectileAiContextState{version:1,input:unsafe{std::ptr::read_unaligned(input)},record:unsafe{std::ptr::read_unaligned(record)},aux:unsafe{std::ptr::read_unaligned(aux)},..ProjectileAiContextState::default()};
-    let command=match projectile_damage_advance(&mut state,None){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
+// Projectile.CanHitWithMeleeWeapon (pristine 12416) for an owner inside 0..255; `n` is already moved by its netOffset.
+fn damage_can_hit_with_melee(r:&ProjectileRecord,p:&ProjectileAiPlayer,npos:(f32,f32),nw:i32,nh:i32,max_tiles:(i32,i32))->Result<bool,i32>{
+    let c=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let ec=(npos.0+nw as f32/2.0,npos.1+nh as f32/2.0);
+    if v_len((c.0-ec.0,c.1-ec.1))>r.owner_hit_check_distance{return Ok(false)}
+    let pc=(p.position_x+p.width as f32/2.0,p.position_y+p.height as f32/2.0);let line=|a:(f32,f32),b:(f32,f32)|crate::tile_grid::projectile_can_hit_line(a.0,a.1,0,0,b.0,b.1,0,0,max_tiles.0,max_tiles.1);
+    let from=(pc.0+(p.direction*p.width/2)as f32,pc.1+p.grav_dir*(-p.height)as f32/3.0);
+    if !crate::tile_grid::projectile_can_hit(p.position_x as i32,p.position_y as i32,p.width,p.height,npos.0 as i32,npos.1 as i32,nw,nh)?&&!line(from,(ec.0,ec.1+(-nh/3)as f32))?&&!line(from,ec)?{
+        return line((pc.0+(p.direction*p.width/2)as f32,pc.1),(ec.0,ec.1+(nh/3)as f32))}
+    Ok(true)
 }
-#[no_mangle]pub extern "C" fn trs_projectile_damage_resume(state:*const ProjectileAiContextState,host:*const ProjectileSchedulerHostResult,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
-    if state.is_null()||host.is_null()||state_out.is_null()||command_out.is_null(){return -1}
+fn damage_owner(state:&ProjectileAiContextState,players:&[ProjectileAiPlayer])->Option<ProjectileAiPlayer>{let o=state.record.owner;if (0..255).contains(&o)&&(o as usize)<players.len(){Some(players[o as usize])}else{None}}
+fn damage_rect(state:&ProjectileAiContextState)->DRect{(state.extra[0],state.extra[1],state.extra[2],state.extra[3])}
+fn damage_hit_command(state:&mut ProjectileAiContextState,i:i32)->KillCommand{let b=damage_rect(state);state.phase=7;state.waiting=P26_DAMAGE_PVE_HIT;let mut c=p25_ai_command(P26_DAMAGE_PVE_HIT);c.ints[0]=i;c.ints[1]=b.0;c.ints[2]=b.1;c.ints[3]=b.2;c.ints[4]=b.3;c.floats[0]=f32::from_bits(state.extra[4]as u32);c}
+// The NPC's rectangle as Damage_PVE_Inner sees it (position moved by netOffset; 414 grows by 8).
+fn damage_target_rect(n:&ProjectileAiNpc)->DRect{let mut t=((n.position_x+n.net_offset_x)as i32,(n.position_y+n.net_offset_y)as i32,n.width,n.height);if n.projectile_type==414{r_inflate(&mut t,8,8)}t}
+// Colliding for NPC `i`; a hit yields 232, a managed branch yields 235, a miss returns None.
+fn damage_try_collide(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],i:usize)->Result<Option<KillCommand>,i32>{
+    let t=damage_target_rect(&npcs[i]);let my=damage_rect(state);let owner=damage_owner(state,players);
+    match damage_colliding(&state.record,&state.aux,owner,my,t,(state.input.max_tiles_x,state.input.max_tiles_y))?{
+        Some(true)=>Ok(Some(damage_hit_command(state,i as i32))),Some(false)=>Ok(None),
+        None=>{state.phase=6;state.waiting=P26_DAMAGE_COLLIDING;let mut c=p25_ai_command(P26_DAMAGE_COLLIDING);c.ints[0]=my.0;c.ints[1]=my.1;c.ints[2]=my.2;c.ints[3]=my.3;c.ints[4]=t.0;c.ints[5]=t.1;c.ints[6]=t.2;c.ints[7]=t.3;Ok(Some(c))}
+    }
+}
+fn zapping_jellyfish(t:i32)->bool{matches!(t,63|64|103|242)}
+// Damage_PVE's loop (12586-12613) and Damage_PVE_Inner's gates (12616-12676) from the cursor on.
+fn damage_pve_scan(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<Option<KillCommand>,i32>{
+    let r=state.record;let f0=r.flags_0;let bit=|b:u32|f0&(1<<b)!=0;let(hostile,friendly,local,id_static,trap,npc_proj,owner_hit_check,melee_cd)=(bit(6),bit(8),bit(9),bit(10),bit(30),bit(31),bit(22),bit(23));
+    let owned=!npc_proj&&!trap;let cd_flag=melee_cd&&owned&&r.owner<255;let head=state.extra[6];let owner=damage_owner(state,players);
+    let mut i=state.extra[5].max(0)as usize;
+    while i<NPC_SLOTS.min(npcs.len()){
+        let n=npcs[i];state.extra[5]=i as i32;
+        if n.active!=0{
+            let imm=if head>=0{n.alt_immunity}else{state.aux.local_npc_immunity[i]};
+            let mut eligible=(!local&&!id_static)||(local&&imm==0)||(id_static&&n.id_static_ready!=0);
+            if cd_flag&&n.owner_melee_hit_ok==0{eligible=false}
+            if eligible&&(n.dont_take_damage==0||zapping_jellyfish(n.projectile_type))&&(n.ai_style!=112||!(n.ai_2>1.0)){
+                // Damage_PVE_Inner's gates.
+                let t=n.projectile_type;let mut flag=n.friendly==0||r.projectile_type==318||(t==22&&r.owner<255&&state.input.owner_kill_guide!=0)||(t==54&&r.owner<255&&state.input.owner_kill_clothier!=0);
+                if r.owner<255&&n.can_be_hit_by_owner==0{flag=false}
+                let mut flag2=n.friendly!=0&&n.dont_take_damage_from_hostiles==0;if r.projectile_type==1091&&t==548{flag2=false}
+                let pass_side=!((!friendly||(!flag&&!zapping_jellyfish(t)))&&!(hostile&flag2));
+                let flag3=r.max_penetrate==1&&!local&&!id_static;
+                let pass_immune=(r.owner<0||n.owner_immunity==0)|flag3;
+                let flag4=(r.projectile_type==11&&(t==47||t==57))||(r.projectile_type==31&&t==69)||(n.trap_immune!=0&&trap)||(n.immortal!=0&&npc_proj);
+                if pass_side&&pass_immune&&!flag4{
+                    if n.no_tile_collide==0&&owner_hit_check{
+                        match owner{
+                            Some(p)=>{if !damage_can_hit_with_melee(&r,&p,(n.position_x+n.net_offset_x,n.position_y+n.net_offset_y),n.width,n.height,(state.input.max_tiles_x,state.input.max_tiles_y))?{i+=1;continue}}
+                            None=>{state.phase=8;state.waiting=P26_DAMAGE_MELEE_CHECK;let mut c=p25_ai_command(P26_DAMAGE_MELEE_CHECK);c.ints[0]=i as i32;return Ok(Some(c))}
+                        }
+                    }
+                    if let Some(c)=damage_try_collide(state,players,npcs,i)?{return Ok(Some(c))}
+                }
+            }
+        }
+        i+=1;
+    }
+    state.extra[5]=NPC_SLOTS as i32;Ok(None)
+}
+fn projectile_damage_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let mut hv=ProjectileSchedulerHostResult::default();
+    if state.waiting!=P25_AI_DONE{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}hv=result;state.waiting=P25_AI_DONE}
+    else if host.is_some(){return Err(-2)}
+    loop{match state.phase{
+        0=>{if !damage_can_deal(&state.record,&state.input){return Ok(KillCommand::default())}let input=state.input;let b=damage_hitbox(&mut state.record,&input);state.extra[0]=b.0;state.extra[1]=b.1;state.extra[2]=b.2;state.extra[3]=b.3;state.extra[4]=1.0f32.to_bits()as i32;state.extra[6]=-1;
+            let r=&state.record;let cut=r.flags_0&(1<<8)!=0&&r.owner==state.input.my_player&&r.flags_0&(1<<31)==0&&r.flags_0&(1<<14)==0&&r.projectile_type!=1054;
+            state.phase=1;state.waiting=P26_DAMAGE_CUT;let mut c=p25_ai_command(P26_DAMAGE_CUT);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=cut as i32;return Ok(c)}
+        1=>{if state.record.owner!=state.input.my_player{state.phase=10;continue}
+            let r=state.record;if r.ai_style==15&&r.ai[0]==0.0&&(r.projectile_type==26||r.projectile_type==35){state.phase=2;state.waiting=P26_DAMAGE_FLAIL_SIBLING;return Ok(p25_ai_command(P26_DAMAGE_FLAIL_SIBLING))}
+            let ov=damage_owner(state,players).map(|p|(p.velocity_x,p.velocity_y)).unwrap_or((0.0,0.0));state.extra[4]=damage_multiplier(&r,&state.input,ov,false).to_bits()as i32;state.phase=3}
+        2=>{let r=state.record;let ov=damage_owner(state,players).map(|p|(p.velocity_x,p.velocity_y)).unwrap_or((0.0,0.0));state.extra[4]=damage_multiplier(&r,&state.input,ov,hv.bool_value!=0).to_bits()as i32;state.phase=3}
+        3=>{if state.record.damage<=0{state.phase=10;continue}state.extra[5]=0;
+            if matches!(state.record.projectile_type,626|627|628){state.phase=4;state.waiting=P26_DAMAGE_STARDUST_HEAD;return Ok(p25_ai_command(P26_DAMAGE_STARDUST_HEAD))}state.extra[6]=-1;state.phase=5}
+        4=>{state.extra[6]=if hv.int_value>=0{hv.int_value}else{-1};state.phase=5}
+        5=>{if let Some(c)=damage_pve_scan(state,players,npcs)?{return Ok(c)}state.phase=10}
+        6=>{let i=state.extra[5];if hv.bool_value!=0{return Ok(damage_hit_command(state,i))}state.extra[5]=i+1;state.phase=5}
+        7=>{if hv.bool_value==0{state.phase=10;continue}state.extra[5]+=1;state.phase=5}
+        8=>{let i=state.extra[5];if hv.bool_value==0{state.extra[5]=i+1;state.phase=5;continue}if !(0..NPC_SLOTS as i32).contains(&i)||i as usize>=npcs.len(){return Err(-2)}
+            if let Some(c)=damage_try_collide(state,players,npcs,i as usize)?{return Ok(c)}state.extra[5]=i+1;state.phase=5}
+        10=>return projectile_damage_advance_tail(state),
+        11=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+// Damage_PVP (owner == myPlayer) and Damage_EVP (netMode != 2) on the host (233), with Rust's multiplier.
+fn projectile_damage_advance_tail(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
+    let pvp=state.record.owner==state.input.my_player;let evp=state.input.net_mode!=2;state.phase=11;if !pvp&&!evp{return Ok(KillCommand::default())}
+    let b=damage_rect(state);state.waiting=P26_DAMAGE_OTHER;let mut c=p25_ai_command(P26_DAMAGE_OTHER);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=pvp as i32;c.ints[5]=evp as i32;c.floats[0]=f32::from_bits(state.extra[4]as u32);Ok(c)
+}
+#[no_mangle]pub extern "C" fn trs_projectile_damage_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(players,PLAYER_SLOTS as i32){return -1}if crate::ffi_slice::is_bad(npcs,NPC_SLOTS as i32){return -1}
+    if record.is_null()||aux.is_null()||input.is_null()||players.is_null()||npcs.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32{return -1}
+    let ps=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let ns=unsafe{crate::ffi_slice::slice(npcs,NPC_SLOTS)};
+    let mut state=ProjectileAiContextState{version:1,input:unsafe{std::ptr::read_unaligned(input)},record:unsafe{std::ptr::read_unaligned(record)},aux:unsafe{std::ptr::read_unaligned(aux)},..ProjectileAiContextState::default()};
+    let command=match projectile_damage_advance(&mut state,None,ps,ns){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
+}
+#[no_mangle]pub extern "C" fn trs_projectile_damage_resume(state:*const ProjectileAiContextState,host:*const ProjectileSchedulerHostResult,players:*const ProjectileAiPlayer,player_count:i32,npcs:*const ProjectileAiNpc,npc_count:i32,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(players,PLAYER_SLOTS as i32){return -1}if crate::ffi_slice::is_bad(npcs,NPC_SLOTS as i32){return -1}
+    if state.is_null()||host.is_null()||players.is_null()||npcs.is_null()||state_out.is_null()||command_out.is_null()||player_count!=PLAYER_SLOTS as i32||npc_count!=NPC_SLOTS as i32{return -1}
+    let ps=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let ns=unsafe{crate::ffi_slice::slice(npcs,NPC_SLOTS)};
     let mut state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};
-    let command=match projectile_damage_advance(&mut state,Some(host)){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
+    let command=match projectile_damage_advance(&mut state,Some(host),ps,ns){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
 }
 
 fn projectile_ai001_input_valid(input:&ProjectileAi001Input)->bool{
@@ -1778,7 +1984,7 @@ pub const P25_AI_RANDOM_VELOCITY:u16=121;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32,pub proj_pet:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32,pub proj_pet:u8,pub owner_kill_guide:u8,pub owner_kill_clothier:u8,pub difficulty_value:f32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
