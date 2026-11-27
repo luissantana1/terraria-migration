@@ -691,7 +691,7 @@ pub struct ProjectileAiPlayer {
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8,pub old_pos1_x:f32,pub old_pos1_y:f32 }
+pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8,pub old_pos1_x:f32,pub old_pos1_y:f32,pub gfx_off_y:f32,pub behind_tiles:u8 }
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1653,6 +1653,8 @@ pub const P25_AI_PAL_PROLOGUE:u16=85;
 pub const P25_AI_PAL_APPEAR:u16=86;
 pub const P25_AI_PAL_PROBE:u16=87;
 pub const P25_AI_PAL_DIG:u16=88;
+pub const P25_AI_NPC_HIT_EFFECT:u16=89;
+pub const P25_AI_RESET_IMMUNITY_DAMAGE:u16=90;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2940,6 +2942,53 @@ fn ai204_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
             r.ai[1]+=1.0;if !(r.ai[1]>=wait+30.0){return Ok(KillCommand::default())}r.ai[1]=wait+10.0;if t==1123{r.ai[1]=wait+20.0}if !mine{return Ok(KillCommand::default())}
             let down=(r.ai[0]==1.0)as i32;let side=state.scratch_2;let mut c=host(state,P25_AI_PAL_DIG,14);c.ints[0]=side;c.ints[1]=down;return Ok(c)}
         14=>{if host_value==1{let r=&mut state.record;r.ai[1]=0.0;r.ai[0]=4.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 113, the sticking projectiles 598, 614, 636, 971, 975, 1024 (pristine AI_113_TargetSticker). Rust owns the fade,
+// the flight (614's homing, gravity, 1024's wave and its frame roll), the stuck state (following the NPC, the lifetime,
+// 1024's tile check and its return), the return to the owner, and AI_113_UpdateDrawLayer. C#: host commands 89 (the NPC's
+// HitEffect) and 90 (ResetLocalNPCHitImmunity and Damage, returning the projectile), presentations 628-632.
+fn ai113_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let frames=state.input.projectile_frames;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let spin=|r:&mut ProjectileRecord|{r.frame_counter+=1;if r.frame_counter>3{r.frame_counter=0;r.frame+=1;if r.frame>=frames{r.frame=0}}};
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    let face=|r:&mut ProjectileRecord|{r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/2.0;if t==1024{r.rotation-=pi/2.0}};
+    loop{match state.phase{
+        0=>{let r=&mut state.record;let fade=if t==614{63}else{25};if r.alpha>0{r.alpha-=fade}if r.alpha<0{r.alpha=0}state.phase=if r.ai[0]==0.0{10}else{20}}
+        10=>{let r=&mut state.record;if t==1024{spin(r)}
+            if t==614{let n=r.ai[1]as i32;if !(0..=NPC_SLOTS as i32).contains(&n){return Err(-5)}let chase=(n as usize)<npcs.len()&&npcs[n as usize].chaseable!=0;if !chase{return Ok(kill(state,99))}
+                let npc=&npcs[n as usize];let(cx,cy)=center(r);let(mut vx,mut vy)=(npc.position_x+npc.width as f32/2.0-cx,npc.position_y+npc.height as f32/2.0-cy);if !(vx==0.0&&vy==0.0){let(nx,ny)=xna_normalize_f32(vx,vy);vx=nx*14.0;vy=ny*14.0}
+                r.velocity_x=(r.velocity_x*(5.0-1.0)+vx)/5.0;r.velocity_y=(r.velocity_y*(5.0-1.0)+vy)/5.0;state.phase=20;continue}
+            r.ai[1]+=1.0;let start=if t==1024{60.0}else{45.0};if r.ai[1]>=start{let(drag,fall)=if t==636{(0.995,0.15)}else{(0.98,0.35f32)};r.velocity_x*=drag;r.velocity_y+=fall}
+            state.phase=12;if t==1024{if r.velocity_y>12.0{r.velocity_y=12.0}if r.ai[1]==1.0{state.phase=11;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=frames;return Ok(c)}}}
+        11=>{state.record.frame=host_value;return Ok(present(state,628,12))}
+        12=>{let r=&mut state.record;face(r);if t==1024{let w=pi/30.0;let amp=40.0*r.ai[2];let mut k=((amp*w*w)as f64)*(0.0-((r.ai[1]*w)as f64).sin());if r.ai[1]==1.0{k+=(amp*w)as f64}
+                let(ux,uy)=rotated_by(0.0,1.0,r.rotation as f64);r.velocity_x+=ux*k as f32;r.velocity_y+=uy*k as f32}state.phase=20}
+        20=>{let r=&state.record;if r.ai[0]!=1.0{state.phase=30;continue}let r=&mut state.record;r.frame=0;r.flags_0|=1<<17;r.flags_0&=!(1<<15);if t==1024&&r.local_ai[0]==0.0{return Ok(present(state,629,21))}state.phase=21}
+        21=>{let r=&mut state.record;let maxu=r.extra_updates+1;let life=match t{636|1024=>5*maxu,971|975=>9*maxu,_=>15};r.local_ai[0]+=1.0;let pulse=r.local_ai[0]%30.0==0.0&&t!=1024;
+            let n=r.ai[1]as i32;let mut done=false;state.scratch_0=0;
+            if t==1024&&n==-1{let mut touching=false;let(x0,x1,y0,y1)=(clamp_xna(((r.position_x/16.0)as i32-1)as f32,0.0,mx as f32)as i32,clamp_xna((((r.position_x+r.width as f32)/16.0)as i32+2)as f32,0.0,mx as f32)as i32,clamp_xna(((r.position_y/16.0)as i32-1)as f32,0.0,my as f32)as i32,clamp_xna((((r.position_y+r.height as f32)/16.0)as i32+2)as f32,0.0,my as f32)as i32);
+                for x in x0..x1{for y in y0..y1{if x>=mx||y>=my{continue}if crate::tile_grid::projectile_tile_solid_block(x,y,true,u16::MAX)?{let(tx,ty)=((x*16)as f32,(y*16)as f32);
+                    if r.position_x+r.width as f32+7.0>tx&&r.position_x-7.0<tx+16.0&&r.position_y+r.height as f32+7.0>ty&&r.position_y-7.0<ty+16.0{r.velocity_x=0.0;r.velocity_y=0.0;touching=true}}}}
+                if !touching{done=true}if r.local_ai[0]>=(60*life)as f32{done=true}}
+            else if r.local_ai[0]>=(60*life)as f32{done=true}else if n<0||n>=NPC_SLOTS as i32{done=true}
+            else{let npc=&npcs[n as usize];if npc.active!=0&&npc.dont_take_damage==0{let(nx,ny)=(npc.position_x+npc.width as f32/2.0,npc.position_y+npc.height as f32/2.0);let(px,py)=(nx-r.velocity_x*2.0,ny-r.velocity_y*2.0);
+                    r.position_x=px-r.width as f32/2.0;r.position_y=py-r.height as f32/2.0;r.gfx_off_y=npc.gfx_off_y;if pulse{state.scratch_0=(done as i32)|2;state.phase=22;state.waiting=P25_AI_NPC_HIT_EFFECT;let mut c=p25_ai_command(P25_AI_NPC_HIT_EFFECT);c.ints[0]=n;return Ok(c)}}else{done=true}}
+            state.scratch_0=done as i32;state.phase=22}
+        22=>{let done=state.scratch_0&1!=0;state.phase=23;if done{if t==1024{let r=&mut state.record;r.velocity_x=0.0;r.velocity_y=0.0;r.ai[0]=2.0;r.flags_0|=1<<12;state.waiting=P25_AI_RESET_IMMUNITY_DAMAGE;return Ok(p25_ai_command(P25_AI_RESET_IMMUNITY_DAMAGE))}return Ok(kill(state,23))}}
+        23=>{let done=state.scratch_0&1!=0;let r=&mut state.record;state.phase=30;if !done&&(t==971||t==975){let first=r.local_ai[1]==0.0;if first{r.local_ai[1]=1.0;face(r)}let mut c=present(state,630,30);c.ints[1]=first as i32;return Ok(c)}}
+        30=>{let r=&mut state.record;if r.ai[0]!=2.0{state.phase=40;continue}if t==1024{spin(r)}r.flags_0&=!(1<<15);let owner=r.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];
+            if p.active==0||p.dead!=0||strict_rect_intersects(p.position_x as i32,p.position_y as i32,p.width,p.height,r.position_x as i32,r.position_y as i32,r.width,r.height){return Ok(kill(state,99))}
+            let(cx,cy)=center(r);let(ux,uy)=safe_normalize_or(p.center_x-cx,p.center_y-cy,(0.0,0.0));r.velocity_x=ux*16.0;r.velocity_y=uy*16.0;face(r);state.phase=40;
+            if t==1024&&r.local_ai[1]==0.0{r.local_ai[1]+=1.0;return Ok(present(state,631,40))}}
+        40=>{state.phase=41;if t==614||t==636{return Ok(present(state,632,41))}}
+        41=>{let r=&mut state.record;if !(t==614||t==975){r.draw_layer=3;if r.ai[0]==1.0{let n=r.ai[1]as i32;if n>=0&&n<NPC_SLOTS as i32{let npc=&npcs[n as usize];if npc.active!=0&&npc.projectile_type!=492{r.draw_layer=if npc.behind_tiles!=0{1}else{2}}}}}
+            return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5052,6 +5101,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==88{return ai88_advance(state,host_value)}
     if state.record.ai_style==120{return ai120_advance(state,players,npcs)}
     if state.record.ai_style==204{return ai204_advance(state,host_value,players)}
+    if state.record.ai_style==113{return ai113_advance(state,host_value,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

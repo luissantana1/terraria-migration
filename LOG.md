@@ -8408,3 +8408,7 @@ Port-first styles after smoke 190 (awaiting validation):
   dig down/left/right, rest, petted), the held-item Kill, the dig motion, wall clamp, frames and timers. C#: host
   commands 85 (owner checks, sync pulse, section/loaded check, petting), 86 (DoPalAppearEffect), 87 (SolidTile3 probes),
   88 (the PickTile dig), presentations 623-627.
+- 113 (sticking projectiles 598, 614, 636, 971, 975, 1024): ported, not validated. Rust: the fade, 614's homing, the
+  gravity, 1024's frame roll and wave, the stuck state (NPC follow with its gfxOffY, lifetime, 1024's tile check and
+  return), the return to the owner, AI_113_UpdateDrawLayer. The NPC row gained `gfx_off_y` and `behind_tiles`. C#: host
+  commands 89 (HitEffect) and 90 (ResetLocalNPCHitImmunity and Damage, returning the projectile), presentations 628-632.
