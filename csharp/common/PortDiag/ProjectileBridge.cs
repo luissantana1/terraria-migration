@@ -829,6 +829,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==19)return 1; // P25-AI-019 (port first, validate later)
 		if(aiStyle==81)return 1; // P25-AI-081 (port first, validate later)
 		if(aiStyle==102)return 1; // P25-AI-102 (port first, validate later)
+		if(aiStyle==53)return 1; // P25-AI-053 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1822,7 +1823,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -1851,6 +1852,11 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 53: 71 the sentry carried on the backpack (pristine AI_053_FrostHydra's flag block, returning the projectile).
+		case 71:
+			projectile.SetAsSelectedSentryBackpackTarget();if(projectile.ai[0]<=0f)projectile.direction=(projectile.spriteDirection=owner.direction);
+			projectile.velocity=Vector2.Zero;projectile.tileCollide=false;if(projectile.ai[0]==0f)projectile.frame=0;SentryRepositionMethod.Invoke(projectile,null);
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 102: 70 Player.FindClosest for the projectile's box.
 		case 70: result.IntValue=Player.FindClosest(projectile.position,projectile.width,projectile.height);return true;
 		case 69:
@@ -1977,6 +1983,15 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 53: 598 the first-tick sound and dusts.
+		if(command.Kind==3&&command.Ints[0]==598)
+		{
+			Projectile p=projectile;SoundEngine.PlaySound(SoundID.Item46,p.position);
+			if(p.type==308)for(int i=0;i<80;i++){int d=Dust.NewDust(new Vector2(p.position.X,p.position.Y+16f),p.width,p.height-16,185);Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;Main.dust[d].scale*=1.15f;}
+			if(p.type==377)for(int i=0;i<40;i++){int d=Dust.NewDust(p.position+Vector2.UnitY*16f,p.width,p.height-16,171,0f,0f,100);Main.dust[d].scale=(float)Main.rand.Next(1,10)*0.1f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=1.5f;Main.dust[d].velocity*=0.75f;}
+			if(p.type==966)for(int i=0;i<30;i++){int d=Dust.NewDust(p.Center-new Vector2(25,30),50,60,219);Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;Main.dust[d].scale*=0.5f;}
 			return true;
 		}
 		// Style 102: 596 the pre-launch dusts, 597 the flight dusts, by type.

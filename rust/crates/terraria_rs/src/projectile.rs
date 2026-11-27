@@ -1635,6 +1635,7 @@ pub const P25_AI_CELEB2_EXPLOSION:u16=67;
 pub const P25_AI_PLAYER_MATCH_ITEM_TIME:u16=68;
 pub const P25_AI_SPEAR_SPREAD:u16=69;
 pub const P25_AI_FIND_CLOSEST_PLAYER:u16=70;
+pub const P25_AI_SENTRY_CARRY:u16=71;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2390,6 +2391,38 @@ fn ai102_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
             if t==573{r.alpha=0}
             state.phase=99;if matches!(t,539|573){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=597;return Ok(c)}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 53, the sentries 308 (Frost Hydra), 377 and 966 (pristine AI_053_FrostHydra). Phase 0: the first-tick setup and
+// its sound and dusts (presentation 598); 1 the backpack pickup (the carried block is host command 71, returning the
+// projectile) or the fall; 2 sentry targeting (`sentry_npc_targeting`), the aim frames and the shot; 3 the cooldown.
+fn ai53_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let t=state.record.projectile_type;let mine=owner==state.input.my_player;
+    loop{match state.phase{
+        0=>{let r=&mut state.record;state.phase=1;if r.local_ai[0]==0.0{r.local_ai[1]=1.0;r.local_ai[0]=1.0;r.ai[0]=120.0;if t==377{r.frame=4}if t==966{r.ai[1]=-1.0;r.frame=0}
+                state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=598;return Ok(c)}}
+        1=>{let r=&mut state.record;let can_pick=r.flags_0&(1<<5)!=0&&mine&&p.acc_sentry_backpack!=0&&p.acc_sentry_backpack_cooldown<=0&&strict_rect_intersects(r.position_x as i32,r.position_y as i32,r.width,r.height,p.position_x as i32,p.position_y as i32,p.width,p.height);
+            if r.ai[2]==0.0&&can_pick{r.ai[2]=1.0;r.flags_0|=1<<12}state.phase=2;
+            if r.ai[2]==1.0{state.waiting=P25_AI_SENTRY_CARRY;return Ok(p25_ai_command(P25_AI_SENTRY_CARRY))}
+            r.velocity_x=0.0;r.velocity_y+=0.2;if r.velocity_y>16.0{r.velocity_y=16.0}}
+        2=>{state.phase=3;let mut zero=(0.0f32,if t==966{-16.0}else{0.0});let(slot,tx,ty)=sentry_npc_targeting(&state.record,&p,npcs,zero,false,1000.0,mx,my)?;let r=&mut state.record;
+            if slot!=-1{if t==966&&r.ai[1]!=slot as f32{r.ai[1]=slot as f32;r.flags_0|=1<<12}
+                let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let(x,y)=(tx-cx,ty-cy);let mut aim=0;
+                if t!=966{if r.frame_counter>0{r.frame_counter-=1}
+                    if r.frame_counter<=0{let old_dir=r.sprite_direction;r.sprite_direction=if x<0.0{-1}else{1};
+                        aim=if y>0.0{0}else if y.abs()>x.abs()*3.0{4}else if y.abs()>x.abs()*2.0{3}else if x.abs()>y.abs()*3.0{0}else if x.abs()>y.abs()*2.0{1}else{2};
+                        let old_frame=r.frame;if t==308{r.frame=aim*2}else if t==377{r.frame=aim}if r.ai[0]>40.0&&r.local_ai[1]==0.0&&t==308{r.frame+=1}
+                        if old_frame!=r.frame||old_dir!=r.sprite_direction{r.frame_counter=if r.ai[0]<=0.0{4}else{8}}}}
+                if r.ai[0]<=0.0{r.local_ai[1]=0.0;r.ai[0]=if t==966{90.0}else{60.0};r.flags_0|=1<<12;
+                    if mine{let(shot,speed)=match t{377=>(378,9.0f32),966=>(967,12.5),308=>(309,9.0),_=>(309,6.0)};
+                        if t!=966{let d=r.sprite_direction;match aim{0=>{zero.1+=12.0;zero.0+=(24*d)as f32}1=>{zero.1+=0.0;zero.0+=(24*d)as f32}2=>{zero.1-=2.0;zero.0+=(24*d)as f32}3=>{zero.1-=6.0;zero.0+=(14*d)as f32}4=>{zero.1-=14.0;zero.0+=(2*d)as f32}_=>{}}if d<0{zero.0+=10.0}}
+                        let(fx,fy)=(cx+zero.0,cy+zero.1);let(mut dx,mut dy)=(tx-fx,ty-fy);let k=speed/(dx*dx+dy*dy).sqrt();dx*=k;dy*=k;
+                        let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=shot;c.ints[1]=r.damage;c.ints[2]=state.input.my_player;c.floats[0]=fx;c.floats[1]=fy;c.floats[2]=dx;c.floats[3]=dy;c.floats[4]=r.knock_back;state.waiting=P25_AI_SPAWN;return Ok(c)}}}
+            else{if t==966&&r.ai[1]!=-1.0{r.ai[1]=-1.0;r.flags_0|=1<<12}if t!=966&&r.ai[0]<=60.0&&matches!(r.frame,1|3|5|7|9){r.frame-=1}}}
+        3=>{if state.record.ai[0]>0.0{state.record.ai[0]-=1.0}return Ok(KillCommand::default())}
         _=>return Err(-4),
     }}
 }
@@ -4488,6 +4521,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==19{return ai19_advance(state,players)}
     if state.record.ai_style==81{return ai81_advance(state,host_float,npcs)}
     if state.record.ai_style==102{return ai102_advance(state,host_value,players,npcs)}
+    if state.record.ai_style==53{return ai53_advance(state,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

@@ -8328,3 +8328,6 @@ Port-first styles after smoke 175 (awaiting validation):
   through the parent's oldPos[1], the drift, frames, 574's aim, the launch target (the parent's or Player.FindClosest
   via host command 70), the four aim rolls, the dash or 574's 576 shot, and the flight. C#: presentations 596 and 597.
   The NPC row gained `old_pos1_x`/`old_pos1_y`.
+- 53 (sentries 308, 377, 966): ported, not validated. Rust: the first-tick setup, the backpack pickup, the fall, sentry
+  targeting, the aim frames and the shot (309, 378, 967) from the aim's muzzle offset, the cooldown. C#: host command
+  71 (the carried block, returning the projectile), presentation 598.
