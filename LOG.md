@@ -8493,3 +8493,7 @@ Port-first styles after smoke 202 (awaiting validation):
   779/783/862/863), the per-type gravity and rotation. Input: Main.noTrapsWorld. C#: host commands 108 (the fuse loop) and
   109 (75's player proximity), presentations 669 (the dust-type roll, kept for the tick so the random stream stays in
   pristine order), 670-680. Filtered sweep: 82 types, 14,760 AI ticks, 0 divergences.
+- 124 (pets 650, 882, 888, 895, 896, 898, 957): ported, not validated. Rust: the Kill, the follow spot (owned counts of
+  650/888/895 in the input), catch-up, glide, rotation and frames (896's Next(15), 957's rest cycle with Next(150)). Pet
+  flags extended in the input bitfield (bits 6-11). C#: presentations 681-683, host commands 110 (957's floor probe), 111
+  (650's spelunker search) and 112 (650's eye, which reads raw NPC fields the context row does not carry).
