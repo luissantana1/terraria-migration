@@ -1603,13 +1603,141 @@ pub const P25_AI_HOOK_BLACKLIST_QUERY:u16=33;
 pub const P25_AI_HOOK_REGISTER:u16=34;
 pub const P25_AI_HOOK_LATCH_EFFECT:u16=35;
 pub const P25_AI_HOOK_POST_LATCH:u16=36;
+pub const P25_AI_PLAYER_DUMMY_ITEM_TIME:u16=37;
+pub const P25_AI_PLAYER_CHANGE_DIR:u16=38;
+pub const P25_AI_PLAYER_ITEM_ROTATION:u16=39;
+pub const P25_AI_PLAYER_HELD_PROJ:u16=40;
+pub const P25_AI_PLAYER_AFK_RESET:u16=41;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
+
+// WorldGen.InAPlaceWithWind(position, width, height): wind blows above the surface (below it in a remix world), and every
+// in-world cell of the box must be free of liquid and of walls that block wind.
+fn in_a_place_with_wind(r:&ProjectileRecord,input:&ProjectileAiContextInput)->Result<bool,i32>{
+    let(x,y)=((r.position_x as i32)>>4,(r.position_y as i32)>>4);let(x2,y2)=(((r.position_x+r.width as f32)as i32)>>4,((r.position_y+r.height as f32)as i32)>>4);
+    let mut blows=(y as f64)<input.world_surface_f64;if input.remix_world!=0{blows=!blows}if !blows{return Ok(false)}
+    for i in x..=x2{for j in y..=y2{if i>=0&&j>=0&&i<input.max_tiles_x&&j<input.max_tiles_y{let(present,liquid,wall)=crate::tile_grid::projectile_wind_cell(i,j)?;if !present{return Ok(false)}if liquid>0||(wall>0&&!wall_allows_wind(wall)){return Ok(false)}}}}
+    Ok(true)
+}
+fn clamp_xna(v:f32,min:f32,max:f32)->f32{let v=if v>max{max}else{v};if v<min{min}else{v}}
+// Style 160, kites (pristine AI_160_Kites and KiteLogic, 49359-49587). scratch_0: num7 (bits); scratch_1: flag3; scratch_2:
+// the owner's direction after ChangeDir. Phases: 0 heldProj; 1 the Kill checks, reel length and the reel sound; 2 wind,
+// drift and the anchor pull (and the reel-in Kill); 3 rotation, frames (with 824/839/840/853's Next(4)); 5 the buff.
+fn ai160_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..PLAYER_SLOTS as i32).contains(&owner){return Err(-2)}let p=players[owner as usize];let my_player=state.input.my_player;let t=state.record.projectile_type;
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let(ax,ay)=(state.input.owner_arm_x,state.input.owner_arm_y);
+    let(num,num2)=(4.0f32,500.0f32);
+    loop{match state.phase{
+        0=>{state.phase=1;state.waiting=P25_AI_PLAYER_HELD_PROJ;let mut c=p25_ai_command(P25_AI_PLAYER_HELD_PROJ);c.ints[0]=state.record.who_am_i;return Ok(c)}
+        1=>{state.record.time_left=60;let(cx,cy)=center(&state.record);
+            let mut kill=p.cced!=0||p.no_items!=0||state.input.owner_selected_shoot!=t||state.input.owner_pulley!=0||p.dead!=0;
+            if !kill{let(dx,dy)=(p.center_x-cx,p.center_y-cy);kill=(dx*dx+dy*dy).sqrt()>2000.0}
+            if kill{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            if owner==my_player&&state.record.extra_updates==0{let old=state.record.ai[0];if state.record.ai[0]==0.0{state.record.ai[0]=num2/2.0}let mut v=state.record.ai[0];if p.channel!=0{v-=5.0}if p.control_use_item!=0&&state.input.owner_item_animation==0{v+=5.0}state.record.ai[0]=clamp_xna(v,num,num2);if old!=state.record.ai[0]{state.record.flags_0|=1<<12}}
+            state.phase=2;
+            if state.record.local_ai[2]==0.0{state.record.local_ai[2]=state.record.ai[0]}
+            else if state.record.local_ai[2]!=state.record.ai[0]{state.record.local_ai[2]=state.record.ai[0];if state.record.sound_delay==0{state.record.sound_delay=30;let pitch=(state.record.local_ai[2]-num)/(num2-num)*-0.12+0.06;
+                state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=554;c.ints[1]=(owner!=255)as i32;c.floats[0]=pitch;return Ok(c)}}}
+        2=>{if state.record.sound_delay>0{state.record.sound_delay-=1}if state.record.num_updates==1{state.record.extra_updates=0}
+            let cloud=state.input.cloud_alpha;let wind=if in_a_place_with_wind(&state.record,&state.input)?{state.input.wind_speed_current}else{0.0};
+            let strong=wind.abs()>=0.2;let la0=state.record.local_ai[0]-if strong{1.0}else{-1.0};state.record.local_ai[0]=if la0<0.0{0.0}else if la0>300.0{300.0}else{la0};
+            let num7=p25_lerp_value(0.2,0.5,wind.abs())*0.5;let(cx,cy)=center(&state.record);
+            let mut vx=wind*25.0;let mut vy=(((state.input.global_time+0.0)as f64).sin()as f32+cloud*5.0)*25.0;if cloud>0.0&&wind.abs()>=cloud/2.0&&vy>0.0{vy*=1.0-wind.abs()*2.0}
+            let(tx,ty)=(cx+vx,cy+vy);let s=safe_normalize(tx-cx,ty-cy);let k=3.0+cloud*7.0;vx=s.0*k;vy=s.1*k;if num7==0.0{vx=0.0;vy=0.0}
+            // KiteLogic's early returns leave AI_160_Kites, which still runs the buff check (phase 5).
+            if state.record.extra_updates>0{state.record.position_x-=state.record.velocity_x;state.record.position_y-=state.record.velocity_y;state.phase=5;continue}
+            let(dx,dy)=(cx-tx,cy-ty);let num8=(dx*dx+dy*dy).sqrt();let lerp=p25_lerp_value(5.0,10.0,num8);let keep_y=state.record.velocity_y;
+            if num8>10.0{let a=0.075*lerp;state.record.velocity_x=state.record.velocity_x+(vx-state.record.velocity_x)*a;state.record.velocity_y=state.record.velocity_y+(vy-state.record.velocity_y)*a}
+            let r=&mut state.record;r.velocity_y=keep_y;r.velocity_y-=num7;r.velocity_y+=0.02+num7*0.25;r.velocity_y=clamp_xna(r.velocity_y,-2.0,2.0);
+            if cy+r.velocity_y<ty{let target=r.velocity_y+num7+0.01;r.velocity_y=r.velocity_y+(target-r.velocity_y)*0.75}
+            if r.velocity_x.abs()>0.02{r.velocity_x*=0.98}
+            let(ex,ey)=(cx-ax,cy-ay);let num9=(ex*ex+ey*ey).sqrt();let num10=r.ai[0];let flag2=num9>num10;let flag3=num9>num10-2.0;
+            state.scratch_0=num7.to_bits()as i32;state.scratch_1=flag3 as i32;state.scratch_2=p.direction;state.phase=3;
+            if flag2{let d=xna_normalize_f32(ax-cx,ay-cy);let n11=num9-num10;let(nx,ny)=(cx+d.0*n11,cy+d.1*n11);let r=&mut state.record;r.position_x=nx-r.width as f32/2.0;r.position_y=ny-r.height as f32/2.0;
+                let mut flag4=d.0*0.0+d.1*1.0<0.8||num7>0.0;if num7==0.0&&r.velocity_x.abs()<0.05{flag4=false}r.velocity_y+=d.1*0.05;if flag4{r.velocity_y-=0.15}r.velocity_x+=d.0*0.2;
+                if num10==num&&owner==my_player{state.phase=4;state.waiting=P25_AI_PLAYER_AFK_RESET;let mut c=p25_ai_command(P25_AI_PLAYER_AFK_RESET);c.ints[0]=owner;return Ok(c)}}
+            state.record.time_left=2;let(cx,cy)=center(&state.record);let(gx,gy)=(cx-ax,cy-ay);let dir=if gx>0.0{1}else{-1};
+            if gx.abs()>gy.abs()/2.0{state.scratch_2=dir;state.waiting=P25_AI_PLAYER_CHANGE_DIR;let mut c=p25_ai_command(P25_AI_PLAYER_CHANGE_DIR);c.ints[0]=dir;return Ok(c)}}
+        3=>{let num7=f32::from_bits(state.scratch_0 as u32);let flag3=state.scratch_1!=0;let direction=state.scratch_2;let(cx,cy)=center(&state.record);
+            let n=xna_normalize_f32(ax-cx,ay-cy);let v6=safe_normalize(n.0,n.1);let flag5=num7==0.0&&state.record.velocity_y>=0.02&&!flag3;
+            if flag5{state.record.rotation*=0.95}else{let mut r12=to_rotation(-v6.0,-v6.1)+std::f32::consts::FRAC_PI_4;if state.record.sprite_direction==-1{r12-=std::f32::consts::FRAC_PI_2*direction as f32}state.record.rotation=r12+state.record.velocity_x*0.05}
+            let l1=state.record.local_ai[1]+(if flag5{1.0}else{-1.0})*0.005;state.record.local_ai[1]=if l1<0.0{0.0}else if l1>1.0{1.0}else{l1};
+            let speed=(state.record.velocity_x*state.record.velocity_x+state.record.velocity_y*state.record.velocity_y).sqrt();state.phase=5;
+            match t{771|822|823|827|830|838|843|844|845|846|850|852=>state.record.frame=0,828|829=>state.record.frame=if speed<6.0{1}else{0},826=>state.record.frame=state.record.ai[1]as i32,
+                824|839|840|853=>{if num7<0.15{state.record.frame=0}else{state.record.frame_counter+=1;if state.record.frame_counter as f32>(1.0-num7)*10.0{state.record.frame_counter=0;state.phase=6;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=4;return Ok(c)}}}
+                _=>state.record.frame=if speed<3.0{0}else if speed<5.0{1}else if speed<7.0{2}else{3}}
+            state.record.sprite_direction=direction}
+        6=>{if !(0..4).contains(&host_value){return Err(-2)}state.record.frame=host_value;state.record.sprite_direction=state.scratch_2;state.phase=5}
+        4=>{state.phase=5;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+        5=>{state.phase=99;if my_player==owner&&state.record.local_ai[1]<1.0&&state.record.position_y+(state.record.height as f32)<p.position_y{
+                state.waiting=P25_AI_PLAYER_BUFF;let mut c=p25_ai_command(P25_AI_PLAYER_BUFF);c.ints[0]=owner;c.ints[1]=383;c.ints[2]=12;return Ok(c)}}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 39, Piranha Gun and Harpoon (190) (pristine 27909-28175). Phases: 0 alpha, the owner Kill, SetDummyItemTime;
+// 1 ChangeDir when flag18 holds; 2 the motion branches (latched on an NPC, searching, flying out, returning); 3 frames
+// and 190's held-item rotation. scratch_0 carries flag18. The owner's item state stays in C# (commands 37-39).
+fn ai39_rotation(state:&mut ProjectileAiContextState,outward:bool){
+    let(vx,vy)=(state.record.velocity_x,state.record.velocity_y);
+    if vx<0.0{state.record.sprite_direction=if outward{-1}else{1};state.record.rotation=((0.0f32-vy)as f64).atan2((0.0f32-vx)as f64)as f32}
+    else{state.record.sprite_direction=if outward{1}else{-1};state.record.rotation=(vy as f64).atan2(vx as f64)as f32}
+}
+fn ai39_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..PLAYER_SLOTS as i32).contains(&owner){return Err(-2)}let p=players[owner as usize];let my_player=state.input.my_player;let t=state.record.projectile_type;
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    loop{match state.phase{
+        0=>{state.record.alpha-=50;if state.record.alpha<0{state.record.alpha=0}
+            let(cx,cy)=center(&state.record);let(dx,dy)=(p.center_x-cx,p.center_y-cy);
+            if state.record.active==0||p.active==0||p.dead!=0||(dx*dx+dy*dy).sqrt()>2000.0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            state.scratch_0=1;state.phase=2;
+            if state.record.active!=0{
+                let mut dir=if !(state.record.velocity_x<0.0){1}else{-1};if state.record.ai[0]==1.0{dir*=-1}
+                let lead=p.center_x+p.velocity_x-cx;let toward=if lead<0.0{1}else{-1};let flag=lead.abs()>=64.0&&dir==toward;state.scratch_0=flag as i32;
+                state.phase=if flag{1}else{2};state.waiting=P25_AI_PLAYER_DUMMY_ITEM_TIME;let mut c=p25_ai_command(P25_AI_PLAYER_DUMMY_ITEM_TIME);c.ints[0]=5;return Ok(c)}}
+        1=>{let(cx,_)=center(&state.record);state.phase=2;state.waiting=P25_AI_PLAYER_CHANGE_DIR;let mut c=p25_ai_command(P25_AI_PLAYER_CHANGE_DIR);c.ints[0]=if cx>p.center_x+p.velocity_x{1}else{-1};return Ok(c)}
+        2=>{state.phase=3;let(cx,cy)=center(&state.record);let(mut dx,mut dy)=(p.center_x-cx,p.center_y-cy);let mut distance=(dx*dx+dy*dy).sqrt();if distance==0.0{distance=0.001}
+            if p.channel==0&&state.record.active!=0&&state.record.alpha==0{state.record.ai[0]=1.0;state.record.ai[1]=-1.0}
+            if state.record.ai[1]>0.0&&distance>1500.0{state.record.ai[1]=0.0;state.record.ai[0]=1.0}
+            if state.record.ai[1]>0.0{
+                state.record.flags_0&=!(1<<15);let index=state.record.ai[1]as i32-1;if !(0..NPC_SLOTS as i32).contains(&index){return Err(-2)}let npc=npcs[index as usize];
+                if npc.active!=0&&npc.life>0{
+                    let speed=16.0f32;let(nx,ny)=(npc.position_x+npc.width as f32/2.0-cx,npc.position_y+npc.height as f32/2.0-cy);let mut d=(nx*nx+ny*ny).sqrt();
+                    if d<speed{state.record.velocity_x=nx;state.record.velocity_y=ny;if d>speed/3.0{ai39_rotation(state,true);if t==190{state.record.velocity_x=0.0;state.record.velocity_y=0.0}}}
+                    else{if d==0.0{d=0.0001}let k=speed/d;state.record.velocity_x=nx*k;state.record.velocity_y=ny*k;ai39_rotation(state,true)}
+                    if t==190{state.record.position_x+=npc.velocity_x;state.record.position_y+=npc.velocity_y;
+                        for peer in peers.iter().copied(){if peer.index==state.record.who_am_i||peer.active==0||peer.owner!=owner||peer.projectile_type!=190{continue}
+                            let(sx,sy)=center(&state.record);let(qx,qy)=(peer.position_x+peer.width as f32/2.0,peer.position_y+peer.height as f32/2.0);let(ex,ey)=(sx-qx,sy-qy);
+                            if (ex*ex+ey*ey).sqrt()<8.0{if state.record.position_x<peer.position_x{state.record.velocity_x-=4.0}else{state.record.velocity_x+=4.0}if state.record.position_y<peer.position_y{state.record.velocity_y-=4.0}else{state.record.velocity_y+=4.0}}}}
+                    if my_player==owner{let old=state.record.ai[0];state.record.ai[0]=1.0;if old!=state.record.ai[0]{state.record.flags_0|=1<<12}}
+                }else if my_player==owner{
+                    let old=state.record.ai[1];state.record.ai[1]=0.0;if old!=state.record.ai[1]{state.record.flags_0|=1<<12}
+                    let(mut tx,mut ty)=(state.record.position_x,state.record.position_y);let mut best=3000.0f32;let mut target=-1;
+                    for (i,n) in npcs.iter().copied().enumerate(){if n.chaseable==0{continue}let(x,y)=(n.position_x+n.width as f32/2.0,n.position_y+n.height as f32/2.0);let m=(cx-x).abs()+(cy-y).abs();
+                        if m<best&&crate::tile_grid::projectile_can_hit(state.record.position_x as i32,state.record.position_y as i32,state.record.width,state.record.height,n.position_x as i32,n.position_y as i32,n.width,n.height)?{best=m;tx=x;ty=y;target=i as i32}}
+                    if target>=0{let(nx,ny)=(tx-cx,ty-cy);let mut d=(nx*nx+ny*ny).sqrt();if d==0.0{d=0.0001}let k=16.0/d;state.record.velocity_x=nx*k;state.record.velocity_y=ny*k;state.record.ai[0]=0.0;state.record.ai[1]=(target+1)as f32;state.record.flags_0|=1<<12}
+                }
+            }else if state.record.ai[0]==0.0{if my_player==owner&&distance>700.0{state.record.ai[0]=1.0;state.record.flags_0|=1<<12}ai39_rotation(state,true)}
+            else if state.record.ai[0]==1.0{state.record.flags_0&=!(1<<15);ai39_rotation(state,false);ai39_rotation(state,true);
+                let kill=my_player==owner&&distance<70.0;let k=20.0/distance;dx*=k;dy*=k;
+                if kill{state.scratch_1=dx.to_bits()as i32;state.scratch_2=dy.to_bits()as i32;state.phase=4;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+                state.record.velocity_x=dx;state.record.velocity_y=dy;if t==190{state.record.position_x+=p.velocity_x;state.record.position_y+=p.velocity_y}}}
+        3=>{state.record.frame_counter+=1;if state.record.frame_counter>=4{state.record.frame_counter=0;state.record.frame+=1}if state.record.frame>=4{state.record.frame=0}state.phase=99;
+            if t==190&&state.scratch_0!=0&&p.held_item_present!=0&&p.held_item_shoot==t{let(cx,cy)=center(&state.record);let x=p.mounted_center_x-cx;let y=p.mounted_center_y+p.gfx_off_y-cy;let n:f32=if cx<p.mounted_center_x{1.0}else{-1.0};
+                state.waiting=P25_AI_PLAYER_ITEM_ROTATION;let mut c=p25_ai_command(P25_AI_PLAYER_ITEM_ROTATION);c.floats[0]=((y*n)as f64).atan2((x*n)as f64)as f32;return Ok(c)}
+            return Ok(KillCommand::default())}
+        // After the returning Kill: pristine continues with the velocity (Kill is not a return here) and 190's drift.
+        4=>{state.record.velocity_x=f32::from_bits(state.scratch_1 as u32);state.record.velocity_y=f32::from_bits(state.scratch_2 as u32);if t==190{state.record.position_x+=p.velocity_x;state.record.position_y+=p.velocity_y}state.phase=3}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
 
 // Style 7, grappling hooks (pristine AI_007_GrapplingHooks, 53493-53805). Phases: 0-3 prelude (dead/CCed kill, rotation,
 // cracked-brick roll, range kill, per-type light and frames); 4 dispatch on ai[0]; 5 the shooting tile scan (scratch_0/1
@@ -3316,6 +3444,8 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==3{return ai3_advance(state,host_value,host_float,players,npcs)}
     if state.record.ai_style==5{return ai5_advance_a(state,host_value,players)}
     if state.record.ai_style==7{return ai7_advance(state,host_value,host_bool,players,peers)}
+    if state.record.ai_style==39{return ai39_advance(state,players,npcs,peers)}
+    if state.record.ai_style==160{return ai160_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
@@ -4366,6 +4496,7 @@ struct Store {
     collision_toys: Vec<u8>,
     common_sapling: Vec<u8>,
     tree_trunk: Vec<u8>,
+    wall_allows_wind: Vec<u8>,
 }
 
 impl Default for Store {
@@ -4382,6 +4513,7 @@ impl Default for Store {
             collision_toys: Vec::new(),
             common_sapling: Vec::new(),
             tree_trunk: Vec::new(),
+            wall_allows_wind: Vec::new(),
         }
     }
 }
@@ -4727,6 +4859,10 @@ pub extern "C" fn trs_projectile_update_layout(
 // TileID.Sets.IsATreeTrunk, imported once at Ensure (style 7: hook 865 latches onto trunks).
 #[no_mangle]pub extern "C" fn trs_projectile_set_tree_trunk_rules(rules:*const u8,count:i32)->i32{
     if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.tree_trunk=next);0}
+// WallID.Sets.AllowsWind, imported once at Ensure (style 160: WorldGen.InAPlaceWithWind).
+#[no_mangle]pub extern "C" fn trs_projectile_set_wall_wind_rules(rules:*const u8,count:i32)->i32{
+    if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.wall_allows_wind=next);0}
+fn wall_allows_wind(wall:u16)->bool{with_store(|store|store.wall_allows_wind.get(wall as usize).copied().unwrap_or(0)!=0)}
 fn tree_trunk(tile_type:u16)->bool{with_store(|store|store.tree_trunk.get(tile_type as usize).copied().unwrap_or(0)!=0)}
 fn cracked_brick(tile_type:u16)->bool{with_store(|store|store.collision_cracked.get(tile_type as usize).copied().unwrap_or(0)!=0)}
 fn common_sapling(tile_type:u16)->bool{with_store(|store|store.common_sapling.get(tile_type as usize).copied().unwrap_or(0)!=0)}
@@ -6215,6 +6351,7 @@ pub extern "C" fn trs_projectile_import_all(
         next.collision_toys = std::mem::take(&mut store.collision_toys);
         next.common_sapling = std::mem::take(&mut store.common_sapling);
         next.tree_trunk = std::mem::take(&mut store.tree_trunk);
+        next.wall_allows_wind = std::mem::take(&mut store.wall_allows_wind);
         *store = next;
     });
     0
@@ -6300,6 +6437,7 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         let collision_toys = std::mem::take(&mut store.collision_toys);
         let common_sapling = std::mem::take(&mut store.common_sapling);
         let tree_trunk = std::mem::take(&mut store.tree_trunk);
+        let wall_allows_wind = std::mem::take(&mut store.wall_allows_wind);
         *store = Store::default();
         for i in 0..ACTIVE_SLOTS {
             store.slots[i] = blank;
@@ -6313,6 +6451,7 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         store.collision_toys = collision_toys;
         store.common_sapling = common_sapling;
         store.tree_trunk = tree_trunk;
+        store.wall_allows_wind = wall_allows_wind;
         0
     })
 }

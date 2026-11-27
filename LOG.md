@@ -8082,3 +8082,44 @@ Styles 5, 6 and 7 complete the batch; 155 of 210 styles are admitted. Run in par
   `54776527…2a71` = `oracle/mybase.txt`; 0 MISMATCH, no unsupported or exception line, killUnsupported 9, the known 23
   invariant lines, 718 authoritative transactions in both live arms.
 - Host build 0 errors; `check-lifecycle.sh` passes on both trees; saves unchanged; no suspend; no survivor; 449 tests.
+
+## P25-AI-039 (style 39, type 190, the Piranha Gun's piranha): passed at style level (2026-11-27)
+
+Pristine 27909-28175, context pump. Rust owns the alpha fade, the owner Kill (inactive, dead, beyond 2,000), the turn
+decision (`flag18`: 64-pixel lead and travel direction), the release and the 1,500 reset, the latched branch (16 speed,
+the third-speed rotation, the NPC drift, 190's peer separation within 8, the owner's `ai[0]` switch), the owner's
+retarget search (Manhattan 3,000 with line of sight, 16 speed), the 700 switch, the return (20 speed, the close Kill
+after which the AI continues with the velocity computed before it, the owner's drift), frames, and the held-item
+rotation value. C# applies three owner writes: 37 `SetDummyItemTime(5)`, 38 `ChangeDir`, 39 `itemRotation`.
+- **Laboratory** (`RunAi39Cases`, on the style 7 runner, which now also compares the owner's direction, item animation
+  and time and item rotation, and takes NPC fixtures in their own `Main.npc` slots): 18 cases, 0 mismatches.
+- **Controls** (20 mutants): all fail exactly their cases. Two first passed as fixture gaps, not equivalents: the peer
+  separation mutant used a threshold above the fixture's 0.7 px distance (now 0.5), and no case reached the frame wrap
+  (a case starting at counter 3 was added).
+- **Sweeps** (`PROJECTILE_SWEEP_STYLES=39,7`): the generic context runner now executes the style 7/39 host services (it
+  threw on command 37); 33 types, AI kill sweep 5,940 ticks 0 divergences, update sweep 4,287 boundaries 0 failures.
+  Routed: `aiStyle==39 → 1`.
+
+## P25-AI-160 (style 160, kites): passed at style level (2026-11-27)
+
+Pristine `AI_160_Kites` and `KiteLogic` (49359-49587), 24 kite types (`DefaultToKite`, `extraUpdates = 60`), context pump.
+Rust owns the Kill checks (crowd control, no items, wrong held item, pulley, dead, beyond 2,000), the reel length
+(channel −5, use +5 when not animating, clamped to [4, 500], netUpdate), the reel memory and the reel sound decision with
+its pitch value, `InAPlaceWithWind` (natively from the tile grid's liquid and walls with `WallID.Sets.AllowsWind`
+imported at `Ensure`, the surface test inverted in a remix world), the wind and cloud drift, the extra-update back-off,
+the lift and its clamp, the anchor pull and the reel-in Kill (with the owner's AFK reset), the turn decision, the
+rotation, the frame rules (824/839/840/853 re-roll with `Next(4)`) and the buff decision. C# applies: 40 `heldProj`,
+41 the AFK reset, 38 `ChangeDir`, 12 the buff, and presentation 554 (`Projectile.kiteSoundPitch`, a static, and the reel
+sound). New context inputs: the owner's arm position (`GetArmPosition`, player geometry that stays in C#), pulley, item
+animation, selected item's `shoot`, `Main.cloudAlpha`, `Main.GlobalTimeWrappedHourly` and `Main.worldSurface` as a double.
+- **Defect found by the laboratory:** `KiteLogic`'s early returns (the extra-update back-off and the reel-in Kill) leave
+  only `KiteLogic`; `AI_160_Kites` still runs the buff check. Rust had ended the AI at both points.
+- **Laboratory** (`RunAi160Cases` on the style 7 runner, which now also saves, resets and compares the owner's
+  `heldProj`, AFK counters, pulley, `controlUseItem`, buffs and `kiteSoundPitch`): 69 cases, 0 mismatches.
+- **Controls** (28 mutants). Round 1 exposed a fixture leak: the pulley case set `owner.pulley` and the runner did not
+  reset it, so every later case (and the next tick) died at once on both sides; the runner now resets and restores it.
+  Rounds 2-4 added boundary cases until every mutant fails exactly its cases (reel initialisation, winds 0.25 and 0.45,
+  the ±2 lift clamp, the 0.8 pull dot, the turn ratio swept across the hand offset, a non-zero calm rotation, the frame
+  speed bands, the 824-family re-roll threshold). All 28 fail.
+- **Sweeps** (`PROJECTILE_SWEEP_STYLES=160`): 24 types; in the sweep the owner holds no kite, so every kite takes the
+  Kill path on its first tick and the kill checkpoints agree; 0 divergences, 0 boundary failures. Routed `aiStyle==160 → 1`.

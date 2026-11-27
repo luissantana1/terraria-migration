@@ -785,7 +785,7 @@ records 978 Kill calls, ten save hashes are unchanged and no process survives. A
 
 ## Active Projectile ABI-25 status (2026-11-26)
 
-**155 of 210 AI styles are admitted; 55 remain. `CP25-155` PASSED (2026-11-27).** Styles 2, 3, 5, 6 and 7 were
+**155 of 210 AI styles are admitted; 55 remain. `CP25-155` PASSED (2026-11-27).** Style 39 passed at style level after it; next, smallest-first: 160, 156, 35, 79, then `CP25-160` (LOG.md). Styles 2, 3, 5, 6 and 7 were
 admitted after CP150, and `P25-STACK-001` is closed. From style 6 on, a style row carries laboratory fixtures, controls
 and filtered sweeps; the full sweeps and the four guarded arms run at each `CP25-` checkpoint, in parallel oracle slots
 (LOG.md, "Checkpoint method changed" and "Oracle runs in parallel slots"). The exported native ABI is still **24**: only

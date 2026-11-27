@@ -219,6 +219,13 @@ pub(crate) fn projectile_hook_tile(x:i32,y:i32)->Result<(bool,u16,bool,bool,i16)
     Ok((nactive,tile.tile_type,solid,tile.s_header&0x400!=0,tile.frame_y))
 }
 
+// One cell for WorldGen.InAPlaceWithWind: (present, liquid, wall). Out of range reads as absent.
+pub(crate) fn projectile_wind_cell(x:i32,y:i32)->Result<(bool,u8,u16),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0,0))}
+    let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0,tile.liquid,tile.wall))
+}
+
 pub(crate) fn projectile_tile_liquid(x:i32,y:i32)->Result<(bool,u8,u8),i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0,0))}
