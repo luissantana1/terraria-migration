@@ -7970,3 +7970,115 @@ NaN where C# `Math.Max`/`Min` propagate it (only when the two speeds are equal).
   that set one unguarded default run differed from `mybase` at tick 537 in `rng` only (30 against 34 calls), with every
   hashed field identical through tick 599. That is the known rng intermittent (STEPS.md); per the standing rule it was
   repeated: three more unguarded default runs (`ung1`-`ung3`) all hash `mybase`.
+
+## P25-AI-005 (style 5): admitted (2026-11-27)
+
+Style 5 is routed to the context pump (`SchedulerAiRoute`: `aiStyle==5 → 1`). Evidence `reports/projectile-abi25/ai005-admit/`:
+- Filtered sweeps on its 12 types (`PROJECTILE_SWEEP_TYPES`): AI kill sweep 0 divergences, update sweep 0 failures.
+- Full AI-only sweep (`run-server-4156.log`): **388 types** (376 + style 5's 12), 56,819 ticks, 0 divergences; update sweep
+  148,064 boundaries with only the type 535 noise floor; `result=PASS`.
+- Four guarded 600-tick arms on build `45172f53f04d` (00:29-01:18): default `run-server-7124.log`, shadow `7222`,
+  projectile-live `8299` (718 authoritative transactions), rust-live `9195`; all hash `54776527…2a71` = `oracle/mybase.txt`,
+  0 MISMATCH, killUnsupported 9, the known 23 invariant lines. `schedulerFatalProofs=1` is the proof counter, not a
+  failure. Host build 0 errors; `check-lifecycle.sh` passes on both trees; saves unchanged; no suspend; no survivor.
+
+## Checkpoint method changed: per-style evidence, hash arms at checkpoints (2026-11-27)
+
+The user asked whether every style needs the four guarded arms. Plan 41 makes them mandatory for `CP`-prefixed rows and
+"optional in ordinary slices", and the 600-tick trace contains no projectile of any style still to admit (29 of 600
+ticks have a projectile). From style 6 on, each style row carries its laboratory fixtures, controls behind every phase,
+and the AI and update sweeps filtered to its types. The full sweeps and the four guarded arms run at each `CP25-`
+checkpoint, and immediately after any change to shared code (scheduler, collision, bridge plumbing, rewriter).
+
+## Oracle runs in parallel slots (2026-11-27)
+
+`tools/run-oracle-server.sh` gained `ORACLE_SLOT=1..8`: the run uses its own runtime copy (`runtime-slots/slotN`), its
+own sandbox copy (`~/.cache/ref-sandbox-slots/slotN`, refreshed from `ref-sandbox-1` each run, so the real sandbox is
+only read) and port 7777+N. The Rust library is copied into the slot and the slot's `dllmap` points at the copy, so a
+run is a snapshot of the build it started with; building while slots run is safe. The surviving-server guard and the
+cap kill now match servers by working directory, so a slot only sees its own server (a serial run only `runtime/`).
+`ORACLE_SLOT_FROZEN=1` reruns the build already frozen in a slot. `tools/run-oracle-parallel.sh <jobs>` runs a batch
+under a sleep inhibitor; `tools/run-controls.sh <dir> <slots…>` runs a style's mutants in parallel slots. Unset
+`ORACLE_SLOT` keeps the original serial behaviour.
+
+**Incident, contained.** The first install of the slot changes rewrote the script in place while a serial arm was in its
+wait loop. Bash reads a running script by byte offset, and the new slot block (with `rm -rf "$SANDBOX"`) sat before that
+offset; in serial mode `$SANDBOX` is the real sandbox. The original bytes were restored into the same inode before the
+loop ended, and the arm's `run-config` line confirms it started on the original script; the sandbox was intact. Script
+changes are now installed by writing a new file and `mv` (a new inode).
+
+**Validation, batch 1** (build `45172f53f04d`, the five style-5 admission jobs at once, while other laboratory work also
+ran: up to nine servers): all four arm traces byte-identical to the serial runs and to `mybase`, snapshot count lines
+identical, 0 MISMATCH, real saves unchanged. The `[RUST] unified_random: N calls` count differed, but it is not a
+stable metric even serially (two unguarded default runs on one build: 6,538,299 and 6,517,205 calls, identical hashes);
+it is masked in the comparison and its `0 mismatches` is compared. The sweep hit its 1,500 s cap under that load and is
+not evidence. Batch 2 reruns all five on the frozen serial build with nothing else competing.
+
+## P25-AI-006 (style 6, powders): passed at style level (2026-11-27)
+
+Pristine 24367-24499 (types 10, 11, 463, 1019, 1051), simple pump. Rust owns the velocity decay, the `ai[0] == 180`
+Kill (the AI continues after it, as pristine does), the burst (counts 30/40/50, dust types, 1051's `Next(3)` before each
+dust), the tile walk (bounds, overlap, `nactive` read before Convert, the sapling type read after it), the remix gate, the
+underground flag and the 15-tile addon, and the slow Kill. C# executes: presentation 552 (one dust of the burst),
+`WorldGen.Convert` (command 9) and `WorldGen.AttemptToGrowTreeFromSapling` (new command 31). These two are the deferred
+`WorldGen` dependencies the row had to name; `TileID.Sets.CommonSapling` is imported at `Ensure` and kept by
+`clear_all`/`import_all`. The simple input gained `remix_world` and `world_surface`. The simple pump's runaway cap is
+1,024 commands (was 16; a burst issues up to 100).
+- **Laboratory** (`RunAi6Cases`, AI-only): each case runs managed and native from one record, seed and tile window and
+  compares the record, every tile in the window, the live dust by value and the kill checkpoints; `changed` asserts the
+  case reached its branch. 47 cases per tick, 0 mismatches. Dust needs the screen centred on the fixture (`Dust.NewDust`
+  drops far-off dust). Rust test `p25_style6_orders_burst_conversion_and_sapling_growth`.
+- **Controls** (`reports/projectile-abi25/ai006/`, 12 mutants in parallel slots): 11 fail exactly the cases behind their
+  constant (decay, Kill at 180, 1051 count, 309 dust, dust type, Convert id, remix gate, addon, underground flag, sapling
+  test, slow-Kill threshold). `m06-bound` (the walk's left margin −1 → 0) passes: an equivalent mutant, since a cell left
+  of `(int)(px/16)` cannot satisfy `i*16+16 > px`, so the margin can never contribute.
+- **Sweeps** filtered to the five types: AI kill sweep 0 divergences (612 ticks, all five killed and checked), update
+  sweep 502 boundaries, 0 failures. Routed: `SchedulerAiRoute` `aiStyle==6 → 2`.
+
+**Validation, batch 2** (`reports/parallel-validation/`, all five jobs on the frozen serial build `45172f53f04d` with
+`ORACLE_SLOT_FROZEN=1`, while three style-7 control servers also ran): **PASS**. Default, shadow, projectile-live and
+rust-live traces are byte-identical to the serial runs and to `mybase`; the snapshot count lines and the `[RUST]` lines
+(call count masked) are identical; 0 MISMATCH. The sweep's AI kill sweep line, update boundary line, every
+`UPDATE-BOUNDARY` line (type 535) and the criterion line are identical to the serial sweep. Real saves unchanged.
+Throughput on this machine (12 cores, each server ~2 cores): the arms took ~1,050-1,100 s in parallel against ~630 s
+serial and the sweep 1,996 s against 1,089 s, so the batch's wall time was ~33 min against ~50 min serial. Parallel slots
+are adopted for checkpoints and controls. A further gain is available by splitting the full sweep into type ranges across
+slots (`PROJECTILE_SWEEP_TYPES`); the type 535 noise floor depends on earlier types' world state, so a sharded sweep's
+noise floor must be re-established with the `managed-twice` control before sharding is used.
+
+## P25-AI-007 (style 7, grappling hooks): passed at style level (2026-11-27)
+
+Pristine `AI_007_GrapplingHooks` (53493-53805) and `AI_007_GrapplingHooks_CanTileBeLatchedOnTo`, context pump. Rust owns
+the dead/CCed Kill, the rotation (865's latched snap rounds half to even, as `Math.Round` does), the cracked-brick roll
+(`Next(16)` on the hook's tile, owner only), the 2,500 range Kill, 256's rotation, 446's light counter, 652's frames, the
+per-type range table, the latch scan (10×10 box, `nactive`, `Main.tileSolid`, 314, 865's trunks and palms, 403's tracks
+only), the hook count and the oldest-hook choice over the peers (the hook itself counted through its own slot, as
+pristine does), the latch snap and the tile's visual hitbox (half bricks, palm `frameY`), the retraction speeds and the
+close Kill, and the latched re-check. C# keeps the owner's grapple state behind typed host commands that Rust issues in
+source order: 32 cracked-brick `KillTile` (+ `SendData` 17), 33 the blacklist query, 34 grapple registration, 35 the latch
+`KillTile(effectOnly)` and sound, 36 the owner's blacklist update, 935's Queen Slime teleport and `SendData` 13;
+presentation 553 is the 446/646-649 lights. The peer record gained `ai_style` and `ai_0`; `TileID.Sets.IsATreeTrunk` is
+imported at `Ensure` and kept by `clear_all`/`import_all`; Rust reads the tile solid table it already holds.
+- **Laboratory** (`RunAi7Cases`): the hook sits in its own `Main.projectile` slot with peer hooks in theirs; managed and
+  native each run from the same record, seed, tiles and player state, and the comparison covers the record, the owner's
+  `grapCount`, `grappling[0..9]` and grapple blacklist, the peers' `active`/`timeLeft`, the tile window and one trailing
+  `Main.rand` draw. 77 cases per tick, 0 mismatches.
+- **Controls** (21 mutants, `reports/projectile-abi25/ai007/`, `tools/run-controls.sh`). The first round showed the
+  shooting fixtures never latched (the tile sat one cell outside the 10×10 box) and that the crack roll's seed gave 0 for
+  both `Next(16)` and `Next(15)`; both were fixed (tile under the hook's centre; a boundary seed with a sample in
+  [1/16, 1/15)). Second round: 20 fail exactly their cases. `m13-snap8` (latch snap +8 → +9) passes and is equivalent: a
+  hook only latches an `nactive` tile, and `GetTileVisualHitbox` returns a rectangle exactly for `nactive` tiles, so the
+  hitbox centring always overwrites the snap.
+- **Sweeps** (`PROJECTILE_SWEEP_STYLES=7`, a new filter): 32 types, AI kill sweep 5,760 ticks 0 divergences, update sweep
+  4,167 boundaries 0 failures. Routed: `SchedulerAiRoute` `aiStyle==7 → 1`.
+
+## CP25-155: PASSED (2026-11-27)
+
+Styles 5, 6 and 7 complete the batch; 155 of 210 styles are admitted. Run in parallel slots 1-5 (02:23-02:47, 23.5 min,
+`reports/projectile-abi25/checkpoint-155/`, build `e5f49ce8f992`):
+- Full AI-only sweep: 425 types, 63,191 ticks, 99 killed, **0 divergences**; update sweep 148,064 boundaries, only the
+  type 535 noise floor; `result=PASS`.
+- Guarded arms: default (26 s), shadow (831 s), projectile-live (875 s) and rust-live (866 s) hash
+  `54776527…2a71` = `oracle/mybase.txt`; 0 MISMATCH, no unsupported or exception line, killUnsupported 9, the known 23
+  invariant lines, 718 authoritative transactions in both live arms.
+- Host build 0 errors; `check-lifecycle.sh` passes on both trees; saves unchanged; no suspend; no survivor; 449 tests.

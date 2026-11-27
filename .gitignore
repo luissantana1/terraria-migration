@@ -56,3 +56,6 @@ __pycache__/
 
 # Rust-side run reports, same reasoning as /reports/ above.
 /rust/reports/
+
+# Parallel oracle slots (tools/run-oracle-server.sh ORACLE_SLOT): full copies of runtime/, private like it.
+/runtime-slots/

@@ -699,7 +699,7 @@ pub struct ProjectileAiPeer { pub active:u8,pub reserved:[u8;3],pub index:i32,pu
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextPeer { pub active:u8,pub reserved:[u8;3],pub index:i32,pub owner:i32,pub projectile_type:i32,pub time_left:i32,pub position_x:f32,pub position_y:f32,pub velocity_x:f32,pub velocity_y:f32,pub width:i32,pub height:i32,pub direction:i32 }
+pub struct ProjectileAiContextPeer { pub active:u8,pub reserved:[u8;3],pub index:i32,pub owner:i32,pub projectile_type:i32,pub time_left:i32,pub position_x:f32,pub position_y:f32,pub velocity_x:f32,pub velocity_y:f32,pub width:i32,pub height:i32,pub direction:i32,pub ai_style:i32,pub ai_0:f32 }
 
 #[derive(Default)]
 struct ProjectileAi001Store { next:u64,states:BTreeMap<u64,Box<ProjectileAi001PreludeState>> }
@@ -707,6 +707,37 @@ static PROJECTILE_AI001_STORE:OnceLock<Mutex<ProjectileAi001Store>>=OnceLock::ne
 fn projectile_ai001_store()->&'static Mutex<ProjectileAi001Store>{PROJECTILE_AI001_STORE.get_or_init(||Mutex::new(ProjectileAi001Store{next:1,states:BTreeMap::new()}))}
 
 fn p25_ai_command(kind:u16)->KillCommand{KillCommand{kind,..KillCommand::default()}}
+// Style 6 dust (presentation 552): the dust type, the burst index and whether the sparkle variant shapes it.
+fn ai6_dust(state:&ProjectileAiSimpleState,dust:i32)->KillCommand{let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=552;c.ints[1]=dust;c.ints[2]=state.scratch_0;c.ints[3]=matches!(state.record.projectile_type,1019|1051)as i32;c}
+fn ai6_bounds(state:&ProjectileAiSimpleState)->(i32,i32,i32,i32){let r=&state.record;let(px,py)=(r.position_x,r.position_y);let x0=((px/16.0)as i32-1).max(0);let x1=(((px+r.width as f32)/16.0)as i32+2).min(state.input.max_tiles_x);let y0=((py/16.0)as i32-1).max(0);let y1=(((py+r.height as f32)/16.0)as i32+2).min(state.input.max_tiles_y);(x0,x1,y0,y1)}
+// One step of the tile walk: returns the next host command (Convert, then up to two growth attempts) or None when done.
+fn ai6_cells(state:&mut ProjectileAiSimpleState)->Result<Option<KillCommand>,i32>{
+    let(_,x1,y0,y1)=ai6_bounds(state);let t=state.record.projectile_type;let sparkle=matches!(t,1019|1051);
+    loop{
+        let(x,y)=(state.scratch_0,state.scratch_1);if x>=x1{return Ok(None)}if y>=y1{state.scratch_0+=1;state.scratch_1=y0;state.scratch_2=0;continue}
+        let step=state.scratch_2&0xff;
+        if step==0{
+            let(tx,ty)=((x*16)as f32,(y*16)as f32);let r=&state.record;
+            if !(r.position_x+r.width as f32>tx)||!(r.position_x<tx+16.0)||!(r.position_y+r.height as f32>ty)||!(r.position_y<ty+16.0){state.scratch_1+=1;continue}
+            let(active,_)=crate::tile_grid::projectile_tile_active_type(x,y)?;state.scratch_2=1|if active{1<<8}else{0};
+            let conversion=match t{10=>Some(11),11=>Some(1),463=>Some(4),_=>None};
+            if let Some(conversion)=conversion{let mut c=p25_ai_command(P25_AI_WORLD_CONVERT);c.ints[0]=x;c.ints[1]=y;c.ints[2]=conversion;c.ints[3]=1;state.waiting=P25_AI_WORLD_CONVERT;return Ok(Some(c))}
+            continue
+        }
+        let addon=if t==1051{15}else{0};let surface=state.input.world_surface-1;
+        if step==1{
+            if state.scratch_2&(1<<8)==0||!sparkle{state.scratch_1+=1;state.scratch_2=0;continue}
+            let(_,tile_type)=crate::tile_grid::projectile_tile_active_type(x,y)?;if !common_sapling(tile_type){state.scratch_1+=1;state.scratch_2=0;continue}
+            state.scratch_2=(state.scratch_2&!0xff)|2;
+            if state.input.remix_world!=0&&y>=surface&&y<state.input.max_tiles_y-20{return Ok(Some(ai6_grow(state,x,y,false,addon)))}
+            continue
+        }
+        if step==2{state.scratch_2=(state.scratch_2&!0xff)|3;return Ok(Some(ai6_grow(state,x,y,y>surface,addon)))}
+        state.scratch_1+=1;state.scratch_2=0;
+    }
+}
+fn ai6_grow(state:&mut ProjectileAiSimpleState,x:i32,y:i32,underground:bool,addon:i32)->KillCommand{let mut c=p25_ai_command(P25_AI_GROW_SAPLING);c.ints[0]=x;c.ints[1]=y;c.ints[2]=underground as i32;c.ints[3]=addon;state.waiting=P25_AI_GROW_SAPLING;c}
+
 
 fn ai001_angle_lerp(current:f32,target:f32,amount:f32)->f32{
     current+xna_wrap_angle(target-current)*amount
@@ -1254,7 +1285,7 @@ pub extern "C" fn trs_projectile_ai_pure_detached(record:*const ProjectileRecord
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiSimpleInput { pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub owner_valid:u8,pub owner_set_solar:u8,pub target_player_valid:u8,pub local_unlocked_biome_torches:u8,pub expert_mode:u8,pub owner_misc_counter:i32,pub owner_center_x:f32,pub owner_center_y:f32,pub owner_velocity_x:f32,pub owner_velocity_y:f32,pub wind_for_visuals:f32,pub target_player_center_x:f32,pub target_player_center_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub time_for_visual_effects:f64 }
+pub struct ProjectileAiSimpleInput { pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub owner_valid:u8,pub owner_set_solar:u8,pub target_player_valid:u8,pub local_unlocked_biome_torches:u8,pub expert_mode:u8,pub owner_misc_counter:i32,pub owner_center_x:f32,pub owner_center_y:f32,pub owner_velocity_x:f32,pub owner_velocity_y:f32,pub wind_for_visuals:f32,pub target_player_center_x:f32,pub target_player_center_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub time_for_visual_effects:f64,pub remix_world:u8,pub world_surface:i32 }
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiSimpleState { pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiSimpleInput,pub record:ProjectileRecord,pub aux:ProjectileAux }
@@ -1265,6 +1296,16 @@ fn projectile_ai_simple_advance_with_context(state:&mut ProjectileAiSimpleState,
     if matches!(state.record.ai_style,18|51|55|69|76|80|85|87|122|127)&&(players.len()!=PLAYER_SLOTS||npcs.len()!=NPC_SLOTS){return Err(-4)}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
     loop{match(state.record.ai_style,state.phase){
+        // Style 6 (powders, pristine 24367-24499). scratch_0/1: dust index and count, then the tile cursor x/y; scratch_2: the
+        // cell step (low byte) with bit 8 = the tile was active before Convert and bit 9 = it is a common sapling.
+        (6,0)=>{state.record.velocity_x*=0.95;state.record.velocity_y*=0.95;state.record.ai[0]+=1.0;state.phase=1;if state.record.ai[0]==180.0{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
+        (6,1)=>{state.phase=5;if state.record.ai[1]==0.0{state.record.ai[1]=1.0;let t=state.record.projectile_type;state.scratch_0=0;state.scratch_1=if t==1051{50}else if t==1019{40}else{30};state.phase=2}}
+        (6,2)=>{let t=state.record.projectile_type;if state.scratch_0>=state.scratch_1{state.phase=5;continue}if t==1051{state.phase=3;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=3;return Ok(c)}let dust=if t==1019{0}else if t==463{231}else{10+t};state.phase=4;state.waiting=P25_AI_PRESENTATION;return Ok(ai6_dust(state,dust))}
+        (6,3)=>{if !(0..3).contains(&host_value){return Err(-2)}state.phase=4;state.waiting=P25_AI_PRESENTATION;return Ok(ai6_dust(state,if host_value==0{309}else{0}))}
+        (6,4)=>{state.scratch_0+=1;state.phase=2}
+        (6,5)=>{let t=state.record.projectile_type;let sparkle=matches!(t,1019|1051);let acts=if sparkle{net_mode!=1}else{my_player==state.record.owner};state.phase=7;if acts&&(matches!(t,10|11|463)||sparkle){let(x0,_,y0,_)=ai6_bounds(state);state.scratch_0=x0;state.scratch_1=y0;state.scratch_2=0;state.phase=6}}
+        (6,6)=>{if let Some(command)=ai6_cells(state)?{return Ok(command)}state.phase=7}
+        (6,7)=>{state.phase=8;let sparkle=matches!(state.record.projectile_type,1019|1051);if sparkle&&(state.record.velocity_x*state.record.velocity_x+state.record.velocity_y*state.record.velocity_y).sqrt()<0.5{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
         (127,0)=>{let limit=if state.record.projectile_type==657{300.0}else{900.0};let sound=state.record.sound_delay==0;if sound{state.record.sound_delay=-1}state.record.ai[0]+=1.0;if state.record.ai[0]>=limit{state.phase=2;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}if state.record.projectile_type==656&&state.record.local_ai[0]>=30.0{state.record.damage=0;if state.record.ai[0]<limit-120.0{state.record.ai[0]=limit-120.0+state.record.ai[0]%60.0;state.record.flags_0|=1<<12}}let center_x=state.record.position_x+state.record.width as f32*0.5;let center_y=state.record.position_y+state.record.height as f32*0.5;let tile_x=(center_x as i32)>>4;let tile_y=(center_y as i32)>>4;let(mut top,mut bottom)=crate::collision_remaining::projectile_expand_vertically(tile_x,tile_y,15,15,state.input.max_tiles_x,state.input.max_tiles_y)?;top+=1;bottom-=1;let top_y=top as f32*16.0+8.0;let bottom_y=bottom as f32*16.0+8.0;let middle_y=(top_y+bottom_y)*0.5;let height=bottom_y-top_y;let width=height*0.2;state.record.width=(width*0.65)as i32;state.record.height=height as i32;state.record.position_x=tile_x as f32*16.0+8.0-state.record.width as f32*0.5;state.record.position_y=middle_y-state.record.height as f32*0.5;if state.record.projectile_type==656&&state.record.owner==my_player{let owner=state.record.owner;if !(0..PLAYER_SLOTS as i32).contains(&owner){return Err(-2)}let player=players[owner as usize];let mut visible=false;let mut amount=0.0;while amount<1.0{let y=top_y+(bottom_y-top_y)*amount;if crate::tile_grid::projectile_can_hit_line(tile_x as f32*16.0+8.0,y,0,0,player.center_x,player.center_y,0,0,state.input.max_tiles_x,state.input.max_tiles_y)?||crate::tile_grid::projectile_can_hit_line(tile_x as f32*16.0+8.0,y,0,0,player.center_x,player.position_y,0,0,state.input.max_tiles_x,state.input.max_tiles_y)?{visible=true;break}amount+=0.05}if !visible&&state.record.ai[0]<limit-120.0{state.record.ai[0]=limit-120.0+state.record.ai[0]%60.0;state.record.flags_0|=1<<12}}let dust=state.record.ai[0]<limit-120.0;if sound||dust{state.phase=1;state.waiting=P25_AI_PRESENTATION;let mut command=p25_ai_command(P25_AI_PRESENTATION);command.ints[0]=450;command.ints[1]=sound as i32;command.ints[2]=dust as i32;return Ok(command)}state.phase=3}
         (127,1)|(127,2)=>{state.phase=3}
         (30,0)=>{if state.record.projectile_type==907||state.record.projectile_type==335&&state.record.ai[0]>=0.0{let speed=(state.record.velocity_x*state.record.velocity_x+state.record.velocity_y*state.record.velocity_y).sqrt();state.scratch_2=(8-speed as i32).max(4);state.phase=1;state.waiting=P25_AI_RNG_RANGE;let mut command=p25_ai_command(P25_AI_RNG_RANGE);command.ints[0]=0;command.ints[1]=state.scratch_2;return Ok(command)}if state.record.projectile_type==335{state.record.frame=state.record.ai[1]as i32;state.record.velocity_y+=0.25;if state.record.velocity_y>14.0{state.record.velocity_y=14.0}state.phase=7}else{state.record.velocity_x*=0.8;state.record.velocity_y*=0.8;state.record.rotation+=0.2;state.record.alpha+=4;if state.record.alpha>=255{state.phase=9;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}state.phase=8}}
@@ -1533,7 +1574,7 @@ fn projectile_ai_simple_advance_with_context(state:&mut ProjectileAiSimpleState,
         (210,1)=>{state.phase=2}
         (210,2)=>{state.phase=4;if state.record.local_ai[0]>=20.0&&state.record.owner==my_player{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
         (210,3)=>{state.phase=2}
-        (23|31|38|48|98|103|127|135|184|188|193|201|189,3)|(49|77|91|96|162|166|181|199|202|210,4)|(24|33|44|50|57|94|143|179,5)|(46|86|168,6)|(159,7)|(30|40|51|55|69|76|80|85|87|122,8)|(21|34|37|41|43|68|72|74|77|78|104|106|115|116|131|139|141|151|153|167|170|172|178|186|187|189|194|209,2)=>return Ok(KillCommand::default()),
+        (6,8)|(23|31|38|48|98|103|127|135|184|188|193|201|189,3)|(49|77|91|96|162|166|181|199|202|210,4)|(24|33|44|50|57|94|143|179,5)|(46|86|168,6)|(159,7)|(30|40|51|55|69|76|80|85|87|122,8)|(21|34|37|41|43|68|72|74|77|78|104|106|115|116|131|139|141|151|153|167|170|172|178|186|187|189|194|209,2)=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
 }
@@ -1556,6 +1597,12 @@ pub const P25_AI_PLACE_SIGN:u16=16;
 pub const P25_AI_KILL_PEER:u16=17;
 pub const P25_AI_NPC_SPAWN:u16=25;
 pub const P25_AI_GOLF_STEP:u16=26;
+pub const P25_AI_GROW_SAPLING:u16=31;
+pub const P25_AI_HOOK_CRACK_TILE:u16=32;
+pub const P25_AI_HOOK_BLACKLIST_QUERY:u16=33;
+pub const P25_AI_HOOK_REGISTER:u16=34;
+pub const P25_AI_HOOK_LATCH_EFFECT:u16=35;
+pub const P25_AI_HOOK_POST_LATCH:u16=36;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1563,6 +1610,87 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
+
+// Style 7, grappling hooks (pristine AI_007_GrapplingHooks, 53493-53805). Phases: 0-3 prelude (dead/CCed kill, rotation,
+// cracked-brick roll, range kill, per-type light and frames); 4 dispatch on ai[0]; 5 the shooting tile scan (scratch_0/1
+// the cell, scratch_2 the step within it); 7 retraction; 8 latched. The owner's grapple state stays in C# behind typed
+// host commands, which Rust issues in source order.
+fn ai7_geometry(state:&ProjectileAiContextState,players:&[ProjectileAiPlayer])->(f32,f32,f32){
+    let p=players[state.record.owner.clamp(0,PLAYER_SLOTS as i32-1)as usize];let r=&state.record;
+    let num=p.mounted_center_x-(r.position_x+r.width as f32*0.5);let num2=p.mounted_center_y-(r.position_y+r.height as f32*0.5);(num,num2,(num*num+num2*num2).sqrt())
+}
+fn ai7_center(r:&ProjectileRecord)->(f32,f32){(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0)}
+fn ai7_can_latch(t:i32,x:i32,y:i32)->Result<bool,i32>{
+    let(nactive,tile,solid,_,_)=crate::tile_grid::projectile_hook_tile(x,y)?;if !nactive{return Ok(false)}if t==403&&tile!=314{return Ok(false)}
+    Ok(solid||tile==314||(t==865&&tree_trunk(tile))||(t==865&&tile==323))
+}
+fn ai7_command(state:&mut ProjectileAiContextState,kind:u16,ints:[i32;3])->KillCommand{let mut c=p25_ai_command(kind);c.ints[0]=ints[0];c.ints[1]=ints[1];c.ints[2]=ints[2];state.waiting=kind;c}
+fn ai7_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8,players:&[ProjectileAiPlayer],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner_index=state.record.owner;if !(0..PLAYER_SLOTS as i32).contains(&owner_index){return Err(-2)}
+    let t=state.record.projectile_type;let my_player=state.input.my_player;let owner=state.record.owner;
+    loop{match state.phase{
+        0=>{let p=players[owner as usize];if p.dead!=0||p.cced!=0{state.phase=99;return Ok(ai7_command(state,P25_AI_KILL,[0;3]))}
+            let(num,num2,_)=ai7_geometry(state,players);state.record.rotation=(num2 as f64).atan2(num as f64)as f32-1.57;
+            if state.record.ai[0]==2.0&&t==865{let q=std::f32::consts::FRAC_PI_2;let n=((state.record.rotation/q)as f64).round_ties_even()as i32;state.record.rotation=n as f32*q}
+            state.phase=2;
+            if my_player==owner{let(cx,cy)=ai7_center(&state.record);let(x,y)=((cx/16.0)as i32,(cy/16.0)as i32);
+                if x>0&&y>0&&x<state.input.max_tiles_x&&y<state.input.max_tiles_y{let(nactive,tile,_,_,_)=crate::tile_grid::projectile_hook_tile(x,y)?;
+                    if nactive&&cracked_brick(tile){state.scratch_0=x;state.scratch_1=y;state.phase=1;return Ok(ai7_command(state,P25_AI_RNG_RANGE,[0,16,0]))}}}}
+        1=>{if !(0..16).contains(&host_value){return Err(-2)}state.phase=2;if host_value==0{let(x,y)=(state.scratch_0,state.scratch_1);return Ok(ai7_command(state,P25_AI_HOOK_CRACK_TILE,[x,y,0]))}}
+        2=>{let(_,_,num3)=ai7_geometry(state,players);state.phase=3;if num3>2500.0{return Ok(ai7_command(state,P25_AI_KILL,[0;3]))}}
+        3=>{let(num,num2,_)=ai7_geometry(state,players);state.phase=4;
+            if t==256{state.record.rotation=(num2 as f64).atan2(num as f64)as f32+3.9250002}
+            if t==446{state.record.local_ai[0]+=1.0;if state.record.local_ai[0]>=28.0{state.record.local_ai[0]=0.0}}
+            if t==652{state.record.frame_counter+=1;if state.record.frame_counter>=7{state.record.frame_counter=0;state.record.frame+=1;if state.record.frame>=state.input.projectile_frames{state.record.frame=0}}}
+            if t==446||(646..=649).contains(&t){return Ok(ai7_command(state,P25_AI_PRESENTATION,[553,t,0]))}}
+        4=>{let(_,_,num3)=ai7_geometry(state,players);let ai0=state.record.ai[0];
+            if ai0==0.0{
+                let limit=match t{13|396|865=>Some(300.0),32|331|372=>Some(400.0),73|74=>Some(440.0),165=>Some(375.0),256=>Some(425.0),315|935|446=>Some(500.0),322|332|646..=649=>Some(550.0),652=>Some(600.0),486..=489=>Some(480.0),_=>None};
+                if let Some(limit)=limit{if num3>limit{state.record.ai[0]=1.0}}else if (230..=235).contains(&t){if num3>(300+(t-230)*30)as f32{state.record.ai[0]=1.0}}else if t==753&&num3>420.0{state.record.ai[0]=1.0}
+                let(i0,_,j0,_)=ai7_scan_bounds(state);state.scratch_0=i0;state.scratch_1=j0;state.scratch_2=0;state.phase=5;
+            }else if ai0==1.0{state.phase=7;if num3<24.0{return Ok(ai7_command(state,P25_AI_KILL,[0;3]))}}
+            else if ai0==2.0{state.phase=8}else{return Ok(KillCommand::default())}}
+        5=>{match ai7_scan(state,host_bool,peers)?{Some(c)=>return Ok(c),None=>return Ok(KillCommand::default())}}
+        7=>{let(num,num2,num3)=ai7_geometry(state,players);
+            let speed=match t{32|753=>15.0,73|74|322=>22.0,315|446=>20.0,230..=235=>11.0+(t-230)as f32*0.75,486..=489=>18.0,646..=649|652=>24.0,332=>17.0,_=>11.0};
+            let k=speed/num3;state.record.velocity_x=num*k;state.record.velocity_y=num2*k;return Ok(KillCommand::default())}
+        8=>{let(cx,cy)=ai7_center(&state.record);let(x,y)=((cx as i32)>>4,(cy as i32)>>4);state.phase=99;
+            if !ai7_can_latch(t,x,y)?{state.record.ai[0]=1.0;return Ok(KillCommand::default())}
+            let who=state.record.who_am_i;return Ok(ai7_command(state,P25_AI_HOOK_REGISTER,[who,0,0]))}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+fn ai7_scan_bounds(state:&ProjectileAiContextState)->(i32,i32,i32,i32){
+    let(cx,cy)=ai7_center(&state.record);let(ax,ay)=(cx-5.0,cy-5.0);let(bx,by)=(cx+5.0,cy+5.0);
+    (((ax-16.0)as i32>>4).max(0),((bx+32.0)as i32>>4).min(state.input.max_tiles_x),((ay-16.0)as i32>>4).max(0),((by+32.0)as i32>>4).min(state.input.max_tiles_y))
+}
+fn ai7_scan(state:&mut ProjectileAiContextState,host_bool:u8,peers:&[ProjectileAiContextPeer])->Result<Option<KillCommand>,i32>{
+    let t=state.record.projectile_type;let owner=state.record.owner;let my_player=state.input.my_player;
+    loop{
+        let(_,i1,j0,j1)=ai7_scan_bounds(state);let(i,j)=(state.scratch_0,state.scratch_1);
+        if i>=i1{return Ok(None)}if j>=j1{state.scratch_0+=1;state.scratch_1=j0;state.scratch_2=0;continue}
+        let next=|state:&mut ProjectileAiContextState|{state.scratch_1+=1;state.scratch_2=0};
+        match state.scratch_2{
+            0=>{let(cx,cy)=ai7_center(&state.record);let(ax,ay)=(cx-5.0,cy-5.0);let(tx,ty)=((i*16)as f32,(j*16)as f32);
+                if !(ax+10.0>tx)||!(ax<tx+16.0)||!(ay+10.0>ty)||!(ay<ty+16.0)||!ai7_can_latch(t,i,j)?{next(state);continue}
+                state.scratch_2=1;return Ok(Some(ai7_command(state,P25_AI_HOOK_BLACKLIST_QUERY,[i,j,0])))}
+            1=>{if host_bool>1{return Err(-2)}if host_bool!=0{next(state);continue}let who=state.record.who_am_i;state.scratch_2=2;return Ok(Some(ai7_command(state,P25_AI_HOOK_REGISTER,[who,0,0])))}
+            2=>{if my_player!=owner{next(state);continue}state.scratch_2=3;
+                let limit=match t{165=>8,256|372=>2,652|73|74=>1,646..=649=>4,_=>3};let(mut count,mut oldest,mut oldest_time)=(0,-1,100000);
+                for k in 0..ACTIVE_SLOTS as i32{let(active,peer_owner,time_left,hooked)=if k==state.record.who_am_i{(state.record.active!=0,owner,state.record.time_left,true)}else{let p=peers[k as usize];(p.active!=0,p.owner,p.time_left,p.ai_style==7&&p.ai_0==2.0)};
+                    if active&&peer_owner==owner&&hooked{if time_left<oldest_time{oldest=k;oldest_time=time_left}count+=1}}
+                if count>limit{if oldest==state.record.who_am_i{return Ok(Some(ai7_command(state,P25_AI_KILL,[0;3])))}return Ok(Some(ai7_command(state,P25_AI_KILL_PEER,[oldest,0,0])))}}
+            3=>{state.scratch_2=4;return Ok(Some(ai7_command(state,P25_AI_HOOK_LATCH_EFFECT,[i,j,0])))}
+            4=>{let r=&mut state.record;r.velocity_x=0.0;r.velocity_y=0.0;r.ai[0]=2.0;r.position_x=(i*16+8-r.width/2)as f32;r.position_y=(j*16+8-r.height/2)as f32;
+                let(nactive,tile,_,half,frame_y)=crate::tile_grid::projectile_hook_tile(i,j)?;
+                if nactive{let(mut x,mut y,w,mut h)=(i*16,j*16,16,16);if tile==323{x+=frame_y as i32}if half{y+=8;h=8}let(cx,cy)=((x+w/2)as f32,(y+h/2)as f32);r.position_x=cx-r.width as f32/2.0;r.position_y=cy-r.height as f32/2.0}
+                r.damage=0;r.flags_0|=1<<12;state.scratch_2=5;state.phase=99;
+                if my_player==owner{return Ok(Some(ai7_command(state,P25_AI_HOOK_POST_LATCH,[(t==935)as i32,0,0])))}return Ok(None)}
+            _=>return Ok(None),
+        }
+    }
+}
 
 fn strict_rect_intersects(ax:i32,ay:i32,aw:i32,ah:i32,bx:i32,by:i32,bw:i32,bh:i32)->bool{
     ax<bx.wrapping_add(bw)&&ax.wrapping_add(aw)>bx&&ay<by.wrapping_add(bh)&&ay.wrapping_add(ah)>by
@@ -3187,6 +3315,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==2{return ai2_advance(state,host_value,host_float,players,npcs)}
     if state.record.ai_style==3{return ai3_advance(state,host_value,host_float,players,npcs)}
     if state.record.ai_style==5{return ai5_advance_a(state,host_value,players)}
+    if state.record.ai_style==7{return ai7_advance(state,host_value,host_bool,players,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
@@ -4235,6 +4364,8 @@ struct Store {
     update_rules: Vec<ProjectileUpdateRule>,
     collision_cracked: Vec<u8>,
     collision_toys: Vec<u8>,
+    common_sapling: Vec<u8>,
+    tree_trunk: Vec<u8>,
 }
 
 impl Default for Store {
@@ -4249,6 +4380,8 @@ impl Default for Store {
             update_rules: Vec::new(),
             collision_cracked: Vec::new(),
             collision_toys: Vec::new(),
+            common_sapling: Vec::new(),
+            tree_trunk: Vec::new(),
         }
     }
 }
@@ -4588,6 +4721,15 @@ pub extern "C" fn trs_projectile_update_layout(
 
 #[no_mangle]pub extern "C" fn trs_projectile_update_set_rules(rules:*const ProjectileUpdateRule,count:i32)->i32{
     if crate::ffi_slice::is_bad(rules, count as i32) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};for rule in rules{let trailing=rule.trailing_mode;let wind=rule.wind_immunity;let plate=rule.force_plate;let flags=rule.flags;if !(-1..=5).contains(&trailing)||!(-1..=1).contains(&wind)||!(-1..=1).contains(&plate)||flags&!(UPDATE_RULE_PET|UPDATE_RULE_FALLING_NO_PLATFORM|UPDATE_RULE_GOLF|UPDATE_RULE_BREAKS_TOY|UPDATE_RULE_PHASEBLADE|UPDATE_RULE_DESTROYED_BY_WATER)!=0{return -2}}let next=rules.to_vec();with_store(|store|store.update_rules=next);0}
+// TileID.Sets.CommonSapling, imported once at Ensure (style 6 tree growth).
+#[no_mangle]pub extern "C" fn trs_projectile_set_sapling_rules(rules:*const u8,count:i32)->i32{
+    if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.common_sapling=next);0}
+// TileID.Sets.IsATreeTrunk, imported once at Ensure (style 7: hook 865 latches onto trunks).
+#[no_mangle]pub extern "C" fn trs_projectile_set_tree_trunk_rules(rules:*const u8,count:i32)->i32{
+    if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.tree_trunk=next);0}
+fn tree_trunk(tile_type:u16)->bool{with_store(|store|store.tree_trunk.get(tile_type as usize).copied().unwrap_or(0)!=0)}
+fn cracked_brick(tile_type:u16)->bool{with_store(|store|store.collision_cracked.get(tile_type as usize).copied().unwrap_or(0)!=0)}
+fn common_sapling(tile_type:u16)->bool{with_store(|store|store.common_sapling.get(tile_type as usize).copied().unwrap_or(0)!=0)}
 #[no_mangle]pub extern "C" fn trs_projectile_collision_set_tile_rules(cracked:*const u8,toys:*const u8,count:i32)->i32{
     if crate::ffi_slice::is_bad(cracked, count as i32) { return -1; }
     if crate::ffi_slice::is_bad(toys, count as i32) { return -1; }if cracked.is_null()||toys.is_null()||count<=0{return -1}let cracked=unsafe{crate::ffi_slice::slice(cracked,count as usize)};let toys=unsafe{crate::ffi_slice::slice(toys,count as usize)};if cracked.iter().chain(toys).any(|&v|v>1){return -2}let next_cracked=cracked.to_vec();let next_toys=toys.to_vec();with_store(|store|{store.collision_cracked=next_cracked;store.collision_toys=next_toys});0}
@@ -6071,6 +6213,8 @@ pub extern "C" fn trs_projectile_import_all(
         next.update_rules = std::mem::take(&mut store.update_rules);
         next.collision_cracked = std::mem::take(&mut store.collision_cracked);
         next.collision_toys = std::mem::take(&mut store.collision_toys);
+        next.common_sapling = std::mem::take(&mut store.common_sapling);
+        next.tree_trunk = std::mem::take(&mut store.tree_trunk);
         *store = next;
     });
     0
@@ -6154,6 +6298,8 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         let update_rules = std::mem::take(&mut store.update_rules);
         let collision_cracked = std::mem::take(&mut store.collision_cracked);
         let collision_toys = std::mem::take(&mut store.collision_toys);
+        let common_sapling = std::mem::take(&mut store.common_sapling);
+        let tree_trunk = std::mem::take(&mut store.tree_trunk);
         *store = Store::default();
         for i in 0..ACTIVE_SLOTS {
             store.slots[i] = blank;
@@ -6165,6 +6311,8 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         store.update_rules = update_rules;
         store.collision_cracked = collision_cracked;
         store.collision_toys = collision_toys;
+        store.common_sapling = common_sapling;
+        store.tree_trunk = tree_trunk;
         0
     })
 }
@@ -15685,6 +15833,35 @@ mod k23_group_tests {
         let(next,result)=collision_response_d2(record,input);
         let kinds=result.command_kinds;
         assert_eq!((result.supported,result.command_count,kinds[0],kinds[1],kinds[2],next.velocity_y),(1,3,COLLISION_RESPONSE_COMMAND_HIT_TILES,COLLISION_RESPONSE_COMMAND_SOUND,COLLISION_RESPONSE_COMMAND_KILL,-3.0));
+    }
+
+    #[test]
+    fn p25_style6_orders_burst_conversion_and_sapling_growth() {
+        let _projectile=PROJECTILE_TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());
+        let mut tiles=std::ptr::null_mut();assert_eq!(crate::tile_grid::trs_tile_grid_allocate(64,64,std::mem::size_of::<crate::tile_grid::TileRecord>()as i32,&mut tiles),0);
+        for index in 0..64*64{unsafe{*tiles.add(index)=crate::tile_grid::TileRecord{present:1,..crate::tile_grid::TileRecord::default()}}}
+        unsafe{let sapling=tiles.add(10*64+10);(*sapling).tile_type=20;(*sapling).s_header=0x20;}
+        let mut saplings=vec![0u8;700];saplings[20]=1;assert_eq!(trs_projectile_set_sapling_rules(saplings.as_ptr(),saplings.len()as i32),0);
+        // Drive the pump; RNG requests answer 1 (no 309 dust), everything else is acknowledged.
+        let run=|t:i32,remix:u8|->Vec<(u16,[i32;4])>{
+            let record=ProjectileRecord{active:1,ai_style:6,projectile_type:t,owner:0,position_x:163.0,position_y:165.0,width:16,height:16,velocity_x:1.5,velocity_y:-0.75,..ProjectileRecord::default()};
+            let input=ProjectileAiSimpleInput{my_player:0,net_mode:2,max_tiles_x:64,max_tiles_y:64,remix_world:remix,world_surface:5,..ProjectileAiSimpleInput::default()};
+            let aux=ProjectileAux::default();let mut state=ProjectileAiSimpleState::default();let mut command=KillCommand::default();
+            assert_eq!(trs_projectile_ai_simple_start(&record,&aux,&input,&mut state,&mut command),0);
+            let mut seen=Vec::new();while command.kind!=0{let ints=command.ints;seen.push((command.kind,[ints[0],ints[1],ints[2],ints[3]]));let mut result=ProjectileSchedulerHostResult::default();if command.kind==P25_AI_RNG_RANGE{result.int_value=1}let mut next=ProjectileAiSimpleState::default();assert_eq!(trs_projectile_ai_simple_resume(&state,&result,&mut next,&mut command),0);state=next;assert!(seen.len()<400)}
+            seen
+        };
+        // 1019: 40 sparkle dusts (type 0), then on the one active sapling cell two growths (remix underground gate, then y > 4).
+        let sparkle=run(1019,1);assert_eq!(sparkle.iter().filter(|c|c.0==P25_AI_PRESENTATION).count(),40);
+        assert!(sparkle.iter().filter(|c|c.0==P25_AI_PRESENTATION).all(|c|c.1[0]==552&&c.1[1]==0&&c.1[3]==1));
+        let grows:Vec<_>=sparkle.iter().filter(|c|c.0==P25_AI_GROW_SAPLING).map(|c|c.1).collect();assert_eq!(grows,vec![[10,10,0,0],[10,10,1,0]]);
+        assert_eq!(run(1019,0).iter().filter(|c|c.0==P25_AI_GROW_SAPLING).count(),1);
+        // 1051: a Next(3) before each of 50 dusts, and the 15-tile addon.
+        let tall=run(1051,0);assert_eq!(tall.iter().filter(|c|c.0==P25_AI_RNG_RANGE).count(),50);assert_eq!(tall.iter().filter(|c|c.0==P25_AI_GROW_SAPLING).map(|c|c.1[3]).collect::<Vec<_>>(),vec![15]);
+        // 10: 30 dusts of type 20, then Convert(…, 11, 1) on every overlapping cell, x outer and y inner; no growth.
+        let purify=run(10,0);assert!(purify.iter().filter(|c|c.0==P25_AI_PRESENTATION).all(|c|c.1[1]==20&&c.1[3]==0));
+        let converts:Vec<_>=purify.iter().filter(|c|c.0==P25_AI_WORLD_CONVERT).map(|c|c.1).collect();assert_eq!(converts,vec![[10,10,11,1],[10,11,11,1],[11,10,11,1],[11,11,11,1]]);
+        assert_eq!(purify.iter().filter(|c|c.0==P25_AI_GROW_SAPLING).count(),0);
     }
 
     #[test]

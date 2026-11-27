@@ -10,8 +10,8 @@ the private decompiled trees, reference runtime, sandbox, and oracle baseline mu
 separately and must never be committed.
 The authoritative current Projectile slice and the reserved ABI 23-27 sequence are in
 [plans/41-projectile-sliced-roadmap.md](plans/41-projectile-sliced-roadmap.md). The current state in one
-line: ABI 23 and 24 are closed, ABI 25 (AI dispatch) admits **152 of 210** styles with the active row
-`P25-AI-005`, and the exported native ABI is still 24 because only `P25-FINAL` raises it. **Before writing a
+line: ABI 23 and 24 are closed, ABI 25 (AI dispatch) admits **155 of 210** styles (`CP25-155` passed) with the
+next rows taken smallest-first, and the exported native ABI is still 24 because only `P25-FINAL` raises it. **Before writing a
 fixture or a control, read the method rules** in [STEPS.md](STEPS.md) under "Active Projectile ABI-25
 status" — they are the difference between a green result and evidence.
 Future fixed-world chunk activation, render caching, optional compression, and their performance

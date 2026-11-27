@@ -225,6 +225,12 @@ Remaining styles, in admission order, are: 1, 3, 5, 6, 7, 9, 10, 14, 15, 16, 19,
 
 **Style 3 (`P25-AI-003`) admitted on fixture and control evidence (`LOG.md`, admission entry). `P25-STACK-001` PASSED (see the row below). NEXT: `P25-AI-005`.** Then styles 6 and 7, then `CP25-155`.
 
+**`CP25-155` PASSED (2026-11-27).** Styles 5, 6 and 7 admitted (155 of 210). Full AI-only sweep: 425 types, 63,191 ticks,
+0 divergences; update sweep: only the type 535 noise floor; the four guarded arms hash `mybase` with 0 mismatches and 718
+authoritative transactions in both live arms; host build 0 errors; lifecycle passes; saves unchanged. Evidence
+`reports/projectile-abi25/checkpoint-155/`. The remaining 55 styles are taken smallest-first; `CP25-160` follows the next
+five.
+
 **P25-STACK-001: PASSED (2026-11-25). Continuation state is passed by `&mut`.** The row's stated premise was wrong and the
 measurements are recorded here, because the wrong premise would have produced a change that fixed nothing.
 

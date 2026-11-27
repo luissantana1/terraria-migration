@@ -209,6 +209,16 @@ pub(crate) fn projectile_tile_active_type(x:i32,y:i32)->Result<(bool,u16),i32>{
     let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0&&tile.s_header&0x20!=0,tile.tile_type))
 }
 
+// Grappling-hook view of one cell: (nactive, type, Main.tileSolid[type], halfBrick, frameY). Out of range reads as an
+// empty tile, like a null `Main.tile` entry that the hook code replaces with `new Tile()`.
+pub(crate) fn projectile_hook_tile(x:i32,y:i32)->Result<(bool,u16,bool,bool,i16),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0,false,false,0))}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok((false,0,false,false,0))}
+    let nactive=tile.s_header&0x20!=0&&tile.s_header&0x40==0;let solid=grid.solid.get(tile.tile_type as usize).copied().unwrap_or(0)!=0;
+    Ok((nactive,tile.tile_type,solid,tile.s_header&0x400!=0,tile.frame_y))
+}
+
 pub(crate) fn projectile_tile_liquid(x:i32,y:i32)->Result<(bool,u8,u8),i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok((false,0,0))}
