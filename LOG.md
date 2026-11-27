@@ -8457,3 +8457,9 @@ sweep filtered to the four styles (47 types, 7,565 AI ticks, 0 divergences, 6,00
 `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
 Remaining for ABI 25: styles 1, 14, 15, 16, 26, 62, 66, 67, 75, 124, 165, and the three pieces still in C#
 (type 491's AI_009_MagicMissiles_Old, the Stardust Dragon body link, the yoyo counterweights).
+
+Port-first styles after smoke 199 (awaiting validation):
+- 15 (flails): ported, not validated. Rust: the six states (spin, throw, retract, drag, bounce, fall) with per-type reach
+  and speed scaled by melee speed, hit cooldowns, ResetLocalNPCHitImmunity, the 928 and 248 spawns, rotation and the owner
+  writes. Inputs: Main.mapFullscreen, 26/35's reversed throw. C#: host command 103 (the Flower Pow's petal volley),
+  presentation 650 (AI_015_Flails_Dust). Filtered sweep: 10 types, 1,800 AI ticks, 0 divergences.
