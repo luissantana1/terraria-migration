@@ -231,6 +231,11 @@ authoritative transactions in both live arms; host build 0 errors; lifecycle pas
 `reports/projectile-abi25/checkpoint-155/`. The remaining 55 styles are taken smallest-first; `CP25-160` follows the next
 five.
 
+**`CP25-160` PASSED (2026-11-27).** Styles 39, 160, 156, 35 and 79 admitted (160 of 210). Full AI-only sweep: 457 types,
+64,476 ticks, 0 divergences; update sweep: only the type 535 noise floor; the four guarded arms hash `mybase` with 0
+mismatches and 718 authoritative transactions in both live arms; host build 0 errors; lifecycle passes; saves unchanged.
+Evidence `reports/projectile-abi25/checkpoint-160/`. 50 styles remain, smallest-first; `CP25-165` follows the next five.
+
 **P25-STACK-001: PASSED (2026-11-25). Continuation state is passed by `&mut`.** The row's stated premise was wrong and the
 measurements are recorded here, because the wrong premise would have produced a change that fixed nothing.
 

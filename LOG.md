@@ -8189,3 +8189,19 @@ draws the two dust kinds (presentation 556). The NPC snapshot gained `ai[3]` and
   after one round of boundary cases (ground between the beam's top and the target's feet, a 170-row clear column, ground
   on the start row, client dust with the screen on the fixture). **Sweeps** (styles 79, 35, 156, 160, 39, 7, 6, 5): 81
   types, 9,817 AI ticks, 0 divergences; 7,334 update boundaries, 0 failures. Routed `aiStyle==79 → 1`.
+
+## CP25-160: PASSED (2026-11-27)
+
+Styles 39, 160, 156, 35 and 79 complete the batch; 160 of 210 styles are admitted. Run in parallel slots 1-5 (07:52-08:16,
+24.6 min, `reports/projectile-abi25/checkpoint-160/`, build `619a5b4fcc22`):
+- Full AI-only sweep: 457 types, 64,476 ticks, 124 killed, **0 divergences**; update sweep 148,064 boundaries, only the
+  type 535 noise floor; `result=PASS`.
+- Guarded arms: default (23 s), shadow (876 s), projectile-live (875 s) and rust-live (895 s) hash
+  `54776527…2a71` = `oracle/mybase.txt`; 0 MISMATCH, no unsupported or exception line, killUnsupported 9, 718
+  authoritative transactions in both live arms.
+- Invariant lines: the known 23 plus two new ones in each non-default arm, `Expected Type: 535, got: 536` and
+  `Expected Type: 617, got: 618`. They come from the harness, not the port: since P25-AI-156 the AI kill sweep puts the
+  reference projectile in its own slot, so a 536/618 child whose fixture key names that slot finds itself and pristine
+  `ProjectileKey.TryGetActive` asserts before returning false. The native side asks the same managed lookup (command 14),
+  so both sides see `false` and the cases compare equal. The known count is now 25.
+- Host build 0 errors; `check-lifecycle.sh` passes; saves unchanged; no suspend; no survivor; 449 tests.
