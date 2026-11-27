@@ -8487,3 +8487,9 @@ Port-first styles after smoke 202 (awaiting validation):
   (crack sound), 668 (1104's tip burst) and 666 (`ExecuteStyle165Effects`: pristine's per-type effects block lifted
   mechanically, `this` to `p` and bare members prefixed by the compiler's CS0103 list). Filtered sweep: 18 types, 0
   divergences, but its fixtures end at tick 0, so only the Kill path is exercised there.
+- 16 (bombs, grenades, dynamite, rockets; 82 types): ported, not validated. Rust: the wet fuse-out, the platform,
+  proximity and timeout Kills, the tile stop with 911's nudges, 773's dig aim and frames, 519's fuse frames, 102's fall,
+  303's blast resize, the damage clear, the rockets' fade and homing, the launch speed-up, the frame rolls (1088,
+  779/783/862/863), the per-type gravity and rotation. Input: Main.noTrapsWorld. C#: host commands 108 (the fuse loop) and
+  109 (75's player proximity), presentations 669 (the dust-type roll, kept for the tick so the random stream stays in
+  pristine order), 670-680. Filtered sweep: 82 types, 14,760 AI ticks, 0 divergences.
