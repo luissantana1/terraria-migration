@@ -403,6 +403,7 @@ internal static unsafe class ProjectileBridge
 		return index;
 	}
 	private static Vector2 Ai158Home(Projectile projectile){Player owner=AiOwner(projectile);return projectile.aiStyle!=158||owner==null?Vector2.Zero:Projectile.AI_158_GetHomeLocation(owner,Ai158GroupIndex(projectile));}
+	private static readonly MethodInfo Ai204AppearMethod=typeof(Projectile).GetMethod("DoPalAppearEffect",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public);
 	private static readonly MethodInfo Ai197TileCollisionMethod=typeof(Projectile).GetMethod("AI_197_HandleTileCollision",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
@@ -848,6 +849,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==144)return 1; // P25-AI-144 (port first, validate later)
 		if(aiStyle==88)return 1; // P25-AI-088 (port first, validate later)
 		if(aiStyle==120)return 1; // P25-AI-120 (port first, validate later)
+		if(aiStyle==204)return 1; // P25-AI-204 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -2006,6 +2008,36 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 204 (Digtoise): 85 the prologue (bits 0 kill, 1 unloaded, 2 petted, 3 sync pulse), 86 DoPalAppearEffect,
+		// 87 the SolidTile3 probes (bits 0 nothing ahead, 1 wall ahead, 2 floor below), 88 the PickTile dig (1 when blocked).
+		case 85:
+		{
+			int bits=0;if(owner.dead||owner.noBuilding){result.IntValue=1;return true;}
+			if((Main.GameUpdateCount+(ulong)projectile.whoAmI)%60*10==0L)bits|=8;
+			Point at=(projectile.Bottom+new Vector2(0f,-15f)).ToTileCoordinates();
+			for(int i=-3;i<=-3;i+=6)for(int j=-2;j<=2;j+=4){if(Main.netMode==2)RemoteClient.CheckSection(projectile.owner,new Point(at.X+i,at.Y+j).ToWorldCoordinates(),0);else if(!WorldGen.IsTileLoaded(at.X+i,at.Y+j)){result.IntValue=bits|2;return true;}}
+			if(owner.petting.isPetting&&owner.petting.proj==projectile.whoAmI)bits|=4;
+			result.IntValue=bits;return true;
+		}
+		case 86: Ai204AppearMethod.Invoke(projectile,new object[]{owner,true});return true;
+		case 87:
+		{
+			int side=command.Ints[0],bits=0;Point at=(projectile.Bottom+new Vector2(0f,-15f)).ToTileCoordinates();
+			if(side!=0){Point ahead=(projectile.Bottom+new Vector2((float)(projectile.width*side)/2f+(float)(side*2),2f)).ToTileCoordinates();Point next=new Point(ahead.X+side,ahead.Y);
+				if(!WorldGen.SolidTile3(ahead.X,ahead.Y)&&!WorldGen.SolidTile3(next.X,next.Y)&&!WorldGen.SolidTile3(next.X,next.Y))bits|=1;
+				int col=at.X+side*2;for(int k=at.Y-2;k<=at.Y;k++)if(WorldGen.SolidTile3(col,k))bits|=2;}
+			if(command.Ints[1]!=0)for(int l=at.X-1;l<=at.X+1;l++)if(WorldGen.SolidTile3(l,at.Y+1))bits|=4;
+			result.IntValue=bits;return true;
+		}
+		case 88:
+		{
+			int side=command.Ints[0];bool down=command.Ints[1]!=0;Point at=(projectile.Bottom+new Vector2(0f,-15f)).ToTileCoordinates();int power=26,asIf=26;
+			if(projectile.type==1123){Item pick=owner.GetBestPickaxe();if(pick!=null)power=Math.Max(power,pick.pick);asIf=36;}
+			int hit=0,tried=0;
+			if(down){int row=at.Y+1;for(int x2=at.X-1;x2<=at.X+1;x2++)if(WorldGen.SolidTile3(x2,row)){tried++;owner.PickTile_DetermineDamage(x2,row,power,Main.tile[x2,row],respectTransformingTiles:false,out var _,out var dmg);if(dmg>0){hit++;owner.PickTile(x2,row,power,asIf);}}}
+			if(side!=0){int col=at.X+side*2;for(int y2=at.Y-2;y2<=at.Y;y2++)if(WorldGen.SolidTile3(col,y2)){tried++;owner.PickTile_DetermineDamage(col,y2,power,Main.tile[col,y2],respectTransformingTiles:false,out var _,out var dmg);if(dmg>0){hit++;owner.PickTile(col,y2,power,asIf);}}}
+			result.IntValue=(tried>0&&hit<tried)?1:0;return true;
+		}
 		// Style 120: 84 the owner's tankPet.
 		case 84: Main.player[command.Ints[0]].tankPet=command.Ints[1];Main.player[command.Ints[0]].tankPetReset=false;return true;
 		// Style 88 (465): 83 the storm orb's volley at up to five visible players.
@@ -2197,6 +2229,18 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 204: 623 the petting joy, 624 the Digtoise call, 625 the summon sound, 626 the dig sound, 627 the dig light and
+		// dust (Ints[1] contact, Ints[2] the side).
+		if(command.Kind==3&&command.Ints[0]==623){SoundEngine.PlaySound(SoundID.PalDigtoiseJoy,projectile.Center);return true;}
+		if(command.Kind==3&&command.Ints[0]==624){SoundEngine.PlaySound(SoundID.PalDigtoise,projectile.Center);return true;}
+		if(command.Kind==3&&command.Ints[0]==625){SoundEngine.PlaySound(SoundID.PalSummon,projectile.Center);return true;}
+		if(command.Kind==3&&command.Ints[0]==626){SoundEngine.PlaySound(SoundID.Item199,projectile.Center);return true;}
+		if(command.Kind==3&&command.Ints[0]==627)
+		{
+			Projectile p=projectile;int side=command.Ints[2];Lighting.AddLight(p.Center,0.3f,0.3f,0.1f);
+			if(command.Ints[1]!=0)for(int n=0;n<3;n++){Dust dust=Dust.NewDustDirect(p.position+new Vector2(side*20,p.height/2),p.width,p.height/2,213,-side*3,-2f);if(Main.rand.Next(3)==0){dust.scale=2f;dust.fadeIn=3f;}else dust.scale=3f;}
 			return true;
 		}
 		// Style 120: 620 the guardian's light, 621 its appear/vanish burst, 622 its returning trail.

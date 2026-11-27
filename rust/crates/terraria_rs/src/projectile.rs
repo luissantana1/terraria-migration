@@ -1649,6 +1649,10 @@ pub const P25_AI_GAS_TRAP_BUFF:u16=81;
 pub const P25_AI_AXE_FAIRY_SHAKE:u16=82;
 pub const P25_AI_STORM_ORB_VOLLEY:u16=83;
 pub const P25_AI_PLAYER_TANK_PET:u16=84;
+pub const P25_AI_PAL_PROLOGUE:u16=85;
+pub const P25_AI_PAL_APPEAR:u16=86;
+pub const P25_AI_PAL_PROBE:u16=87;
+pub const P25_AI_PAL_DIG:u16=88;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2890,6 +2894,53 @@ fn ai120_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
             if r.alpha==0{r.alpha=255;return Ok(present(state,621,6))}return Ok(present(state,622,6))}
         6=>{let r=&mut state.record;let v=if has_rest{rest}else{spot()};r.velocity_x*=0.7;r.velocity_y*=0.7;let(cx,cy)=center(r);let(nx,ny)=(cx+(v.0-cx)*0.2,cy+(v.1-cy)*0.2);
             r.position_x=nx-r.width as f32/2.0;r.position_y=ny-r.height as f32/2.0;if ((nx-v.0)*(nx-v.0)+(ny-v.1)*(ny-v.1)).sqrt()<10.0{r.ai[0]=1.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
+        _=>return Err(-4),
+    }}
+}
+
+// Style 204, the Digtoise pals 1098 and 1123 (pristine AI_204_Digtoise). Rust owns gravity, the mode machine (idle,
+// dig down/left/right, rest, petted), the held-item check, the dig motion, frames and timers. C#: host command 85 (the
+// owner's death/noBuilding, the sync pulse, the section/loaded check and petting; result bits 0 kill, 1 unloaded, 2 petted,
+// 3 pulse), 86 (DoPalAppearEffect), 87 (the SolidTile3 probes; bits 0 nothing ahead, 1 wall ahead, 2 floor), 88 (the
+// PickTile dig; result 1 when blocked), presentations 623-627 (sounds, light and dig dust).
+fn ai204_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let mine=owner==state.input.my_player;let wait=40.0f32;
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let host=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;p25_ai_command(kind)};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let mode=|r:&ProjectileRecord|r.ai[0];let center_x=|r:&ProjectileRecord|r.position_x+r.width as f32/2.0;
+    loop{match state.phase{
+        0=>{let r=&mut state.record;let(tx,ty)=(((r.position_x+r.width as f32/2.0)as i32)>>4,((r.position_y+r.height as f32/2.0)as i32)>>4);
+            if !(tx>=20&&tx<mx-20&&ty>=20&&ty<my-20){return Ok(kill(state,99))}r.velocity_y+=2.0/15.0;if r.velocity_y>16.0{r.velocity_y=16.0}r.time_left=2;return Ok(host(state,P25_AI_PAL_PROLOGUE,1))}
+        1=>{let bits=host_value;if bits&1!=0{return Ok(kill(state,99))}let r=&mut state.record;if bits&8!=0{r.flags_0|=1<<12}if bits&2!=0{r.velocity_x=0.0;r.velocity_y=0.0;return Ok(KillCommand::default())}
+            state.phase=2;if bits&4!=0{if mode(r)!=5.0{let d=if !(center_x(r)>p.center_x){1}else{-1};r.sprite_direction=d;r.direction=d;r.ai[0]=5.0;r.ai[1]=0.0;return Ok(present(state,623,2))}}
+            else if mode(r)==5.0{r.ai[0]=0.0;r.ai[1]=0.0}}
+        2=>{let r=&mut state.record;state.phase=3;if mode(r)==0.0{r.sound_delay-=1;if r.sound_delay==-20{return Ok(present(state,624,3))}}}
+        3=>{state.phase=4;if mode(&state.record)==0.0&&state.record.sound_delay==-1{return Ok(present(state,625,4))}}
+        4=>{let a=mode(&state.record);if a==0.0||a==4.0||a==5.0{return Ok(host(state,P25_AI_PAL_APPEAR,5))}state.phase=10}
+        5=>{let ok=(t==1123&&p.held_item_type==6174)||(t==1098&&p.held_item_type==5667);state.phase=6;if (p.active==0||!ok)&&mine{return Ok(kill(state,6))}}
+        6=>{let r=&mut state.record;let a=mode(r);r.velocity_x*=0.7;if (r.ai[1]==0.0)&(a==0.0){let d=if center_x(r)>p.center_x{1}else{-1};r.sprite_direction=d;r.direction=d}r.ai[1]+=1.0;
+            if a==0.0&&r.ai[1]>=180.0{r.ai[1]=0.0;r.ai[0]=1.0;r.flags_0|=1<<12}state.phase=7;if a==4.0&&r.ai[1]>=600.0&&mine{return Ok(kill(state,7))}}
+        7=>{let r=&mut state.record;if r.frame>2{r.frame=2}let wait_frames=if r.frame==1{60}else{4};r.frame_counter+=1;if r.frame_counter>=wait_frames{r.frame_counter=0;r.frame-=1;if r.frame<0{r.frame=0}}state.phase=10}
+        10=>{let a=mode(&state.record);if !(a==1.0||a==3.0||a==2.0){return Ok(KillCommand::default())}let r=&mut state.record;r.alpha=0;let side=if a==3.0{-1}else if a==2.0{1}else{0};state.scratch_2=side;
+            if side!=0{r.sprite_direction=side;r.direction=side}if r.ai[1]>wait{r.velocity_x+=(side*8)as f32/60.0;if r.velocity_x.abs()>=8.0{r.velocity_x=if r.velocity_x>=0.0{8.0}else{-8.0}}}
+            let mut c=host(state,P25_AI_PAL_PROBE,11);c.ints[0]=side;c.ints[1]=(a==1.0)as i32;return Ok(c)}
+        11=>{let side=state.scratch_2;let bits=host_value;let r=&mut state.record;let mut digging=true;
+            if side!=0&&r.ai[1]>wait&&bits&1!=0{digging=false;r.ai[1]=0.0;r.ai[0]=4.0;r.velocity_x*=0.5;r.flags_0|=1<<12}
+            let(bx,by)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32);let tile=(((bx)as i32)>>4,((by+-15.0)as i32)>>4);
+            if digging&&side!=0&&bits&2!=0{let col=tile.0+side*2;if side>0{r.velocity_x=r.velocity_x.min((col*16)as f32-(r.position_x+r.width as f32))}else{r.velocity_x=r.velocity_x.max((col*16+16)as f32-r.position_x)}}
+            state.scratch_0=digging as i32|((bits&6)<<4);
+            if digging&&r.ai[1]>wait{if r.frame<2{r.frame=2;r.local_ai[1]=0.0;r.frame_counter=0}let fast=(4-(r.local_ai[1]/4.0)as i32).max(1);let wait_frames=if r.frame==2{5}else{fast};r.frame_counter+=1;
+                if r.frame_counter>=wait_frames{r.local_ai[1]+=1.0;r.frame_counter=0;r.frame+=1;if r.frame>=10{r.frame=3}}
+                state.phase=12;if r.sound_delay<=0{r.sound_delay=10;return Ok(present(state,626,12))}continue}
+            state.phase=13}
+        12=>{let bits=state.scratch_0>>4;let floor=state.record.ai[0]==1.0&&bits&4!=0;let wall=state.scratch_2!=0&&bits&2!=0;let mut c=present(state,627,13);c.ints[1]=(floor||wall)as i32;c.ints[2]=state.scratch_2;return Ok(c)}
+        13=>{let r=&mut state.record;let digging=state.scratch_0&1!=0;if digging&&r.ai[1]<=wait{r.ai[1]+=1.0;r.frame=0}if !digging||!(r.ai[1]>wait){return Ok(KillCommand::default())}
+            r.ai[1]+=1.0;if !(r.ai[1]>=wait+30.0){return Ok(KillCommand::default())}r.ai[1]=wait+10.0;if t==1123{r.ai[1]=wait+20.0}if !mine{return Ok(KillCommand::default())}
+            let down=(r.ai[0]==1.0)as i32;let side=state.scratch_2;let mut c=host(state,P25_AI_PAL_DIG,14);c.ints[0]=side;c.ints[1]=down;return Ok(c)}
+        14=>{if host_value==1{let r=&mut state.record;r.ai[1]=0.0;r.ai[0]=4.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
 }
@@ -5000,6 +5051,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==144{return ai144_advance(state,host_value,host_bool,players)}
     if state.record.ai_style==88{return ai88_advance(state,host_value)}
     if state.record.ai_style==120{return ai120_advance(state,players,npcs)}
+    if state.record.ai_style==204{return ai204_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

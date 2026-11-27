@@ -8404,3 +8404,7 @@ Port-first styles after smoke 190 (awaiting validation):
 - 120 (Stardust Guardian 623): ported, not validated. Rust: the guard spot, the follow, rest-point, attack and return
   modes, the nearest-to-owner target search, the burst timing. The owner's guardian flag and minion rest point come in
   the input. C#: command 42 clears `stardustGuardian`, host command 84 (tankPet), presentations 620-622.
+- 204 (Digtoise pals 1098, 1123): ported, not validated. Rust: the world-edge Kill, gravity, the mode machine (idle,
+  dig down/left/right, rest, petted), the held-item Kill, the dig motion, wall clamp, frames and timers. C#: host
+  commands 85 (owner checks, sync pulse, section/loaded check, petting), 86 (DoPalAppearEffect), 87 (SolidTile3 probes),
+  88 (the PickTile dig), presentations 623-627.
