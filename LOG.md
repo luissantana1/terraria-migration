@@ -8521,3 +8521,29 @@ Port-first styles after smoke 205 (awaiting validation):
   114 (owner writes with 927's offset) and 115 (927's itemAnimation), presentation 694. Filtered sweep: 13 types, 2,040
   AI ticks, 0 record divergences; 2 kill-checkpoint MISMATCH lines (types 600, 611) because their Kills happen inside the
   lifted C# block rather than through the native Kill command.
+
+## Smoke 207: PASSED (2026-11-27)
+
+Styles 62 and 75. `reports/projectile-abi25/smoke-207/`: AI-only run with the sweep filtered to the two styles (19
+types, 3,120 AI ticks, 0 divergences, 2,158 update boundaries, 0 failures), no crash or hang; default 600-tick arm
+hashes `mybase`. The criterion line reads `unexpected=2`: the two known style-75 kill-checkpoint lines (types 600 and
+611, Kills inside the lifted C# block), nothing new.
+
+## P25-AI-067: walking minions and pets, ported (port first, validate later)
+
+User decision 2026-11-27: port 67, 1 and 26 fully (not as C# skeletons). Style 67 (pirates 393-395, 500, 653, 758,
+833-835, 951, 1018, 1022, 1036, 1056, 1090, 1093/1112, 1118; pristine `AI_067_FreakingPirates` with
+`TryJumpingToTarget`): ported, not validated. Rust owns the summon-flag and lifetime chain, the petting timers, the
+target search (`Minion_FindTargetInRange` with skipIfCannotHitWithOwnBody, and 1036 ignoring the owner's target), the
+tiger's pounce and its tile column scan, 1022's leap back with its 1044, the fly-back mode (1090's random heading),
+the swing (`ai[0]` 2), the pirates' dive (`ai[0]` 5), the attack approach and jumps (pirate and Pal leaps with their
+`NextFloatDirection * NextFloat` kicks), the rest-spot search (solid scan, `Collision.TileCollision` from the owner,
+the leash walk-back), walking with `StepUp`, the jump table, every frame table and the 1090 tail. New native helper:
+`tile_grid::projectile_tile_bits` (Main.tile active, inActive, halfBrick, slope, platform). Inputs: the type's summon
+flag, petting, the owner's hidden mount, the storm tiger gem damage. C#: command 42 clears the fifteen new flags; host
+commands 116 (653's cooldown, lava and scream), 117 (653's darkness bite), 118 (`AI_067_TigerSpecialAttack`), 119/120
+(the Pals' `TryAssigningHelp` / `HitIntention`, which need the player's intention guesser and pickaxe), 121 (random
+velocities: `RotatedByRandom` and `NextVector2CircularEdge` draw doubles); presentations 695-707. 1018's landing dust
+is deferred to the end of the tick (nothing after it draws from the random stream for that type).
+`reports/projectile-abi25/smoke-208/`: filtered sweep 18 types, 3,240 AI ticks, 0 divergences, 2,160 update
+boundaries, 0 failures, `result=PASS`; default arm hashes `mybase`; host and server builds 0 errors.

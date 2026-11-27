@@ -1680,10 +1680,19 @@ pub const P25_AI_TENTACLE_EYE:u16=112;
 pub const P25_AI_HELD_WEAPON:u16=113;
 pub const P25_AI_HELD_OWNER:u16=114;
 pub const P25_AI_HELD_ANIMATION:u16=115;
+// Style 67: 116 the Companion Cube's lava check and scream (IntValue 1: Kill), 117 its darkness bite, 118 the storm tiger's
+// special attack (BoolValue), 119 the Pals' TryAssigningHelp, 120 their HitIntention (Floats 0-1), 121 a random velocity
+// (Ints[0] 0: Floats 0-1 RotatedByRandom(Floats[2]); 1: plus NextVector2CircularEdge(Floats 0-1)); all return the projectile.
+pub const P25_AI_CUBE_LAVA:u16=116;
+pub const P25_AI_CUBE_DARK:u16=117;
+pub const P25_AI_TIGER_SPECIAL:u16=118;
+pub const P25_AI_PAL_HELP:u16=119;
+pub const P25_AI_PAL_HIT:u16=120;
+pub const P25_AI_RANDOM_VELOCITY:u16=121;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -3740,6 +3749,314 @@ fn ai75_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
         3=>{if t!=927{return Ok(KillCommand::default())}state.phase=4;state.waiting=P25_AI_HELD_ANIMATION;let mut c=p25_ai_command(P25_AI_HELD_ANIMATION);c.ints[0]=state.scratch_1-state.record.ai[0]as i32;return Ok(c)}
         4=>{state.phase=5;state.waiting=P25_AI_RNG_FLOAT;return Ok(p25_ai_command(P25_AI_RNG_FLOAT))}
         5=>{state.record.local_ai[0]=host_float*2.1474836E+09-1.0;return Ok(KillCommand::default())}
+        _=>return Err(-4),
+    }}
+}
+
+// Style 67, the walking minions and pets: pirates 393-395, 500 Crimson Heart, 653 Companion Cube, 758 vampire frog,
+// 833-835 storm tigers, 951 flinx, 1018 dirtiest block, 1022 mushroom, 1036 cob, 1056/1090 boulders, 1093/1112 Pals,
+// 1118 clay pot (pristine AI_067_FreakingPirates and its helpers). Rust owns the state, the target search, walking,
+// jumping and flying, the frames and the order of every random draw. C#: command 42 (the summon flags), 116-121 and
+// presentations 695-707. scratch_2 packs the attack target + 1 (bits 0-11), the in-range bit (12) and 1018's deferred
+// landing dust (bit 16, its velocity in scratch_0/1); otherwise scratch_0/1 carry floats across a yield.
+#[derive(Clone,Copy)]
+struct Ai67{t:i32,pirate:bool,frog:bool,tiger:bool,big:bool,flinx:bool,mush:bool,cob:bool,pal:bool,pot:bool}
+fn ai67_kind(t:i32)->Ai67{Ai67{t,pirate:(393..=395).contains(&t),frog:t==758,tiger:(833..=835).contains(&t),big:t==834||t==835,flinx:t==951,mush:t==1022,cob:t==1036,pal:t==1093||t==1112,pot:t==1118}}
+impl Ai67{
+    fn range(&self)->i32{if self.pot{500}else if self.pal||self.mush||self.flinx||self.pirate||self.tiger||self.frog{800}else{450}}
+    fn leash(&self)->f32{match self.t{500|1018|1056|1090=>200.0,653=>300.0,_=>500.0}}
+    // (num9, num10, flag14): the attack cooldown, the attack length, whether a close target starts an attack.
+    fn timing(&self)->(i32,i32,bool){if self.cob{(0,5,false)}else if self.mush||self.flinx||self.tiger{(0,15,false)}else if self.frog{(60,20,true)}else if self.pal{(0,16,true)}else if self.pot{(0,30,true)}else{(0,15,true)}}
+}
+fn ai67_hits(r:&ProjectileRecord,n:&ProjectileAiNpc)->bool{let(ax,ay)=(r.position_x as i32,r.position_y as i32);let(bx,by)=(n.position_x as i32,n.position_y as i32);ax<bx+n.width&&bx<ax+r.width&&ay<by+n.height&&by<ay+r.height}
+fn ai67_ping_pong(v:f32)->f32{let mut v=v%1.0;if v<0.0{v+=1.0}if v>=0.5{2.0-v*2.0}else{v*2.0}}
+// The owner-relative rest spot.
+fn ai67_home(k:&Ai67,p:&ProjectileAiPlayer,mp:i32)->(f32,f32){
+    let(d,hw)=(p.direction,p.width/2);let mut x=p.center_x;let shift=|x:&mut f32,a:i32,b:i32|{*x-=((a+hw)*d)as f32;*x-=(mp*b*d)as f32};
+    if k.mush||k.flinx{shift(&mut x,45,30)}else if k.pirate{shift(&mut x,15,20)}else if k.pot{shift(&mut x,24,20)}else if k.pal{shift(&mut x,30,20)}
+    else if k.tiger{shift(&mut x,15,40)}else if k.frog{shift(&mut x,35,40)}else if k.t==500{x-=((15+hw)*d)as f32;x-=(40*d)as f32}
+    else if k.t==1018||k.t==653{x=p.center_x}else if k.t==1056||k.t==1090{x-=((15+hw)*d)as f32}
+    (x,p.center_y)
+}
+// The attack block's (vector, vector7, targetCenter), before the frog's offset.
+fn ai67_points(k:&Ai67,r:&ProjectileRecord,n:&ProjectileAiNpc)->((f32,f32),(f32,f32),(f32,f32)){
+    let num30=if k.frog{50.0}else{20.0f32};let nc=(n.position_x+n.width as f32/2.0,n.position_y+n.height as f32/2.0);let(mut v7,mut tc)=(nc,nc);
+    if k.mush{v7.0+=(num30+7.0)*r.direction as f32;v7.1+=0.0*r.direction as f32}let mut v=v7;
+    if k.pot||k.pal{let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+        v=(if v7.0>cx{nc.0+num30-10.0}else{nc.0-num30+10.0},clamp_xna(cy,n.position_y+(r.height/2)as f32,n.position_y+n.height as f32-(r.height/2)as f32));v7=v;tc=v}
+    (v,v7,tc)
+}
+// Minion_FindTargetInRange(range, skipIfCannotHitWithOwnBody: true, a check that always passes, respectOwnerTarget).
+fn ai67_find_target(r:&ProjectileRecord,p:&ProjectileAiPlayer,npcs:&[ProjectileAiNpc],range:f32,respect:bool,mx:i32,my:i32)->Result<i32,i32>{
+    let(mut num,mut mine_best,mut theirs_best)=(range,range,range);
+    if respect{let owned=p.minion_attack_target;if owned>=0&&(owned as usize)<npcs.len(){let npc=&npcs[owned as usize];if npc.chaseable!=0&&minion_in_range(r,p,npc,num,mx,my)?.is_some(){return Ok(owned)}}else if owned>NPC_SLOTS as i32{return Err(-5)}}
+    let(rx,ry)=((p.center_x-1920.0/2.0)as i32,(p.center_y-1200.0/2.0)as i32);let mut target=-1;
+    for (i,npc) in npcs.iter().enumerate(){if npc.chaseable==0{continue}let Some((mine,theirs,closer))=minion_in_range(r,p,npc,num,mx,my)? else{continue};
+        if !can_hit_with_own_body(r,npc,mx,my)?{continue}
+        let(hx,hy)=(npc.position_x as i32,npc.position_y as i32);if !(npc.boss!=0||(rx<hx+npc.width&&hx<rx+1920&&ry<hy+npc.height&&hy<ry+1200)){continue}
+        target=i as i32;let _=if closer{mine}else{theirs};if mine_best>mine{mine_best=mine}if theirs_best>theirs{theirs_best=theirs}num=mine_best.min(theirs_best)}
+    Ok(target)
+}
+// AI_067_FreakingPirates_TryJumpingToTarget. Returns true, having changed nothing that matters, when 1022 must first show
+// its target-found particle; call again with particle_done.
+fn ai67_jump(r:&mut ProjectileRecord,tv:(f32,f32),to:(f32,f32),tc:(f32,f32),particle_done:bool)->bool{
+    let fall=tc.1>r.position_y+r.height as f32;r.flags_1=(r.flags_1&!(1<<4))|((fall as u32)<<4);
+    let mut ground=r.velocity_y==0.0;if r.wet!=0&&r.velocity_y>0.0&&!fall{ground=true}
+    let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let mut busy=false;
+    if r.projectile_type==1022&&(to.1<cy-160.0||r.ai[0]==1.0)&&r.ai[2]==0.0{
+        if r.local_ai[2]==0.0&&!particle_done{return true}
+        r.local_ai[2]+=1.0;
+        if r.local_ai[2]>=15.0{let v=match p25_chase_velocity(cx,cy,32.0,tc.0,tc.1,tv.0,tv.1){Some((vx,vy,time)) if time<120.0=>(vx,vy),_=>{let(ux,uy)=safe_normalize_or(tc.0,tc.1,(0.0,-1.0));(ux*32.0,uy*32.0)}};
+            r.velocity_x=v.0;r.velocity_y=v.1;r.ai[2]=30.0;r.local_ai[2]=0.0;r.flags_0|=1<<12}
+        busy=true}
+    let num3=if matches!(r.projectile_type,1093|1112|1118)&&r.ai[0]==3.0{16.0}else{30.0f32};
+    if to.1<cy-num3&&ground&&!busy{let n4=(to.1-cy)*-1.0;let mut n6=((n4*2.0*0.4f32)as f64).sqrt()as f32;if n6>26.0{n6=26.0}r.velocity_y=0.0-n6}
+    false
+}
+fn ai67_frog_idle(r:&mut ProjectileRecord){let mut n=r.frame_counter/4;if n>=4{n=6-n}if n<0{n=0}r.frame=1+n}
+fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,host_bool:u8,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let k=ai67_kind(state.record.projectile_type);let t=k.t;
+    let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=owner==state.input.my_player;let(num9,num10,flag14)=k.timing();let range=k.range()as f32;let petting=state.input.ai67_petting!=0;
+    let cmd=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;p25_ai_command(kind)};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{let mut c=cmd(state,P25_AI_PRESENTATION,next);c.ints[0]=id;c};
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let len=|x:f32,y:f32|(x*x+y*y).sqrt();
+    let set_center=|r:&mut ProjectileRecord,x:f32,y:f32|{r.position_x=x-r.width as f32/2.0;r.position_y=y-r.height as f32/2.0};
+    let npc_of=|i:i32|->Result<ProjectileAiNpc,i32>{if i<0||i as usize>=npcs.len(){Err(-5)}else{Ok(npcs[i as usize])}};
+    let solid=|x:f32,y:f32,w:i32,h:i32|crate::tile_grid::projectile_solid_collision(x,y,w,h,mx,my);
+    let done=||->Result<KillCommand,i32>{Ok(KillCommand::default())};
+    loop{let target=(state.scratch_2&0xfff)-1;match state.phase{
+        // The summon flags: 1036 dies with its owner; the others clear their flag when the owner is dead.
+        0=>{state.scratch_0=0;state.scratch_2=0;
+            if k.cob{if p.active==0||p.dead!=0{let mut c=cmd(state,P25_AI_PLAYER_CLEAR_SUMMON_FLAG,1);c.ints[0]=owner;c.ints[1]=t;return Ok(c)}if state.input.ai67_flag!=0{state.record.time_left=2}}
+            if p.active==0{state.record.active=0;return done()}
+            if !k.cob&&p.dead!=0{state.scratch_0=1;let mut c=cmd(state,P25_AI_PLAYER_CLEAR_SUMMON_FLAG,2);c.ints[0]=owner;c.ints[1]=t;return Ok(c)}
+            state.phase=2}
+        1=>return Ok(cmd(state,P25_AI_KILL,99)),
+        2=>{let cleared=state.scratch_0==1;state.scratch_0=0;let r=&mut state.record;if state.input.ai67_flag!=0&&!cleared{r.time_left=2}
+            if k.pot{if petting&&r.local_ai[0]==0.0{r.local_ai[0]=60.0}if r.local_ai[0]>(petting as i32)as f32{r.local_ai[0]-=1.0}}
+            if k.pal{r.sound_delay-=1;state.phase=3;if state.record.sound_delay==-20{let mut c=present(state,695,3);c.ints[1]=0;return Ok(c)}continue}
+            if k.tiger{state.phase=6;if state.record.ai[0]!=4.0{return Ok(present(state,696,6))}continue}
+            state.phase=8}
+        3=>{state.phase=4;if state.record.sound_delay==-1{let mut c=present(state,695,4);c.ints[1]=1;return Ok(c)}}
+        4=>{state.phase=5;if petting&&state.record.local_ai[0]==0.0{state.record.local_ai[0]=60.0;let mut c=present(state,695,5);c.ints[1]=2;return Ok(c)}}
+        5=>{let r=&mut state.record;if r.local_ai[0]>(petting as i32)as f32{r.local_ai[0]-=1.0}state.phase=8}
+        6=>{state.phase=8;if mine{let r=&mut state.record;if r.local_ai[0]<=0.0{if r.damage!=0{return Ok(cmd(state,P25_AI_TIGER_SPECIAL,7))}}else{r.local_ai[0]-=1.0}}}
+        7=>{let n6=match t{834=>300,835=>240,_=>360};state.record.local_ai[0]=if host_bool!=0{n6 as f32}else{10.0};state.phase=8}
+        8=>{let r=&mut state.record;
+            if k.tiger&&r.ai[0]==4.0{r.velocity_x=0.0;r.velocity_y=0.0;r.frame=if k.big{11}else{9};r.ai[1]-=1.0;if !(r.ai[1]<=0.0){return done()}r.ai[0]=0.0;r.ai[1]=0.0;r.flags_0|=1<<12}
+            if t==500{let n7=if r.frame==0||r.frame==2{12}else{6};r.frame_counter+=1;if r.frame_counter>=n7{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}
+                r.rotation+=r.velocity_x/20.0;return Ok(present(state,697,9))}
+            if t==1018{r.rotation+=r.velocity_x/20.0}if t==1056||t==1090{r.rotation+=r.velocity_x/16.0}
+            state.phase=9}
+        // 653: the lava check and scream (C#), the Kill, then the darkness bite (C#).
+        9=>{if t==653{state.record.rotation+=state.record.velocity_x/20.0;return Ok(cmd(state,P25_AI_CUBE_LAVA,10))}state.phase=12}
+        10=>{state.phase=11;if host_value==1{return Ok(cmd(state,P25_AI_KILL,11))}}
+        11=>{state.phase=12;if owner<255&&mine&&state.input.net_mode!=2{return Ok(cmd(state,P25_AI_CUBE_DARK,12))}}
+        12=>{let r=&mut state.record;let fall=p.position_y+p.height as f32-12.0>r.position_y+r.height as f32;r.flags_1=(r.flags_1&!(1<<4))|((fall as u32)<<4);
+            let friendly=k.cob||k.mush||k.flinx||k.frog||k.tiger;r.flags_0=(r.flags_0&!(1<<8))|((friendly as u32)<<8);
+            if k.tiger{r.original_damage=state.input.storm_tiger_damage}
+            if k.pal&&r.alpha>0{let old=r.alpha;r.alpha-=15;if r.alpha<0{r.alpha=0}let mut n2=1.0-old as f32/255.0;let mut n3=1.0-r.alpha as f32/255.0;n2*=2.0;n3*=2.0;
+                if n2<1.0&&r.ai[0]!=1.0{let mut c=present(state,698,13);c.floats[0]=n2;c.floats[1]=n3;return Ok(c)}}
+            state.phase=13}
+        13=>{state.phase=14;let r=&state.record;if k.pal&&mine&&r.ai[0]!=1.0&&r.ai[0]!=2.0{return Ok(cmd(state,P25_AI_PAL_HELP,14))}}
+        14=>{let flag13=!matches!(t,500|653|1018|1056|1090);let a0=state.record.ai[0];let flag15=a0==5.0;
+            let mut flag16=a0==0.0;if k.tiger&&flag15{flag16=true}if k.mush{flag16=a0==0.0||a0==1.0}if k.pirate{flag16=a0==0.0||a0==5.0}if k.pal{flag16=a0==0.0||a0==2.0}
+            let target=if flag16&&flag13{ai67_find_target(&state.record,&p,npcs,range,!k.cob,mx,my)?}else{-1};state.scratch_2=target+1;
+            let r=&mut state.record;
+            if (k.pal||k.pot)&&target>=0&&r.ai[0]==3.0&&mine{r.ai[0]=0.0;r.ai[1]=0.0;r.local_ai[0]=0.0;r.local_ai[1]=0.0;r.flags_0|=1<<12}
+            // The tiger's pounce.
+            if k.tiger&&flag15{
+                if target>=0{let n=npc_of(target)?;if minion_in_range(r,&p,&n,range,mx,my)?.is_none(){r.ai[0]=0.0;r.ai[1]=0.0;return done()}
+                    let(px,mut y)=(((n.position_x+n.width as f32/2.0)as i32)>>4,(n.position_y as i32)>>4);let mut c=0;
+                    while c<15{let(present_,active,..)=crate::tile_grid::projectile_tile_bits(px,y)?;if !present_||active{break}c+=1;y+=1}
+                    if c<7{r.ai[0]=0.0;r.ai[1]=0.0;return done()}
+                    if ai67_hits(r,&n)&&r.velocity_y>=0.0{r.velocity_y=-8.0;r.velocity_x=(r.direction*10)as f32}
+                    let mut top=(n.position_x+n.width as f32/2.0,n.position_y);let mut n17=(state.input.time_for_visual_effects/40.0*6.2831854820251465).cos()as f32;if n17>0.0{n17*=-1.0}n17*=40.0;top.1+=n17;
+                    let(cx,cy)=center(r);let(mut vx,mut vy)=(top.0-cx,top.1-cy);if len(vx,vy)>20.0{let(ux,uy)=safe_normalize_or(vx,vy,(0.0,0.0));vx=ux*20.0;vy=uy*20.0}
+                    let(nx,ny)=move_towards((r.velocity_x,r.velocity_y),(vx,vy),4.0);r.velocity_x=nx;r.velocity_y=ny;r.frame=if k.big{10}else{8};r.rotation+=0.6*r.sprite_direction as f32}
+                else{r.ai[0]=0.0;r.ai[1]=0.0}
+                return done()}
+            // 1022's leap back to the owner, leaving a 1044 behind.
+            if k.mush&&r.ai[2]>0.0&&target>=0{let n=npc_of(target)?;if minion_in_range(r,&p,&n,60.0,mx,my)?.is_some(){r.ai[2]=-120.0;let(cx,cy)=center(r);
+                if mine{let(damage,kb)=((r.damage as f32*1.33)as i32,r.knock_back*3.0);let mut c=cmd(state,P25_AI_SPAWN,15);c.ints[0]=1044;c.ints[1]=damage;c.ints[2]=owner;c.floats[0]=cx;c.floats[1]=cy;c.floats[4]=kb;c.floats[6]=2.0;return Ok(c)}
+                state.phase=15;continue}}
+            state.phase=18}
+        15=>{set_center(&mut state.record,p.center_x,p.center_y);return Ok(cmd(state,P25_AI_RNG_FLOAT,16))}
+        16=>{state.scratch_0=host_float.to_bits()as i32;return Ok(cmd(state,P25_AI_RNG_FLOAT,17))}
+        17=>{let f=f32::from_bits(state.scratch_0 as u32);let r=&mut state.record;r.velocity_x=-2.0+f*4.0;r.velocity_y=1.0+host_float;r.flags_0|=1<<12;state.phase=18}
+        18=>{let r=&mut state.record;if k.mush{if r.ai[2]<0.0{r.ai[2]+=1.0}else if r.velocity_y==0.0{r.ai[2]=0.0}else{r.ai[2]-=1.0;if r.ai[2]<0.0{r.ai[2]=0.0}}}
+            if r.ai[0]!=1.0{state.phase=22;continue}
+            state.phase=19;if t==1090{return Ok(present(state,699,19))}}
+        // Flying back to the owner.
+        19=>{let r=&mut state.record;r.flags_0&=!(1<<15);let n18=0.2f32;let mut n19=if t==1090{18.0}else{10.0f32};let ps=p.velocity_x.abs()+p.velocity_y.abs();if n19<ps{n19=ps}
+            let(cx,cy)=center(r);let(sx,sy)=(p.center_x-cx,p.center_y-cy);let n21=len(sx,sy);
+            if n21>2000.0{r.position_x=p.center_x-r.width as f32*0.5;r.position_y=p.center_y-r.height as f32*0.5}
+            if n21<200.0&&p.velocity_y==0.0&&r.position_y+r.height as f32<=p.position_y+p.height as f32&&!solid(r.position_x,r.position_y,r.width,r.height)?{r.ai[0]=0.0;r.flags_0|=1<<12;if r.velocity_y< -6.0{r.velocity_y=-6.0}}
+            if k.pal&&n21<200.0&&p.velocity_y==0.0{r.ai[0]=0.0;r.flags_0|=1<<12;set_center(r,p.mounted_center_x,p.mounted_center_y)}
+            let n22=if t==1090{350.0}else{60.0f32};
+            if n21<n22{r.local_ai[0]=0.0;if t==1090&&len(r.velocity_x,r.velocity_y)<n19{if r.velocity_x==0.0&&r.velocity_y==0.0{r.velocity_x=0.0;r.velocity_y=-1.0}let(ux,uy)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));r.velocity_x=ux*n19;r.velocity_y=uy*n19}}
+            else{let(nx,ny)=xna_normalize_f32(sx,sy);let(sx,sy)=(nx*n19,ny*n19);
+                if t==1090{let mut c=cmd(state,P25_AI_RANDOM_VELOCITY,20);c.ints[0]=0;c.floats[0]=sx;c.floats[1]=sy;c.floats[2]=0.5235987901687622;return Ok(c)}
+                if r.velocity_x<sx{r.velocity_x+=n18;if r.velocity_x<0.0{r.velocity_x+=n18*1.5}}if r.velocity_x>sx{r.velocity_x-=n18;if r.velocity_x>0.0{r.velocity_x-=n18*1.5}}
+                if r.velocity_y<sy{r.velocity_y+=n18;if r.velocity_y<0.0{r.velocity_y+=n18*1.5}}if r.velocity_y>sy{r.velocity_y-=n18;if r.velocity_y>0.0{r.velocity_y-=n18*1.5}}}
+            state.phase=21}
+        20=>{state.phase=21;if state.record.local_ai[0]==0.0{state.record.local_ai[0]=1.0;return Ok(present(state,700,21))}}
+        21=>{let frames=state.input.projectile_frames;let r=&mut state.record;if r.velocity_x!=0.0{r.sprite_direction=math_sign(r.velocity_x)as i32}
+            if k.mush{r.frame=1;r.rotation=r.velocity_x*0.1}
+            if k.flinx{r.frame_counter+=1;if r.frame_counter>3{r.frame+=1;r.frame_counter=0}if r.frame<2||r.frame>=frames{r.frame=2}r.rotation=angle_towards(r.rotation,r.rotation+0.25*r.sprite_direction as f32,0.25)}
+            if k.pirate{r.frame_counter+=1;if r.frame_counter>3{r.frame+=1;r.frame_counter=0}if r.frame<10||r.frame>13{r.frame=10}r.rotation=r.velocity_x*0.1}
+            if k.pal{r.frame=1;if p.velocity_y>=-6.0{r.frame=0}if p.velocity_y>=6.0{r.frame=2}set_center(r,p.mounted_center_x+(p.direction*-8)as f32,p.mounted_center_y+-24.0);
+                r.position_x=r.position_x.floor();r.position_y=r.position_y.floor();r.direction=p.direction;r.sprite_direction=p.direction;r.velocity_x=0.0;r.velocity_y=0.0;
+                if state.input.owner_full_rotation!=0.0||state.input.owner_mount_hidden!=0{r.alpha=255}}
+            if k.frog{r.frame_counter+=1;if r.frame_counter>=12{r.frame_counter=0}r.frame=14+r.frame_counter/3;r.rotation=r.velocity_x*0.15}
+            if k.tiger{r.frame=if k.big{10}else{8};r.rotation+=0.6*r.sprite_direction as f32}
+            if k.pot{r.frame_counter+=1;if r.frame_counter>=9{r.frame_counter=0}r.frame=17+r.frame_counter/3;r.rotation=r.velocity_x*0.1}
+            if t==1056||t==1090{r.rotation+=0.5*r.sprite_direction as f32}
+            state.phase=22;if t==1018{return Ok(present(state,701,22))}}
+        // The attack swing.
+        22=>{let r=&mut state.record;
+            if r.ai[0]==2.0&&r.ai[1]<0.0{r.flags_0&=!(1<<8);r.ai[1]+=1.0;if num10>=0{r.ai[1]=0.0;r.ai[0]=0.0;r.flags_0|=1<<12;return done()}}
+            else if r.ai[0]==2.0{r.sprite_direction=r.direction;r.rotation=0.0;
+                if k.pirate{r.flags_0|=1<<8;r.frame=4+((num10 as f32-r.ai[1])as i32)/(num10/3);if r.velocity_y!=0.0{r.frame+=3}}
+                if k.pal{r.flags_0|=1<<8;if r.ai[1]==(num10-1)as f32&&r.velocity_y==0.0{r.velocity_x*=0.1}if r.ai[1]==(num10-1)as f32&&t==1112{r.velocity_x*=0.1;r.velocity_y*=0.1}
+                    r.frame=3+((num10 as f32-r.ai[1])as i32)/(num10/4);if (r.ai[1]as i32)%4==0{return Ok(present(state,702,23))}}
+                state.phase=23;continue}
+            state.phase=24}
+        23=>{let r=&mut state.record;
+            if k.pal&&target!=-1&&t==1112{let n=npc_of(target)?;let w=ai67_ping_pong(r.ai[1]/num10 as f32)*-10.0;let(gx,gy)=(n.position_x+n.width as f32/2.0+0.0,n.position_y+n.height as f32/2.0+w);let(cx,cy)=center(r);
+                let(vx,vy)=move_towards((0.0,0.0),(gx-cx,gy-cy),20.0);r.velocity_x=vx;r.velocity_y=vy}
+            if k.pot{r.flags_0|=1<<8;if r.ai[1]==(num10-1)as f32&&r.velocity_y==0.0{r.velocity_x*=0.1}r.frame=3+((num10 as f32-r.ai[1])as i32)/(num10/4)}
+            if k.frog{let n26=(num10 as f32-r.ai[1])/num10 as f32;if (n26 as f64)>0.25&&(n26 as f64)<0.75{r.flags_0|=1<<8}let mut n27=(n26*5.0)as i32;if n27>2{n27=4-n27}
+                r.frame=if r.velocity_y!=0.0{21+n27}else{18+n27};if r.velocity_y==0.0{r.velocity_x*=0.8}}
+            r.velocity_y+=0.4;if r.velocity_y>10.0{r.velocity_y=10.0}r.ai[1]-=1.0;
+            if r.ai[1]<=0.0{if num9<=0{r.ai[1]=0.0;r.ai[0]=0.0;r.flags_0|=1<<12;return done()}r.ai[1]=(-num9)as f32}
+            state.phase=24}
+        // The pirates' dive onto a far target.
+        24=>{let r=&mut state.record;
+            if r.ai[0]==5.0{if target<0{r.ai[1]=0.0;r.ai[0]=0.0;r.local_ai[0]=0.0;r.flags_0|=1<<12;return done()}
+                let n=npc_of(target)?;let(mut gx,mut gy)=(n.position_x+n.width as f32/2.0,n.position_y+n.height as f32/2.0);let n28=(n.width.min(n.height))as f32/2.0*0.5;
+                let(ox,oy)=to_rotation_vector(r.minion_pos as f32*(std::f32::consts::PI*2.0)/0.5862069);gx+=ox*n28;gy+=oy*n28;
+                let(cx,cy)=center(r);let(vx,vy)=move_towards((0.0,0.0),(gx-cx,gy-cy),16.0);r.velocity_x=vx;r.velocity_y=vy;r.local_ai[0]=len(gx-cx,gy-cy)/16.0;
+                let d=if r.velocity_x>=0.0{1}else{-1};r.direction=d;r.sprite_direction=d;
+                if r.local_ai[0]<2.0{r.ai[0]=2.0;r.ai[1]=num10 as f32;r.velocity_x*=0.3;r.velocity_y*=0.3;r.flags_0|=1<<12;state.scratch_0=gx.to_bits()as i32;state.scratch_1=gy.to_bits()as i32;
+                    let mut c=cmd(state,P25_AI_RANDOM_VELOCITY,25);c.ints[0]=1;c.floats[0]=4.0;c.floats[1]=4.0;return Ok(c)}
+                r.ai[1]+=1.0;if r.ai[1]>=180.0{if num9<=0{r.ai[1]=0.0;r.ai[0]=0.0;r.flags_0|=1<<12;return done()}r.ai[1]=(-num9)as f32}}
+            state.phase=26}
+        25=>{let(gx,gy)=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let r=&mut state.record;r.velocity_y=r.velocity_y.abs();r.velocity_y=-3.0;set_center(r,gx,gy);return done()}
+        // The attack block: approach, jumps, the attack start and the tiger's switch to the pounce.
+        26=>{let r=&mut state.record;if k.mush&&target<0{r.local_ai[2]=0.0}if target<0{state.phase=36;continue}
+            let n=npc_of(target)?;if minion_in_range(r,&p,&n,range,mx,my)?.is_none(){state.phase=31;continue}state.scratch_2|=1<<12;
+            let r=&mut state.record;let(_,v7,tc)=ai67_points(&k,r,&n);if ai67_jump(r,(n.velocity_x,n.velocity_y),v7,tc,false){return Ok(present(state,706,27))}state.phase=28}
+        27=>{let n=npc_of(target)?;let r=&mut state.record;let(_,v7,tc)=ai67_points(&k,r,&n);ai67_jump(r,(n.velocity_x,n.velocity_y),v7,tc,true);state.phase=28}
+        28=>{let n=npc_of(target)?;let r=&mut state.record;let(_,v7,tc)=ai67_points(&k,r,&n);let bottom=r.position_y+r.height as f32;let(_,cy)=center(r);
+            if k.pirate&&r.ai[1]==0.0&&r.velocity_y>2.0&&r.wet==0&&tc.1-bottom< -250.0{if r.position_y%1.0<0.5{r.ai[0]=5.0;r.ai[1]=0.0;r.flags_0|=1<<12;return done()}
+                let n31=(v7.1-cy)*-1.0;let mut n33=((n31*2.0*0.4f32)as f64).sqrt()as f32;if n33>26.0{n33=26.0}r.velocity_y=0.0-n33;return Ok(cmd(state,P25_AI_RNG_FLOAT,29))}
+            if k.pal&&r.ai[1]==0.0&&r.velocity_y>1.0&&r.wet==0&&tc.1-bottom< -100.0{let n38=(v7.1-cy)*-1.0;let mut n40=((n38*2.0*0.4f32)as f64).sqrt()as f32+1.0;if n40>26.0{n40=26.0}r.velocity_y=0.0-n40;return Ok(cmd(state,P25_AI_RNG_FLOAT,29))}
+            state.phase=31}
+        29=>{state.scratch_0=host_float.to_bits()as i32;return Ok(cmd(state,P25_AI_RNG_FLOAT,30))}
+        30=>{let a=f32::from_bits(state.scratch_0 as u32);state.record.velocity_x+=(a*2.0-1.0)*host_float*5.0;return Ok(present(state,if k.pirate{703}else{704},31))}
+        31=>{if state.scratch_2&(1<<12)!=0{let n=npc_of(target)?;let r=&mut state.record;let(v,v7,_)=ai67_points(&k,r,&n);let(cx,cy)=center(r);
+                if (k.pirate||k.pal)&&r.ai[1]==0.0&&len(v7.0-cx,v7.1-cy)>600.0&&n.boss!=0{r.ai[0]=5.0;r.ai[1]=0.0;r.flags_0|=1<<12;return done()}
+                let num30=if k.frog{50.0}else{20.0f32};
+                if flag14&&len(cx-v.0,cy-v.1)<num30&&r.ai[0]!=2.0{let f17=!(k.pirate&&r.velocity_y!=0.0);let l=len(r.velocity_x,r.velocity_y);if f17&&l>10.0{let q=1.0/(l/10.0);r.velocity_x*=q;r.velocity_y*=q}
+                    r.ai[0]=2.0;r.ai[1]=num10 as f32;r.flags_0|=1<<12;r.direction=if v7.0-cx>0.0{1}else{-1}}
+                if k.tiger{let(px,mut y)=(((n.position_x+n.width as f32/2.0)as i32)>>4,(n.position_y as i32)>>4);let mut c=0;
+                    while c<15{let(present_,active,..)=crate::tile_grid::projectile_tile_bits(px,y)?;if !present_||active{break}c+=1;y+=1}
+                    if c>=15{r.ai[0]=5.0;r.ai[1]=0.0;r.flags_0|=1<<12;return done()}
+                    if ai67_hits(r,&n)&&r.velocity_y>=0.0{r.velocity_y=-4.0;r.velocity_x=(r.direction*10)as f32}}}
+            state.phase=36}
+        // Too far from the owner: fly. Then the walk toward the target or the rest spot (ai[0] 3: the Pals' tile help).
+        36=>{let r=&mut state.record;
+            if r.ai[0]==0.0&&target<0&&!k.cob{let(cx,cy)=center(r);let(dx,dy)=(p.center_x-cx,p.center_y-cy);let l=len(dx,dy);let mut f18=false;
+                if l>2000.0{r.position_x=p.center_x-r.width as f32*0.5;r.position_y=p.center_y-r.height as f32*0.5}
+                else if l>k.leash()||dy.abs()>300.0{f18=true;if r.velocity_y>0.0&&dy<0.0{r.velocity_y=0.0}if r.velocity_y<0.0&&dy>0.0{r.velocity_y=0.0}}
+                if f18{r.ai[0]=1.0;r.flags_0|=1<<12;if k.pal{r.alpha=255}}}
+            if !(r.ai[0]==0.0||r.ai[0]==3.0){state.phase=40;continue}
+            let mut v;
+            if target>=0{let n=npc_of(target)?;let(v0,v7,_)=ai67_points(&k,r,&n);v=v0;if k.frog{let s=if v7.0-center(r).0<0.0{-1}else{1};v.0+=(20*-s)as f32}}
+            else{v=ai67_home(&k,&p,r.minion_pos);let(cx,cy)=center(r);
+                if len(cx-p.center_x,cy-p.center_y)>60.0&&len(cx-v.0,cy-v.1)>60.0&&math_sign(v.0-p.center_x)!=math_sign(cx-p.center_x){v=(p.center_x,p.center_y)}
+                if r.ai[0]==3.0{v=(r.ai[1]*16.0+8.0,r.ai[2]*16.0+8.0);ai67_jump(r,(0.0,0.0),v,v,true);
+                    let(hx,hy)=(r.position_x as i32,r.position_y as i32);let mut q=v;if q.0<hx as f32{q.0=hx as f32}if q.0>(hx+r.width)as f32{q.0=(hx+r.width)as f32}if q.1<hy as f32{q.1=hy as f32}if q.1>(hy+r.height)as f32{q.1=(hy+r.height)as f32}
+                    if flag14&&len(q.0-v.0,q.1-v.1)<20.0{let l=len(r.velocity_x,r.velocity_y);if l>10.0{let s=1.0/(l/10.0);r.velocity_x*=s;r.velocity_y*=s}r.ai[0]=2.0;r.ai[1]=num10 as f32;r.flags_0|=1<<12;r.direction=if v.0-center(r).0>0.0{1}else{-1};
+                        if k.pal{state.scratch_0=v.0.to_bits()as i32;state.scratch_1=v.1.to_bits()as i32;let mut c=cmd(state,P25_AI_PAL_HIT,37);c.floats[0]=v.0;c.floats[1]=v.1;return Ok(c)}}}}
+            state.scratch_0=v.0.to_bits()as i32;state.scratch_1=v.1.to_bits()as i32;state.phase=37}
+        37=>{let mut v=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let r=&mut state.record;let size=(r.width as f32,r.height as f32);
+            if target<0{let(rx,mut ry,rw,rh)=((v.0-size.0/2.0)as i32,(v.1-size.1/2.0)as i32,size.0 as i32,size.1 as i32);
+                for _ in 0..20{if solid(rx as f32,ry as f32,rw,rh)?{break}ry+=16;v.1+=16.0}
+                let(sx,sy)=(p.center_x-size.0*0.5,p.center_y-size.1*0.5);let(v10x,v10y)=crate::tile_grid::projectile_tile_collision_basic(sx,sy,v.0-p.center_x,v.1-p.center_y,r.width,r.height,mx,my)?;
+                v=(sx+v10x+size.0*0.5,sy+v10y+size.1*0.5);let(cx,cy)=center(r);
+                if len(cx-v.0,cy-v.1)<32.0&&r.ai[0]!=3.0{let n48=len(p.center_x-v.0,p.center_y-v.1);if len(p.center_x-cx,p.center_y-cy)<n48{v=(cx,cy)}}
+                let(v11x,v11y)=(p.center_x-v.0,p.center_y-v.1);
+                if len(v11x,v11y)>k.leash()||v11y.abs()>300.0{let(r2x,r2y)=((p.center_x-size.0/2.0)as i32,(p.center_y-size.1/2.0)as i32);let(v12x,v12y)=(v.0-p.center_x,v.1-p.center_y);let mut v13=(r2x as f32,r2y as f32);let mut f=0.0f32;
+                    while f<1.0{let v14=(r2x as f32+v12x*f,r2y as f32+v12y*f);if solid(v14.0,v14.1,rw,rh)?{break}v13=v14;f+=0.05}
+                    v=(v13.0+size.0*0.5,v13.1+size.1*0.5)}}
+            r.flags_0|=1<<15;let has=target!=-1;let(mut n50,mut n51,mut n52)=(0.5f32,4.0f32,4.0f32);let n53=0.1f32;
+            if has{if k.mush{(n50,n51,n52)=(0.8,6.0,6.0)}if k.flinx{(n50,n51,n52)=(0.65,5.5,5.5)}if k.pirate{(n50,n51,n52)=(1.0,8.0,8.0)}if k.pal{(n50,n51,n52)=if t==1112{(9.0,12.0,9.0)}else{(0.3,6.0,6.0)}}
+                if k.pot{(n50,n51,n52)=(0.2,3.0,3.0)}if k.frog{(n50,n51,n52)=(0.7,6.0,6.0)}if k.tiger{(n50,n51,n52)=(1.0,8.0,8.0)}}
+            let ps=p.velocity_x.abs()+p.velocity_y.abs();if n52<ps{n52=ps;n50=0.7}
+            let player_speed=||{let s=len(p.velocity_x,p.velocity_y);if s<0.1{0.0}else{s}};
+            if t==653||t==1018{let s=player_speed();if s!=0.0&&s<n52{n52=s}}
+            let mut n55=0;let mut f19=false;let f20=petting&&target<0;let(cx,cy)=center(r);let mut n56=v.0-cx;let(v15x,v15y)=(v.0-cx,v.1-cy);if f20{n56=0.0}
+            if (t==1056||t==1090)&&n56.abs()<50.0{let s=player_speed();if s!=0.0&&s<n52{n52=s}if len(r.velocity_x,r.velocity_y)<=0.3{r.rotation=angle_lerp(xna_wrap_angle(r.rotation),0.0,0.1)}r.velocity_x*=0.9;if r.velocity_x.abs()<0.1{r.velocity_x=0.0}}
+            else if (t==1018&&n56.abs()<50.0)||(t==653&&n56.abs()<150.0){r.rotation=angle_towards(r.rotation,0.0,0.2);r.velocity_x*=0.9;if (r.velocity_x.abs()as f64)<0.1{r.velocity_x=0.0}}
+            else if n56.abs()>5.0{if n56<0.0{n55=-1;if r.velocity_x>0.0-n51{r.velocity_x-=n50}else{r.velocity_x-=n53}}else{n55=1;if r.velocity_x<n51{r.velocity_x+=n50}else{r.velocity_x+=n53}}
+                let mut f21=!(k.mush||k.pirate||k.pal||k.pot||t==653||t==1018||t==1036);if (t==1056||t==1090)&&len(r.velocity_x,r.velocity_y)<=5.0{f21=false}if k.frog&&target==-1{f21=false}
+                if k.tiger{f21=v15y< -80.0}if k.flinx{f21=target>-1&&ai67_hits(r,&npc_of(target)?)}if f21{f19=true}}
+            else{r.velocity_x*=0.9;if r.velocity_x.abs()<n50*2.0{r.velocity_x=0.0}}
+            let mut f22=v15x.abs()>=64.0||(v15y<= -48.0&&v15x.abs()>=8.0);if f20{f22=false}
+            if n55!=0&&f22{let mut x=((r.position_x+(r.width/2)as f32)as i32)/16;let y0=(r.position_y as i32)/16;x+=n55;x+=r.velocity_x as i32;
+                for y in y0..y0+r.height/16+1{if crate::tile_grid::projectile_worldgen_solid_tile(x,y)?{f19=true}}}
+            if (t==500||t==1036)&&r.velocity_x!=0.0{f19=true}if (t==653||t==1018)&&r.velocity_x.abs()>3.0{f19=true}if (t==1056||t==1090)&&len(r.velocity_x,r.velocity_y)>5.0{f19=true}
+            let e=crate::collision_remaining::TrsEntityState{x:r.position_x,y:r.position_y,velocity_x:r.velocity_x,velocity_y:r.velocity_y,width:r.width,height:r.height,step_speed:r.step_speed,gfx_off_y:r.gfx_off_y};
+            let e=crate::collision_remaining::projectile_step_up(e,mx,my)?;r.position_x=e.x;r.position_y=e.y;r.velocity_x=e.velocity_x;r.velocity_y=e.velocity_y;r.step_speed=e.step_speed;r.gfx_off_y=e.gfx_off_y;
+            let f23=k.mush&&r.ai[2]!=0.0;let n61=p25_lerp_value(0.0,100.0,v15y)*p25_lerp_value(-2.0,-6.0,r.velocity_y);let n62=if f23{0.0}else{1.0f32};
+            if r.velocity_y==0.0{
+                if f19{for i in 0..3{let mut x=((r.position_x+(r.width/2)as f32)as i32)/16;if i==0{x=(r.position_x as i32)/16}if i==2{x=((r.position_x+r.width as f32)as i32)/16}let y=((r.position_y+r.height as f32)as i32)/16;
+                        if !crate::tile_grid::projectile_worldgen_solid_tile(x,y)?{let(_,active,inactive,half,slope,platform)=crate::tile_grid::projectile_tile_bits(x,y)?;if !half&&slope<=0&&(!platform||!active||inactive){continue}}
+                        let mut x=((r.position_x+(r.width/2)as f32)as i32)/16;let y=((r.position_y+(r.height/2)as f32)as i32)/16;x+=n55;x+=r.velocity_x as i32;
+                        let s=|dy:i32|crate::tile_grid::projectile_worldgen_solid_tile(x,y-dy);
+                        r.velocity_y=if !s(1)?&&!s(2)?{-5.1}else if !s(2)?{-7.1}else if s(5)?{-11.1}else if s(4)?{-10.1}else{-9.1}}
+                    let(_,cy)=center(r);if v.1-cy< -48.0{let mut n66=v.1-cy;n66*=-1.0;
+                        r.velocity_y=if n66<60.0{-6.0}else if n66<80.0{-7.0}else if n66<100.0{-8.0}else if n66<120.0{-9.0}else if n66<140.0{-10.0}else if n66<160.0{-11.0}else if n66<190.0{-12.0}else if n66<210.0{-13.0}else if n66<270.0{-14.0}else if n66<310.0{-15.0}else{-16.0}}
+                    if r.wet!=0&&n61==0.0{r.velocity_y*=2.0}}
+                if t==1018&&r.local_ai[2]==0.0{r.local_ai[2]=1.0;state.scratch_0=r.velocity_x.to_bits()as i32;state.scratch_1=r.velocity_y.to_bits()as i32;state.scratch_2|=1<<16}}
+            else if t==1018{r.local_ai[2]=0.0}
+            if !f23{if r.velocity_x>n52{r.velocity_x=n52}if r.velocity_x<0.0-n52{r.velocity_x=0.0-n52}}
+            if r.ai[0]!=2.0{if r.velocity_x<0.0{r.direction=-1}if r.velocity_x>0.0{r.direction=1}if r.velocity_x==0.0{r.direction=if p.center_x>center(r).0{1}else{-1}}
+                if r.velocity_x>n50&&n55==1{r.direction=1}if r.velocity_x< -n50&&n55==-1{r.direction=-1}}
+            r.sprite_direction=r.direction;let frames=state.input.projectile_frames;
+            let walk=|r:&mut ProjectileRecord|{r.frame_counter+=r.velocity_x.abs()as i32;r.frame_counter+=1};
+            if k.cob{r.sprite_direction=-r.direction;r.rotation=0.0;if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame_counter=0;r.frame=0}else{r.frame_counter+=1;if r.frame_counter>4{r.frame_counter=0;r.frame+=1}if r.frame>=frames{r.frame=0}}}else{r.frame_counter=0;r.frame=1}}
+            if k.mush{r.rotation=0.0;if target!=-1{if r.velocity_y!=0.0{r.frame=13;r.frame_counter=0}else{r.frame_counter+=1;if r.frame_counter>3{r.frame+=1;r.frame_counter=0}if r.frame<10||r.frame>15{r.frame=10}}}
+                else if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame=0;r.frame_counter=0}else if r.velocity_x.abs()>=0.5{walk(r);if r.frame_counter>10{r.frame+=1;r.frame_counter=0}if r.frame<2||r.frame>9{r.frame=2}}else{r.frame=0;r.frame_counter=0}}
+                else{r.frame=1;r.frame_counter=0}}
+            if k.flinx{if r.velocity_y==0.0{r.rotation=angle_towards(r.rotation,0.0,0.3);if r.velocity_x==0.0{r.frame=0;r.frame_counter=0}else if r.velocity_x.abs()>=0.5{walk(r);if r.frame_counter>10{r.frame+=1;r.frame_counter=0}if r.frame<2||r.frame>=frames{r.frame=2}}else{r.frame=0;r.frame_counter=0}}
+                else{r.rotation=4.0f32.min(r.velocity_y)*-0.1;if r.sprite_direction==-1{r.rotation-=std::f32::consts::PI*2.0}r.frame_counter=0;r.frame=1}}
+            if k.pirate{r.rotation=0.0;if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame=0;r.frame_counter=0}else if r.velocity_x.abs()>=0.5{walk(r);if r.frame_counter>10{r.frame+=1;r.frame_counter=0}if r.frame>=4{r.frame=0}}else{r.frame=0;r.frame_counter=0}}else{r.frame_counter=0;r.frame=14}}
+            if k.pal||k.pot{let(rest,lo,hi)=if k.pal{(13,7,13)}else{(16,8,15)};r.rotation=0.0;
+                if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame=0;r.frame_counter=0;if f20{r.frame=rest}}else if r.velocity_x.abs()>=0.5{walk(r);if r.frame<lo{r.frame=lo}if r.frame_counter>10{r.frame+=1;r.frame_counter=0}if r.frame>=hi{r.frame=lo}}else{r.frame=0;r.frame_counter=0}}
+                else{r.frame_counter=0;r.frame=1;if r.velocity_y>0.0{r.frame=2}}}
+            if k.frog{r.rotation=0.0;
+                if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame_counter+=1;if r.frame_counter>=28{state.scratch_0=n61.to_bits()as i32;let mut c=cmd(state,P25_AI_RNG_RANGE,38);c.ints[0]=0;c.ints[1]=50;return Ok(c)}ai67_frog_idle(r)}
+                    else if r.velocity_x.abs()>=0.5{walk(r);if r.frame_counter>=8*15{r.frame_counter=0}r.frame=r.frame_counter/15+5}else{r.frame=0;r.frame_counter=0}}
+                else if r.velocity_y<0.0{if r.frame>9||r.frame<5{r.frame=5;r.frame_counter=0}r.frame_counter+=1;if r.frame_counter>=1&&r.frame<9{r.frame+=1;r.frame_counter=0}}
+                else{if r.frame>13||r.frame<9{r.frame=9;r.frame_counter=0}r.frame_counter+=1;if r.frame_counter>=2&&r.frame<11{r.frame+=1;r.frame_counter=0}}}
+            if k.tiger{let n73=if k.big{10}else{8};r.rotation=0.0;
+                if r.velocity_y==0.0{if r.velocity_x==0.0{r.frame=0;r.frame_counter=0}else if r.velocity_x.abs()>=0.5{walk(r);if r.frame_counter>10{r.frame+=1;r.frame_counter=0}if r.frame>=n73||r.frame<2{r.frame=2}}else{r.frame=0;r.frame_counter=0}}
+                else{r.frame_counter=0;r.frame=if k.big{9}else{1}}}
+            r.velocity_y+=0.4+n61*n62;if r.velocity_y>10.0{r.velocity_y=10.0}
+            state.phase=40}
+        38=>{let n61=f32::from_bits(state.scratch_0 as u32);let r=&mut state.record;if host_value==0{r.frame_counter=0}ai67_frog_idle(r);r.velocity_y+=0.4+n61*1.0;if r.velocity_y>10.0{r.velocity_y=10.0}state.phase=40}
+        // The pirates' idle parrot, 1090's tail, then 1018's deferred landing dust.
+        40=>{if k.pirate{let r=&mut state.record;r.local_ai[0]+=1.0;if r.velocity_x==0.0{r.local_ai[0]+=1.0}let mut c=cmd(state,P25_AI_RNG_RANGE,41);c.ints[0]=900;c.ints[1]=1200;return Ok(c)}state.phase=42}
+        41=>{state.phase=42;if state.record.local_ai[0]>=host_value as f32{state.record.local_ai[0]=0.0;return Ok(present(state,707,42))}}
+        42=>{let r=&mut state.record;
+            if t==1090{r.frame_counter+=1;if r.frame_counter>=2{r.frame_counter=0;r.frame+=1;if r.frame>=100{r.frame=0}}
+                if r.ai[0]==1.0{r.local_ai[2]+=0.025;if r.local_ai[2]>=1.0{r.local_ai[2]=1.0}}else{r.local_ai[2]-=0.025;if r.local_ai[2]<=0.0{r.local_ai[2]=0.0}}}
+            if state.scratch_2&(1<<16)!=0{let(vx,vy)=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let mut c=present(state,705,99);c.floats[0]=vx;c.floats[1]=vy;return Ok(c)}
+            return done()}
+        99=>return done(),
         _=>return Err(-4),
     }}
 }
@@ -5866,6 +6183,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==124{return ai124_advance(state,host_value,host_bool,players)}
     if state.record.ai_style==62{return ai62_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==75{return ai75_advance(state,host_value,host_float,host_bool,players)}
+    if state.record.ai_style==67{return ai67_advance(state,host_value,host_float,host_bool,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

@@ -263,6 +263,13 @@ pub(crate) fn projectile_tile_solid_block(x:i32,y:i32,nactive:bool,except:u16)->
     Ok(on&&tile.tile_type!=except&&grid.solid.get(t).copied().unwrap_or(0)!=0&&grid.solid_top.get(t).copied().unwrap_or(0)==0)
 }
 
+// Main.tile[x, y] (throwing outside the grid): (present, active, inActive, halfBrick, slope, TileID.Sets.Platforms[type]).
+pub(crate) fn projectile_tile_bits(x:i32,y:i32)->Result<(bool,bool,bool,bool,i32,bool),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Err(-5)}let tile=grid.records[x as usize*grid.height+y as usize];
+    if tile.present==0{return Ok((false,false,false,false,0,false))}
+    Ok((true,tile.s_header&0x20!=0,tile.s_header&0x40!=0,tile.s_header&0x400!=0,((tile.s_header&0x7000)>>12)as i32,grid.platforms.get(tile.tile_type as usize).copied().unwrap_or(0)!=0))
+}
 // Collision.IsWorldPointSolid(point, treatPlatformsAsNonSolid) on the native grid.
 pub(crate) fn projectile_world_point_solid(x:f32,y:f32,platforms_open:bool,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
