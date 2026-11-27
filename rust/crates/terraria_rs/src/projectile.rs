@@ -1716,7 +1716,6 @@ pub const P25_AI_BOMB_PROXIMITY:u16=109;
 pub const P25_AI_GLOMMER_FLOOR:u16=110;
 pub const P25_AI_TENTACLE_SEARCH:u16=111;
 pub const P25_AI_TENTACLE_EYE:u16=112;
-pub const P25_AI_HELD_WEAPON:u16=113;
 pub const P25_AI_HELD_OWNER:u16=114;
 pub const P25_AI_HELD_ANIMATION:u16=115;
 // Style 67: 116 the Companion Cube's lava check and scream (IntValue 1: Kill), 117 its darkness bite, 118 the storm tiger's
@@ -1731,7 +1730,7 @@ pub const P25_AI_RANDOM_VELOCITY:u16=121;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
@@ -3866,24 +3865,192 @@ fn ai62_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
     }}
 }
 
-// Style 75, the held weapons (439, 445, 460, 595, 600, 611, 615, 630, 633, 705, 714, 735, 927) (pristine AI_075). The
-// per-weapon branches (mana, ammo, tile targeting, spawns) still run in C#: host command 113 runs the lifted block and
-// returns the projectile, the rotation offset (FloatValue), the dummy item time (IntValue) and whether pristine returned
-// early (BoolValue). Rust owns the shared hold (position, rotation, sprite side, lifetime) and the tail (460/611's arm
-// anchor, 615/714's lift, 927's random localAI[0]); C#: host commands 114 (ChangeDir, heldProj, SetDummyItemTime,
-// itemRotation with 927's offset) and 115 (927's itemAnimation), presentation 694 (611's flame dusts).
+// Style 75, the held weapons (439, 445, 460, 595, 600, 611, 615, 630, 633, 705, 714, 735, 927) (pristine AI_075). Rust
+// owns all of it: the per-weapon timers, frames and sound delays, the aim (the mouse and 445's tile target from the
+// input), the shot arithmetic and the order of every random draw, the shared hold (position, rotation, sprite side,
+// lifetime) and the tail (460/611's arm anchor, 615/714's lift, 927's random localAI[0]). C# (ProjectileStyle75.cs):
+// 184 a raw Main.rand.Next() (NextDouble is it times 1/int.MaxValue), 185 CheckMana(Ints[0], pay), 186 PickAmmo
+// (projToShoot and speed in and out, keeping the damage, knockback and ammo source), 187 that damage and knockback,
+// 188 a spawn from the ammo source (Ints[3] 1: noDropItem), 189 a spawn answering the new key (460's 461), 190
+// phantasmTime, 191 phantomPhoneixCounter; presentations 901 (the sounds, Ints[1] which) and 902-909 (dusts and light).
+// In ProjectileBridge.cs: 114 (ChangeDir, heldProj, SetDummyItemTime(Ints[0]), itemRotation plus Floats[0]), 115 (927's
+// itemAnimation) and presentation 694 (611's flame dusts). extra[0..2] hold num (the rotation offset), num2 (the dummy
+// item time) and num3 (927's itemRotation jitter); the ammo weapons keep projToShoot in scratch_0, Damage in scratch_1,
+// a loop index or shot kind in scratch_2, KnockBack and speed in extra[3..4], the ammo step's return phase in extra[7].
+pub const P25_AI_RAW_SAMPLE:u16=184;
+pub const P25_AI75_CHECK_MANA:u16=185;
+pub const P25_AI75_PICK_AMMO:u16=186;
+pub const P25_AI75_AMMO_STATS:u16=187;
+pub const P25_AI75_AMMO_SPAWN:u16=188;
+pub const P25_AI75_KEYED_SPAWN:u16=189;
+pub const P25_AI75_PHANTASM_TIME:u16=190;
+pub const P25_AI75_PHOENIX_COUNTER:u16=191;
+fn ai75_set_velocity(r:&mut ProjectileRecord,x:f32,y:f32){if x!=r.velocity_x||y!=r.velocity_y{r.flags_0|=1<<12}r.velocity_x=x;r.velocity_y=y}
 fn ai75_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,host_bool:u8,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    use std::f32::consts::{PI,FRAC_PI_2};
     let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;
+    let inp=state.input;let mine=inp.my_player==owner;let can_use=p.channel!=0&&p.no_items==0&&p.cced==0;let has_ammo=inp.ai75_has_ammo!=0;
+    let(vx0,vy0)=(p.rotated_mounted_center_x,p.rotated_mounted_center_y);
+    let cmd=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;p25_ai_command(kind)};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{let mut c=cmd(state,P25_AI_PRESENTATION,next);c.ints[0]=id;c};
+    let sound=|state:&mut ProjectileAiContextState,which:i32,next:u16|{let mut c=present(state,901,next);c.ints[1]=which;c};
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{let mut c=cmd(state,P25_AI_RNG_RANGE,next);c.ints[0]=a;c.ints[1]=b;c};
+    let spawn=|state:&mut ProjectileAiContextState,kind:u16,next:u16,ty:i32,damage:i32,kb:f32,at:(f32,f32),v:(f32,f32),ai0:f32,ai1:f32|{let mut c=cmd(state,kind,next);c.ints[0]=ty;c.ints[1]=damage;c.ints[2]=owner;c.floats[0]=at.0;c.floats[1]=at.1;c.floats[2]=v.0;c.floats[3]=v.1;c.floats[4]=kb;c.floats[5]=ai0;c.floats[6]=ai1;c};
+    let fx=|v:i32|f32::from_bits(v as u32);let bits=|v:f32|v.to_bits()as i32;let sample=|v:i32|v as f64*4.656612875245797E-10;
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    // Main.screenPosition + (mouseX, mouseY) - vector, with the gravDir -1 row flip.
+    let aim=||{let y=if p.grav_dir==-1.0{((inp.screen_height-inp.ai75_mouse_y)as f32+inp.screen_y)-vy0}else{inp.mouse_world_y-vy0};(inp.mouse_world_x-vx0,y)};
+    // Vector2.Normalize with the -Vector2.UnitY fallback (its X is -0).
+    let norm_up=|x:f32,y:f32|{let(a,b)=xna_normalize_f32(x,y);if a.is_nan()||b.is_nan(){(-0.0f32,-1.0f32)}else{(a,b)}};
+    let nan_up=|v:(f32,f32)|if v.0.is_nan()||v.1.is_nan(){(-0.0f32,-1.0f32)}else{v};
+    // 595/735/927: Main.MouseWorld - vector, normalized, UnitX * direction when NaN.
+    let mouse_dir=||{let my=if p.grav_dir==-1.0{inp.reverse_mouse_world_y}else{inp.mouse_world_y};let(x,y)=xna_normalize_f32(inp.mouse_world_x-vx0,my-vy0);if x.is_nan()||y.is_nan(){(p.direction as f32,0.0*p.direction as f32)}else{(x,y)}};
+    let side=|r:&ProjectileRecord|bits(if r.sprite_direction==-1{PI}else{0.0});
     loop{match state.phase{
-        0=>{state.phase=1;state.waiting=P25_AI_HELD_WEAPON;return Ok(p25_ai_command(P25_AI_HELD_WEAPON))}
-        1=>{if host_bool!=0{return Ok(KillCommand::default())}state.scratch_1=host_value;let r=&mut state.record;
-            r.position_x=p.rotated_mounted_center_x-r.width as f32*0.5;r.position_y=p.rotated_mounted_center_y-r.height as f32*0.5;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+host_float;r.sprite_direction=r.direction;r.time_left=2;
-            state.phase=2;state.waiting=P25_AI_HELD_OWNER;let mut c=p25_ai_command(P25_AI_HELD_OWNER);c.ints[0]=host_value;return Ok(c)}
-        2=>{let r=&mut state.record;if t==460||t==611{r.position_x=(state.input.owner_arm_x-r.velocity_x)-r.width as f32/2.0;r.position_y=(state.input.owner_arm_y-r.velocity_y)-r.height as f32/2.0}
-            if t==615||t==714{r.position_y+=p.grav_dir*2.0}state.phase=3;if t==611&&r.alpha==0{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=694;return Ok(c)}}
-        3=>{if t!=927{return Ok(KillCommand::default())}state.phase=4;state.waiting=P25_AI_HELD_ANIMATION;let mut c=p25_ai_command(P25_AI_HELD_ANIMATION);c.ints[0]=state.scratch_1-state.record.ai[0]as i32;return Ok(c)}
-        4=>{state.phase=5;state.waiting=P25_AI_RNG_FLOAT;return Ok(p25_ai_command(P25_AI_RNG_FLOAT))}
-        5=>{state.record.local_ai[0]=host_float*2.1474836E+09-1.0;return Ok(KillCommand::default())}
+        0=>{state.extra[0]=bits(FRAC_PI_2);state.extra[1]=2;state.extra[2]=0;state.phase=1;
+            if t==611&&inp.ai75_mount_blocks!=0{state.record.alpha=255;if mine{return Ok(cmd(state,P25_AI_KILL,1))}}}
+        1=>{state.phase=match t{439=>10,445=>20,460=>30,633=>40,595|735=>50,927=>60,600=>70,611=>80,615=>90,714=>100,630=>110,705=>120,_=>200}}
+        // 439: the charge, the frames, Item91, the muzzle dusts (902), then on the period the mana, the aim and two 440s.
+        10=>{let r=&mut state.record;r.ai[0]+=1.0;let n4=(r.ai[0]>=40.0)as i32+(r.ai[0]>=80.0)as i32+(r.ai[0]>=120.0)as i32;let period=24-6*n4;r.ai[1]+=p.slow_magic_use_rate;let mut flag=false;if r.ai[1]>=period as f32{r.ai[1]=0.0;flag=true}
+            r.frame_counter+=1+n4;if r.frame_counter as f32>=4.0*inp.ai75_slow_magic_scalar{r.frame_counter=0;r.frame+=1;if r.frame>=6{r.frame=0}}
+            state.scratch_2=flag as i32;state.phase=11;if r.sound_delay<=0{r.sound_delay=(period as f32*inp.ai75_slow_magic_scalar)as i32;if r.ai[0]!=1.0{return Ok(sound(state,0,11))}}}
+        11=>{state.phase=12;if state.record.ai[1]==p.slow_magic_use_rate&&state.record.ai[0]!=1.0{return Ok(present(state,902,12))}}
+        12=>{if state.scratch_2==0||!mine{state.phase=200;continue}if p.channel==0{state.phase=199;continue}let mut c=cmd(state,P25_AI75_CHECK_MANA,13);c.ints[0]=p.selected_item_mana;return Ok(c)}
+        13=>{if host_bool==0||p.no_items!=0||p.cced!=0{state.phase=199;continue}let r=&mut state.record;let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);ai75_set_velocity(r,nx*s,ny*s);state.scratch_2=0;state.phase=14}
+        14=>{if state.scratch_2>=2{state.phase=200;continue}return Ok(rng(state,-7,8,15))}
+        15=>{state.extra[3]=host_value;return Ok(rng(state,-7,8,16))}
+        16=>{let(cx,cy)=center(&state.record);state.extra[3]=bits(cx+state.extra[3] as f32);state.extra[4]=bits(cy+host_value as f32);return Ok(cmd(state,P25_AI_RAW_SAMPLE,17))}
+        17=>{let d=sample(host_value);let r=state.record;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up(rotated_by(nx*14.0,ny*14.0,d*0.19634954631328583-0.09817477315664291));state.scratch_2+=1;
+            let at=(fx(state.extra[3]),fx(state.extra[4]));return Ok(spawn(state,P25_AI_SPAWN,14,440,r.damage,r.knock_back,at,v,0.0,0.0))}
+        // 445: Item132, the beam light (903), then the aim: the mouse or the targeted tile, eased, at least 30, clipped to the tile range.
+        20=>{state.phase=21;if state.record.sound_delay<=0{state.record.sound_delay=23;return Ok(sound(state,1,21))}}
+        21=>{let r=&mut state.record;r.local_ai[0]+=1.0;if r.local_ai[0]>=60.0{r.local_ai[0]=0.0}return Ok(present(state,903,22))}
+        22=>{if !mine{state.phase=200;continue}let r=&mut state.record;if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}if !can_use{state.phase=199;continue}state.phase=200;if r.local_ai[1]!=0.0{continue}
+            let(mut x,mut y)=aim();if inp.ai75_tile_target_active!=0{x=(inp.ai75_tile_target_x as f32*16.0+8.0)-vx0;y=(inp.ai75_tile_target_y as f32*16.0+8.0)-vy0;r.local_ai[1]=2.0}
+            x+=(r.velocity_x-x)*0.7;y+=(r.velocity_y-y)*0.7;if x.is_nan()||y.is_nan(){x=-0.0;y=-1.0}
+            if (x*x+y*y).sqrt()<30.0{let(a,b)=xna_normalize_f32(x,y);x=a*30.0;y=b*30.0}
+            let(tb,rx,ry)=(inp.ai75_tile_boost,inp.ai75_tile_range_x,inp.ai75_tile_range_y);
+            let(left,right,top,bottom)=(((-rx-tb+1)*16-12)as f32,((rx+tb-1)*16+12)as f32,((-ry-tb)*16-12)as f32,((ry+tb-1)*16+12)as f32);
+            if x<left||y<top||x>right||y>bottom{let(ax,ay)=xna_normalize_f32(x,y);let mut k=-1.0f32;
+                if ax<0.0&&(left/ax<k||k==-1.0){k=left/ax}if ax>0.0&&(right/ax<k||k==-1.0){k=right/ax}
+                if ay<0.0&&(top/ay<k||k==-1.0){k=top/ay}if ay>0.0&&(bottom/ay<k||k==-1.0){k=bottom/ay}x=ax*k;y=ay*k}
+            ai75_set_velocity(r,x,y)}
+        // 460: the charge and aim, Item15, the dusts (904/905), then the mana, 461 (its key into ai[1]), its watch, or 459s.
+        // scratch_2 bits: 0 flag3 (pays mana), 1 flag4 (charged), 2 flag5 (acts), 3.. num20.
+        30=>{let r=&mut state.record;r.ai[0]+=p.slow_magic_use_rate;let a0=r.ai[0];let n20=(a0>=80.0)as i32+(a0>=180.0)as i32;let ia=a0 as i32;
+            let flag3=ia as f32==80.0||ia as f32==180.0||(a0>180.0&&ia%20==0);let flag4=a0>=180.0;if !flag4{r.ai[1]+=1.0}let mut flag5=a0==1.0||(flag4&&a0%20.0==0.0);
+            if (!flag4&&r.ai[1]>=5.0)||(flag4&&ia%5==0){if !flag4{r.ai[1]=0.0}flag5=true;if mine{let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);ai75_set_velocity(r,nx*s,ny*s)}}
+            state.scratch_2=(flag3 as i32)|((flag4 as i32)<<1)|((flag5 as i32)<<2)|(n20<<3);state.phase=31;
+            if r.sound_delay<=0&&!flag4{r.sound_delay=(5-n20)*2;if r.ai[0]!=1.0{return Ok(sound(state,2,31))}}}
+        31=>{state.phase=32;if state.record.ai[0]>10.0&&state.scratch_2&2==0{let mut c=present(state,904,32);c.ints[1]=state.scratch_2>>3;return Ok(c)}}
+        32=>{state.phase=33;if state.scratch_2&2!=0{return Ok(present(state,905,33))}}
+        33=>{if state.scratch_2&4==0||!mine{state.phase=200;continue}state.phase=34;if state.scratch_2&1!=0{let mut c=cmd(state,P25_AI75_CHECK_MANA,34);c.ints[0]=p.selected_item_mana;return Ok(c)}}
+        34=>{let s=state.scratch_2;let flag6=s&1==0||host_bool!=0;if !(p.channel!=0&&flag6&&p.no_items==0&&p.cced==0){state.phase=199;continue}
+            let r=state.record;let a0=r.ai[0];let ia=a0 as i32;state.phase=200;
+            if ia==180{let v=norm_up(r.velocity_x,r.velocity_y);return Ok(spawn(state,P25_AI75_KEYED_SPAWN,35,461,(r.damage as f32*1.5)as i32,r.knock_back,center(&r),v,0.0,f32::from_bits(r.key)))}
+            if s&2!=0{let mut c=cmd(state,P25_AI_PROJECTILE_KEY_QUERY,36);c.ints[0]=461;c.ints[1]=1;return Ok(c)}
+            if a0==1.0||(a0<=50.0&&ia%10==0)||(a0>=80.0&&a0<180.0&&ia%30==0){let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up((nx*10.0,ny*10.0));let n35=0.7+(s>>3)as f32*0.3;let damage=if n35<1.0{r.damage}else{(r.damage as f32*2.5)as i32};
+                return Ok(spawn(state,P25_AI_SPAWN,200,459,damage,r.knock_back,center(&r),v,0.0,n35))}}
+        35=>{state.record.ai[1]=host_float;state.record.flags_0|=1<<12;state.phase=200}
+        // The 461 is gone: Kill and return before the hold.
+        36=>{if host_bool==0{return Ok(cmd(state,P25_AI_KILL,99))}state.phase=200}
+        // 633: damage from the item, the eased aim, frames, Item15, then the mana and the six 632s on the first tick.
+        40=>{let r=&mut state.record;let a=r.ai[0];let n37=if a>120.0{5.0}else if a>90.0{15.0}else{30.0f32};r.damage=(inp.ai75_item_damage as f32*inp.ai75_magic_damage)as i32;r.ai[0]+=1.0;r.ai[1]+=1.0;let flag8=r.ai[0]%n37==0.0;let mut flag9=flag8;
+            if r.ai[1]>=1.0{r.ai[1]=0.0;flag9=true;if mine{let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);let(vx,vy)=xna_normalize_f32(r.velocity_x,r.velocity_y);let(lx,ly)=(nx+(vx-nx)*0.92,ny+(vy-ny)*0.92);let(mx,my)=xna_normalize_f32(lx,ly);ai75_set_velocity(r,mx*s,my*s)}}
+            r.frame_counter+=1;if r.frame_counter>=(if r.ai[0]<120.0{4}else{1}){r.frame_counter=0;r.frame+=1;if r.frame>=5{r.frame=0}}
+            state.scratch_2=(flag8 as i32)|((flag9 as i32)<<1);state.phase=41;if r.sound_delay<=0{r.sound_delay=20;if r.ai[0]!=1.0{return Ok(sound(state,2,41))}}}
+        41=>{if state.scratch_2&2==0||!mine{state.phase=200;continue}state.phase=42;if state.scratch_2&1!=0{let mut c=cmd(state,P25_AI75_CHECK_MANA,42);c.ints[0]=p.selected_item_mana;return Ok(c)}}
+        42=>{let flag10=state.scratch_2&1==0||host_bool!=0;if !(p.channel!=0&&flag10&&p.no_items==0&&p.cced==0){state.phase=199;continue}if state.record.ai[0]==1.0{state.scratch_0=0;state.phase=43}else{state.phase=200}}
+        43=>{if state.scratch_0>=6{state.record.flags_0|=1<<12;state.phase=200;continue}let r=state.record;let v=norm_up(r.velocity_x,r.velocity_y);let m=state.scratch_0;state.scratch_0+=1;
+            return Ok(spawn(state,P25_AI_SPAWN,43,632,r.damage,r.knock_back,center(&r),v,m as f32,f32::from_bits(r.key)))}
+        // 595/735: frames, Item1, the mouse aim, the tip light (906) and a one-in-three dust (907).
+        50=>{state.extra[0]=side(&state.record);let r=&mut state.record;r.frame+=1;if r.frame>=inp.projectile_frames{r.frame=0}r.sound_delay-=1;state.phase=51;if r.sound_delay<=0{r.sound_delay=12;return Ok(sound(state,3,51))}}
+        51=>{state.phase=52;if mine{if can_use{let r=&mut state.record;let n=if inp.owner_selected_shoot==t{p.selected_item_shoot_speed*r.scale}else{1.0};let(x,y)=mouse_dir();ai75_set_velocity(r,x*n,y*n)}else{return Ok(cmd(state,P25_AI_KILL,52))}}}
+        52=>{let r=state.record;let(cx,cy)=center(&r);let(lx,ly)=(cx+r.velocity_x*3.0,cy+r.velocity_y*3.0);state.extra[3]=bits(lx);state.extra[4]=bits(ly);let mut c=present(state,906,53);c.floats[0]=lx;c.floats[1]=ly;return Ok(c)}
+        53=>return Ok(rng(state,0,3,54)),
+        54=>{state.phase=200;if host_value==0{let mut c=present(state,907,200);c.ints[1]=if t==595{63}else{302};c.floats[0]=fx(state.extra[3]);c.floats[1]=fx(state.extra[4]);return Ok(c)}}
+        // 927: scale from ai[1], the 8-frame cycle, num2 9, the rotation jitter, Item1, the aim, the light line (908).
+        60=>{state.extra[0]=0;state.extra[1]=9;let r=&mut state.record;r.scale=r.ai[1];r.ai[0]+=1.0;if r.ai[0]>=8.0{r.ai[0]=0.0}return Ok(cmd(state,P25_AI_RNG_FLOAT,61))}
+        61=>{state.extra[2]=bits((host_float*2.0-1.0)*(PI*2.0)*0.05);let r=&mut state.record;r.sound_delay-=1;state.phase=62;if r.sound_delay<=0{r.sound_delay=6;return Ok(sound(state,3,62))}}
+        62=>{state.phase=63;if mine{if can_use{let r=&mut state.record;let n=if inp.owner_selected_shoot==t{p.selected_item_shoot_speed}else{1.0};let(x,y)=mouse_dir();ai75_set_velocity(r,x*n,y*n)}else{return Ok(cmd(state,P25_AI_KILL,63))}}}
+        63=>return Ok(present(state,908,200)),
+        // 600: the first tick aims and fires a 601 (ai[0] its ai[1]); gone at 30.
+        70=>{let r=&mut state.record;r.ai[0]+=1.0;state.phase=71;if mine&&r.ai[0]==1.0{let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);ai75_set_velocity(r,nx*s,ny*s);let r=*r;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up((nx*3.0,ny*3.0));
+            return Ok(spawn(state,P25_AI_SPAWN,71,601,r.damage,r.knock_back,center(&r),v,r.ai[1],0.0))}}
+        71=>{state.phase=200;if state.record.ai[0]>=30.0{return Ok(cmd(state,P25_AI_KILL,200))}}
+        // 611: Item116 on the first tick, the fade-in and the elliptic thrust; gone at 30.
+        80=>{state.phase=81;if inp.net_mode!=2&&state.record.local_ai[0]==0.0{return Ok(sound(state,4,81))}}
+        81=>{let r=&mut state.record;if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}r.alpha-=42;if r.alpha<0{r.alpha=0}if r.local_ai[0]==0.0{r.local_ai[0]=to_rotation(r.velocity_x,r.velocity_y)}
+            let mut n50=if ((r.local_ai[0]as f64).cos()as f32)>=0.0{1.0f32}else{-1.0};if r.ai[1]<=0.0{n50*=-1.0}
+            let ang=n50*(r.ai[0]/30.0*(PI*2.0)-PI/2.0);let(sx,mut sy)=(((ang as f64).cos())as f32,((ang as f64).sin())as f32);sy*=((r.ai[1]as f64).sin())as f32;if r.ai[1]<=0.0{sy*=-1.0}
+            let(sx,sy)=rotated_by(sx,sy,r.local_ai[0]as f64);r.ai[0]+=1.0;state.phase=200;if r.ai[0]<30.0{r.velocity_x+=48.0*sx;r.velocity_y+=48.0*sy}else{return Ok(cmd(state,P25_AI_KILL,200))}}
+        // 615: the spin-up, frames, Item36 while the button is down, then the ammo, the jittered aim, the shot and every
+        // seventh period a 616 rocket (scratch_2 num54, extra[5] flag11).
+        90=>{state.extra[0]=side(&state.record);let r=&mut state.record;r.ai[0]+=1.0;let n51=(r.ai[0]>=40.0)as i32+(r.ai[0]>=80.0)as i32+(r.ai[0]>=120.0)as i32;r.ai[1]-=1.0;let mut flag11=false;let mut n54=-1;
+            if r.ai[1]<=0.0{r.ai[1]=5.0;flag11=true;if (r.ai[0]as i32/5)%7==0{n54=0}}
+            r.frame_counter+=1+n51;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=inp.projectile_frames{r.frame=0}}
+            state.scratch_2=n54;state.extra[5]=flag11 as i32;state.phase=91;if r.sound_delay<=0&&p.control_use_item!=0{r.sound_delay=5;return Ok(sound(state,5,91))}}
+        91=>{if state.extra[5]==0||!mine{state.phase=200;continue}if !(can_use&&has_ammo){state.phase=199;continue}state.scratch_0=14;state.extra[4]=bits(14.0);state.extra[7]=92;state.phase=180}
+        92=>return Ok(cmd(state,P25_AI_RAW_SAMPLE,93)),
+        93=>{let d=sample(host_value);let r=&mut state.record;let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);let(x,y)=rotated_by(nx*s,ny*s,d*0.13089969754219055-0.06544984877109528);ai75_set_velocity(r,x,y);return Ok(cmd(state,P25_AI_RAW_SAMPLE,94))}
+        94=>{let d=sample(host_value);let speed=fx(state.extra[4]);let r=state.record;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up(rotated_by(nx*speed,ny*speed,d*0.19634954631328583-0.09817477315664291));
+            let next=if state.scratch_2==0{95}else{200};let(ty,damage,kb)=(state.scratch_0,state.scratch_1,fx(state.extra[3]));return Ok(spawn(state,P25_AI75_AMMO_SPAWN,next,ty,damage,kb,(vx0,vy0),v,0.0,0.0))}
+        95=>return Ok(cmd(state,P25_AI_RAW_SAMPLE,96)),
+        96=>{let d=sample(host_value);let r=state.record;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up(rotated_by(nx*8.0,ny*8.0,d*0.39269909262657166-0.19634954631328583));
+            let(damage,kb)=(state.scratch_1+20,fx(state.extra[3])*1.25);return Ok(spawn(state,P25_AI75_AMMO_SPAWN,200,616,damage,kb,(vx0,vy0),v,0.0,0.0))}
+        // 714: the 8-tick period and its seven-step pattern (scratch_2 num60: 3 faster, 4 a second ai[1] 1 shot, 5 a
+        // three-way spread), Item156, the ammo and aim, then the rainbow dusts (909) from the old center and velocity
+        // (extra[5..6]); scratch_0 holds flag12 until the ammo step, extra[4]/[7] the shot velocity after it.
+        100=>{state.extra[0]=side(&state.record);let r=&mut state.record;r.ai[0]+=1.0;r.ai[1]-=1.0;let mut flag12=false;let mut n60=-1;if r.ai[1]<=0.0{r.ai[1]=8.0;flag12=true;n60=(r.ai[0]as i32/8)%7}
+            state.extra[5]=bits(r.velocity_x);state.extra[6]=bits(r.velocity_y);r.frame_counter+=1;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=inp.projectile_frames{r.frame=0}}
+            state.scratch_2=n60;state.scratch_0=flag12 as i32;state.phase=101;if r.sound_delay<=0&&p.control_use_item!=0{r.sound_delay=8;if r.ai[0]!=1.0{return Ok(sound(state,6,101))}}}
+        101=>{if state.scratch_0==0||!mine{state.phase=108;continue}if !(can_use&&has_ammo){return Ok(cmd(state,P25_AI_KILL,108))}state.scratch_0=134;state.extra[4]=bits(if state.scratch_2==3{9.0}else{8.0});state.extra[7]=102;state.phase=180}
+        102=>return Ok(cmd(state,P25_AI_RAW_SAMPLE,103)),
+        103=>{let d=sample(host_value);let r=&mut state.record;let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);let(x,y)=rotated_by(nx*s,ny*s,(d*0.13089969754219055-0.06544984877109528)*0.5);ai75_set_velocity(r,x,y);return Ok(cmd(state,P25_AI_RAW_SAMPLE,104))}
+        104=>{let d=sample(host_value);let speed=fx(state.extra[4]);let r=state.record;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up(rotated_by(nx*speed,ny*speed,d*0.19634954631328583-0.09817477315664291));
+            state.extra[4]=bits(v.0);state.extra[7]=bits(v.1);let n60=state.scratch_2;let next=match n60{5=>105,4=>107,_=>108};let(ty,damage,kb)=(state.scratch_0,state.scratch_1,fx(state.extra[3]));return Ok(spawn(state,P25_AI75_AMMO_SPAWN,next,ty,damage,kb,(vx0,vy0),v,n60 as f32,0.0))}
+        105|106=>{let k=if state.phase==105{-1.0f32}else{1.0};let next=if state.phase==105{106}else{108};let v=rotated_by(fx(state.extra[4]),fx(state.extra[7]),(PI*2.0*k*1.0/80.0)as f64);let(ty,damage,kb,n60)=(state.scratch_0,state.scratch_1,fx(state.extra[3]),state.scratch_2);return Ok(spawn(state,P25_AI75_AMMO_SPAWN,next,ty,damage,kb,(vx0,vy0),v,n60 as f32,0.0))}
+        107=>{let v=(fx(state.extra[4]),fx(state.extra[7]));let(ty,damage,kb,n60)=(state.scratch_0,state.scratch_1,fx(state.extra[3]),state.scratch_2);return Ok(spawn(state,P25_AI75_AMMO_SPAWN,108,ty,damage,kb,(vx0,vy0),v,n60 as f32,1.0))}
+        108=>{let(cx,cy)=center(&state.record);let(ox,oy)=(fx(state.extra[5]),fx(state.extra[6]));let mut c=present(state,909,200);c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=ox;c.floats[3]=oy;return Ok(c)}
+        // 630: the spin-up period, Item5 while it can shoot, phantasmTime, then the ammo and four spread arrows (noDropItem).
+        110=>{state.extra[0]=side(&state.record);let r=&mut state.record;r.ai[0]+=1.0;let n67=(r.ai[0]>=40.0)as i32+(r.ai[0]>=80.0)as i32+(r.ai[0]>=120.0)as i32;r.ai[1]-=1.0;let period=24-2*n67;let mut flag13=false;if r.ai[1]<=0.0{r.ai[1]=period as f32;flag13=true}
+            if r.local_ai[0]>0.0{r.local_ai[0]-=1.0}state.scratch_0=flag13 as i32;state.phase=111;
+            if r.sound_delay<=0&&can_use&&has_ammo{r.sound_delay=period;r.local_ai[0]=12.0;if r.ai[0]!=1.0{return Ok(sound(state,7,111))}}}
+        111=>return Ok(cmd(state,P25_AI75_PHANTASM_TIME,112)),
+        112=>{if state.scratch_0==0||!mine{state.phase=200;continue}if !(can_use&&has_ammo){state.phase=199;continue}state.scratch_0=14;state.extra[4]=bits(14.0);state.extra[7]=113;state.phase=180}
+        113=>{let r=&mut state.record;let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);let(x,y)=(nx*s,ny*s);if x!=r.velocity_x||y!=r.velocity_y{r.flags_0|=1<<12}r.velocity_x=x*0.55;r.velocity_y=y*0.55;state.scratch_2=0;state.phase=114}
+        114=>{if state.scratch_2>=4{state.phase=200;continue}return Ok(cmd(state,P25_AI_RNG_FLOAT,115))}
+        115=>{let speed=fx(state.extra[4]);let r=state.record;let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let k=0.6+host_float*0.8;let v=nan_up((nx*speed*k,ny*speed*k));state.extra[5]=bits(v.0);state.extra[6]=bits(v.1);return Ok(cmd(state,P25_AI_RNG_FLOAT,116))}
+        116=>{state.extra[7]=bits(30.0*host_float+-15.0);return Ok(cmd(state,P25_AI_RNG_FLOAT,117))}
+        117=>{let at=(vx0+fx(state.extra[7]),vy0+(30.0*host_float+-15.0));let v=(fx(state.extra[5]),fx(state.extra[6]));state.scratch_2+=1;let(ty,damage,kb)=(state.scratch_0,state.scratch_1,fx(state.extra[3]));let mut c=spawn(state,P25_AI75_AMMO_SPAWN,114,ty,damage,kb,at,v,0.0,0.0);c.ints[3]=1;return Ok(c)}
+        // 705: the item-animation period, Item5 while it can shoot, then the ammo, every third volley the 706 phoenix
+        // (double damage, no spread, a longer period), and two (or one) jittered arrows (noDropItem). extra[5] num73, extra[6] num74.
+        120=>{state.extra[0]=side(&state.record);let r=&mut state.record;r.ai[0]+=1.0;let iam=inp.owner_item_animation_max;r.ai[1]-=1.0;let mut flag14=false;if r.ai[1]<=0.0{r.ai[1]=iam as f32;flag14=true}
+            if r.local_ai[0]>0.0{r.local_ai[0]-=1.0}state.scratch_0=flag14 as i32;state.phase=121;
+            if r.sound_delay<=0&&can_use&&has_ammo{r.sound_delay=iam;r.local_ai[0]=12.0;if r.ai[0]!=1.0{return Ok(sound(state,7,121))}}}
+        121=>{if state.scratch_0==0||!mine{state.phase=200;continue}if !(can_use&&has_ammo){state.phase=199;continue}state.scratch_0=14;state.extra[4]=bits(12.0);state.extra[7]=122;state.phase=180}
+        122=>{if state.scratch_0==1{state.scratch_0=2}let(mut n73,mut n74)=(2,1.5f32);let mut counter=inp.ai75_phoenix_counter+1;
+            if counter>=3{counter=0;n73=1;state.scratch_1*=2;n74=0.0;state.record.ai[1]*=1.5;state.scratch_0=706;state.extra[4]=bits(16.0)}
+            state.extra[5]=n73;state.extra[6]=bits(n74);let mut c=cmd(state,P25_AI75_PHOENIX_COUNTER,123);c.ints[0]=counter;return Ok(c)}
+        123=>{let r=&mut state.record;let s=p.selected_item_shoot_speed*r.scale;let(ax,ay)=aim();let(nx,ny)=norm_up(ax,ay);let(x,y)=(nx*s,ny*s);if x!=r.velocity_x||y!=r.velocity_y{r.flags_0|=1<<12}r.velocity_x=x*0.55;r.velocity_y=y*0.55;state.scratch_2=0;state.phase=124}
+        124=>{if state.scratch_2>=state.extra[5]{state.phase=200;continue}return Ok(cmd(state,P25_AI_RNG_FLOAT,125))}
+        125=>{let n74=fx(state.extra[6]);let speed=fx(state.extra[4]);let r=state.record;let(nx,_)=xna_normalize_f32(r.velocity_x,r.velocity_y);state.extra[7]=bits(nx*speed+((n74-(0.0-n74))*host_float+(0.0-n74)));return Ok(cmd(state,P25_AI_RNG_FLOAT,126))}
+        126=>{let n74=fx(state.extra[6]);let speed=fx(state.extra[4]);let r=state.record;let(_,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);let v=nan_up((fx(state.extra[7]),ny*speed+((n74-(0.0-n74))*host_float+(0.0-n74))));state.scratch_2+=1;
+            let(ty,damage,kb)=(state.scratch_0,state.scratch_1,fx(state.extra[3]));let mut c=spawn(state,P25_AI75_AMMO_SPAWN,124,ty,damage,kb,(vx0,vy0),v,0.0,0.0);c.ints[3]=1;return Ok(c)}
+        // The ammo step: PickAmmo (scratch_0 projToShoot, extra[4] speed), then Damage and KnockBack; back to extra[7].
+        180=>{let mut c=cmd(state,P25_AI75_PICK_AMMO,181);c.ints[0]=state.scratch_0;c.floats[0]=fx(state.extra[4]);return Ok(c)}
+        181=>{state.scratch_0=host_value;state.extra[4]=bits(host_float);return Ok(cmd(state,P25_AI75_AMMO_STATS,182))}
+        182=>{state.scratch_1=host_value;state.extra[3]=bits(host_float);state.phase=state.extra[7]as u16}
+        199=>return Ok(cmd(state,P25_AI_KILL,200)),
+        // The shared hold, then the owner writes (num2, num3) and the tail.
+        200=>{let r=&mut state.record;r.position_x=p.rotated_mounted_center_x-r.width as f32*0.5;r.position_y=p.rotated_mounted_center_y-r.height as f32*0.5;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+fx(state.extra[0]);r.sprite_direction=r.direction;r.time_left=2;
+            let(num2,num3)=(state.extra[1],fx(state.extra[2]));let mut c=cmd(state,P25_AI_HELD_OWNER,201);c.ints[0]=num2;c.floats[0]=num3;return Ok(c)}
+        201=>{let r=&mut state.record;if t==460||t==611{r.position_x=(inp.owner_arm_x-r.velocity_x)-r.width as f32/2.0;r.position_y=(inp.owner_arm_y-r.velocity_y)-r.height as f32/2.0}
+            if t==615||t==714{r.position_y+=p.grav_dir*2.0}state.phase=202;if t==611&&r.alpha==0{return Ok(present(state,694,202))}}
+        202=>{if t!=927{return Ok(KillCommand::default())}let mut c=cmd(state,P25_AI_HELD_ANIMATION,203);c.ints[0]=state.extra[1]-state.record.ai[0]as i32;return Ok(c)}
+        203=>return Ok(cmd(state,P25_AI_RNG_FLOAT,204)),
+        204=>{state.record.local_ai[0]=host_float*2.1474836E+09-1.0;return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
 }

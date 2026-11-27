@@ -8585,3 +8585,13 @@ User decision 2026-11-27: parity checks wait until the user asks for them; only 
 Smoke `reports/projectile-abi25/smoke-211` / `smoke-211b`: styles 9, 121, 99, 26 sweep with no crash or skip; 9 and 99
 re-swept at 0 divergences after the two fixes; default arm hashes `mybase`; builds 0 errors; 449 tests. Left in C#:
 style 75's per-weapon branches.
+
+## P25-AI-075: the per-weapon branches moved into Rust (smoke checks only)
+
+Style 75 now runs entirely in Rust (`ai75_advance`): all 13 weapon branches, aim (mouse, gravDir flip, 445's tile
+target), every random draw in pristine order (NextDouble rebuilt from a raw `Next()`, host command 184), spawns,
+kills. Managed services stay for what needs the player or the entity source: 185 CheckMana, 186 PickAmmo, 187 weapon
+damage/knockback, 188/189 ammo-sourced spawns, 190/191 owner fields; presentations 901-909 in
+`ProjectileStyle75.cs`; thirteen `ai75_*` inputs. `ExecuteStyle75Weapons` and command 113 are gone.
+`reports/projectile-abi25/smoke-212/`: 13 types, 2,040 AI ticks, 0 divergences, 0 skipped, 2 kills through the native
+Kill; 1,438 boundaries, 0 failures; builds 0 errors; 449 tests. No C#-held AI pieces remain.
