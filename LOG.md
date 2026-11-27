@@ -8703,3 +8703,13 @@ in the damage census). Damage census: nativePveHits=988, tilesCut=859 (7,369 pla
 tiles natively. nativePvpHits=0 and nativeEvpHits=0: the oracle is a dedicated server (myPlayer 255, netMode 2), so EvP never
 runs and PvP needs a hostile client player; neither is exercised yet. Builds 0 errors; 453 Rust tests (new
 `plot_line_matches_pristine_order`, `spear_extension_box`, `arrow_pvp_strike_walks_the_native_pipeline`). Not validated.
+
+## P26-FINAL: PASSED, ABI 26 closed (2026-11-27)
+
+The AI pumps' command 13 and the scheduler's damage component now go through `ExecuteSchedulerDamage` too (it restores the
+shared context source, since a damage pump can run inside an AI pump); the only managed `Damage()` call left is the sweep
+fixture's reference. `trs_abi_version` and both hosts' `ExpectedAbi` are 26.
+`reports/projectile-abi26/p26-final/`: default, projectile-live and rust-live hash `mybase`, 0 MISMATCH; the AI census
+(1,129 types, 0 managed AI calls) and the damage census (997 native PvE hits, 864 tiles cut) run with no crash. PvP and
+enemy-vs-player hits are untested in game (dedicated-server oracle; see `plans/p25-validation-notes.md`). The roadmap's
+client-owned hit demonstration is left for a play test. Builds 0 errors; 453 tests.

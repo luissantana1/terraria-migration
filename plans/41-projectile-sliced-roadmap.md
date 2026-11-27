@@ -286,6 +286,10 @@ shows it running end to end in production. ABI 26 remained forbidden until all 2
 
 ## ABI 26: damage and interactions
 
+**Closed 2026-11-27 (smoke checks only, user decision).** Done as P26-001 (gate, hitbox), P26-002/003 (multiplier,
+PvE iteration, gates, Colliding), P26-004 (the PvE hit), P26-005 (CutTiles, powders, PvP, EvP) and P26-FINAL; whips,
+melee extensions and lasers were folded into the Colliding and hit slices. See LOG.md.
+
 The fixed sequence is hitbox selection, PvE eligibility, PvE target iteration, PvP, local immunity,
 static immunity, penetration/knockback/critical decisions, whips and melee extensions, lasers, tile
 cutting/powders, and on-hit spawning. These are numbered `P26-001` through `P26-011`, with suffix

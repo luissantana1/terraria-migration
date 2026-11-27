@@ -10,8 +10,9 @@ the private decompiled trees, reference runtime, sandbox, and oracle baseline mu
 separately and must never be committed.
 The authoritative current Projectile slice and the reserved ABI 23-27 sequence are in
 [plans/41-projectile-sliced-roadmap.md](plans/41-projectile-sliced-roadmap.md). The current state in one
-line: ABI 23 and 24 are closed, ABI 25 (AI dispatch) is **closed**: all 210 styles run in Rust and `P25-FINAL` passed (2026-11-27), so the exported
-native ABI is 25 and ABI 26 (damage and interactions) is next. Styles after `CP25-160` were ported first and only
+line: ABI 23 and 24 are closed, ABI 25 (AI dispatch) and ABI 26 (damage and interactions) are **closed** (2026-11-27): all 210 AI styles and all of
+`Projectile.Damage` run in Rust, the exported native ABI is 26, and ABI 27 (remaining gameplay and the one-call
+`UpdateProjectiles`) is next. Styles after `CP25-160` were ported first and only
 smoke-tested; parity work waits until the user asks for it (`plans/p25-validation-notes.md`). **Before writing a
 fixture or a control, read the method rules** in [STEPS.md](STEPS.md) under "Active Projectile ABI-25
 status" — they are the difference between a green result and evidence.
