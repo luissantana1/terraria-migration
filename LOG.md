@@ -8442,3 +8442,7 @@ Port-first styles after smoke 195 (awaiting validation):
   is reported back and issued by Rust so the kill checkpoints line up), presentations 643 (dusts, lights, 632's ripple)
   and 644 (455's sound). Filtered sweep: 5 types, 0 divergences; its fixtures have no parent, so only the Kill path is
   exercised there.
+- 205 (remote-control car 1080): ported, not validated. Rust: the Kills, the wall swim and the ground mode (slope tilt
+  from the new `projectile_tile_block_type`, jump, air spin, the new `projectile_walk_down_slope`, the TileCollision dust
+  probe), frames, the speed cap. C#: host commands 98 (input bits, jump toggle, drone camera), 99 (the tracked RCCar
+  loop), 100 (CheckSectionsInCaseOwnerIsWatching), presentations 645-647.

@@ -405,6 +405,7 @@ internal static unsafe class ProjectileBridge
 	private static Vector2 Ai158Home(Projectile projectile){Player owner=AiOwner(projectile);return projectile.aiStyle!=158||owner==null?Vector2.Zero:Projectile.AI_158_GetHomeLocation(owner,Ai158GroupIndex(projectile));}
 	private static readonly MethodInfo Ai204AppearMethod=typeof(Projectile).GetMethod("DoPalAppearEffect",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public);
 	private static readonly MethodInfo Ai99CounterweightMethod=typeof(Projectile).GetMethod("AI_099_1_Counterweights",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public);
+	private static readonly MethodInfo Ai205SectionsMethod=typeof(Projectile).GetMethod("CheckSectionsInCaseOwnerIsWatching",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public);
 	private static readonly MethodInfo Ai197TileCollisionMethod=typeof(Projectile).GetMethod("AI_197_HandleTileCollision",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
@@ -856,6 +857,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==60)return 1; // P25-AI-060 (port first, validate later)
 		if(aiStyle==99)return 1; // P25-AI-099 (port first, validate later)
 		if(aiStyle==84)return 1; // P25-AI-084 (port first, validate later)
+		if(aiStyle==205)return 1; // P25-AI-205 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -2112,7 +2114,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==86||kind==90||kind==92||kind==93||kind==96||kind==97;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==86||kind==90||kind==92||kind==93||kind==96||kind==97||kind==98||kind==99;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -2189,6 +2191,24 @@ internal static unsafe class ProjectileBridge
 			v*=0.8f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,604,projectile.damage,projectile.knockBack,projectile.owner);return true;
 		}
 		case 95: projectile.AI_AdjustPlayerItemRotationToFaceProjectile();return true;
+		// Style 205 (RC car): 98 the owner's input bits and jump toggle (returning the projectile), 99 the tracked RCCar loop
+		// (Floats volume and pitch; returning the projectile), 100 CheckSectionsInCaseOwnerIsWatching.
+		case 98:
+		{
+			BitsByte held=(byte)projectile.ai[0];bool wasJump=held[4];bool swim=held[5];bool flipped=owner.gravDir==-1f;BitsByte bits=(byte)0;Player.PlayerInputSyncCache input=owner.LocalInputCache;
+			bits[0]=input.controlLeft^flipped;bits[1]=input.controlRight^flipped;bits[2]=input.controlUp;bits[3]=input.controlDown;bits[4]=input.controlJump;
+			if(!wasJump&&input.controlJump&&projectile.velocity.Y!=0f){SoundEngine.PlaySound(22);swim=!swim;for(int i=0;i<2;i++){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,226);dust.noLightEmittance=true;dust.scale=0.6f;dust.noGravity=true;}}
+			bits[5]=swim;float value=(int)(byte)bits;if(projectile.ai[0]!=value){projectile.ai[0]=value;projectile.netUpdate=true;}Main.DroneCameraTracker.Track(projectile);
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
+		case 99:
+		{
+			float volume=command.Floats[0];ActiveSound sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[2]));
+			if(sound==null&&volume!=0f){SlotId slot=SoundEngine.PlayTrackedLoopedSound(SoundID.RCCar,projectile.Center,new ProjectileAudioTracker(projectile).IsActiveAndInGame);projectile.localAI[2]=slot.ToFloat();sound=SoundEngine.GetActiveSound(SlotId.FromFloat(projectile.localAI[2]));}
+			if(sound!=null){sound.Volume=volume;sound.Position=projectile.Center;sound.Pitch=command.Floats[1];}
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
+		case 100: Ai205SectionsMethod.Invoke(projectile,null);return true;
 		// Style 84: 97 the laser's anchoring (returning the projectile; BoolValue/FloatValue/IntValue the sampling point, or
 		// BoolValue 0 with IntValue 1 when pristine kills here: Rust issues that Kill).
 		case 97:
@@ -2401,6 +2421,23 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 205: 645 the wall-swim dusts (Floats push and speed, Ints[1] input held), 646 the ground dust (Floats[0] the
+		// probe drop), 647 the light.
+		if(command.Kind==3&&command.Ints[0]==645)
+		{
+			Projectile p=projectile;float push=command.Floats[0],speed=command.Floats[1];bool pressed=command.Ints[1]!=0;int every=push!=0f?3:speed>0.2f?6:pressed?2:0;
+			if(every!=0){float spread=0.3f,side=10f;Vector2 v=p.velocity;if(speed<0.2f)v=p.rotation.ToRotationVector2()*-4f;
+				if(Main.rand.Next(every)==0)Dust.NewDustPerfect(p.Center+new Vector2(-15f,0f-side).RotatedBy(p.rotation)*p.scale,31,v*0.2f+Main.rand.NextVector2Circular(spread,spread),127);
+				if(Main.rand.Next(every)==0)Dust.NewDustPerfect(p.Center+new Vector2(-15f,side).RotatedBy(p.rotation)*p.scale,31,v*0.2f+Main.rand.NextVector2Circular(spread,spread),127);}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==646)
+		{
+			Projectile p=projectile;float drop=command.Floats[0];
+			for(int k=0;k<2;k++)if(!(Main.rand.NextFloat()<0.66f)){Vector2 at=p.position+new Vector2(0f,drop)+new Vector2((float)p.width/2f,p.height)+new Vector2((float)(-11*p.spriteDirection)*p.scale,0f);Vector2 v=Main.rand.NextVector2CircularEdge(2.5f,1f)*0.5f;if(v.Y>0f)v.Y*=-1f;Dust.NewDustPerfect(at,31,v,127);}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==647){Lighting.AddLight(projectile.Center,Vector3.One*0.3f);return true;}
 		// Style 84: 643 the laser's dusts, lights and 632's ripple (Floats[0] this tick's scan length), 644 455's opening sound.
 		if(command.Kind==3&&command.Ints[0]==643){ExecuteStyle84Effects(projectile,command.Floats[0]);return true;}
 		if(command.Kind==3&&command.Ints[0]==644){SoundEngine.PlaySound(29,(int)projectile.position.X,(int)projectile.position.Y,104);return true;}

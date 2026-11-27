@@ -268,6 +268,16 @@ pub(crate) fn projectile_world_point_solid(x:f32,y:f32,platforms_open:bool,max_t
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     is_world_point_solid(grid,x,y,platforms_open,max_tiles_x,max_tiles_y,grid.solid.len()as i32)
 }
+// Framing.GetTileSafely(x, y).blockType(): 1 half brick, slope + 1 for slopes, 0 otherwise (absent or out of range too).
+pub(crate) fn projectile_tile_block_type(x:i32,y:i32)->Result<i32,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(0)}let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(0)}
+    if tile.s_header&0x400!=0{return Ok(1)}let slope=((tile.s_header&0x7000)>>12)as i32;Ok(if slope>0{slope+1}else{0})
+}
+// Collision.WalkDownSlope on the native grid: (position, velocity).
+pub(crate) fn projectile_walk_down_slope(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i32,gravity:f32,max_x:i32,max_y:i32)->Result<(f32,f32,f32,f32),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};walk_down_slope(grid,px,py,vx,vy,width,height,gravity,max_x,max_y)
+}
 pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {

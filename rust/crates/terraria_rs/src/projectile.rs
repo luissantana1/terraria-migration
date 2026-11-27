@@ -1662,6 +1662,9 @@ pub const P25_AI_YOYO_AMAROK:u16=94;
 pub const P25_AI_PLAYER_FACE_ITEM:u16=95;
 pub const P25_AI_YOYO_COUNTERWEIGHT:u16=96;
 pub const P25_AI_LASER_ANCHOR:u16=97;
+pub const P25_AI_RC_INPUT:u16=98;
+pub const P25_AI_RC_SOUND:u16=99;
+pub const P25_AI_CHECK_SECTIONS:u16=100;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -3128,6 +3131,57 @@ fn ai84_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
                         reach=(((nx-pl.center_x)*(nx-pl.center_x)+(ny-pl.center_y)*(ny-pl.center_y)).sqrt()+150.0).min(2400.0);amount=0.75}}}}
             if t==632{amount=0.75}r.local_ai[1]+=(reach-r.local_ai[1])*amount;
             state.phase=99;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=643;c.floats[0]=reach;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 205, the remote-control car 1080 (pristine AI_205_RemoteControlCar). Rust owns the Kills, the driving: the wall
+// swim (walls behind, steering by rotation) and the ground mode (slopes, jump, air spin, WalkDownSlope, the dust probe by
+// TileCollision), frames, the speed cap. C#: host commands 98 (the owner's input bits, the jump toggle's sound and dust,
+// the drone camera; returning the projectile), 99 (the tracked RCCar loop: Floats volume and pitch; returning the
+// projectile), 100 (CheckSectionsInCaseOwnerIsWatching), presentations 645 (swim dusts), 646 (ground dust), 647 (light).
+fn ai205_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let pi=std::f32::consts::PI;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let len=|x:f32,y:f32|(x*x+y*y).sqrt();let wall=|x:f32,y:f32|->Result<bool,i32>{Ok(crate::tile_grid::projectile_wind_cell((x as i32)>>4,(y as i32)>>4)?.2>0)};
+    let kill=|state:&mut ProjectileAiContextState|{state.phase=99;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let pace=|speed:f32,pressed:bool,idle:i32|{let mut w=idle;for (lim,v) in [(0.02,16),(0.2,12),(0.5,10),(0.8,8),(1.5,6),(3.0,3),(6.0,2),(9.0,1)]{if speed>=lim{w=v}}if pressed{w=1}w};
+    let sound=|state:&mut ProjectileAiContextState,target:f32,next:u16|{let r=&mut state.record;r.local_ai[1]+=(target-r.local_ai[1])*0.2;let k=p25_remap(r.local_ai[0],0.0,5.0,0.0,1.0)*p25_remap(r.local_ai[0],5.0,15.0,1.0,0.0);
+        let volume=clamp_xna(p25_remap(r.local_ai[1],0.0,100.0,0.0,25.0).max(k*12.0),0.0,100.0);let pitch=clamp_xna(p25_remap(r.local_ai[1],0.0,100.0,-1.0,1.0)+k,-1.0,1.0);
+        state.phase=next;state.waiting=P25_AI_RC_SOUND;let mut c=p25_ai_command(P25_AI_RC_SOUND);c.floats[0]=volume;c.floats[1]=pitch;c};
+    loop{match state.phase{
+        0=>{let mut gone=p.dead!=0;if owner==state.input.my_player{let r=&state.record;if r.position_y-r.height as f32<=640.0{return Ok(kill(state))}if p.held_item_type!=5738{gone=true}
+                state.scratch_0=gone as i32;state.phase=1;state.waiting=P25_AI_RC_INPUT;return Ok(p25_ai_command(P25_AI_RC_INPUT))}state.scratch_0=gone as i32;state.phase=1}
+        1=>{if state.scratch_0!=0{return Ok(kill(state))}let r=&mut state.record;let bits=(r.ai[0]as i32)&0xff;r.rotation=r.ai[1];let b=|i:i32|bits&(1<<i)!=0;let(left,right,up,down,jump,swim)=(b(0),b(1),b(2),b(3),b(4),b(5));
+            let pressed=left|right|up|down;r.local_ai[0]+=1.0;if !up&&!down{r.local_ai[0]=0.0}
+            let was=wall(r.old_position_x+r.width as f32/2.0,r.old_position_y+r.height as f32/2.0)?&swim;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let on=wall(cx,cy)?&swim;
+            state.scratch_1=bits|((was as i32)<<8)|((on as i32)<<9);
+            if on{let turn=if up|down{0.037699115f32}else{0.07539823};let push=(up as i32-down as i32)as f32*0.275;r.rotation+=(right as i32-left as i32)as f32*turn;let(ux,uy)=to_rotation_vector(r.rotation);r.velocity_x+=ux*push;r.velocity_y+=uy*push;r.velocity_x*=0.96;r.velocity_y*=0.96;
+                if r.frame<4{r.velocity_x*=0.5;r.velocity_y*=0.5;r.frame=4;if r.direction==-1{r.rotation+=pi}r.direction=1;r.sprite_direction=1}
+                let speed=len(r.velocity_x,r.velocity_y);let wait=pace(speed,pressed,999999);r.frame_counter+=1;if r.frame_counter>=wait{r.frame_counter=0;r.frame+=1;if r.frame>=7{r.frame=4}}r.sprite_direction=1;r.direction=1;
+                let mut c=present(state,645,2);c.floats[0]=push;c.floats[1]=speed;c.ints[1]=pressed as i32;return Ok(c)}
+            state.phase=3}
+        2=>{let pressed=state.scratch_1&15!=0;return Ok(sound(state,if pressed{100.0}else{0.0},20))}
+        20=>{if state.record.velocity_y==0.0{state.record.velocity_y=0.0001}state.phase=3}
+        3=>{let on=state.scratch_1&(1<<9)!=0;if on{state.phase=10;continue}let pressed=state.scratch_1&15!=0;let grounded=state.record.velocity_y==0.0;state.scratch_2=grounded as i32;
+            return Ok(sound(state,if pressed{if grounded{100.0}else{10.0}}else{0.0},4))}
+        4=>{let bits=state.scratch_1;let b=|i:i32|bits&(1<<i)!=0;let(left,right,up,down,jump,swim)=(b(0),b(1),b(2),b(3),b(4),b(5));let pressed=left|right|up|down;let(was,on)=(b(8),b(9));let grounded=state.scratch_2!=0;
+            let r=&mut state.record;let mut gravity=0.3f32;
+            if grounded{let mut tilt=0.0f32;let fy=((r.position_y+(r.height as f32+0.02))as i32)>>4;if crate::tile_grid::projectile_tile_block_type((r.position_x as i32)>>4,fy)?==2{tilt=pi/4.0}if crate::tile_grid::projectile_tile_block_type(((r.position_x+r.width as f32)as i32)>>4,fy)?==3{tilt=-pi/4.0}
+                let a=xna_wrap_angle(r.rotation);r.rotation=a+(tilt-a)*0.3;r.velocity_x*=0.97;let d=if left{-1}else{0};let d=if right{1}else{d};if d!=0{if r.sprite_direction!=d{r.local_ai[1]=0.0}r.sprite_direction=d;r.direction=d}
+                if jump{let(ux,uy)=to_rotation_vector(r.rotation-pi/2.0);r.velocity_x+=ux*6.0;r.velocity_y+=uy*6.0;gravity=0.0}}
+            else if !swim{let step=p25_remap(r.local_ai[0],0.0,10.0,pi/15.0*0.1,pi/15.0);r.rotation+=(up as i32-down as i32)as f32*step*r.sprite_direction as f32}
+            if was&&!on{r.velocity_x*=1.5;r.velocity_y*=1.5;r.rotation=xna_wrap_angle(r.rotation)}
+            let hold=(!grounded&&r.frame>=4)&swim;if (grounded||!swim)&&r.frame>=4{if !grounded&&r.velocity_x<0.0{r.direction=-1;r.sprite_direction=-1;r.rotation+=pi}r.frame=0}
+            let wait=pace(r.velocity_x.abs(),pressed,99999999);if !hold{r.frame_counter+=1;if r.frame_counter>=wait{r.frame_counter=0;r.frame+=1;if r.frame>=4{r.frame=0}}}
+            r.velocity_y+=gravity;let thrust=if grounded{0.3}else{0.1f32};if left{r.velocity_x-=thrust}if right{r.velocity_x+=thrust}
+            let(px,py,vx,vy)=crate::tile_grid::projectile_walk_down_slope(r.position_x,r.position_y,r.velocity_x,r.velocity_y,r.width,r.height,gravity,mx,my)?;r.position_x=px;r.position_y=py;r.velocity_x=vx;r.velocity_y=vy;
+            if grounded&pressed{let mut drop=0.0f32;for j in 0..3{let(_,ny)=crate::tile_grid::projectile_tile_collision_basic(r.position_x,r.position_y+16.0*j as f32,0.0,16.0,r.width,r.height,mx,my)?;drop+=ny;if ny!=16.0{break}}
+                if drop!=48.0{let mut c=present(state,646,10);c.floats[0]=drop;return Ok(c)}}
+            state.phase=10}
+        10=>{let r=&mut state.record;r.ai[1]=r.rotation;let l=len(r.velocity_x,r.velocity_y);if l>16.0{let k=16.0/l;r.velocity_x*=k;r.velocity_y*=k}r.time_left=2;return Ok(present(state,647,11))}
+        11=>{state.phase=99;state.waiting=P25_AI_CHECK_SECTIONS;return Ok(p25_ai_command(P25_AI_CHECK_SECTIONS))}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5245,6 +5299,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==60{return ai60_advance(state)}
     if state.record.ai_style==99{return ai99_advance(state,host_value,players,peers)}
     if state.record.ai_style==84{return ai84_advance(state,host_value,host_float,host_bool,players,npcs)}
+    if state.record.ai_style==205{return ai205_advance(state,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
