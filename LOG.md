@@ -8360,3 +8360,7 @@ Port-first styles after smoke 180 (awaiting validation):
   the flying bolt's tile, lava and shimmer Kills, the target-tile nudge (new `projectile_worldgen_solid_tile`) and the
   placement; new `projectile_tile_solid_block`. C#: host commands 74 (KillTile, client sync) and 75 (PlaceTile for the
   owner, client sync, success), presentations 606-608.
+- 190 (sword swings 972, 982, 983, 984, 997, 1043, 1126): ported, not validated. Rust: progress, rotation (with the
+  owner's fullRotation from the input), the anchor, scale, 972/1043's thrust extension, the ai[2] scale and the end
+  Kill. C#: presentation 609 (984's sound), host command 76 (`ExecuteStyle190Effects`: dusts, lights, 1126's spore
+  clouds and 1128 shots).
