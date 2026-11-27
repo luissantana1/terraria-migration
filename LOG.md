@@ -8234,3 +8234,8 @@ arms. Styles awaiting that pass:
   CanHitWithMeleeWeapon, the 1920x1200 view rectangle or boss), the chase, the -1 recoil timing and the separation.
   C#: command 42 clears `smolstar`, host command 48 runs the recoil sound, dusts and random kick. The NPC context row
   gained `boss`, the context input `owner_smolstar`.
+- 206 (Forbidden minion 1119): ported, not validated. Rust: the formation (group index with 1119's localAI[0] match, the
+  owned-count phase, the set-bonus spread), the target search with the CanHitLine custom check, the aim, the attack timer,
+  the Next(105, 115) shot spawning 1120 with GemStaffFeatures.FastThenSlow (ai[0] bits 2), the recoil, movement and
+  frames. C#: command 42 clears `forbiddenMinion`. The peer row gained `local_ai_0`, the input the owner's
+  `forbiddenMinion` and `setForbidden`.
