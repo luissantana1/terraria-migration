@@ -106,6 +106,7 @@ public static class Oracle
 		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);
 		TileGridBridge.CompareRegion(mirrorX, mirrorY, mirrorW, mirrorH, _tick);
 		ProjectileBridge.SnapshotTick(_tick);
+		ProjectileBridge.AiCensusTick(_tick);
 		Emit();
 		if (WorldItemSnapshot.On)
 		{
@@ -2555,6 +2556,7 @@ public static class Oracle
 	private static void Close()
 	{
 		ProjectileBridge.Report();
+		ProjectileBridge.ReportAiCensus();
 		ProjectileBridge.ReportUpdate();
 		ProjectileBridge.ReportUpdateCompletion();
 		ProjectileBridge.ReportType723();

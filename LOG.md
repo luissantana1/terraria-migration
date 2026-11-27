@@ -8595,3 +8595,23 @@ damage/knockback, 188/189 ammo-sourced spawns, 190/191 owner fields; presentatio
 `ProjectileStyle75.cs`; thirteen `ai75_*` inputs. `ExecuteStyle75Weapons` and command 113 are gone.
 `reports/projectile-abi25/smoke-212/`: 13 types, 2,040 AI ticks, 0 divergences, 0 skipped, 2 kills through the native
 Kill; 1,438 boundaries, 0 failures; builds 0 errors; 449 tests. No C#-held AI pieces remain.
+
+## P25-FINAL: PASSED, ABI 25 closed (2026-11-27)
+
+Method (user, 2026-11-27): smoke checks only; parity waits until the user asks. `P25-FINAL` needed a production census
+because the 600-tick arms carry a projectile in only a few ticks. `ProjectileCensus.cs` (env `PROJECTILE_AI_CENSUS=1`,
+hooked in `Oracle.cs`) spawns one projectile of every type, 50 per 20-tick batch, through the live update loop, and counts
+per style the AI calls that went to a native route (`CountLiveAi` in `ExecuteSchedulerAi`) or to managed AI.
+- The census found a real production crash: server-owned projectiles (owner 255, as NPC shots are on a server) failed in
+  native styles because the context player table has 255 entries. The context pump now appends an inactive default
+  player for owner 255 (`Main.player[255]`), owner checks use the table length, the simple pump accepts it, and style 1's
+  337/424-426 read y 0 there. A sweep with `PROJECTILE_SWEEP_OWNER=255` (new) now has no native failure.
+- Type 456 is skipped (it needs its spawner's NPC index; pristine itself indexes `Main.npc[-1]` when spawned bare).
+- Style 3 was admitted earlier but its route line was missing; it is routed now (36 types, 0 divergences).
+- `reports/projectile-abi25/p25-final-4/`: projectile-live and rust-live census arms, 600 ticks, no crash: 1,129 of 1,135
+  types spawned, 208 styles, 22,666 native AI calls, **0 managed calls**. Seven minion styles had no AI call because the
+  never-updated owner's minion slots fill after the first minion; `p25-final-minions3/` (those styles, one per batch, the
+  owner's slots reset) gives `missing=none`, 0 managed.
+- `reports/projectile-abi25/p25-final/`: default and projectile-live arms hash `mybase`.
+- `trs_abi_version` and both hosts' `ExpectedAbi` are now 25. Builds 0 errors; 449 tests.
+ABI 26 (damage and interactions) may begin.

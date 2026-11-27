@@ -282,7 +282,7 @@ in fact concentrated in `kill_step` (266 sites) and `ai001_prelude_advance` (58)
 many styles are admitted. What scales is the per-style arms, at 11-16 sites each: the cheap part. Doing the row now was still
 right, because the dispatcher it also converts does grow per style, but the urgency argument as written was not supported.
 regression evidence (`LOG.md`, 2026-11-25). Its production exercise is deferred to `P25-FINAL`; nothing in its row
-shows it running end to end in production. ABI 26 remains forbidden until all 210 styles and `P25-FINAL` pass.
+shows it running end to end in production. ABI 26 remained forbidden until all 210 styles and `P25-FINAL` passed; both happened on 2026-11-27 (ABI 25 closed, exported ABI 25).
 
 ## ABI 26: damage and interactions
 

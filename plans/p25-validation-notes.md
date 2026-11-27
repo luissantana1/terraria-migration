@@ -34,3 +34,10 @@
 **Method change (user, 2026-11-27):** the precision validation pass is deferred to the parity phases. Until then only
 smoke runs gate the work (filtered sweep for crashes/skips/hangs plus the default arm hashing `mybase`). Items above
 stay open here for that phase.
+
+## P25-FINAL notes (2026-11-27)
+- The census spawns type 242 through `NewProjectile` and logs `MISMATCH tick -1 SetDefaults type=242 recordByte=163` (a
+  SetDefaults difference, not AI; only the census spawns 242).
+- Type 482 (style 87): the sweep fixture lacks command 11 when owned by player 255.
+- A crashed oracle server hangs on the crash dialog (zenity, no display) until ORACLE_WAIT_CAP; the census wrapper kills
+  it on the "Server crash" line.

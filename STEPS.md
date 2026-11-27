@@ -785,7 +785,7 @@ records 978 Kill calls, ten save hashes are unchanged and no process survives. A
 
 ## Active Projectile ABI-25 status (2026-11-26)
 
-**210 of 210 AI styles are ported (port first; the validation pass and P25-FINAL remain). `CP25-160` PASSED; smokes 165-210 PASSED (2026-11-27).** Styles 163, 150, 169, 206, 142, 197, 177, 100, 118, 155, 158, 29, 117, 140, 61, 147, 19, 81, 102, 53, 9, 45, 112, 22, 190, 121, 10, 92, 144, 88, 120, 204, 113, 108, 60, 99, 84, 205, 25, 15, 14, 66, 165, 16, 124, 62, 75, 67, 1 and 26 ported after the checkpoint (still in C# for now: 9 type 491, 121 the body link, 99 the counterweights, 75 the per-weapon branches, 26 the Pal held block).
+**ABI 25 CLOSED (2026-11-27): all 210 AI styles run in Rust, `P25-FINAL` PASSED, exported ABI 25. ABI 26 is next.** Parity checks are deferred until the user asks (smoke checks only; `plans/p25-validation-notes.md`). `CP25-160` PASSED; smokes 165-212 PASSED. Styles 163, 150, 169, 206, 142, 197, 177, 100, 118, 155, 158, 29, 117, 140, 61, 147, 19, 81, 102, 53, 9, 45, 112, 22, 190, 121, 10, 92, 144, 88, 120, 204, 113, 108, 60, 99, 84, 205, 25, 15, 14, 66, 165, 16, 124, 62, 75, 67, 1 and 26 ported after the checkpoint (still in C# for now: 9 type 491, 121 the body link, 99 the counterweights, 75 the per-weapon branches, 26 the Pal held block).
 **Method changed 2026-11-27 (user decision): port first, validate later.** Per style: port, `cargo build`, host build with
 0 errors, route in `SchedulerAiRoute`, commit, and add the style to the unvalidated list in LOG.md ("Port first, validate
 later"). Every five styles: one AI-only smoke run (no crash, exception or hang), then push. Controls, filtered sweeps
@@ -795,7 +795,7 @@ and the four guarded arms are deferred to a validation pass over the listed styl
 admitted after CP150, and `P25-STACK-001` is closed. From style 6 on, a style row carries laboratory fixtures, controls
 and filtered sweeps; the full sweeps and the four guarded arms run at each `CP25-` checkpoint, in parallel oracle slots
 (LOG.md, "Checkpoint method changed" and "Oracle runs in parallel slots"). The exported native ABI is still **24**: only
-`P25-FINAL` raises it to 25, and ABI 26 must not begin before that.
+`P25-FINAL` raised it to 25 on 2026-11-27; ABI 26 may begin.
 
 **Suite: 441 tests, green under the default `cargo test`** (434 at CP150 plus seven tests added in the working tree, the last by plan 51). `P25-STACK-001` removed both stack
 accommodations — `RUST_MIN_STACK` is in no config and `on_big_stack` is gone. Do not reintroduce either.
@@ -886,7 +886,7 @@ per-style live dispatch count above zero.
 
 **Working tree.** Plans 48-51, style 5 phases B-D and the plan-51 ledger repair (rounds 1 and 2) are committed.
 The user's standing authorization (2026-11-25) covers driving ABI 25 to completion: commit at each `CP25-` checkpoint
-and at the end, then push. ABI 26 must not begin.
+and at the end, then push. (Superseded: ABI 25 closed 2026-11-27.)
 
 **Read, in order:**
 1. This section.

@@ -906,6 +906,7 @@ internal static unsafe partial class ProjectileBridge
 		if(aiStyle==8)return 1;
 		if(aiStyle==4)return 1;
 		if(aiStyle==2)return 1;
+		if(aiStyle==3)return 1; // P25-AI-003 (admitted on fixtures and controls; the route line was missing until P25-FINAL)
 		// Style 11 runs on the context pump: Rust implements it only there (projectile_ai11_advance), and the simple pump answers -4.
 		if(aiStyle==11)return 1;
 		if(aiStyle==170)return 2;
@@ -920,6 +921,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static void ExecuteSchedulerAi(Projectile projectile)
 	{
+		CountLiveAi(projectile.aiStyle,SchedulerAiRoute(projectile.aiStyle));
 		switch(SchedulerAiRoute(projectile.aiStyle)){case 4:ExecuteSchedulerStyle145Ai(projectile);return;case 5:ExecuteSchedulerStyle192Ai(projectile);return;case 1:ExecuteSchedulerContextAi(projectile);return;case 2:ExecuteSchedulerSimpleAi(projectile);return;case 0:projectile.__PortDiagAI();return;}
 		NativeProjectileRecord before=default;NativeProjectileAux aux=default;Pack(projectile,ref before,ref aux);
 		int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;int status=trs_projectile_ai_pure_detached(&before,frames,out NativeProjectileRecord after);
@@ -6611,7 +6613,7 @@ internal static unsafe partial class ProjectileBridge
 		for(int type=1;type<ProjectileID.Count;type++)if(SweepTypeSelected(type))
 		{
 			Projectile p=new Projectile();p.SetDefaults(type);int route=SchedulerAiRoute(p.aiStyle);if(route!=1&&route!=2&&route!=4&&route!=5)continue;
-			p.active=true;p.whoAmI=777;p.owner=0;p.position=new Vector2(Main.spawnTileX*16f,(Main.spawnTileY-12)*16f);p.velocity=new Vector2(3f,-1f);
+			p.active=true;p.whoAmI=777;p.owner=Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_OWNER")!=null?int.Parse(Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_OWNER")):0;p.position=new Vector2(Main.spawnTileX*16f,(Main.spawnTileY-12)*16f);p.velocity=new Vector2(3f,-1f);
 			NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(p,ref record,ref aux);_aiKillSweepTypes++;
 			try
 			{

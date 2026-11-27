@@ -43,7 +43,7 @@ pub extern "C" fn trs_add(a: i32, b: i32) -> i32 {
 /// so a stale `.so` beside a fresh host fails loudly instead of corrupting state silently.
 #[no_mangle]
 pub extern "C" fn trs_abi_version() -> i32 {
-    24
+    25
 }
 
 /// `Main.CalculateDamageNPCsTake` (server/Terraria/Main.cs:67646).
