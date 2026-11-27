@@ -8615,3 +8615,14 @@ per style the AI calls that went to a native route (`CountLiveAi` in `ExecuteSch
 - `reports/projectile-abi25/p25-final/`: default and projectile-live arms hash `mybase`.
 - `trs_abi_version` and both hosts' `ExpectedAbi` are now 25. Builds 0 errors; 449 tests.
 ABI 26 (damage and interactions) may begin.
+
+## ABI 26 opened; P26-001 (damage gate and hitbox) ported, smoke passes (2026-11-27)
+
+User decision 2026-11-27: ABI 26 the same way as the end of ABI 25 (smoke checks only, same cadence). `Projectile.Damage`
+now runs through Rust from the scheduler's damage step (command 201 → `ExecuteSchedulerDamage`): Rust owns
+`Damage_CanDealDamage` (input `proj_pet`) and `Damage_GetHitbox` (with 301/383/262's localAI[0] reset); host command 230
+runs the rest with that hitbox through the new rewriter adapter `__PortDiagDamageRest` (CutTiles, powders, the
+projectile-specific multiplier, PvE, PvP, EvP). New exports `trs_projectile_damage_start/resume` reuse the context state.
+The AI pumps' command 13 still calls managed `Damage`. Rewriter applied to both trees (adapter only).
+`reports/projectile-abi26/smoke-p26-001/`: default, projectile-live and rust-live arms hash `mybase`, 0 MISMATCH; the live
+census (every type, Damage included) runs with no crash. Builds 0 errors; 449 tests.

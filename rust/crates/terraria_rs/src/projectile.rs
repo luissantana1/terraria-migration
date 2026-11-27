@@ -1193,6 +1193,54 @@ fn ai1_context_advance(state:&mut ProjectileAiContextState,host:Option<Projectil
     state.waiting=command.kind;Ok(command)
 }
 
+// ABI 26: Projectile.Damage (port first, smoke checks only). P26-001: Rust owns Damage_CanDealDamage and
+// Damage_GetHitbox (with the localAI[0] reset of 301/383/262); C# runs the rest of Damage with that hitbox through host
+// command 230 (`__PortDiagDamageRest`: CutTiles, powders, the multiplier, PvE, PvP, EvP), returning the projectile.
+pub const P26_DAMAGE_REST:u16=230;
+fn damage_can_deal(r:&ProjectileRecord,input:&ProjectileAiContextInput)->bool{
+    let(t,s)=(r.projectile_type,r.ai_style);let(a0,a1,a2)=(r.ai[0],r.ai[1],r.ai[2]);let(l0,l1,l2)=(r.local_ai[0],r.local_ai[1],r.local_ai[2]);let speed=((r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y)as f64).sqrt()as f32;
+    let t451=t==451&&a0!=0.0&&(r.penetrate==0||((a0-1.0)as i32)/r.penetrate==0||a1<5.0);
+    if matches!(t,18|72|86|87|226|378|613|650|882|888|895|896|439|444|500|653|1018|1056|1090|460|633|600|601|602|535|651|831|970|861|1007)||s==31||s==32||(t==434&&l0!=0.0)||t451
+        ||(t==631&&l1==0.0)||(t==537&&l0<=30.0)||(t==188&&l0<5.0)||(s==137&&a0!=0.0)||s==138||(t==261&&speed<1.5)||(t==818&&a0<1.0)||(matches!(t,833|834|835)&&a0==4.0)||(t==281&&a0==-3.0)
+        ||(matches!(t,598|636|614|971|975|1024)&&a0==1.0)||(t==923&&l0<=60.0)||(t==919&&l0<=60.0)||(s==15&&a0==0.0&&l1<=12.0)||((511..=513).contains(&t)&&a1>=1.0)||(t==1128&&a1>=1.0)||(t==1022&&a2>0.0)||(t==1092&&a0<=1.0){return false}
+    if s==93&&a0!=0.0&&a0!=2.0{return false}if s==10&&l1==-1.0{return false}if (t==85||t==1106)&&l0>=54.0{return false}if (t==1091||t==1122)&&l0<=0.0{return false}
+    if s==25&&!matches!(t,1021|1047|1005|1014)&&l2<=7.0{return false}
+    if input.proj_pet!=0&&t!=266&&t!=407&&t!=317&&(t!=388||a0!=2.0)&&!(390..=392).contains(&t)&&!(393..=395).contains(&t)&&!matches!(t,1093|1112|1118)&&(t!=533||!(a0>=6.0)||!(a0<=8.0))&&!(625..=628).contains(&t)
+        &&(t!=755||a0==0.0)&&(t!=946||a0==0.0)&&!matches!(t,758|951|963|1022|833|834|835|864)&&(t!=759||r.frame==input.projectile_frames-1)&&(t!=623||a0!=2.0){return false}
+    true
+}
+// Damage_GetHitbox: (x, y, width, height); Rectangle.Inflate(h, v) moves the corner by -h, -v and grows by 2h, 2v.
+fn damage_hitbox(r:&mut ProjectileRecord,input:&ProjectileAiContextInput)->(i32,i32,i32,i32){
+    let mut b=(r.position_x as i32,r.position_y as i32,r.width,r.height);let inflate=|b:&mut(i32,i32,i32,i32),h:i32,v:i32|{b.0-=h;b.1-=v;b.2+=h*2;b.3+=v*2};let t=r.projectile_type;
+    if input.self_phaseblade!=0&&r.ai[0]==2.0{inflate(&mut b,-14,0)}
+    if matches!(t,301|383|262)&&r.local_ai[0]>0.0{inflate(&mut b,-r.width/2,-r.height/2);inflate(&mut b,(r.local_ai[0]/2.0)as i32,(r.local_ai[0]as i32)/2);r.local_ai[0]=-1.0}
+    if t==101{inflate(&mut b,30,30)}if t==1024{inflate(&mut b,6,6)}if t==1023{inflate(&mut b,8,8)}
+    if t==85{let n=p25_remap(r.local_ai[0],0.0,72.0,10.0,40.0)as i32;inflate(&mut b,n,n)}
+    if t==1106{let mut n=p25_remap(r.local_ai[0],0.0,72.0,0.0,20.0)as i32;if ((r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y)as f64).sqrt()as f32>10.0{n*=2}n+=10;inflate(&mut b,n,n)}
+    if t==188{inflate(&mut b,20,20)}if r.ai_style==29{inflate(&mut b,4,4)}if t==967{inflate(&mut b,10,10)}
+    b
+}
+fn projectile_damage_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>)->Result<KillCommand,i32>{
+    if state.waiting!=P25_AI_DONE{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}state.waiting=P25_AI_DONE}
+    else if host.is_some(){return Err(-2)}
+    match state.phase{
+        0=>{if !damage_can_deal(&state.record,&state.input){return Ok(KillCommand::default())}let input=state.input;let b=damage_hitbox(&mut state.record,&input);
+            state.phase=1;state.waiting=P26_DAMAGE_REST;let mut c=p25_ai_command(P26_DAMAGE_REST);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;Ok(c)}
+        1=>Ok(KillCommand::default()),
+        _=>Err(-4),
+    }
+}
+#[no_mangle]pub extern "C" fn trs_projectile_damage_start(record:*const ProjectileRecord,aux:*const ProjectileAux,input:*const ProjectileAiContextInput,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if record.is_null()||aux.is_null()||input.is_null()||state_out.is_null()||command_out.is_null(){return -1}
+    let mut state=ProjectileAiContextState{version:1,input:unsafe{std::ptr::read_unaligned(input)},record:unsafe{std::ptr::read_unaligned(record)},aux:unsafe{std::ptr::read_unaligned(aux)},..ProjectileAiContextState::default()};
+    let command=match projectile_damage_advance(&mut state,None){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
+}
+#[no_mangle]pub extern "C" fn trs_projectile_damage_resume(state:*const ProjectileAiContextState,host:*const ProjectileSchedulerHostResult,state_out:*mut ProjectileAiContextState,command_out:*mut KillCommand)->i32{
+    if state.is_null()||host.is_null()||state_out.is_null()||command_out.is_null(){return -1}
+    let mut state=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(host)};
+    let command=match projectile_damage_advance(&mut state,Some(host)){Ok(value)=>value,Err(error)=>return error};unsafe{std::ptr::write_unaligned(state_out,state);std::ptr::write_unaligned(command_out,command)}0
+}
+
 fn projectile_ai001_input_valid(input:&ProjectileAi001Input)->bool{
     let my_player=input.my_player;let net_mode=input.net_mode;
     (0..=255).contains(&my_player)&&(0..=2).contains(&net_mode)&&input.max_tiles_x>0&&input.max_tiles_y>=40&&input.projectile_frames>0&&input.style_flag3<=1&&input.style_flag4<=1&&input.expert_mode<=1
@@ -1730,7 +1778,7 @@ pub const P25_AI_RANDOM_VELOCITY:u16=121;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32,pub mouse_delta_x:i32,pub mouse_delta_y:i32,pub ai75_slow_magic_scalar:f32,pub ai75_mount_blocks:u8,pub ai75_tile_target_x:i32,pub ai75_tile_target_y:i32,pub ai75_tile_target_active:u8,pub ai75_tile_boost:i32,pub ai75_tile_range_x:i32,pub ai75_tile_range_y:i32,pub ai75_item_damage:i32,pub ai75_magic_damage:f32,pub ai75_has_ammo:u8,pub ai75_phoenix_counter:i32,pub ai75_mouse_y:i32,pub proj_pet:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
