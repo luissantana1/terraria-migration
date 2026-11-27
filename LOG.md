@@ -8377,3 +8377,7 @@ Port-first styles after smoke 185 (awaiting validation):
   77, `ExecuteStyle121Body`, returning the projectile) and must be ported before P25-FINAL. Rust: the sync pulse
   (timeForVisualEffects input), owner checks, the head's targeting, homing and idle flight, rotation, growth, fade and
   the world clamp. C#: command 42 clears `stardustDragon`, presentations 610 and 611.
+- 10 (falling blocks and spheres): ported, not validated. Rust: 736-738's first-tick rolls, the owner's channel steering
+  (mouse world point, reversed for flipped gravity) or the drop, per-type gravity, the owner's tile pass with pristine's
+  live loop bounds (fragile tiles killed via host command 78, top slopes flattened via host command 79 and the lift),
+  rotation and the fall cap. C#: presentation 612 (`ExecuteStyle10Dust`).

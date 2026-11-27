@@ -1642,6 +1642,8 @@ pub const P25_AI_KILL_TILE_CLIENT_SYNC:u16=74;
 pub const P25_AI_PLACE_TILE_OWNER:u16=75;
 pub const P25_AI_SWING_EFFECTS:u16=76;
 pub const P25_AI_STARDUST_BODY:u16=77;
+pub const P25_AI_KILL_TILE_NET_SYNC:u16=78;
+pub const P25_AI_SLOPE_TILE_SYNC:u16=79;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2648,6 +2650,43 @@ fn ai121_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
         3=>{let r=&mut state.record;r.alpha-=42;if r.alpha<0{r.alpha=0}state.phase=5}
         4=>{if host_value==1{return Ok(KillCommand::default())}state.phase=5}
         5=>{let r=&mut state.record;r.position_x=clamp_xna(r.position_x,160.0,(state.input.max_tiles_x*16-160)as f32);r.position_y=clamp_xna(r.position_y,160.0,(state.input.max_tiles_y*16-160)as f32);return Ok(KillCommand::default())}
+        _=>return Err(-4),
+    }}
+}
+
+// Style 10, the falling blocks and spheres (pristine AI_010). Phase 0: the per-type dust (presentation 612); 1-3
+// 736-738's first-tick frame and scale rolls; 4 the owner's channel steering (the mouse world point) or the drop, the
+// per-type gravity; 5-6 the owner's tile pass (KillTile for the fragile tiles: host command 78; SlopeTile for top
+// slopes: host command 79, then the lift), with pristine's live loop bounds; 7 rotation and the fall cap.
+fn ai10_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;let gem=(736..=738).contains(&t);
+    let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
+    loop{match state.phase{
+        0=>{state.phase=1;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=612;return Ok(c)}
+        1=>{if gem&&state.record.local_ai[0]==0.0{return Ok(rng(state,0,3,2))}if gem{state.record.local_ai[0]+=1.0}state.phase=4}
+        2=>{state.record.frame=host_value;return Ok(rng(state,0,30,3))}
+        3=>{state.record.scale=1.0-host_value as f32*0.01;state.record.local_ai[0]+=1.0;state.phase=4}
+        4=>{let r=&mut state.record;r.flags_0|=1<<15;r.local_ai[1]=0.0;
+            if owner==state.input.my_player&&r.ai[0]==0.0{r.flags_0&=!(1<<15);
+                if p.channel!=0&&!gem&&t!=40{r.local_ai[1]=-1.0;let(cx,cy)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);let mut dx=state.input.mouse_world_x-cx;
+                    let mut dy=if p.grav_dir==-1.0{state.input.reverse_mouse_world_y-cy}else{state.input.mouse_world_y-cy};let mut d=(dx*dx+dy*dy).sqrt();
+                    if d>12.0{d=12.0/d;dx*=d;dy*=d}if dx!=r.velocity_x||dy!=r.velocity_y{r.flags_0|=1<<12}r.velocity_x=dx;r.velocity_y=dy}
+                else{r.ai[0]=1.0;r.flags_0|=1<<12}}
+            if t==1081{r.ai[0]+=1.0;if r.ai[0]>=20.0{r.velocity_y+=0.3;r.velocity_x*=0.98}}
+            else if r.ai[0]==1.0&&t!=109{if matches!(t,42|65|68|354){r.ai[1]+=1.0;if r.ai[1]>=60.0{r.ai[1]=60.0;r.velocity_y+=0.2}}else{r.velocity_y+=0.41}}
+            else if r.ai[0]==2.0&&t!=109{r.velocity_y+=0.2;if (r.velocity_x as f64)< -0.04{r.velocity_x+=0.04}else if (r.velocity_x as f64)>0.04{r.velocity_x-=0.04}else{r.velocity_x=0.0}}
+            state.phase=7;if owner==state.input.my_player&&r.flags_0&(1<<15)!=0{state.scratch_0=(r.position_x/16.0)as i32;state.scratch_1=(r.position_y/16.0)as i32;state.phase=5}}
+        5=>{let r=&state.record;
+            while state.scratch_0<=((r.position_x+r.width as f32)/16.0)as i32{let i=state.scratch_0;
+                while state.scratch_1<=((r.position_y+r.height as f32)/16.0)as i32{let j=state.scratch_1;state.scratch_1+=1;
+                    if !(i>=0&&i<mx&&j>=0&&j<my){continue}let Some((active,tile,slope))=crate::tile_grid::projectile_tile_cell(i,j)? else{continue};if !active{continue}
+                    if (185..=187).contains(&tile)||matches!(tile,165|12|665|639|105|178){state.waiting=P25_AI_KILL_TILE_NET_SYNC;let mut c=p25_ai_command(P25_AI_KILL_TILE_NET_SYNC);c.ints[0]=i;c.ints[1]=j;return Ok(c)}
+                    if (slope==1||slope==2)&&!tile_flag(tile,TILE_FLAG_PLATFORM){state.phase=6;state.waiting=P25_AI_SLOPE_TILE_SYNC;let mut c=p25_ai_command(P25_AI_SLOPE_TILE_SYNC);c.ints[0]=i;c.ints[1]=j;return Ok(c)}}
+                state.scratch_0+=1;state.scratch_1=(r.position_y/16.0)as i32}
+            state.phase=7}
+        6=>{state.record.position_y-=16.0;state.phase=5}
+        7=>{let r=&mut state.record;if gem{if r.frame==0{r.rotation-=0.1}else if r.frame==1{r.rotation+=0.1}else{r.rotation+=0.15}}else{r.rotation+=0.1}if r.velocity_y>10.0{r.velocity_y=10.0}return Ok(KillCommand::default())}
         _=>return Err(-4),
     }}
 }
@@ -4753,6 +4792,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==22{return ai22_advance(state,host_value,host_bool)}
     if state.record.ai_style==190{return ai190_advance(state,players)}
     if state.record.ai_style==121{return ai121_advance(state,host_value,players,npcs)}
+    if state.record.ai_style==10{return ai10_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

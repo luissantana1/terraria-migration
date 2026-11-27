@@ -839,6 +839,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==22)return 1; // P25-AI-022 (port first, validate later)
 		if(aiStyle==190)return 1; // P25-AI-190 (port first, validate later)
 		if(aiStyle==121)return 1; // P25-AI-121 (port first, validate later)
+		if(aiStyle==10)return 1; // P25-AI-010 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1719,6 +1720,23 @@ internal static unsafe class ProjectileBridge
 	// Style 7 host services (commands 32-36, presentation 553). The owner's grapple state and the tile effects stay in C#;
 	// Rust issues each call in source order. Returns true when the command was a style 7 command.
 	private static readonly MethodInfo Ai112BlastMethod=typeof(Projectile).GetMethod("DoRainbowCrystalStaffExplosion",BindingFlags.NonPublic|BindingFlags.Instance);
+	private static void ExecuteStyle10Dust(Projectile p)
+	{
+		int type=p.type;Vector2 at=new Vector2(p.position.X,p.position.Y);
+		if(type==31&&p.ai[0]!=2f){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,32,0f,p.velocity.Y/2f);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==39){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,38,0f,p.velocity.Y/2f);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==1081){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,38,0f,p.velocity.Y/2f,0,default(Color),0.8f);Main.dust[d].velocity*=0.3f;Main.dust[d].velocity+=p.velocity/2f;}}
+		else if(type>=411&&type<=414){if(Main.rand.Next(3)==0){int kind=9;if(type==412||type==414)kind=11;if(type==413)kind=19;int d=Dust.NewDust(at,p.width,p.height,kind,0f,p.velocity.Y/2f);Main.dust[d].noGravity=true;Main.dust[d].velocity-=p.velocity*0.5f;}}
+		else if(type==40){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,36,0f,p.velocity.Y/2f);Main.dust[d].velocity*=0.4f;}}
+		else if(type==42||type==31){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,32);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==56||type==65){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,14);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==67||type==68){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,51);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==71){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,53);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==179){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,149);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type==241||type==354){if(Main.rand.Next(2)==0){int d=Dust.NewDust(at,p.width,p.height,36);Main.dust[d].velocity.X*=0.4f;}}
+		else if(type>=736&&type<=738){if(Main.rand.Next(40)==0){int d=Dust.NewDust(p.position,p.width,p.height,type-736+275);if(d>=0)Main.dust[d].velocity=Main.dust[d].velocity*0.5f+p.velocity*0.5f;}}
+		else if(type!=109&&Main.rand.Next(20)==0)Dust.NewDust(at,p.width,p.height,0);
+	}
 	// Pristine AI_121_StardustDragon's segment branch; returns true where pristine returns before the world clamp.
 	private static bool ExecuteStyle121Body(Projectile p)
 	{
@@ -1980,6 +1998,9 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 10: 78 KillTile with the sync on any net mode, 79 SlopeTile with its sync.
+		case 78: WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);return true;
+		case 79: WorldGen.SlopeTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,14,x,y);return true;
 		// Style 121: 77 a Stardust Dragon segment's link to its parent (pristine's else branch; still managed, returning the
 		// projectile; IntValue 1 when pristine returns before the world clamp).
 		case 77: result.IntValue=ExecuteStyle121Body(projectile)?1:0;Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
@@ -2133,6 +2154,8 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 10: 612 the falling block's dust, by type.
+		if(command.Kind==3&&command.Ints[0]==612){ExecuteStyle10Dust(projectile);return true;}
 		// Style 121: 610 the sparkle roll, 611 the head's fade-in dusts.
 		if(command.Kind==3&&command.Ints[0]==610)
 		{
