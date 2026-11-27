@@ -1656,6 +1656,46 @@ fn ai79_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
     }}
 }
 
+// Style 163, Chum (type 820) (pristine AI_163_Chum). Phase 0: the same-type separation, the wet (water line) or dry
+// movement and the first-frame roll; 1 the frame; 2 the wet splash gores (presentation 557); 3 scale, rotation and the
+// trail roll; 4 the trail gore (558); 5 the 60-tick timer and the chum location (559). Gores and the chum helper run in C#.
+fn ai163_liquid(x:i32,y:i32,mx:i32,my:i32)->Result<u8,i32>{
+    // Main.tile[x, y] throws outside the map; an absent tile is created empty (liquid 0).
+    if x<0||y<0||x>=mx||y>=my{return Err(-5)}let(present,liquid,_)=crate::tile_grid::projectile_tile_liquid(x,y)?;Ok(if present{liquid}else{0})
+}
+fn ai163_water_line(r:&ProjectileRecord,x:i32,y:i32,mx:i32,my:i32)->Result<f32,i32>{
+    let(above,at,below)=(ai163_liquid(x,y-1,mx,my)?,ai163_liquid(x,y,mx,my)?,ai163_liquid(x,y+1,mx,my)?);
+    Ok(if above>0{(y*16)as f32-(above/16)as f32}else if at>0{((y+1)*16)as f32-(at/16)as f32}else if below>0{((y+2)*16)as f32-(below/16)as f32}else{r.position_y+r.height as f32})
+}
+fn ai163_advance(state:&mut ProjectileAiContextState,host_value:i32,peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    loop{match state.phase{
+        0=>{let r=&mut state.record;let push=0.05f32;let reach=(r.width/2)as f32;
+            for p in peers.iter(){if p.index!=r.who_am_i&&p.active!=0&&p.projectile_type==r.projectile_type&&(r.position_x-p.position_x).abs()+(r.position_y-p.position_y).abs()<reach{
+                if r.position_x<p.position_x{r.velocity_x-=push}else{r.velocity_x+=push}if r.position_y<p.position_y{r.velocity_y-=push}else{r.velocity_y+=push}}}
+            if r.wet!=0{r.velocity_x*=0.9;
+                let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+                let ahead=(cx+((r.width/2+8)*r.direction)as f32)as i32/16;let row=(cy/16.0)as i32;let feet=((r.position_y+r.height as f32)/16.0)as i32;
+                if ahead<0||ahead>=mx||row<0||row>=my||feet<0||feet>=my{return Err(-5)}
+                if r.velocity_y>0.0{r.velocity_y*=0.5}
+                let line=ai163_water_line(r,(cx/16.0)as i32,(cy/16.0)as i32,mx,my)?;
+                if cy>line{r.velocity_y-=0.1;if r.velocity_y< -8.0{r.velocity_y=-8.0}if cy+r.velocity_y<line{r.velocity_y=line-cy}}else{r.velocity_y=line-cy}}
+            else{if r.velocity_y==0.0{r.velocity_x*=0.95}r.velocity_x*=0.98;r.velocity_y+=0.3;if r.velocity_y>15.9{r.velocity_y=15.9}}
+            state.phase=2;if r.frame_counter==0{r.frame_counter=1;state.phase=1;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=4;return Ok(c)}}
+        1=>{if !(0..4).contains(&host_value){return Err(-2)}state.record.frame=host_value;state.phase=2}
+        2=>{state.phase=3;if state.record.frame_counter<10&&state.record.wet!=0{state.record.frame_counter+=1;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=557;return Ok(c)}}
+        3=>{let r=&mut state.record;let t=r.time_left as f32;r.scale=if t<0.0{0.0}else if t>60.0{1.0}else{(t-0.0)/(60.0-0.0)};r.rotation+=r.velocity_x*0.14;
+            let still=r.wet==0&&(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()<0.8;state.scratch_0=still as i32;
+            state.phase=4;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=if r.wet!=0{90}else{5};return Ok(c)}
+        4=>{let max=if state.record.wet!=0{90}else{5};if !(0..max).contains(&host_value){return Err(-2)}state.phase=5;
+            if host_value==0&&state.scratch_0==0{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=558;return Ok(c)}}
+        5=>{let r=&mut state.record;state.phase=99;if r.ai[0]>=10.0&&r.time_left>60{r.time_left=60;r.flags_0|=1<<12}
+            if r.ai[0]<10.0&&r.time_left>60{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=559;return Ok(c)}}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 35, rope coils (pristine 27582-27684). Phase 0: fall, spin and, for the owner, the landing test; 1 the rope column
 // walk (scratch_0 the row, scratch_1 the remaining count, scratch_2 bit 0 the platform toggle, bit 1 "placed this row",
 // bits 8+ the column, taken before the landing moves the coil);
@@ -3650,6 +3690,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==156{return ai156_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==35{return ai35_advance(state)}
     if state.record.ai_style==79{return ai79_advance(state,host_value,players,npcs)}
+    if state.record.ai_style==163{return ai163_advance(state,host_value,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

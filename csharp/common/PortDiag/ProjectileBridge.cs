@@ -782,6 +782,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==156)return 1; // P25-AI-156 admission
 		if(aiStyle==35)return 1; // P25-AI-035 admission
 		if(aiStyle==79)return 1; // P25-AI-079 admission
+		if(aiStyle==163)return 1; // P25-AI-163 admission
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1680,6 +1681,20 @@ internal static unsafe class ProjectileBridge
 		case 44: WorldGen.PlaceTile(x,y,command.Ints[2]);NetMessage.SendData(17,-1,-1,null,1,x,y,command.Ints[2]);return true;
 		case 36: owner.UpdateBlacklistedTilesForGrappling();if(command.Ints[0]!=0)owner.DoQueenSlimeHookTeleport(projectile.Center);NetMessage.SendData(13,-1,-1,null,projectile.owner);return true;
 		}
+		// Style 163 (Chum): 557 the wet splash gores, 558 the trail gore, 559 the chum location (pristine AI_163_Chum).
+		if(command.Kind==3&&command.Ints[0]==557)
+		{
+			for(float k=0f;k<1f;k+=0.5f){Gore gore=Gore.NewGoreDirect(projectile.position+Vector2.UnitY*6f,Vector2.Zero,1201,projectile.scale*0.7f);gore.velocity=Main.rand.NextVector2CircularEdge(10f,10f);if(gore.velocity.Y>0f)gore.velocity.Y*=-1f;}
+			for(float k=0f;k<2f;k++){Gore gore=Gore.NewGoreDirect(projectile.position+Vector2.UnitY*6f,Vector2.Zero,1208,projectile.scale*0.7f+Main.rand.NextFloat()*0.15f);gore.velocity=Main.rand.NextVector2CircularEdge(4f,4f);if(gore.velocity.Y>0f)gore.velocity.Y*=-1f;}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==558)
+		{
+			Gore gore=Gore.NewGoreDirect(projectile.position+Vector2.UnitY*6f,Vector2.Zero,1201,projectile.scale*0.7f);
+			if(projectile.wet)gore.velocity=Vector2.UnitX*Main.rand.NextFloatDirection()*0.75f+Vector2.UnitY*Main.rand.NextFloat();else if(gore.velocity.Y<0f)gore.velocity.Y=0f-gore.velocity.Y;
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==559){Main.instance.ChumBucketProjectileHelper.AddChumLocation(projectile.Center+Vector2.UnitY*16f);return true;}
 		if(command.Kind==3&&command.Ints[0]==556)
 		{
 			float npcVelocityX=command.Floats[0];
@@ -4678,7 +4693,7 @@ internal static unsafe class ProjectileBridge
 	{
 		// Style 2 laboratory cases run only in AI-only fixture mode. On the tick path they shifted the generator index on
 		// some lab-enabled runs (plans/48), so the tick path must match an unguarded trace exactly.
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAi79Cases(tick);RunAi35Cases(tick);RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
+		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAi163Cases(tick);RunAi79Cases(tick);RunAi35Cases(tick);RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
 		NativeProjectileRecord record=default;record.Present=1;record.Active=1;record.AiStyle=56;record.VelocityX=-3f;record.VelocityY=4f;record.Rotation=9f;record.Ai[0]=0.25f;record.Ai[1]=-1f;RunAiPureCase(tick,"style-56-init",ref record,1);
 		record.LocalAi[0]=1f;record.VelocityX=12f;record.VelocityY=5f;RunAiPureCase(tick,"style-56-established",ref record,1);
 		record=default;record.Present=1;record.Active=1;record.AiStyle=58;record.Alpha=20;record.VelocityX=2f;record.VelocityY=-0.05f;record.Ai[1]=30f;RunAiPureCase(tick,"style-58-transition",ref record,2);
@@ -5912,7 +5927,7 @@ internal static unsafe class ProjectileBridge
 		int x0=Math.Max(0,(int)(record.PositionX/16f)-8),x1=Math.Min(Main.maxTilesX-1,(int)(record.PositionX/16f)+8),y0=Math.Max(0,(int)(record.PositionY/16f)-8),y1=Math.Min(Main.maxTilesY-1,(int)(record.PositionY/16f)+_ai7WindowDown);
 		Player owner=Main.player[0];int savedMy=Main.myPlayer,savedNet=Main.netMode,savedGrap=owner.grapCount;Vector2 savedScreen=Main.screenPosition;int[] savedGrappling=(int[])owner.grappling.Clone();var savedBlack=new HashSet<Point>((HashSet<Point>)_ai7Blacklist.GetValue(owner));Vector2 savedPos=owner.position,savedVel=owner.velocity;bool savedDead=owner.dead,savedFrozen=owner.frozen,savedChannel=owner.channel,savedActive=owner.active,savedPulley=owner.pulley,savedUse=owner.controlUseItem,savedBats=owner.batsOfLight,savedBlade=owner.empressBlade;int savedDir=owner.direction,savedAnim=owner.itemAnimation,savedTime=owner.itemTime,savedAnimMax=owner.itemAnimationMax,savedTimeMax=owner.itemTimeMax;float savedRot=owner.itemRotation;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();float savedPitch=Projectile.kiteSoundPitch;int savedHeldProj=owner.heldProj,savedAfk=owner.afkCounter,savedAfkKite=owner.afkCounterForKiting;npcFixtures=npcFixtures??new (int,Action<NPC>)[0];NPC[] savedNpcs=new NPC[npcFixtures.Length];for(int i=0;i<npcFixtures.Length;i++)savedNpcs[i]=Main.npc[npcFixtures[i].slot];
 		int[] slots=new int[peers.Length+1];for(int i=0;i<peers.Length;i++)slots[i]=peers[i].slot;slots[peers.Length]=record.WhoAmI;Projectile[] savedSlots=new Projectile[slots.Length];for(int i=0;i<slots.Length;i++)savedSlots[i]=Main.projectile[slots[i]];
-		Tile[,] before=Ai6Snapshot(x0,y0,x1,y1);Dust[] savedDust=Main.dust;UnifiedRandom savedRand=Main.rand;bool untracked=false;
+		Tile[,] before=Ai6Snapshot(x0,y0,x1,y1);Dust[] savedDust=Main.dust;Gore[] savedGore=Main.gore;var savedChum=new Dictionary<Point,int>(Ai163ChumPending());UnifiedRandom savedRand=Main.rand;bool untracked=false;
 		string managedThrew=null;string[] state=new string[2];NativeProjectileRecord expected=default,actual=default;NativeProjectileAux expectedAux7=default,actualAux7=default;int status=-99;NativeProjectileKillCommand command=default;int[] draw=new int[2];Tile[][,] tiles=new Tile[2][,];
 		try
 		{
@@ -5920,7 +5935,7 @@ internal static unsafe class ProjectileBridge
 			{
 				Main.myPlayer=myPlayer;Main.netMode=_ai7NetMode;Main.screenPosition=new Vector2(record.PositionX-Main.screenWidth/2f,record.PositionY-Main.screenHeight/2f);owner.grapCount=0;for(int i=0;i<owner.grappling.Length;i++)owner.grappling[i]=-1;((HashSet<Point>)_ai7Blacklist.GetValue(owner)).Clear();owner.dead=false;owner.frozen=false;owner.position=savedPos;owner.velocity=savedVel;owner.channel=savedChannel;owner.active=savedActive;owner.direction=savedDir;owner.itemAnimation=savedAnim;owner.itemTime=savedTime;owner.itemAnimationMax=savedAnimMax;owner.itemTimeMax=savedTimeMax;owner.itemRotation=savedRot;Array.Copy(savedBuffType,owner.buffType,savedBuffType.Length);Array.Copy(savedBuffTime,owner.buffTime,savedBuffTime.Length);owner.heldProj=savedHeldProj;owner.afkCounter=savedAfk;owner.afkCounterForKiting=savedAfkKite;Projectile.kiteSoundPitch=savedPitch;owner.pulley=savedPulley;owner.controlUseItem=savedUse;owner.batsOfLight=savedBats;owner.empressBlade=savedBlade;playerSetup(owner);
 				foreach(var fixture in npcFixtures){NPC n=new NPC();n.whoAmI=fixture.slot;fixture.setup(n);Main.npc[fixture.slot]=n;}
-				Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Ai6Restore(before,x0,y0);
+				Main.dust=new Dust[savedDust.Length];for(int i=0;i<Main.dust.Length;i++)Main.dust[i]=new Dust();Main.gore=new Gore[savedGore.Length];for(int i=0;i<Main.gore.Length;i++)Main.gore[i]=new Gore();Ai163ChumPending().Clear();Ai6Restore(before,x0,y0);
 				foreach(var peer in peers){Projectile h=new Projectile();h.SetDefaults(record.Type);h.active=true;h.whoAmI=peer.slot;h.owner=0;h.timeLeft=peer.timeLeft;h.ai[0]=peer.ai0;h.position=new Vector2(record.PositionX+_ai7PeerOffset,record.PositionY);Main.projectile[peer.slot]=h;}
 				Projectile self=new Projectile();NativeProjectileRecord input=record;NativeProjectileAux aux=default;Apply(self,ref input,ref aux);if(_ai7Immunity!=0)self.localNPCImmunity[150]=_ai7Immunity;Main.projectile[record.WhoAmI]=self;
 				UnifiedRandom random=new UnifiedRandom(seed);UnifiedRandomBridge.BeginUntracked(random);untracked=true;Main.rand=random;
@@ -5951,12 +5966,12 @@ internal static unsafe class ProjectileBridge
 				}
 				draw[side]=Main.rand.Next(1000000);UnifiedRandomBridge.EndUntracked();untracked=false;
 				string peerState="";foreach(var peer in peers)peerState+=Main.projectile[peer.slot].active+"/"+Main.projectile[peer.slot].timeLeft+",";
-				state[side]=Ai7PlayerState(owner)+" peers="+peerState+" pitch="+FloatBits(Projectile.kiteSoundPitch)+" dust="+Ai6Dust();tiles[side]=Ai6Snapshot(x0,y0,x1,y1);
+				state[side]=Ai7PlayerState(owner)+" peers="+peerState+" pitch="+FloatBits(Projectile.kiteSoundPitch)+" dust="+Ai6Dust()+" gore="+Ai163Gore()+" chum="+Ai163Chum();tiles[side]=Ai6Snapshot(x0,y0,x1,y1);
 			}
 		}
 		finally
 		{
-			if(untracked)UnifiedRandomBridge.EndUntracked();Main.rand=savedRand;Main.myPlayer=savedMy;Main.netMode=savedNet;Main.screenPosition=savedScreen;Main.dust=savedDust;Ai6Restore(before,x0,y0);
+			if(untracked)UnifiedRandomBridge.EndUntracked();Main.rand=savedRand;Main.myPlayer=savedMy;Main.netMode=savedNet;Main.screenPosition=savedScreen;Main.dust=savedDust;Main.gore=savedGore;{var chum=Ai163ChumPending();chum.Clear();foreach(var kv in savedChum)chum[kv.Key]=kv.Value;}Ai6Restore(before,x0,y0);
 			owner.grapCount=savedGrap;Array.Copy(savedGrappling,owner.grappling,savedGrappling.Length);var black=(HashSet<Point>)_ai7Blacklist.GetValue(owner);black.Clear();foreach(Point q in savedBlack)black.Add(q);owner.position=savedPos;owner.velocity=savedVel;owner.dead=savedDead;owner.frozen=savedFrozen;owner.channel=savedChannel;owner.active=savedActive;owner.direction=savedDir;owner.itemAnimation=savedAnim;owner.itemTime=savedTime;owner.itemAnimationMax=savedAnimMax;owner.itemTimeMax=savedTimeMax;owner.itemRotation=savedRot;Array.Copy(savedBuffType,owner.buffType,savedBuffType.Length);Array.Copy(savedBuffTime,owner.buffTime,savedBuffTime.Length);owner.heldProj=savedHeldProj;owner.afkCounter=savedAfk;owner.afkCounterForKiting=savedAfkKite;Projectile.kiteSoundPitch=savedPitch;owner.pulley=savedPulley;owner.controlUseItem=savedUse;owner.batsOfLight=savedBats;owner.empressBlade=savedBlade;for(int i=0;i<npcFixtures.Length;i++)Main.npc[npcFixtures[i].slot]=savedNpcs[i];
 			for(int i=0;i<slots.Length;i++)Main.projectile[slots[i]]=savedSlots[i];
 		}
@@ -6016,6 +6031,68 @@ internal static unsafe class ProjectileBridge
 		}
 		finally{_ai7WindowDown=savedWindow;Ai6Restore(site,gx-30,gy-30);}
 		Console.Error.WriteLine("[PROJECTILE] style 79 cases="+(_ai7Cases-count));
+	}
+
+	// P25-AI-163 (style 163, Chum 820), on the style 7 runner, which also compares the gores (with slot 600, where a server's
+	// NewGore lands) and the chum helper's pending locations. Water is liquid in empty tiles; `wet` is set on the record.
+	private static void RunAi163Cases(long tick)
+	{
+		int gx=Math.Min(Main.maxTilesX-60,Main.spawnTileX+170),gy=Math.Max(80,Main.spawnTileY-70);Tile[,] site=Ai6Snapshot(gx-30,gy-30,gx+30,gy+30);int count=_ai7Cases;
+		var none=new (int,int,float)[0];Vector2 c=new Vector2(gx*16f+8f,gy*16f+8f);Action<Player> away=p=>{p.Center=c+new Vector2(-300f,0f);};
+		NativeProjectileRecord Chum(Vector2 velocity,bool wet,int frameCounter=5,float ai0=0f,int timeLeft=3000,int direction=1,float dy=0f){NativeProjectileRecord r=Ai7Base(820,c+new Vector2(0f,dy),0);r.VelocityX=velocity.X;r.VelocityY=velocity.Y;r.Wet=(byte)(wet?1:0);r.FrameCounter=frameCounter;r.Frame=2;r.Ai[0]=ai0;r.TimeLeft=timeLeft;r.Direction=direction;r.Scale=1f;return r;}
+		void Pool(int fromRow,byte amount,int toRow=8){for(int x=gx-30;x<=gx+30;x++)for(int y=gy-30;y<=gy+30;y++)Ai7Tile(x,y,0,false);if(fromRow>toRow)return;for(int x=gx-6;x<=gx+6;x++)for(int y=gy+fromRow;y<=gy+toRow;y++){Tile t=new Tile();t.liquid=amount;TileGridBridge.Assign(Main.tile,x,y,t);TileGridBridge.Resync(Main.tile,x,y);}}
+		int Seq(params int[] pairs){int[] m=new int[pairs.Length/2],w=new int[pairs.Length/2];for(int i=0;i<m.Length;i++){m[i]=pairs[2*i];w[i]=pairs[2*i+1];}return FindSeedSequence(m,w);}
+		try
+		{
+			// Dry: drag, gravity, its cap, the ground drag at velocity.Y == 0, the first-frame roll and the trail roll.
+			Pool(99,0);RunAi7Case(tick,"style163-dry-falls",Chum(new Vector2(4f,-3f),false),0,24680,none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-dry-ground-drag",Chum(new Vector2(4f,0f),false),0,24680,none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-dry-fall-cap",Chum(new Vector2(1f,15.7f),false),0,24680,none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-dry-fall-below-cap",Chum(new Vector2(1f,15.5f),false),0,24680,none,away);
+			foreach(int frame in new[]{0,3}){Pool(99,0);RunAi7Case(tick,"style163-dry-first-frame-"+frame,Chum(new Vector2(4f,-3f),false,0),0,Seq(4,frame,5,1),none,away);}
+			foreach(int net in new[]{2,1}){_ai7NetMode=net;try{
+				Pool(99,0);RunAi7Case(tick,"style163-dry-trail-gore-net"+net,Chum(new Vector2(4f,-3f),false),0,FindSeed(5,0),none,away);
+				Pool(99,0);RunAi7Case(tick,"style163-dry-trail-gore-upward-net"+net,Chum(new Vector2(4f,-8f),false),0,FindSeed(5,0),none,away);
+				Pool(99,0);RunAi7Case(tick,"style163-dry-no-trail-roll-net"+net,Chum(new Vector2(4f,-3f),false),0,FindSeed(5,1),none,away);
+				// Nearly still and dry: no trail gore even when the roll hits.
+				Pool(99,0);RunAi7Case(tick,"style163-dry-still-no-gore-net"+net,Chum(new Vector2(0.2f,0f),false),0,FindSeed(5,0),none,away);
+				Pool(99,0);RunAi7Case(tick,"style163-dry-just-moving-net"+net,Chum(new Vector2(0.84f,-0.3f),false),0,FindSeed(5,0),none,away);
+				// Wet: the splash (frameCounter < 10), its absence at 10, the first-frame roll before it, the 90 trail roll.
+				Pool(-1,255);RunAi7Case(tick,"style163-wet-splash-net"+net,Chum(new Vector2(1f,0f),true,3),0,24680,none,away);
+				Pool(-1,255);RunAi7Case(tick,"style163-wet-splash-last-net"+net,Chum(new Vector2(1f,0f),true,9),0,24680,none,away);
+				Pool(-1,255);RunAi7Case(tick,"style163-wet-no-splash-net"+net,Chum(new Vector2(1f,0f),true,10),0,FindSeed(90,0),none,away);
+				Pool(-1,255);RunAi7Case(tick,"style163-wet-no-splash-miss-net"+net,Chum(new Vector2(1f,0f),true,10),0,FindSeed(90,7),none,away);
+				Pool(-1,255);RunAi7Case(tick,"style163-wet-first-frame-net"+net,Chum(new Vector2(1f,0f),true,0),0,24680,none,away);
+				foreach(int s in new[]{1,2,3,4,5,6,7,8})RunAi7Case(tick,"style163-wet-splash-seed"+s+"-net"+net,Chum(new Vector2(1f,0f),true,4),0,s*7919,none,away);
+			}finally{_ai7NetMode=2;}}
+			// Wet, the water line: liquid above, at and below the centre's row, none, partial amounts, rising, the -8 cap and the
+			// clamp onto the line, the downward halving, and the look-ahead column on either side.
+			foreach(int row in new[]{-1,0,1,2})foreach(byte amount in new byte[]{255,100,15,16})
+			{Pool(row,amount);RunAi7Case(tick,"style163-water-row"+row+"-liquid"+amount,Chum(new Vector2(1f,0.5f),true,10),0,FindSeed(90,3),none,away);}
+			Pool(-1,255);RunAi7Case(tick,"style163-water-rise-cap",Chum(new Vector2(1f,-7.95f),true,10),0,FindSeed(90,3),none,away);
+			Pool(0,255);RunAi7Case(tick,"style163-water-rise-clamped",Chum(new Vector2(1f,-7f),true,10),0,FindSeed(90,3),none,away);
+			Pool(0,255);RunAi7Case(tick,"style163-water-rise-not-clamped",Chum(new Vector2(1f,-6.8f),true,10),0,FindSeed(90,3),none,away);
+			Pool(-1,255);RunAi7Case(tick,"style163-water-down-halved",Chum(new Vector2(1f,3f),true,10),0,FindSeed(90,3),none,away);
+			// The line itself shows only through the clamp: a centre just below the row top under shallow liquid above (30 / 16),
+			// liquid of exactly 1 in the centre's row, and a wet trail roll where Next(90) is 1 but Next(80) would be 0.
+			Pool(-1,30);RunAi7Case(tick,"style163-water-above-shallow-clamped",Chum(new Vector2(1f,-7.9f),true,10,0f,3000,1,-7.5f),0,FindSeed(90,3),none,away);
+			Pool(0,1);RunAi7Case(tick,"style163-water-at-liquid-1",Chum(new Vector2(1f,0.5f),true,10),0,FindSeed(90,3),none,away);
+			{int seed=0;while(!(new UnifiedRandom(seed).Next(90)==1&&new UnifiedRandom(seed).Next(80)==0))seed++;
+			_ai7NetMode=1;try{Pool(-1,255);RunAi7Case(tick,"style163-wet-trail-roll-90-not-80",Chum(new Vector2(1f,0f),true,10),0,seed,none,away);}finally{_ai7NetMode=2;}}
+			Pool(-1,255);RunAi7Case(tick,"style163-water-facing-left",Chum(new Vector2(-1f,0f),true,10,0f,3000,-1),0,FindSeed(90,3),none,away);
+			// Timer: ai[0] >= 10 cuts timeLeft to 60 and sets netUpdate; below 10 adds the chum location while timeLeft > 60.
+			Pool(99,0);RunAi7Case(tick,"style163-timer-cut",Chum(new Vector2(1f,0f),false,5,10f),0,FindSeed(5,2),none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-timer-at-60",Chum(new Vector2(1f,0f),false,5,10f,60),0,FindSeed(5,2),none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-chum-at-61",Chum(new Vector2(1f,0f),false,5,9.9f,61),0,FindSeed(5,2),none,away);
+			Pool(99,0);RunAi7Case(tick,"style163-chum-not-at-60",Chum(new Vector2(1f,0f),false,5,0f,60),0,FindSeed(5,2),none,away);
+			foreach(int left in new[]{30,0,-5,59,61}){Pool(99,0);RunAi7Case(tick,"style163-scale-timeleft-"+left,Chum(new Vector2(1f,0f),false,5,0f,left),0,FindSeed(5,2),none,away);}
+			// Peers of the same type closer than width / 2 (Manhattan) push apart; 6 pixels is not closer.
+			float savedOffset=_ai7PeerOffset;
+			try{foreach(float offset in new[]{3f,-3f,5.9f,6f,0f}){_ai7PeerOffset=offset;Pool(99,0);RunAi7Case(tick,"style163-peer-offset-"+offset,Chum(new Vector2(1f,0f),false),0,FindSeed(5,2),new[]{(951,3000,0f),(960,3000,0f)},away);}}
+			finally{_ai7PeerOffset=savedOffset;}
+		}
+		finally{Ai6Restore(site,gx-30,gy-30);}
+		Console.Error.WriteLine("[PROJECTILE] style 163 cases="+(_ai7Cases-count));
 	}
 
 	private static void RunAi35Cases(long tick)
@@ -6280,6 +6357,15 @@ internal static unsafe class ProjectileBridge
 		return null;
 	}
 
+	private static readonly System.Reflection.FieldInfo _ai163Pending=typeof(Terraria.GameContent.ChumBucketProjectileHelper).GetField("_chumCountsPendingForThisFrame",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+	private static Dictionary<Point,int> Ai163ChumPending(){return (Dictionary<Point,int>)_ai163Pending.GetValue(Main.instance.ChumBucketProjectileHelper);}
+	private static string Ai163Chum(){var list=new List<string>();foreach(var kv in Ai163ChumPending())list.Add(kv.Key.X+"/"+kv.Key.Y+"="+kv.Value);list.Sort(StringComparer.Ordinal);return string.Join(",",list);}
+	// Active gores plus slot 600, which NewGore returns on a server (and the caller still writes its velocity).
+	private static string Ai163Gore()
+	{
+		System.Text.StringBuilder text=new System.Text.StringBuilder();for(int i=0;i<Main.gore.Length;i++){Gore g=Main.gore[i];if(!g.active&&i!=600)continue;text.Append(i).Append(':').Append(g.type).Append(',').Append(FloatBits(g.position.X)).Append(',').Append(FloatBits(g.position.Y)).Append(',').Append(FloatBits(g.velocity.X)).Append(',').Append(FloatBits(g.velocity.Y)).Append(',').Append(FloatBits(g.scale)).Append(';');}
+		return text.ToString();
+	}
 	private static string Ai6Dust()
 	{
 		System.Text.StringBuilder text=new System.Text.StringBuilder();for(int i=0;i<Main.dust.Length;i++){Dust d=Main.dust[i];if(!d.active)continue;text.Append(i).Append(':').Append(d.type).Append(',').Append(FloatBits(d.position.X)).Append(',').Append(FloatBits(d.position.Y)).Append(',').Append(FloatBits(d.velocity.X)).Append(',').Append(FloatBits(d.velocity.Y)).Append(',').Append(FloatBits(d.scale)).Append(',').Append(d.noGravity).Append(',').Append(d.alpha).Append(';');}

@@ -8205,3 +8205,25 @@ Styles 39, 160, 156, 35 and 79 complete the batch; 160 of 210 styles are admitte
   `ProjectileKey.TryGetActive` asserts before returning false. The native side asks the same managed lookup (command 14),
   so both sides see `false` and the cases compare equal. The known count is now 25.
 - Host build 0 errors; `check-lifecycle.sh` passes; saves unchanged; no suspend; no survivor; 449 tests.
+
+## P25-AI-163 (style 163, Chum 820): lab-validated (2026-11-27)
+
+Pristine `AI_163_Chum`, context pump. Rust owns the same-type separation (Manhattan below width / 2), the wet movement
+with `AI_061_FishingBobber_GetWaterLine` (liquid above, at and below the centre's row), the dry drag and gravity, the
+first-frame roll, the splash counter, scale, rotation, the trail roll, and the 60-tick timer with netUpdate. C# runs
+presentations 557 (splash gores), 558 (trail gore) and 559 (`ChumBucketProjectileHelper.AddChumLocation`). The style 7
+runner now also compares gores (with slot 600, where a server's `NewGore` lands) and the chum helper's pending locations.
+- **Laboratory** (`RunAi163Cases`): 80 cases, 0 mismatches.
+- **Controls** (25 mutants, one round): 20 fail. m24 (look-ahead column direction) and m25 (liquid of absent tiles) are
+  equivalents: the column only feeds a bounds check that the world-edge kill makes unreachable, and absent grid
+  records are zero-filled. m09, m10 and m20 were fixture gaps; three cases were added (shallow liquid above with the
+  clamp, liquid 1 in the centre's row, a seed with Next(90) = 1 and Next(80) = 0). The second control round was not
+  run because the method changed (below). Filtered sweeps were not run. Routed `aiStyle==163 → 1`.
+
+## Port first, validate later (2026-11-27)
+
+User decision: from here on, styles are ported and must work. Precision checks come in a later pass. Per style: port,
+library and host builds, route, commit. Every five styles: an AI-only smoke run (no crash, exception or hang), then
+push. Deferred to a validation pass before `P25-FINAL`: mutant controls, filtered sweeps and the four guarded 600-tick
+arms. Styles awaiting that pass:
+- 163 (lab done; the m09/m10/m20 control re-run and its sweeps are still owed)

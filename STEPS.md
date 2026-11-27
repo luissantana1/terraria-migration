@@ -785,8 +785,11 @@ records 978 Kill calls, ten save hashes are unchanged and no process survives. A
 
 ## Active Projectile ABI-25 status (2026-11-26)
 
-**160 of 210 AI styles are admitted; 50 remain. `CP25-160` PASSED (2026-11-27)** (styles 39, 160, 156, 35 and 79). Next: the
-smallest remaining style, then `CP25-165` after five more. Per style: implementation, `RunAi<N>Cases` on the style 7 runner, controls with
+**161 of 210 AI styles are ported; 49 remain. `CP25-160` PASSED (2026-11-27).** Style 163 ported after it.
+**Method changed 2026-11-27 (user decision): port first, validate later.** Per style: port, `cargo build`, host build with
+0 errors, route in `SchedulerAiRoute`, commit, and add the style to the unvalidated list in LOG.md ("Port first, validate
+later"). Every five styles: one AI-only smoke run (no crash, exception or hang), then push. Controls, filtered sweeps
+and the four guarded arms are deferred to a validation pass over the listed styles before `P25-FINAL`. Per style: implementation, `RunAi<N>Cases` on the style 7 runner, controls with
 `tools/run-controls.sh <dir> <slots…>` (every passing mutant is a fixture gap or a proven equivalent), sweeps with
 `PROJECTILE_SWEEP_STYLES`, route in `SchedulerAiRoute`, LOG entry (LOG.md). Styles 2, 3, 5, 6 and 7 were
 admitted after CP150, and `P25-STACK-001` is closed. From style 6 on, a style row carries laboratory fixtures, controls
