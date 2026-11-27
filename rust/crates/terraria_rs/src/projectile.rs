@@ -2469,6 +2469,39 @@ fn ai9_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer]
     }}
 }
 
+// Style 45, the rain and blood clouds (pristine inline aiStyle == 45). 237/243 the thrown cloud (stops at its target,
+// owner Kill); 238/244 the raining cloud (rain while open sky below, the 18,000-tick fade and Kill, the drop roll and its
+// spawn, the oldest-cloud cull via host command 53); 239/245/264 the drops (the shimmer bounce).
+fn ai45_advance(state:&mut ProjectileAiContextState,host_value:i32,peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let mine=state.record.owner==state.input.my_player;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    loop{match state.phase{
+        0=>match t{
+            237|243=>{let r=&mut state.record;let(tx,ty)=(r.ai[0],r.ai[1]);state.phase=1;
+                if tx!=0.0&&ty!=0.0{let(cx,cy)=center(r);let mut sx=false;let mut sy=false;
+                    if r.velocity_x==0.0||(r.velocity_x<0.0&&cx<tx)||(r.velocity_x>0.0&&cx>tx){r.velocity_x=0.0;sx=true}
+                    if r.velocity_y==0.0||(r.velocity_y<0.0&&cy<ty)||(r.velocity_y>0.0&&cy>ty){r.velocity_y=0.0;sy=true}
+                    if mine&&sx&&sy{return Ok(kill(state,1))}}}
+            238|244=>{let r=&mut state.record;let cx=center(r).0 as i32;let fy=(r.position_y+r.height as f32)as i32;let raining=!crate::tile_grid::projectile_solid_tiles_box(cx as f32,fy as f32,2,20)?;
+                state.scratch_0=raining as i32;r.frame_counter+=1;if r.frame_counter>8{r.frame_counter=0;r.frame+=1;if (!raining&&r.frame>2)||r.frame>5{r.frame=0}}
+                r.ai[1]+=1.0;state.phase=11;if r.ai[1]>=18000.0{r.alpha+=5;if r.alpha>255{r.alpha=255;return Ok(kill(state,13))}state.phase=13}}
+            _=>{let r=&mut state.record;let(cx,_)=center(r);let(x,y)=((cx/16.0)as i32,((r.position_y+r.height as f32)/16.0)as i32);
+                if x>=0&&x<mx&&y>=0&&y<my{let(present,liquid,kind)=crate::tile_grid::projectile_tile_liquid(x,y)?;if present&&liquid==255&&kind==3&&r.velocity_y>0.0{r.velocity_y*=-1.0;r.flags_0|=1<<12}}
+                if t==239{r.alpha=50}else if t==245{r.alpha=100}else if t==264{r.rotation=to_rotation(r.velocity_x,r.velocity_y)+1.57}return Ok(KillCommand::default())}},
+        1=>{let r=&mut state.record;r.rotation+=r.velocity_x*0.02;r.frame_counter+=1;if r.frame_counter>4{r.frame_counter=0;r.frame+=1;if r.frame>3{r.frame=0}}return Ok(KillCommand::default())}
+        11=>{let r=&mut state.record;state.phase=13;if state.scratch_0!=0{r.ai[0]+=1.0;let limit=if t==244{10.0}else{8.0};if r.ai[0]>limit{r.ai[0]=0.0;if mine{state.phase=12;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-14;c.ints[1]=15;return Ok(c)}}}}
+        12=>{let r=&state.record;let cx=center(r).0 as i32+host_value;let fy=(r.position_y+r.height as f32)as i32;let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=if t==244{245}else{239};c.ints[1]=r.damage;c.ints[2]=r.owner;
+            c.floats[0]=cx as f32;c.floats[1]=fy as f32;c.floats[2]=0.0;c.floats[3]=5.0;c.floats[4]=0.0;state.phase=13;state.waiting=P25_AI_SPAWN;return Ok(c)}
+        13=>{let r=&mut state.record;r.local_ai[0]+=1.0;if !(r.local_ai[0]>=10.0){return Ok(KillCommand::default())}r.local_ai[0]=0.0;let(mut count,mut oldest,mut age)=(0,0,0.0f32);
+            for q in peers.iter().take(ACTIVE_SLOTS){let(active,ai1)=if q.index==r.who_am_i{(r.active,r.ai[1])}else{(q.active,q.ai_1)};
+                if active!=0&&q.owner==r.owner&&q.projectile_type==t&&ai1<18000.0{count+=1;if ai1>age{oldest=q.index;age=ai1}}}
+            state.phase=99;if count>(if t==244{1}else{2}){state.waiting=P25_AI_PEER_AI1;let mut c=p25_ai_command(P25_AI_PEER_AI1);c.ints[0]=oldest;c.floats[0]=18000.0;return Ok(c)}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
 // 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
@@ -4565,6 +4598,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==102{return ai102_advance(state,host_value,players,npcs)}
     if state.record.ai_style==53{return ai53_advance(state,players,npcs)}
     if state.record.ai_style==9{return ai9_advance(state,players,npcs)}
+    if state.record.ai_style==45{return ai45_advance(state,host_value,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

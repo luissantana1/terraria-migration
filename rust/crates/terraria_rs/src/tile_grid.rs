@@ -5597,6 +5597,12 @@ fn solid_tiles(
     Ok(false)
 }
 
+// Collision.SolidTiles(Vector2 position, int width, int height).
+pub(crate) fn projectile_solid_tiles_box(x:f32,y:f32,width:i32,height:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    solid_tiles(grid,(x/16.0)as i32,((x+width as f32)/16.0)as i32,(y/16.0)as i32,((y+height as f32)/16.0)as i32,grid.width as i32,grid.height as i32,false)
+}
+
 pub(crate) fn projectile_solid_tiles_point(world_x: f32, world_y: f32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {

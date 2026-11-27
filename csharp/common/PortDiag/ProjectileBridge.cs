@@ -834,6 +834,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==102)return 1; // P25-AI-102 (port first, validate later)
 		if(aiStyle==53)return 1; // P25-AI-053 (port first, validate later)
 		if(aiStyle==9)return 1; // P25-AI-009 (port first, validate later)
+		if(aiStyle==45)return 1; // P25-AI-045 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;

@@ -8350,3 +8350,6 @@ Port-first styles after smoke 180 (awaiting validation):
   steering to the reach-limited mouse point (input), the release with FindTargetWithLineOfSight, homing, the 32-speed
   cruise, rotation and the sharp-turn test. The NaN Kill is applied after the AI (pristine kills mid-way). C#:
   presentations 599-601.
+- 45 (rain and blood clouds 237/243, 238/244, drops 239/245/264): ported, not validated. Rust: the thrown cloud's stop
+  and Kill, the raining cloud (open sky through a new `projectile_solid_tiles_box`, Collision.SolidTiles(Vector2, w,
+  h)), the fade and Kill, the drop roll and spawn, the oldest-cloud cull (host command 53), the drops' shimmer bounce.
