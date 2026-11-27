@@ -1647,10 +1647,11 @@ pub const P25_AI_SLOPE_TILE_SYNC:u16=79;
 pub const P25_AI_PEER_VELOCITY:u16=80;
 pub const P25_AI_GAS_TRAP_BUFF:u16=81;
 pub const P25_AI_AXE_FAIRY_SHAKE:u16=82;
+pub const P25_AI_STORM_ORB_VOLLEY:u16=83;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2799,6 +2800,47 @@ fn ai144_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8
         _=>return Err(-4),
     }}
 }
+
+// Style 88, the lightning: 465 the storm orb, 466 and 580 the bolts (pristine inline aiStyle == 88). The orb: sound
+// (616), fade, the volley every 30 ticks (host command 83: visible players, random spread, 466 spawns), light and frames
+// (617), dusts (618). The bolts: light (617), the settle Kill (the trail-settled flag comes in the input), the idle dusts
+// (619), the zigzag from a UnifiedRandom seeded with ai[1], and 580's branch roll (Next(4), Next(-3, 4), CanHitLine, spawn).
+fn ai88_advance(state:&mut ProjectileAiContextState,host_value:i32)->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
+    let kill=|state:&mut ProjectileAiContextState|{state.phase=99;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    loop{match state.phase{
+        0=>match t{
+            465=>{state.phase=1;if state.record.local_ai[1]==0.0{state.record.local_ai[1]=1.0;return Ok(present(state,616,1))}}
+            466|580=>{let r=&mut state.record;if t==580&&r.local_ai[1]==0.0&&r.ai[0]>=900.0{r.ai[0]-=1000.0;r.local_ai[1]=-1.0}r.frame_counter+=1;return Ok(present(state,617,10))}
+            _=>return Ok(KillCommand::default())},
+        1=>{let r=&mut state.record;if r.ai[0]<180.0{r.alpha-=5;if r.alpha<0{r.alpha=0}}else{r.alpha+=5;if r.alpha>255{r.alpha=255;return Ok(kill(state))}}
+            r.ai[0]+=1.0;state.phase=2;if r.ai[0]%30.0==0.0&&r.ai[0]<180.0&&state.input.net_mode!=1{state.waiting=P25_AI_STORM_ORB_VOLLEY;return Ok(p25_ai_command(P25_AI_STORM_ORB_VOLLEY))}}
+        2=>{let r=&mut state.record;r.frame_counter+=1;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}return Ok(present(state,617,3))}
+        3=>{let r=&state.record;if r.alpha>=150||!(r.ai[0]<180.0){return Ok(KillCommand::default())}return Ok(present(state,618,99))}
+        10=>{let r=&mut state.record;let eu=r.extra_updates;
+            if r.velocity_x==0.0&&r.velocity_y==0.0{if r.frame_counter>=eu*2{r.frame_counter=0;if state.input.trail_settled!=0{return Ok(kill(state))}}return Ok(present(state,619,99))}
+            if r.frame_counter<eu*2{return Ok(KillCommand::default())}r.frame_counter=0;let speed=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();
+            let mut rng=crate::unified_random::UnifiedRandom::new(r.ai[1]as i32);let mut tries=0;let mut step=(0.0f32,-1.0f32);let span=(eu+1)as f32;
+            loop{let n=rng.next();r.ai[1]=n as f32;let a=(n%100)as f32/100.0*(pi*2.0);let(mut vx,mut vy)=to_rotation_vector(a);if vy>0.0{vy*=-1.0}
+                let bad=vy> -0.02||vx*span*2.0*speed+r.local_ai[0]>40.0||vx*span*2.0*speed+r.local_ai[0]< -40.0;
+                if bad{let k=tries;tries+=1;if k>=100{r.velocity_x=0.0;r.velocity_y=0.0;if t==466{r.local_ai[1]=1.0}else if r.local_ai[1]<1.0{r.local_ai[1]+=2.0}break}continue}
+                step=(vx,vy);break}
+            if r.velocity_x==0.0&&r.velocity_y==0.0{return Ok(KillCommand::default())}
+            r.local_ai[0]+=step.0*span*2.0*speed;let(nx,ny)=rotated_by(step.0,step.1,(r.ai[0]+pi/2.0)as f64);r.velocity_x=nx*speed;r.velocity_y=ny*speed;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/2.0;
+            if t==580{return Ok(rng_cmd(state,0,4,11))}return Ok(KillCommand::default())}
+        11=>{if host_value==0&&state.input.net_mode!=1&&state.record.local_ai[1]==0.0{return Ok(rng(state,-3,4,12))}return Ok(KillCommand::default())}
+        12=>{let r=&state.record;let turn=host_value as f32*(pi/3.0)/3.0;let(ux,uy)=to_rotation_vector(r.ai[0]);let speed=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();let(bx,by)=rotated_by(ux,uy,turn as f64);let(vx,vy)=(bx*speed,by*speed);
+            let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);state.phase=99;
+            if !crate::tile_grid::projectile_can_hit_line(cx,cy,0,0,cx+vx*50.0,cy+vy*50.0,0,0,mx,my)?{let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=t;c.ints[1]=r.damage;c.ints[2]=r.owner;
+                c.floats[0]=cx-vx;c.floats[1]=cy-vy;c.floats[2]=vx;c.floats[3]=vy;c.floats[4]=r.knock_back;c.floats[5]=to_rotation(vx,vy)+1000.0;c.floats[6]=r.ai[1];state.waiting=P25_AI_SPAWN;return Ok(c)}
+            return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+fn rng_cmd(state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16)->KillCommand{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c}
 
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
@@ -4904,6 +4946,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==10{return ai10_advance(state,host_value,players)}
     if state.record.ai_style==92{return ai92_advance(state,host_value,peers)}
     if state.record.ai_style==144{return ai144_advance(state,host_value,host_bool,players)}
+    if state.record.ai_style==88{return ai88_advance(state,host_value)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

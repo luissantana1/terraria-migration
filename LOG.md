@@ -8388,3 +8388,7 @@ Port-first styles after smoke 185 (awaiting validation):
   spot (with the tentacle/ghost side shift), the catch-up teleport, glide, rotation and frames. The owner's pet flags
   come in the input. C#: host command 82 (1050's tree search and shake with its drops, returning the projectile and the
   found tile), presentations 614 (702's dust and lights) and 615 (764's dusts).
+- 88 (storm orb 465, lightning bolts 466 and 580): ported, not validated. Rust: the orb's fade, Kill, volley timer and
+  frames; the bolts' settle Kill (trail-settled flag in the input), the zigzag with a native UnifiedRandom seeded from
+  ai[1], the stall and 580's branch roll with CanHitLine and spawn. C#: host command 83 (the orb's volley),
+  presentations 616-619.
