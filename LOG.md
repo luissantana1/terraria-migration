@@ -8243,3 +8243,11 @@ arms. Styles awaiting that pass:
   geometry and rotation, the end-of-swing Kill. C#: presentations 560 (699 dusts), 561 (708 light), 562 (708 dusts), host
   commands 49 (708 shot with its random spread and 709 spawn) and 50 (reuseDelay). Input gained the owner's
   `itemAnimationMax` and `frozen`. Styles 169 and 206 now take rotations through `to_rotation` (double atan2).
+
+## Smoke 165: PASSED (2026-11-27)
+
+Styles 163, 150, 169, 206 and 142 (165 of 210). Port-first batch check in parallel slots, build `15198b37f8c4`,
+`reports/projectile-abi25/smoke-165/`: AI-only run with every laboratory and the sweep filtered to the five styles
+(6 types, 930 AI ticks, 0 divergences, 424 update boundaries, 0 failures, `result=PASS`, 0 MISMATCH lines, no exception);
+default 600-tick arm hashes `mybase` (21 s). Not run (deferred by the method): controls, the full sweeps, the shadow
+and live arms.
