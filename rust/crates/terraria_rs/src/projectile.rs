@@ -1626,6 +1626,7 @@ pub const P25_AI_RANDOM_SPAWN:u16=56;
 pub const P25_AI_SNAKE_ROPE_REMOVE:u16=58;
 pub const P25_AI_SNAKE_ROPE_PLACE:u16=59;
 pub const P25_AI_SNAKE_ROPE_SPAWN_IN:u16=60;
+pub const P25_AI_MONK_GROUND_IMPACT:u16=61;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2134,6 +2135,54 @@ fn ai117_advance(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
             state.phase=2;state.waiting=P25_AI_DAMAGE;return Ok(p25_ai_command(P25_AI_DAMAGE))}
         2=>{let kind=if fiery{58}else if t==624{59}else if t==1044{60}else{0};state.phase=99;if kind==0{return Ok(KillCommand::default())}
             state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=581;c.ints[1]=kind;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 140, Monk staff tier 1 (697, 707) (pristine AI_140_MonkStaffT1). Rust owns the swing: spin, the end or
+// release Kill with reuseDelay (command 50), the mid-swing turn toward the mouse (command 38), the held position and the
+// owner writes (38, 40, 37, 39). C#: 583 the 707 light, 582/584 the dusts, host command 61 the 698 ground impact.
+// scratch_0: the pre-swing ai[0] bits (697); scratch_2: the swing's sign.
+fn ai140_swing_offset(r:&ProjectileRecord,sign:i32)->((f32,f32),(f32,f32),f32){let pi=std::f32::consts::PI;
+    let angle=r.rotation-pi/4.0*sign as f32;let(ux,uy)=to_rotation_vector(angle+if sign==-1{pi}else{0.0});let k=r.ai[0]/50.0;
+    ((ux*k*20.0,uy*k*20.0),(r.position_x+(r.width/2)as f32+ux*30.0,r.position_y+(r.height/2)as f32+uy*30.0),angle)}
+fn ai140_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let pi=std::f32::consts::PI;
+    let sign=|v:f32|if v>0.0{1}else if v<0.0{-1}else{0};
+    let cmd=|state:&mut ProjectileAiContextState,kind:u16,v:i32,next:u16|{state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=v;c};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    // The swing's common opening (sign, velocity, the first-tick rotation, fade).
+    let open=|r:&mut ProjectileRecord|->i32{let s=sign(r.velocity_x);r.velocity_x=s as f32;r.velocity_y=0.0;
+        if r.ai[0]==0.0{r.rotation=to_rotation(s as f32,0.0-p.grav_dir)+(-pi/4.0)+pi;if r.velocity_x<0.0{r.rotation-=pi/2.0}}r.alpha-=128;if r.alpha<0{r.alpha=0}s};
+    // The mid-swing turn: Player.DirectionTo(MouseWorld).X > 0.
+    let turn=|state:&mut ProjectileAiContextState|->Option<i32>{let(nx,_)=xna_normalize_f32(state.input.mouse_world_x-p.center_x,state.input.mouse_world_y-p.center_y);let d=if nx>0.0{1}else{-1};
+        let r=&mut state.record;if d as f32!=r.velocity_x{r.velocity_x=d as f32;r.velocity_y=0.0;r.flags_0|=1<<12;r.rotation-=pi;Some(d)}else{None}};
+    loop{match state.phase{
+        0=>{if p.dead!=0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            match state.record.projectile_type{697=>state.phase=10,707=>return Ok(present(state,583,20)),_=>state.phase=30}}
+        10=>{let r=&mut state.record;let s=open(r);state.scratch_2=s;state.scratch_0=r.ai[0].to_bits()as i32;let step=1.0+r.ai[0]/50.0*0.5;let early=r.ai[0]<25.0;r.ai[0]+=step;
+            r.rotation+=pi*2.0*2.0/50.0*s as f32*step;let swung=early&&r.ai[0]>=25.0;
+            if r.ai[0]>=50.0||(swung&&p.control_use_item==0){state.phase=11;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            state.phase=12;if swung{if let Some(d)=turn(state){return Ok(cmd(state,P25_AI_PLAYER_CHANGE_DIR,d,12))}}}
+        11=>return Ok(cmd(state,P25_AI_PLAYER_REUSE_DELAY,10,12)),
+        12=>{let before=f32::from_bits(state.scratch_0 as u32);let(_,tip,_)=ai140_swing_offset(&state.record,state.scratch_2);let mut c=present(state,582,13);
+            c.floats[0]=tip.0;c.floats[1]=tip.1;c.floats[2]=before/50.0;c.floats[3]=state.record.ai[0];return Ok(c)}
+        13=>{let r=&state.record;let before=f32::from_bits(state.scratch_0 as u32);let step=1.0+before/50.0*0.5;state.phase=30;
+            if r.ai[0]>=50.0-3.0&&r.ai[0]-step<50.0-3.0&&owner==state.input.my_player{let s=state.scratch_2;let(_,tip,_)=ai140_swing_offset(r,s);let mut c=p25_ai_command(P25_AI_MONK_GROUND_IMPACT);
+                c.ints[0]=698;c.ints[1]=r.damage*3;c.ints[2]=r.owner;c.floats[0]=tip.0+(s*-15)as f32;c.floats[1]=tip.1+-60.0;c.floats[2]=s as f32;c.floats[3]=0.0;state.waiting=P25_AI_MONK_GROUND_IMPACT;return Ok(c)}}
+        20=>{let r=&mut state.record;let s=open(r);state.scratch_2=s;r.ai[0]+=1.0;r.rotation+=pi*2.0*2.0/50.0*s as f32;let half=r.ai[0]==25.0;
+            if r.ai[0]>=50.0||(half&&p.control_use_item==0){state.phase=21;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            state.phase=22;if half{if let Some(d)=turn(state){return Ok(cmd(state,P25_AI_PLAYER_CHANGE_DIR,d,22))}}}
+        21=>return Ok(cmd(state,P25_AI_PLAYER_REUSE_DELAY,2,22)),
+        22=>{let r=&state.record;let(_,tip,angle)=ai140_swing_offset(r,state.scratch_2);let(fx,fy)=to_rotation_vector(angle);let(sx,sy)=rotated_by(fx,fy,(pi/2.0*r.sprite_direction as f32)as f64);
+            let mut c=present(state,584,30);c.floats[0]=tip.0;c.floats[1]=tip.1;c.floats[2]=fx;c.floats[3]=fy;c.floats[4]=sx;c.floats[5]=sy;return Ok(c)}
+        30=>{let swinging=matches!(state.record.projectile_type,697|707);let(off,_,_)=if swinging{ai140_swing_offset(&state.record,state.scratch_2)}else{((0.0,0.0),(0.0,0.0),0.0)};
+            let r=&mut state.record;r.position_x=p.rotated_mounted_center_x-r.width as f32*0.5;r.position_y=p.rotated_mounted_center_y-r.height as f32*0.5;r.position_x+=off.0;r.position_y+=off.1;
+            r.sprite_direction=r.direction;r.time_left=2;let d=r.direction;return Ok(cmd(state,P25_AI_PLAYER_CHANGE_DIR,d,31))}
+        31=>{let w=state.record.who_am_i;return Ok(cmd(state,P25_AI_PLAYER_HELD_PROJ,w,32))}
+        32=>return Ok(cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,2,33)),
+        33=>{state.phase=99;state.waiting=P25_AI_PLAYER_ITEM_ROTATION;let mut c=p25_ai_command(P25_AI_PLAYER_ITEM_ROTATION);c.floats[0]=xna_wrap_angle(state.record.rotation);return Ok(c)}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4227,6 +4276,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==158{return ai158_advance(state,players,npcs,peers)}
     if state.record.ai_style==29{return ai29_advance(state,host_value,npcs)}
     if state.record.ai_style==117{return ai117_advance(state)}
+    if state.record.ai_style==140{return ai140_advance(state,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

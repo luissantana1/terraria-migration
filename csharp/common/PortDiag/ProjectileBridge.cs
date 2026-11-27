@@ -806,6 +806,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==158)return 1; // P25-AI-158 (port first, validate later)
 		if(aiStyle==29)return 1; // P25-AI-029 (port first, validate later)
 		if(aiStyle==117)return 1; // P25-AI-117 (port first, validate later)
+		if(aiStyle==140)return 1; // P25-AI-140 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1782,6 +1783,12 @@ internal static unsafe class ProjectileBridge
 			shot*=10f+(float)Main.rand.Next(4);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center,shot,709,projectile.damage,0f,projectile.owner);return true;
 		}
 		case 50: owner.reuseDelay=command.Ints[0];return true;
+		// Style 140 (697): 61 the 698 ground impact with its crit bonus and tracked sound.
+		case 61:
+		{
+			int n=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),new Vector2(command.Floats[0],command.Floats[1]),new Vector2(command.Floats[2],command.Floats[3]),command.Ints[0],command.Ints[1],0f,command.Ints[2]);
+			Main.projectile[n].bonusCritChance=25;SoundEngine.PlayTrackedSound(SoundID.DD2_MonkStaffGroundImpact,projectile.Center);return true;
+		}
 		// Style 155 (Mystic snake coil): 58 AI_155_RemoveRope, 59 the rope PlaceTile loop, 60 the AI_155_SpawnRopeIn sweep.
 		// Ints: x, the start row (from ai[0]), the end row (from position.Y), the owner.
 		case 58: Ai155RemoveRopeMethod.Invoke(projectile,new object[]{new Point(x,y),new Point(x,command.Ints[2])});return true;
@@ -1888,6 +1895,25 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 140: 582 the 697 dusts (Floats: tip, ai[0] / 50 before the step, ai[0]), 583 the 707 light, 584 the 707 dusts
+		// (Floats: tip, the swing direction, its normal).
+		if(command.Kind==3&&command.Ints[0]==582)
+		{
+			Player o=Main.player[projectile.owner];Vector2 tip=new Vector2(command.Floats[0],command.Floats[1]);float progress=command.Floats[2],ai0=command.Floats[3];
+			if(Main.rand.Next(2)==0){Dust dust=Dust.NewDustDirect(tip-new Vector2(5f),10,10,31,o.velocity.X,o.velocity.Y,150);dust.velocity=projectile.DirectionTo(dust.position)*0.1f+dust.velocity*0.1f;}
+			if(progress>=0.85f){Dust dust=Dust.NewDustDirect(tip-new Vector2(5f),10,10,55,o.velocity.X,o.velocity.Y,50);dust.velocity=projectile.DirectionTo(dust.position)*0.1f+dust.velocity*0.1f;dust.noGravity=true;dust.color=new Color(20,255,100,160);}
+			if(ai0>=50f-8f&&ai0<50f-2f)for(int i=0;i<5;i++){Dust dust=Dust.NewDustDirect(tip-new Vector2(5f),10,10,55,o.velocity.X,o.velocity.Y,50);dust.velocity*=1.2f;dust.noGravity=true;dust.scale+=0.1f;dust.color=new Color(20,255,100,160);}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==583){Lighting.AddLight(Main.player[projectile.owner].Center,0.75f,0.9f,1.15f);return true;}
+		if(command.Kind==3&&command.Ints[0]==584)
+		{
+			Player o=Main.player[projectile.owner];Vector2 tip=new Vector2(command.Floats[0],command.Floats[1]),along=new Vector2(command.Floats[2],command.Floats[3]),normal=new Vector2(command.Floats[4],command.Floats[5]);
+			if(Main.rand.Next(2)==0){Dust dust=Dust.NewDustDirect(tip-new Vector2(5f),10,10,31,o.velocity.X,o.velocity.Y,150);dust.velocity=projectile.DirectionTo(dust.position)*0.1f+dust.velocity*0.1f;}
+			for(int j=0;j<4;j++){float scale=1f,side=1f;switch(j){case 1:side=-1f;break;case 2:side=1.25f;scale=0.5f;break;case 3:side=-1.25f;scale=0.5f;break;}
+				if(Main.rand.Next(6)!=0){Dust dust=Dust.NewDustDirect(projectile.position,0,0,226,0f,0f,100);dust.position=projectile.Center+along*(60f+Main.rand.NextFloat()*20f)*side;dust.velocity=normal*(4f+4f*Main.rand.NextFloat())*side*scale;dust.noGravity=true;dust.noLight=true;dust.scale=0.5f;dust.customData=projectile;if(Main.rand.Next(4)==0)dust.noGravity=false;}}
 			return true;
 		}
 		// Style 117: 580 the fiery burst's light, 581 the burst (Ints[1]: 58 fiery, 59 type 624, 60 type 1044).

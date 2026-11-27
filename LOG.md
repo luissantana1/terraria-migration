@@ -8297,3 +8297,7 @@ Port-first styles after smoke 170 (awaiting validation):
 - 117 (bursts 612/953/978, 624, 1044): ported, not validated. Rust: growth, the lifetime Kill, frames and hide, fade,
   the first-tick resize around the centre and Damage (command 13). C#: presentations 580 (light) and 581
   (`ExecuteStyle117Burst`: the fiery, the 624 shader-dyed and the 1044 particle bursts).
+- 140 (Monk staff tier 1, 697 and 707): ported, not validated. Rust: the spin, the end and release Kills with
+  reuseDelay (command 50), the mid-swing turn toward the mouse (command 38), the held position and the owner writes
+  (38, 40, 37, 39). C#: presentations 582-584 (dusts, 707's light), host command 61 (the 698 ground impact with
+  bonusCritChance and its tracked sound).
