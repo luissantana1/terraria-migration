@@ -293,6 +293,7 @@ internal static unsafe class ProjectileBridge
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_set_sapling_rules(byte* rules,int count);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_set_tree_trunk_rules(byte* rules,int count);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_set_wall_wind_rules(byte* rules,int count);
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_set_tile_flags(byte* flags,int count);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_iteration_layout(out int visitSize,out int visitCount);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_plan_layout(out int planSize,out int planCount);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_update_lifetime_layout(out int inputSize,out int resultSize,out int stateSize,out int commandSize);
@@ -491,6 +492,17 @@ internal static unsafe class ProjectileBridge
 	internal static bool On { get { if(_mode<0)_mode=Environment.GetEnvironmentVariable("PROJECTILE_SHADOW")=="1"||Environment.GetEnvironmentVariable("PROJECTILE_LIVE")=="1"||Environment.GetEnvironmentVariable("RUST_LIVE")=="1"?1:0;return _mode!=0; } }
 	internal static bool Live=>Environment.GetEnvironmentVariable("PROJECTILE_LIVE")=="1"||Environment.GetEnvironmentVariable("RUST_LIVE")=="1";
 
+	// Main.tileRope and Main.tileCut are filled in Main.Initialize (Initialize_TileAndNPCData1), which can run after the
+	// first Ensure. The flags are imported at Ensure, at every ClearAll, and once more at the first context packing after
+	// initialisation (Main.tileRope[213] is set then), which is the import every AI run is guaranteed to follow.
+	private static bool _tileFlagsReady;
+	private static void ImportTileFlags()
+	{
+		if(Main.tileRope[213])_tileFlagsReady=true;
+		byte[] tileFlags=new byte[TileID.Count];for(int i=0;i<tileFlags.Length;i++)tileFlags[i]=(byte)((Main.tileRope[i]?1:0)|(TileID.Sets.Platforms[i]?2:0)|(Main.tileCut[i]?4:0));
+		fixed(byte* pFlags=tileFlags)if(trs_projectile_set_tile_flags(pFlags,tileFlags.Length)!=0)throw new InvalidOperationException("Projectile tile flags rejected");
+	}
+
 	private static void Ensure()
 	{
 		if(_records!=null)return;
@@ -528,6 +540,7 @@ internal static unsafe class ProjectileBridge
 		byte[] saplings=new byte[TileID.Sets.CommonSapling.Length];for(int i=0;i<saplings.Length;i++)saplings[i]=B(TileID.Sets.CommonSapling[i]);fixed(byte* pSaplings=saplings)if(trs_projectile_set_sapling_rules(pSaplings,saplings.Length)!=0)throw new InvalidOperationException("Projectile sapling rules rejected");
 		byte[] trunks=new byte[TileID.Sets.IsATreeTrunk.Length];for(int i=0;i<trunks.Length;i++)trunks[i]=B(TileID.Sets.IsATreeTrunk[i]);fixed(byte* pTrunks=trunks)if(trs_projectile_set_tree_trunk_rules(pTrunks,trunks.Length)!=0)throw new InvalidOperationException("Projectile tree trunk rules rejected");
 		byte[] windWalls=new byte[WallID.Sets.AllowsWind.Length];for(int i=0;i<windWalls.Length;i++)windWalls[i]=B(WallID.Sets.AllowsWind[i]);fixed(byte* pWind=windWalls)if(trs_projectile_set_wall_wind_rules(pWind,windWalls.Length)!=0)throw new InvalidOperationException("Projectile wall wind rules rejected");
+		ImportTileFlags();
 	}
 
 	private static NativeProjectileKillContext MakeKillContext(ref NativeProjectileRecord record)
@@ -767,6 +780,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==39)return 1; // P25-AI-039 admission
 		if(aiStyle==160)return 1; // P25-AI-160 admission
 		if(aiStyle==156)return 1; // P25-AI-156 admission
+		if(aiStyle==35)return 1; // P25-AI-035 admission
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -840,6 +854,7 @@ internal static unsafe class ProjectileBridge
 
 	private static void PackAiContext(Projectile projectile)
 	{
+		if(!_tileFlagsReady&&Main.tileRope[213])ImportTileFlags();
 		PackAiPhaseFacts(projectile);
 		_aiContextSource=projectile;
 		for(int i=0;i<_aiContextPlayers.Length;i++){Player player=i<Main.player.Length?Main.player[i]:null;int selected=player==null?0:player.selectedItem;Item held=player==null?null:player.HeldItem;int mana=player!=null&&selected>=0&&selected<player.inventory.Length?player.inventory[selected].mana:0;Vector2 mounted=player==null?Vector2.Zero:player.MountedCenter,rotated=player==null?Vector2.Zero:player.RotatedRelativePoint(mounted);int bodyHeight=player==null?1:player.bodyFrame.Height;if(bodyHeight==0)bodyHeight=1;Vector2 head=player==null?Vector2.Zero:Main.OffsetsPlayerHeadgear[player.bodyFrame.Y/bodyHeight];_aiContextPlayers[i]=player==null?default:new NativeProjectileAiPlayer{Active=B(player.active),Dead=B(player.dead),Hostile=B(player.hostile),Immune=B(player.immune),MoonLeech=B(player.moonLeech),CreativeGod=B(player.creativeGodMode),Channel=B(player.channel),NoItems=B(player.noItems),CCed=B(player.CCed),MountAbilityCharging=B(player.mount.AbilityCharging),MountAbilityActive=B(player.mount.AbilityActive),CrystalLeaf=B(player.crystalLeaf),SporeSac=B(player.sporeSac),TitaniumStorm=B(player.hasTitaniumStormBuff),PetEater=B(player.petFlagEaterOfWorldsPet),PetDestroyer=B(player.petFlagDestroyerPet),PetCultist=B(player.petFlagLunaticCultistPet),BlueFairy=B(player.blueFairy),RedFairy=B(player.redFairy),GreenFairy=B(player.greenFairy),LightOrb=B(player.lightOrb),ControlUp=B(player.controlUp),ControlDown=B(player.controlDown),ControlUseItem=B(player.controlUseItem),HeldItemPresent=B(held!=null),MagicLantern=B(player.magicLantern),StormTiger=B(player.stormTiger),AbigailMinion=B(player.abigailMinion),CenterX=player.Center.X,CenterY=player.Center.Y,PositionX=player.position.X,PositionY=player.position.Y,OldPositionX=player.oldPosition.X,OldPositionY=player.oldPosition.Y,GfxOffY=player.gfxOffY,NetOffsetX=player.netOffset.X,NetOffsetY=player.netOffset.Y,GravDir=player.gravDir,MountedCenterX=mounted.X,MountedCenterY=mounted.Y,RotatedMountedCenterX=rotated.X,RotatedMountedCenterY=rotated.Y,MeleeSpeed=player.meleeSpeed,VelocityX=player.velocity.X,VelocityY=player.velocity.Y,Width=player.width,Height=player.height,Index=player.whoAmI,Team=player.team,Direction=player.direction,SelectedItemMana=mana,MountType=player.mount.Type,CrystalLeafCooldown=player.crystalLeafCooldown,MiscCounterNormalized=player.miscCounterNormalized,HeldItemType=held==null?0:held.type,HeldItemShoot=held==null?0:held.shoot,OwnedProjectileCount=projectile.type>=0&&projectile.type<player.ownedProjectileCounts.Length?player.ownedProjectileCounts[projectile.type]:0,HeadgearOffsetX=head.X,HeadgearOffsetY=head.Y,DryadWard=B(player.FindBuffIndex(165)!=-1),AccSentryBackpack=B(player.accSentryBackpack),SetHuntressT2=B(player.setHuntressT2),SetHuntressT3=B(player.setHuntressT3),AccSentryBackpackCooldown=player.accSentryBackpackGrabCooldown,SetSquireT2=B(player.setSquireT2),SetSquireT3=B(player.setSquireT3),BallistaPanic=B(player.ballistaPanic),MinionAttackTarget=player.MinionAttackTargetNPC,SetApprenticeT2=B(player.setApprenticeT2),SetMonkT2=B(player.setMonkT2),SetMonkT3=B(player.setMonkT3),SlowMagicUseTime=player.GetSlowMagicUseTime(10),SlowMagicUseRate=player.GetSlowMagicUseRate(),HeldItemUseAnimation=held==null?0:held.useAnimation,InputLeft=B(player.LocalInputCache.controlLeft),InputRight=B(player.LocalInputCache.controlRight),InputUp=B(player.LocalInputCache.controlUp),InputDown=B(player.LocalInputCache.controlDown)};}
@@ -1660,6 +1675,8 @@ internal static unsafe class ProjectileBridge
 		case 40: owner.heldProj=command.Ints[0];return true;
 		case 41: owner.afkCounter=0;owner.afkCounterForKiting=0;return true;
 		case 42: if(command.Ints[1]==755)owner.batsOfLight=false;else owner.empressBlade=false;return true;
+		case 43: WorldGen.KillTile(x,y);NetMessage.SendData(17,-1,-1,null,0,x,y);return true;
+		case 44: WorldGen.PlaceTile(x,y,command.Ints[2]);NetMessage.SendData(17,-1,-1,null,1,x,y,command.Ints[2]);return true;
 		case 36: owner.UpdateBlacklistedTilesForGrappling();if(command.Ints[0]!=0)owner.DoQueenSlimeHookTeleport(projectile.Center);NetMessage.SendData(13,-1,-1,null,projectile.owner);return true;
 		}
 		if(command.Kind==3&&command.Ints[0]==555){DelegateMethods.v3_1=projectile.AI_156_GetColor().ToVector3();Point point=projectile.Center.ToTileCoordinates();DelegateMethods.CastLightOpen(point.X,point.Y);return true;}
@@ -4410,7 +4427,7 @@ internal static unsafe class ProjectileBridge
 	{
 		if(!On){reference();return;}
 		if(!SyncFromManaged(-1,"ClearAll")){reference();return;}
-		reference();int status=trs_projectile_clear_all();_clearCalls++;
+		reference();int status=trs_projectile_clear_all();_clearCalls++;ImportTileFlags();
 		if(status!=0)Fail(-1,"ClearAll status="+status);else CompareStore(-1,"ClearAll");
 	}
 
@@ -4653,7 +4670,7 @@ internal static unsafe class ProjectileBridge
 	{
 		// Style 2 laboratory cases run only in AI-only fixture mode. On the tick path they shifted the generator index on
 		// some lab-enabled runs (plans/48), so the tick path must match an unguarded trace exactly.
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
+		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAi35Cases(tick);RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
 		NativeProjectileRecord record=default;record.Present=1;record.Active=1;record.AiStyle=56;record.VelocityX=-3f;record.VelocityY=4f;record.Rotation=9f;record.Ai[0]=0.25f;record.Ai[1]=-1f;RunAiPureCase(tick,"style-56-init",ref record,1);
 		record.LocalAi[0]=1f;record.VelocityX=12f;record.VelocityY=5f;RunAiPureCase(tick,"style-56-established",ref record,1);
 		record=default;record.Present=1;record.Active=1;record.AiStyle=58;record.Alpha=20;record.VelocityX=2f;record.VelocityY=-0.05f;record.Ai[1]=30f;RunAiPureCase(tick,"style-58-transition",ref record,2);
@@ -5871,7 +5888,7 @@ internal static unsafe class ProjectileBridge
 	// Main.projectile[k], itself included). Owner is player 0. Compared after each side: the record, the owner's grapCount,
 	// grappling[0..9] and grapple blacklist, the peer hooks (active, timeLeft), the tile window and one trailing Main.rand
 	// draw (the RNG stream). Peers, player state and tiles are restored between the sides.
-	private static int _ai7Cases;private static float _ai7PeerOffset=64f;private static int _ai7Immunity;
+	private static int _ai7Cases;private static float _ai7PeerOffset=64f;private static int _ai7Immunity;private static int _ai7WindowDown=8;
 	private static readonly System.Reflection.FieldInfo _ai7Blacklist=typeof(Player).GetField("_blackListedTileCoordsForGrappling",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
 	private static string Ai7PlayerState(Player p){var set=(HashSet<Point>)_ai7Blacklist.GetValue(p);var list=new List<Point>(set);list.Sort((a,b)=>a.X!=b.X?a.X.CompareTo(b.X):a.Y.CompareTo(b.Y));string text="grap="+p.grapCount+":";for(int i=0;i<10;i++)text+=p.grappling[i]+",";text+=" black=";foreach(Point q in list)text+=q.X+"/"+q.Y+",";return text+" pos="+FloatBits(p.position.X)+","+FloatBits(p.position.Y)+" dir="+p.direction+" anim="+p.itemAnimation+" time="+p.itemTime+" rot="+FloatBits(p.itemRotation)+" summon="+p.batsOfLight+"/"+p.empressBlade+" held="+p.heldProj+" afk="+p.afkCounter+"/"+p.afkCounterForKiting+" buff383="+p.FindBuffIndex(383)+":"+(p.FindBuffIndex(383)>=0?p.buffTime[p.FindBuffIndex(383)]:0);}
 	private static NativeProjectileRecord Ai7Base(int type,Vector2 center,int ai0)
@@ -5883,7 +5900,7 @@ internal static unsafe class ProjectileBridge
 	// peers: (slot, timeLeft, ai0) hooks of the same type and owner placed in Main.projectile.
 	private static void RunAi7Case(long tick,string name,NativeProjectileRecord record,int myPlayer,int seed,(int slot,int timeLeft,float ai0)[] peers,Action<Player> playerSetup,(int slot,Action<NPC> setup)[] npcFixtures=null)
 	{
-		int x0=Math.Max(0,(int)(record.PositionX/16f)-8),x1=Math.Min(Main.maxTilesX-1,(int)(record.PositionX/16f)+8),y0=Math.Max(0,(int)(record.PositionY/16f)-8),y1=Math.Min(Main.maxTilesY-1,(int)(record.PositionY/16f)+8);
+		int x0=Math.Max(0,(int)(record.PositionX/16f)-8),x1=Math.Min(Main.maxTilesX-1,(int)(record.PositionX/16f)+8),y0=Math.Max(0,(int)(record.PositionY/16f)-8),y1=Math.Min(Main.maxTilesY-1,(int)(record.PositionY/16f)+_ai7WindowDown);
 		Player owner=Main.player[0];int savedMy=Main.myPlayer,savedNet=Main.netMode,savedGrap=owner.grapCount;int[] savedGrappling=(int[])owner.grappling.Clone();var savedBlack=new HashSet<Point>((HashSet<Point>)_ai7Blacklist.GetValue(owner));Vector2 savedPos=owner.position,savedVel=owner.velocity;bool savedDead=owner.dead,savedFrozen=owner.frozen,savedChannel=owner.channel,savedActive=owner.active,savedPulley=owner.pulley,savedUse=owner.controlUseItem,savedBats=owner.batsOfLight,savedBlade=owner.empressBlade;int savedDir=owner.direction,savedAnim=owner.itemAnimation,savedTime=owner.itemTime,savedAnimMax=owner.itemAnimationMax,savedTimeMax=owner.itemTimeMax;float savedRot=owner.itemRotation;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();float savedPitch=Projectile.kiteSoundPitch;int savedHeldProj=owner.heldProj,savedAfk=owner.afkCounter,savedAfkKite=owner.afkCounterForKiting;npcFixtures=npcFixtures??new (int,Action<NPC>)[0];NPC[] savedNpcs=new NPC[npcFixtures.Length];for(int i=0;i<npcFixtures.Length;i++)savedNpcs[i]=Main.npc[npcFixtures[i].slot];
 		int[] slots=new int[peers.Length+1];for(int i=0;i<peers.Length;i++)slots[i]=peers[i].slot;slots[peers.Length]=record.WhoAmI;Projectile[] savedSlots=new Projectile[slots.Length];for(int i=0;i<slots.Length;i++)savedSlots[i]=Main.projectile[slots[i]];
 		Tile[,] before=Ai6Snapshot(x0,y0,x1,y1);Dust[] savedDust=Main.dust;UnifiedRandom savedRand=Main.rand;bool untracked=false;
@@ -5945,6 +5962,61 @@ internal static unsafe class ProjectileBridge
 	// The world globals the kite reads (wind, cloud alpha, global time) are set per case and restored.
 	// P25-AI-156 (style 156: Bat of Light 755, Terraprisma 946), on the style 7 runner (record, aux, owner state, peers,
 	// NPC fixtures, tiles, the RNG stream).
+	// P25-AI-035 (style 35, rope coils), on the style 7 runner: the tile window is compared after each side, so every rope
+	// placed and every tile cut must match. Coil types are found at runtime.
+	private static void RunAi35Cases(long tick)
+	{
+		int gx=Math.Min(Main.maxTilesX-60,Main.spawnTileX+170),gy=Math.Max(80,Main.spawnTileY-70);Tile[,] site=Ai6Snapshot(gx-30,gy-30,gx+30,gy+30);int count=_ai7Cases;_ai7WindowDown=24;
+		var coils=new List<int>();for(int t=1;t<ProjectileID.Count;t++){Projectile probe=new Projectile();probe.SetDefaults(t);if(probe.aiStyle==35)coils.Add(t);}
+		var none=new (int,int,float)[0];Vector2 c=new Vector2(gx*16f+8f,gy*16f+8f);Action<Player> near=p=>{p.Center=c+new Vector2(-100f,40f);};
+		NativeProjectileRecord Coil(int type,Vector2 velocity,float ai0=0f){NativeProjectileRecord r=Ai7Base(type,c,0);r.VelocityX=velocity.X;r.VelocityY=velocity.Y;r.Ai[0]=ai0;r.Direction=1;return r;}
+		void Clear(){for(int x=gx-30;x<=gx+30;x++)for(int y=gy-30;y<=gy+30;y++)Ai7Tile(x,y,0,false);}
+		try
+		{
+			foreach(int t in coils)
+			{
+				Clear();RunAi7Case(tick,"style35-"+t+"-falls-free",Coil(t,new Vector2(2f,1f)),0,24680,none,near);
+				Clear();for(int x=gx-3;x<=gx+3;x++)Ai7Tile(x,gy-1,1,true);				Clear();for(int x=gx-3;x<=gx+3;x++)Ai7Tile(x,gy-1,1,true);RunAi7Case(tick,"style35-"+t+"-ceiling-hangs-rope",Coil(t,new Vector2(0f,-6f)),0,24680,none,near);
+			}
+			int k=coils[0];
+			Clear();RunAi7Case(tick,"style35-gravity-after-30",Coil(k,new Vector2(3f,2f),31f),0,24680,none,near);
+			Clear();RunAi7Case(tick,"style35-gravity-threshold",Coil(k,new Vector2(3f,2f),30f),0,24680,none,near);
+			Clear();RunAi7Case(tick,"style35-fall-cap",Coil(k,new Vector2(1f,13.9f),40f),0,24680,none,near);
+			// A platform inside a rope (rope above and below it) is part of the rope: IsRope via GetRopeEnds.
+			Clear();for(int x=gx-3;x<=gx+3;x++)Ai7Tile(x,gy-1,1,true);Ai7Tile(gx,gy,213,true);Ai7Tile(gx,gy+1,19,true);Ai7Tile(gx,gy+2,213,true);Ai7Tile(gx,gy+3,1,true);RunAi7Case(tick,"style35-skips-platform-in-rope",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++)Ai7Tile(x,gy-1,1,true);RunAi7Case(tick,"style35-not-owner-no-rope",Coil(k,new Vector2(0f,-6f)),1,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++){Ai7Tile(x,gy-1,1,true);Ai7Tile(x,gy+4,1,true);}RunAi7Case(tick,"style35-short-drop-stops-at-floor",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++){Ai7Tile(x,gy-1,1,true);Ai7Tile(x,gy+3,19,true);}RunAi7Case(tick,"style35-platform-toggles",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++){Ai7Tile(x,gy-1,1,true);Ai7Tile(x,gy+3,19,true);Ai7Tile(x,gy+4,19,true);}RunAi7Case(tick,"style35-double-platform",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++){Ai7Tile(x,gy-1,1,true);Ai7Tile(x,gy+2,3,true);Ai7Tile(x,gy+3,2,true);}RunAi7Case(tick,"style35-cuts-plants",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++){Ai7Tile(x,gy-1,1,true);Ai7Tile(x,gy+2,165,true);}RunAi7Case(tick,"style35-cuts-webs",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();for(int x=gx-3;x<=gx+3;x++)Ai7Tile(x,gy-1,1,true);for(int y=gy;y<=gy+1;y++)Ai7Tile(gx,y,213,true);RunAi7Case(tick,"style35-skips-existing-rope",Coil(k,new Vector2(0f,-6f)),0,24680,none,near);
+			Clear();{Tile slope=new Tile();slope.active(true);slope.type=1;slope.slope(3);TileGridBridge.Assign(Main.tile,gx,gy+1,slope);TileGridBridge.Resync(Main.tile,gx,gy+1);}RunAi7Case(tick,"style35-bottom-slope-lands",Coil(k,new Vector2(0f,10f)),0,24680,none,near);
+			// The bottom-slope landing: search coil offsets and velocities for one where TileCollision leaves the velocity
+			// alone but the tile at Center + velocity is an active bottom slope (pristine's else-branch), then run it.
+			foreach(byte sl in new byte[]{3,4})
+			{
+				Clear();Tile slopeTile=new Tile();slopeTile.active(true);slopeTile.type=1;slopeTile.slope(sl);TileGridBridge.Assign(Main.tile,gx,gy+1,slopeTile);TileGridBridge.Resync(Main.tile,gx,gy+1);
+				bool found=false;for(int ox=-8;ox<=8&&!found;ox++)for(int oy=-8;oy<=8&&!found;oy++)for(int vx=-8;vx<=8&&!found;vx++)for(int vy=-8;vy<=8&&!found;vy++)
+				{
+					NativeProjectileRecord r=Coil(k,new Vector2(vx,vy));r.PositionX+=ox;r.PositionY+=oy;Vector2 pos=new Vector2(r.PositionX,r.PositionY),vel=new Vector2(vx,vy);
+					if(Collision.TileCollision(pos,vel,r.Width,r.Height,true,true)!=vel)continue;
+					Vector2 center=pos+new Vector2(r.Width/2f,r.Height/2f);int tx=(int)(center.X+vel.X)/16,ty=(int)(center.Y+vel.Y)/16;Tile ahead=Main.tile[tx,ty];
+					if(ahead==null||!ahead.active()||!ahead.bottomSlope())continue;
+					found=true;RunAi7Case(tick,"style35-bottom-slope-branch-"+sl,r,0,24680,none,near);
+				}
+				if(!found)Console.Error.WriteLine("[PROJECTILE] style 35: no bottom-slope branch geometry for slope "+sl);
+			}
+			// The bottom-slope branch needs TileCollision to leave the velocity alone while the tile ahead is a bottom slope:
+			// (TileCollision scans only from the row above the coil, so a ceiling must be the row directly above it.)
+			// try the geometries (ceiling slopes above, beside, below) and both bottom slopes.
+			foreach(byte sl in new byte[]{3,4})foreach(var (dx,dy,v) in new[]{(0,-1,new Vector2(0f,-6f)),(1,0,new Vector2(6f,0f)),(-1,0,new Vector2(-6f,0f)),(1,-1,new Vector2(6f,-6f)),(0,1,new Vector2(0f,6f))})
+			{Clear();Tile slope=new Tile();slope.active(true);slope.type=1;slope.slope(sl);TileGridBridge.Assign(Main.tile,gx+dx,gy+dy,slope);TileGridBridge.Resync(Main.tile,gx+dx,gy+dy);RunAi7Case(tick,"style35-slope"+sl+"-"+dx+"_"+dy,Coil(k,v),0,24680,none,near);}
+		}
+		finally{_ai7WindowDown=8;Ai6Restore(site,gx-30,gy-30);}
+		Console.Error.WriteLine("[PROJECTILE] style 35 cases="+(_ai7Cases-count)+" coils="+coils.Count);
+	}
+
 	private static void RunAi156Cases(long tick)
 	{
 		int gx=Math.Min(Main.maxTilesX-60,Main.spawnTileX+170),gy=Math.Max(80,Main.spawnTileY-70);Tile[,] site=Ai6Snapshot(gx-30,gy-30,gx+30,gy+30);

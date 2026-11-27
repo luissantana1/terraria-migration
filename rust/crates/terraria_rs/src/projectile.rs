@@ -1609,6 +1609,8 @@ pub const P25_AI_PLAYER_ITEM_ROTATION:u16=39;
 pub const P25_AI_PLAYER_HELD_PROJ:u16=40;
 pub const P25_AI_PLAYER_AFK_RESET:u16=41;
 pub const P25_AI_PLAYER_CLEAR_SUMMON_FLAG:u16=42;
+pub const P25_AI_KILL_TILE_SYNC:u16=43;
+pub const P25_AI_PLACE_TILE_SYNC:u16=44;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1616,6 +1618,43 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
+
+// Style 35, rope coils (pristine 27582-27684). Phase 0: fall, spin and, for the owner, the landing test; 1 the rope column
+// walk (scratch_0 the row, scratch_1 the remaining count, scratch_2 bit 0 the platform toggle, bit 1 "placed this row",
+// bits 8+ the column, taken before the landing moves the coil);
+// 2 after a tile was cut; 3 after a rope was placed; 4 the Kill. Every tile read follows the host's write before it.
+fn ai35_column(state:&ProjectileAiContextState)->i32{let r=&state.record;((r.position_x+(r.width/2)as f32)as i32)/16}
+fn ai35_advance(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
+    let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let t=state.record.projectile_type;
+    let rope_type=match t{475=>353,506=>366,505=>365,_=>213};
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.ai[0]+=1.0;if r.ai[0]>30.0{r.velocity_y+=0.2;r.velocity_x*=0.985;if r.velocity_y>14.0{r.velocity_y=14.0}}
+            r.rotation+=(r.velocity_x.abs()+r.velocity_y.abs())*r.direction as f32*0.02;
+            if r.owner!=state.input.my_player{return Ok(KillCommand::default())}
+            let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(crate::tile_grid::BAD_ARGUMENT)};
+            let(cx,cy,cw,ch)=(state.record.position_x,state.record.position_y,state.record.width,state.record.height);let(vx,vy)=(state.record.velocity_x,state.record.velocity_y);
+            let(nx,ny,_,_)=crate::tile_grid::tile_collision(grid,0,cx,cy,vx,vy,cw,ch,true,true,1,false,false,false,mx,my)?;drop(lock);
+            let mut landed=nx!=vx||ny!=vy;
+            if !landed{let r=&state.record;let(ccx,ccy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let(x,y)=((ccx+vx)as i32/16,(ccy+vy)as i32/16);
+                if let Some((active,_,slope))=crate::tile_grid::projectile_tile_cell(x,y)?{if active&&(slope==3||slope==4){landed=true;state.record.position_y=(y*16+16+8)as f32;state.record.position_x=(x*16+8)as f32}}}
+            if !landed{return Ok(KillCommand::default())}
+            let r=&state.record;let x=ai35_column(state);let mut y=((r.position_y+(r.height/2)as f32)as i32)/16;state.record.position_x+=nx;state.record.position_y+=ny;
+            if crate::tile_grid::projectile_tile_cell(x,y)?.is_none(){return Ok(KillCommand::default())}
+            while is_rope(x,y,mx,my)?{y+=1}
+            state.scratch_0=y;state.scratch_1=10;state.scratch_2=x<<8;state.phase=1}
+        1=>{if state.scratch_1<=0{state.phase=4;continue}let x=state.scratch_2>>8;let y=state.scratch_0;state.scratch_2&=!2;
+            let Some((active,tile,_))=crate::tile_grid::projectile_tile_cell(x,y)? else{state.phase=4;continue};
+            if active{if tile==314||tile_flag(tile,TILE_FLAG_PLATFORM){state.scratch_2^=1}else if tile_flag(tile,TILE_FLAG_CUT)||tile==165{state.scratch_2&=!1;state.phase=2;state.waiting=P25_AI_KILL_TILE_SYNC;let mut c=p25_ai_command(P25_AI_KILL_TILE_SYNC);c.ints[0]=x;c.ints[1]=y;return Ok(c)}}
+            state.phase=2}
+        2=>{let x=state.scratch_2>>8;let y=state.scratch_0;let Some((active,_,_))=crate::tile_grid::projectile_tile_cell(x,y)? else{state.phase=4;continue};
+            if !active{state.scratch_2&=!1;state.scratch_2|=2;state.record.ai[1]+=1.0;state.phase=3;state.waiting=P25_AI_PLACE_TILE_SYNC;let mut c=p25_ai_command(P25_AI_PLACE_TILE_SYNC);c.ints[0]=x;c.ints[1]=y;c.ints[2]=rope_type;return Ok(c)}
+            if state.scratch_2&1==0{state.scratch_1=0}state.phase=3}
+        3=>{if state.scratch_2&2!=0{state.scratch_1-=1}state.scratch_0+=1;state.phase=1}
+        4=>{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
 
 // FNA MathHelper.SmoothStep: clamp, then Hermite(v1, 0, v2, 0, s) in double, in FNA's operation order.
 fn xna_smooth_step(v1:f32,v2:f32,amount:f32)->f32{
@@ -3572,6 +3611,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==39{return ai39_advance(state,players,npcs,peers)}
     if state.record.ai_style==160{return ai160_advance(state,host_value,players)}
     if state.record.ai_style==156{return ai156_advance(state,host_value,players,npcs,peers)}
+    if state.record.ai_style==35{return ai35_advance(state)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
@@ -4623,6 +4663,7 @@ struct Store {
     common_sapling: Vec<u8>,
     tree_trunk: Vec<u8>,
     wall_allows_wind: Vec<u8>,
+    tile_flags: Vec<u8>,
 }
 
 impl Default for Store {
@@ -4640,6 +4681,7 @@ impl Default for Store {
             common_sapling: Vec::new(),
             tree_trunk: Vec::new(),
             wall_allows_wind: Vec::new(),
+            tile_flags: Vec::new(),
         }
     }
 }
@@ -4988,6 +5030,24 @@ pub extern "C" fn trs_projectile_update_layout(
 // WallID.Sets.AllowsWind, imported once at Ensure (style 160: WorldGen.InAPlaceWithWind).
 #[no_mangle]pub extern "C" fn trs_projectile_set_wall_wind_rules(rules:*const u8,count:i32)->i32{
     if crate::ffi_slice::is_bad(rules, count) { return -1; }if rules.is_null()||count<=0{return -1}let rules=unsafe{crate::ffi_slice::slice(rules,count as usize)};if rules.iter().any(|&v|v>1){return -2}let next=rules.to_vec();with_store(|store|store.wall_allows_wind=next);0}
+// Per tile type: bit 0 Main.tileRope, bit 1 TileID.Sets.Platforms, bit 2 Main.tileCut. Imported once at Ensure.
+pub const TILE_FLAG_ROPE:u8=1;pub const TILE_FLAG_PLATFORM:u8=2;pub const TILE_FLAG_CUT:u8=4;
+#[no_mangle]pub extern "C" fn trs_projectile_set_tile_flags(flags:*const u8,count:i32)->i32{
+    if crate::ffi_slice::is_bad(flags, count) { return -1; }if flags.is_null()||count<=0{return -1}let flags=unsafe{crate::ffi_slice::slice(flags,count as usize)};if flags.iter().any(|&v|v>7){return -2}let next=flags.to_vec();with_store(|store|store.tile_flags=next);0}
+fn tile_flag(tile_type:u16,flag:u8)->bool{with_store(|store|store.tile_flags.get(tile_type as usize).copied().unwrap_or(0)&flag!=0)}
+// WorldGen.GetRopeEnds(x, y, out top, out bottom) with treatEmptyAsTheRopeEnd = false and range 5.
+fn rope_ends(x:i32,y:i32,max_x:i32,max_y:i32)->Result<(i32,i32),i32>{
+    let in_world=|x:i32,y:i32|x>=0&&y>=0&&x<max_x&&y<max_y;let(mut top,mut bottom)=(-1,-1);
+    let mut i=1;while i<=5&&in_world(x,y-i){match crate::tile_grid::projectile_tile_cell(x,y-i)?{None=>break,Some((active,t,_))=>{if !active{break}if tile_flag(t,TILE_FLAG_ROPE){top=y-i;break}}}i+=1}
+    let num=y-top;let mut j=1+num;while j<=6&&in_world(x,top+j){match crate::tile_grid::projectile_tile_cell(x,top+j)?{None=>break,Some((active,t,_))=>{if !active{break}if tile_flag(t,TILE_FLAG_ROPE){bottom=top+j;break}}}j+=1}
+    Ok((top,bottom))
+}
+// WorldGen.IsRope(x, y) with range 5.
+fn is_rope(x:i32,y:i32,max_x:i32,max_y:i32)->Result<bool,i32>{
+    let Some((active,t,_))=crate::tile_grid::projectile_tile_cell(x,y)? else{return Ok(false)};if !active{return Ok(false)}
+    if tile_flag(t,TILE_FLAG_ROPE){return Ok(true)}if t!=314&&t!=380&&!tile_flag(t,TILE_FLAG_PLATFORM){return Ok(false)}
+    let(top,bottom)=rope_ends(x,y,max_x,max_y)?;Ok(top!=-1&&bottom!=-1)
+}
 fn wall_allows_wind(wall:u16)->bool{with_store(|store|store.wall_allows_wind.get(wall as usize).copied().unwrap_or(0)!=0)}
 fn tree_trunk(tile_type:u16)->bool{with_store(|store|store.tree_trunk.get(tile_type as usize).copied().unwrap_or(0)!=0)}
 fn cracked_brick(tile_type:u16)->bool{with_store(|store|store.collision_cracked.get(tile_type as usize).copied().unwrap_or(0)!=0)}
@@ -6478,6 +6538,7 @@ pub extern "C" fn trs_projectile_import_all(
         next.common_sapling = std::mem::take(&mut store.common_sapling);
         next.tree_trunk = std::mem::take(&mut store.tree_trunk);
         next.wall_allows_wind = std::mem::take(&mut store.wall_allows_wind);
+        next.tile_flags = std::mem::take(&mut store.tile_flags);
         *store = next;
     });
     0
@@ -6564,6 +6625,7 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         let common_sapling = std::mem::take(&mut store.common_sapling);
         let tree_trunk = std::mem::take(&mut store.tree_trunk);
         let wall_allows_wind = std::mem::take(&mut store.wall_allows_wind);
+        let tile_flags = std::mem::take(&mut store.tile_flags);
         *store = Store::default();
         for i in 0..ACTIVE_SLOTS {
             store.slots[i] = blank;
@@ -6578,6 +6640,7 @@ pub extern "C" fn trs_projectile_clear_all() -> i32 {
         store.common_sapling = common_sapling;
         store.tree_trunk = tree_trunk;
         store.wall_allows_wind = wall_allows_wind;
+        store.tile_flags = tile_flags;
         0
     })
 }

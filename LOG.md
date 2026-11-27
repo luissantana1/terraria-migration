@@ -8148,3 +8148,24 @@ half, the key-index wobble, the re-target at the end), 946's two-stage attack (s
   (156's group count) saw an empty projectile: pristine produced a NaN position (755) or threw on `% 0` (946). A zero
   group now returns an error in Rust instead of panicking. Filtered sweep over styles 156, 160, 39, 7, 6 and 5: 76 types,
   9,096 AI ticks, 0 divergences, 0 skipped; 6,853 update boundaries, 0 failures. Routed `aiStyle==156 → 1`.
+
+## P25-AI-035 (style 35, rope coils): passed at style level (2026-11-27)
+
+Pristine 27582-27684 (types 171, 475, 505, 506), context pump. Rust owns the fall, drag, cap and spin, the owner's landing
+test (`TileCollision` natively, and the bottom-slope else-branch with its snap), the column walk (`WorldGen.IsRope` and
+`GetRopeEnds` ported natively; platforms and 314 toggle, cuttable tiles and 165 are cut, empty cells take a rope, up to
+10), `ai[1]`, and the Kill. C# executes 43 `KillTile` + `SendData` 17 and 44 `PlaceTile` + `SendData` 17; Rust re-reads
+the tile grid after each, so a cut cell then takes a rope exactly as in pristine. A per-tile-type flags table (rope,
+platform, cuttable) is imported natively.
+- **Defect found:** `Main.tileRope` and `Main.tileCut` are filled in `Main.Initialize`, after the first `Ensure`, so the
+  flags first imported as all false (the `TileID.Sets` tables are static and were fine). The flags are now imported at
+  `Ensure`, at `ClearAll`, and at the first context packing after initialisation (`Main.tileRope[213]` set).
+- **Harness findings:** `TileCollision` scans only from the row above the coil, so a ceiling must be the row directly above
+  it; the style 7 runner's tile window only reached 8 rows down and the rope column runs 10, so ropes the managed side
+  placed below the window survived into the native side (the window is 24 rows down for these cases); a plant without
+  ground breaks when the rope above it is framed, so the cut fixture stands on grass.
+- **Laboratory** (`RunAi35Cases`): 32 cases, 0 mismatches, including a searched geometry for each bottom slope where
+  `TileCollision` leaves the velocity alone but the cell ahead is a bottom slope.
+- **Controls** (17 mutants): all fail exactly their cases.
+- **Sweeps** (styles 35, 156, 160, 39, 7, 6, 5): 80 types, 9,816 AI ticks, 0 divergences; 7,333 update boundaries,
+  0 failures. Routed `aiStyle==35 → 1`.
