@@ -836,6 +836,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==9)return 1; // P25-AI-009 (port first, validate later)
 		if(aiStyle==45)return 1; // P25-AI-045 (port first, validate later)
 		if(aiStyle==112)return 1; // P25-AI-112 (port first, validate later)
+		if(aiStyle==22)return 1; // P25-AI-022 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1873,6 +1874,9 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 22: 74 KillTile with the client sync, 75 PlaceTile for the owner with the client sync (result: success).
+		case 74: WorldGen.KillTile(x,y);if(Main.netMode==1)NetMessage.SendData(17,-1,-1,null,0,x,y);return true;
+		case 75: {bool placed=WorldGen.PlaceTile(x,y,command.Ints[2],mute:false,forced:false,command.Ints[3]);if(placed&&Main.netMode==1)NetMessage.SendData(17,-1,-1,null,1,x,y,(float)command.Ints[2]);result.BoolValue=B(placed);return true;}
 		// Style 112 (644): 73 the tick-30 blast: DoRainbowCrystalStaffExplosion and the owner's 60x60 Damage (returning the projectile).
 		case 73:
 			Ai112BlastMethod.Invoke(projectile,null);
@@ -2018,6 +2022,10 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 22: 606 the bolt dust, 607 the block's first-tick burst, 608 its idle dust (after Rust's Next(30)).
+		if(command.Kind==3&&command.Ints[0]==606){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y),projectile.width,projectile.height,67);Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.3f;return true;}
+		if(command.Kind==3&&command.Ints[0]==607){for(int i=0;i<10;i++){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y),projectile.width,projectile.height,67,0f,0f,0,default(Color),1.1f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=1.3f;}return true;}
+		if(command.Kind==3&&command.Ints[0]==608){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y),projectile.width,projectile.height,67,0f,0f,100);Main.dust[d].velocity*=0.2f;return true;}
 		// Style 112: 602 644's light line to its 643, 603 590's light, 604 836's first-tick dust, 605 644's light and dusts.
 		if(command.Kind==3&&command.Ints[0]==602){Color c=Main.hslToRgb(projectile.ai[0],1f,0.5f);if(((ProjectileKey)projectile.ai[1]).TryGetActive(643,out var parent)){DelegateMethods.v3_1=c.ToVector3()*0.5f;Utils.PlotTileLine(projectile.Center,parent.Center,8f,DelegateMethods.CastLight);}return true;}
 		if(command.Kind==3&&command.Ints[0]==603)

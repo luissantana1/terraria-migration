@@ -1638,6 +1638,8 @@ pub const P25_AI_FIND_CLOSEST_PLAYER:u16=70;
 pub const P25_AI_SENTRY_CARRY:u16=71;
 pub const P25_AI_MAGIC_MISSILE_OLD:u16=72;
 pub const P25_AI_RAINBOW_CRYSTAL_BLAST:u16=73;
+pub const P25_AI_KILL_TILE_CLIENT_SYNC:u16=74;
+pub const P25_AI_PLACE_TILE_OWNER:u16=75;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2532,6 +2534,60 @@ fn ai112_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f
         16=>{let r=&mut state.record;let opacity=1.0-r.alpha as f32/255.0;r.scale=opacity/2.0*r.local_ai[0];r.velocity_x=0.0;r.velocity_y=0.0;r.local_ai[1]+=1.0;state.phase=17;
             if r.local_ai[1]>=60.0{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
         17=>{state.phase=99;if state.record.local_ai[1]==30.0{state.waiting=P25_AI_RAINBOW_CRYSTAL_BLAST;return Ok(p25_ai_command(P25_AI_RAINBOW_CRYSTAL_BLAST))}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 22, the Ice Rod block (pristine inline aiStyle == 22). ai[1] < 0 the failed bolt (spin, tile Kill, dust 606);
+// ai[0] < 0 the placed block's timer (dusts 607/608, the support Kill, the -900 melt: host command 74, KillTile and the
+// client sync); otherwise the flying bolt (tile, lava and shimmer Kills, dust 606, the target-tile nudge, the placement:
+// host command 75, PlaceTile(127) and the client sync, returning success). Pristine's Kill calls are idempotent, so any
+// number of them in one tick become one Kill.
+fn ai22_box_hit(r:&ProjectileRecord,nactive:bool,mx:i32,my:i32)->Result<bool,i32>{
+    let(x0,x1,y0,y1)=(((r.position_x/16.0)as i32-1).max(0),(((r.position_x+r.width as f32)/16.0)as i32+2).min(mx),((r.position_y/16.0)as i32-1).max(0),(((r.position_y+r.height as f32)/16.0)as i32+2).min(my));
+    let(px,py)=(r.position_x as i32+4,r.position_y as i32+4);let mut hit=false;
+    for x in x0..x1{for y in y0..y1{if crate::tile_grid::projectile_tile_solid_block(x,y,nactive,127)?{let(tx,ty)=((x*16)as f32,(y*16)as f32);if (px+8)as f32>tx&&(px as f32)<tx+16.0&&(py+8)as f32>ty&&(py as f32)<ty+16.0{hit=true}}}}
+    Ok(hit)
+}
+fn ai22_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8)->Result<KillCommand,i32>{
+    let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=state.record.owner==state.input.my_player;
+    let solid=|x:i32,y:i32|->Result<bool,i32>{crate::tile_grid::projectile_worldgen_solid_tile(x,y)};let in_world=|x:i32,y:i32|x>=0&&x<mx&&y>=0&&y<my;
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    loop{match state.phase{
+        0=>{let r=&mut state.record;if r.velocity_x==0.0&&r.velocity_y==0.0{r.alpha=255}
+            if r.ai[1]<0.0{if r.time_left>60{r.time_left=60}if r.velocity_x>0.0{r.rotation+=0.3}else{r.rotation-=0.3}if ai22_box_hit(r,false,mx,my)?{return Ok(kill(state,1))}state.phase=1;continue}
+            if r.ai[0]<0.0{if r.ai[0]==-1.0{return Ok(present(state,607,3))}state.phase=2;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=30;return Ok(c)}
+            state.phase=10}
+        1=>return Ok(present(state,606,99)),
+        2=>{if host_value==0{return Ok(present(state,608,3))}state.phase=3}
+        3=>{let r=&state.record;let(x,y)=((r.position_x as i32)/16,(r.position_y as i32)/16);let cell=crate::tile_grid::projectile_tile_cell(x,y)?;state.phase=4;
+            if cell.map(|c|!c.0).unwrap_or(true){return Ok(kill(state,4))}}
+        4=>{let net=state.input.net_mode;let r=&mut state.record;r.ai[0]-=1.0;let(x,y)=((r.position_x as i32)/16,(r.position_y as i32)/16);
+            if r.ai[0]<= -900.0&&(mine||net==2){if let Some((active,t,_))=crate::tile_grid::projectile_tile_cell(x,y)?{if active&&t==127{state.phase=5;state.waiting=P25_AI_KILL_TILE_CLIENT_SYNC;let mut c=p25_ai_command(P25_AI_KILL_TILE_CLIENT_SYNC);c.ints[0]=x;c.ints[1]=y;return Ok(c)}}}
+            return Ok(KillCommand::default())}
+        5=>return Ok(kill(state,99)),
+        10=>{let r=&state.record;let mut dead=ai22_box_hit(r,true,mx,my)?||r.lava_wet!=0;let(cx,cy)=((r.position_x+r.width as f32/2.0)/16.0,(r.position_y+r.height as f32/2.0)/16.0);let(tx,ty)=(cx as i32,cy as i32);
+            if in_world(tx,ty){let(present,liquid,kind)=crate::tile_grid::projectile_tile_liquid(tx,ty)?;if present&&liquid>0&&kind==3{dead=true}}
+            state.phase=11;if dead{return Ok(kill(state,11))}}
+        11=>{if state.record.active==0{return Ok(KillCommand::default())}return Ok(present(state,606,12))}
+        12=>{let r=&mut state.record;let(mut x,mut y)=(r.ai[0]as i32,r.ai[1]as i32);let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+            let open=|x:i32,y:i32|->Result<bool,i32>{Ok(in_world(x,y)&&!solid(x,y)?)};
+            if in_world(x,y)&&solid(x,y)?{
+                if r.velocity_x.abs()>r.velocity_y.abs(){
+                    if cy<(y*16+8)as f32&&open(x,y-1)?{y-=1}else if open(x,y+1)?{y+=1}else if open(x,y-1)?{y-=1}
+                    else if cx<(x*16+8)as f32&&open(x-1,y)?{x-=1}else if open(x+1,y)?{x+=1}else if open(x-1,y)?{x-=1}}
+                else if cx<(x*16+8)as f32&&open(x-1,y)?{x-=1}else if open(x+1,y)?{x+=1}else if open(x-1,y)?{x-=1}
+                else if cy<(y*16+8)as f32&&open(x,y-1)?{y-=1}else if open(x,y+1)?{y+=1}else if open(x,y-1)?{y-=1}}
+            if r.velocity_x>0.0{r.rotation+=0.3}else{r.rotation-=0.3}
+            if !mine{return Ok(KillCommand::default())}
+            let(px,py)=(((r.position_x+(r.width/2)as f32)/16.0)as i32,((r.position_y+(r.height/2)as f32)/16.0)as i32);
+            let mut arrived=px==x&&py==y;if ((r.velocity_x<=0.0&&px<=x)||(r.velocity_x>=0.0&&px>=x))&&((r.velocity_y<=0.0&&py<=y)||(r.velocity_y>=0.0&&py>=y)){arrived=true}
+            if !arrived{return Ok(KillCommand::default())}
+            state.scratch_0=x;state.scratch_1=y;state.phase=13;state.waiting=P25_AI_PLACE_TILE_OWNER;let mut c=p25_ai_command(P25_AI_PLACE_TILE_OWNER);c.ints[0]=x;c.ints[1]=y;c.ints[2]=127;c.ints[3]=r.owner;return Ok(c)}
+        13=>{let r=&mut state.record;if host_bool!=0{r.damage=0;r.ai[0]=-1.0;r.velocity_x*=0.0;r.velocity_y*=0.0;r.alpha=255;r.position_x=(state.scratch_0*16)as f32;r.position_y=(state.scratch_1*16)as f32;r.flags_0|=1<<12}else{r.ai[1]=-1.0}
+            return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4635,6 +4691,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==9{return ai9_advance(state,players,npcs)}
     if state.record.ai_style==45{return ai45_advance(state,host_value,peers)}
     if state.record.ai_style==112{return ai112_advance(state,host_value,host_float,host_bool,players)}
+    if state.record.ai_style==22{return ai22_advance(state,host_value,host_bool)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

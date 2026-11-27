@@ -8356,3 +8356,7 @@ Port-first styles after smoke 180 (awaiting validation):
 - 112 (836 ghost, 590 light, 644 rainbow crystal): ported, not validated. Rust: 836's wind-and-player drift, 590's
   frames, fade and bob, 644's key check (command 14), first-tick rolls, spin, fade, scale, the 60-tick Kill. C#: host
   command 73 (the tick-30 blast with the owner's 60x60 Damage, returning the projectile), presentations 602-605.
+- 22 (Ice Rod block): ported, not validated. Rust: the failed bolt, the placed block's timer, support Kill and melt,
+  the flying bolt's tile, lava and shimmer Kills, the target-tile nudge (new `projectile_worldgen_solid_tile`) and the
+  placement; new `projectile_tile_solid_block`. C#: host commands 74 (KillTile, client sync) and 75 (PlaceTile for the
+  owner, client sync, success), presentations 606-608.

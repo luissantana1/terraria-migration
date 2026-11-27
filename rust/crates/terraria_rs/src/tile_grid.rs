@@ -249,6 +249,20 @@ pub(crate) fn projectile_tile_liquid(x:i32,y:i32)->Result<(bool,u8,u8),i32>{
     let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0,tile.liquid,(tile.b_header>>5)&3))
 }
 
+// WorldGen.SolidTile(x, y) on the native grid.
+pub(crate) fn projectile_worldgen_solid_tile(x:i32,y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    worldgen_solid_tile(grid,WG_SOLID_TILE,x,y,false,grid.width as i32,grid.height as i32)
+}
+// A present tile that is active (or nactive), solid, not solid-top, and not the given type.
+pub(crate) fn projectile_tile_solid_block(x:i32,y:i32,nactive:bool,except:u16)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Err(-5)}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(false)}
+    let on=tile.s_header&0x20!=0&&(!nactive||tile.s_header&0x40==0);let t=tile.tile_type as usize;
+    Ok(on&&tile.tile_type!=except&&grid.solid.get(t).copied().unwrap_or(0)!=0&&grid.solid_top.get(t).copied().unwrap_or(0)==0)
+}
+
 pub(crate) fn projectile_full_solid_at(x: i32, y: i32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {
