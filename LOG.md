@@ -8473,3 +8473,9 @@ Port-first styles after smoke 199 (awaiting validation):
   modes and frames, the target search (owner's target, CanHitLine), the return, rotation, frames, the attack timers
   (Next(1, 4)), the intercepts (GetChaseResults via `p25_chase_velocity`). C#: command 42 clears `twinsMinion` /
   `DeadlySphereMinion`, host command 106 (387's 389 shot with timeLeft 300), presentations 663-665.
+
+## Smoke 202: PASSED (2026-11-27)
+
+Styles 15, 14 and 66 (202 of 210). `reports/projectile-abi25/smoke-205/`: AI-only run with every laboratory and the
+sweep filtered to the three styles (42 types, 7,434 AI ticks, 0 divergences, 3,958 update boundaries, 0 failures,
+`result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
