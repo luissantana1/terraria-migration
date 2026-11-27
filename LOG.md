@@ -8229,3 +8229,8 @@ arms. Styles awaiting that pass:
 - 163 (lab done; the m09/m10/m20 control re-run and its sweeps are still owed)
 - 150 (golf club helper 722): ported, not validated. Rust: ball search near the owner, the aim, direction and item time;
   C# host commands 45 tee placement, 46 swing (ValidateShot, dust, HitGolfBall, sync), 47 right-click cancel resets.
+- 169 (Smolstars 864): ported, not validated. Rust: the orbit (group index, global time), the follow speed, a new
+  `minion_find_target` (Minion_FindTargetInRange: owner's target, IsInRangeOfMeOrMyOwner with CanHitWithOwnBody and
+  CanHitWithMeleeWeapon, the 1920x1200 view rectangle or boss), the chase, the -1 recoil timing and the separation.
+  C#: command 42 clears `smolstar`, host command 48 runs the recoil sound, dusts and random kick. The NPC context row
+  gained `boss`, the context input `owner_smolstar`.
