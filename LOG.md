@@ -8258,3 +8258,7 @@ Port-first styles after smoke 165 (awaiting validation):
   (AI_053_HandleSentryNPCTargeting, reusable for style 53) and the 1026 shot. C#: presentation 563 (1025's dust burst),
   host command 51 (the carried positioning, AI_197_HandleTileCollision and the heavy-sling reposition, returning the
   projectile).
+- 177 (Cool Whip slicer 917, twister 969): ported, not validated. Rust: the owner checks, 969's lifetime, fade and
+  Kill, the older-twister scan, FindTargetWithinRange (969 with CanHitLine), the homing lerp, rotation and frames. C#:
+  command 42 clears `coolWhipBuff`, host commands 52 (the tracked loop sound, returning the projectile) and 53 (a peer's
+  ai[1] and netUpdate), presentations 565 and 566 (dusts). The peer row gained `ai_1`, the input `owner_cool_whip_buff`.
