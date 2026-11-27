@@ -369,6 +369,7 @@ internal static unsafe class ProjectileBridge
 	private static readonly MethodInfo SpawnWebsMethod=typeof(Projectile).GetMethod("SpawnWebs",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo LightningLiquidMethod=typeof(Projectile).GetMethod("SpawnLightningLiquidElectrificationParticles",BindingFlags.NonPublic|BindingFlags.Instance,null,Type.EmptyTypes,null);
 	private static readonly MethodInfo RainbowTreasureMethod=typeof(Projectile).GetMethod("RainbowBoulder_GetTreasureCoords",BindingFlags.NonPublic|BindingFlags.Instance);
+	private static readonly FieldInfo MedusaTargetsField=typeof(Projectile).GetField("_medusaHeadTargetList",BindingFlags.NonPublic|BindingFlags.Static),MedusaComparerField=typeof(Projectile).GetField("_medusaTargetComparer",BindingFlags.NonPublic|BindingFlags.Static);
 	private static readonly MethodInfo Ai197TileCollisionMethod=typeof(Projectile).GetMethod("AI_197_HandleTileCollision",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
@@ -790,6 +791,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==142)return 1; // P25-AI-142 (port first, validate later)
 		if(aiStyle==197)return 1; // P25-AI-197 (port first, validate later)
 		if(aiStyle==177)return 1; // P25-AI-177 (port first, validate later)
+		if(aiStyle==100)return 1; // P25-AI-100 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1692,6 +1694,40 @@ internal static unsafe class ProjectileBridge
 			shot*=10f+(float)Main.rand.Next(4);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center,shot,709,projectile.damage,0f,projectile.owner);return true;
 		}
 		case 50: owner.reuseDelay=command.Ints[0];return true;
+		// Style 100 (Medusa 535): 54 the gaze, 55 the held-out placement (pristine AI_100_Medusa).
+		case 54:
+		{
+			float period=(int)(60f*owner.GetSlowMagicScalar())/4;bool gazing=command.Ints[0]!=0;
+			if(!gazing||projectile.ai[0]%period==0f)
+			{
+				Vector2 position=owner.Center+new Vector2(owner.direction*4,owner.gravDir*2f);bool seen=false;
+				for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(npc.active&&projectile.Distance(npc.Center)<320f&&npc.CanBeChasedBy(projectile)&&Collision.CanHitLine(npc.position,npc.width,npc.height,position,0,0)){seen=true;break;}}
+				if(seen&&owner.CheckMana(owner.inventory[owner.selectedItem].mana,pay:true))
+				{
+					int damage=projectile.damage;position=projectile.Center;int count=0;float angle=0f;
+					var targets=(List<Tuple<int,float>>)MedusaTargetsField.GetValue(null);targets.Clear();
+					for(int j=0;j<Main.maxNPCs;j++){NPC npc=Main.npc[j];float d=projectile.Distance(npc.Center);if(npc.active&&d<320f&&npc.CanBeChasedBy(projectile)&&Collision.CanHitLine(npc.position,npc.width,npc.height,position,0,0))targets.Add(Tuple.Create(j,d));}
+					targets.Sort((IComparer<Tuple<int,float>>)MedusaComparerField.GetValue(null));
+					for(int k=0;k<targets.Count&&k<3;k++){NPC npc=Main.npc[targets[k].Item1];Vector2 v=npc.Center-position;angle+=v.ToRotation();count++;
+						int n=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),position.X,position.Y,v.X,v.Y,536,0,0f,projectile.owner,projectile.key);
+						Main.projectile[n].Center=npc.Center;Main.projectile[n].damage=damage;Main.projectile[n].Damage();Main.projectile[n].damage=0;Main.projectile[n].Center=position;projectile.ai[0]=180f;}
+					angle=count!=0?angle/(float)count:(owner.direction==1?0f:(float)Math.PI);
+					for(int l=0;l<4;l++){Vector2 spread=(Main.rand.Next(4)==0)?(Vector2.UnitX.RotatedByRandom(6.2831854820251465)*new Vector2(200f,50f)*(Main.rand.NextFloat()*0.7f+0.3f)):(Vector2.UnitX.RotatedByRandom(3.1415927410125732).RotatedBy(angle)*new Vector2(200f,50f)*(Main.rand.NextFloat()*0.7f+0.3f));
+						Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),position.X,position.Y,spread.X,spread.Y,536,0,0f,projectile.owner,projectile.key);}
+					projectile.ai[0]=60f;projectile.netUpdate=true;
+				}
+			}
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
+		case 55:
+		{
+			Vector2 zero=new Vector2(command.Floats[0],command.Floats[1]);Vector2 hand=Main.OffsetsPlayerOnhand[owner.bodyFrame.Y/56]*2f;
+			if(owner.direction!=1)hand.X=(float)owner.bodyFrame.Width-hand.X;if(owner.gravDir!=1f)hand.Y=(float)owner.bodyFrame.Height-hand.Y;
+			hand-=new Vector2(owner.bodyFrame.Width-owner.width,owner.bodyFrame.Height-42)/2f;
+			projectile.Center=(owner.RotatedRelativePoint(owner.MountedCenter-new Vector2(20f,42f)/2f+hand+zero)-projectile.velocity).Floor();
+			owner.ChangeDir(projectile.direction);owner.heldProj=projectile.whoAmI;owner.SetDummyItemTime(2);
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
 		// Style 177 (969): 52 the tracked loop sound, 53 an older twister's ai[1] and netUpdate.
 		case 52:
 		{
@@ -1750,6 +1786,9 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 100: 567 the Medusa light, 568 the gaze sound.
+		if(command.Kind==3&&command.Ints[0]==567){Lighting.AddLight(projectile.Center,0.9f,0.75f,0.1f);return true;}
+		if(command.Kind==3&&command.Ints[0]==568){SoundEngine.PlaySound(4,(int)projectile.position.X,(int)projectile.position.Y,17);return true;}
 		// Style 177: 565 the twister's dusts, 566 the slicer's dust roll.
 		if(command.Kind==3&&command.Ints[0]==565)
 		{

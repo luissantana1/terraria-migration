@@ -8262,3 +8262,7 @@ Port-first styles after smoke 165 (awaiting validation):
   Kill, the older-twister scan, FindTargetWithinRange (969 with CanHitLine), the homing lerp, rotation and frames. C#:
   command 42 clears `coolWhipBuff`, host commands 52 (the tracked loop sound, returning the projectile) and 53 (a peer's
   ai[1] and netUpdate), presentations 565 and 566 (dusts). The peer row gained `ai_1`, the input `owner_cool_whip_buff`.
+- 100 (Medusa head 535): ported, not validated. Rust: the timers, frames, direction, sound timing and the channel Kill.
+  C#: host commands 54 (the gaze: slow-magic period, target list sorted by pristine's comparer, mana, the 536 spawns
+  with Damage, the random spread) and 55 (the held-out placement through OffsetsPlayerOnhand and RotatedRelativePoint,
+  ChangeDir, heldProj, SetDummyItemTime(2)), both returning the projectile; presentations 567 (light) and 568 (sound).

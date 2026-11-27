@@ -1620,6 +1620,8 @@ pub const P25_AI_PLAYER_REUSE_DELAY:u16=50;
 pub const P25_AI_TURRET_CARRY:u16=51;
 pub const P25_AI_TRACKED_LOOP_SOUND:u16=52;
 pub const P25_AI_PEER_AI1:u16=53;
+pub const P25_AI_MEDUSA_ATTACK:u16=54;
+pub const P25_AI_HELD_OUT:u16=55;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1913,6 +1915,35 @@ fn ai177_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
             if twister{r.rotation=r.velocity_x*0.0125;r.frame_counter+=1;if r.frame_counter>4{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}
                 if r.time_left%3!=0{state.waiting=0;return Ok(KillCommand::default())}c.ints[0]=565;return Ok(c)}
             r.rotation+=0.020943953+r.velocity_x.abs()*0.2;c.ints[0]=566;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 100, the Medusa head 535 (pristine AI_100_Medusa). Rust owns the timers, frames, direction and the channel Kill.
+// C# runs the gaze (host command 54: the slow-magic period test, the target list, mana, the 536 spawns and Damage, the
+// random spread; it returns the projectile), the light (567), the sound (568) and the held-out placement (host command 55:
+// Main.OffsetsPlayerOnhand, RotatedRelativePoint, ChangeDir, heldProj, SetDummyItemTime(2), returning the projectile).
+// scratch_0: bit 0 flag2 (the gaze is active).
+fn ai100_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let mine=owner==state.input.my_player;
+    let sign=|v:f32|if v>0.0{1}else if v<0.0{-1}else{0};
+    loop{match state.phase{
+        0=>{if state.record.projectile_type!=535{state.phase=3;continue}
+            let r=&mut state.record;let gazing=r.ai[0]>0.0;state.scratch_0=gazing as i32;if p.dead==0{r.time_left=3}if r.ai[0]>0.0{r.ai[0]-=1.0}
+            if gazing{if r.frame<8{r.frame=8}if r.frame>=12{r.frame=8}r.frame_counter+=1;r.frame_counter+=1;if r.frame_counter>=5{r.frame_counter=0;r.frame+=1;if r.frame>=12{r.frame=8}}}
+            else{r.frame_counter+=1;if r.frame_counter>=5{r.frame_counter=0;r.frame+=1;if r.frame>=8{r.frame=0}}}
+            if mine{let dx=state.input.mouse_world_x-p.center_x;r.direction=if dx!=0.0{sign(dx)}else{p.direction};if r.direction as f32!=r.velocity_x{r.flags_0|=1<<12}}
+            else{r.direction=if r.velocity_x!=0.0{sign(r.velocity_x)}else{p.direction}}
+            r.velocity_x=r.direction as f32;r.velocity_y=0.0;state.phase=1;
+            if gazing&&r.sound_delay==0{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=568;return Ok(c)}}
+        1=>{let gazing=state.scratch_0&1!=0;state.record.sound_delay=if gazing{4}else{0};state.phase=2;
+            if mine{if p.channel==0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+                state.waiting=P25_AI_MEDUSA_ATTACK;let mut c=p25_ai_command(P25_AI_MEDUSA_ATTACK);c.ints[0]=gazing as i32;return Ok(c)}}
+        2=>{state.phase=3;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=567;return Ok(c)}
+        3=>{let r=&mut state.record;let upright=p.grav_dir==1.0;r.rotation=if upright{0.0}else{std::f32::consts::PI};r.sprite_direction=if upright{r.direction}else{-r.direction};r.time_left=2;
+            let(zx,zy)=if r.projectile_type==535{(p.direction as f32*6.0,p.grav_dir*-14.0)}else{(0.0,0.0)};
+            state.phase=99;state.waiting=P25_AI_HELD_OUT;let mut c=p25_ai_command(P25_AI_HELD_OUT);c.floats[0]=zx;c.floats[1]=zy;return Ok(c)}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4000,6 +4031,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==142{return ai142_advance(state,players)}
     if state.record.ai_style==197{return ai197_advance(state,host_value,players,npcs)}
     if state.record.ai_style==177{return ai177_advance(state,players,npcs,peers)}
+    if state.record.ai_style==100{return ai100_advance(state,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
