@@ -8392,3 +8392,15 @@ Port-first styles after smoke 185 (awaiting validation):
   frames; the bolts' settle Kill (trail-settled flag in the input), the zigzag with a native UnifiedRandom seeded from
   ai[1], the stall and 580's branch roll with CanHitLine and spawn. C#: host command 83 (the orb's volley),
   presentations 616-619.
+
+## Smoke 190: PASSED (2026-11-27)
+
+Styles 121, 10, 92, 144 and 88 (190 of 210). Build `cb11166d0178`, `reports/projectile-abi25/smoke-190/`: AI-only run
+with every laboratory and the sweep filtered to the five styles (40 types, 7,101 AI ticks, 0 divergences, 6,240 update
+boundaries, 0 failures, `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host
+build 0 errors. The user confirmed keeping a smoke every five styles.
+
+Port-first styles after smoke 190 (awaiting validation):
+- 120 (Stardust Guardian 623): ported, not validated. Rust: the guard spot, the follow, rest-point, attack and return
+  modes, the nearest-to-owner target search, the burst timing. The owner's guardian flag and minion rest point come in
+  the input. C#: command 42 clears `stardustGuardian`, host command 84 (tankPet), presentations 620-622.
