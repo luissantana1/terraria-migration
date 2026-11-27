@@ -691,7 +691,7 @@ pub struct ProjectileAiPlayer {
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8 }
+pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8 }
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1622,6 +1622,7 @@ pub const P25_AI_TRACKED_LOOP_SOUND:u16=52;
 pub const P25_AI_PEER_AI1:u16=53;
 pub const P25_AI_MEDUSA_ATTACK:u16=54;
 pub const P25_AI_HELD_OUT:u16=55;
+pub const P25_AI_RANDOM_SPAWN:u16=56;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1944,6 +1945,37 @@ fn ai100_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
         3=>{let r=&mut state.record;let upright=p.grav_dir==1.0;r.rotation=if upright{0.0}else{std::f32::consts::PI};r.sprite_direction=if upright{r.direction}else{-r.direction};r.time_left=2;
             let(zx,zy)=if r.projectile_type==535{(p.direction as f32*6.0,p.grav_dir*-14.0)}else{(0.0,0.0)};
             state.phase=99;state.waiting=P25_AI_HELD_OUT;let mut c=p25_ai_command(P25_AI_HELD_OUT);c.floats[0]=zx;c.floats[1]=zy;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 118, the Nebula Arcanum orb 617 (pristine inline aiStyle == 118). Phase 0: the timer, mode (speed <= 4), fade,
+// spin and the mode's dusts (presentation 569); 1 the fast mode's slowdown or the slow mode's 618 burst (host command 56:
+// a random direction, then the spawn); 2 the slow mode's targeting and homing; 3 the light (570); 4 the 600-tick Kill.
+fn ai118_advance(state:&mut ProjectileAiContextState,npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let center=|r:&ProjectileRecord|(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let pi=std::f32::consts::PI;
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.ai[0]+=1.0;let slow=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()<=4.0;state.scratch_0=slow as i32;r.alpha-=15;if r.alpha<0{r.alpha=0}
+            r.rotation-=pi/30.0;state.phase=1;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=569;c.ints[1]=slow as i32;return Ok(c)}
+        1=>{let r=&mut state.record;
+            if state.scratch_0==0{if r.ai[0]>=30.0{r.velocity_x*=0.98;r.velocity_y*=0.98;r.scale+=0.0074468083;if r.scale>1.3{r.scale=1.3}r.rotation-=pi/180.0}
+                if (r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()<4.1{let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);r.velocity_x=nx*4.0;r.velocity_y=ny*4.0;r.ai[0]=0.0}state.phase=3;continue}
+            state.phase=2;if r.ai[0]%30.0==0.0&&r.ai[0]<241.0&&state.input.my_player==r.owner{let(cx,cy)=center(r);state.waiting=P25_AI_RANDOM_SPAWN;let mut c=p25_ai_command(P25_AI_RANDOM_SPAWN);
+                c.ints[0]=618;c.ints[1]=r.damage/2;c.ints[2]=r.owner;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=12.0;return Ok(c)}}
+        2=>{let r=&mut state.record;let(cx,cy)=center(r);let dist=|n:&ProjectileAiNpc|{let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);((nx-cx)*(nx-cx)+(ny-cy)*(ny-cy)).sqrt()};
+            let mut aim=(cx,cy);let mut best=800.0f32;let mut found=false;let mut index=0;
+            if r.ai[1]==0.0{for (i,n) in npcs.iter().enumerate(){if n.chaseable==0{continue}let d=dist(n);
+                    if d<best&&crate::tile_grid::projectile_can_hit(cx as i32,cy as i32,1,1,n.position_x as i32,n.position_y as i32,n.width,n.height)?{best=dist(n);aim=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);found=true;index=i as i32}}
+                if found{if r.ai[1]!=(index+1)as f32{r.flags_0|=1<<12}r.ai[1]=(index+1)as f32}found=false}
+            if r.ai[1]!=0.0{let n=(r.ai[1]-1.0)as i32;if n<0||n>NPC_SLOTS as i32{return Err(-5)}
+                if (n as usize)<npcs.len(){let npc=&npcs[n as usize];if npc.active!=0&&npc.chaseable_ignore_dont_take_damage!=0&&dist(npc)<1000.0{found=true;aim=(npc.position_x+(npc.width/2)as f32,npc.position_y+(npc.height/2)as f32)}}}
+            if r.flags_0&(1<<8)==0{found=false}
+            if found{let(px,py)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);let(mut dx,mut dy)=(aim.0-px,aim.1-py);let len=(dx*dx+dy*dy).sqrt();let k=4.0/len;dx*=k;dy*=k;
+                r.velocity_x=(r.velocity_x*7.0+dx)/8.0;r.velocity_y=(r.velocity_y*7.0+dy)/8.0}
+            state.phase=3}
+        3=>{state.phase=4;if state.record.alpha<150{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=570;return Ok(c)}}
+        4=>{if state.record.ai[0]>=600.0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4032,6 +4064,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==197{return ai197_advance(state,host_value,players,npcs)}
     if state.record.ai_style==177{return ai177_advance(state,players,npcs,peers)}
     if state.record.ai_style==100{return ai100_advance(state,players)}
+    if state.record.ai_style==118{return ai118_advance(state,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

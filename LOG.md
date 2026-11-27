@@ -8266,3 +8266,7 @@ Port-first styles after smoke 165 (awaiting validation):
   C#: host commands 54 (the gaze: slow-magic period, target list sorted by pristine's comparer, mana, the 536 spawns
   with Damage, the random spread) and 55 (the held-out placement through OffsetsPlayerOnhand and RotatedRelativePoint,
   ChangeDir, heldProj, SetDummyItemTime(2)), both returning the projectile; presentations 567 (light) and 568 (sound).
+- 118 (Nebula Arcanum orb 617): ported, not validated. Rust: the timer, the two modes, fade and spin, the fast mode's
+  slowdown, the slow mode's targeting (CanHit from the centre, the ai[1] lock) and homing, the 600-tick Kill. C#:
+  presentations 569 (the mode's dusts) and 570 (light), host command 56 (the 618 burst at a random angle, ai[1] = the
+  parent's key). The NPC row gained `chaseable_ignore_dont_take_damage`.
