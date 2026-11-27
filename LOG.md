@@ -8331,3 +8331,22 @@ Port-first styles after smoke 175 (awaiting validation):
 - 53 (sentries 308, 377, 966): ported, not validated. Rust: the first-tick setup, the backpack pickup, the fall, sentry
   targeting, the aim frames and the shot (309, 378, 967) from the aim's muzzle offset, the cooldown. C#: host command
   71 (the carried block, returning the projectile), presentation 598.
+
+## Smoke 180: PASSED after a centre fix (2026-11-27)
+
+Styles 147, 19, 81, 102 and 53 (180 of 210). Build `8e706c59361c`, `reports/projectile-abi25/smoke-180/`: no crash or
+exception, default 600-tick arm hashes `mybase`, client host build 0 errors. The filtered sweep found 12 divergent types
+in style 19, all at record byte 6 with positions +0.5: a porting bug in this session's styles, not in the harness.
+`Entity.Center` (and `Top`) use float halves (`width / 2f`); the port-first styles wrote integer halves
+`(width/2) as f32`, which is wrong for odd sizes. Every centre in the port-first functions now uses `width as f32/2.0`;
+the places where pristine writes `(float)(width / 2)` explicitly keep integer halves (style 147's homing distances,
+style 61's owner centre, style 163's push reach, style 118's CanHit point). Recheck over all 21 port-first styles
+(build `9cf683dc89fc`): 88 types, 6,866 AI ticks, 0 divergences, 5,806 update boundaries, 0 failures, `result=PASS`,
+0 MISMATCH lines; style 117 still skipped by the sweep (Damage, see smoke 175).
+
+Port-first styles after smoke 180 (awaiting validation):
+- 9 (magic missiles 16, 34, and kin): ported, not validated; type 491 still runs AI_009_MagicMissiles_Old in C# (host
+  command 72, returning the projectile) and must be ported before P25-FINAL. Rust: 34's frames and charge, the owner's
+  steering to the reach-limited mouse point (input), the release with FindTargetWithLineOfSight, homing, the 32-speed
+  cruise, rotation and the sharp-turn test. The NaN Kill is applied after the AI (pristine kills mid-way). C#:
+  presentations 599-601.
