@@ -8469,3 +8469,7 @@ Port-first styles after smoke 199 (awaiting validation):
   (the dispatcher routes each resume by ai_style), the fall cap. C#: host commands 104 (473's spelunker spot) and 105
   (346's burst), presentations 651-655 and 657; command 70 gained the (Center, 1, 1) box. Filtered sweep: 29 types,
   5,094 AI ticks, 0 divergences.
+- 66 (Twins 387/388, Deadly Sphere 533): ported, not validated. Rust: owner flags, separation, 388's dash and 533's attack
+  modes and frames, the target search (owner's target, CanHitLine), the return, rotation, frames, the attack timers
+  (Next(1, 4)), the intercepts (GetChaseResults via `p25_chase_velocity`). C#: command 42 clears `twinsMinion` /
+  `DeadlySphereMinion`, host command 106 (387's 389 shot with timeLeft 300), presentations 663-665.
