@@ -1680,7 +1680,7 @@ pub const P25_AI_TENTACLE_EYE:u16=112;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -3610,6 +3610,110 @@ fn ai124_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8
         11=>{state.record.local_ai[0]=(200+host_value)as f32;state.phase=3}
         3=>{let r=&mut state.record;if t!=650{return Ok(KillCommand::default())}if r.ai[0]>0.0{r.ai[0]+=1.0;if r.ai[0]>=60.0{r.ai[0]=0.0;r.ai[1]=0.0}}return Ok(host(state,P25_AI_TENTACLE_SEARCH,4))}
         4=>return Ok(host(state,P25_AI_TENTACLE_EYE,99)),
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 62, the minions 373 (Hornet), 375 (Imp), 407 (Sharknado), 423 (UFO), 613 (Stardust Cell), 963 (Abigail) (pristine
+// AI_062). Inputs: the owner's minion flags (bits 0 Abigail, 1 Hornet, 2 Imp, 3 Sharknado, 4 UFO, 5 Stardust), Abigail's
+// counter damage, the count of 970s, strongBees. Rust owns the dashes, separation, targeting (kept in scratch: target bits
+// and index), the leash, Abigail's swirl, the attack/chase/return modes, frames, the attack timers with their rolls and the
+// shots (command 4, or 106 with timeLeft 300). C#: presentations 684 (423's dash dust), 685 (613's dash dust), 686 (the
+// Abigail cry), 687 (the per-type frame dust), 690 (613's shot burst), 691 (613's light), 692 (613's dash-end burst),
+// 693 (the Abigail attack sound).
+fn ai62_target(r:&ProjectileRecord,p:&ProjectileAiPlayer,npcs:&[ProjectileAiNpc],mut range:f32,mx:i32,my:i32)->Result<(bool,(f32,f32),i32,f32),i32>{
+    let t=r.projectile_type;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let mut goal=(r.position_x,r.position_y);let mut index=-1;let mut found=false;
+    let line=|n:&ProjectileAiNpc|crate::tile_grid::projectile_can_hit_line(r.position_x,r.position_y,r.width,r.height,n.position_x,n.position_y,n.width,n.height,mx,my);
+    let owned=p.minion_attack_target;let owned_npc=if owned>=0&&(owned as usize)<npcs.len()&&npcs[owned as usize].chaseable!=0{Some(npcs[owned as usize])}else{None};
+    if matches!(t,407|613|423){let k=(0.5f32,if t==423{0.0}else{0.5f32});let at=|n:&ProjectileAiNpc|(n.position_x+n.width as f32*k.0,n.position_y+n.height as f32*k.1);
+        if let Some(n)=owned_npc{let v=at(&n);let d=((v.0-p.center_x)*(v.0-p.center_x)+(v.1-p.center_y)*(v.1-p.center_y)).sqrt();if d<range*3.0&&line(&n)?{range=d;goal=v;found=true;index=owned}}
+        if !found{for (i,n) in npcs.iter().enumerate(){if n.chaseable==0{continue}let v=at(n);let d=((v.0-p.center_x)*(v.0-p.center_x)+(v.1-p.center_y)*(v.1-p.center_y)).sqrt();if !(d>=range)&&line(n)?{range=d;goal=v;found=true;index=i as i32}}}}
+    else{let reach=|n:&ProjectileAiNpc|->Result<bool,i32>{if t!=963{line(n)}else{let(nx,ny)=(n.position_x+n.width as f32/2.0,n.position_y+n.height as f32/2.0);crate::tile_grid::projectile_can_hit(cx as i32,cy as i32,1,1,nx as i32,ny as i32,1,1)}};
+        let center=|n:&ProjectileAiNpc|(n.position_x+n.width as f32/2.0,n.position_y+n.height as f32/2.0);
+        if let Some(n)=owned_npc{let v=center(&n);let d=((v.0-cx)*(v.0-cx)+(v.1-cy)*(v.1-cy)).sqrt();if d<range*3.0&&reach(&n)?{range=d;goal=v;found=true;index=owned}}
+        if !found{for (i,n) in npcs.iter().enumerate(){if n.chaseable==0{continue}let v=center(n);let d=((v.0-cx)*(v.0-cx)+(v.1-cy)*(v.1-cy)).sqrt();if !(d>=range)&&reach(n)?{range=d;goal=v;found=true;index=i as i32}}}}
+    Ok((found,goal,index,range))
+}
+fn ai62_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=owner==state.input.my_player;
+    let extra=(state.input.owned_970-1)as f32;let(boost,ease,span,keep)=if t==963{(1.4f32,(18.0-extra*1.75).max(4.0),(40.0-extra*4.0).max(5.0),(0.69+extra*0.03).min(1.0))}else{(0.0,20.0,if t==423{5.0}else{40.0},0.69f32)};let extra=if t==963{extra}else{0.0};
+    let flags=state.input.owner_minion_flags;let bit=match t{963=>0,373=>1,375=>2,407=>3,423=>4,613=>5,_=>-1};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let len=|x:f32,y:f32|(x*x+y*y).sqrt();
+    let solid_tile=|x:i32,y:i32|->Result<bool,i32>{if x<0||y<0||x>=mx||y>=my{return Err(-5)}crate::tile_grid::projectile_tile_solid_block(x,y,false,u16::MAX)};
+    loop{match state.phase{
+        0=>{state.phase=1;if bit>=0&&p.dead!=0{state.scratch_0=1;state.waiting=P25_AI_PLAYER_CLEAR_SUMMON_FLAG;let mut c=p25_ai_command(P25_AI_PLAYER_CLEAR_SUMMON_FLAG);c.ints[0]=owner;c.ints[1]=t;return Ok(c)}}
+        1=>{let r=&mut state.record;if bit>=0&&flags&(1<<bit)!=0&&state.scratch_0==0{r.time_left=2}if t==963{r.original_damage=state.input.abigail_damage}
+            if t==613{if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}return Ok(present(state,691,2))}state.phase=2}
+        2=>{let r=&mut state.record;if (t==423||t==613)&&r.ai[0]==2.0{r.ai[1]-=1.0;r.flags_0&=!(1<<15);if r.ai[1]>3.0{return Ok(present(state,if t==423{684}else{685},3))}}state.phase=3}
+        3=>{let r=&mut state.record;if (t==423||t==613)&&r.ai[0]==2.0{if r.ai[1]!=0.0{return Ok(KillCommand::default())}r.ai[1]=30.0;r.ai[0]=0.0;let k=1.0f32/5.0;r.velocity_x*=k;r.velocity_y*=k;r.velocity_y=0.0;r.extra_updates=0;r.num_updates=0;r.flags_0|=1<<12;
+                if t==613{return Ok(present(state,692,4))}}state.phase=4}
+        4=>{let r=&mut state.record;if t==423||t==613{if r.extra_updates>1{r.extra_updates=0}if r.num_updates>1{r.num_updates=0}if r.local_ai[0]>0.0{r.local_ai[0]-=1.0}}
+            let(push,reach)=if t==407{(0.1f32,r.width as f32*2.0)}else{(0.05f32,r.width as f32)};
+            for q in peers.iter().take(ACTIVE_SLOTS){if q.index!=r.who_am_i&&q.active!=0&&q.owner==r.owner&&q.projectile_type==t&&(r.position_x-q.position_x).abs()+(r.position_y-q.position_y).abs()<reach{
+                if r.position_x<q.position_x{r.velocity_x-=push}else{r.velocity_x+=push}if r.position_y<q.position_y{r.velocity_y-=push}else{r.velocity_y+=push}}}
+            let range=if t==963{700.0}else{2000.0f32};r.flags_0|=1<<15;if t==963{r.flags_0&=!(1<<15)}
+            if t==407{r.flags_0&=!(1<<15);if crate::tile_grid::projectile_solid_collision(r.position_x,r.position_y,r.width,r.height,mx,my)?{r.alpha+=20;if r.alpha>150{r.alpha=150}}else{r.alpha-=50;if r.alpha<60{r.alpha=60}}}
+            let(found,goal,index,_)=ai62_target(r,&p,npcs,range,mx,my)?;state.scratch_0=goal.0.to_bits()as i32;state.scratch_1=goal.1.to_bits()as i32;state.scratch_2=index;let _=found;
+            let mut leash=if t==963{800}else{500};if found{leash=1000;if t==423{leash=1200}if t==613{leash=1350}}let(cx,cy)=center(r);
+            if r.ai[0]!=1.0&&len(p.center_x-cx,p.center_y-cy)>leash as f32{r.ai[0]=1.0;r.flags_0|=1<<12}if r.ai[0]==1.0{r.flags_0&=!(1<<15)}
+            if t==963{if r.ai[0]<=1.0&&r.local_ai[1]<=0.0{r.local_ai[1]=-1.0}else{r.local_ai[1]=(r.local_ai[1]+0.05).clamp(0.0,1.0);if r.local_ai[1]==1.0{r.local_ai[1]=-1.0}}
+                if len(r.velocity_x,r.velocity_y)>0.1{return Ok(rng(state,0,1500,5))}}
+            state.phase=6}
+        5=>{if host_value==0{return Ok(present(state,686,6))}state.phase=6}
+        6=>{state.phase=7;if state.record.ai[0]==2.0&&t==963{return Ok(present(state,693,7))}}
+        7=>{let r=&mut state.record;let goal=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let found=state.scratch_2!=-1;let dashy=t==423||t==407;let(cx,cy)=center(r);
+            if r.ai[0]>=2.0{r.ai[0]+=1.0;if t==963{r.local_ai[1]=r.ai[0]/span}if !found{r.ai[0]+=1.0}if r.ai[0]>span{r.ai[0]=0.0;r.flags_0|=1<<12;if found&&t==963&&len(goal.0-cx,goal.1-cy)<50.0{r.ai[0]=2.0}}r.velocity_x*=keep;r.velocity_y*=keep}
+            else if found&&(dashy||r.ai[0]==0.0){let(mut vx,mut vy)=(goal.0-cx,goal.1-cy);let mut d=len(vx,vy);let(nx,ny)=safe_normalize_or(vx,vy,(0.0,0.0));vx=nx;vy=ny;
+                if t==423||t==613{let(mut ax,mut ay)=if t==423{(goal.0,goal.1-80.0)}else{let(mut ox,mut oy)=(cx-goal.0,cy-goal.1);if ox==0.0&&oy==0.0{ox=0.0;oy=-1.0}let(ux,uy)=safe_normalize_or(ox,oy,(0.0,0.0));(goal.0+ux*60.0,goal.1+uy*60.0)};
+                    let row=((ay as i32)/16).max(0);if solid_tile((ax as i32)/16,row)?{ay+=16.0;if solid_tile((ax as i32)/16,(ay as i32)/16)?{ay+=16.0}}ax-=cx;ay-=cy;d=len(ax,ay);let(ux,uy)=safe_normalize_or(ax,ay,(0.0,0.0));vx=ux;vy=uy;
+                    let lo=if t==423{300.0}else{400.0};if d>lo&&d<=800.0&&r.local_ai[0]==0.0{r.ai[0]=2.0;r.ai[1]=((d/10.0)as i32)as f32;r.extra_updates=r.ai[1]as i32;r.velocity_x=vx*10.0;r.velocity_y=vy*10.0;r.local_ai[0]=60.0;return Ok(KillCommand::default())}}
+                if t==407{if d>400.0{r.velocity_x=(r.velocity_x*20.0+vx*3.0)/21.0;r.velocity_y=(r.velocity_y*20.0+vy*3.0)/21.0}else{r.velocity_x*=0.96;r.velocity_y*=0.96}}
+                if d>200.0{let s=6.0+extra*boost;let k=ease*2.0;r.velocity_x=(r.velocity_x*k+vx*s)/(k+1.0);r.velocity_y=(r.velocity_y*k+vy*s)/(k+1.0)}
+                else if t==963{if d<50.0{r.velocity_x*=0.5;r.velocity_y*=0.5;r.ai[0]=2.0;r.flags_0|=1<<12}else{let s=4.0+extra*boost;r.velocity_x=(r.velocity_x*ease+vx*s)/(ease+1.0);r.velocity_y=(r.velocity_y*ease+vy*s)/(ease+1.0)}}
+                else if t==423||t==613{if d>70.0&&d<130.0{let s=if d<100.0{-3.0}else{7.0f32};let(gx,gy)=(vx*s,vy*s);r.velocity_x=(r.velocity_x*20.0+gx)/21.0;r.velocity_y=(r.velocity_y*20.0+gy)/21.0;if gx.abs()>gy.abs(){r.velocity_x=(r.velocity_x*10.0+gx)/11.0}}else{r.velocity_x*=0.97;r.velocity_y*=0.97}}
+                else if t==375{if d<150.0{r.velocity_x=(r.velocity_x*40.0+vx*(0.0-4.0))/41.0;r.velocity_y=(r.velocity_y*40.0+vy*(0.0-4.0))/41.0}else{r.velocity_x*=0.97;r.velocity_y*=0.97}}
+                else if r.velocity_y> -1.0{r.velocity_y-=0.1}}
+            else{if r.ai[0]!=1.0&&t!=963&&!crate::tile_grid::projectile_can_hit_line(cx,cy,1,1,p.center_x,p.center_y,1,1,mx,my)?{r.ai[0]=1.0;r.flags_0|=1<<12}
+                let mut speed=if r.ai[0]==1.0{15.0}else{6.0f32};if t==407{speed=9.0}if t==963{speed*=0.8}let(mut vx,mut vy)=(p.center_x-cx+0.0,p.center_y-cy+-60.0);if t==407{vy+=40.0}if t==963{vx+=(-40*p.direction)as f32;vy+=40.0}
+                if t==375{r.ai[1]=80.0;r.flags_0|=1<<12;vx=p.center_x-cx;vy=p.center_y-cy;let rank=1+peers.iter().take(r.who_am_i.max(0)as usize).filter(|q|q.active!=0&&q.owner==r.owner&&q.projectile_type==t).count()as i32;
+                    vx-=(10*p.direction)as f32;vx-=(rank*40*p.direction)as f32;vy-=10.0}
+                let d=len(vx,vy);if d>200.0&&speed<9.0{speed=9.0}if (t==423||t==407)&&d>300.0&&speed<12.0{speed=12.0}if t==375{speed=((speed as f64*0.75)as i32)as f32}
+                if d<100.0&&r.ai[0]==1.0&&!crate::tile_grid::projectile_solid_collision(r.position_x,r.position_y,r.width,r.height,mx,my)?{r.ai[0]=0.0;r.flags_0|=1<<12}
+                if d>2000.0{r.position_x=p.center_x-(r.width/2)as f32;r.position_y=p.center_y-(r.width/2)as f32}
+                if t==375||t==963{if d>10.0{let(ux,uy)=safe_normalize_or(vx,vy,(0.0,0.0));let s=if d<50.0{speed/2.0}else{speed};r.velocity_x=(r.velocity_x*20.0+ux*s)/21.0;r.velocity_y=(r.velocity_y*20.0+uy*s)/21.0}else{r.direction=p.direction;r.velocity_x*=0.9;r.velocity_y*=0.9}}
+                else if t==407{if vx.abs()>40.0||vy.abs()>10.0{let(ux,uy)=safe_normalize_or(vx,vy,(0.0,0.0));r.velocity_x=(r.velocity_x*20.0+ux*speed*1.25)/21.0;r.velocity_y=(r.velocity_y*20.0+uy*speed*0.65)/21.0}else{if r.velocity_x==0.0&&r.velocity_y==0.0{r.velocity_x=-0.15;r.velocity_y=-0.05}r.velocity_x*=1.01;r.velocity_y*=1.01}}
+                else if d>70.0{let(ux,uy)=safe_normalize_or(vx,vy,(0.0,0.0));r.velocity_x=(r.velocity_x*20.0+ux*speed)/21.0;r.velocity_y=(r.velocity_y*20.0+uy*speed)/21.0}
+                else{if r.velocity_x==0.0&&r.velocity_y==0.0{r.velocity_x=-0.15;r.velocity_y=-0.05}r.velocity_x*=1.01;r.velocity_y*=1.01}
+                if d>250.0&&(t==423||t==407){let(px,py)=(p.velocity_x,p.velocity_y);if (r.velocity_x<0.0&&px>=0.0)||(r.velocity_x>=0.0&&px<0.0){r.velocity_x*=0.95}else{r.velocity_x+=px*0.125}
+                    if (r.velocity_y<0.0&&py>=0.0)||(r.velocity_y>=0.0&&py<0.0){r.velocity_y*=0.95}else{r.velocity_y+=py*0.125}if len(r.velocity_x,r.velocity_y)>speed{let(ux,uy)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));r.velocity_x=ux*speed;r.velocity_y=uy*speed}}}
+            r.rotation=r.velocity_x*0.05;r.frame_counter+=1;let mut dusty=false;
+            if t==373{if r.frame_counter>1{r.frame+=1;r.frame_counter=0}if r.frame>2{r.frame=0}}
+            if t==963{if r.ai[0]>=2.0{if r.frame<8{r.frame_counter=0}r.frame_counter+=1;r.frame=r.frame_counter/12;if r.frame>6{r.frame_counter=0;r.frame=5}r.frame=match r.frame{0|1|2=>8+r.frame,3|5|7=>11,_=>12};dusty=true}
+                else{if r.frame>7{r.frame=0;r.frame_counter=0}if r.frame_counter>6{r.frame_counter=0;r.frame+=1;if r.frame>7{r.frame=0}}}}
+            if t==375{if r.frame_counter>=20{r.frame_counter=0}r.frame=r.frame_counter/5;if r.ai[1]>0.0&&r.ai[1]<24.0{r.frame+=4}dusty=true}
+            if t==407{if r.frame_counter>=12{r.frame_counter=0}r.frame=r.frame_counter/2;dusty=true}
+            if t==423||t==613{if r.frame_counter>=12{r.frame_counter=0}r.frame=r.frame_counter/3}
+            if r.velocity_x>0.0{r.sprite_direction=-1;r.direction=-1}else if r.velocity_x<0.0{r.sprite_direction=1;r.direction=1}
+            if t==963{r.direction*=-1;r.sprite_direction=r.direction;if !found&&r.velocity_x.abs()<0.1{r.sprite_direction=if p.center_x>center(r).0{1}else{-1}}}
+            state.phase=8;if dusty{return Ok(present(state,687,8))}}
+        8=>{let r=&state.record;state.phase=10;if r.ai[1]>0.0{match t{373=>return Ok(rng(state,1,4,9)),375|407|423|613=>{state.record.ai[1]+=1.0;return Ok(rng(state,0,3,9))}_=>{}}}}
+        9=>{let r=&mut state.record;if t==373{r.ai[1]+=host_value as f32}else if t==375{if host_value==0{r.ai[1]+=1.0}}else if host_value!=0{r.ai[1]+=1.0}state.phase=10}
+        10=>{let r=&mut state.record;let limit=match t{373=>if state.input.strong_bees!=0{70.0}else{90.0},375=>90.0,407=>50.0,423=>45.0,613=>60.0,_=>f32::MAX};if r.ai[1]>limit{r.ai[1]=0.0;r.flags_0|=1<<12}
+            let dashy=t==423||t==407;if !dashy&&r.ai[0]!=0.0{return Ok(KillCommand::default())}let(speed,shot)=match t{373=>(10.0,374),375=>(11.0,376),407=>(20.0,408),423=>(4.0,433),613=>(14.0,614),_=>(0.0,0)};
+            if state.scratch_2==-1{return Ok(KillCommand::default())}let goal=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let(cx,cy)=center(r);let(dx,dy)=(goal.0-cx,goal.1-cy);
+            if t==375{if dx>0.0{r.sprite_direction=-1;r.direction=-1}else if dx<0.0{r.sprite_direction=1;r.direction=1}}
+            if t==407&&crate::tile_grid::projectile_solid_collision(r.position_x,r.position_y,r.width,r.height,mx,my)?{return Ok(KillCommand::default())}
+            let spawn=|state:&mut ProjectileAiContextState,timed:bool,ai1:f32|{let r=&state.record;let(ux,uy)=safe_normalize_or(dx,dy,(0.0,0.0));let mut c=p25_ai_command(if timed{P25_AI_SPAWN_TIMED}else{P25_AI_SPAWN});
+                c.ints[0]=shot;c.ints[1]=r.damage;c.ints[2]=state.input.my_player;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=ux*speed;c.floats[3]=uy*speed;c.floats[4]=r.knock_back;if timed{c.ints[3]=300;c.ints[4]=1;c.floats[6]=ai1}state.waiting=c.kind;c};
+            if t==423{if (to_rotation(dx,dy)-std::f32::consts::PI/2.0).abs()>std::f32::consts::PI/4.0{let(ux,uy)=safe_normalize_or(dx,dy-80.0,(0.0,0.0));r.velocity_x+=ux;r.velocity_y+=uy}
+                if !(len(dx,dy)>400.0)&&r.ai[1]==0.0{r.ai[1]+=1.0;if mine{r.flags_0|=1<<12;state.phase=99;return Ok(spawn(state,false,0.0))}}return Ok(KillCommand::default())}
+            if r.ai[1]==0.0&&t==613{if len(dx,dy)>500.0{return Ok(KillCommand::default())}r.ai[1]+=1.0;if mine{let(ux,uy)=safe_normalize_or(dx,dy,(0.0,0.0));let k=1.0f32/3.0;r.velocity_x-=(ux*speed)*k;r.velocity_y-=(uy*speed)*k;r.flags_0|=1<<12;let idx=state.scratch_2 as f32;state.phase=11;
+                    let mut c=spawn(state,true,idx);c.floats[0]=cx;return Ok(c)}state.phase=11;continue}
+            if r.ai[1]==0.0{r.ai[1]+=1.0;if mine{r.flags_0|=1<<12;state.phase=99;return Ok(spawn(state,true,0.0))}}return Ok(KillCommand::default())}
+        11=>return Ok(present(state,690,99)),
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5735,6 +5839,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==165{return ai165_advance(state,host_value)}
     if state.record.ai_style==16{return ai16_advance(state,host_value,host_bool,players,npcs)}
     if state.record.ai_style==124{return ai124_advance(state,host_value,host_bool,players)}
+    if state.record.ai_style==62{return ai62_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

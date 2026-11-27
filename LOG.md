@@ -8505,3 +8505,12 @@ sweep filtered to the three styles (107 types, 16,038 AI ticks, 0 divergences, 1
 `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
 Remaining for ABI 25: styles 1, 26, 62, 67, 75, and the three pieces still in C# (491's legacy missile, the Stardust
 Dragon body link, the yoyo counterweights).
+
+Port-first styles after smoke 205 (awaiting validation):
+- 62 (minions 373 Hornet, 375 Imp, 407 Sharknado, 423 UFO, 613 Stardust Cell, 963 Abigail): ported, not validated.
+  Rust: the dashes, separation, targeting (two variants: owner-relative for 407/423/613, self-relative otherwise; CanHit
+  for Abigail), the leash, Abigail's swirl, the attack/chase/return modes, frames, the attack timers with their rolls,
+  the shots (command 4 for 423; command 106 with timeLeft 300 and netUpdate otherwise, 613 carrying its target in ai[1]).
+  FNA vector division is a reciprocal multiply (`/= 5f`, `/ 3f`). Inputs: minion flags, Abigail's counter damage, the
+  970 count, strongBees. C#: command 42 clears the six minion flags, presentations 684-693; command 106 gained knockback,
+  ai[0], ai[1] and the netUpdate flag. Filtered sweep: 6 types, 1,080 AI ticks, 0 divergences.
