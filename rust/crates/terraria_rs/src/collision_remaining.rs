@@ -808,6 +808,11 @@ fn laser_scan(
     Ok(out)
 }
 
+// Collision.LaserScan on the native grid, for the projectile AI.
+pub(crate) fn projectile_laser_scan(sx:f32,sy:f32,dx:f32,dy:f32,width:f32,distance:f32,n:usize,max_x:i32,max_y:i32)->Result<Vec<f32>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(g)=lock.as_ref()else{return Err(BAD_ARGUMENT)};laser_scan(g,sx,sy,dx,dy,width,distance,n,max_x,max_y)
+}
+
 #[no_mangle]
 pub extern "C" fn trs_laser_scan(
     sx: f32,

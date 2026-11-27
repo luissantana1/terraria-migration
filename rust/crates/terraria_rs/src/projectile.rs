@@ -1661,6 +1661,7 @@ pub const P25_AI_YOYO_LIFETIME:u16=93;
 pub const P25_AI_YOYO_AMAROK:u16=94;
 pub const P25_AI_PLAYER_FACE_ITEM:u16=95;
 pub const P25_AI_YOYO_COUNTERWEIGHT:u16=96;
+pub const P25_AI_LASER_ANCHOR:u16=97;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -3092,6 +3093,41 @@ fn ai99_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
             else if r.ai[0]<0.0{ease*=0.8;top*=1.5;r.flags_0&=!(1<<15);let(cx,cy)=center(r);let(mut vx,mut vy)=(p.center_x-cx,p.center_y-cy);let d=len(vx,vy);
                 if d<top+10.0||d==0.0||d>2000.0{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}let(nx,ny)=xna_normalize_f32(vx,vy);vx=nx*top;vy=ny*top;r.velocity_x=(r.velocity_x*(ease-1.0)+vx)/ease;r.velocity_y=(r.velocity_y*(ease-1.0)+vy)/ease}}
         12=>{let r=&mut state.record;if r.ai[0]==-2.0||t==554{r.rotation+=0.45*r.direction as f32}else{r.rotation+=0.45}state.phase=99;state.waiting=P25_AI_PLAYER_FACE_ITEM;return Ok(p25_ai_command(P25_AI_PLAYER_FACE_ITEM))}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 84, the lasers 455 (Moon Lord), 461, 537, 632 (Last Prism) and 642 (pristine inline aiStyle == 84). The anchoring
+// to the parent NPC or projectile runs in C# (host command 97, returning the projectile; BoolValue the sampling-point
+// override, FloatValue its X and IntValue its Y bits). Rust owns the lifetimes and scales, the rotation, the LaserScan and
+// the beam length (with 455's line-of-sight stretch). C#: presentation 643 (the dusts, lights and 632's ripple).
+fn ai84_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,host_bool:u8,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let kill=|state:&mut ProjectileAiContextState|{state.phase=99;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let swell=|r:&mut ProjectileRecord,v:f32,span:f32,cap:f32|{r.scale=((v*pi/span)as f64).sin()as f32*10.0*cap;if r.scale>cap{r.scale=cap}};
+    loop{match state.phase{
+        0=>{state.phase=1;state.waiting=P25_AI_LASER_ANCHOR;return Ok(p25_ai_command(P25_AI_LASER_ANCHOR))}
+        1=>{if host_bool==0&&host_value==1{return Ok(kill(state))}state.scratch_0=host_bool as i32;state.scratch_1=host_float.to_bits()as i32;state.scratch_2=host_value;let r=&mut state.record;
+            if t==461{r.ai[0]+=1.0;if r.ai[0]>=300.0{return Ok(kill(state))}r.scale=((r.ai[0]*pi/300.0)as f64).sin()as f32*10.0;if r.scale>1.0{r.scale=1.0}}
+            if t==455{let n=r.ai[1]as i32;if !(0..=NPC_SLOTS as i32).contains(&n){return Err(-5)}let cap=if (n as usize)<npcs.len()&&npcs[n as usize].projectile_type==400{0.4}else{1.0};
+                if r.local_ai[0]==0.0{state.phase=2;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=644;return Ok(c)}
+                r.local_ai[0]+=1.0;if r.local_ai[0]>=180.0{return Ok(kill(state))}swell(r,r.local_ai[0],180.0,cap)}
+            state.phase=3}
+        2=>{let r=&mut state.record;let n=r.ai[1]as i32;let cap=if (n as usize)<npcs.len()&&npcs[n as usize].projectile_type==400{0.4}else{1.0};r.local_ai[0]+=1.0;if r.local_ai[0]>=180.0{return Ok(kill(state))}swell(r,r.local_ai[0],180.0,cap);state.phase=3}
+        3=>{let r=&mut state.record;
+            if t==642{r.local_ai[0]+=1.0;if r.local_ai[0]>=50.0{return Ok(kill(state))}swell(r,r.local_ai[0],50.0,1.0)}
+            if t==537{r.local_ai[0]+=1.0;if r.local_ai[0]>=90.0{return Ok(kill(state))}swell(r,r.local_ai[0],90.0,0.8)}
+            let mut heading=to_rotation(r.velocity_x,r.velocity_y);if t==455{heading+=r.ai[0]}r.rotation=heading-pi/2.0;let(vx,vy)=to_rotation_vector(heading);r.velocity_x=vx;r.velocity_y=vy;
+            let(samples,beam)=match t{455=>(3usize,r.width as f32),461|642|632|537=>(2,0.0),_=>(0,0.0)};
+            let(mut sx,mut sy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);if state.scratch_0!=0{sx=f32::from_bits(state.scratch_1 as u32);sy=f32::from_bits(state.scratch_2 as u32)}
+            let hits=crate::collision_remaining::projectile_laser_scan(sx,sy,r.velocity_x,r.velocity_y,beam*r.scale,2400.0,samples,mx,my)?;let mut reach=0.0f32;for h in hits.iter(){reach+=h}reach/=samples as f32;
+            let mut amount=0.5f32;
+            if t==455{let n=r.ai[1]as i32;if (0..npcs.len()as i32).contains(&n){let npc=npcs[n as usize];if npc.projectile_type==396{let pt=npc.target;if !(0..players.len()as i32).contains(&pt){return Err(-5)}let pl=players[pt as usize];
+                    if !crate::tile_grid::projectile_can_hit_line(npc.position_x,npc.position_y,npc.width,npc.height,pl.position_x,pl.position_y,pl.width,pl.height,mx,my)?{let(nx,ny)=(npc.position_x+npc.width as f32/2.0,npc.position_y+npc.height as f32/2.0);
+                        reach=(((nx-pl.center_x)*(nx-pl.center_x)+(ny-pl.center_y)*(ny-pl.center_y)).sqrt()+150.0).min(2400.0);amount=0.75}}}}
+            if t==632{amount=0.75}r.local_ai[1]+=(reach-r.local_ai[1])*amount;
+            state.phase=99;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=643;c.floats[0]=reach;return Ok(c)}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5208,6 +5244,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==108{return ai108_advance(state,host_value,players)}
     if state.record.ai_style==60{return ai60_advance(state)}
     if state.record.ai_style==99{return ai99_advance(state,host_value,players,peers)}
+    if state.record.ai_style==84{return ai84_advance(state,host_value,host_float,host_bool,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

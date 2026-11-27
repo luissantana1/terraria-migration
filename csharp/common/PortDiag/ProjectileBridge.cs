@@ -855,6 +855,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==108)return 1; // P25-AI-108 (port first, validate later)
 		if(aiStyle==60)return 1; // P25-AI-060 (port first, validate later)
 		if(aiStyle==99)return 1; // P25-AI-099 (port first, validate later)
+		if(aiStyle==84)return 1; // P25-AI-084 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1912,6 +1913,51 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(4)!=0){dust.velocity*=0.7f;dust.noGravity=true;dust.scale+=0.2f;}else{dust.velocity*=0.3f;dust.scale-=0.5f;}
 		}
 	}
+	// Pristine aiStyle 84's anchoring chain (through the second velocity guard); returns the sampling-point override.
+	[ThreadStatic] private static bool _ai84Kill;
+	private static Vector2? ExecuteStyle84Anchor(Projectile p)
+	{
+		Vector2? sample=null;if(p.velocity.HasNaNs()||p.velocity==Vector2.Zero)p.velocity=-Vector2.UnitY;Projectile proj;int n=(int)p.ai[1];
+		if(p.type==455&&Main.npc[n].active&&Main.npc[n].type==396){if(Main.npc[n].ai[0]==-2f){_ai84Kill=true;return null;}Vector2 e=Utils.Vector2FromElipse(Main.npc[n].localAI[0].ToRotationVector2(),new Vector2(27f,59f)*Main.npc[n].localAI[1]);p.position=Main.npc[n].Center+e-new Vector2(p.width,p.height)/2f;}
+		else if(p.type==455&&Main.npc[n].active&&Main.npc[n].type==400){Vector2 e=Utils.Vector2FromElipse(Main.npc[n].localAI[0].ToRotationVector2(),new Vector2(30f,30f)*Main.npc[n].localAI[1]);p.position=Main.npc[n].Center+e-new Vector2(p.width,p.height)/2f;}
+		else if(p.type==537&&Main.npc[n].active&&Main.npc[n].type==411){Vector2 o=new Vector2(Main.npc[n].direction*6,-4f);p.position=Main.npc[n].Center+o-p.Size/2f+new Vector2(0f,0f-Main.npc[n].gfxOffY);}
+		else if(p.type==461&&((ProjectileKey)p.ai[1]).TryGetActive(460,out proj)){Vector2 d=Vector2.Normalize(proj.velocity);p.position=proj.Center+d*16f-new Vector2(p.width,p.height)/2f+new Vector2(0f,0f-proj.gfxOffY);p.velocity=Vector2.Normalize(proj.velocity);}
+		else if(p.type==642&&((ProjectileKey)p.ai[1]).TryGetActive(641,out proj)){p.Center=proj.Center;if(proj.IsSentryBeingCarried())SentryRepositionMethod.Invoke(p,null);Vector2 v=p.ai[0].ToRotationVector2().RotatedBy((float)(-proj.direction)*((float)Math.PI/3f)/50f);p.ai[0]=v.ToRotation();p.velocity=Vector2.Normalize(v);}
+		else
+		{
+			if(p.type!=632||!((ProjectileKey)p.ai[1]).TryGetActive(633,out proj)){_ai84Kill=true;return null;}
+			float slot=(float)(int)p.ai[0]-2.5f;Vector2 dir=Vector2.Normalize(proj.velocity);Projectile prism=proj;float bend,spread=20f,swing=1f,wobble=15f,back=-2f;
+			if(prism.ai[0]<180f){swing=1f-prism.ai[0]/180f;wobble=20f-prism.ai[0]/180f*14f;if(prism.ai[0]<120f){spread=20f-4f*(prism.ai[0]/120f);p.Opacity=prism.ai[0]/120f*0.4f;}else{spread=16f-10f*((prism.ai[0]-120f)/60f);p.Opacity=0.4f+(prism.ai[0]-120f)/60f*0.6f;}back=-22f+prism.ai[0]/180f*20f;}
+			else{swing=0f;spread=1.75f;wobble=6f;p.Opacity=1f;back=-2f;}
+			float phase=(prism.ai[0]+slot*spread)/(spread*6f)*((float)Math.PI*2f);bend=Vector2.UnitY.RotatedBy(phase).Y*((float)Math.PI/6f)*swing;Vector2 off=(Vector2.UnitY.RotatedBy(phase)*new Vector2(4f,wobble)).RotatedBy(prism.velocity.ToRotation());
+			p.position=prism.Center+dir*16f-p.Size/2f+new Vector2(0f,0f-proj.gfxOffY);p.position+=prism.velocity.ToRotation().ToRotationVector2()*back;p.position+=off;
+			p.velocity=Vector2.Normalize(prism.velocity).RotatedBy(bend);p.scale=1.4f*(1f-swing);p.damage=prism.damage;if(prism.ai[0]>=180f){p.damage*=3;sample=prism.Center;}
+			if(!Collision.CanHitLine(Main.player[p.owner].Center,0,0,prism.Center,0,0))sample=Main.player[p.owner].Center;p.friendly=prism.ai[0]>30f;
+		}
+		if(p.velocity.HasNaNs()||p.velocity==Vector2.Zero)p.velocity=-Vector2.UnitY;
+		return sample;
+	}
+	private static void Ai84Sparks(Projectile p,Vector2 at,int kind,float lo,float span,float scale,int count){for(int i=0;i<count;i++){float a=p.velocity.ToRotation()+((Main.rand.Next(2)==1)?(-1f):1f)*((float)Math.PI/2f);float k=(float)Main.rand.NextDouble()*span+lo;Vector2 v=new Vector2((float)Math.Cos(a)*k,(float)Math.Sin(a)*k);int d=Dust.NewDust(at,0,0,kind,v.X,v.Y);Main.dust[d].noGravity=true;Main.dust[d].scale=scale;}}
+	private static void Ai84Smoke(Projectile p,Vector2 at,int max){if(Main.rand.Next(max)==0){Vector2 v=p.velocity.RotatedBy(1.5707963705062866)*((float)Main.rand.NextDouble()-0.5f)*p.width;int d=Dust.NewDust(at+v-Vector2.One*4f,8,8,31,0f,0f,100,default(Color),1.5f);Main.dust[d].velocity*=0.5f;Main.dust[d].velocity.Y=0f-Math.Abs(Main.dust[d].velocity.Y);}}
+	private static void ExecuteStyle84Effects(Projectile p,float scanned)
+	{
+		if(p.type==455||p.type==642){Vector2 at=p.Center+p.velocity*(p.localAI[1]-14f);Ai84Sparks(p,at,229,2f,2f,1.7f,2);Ai84Smoke(p,at,5);DelegateMethods.v3_1=new Vector3(0.3f,0.65f,0.7f);Utils.PlotTileLine(p.Center,p.Center+p.velocity*p.localAI[1],(float)p.width*p.scale,DelegateMethods.CastLight);}
+		if(p.type==461){Vector2 at=p.Center+p.velocity*(p.localAI[1]-8f);Ai84Sparks(p,at,226,1f,0.8f,1.2f,2);Ai84Smoke(p,at,5);DelegateMethods.v3_1=new Vector3(0.4f,0.85f,0.9f);Utils.PlotTileLine(p.Center,p.Center+p.velocity*p.localAI[1],(float)p.width*p.scale,DelegateMethods.CastLight);}
+		if(p.type==537){float k=MathHelper.Clamp(MathHelper.Lerp(0f,1f,p.localAI[0]/30f),0f,1f);Vector2 at=p.Center+p.velocity*(p.localAI[1]-8f);int n=(int)(2f*k);if(n>0)Ai84Sparks(p,at,226,1f,0.8f,1.2f,n);Ai84Smoke(p,at,5+(int)((1f-k)*5f));DelegateMethods.v3_1=new Vector3(0.4f,0.85f,0.9f);Utils.PlotTileLine(p.Center,p.Center+p.velocity*p.localAI[1],(float)p.width*p.scale,DelegateMethods.CastLight);}
+		if(p.type!=632||!(Math.Abs(p.localAI[1]-scanned)<100f)||!(p.scale>0.15f))return;
+		float lum=0.5f,alphaMul=0f;float hue=p.GetLastPrismHue(p.ai[0],ref lum,ref alphaMul);Color color=Main.hslToRgb(hue,1f,lum);color.A=(byte)((float)(int)color.A*alphaMul);
+		Vector2 tip=p.Center+p.velocity*(p.localAI[1]-14.5f*p.scale);float disco=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X;
+		for(int i=0;i<2;i++)
+		{
+			float a=p.velocity.ToRotation()+((Main.rand.Next(2)==1)?(-1f):1f)*((float)Math.PI/2f);float k=(float)Main.rand.NextDouble()*0.8f+1f;Vector2 v=new Vector2((float)Math.Cos(a)*k,(float)Math.Sin(a)*k);
+			int d=Dust.NewDust(tip,0,0,267,v.X,v.Y);Main.dust[d].color=color;Main.dust[d].scale=1.2f;if(p.scale>1f){Main.dust[d].velocity*=p.scale;Main.dust[d].scale*=p.scale;}Main.dust[d].noGravity=true;
+			if(p.scale!=1.4f&&d!=6000){Dust c=Dust.CloneDust(d);c.color=Color.White;c.scale/=2f;}
+			float h=(disco+Main.rand.NextFloat()*0.4f)%1f;Main.dust[d].color=Color.Lerp(color,Main.hslToRgb(h,1f,0.75f),p.scale/1.4f);
+		}
+		Ai84Smoke(p,tip,5);DelegateMethods.v3_1=color.ToVector3()*0.3f;float ripple=0.1f*(float)Math.Sin(Main.GlobalTimeWrappedHourly*20f);Vector2 size=new Vector2(p.velocity.Length()*p.localAI[1],(float)p.width*p.scale);float rot=p.velocity.ToRotation();
+		if(Main.netMode!=2)((Terraria.GameContent.Shaders.WaterShaderData)Filters.Scene["WaterDistortion"].GetShader()).QueueRipple(p.position+new Vector2(size.X*0.5f,0f).RotatedBy(rot),new Color(0.5f,0.1f*(float)Math.Sign(ripple)+0.5f,0f,1f)*Math.Abs(ripple),size,Terraria.GameContent.Shaders.RippleShape.Square,rot);
+		Utils.PlotTileLine(p.Center,p.Center+p.velocity*p.localAI[1],(float)p.width*p.scale,DelegateMethods.CastLight);
+	}
 	// Pristine aiStyle 60's owner block (buffs on touch, the light/torch pass over the spray's tiles, Kills).
 	private static void ExecuteStyle60Contact(Projectile p)
 	{
@@ -2066,7 +2112,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==86||kind==90||kind==92||kind==93||kind==96;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==86||kind==90||kind==92||kind==93||kind==96||kind==97;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -2143,6 +2189,13 @@ internal static unsafe class ProjectileBridge
 			v*=0.8f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,604,projectile.damage,projectile.knockBack,projectile.owner);return true;
 		}
 		case 95: projectile.AI_AdjustPlayerItemRotationToFaceProjectile();return true;
+		// Style 84: 97 the laser's anchoring (returning the projectile; BoolValue/FloatValue/IntValue the sampling point, or
+		// BoolValue 0 with IntValue 1 when pristine kills here: Rust issues that Kill).
+		case 97:
+		{
+			_ai84Kill=false;Vector2? sample=ExecuteStyle84Anchor(projectile);if(_ai84Kill)result.IntValue=1;else if(sample.HasValue){result.BoolValue=1;result.FloatValue=sample.Value.X;result.IntValue=BitConverter.ToInt32(BitConverter.GetBytes(sample.Value.Y),0);}
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
 		case 96: Ai99CounterweightMethod.Invoke(projectile,null);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 60: 92 the owner's spray contact pass (returning the projectile).
 		case 92: ExecuteStyle60Contact(projectile);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
@@ -2348,6 +2401,9 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 84: 643 the laser's dusts, lights and 632's ripple (Floats[0] this tick's scan length), 644 455's opening sound.
+		if(command.Kind==3&&command.Ints[0]==643){ExecuteStyle84Effects(projectile,command.Floats[0]);return true;}
+		if(command.Kind==3&&command.Ints[0]==644){SoundEngine.PlaySound(29,(int)projectile.position.X,(int)projectile.position.Y,104);return true;}
 		// Style 99: 642 the 545/553 yoyo dust.
 		if(command.Kind==3&&command.Ints[0]==642){if(projectile.type==545){if(Main.rand.Next(6)==0){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6);Main.dust[d].noGravity=true;}}else if(projectile.type==553&&Main.rand.Next(2)==0){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,6);Main.dust[d].noGravity=true;Main.dust[d].scale=1.6f;}return true;}
 		// Style 60: 641 the spray's trail dusts.

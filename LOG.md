@@ -8436,3 +8436,9 @@ Port-first styles after smoke 195 (awaiting validation):
   roll, the return and spin. Inputs: range, top speed, yoyo and magic strings. C#: host commands 93 (lifetime and recall),
   94 (Amarok's 604), 95 (AI_AdjustPlayerItemRotationToFaceProjectile), presentation 642. Filtered sweep: 28 types, 5,040
   AI ticks, 0 divergences.
+- 84 (lasers 455, 461, 537, 632, 642): ported, not validated. Rust: the lifetimes and scales, rotation, the LaserScan
+  (new `projectile_laser_scan` over the native collision code), 455's line-of-sight stretch, the beam length. C#: host
+  command 97 (the anchoring to the parent NPC or projectile, returning the projectile and the sampling point; a Kill there
+  is reported back and issued by Rust so the kill checkpoints line up), presentations 643 (dusts, lights, 632's ripple)
+  and 644 (455's sound). Filtered sweep: 5 types, 0 divergences; its fixtures have no parent, so only the Kill path is
+  exercised there.
