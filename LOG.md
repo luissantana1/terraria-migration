@@ -8290,3 +8290,7 @@ Port-first styles after smoke 170 (awaiting validation):
 - 158 (Baby Bird 759): ported, not validated. Rust: the frames, the target search with the owner-distance cut, the
   attack (contact, chase, close orbit, separation), the return to the perch with its speed curve and separation. C#
   supplies the home spot (AI_158_GetHomeLocation) and the group index in the input, and command 42 clears `babyBird`.
+- 29 (gem staffs, 619/620/521/522/731 and kin): ported, not validated. Rust: 620/522's sparks and Kill, 521's fade,
+  731's hop with its Next(4), and the gem staffs' homing (new `find_target_with_line_of_sight`, `rotate_towards`,
+  `angle_towards`), twin swirl, fast-then-slow decay with its Kill, and rotation. C#: presentations 574-579
+  (`ExecuteStyle29Presentation`: dusts, the first-tick sound with 1120's ring, lights).

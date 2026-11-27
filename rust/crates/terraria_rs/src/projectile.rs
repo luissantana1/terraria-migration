@@ -2065,6 +2065,60 @@ fn ai158_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
     }
 }
 
+// Utils.AngleTowards and Utils.rotateTowards.
+fn angle_towards(cur:f32,target:f32,max:f32)->f32{let pi=std::f32::consts::PI;let mut cur=xna_wrap_angle(cur);let target=xna_wrap_angle(target);
+    if cur<target{if target-cur>pi{cur+=pi*2.0}}else if cur-target>pi{cur-=pi*2.0}cur+=clamp_xna(target-cur,0.0-max,max);xna_wrap_angle(cur)}
+fn to_rotation_vector(f:f32)->(f32,f32){((f as f64).cos()as f32,(f as f64).sin()as f32)}
+fn rotate_towards(pos:(f32,f32),vel:(f32,f32),target:(f32,f32),max:f32)->(f32,f32){let len=(vel.0*vel.0+vel.1*vel.1).sqrt();let aim=to_rotation(target.0-pos.0,target.1-pos.1);
+    let(x,y)=to_rotation_vector(angle_towards(to_rotation(vel.0,vel.1),aim,max));(x*len,y*len)}
+// Projectile.FindTargetWithLineOfSight for a projectile targeter: chaseable, no local immunity, nearest by centre, CanHit.
+fn find_target_with_line_of_sight(r:&ProjectileRecord,aux:&ProjectileAux,npcs:&[ProjectileAiNpc],max:f32)->Result<i32,i32>{
+    let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let(mut best,mut result)=(max,-1);
+    for (i,n) in npcs.iter().enumerate(){if n.chaseable==0||aux.local_npc_immunity[i]!=0{continue}let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=((nx-cx)*(nx-cx)+(ny-cy)*(ny-cy)).sqrt();
+        if d<best&&crate::tile_grid::projectile_can_hit(r.position_x as i32,r.position_y as i32,r.width,r.height,n.position_x as i32,n.position_y as i32,n.width,n.height)?{best=d;result=i as i32}}
+    Ok(result)
+}
+
+// Style 29, the gem staff bolts and their kin (pristine AI_029_GemStaffs). Rust owns the motion; C# the dusts, sounds and
+// light (presentations 574-579). Phase 0 dispatches by type; 1 the falling sparks (620, 522) after their Kill; 2 521's
+// fade; 3-4 731's hop; 10-13 the gem staffs proper (the dust loop, the first-tick sound, homing, swirl, slow-down, light).
+fn ai29_advance(state:&mut ProjectileAiContextState,host_value:i32,npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let len=|x:f32,y:f32|(x*x+y*y).sqrt();
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    loop{match state.phase{
+        0=>match t{
+            619=>return Ok(present(state,574,99)),
+            620|522=>{state.record.ai[1]+=1.0;if state.record.ai[1]>40.0{return Ok(kill(state,1))}state.phase=1}
+            521=>{if state.record.alpha==0{return Ok(present(state,574,2))}state.phase=2}
+            731=>{let r=&mut state.record;r.frame_counter+=1;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}r.alpha-=15;if r.alpha<0{r.alpha=0}r.ai[0]+=1.0;
+                if (r.ai[0]as i32)%2!=0{state.phase=3;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=4;return Ok(c)}state.phase=4}
+            _=>state.phase=10},
+        1=>{let r=&mut state.record;r.velocity_y+=0.2;if r.velocity_y>18.0{r.velocity_y=18.0}r.velocity_x*=0.98;let fade=(60.0-r.ai[1])/60.0;let mut c=present(state,575,99);c.floats[0]=fade;return Ok(c)}
+        2=>{let r=&mut state.record;if r.alpha>=0{r.alpha-=50}if r.alpha<0{r.alpha=0}return Ok(KillCommand::default())}
+        3=>{if !(0..4).contains(&host_value){return Err(-2)}if host_value==0{state.record.ai[0]+=1.0}state.phase=4}
+        4=>{let r=&mut state.record;match r.ai[0]as i32{10=>r.velocity_y-=5.0,12=>r.velocity_y+=5.0,18=>r.velocity_y+=5.0,20=>{r.velocity_y-=5.0;r.ai[0]=0.0}_=>{}}return Ok(present(state,576,99))}
+        10=>return Ok(present(state,577,11)),
+        11=>{if state.record.sound_delay==0{state.record.sound_delay=-1;return Ok(present(state,578,12))}state.phase=12}
+        12=>{let bits=state.record.ai[0].to_bits();let(homing,fast,bounce,swirl)=(bits&1!=0,bits&2!=0,bits&4!=0,bits&16!=0);
+            if homing{let range=if fast||bounce{500.0*2.0}else{500.0};let mut target=state.record.ai[2]as i32-1;
+                if state.record.owner==state.input.my_player{let old=target;target=find_target_with_line_of_sight(&state.record,&state.aux,npcs,range)?;if target!=old{state.record.ai[2]=(target+1)as f32;state.record.flags_0|=1<<12}}
+                if target>=0{if target as usize>=npcs.len(){return Err(-5)}let r=&mut state.record;let top=if fast{8.0*2.0}else{8.0};let speed=len(r.velocity_x,r.velocity_y);
+                    if speed<top{let(nx,ny)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));r.velocity_x+=nx*0.1;r.velocity_y+=ny*0.1;r.velocity_x*=1.1;r.velocity_y*=1.1}
+                    let n=npcs[target as usize];let nc=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let c=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let d=len(nc.0-c.0,nc.1-c.1);
+                    let mut turn=p25_remap(d,range,0.0,0.0,1.0)*0.1;turn+=0.01;if speed<top{turn+=0.05;turn*=p25_remap(speed,1.0,3.0,10.0,1.0)}if fast{turn*=p25_remap(speed,30.0,40.0,1.0,0.0)}
+                    let(vx,vy)=rotate_towards(c,(r.velocity_x,r.velocity_y),nc,turn);let aim=move_towards((0.0,0.0),(nc.0-c.0,nc.1-c.1),top);let k=p25_remap(d,150.0,0.0,0.0,0.2);
+                    r.velocity_x=vx+(aim.0-vx)*k;r.velocity_y=vy+(aim.1-vy)*k}}
+            let r=&mut state.record;
+            if swirl{let phase=(r.ai[1]as i32)as f32*pi;let a=((r.local_ai[0]*(pi*2.0)*0.05+phase)as f64).sin()as f32;let b=(((r.local_ai[0]+1.0)*(pi*2.0)*0.05+phase)as f64).sin()as f32;r.local_ai[0]+=1.0;
+                let step=b-a;let(ux,uy)=to_rotation_vector(to_rotation(r.velocity_x,r.velocity_y)+pi/2.0);r.position_x+=ux*step*6.0;r.position_y+=uy*step*6.0}
+            state.phase=13;if fast{if len(r.velocity_x,r.velocity_y)>0.1{r.velocity_x*=0.97;r.velocity_y*=0.97}else{r.scale-=0.005;if r.scale<0.1{return Ok(kill(state,13))}}}}
+        13=>{let r=&mut state.record;r.rotation=to_rotation(r.velocity_x,r.velocity_y);return Ok(present(state,579,99))}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
 // 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
@@ -4151,6 +4205,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==118{return ai118_advance(state,npcs)}
     if state.record.ai_style==155{return ai155_advance(state,host_value,players)}
     if state.record.ai_style==158{return ai158_advance(state,players,npcs,peers)}
+    if state.record.ai_style==29{return ai29_advance(state,host_value,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

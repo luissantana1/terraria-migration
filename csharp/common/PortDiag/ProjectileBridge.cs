@@ -804,6 +804,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==118)return 1; // P25-AI-118 (port first, validate later)
 		if(aiStyle==155)return 1; // P25-AI-155 (port first, validate later)
 		if(aiStyle==158)return 1; // P25-AI-158 (port first, validate later)
+		if(aiStyle==29)return 1; // P25-AI-029 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1683,6 +1684,43 @@ internal static unsafe class ProjectileBridge
 
 	// Style 7 host services (commands 32-36, presentation 553). The owner's grapple state and the tile effects stay in C#;
 	// Rust issues each call in source order. Returns true when the command was a style 7 command.
+	private static void ExecuteStyle29Presentation(Projectile p,int id,float fade)
+	{
+		Vector2 pos=new Vector2(p.position.X,p.position.Y);
+		if(id==574)
+		{
+			int alpha=p.type==619?(int)p.ai[0]:50;
+			for(int i=0;i<3;i++){int d=Dust.NewDust(pos,p.width,p.height,254,p.velocity.X,p.velocity.Y,alpha,default(Color),1.2f);Main.dust[d].position=(Main.dust[d].position+p.Center)/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.5f;}
+			for(int j=0;j<2;j++){int d=Dust.NewDust(pos,p.width,p.height,255,p.velocity.X,p.velocity.Y,alpha,default(Color),0.4f);if(j==0)Main.dust[d].position=(Main.dust[d].position+p.Center*5f)/6f;else Main.dust[d].position=(Main.dust[d].position+(p.Center+p.velocity/2f)*5f)/6f;Main.dust[d].velocity*=0.1f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=1f;}
+		}
+		else if(id==575)
+		{
+			int big=p.type==620?(int)p.ai[0]:254,small=p.type==620?(int)p.ai[0]:255;
+			for(int k=0;k<2;k++){int d=Dust.NewDust(pos,p.width,p.height,big,p.velocity.X,p.velocity.Y,50,default(Color),1.1f);Main.dust[d].position=(Main.dust[d].position+p.Center)/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.3f;Main.dust[d].scale*=fade;}
+			{int d=Dust.NewDust(pos,p.width,p.height,small,p.velocity.X,p.velocity.Y,50,default(Color),0.6f);Main.dust[d].position=(Main.dust[d].position+p.Center*5f)/6f;Main.dust[d].velocity*=0.1f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=0.9f*fade;Main.dust[d].scale*=fade;}
+		}
+		else if(id==576)
+		{
+			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(p.position,p.width,p.height,226,p.velocity.X,p.velocity.Y,50,default(Color),0.4f);dust.noGravity=true;dust.velocity=dust.velocity*0f+p.velocity*0.5f;if(Main.rand.Next(3)!=0)dust.velocity*=1.4f;}
+			Lighting.AddLight(p.Center,0.2f,0.5f,0.7f);
+		}
+		else
+		{
+			int num=p.type-121+86;if(p.type==597)num=262;if(p.type==1120)num=170;
+			if(id==577){bool roll=p.type!=1120;int count=p.type==1120?1:2;for(int i=0;i<count;i++)if(!roll||Main.rand.Next(5)==0){int d=Dust.NewDust(pos,p.width,p.height,num,p.velocity.X,p.velocity.Y,50,default(Color),1.2f);Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.3f;}}
+			else if(id==578)
+			{
+				SoundEngine.PlaySound(p.type==1120?SoundID.Item72:SoundID.StackableItem8ForRubyStaff,p.position);
+				if(p.type==1120)for(float a=0f;a<(float)Math.PI*4f;a+=(float)Math.PI/2f){int d=Dust.NewDust(pos,p.width,p.height,num,p.velocity.X,p.velocity.Y,50,default(Color),1.2f);Main.dust[d].noGravity=true;Main.dust[d].velocity=((float)Math.PI/4f+a).ToRotationVector2()*Main.rand.NextFloat()*3f+p.velocity*0.3f*Main.rand.NextFloat();}
+			}
+			else
+			{
+				float r=1f,g=1f,b=1f;
+				switch(num-85){case 3:r*=0f;g*=0.1f;b*=1.3f;break;case 5:r*=1f;g*=0.1f;b*=0.1f;break;case 4:r*=0f;g*=1f;b*=0.1f;break;case 1:r*=0.9f;g*=0f;b*=0.9f;break;case 6:r*=1.3f;g*=1.3f;b*=1.3f;break;case 2:r*=0.9f;g*=0.9f;b*=0f;break;default:if(num==262){r*=0.9f;g*=0.6f;b*=0.2f;}break;}
+				Lighting.AddLight(p.Center,1f*r,1f*g,1f*b);
+			}
+		}
+	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
 	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55;}
@@ -1818,6 +1856,9 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 29 (pristine AI_029_GemStaffs): 574 the 619/521 trail, 575 the 620/522 sparks (Floats[0] the fade), 576 731's
+		// dust and light, 577 the gem staff dust loop, 578 the first-tick sound (and 1120's ring), 579 the gem light.
+		if(command.Kind==3&&command.Ints[0]>=574&&command.Ints[0]<=579){ExecuteStyle29Presentation(projectile,command.Ints[0],command.Floats[0]);return true;}
 		// Style 155: 571 the burst at localAI[1] == 60, 572 the trail dust, 573 the rope dusts (Ints[4] the column).
 		if(command.Kind==3&&command.Ints[0]==571)
 		{
