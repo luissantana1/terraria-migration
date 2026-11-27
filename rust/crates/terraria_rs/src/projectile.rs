@@ -1629,7 +1629,7 @@ pub const P25_AI_SNAKE_ROPE_SPAWN_IN:u16=60;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2021,6 +2021,48 @@ fn ai155_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
+}
+
+// Style 158, the Baby Bird 759 (pristine AI_158_BabyBird). The home spot (AI_158_GetHomeLocation over the owner's
+// headgear offsets and mount) and the group index (lower slots only, which pristine has already updated this tick) come
+// in the input. Phase 0: the dead owner's flag (command 42); 1 the frames, the target search, the attack or the return.
+fn ai158_separate(r:&mut ProjectileRecord,peers:&[ProjectileAiContextPeer],push:f32,reach:f32){
+    for p in peers.iter(){if p.index!=r.who_am_i&&p.active!=0&&p.owner==r.owner&&p.projectile_type==r.projectile_type&&(r.position_x-p.position_x).abs()+(r.position_y-p.position_y).abs()<reach{
+        if r.position_x<p.position_x{r.velocity_x-=push}else{r.velocity_x+=push}if r.position_y<p.position_y{r.velocity_y-=push}else{r.velocity_y+=push}}}
+}
+fn ai158_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let bird=state.record.projectile_type==759;let frames=state.input.projectile_frames;
+    let sign=|v:f32|if v>0.0{1.0f32}else if v<0.0{-1.0}else{0.0};let len=|x:f32,y:f32|(x*x+y*y).sqrt();
+    let face=|r:&mut ProjectileRecord,k:f32|{r.rotation=r.velocity_x*k;let d=if r.velocity_x>0.0{1}else{-1};r.direction=d;r.sprite_direction=d};
+    match state.phase{
+        0=>{state.phase=1;if bird&&p.dead!=0{state.scratch_0=1;state.waiting=P25_AI_PLAYER_CLEAR_SUMMON_FLAG;let mut c=p25_ai_command(P25_AI_PLAYER_CLEAR_SUMMON_FLAG);c.ints[0]=owner;c.ints[1]=759;return Ok(c)}ai158_advance(state,players,npcs,peers)}
+        1=>{state.phase=99;let r=&mut state.record;
+            if bird{if state.input.owner_baby_bird!=0&&state.scratch_0==0{r.time_left=2}r.frame_counter+=1;if r.frame_counter>=6{r.frame_counter=0;r.frame+=1;if r.frame>=frames-1{r.frame=0}}}
+            let(speed,cap,range,near)=(6.0f32,8.0f32,800,150.0f32);
+            let mut target=minion_find_target(r,&p,npcs,range as f32,mx,my)?;
+            let npc_center=|n:&ProjectileAiNpc|(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);
+            if target!=-1{let(nx,ny)=npc_center(&npcs[target as usize]);if len(p.center_x-nx,p.center_y-ny)>range as f32{target=-1}}
+            let center=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+            if target!=-1{if !crate::tile_grid::projectile_solid_collision(r.position_x,r.position_y,r.width,r.height,mx,my)?{r.flags_0|=1<<15}
+                let n=npcs[target as usize];let(nx,ny)=npc_center(&n);let d=len(nx-center.0,ny-center.1);
+                if strict_rect_intersects(r.position_x as i32,r.position_y as i32,r.width,r.height,n.position_x as i32,n.position_y as i32,n.width,n.height){r.flags_0&=!(1<<15);
+                    if r.velocity_x.abs()+r.velocity_y.abs()<cap{r.velocity_x*=1.1;r.velocity_y*=1.1}let l=len(r.velocity_x,r.velocity_y);if l>cap{let k=cap/l;r.velocity_x*=k;r.velocity_y*=k}}
+                else if d>near{let(ux,uy)=xna_normalize_f32(nx-center.0,ny-center.1);r.velocity_x+=(ux*speed-r.velocity_x)*0.15;r.velocity_y+=(uy*speed-r.velocity_y)*0.15}
+                else{r.flags_0&=!(1<<15);let(ux,uy)=xna_normalize_f32(nx-center.0,ny-center.1);r.velocity_x+=sign(ux)*0.35;r.velocity_y+=sign(uy)*0.35;let l=len(r.velocity_x,r.velocity_y);if l>cap{let k=cap/l;r.velocity_x*=k;r.velocity_y*=k}}
+                ai158_separate(r,peers,0.025,(r.width*3)as f32);face(r,0.1);return Ok(KillCommand::default())}
+            r.flags_0&=!(1<<15);r.local_ai[0]=state.input.group_index as f32;let home=(state.input.home_x,state.input.home_y);let d=len(home.0-center.0,home.1-center.1);
+            let perch=|r:&mut ProjectileRecord|{r.position_x=home.0-(r.width/2)as f32;r.position_y=home.1-(r.height/2)as f32;r.frame=frames-1;r.frame_counter=0;r.velocity_x=0.0;r.velocity_y=0.0;r.direction=p.direction;r.sprite_direction=p.direction;r.rotation=0.0};
+            if d>2000.0{perch(r)}
+            else if d>40.0{let top=speed+d*0.006;let(mut ux,mut uy)=xna_normalize_f32(home.0-center.0,home.1-center.1);let k=1.0+(5.0-1.0)*p25_lerp_value(40.0,800.0,d);ux*=k;uy*=k;
+                r.velocity_x+=(ux*top-r.velocity_x)*0.025;r.velocity_y+=(uy*top-r.velocity_y)*0.025;let l=len(r.velocity_x,r.velocity_y);if l>top{let k=top/l;r.velocity_x*=k;r.velocity_y*=k}
+                ai158_separate(r,peers,0.05,r.width as f32);face(r,0.04)}
+            else if d>8.0+len(p.velocity_x,p.velocity_y){let(ux,uy)=xna_normalize_f32(home.0-center.0,home.1-center.1);r.velocity_x+=sign(ux)*0.05;r.velocity_y+=sign(uy)*0.05;let l=len(r.velocity_x,r.velocity_y);if l>speed{let k=speed/l;r.velocity_x*=k;r.velocity_y*=k}face(r,0.1)}
+            else if state.input.owner_upright!=0{perch(r)}
+            Ok(KillCommand::default())}
+        99=>Ok(KillCommand::default()),
+        _=>Err(-4),
+    }
 }
 
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
@@ -4108,6 +4150,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==100{return ai100_advance(state,players)}
     if state.record.ai_style==118{return ai118_advance(state,npcs)}
     if state.record.ai_style==155{return ai155_advance(state,host_value,players)}
+    if state.record.ai_style==158{return ai158_advance(state,players,npcs,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

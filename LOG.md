@@ -8274,3 +8274,19 @@ Port-first styles after smoke 165 (awaiting validation):
   column test (InWorld 40, solid non-cut tiles, the 100-tile limit), the anchoring, and the lifetime with its Kills. C#:
   host commands 58 (AI_155_RemoveRope), 59 (the 504 PlaceTile loop), 60 (the AI_155_SpawnRopeIn sweep), presentations
   571-573 (dusts).
+
+## Smoke 170: PASSED (2026-11-27)
+
+Styles 197, 177, 100, 118 and 155 (170 of 210). Build `7ad172ffd0f0`, `reports/projectile-abi25/smoke-170/`: AI-only
+run with every laboratory and the sweep filtered to the five styles (6 types, 1,080 AI ticks, 720 update boundaries,
+0 failures, `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`. The sweep reported
+180 divergent ticks for type 969 (style 177). They came from the sweep harness, not the port: its reference projectile
+has already run the managed AI, and host commands that return the projectile (48, 51, 52, 54, 55) ran on it, so 969's
+tracked-sound command handed back the managed state and the timers advanced twice. Those commands now run on a copy
+of the native staged state (`HostDeltaCommand`/`Staged`). A filtered recheck (styles 177 and 158, build `b24ba166efd3`)
+gives 3 types, 540 AI ticks, 0 divergences.
+
+Port-first styles after smoke 170 (awaiting validation):
+- 158 (Baby Bird 759): ported, not validated. Rust: the frames, the target search with the owner-distance cut, the
+  attack (contact, chase, close orbit, separation), the return to the perch with its speed curve and separation. C#
+  supplies the home spot (AI_158_GetHomeLocation) and the group index in the input, and command 42 clears `babyBird`.
