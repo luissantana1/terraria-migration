@@ -8566,3 +8566,22 @@ boundaries, 0 failures, `result=PASS`; default arm hashes `mybase`; host and ser
 - `reports/projectile-abi25/smoke-210b/`: sweep filtered to styles 1 and 26, 232 types, 41,126 AI ticks, no crash or
   skip; 188 divergences on 3 style-1 types (467, 468, 706) and one 437 kill-checkpoint line, 0 on style 26; default
   arm hashes `mybase`; host and server builds 0 errors; 449 Rust tests pass.
+
+## ABI 25: four C#-held pieces moved into Rust (smoke checks only)
+
+User decision 2026-11-27: parity checks wait until the user asks for them; only smoke runs gate the work (memory
+`port-now-validate-later`). Moved to Rust:
+- **491** (style 9, `AI_009_MagicMissiles_Old`): steering toward the reachable mouse, release, the return home, the
+  two Kills, rotation; presentation 900 keeps the dust roll. Pristine sets `flag` on every 491 tick, so the final
+  rotation override never applies (found by the smoke sweep).
+- **Stardust Dragon body link** (style 121): the steering, size and placement are in Rust; the parent lookup (180), the
+  parent's localAI writes (181) and the owner's relink search (182) stay as services; 628 on a 625 parent kills both
+  (peer kill 17, then Kill).
+- **Yoyo counterweights** (style 99, 556-561/1079): tether, mouse push (input `mouse_delta_x/y`), homing, speed band,
+  the magic-string clone, the -2 fall and the return home. `num4 *= 0.5` applies on every tether tick (found by the
+  smoke sweep).
+- **Style 26's Pal held block**: aim, facing, hold position, owner writes through commands 37-40, the 1106 shot
+  (command 133 sets its idStaticNPCHitCooldown), the ai[0] cycle.
+Smoke `reports/projectile-abi25/smoke-211` / `smoke-211b`: styles 9, 121, 99, 26 sweep with no crash or skip; 9 and 99
+re-swept at 0 divergences after the two fixes; default arm hashes `mybase`; builds 0 errors; 449 tests. Left in C#:
+style 75's per-weapon branches.

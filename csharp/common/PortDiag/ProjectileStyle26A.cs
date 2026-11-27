@@ -34,7 +34,8 @@ internal static unsafe partial class ProjectileBridge
 			}
 			return false;
 		}
-		if(command.Kind==130){Style26APalHeld(p);Pack(p,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;}
+		// 133: the Pal's 1106 shot (the rest of the held block is in Rust), with its idStaticNPCHitCooldown.
+		if(command.Kind==133){int n=Projectile.NewProjectile(p.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],command.Floats[4],command.Ints[2]);Main.projectile[n].idStaticNPCHitCooldown=10;Pack(p,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;}
 		if(command.Kind==131){result.IntValue=Main.player[p.owner].miscCounter;Pack(p,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;}
 		if(command.Kind==132)
 		{
@@ -45,59 +46,4 @@ internal static unsafe partial class ProjectileBridge
 		return false;
 	}
 
-	// Pristine 60032-60119 verbatim (the caller already checked flag8 and ai[0] >= 1000; the tick ends after it).
-	private static void Style26APalHeld(Projectile p)
-	{
-		Player player2=Main.player[p.owner];
-		p.localAI[0]=0f;
-		float num10=0f;
-		if(p.spriteDirection==-1)num10=MathF.PI;
-		int num11=4;
-		if(p.ai[0]==1000f&&Main.myPlayer==p.owner&&player2.channel&&!player2.noItems&&!player2.CCed)
-		{
-			float num12=player2.inventory[player2.selectedItem].shootSpeed*p.scale;
-			Vector2 vector=player2.RotatedRelativePoint(player2.MountedCenter);
-			Vector2 value=Main.screenPosition+new Vector2(Main.mouseX,Main.mouseY)-vector;
-			if(player2.gravDir==-1f)value.Y=(float)(Main.screenHeight-Main.mouseY)+Main.screenPosition.Y-vector.Y;
-			Vector2 vector2=Vector2.Normalize(value);
-			if(float.IsNaN(vector2.X)||float.IsNaN(vector2.Y))vector2=-Vector2.UnitY;
-			vector2*=num12;
-			if(vector2.X!=p.velocity.X||vector2.Y!=p.velocity.Y)p.netUpdate=true;
-			p.velocity=vector2;
-		}
-		p.direction=(p.spriteDirection=((p.velocity.X>0f)?1:(-1)));
-		if(p.velocity.X==0f)p.direction=(p.spriteDirection=player2.direction);
-		player2.heldProj=p.type;
-		p.drawLayer=7;
-		p.position=player2.RotatedRelativePoint(player2.MountedCenter)-p.Size/2f;
-		p.rotation=p.velocity.ToRotation()+num10+MathF.PI;
-		p.spriteDirection=-p.direction;
-		p.timeLeft=2;
-		float num13=0f;
-		player2.ChangeDir(p.direction);
-		player2.heldProj=p.whoAmI;
-		if(player2.channel)player2.SetDummyItemTime(2);
-		player2.itemRotation=MathHelper.WrapAngle((float)Math.Atan2(p.velocity.Y*(float)p.direction,p.velocity.X*(float)p.direction)+num13);
-		if(p.ai[0]==1000f&&Main.myPlayer==p.owner&&player2.channel&&!player2.noItems&&!player2.CCed)
-		{
-			int num14=1106;int num15=p.damage;float num16=5f;float num17=0f;int num18=1;
-			if(p.type==1113){num16=10.5f;num18=1;num17=-2f;num15=p.damage;}
-			for(int i=0;i<num18;i++)
-			{
-				Vector2 center=p.Center;
-				Vector2 vector3=Vector2.Normalize(p.velocity)*(num16+(float)i*num17);
-				if(float.IsNaN(vector3.X)||float.IsNaN(vector3.Y))vector3=-Vector2.UnitY;
-				int num19=Projectile.NewProjectile(p.GetProjectileSource_FromThis(),center.X,center.Y,vector3.X,vector3.Y,num14,num15,p.knockBack,p.owner);
-				Main.projectile[num19].idStaticNPCHitCooldown=10;
-			}
-		}
-		if(++p.ai[0]>=(float)(1000+num11))
-		{
-			bool flag14=(((player2.HeldItem.type==5664&&p.type==1094)||(player2.HeldItem.type==6149&&p.type==1113))&&player2.channel)||Main.myPlayer!=p.owner;
-			p.ai[0]=(flag14?1000:0);
-			p.localAI[0]=30f;
-			if(p.ai[0]==0f)p.drawLayer=0;
-			p.netUpdate=true;
-		}
-	}
 }

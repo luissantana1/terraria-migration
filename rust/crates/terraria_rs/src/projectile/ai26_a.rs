@@ -9,7 +9,7 @@
 #![allow(unused_imports,unused_variables)]
 use super::*;
 
-const A_PAL_HELD:u16=130;const A_MISC_COUNTER:u16=131;const A_CONTROLS:u16=132;
+const A_SPAWN_1106:u16=133;const A_PAL_HELD:u16=130;const A_MISC_COUNTER:u16=131;const A_CONTROLS:u16=132;
 
 fn a_len(x:f32,y:f32)->f32{((x*x+y*y)as f64).sqrt()as f32}
 fn a_solid(r:&ProjectileRecord,mx:i32,my:i32)->Result<bool,i32>{crate::tile_grid::projectile_solid_collision(r.position_x,r.position_y,r.width,r.height,mx,my)}
@@ -97,9 +97,29 @@ pub(super) fn ai26_seg_a(state:&mut ProjectileAiContextState,host_value:i32,host
     let done=||Ok(KillCommand::default());
     loop{match state.phase{
         // The Pal held block (ai[0] >= 1000) runs in C#; otherwise drawLayer resets. Then the per-type dispatch.
-        100=>{if k.flag8{if state.record.ai[0]>=1000.0{return Ok(cmd(state,A_PAL_HELD,101))}state.record.draw_layer=0}
+        100=>{if k.flag8{if state.record.ai[0]>=1000.0{state.phase=180;continue}state.record.draw_layer=0}
             state.phase=match t{175=>110,197=>120,198|380|774|815|817|886|892|894|901|1046=>130,211=>150,199=>160,885|889=>170,_=>{state.phase=300;return Err(AI26_NEXT)}}}
         101=>return done(),
+        // The Pal held block (pristine 60032-60119): the aim toward the mouse while channelling, facing, the hold
+        // position and rotation, the owner writes (38 ChangeDir, 40 heldProj, 37 dummy item time, 39 itemRotation), the
+        // 1106 shot (host command 133 sets its idStaticNPCHitCooldown), and the ai[0] cycle. Then the tick ends.
+        180=>{let mine=owner==state.input.my_player;let r=&mut state.record;r.local_ai[0]=0.0;let pi=std::f32::consts::PI;let n10=if r.sprite_direction==-1{pi}else{0.0};
+            let firing=r.ai[0]==1000.0&&mine&&p.channel!=0&&p.no_items==0&&p.cced==0;
+            if firing{let n12=p.selected_item_shoot_speed*r.scale;let my=if p.grav_dir==-1.0{state.input.reverse_mouse_world_y}else{state.input.mouse_world_y};
+                let(mut nx,mut ny)=xna_normalize_f32(state.input.mouse_world_x-p.rotated_mounted_center_x,my-p.rotated_mounted_center_y);if nx.is_nan()||ny.is_nan(){nx=0.0;ny=-1.0}
+                nx*=n12;ny*=n12;if nx!=r.velocity_x||ny!=r.velocity_y{r.flags_0|=1<<12}r.velocity_x=nx;r.velocity_y=ny}
+            let d=if r.velocity_x>0.0{1}else{-1};r.direction=d;r.sprite_direction=d;if r.velocity_x==0.0{r.direction=p.direction;r.sprite_direction=p.direction}
+            r.draw_layer=7;r.position_x=p.rotated_mounted_center_x-r.width as f32*0.5;r.position_y=p.rotated_mounted_center_y-r.height as f32*0.5;
+            r.rotation=to_rotation(r.velocity_x,r.velocity_y)+n10+pi;r.sprite_direction=-r.direction;r.time_left=2;state.scratch_0=firing as i32;
+            let d=r.direction;let mut c=cmd(state,P25_AI_PLAYER_CHANGE_DIR,181);c.ints[0]=d;return Ok(c)}
+        181=>{let w=state.record.who_am_i;let mut c=cmd(state,P25_AI_PLAYER_HELD_PROJ,182);c.ints[0]=w;return Ok(c)}
+        182=>{state.phase=183;if p.channel!=0{let mut c=cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,183);c.ints[0]=2;return Ok(c)}}
+        183=>{let r=&state.record;let d=r.direction as f32;let rot=xna_wrap_angle(((r.velocity_y*d)as f64).atan2((r.velocity_x*d)as f64)as f32+0.0);let mut c=cmd(state,P25_AI_PLAYER_ITEM_ROTATION,184);c.floats[0]=rot;return Ok(c)}
+        184=>{state.phase=185;if state.scratch_0!=0{let r=&state.record;let n16=if t==1113{10.5f32}else{5.0};let(mut vx,mut vy)=xna_normalize_f32(r.velocity_x,r.velocity_y);vx*=n16;vy*=n16;if vx.is_nan()||vy.is_nan(){vx=0.0;vy=-1.0}
+                let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let(damage,kb)=(r.damage,r.knock_back);let mut c=cmd(state,A_SPAWN_1106,185);c.ints[0]=1106;c.ints[1]=damage;c.ints[2]=owner;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=vx;c.floats[3]=vy;c.floats[4]=kb;return Ok(c)}}
+        185=>{let mine=owner==state.input.my_player;let r=&mut state.record;r.ai[0]+=1.0;
+            if r.ai[0]>=(1000+4)as f32{let held=p.held_item_type;let f14=(((held==5664&&t==1094)||(held==6149&&t==1113))&&p.channel!=0)||!mine;r.ai[0]=if f14{1000.0}else{0.0};r.local_ai[0]=30.0;if r.ai[0]==0.0{r.draw_layer=0}r.flags_0|=1<<12}
+            return done()}
         // 175.
         110=>{let r=&mut state.record;let mut n20=0.1f32;r.flags_0&=!(1<<15);let n21=300;let(vx,vy)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);
             let mut n22=p.position_x+(p.width/2)as f32-vx;let mut n23=p.position_y+(p.height/2)as f32-vy;let mut n24=a_len(n22,n23);let n25=7.0f32;let f15=n24>2000.0;
