@@ -8514,3 +8514,10 @@ Port-first styles after smoke 205 (awaiting validation):
   FNA vector division is a reciprocal multiply (`/= 5f`, `/ 3f`). Inputs: minion flags, Abigail's counter damage, the
   970 count, strongBees. C#: command 42 clears the six minion flags, presentations 684-693; command 106 gained knockback,
   ai[0], ai[1] and the netUpdate flag. Filtered sweep: 6 types, 1,080 AI ticks, 0 divergences.
+- 75 (held weapons 439, 445, 460, 595, 600, 611, 615, 630, 633, 705, 714, 735, 927): skeleton ported, not validated; the
+  per-weapon branches (mana, ammo, tile targeting, spawns: about 1,200 of the 1,260 lines) still run in C# as a lifted
+  block (host command 113, `ExecuteStyle75Weapons`) and must be ported before P25-FINAL. Rust: the shared hold, rotation,
+  sprite side, lifetime and the tail (460/611's arm anchor, 615/714's lift, 927's random localAI[0]). C#: host commands
+  114 (owner writes with 927's offset) and 115 (927's itemAnimation), presentation 694. Filtered sweep: 13 types, 2,040
+  AI ticks, 0 record divergences; 2 kill-checkpoint MISMATCH lines (types 600, 611) because their Kills happen inside the
+  lifted C# block rather than through the native Kill command.

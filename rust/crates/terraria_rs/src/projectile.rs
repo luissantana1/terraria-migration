@@ -1677,6 +1677,9 @@ pub const P25_AI_BOMB_PROXIMITY:u16=109;
 pub const P25_AI_GLOMMER_FLOOR:u16=110;
 pub const P25_AI_TENTACLE_SEARCH:u16=111;
 pub const P25_AI_TENTACLE_EYE:u16=112;
+pub const P25_AI_HELD_WEAPON:u16=113;
+pub const P25_AI_HELD_OWNER:u16=114;
+pub const P25_AI_HELD_ANIMATION:u16=115;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -3715,6 +3718,28 @@ fn ai62_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
             if r.ai[1]==0.0{r.ai[1]+=1.0;if mine{r.flags_0|=1<<12;state.phase=99;return Ok(spawn(state,true,0.0))}}return Ok(KillCommand::default())}
         11=>return Ok(present(state,690,99)),
         99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 75, the held weapons (439, 445, 460, 595, 600, 611, 615, 630, 633, 705, 714, 735, 927) (pristine AI_075). The
+// per-weapon branches (mana, ammo, tile targeting, spawns) still run in C#: host command 113 runs the lifted block and
+// returns the projectile, the rotation offset (FloatValue), the dummy item time (IntValue) and whether pristine returned
+// early (BoolValue). Rust owns the shared hold (position, rotation, sprite side, lifetime) and the tail (460/611's arm
+// anchor, 615/714's lift, 927's random localAI[0]); C#: host commands 114 (ChangeDir, heldProj, SetDummyItemTime,
+// itemRotation with 927's offset) and 115 (927's itemAnimation), presentation 694 (611's flame dusts).
+fn ai75_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,host_bool:u8,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;
+    loop{match state.phase{
+        0=>{state.phase=1;state.waiting=P25_AI_HELD_WEAPON;return Ok(p25_ai_command(P25_AI_HELD_WEAPON))}
+        1=>{if host_bool!=0{return Ok(KillCommand::default())}state.scratch_1=host_value;let r=&mut state.record;
+            r.position_x=p.rotated_mounted_center_x-r.width as f32*0.5;r.position_y=p.rotated_mounted_center_y-r.height as f32*0.5;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+host_float;r.sprite_direction=r.direction;r.time_left=2;
+            state.phase=2;state.waiting=P25_AI_HELD_OWNER;let mut c=p25_ai_command(P25_AI_HELD_OWNER);c.ints[0]=host_value;return Ok(c)}
+        2=>{let r=&mut state.record;if t==460||t==611{r.position_x=(state.input.owner_arm_x-r.velocity_x)-r.width as f32/2.0;r.position_y=(state.input.owner_arm_y-r.velocity_y)-r.height as f32/2.0}
+            if t==615||t==714{r.position_y+=p.grav_dir*2.0}state.phase=3;if t==611&&r.alpha==0{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=694;return Ok(c)}}
+        3=>{if t!=927{return Ok(KillCommand::default())}state.phase=4;state.waiting=P25_AI_HELD_ANIMATION;let mut c=p25_ai_command(P25_AI_HELD_ANIMATION);c.ints[0]=state.scratch_1-state.record.ai[0]as i32;return Ok(c)}
+        4=>{state.phase=5;state.waiting=P25_AI_RNG_FLOAT;return Ok(p25_ai_command(P25_AI_RNG_FLOAT))}
+        5=>{state.record.local_ai[0]=host_float*2.1474836E+09-1.0;return Ok(KillCommand::default())}
         _=>return Err(-4),
     }}
 }
@@ -5840,6 +5865,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==16{return ai16_advance(state,host_value,host_bool,players,npcs)}
     if state.record.ai_style==124{return ai124_advance(state,host_value,host_bool,players)}
     if state.record.ai_style==62{return ai62_advance(state,host_value,players,npcs,peers)}
+    if state.record.ai_style==75{return ai75_advance(state,host_value,host_float,host_bool,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
