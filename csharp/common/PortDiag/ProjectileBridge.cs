@@ -236,7 +236,7 @@ internal struct NativeProjectileMovementCoreResult
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextPeer { internal byte Active,Reserved0,Reserved1,Reserved2;internal int Index,Owner,Type,TimeLeft;internal float PositionX,PositionY,VelocityX,VelocityY;internal int Width,Height,Direction,AiStyle;internal float Ai0,LocalAi0,Ai1; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleInput { internal int MyPlayer,NetMode,ProjectileFrames,MaxTilesX,MaxTilesY;internal byte OwnerValid,OwnerSetSolar,TargetPlayerValid,LocalUnlockedBiomeTorches,ExpertMode;internal int OwnerMiscCounter;internal float OwnerCenterX,OwnerCenterY,OwnerVelocityX,OwnerVelocityY,WindForVisuals,TargetPlayerCenterX,TargetPlayerCenterY,MouseWorldX,MouseWorldY;internal double TimeForVisualEffects;internal byte RemixWorld;internal int WorldSurface; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiSimpleInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
-	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation;internal double TimeForVisualEffects;internal byte OwnerStardustDragon;internal uint OwnerPetFlags;internal byte TrailSettled,OwnerStardustGuardian;internal float OwnerRestX,OwnerRestY,YoyoRange,YoyoTopSpeed;internal byte OwnerYoyoString,OwnerMagicString;internal int TileFrame665;internal byte MapFullscreen,FlailReverse,OwnerTwinsMinion,OwnerDeadlySphere; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation;internal double TimeForVisualEffects;internal byte OwnerStardustDragon;internal uint OwnerPetFlags;internal byte TrailSettled,OwnerStardustGuardian;internal float OwnerRestX,OwnerRestY,YoyoRange,YoyoTopSpeed;internal byte OwnerYoyoString,OwnerMagicString;internal int TileFrame665;internal byte MapFullscreen,FlailReverse,OwnerTwinsMinion,OwnerDeadlySphere;internal float WhipTime; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiContextInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3Input { internal float LastVelocityX,LastVelocityY,WetVelocityX,WetVelocityY;internal int MyPlayer,NetMode,MaxTilesX,MaxTilesY;internal byte Phaseblade;internal float ClosestPlayerX,ClosestPlayerY,ClosestPlayerVelocityX,ClosestPlayerVelocityY;internal int MaxViewWidth,MaxViewHeight;internal byte TreasureValid;internal int TreasureX,TreasureY; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3HostResult { internal int Status,IntValue;internal float FloatValue;internal byte BoolValue; }
@@ -870,6 +870,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==15)return 1; // P25-AI-015 (port first, validate later)
 		if(aiStyle==14)return 1; // P25-AI-014 (port first, validate later)
 		if(aiStyle==66)return 1; // P25-AI-066 (port first, validate later)
+		if(aiStyle==165)return 1; // P25-AI-165 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -956,12 +957,13 @@ internal static unsafe class ProjectileBridge
 
 	// The context projectile's owner and its arm position (style 160 kites anchor there). Player geometry stays in C#.
 	private static Player AiOwner(Projectile projectile)=>projectile!=null&&projectile.owner>=0&&projectile.owner<255?Main.player[projectile.owner]:null;
-	private static Vector2 AiOwnerArm(Projectile projectile){Player owner=AiOwner(projectile);return owner==null||projectile.aiStyle!=160?Vector2.Zero:owner.GetArmPosition();}
+	private static Vector2 AiOwnerArm(Projectile projectile){Player owner=AiOwner(projectile);return owner==null||(projectile.aiStyle!=160&&projectile.aiStyle!=165)?Vector2.Zero:owner.GetArmPosition();}
+	private static float Ai165Time(Projectile projectile){if(projectile.aiStyle!=165)return 0f;Projectile.GetWhipSettings(projectile,out float time,out int _,out float _);return time;}
 
 	private static NativeProjectileAiContextInput BuildContextAiInput(int frames)
 	{
 		Projectile projectile=_aiContextSource;
-		Player local=Main.LocalPlayer;bool portal=projectile.aiStyle==114;return new NativeProjectileAiContextInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,DayRate=Main.dayRate,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MouseTextColor=Main.mouseTextColor,CrystalLeafDamage=Player.crystalLeafDamage,CrystalLeafKnockback=Player.crystalLeafKB,LocalPlayerPositionY=local==null?0f:local.position.Y,MouseWorldX=Main.screenPosition.X+Main.mouseX,MouseWorldY=Main.screenPosition.Y+Main.mouseY,ReverseMouseWorldY=Main.screenPosition.Y+Main.screenHeight-Main.mouseY,WorldSurface=Main.worldSurface,DayTime=B(Main.dayTime),RemixWorld=B(Main.remixWorld),PortalInWorld=B(!portal||WorldGen.InWorld((int)projectile.Center.X/16,(int)projectile.Center.Y/16,40)),PortalSupported=B(!portal||PortalHelper.SupportedTilesAreFine(projectile.Center,projectile.ai[0])),ExpertMode=B(Main.expertMode),GoodWorld=B(Main.getGoodWorld),MouseRight=B(Main.mouseRight),MouseRightRelease=B(Main.mouseRightRelease),DiscoHue=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X,Difficulty=(int)Main.Difficulty,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,WindPhysics=B(Main.windPhysics),SelfPhaseblade=_aiSelfPhaseblade,HeldShootPhaseblade=_aiHeldShootPhaseblade,PhaseColorR=_aiPhaseColorR,PhaseColorG=_aiPhaseColorG,PhaseColorB=_aiPhaseColorB,ScreenX=Main.screenPosition.X,ScreenY=Main.screenPosition.Y,ScreenWidth=Main.screenWidth,ScreenHeight=Main.screenHeight,TenthAnniversary=B(Main.tenthAnniversaryWorld),OwnerArmX=AiOwnerArm(projectile).X,OwnerArmY=AiOwnerArm(projectile).Y,CloudAlpha=Main.cloudAlpha,GlobalTime=Main.GlobalTimeWrappedHourly,OwnerPulley=B(AiOwner(projectile)!=null&&AiOwner(projectile).pulley),OwnerItemAnimation=AiOwner(projectile)?.itemAnimation??0,OwnerSelectedShoot=AiOwner(projectile)==null?0:AiOwner(projectile).inventory[AiOwner(projectile).selectedItem].shoot,WorldSurfaceF64=Main.worldSurface,OwnerBatsOfLight=B(AiOwner(projectile)!=null&&AiOwner(projectile).batsOfLight),OwnerEmpressBlade=B(AiOwner(projectile)!=null&&AiOwner(projectile).empressBlade),OwnerSmolstar=B(AiOwner(projectile)!=null&&AiOwner(projectile).smolstar),OwnerForbiddenMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).forbiddenMinion),OwnerSetForbidden=B(AiOwner(projectile)!=null&&AiOwner(projectile).setForbidden),OwnerItemAnimationMax=AiOwner(projectile)==null?0:AiOwner(projectile).itemAnimationMax,OwnerFrozen=B(AiOwner(projectile)!=null&&AiOwner(projectile).frozen),OwnerCoolWhipBuff=B(AiOwner(projectile)!=null&&AiOwner(projectile).coolWhipBuff),OwnerBabyBird=B(AiOwner(projectile)!=null&&AiOwner(projectile).babyBird),OwnerUpright=B(AiOwner(projectile)!=null&&AiOwner(projectile).gravDir>0f&&AiOwner(projectile).fullRotation==0f&&AiOwner(projectile).headRotation==0f),HomeX=Ai158Home(projectile).X,HomeY=Ai158Home(projectile).Y,GroupIndex=Ai158GroupIndex(projectile),BobberValid=B(Ai61Valid(projectile)),FishingLevel=Ai61Fishing(projectile).FinalFishingLevel,FishingBait=Ai61Fishing(projectile).BaitItemType,SpearOffset=Ai19Offset(projectile),ReachX=Ai9Reach(projectile).X,ReachY=Ai9Reach(projectile).Y,OwnerFullRotation=AiOwner(projectile)==null?0f:AiOwner(projectile).fullRotation,TimeForVisualEffects=Main.timeForVisualEffects,OwnerStardustDragon=B(AiOwner(projectile)!=null&&AiOwner(projectile).stardustDragon),OwnerPetFlags=Ai144PetFlags(AiOwner(projectile)),TrailSettled=B(Ai88TrailSettled(projectile)),OwnerStardustGuardian=B(AiOwner(projectile)!=null&&AiOwner(projectile).stardustGuardian),OwnerRestX=AiOwner(projectile)==null?0f:AiOwner(projectile).MinionRestTargetPoint.X,OwnerRestY=AiOwner(projectile)==null?0f:AiOwner(projectile).MinionRestTargetPoint.Y,YoyoRange=projectile.aiStyle==99?ProjectileID.Sets.YoyosMaximumRange[projectile.type]:0f,YoyoTopSpeed=projectile.aiStyle==99?ProjectileID.Sets.YoyosTopSpeed[projectile.type]:0f,OwnerYoyoString=B(AiOwner(projectile)!=null&&AiOwner(projectile).yoyoString),OwnerMagicString=B(AiOwner(projectile)!=null&&AiOwner(projectile).magicString),TileFrame665=Main.tileFrame[665],MapFullscreen=B(Main.mapFullscreen),FlailReverse=B(Ai15Reverse(projectile)),OwnerTwinsMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).twinsMinion),OwnerDeadlySphere=B(AiOwner(projectile)!=null&&AiOwner(projectile).DeadlySphereMinion)};
+		Player local=Main.LocalPlayer;bool portal=projectile.aiStyle==114;return new NativeProjectileAiContextInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,DayRate=Main.dayRate,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MouseTextColor=Main.mouseTextColor,CrystalLeafDamage=Player.crystalLeafDamage,CrystalLeafKnockback=Player.crystalLeafKB,LocalPlayerPositionY=local==null?0f:local.position.Y,MouseWorldX=Main.screenPosition.X+Main.mouseX,MouseWorldY=Main.screenPosition.Y+Main.mouseY,ReverseMouseWorldY=Main.screenPosition.Y+Main.screenHeight-Main.mouseY,WorldSurface=Main.worldSurface,DayTime=B(Main.dayTime),RemixWorld=B(Main.remixWorld),PortalInWorld=B(!portal||WorldGen.InWorld((int)projectile.Center.X/16,(int)projectile.Center.Y/16,40)),PortalSupported=B(!portal||PortalHelper.SupportedTilesAreFine(projectile.Center,projectile.ai[0])),ExpertMode=B(Main.expertMode),GoodWorld=B(Main.getGoodWorld),MouseRight=B(Main.mouseRight),MouseRightRelease=B(Main.mouseRightRelease),DiscoHue=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X,Difficulty=(int)Main.Difficulty,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,WindPhysics=B(Main.windPhysics),SelfPhaseblade=_aiSelfPhaseblade,HeldShootPhaseblade=_aiHeldShootPhaseblade,PhaseColorR=_aiPhaseColorR,PhaseColorG=_aiPhaseColorG,PhaseColorB=_aiPhaseColorB,ScreenX=Main.screenPosition.X,ScreenY=Main.screenPosition.Y,ScreenWidth=Main.screenWidth,ScreenHeight=Main.screenHeight,TenthAnniversary=B(Main.tenthAnniversaryWorld),OwnerArmX=AiOwnerArm(projectile).X,OwnerArmY=AiOwnerArm(projectile).Y,CloudAlpha=Main.cloudAlpha,GlobalTime=Main.GlobalTimeWrappedHourly,OwnerPulley=B(AiOwner(projectile)!=null&&AiOwner(projectile).pulley),OwnerItemAnimation=AiOwner(projectile)?.itemAnimation??0,OwnerSelectedShoot=AiOwner(projectile)==null?0:AiOwner(projectile).inventory[AiOwner(projectile).selectedItem].shoot,WorldSurfaceF64=Main.worldSurface,OwnerBatsOfLight=B(AiOwner(projectile)!=null&&AiOwner(projectile).batsOfLight),OwnerEmpressBlade=B(AiOwner(projectile)!=null&&AiOwner(projectile).empressBlade),OwnerSmolstar=B(AiOwner(projectile)!=null&&AiOwner(projectile).smolstar),OwnerForbiddenMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).forbiddenMinion),OwnerSetForbidden=B(AiOwner(projectile)!=null&&AiOwner(projectile).setForbidden),OwnerItemAnimationMax=AiOwner(projectile)==null?0:AiOwner(projectile).itemAnimationMax,OwnerFrozen=B(AiOwner(projectile)!=null&&AiOwner(projectile).frozen),OwnerCoolWhipBuff=B(AiOwner(projectile)!=null&&AiOwner(projectile).coolWhipBuff),OwnerBabyBird=B(AiOwner(projectile)!=null&&AiOwner(projectile).babyBird),OwnerUpright=B(AiOwner(projectile)!=null&&AiOwner(projectile).gravDir>0f&&AiOwner(projectile).fullRotation==0f&&AiOwner(projectile).headRotation==0f),HomeX=Ai158Home(projectile).X,HomeY=Ai158Home(projectile).Y,GroupIndex=Ai158GroupIndex(projectile),BobberValid=B(Ai61Valid(projectile)),FishingLevel=Ai61Fishing(projectile).FinalFishingLevel,FishingBait=Ai61Fishing(projectile).BaitItemType,SpearOffset=Ai19Offset(projectile),ReachX=Ai9Reach(projectile).X,ReachY=Ai9Reach(projectile).Y,OwnerFullRotation=AiOwner(projectile)==null?0f:AiOwner(projectile).fullRotation,TimeForVisualEffects=Main.timeForVisualEffects,OwnerStardustDragon=B(AiOwner(projectile)!=null&&AiOwner(projectile).stardustDragon),OwnerPetFlags=Ai144PetFlags(AiOwner(projectile)),TrailSettled=B(Ai88TrailSettled(projectile)),OwnerStardustGuardian=B(AiOwner(projectile)!=null&&AiOwner(projectile).stardustGuardian),OwnerRestX=AiOwner(projectile)==null?0f:AiOwner(projectile).MinionRestTargetPoint.X,OwnerRestY=AiOwner(projectile)==null?0f:AiOwner(projectile).MinionRestTargetPoint.Y,YoyoRange=projectile.aiStyle==99?ProjectileID.Sets.YoyosMaximumRange[projectile.type]:0f,YoyoTopSpeed=projectile.aiStyle==99?ProjectileID.Sets.YoyosTopSpeed[projectile.type]:0f,OwnerYoyoString=B(AiOwner(projectile)!=null&&AiOwner(projectile).yoyoString),OwnerMagicString=B(AiOwner(projectile)!=null&&AiOwner(projectile).magicString),TileFrame665=Main.tileFrame[665],MapFullscreen=B(Main.mapFullscreen),FlailReverse=B(Ai15Reverse(projectile)),OwnerTwinsMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).twinsMinion),OwnerDeadlySphere=B(AiOwner(projectile)!=null&&AiOwner(projectile).DeadlySphereMinion),WhipTime=Ai165Time(projectile)};
 	}
 
 	private static void ExecuteSchedulerContextAi(Projectile projectile)
@@ -2031,6 +2033,506 @@ internal static unsafe class ProjectileBridge
 		case 640: if(Main.rand.NextFloat()<p.Opacity){Dust d=Dust.NewDustPerfect(p.Center+Main.rand.NextVector2Circular(3f,20f),90);d.velocity=Vector2.UnitY;d.noGravity=true;d.scale=p.scale;}break;
 		}
 	}
+	// Pristine AI_165_Whip's per-type effects (the code after `switch (type)`), lifted mechanically: `this` became `p` and
+	// bare instance members were prefixed with `p.` (BEGIN-WHIP-EFFECTS ... END-WHIP-EFFECTS).
+	private static void ExecuteStyle165Effects(Projectile p,float timeToFlyOut)
+	{
+	// BEGIN-WHIP-EFFECTS
+	Player player=Main.player[p.owner];float value=p.ai[1];
+		switch (p.type)
+		{
+		case 848:
+		{
+			float t15 = p.ai[0] / timeToFlyOut;
+			float num36 = Utils.GetLerpValue(0.1f, 0.7f, t15, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t15, clamped: true);
+			if (num36 > 0.1f && Main.rand.NextFloat() < num36 / 2f)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r17 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				int num37 = Dust.NewDust(r17.TopLeft(), r17.Width, r17.Height, 172, 0f, 0f, 100, default, 1.5f);
+				Main.dust[num37].noGravity = true;
+				Main.dust[num37].velocity.X /= 2f;
+				Main.dust[num37].velocity.Y /= 2f;
+			}
+			break;
+		}
+		case 847:
+		{
+			float t11 = p.ai[0] / timeToFlyOut;
+			if (Utils.GetLerpValue(0.1f, 0.7f, t11, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t11, clamped: true) > 0.5f && Main.rand.Next(3) != 0)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				int num25 = Main.rand.Next(p.WhipPointsForCollision.Count - 10, p.WhipPointsForCollision.Count);
+				Rectangle r13 = Utils.CenteredRectangle(p.WhipPointsForCollision[num25], new Vector2(30f, 30f));
+				int num26 = 57;
+				if (Main.rand.Next(3) == 0)
+				{
+					num26 = 43;
+				}
+				Dust dust18 = Dust.NewDustDirect(r13.TopLeft(), r13.Width, r13.Height, num26, 0f, 0f, 100, Color.White);
+				dust18.position = p.WhipPointsForCollision[num25];
+				dust18.fadeIn = 0.3f;
+				Vector2 spinningpoint2 = p.WhipPointsForCollision[num25] - p.WhipPointsForCollision[num25 - 1];
+				dust18.noGravity = true;
+				dust18.velocity *= 0.5f;
+				dust18.velocity += spinningpoint2.RotatedBy((float)player.direction * (MathF.PI / 2f));
+				dust18.velocity *= 0.5f;
+			}
+			break;
+		}
+		case 849:
+		{
+			float num5 = p.ai[0] / timeToFlyOut;
+			Utils.GetLerpValue(0.1f, 0.7f, num5, clamped: true);
+			Utils.GetLerpValue(0.9f, 0.7f, num5, clamped: true);
+			if (num5 > 0.4f && Main.rand.Next(9) != 0)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r2 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				Vector2 vector5 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust4 = Dust.NewDustDirect(r2.TopLeft(), r2.Width, r2.Height, 191, 0f, 0f, 0, default, 1.3f);
+				dust4.noGravity = true;
+				dust4.velocity += vector5 * 2f;
+				if (Main.rand.Next(2) == 0)
+				{
+					ParticleOrchestrator.RequestParticleSpawn(clientOnly: true, ParticleOrchestraType.BlackLightningSmall, new ParticleOrchestraSettings
+					{
+						MovementVector = vector5,
+						PositionInWorld = r2.Center.ToVector2()
+					}, p.owner);
+				}
+				Lighting.AddLight(r2.Center.ToVector2(), new Vector3(0.2f, 0f, 0.4f));
+			}
+			break;
+		}
+		case 915:
+		{
+			float t6 = p.ai[0] / timeToFlyOut;
+			if (Utils.GetLerpValue(0.1f, 0.7f, t6, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t6, clamped: true) > 0.1f)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r7 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				Vector2 vector9 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust9 = Dust.NewDustDirect(r7.TopLeft(), r7.Width, r7.Height, 267, 0f, 0f, 0, Main.hslToRgb(player.miscCounterNormalized * 9f % 1f, 1f, 0.5f), 1.3f);
+				dust9.velocity *= Main.rand.NextFloat() * 0.8f;
+				dust9.noGravity = true;
+				dust9.scale = 0.9f + Main.rand.NextFloat() * 0.9f;
+				dust9.fadeIn = Main.rand.NextFloat() * 0.9f;
+				dust9.velocity += vector9 * 2f;
+				if (dust9.dustIndex != 6000)
+				{
+					Dust dust10 = Dust.CloneDust(dust9);
+					dust10.scale /= 2f;
+					dust10.fadeIn *= 0.85f;
+					dust10.color = new Color(255, 255, 255, 255);
+				}
+			}
+			break;
+		}
+		case 914:
+		{
+			float t4 = p.ai[0] / timeToFlyOut;
+			float num9 = Utils.GetLerpValue(0.1f, 0.7f, t4, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t4, clamped: true);
+			if (num9 > 0.1f && Main.rand.NextFloat() < num9 / 2f)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r5 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				Vector2 vector7 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust7 = Dust.NewDustDirect(r5.TopLeft(), r5.Width, r5.Height, 39, 0f, 0f, 0, default, 1.2f);
+				dust7.noGravity = Main.rand.Next(3) == 0;
+				dust7.velocity += vector7 * 2f;
+			}
+			break;
+		}
+		case 952:
+		{
+			float t10 = p.ai[0] / timeToFlyOut;
+			float num24 = Utils.GetLerpValue(0.1f, 0.7f, t10, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t10, clamped: true);
+			if (num24 > 0.15f && Main.rand.NextFloat() < num24)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r12 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				Vector2 vector15 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust17 = Dust.NewDustDirect(r12.TopLeft(), r12.Width, r12.Height, 26, 0f, 0f, 0, default, 0.7f);
+				dust17.noGravity = Main.rand.Next(3) == 0;
+				if (dust17.noGravity)
+				{
+					dust17.scale += 0.4f;
+				}
+				dust17.velocity += vector15 * 2f;
+			}
+			break;
+		}
+		case 1034:
+		{
+			float t3 = p.ai[0] / timeToFlyOut;
+			if (Utils.GetLerpValue(0.1f, 0.7f, t3, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t3, clamped: true) > 0.5f && Main.rand.Next(3) != 0)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				int num7 = Main.rand.Next(p.WhipPointsForCollision.Count - 10, p.WhipPointsForCollision.Count);
+				Rectangle r4 = Utils.CenteredRectangle(p.WhipPointsForCollision[num7], new Vector2(30f, 30f));
+				int num8 = 135;
+				Dust dust6 = Dust.NewDustDirect(r4.TopLeft(), r4.Width, r4.Height, num8, 0f, 0f, 100, Color.White, 1.5f);
+				dust6.position = p.WhipPointsForCollision[num7];
+				dust6.fadeIn = 0.3f;
+				Vector2 spinningpoint = p.WhipPointsForCollision[num7] - p.WhipPointsForCollision[num7 - 1];
+				dust6.noGravity = true;
+				dust6.velocity *= 0.5f;
+				dust6.velocity += spinningpoint.RotatedBy((float)player.direction * (MathF.PI / 2f) * (float)Math.Sign(value));
+				dust6.velocity *= 0.5f;
+			}
+			break;
+		}
+		case 1035:
+		{
+			float t7 = p.ai[0] / timeToFlyOut;
+			if (Utils.GetLerpValue(0.1f, 0.7f, t7, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t7, clamped: true) > 0.5f && Main.rand.Next(3) != 0)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				int num18 = Main.rand.Next(p.WhipPointsForCollision.Count - 8, p.WhipPointsForCollision.Count);
+				Rectangle r9 = Utils.CenteredRectangle(p.WhipPointsForCollision[num18], new Vector2(20f, 20f));
+				int num19 = 306;
+				Dust dust12 = Dust.NewDustDirect(r9.TopLeft(), r9.Width, r9.Height, num19, 0f, 0f, 100, new Color(147, 255, 220), 1.6f);
+				dust12.position = p.WhipPointsForCollision[num18];
+				Vector2 vector12 = p.WhipPointsForCollision[num18] - p.WhipPointsForCollision[num18 - 1];
+				dust12.noGravity = Main.rand.Next(2) == 0;
+				if (!dust12.noGravity)
+				{
+					dust12.scale *= 0.5f;
+				}
+				dust12.velocity = p.velocity.SafeNormalize(p.velocity) * vector12.Length();
+				dust12.velocity *= 0.5f;
+				dust12.velocity = dust12.velocity.RotatedBy(Main.rand.NextFloatDirection() * (MathF.PI * 2f) * 0.1f);
+				Dust dust13 = Dust.NewDustPerfect(p.WhipPointsForCollision[num18], 229, dust12.velocity);
+				dust13.noGravity = true;
+				dust13.scale = 0.3f + 1.1f * Main.rand.NextFloat();
+				dust13.velocity *= dust13.scale;
+				dust13.velocity *= Main.rand.NextFloat();
+			}
+			break;
+		}
+		case 1028:
+		{
+			float t12 = p.ai[0] / timeToFlyOut;
+			float num27 = Utils.GetLerpValue(0.1f, 0.7f, t12, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t12, clamped: true);
+			if (num27 > 0.15f && Main.rand.NextFloat() < num27 && Main.rand.Next(2) == 0)
+			{
+				p.WhipPointsForCollision.Clear();
+				Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+				Rectangle r14 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+				Vector2 vector16 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust19 = Dust.NewDustDirect(r14.TopLeft(), r14.Width, r14.Height, 30, 0f, 0f, 0, default, 0.7f);
+				dust19.noGravity = Main.rand.Next(3) == 0;
+				if (dust19.noGravity)
+				{
+					dust19.scale += 0.3f;
+				}
+				dust19.velocity += vector16 * 2f;
+			}
+			break;
+		}
+		case 912:
+		{
+			float t14 = p.ai[0] / timeToFlyOut;
+			float num32 = Utils.GetLerpValue(0.1f, 0.7f, t14, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t14, clamped: true);
+			if (!(num32 > 0.1f) || !(Main.rand.NextFloat() < num32 / 2f))
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			Rectangle r16 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+			Vector2 vector18 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+			for (int num33 = 0; num33 < 3; num33++)
+			{
+				Dust dust21 = Dust.NewDustDirect(r16.TopLeft(), r16.Width, r16.Height, 16, 0f, 0f, 0, default, 1.2f);
+				dust21.noGravity = true;
+				dust21.velocity += vector18 * 2f;
+			}
+			for (int num34 = 0; num34 < 1; num34++)
+			{
+				Dust.NewDustDirect(r16.TopLeft(), r16.Width, r16.Height, 13, 0f, 0f, 0, default, 0.8f).velocity += vector18 * 2f;
+			}
+			for (int num35 = 0; num35 < 3; num35++)
+			{
+				if (Main.rand.Next(2) != 0)
+				{
+					Dust dust22 = Dust.NewDustDirect(r16.TopLeft(), r16.Width, r16.Height, 261, 0f, 0f, 0, Color.Transparent, 0.8f);
+					dust22.velocity += vector18 * 2f;
+					dust22.velocity *= 0.3f;
+					dust22.noGravity = true;
+				}
+			}
+			Lighting.AddLight(r16.Center.ToVector2(), new Vector3(0.1f, 0.1f, 0.2f));
+			break;
+		}
+		case 913:
+		{
+			float t8 = p.ai[0] / timeToFlyOut;
+			float num20 = Utils.GetLerpValue(0.1f, 0.7f, t8, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t8, clamped: true);
+			if (!(num20 > 0.1f) || !(Main.rand.NextFloat() < num20))
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			Rectangle r10 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(20f, 20f));
+			Vector2 vector13 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+			for (int num21 = 0; num21 < 3; num21++)
+			{
+				if (Main.rand.Next(3) != 0)
+				{
+					continue;
+				}
+				if (Main.rand.Next(7) == 0)
+				{
+					Dust dust14 = Dust.NewDustDirect(r10.TopLeft(), r10.Width, r10.Height, 31);
+					dust14.velocity.X /= 2f;
+					dust14.velocity.Y /= 2f;
+					dust14.velocity += vector13 * 2f;
+					dust14.fadeIn = 1f + Main.rand.NextFloat() * 0.6f;
+					dust14.noGravity = true;
+					continue;
+				}
+				Dust dust15 = Dust.NewDustDirect(r10.TopLeft(), r10.Width, r10.Height, 6, 0f, 0f, 0, default, 1.2f);
+				dust15.velocity += vector13 * 2f;
+				if (Main.rand.Next(3) != 0)
+				{
+					dust15.fadeIn = 0.7f + Main.rand.NextFloat() * 0.9f;
+					dust15.scale = 0.6f;
+					dust15.noGravity = true;
+				}
+			}
+			break;
+		}
+		case 1033:
+		{
+			float num13 = p.ai[0] / timeToFlyOut;
+			Utils.GetLerpValue(0.1f, 0.7f, num13, clamped: true);
+			Utils.GetLerpValue(0.9f, 0.7f, num13, clamped: true);
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			for (int n = 10; n < p.WhipPointsForCollision.Count - 1; n++)
+			{
+				Vector2 vector10 = p.WhipPointsForCollision[n].DirectionTo(p.WhipPointsForCollision[n + 1]).SafeNormalize(Vector2.Zero);
+				Rectangle r8 = Utils.CenteredRectangle(p.WhipPointsForCollision[n + 1], new Vector2(30f, 30f));
+				if (Main.rand.Next(5) != 0 || Main.rand.NextFloat() > num13)
+				{
+					continue;
+				}
+				if (Main.rand.Next(3) == 0)
+				{
+					int num14 = 1;
+					for (int num15 = 0; num15 < num14; num15++)
+					{
+						Vector2 vector11 = ((float)(Main.rand.NextDouble() * 3.1415927410125732) - MathF.PI / 2f).ToRotationVector2() * Main.rand.Next(3, 8);
+						int num16 = Dust.NewDust(r8.TopLeft(), r8.Width, r8.Height, 217, vector11.X * 2f, vector11.Y * 2f, 100, default, 1.4f);
+						Main.dust[num16].noGravity = true;
+						Main.dust[num16].noLight = true;
+						Main.dust[num16].velocity /= 4f;
+						Main.dust[num16].velocity += vector10 * 3f;
+					}
+				}
+				else
+				{
+					if (Main.rand.Next(4) != 0)
+					{
+						continue;
+					}
+					for (int num17 = 0; num17 < 1; num17++)
+					{
+						Dust dust11 = Dust.NewDustDirect(r8.TopLeft(), r8.Width, r8.Height, 226, 0f, 0f, 0, default, 0.7f);
+						dust11.noGravity = Main.rand.Next(3) == 0;
+						if (dust11.noGravity)
+						{
+							dust11.scale += 0.3f;
+						}
+						dust11.velocity += vector10.RotatedByRandom(0.19634954631328583) * 2f;
+					}
+				}
+			}
+			break;
+		}
+		case 1029:
+		{
+			float t2 = p.ai[0] / timeToFlyOut;
+			if (!(Utils.GetLerpValue(0.1f, 0.7f, t2, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t2, clamped: true) > 0.6f) || Main.rand.Next(2) != 0)
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			Rectangle r3 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(30f, 30f));
+			for (int k = 0; k < 2; k++)
+			{
+				short num6 = (short)((Main.rand.Next(2) == 0) ? 18 : 184);
+				Vector2 vector6 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+				Dust dust5 = Dust.NewDustDirect(r3.TopLeft(), r3.Width, r3.Height, num6, 0f, 0f, 0, default, 0.7f);
+				dust5.noGravity = num6 == 184 || Main.rand.Next(3) == 0;
+				if (dust5.noGravity)
+				{
+					dust5.scale += 0.3f;
+				}
+				dust5.velocity += vector6 * 2f;
+			}
+			break;
+		}
+		case 1030:
+		{
+			float t13 = p.ai[0] / timeToFlyOut;
+			if (!(Utils.GetLerpValue(0.1f, 0.7f, t13, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t13, clamped: true) > 0.6f) || Main.rand.Next(4) == 0)
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			for (int num28 = p.WhipPointsForCollision.Count / 2; num28 < p.WhipPointsForCollision.Count; num28++)
+			{
+				if (Main.rand.Next(6) != 0 && num28 != p.WhipPointsForCollision.Count - 1)
+				{
+					continue;
+				}
+				Rectangle r15 = Utils.CenteredRectangle(p.WhipPointsForCollision[num28], new Vector2(30f, 30f));
+				int num29 = ((num28 != p.WhipPointsForCollision.Count - 1) ? 1 : 4);
+				for (int num30 = 0; num30 < num29; num30++)
+				{
+					short num31 = (short)((Main.rand.Next(2) == 0) ? 115 : 5);
+					Vector2 vector17 = p.WhipPointsForCollision[num28 - 1].DirectionTo(p.WhipPointsForCollision[num28]).SafeNormalize(Vector2.Zero);
+					Dust dust20 = Dust.NewDustDirect(r15.TopLeft(), r15.Width, r15.Height, num31, 0f, 0f, 0, default, 0.3f + 0.3f * Main.rand.NextFloat());
+					dust20.velocity += vector17 * 3f * Main.rand.NextFloat();
+					dust20.velocity *= 0.5f;
+					dust20.velocity.X += (float)player.direction * 2f;
+					dust20.velocity += player.velocity * Main.rand.NextFloat();
+					dust20.fadeIn = dust20.scale * 1.1f;
+					if (num30 > 0)
+					{
+						dust20.alpha = Main.rand.Next(0, 200);
+					}
+				}
+			}
+			break;
+		}
+		case 1031:
+		{
+			float t9 = p.ai[0] / timeToFlyOut;
+			float num22 = Utils.GetLerpValue(0.1f, 0.7f, t9, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t9, clamped: true);
+			if (!(num22 > 0.1f) || !(Main.rand.NextFloat() < num22))
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			Rectangle r11 = Utils.CenteredRectangle(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1], new Vector2(20f, 20f));
+			Vector2 vector14 = p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 2].DirectionTo(p.WhipPointsForCollision[p.WhipPointsForCollision.Count - 1]).SafeNormalize(Vector2.Zero);
+			for (int num23 = 0; num23 < 4; num23++)
+			{
+				if (Main.rand.Next(3) == 0)
+				{
+					Dust dust16 = Dust.NewDustDirect(r11.TopLeft(), r11.Width, r11.Height, 6);
+					dust16.velocity += vector14 * 1.5f;
+					if (Main.rand.Next(3) != 0)
+					{
+						dust16.velocity += vector14;
+						dust16.fadeIn = 0.7f + Main.rand.NextFloat() * 0.9f;
+						dust16.scale = 0.7f;
+						dust16.noGravity = true;
+					}
+				}
+			}
+			break;
+		}
+		case 1032:
+		{
+			float t5 = p.ai[0] / timeToFlyOut;
+			float num10 = Utils.GetLerpValue(0.1f, 0.7f, t5, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t5, clamped: true);
+			if (!(num10 > 0.6f) || !(Main.rand.NextFloat() < num10) || Main.rand.Next(3) == 0)
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			for (int l = 0; l < p.WhipPointsForCollision.Count - 1; l += 2)
+			{
+				float num11 = (float)l / (float)p.WhipPointsForCollision.Count;
+				if (Main.rand.NextFloat() >= num11 * num11)
+				{
+					continue;
+				}
+				Vector2 vector8 = p.WhipPointsForCollision[l].DirectionTo(p.WhipPointsForCollision[l + 1]).SafeNormalize(Vector2.Zero);
+				Rectangle r6 = Utils.CenteredRectangle(p.WhipPointsForCollision[l + 1], new Vector2(30f, 30f));
+				Dust dust8;
+				for (int m = 0; m < 2; m++)
+				{
+					short num12 = (short)((Main.rand.Next(2) == 0) ? 167 : 166);
+					dust8 = Dust.NewDustDirect(r6.TopLeft(), r6.Width, r6.Height, num12);
+					dust8.noGravity = Main.rand.Next(3) != 0;
+					if (dust8.noGravity)
+					{
+						dust8.scale += 0.2f;
+					}
+					dust8.velocity += vector8 * 2f;
+				}
+				dust8 = Dust.NewDustDirect(r6.TopLeft(), r6.Width, r6.Height, 166);
+				dust8.noGravity = Main.rand.Next(3) != 0;
+				if (dust8.noGravity)
+				{
+					dust8.scale += 0.2f;
+				}
+				dust8.velocity += vector8 * 2f;
+				dust8 = Dust.NewDustDirect(r6.TopLeft(), r6.Width, r6.Height, 167);
+				dust8.noGravity = Main.rand.Next(3) != 0;
+				if (dust8.noGravity)
+				{
+					dust8.scale += 0.2f;
+				}
+				dust8.velocity += vector8 * 2f;
+			}
+			break;
+		}
+		case 1104:
+		{
+			float t = p.ai[0] / timeToFlyOut;
+			float num3 = Utils.GetLerpValue(0.1f, 0.7f, t, clamped: true) * Utils.GetLerpValue(0.9f, 0.7f, t, clamped: true);
+			if (!(num3 > 0.15f) || !(Main.rand.NextFloat() < num3) || Main.rand.Next(2) != 0)
+			{
+				break;
+			}
+			p.WhipPointsForCollision.Clear();
+			Projectile.FillWhipControlPoints(p, p.WhipPointsForCollision);
+			for (int num4 = p.WhipPointsForCollision.Count - 1; num4 >= 1; num4 -= 3)
+			{
+				if (num4 == p.WhipPointsForCollision.Count - 1 || Main.rand.Next(20) == 0)
+				{
+					Rectangle r = Utils.CenteredRectangle(p.WhipPointsForCollision[num4], new Vector2(30f, 30f));
+					Vector2 vector4 = p.WhipPointsForCollision[num4 - 1].DirectionTo(p.WhipPointsForCollision[num4]).SafeNormalize(Vector2.Zero);
+					Dust dust3 = Dust.NewDustDirect(r.TopLeft(), r.Width, r.Height, 4, 0f, 0f, 84, new Color(78, 136, 255, 127));
+					dust3.scale = 1f + Main.rand.NextFloat() * 0.3f;
+					dust3.velocity += vector4 * Main.rand.NextFloat() * 5f;
+					if (Main.rand.Next(4) == 0)
+					{
+						dust3.noGravity = true;
+					}
+					else
+					{
+						dust3.velocity *= 0.3f;
+						dust3.scale -= 0.4f;
+						dust3.velocity += p.velocity * 0.5f;
+					}
+				}
+			}
+			break;
+		}
+		}
+	// END-WHIP-EFFECTS
+	}
 	private static void ExecuteStyle14Presentation(Projectile p,int id,bool sound)
 	{
 		int type=p.type;
@@ -2237,6 +2739,12 @@ internal static unsafe class ProjectileBridge
 			v*=0.8f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,604,projectile.damage,projectile.knockBack,projectile.owner);return true;
 		}
 		case 95: projectile.AI_AdjustPlayerItemRotationToFaceProjectile();return true;
+		// Style 165 (1035): 107 the clone volley toward the mouse.
+		case 107:
+		{
+			Vector2 at=Main.ReverseGravitySupport(Main.MouseScreen)+Main.screenPosition;Vector2 v=owner.DirectionTo(at).SafeNormalize(projectile.velocity)*projectile.velocity.Length();
+			Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),owner.Center.X,owner.Center.Y,v.X,v.Y,projectile.type,projectile.damage,projectile.knockBack,projectile.owner,0f,Main.rand.NextFloatDirection(),10f+projectile.ai[2]);return true;
+		}
 		// 106: a spawn whose timeLeft is then set (Ints: type, damage, owner, timeLeft; Floats: position, velocity).
 		case 106: {int n=Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),command.Floats[0],command.Floats[1],command.Floats[2],command.Floats[3],command.Ints[0],command.Ints[1],0f,command.Ints[2]);Main.projectile[n].timeLeft=command.Ints[3];return true;}
 		// Style 14: 104 473's spelunker spot (near the local player), 105 346's timeout burst of five 347s.
@@ -2501,6 +3009,20 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 165: 666 the per-type effects, 667 the crack sound at the tip, 668 1104's tip burst (Floats[0] timeToFlyOut).
+		if(command.Kind==3&&command.Ints[0]==666){ExecuteStyle165Effects(projectile,command.Floats[0]);return true;}
+		if(command.Kind==3&&command.Ints[0]==667)
+		{
+			Projectile p=projectile;p.WhipPointsForCollision.Clear();Projectile.FillWhipControlPoints(p,p.WhipPointsForCollision);Vector2 tip=p.WhipPointsForCollision[p.WhipPointsForCollision.Count-1];
+			if(p.type==1029)SoundEngine.PlaySound(SoundID.NPCDeath1,tip,0f,0.6f);else if(p.type==1030)SoundEngine.PlaySound(SoundID.NPCHit9,tip);else if(p.type==1033)SoundEngine.PlaySound(SoundID.Item193,tip);else SoundEngine.PlaySound(SoundID.Item153,tip);return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==668)
+		{
+			Projectile p=projectile;p.WhipPointsForCollision.Clear();Projectile.FillWhipControlPoints(p,p.WhipPointsForCollision);Vector2 tip=p.WhipPointsForCollision[p.WhipPointsForCollision.Count-1];
+			if(!p.wet){for(int i=0;i<15;i++){Dust d=Dust.NewDustPerfect(tip,6,Main.rand.NextVector2Circular(4f,4f));d.scale=1f+Main.rand.NextFloat();if(Main.rand.Next(15)!=0)d.noLightEmittance=true;else d.scale*=0.4f;if(Main.rand.Next(2)==0)d.noGravity=true;else{d.velocity*=0.3f;d.scale-=0.5f;}d.velocity+=p.velocity*0.7f;d.position-=d.velocity*2f;}
+				for(int j=0;j<6;j++){Dust d=Dust.NewDustPerfect(tip,31,Main.rand.NextVector2Circular(4f,4f));d.scale=0.3f+0.3f*Main.rand.NextFloat();if(Main.rand.Next(2)==0)d.noGravity=true;else d.velocity=d.velocity*0.3f+p.velocity*0.6f;}}
 			return true;
 		}
 		// Style 66 (Deadly Sphere): 663 the spin dusts, 664 the buzz dusts, 665 the light.

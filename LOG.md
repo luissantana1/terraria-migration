@@ -8479,3 +8479,11 @@ Port-first styles after smoke 199 (awaiting validation):
 Styles 15, 14 and 66 (202 of 210). `reports/projectile-abi25/smoke-205/`: AI-only run with every laboratory and the
 sweep filtered to the three styles (42 types, 7,434 AI ticks, 0 divergences, 3,958 update boundaries, 0 failures,
 `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
+
+Port-first styles after smoke 202 (awaiting validation):
+- 165 (whips): ported, not validated. Rust: 1035's first-tick roll, rotation, the timer, the anchor at the owner's arm
+  (GetArmPosition now in the input for style 165) plus the extension, the sprite side, the end Kill, the owner writes or
+  the draw layer. Input: GetWhipSettings' timeToFlyOut. C#: host command 107 (1035's clone volley), presentations 667
+  (crack sound), 668 (1104's tip burst) and 666 (`ExecuteStyle165Effects`: pristine's per-type effects block lifted
+  mechanically, `this` to `p` and bare members prefixed by the compiler's CS0103 list). Filtered sweep: 18 types, 0
+  divergences, but its fixtures end at tick 0, so only the Kill path is exercised there.
