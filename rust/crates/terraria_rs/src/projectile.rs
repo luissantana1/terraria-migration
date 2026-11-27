@@ -1665,10 +1665,12 @@ pub const P25_AI_LASER_ANCHOR:u16=97;
 pub const P25_AI_RC_INPUT:u16=98;
 pub const P25_AI_RC_SOUND:u16=99;
 pub const P25_AI_CHECK_SECTIONS:u16=100;
+pub const P25_AI_BOULDER_COBWEBS:u16=101;
+pub const P25_AI_RAINBOW_BOULDER:u16=102;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -3182,6 +3184,51 @@ fn ai205_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
             state.phase=10}
         10=>{let r=&mut state.record;r.ai[1]=r.rotation;let l=len(r.velocity_x,r.velocity_y);if l>16.0{let k=16.0/l;r.velocity_x*=k;r.velocity_y*=k}r.time_left=2;return Ok(present(state,647,11))}
         11=>{state.phase=99;state.waiting=P25_AI_CHECK_SECTIONS;return Ok(p25_ai_command(P25_AI_CHECK_SECTIONS))}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 25, the boulders (pristine inline aiStyle == 25). Rust owns the timers and sync pulse, 1014's frame (the tile
+// frame of 665 from the input), 1055's chase of the closest player (command 70), the wall nudge (WorldGen.SolidTile), the
+// roll, speeds, gravity and the wet Kills. C#: presentations 648 (1053's fire dusts) and 649 (1048's dust), host commands
+// 101 (1054's cobweb placement) and 102 (1047's rainbow lights, collision, smart bounce and particle; returning the
+// projectile, IntValue 1 when it is flying through blocks). scratch_0: that flag.
+fn ai25_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let net=state.input.net_mode;
+    let solid=|x:i32,y:i32|crate::tile_grid::projectile_worldgen_solid_tile(x,y);
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let frame_step=|r:&mut ProjectileRecord,up:bool|{r.frame_counter+=1;if r.frame_counter>3{if up{r.frame+=1}else{r.frame-=1}r.frame_counter=0}};
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.local_ai[2]+=1.0;let cy=r.position_y+r.height as f32/2.0;if net==2&&(cy as f64)<state.input.world_surface_f64*16.0&&r.local_ai[2]%60.0==0.0{r.flags_0|=1<<12}
+            if t==1013||t==1048{r.local_ai[0]+=1.0}if t==1014{r.frame=state.input.tile_frame_665}state.scratch_0=0;state.phase=1;if t==1053{return Ok(present(state,648,1))}}
+        1=>{state.phase=2;if t==1054&&net!=1{state.waiting=P25_AI_BOULDER_COBWEBS;return Ok(p25_ai_command(P25_AI_BOULDER_COBWEBS))}}
+        2=>{state.phase=3;if t==1047{state.phase=21;state.waiting=P25_AI_RAINBOW_BOULDER;return Ok(p25_ai_command(P25_AI_RAINBOW_BOULDER))}}
+        21=>{state.scratch_0=(host_value==1)as i32;state.phase=3}
+        3=>{let r=&mut state.record;if t!=1055{state.phase=5;continue}if (r.rotation as f64)<std::f64::consts::PI* -2.0{r.rotation+=pi*2.0}else if (r.rotation as f64)>std::f64::consts::PI*2.0{r.rotation-=pi*2.0}
+            if r.ai[1]==1.0{state.scratch_0=1;state.phase=4;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;return Ok(p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER))}r.rotation+=r.velocity_x*0.06;r.frame=0;state.phase=5}
+        4=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(left,right,cx)=(r.position_x,r.position_x+r.width as f32,r.position_x+r.width as f32/2.0);
+            let(pl,pr)=(p.position_x,p.position_x+p.width as f32);let seen=if right>pl&&left<pr{true}else if cx<p.center_x{p.direction>0}else{p.direction<0};
+            if seen{if r.local_ai[0]<84.0{r.local_ai[0]+=3.0}else{r.local_ai[0]=84.0}if r.frame<7{frame_step(r,true)}else if r.frame>7{frame_step(r,false)}else{r.frame=7;r.frame_counter=0}
+                r.flags_0&=!(1<<15);r.rotation*=0.6;if r.velocity_x<0.0{r.sprite_direction=-1}else if r.velocity_x>0.0{r.sprite_direction=1}let(ux,uy)=xna_normalize_f32(p.center_x-cx,p.center_y-(r.position_y+r.height as f32/2.0));
+                r.velocity_x=(r.velocity_x*35.0+ux*6.0)/36.0;r.velocity_y=(r.velocity_y*35.0+uy*6.0)/36.0}
+            else{if r.local_ai[0]>0.0{r.local_ai[0]-=3.0}else{r.local_ai[0]=0.0}
+                if r.frame>=7{r.frame_counter+=1;if r.frame_counter>3{if r.frame>=9{r.frame=4}else{r.frame+=1}r.frame_counter=0}}else if r.frame>0{frame_step(r,false)}else{r.frame=0;r.frame_counter=0}
+                r.flags_0|=1<<15;r.velocity_x*=0.92;r.velocity_y+=0.3}
+            state.phase=5}
+        5=>{let r=&mut state.record;let flying=state.scratch_0!=0;
+            if r.ai[0]!=0.0&&r.velocity_y<=0.0&&!flying&&r.velocity_x==0.0{let row=(r.position_y/16.0)as i32;
+                let probe=|off:f32|->Result<(bool,bool),i32>{let l=((r.position_x-8.0-off)/16.0)as i32;let rr=((r.position_x+r.width as f32+8.0+off)/16.0)as i32;Ok((solid(l,row)?||solid(l,row+1)?,solid(rr,row)?||solid(rr,row+1)?))};
+                let(a,b)=probe(0.0)?;if a{r.velocity_x=0.5}else if b{r.velocity_x=-0.5}else{let(a,b)=probe(16.0)?;if a{r.velocity_x=0.5}else if b{r.velocity_x=-0.5}else{let(mut a,mut b)=probe(32.0)?;
+                    if !a&&!b{if ((r.position_x+r.width as f32/2.0)/16.0)as i32%2==0{a=true}else{b=true}}if a{r.velocity_x=0.5}else if b{r.velocity_x=-0.5}}}}
+            if t!=1055{r.rotation+=r.velocity_x*0.06}r.ai[0]=1.0;if r.velocity_y>16.0{r.velocity_y=16.0}
+            if t==1055{if r.ai[1]==0.0{if r.velocity_x>0.0&&r.velocity_x<7.0{r.velocity_x+=0.05}if r.velocity_x<0.0&&r.velocity_x>-7.0{r.velocity_x-=0.05}}}
+            else if t==1021{if r.velocity_y.abs()<=1.0{if r.velocity_x>0.0&&(r.velocity_x as f64)<3.5{r.velocity_x+=0.025}if r.velocity_x<0.0&&(r.velocity_x as f64)> -3.5{r.velocity_x-=0.025}}}
+            else if r.velocity_y<=6.0{if r.velocity_x>0.0&&r.velocity_x<7.0{r.velocity_x+=0.05}if r.velocity_x<0.0&&r.velocity_x>-7.0{r.velocity_x-=0.05}}
+            if t==1021{r.velocity_y+=0.06}else if t==1055{if r.ai[1]==0.0{r.velocity_y+=0.3}}else{r.velocity_y+=0.3}
+            state.phase=6;if t==1048&&net!=2&&(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()>1.0{return Ok(present(state,649,6))}}
+        6=>{let r=&state.record;let any_wet=r.wet!=0||r.honey_wet!=0||r.lava_wet!=0||r.shimmer_wet!=0;state.phase=99;
+            if any_wet&&net!=1&&(t==1053||(r.wet!=0&&t==655)||(r.lava_wet!=0&&(t==727||t==1054))){state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5300,6 +5347,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==99{return ai99_advance(state,host_value,players,peers)}
     if state.record.ai_style==84{return ai84_advance(state,host_value,host_float,host_bool,players,npcs)}
     if state.record.ai_style==205{return ai205_advance(state,players)}
+    if state.record.ai_style==25{return ai25_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

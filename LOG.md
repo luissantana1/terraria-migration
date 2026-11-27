@@ -8446,3 +8446,6 @@ Port-first styles after smoke 195 (awaiting validation):
   from the new `projectile_tile_block_type`, jump, air spin, the new `projectile_walk_down_slope`, the TileCollision dust
   probe), frames, the speed cap. C#: host commands 98 (input bits, jump toggle, drone camera), 99 (the tracked RCCar
   loop), 100 (CheckSectionsInCaseOwnerIsWatching), presentations 645-647.
+- 25 (boulders): ported, not validated. Rust: the timers and sync pulse, 1014's frame (input), 1055's chase of the
+  closest player, the wall nudge, the roll, speeds, gravity and the wet Kills. C#: presentations 648 and 649, host commands
+  101 (1054's cobwebs) and 102 (1047's rainbow lights, collision flag, smart bounce, particle; returning the projectile).
