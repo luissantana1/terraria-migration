@@ -8449,3 +8449,11 @@ Port-first styles after smoke 195 (awaiting validation):
 - 25 (boulders): ported, not validated. Rust: the timers and sync pulse, 1014's frame (input), 1055's chase of the
   closest player, the wall nudge, the roll, speeds, gravity and the wet Kills. C#: presentations 648 and 649, host commands
   101 (1054's cobwebs) and 102 (1047's rainbow lights, collision flag, smart bounce, particle; returning the projectile).
+
+## Smoke 199: PASSED (2026-11-27)
+
+Styles 99, 84, 205 and 25 (199 of 210). `reports/projectile-abi25/smoke-200/`: AI-only run with every laboratory and the
+sweep filtered to the four styles (47 types, 7,565 AI ticks, 0 divergences, 6,005 update boundaries, 0 failures,
+`result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
+Remaining for ABI 25: styles 1, 14, 15, 16, 26, 62, 66, 67, 75, 124, 165, and the three pieces still in C#
+(type 491's AI_009_MagicMissiles_Old, the Stardust Dragon body link, the yoyo counterweights).
