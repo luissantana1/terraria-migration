@@ -835,6 +835,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==53)return 1; // P25-AI-053 (port first, validate later)
 		if(aiStyle==9)return 1; // P25-AI-009 (port first, validate later)
 		if(aiStyle==45)return 1; // P25-AI-045 (port first, validate later)
+		if(aiStyle==112)return 1; // P25-AI-112 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1714,6 +1715,21 @@ internal static unsafe class ProjectileBridge
 
 	// Style 7 host services (commands 32-36, presentation 553). The owner's grapple state and the tile effects stay in C#;
 	// Rust issues each call in source order. Returns true when the command was a style 7 command.
+	private static readonly MethodInfo Ai112BlastMethod=typeof(Projectile).GetMethod("DoRainbowCrystalStaffExplosion",BindingFlags.NonPublic|BindingFlags.Instance);
+	private static void ExecuteStyle112Crystal(Projectile p)
+	{
+		Color c=Main.hslToRgb(p.ai[0],1f,0.5f);
+		if(p.alpha==0)Lighting.AddLight(p.Center,c.ToVector3()*0.5f);
+		for(int i=0;i<2;i++)if(Main.rand.Next(10)==0){Vector2 v=Vector2.UnitY.RotatedBy((float)i*(float)Math.PI).RotatedBy(p.rotation);Dust d=Main.dust[Dust.NewDust(p.Center,0,0,267,0f,0f,225,c,1.5f)];d.noGravity=true;d.noLight=true;d.scale=p.Opacity*p.localAI[0];d.position=p.Center;d.velocity=v*2.5f;}
+		for(int i=0;i<2;i++)if(Main.rand.Next(10)==0){Vector2 v=Vector2.UnitY.RotatedBy((float)i*(float)Math.PI);Dust d=Main.dust[Dust.NewDust(p.Center,0,0,267,0f,0f,225,c,1.5f)];d.noGravity=true;d.noLight=true;d.scale=p.Opacity*p.localAI[0];d.position=p.Center;d.velocity=v*2.5f;}
+		if(Main.rand.Next(10)==0)
+		{
+			float s1=1f+Main.rand.NextFloat()*2f,fade=1f+Main.rand.NextFloat(),s2=1f+Main.rand.NextFloat();Vector2 v=Utils.RandomVector2(Main.rand,-1f,1f);if(v!=Vector2.Zero)v.Normalize();v*=20f+Main.rand.NextFloat()*100f;
+			Vector2 at=p.Center+v;Point tile=at.ToTileCoordinates();bool open=WorldGen.InWorld(tile.X,tile.Y)&&!WorldGen.SolidTile(tile.X,tile.Y);
+			if(open){Dust d=Main.dust[Dust.NewDust(at,0,0,267,0f,0f,127,c)];d.noGravity=true;d.position=at;d.velocity=-Vector2.UnitY*s1*(Main.rand.NextFloat()*0.9f+1.6f);d.fadeIn=fade;d.scale=s2;d.noLight=true;
+				if(d.dustIndex!=6000){Dust e=Dust.CloneDust(d);e.scale*=0.65f;e.fadeIn*=0.65f;e.color=new Color(255,255,255,255);}}
+		}
+	}
 	private static void ExecuteStyle19Dust(Projectile p)
 	{
 		Player player=Main.player[p.owner];int type=p.type;
@@ -1828,7 +1844,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -1857,6 +1873,16 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 112 (644): 73 the tick-30 blast: DoRainbowCrystalStaffExplosion and the owner's 60x60 Damage (returning the projectile).
+		case 73:
+			Ai112BlastMethod.Invoke(projectile,null);
+			if(Main.myPlayer==projectile.owner)
+			{
+				projectile.friendly=true;int w=projectile.width,h=projectile.height,pen=projectile.penetrate;
+				projectile.position=projectile.Center;projectile.width=(projectile.height=60);projectile.Center=projectile.position;projectile.penetrate=-1;projectile.maxPenetrate=-1;projectile.Damage();
+				projectile.penetrate=pen;projectile.position=projectile.Center;projectile.width=w;projectile.height=h;projectile.Center=projectile.position;projectile.friendly=false;
+			}
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 9: 72 the legacy magic missile (type 491), still managed (returning the projectile).
 		case 72: Ai9OldMethod.Invoke(projectile,null);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 53: 71 the sentry carried on the backpack (pristine AI_053_FrostHydra's flag block, returning the projectile).
@@ -1992,6 +2018,14 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 112: 602 644's light line to its 643, 603 590's light, 604 836's first-tick dust, 605 644's light and dusts.
+		if(command.Kind==3&&command.Ints[0]==602){Color c=Main.hslToRgb(projectile.ai[0],1f,0.5f);if(((ProjectileKey)projectile.ai[1]).TryGetActive(643,out var parent)){DelegateMethods.v3_1=c.ToVector3()*0.5f;Utils.PlotTileLine(projectile.Center,parent.Center,8f,DelegateMethods.CastLight);}return true;}
+		if(command.Kind==3&&command.Ints[0]==603)
+		{
+			float glow=(float)Main.rand.Next(28,42)*0.005f;glow+=(float)(270-Main.mouseTextColor)/500f;float r=0.1f,g=0.3f+glow/2f,b=0.6f+glow,k=0.35f;r*=k;g*=k;b*=k;Lighting.AddLight(projectile.Center,r,g,b);return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==604){for(int i=0;i<3;i++){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,50,Color.White,1.2f);Main.dust[d].velocity*=0.3f;Main.dust[d].noGravity=true;}return true;}
+		if(command.Kind==3&&command.Ints[0]==605){ExecuteStyle112Crystal(projectile);return true;}
 		// Style 9: 599 the Magic Missile sound, 600 its dusts, 601 the Flamelash dusts (Ints[1]: the sharp-turn flag).
 		if(command.Kind==3&&command.Ints[0]==599){SoundEngine.PlaySound(SoundID.Item9,projectile.position);return true;}
 		if(command.Kind==3&&command.Ints[0]==600)

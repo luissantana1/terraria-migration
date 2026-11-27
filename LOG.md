@@ -8353,3 +8353,6 @@ Port-first styles after smoke 180 (awaiting validation):
 - 45 (rain and blood clouds 237/243, 238/244, drops 239/245/264): ported, not validated. Rust: the thrown cloud's stop
   and Kill, the raining cloud (open sky through a new `projectile_solid_tiles_box`, Collision.SolidTiles(Vector2, w,
   h)), the fade and Kill, the drop roll and spawn, the oldest-cloud cull (host command 53), the drops' shimmer bounce.
+- 112 (836 ghost, 590 light, 644 rainbow crystal): ported, not validated. Rust: 836's wind-and-player drift, 590's
+  frames, fade and bob, 644's key check (command 14), first-tick rolls, spin, fade, scale, the 60-tick Kill. C#: host
+  command 73 (the tick-30 blast with the owner's 60x60 Damage, returning the projectile), presentations 602-605.
