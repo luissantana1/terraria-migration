@@ -868,6 +868,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==205)return 1; // P25-AI-205 (port first, validate later)
 		if(aiStyle==25)return 1; // P25-AI-025 (port first, validate later)
 		if(aiStyle==15)return 1; // P25-AI-015 (port first, validate later)
+		if(aiStyle==14)return 1; // P25-AI-014 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -2029,6 +2030,40 @@ internal static unsafe class ProjectileBridge
 		case 640: if(Main.rand.NextFloat()<p.Opacity){Dust d=Dust.NewDustPerfect(p.Center+Main.rand.NextVector2Circular(3f,20f),90);d.velocity=Vector2.UnitY;d.noGravity=true;d.scale=p.scale;}break;
 		}
 	}
+	private static void ExecuteStyle14Presentation(Projectile p,int id,bool sound)
+	{
+		int type=p.type;
+		switch(id)
+		{
+		case 651: SoundEngine.PlaySound(SoundID.Item1,p.position);return;
+		case 652: if(p.frame==0)Lighting.AddLight(p.Center,0.25f,0.2f,0f);else Lighting.AddLight(p.Center,0.15f,0.15f,0.15f);return;
+		case 653: {int n=Main.rand.Next(1,3);for(int i=0;i<n;i++){int d=Dust.NewDust(p.position,p.width,p.height,31,0f,0f,100);Main.dust[d].alpha+=Main.rand.Next(100);Main.dust[d].velocity*=0.3f;Main.dust[d].velocity.X+=(float)Main.rand.Next(-10,11)*0.025f;Main.dust[d].velocity.Y-=0.4f+(float)Main.rand.Next(-3,14)*0.15f;Main.dust[d].fadeIn=1.25f+(float)Main.rand.Next(20)*0.15f;}return;}
+		case 654: {int max=5;if(p.localAI[0]<20f)max=10;if(p.localAI[0]<10f)max=15;if(Main.rand.Next(max)==0){Dust d=Dust.NewDustPerfect(p.Center+Main.rand.NextVector2Circular(p.width/2,p.height/2),31);d.velocity*=0.33f;d.scale=0.7f;}if(Main.rand.Next(max)==0){Dust d=Dust.NewDustPerfect(p.Center+Main.rand.NextVector2Circular(p.width/2,p.height/2),228,Main.rand.NextVector2Circular(3f,3f));d.scale=0.6f;d.velocity*=0.33f;}return;}
+		case 655: SoundEngine.PlaySound(SoundID.Item17,p.position);return;
+		}
+		if(type==538)
+		{
+			if(sound)SoundEngine.PlaySound(4,(int)p.position.X,(int)p.position.Y,7);
+			if(p.velocity.Y<0f&&p.ai[0]<60f){if(Main.rand.Next(4)==0){int d=Dust.NewDust(p.position,p.width,p.height,180,0f,0f,100);Main.dust[d].position=p.Center;Main.dust[d].scale+=(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity.Y-=2f;}
+				if(Main.rand.Next(6)==0){int d=Dust.NewDust(p.position,p.width,p.height,176,0f,0f,100);Main.dust[d].position=p.Center;Main.dust[d].scale+=0.3f+(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.1f;}}
+		}
+		if(type==450)
+		{
+			if(sound)SoundEngine.PlaySound(SoundID.Item13,p.position);
+			if(Main.rand.Next(2)==0){int d=Dust.NewDust(p.position,p.width,p.height,228,0f,0f,100);Main.dust[d].position.X-=2f;Main.dust[d].position.Y+=2f;Main.dust[d].scale+=(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity.Y-=2f;}
+			if(Main.rand.Next(4)==0){int d=Dust.NewDust(p.position,p.width,p.height,228,0f,0f,100);Main.dust[d].position.X-=2f;Main.dust[d].position.Y+=2f;Main.dust[d].scale+=0.3f+(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.1f;}
+		}
+		if(type==480||(type>=400&&type<=402)||(type>=1107&&type<=1109))
+		{
+			int kind=type==480?75:6;int d=Dust.NewDust(p.position,p.width,p.height,kind,0f,0f,100);Main.dust[d].position.X-=2f;Main.dust[d].position.Y+=2f;Main.dust[d].scale+=(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity.Y-=2f;
+			if(Main.rand.Next(2)==0){d=Dust.NewDust(p.position,p.width,p.height,kind,0f,0f,100);Main.dust[d].position.X-=2f;Main.dust[d].position.Y+=2f;Main.dust[d].scale+=0.3f+(float)Main.rand.Next(50)*0.01f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.1f;}
+		}
+		if(type>=326&&type<=328)
+		{
+			if(sound)SoundEngine.PlaySound(SoundID.Item13,p.position);
+			if(Main.rand.Next(3)!=0){Dust d=Dust.NewDustDirect(p.position,p.width,p.height,6);d.velocity.Y-=2f;d.noGravity=true;d.scale+=Main.rand.NextFloat()*0.8f+0.3f;d.velocity+=p.velocity*1f;}
+		}
+	}
 	private static void ExecuteStyle113Presentation(Projectile p,int id,bool first)
 	{
 		Color mint=new Color(140,234,180);
@@ -2201,6 +2236,12 @@ internal static unsafe class ProjectileBridge
 			v*=0.8f;Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,604,projectile.damage,projectile.knockBack,projectile.owner);return true;
 		}
 		case 95: projectile.AI_AdjustPlayerItemRotationToFaceProjectile();return true;
+		// Style 14: 104 473's spelunker spot (near the local player), 105 346's timeout burst of five 347s.
+		case 104: if((projectile.Center-Main.player[Main.myPlayer].Center).Length()<(float)(Main.screenWidth+30*16))Main.instance.SpelunkerProjectileHelper.AddSpotToCheck(projectile.Center);return true;
+		case 105:
+			for(int i=0;i<5;i++){Vector2 at=new Vector2(projectile.Center.X,projectile.Center.Y);float vx=Main.rand.Next(-20,21),vy=Main.rand.Next(-20,0);float k=10f/(float)Math.Sqrt(vx*vx+vy*vy);vx*=k;vy*=k;vx*=1f+(float)Main.rand.Next(-30,31)*0.01f;vy*=1f+(float)Main.rand.Next(-30,31)*0.01f;
+				Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),at.X,at.Y,vx,vy,347,40,0f,Main.myPlayer,0f,projectile.ai[1]);}
+			return true;
 		// Style 15 (1058, Flower Pow): 103 the owner's petal volley (returning the projectile).
 		case 103:
 		{
@@ -2332,7 +2373,7 @@ internal static unsafe class ProjectileBridge
 			projectile.velocity=Vector2.Zero;projectile.tileCollide=false;if(projectile.ai[0]==0f)projectile.frame=0;SentryRepositionMethod.Invoke(projectile,null);
 			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 102: 70 Player.FindClosest for the projectile's box.
-		case 70: result.IntValue=command.Ints[0]==1?Player.FindClosest(projectile.Center,0,0):Player.FindClosest(projectile.position,projectile.width,projectile.height);return true;
+		case 70: result.IntValue=command.Ints[0]==1?Player.FindClosest(projectile.Center,0,0):command.Ints[0]==2?Player.FindClosest(projectile.Center,1,1):Player.FindClosest(projectile.position,projectile.width,projectile.height);return true;
 		case 69:
 		{
 			int count=Main.rand.Next(1,4);
@@ -2459,6 +2500,9 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 14: 651 346's sound, 652 346's light, 653 196's dust, 654 261's dust, 655 378's sound, 657 the post effects by type
+		// (Ints[1] the first-tick sound).
+		if(command.Kind==3&&command.Ints[0]>=651&&command.Ints[0]<=657){ExecuteStyle14Presentation(projectile,command.Ints[0],command.Ints[1]!=0);return true;}
 		// Style 15: 650 AI_015_Flails_Dust (Ints[1] the fast-throw dust).
 		if(command.Kind==3&&command.Ints[0]==650){Ai15DustMethod.Invoke(projectile,new object[]{command.Ints[1]!=0});return true;}
 		// Style 25: 648 1053's fire dusts, 649 1048's dust.

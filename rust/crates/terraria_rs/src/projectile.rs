@@ -1668,6 +1668,8 @@ pub const P25_AI_CHECK_SECTIONS:u16=100;
 pub const P25_AI_BOULDER_COBWEBS:u16=101;
 pub const P25_AI_RAINBOW_BOULDER:u16=102;
 pub const P25_AI_FLOWER_POW:u16=103;
+pub const P25_AI_SPELUNKER_SPOT:u16=104;
+pub const P25_AI_FLARE_BURST:u16=105;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -3308,6 +3310,71 @@ fn ai15_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer
 }
 fn ai15_spawn928(state:&mut ProjectileAiContextState,k:f32)->KillCommand{let r=&state.record;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
     let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=928;c.ints[1]=r.damage;c.ints[2]=state.input.my_player;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=r.velocity_x*k;c.floats[3]=r.velocity_y*k;c.floats[4]=r.knock_back;state.phase=1;state.waiting=P25_AI_SPAWN;c}
+
+// Style 14, the thrown fire, glowsticks, grenades and bombs (pristine inline aiStyle == 14). Phase 0 the per-type prelude
+// (870's style switch, 473's spelunker spot: host command 104, 352's pulse, 346's frame, light and timeout burst: host
+// command 105, 196's dust, 53's tile stop and toy break, 277's fade and expert chase via command 70 with the (Center, 1, 1)
+// box), 2 the motion by type (261, 277, 378, 483 with its Next(20, 130) Kill, 538, default), 3 the post effects (538, 450,
+// 480, 326-328, 400-402/1107-1109: presentation 657 with Ints[1] the first-tick sound; the wet Kills), the fall cap.
+// Presentations 651 (346's sound), 652 (346's light), 653 (196's dust), 654 (261's dust), 655 (378's sound).
+fn ai14_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=state.record.owner==state.input.my_player;
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let rest=|r:&mut ProjectileRecord,cap:f32,keep:f32,decay:f32|->bool{r.ai[0]+=1.0;let mut dead=false;if r.ai[0]>cap{r.ai[0]=keep;if r.velocity_y==0.0&&r.velocity_x!=0.0{r.velocity_x*=decay;if (r.velocity_x as f64)> -0.01&&(r.velocity_x as f64)<0.01{dead=true}}r.velocity_y+=0.2}dead};
+    loop{match state.phase{
+        // 870's switch to style 170 is applied when the tick ends (the dispatcher routes every resume by ai_style).
+        0=>{let r=&mut state.record;
+            if t==473&&state.input.net_mode!=2{r.local_ai[0]+=1.0;if r.local_ai[0]>=10.0{r.local_ai[0]=0.0;state.phase=10;state.waiting=P25_AI_SPELUNKER_SPOT;return Ok(p25_ai_command(P25_AI_SPELUNKER_SPOT))}}
+            state.phase=10}
+        10=>{let r=&mut state.record;
+            if t==352{if r.local_ai[1]==0.0{r.local_ai[1]=1.0}r.alpha+=(25.0*r.local_ai[1])as i32;if r.alpha<=0{r.alpha=0;r.local_ai[1]=1.0}else if r.alpha>=255{r.alpha=255;r.local_ai[1]=-1.0}r.scale+=r.local_ai[1]*0.01}
+            if t==346{state.phase=11;if r.local_ai[0]==0.0{r.local_ai[0]=1.0;return Ok(present(state,651,11))}continue}
+            state.phase=13}
+        11=>{state.record.frame=state.record.ai[1]as i32;return Ok(present(state,652,12))}
+        12=>{state.phase=13;if mine&&state.record.time_left==1{state.waiting=P25_AI_FLARE_BURST;return Ok(p25_ai_command(P25_AI_FLARE_BURST))}}
+        13=>{state.phase=14;if t==196{return Ok(present(state,653,14))}}
+        14=>{let r=&mut state.record;state.phase=16;
+            if t==53{let(x0,x1,y0,y1)=(((r.position_x/16.0)as i32-1).max(0),(((r.position_x+r.width as f32)/16.0)as i32+2).min(mx),((r.position_y/16.0)as i32-1).max(0),(((r.position_y+r.height as f32)/16.0)as i32+2).min(my));let mut broke=false;
+                let breaks=with_store(|store|store.update_rules.get(t.max(0)as usize).map(|u|u.flags&UPDATE_RULE_BREAKS_TOY!=0).unwrap_or(false));
+                for x in x0..x1{for y in y0..y1{if !crate::tile_grid::projectile_tile_solid_block(x,y,true,u16::MAX)?{continue}let(tx,ty)=((x*16)as f32,(y*16)as f32);
+                    if r.position_x+r.width as f32>tx&&r.position_x<tx+16.0&&r.position_y+r.height as f32>ty&&r.position_y<ty+16.0{r.velocity_x=0.0;r.velocity_y=-0.2;
+                        if breaks{if let Some((_,tile,_))=crate::tile_grid::projectile_tile_cell(x,y)?{if with_store(|store|store.collision_toys.get(tile as usize).copied().unwrap_or(0)!=0){broke=true}}}}}}
+                if broke{return Ok(kill(state,16))}}
+            if t==277{if r.alpha>0{r.alpha-=30;if r.alpha<0{r.alpha=0}}if state.input.expert_mode!=0{state.phase=15;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;let mut c=p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER);c.ints[0]=2;return Ok(c)}}}
+        15=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+            let(nx,_)=xna_normalize_f32(p.center_x-cx,p.center_y-cy);r.velocity_x=(r.velocity_x*199.0+nx*12.0)/200.0;let l=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();if l>16.0{let(ux,uy)=xna_normalize_f32(r.velocity_x,r.velocity_y);r.velocity_x=ux*16.0;r.velocity_y=uy*16.0}state.phase=16}
+        16=>{let r=&mut state.record;state.phase=3;
+            match t{
+                261=>{if r.local_ai[1]==0.0{r.local_ai[1]=1.0;r.local_ai[0]=80.0}r.rotation+=r.velocity_x*0.05;if r.velocity_y!=0.0{r.rotation+=r.sprite_direction as f32*0.01}r.ai[0]+=1.0;let mut dead=false;
+                    if r.ai[0]>15.0{if r.velocity_y==0.0&&r.velocity_x!=0.0{r.velocity_x*=0.97;if r.velocity_x.abs()<=0.01{dead=true}}r.ai[0]=15.0;r.velocity_y+=0.2}
+                    if dead{state.scratch_0=1;return Ok(kill(state,17))}state.phase=17}
+                277=>{let dead=rest(r,15.0,15.0,0.97);r.rotation+=r.velocity_x*0.05;if dead{return Ok(kill(state,3))}}
+                378=>{state.phase=18;if r.local_ai[0]==0.0{r.local_ai[0]+=1.0;return Ok(present(state,655,18))}}
+                483=>{r.ai[0]+=1.0;if r.ai[0]>5.0{state.phase=19;if mine{state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=20;c.ints[1]=130;return Ok(c)}continue}r.rotation+=r.velocity_x*0.05}
+                538=>{r.ai[0]+=1.0;if r.ai[0]>60.0||r.velocity_y>=0.0{r.alpha+=6;r.velocity_x*=0.5;r.velocity_y*=0.5}else if r.ai[0]>5.0{r.velocity_y+=0.1;r.velocity_x*=1.025;r.alpha-=23;r.scale=0.8*(255.0-r.alpha as f32)/255.0;if r.alpha<0{r.alpha=0}}
+                    if r.alpha>=255&&r.ai[0]>5.0{return Ok(kill(state,99))}}
+                _=>{r.ai[0]+=1.0;if r.ai[0]>5.0{r.ai[0]=5.0;if r.velocity_y==0.0&&r.velocity_x!=0.0{r.velocity_x*=0.97;if (r.velocity_x as f64)> -0.01&&(r.velocity_x as f64)<0.01{r.velocity_x=0.0;r.flags_0|=1<<12}}r.velocity_y+=0.2}r.rotation+=r.velocity_x*0.1}}}
+        17=>{let r=&mut state.record;state.phase=3;if r.local_ai[0]>0.0{r.local_ai[0]-=1.0;return Ok(present(state,654,3))}}
+        18=>{let r=&state.record;let(rx,ry)=(r.position_x as i32,r.position_y as i32);for n in npcs.iter(){if n.chaseable_ignore_dont_take_damage!=0&&strict_rect_intersects(rx,ry,r.width,r.height,n.position_x as i32,n.position_y as i32,n.width,n.height){return Ok(kill(state,99))}}
+            let r=&mut state.record;r.ai[0]+=1.0;let mut dead=false;if r.ai[0]>10.0{r.ai[0]=90.0;if r.velocity_y==0.0&&r.velocity_x!=0.0{r.velocity_x*=0.96;if (r.velocity_x as f64)> -0.01&&(r.velocity_x as f64)<0.01{dead=true}}r.velocity_y+=0.2}r.rotation+=r.velocity_x*0.1;
+            if dead{return Ok(kill(state,3))}state.phase=3}
+        19=>{let r=&mut state.record;let roll=if mine{Some(host_value)}else{None};let dead=roll.map(|v|r.ai[0]>v as f32).unwrap_or(false);
+            if r.velocity_y==0.0&&r.velocity_x!=0.0{r.velocity_x*=0.97;if (r.velocity_x as f64)> -0.01&&(r.velocity_x as f64)<0.01{r.velocity_x=0.0;r.flags_0|=1<<12}}
+            if dead{state.scratch_1=1;return Ok(kill(state,20))}state.phase=20}
+        20=>{let r=&mut state.record;if state.scratch_1==1{state.scratch_1=0}r.velocity_y+=0.3;r.velocity_x*=0.99;r.rotation+=r.velocity_x*0.05;state.phase=3}
+        3=>{let r=&mut state.record;let mut sound=false;let wet_kill=r.wet!=0&&((326..=328).contains(&t)||(400..=402).contains(&t)||(1107..=1109).contains(&t));
+            if t==538&&r.local_ai[1]==0.0{r.local_ai[1]=1.0;sound=true}if t==450&&r.ai[1]==0.0{r.ai[1]=1.0;sound=true}if (326..=328).contains(&t)&&r.ai[1]==0.0{r.ai[1]=1.0;sound=true}
+            if t==480{r.alpha=255}state.scratch_2=sound as i32;state.phase=4;if wet_kill{return Ok(kill(state,4))}}
+        4=>{let fx=matches!(t,538|450|480)||(326..=328).contains(&t)||(400..=402).contains(&t)||(1107..=1109).contains(&t);if fx{let mut c=present(state,657,5);c.ints[1]=state.scratch_2;return Ok(c)}state.phase=5}
+        5=>{let r=&mut state.record;if t==450{r.frame_counter+=1;if r.frame_counter>=3{r.frame_counter=0;r.frame+=1;if r.frame>=5{r.frame=0}}}
+            if t==450||(326..=328).contains(&t){if (r.velocity_y as f64)<0.25&&(r.velocity_y as f64)>0.15{r.velocity_x*=0.8}r.rotation=(0.0-r.velocity_x)*0.05}
+            if (400..=402).contains(&t)||(1107..=1109).contains(&t){if r.velocity_y<0.25&&r.velocity_y>0.15{r.velocity_x*=0.8}r.rotation=(0.0-r.velocity_x)*0.05}
+            if r.velocity_y>16.0{r.velocity_y=16.0}if t==870&&r.ai[1]>0.0{r.ai_style=170}return Ok(KillCommand::default())}
+        99=>{if t==870&&state.record.ai[1]>0.0{state.record.ai_style=170}return Ok(KillCommand::default())}
+        _=>return Err(-4),
+    }}
+}
 
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
@@ -5424,6 +5491,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==205{return ai205_advance(state,players)}
     if state.record.ai_style==25{return ai25_advance(state,host_value,players)}
     if state.record.ai_style==15{return ai15_advance(state,players,npcs)}
+    if state.record.ai_style==14{return ai14_advance(state,host_value,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

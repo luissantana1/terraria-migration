@@ -8463,3 +8463,9 @@ Port-first styles after smoke 199 (awaiting validation):
   and speed scaled by melee speed, hit cooldowns, ResetLocalNPCHitImmunity, the 928 and 248 spawns, rotation and the owner
   writes. Inputs: Main.mapFullscreen, 26/35's reversed throw. C#: host command 103 (the Flower Pow's petal volley),
   presentation 650 (AI_015_Flails_Dust). Filtered sweep: 10 types, 1,800 AI ticks, 0 divergences.
+- 14 (thrown fire, glowsticks, grenades, bombs; about 20 types): ported, not validated. Rust: the per-type prelude
+  (352's pulse, 346's frame, 53's tile stop and toy break from the imported tables, 277's fade and expert chase), the
+  motion by type with its Kills (483's Next(20, 130)), the post effects' state, 870's switch to style 170 at tick end
+  (the dispatcher routes each resume by ai_style), the fall cap. C#: host commands 104 (473's spelunker spot) and 105
+  (346's burst), presentations 651-655 and 657; command 70 gained the (Center, 1, 1) box. Filtered sweep: 29 types,
+  5,094 AI ticks, 0 divergences.
