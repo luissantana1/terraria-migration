@@ -8318,3 +8318,7 @@ Port-first styles after smoke 175 (awaiting validation):
 - 147 (Celebration Mk2 rockets): ported, not validated. Rust: the timer, rotation and the seven rocket kinds' flight
   (bursting fall, jump, delayed gravity, homing with the ai[1] lock, weave). C#: host command 67 (AI_147_Explosion,
   returning the projectile), presentations 588 (light) and 589 (ring dusts).
+- 19 (spears): ported, not validated. Rust: heldProj, the anchor and thrust (the offset from the input), the held
+  spears' fade and channel hold, the per-type spawns (130, 730, 342 with CanHit, 222), rotation and the end-of-thrust
+  Kill. C#: the offset input (AI_019_Spears_GetSpearOffsetRelativeToPlayer on a probe), host commands 68
+  (MatchItemTimeToItemAnimation) and 69 (367's random 1107-1109 spread), presentation 591 (`ExecuteStyle19Dust`).
