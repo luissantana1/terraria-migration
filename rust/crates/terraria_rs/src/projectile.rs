@@ -1655,6 +1655,7 @@ pub const P25_AI_PAL_PROBE:u16=87;
 pub const P25_AI_PAL_DIG:u16=88;
 pub const P25_AI_NPC_HIT_EFFECT:u16=89;
 pub const P25_AI_RESET_IMMUNITY_DAMAGE:u16=90;
+pub const P25_AI_PORTAL_RELEASE:u16=91;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2989,6 +2990,33 @@ fn ai113_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
         40=>{state.phase=41;if t==614||t==636{return Ok(present(state,632,41))}}
         41=>{let r=&mut state.record;if !(t==614||t==975){r.draw_layer=3;if r.ai[0]==1.0{let n=r.ai[1]as i32;if n>=0&&n<NPC_SLOTS as i32{let npc=&npcs[n as usize];if npc.active!=0&&npc.projectile_type!=492{r.draw_layer=if npc.behind_tiles!=0{1}else{2}}}}}
             return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 108, the portals 578, 579 and 813 (pristine inline aiStyle == 108). Rust owns the timers, 578's aim at the
+// closest player (command 70, Ints[0] = 1 for the centre box), the open/hold/close scale, alpha and spin, 579's ai[1]
+// mark and the close Kill. C#: presentations 633-640 (sounds and the stage dusts) and host command 91 (the release at tick
+// 90: 578's 580 bolt, 579's two 427s, 813's 619).
+fn ai108_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let net=state.input.net_mode;let gate=t==579||t==578;
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    loop{match state.phase{
+        0=>{state.phase=1;if gate&&state.record.ai[1]==1.0&&net!=2{state.record.ai[1]=0.0;return Ok(present(state,633,1))}}
+        1=>{state.phase=2;if gate&&state.record.local_ai[1]==0.0{state.record.local_ai[1]=1.0;return Ok(present(state,634,2))}}
+        2=>{state.phase=4;if t==578&&state.record.local_ai[0]==0.0{state.record.local_ai[0]=1.0;state.phase=3;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;let mut c=p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER);c.ints[0]=1;return Ok(c)}}
+        3=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+            let(mut vx,mut vy)=(p.center_x-cx,p.center_y-cy);if vx==0.0&&vy==0.0{vx=0.0;vy=1.0}r.ai[1]=to_rotation(vx,vy);r.flags_0|=1<<12;state.phase=4}
+        4=>{let r=&mut state.record;r.ai[0]+=1.0;let a=r.ai[0];
+            if a<=50.0{return Ok(present(state,635,9))}
+            if a<=90.0{state.phase=5;if a==90.0{return Ok(present(state,636,5))}continue}
+            if a<=120.0{r.scale=1.0;r.alpha=0;r.rotation-=pi/60.0;return Ok(present(state,638,9))}
+            r.scale=1.0-(a-120.0)/60.0;r.alpha=255-(255.0*r.scale)as i32;r.rotation-=pi/30.0;state.phase=8;if r.alpha>=255{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
+        5=>{let r=&mut state.record;r.scale=(r.ai[0]-50.0)/40.0;r.alpha=255-(255.0*r.scale)as i32;r.rotation-=pi/20.0;return Ok(present(state,637,6))}
+        6=>{let r=&mut state.record;state.phase=9;if r.ai[0]==90.0&&net!=1{if t==579{r.ai[1]=1.0;r.flags_0|=1<<12}state.waiting=P25_AI_PORTAL_RELEASE;return Ok(p25_ai_command(P25_AI_PORTAL_RELEASE))}}
+        8=>return Ok(present(state,639,9)),
+        9=>{if t==813{return Ok(present(state,640,99))}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5102,6 +5130,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==120{return ai120_advance(state,players,npcs)}
     if state.record.ai_style==204{return ai204_advance(state,host_value,players)}
     if state.record.ai_style==113{return ai113_advance(state,host_value,players,npcs)}
+    if state.record.ai_style==108{return ai108_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

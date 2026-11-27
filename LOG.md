@@ -8412,3 +8412,6 @@ Port-first styles after smoke 190 (awaiting validation):
   gravity, 1024's frame roll and wave, the stuck state (NPC follow with its gfxOffY, lifetime, 1024's tile check and
   return), the return to the owner, AI_113_UpdateDrawLayer. The NPC row gained `gfx_off_y` and `behind_tiles`. C#: host
   commands 89 (HitEffect) and 90 (ResetLocalNPCHitImmunity and Damage, returning the projectile), presentations 628-632.
+- 108 (portals 578, 579, 813): ported, not validated. Rust: the timers, 578's aim at the closest player (command 70 with
+  the centre box), the open/hold/close scale, alpha and spin, 579's ai[1] mark, the close Kill. C#: presentations
+  633-640 (sounds and stage dusts), host command 91 (the tick-90 release: 580 bolt, two 427s, or 619).

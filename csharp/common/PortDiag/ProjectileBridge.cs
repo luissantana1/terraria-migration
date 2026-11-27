@@ -851,6 +851,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==120)return 1; // P25-AI-120 (port first, validate later)
 		if(aiStyle==204)return 1; // P25-AI-204 (port first, validate later)
 		if(aiStyle==113)return 1; // P25-AI-113 (port first, validate later)
+		if(aiStyle==108)return 1; // P25-AI-108 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1908,6 +1909,30 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(4)!=0){dust.velocity*=0.7f;dust.noGravity=true;dust.scale+=0.2f;}else{dust.velocity*=0.3f;dust.scale-=0.5f;}
 		}
 	}
+	// The portal swirl: inward (Next(10, 21) radius, +90 degrees) and outward (radius 30, -90 degrees) dusts.
+	private static void Ai108In(Projectile p,int kind,float speed,float shrink,bool tag){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);if(!float.IsNaN(shrink))v*=shrink;Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,kind)];d.noGravity=true;d.position=p.Center-v*Main.rand.Next(10,21);d.velocity=v.RotatedBy(1.5707963705062866)*speed;d.scale=0.5f+Main.rand.NextFloat();d.fadeIn=0.5f;if(tag)d.customData=p.Center;}
+	private static void Ai108Out(Projectile p,float speed,float shrink,bool tag){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);if(!float.IsNaN(shrink))v*=shrink;Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,240)];d.noGravity=true;d.position=p.Center-v*30f;d.velocity=v.RotatedBy(-1.5707963705062866)*speed;d.scale=0.5f+Main.rand.NextFloat();d.fadeIn=0.5f;if(tag)d.customData=p.Center;}
+	private static void Ai108Beam(Projectile p,bool second)
+	{
+		Vector2 along=p.ai[1].ToRotationVector2();Vector2 side=along.RotatedBy(1.5707963705062866)*(Main.rand.Next(2)==0).ToDirectionInt()*Main.rand.Next(10,21);Vector2 reach=along*Main.rand.Next(-80,81);Vector2 v=(reach-side)/10f;
+		int kind=second?Utils.SelectRandom<int>(Main.rand,229,229):229;Dust d=Main.dust[Dust.NewDust(p.Center,0,0,kind)];d.noGravity=true;d.position=p.Center+side;d.velocity=v;d.scale=0.5f+Main.rand.NextFloat();d.fadeIn=0.5f;
+		if(second)return;reach=along*Main.rand.Next(40,121);v=(reach-side/2f)/10f;d=Main.dust[Dust.NewDust(p.Center,0,0,229)];d.noGravity=true;d.position=p.Center+side/2f;d.velocity=v;d.scale=1f+Main.rand.NextFloat();
+	}
+	private static void ExecuteStyle108Presentation(Projectile p,int id)
+	{
+		int type=p.type;int swirl=type==813?5:229;
+		switch(id)
+		{
+		case 633: for(int i=0;i<25;i++){int kind=Utils.SelectRandom<int>(Main.rand,229,229,161);Dust d=Main.dust[Dust.NewDust(p.position,p.width,p.height,kind)];d.noGravity=true;d.scale=1.75f+Main.rand.NextFloat()*1.25f;d.fadeIn=0.25f;d.velocity*=3.5f+Main.rand.NextFloat()*0.5f;d.noLight=true;}break;
+		case 634: SoundEngine.PlaySound(SoundID.Item117,p.position);break;
+		case 635: if(type==579||type==813){if(Main.rand.Next(4)==0)Ai108In(p,swirl,4f,float.NaN,false);if(Main.rand.Next(4)==0)Ai108Out(p,2f,float.NaN,false);}if(type==578&&Main.rand.Next(2)==0)Ai108Beam(p,false);break;
+		case 636: SoundEngine.PlaySound((type==579||type==578)?SoundID.Item113:SoundID.Item8,p.position);break;
+		case 637: if(type==579||type==813){if(Main.rand.Next(2)==0)Ai108In(p,swirl,6f,float.NaN,true);if(Main.rand.Next(2)==0)Ai108Out(p,3f,float.NaN,true);}if(type==578)Ai108Beam(p,true);break;
+		case 638: if(Main.rand.Next(2)==0)Ai108In(p,swirl,6f,float.NaN,true);else Ai108Out(p,3f,float.NaN,true);break;
+		case 639: for(int i=0;i<2;i++){switch(Main.rand.Next(3)){case 0:Ai108In(p,swirl,6f,p.scale,true);break;case 1:Ai108Out(p,3f,p.scale,true);break;}}break;
+		case 640: if(Main.rand.NextFloat()<p.Opacity){Dust d=Dust.NewDustPerfect(p.Center+Main.rand.NextVector2Circular(3f,20f),90);d.velocity=Vector2.UnitY;d.noGravity=true;d.scale=p.scale;}break;
+		}
+	}
 	private static void ExecuteStyle113Presentation(Projectile p,int id,bool first)
 	{
 		Color mint=new Color(140,234,180);
@@ -2062,6 +2087,12 @@ internal static unsafe class ProjectileBridge
 			if(side!=0){int col=at.X+side*2;for(int y2=at.Y-2;y2<=at.Y;y2++)if(WorldGen.SolidTile3(col,y2)){tried++;owner.PickTile_DetermineDamage(col,y2,power,Main.tile[col,y2],respectTransformingTiles:false,out var _,out var dmg);if(dmg>0){hit++;owner.PickTile(col,y2,power,asIf);}}}
 			result.IntValue=(tried>0&&hit<tried)?1:0;return true;
 		}
+		// Style 108: 91 the portal's release at tick 90.
+		case 91:
+			if(projectile.type==578){Vector2 v=projectile.ai[1].ToRotationVector2()*8f;float seed=Main.rand.Next(80);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,580,50,1f,Main.myPlayer,projectile.ai[1],seed);}
+			else if(projectile.type==579){for(int i=0;i<2;i++){int n=NPC.NewNPC(projectile.GetNPCSource_FromThis(),(int)projectile.Center.X,(int)projectile.Center.Y,427);Main.npc[n].velocity=-Vector2.UnitY.RotatedByRandom(6.2831854820251465)*Main.rand.Next(4,9)-Vector2.UnitY*2f;Main.npc[n].netUpdate=true;}}
+			else if(projectile.type==813){int n=NPC.NewNPC(projectile.GetNPCSource_FromThis(),(int)projectile.Center.X,(int)projectile.Center.Y,619);Main.npc[n].netUpdate=true;}
+			return true;
 		// Style 113: 89 the stuck NPC's HitEffect, 90 1024's ResetLocalNPCHitImmunity and Damage (returning the projectile).
 		case 89: Main.npc[command.Ints[0]].HitEffect(0,1.0);return true;
 		case 90: projectile.ResetLocalNPCHitImmunity();projectile.Damage();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
@@ -2131,7 +2162,7 @@ internal static unsafe class ProjectileBridge
 			projectile.velocity=Vector2.Zero;projectile.tileCollide=false;if(projectile.ai[0]==0f)projectile.frame=0;SentryRepositionMethod.Invoke(projectile,null);
 			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 102: 70 Player.FindClosest for the projectile's box.
-		case 70: result.IntValue=Player.FindClosest(projectile.position,projectile.width,projectile.height);return true;
+		case 70: result.IntValue=command.Ints[0]==1?Player.FindClosest(projectile.Center,0,0):Player.FindClosest(projectile.position,projectile.width,projectile.height);return true;
 		case 69:
 		{
 			int count=Main.rand.Next(1,4);
@@ -2258,6 +2289,8 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 108: 633-640 the portal's sounds and stage dusts.
+		if(command.Kind==3&&command.Ints[0]>=633&&command.Ints[0]<=640){ExecuteStyle108Presentation(projectile,command.Ints[0]);return true;}
 		// Style 113: 628 1024's launch dusts, 629 its stick burst, 630 971/975's stuck dusts (Ints[1] the first stuck tick),
 		// 631 1024's return burst, 632 the 614/636 light.
 		if(command.Kind==3&&command.Ints[0]>=628&&command.Ints[0]<=632){ExecuteStyle113Presentation(projectile,command.Ints[0],command.Ints[1]!=0);return true;}
