@@ -8322,3 +8322,5 @@ Port-first styles after smoke 175 (awaiting validation):
   spears' fade and channel hold, the per-type spawns (130, 730, 342 with CanHit, 222), rotation and the end-of-thrust
   Kill. C#: the offset input (AI_019_Spears_GetSpearOffsetRelativeToPlayer on a probe), host commands 68
   (MatchItemTimeToItemAnimation) and 69 (367's random 1107-1109 spread), presentation 591 (`ExecuteStyle19Dust`).
+- 81 (type 451 and kin): ported, not validated. Rust: the glide and pulse modes, the fade-out with its nearest-target
+  teleport (P25_AI_RNG_FLOAT for the angle) and Kills, the strike with target tracking. C#: presentations 592-595.

@@ -2313,6 +2313,40 @@ fn ai19_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer
     }}
 }
 
+// Style 81 (pristine inline aiStyle == 81): ai[0] -1 the opening glide, 0 the pulse, 1..1+penetrate the fade-out and the
+// teleport onto the nearest target (P25_AI_RNG_FLOAT for the angle), then the strike. C#: dusts 592-594, light 595.
+// scratch_0: the nearest target (or -1).
+fn ai81_nearest(r:&ProjectileRecord,npcs:&[ProjectileAiNpc])->i32{let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let(mut best,mut found)=(250.0f32,-1);
+    for (i,n) in npcs.iter().enumerate(){if n.chaseable==0{continue}let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=((nx-cx)*(nx-cx)+(ny-cy)*(ny-cy)).sqrt();if d<best{best=d;found=i as i32}}found}
+fn ai81_advance(state:&mut ProjectileAiContextState,host_float:f32,npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let pi=std::f32::consts::PI;let pen=state.record.penetrate;let scale_by=|r:&ProjectileRecord|((r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()/11.0).max(1.0);
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    let npc_center=|n:&ProjectileAiNpc|(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);
+    loop{match state.phase{
+        0=>{let r=&mut state.record;let a=r.ai[0];
+            if a==-1.0||a==0.0{r.flags_0|=1<<15;r.local_ai[0]+=1.0;if r.local_ai[0]>7.0{return Ok(present(state,592,1))}state.phase=1}
+            else if a>=1.0&&a<(1+pen)as f32{state.phase=10}else if a>=(1+pen)as f32&&a<(1+pen*2)as f32{state.phase=20}else{state.phase=30}}
+        1=>{let r=&mut state.record;let k=scale_by(r);
+            if r.ai[0]==-1.0{let limit=7.min((7.0/k)as i32);if r.local_ai[0]>limit as f32&&r.local_ai[1]==0.0{r.scale-=0.01*k;r.alpha+=(5.0*k)as i32;if r.alpha>75{r.alpha=75;r.ai[0]=0.0;r.flags_0|=1<<12}}}
+            else{let limit=7.min((7.0*k)as i32);if r.local_ai[0]>limit as f32{if r.local_ai[1]==0.0{r.scale-=0.01;r.alpha+=5;if r.alpha>75{r.alpha=75;r.local_ai[1]=1.0}}else if r.local_ai[1]==1.0{r.scale+=0.01;r.alpha-=5;if r.alpha<=0{r.alpha=0;r.local_ai[1]=0.0}}}}
+            r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/4.0;state.phase=30}
+        10=>{let r=&mut state.record;let k=scale_by(r);r.flags_0&=!(1<<15);r.alpha+=(15.0*k)as i32;let f=0.98/k;r.velocity_x*=f;r.velocity_y*=f;r.local_ai[0]=0.0;let target=ai81_nearest(r,npcs);state.scratch_0=target;
+            state.phase=12;if r.alpha>=255{r.alpha=255;if r.ai[0]==1.0{return Ok(kill(state,99))}
+                if target>=0{r.flags_0|=1<<12;r.ai[0]+=pen as f32;state.phase=11;state.waiting=P25_AI_RNG_FLOAT;return Ok(p25_ai_command(P25_AI_RNG_FLOAT))}return Ok(kill(state,12))}}
+        11=>{let r=&mut state.record;let nc=npc_center(&npcs[state.scratch_0 as usize]);let(ux,uy)=to_rotation_vector(host_float*(pi*2.0));
+            r.position_x=nc.0+ux*100.0-r.width as f32*0.5;r.position_y=nc.1+uy*100.0-r.height as f32*0.5;let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+            let(nx,ny)=xna_normalize_f32(nc.0-cx,nc.1-cy);r.velocity_x=nx*15.0;r.velocity_y=ny*15.0;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/4.0;state.phase=12}
+        12=>{let r=&mut state.record;let t=state.scratch_0;if r.active!=0&&t>=0{let n=&npcs[t as usize];r.position_x+=n.velocity_x;r.position_y+=n.velocity_y}return Ok(present(state,593,30))}
+        20=>{let r=&mut state.record;r.scale=0.9;r.flags_0&=!(1<<15);r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/4.0;r.ai[1]+=1.0;state.phase=21;
+            if r.ai[1]>=15.0{r.alpha+=51;r.velocity_x*=0.8;r.velocity_y*=0.8;if r.alpha>=255{return Ok(kill(state,21))}}else{r.alpha-=125;if r.alpha<0{r.alpha=0}r.velocity_x*=0.98;r.velocity_y*=0.98}}
+        21=>{let r=&mut state.record;r.local_ai[0]+=1.0;let t=ai81_nearest(r,npcs);if t>=0{let n=&npcs[t as usize];r.position_x+=n.velocity_x;r.position_y+=n.velocity_y}return Ok(present(state,594,30))}
+        30=>return Ok(present(state,595,99)),
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
 // 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
@@ -4405,6 +4439,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==61{return ai61_advance(state,host_value,players)}
     if state.record.ai_style==147{return ai147_advance(state,npcs)}
     if state.record.ai_style==19{return ai19_advance(state,players)}
+    if state.record.ai_style==81{return ai81_advance(state,host_float,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

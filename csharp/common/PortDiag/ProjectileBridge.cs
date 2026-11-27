@@ -827,6 +827,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==61)return 1; // P25-AI-061 (port first, validate later)
 		if(aiStyle==147)return 1; // P25-AI-147 (port first, validate later)
 		if(aiStyle==19)return 1; // P25-AI-019 (port first, validate later)
+		if(aiStyle==81)return 1; // P25-AI-081 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1975,6 +1976,16 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 81: 592 the glide dust (Next(6) noGravity), 593 the fade-out dust (Next(3)), 594 the strike dust, 595 the light.
+		if(command.Kind==3&&command.Ints[0]>=592&&command.Ints[0]<=594)
+		{
+			int id=command.Ints[0];if(id==593&&Main.rand.Next(3)!=0)return true;
+			int kind=Utils.SelectRandom<int>(Main.rand,226,229);Vector2 spin=new Vector2(-16f,16f);spin+=new Vector2(-16f,16f);spin=spin.RotatedBy(projectile.rotation);
+			int d=Dust.NewDust(projectile.Center+spin+Vector2.One*-4,8,8,kind,0f,0f,100,default(Color),id==592?1f:0.6f);Main.dust[d].velocity*=0.1f;
+			if(id!=592||Main.rand.Next(6)!=0)Main.dust[d].noGravity=true;
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==595){float a=(float)projectile.alpha/255f;Lighting.AddLight((int)projectile.Center.X/16,(int)projectile.Center.Y/16,0.3f*a,0.4f*a,1f*a);return true;}
 		// Style 19: 591 the spear dusts (and 342's light), by type.
 		if(command.Kind==3&&command.Ints[0]==591){ExecuteStyle19Dust(projectile);return true;}
 		// Style 147: 588 the rocket's light, 589 kind 1's ring dusts.
