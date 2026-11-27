@@ -370,6 +370,7 @@ internal static unsafe class ProjectileBridge
 	private static readonly MethodInfo LightningLiquidMethod=typeof(Projectile).GetMethod("SpawnLightningLiquidElectrificationParticles",BindingFlags.NonPublic|BindingFlags.Instance,null,Type.EmptyTypes,null);
 	private static readonly MethodInfo RainbowTreasureMethod=typeof(Projectile).GetMethod("RainbowBoulder_GetTreasureCoords",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly FieldInfo MedusaTargetsField=typeof(Projectile).GetField("_medusaHeadTargetList",BindingFlags.NonPublic|BindingFlags.Static),MedusaComparerField=typeof(Projectile).GetField("_medusaTargetComparer",BindingFlags.NonPublic|BindingFlags.Static);
+	private static readonly MethodInfo Ai155RemoveRopeMethod=typeof(Projectile).GetMethod("AI_155_RemoveRope",BindingFlags.NonPublic|BindingFlags.Instance),Ai155SpawnRopeInMethod=typeof(Projectile).GetMethod("AI_155_SpawnRopeIn",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo Ai197TileCollisionMethod=typeof(Projectile).GetMethod("AI_197_HandleTileCollision",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
@@ -793,6 +794,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==177)return 1; // P25-AI-177 (port first, validate later)
 		if(aiStyle==100)return 1; // P25-AI-100 (port first, validate later)
 		if(aiStyle==118)return 1; // P25-AI-118 (port first, validate later)
+		if(aiStyle==155)return 1; // P25-AI-155 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1695,6 +1697,16 @@ internal static unsafe class ProjectileBridge
 			shot*=10f+(float)Main.rand.Next(4);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center,shot,709,projectile.damage,0f,projectile.owner);return true;
 		}
 		case 50: owner.reuseDelay=command.Ints[0];return true;
+		// Style 155 (Mystic snake coil): 58 AI_155_RemoveRope, 59 the rope PlaceTile loop, 60 the AI_155_SpawnRopeIn sweep.
+		// Ints: x, the start row (from ai[0]), the end row (from position.Y), the owner.
+		case 58: Ai155RemoveRopeMethod.Invoke(projectile,new object[]{new Point(x,y),new Point(x,command.Ints[2])});return true;
+		case 59:
+			for(int row=y;row>command.Ints[2];row--)
+				if((WorldGen.TileEmpty(x,row)||Main.tileCut[Main.tile[x,row].type])&&WorldGen.PlaceTile(x,row,504,mute:false,forced:false,command.Ints[3])&&Main.netMode==1)NetMessage.SendData(17,-1,-1,null,1,x,row,504f);
+			return true;
+		case 60:
+			for(int row=y;row>=command.Ints[2];row--){Tile tile=Main.tile[x,row];if(tile.active()&&tile.type==504)Ai155SpawnRopeInMethod.Invoke(projectile,new object[]{x,row});}
+			return true;
 		// 56: a spawn whose direction is Vector2.UnitY.RotatedByRandom(2 pi) * Floats[2], ai[1] the parent's key (style 118's 618 burst).
 		case 56:
 		{
@@ -1791,6 +1803,20 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 155: 571 the burst at localAI[1] == 60, 572 the trail dust, 573 the rope dusts (Ints[4] the column).
+		if(command.Kind==3&&command.Ints[0]==571)
+		{
+			for(int i=0;i<30;i++){Dust dust=Dust.NewDustDirect(projectile.TopLeft+new Vector2(-6f,0f),24,16,27,0f,0f,150,Color.Transparent,0.6f);dust.velocity*=1f;dust.velocity.X*=0.5f;dust.velocity.Y=-3f;dust.fadeIn=1.2f;dust.noGravity=true;dust.position.X+=Main.rand.NextFloatDirection()*8f;
+				dust.velocity=new Vector2(0f,-1f).RotatedBy((float)Math.PI/4f*Main.rand.NextFloatDirection()*0f)*(Main.rand.NextFloatDirection()*9f);if(dust.velocity.Y<0f)dust.velocity.Y*=1f+Main.rand.NextFloat()*3f;}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==572){Dust dust=Dust.NewDustDirect(projectile.TopLeft+new Vector2(-6f,0f),24,16,27,0f,0f,150,Color.Transparent,0.6f);dust.velocity*=1f;dust.velocity.X*=0.5f;dust.velocity.Y=-3f;dust.fadeIn=1.2f;dust.noGravity=true;return true;}
+		if(command.Kind==3&&command.Ints[0]==573)
+		{
+			int column=command.Ints[4];
+			for(int row=command.Ints[1];row>=command.Ints[2];row--){Tile tile=Main.tile[column,row];if(tile.active()&&tile.type==504&&Main.rand.Next(80)==0){Dust dust=Dust.NewDustDirect(new Vector2(column*16-6,row*16),28,16,27,0f,0f,150,Color.Transparent,0.6f);dust.velocity*=1f;dust.velocity.X=0f;dust.fadeIn=1.2f;dust.noGravity=true;}}
 			return true;
 		}
 		// Style 118: 569 the orb's dusts (Ints[1]: the slow mode), 570 its light.

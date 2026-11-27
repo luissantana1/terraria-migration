@@ -1623,6 +1623,9 @@ pub const P25_AI_PEER_AI1:u16=53;
 pub const P25_AI_MEDUSA_ATTACK:u16=54;
 pub const P25_AI_HELD_OUT:u16=55;
 pub const P25_AI_RANDOM_SPAWN:u16=56;
+pub const P25_AI_SNAKE_ROPE_REMOVE:u16=58;
+pub const P25_AI_SNAKE_ROPE_PLACE:u16=59;
+pub const P25_AI_SNAKE_ROPE_SPAWN_IN:u16=60;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1976,6 +1979,45 @@ fn ai118_advance(state:&mut ProjectileAiContextState,npcs:&[ProjectileAiNpc])->R
             state.phase=3}
         3=>{state.phase=4;if state.record.alpha<150{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=570;return Ok(c)}}
         4=>{if state.record.ai[0]>=600.0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 155, the Mystic snake coil 754 (pristine AI_155_MysticSnakeCoil). Rust owns the rise, frames, fade, the rope
+// column test and the lifetime; C# runs the tile loops (host commands 58 AI_155_RemoveRope, 59 the PlaceTile loop, 60 the
+// AI_155_SpawnRopeIn sweep) and the dusts (571 the burst at 60, 572 the trail dust after Rust's Next(6), 573 the rope dusts).
+fn ai155_rope(r:&ProjectileRecord)->(i32,i32,i32){let x=((r.position_x+(r.width/2)as f32)as i32)>>4;(x,(r.ai[0]as i32)/16,(r.position_y as i32)/16)}
+fn ai155_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let mine=owner==state.input.my_player;let in_world=|x:i32,y:i32,f:i32|x>=f&&y>=f&&x<mx-f&&y<my-f;
+    let rope=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{let(x,start,end)=ai155_rope(&state.record);state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=x;c.ints[1]=start;c.ints[2]=end;c.ints[3]=state.record.owner;c};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let kill=|state:&mut ProjectileAiContextState|{state.phase=99;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
+    loop{match state.phase{
+        0=>{if state.input.net_mode!=1&&p.active==0{return Ok(rope(state,P25_AI_SNAKE_ROPE_REMOVE,1))}
+            let r=&mut state.record;if r.ai[1]==0.0{r.sprite_direction=if p.center_x>r.position_x+(r.width/2)as f32{-1}else{1};r.ai[1]=1.0;r.velocity_y=-5.0}
+            if r.ai[1]!=1.0{state.phase=6;continue}
+            r.local_ai[1]+=1.0;let rise=p25_remap(r.local_ai[1],15.0,30.0,0.0,1.0);let burst=(r.local_ai[1]>=60.0)as i32;
+            r.velocity_y=-3.0*(1.0-rise)+(-32*burst)as f32;r.velocity_y=(r.velocity_y as i32)as f32;
+            if r.local_ai[1]==60.0{return Ok(present(state,571,2))}state.phase=2}
+        1=>return Ok(kill(state)),
+        2=>{state.phase=3;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=6;return Ok(c)}
+        3=>{if !(0..6).contains(&host_value){return Err(-2)}let r=&state.record;let rise=p25_remap(r.local_ai[1],15.0,30.0,0.0,1.0);let burst=(r.local_ai[1]>=60.0)as i32;
+            let quiet=rise>0.0&&burst<=0;if (host_value==0||burst>0)&&!quiet{return Ok(present(state,572,4))}state.phase=4}
+        4=>{let r=&mut state.record;r.alpha=(r.alpha-5).clamp(0,255);r.frame_counter+=1;if r.frame_counter>=12{r.frame_counter=0;r.frame+=1;if r.frame>=4{r.frame=0}}
+            state.phase=6;if !mine{continue}
+            let(x,start,end)=ai155_rope(r);let mut blocked=start-end>=100;if !in_world(x,end,40)||!in_world(x,start,40){blocked=true}
+            if !blocked{let mut y=start;while y>=end{if let Some((active,t,_))=crate::tile_grid::projectile_tile_cell(x,y)?{if active&&!tile_flag(t,TILE_FLAG_CUT)&&t!=504{blocked=true;break}}y-=1}}
+            if blocked{return Ok(rope(state,P25_AI_SNAKE_ROPE_PLACE,5))}}
+        5=>{let r=&mut state.record;let(x,_,end)=ai155_rope(r);r.time_left=1800;r.ai[1]=2.0;r.flags_0|=1<<12;r.position_x=(x*16+8)as f32-(r.width/2)as f32;r.position_y=(end*16+16)as f32;r.velocity_x=0.0;r.velocity_y=0.0;state.phase=6}
+        6=>{let r=&mut state.record;if r.ai[1]!=2.0{return Ok(KillCommand::default())}r.alpha=0;
+            if r.local_ai[0]==0.0{r.local_ai[0]=1.0;return Ok(rope(state,P25_AI_SNAKE_ROPE_SPAWN_IN,7))}
+            let mut c=rope(state,P25_AI_PRESENTATION,7);c.ints[4]=c.ints[0];c.ints[0]=573;return Ok(c)}
+        7=>{if state.record.time_left==4{return Ok(rope(state,P25_AI_SNAKE_ROPE_SPAWN_IN,8))}state.phase=8}
+        8=>{if state.record.time_left>4{return Ok(KillCommand::default())}let(x,start,end)=ai155_rope(&state.record);
+            if !in_world(x,end,20)||!in_world(x,start,20){return Ok(kill(state))}
+            if mine{return Ok(rope(state,P25_AI_SNAKE_ROPE_REMOVE,1))}return Ok(kill(state))}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4065,6 +4107,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==177{return ai177_advance(state,players,npcs,peers)}
     if state.record.ai_style==100{return ai100_advance(state,players)}
     if state.record.ai_style==118{return ai118_advance(state,npcs)}
+    if state.record.ai_style==155{return ai155_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

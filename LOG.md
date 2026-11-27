@@ -8270,3 +8270,7 @@ Port-first styles after smoke 165 (awaiting validation):
   slowdown, the slow mode's targeting (CanHit from the centre, the ai[1] lock) and homing, the 600-tick Kill. C#:
   presentations 569 (the mode's dusts) and 570 (light), host command 56 (the 618 burst at a random angle, ai[1] = the
   parent's key). The NPC row gained `chaseable_ignore_dont_take_damage`.
+- 155 (Mystic snake coil 754): ported, not validated. Rust: the rise, the trail roll (Next(6)), fade and frames, the rope
+  column test (InWorld 40, solid non-cut tiles, the 100-tile limit), the anchoring, and the lifetime with its Kills. C#:
+  host commands 58 (AI_155_RemoveRope), 59 (the 504 PlaceTile loop), 60 (the AI_155_SpawnRopeIn sweep), presentations
+  571-573 (dusts).
