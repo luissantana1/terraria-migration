@@ -8497,3 +8497,11 @@ Port-first styles after smoke 202 (awaiting validation):
   650/888/895 in the input), catch-up, glide, rotation and frames (896's Next(15), 957's rest cycle with Next(150)). Pet
   flags extended in the input bitfield (bits 6-11). C#: presentations 681-683, host commands 110 (957's floor probe), 111
   (650's spelunker search) and 112 (650's eye, which reads raw NPC fields the context row does not carry).
+
+## Smoke 205: PASSED (2026-11-27)
+
+Styles 165, 16 and 124 (205 of 210). `reports/projectile-abi25/smoke-205b/`: AI-only run with every laboratory and the
+sweep filtered to the three styles (107 types, 16,038 AI ticks, 0 divergences, 10,353 update boundaries, 0 failures,
+`result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host build 0 errors.
+Remaining for ABI 25: styles 1, 26, 62, 67, 75, and the three pieces still in C# (491's legacy missile, the Stardust
+Dragon body link, the yoyo counterweights).
