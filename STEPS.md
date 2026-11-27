@@ -783,18 +783,17 @@ each record 600 baseline-identical ticks; live completes 718 authoritative sched
 records 978 Kill calls, ten save hashes are unchanged and no process survives. ABI stays 24. **NEXT:
 `P25-AI-002` only**, then styles 3, 5, 6 and 7 and `CP25-155`; do not begin ABI 26.
 
-## Active Projectile ABI-25 status (2026-11-25)
+## Active Projectile ABI-25 status (2026-11-26)
 
 **152 of 210 AI styles are admitted; 58 remain.** Style 2 (`P25-AI-002`) and style 3 (`P25-AI-003`) were
 admitted after CP150, and `P25-STACK-001` is closed. The exported native ABI is still **24**: only
 `P25-FINAL` raises it to 25, and ABI 26 must not begin before that.
 
-**Suite: 434 tests, green under the default `cargo test`.** `P25-STACK-001` removed both stack
+**Suite: 441 tests, green under the default `cargo test`** (434 at CP150 plus seven tests added in the working tree, the last by plan 51). `P25-STACK-001` removed both stack
 accommodations — `RUST_MIN_STACK` is in no config and `on_big_stack` is gone. Do not reintroduce either.
 
-**NEXT: `P25-AI-005` (style 5).** Phase A (blocks 1-6, pristine 24085-24206) passes its 8 fixtures with
-`unexpected=0 result=PASS` and four classified controls. Phases B (block 7), C (block 8) and D (blocks 9-12)
-remain, then the admission row. Then styles 6 and 7, then `CP25-155`. Style 6 carries the only deferred
+**NEXT: `P25-AI-005` (style 5).** A new session should start with "Handoff" at the end of this section. Phase A (blocks 1-6, pristine 24085-24206) passes its 8 fixtures with
+`unexpected=0 result=PASS` and four classified controls. Phases B, C and D passed 2026-11-26; only the admission row remains; the plan-51 ledgers it waited on are repaired (below). Then styles 6 and 7, then `CP25-155`. Style 6 carries the only deferred
 `WorldGen` dependencies in the projectile surface and its row plan must name them before any of it is written.
 
 **What a reader must not re-derive.** The method hardened substantially during styles 2, 3 and 5, and the
@@ -828,12 +827,45 @@ fixtures that issue kills and took that path, all admitted at or before CP150. S
 separate shortcut that forces `Active=0` and `TimeLeft=0` into the native record, so the two fields that
 matter most for a kill are the ones left unverified.
 
-The whitelist is being removed so the native-copy path is the default for every style — a whitelist here is
-the same defect as a style-gated comparison. Those twelve styles plus 36 and 145 are being re-run under the
-corrected handler to produce a failure list; **no admission has been changed and nothing has been fixed
-pending that list.** The audit covered the AI-only fixtures only: kills in the shadow and live arms are **not**
-audited, so the twelve-style list is not exhaustive. Do not read CP150's kill evidence as settled until this
-closes, and do not admit further styles on the uncorrected handler.
+**Where the finding stands (2026-11-26, after plans 49 and 50; detail in LOG.md from "P25-KILL-AUDIT-001
+closure" onward).** The whitelist is removed, so the native-copy path is the kill path for every style.
+
+- **Closed:**
+  - The AI-only kill comparison is real for every style. The four fixtures that set no `Type` now use real
+    types: `style-85-beam*` → 456, `style-69-tether` → 404, `style-110-invalid-town-target` → 584.
+  - Types 456 and 404 are in the native kill gate, each with a failing-then-passing test and a mutation control.
+  - killUnsupported is **9** in shadow and live (was 15).
+  - Shadow/live handoff checkpoints at kill kinds 5 (damage, site ~2236), 7 (self-hurt, ~2244) and 47
+    (lightning prepare, ~2362). Each compares the native record against the managed record captured before
+    the managed service runs, and each has a mutation control that fires. Kind 7 is exercised by the fixture
+    `style-1117-selfhurt-liquid-center`.
+  - The kind-5 checkpoint found a real Rust defect: centre resizes that pristine writes as the inline
+    integer-half idiom (`Kill()`, `Kill_Bombs_DoUsualKillCode`) used a float half. They now use
+    `resize_projectile_record_mode(.., IntHalf)`. All 62 Rust resize sites are mapped in LOG.md "Part B
+    resize table". Everything else correctly stays float half (pristine `Resize`/`Center`), and no Rust-only
+    resize was found.
+- **Closed by plan 51 (2026-11-26; the user chose to fix rather than accept; LOG.md "Plan 51"):**
+  - 812/1467 (and the 145/192 pumps): laboratory AI kill checkpoint, managed record at `Kill()` entry against the
+    native staged record, plus an AI kill sweep. 131 checkpoints in 57 styles, all agree. A Rust mutation control
+    (style 76 `time_left`, which `Kill()` resets) fires the checkpoint and nothing else.
+  - 1851: the census now requires KillRun's kind-5 checkpoint on the same kill (126 of 126 covered); its own
+    comparison was by construction. A harness control fires.
+  - 719: update-boundary sweep (managed `AI()`/`Damage()`/`Kill()` entries against scheduler commands 200/201/203
+    on the production batch path); 144,344 boundaries agree. Commands with no managed method boundary (202,
+    204-207, 101-117) are a stated limit.
+  - Two production defects fixed on the way: style 11 was routed to a pump that cannot run it (live crash for light
+    pets), and non-tile-colliding projectiles moved twice per update in live (ABI-24 scheduler phase 22).
+- **Ledger repair done (the user chose to repair, 2026-11-26; LOG.md "Plan-51 ledger repair, round 1" and "round 2"):**
+  the AI kill sweep is clean (0 divergences) and the update sweep has one boundary failure, type 535 (style 100), which
+  the `managed-twice` control reproduces exactly (harness noise floor). Round 2 also fixed a server-tree defect: Stage B's
+  properties made 25 `velocity.Normalize()` calls no-ops (rewriter mode `entity-struct-calls`; apply it after Stage B on
+  a restored tree). Admissions can resume: next is style 5's admission row. Admission of 73 and 85 is unchanged (the
+  user decided to keep both).
+- **Known noise, not a defect:** shadow and live print 23 "Invariant Failed" lines (13 SyncProjectile, 10
+  ReserveForLocalPlayer). All of them come from the startup kill sweep's own fixtures, never from Rust (LOG.md
+  "The 23 'Invariant Failed' lines"). A fixture fix was tried and reverted: placing fixtures in
+  `Main.projectile` collides with `LaboratoryGuard`'s slot restore and gives 396 false mismatches. The
+  suggested redo is in LOG.md. It is parked, not owed for admission.
 
 **Two known ceilings, which are not owed work.** Sound is uncompared method-wide: a sound is presentation,
 not state, so no mutation can make the comparator fail on it, and every sound call is covered by trace only.
@@ -841,3 +873,39 @@ And the guarded arms are a regression net, not proof of production behaviour —
 only 29 of 600 ticks, so they cannot distinguish a correct native route from one that is never called.
 Production exercise is deferred to `P25-FINAL`, which must deliberately spawn every style and assert a
 per-style live dispatch count above zero.
+
+### Handoff: picking this up in a new session (2026-11-26)
+
+**Working tree.** Plans 48-51, style 5 phases B-D and the plan-51 ledger repair (rounds 1 and 2) are committed.
+The user's standing authorization (2026-11-25) covers driving ABI 25 to completion: commit at each `CP25-` checkpoint
+and at the end, then push. ABI 26 must not begin.
+
+**Read, in order:**
+1. This section.
+2. `plans/48-projectile-ai-dispatch.md`: the admission method, and from about line 446 the style-5 phase
+   split (phase B owns type 503 end to end).
+3. `plans/49-kill-audit-closure.md` "Ground rules". They apply to every row. Then `plans/51-kill-site-closure.md`.
+4. The LOG.md entries from "P25-KILL-AUDIT-001 closure" to the end.
+5. The header comments of `tools/run-oracle-server.sh`.
+
+**Verified state at handoff:**
+- `cargo test -p terraria_rs`: 448 passed (after the plan-51 ledger repair).
+- AI-only repro: `result=PASS`, 0 MISMATCH.
+- Guarded arms (default, shadow, live; 600 ticks; `PROJECTILE_LAB_GUARD=1`) all hash
+  `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`, which is `oracle/mybase.txt`.
+- killUnsupported is 9 in shadow and live.
+- The sandbox saves match `reports/projectile-abi25/kill-audit/saves-before.sha256`.
+
+**Run hygiene, learned the hard way:**
+- One TerrariaServer at a time. The script refuses to start a second.
+- Stop a server only by PID, never `pkill -f`.
+- Set `ORACLE_WAIT_CAP=900` for guarded arms. Shadow and live take about 600-650 s, and the output file stays
+  empty until the very end, so an empty file mid-run is not a hang.
+- This is a laptop. After each run, check `journalctl --since "<start>" | grep "PM: suspend"`, and discard any
+  run that a suspend overlapped.
+- Rebuild both the cdylib and the server after any source change, and quote the build output.
+
+**NEXT:**
+1. `P25-AI-005` phase B: **passed** 2026-11-26 (LOG.md "P25-AI-005 phase B").
+2. Phases C and D: **passed** 2026-11-26 (LOG.md). All four style-5 phases are done; only the admission row remains.
+3. Then the admission row (the plan-51 ledgers are repaired; LOG.md "Plan-51 ledger repair, round 2").

@@ -6931,3 +6931,1042 @@ ticks, so it shows that this refactor changed no observable behaviour on the pat
 every converted continuation is exercised. That is adequate for a behaviour-preserving signature change whose
 real proof is the 434-test suite, and it is not evidence about live per-style dispatch, which remains
 `P25-FINAL`'s business.
+
+---
+
+## P25-KILL-AUDIT-001 closure: shadow and live kill sites (plans/49, 2026-11-25)
+
+**Status: still open.** Steps 0-5 of plan 49 are not re-verified in this entry (the cause record for 73 and 85 is in
+the step 1-5 notes). On the current tree the AI-only repro (`repro-3-restored`) reports zero mismatches, and the
+guarded arms match the baseline, but the shadow/live audit below finds by-construction kill paths, so the row cannot close.
+
+**Guarded arms (600 ticks, ORACLE_WAIT_CAP=900, build as restored after control C).** All three arms equal `oracle/mybase.txt`,
+sha256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`:
+- default: `reports/projectile-abi25/kill-audit/arm-default.txt` (server log `reports/run-server-192881.log`, no projectile snapshot by design)
+- shadow: `reports/projectile-abi25/kill-audit/arm-shadow.txt` (server log `reports/run-server-195195.log`)
+- live: `reports/projectile-abi25/kill-audit/arm-live.txt` (server log `reports/run-server-197166.log`)
+
+**killUnsupported.** Shadow and live both print 15 (CP150: 8; plan 48, P25-AI-002: 10). Plan 48 attributed the 10 to two
+style-2 lab kills. The remaining 5 are not attributed: the logs do not give a per-type breakdown, and the increments come
+from the native kill-type gate in `kill_step` (`projectile.rs`, the `Err(-10)` check near line 6682). The default arm
+prints no counter because the laboratory is off.
+
+**Plan grep** (`unexpectedly unsupported|Exception|FATAL`) over the three arm logs and the three server logs: zero matches.
+A case-insensitive `fatal` search matches only `schedulerFatalProofs=1` (a proof count, per plan 48).
+
+**Invariant lines.** Shadow and live each log 23 `Invariant Failed` lines (10 `ReserveForLocalPlayer`, 13 `SyncProjectile
+owner (255) must match spawner (0)`). The default arm logs none. The same 10/13 split appears in pre-plan shadow-config logs
+(`reports/projectile-abi25/checkpoint-150/shadow.log`, `reports/projectile-p24-000/shadow.log`, back to 2026-11-23), so they
+are pre-existing and not new under shadow or live. Not fixed here. **Limitation:** they are invariant messages in the server's own
+output and were not traced to a cause in this step.
+
+**Kill-site audit (`ProjectileBridge.cs`, pristine lines not cited; current file lines only).** "By construction" means the
+managed record reaches the compared result (the same defect shape as the removed whitelist). The Rust side adopts a host
+record when `has_projectile_delta` is set (`kill_step` near line 6597; `scheduler_advance` near 5713; `ai001_prelude_advance`
+near 1072). Where a site was not traced to a specific adopt line, that is stated.
+
+| Site (line) | Function | Verdict |
+|---|---|---|
+| 812 | ExecuteSchedulerContextAi, kind 2: `Kill()` then managed `Pack` into result with delta | Yes, by construction (adoption path not traced to the exact line) |
+| 1467 | ExecuteSchedulerSimpleAi, kind 2: staged `Apply`, `Kill()`, managed `Pack`, delta | Yes, same shape |
+| 1679, 1685, 1693 | ExecuteSchedulerComponent: `Kill(); return;` | No substitution; no delta; the kill effect is not compared natively here |
+| 1823-1828 | KillCommonSweepBody: native commit vs managed `csharp` | No; a real comparison |
+| 1851 | KillCommonSweepBody, kind 5 (damage): host result `Record=csharp` | Yes: the managed post-kill record is fed back and adopted |
+| 2165 | KillRun: unsupported counter | No substitution |
+| 2236 | KillRun: damage tape replays managed records (taped at 2515) | Yes for the damage step |
+| 2254-2290 | KillRun child / keyed / nebula kinds | No record substitution; not verified |
+| 2364 | KillRun: lightning prepare tape | Likely yes; not traced |
+| 3828, 3834 | ExecuteKillCommand: managed `Damage()` / `SelfHurtPlayers()` then `Pack` with delta | Yes |
+| 3962 | ExecuteKillCommand: validation, returns status -1 | No |
+| 691, 696, 719 | ExecuteSchedulerCommand: 719 managed `Pack` with delta; 696 `Kill()` only | 719 yes; 696 no |
+| 625-638 | UpdateAll: managed `Pack` into batch inputs (629); status check (638) | Inputs are managed; not a result substitution |
+| 678 | RunNativeUpdate: passes managed players and NPCs | Input, not result |
+| 2758, 2778 | ReferenceKillChildren / ReferenceKillKeyedChildren: managed child kills | No; not compared |
+| 5725-5770 | C4 fixtures: managed `Kill()` for setup | No; setup only |
+
+**Test suite:** 436 passed, 0 failed (434 at CP150 plus two new test functions in the working tree).
+
+**Saves:** the ten files in `/home/luis/.cache/ref-sandbox-1` match `reports/projectile-abi25/kill-audit/saves-before.sha256`.
+
+**Leftover servers:** none. **git status at the step 7 check:** `PORT_PLAN.md`, `ProjectileBridge.cs`, `plans/48`, `projectile.rs` modified; `plans/49` untracked. This entry, `STEPS.md` and the plan 48 outcome were written after that check and are also uncommitted. Nothing committed.
+
+**Admission of styles 73 and 85 is unchanged.** Decision for the user.
+
+### Follow-up: killUnsupported breakdown and site 2364 (plan 49 step 6, 2026-11-25)
+
+**killUnsupported per type/style (shadow, 600 ticks, two traced runs with identical counts).** Temporary trace lines were
+added to the `KillRun` unsupported branch, the cdylib was not changed, and the file was restored from a saved copy (`cmp` ok,
+`git diff` shows no trace lines, server rebuilt with `csc exit=0 errors=0`; see `reports/projectile-abi25/kill-audit/build-server-after-trace-restore.txt`).
+Trace logs: `reports/run-server-208789.log` and `reports/run-server-214042.log` (outputs `trace-shadow.txt` and `trace2-shadow.txt`, both
+sha256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`, equal to the baseline).
+
+| type | style | hits |
+|---|---|---|
+| 0 | 110 | 2 |
+| 0 | 69 | 2 |
+| 0 | 85 | 2 |
+| 226 | 42 | 2 |
+| 536 | 101 | 2 |
+| 720 | 148 | 2 |
+| 919 | 176 | 2 |
+| 734 | 0 | 1 |
+
+Total 15. All lines have status -10 and `LaboratoryGuard.Active=0`. The six type-0 hits have a stack that goes through
+`RunAiContextCaseSeeded`, `AiPureChecks` and `SnapshotTick` (`Projectile.Kill` is hooked), so they are the AI laboratory's
+own fixtures reaching the production kill hook, not world kills.
+
+**Why type 0.** Fixtures that set no `Type` run as type 0, and type 0 is not in the phase-0 gate lists. Four fixtures in
+`ProjectileBridge.cs` set no `record.Type`: `style-69-tether`, `style-85-beam`, `style-85-beam-npc-gone` and
+`style-110-invalid-town-target`. The fixtures for styles 42, 101, 148 and 176 set their own types (226, 536, 720, 919). **This
+breaks the rule-6 claim for style 85:** the fixture named `style-85-beam` does not run a beam projectile, so the earlier 85
+failure and any pass of that fixture say nothing about the beam type. Not fixed here; the admission of 85 is unchanged.
+
+**Gate and attribution of the change from 10 to 15.** The phase-0 gate lists in `projectile.rs` are identical to HEAD (234 and
+298 entries), so the gate itself did not change. The fixtures for styles 42, 69, 101, 110, 148, 176 and `style-85-beam` already
+exist in HEAD. The only new kill fixture is `style-85-beam-npc-gone` (working tree, not in HEAD), and it accounts for at most two
+hits. The style-5 phase-A block added in the working tree (`RunAi5PhaseACases`) hits no unsupported type. **The remaining
+three to five extra hits are not attributed**: the traces give type and style, not the fixture name. Attribution needs one
+more trace that prints the case name, which was not run.
+
+**Site 2364 (command kind 47, lightning prepare) verdict: by construction, yes.** The C# branch at 2364 takes `entry.Record` and
+`entry.Aux` from the tape and returns them with `HasProjectileDelta=1`, and also returns `entry.TreeTop` in `Ints[0]`. Rust adopts
+the host record when the delta is set (`kill_step`, near line 6597). The tape entry is written at line 2889 in
+`ReferenceLightningDeath`, after the managed `PrepareLightningDeath` runs, as a managed `Pack` of the projectile. So the native
+prepare arithmetic is never compared at this step, and the record it returns is the managed snapshot. Same shape as the damage
+replays at 1851 and 2236.
+
+**Final checks.** `cargo test -p terraria_rs`: 436 passed, 0 failed. Saves: all ten files match `saves-before.sha256` (path-normalized).
+No TerrariaServer left running. `git status --short`: `LOG.md`, `PORT_PLAN.md`, `STEPS.md`, `ProjectileBridge.cs`, `plans/48`,
+`projectile.rs` modified; `plans/49` untracked. No commits.
+
+### Follow-up 2: name-tagged attribution and style-85 fixture type (plan 49 step 4(c), 2026-11-25)
+
+**Attribution (trace run `reports/run-server-225109.log`, output `trace3-names.txt`, sha256 baseline).** Temporary case-name trace,
+removed afterwards (`cmp` ok to the pre-trace copy, no trace text in `git diff`).
+
+| case name | type | style | hits | in HEAD |
+|---|---|---|---|---|
+| style-110-invalid-town-target | 0 | 110 | 2 | yes |
+| style-69-tether | 0 | 69 | 2 | yes |
+| style-85-beam-npc-gone | 0 | 85 | 2 | no (working tree) |
+| style-42-crystal-leaf-inactive | 226 | 42 | 2 | yes |
+| style-101-projectile-key | 536 | 101 | 2 | yes |
+| style-148-star-spawner | 720 | 148 | 2 | yes |
+| style-176-no-target | 919 | 176 | 2 | yes |
+| style-154-void-lens | 734 | 0 | 1 | yes |
+
+Total 15. The 734 hit's stack is `Projectile.AI_154_VoidLens` under `RunAiContextCaseSeeded`. The plain `style-85-beam` fixture
+had no hit in this run.
+
+**Hypothesis verdict: refuted for the counter.** The whitelist was in the C# kill handler, after the begin call. HEAD's `KillRun`
+calls `trs_projectile_kill_begin` (HEAD line 2161) and counts -10 (HEAD line 2164) before any whitelist logic, so HEAD would count
+the same fixture kills. Seven of the eight hitting fixtures already exist in HEAD; the only new one is `style-85-beam-npc-gone`.
+The 10-to-15 change is therefore not explained by the whitelist removal. The cause is still unattributed.
+
+**Plan 48's "style-2 lab kills" is unsupported.** No hit has style 2 in any trace (two runs, 15 hits each).
+
+**Style-85 fixtures.** Pristine assigns aiStyle 85 only in the type-456 branch of `SetDefaults` (Projectile.cs lines 5284-5288), so
+456 is the real type. `style-85-beam` and `style-85-beam-npc-gone` now set `record.Type=456` (two edits, nothing else changed).
+cdylib (`cargo build --release`: Finished) and server (`csc exit=0 errors=0 warnings=700`) rebuilt.
+Repro (`PROJECTILE_AI_ONLY=1 PROJECTILE_SHADOW=1`, `reports/projectile-abi25/kill-audit/repro-85fix.log`, server
+`reports/run-server-229360.log`): zero MISMATCH lines, `PROJECTILE-CRITERION unexpected=0 ... result=PASS`.
+
+**Stop: the pass is vacuous for the kill.** Type 456 is in neither phase-0 gate list (`projectile.rs`), so the fixture's kill
+returns -10 and `KillRun` returns without comparing anything (killUnsupported=44 in that repro run). The corrected fixture passes
+on its AI fields only. It says nothing about the kill, and per rule 4 it is not evidence that the 85 beam kill is correct. Not
+fixed; the guarded arms were not run for this reason. Admission of 73 and 85 is unchanged.
+
+**Suggested types for the two fixtures left alone (for the user to decide):** style-69-tether should use type 404 (pristine
+Projectile.cs line 4854, the only aiStyle 69 assignment); style-110-invalid-town-target should use type 584 (line 6347, the only
+aiStyle 110 assignment). Neither change was made.
+
+**Final checks.** `cargo test -p terraria_rs`: 436 passed. Saves: unchanged (path-normalized compare). No TerrariaServer left.
+`git status --short`: same seven entries as before, no commits.
+
+**Guarded arms on the current tree (style-85 fixtures at type 456; `ORACLE_WAIT_CAP=900`, `PROJECTILE_LAB_GUARD=1`, 600 ticks, run one at a time).**
+All three equal `oracle/mybase.txt` (sha256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`):
+- default: `reports/projectile-abi25/kill-audit/arm2-default.txt`, server log `reports/run-server-230222.log`. No counter (laboratory off).
+- shadow: `reports/projectile-abi25/kill-audit/arm2-shadow.txt`, server log `reports/run-server-230302.log`. killUnsupported=15 (unchanged from the traced runs).
+- live: `reports/projectile-abi25/kill-audit/arm2-live.txt`, server log `reports/run-server-232053.log`. killUnsupported=15.
+- Plan grep (`unexpectedly unsupported|Exception|FATAL`) over the three arm logs and the three server logs: zero matches. No MISMATCH lines in any server log.
+- The 15 is the same count as before the 456 change. Case names were not traced in these runs, so whether the two style-85 hits now come from type 456 is not checked here.
+- Saves: unchanged. No servers left. git status: same seven entries, no commits.
+
+### Follow-up 3: type 456 in the native kill gate, fixture types 404 and 584 (plan 49 step 4(c), user decisions, 2026-11-25)
+
+**Pristine check first.** Pristine `Kill()` (Projectile.cs 71771 onward) has no branch for type 456 or AI style 85. Its only
+`friendly`-dependent damage branch (71805) is inert for this hostile projectile (`hostile = true` at 5289). The generic kill path
+therefore applies, so routing 456 into the native gate does not route it into a path missing its kill behaviour.
+
+**Gate change.** Type 456 added to gate list A (`projectile.rs`, phase-0 gate), beside its neighbours 452-454, which are in list A.
+Test added first: `kill_pump_admits_type_456_hostile_beam_through_the_generic_kill_path`. Before the change it failed with
+`left: -10, right: 0`. After the change it passes.
+
+**Build output.** `cargo build --release`: Finished (cdylib). `tools/build-server.sh`: `csc exit=0 errors=0 warnings=700`.
+
+**Fixture types (only `record.Type` changed).** `style-69-tether` set to type 404 (pristine line 4854). `style-110-invalid-town-target`
+set to type 584 (pristine line 6347). `style-85-beam` and `style-85-beam-npc-gone` set to type 456 (earlier edit, pristine 5284-5288).
+
+**AI-only repro after the gate change and both fixture changes** (`reports/projectile-abi25/kill-audit/repro-456gate.log`, server
+`reports/run-server-240414.log`): zero MISMATCH lines, `PROJECTILE-CRITERION unexpected=0 ... result=PASS`. killUnsupported 44 to 36.
+Kill count unchanged at 76. The 85 kill now reaches the comparison at `KillRun` (the `RecordEqual` at about line 2508, reached when
+kill-begin returns 0), instead of returning -10 before it. The 8-hit drop is not traced by fixture name.
+
+**Step 5 mutation control on the 456 kill path.** `projectile.rs` was saved to the scratchpad and one compared value was broken for
+type 456 only: `time_left` forced to 1 after the phase-0 zeroing. Repro (`reports/projectile-abi25/kill-audit/control-456-timeleft.log`,
+server `reports/run-server-241888.log`): four `[PROJECTILE] MISMATCH tick -1 Kill type=456 recordByte=75 auxByte=-1` lines,
+`PROJECTILE-CRITERION unexpected=4 ... result=FAIL`. The mutation was then removed: `cmp` ok to the saved copy, marker count 0.
+Rebuild output in `reports/projectile-abi25/kill-audit/build-cdylib-after-456-restore.txt` (cdylib `Finished`, server `csc exit=0 errors=0`).
+The record byte 75 reported here was not re-mapped to a field name in this step.
+
+**Type 404 is not in the native kill gate.** Its kill returns -10 (vacuous). The user approved only 456, so 404 was not added. Type 584 is
+already in list A, so the 110 fixture's kill is compared.
+
+**Guarded arms** (600 ticks, `ORACLE_WAIT_CAP=900`, `PROJECTILE_LAB_GUARD=1`, one at a time). All three equal `oracle/mybase.txt`
+(sha256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`):
+- default: `reports/projectile-abi25/kill-audit/arm3-default.txt`, server `reports/run-server-243195.log`. No counter.
+- shadow: `reports/projectile-abi25/kill-audit/arm3-shadow.txt`, server `reports/run-server-243466.log`. killUnsupported=11 (was 15).
+- live: `reports/projectile-abi25/kill-audit/arm3-live.txt`, server `reports/run-server-245965.log`. killUnsupported=11 (was 15).
+- Plan grep (`unexpectedly unsupported|Exception|FATAL`) over the arm logs and server logs: zero matches. No MISMATCH lines.
+- The drop of 4 is consistent with the two admitted gate types (456 for the 85 fixtures and 584 for the 110 fixture) removing their -10 hits.
+  Not traced by name in this run, so the split is not confirmed.
+
+**Final checks.** `cargo test -p terraria_rs`: 437 passed, 0 failed. Saves: unchanged (path-normalized compare). No TerrariaServer
+running. `git status --short`: `LOG.md`, `PORT_PLAN.md`, `STEPS.md`, `ProjectileBridge.cs`, `plans/48`, `projectile.rs` modified;
+`plans/49` untracked. No commits. Admissions of 73 and 85 unchanged.
+
+### Follow-up 4: type 404 in the native kill gate, style-69-tether fixture (user approval, plan 49 step 4(c), 2026-11-25)
+
+**Pristine check.** Pristine `Kill()` (Projectile.cs 71771 onward) has no branch for type 404 or AI style 69. The type-404 record
+is `friendly = true` (SetDefaults line 4855), so the friendly-dependent damage branch (line 71805) applies to the flag but sits
+inside `aiStyle == 16` (block starts at 71799), which is inert for style 69. The only other type-set test is
+`DontCancelChannelOnKill` (line 71790), which the native context already carries. No type-specific kill behaviour is missing from
+native `kill_step`, so the change was not stopped.
+
+**Gate change.** Type 404 added to gate list A, beside its neighbour 405 (also in list A). The gate is nested
+(`if !matches!(A) { if !matches!(B) { return Err(-10) } }`), so a type in A or B passes and only a type in neither returns -10.
+Either list gives the same behaviour; A was chosen by proximity.
+
+**Test first.** `kill_pump_admits_type_404_style_69_tether_through_the_generic_kill_path`: failed before the change with
+`left: -10, right: 0`, and passes after.
+
+**Build output.** `cargo build --release`: Finished (cdylib). `tools/build-server.sh`: `csc exit=0 errors=0 warnings=700`.
+Quoted in `reports/projectile-abi25/kill-audit/build-cdylib-after-404.txt`.
+
+**AI-only shadow repro after the change** (`reports/projectile-abi25/kill-audit/repro-404gate.log`, server
+`reports/run-server-252810.log`): zero MISMATCH lines, `PROJECTILE-CRITERION unexpected=0 ... result=PASS`. killUnsupported 36 to 34,
+the two style-69 hits no longer returning -10. Kill count unchanged at 76. The 69 kill reaches the comparison (`RecordEqual` in
+`KillRun`, reached when kill-begin returns 0). No mismatch, so no step 3 classification was needed.
+
+**Step 5 mutation control on a 404 kill-path field.** `projectile.rs` saved to the scratchpad. `position_x` of type 404 was increased
+by 1.0 after the original-position copy in phase 0, then rebuilt. Repro (`reports/projectile-abi25/kill-audit/control-404-positionx.log`,
+server `reports/run-server-253676.log`): two `[PROJECTILE] MISMATCH tick -1 Kill type=404 recordByte=8 auxByte=-1` lines,
+`PROJECTILE-CRITERION unexpected=2 ... result=FAIL`. Restored: `cmp` ok to the saved copy, marker count 0. Rebuild in
+`reports/projectile-abi25/kill-audit/build-cdylib-after-404-restore.txt` (cdylib `Finished`, server `csc exit=0 errors=0`).
+
+**Byte-to-field mapping (from the `NativeProjectileRecord` layout in `ProjectileBridge.cs`, `Pack=1`, declaration order).**
+- `Active` at offset 1; `PositionX` at 6 (bytes 6-9); `PositionY` at 10; `Type` at 59; `Owner` at 63; `Key` at 67; `AiStyle` at 71;
+  `TimeLeft` at 75 (bytes 75-78).
+- The 456 control's `recordByte=75` is the first byte of `TimeLeft`. That is the field the mutation changed.
+- The 404 control's `recordByte=8` lies in `PositionX` (bytes 6-9). The mutation adds 1.0 to a float, so the first differing byte is
+  8, not 6; the reported index is the first differing byte, not the field start.
+- **Correction:** the earlier plan wording "offset 75 `active`" for style 73 is inconsistent with this layout. Offset 75 is `TimeLeft`,
+  and `Active` is at offset 1. The plan's field naming should be checked against this table.
+
+**Type 584 (style-110 fixture)** was already in list A (unchanged here).
+
+**Guarded arms** (600 ticks, `ORACLE_WAIT_CAP=900`, `PROJECTILE_LAB_GUARD=1`, one at a time). All three equal `oracle/mybase.txt`
+(sha256 `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`):
+- default: `reports/projectile-abi25/kill-audit/arm4-default.txt`, server `reports/run-server-254480.log`. No counter (laboratory off).
+- shadow: `reports/projectile-abi25/kill-audit/arm4-shadow.txt`, server `reports/run-server-254644.log`. killUnsupported=9 (was 11).
+- live: `reports/projectile-abi25/kill-audit/arm4-live.txt`, server `reports/run-server-257157.log`. killUnsupported=9 (was 11).
+- Plan grep over arm logs and server logs: zero matches. No MISMATCH lines.
+
+**Final checks.** `cargo test -p terraria_rs`: 438 passed, 0 failed. Saves: unchanged (path-normalized compare). No TerrariaServer
+running. `git status --short`: `LOG.md`, `PORT_PLAN.md`, `STEPS.md`, `ProjectileBridge.cs`, `plans/48`, `projectile.rs` modified;
+`plans/49` untracked. An untracked `plans/50-kill-handoff-checkpoints.md` also appeared that this work did not create; it was left
+untouched. No commits. Admissions of 73 and 85 unchanged.
+
+### Plan 50 step 1: handoff site map (no edits; stop for a plan-table mismatch)
+
+Re-located in `ProjectileBridge.cs` (current file) and `projectile.rs`. Rust adoption: `kill_step` (near 6593-6600) replaces
+`state.record`/`state.aux` with the host record only for `KILL_COMMAND_DAMAGE` (5), `KILL_COMMAND_SELF_HURT` (7) and
+`KILL_COMMAND_LIGHTNING_PREPARE` (47). `scheduler_advance` near 5713 and `ai001_prelude_advance` near 1072 adopt as well.
+
+| Site (current line) | Method | Rust command | Adopting function | Arms | Checkpointable |
+|---|---|---|---|---|---|
+| 1851 | `KillCommonSweepBody` (1819) | kind 5, census loop | `kill_step` | laboratory kill census | **Not as-is.** The managed `Kill()` already ran (line 1823) before the pump, so no pre-damage managed record exists. Needs the census to Pack before its reference Kill. |
+| 2236 | `KillRun` (2132), kind 5 tape | kind 5 | `kill_step` | production hook: shadow, live, lab | Yes: capture `Pack` before the managed `Damage()` in `ReferenceDamage` (tape producer, `DamageRecords.Add` near 2515). |
+| 2244 | `KillRun`, kind 7 tape | kind 7 | `kill_step` | same | Yes: producer near 2530 (`SelfHurtRecords`). |
+| 2362 (cited as 2364) | `KillRun`, kind 47 | kind 47 | `kill_step` (`host_ints[0]` too) | same | Yes: producer at 2889 (`LightningPrepares`); capture before `PrepareLightningDeath`. |
+| 812 | `ExecuteSchedulerContextAi` (810) | kind 2 | `scheduler_advance`/`ai001` path | scheduler (shadow/live) | Not as-is. `Apply` runs before the kill, so a Pack after `Apply` is not independent. The laboratory has no separate managed record at this point. Needs the reference record passed to the pump. |
+| 1467 | `ExecuteSchedulerSimpleAi` (1458) | kind 2 | same | same | Same as 812. |
+| 719 | `ExecuteSchedulerCommand` (681) | every host command with delta | `scheduler_advance` (~5713) | scheduler (shadow/live) | Not traced in this step. The live projectile is the executor and the native staged record before each command was not yet compared with the live state. |
+| 3828 / 3834 | `ExecuteKillCommand` (2963), kinds 5/7 | kind 5/7 via the kill executor | `kill_step` | not traced | Not traced; the executor does not receive the native state record, so a checkpoint needs `KillRun` to pass `state.record` through. |
+
+**Mismatch with the plan table (stop).** Plan 50 lists "the kind 6/7/44/45/46/49 tape arms" under site 2236. I checked each
+handler body in `KillRun` (kind 6 at 2238, kind 44 at 2350, 45 at 2354, 46 at 2358, 49 at 2370): none assigns
+`HasProjectileDelta` or a `Record`, and `kill_step` adopts only kinds 5, 7 and 47 (line 6593). Kinds 6, 44, 45, 46 and 49 are
+not handoffs, so they are excluded from the checkpoint set. Kind 47 at 2362 is the real lightning handoff and matches the table's
+2364 row.
+
+Baseline (plan 50 step 0) runs: see `reports/projectile-abi25/kill-audit/base5-*`. The plan stops here before any checkpoint
+edit because of the table mismatch above.
+
+### Plan 50 step 1, completed: 719, 3828/3834, and what the non-checkpointable sites would need
+
+**3828 / 3834 (`ExecuteKillCommand`, kinds 5 and 7).** Called only in live mode (`KillRun`, the `if(live)` branch near line 2232).
+That branch applies the native staged record to the managed projectile (`Apply(projectile, ref staged, ...)`) and then calls
+`ExecuteKillCommand`. So at the handoff, the managed pre-service record is the `Apply`/`Pack` round trip of the native record:
+a checkpoint there compares the native record with itself and proves nothing. Verdict: **covered by the shadow tape checkpoints**
+for the same command kinds (kind 5 at 2236 for 3828; kind 7 at 2244 for 3834), since shadow runs the same command through the
+tape-producing reference. Live-only sites need no separate checkpoint, per plan 50 step 3.2.
+
+**719 (`ExecuteSchedulerCommand`, every host command, called from `UpdateAll` near line 630).** The first statement of
+`ExecuteSchedulerCommand` (line 683) applies `state->Record` to the live projectile before the command runs. So at the handoff, the
+managed record equals the native record by construction. A checkpoint would be a round trip, the same tautology as 3828/3834.
+Verdict: **not checkpointable per command**. The only independent managed comparison is whole-update: `RunNativeUpdate`
+(line 673) and the harness comparison at about line 4967 (`__PortDiagUpdateReference(4)` against a native update). Mid-update native changes
+that are overwritten by an adopted delta are not compared by that whole-update check. This is the same defect shape as the
+removed whitelist, and it stays open for 719.
+
+**1851 (`KillCommonSweepBody`, kind 5 census).** The managed `Kill()` already ran before the pump (line 1823, `p.Kill()`), so no
+managed record exists at the damage handoff. What it would need: a managed record captured inside the managed `Damage()` of that same
+kill, from `ReferenceDamage` (the producer that already feeds `DamageRecords` near 2515). That means the census must run its managed
+Kill with a `KillTape` pushed (as `KillRun` does at about 2160), so the damage producer can Pack before `Damage()`. Then the census
+can compare the native staged record against that tape entry at kind 5.
+
+**812 and 1467 (`ExecuteSchedulerContextAi`, `ExecuteSchedulerSimpleAi`, kind 2).** The managed `Kill()` is executed on the pump's own
+projectile after `Apply(projectile, ref staged, ...)`, so a Pack after `Apply` is not independent. The laboratory's managed reference
+(`RunAiContextCaseSeeded`, `reference.__PortDiagAI()`) reaches its own `Kill()` through the hook, and `KillRun` already Packs that
+reference's record as `before` (about 2140). What it would need: capture that `before` record (or the reference's pre-Kill Pack) into a
+static keyed by tick and type, then compare the native staged record against it at the kind-2 command, before `Apply` and `Kill()`.
+The pump itself would not be restructured.
+
+### Plan 50 step 2, kind-5 tape checkpoint (site 2236): added, one new Fail, stopped for classification
+
+**Baselines (plan 50 step 0, valid).** Shadow: 621 s, no suspend in its window, hash = `54776527...` (baseline), killUnsupported=9,
+`reports/projectile-abi25/kill-audit/base6-shadow.txt`. Live: 650 s, no suspend, hash = `54776527...`, killUnsupported=9,
+`reports/projectile-abi25/kill-audit/base6-live.txt`. The earlier shadow/live "hangs" are explained by a laptop suspend (17:40:41 to
+22:31:13, `journalctl`), not by the tree.
+
+**Checkpoint added (one site, kind 5 only).** `KillTape` gained `DamagePreRecords`/`DamagePreAux`. `ReferenceDamage` Packs the
+managed record before `reference()` (the managed `Damage()`), and stores it next to the existing post-service entry. At the kind-5
+replay (`KillRun`, the `command.Kind==5` tape branch) the native `state.Record`/`state.Aux` are compared with that pre-service entry
+before the adopted result is built. A mismatch is reported through `Fail` as `Kill damage checkpoint command=5 type=... recordByte=...
+auxByte=...`. Build: `csc exit=0 errors=0 warnings=700`. The first build failed on `ref` to a list indexer (fixed with locals).
+
+**AI-only shadow repro** (`reports/projectile-abi25/kill-audit/cp1-repro.log`, server `reports/run-server-271270.log`): PASS, zero
+MISMATCH, zero checkpoint failures. The laboratory's kill fixtures do not reach the kind-5 tape, so this run does not exercise it.
+
+**Shadow arm** (`reports/projectile-abi25/kill-audit/cp1-shadow.log`, server `reports/run-server-271543.log`): hash equals the baseline
+(`54776527...`), killUnsupported=9, no suspend in its window, 615 s. **One new Fail:**
+`[PROJECTILE] MISMATCH tick -1 Kill damage checkpoint command=5 type=283 recordByte=8 auxByte=-1`.
+- recordByte 8 is inside `PositionX` (bytes 6-9) of the record layout (see Follow-up 4).
+- Pristine: type 283 is `aiStyle = 1` (SetDefaults, Projectile.cs 3702-3704). The style-1 branch of `Kill()` (71900-71915) only
+  spawns particles (`Main.rand` plus `RequestParticleSpawn`), with no position write. The `aiStyle == 48` block (71844) does not apply.
+- The classification (step 3: a/b/c/d) is **not established**: I have not captured the two float values, and I have not shown
+  which managed write before `Damage()` moves `position`, or whether the native state lacks it. Per the plan this is a stop; I
+  did not fix anything and did not classify.
+- Next evidence needed: log the managed and native `PositionX` values for type 283 at the checkpoint, and trace the managed writes to
+  `position` between the managed `Kill()` entry and `Damage()`.
+
+**Status.** The checkpoint stays in the working tree as a diagnostic. It makes the shadow arm's `Fail` count non-zero, though the
+hash still matches. Step 2 for kinds 7 (2244) and 47 (2362) has not started. Step 4 control for kind 5 has not been run.
+
+**Checks.** `cargo test -p terraria_rs`: 438 passed. Saves: unchanged. No TerrariaServer left. `git status --short`: unchanged set,
+plus the new `plans/50` untracked file. No commits.
+
+### Plan 50 step 2, kind 5 (2236) closed: the type-283/286 PositionX checkpoint Fail was a real Rust defect
+
+**Trace (temporary, removed).** At the kind-5 checkpoint for type 283 the values were: native `px=10 py=20.75`, managed
+`px=9.5 py=20.25`, both `w=80 h=80` after the resize, and `before px=47.5 py=58.25` (the record at `KillRun` entry, before any
+managed or native kill step). Floats are `41200000` (native) vs `41180000` (managed) for PositionX.
+
+**Cause (class a, Rust).** Pristine `Kill()` for type 283 (Projectile.cs 77570-77575) and type 286 (77656-77661) moves the
+record to its centre with C# integer division: `position.X += width / 2; ... width = 80; position.X -= width / 2`. The
+managed record had width 5, so `width / 2` is 2, but the Rust arm (`resize_projectile_record`) used the exact half (`width as f32 * 0.5 = 2.5`).
+Both sides then differ by 0.5 in X and Y, which is exactly what was seen. The Rust first-difference report is recordByte 8 (PositionX).
+
+**Fix (Rust only).** `projectile.rs`, the 283/286 effect step: for types 283 and 286 the arm now applies the pristine order with integer
+halves (`position += (width/2)`, `width = 80`, `position -= 80/2`). Other types keep `resize_projectile_record`.
+
+**Test (fails before, passes after).** `kill_pump_type_283_resize_uses_integer_half_width_like_pristine` loops over 283 and 286:
+width and height 5, position (47.5, 58.25). Before the fix: `left: 10.0, right: 9.5` (reproduces the traced native value). After: passes.
+
+**Checkpoint results after the fix.** Shadow arm (`reports/projectile-abi25/kill-audit/fix286-shadow.log`, server
+`reports/run-server-283998.log`): zero checkpoint Fails, zero MISMATCH, hash `54776527...` (baseline), killUnsupported=9, no suspend
+in the run window, 617 s. An earlier intermediate run (`fix283-shadow`, server `reports/run-server-280765.log`) showed the same
+defect on type 286, which led to the extension above. The three intermediate builds are quoted in `build-cdylib-after-283-fix.txt` and
+`build-cdylib-after-286-fix.txt`.
+
+**Mutation control (kind 5).** `position_x += 0.25` for type 283 after the resize (`MUTATION-K5-CONTROL`). Shadow run
+`reports/projectile-abi25/kill-audit/k5control-shadow.log`, server `reports/run-server-286444.log`: `MISMATCH tick -1 Kill damage
+checkpoint command=5 type=283 recordByte=8 auxByte=-1`, so the checkpoint fires. recordByte 8 is inside `PositionX` (bytes 6-9).
+Restored: `cmp` ok to the saved copy, marker count 0, rebuild quoted in `build-cdylib-after-k5-restore.txt` (cdylib `Finished`, server
+`csc exit=0 errors=0 warnings=700`).
+
+**Status.** Kind 5 is closed. Kind 7 (2244) and kind 47 (2362) checkpoints are not yet added, and their controls and the three guarded
+arms are still to do. The 1851, 812, 1467 and 719 sites remain uncovered as recorded in the step 1 notes. No gate, admission or mask
+changed. Test count 439. Saves unchanged. No servers left. `git status --short`: unchanged set, plus untracked `plans/49` and `plans/50`.
+
+### Plan 50 closed (2026-11-26): kinds 5, 7 and 47 checkpoints, controls, final arms
+
+**Site map (step 1, from the earlier entry; unchanged).** Covered: 2236 (kind 5), 2244 (kind 7), 2362 (kind 47), and 3828/3834 via
+the shadow tape checkpoints (live-only executors). Not covered as-is: 1851 (census: needs a KillTape pushed around its managed Kill),
+812 and 1467 (scheduler kind 2: needs the reference's pre-Kill record passed to the pump), 719 (whole-update reference only).
+
+**Kind 5 (2236).** Checkpoint added (pre-service Pack in `ReferenceDamage`, compared at the replay). The first shadow run found a
+real Rust defect in the centre resize for types 283 and 286. Pristine `Kill()` uses C# integer halves (77570-77575 for 283;
+77656-77661 for 286); Rust used the exact half. The fix (types 283 and 286 only) and the test
+`kill_pump_type_283_resize_uses_integer_half_width_like_pristine` (loops over 283 and 286, width 5) fail before and pass after.
+Mutation control (`position_x += 0.25` for 283 after the resize): `MISMATCH ... command=5 type=283 recordByte=8` (PositionX bytes 6-9),
+so the checkpoint fires. Restored with `cmp`; rebuild quoted in `build-cdylib-after-k5-restore.txt`.
+
+**Kind 7 (2244).** Checkpoint added (`ReferenceSelfHurt` pre-Pack; compared at the kind-7 replay). Shadow run
+(`reports/projectile-abi25/kill-audit/k7-shadow.log`, server `reports/run-server-290041.log`): zero checkpoint lines, hash equal to baseline,
+killUnsupported 9, no suspend. Mutation control: `position_x += 0.25` at the type-1117 self-hurt arm (`MUTATION-K7-CONTROL`),
+shadow run `k7control-shadow.log` (server `reports/run-server-292230.log`): **zero checkpoint lines**. The control did not fire, so under
+plan 49 rule 4 the type-1117 self-hurt branch (`local_ai[0]==3`, owner == my_player) is not executed by the 600-tick shadow arm. Kind 7 is
+**not exercised by the arms**; the checkpoint is correct but unverified in the arms. Restored with `cmp`; rebuild in
+`build-cdylib-after-k7-restore.txt`.
+
+**Kind 47 (2362).** Checkpoint added (pre-Pack before `PrepareLightningDeath`; compared at the kind-47 replay).
+Shadow run (`k47-shadow.log`, server `reports/run-server-294831.log`): zero checkpoint lines, hash equal to baseline, killUnsupported 9,
+no suspend. Mutation control: `position_x += 0.25` at the lightning-prepare arm (`MUTATION-K47-CONTROL`), shadow run `k47control-shadow.log`
+(server `reports/run-server-297011.log`): **`MISMATCH tick -1 Kill lightning checkpoint command=47 type=1122 recordByte=8`** (PositionX), 2 lines.
+So the kind-47 path does run in shadow, and the unmutated checkpoint passes. Restored with `cmp`; rebuild in `build-cdylib-after-k47-restore.txt`.
+
+**Final guarded arms** (600 ticks, `ORACLE_WAIT_CAP=900`, `PROJECTILE_LAB_GUARD=1`, one at a time). Suspend check per window: 0 in each
+(default 00:52:26-00:52:47, shadow 00:52:47-01:02:53, live 01:02:53-01:13:27).
+- default: `final6-default.txt`, hash `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71` (= baseline). Server `reports/run-server-299197.log`. No counter.
+- shadow: `final6-shadow.txt`, same hash. Server `reports/run-server-299305.log`. killUnsupported=9, checkpoint fails 0.
+- live: `final6-live.txt`, same hash. Server `reports/run-server-300814.log`. killUnsupported=9.
+- Plan grep (`unexpectedly unsupported|Exception|FATAL`) over the arm logs and server logs: empty. No MISMATCH lines.
+
+**Checks.** `cargo test -p terraria_rs`: 439 passed, 0 failed. Saves: unchanged (path-normalized). No TerrariaServer left. No
+mutation marker in either source. `git status --short`: LOG.md, PORT_PLAN.md, STEPS.md, ProjectileBridge.cs, plans/48, projectile.rs
+modified; plans/49 and plans/50 untracked. No commits. Admissions of 73 and 85 unchanged.
+
+**Open findings (carried forward).**
+1. **Resize pattern.** `resize_projectile_record` (Rust) has 62 call sites and uses the float half everywhere. Pristine uses C#
+   integer halves at 74 idiom lines (`position.X += width / 2; ... position.X -= width / 2`) and float or Center-based forms at 110.
+   Only 283 and 286 have been verified and fixed. The other 60 call sites are **unaudited**. Planned as a separate item B: per-site
+   table in this log, one helper with an explicit mode, one test per type with an odd starting size.
+2. **Kind 7 unexercised.** The self-hurt checkpoint has no arm coverage (control did not fire). Needs a laboratory fixture for type 1117
+   with `local_ai[0]==3` and owner == my_player.
+3. **Uncovered sites** (not checkpointable as-is): 1851, 812, 1467, 719. Sourcing as stated in the step 1 entry.
+
+### Plan 50 part A addendum: kind-7 laboratory fixture (2026-11-26)
+
+**Fixture.** `KillCommonSweepBody` (Bridge ~1832-1890): new block `style-1117-selfhurt-liquid-center`. Pristine `Kill()` sets
+`localAI[0]=3` for type 1117 only when the final Center tile has liquid (Projectile.cs 71967-71970), then the self-hurt branch
+(71978) needs owner == Main.myPlayer. The fixture puts liquid in the 3x3 tiles around a spawn-area tile, kills a type-1117
+projectile at that centre (owner 0, Main.myPlayer 0), and restores the tile values and Main.myPlayer in `finally`. The earlier
+fixture (preset `localAI[0]=3`) did not work: Kill() overwrites `localAI[0]`, which is why the first control did not fire.
+
+**Reaches kind 7 (evidence).** Mutation control (`position_x += 0.25` at the self-hurt arm): shadow run `k7c-control-shadow.log`
+(server `reports/run-server-307002.log`): `MISMATCH tick -1 Kill self-hurt checkpoint command=7 type=1117 recordByte=6 auxByte=-1`.
+recordByte 6 is the first byte of `PositionX` (bytes 6-9). Restored with `cmp`; rebuild in `build-cdylib-after-k7b-restore.txt`.
+
+**Unmutated checks.** AI-only repro (`repro-k7fixture.log`, server `reports/run-server-309133.log`): PASS, zero MISMATCH, zero checkpoint
+lines. Shadow arm (`k7final-shadow.log`, server `reports/run-server-309386.log`): hash = baseline, killUnsupported 9, zero checkpoint
+lines, zero MISMATCH, suspend count 0 in the window. Kind 7 is now exercised in the arm by this fixture; the arm's checkpoint passes.
+
+**Part A status: closed.** Kind 5 (fix and control), kind 7 (fixture and control), kind 47 (control) are checkpointed and verified.
+
+### Part B (resize audit): started, table not yet complete
+
+`resize_projectile_record` call sites in `projectile.rs`: 62, enumerated by line with size arguments and nearest type context:
+6385 (prepare_bomb_to_blow 128); 6389, 6393, 6397, 6401 (773); 6404 (681 80); 6407-6429 (102: 128, 48, 128, 250, 128, 48, 200);
+6457 (717|718 240, size var); 6835, 6847 (34 96/128, size var); 6956 (711 140); 6965 (669 144); 6995 (452 30); 7001 (454 208);
+7006 (467|468 176); 7158 (459|709 144); 7211 (448 112); 7347 (1049 112/64 var); 7946 (1078 64); 8091, 8092 (1120 112, 22);
+8097, 8099 (121..126,597 160, 22); 8125 (281 128); 8129, 8131 (162 64, 144/96); 8202 (283|286 80, now integer-half branch);
+8462 (635 50); 8500, 8513 (644 60, width var); 8637 (617 176); 8685 (616 80); 8708 (661 160); 8733 (596 60); 8757 (659 80);
+8782 (664|666|668|706 size var); 8859 (681 22); 8870, 8872 (29 200; 1086|1087 240); 8874 (773 80); 8879 (139..144,340,341 80);
+8881, 8883 (793..798,808,809 50, 22); 8896 (681 22); 8907, 8909, 8911, 8916, 8918, 8920 (same types as 8870-8883);
+8933, 8945 (773 10; 29|108|139.. 10); 8947 (1086|1087 22); 8949 (75|102 128); 8987 (780|781|782|783 22); 8995 (12 80).
+
+Per-site pristine mapping (the idiom column) is **not yet done**. Reliable mapping needs each Rust site matched to its pristine
+block by type, which a text heuristic cannot do (873 of 904 pristine `width = N` lines have no nearby idiom: most are SetDefaults).
+Next: map each enumerated site by hand to its pristine block, then the table, then the helper and tests.
+
+### Part B resize table (final, 2026-11-26; supersedes the in-progress table and its revision)
+
+Rust lines are `projectile.rs` as of the part B closure. Pristine lines are `pristine/Terraria/Projectile.cs` (cited only).
+Forms: **int** = inline `position += width / 2; width = N; position -= width / 2` (C# integer division);
+**Resize** = `Projectile.Resize` (22558, float half via `Entity.Center`, Entity.cs 50-58); **Center** = `position = Center; width = (height = N); Center = position`
+or `Size = new Vector2(N)` (float half). Rust **IntHalf** = `resize_projectile_record_mode(.., IntHalf)`; **Float** = `resize_projectile_record` or `.., FloatHalf`.
+
+| Rust line | type(s) | target size | pristine line | form | Rust matches? |
+|---|---|---|---|---|---|
+| 6405 | 28, 37, 516, 519 | 128 | 47646 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6409 | 773 | 48x96 | 47652 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6413 | 29, 470, 637 | 250 | 47658 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6417 | 1086, 1087 | 280 | 47664 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6421 | 30, 397, 517, 588 | 128 | 47670 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6424 | 681 | 80 | 47675 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6427 | 102 | 128 | 47680 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6431 | 779, 783, 862, 863 | 48 | 47686 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6434 | 133-138, 338, 339, 930 | 128 | 47691 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6437 | 793-798, 808 | 250 | 47696 (PrepareBombToBlow; pristine tests 808 twice, so 809 is excluded on both sides) | Resize | yes (Float) |
+| 6440 | 776-778, 780-782, 803, 804 | 128 | 47701 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6446 | 784-792, 799-801, 805-807, 810, 903-906, 910, 911 | 48 | 47710 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6449 | 139-144, 340, 341 | 200 | 47715 (PrepareBombToBlow) | Resize | yes (Float) |
+| 6477 | 715, 716 / 717, 718 | 128 / 240 | 75057 / 75060 (Kill) | Center | yes (Float); helper not yet called by the production pump |
+| 6855 | 79, 16 / 34 | 128 / 96 | 72448, 72526 / 72620 (Kill) | Resize | yes (Float) |
+| 6867 | 79, 16, 34 (restore) | host size | 72452, 72530, 72624 (Kill) | Resize | yes (Float) |
+| 6976 | 711 | 140 | 73015 (Kill, block 72906) | Center (Size) | yes (Float) |
+| 6985 | 669 | 144 | 73234 (Kill, size var 73233 = 144) | Resize | yes (Float) |
+| 7015 | 452 | 30 | 74346 (144) then 74370 (30) (Kill) | Resize x2 | yes (Float): Rust does one centre-preserving resize where pristine does two; both float, same centre |
+| 7021 | 454 | 208 | 74376-74379 (Kill) | mixed: `position = Center`, then int half of the new size | yes (Float): old half is float in both; new size 208 is even, so its int half is exact |
+| 7026 | 467 / 468 | 176 | 74411 / 74463 (Kill) | Center | yes (Float) |
+| 7178 | 459, 709 | 144 | 74740 (Kill) | Center | yes (Float) |
+| 7231 | 448 | 112 | 75025 (Kill) | Center | yes (Float) |
+| 7367 | 1049 / 1037 | 112 / 64 | 75316 / 75320 (Kill) | Resize | yes (Float) |
+| 7966 | 1078 | 64 | 76541 (Kill) | Resize | yes (Float) |
+| 8111 | 1120 | 112 | 76987 (Kill, size var 76985 = 112) | Resize | yes (Float) |
+| 8112 | 1120 | 22 | 77001 (Kill) | Resize | yes (Float) |
+| 8117 | 121-126, 597 | 160 | 77053 (Kill, size var 77050 = 160) | Resize | yes (Float) |
+| 8119 | 121-126, 597 | 22 | 77070 (Kill) | Resize | yes (Float) |
+| 8145 | 281 | 128 | 77396 (Kill) | int | yes (IntHalf) |
+| 8149 | 162 | 64 | 77413 (Kill) | int | yes (IntHalf) |
+| 8151 | 162 / 240 | 144 / 96 | 77460 / 77507 (Kill) | int | yes (IntHalf; 240 changed from Float in this closure) |
+| 8222 | 283, 286 | 80 | 77570, 77656 (Kill) | int | yes (IntHalf; first found by the kind-5 checkpoint) |
+| 8482 | 635 | 50 | 73284 (Kill, size var 73266 = 50) | Center | yes (Float) |
+| 8520 | 644 | 60 | 73445 (Kill) | Center | yes (Float) |
+| 8533 | 644 (restore) | host size | 73452 (Kill) | Center | yes (Float) |
+| 8657 | 617 | 176 | 73574 (Kill) | Center | yes (Float) |
+| 8705 | 616 | 80 | 75071 (Kill) | Center | yes (Float) |
+| 8728 | 661 | 160 | 73514 (Kill) | Center | yes (Float) |
+| 8753 | 596 | 60 | 73784 (Kill) | Center | yes (Float) |
+| 8777 | 659 | 80 | 73822 (Kill, size var 73820 = 80) | Center | yes (Float) |
+| 8802 | 664, 666, 668, 706 | 96 / 208 | 73092 (Kill, 16 x (6 or 6+7)) | Center | yes (Float) |
+| 8879, 8917 | 681 | 22 | 73157 (Kill) | int | yes (IntHalf) |
+| 8890, 8928 | 29 | 200 | 80149 (Kill_Bombs_DoUsualKillCode) | int | yes (IntHalf) |
+| 8892, 8930 | 1086, 1087 | 240 | 80158 (Kill_Bombs) | int | yes (IntHalf) |
+| 8894, 8932 | 773 | 80 | 79984 (Kill_Bombs) | Resize | yes (Float) |
+| 8899, 8937 | 139-144, 340, 341 | 80 | 79910 (Kill_Bombs) | int | yes (IntHalf) |
+| 8901, 8939 | 793-798, 808, 809 | 50 | 79659 (Kill_Bombs) | Resize | yes (Float) |
+| 8904, 8942 | 133-138, 303, 338, 339, 930 | 22 | 79858 (Kill_Bombs) | int | yes (IntHalf; changed from Float in this closure) |
+| 8904, 8942 | other non-large bomb types: 1077; 910, 911; 784-792, 799-801, 805-807, 810, 903-906; 779, 783, 862, 863; 776-778, 780-782, 803, 804; 28, 30, 37, 75, 102, 164, 397, 516, 517, 519; 588 | 22 | 79402 (+ no-op int at 79406 on an already 22-wide box); 79448; 79486/79531/79571/79611; 79740; 79780; 80092; 80213 (Kill_Bombs) | Resize / Center | yes (Float) |
+| 8955 | 773 | 10 | 80058 (Kill_Bombs) | Resize | yes (Float) |
+| 8968 | 139-144, 340, 341 | 10 | 79964 (Kill_Bombs) | int | yes (IntHalf; changed from Float in this closure) |
+| 8968 | 29, 108, 470, 637, 1002 | 10 | 80197-80199 (Kill_Bombs) | int | yes (IntHalf; changed from Float in this closure) |
+| 8968 | 793-798, 808, 809 | 10 | 79736 (Kill_Bombs) | Resize | yes (Float) |
+| 8970 | 1086, 1087 | 22 | 80197-80205 (Kill_Bombs: int to 10, then 22 before the subtract) | int | yes (IntHalf; changed from Float in this closure) |
+| 8972 | 102 / 75 | 128 | 80130 / 80137 (Kill_Bombs) | Resize | yes (Float) |
+| 9010 | 102, 75 (after damage) | 22 | 80133 / 80141 (Kill_Bombs) | Resize | yes (Float) |
+| 9018 | 681 | 80 | 73205 (Kill, before Damage 73211) | int | yes (IntHalf; changed from Float in this closure) |
+
+Counts: 62 call sites (52 `resize_projectile_record` before this closure's edits, 10 `_mode`; now 45 Float-only and 17 `_mode`
+lines, 3 of which split by type). Every Rust resize site has a pristine counterpart. **No Rust-only resize was found.**
+
+Reverse check (every pristine int-half idiom, 34 lines found with `position.X += ... width / 2` followed by `width = `):
+the 15 kill-path idioms above map to IntHalf sites; the other kill-path idioms are already inline int-half in Rust (1053 at 76412/76450 →
+Rust 7800/7817; 1078 at 76535 → 7960; 1037/1049 at 75308 → 7359; 424-426 at 75255 → 7293 block; 41 at 77995 → 8177; 514 at 78032 → 8183;
+418 group at 78568 → 8196; 1023 at 78580, 312 at 78605/78655, 246 at 78687 → 8205-8212); 249 at 78738 is executed by the host (Rust hands the size
+to a host command at 9360). AI-path idioms: 386 (29928) and 669 (30719, aiStyle 68) are inline int-half in the native AI (Rust 1737, 1378);
+303 (48029, AI_016) and 313 (62453, 65010, 65068, AI_026) have no native Rust AI.
+
+### Kind-7 fixture regression (reg7), recorded 2026-11-26
+
+Built from the part A tree (kind-7 fixture), before the part B source change was built. Both arms `PROJECTILE_LAB_GUARD=1`,
+600 ticks, `ORACLE_WAIT_CAP=900`. Summary in `reports/projectile-abi25/kill-audit/reg7-summary.txt`.
+- default (`reg7-default.txt`, 01:50:15-01:50:35): hash `54776527...2a71` (= baseline), suspend 0.
+- live (`reg7-live.txt`, server `reports/run-server-311868.log`, PID 311890, 01:50:35-02:01:14): hash `54776527...2a71` (= baseline),
+  killUnsupported=9, wall 639 s, not capped, 600 ticks recorded, grep `unexpectedly unsupported|Exception|FATAL` empty, 0 MISMATCH,
+  suspend 0 in the window. Valid.
+
+### Plan 50 part B closed (2026-11-26): resize half-mode audit
+
+**Step 1, IntHalf list verified against pristine (cited lines only).** Every listed site mirrors the inline int-half idiom
+(`position += width / 2; width = N; position -= width / 2`, C# integer division) at the same type and size: 8145 (281; Kill 77396),
+8149 (162, 64; 77413), 8151 (162, 144; 77460), 8222 (283/286; 77570/77656), 8879/8917 (681, 22; 73157), 8890/8928 (29; Kill_Bombs 80149),
+8892/8930 (1086/1087, 240; 80158), 8899/8937 (139-group; 79910). None needed reverting (6424, prepare_bomb_to_blow 681 80, was already
+FloatHalf and matches PrepareBombToBlow 47675 Resize).
+**The reverse check found six more kill-path sites where pristine uses the int-half idiom and Rust used the float half.** They are the
+same defect class and the same fix, so they were set to IntHalf (decision flagged for review):
+- 8151, type 240 (96): pristine 77507 (the earlier edit had kept 240 at FloatHalf).
+- 9018, type 681 (80, before Damage): pristine 73205-73211 (this is the site the in-progress table mislabelled as "8995, type 12").
+- 8904/8942, the non-large 22 resize: IntHalf for 133-138, 303, 338, 339, 930 only (pristine 79858); FloatHalf for every other type there
+  (Resize at 79402, 79448, 79486, 79531, 79571, 79611, 79740, 79780, 80092; Center at 80213).
+- 8968, the 10 resize: IntHalf for 29, 108, 139-144, 340, 341, 470, 637, 1002 (pristine 79964 and 80197-80199); FloatHalf for 793-798,
+  808, 809 (Resize 79736).
+- 8970, 1086/1087 (22): pristine 80197-80205 (int half of the old size, width 10 then 22, then the int half of 22).
+With an even old size the two modes give the same result, so these only matter for odd starting sizes. The old size per type was not
+checked (by construction the site now follows pristine for any start). The arms did not change, so none of the six was observably wrong in them.
+The test `resize_int_half_matches_pristine_for_each_matched_type_with_odd_start` now covers 16 (type, size) pairs, including the new ones,
+with a 5x5 start. It checks the helper per pair, not the wiring of each site; the wiring was checked by reading each site against pristine.
+The stray `plan50Mode` local was removed. `cargo test -p terraria_rs`: 440 passed, 0 failed.
+
+**Step 2, build and repro.** Build output (`reports/projectile-abi25/kill-audit/build-cdylib-partB.txt`, `build-server-partB.txt`):
+`Finished release profile [optimized] target(s) in 4.25s`; `resources: 95`, `csc exit=0 errors=0 warnings=700`. AI-only repro
+(`repro-partB.log`, server `reports/run-server-321531.log`): `[PROJECTILE-CRITERION] unexpected=0 expected_registered=1 expected_seen=1
+expected_set_matched=true result=PASS`, 0 MISMATCH, no suspend.
+
+**Step 3, mutation control.** FloatHalf forced at 8222 (283/286, marker `MUTATION-PARTB-CONTROL`); build `Finished ... in 4.31s`,
+`csc exit=0 errors=0 warnings=700` (`build-*-partB-control.txt`). Shadow arm (`partB-control-shadow.log`, server
+`reports/run-server-322521.log`, 02:05:57-02:16, 605 s, not capped, no suspend): exactly one line,
+`MISMATCH tick -1 Kill damage checkpoint command=5 type=283 recordByte=8 auxByte=-1`. recordByte 8 is in PositionX (bytes 6-9). The control
+fires. Restored from the saved copy: `cmp` ok, marker count 0 in the file and in `git diff`. Rebuild (`build-*-partB-restore.txt`):
+`Finished release profile [optimized] target(s) in 4.43s`; `resources: 95`, `csc exit=0 errors=0 warnings=700`; library mtime 02:16:23
+after the source's 02:16:19.
+
+**Step 4, guarded arms on the final tree** (600 ticks, `ORACLE_WAIT_CAP=900`, `PROJECTILE_LAB_GUARD=1`, one at a time; summary
+`reports/projectile-abi25/kill-audit/partB-summary.txt`):
+- default `partB-default.txt` (server `run-server-324707.log`, 02:16:47-02:17:07): `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71`.
+- shadow `partB-shadow.txt` (server `run-server-324845.log`, 02:17:07-02:27:10, 603 s): same hash, killUnsupported=9, 0 MISMATCH.
+- live `partB-live.txt` (server `run-server-326371.log`, 02:27:10-02:37:51, 641 s): same hash, killUnsupported=9, 0 MISMATCH.
+None capped, suspend count 0 in every window, `unexpectedly unsupported|Exception|FATAL` empty in all logs; 23 known `Invariant Failed`
+lines in shadow and live.
+
+**Step 5, unmatched sites.** The table above (final) replaces the in-progress table and its revision. All 45 float-only sites match a
+pristine `Resize` or `Center`/`Size` float form at the same type and size. Two notes, neither a mismatch: 7015 (452) does one resize where
+pristine does two (74346 then 74370), both centre-preserving float; 7021 (454) mirrors a mixed form (74376-74379: float old half, int half
+of the even new size 208). **No Rust-only resize was found.** No code change in this step.
+
+**Step 6, checks.** 440 tests passed. Saves unchanged (path-normalized compare against `saves-before.sha256`). No TerrariaServer left.
+`git status --short`: LOG.md, PORT_PLAN.md, STEPS.md, ProjectileBridge.cs, plans/48, projectile.rs modified; plans/49 and plans/50 untracked.
+No mutation marker or trace output in the sources. No admission, gate, mask or adoption change. No commits.
+
+### The 23 "Invariant Failed" lines in shadow/live: harness artifacts of KillCommonSweep (diagnosis only, 2026-11-26)
+
+**Method.** A temporary env-gated trace (`PORT_INVARIANT_TRACE=1`, marker `TEMP-INVARIANT-TRACE`) was added to the server tree's
+`server/Terraria/Testing/Invariant.cs`. It printed a trimmed `Environment.StackTrace` before the existing print. One shadow arm was run
+(`reports/projectile-abi25/kill-audit/inv-trace-shadow.*`, server `reports/run-server-336122.log`, 04:08:32-04:18:34, 602 s, not capped,
+suspend 0). Hash `54776527...2a71` (= baseline), killUnsupported 9, 0 MISMATCH. 23/23 traced stacks run
+`Oracle.Init → ProjectileBridge.KillCommonSweep → KillCommonSweepBody → Projectile.Kill → ProjectileBridge.Kill → LaboratoryGuard.Run →
+KillRun → Projectile.KillCSharp` (the managed reference run) and then a bridge `Reference*` host hook. Rust is not on any of these stacks.
+Restored: `cmp` ok against the saved copy, and the file is identical to pristine `Testing/Invariant.cs`. No trace text is left under `server/`,
+`csharp/` or `rust/crates`. Server rebuilt (`build-server-inv-restore.txt`: `resources: 95`, `csc exit=0 errors=0 warnings=700`); the cdylib
+is unchanged (`Finished ... in 0.00s`). (`server/` is git-ignored, so `git diff` cannot show it; `cmp` is the proof.)
+
+| count | assert | trigger (bridge) | fixture | class |
+|---|---|---|---|---|
+| 13 | NetMessage 782 (SyncProjectile, msg 27) | `ReferenceProjectileNetUpdate` (Bridge 2836), called from KillCSharp at the net-update sites (pristine 75305 for 1037/1049, 76378 for the type-99 group) | main sweep loop (Bridge 1832-1878), types 1037, 1049, 99, 1013, 727, 1014, 1021, 1048, 1053, 1055, 1057 once and 1054 twice (it appears twice in the list) = 13; `p.owner=Main.myPlayer` (largeDamageType / type99Group), `p.whoAmI=778` | **harness artifact** |
+| 8 | WorldItem 303 (ReserveForLocalPlayer, no local player) | `ReferenceHelperItemReturn` (Bridge 2744) from Kill_ExplodeTiles (pristine 79326-79363) | helper sweep (Bridge 1913): types 171, 475, 505, 506, each with ai[1] 0 and 5, `p.owner=Main.myPlayer`, `p.whoAmI=796` | **harness artifact** |
+| 2 | WorldItem 303 | `ReferenceGeodeDrop` (Bridge 2931), both of its items (pristine 80331-80332) | main sweep loop, type 772 (`owner=Main.myPlayer` list) | **harness artifact** |
+
+**Why these are artifacts.**
+- *SyncProjectile.* The sweep kills a detached `new Projectile()` with `whoAmI=778`. `Main.projectile` is the disposable swap array of
+  fresh `new Projectile()` objects (Bridge ~1794), so `SendData(27, 778)` reads a placeholder: type 0, owner 255 (field default), and a
+  default `key` (Spawner 0). In the real game `whoAmI` always indexes the projectile itself, and NewProjectile sets `key.Spawner` from the
+  owner. Even a server-owned (owner 255) boulder would pass. The "Type: 0" in the message is the giveaway.
+- *ReserveForLocalPlayer.* On the dedicated server `Main.myPlayer` is 255. The fixtures set `owner=Main.myPlayer`, so the `owner == myPlayer`
+  guards (Kill_ExplodeTiles 79016; the geode drop) pass on the server and the item spawn runs with netMode 2 and local player 255. That is
+  exactly the condition at WorldItem 303. In the real game these types (rope coils, geode) are owned by a client, and the server skips the
+  branch.
+- No native code is involved: the stacks are in the managed reference run, and the native kill result matches.
+
+**Why live as well.** `ProjectileBridge.On` is true for `PROJECTILE_SHADOW`, `PROJECTILE_LIVE` or `RUST_LIVE` (Bridge 466), and
+`Oracle.Init` runs `KillCommonSweep` whenever On. `PROJECTILE_LAB_GUARD` only brackets it. Default: On is false, so the sweep returns, and
+the count is 0. AI-only (`PROJECTILE_AI_ONLY=1`): `Oracle.Init` runs only `AiDispatchSweep` and returns before the sweeps, so the count is 0
+(repro `run-server-321531.log`).
+
+**Tick count vs fixture set.** All 23 fire in `Oracle.Init` (the startup sweep), so the count does not depend on ticks. It depends on
+the fixture set: older 1-tick shadow runs show other counts (for example `run-server-100138.log` S=2, `run-server-112558.log` R=2),
+filtered runs (`PROJECTILE_KILL_LAB_FILTER`) show 0, and every unfiltered shadow/live run since p23-final-c shows 10/13.
+
+**Minimal harness-side fixes (not applied).**
+(1) SyncProjectile: place the fixture projectile in `Main.projectile[p.whoAmI]` of the swap array (and set `p.key` with Spawner = owner)
+before `Kill()`, or set the placeholder slot's `owner`/`key.Spawner` to match.
+(2) ReserveForLocalPlayer: run these fixtures as the owner's client (`Main.netMode=1` and `Main.myPlayer=owner`, restored in `finally`, as
+the 1085/1054 fixtures already do), or give the reference hook a local player context. Either changes the managed reference path, so
+it needs the arms re-run, and possibly tape adjustments.
+
+Checks: no TerrariaServer left, saves unchanged, `git status --short` unchanged set, no trace text in the sources.
+
+### Invariant fixture fixes (user-approved): attempted, stopped on new laboratory mismatches, reverted (2026-11-26)
+
+**Applied (bridge only).**
+- Fix 1 (main kill-sweep loop): each fixture is placed in the throwaway `Main.projectile[778]` with `key=new ProjectileKey(owner,778,1)`, and
+  the placeholder is restored after the loop.
+- Fix 2: type 772 runs as the owner's client (`Main.netMode=1; Main.myPlayer=p.owner`), next to the 1085 line and restored by the same
+  `finally` (the existing 1085/1054 pattern, Bridge ~1838). The helper sweep's 171/475/505/506 cases run as the owner's client, with a
+  try/finally restore around `p.Kill()` (Bridge ~1913).
+- Server build `resources: 95`, `csc exit=0 errors=0 warnings=700` (`build-server-fixture-fix.txt`).
+
+**Results.**
+- AI-only repro (`run-server-345725.log`): PASS, 0 MISMATCH.
+- Arms `fixfix-*` (`fixfix-summary.txt`): default, shadow and live all hash `54776527...2a71`, killUnsupported 9, not capped, suspend 0.
+  **Invariant Failed: 0** in shadow and live (was 23).
+- Rule 6 counts are unchanged: killProjectileNetUpdateCommands 13, killHelperItemReturnCommands 12, killGeodeDropCommands 1.
+- **But shadow and live now report `mismatches=396`** (baseline 0). The first one is `MISMATCH tick -1 Kill type=1080 commit status=0
+  recordByte=1 auxByte=-1` (servers `run-server-346039.log`, `run-server-349351.log`).
+
+**Cause (harness, from fix 1).** recordByte 1 is `Active`. With `PROJECTILE_LAB_GUARD=1`, `LaboratoryGuard` deep-captures every
+`Main.projectile` element before a guarded Kill and restores each object's fields afterwards (`ArraySection`, deep unless `shallow-clone`,
+LaboratoryGuard.cs ~250 and ~276-315). Once the fixture sits in slot 778, the guard restores the fixture itself to its pre-Kill state
+(Active=1) before the sweep packs the managed result. The managed record then differs from Rust's (Active=0) for every main-loop type
+(1080 is the first one run, and only the first Fail is printed). This is a fixture/guard interaction, not a native divergence. Per the
+stop rule, nothing was adjusted.
+
+**Reverted.** The bridge was restored from the pre-fix copy (`cmp` ok; the fix markers count 0) and the server rebuilt
+(`build-server-fixture-revert.txt`: `resources: 95`, `csc exit=0 errors=0 warnings=700`). The attempted version is kept outside the tree.
+
+**Options for fix 1 (decision needed).**
+(a) Keep the fixture out of the array and instead give the placeholder in slot 778 `owner=p.owner` and a matching `key`. Smallest change,
+but the synced slot is still a type-0 stand-in.
+(b) Place the fixture in the slot but exclude that slot from the guard's deep restore for the bracketed Kill. This changes guard behaviour,
+so it needs its own control.
+(c) Place it in the slot and take the managed `csharp` Pack inside the guarded body, before the restore.
+Fix 2 looked correct in isolation (all ReserveForLocalPlayer lines gone, helper and geode counts unchanged), but it was not run separately
+from fix 1, so it has no clean arm evidence of its own.
+Checks: no TerrariaServer left, saves unchanged, `git status --short` unchanged set, Invariant.cs identical to pristine.
+
+## Plan 51: the four open kill sites, closed by laboratory checkpoints and two sweeps (2026-11-26)
+
+The user decided to fix the four sites plan 50 left open (1851, 812, 1467, 719) rather than accept them. Method and
+reasoning: `plans/51-kill-site-closure.md`. Evidence: `reports/projectile-abi25/plan51/`. Baseline before any edit:
+AI-only repro `result=PASS`, 0 MISMATCH (`base-repro.log`, server `run-server-354901.log`), saves recorded in
+`plan51/saves-before.sha256`.
+
+### What was added (comparisons only; no adoption semantics changed)
+
+- **AI kill checkpoint (812, 1467, and the 145/192 pumps at 770/776).** The bridge's `Kill` hook captures the
+  laboratory's managed reference at `Kill()` entry. Both AI runners compare `state.Record`/`state.Aux` with it at the
+  native kill command, before the host `Kill`, kill for kill, and fail on a count mismatch. The simple runner used to
+  throw on a kill command, so no simple-pump kill had ever been compared; it now handles it like the context runner.
+- **`SchedulerAiRoute`**: the routing decision of `ExecuteSchedulerAi`, extracted so production and the sweep share it.
+- **AI kill sweep** (AI-only runs): every type that production routes to a native AI pump, run tick by tick from the
+  managed state until the managed AI kills it (budget 180 ticks).
+- **Census (1851).** A direct comparison against the managed tape disagreed on 4 of 126 handoffs (types 283 twice, 162,
+  681). All four are census harness, not Rust: its pump answers non-damage commands with empty results, runs on a
+  context built once for another projectile, and hands kind 5 the managed *final* record, so its own commit comparison
+  agrees by construction for every damage type. The census's `p.Kill()` runs through `KillRun`, whose plan-50 kind-5
+  checkpoint compares the same kill. The census now requires that checkpoint to have run for each of its damage
+  handoffs and fails otherwise.
+- **Update-boundary sweep (719).** Rewriter pass `projectile-update-boundaries` turns `Projectile.AI()` and
+  `Projectile.Damage()` into bridge wrappers over `AICSharp`/`DamageCSharp` (both trees; bodies moved unchanged;
+  zero-edit fixed point afterwards). The bridge captures the managed record where `Update` reaches `AI()`, `Damage()`
+  and `Kill()` at top level, and the native `state->Record` at scheduler commands 200, 201 and 203/100 before `Apply`.
+  Each type is updated once by the managed reference and once by the production batch scheduler (`RunBatchScheduler`,
+  extracted from `UpdateAll`), in a fresh projectile array with the subject at slot 777, same record and seed, tick by
+  tick from the managed result (budget 60 ticks). Owner 0's `numMinions`/`slotsMinions` are restored between the runs.
+  Commands with no managed method boundary (202, 204-207, 101-117) are not boundary-compared (limit, in plan 51).
+
+### Defects found and fixed
+
+1. **Style 11 routed to the wrong pump (production crash in live).** `ExecuteSchedulerAi` sent style 11 (light pets:
+   types 18, 72, 86, 87, ...) to the simple pump, which has no style-11 arm and answers `-4`; live then throws
+   "ABI-25 simple AI failed style=11" and the batch scheduler fails. Rust implements style 11 only in the context pump
+   (`projectile_ai11_advance`), and its fixture `style-11-blue-fairy` runs through the context runner, so the fixture
+   passed while production could not run the style. Fix: `SchedulerAiRoute` sends 11 to the context pump (170 stays
+   simple). Found by the kill sweep, whose route comes from production.
+2. **Non-tile-colliding projectiles moved twice per update in live (ABI-24 scheduler).** Scheduler phase 8
+   (`final_position_with_grid`) is pristine `UpdatePosition`, applied to every non-excluded projectile (Projectile.cs
+   19975, 20551). Phase 22 then called `update_common` phase 3, which advances non-tile-colliding projectiles again.
+   After `HandleMovement` pristine only updates direction (17123). Fix: phase 22 does only the direction update.
+   Test `p51_scheduler_advances_a_non_colliding_projectile_once`: fails before (`moved to (102,99)`), passes after.
+   It went unseen because the guarded arms' 29 projectile ticks contain no moving non-collider, and the scheduler's
+   own laboratory case (`ExperimentalSchedulerCase`) uses velocity 0. Found by the update sweep: 20,270 boundary
+   failures before the fix, 1,354 after.
+
+### Results (AI-only repro with both sweeps, `u7-repro.log`, server `run-server-374479.log`, 1065 s)
+
+- `result=PASS`, `unexpected=0`.
+- AI kill checkpoints: **131, all agree**, covering 57 styles (2,3,4,12,24,27,30,36,40,42,44,50,69,73,76,85,86,89,91,
+  101,103,104,109,110,111,114,115,119,126,128,133,135,136,139,141,143,148,153,157,161,162,167,168,175,176,178,180,182,
+  186,187,188,189,191,193,198,203,209). Before plan 51: 37 checkpoints, 14 styles, all from fixtures.
+- Kill sweep: 376 types, 54,659 ticks, 94 types killed. One type skipped: 456 (style 85), whose managed AI indexes
+  `Main.npc` with its unset target (setup limit).
+- Census (1-tick shadow, `c3-shadow1.log`, server `run-server-362565.log`): `censusDamageCovered=126
+  censusDamageUncovered=0`, 0 mismatches, killUnsupported 9.
+- Update sweep: 1,135 types, 55,749 ticks, **144,344 boundaries agree**; 1,354 boundary failures in 21 styles
+  (ledger below). Harness control `PROJECTILE_UPDATE_SWEEP_CONTROL=managed-twice` (`u6-twice.log`, server
+  `run-server-373387.log`): 147,658 boundaries agree and 1 type differs (535, style 100), the sweep's noise floor.
+
+### Controls
+
+- AI kill checkpoint, Rust mutation: `time_left+=7` immediately before both style-76 kill commands (arms (76,0) and
+  (76,1)). Pristine `Kill()` sets `timeLeft = 0` (Projectile.cs 71788), so the post-kill comparison cannot see it.
+  Result (`ctl-ai76.log`, server `run-server-378382.log`): `AI kill checkpoint style-76-mount-aim type=441 kill=0
+  recordByte=75` (TimeLeft), `result=FAIL`, and no post-kill record mismatch, which shows the earlier comparison was
+  blind to it. Restored from the saved copy (`cmp` identical, 0 markers), cdylib rebuilt
+  (`build-cdylib-restored.txt`), 441 tests pass.
+- Census: `PROJECTILE_PLAN51_CONTROL=census-uncounted` stops counting KillRun's checkpoint for the census target.
+  Result (`ctl-census.log`, server `run-server-378096.log`): `Kill census damage handoff type=79 damage=0 has no KillRun
+  checkpoint (0 ran)`, `censusDamageUncovered=126`.
+- Update sweep: the managed-twice control above is the negative control; defect 2 is a positive one (a real native
+  divergence detected, then confirmed by a failing Rust test).
+
+### Ledgers: divergences the sweeps report but do not fail (decision for the user)
+
+The sweeps' per-tick *state* differences are pre-existing AI and scheduler divergences, not kill handoffs. They are
+printed (`SWEEP-DIVERGENCE`, `UPDATE-BOUNDARY`, `UPDATE-FINAL`, first per type) and counted in the sweep summary
+lines, but do not fail the run; kill checkpoints and the census assertion do fail. Making them fail would hold the
+AI-only criterion at FAIL until every one is repaired.
+
+- AI kill sweep, 43 types: style 20 (24 types, `Rotation` 1 ULP at tick 4: one shared cause, likely); 52, 65, 80, 107,
+  174 (`VelocityY` 1-3 ULP); 152, 180 (rotation/velocity ULP); 145 (`LocalAi[1]`); 161, 191 (`Alpha`); 11 (light pets,
+  large velocity difference at tick 0); 167, 186; simple types 856 (`PositionY`), 950 (`Alpha`).
+- Update sweep, 21 styles. Mostly the same AI ULP divergences seen at the pre-Damage boundary (20, 52, 65, 80, 107,
+  152, 161, 174, 180, 191). New:
+  - **Style 149 (golf balls 721, 739-752): still advance twice** (managed 2.97, native 5.94). The golf rule is loaded
+    correctly from `IsAGolfBall` and phase 8 excludes golf balls, so the second step is elsewhere in the style-149
+    path. Not diagnosed.
+  - **Style 99 (yoyos 556-561, 1079): native issues Kill at tick 14** where managed runs two more substeps
+    (`managed=200/201/200/201 native=200/203`). Not diagnosed.
+  - 193 (trail `OldPosX[2]`), 71 (type 409), 59, 110, 129, 166: one type each. 100 (type 535) is the control's noise.
+
+### Checks
+
+- Guarded arms (600 ticks, `PROJECTILE_LAB_GUARD=1`, `ORACLE_WAIT_CAP=900`, 07:37:08-07:58:46, no `PM: suspend`):
+  default (`run-server-379327.log`), shadow (`run-server-379437.log`, 629 s) and live (`run-server-381364.log`, 648 s)
+  all hash `54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71` = `oracle/mybase.txt`. killUnsupported 9
+  in shadow and live, 0 MISMATCH, no exception, unsupported or FATAL line; the known 23 "Invariant Failed" lines.
+  The live arm includes both production fixes.
+- `cargo test -p terraria_rs`: 441 passed. Builds: server `csc exit=0 errors=0 warnings=700`, host `errors=0`.
+- Rewriter fixed points: `projectile-update-boundaries`, `projectile-update`, `projectile-kill-foundation`,
+  `projectile-kill-damage-tape` and `projectile-bomb-prepare` report 0 edits on both trees; `check-lifecycle.sh` passes.
+  A machine restoring the private trees must also apply `projectile-update-boundaries` (the bridge calls its wrappers).
+- Saves unchanged against `plan51/saves-before.sha256`; no Terraria process left; `git diff --check` clean. Not committed.
+
+## P25-AI-005 phase B: type 503 end to end (blocks 3, 5, 6, 7), passed (2026-11-26)
+
+Style 5 is not routed to native in production (`SchedulerAiRoute` gives 0), so this phase changes no production path.
+Evidence: `reports/projectile-abi25/ai005b/`.
+
+- **Rust** (`ai5_advance_a`, phases 8-12): block 7 (pristine 24207-24223) writes nothing. For type 503 it requests
+  `Next(16)` and, on 0, presentation 538 (dust 58; its vector comes from two `NextDouble` draws made by the host, per
+  plan 48's host-side-double rule), then `Next(48)` and, on 0, presentation 539 (gore 16). Both carry the native
+  position, velocity and size. Host values outside the requested range are refused (`-2`). Other types finish after
+  block 6 as before. Test `p25_style5_phase_b_orders_type_503_dust_and_gore_draws`. Suite: 442 passed.
+- **Bridge**: executors 538/539 in `ExecuteStyle3Presentation`, and the presentation range is widened to 539 in both
+  the live context pump and the laboratory runner.
+- **Fixtures** (`RunAi5PhaseBCases`, 13 cases): block 3 above/on the threshold (tileCollide set/clear), block 5 floors
+  0 and 150 including the 165/164 boundary and an unclamped case, block 6 in a second quadrant, block 4's sound draw
+  ahead of the dust, and block 7's dust, gore, both, quiet, and two range-edge cases. `ai[1]` is never 1, so block 8's
+  `ai[1] == 1` branch (phase C) stays inert; blocks 9-12 return for 503. Block 7 runs as a client: at `netMode` 2
+  `Dust.NewDust` and `Gore.NewGore` return before creating anything (Dust.cs/Gore.cs guards), so only the two
+  `NextDouble` draws would be observable. Seeds come from `FindAi5Seed`, which runs the managed AI on a scratch
+  projectile and keeps the first seed that makes exactly the dust and gore the case name claims. The two range-edge
+  seeds come from `FindSampleSeed`: a first sample in [1/16, 1/15) and a second in [1/48, 1/47).
+- **Result**: AI-only `result=PASS`, `unexpected=0` (`b3.log`, server `run-server-388603.log`). One-tick shadow and
+  live (`run-server-392505.log`, `run-server-392711.log`) are identical and match `oracle/mybase.txt` at tick 0,
+  0 mismatches, killUnsupported 9.
+- **Controls** (`controls.txt`; each a Rust mutation in `ai5_advance_a`, rebuilt and run, all `result=FAIL`):
+  - block 3 `>` → `>=`: on-threshold case, Flags0 (byte 206);
+  - fade 15 → 16: every case with no clamp, Alpha (123);
+  - floor 150 → 151: the 165 and 164 cases;
+  - `>=` → `>`: on-threshold case, Alpha;
+  - localAI speed ×2: every case, LocalAi[0] (231);
+  - rotation `-π/2` → `+π/2`: every case, Rotation (111);
+  - `Next(16)` → `Next(15)`: **only** the dust range-edge case (dust and RNG tail);
+  - `Next(48)` → `Next(47)`: **only** the gore range-edge case (gore and RNG tail);
+  - 538 and 539 payloads (velocity components swapped): the dust and gore cases.
+
+  The two `Next` bounds draw one sample either way, so without the range-edge cases they would be equivalent mutants.
+  Source restored (`cmp` against the saved copy) and cdylib rebuilt.
+- Note: the dust/gore/RNG-tail messages are labelled `style-2` by the shared comparator; the case names are style 5's.
+
+**Next:** phase C (block 8, pristine 24225-24321). It needs the screen rectangle and `Main.tenthAnniversaryWorld` as
+context inputs. Its 723-family test reads `type == 726 || type == 725 || type == 726 || type == 1133`, so 724 is
+excluded, and the port must keep that.
+
+## P25-AI-005 phase C: block 8 and the types it carries, passed (2026-11-26)
+
+Evidence: `reports/projectile-abi25/ai005c/`. Style 5 remains unrouted in production.
+
+- **Context inputs** (both sides of the `repr(C)` struct, checked by the existing layout probe): `screen_x`, `screen_y`,
+  `screen_width`, `screen_height` (`Main.screenPosition`, `Main.screenWidth/Height`) and `tenth_anniversary`
+  (`Main.tenthAnniversaryWorld`). Block 8's on-screen gate decides whether a draw is made at all, so Rust needs them.
+- **Rust** (`ai5_advance_a` phases 13-42, helpers `ai5_on_screen`, `ai5_draw`, `ai5_check`, `ai5_present`): the
+  else-if chain 12/955 → 723 family → 9 → `ai[1] == 1 || 92`. Rust makes each RNG gate (`Next(6/20/15/24/6/3/6/20/4/10/20)`)
+  and writes `light = 0.9` where pristine does. The host recipes 540-548 make the draws pristine makes inside each effect
+  (`SelectRandom`, `Next(16, 18)`, `Next(2)`, dust and gore creation), in order. Pristine's 723-family test is
+  `726 || 725 || 726 || 1133`, so 724 is excluded, and the port keeps that. Test
+  `p25_style5_phase_c_orders_block_8_draws_and_recipes_by_type` pins every requested bound and recipe per branch.
+- **Fixtures** (`RunAi5PhaseCCases`, 26 cases). Under the type-level rule the phase owns 12, 955, 723-726, 1133, 9, 92
+  and `ai[1] == 1` through every block: block 2's kill (12 by day with damage 1000, and 955 and night as non-kills),
+  block 3's else / 9 / 92 / 723-family branches, block 5's fade and floors, then block 8's effects as a client. Seeds come
+  from `FindAi5SeedWhere`, which keeps the first seed whose managed run creates the dust and gore counts the case claims;
+  the off-screen anniversary case uses exact sample ranges. The type-12 kill reaches the AI kill checkpoint
+  (aiKillCheckpoints 37 → 39, style 5 now listed).
+- **Result**: AI-only `result=PASS`, `unexpected=0` (`c1.log`, server `run-server-395953.log`). Suite 443.
+- **Controls** (`controls.txt`; Rust mutations, each `result=FAIL`):
+  - light 0.9 → 0.8 in the 12/955 branch: every 12/955 case (Light, byte 199);
+  - the same in branch D: the 92 and 503 `ai[1] == 1` cases;
+  - 725 dropped from the inner set: only the 725 cases (dust, gore, RNG);
+  - 724 added: only the 724 cases (RNG);
+  - on-screen test inverted: every on-screen case;
+  - anniversary `Next(15)` removed: the two anniversary cases;
+  - recipe 544 → 543: the 725 and 1133 dust;
+  - 723 loop skipped: the 723 cases;
+  - branch D's `ai[1] == 1` → `== 2`: the 503 `ai[1] == 1` case;
+  - type 9's dust recipe 548 → 541: the 9 cases.
+
+  Source restored (`cmp`) and cdylib rebuilt.
+- Bounds of the `Next` gates: one sample is drawn whatever the bound, so a laboratory mutation of a bound is an
+  equivalent mutant without a range-edge seed. Phase C pins every bound in the Rust sequence test instead; phase B's
+  two bounds additionally have laboratory range-edge cases.
+
+## P25-AI-005 phase D: blocks 9-12 and types 1037/1049, passed; style 5 ready for admission (2026-11-26)
+
+Evidence: `reports/projectile-abi25/ai005d/`.
+
+- **Rust** (`ai5_advance_a` phases 99-104): block 9 returns for every type but 1037/1049. Blocks 10-11 are two `Next(2)`
+  gates for the side dusts (recipes 549/550: the host draws `Next(4)` for the dust type inside the call, then two
+  `NextFloat`), and block 12 is the ring dust unless wet (551, `NextVector2Circular`). No record writes. Test
+  `p25_style5_phase_d_orders_1037_and_1049_tail`. Suite: 444 passed.
+- **Fixtures** (`RunAi5PhaseDCases`, 12 cases): 1049's server counter (wrapping at 60 and below it), 1037's block-3
+  assignment (sets, clears, and the bottom exactly on `ai[1]`), 1049's open-air test leading into block 8's
+  `ai[1] == 1` branch, the 1037/1049 fade floor without the sound, and as a client: both sides with the ring, one side,
+  ring only, wet without the ring, and wet and quiet.
+- **Result**: AI-only `result=PASS` (`d2.log`, server `run-server-404947.log`). One-tick shadow and live
+  (`run-server-405815.log`, `run-server-406035.log`) are identical and match `oracle/mybase.txt` at tick 0, 0 mismatches,
+  killUnsupported 9. Saves unchanged; no process left; `git diff --check` clean.
+- **Controls** (`controls.txt`):
+  - 549 → 550: the two-side cases (dust);
+  - ring condition inverted: every case;
+  - second side gate skipped: every case;
+  - block 9 gate 1037-only: only the 1049 cases;
+  - block 1 limit 60 → 61: only the wrapping case (byte 206, netUpdate);
+  - fade 10 → 11: every 1037/1049 case above the floor;
+  - floor 0 → 1: the floor case.
+  - **Block 3's 1037 `>=` → `>` first PASSED**: the branch ran, but no case had the bottom exactly on `ai[1]`, so it was
+    an equivalent mutant on those fixtures. The case `1037-block3-bottom-on-threshold` was added; the control rerun
+    fails on it (byte 206) and nothing else (`ctl2-b3.log`, server `run-server-404645.log`).
+
+  Source restored (`cmp`), cdylib rebuilt, clean run PASS.
+
+**Style 5 status.** Phases A-D cover every block and every type (1, 9, 12, 92, 503, 723-726, 955, 1037, 1049, 1133).
+What remains is the admission row: route style 5 to the context pump in `SchedulerAiRoute`, then run the AI kill and
+update sweeps and the guarded arms on the routed style. Per STEPS.md, admission waits on the user's decision about the
+plan-51 divergence ledgers.
+
+## Plan-51 ledger repair, round 1 (2026-11-26): AI sweep clean; update sweep reduced
+
+The user chose to repair the plan-51 divergence ledgers rather than keep them. Evidence: `reports/projectile-abi25/ledger/`.
+Reference arithmetic was taken from pristine (line numbers below) and, for FNA, from `ilspycmd` on the game's own
+`runtime/FNA.dll`: `Vector2.Normalize` multiplies by `1f / (float)Math.Sqrt(...)`; `MathHelper.ToRadians` is
+`(float)((double)degrees * (Math.PI / 180.0))`; `Clamp` tests the upper bound first; `Lerp` is `a + (b - a) * t`;
+`CatmullRom` is mostly double. The game ships Mono 6.13, where float arithmetic is 32-bit, so every divergence below is a
+Rust formula that differs from pristine's operation order, not a runtime effect.
+
+**Shared helpers (each affects every caller):**
+- `safe_normalize`: divided by the length. Now FNA `Normalize` (reciprocal multiply), returning the default for a zero
+  or NaN vector, as `Utils.SafeNormalize` does. Added `safe_normalize_or(default)` and `direction_to` (`Entity.DirectionTo`,
+  UnitY on NaN); the division forms in styles 107, 123, 129, 130, 134, 137, 152, 208 now use them.
+- `to_rotation`: pristine never uses a float atan2 (`ToRotation` is `(float)Math.Atan2`). Five sites called Rust's
+  `f32::atan2`: styles 18, 80, 208, collision response D3, and `kill_step`.
+- `p25_angle_towards`: was a different algorithm. Now pristine `Utils.AngleTowards` (2174): wrap both, adjust by 2π,
+  clamp, wrap (styles 18 and 174).
+- `p25_lerp_value` / `p25_remap`: divided before clamping, so an empty range gave ±inf → 1. Now pristine's clamped
+  `GetLerpValue` (315), which tests the bounds first (style 187's local remap now uses it).
+- `xna_catmull_rom`, `xna_to_radians`: new, FNA-exact.
+
+**Per-style fixes:**
+- 20: rotation adds 1.57 in double before narrowing (pristine 25891, the only such site); test
+  `p51_style20_rotation_adds_in_double_like_pristine`.
+- 52: `dx * (4 / distance)`, not `dx * 4 / distance` (pristine `num393 = num390 / num393`).
+- 65: `(float)(Math.Cos(x) - 0.5)`, subtracted in double; FNA normalize.
+- 80: both angles are `ToRotation` floats, subtracted as floats.
+- 161: empty-range opacity; type 1127's travel limit uses the updated `num` (pristine reassigns it first); the offset is
+  `(rotation - π/2).ToRotationVector2() * 10`.
+- 167: `Vector2.CatmullRom`.
+- 174: `SafeNormalize` clamp, `ToRadians(5f)` (1 ULP below `PI/36`).
+- 180: `progress * (PI / 9)`, the constant rounded first.
+- 186: alpha through `Opacity = Remap(...)`.
+- 191: `num4 = num3 + 15` and `MathHelper.Lerp(num3, num4, 0.5)`.
+- 11 (light pets): centre used an integer half of the width; the fairy clamp uses `SafeNormalize`.
+- 145, a **live behaviour bug**: Rust set `soundDelay = -1` before the presentation that starts the twister loop sound,
+  so in live mode the sound never played. Rust now passes a start bit (64); the laboratory runs recipe 475 on the native
+  record and adopts the sound slot, as the live pump does.
+
+**Production defect found on the way:** `trs_projectile_clear_all` reset the whole Rust store, including the per-type
+tables imported once at `Ensure` (update rules, cracked-brick and toy tiles). Production calls `ClearAll` on world load,
+so live mode ran without the golf, pet, wind, trailing, phaseblade and water-destruction rules. It now keeps them.
+Test `p51_clear_all_keeps_imported_type_tables` fails without the fix (`None`) and passes with it.
+
+**Results.**
+- AI kill sweep (`l4.log`, server `run-server-423282.log`): **0 divergences** across 376 types and 54,659 ticks (was 43
+  types in 14 styles), 133 kill checkpoints all agreeing, `result=PASS`. Suite: 446 passed.
+- Update-boundary sweep (`u2.log`, server `run-server-435798.log`): 145,456 boundaries agree; boundary failures **974 in
+  8 styles** (was 1,354 in 21). Still open:
+  - **149 golf balls**: still advance twice. This is not the rules defect; the scheduler leaves a non-colliding golf ball
+    in place when the rule is loaded (checked with a temporary test). The second step is on the tile-colliding path.
+  - **99 yoyos**: native Kill at tick 14 (`200/203` against `200/201/200/201`).
+  - 59, 110, 166: 1-3 ULP velocity after AI (same class as above, not yet traced).
+  - 71 (type 409): a large velocity difference.
+  - 193: trail (`OldPosX[2]`).
+  - 100: the control's noise floor.
+- End-of-update-only differences (after the last boundary), not yet traced: 1, 9, 29, 31, 43, 48, 194, 198 (mostly
+  `PositionX` or the trail buffer).
+- **Audit class left open:** about 15 remaining `x / length * s` sites. Pristine uses three forms (`Normalize() * s`,
+  `s / len` then multiply, plain division), so each needs its pristine line checked.
+- **Guarded arms** after all round-1 fixes (10:32:26-10:53:30, no suspend): default (`run-server-439396.log`), shadow
+  (`run-server-439475.log`) and live (`run-server-441125.log`) all hash `54776527...2a71` = `oracle/mybase.txt`.
+  killUnsupported 9, 0 MISMATCH, no exception line; the known 23 "Invariant Failed" lines. Saves unchanged; no process
+  left; `git diff --check` clean; 446 tests. Not committed.
+
+## Plan-51 ledger repair, round 2 (2026-11-26): update sweep clean apart from the known noise floor
+
+Evidence: `reports/projectile-abi25/ledger/` (`u3`-`u6`, `c6`, filtered `f1`-`f4`, builds `build-*-r2*.txt`). New
+laboratory filter `PROJECTILE_SWEEP_TYPES` (e.g. `721,739-752`) narrows both sweeps to a list of types and ranges;
+`UPDATE-FINAL` lines now print both records' position, velocity, active, flags0 and the managed boundary kinds.
+
+**Production defects (live mode):**
+- `trs_projectile_import_all` (the managed-to-native sync) rebuilt the Rust store and dropped the per-type tables
+  imported at startup, like `clear_all` did in round 1. Live mode ran without the golf, pet, wind, trailing,
+  phaseblade and water rules; this was the golf-ball double move (149). Test `p51_clear_all_keeps_imported_type_tables`
+  now also syncs and fails without the fix.
+- The scheduler passed `old_velocity` (set before AI) as the collision responses' `lastVelocity`. Pristine takes a local
+  copy after AI (17698). Every D1/D2/D3 bounce on a tick where AI changed the velocity was wrong (yoyos 99, and 100).
+- After a Kill with extra updates left, pristine continues the loop (17318): AI is skipped (16880) but HandleMovement runs
+  before `if (!active) return` (17134), so the inactive projectile moves once more. Rust stopped. Pristine's early
+  returns also skip the post-loop `netUpdate = false`; Rust cleared it on every exit (198, and the minion world-bounds
+  exit). Phase 14 now runs the remaining substeps, phase 3 skips AI when inactive, and the early exits go to phase 16.
+  Test `p52_a_projectile_killed_mid_loop_moves_in_its_remaining_substeps` fails without either fix.
+- Yoyo wall hits (pristine 18513) were missing from D2, so they fell through to the ordinary "move and Kill". A released
+  yoyo now dies (HitTiles, sound, Kill) and a counterweight bounces toward its owner; the owner's centre is a new
+  `ProjectileCollisionResponseInput` field (`OwnerCenterX/Y`, both sides). Test `p52_yoyo_tile_collision_bounces_or_dies_like_pristine`.
+- Trailing mode 3 smoothed the trail from the head; pristine walks from the tail (17265). The existing test had
+  encoded the wrong order; its expectation is now pristine's (13.5) and the laboratory's expected trail was corrected
+  the same way.
+
+**Server-tree defect (the managed reference was not pristine):** plan 15's Stage B turned the Entity struct fields into
+properties, and Stage A classified struct method calls as reads. `velocity.Normalize()` on a property normalises a
+copy, so 25 calls in Projectile, NPC and PortalHelper were silent no-ops in the server build and in the reference the
+sweeps compare against. Style 71's Rust had been fitted to that broken reference (the AI sweep passed it). New
+rewriter mode `entity-struct-calls` gives every void instance call on a Stage-B property (one with a `_name` backing
+field) Stage A's copy-in/copy-out block: 25 edits, 0 manual, fixed point (second run 0 edits). Pristine properties are
+reported and left alone: `entity.Hitbox.Inflate(2, 2)` (Collision.cs) is a no-op in the original game too. A first
+version also rewrote that call and made `StepConveyorBelt` disagree with Rust; it was restricted and the line restored.
+A machine restoring the private trees must apply `entity-struct-calls` after Stage B.
+
+**Arithmetic order (Rust against pristine and FNA):**
+- Scaled directions, audited at every site: styles 1 (types 270, 207/837, 275/276, 616, 479 split, harpy-charm homing,
+  which now uses `rotateTowards` = `AngleTowards` instead of pointing straight at the target), 3 (383), 18, 20, 32, 33,
+  51, 55, 59 (two copies), 82 (amount now uses the clamped Remap), 90, 91, 93, 109, 110, 166 (sine argument in float),
+  170, 176, 195, 203 (`MoveTowards` uses `< 32`), 196, the 634/635 homing, segmented tile collision, D3 aim (lead
+  uses the unclamped GetLerpValue and a double normalise), the rainbow-boulder jump and the gem-staff bounce (which also
+  writes `ai[2]` on every client).
+- Style 71: Rust multiplied the un-normalised velocity by `speed + 0.0025`; its target search measured from the
+  projectile instead of the best target so far; its manhattan check used float halves.
+- `Math.Sign` returns 0 for zero where `f32::signum` returns 1: styles 18, 63, 101, 119 and the two DD2 towers use a
+  new `math_sign`. Style 36's default target uses integer halves. New helper `rotated_by` (Utils.RotatedBy, +0 result).
+
+**Left open, recorded:** pristine writes `0f - lastVelocity` (a subtraction) in about 35 D1/D2 branches where Rust
+negates; the two differ only for a +0 component, which needs an unchanged-component collision. The chase solver drops
+NaN where C# `Math.Max`/`Min` propagate it (only when the two speeds are equal).
+
+**Results.**
+- AI kill sweep (`u6.log`, server `run-server-509363.log`): 0 divergences over 376 types and 54,659 ticks, 94 killed.
+- Update-boundary sweep (same run): 148,064 boundaries agree; **1 boundary failure** (type 535, style 100) and 1 final
+  divergence (the same type), against 974 in 8 styles after round 1. 0 MISMATCH lines, criterion `PASS`.
+- Control `PROJECTILE_UPDATE_SWEEP_CONTROL=managed-twice` (`c6.log`, `run-server-512429.log`): the same type 535
+  boundary with identical values, so it is the harness's noise floor (state the two runs share), not Rust. Run alone
+  (`f2`) it agrees. Kept as the documented noise floor.
+- Suite: 448 passed.
+- **Guarded arms** after all round-2 fixes (20:40:52-21:02:16, no suspend): default (`run-server-515374.log`), shadow
+  (`run-server-515504.log`) and live (`run-server-517572.log`) all hash `54776527...2a71` = `oracle/mybase.txt`.
+  killUnsupported 9, 0 MISMATCH, no exception line; the known 23 "Invariant Failed" lines in shadow and live. Saves
+  unchanged against `plan51/saves-before.sha256`; no `TerrariaServer` process left; `git diff --check` clean. Builds:
+  cdylib `build-cdylib-r2g.txt`, server `csc exit=0 errors=0 warnings=700`. Not committed.
+- **A first set of arms was invalid and is discarded** (`arm2-*`): the loop passed the variables as one zsh string to
+  `env`, so every arm ran unguarded with one malformed `PROJECTILE_LAB_GUARD` value (the `run-config` line shows it). In
+  that set one unguarded default run differed from `mybase` at tick 537 in `rng` only (30 against 34 calls), with every
+  hashed field identical through tick 599. That is the known rng intermittent (STEPS.md); per the standing rule it was
+  repeated: three more unguarded default runs (`ung1`-`ung3`) all hash `mybase`.

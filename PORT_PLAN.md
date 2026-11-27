@@ -286,17 +286,20 @@ Decisions still open, each cheap now and expensive to drift into:
 
 Both deferrals hold only if the boundary is drawn by *capability*. The `WorldGen` class is largely a
 junk drawer of tile-grid operations, so a grep for `WorldGen.` overstates the dependency by two orders
-of magnitude. Measured on the projectile surface (`server/Terraria/Projectile.cs`):
+of magnitude. Measured on the projectile surface, in the **pristine** reference tree
+(`pristine/Terraria/Projectile.cs`, the unmodified decompiled source; the rewritten `server/` tree differs
+because the rewriter can duplicate bodies, so counts from it are not comparable):
 
 | Calls | Count | Actually |
 |---|---|---|
 | `SolidTile`, `SolidOrSlopedTile`, `TileEmpty`, `IsTileLoaded`, `ActiveAndWalkableTile`, ... | ~85 | tile-grid queries — module 3, already ported |
 | `InWorld` | 52 | a world-bounds check |
-| `KillTile`, `PlaceTile`, `CanCutTile`, `Convert`, `SlopeTile`, `KillWall`, ... | ~40 | tile mutation — ABI 26 tile cutting |
+| `KillTile`, `PlaceTile`, `CanCutTile`, `SlopeTile`, `KillWall`, ... | ~40 | tile mutation — ABI 26 tile cutting |
+| `Convert` | 7 | **biome conversion**: tile and wall rewrites driven by biome tables. Mutates tiles, but what it changes is biome membership, which is deferred-module territory. Ordered managed service; no native `Convert`. |
 | `AttemptToGrowTreeFromSapling` | 2 | **world generation** (`Projectile.cs:25897`, `:25899`) |
 | `CheckAchievement_RealEstateAndTownSlimes` | 1 | achievement logic |
 
-So of 196 `WorldGen.` call sites in the projectile surface, **three** are the deferred module. The rule:
+So of 204 `WorldGen.` call sites in `pristine/Terraria/Projectile.cs`, **nine** are the deferred module: 2 `AttemptToGrowTreeFromSapling` and 7 `Convert`. The `Convert` classification is a judgement call under the capability rule, recorded in `plans/48` (style 6 row). The rule:
 
 - A tile-grid read or write is **tile grid**, whatever class it lives in. Port it natively. It is not
   blocked on this decision, and it must not become a host round-trip to avoid the question.

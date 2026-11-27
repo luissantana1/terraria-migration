@@ -441,6 +441,49 @@ The 139 figure comes from one run.
 `tools/check-lifecycle.sh` passes on both trees. Its failure path on the pristine tree is unexercised. Exercising it
 would require changing the stock reference, which the project forbids, so the path is known and accepted, not verified.
 
+## Phase-ordering rule: unconditional writes go in the first phase (every remaining style)
+
+Adopted 2026-11-25 after the style 5 split was found to be unrunnable under the admission method. Apply it at
+census time, before any phase table is written.
+
+1. Before splitting a style, identify from the source every write that is **unconditional**: executed on every
+   path through the style. That includes an `if`/`else` that writes the same field on both branches, the form that
+   looks type-specific and is not. Style 5's rotation write (pristine 24199-24206) is the example: it sits at the top
+   level of the style branch, and both sides of its `if` assign `rotation`.
+2. Those blocks belong in the **first** phase. Phases are ordered so that no field is written by a later phase after
+   an earlier one has been compared, so no field ever needs a mask.
+3. A mask is the last resort. Where ordering is genuinely impossible, the mask is a ledger row with a named field, a
+   reason, and a closure condition that re-runs every earlier phase with the field compared, plus a control proving
+   the field is compared. A mask is never a convenience.
+
+**Why.** Style 3 put its unconditional tail (rotation, pristine 40354 and 40359) in its last phase, so phases A through
+C2 each masked rotation. That cost the L7 ledger row, a closure re-run of A through C2, and a control to prove the field
+was compared. Worse, the phase-A comparator had masked position, direction, spriteDirection and `ai[2]` unconditionally
+across every style 3 phase, and that went undetected. Every one of those costs traces to deferring an unconditional write.
+
+**Type-level form of the same rule (added 2026-11-25).** A phase split by source block must not cut across a type's
+control flow. Where a type threads through several blocks, **one phase owns all of that type's blocks**, so that no
+branch of the type is observable only through another phase's comparison. The first version of this rule missed it:
+type 503 threads through blocks 3, 5, 6 and 7, and block 7's draws run on every 503 path, so none of 503's earlier
+branches could be observed on its own. Discharging them inside a later phase is bookkeeping around the problem, and a
+mask is the mechanism that makes a passing comparison meaningless. Neither is acceptable.
+
+**Style 5 applied, with the type-level reassignment.** Phase A is pristine 24085-24206 (blocks 1-6), compared on the
+full record with no mask, and validated only for the types whose later blocks are inert (type 1, with `ai[1]` not 0 or
+1 at entry). **Phase A's type-503 branches (block 3's 503 chain, block 5's 503/9 chain, block 6's 503 formula) are
+transferred to phase B.** They remain ported and are not claimed as validated by phase A.
+
+- **Phase B owns type 503 end to end**: blocks 3, 5, 6 and 7 for that type. It is compared on the full record with no
+  mask, and each 503 constant across all four blocks has a control.
+- **Phase C** is block 8 (24225-24321), for the types whose block 8 branches it carries.
+- **Phase D** is blocks 9-12 (24322-24365), which run only for 1037 and 1049.
+
+Block 4 (the sound and its random delay, 24134-24138) is type-independent except for its 1037/1049 gate and stays in
+phase A. Its branch structure does not vary by type, so phase A's validation of it carries to 503.
+
+**Types 1037 and 1049.** No phase A, B or C case may use these types until D lands: block 9's early return is the
+only gate, so blocks 10-12 run for them on every path.
+
 ## P25-AI-003 phase split (AI style 3)
 
 **Scope from the census.** `tools/audit-projectile-ai.py --markdown`: style 3 is private lines 23940–23943, a four-line
@@ -910,3 +953,50 @@ phase, not rebuilt at B4.
 Correction recorded: L1 and L2 were filed as B4 items in the B2 section. They were not. Phaseblade types never reach
 the later links of the same `if`/`else if` chain (pristine 39752, 39820, 39841, 39932, 40014, 40048), so B2's branch
 has no dependency on B4 and was discharged in the B2 pass.
+
+## Kill-handler audit and default (2026-11-25)
+
+- **Whitelist removed.** The native-copy kill path is now the only kill path, for every style. The old opt-in list
+  (styles 2, 3, 5) and the 36/145 shortcut (forced `Active=0`, `TimeLeft=0`) are both gone. Before this change, any style
+  not on the list fell into a replay `else` that set the native result to the managed final record, so its kill
+  comparison agreed by construction.
+- **Audit scope.** The audit covered the AI-only fixtures only. The shadow and live arms were not audited for this, so the
+  list below is not exhaustive.
+- **Re-run of the twelve styles plus 36 and 145, under the corrected handler (AI-only fixtures):** styles 42, 69, 73,
+  76, 85, 101, 110, 114, 119, 148, 175, 176 and 36 had kill fixtures; 145 has none. **Failures: `style-73-anchored-portal`
+  (fields `active` and one byte at record offset 75) and `style-85-beam` (field `alpha`, offset 123).** The other kill
+  fixtures agree under the native path. Nothing was fixed, and no admission was changed. The criterion now reads FAIL.
+  Admission of 73 and 85 is under review.
+- **Outcome (P25-KILL-AUDIT-001 step 6-8, 2026-11-25).** Guarded arms default, shadow and live each reproduce `oracle/mybase.txt` (sha256 54776527fc73ef349426378432d0de691aa8287a333304927994c4e6eacc2a71). Shadow and live report `killUnsupported=15` (CP150 8; plan 48 P25-AI-002 10). The 5 extra are not attributed. The default arm prints no snapshot. Plan grep for `unexpectedly unsupported|Exception|FATAL` finds nothing in any arm or server log (case-insensitive `fatal` hits only `schedulerFatalProofs=1`). The 23 `Invariant Failed` lines (10 ReserveForLocalPlayer, 13 SyncProjectile owner 255) appear in shadow and live, not in the default arm, and match the same split in pre-plan shadow logs back to 2026-11-23, so they are pre-existing. The kill-site audit found by-construction sites in the shadow/live kill path (LOG.md, step 6). The finding stays open; nothing was fixed in this step.
+
+## Presentation for host-side `double` computations (2026-11-25)
+
+A host-side computation that yields a `double` and whose result does not escape into Rust-owned state belongs in a
+**presentation command**, not in a widened result field. Example: style 5's dust vector (pristine 24211-24214) is built
+from two `NextDouble` draws and is applied only to the dust slot it creates. Rust decides whether to issue the command
+from the existing `Next(16) == 0` request, and the C# executor performs the draws, the `Dust.NewDust` call and both
+writes, in that order. No `repr(C)` struct changes, and the native ABI stays at 24 until `P25-FINAL`.
+
+### Plan 51 outcome (2026-11-26)
+
+The four kill sites left open by plan 50 are closed by laboratory checkpoints (`plans/51-kill-site-closure.md`,
+LOG.md "Plan 51"). Two consequences for this plan's method:
+
+- **Fixture routes must be production routes.** Style 11's fixture ran through the context runner while
+  `ExecuteSchedulerAi` routed the style to the simple pump, which cannot run it. Routing is now one function,
+  `SchedulerAiRoute`, and the kill sweep derives every route from it. A new fixture should pick its runner from it too.
+- **Simple-pump kills are now compared.** `RunAiSimpleCase` used to throw on a kill command, so every simple-style kill
+  branch was outside the comparison. It now runs the same pre-Kill checkpoint as the context runner.
+
+### P25-AI-005 phase B status (2026-11-26): passed
+
+Type 503 end to end (blocks 3, 5, 6, 7) on the full record with no mask, every 503 constant with a control that fails.
+Block 7 issues presentations 538/539 after `Next(16)`/`Next(48)`. Block-7 cases run as a client, because the server
+creates no dust or gore. Range constants have range-edge cases. LOG.md "P25-AI-005 phase B".
+
+### P25-AI-005 phases C and D (2026-11-26): passed; admission pending
+
+Phase C (block 8, with 12, 955, 723-726, 1133, 9, 92 and `ai[1] == 1` through every block) and phase D (blocks 9-12, with
+1037/1049 through every block) pass with controls. New context inputs: screen rectangle and tenth-anniversary flag.
+A boundary control that first passed (1037 block 3 `>=`) led to a boundary case. LOG.md "P25-AI-005 phase C/D".
+Style 5 is ready for its admission row, which waits on the user's ledger decision (STEPS.md).
