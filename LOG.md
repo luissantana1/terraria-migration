@@ -8418,3 +8418,21 @@ Port-first styles after smoke 190 (awaiting validation):
 - 60 (sprays 358, 406, 1042): ported, not validated. Rust: the shrink and its Kill (velocity x5 into oldVelocity), the
   timer and gravity. C#: host command 92 (`ExecuteStyle60Contact`, the owner's contact pass, returning the projectile),
   presentation 641 (`ExecuteStyle60Dust`).
+
+## Smoke 195: PASSED after two fixes (2026-11-27)
+
+Styles 120, 204, 113, 108 and 60 (195 of 210). Build `f27e0015b06c`, `reports/projectile-abi25/smoke-195/`: no crash or
+exception, 0 MISMATCH lines, default 600-tick arm hashes `mybase`, client host build 0 errors. The filtered sweep (15
+types, 2,182 AI ticks) found two port bugs in style 204, both fixed: host command 86 (DoPalAppearEffect) changes the
+projectile's alpha but did not return it, and the dig branch read `ai[0]` after the idle-to-dig switch, while pristine's
+dig flags come from `ai[0]` at the start of the tick (now kept in scratch_1). Recheck (styles 204 and 99): style 204 0
+divergences. Known harness gap: style 108's tick-89 lines (types 579, 813) match the record exactly (`recordByte=-1`) and
+are flagged by the NPC snapshot going stale after the portal's NPC spawns.
+
+Port-first styles after smoke 195 (awaiting validation):
+- 99 (yoyos): ported, not validated; the counterweights (556-561, 1079) still run AI_099_1_Counterweights in C# (host
+  command 96, returning the projectile) and must be ported before P25-FINAL. Rust: the second-yoyo test, the owner
+  writes, steering to the mouse within range, the overreach recall, the magic-string clone, the falling yoyo's penetrate
+  roll, the return and spin. Inputs: range, top speed, yoyo and magic strings. C#: host commands 93 (lifetime and recall),
+  94 (Amarok's 604), 95 (AI_AdjustPlayerItemRotationToFaceProjectile), presentation 642. Filtered sweep: 28 types, 5,040
+  AI ticks, 0 divergences.

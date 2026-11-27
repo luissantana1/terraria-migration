@@ -1657,10 +1657,14 @@ pub const P25_AI_NPC_HIT_EFFECT:u16=89;
 pub const P25_AI_RESET_IMMUNITY_DAMAGE:u16=90;
 pub const P25_AI_PORTAL_RELEASE:u16=91;
 pub const P25_AI_SPRAY_CONTACT:u16=92;
+pub const P25_AI_YOYO_LIFETIME:u16=93;
+pub const P25_AI_YOYO_AMAROK:u16=94;
+pub const P25_AI_PLAYER_FACE_ITEM:u16=95;
+pub const P25_AI_YOYO_COUNTERWEIGHT:u16=96;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2916,7 +2920,7 @@ fn ai204_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
     let mode=|r:&ProjectileRecord|r.ai[0];let center_x=|r:&ProjectileRecord|r.position_x+r.width as f32/2.0;
     loop{match state.phase{
         0=>{let r=&mut state.record;let(tx,ty)=(((r.position_x+r.width as f32/2.0)as i32)>>4,((r.position_y+r.height as f32/2.0)as i32)>>4);
-            if !(tx>=20&&tx<mx-20&&ty>=20&&ty<my-20){return Ok(kill(state,99))}r.velocity_y+=2.0/15.0;if r.velocity_y>16.0{r.velocity_y=16.0}r.time_left=2;return Ok(host(state,P25_AI_PAL_PROLOGUE,1))}
+            if !(tx>=20&&tx<mx-20&&ty>=20&&ty<my-20){return Ok(kill(state,99))}state.scratch_1=r.ai[0]as i32;r.velocity_y+=2.0/15.0;if r.velocity_y>16.0{r.velocity_y=16.0}r.time_left=2;return Ok(host(state,P25_AI_PAL_PROLOGUE,1))}
         1=>{let bits=host_value;if bits&1!=0{return Ok(kill(state,99))}let r=&mut state.record;if bits&8!=0{r.flags_0|=1<<12}if bits&2!=0{r.velocity_x=0.0;r.velocity_y=0.0;return Ok(KillCommand::default())}
             state.phase=2;if bits&4!=0{if mode(r)!=5.0{let d=if !(center_x(r)>p.center_x){1}else{-1};r.sprite_direction=d;r.direction=d;r.ai[0]=5.0;r.ai[1]=0.0;return Ok(present(state,623,2))}}
             else if mode(r)==5.0{r.ai[0]=0.0;r.ai[1]=0.0}}
@@ -2927,7 +2931,8 @@ fn ai204_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
         6=>{let r=&mut state.record;let a=mode(r);r.velocity_x*=0.7;if (r.ai[1]==0.0)&(a==0.0){let d=if center_x(r)>p.center_x{1}else{-1};r.sprite_direction=d;r.direction=d}r.ai[1]+=1.0;
             if a==0.0&&r.ai[1]>=180.0{r.ai[1]=0.0;r.ai[0]=1.0;r.flags_0|=1<<12}state.phase=7;if a==4.0&&r.ai[1]>=600.0&&mine{return Ok(kill(state,7))}}
         7=>{let r=&mut state.record;if r.frame>2{r.frame=2}let wait_frames=if r.frame==1{60}else{4};r.frame_counter+=1;if r.frame_counter>=wait_frames{r.frame_counter=0;r.frame-=1;if r.frame<0{r.frame=0}}state.phase=10}
-        10=>{let a=mode(&state.record);if !(a==1.0||a==3.0||a==2.0){return Ok(KillCommand::default())}let r=&mut state.record;r.alpha=0;let side=if a==3.0{-1}else if a==2.0{1}else{0};state.scratch_2=side;
+        // Pristine's dig flags come from ai[0] at the start of the tick (scratch_1), not after the idle switch.
+        10=>{let start=state.scratch_1;if !(start==1||start==3||start==2){return Ok(KillCommand::default())}let a=start as f32;let r=&mut state.record;r.alpha=0;let side=if a==3.0{-1}else if a==2.0{1}else{0};state.scratch_2=side;
             if side!=0{r.sprite_direction=side;r.direction=side}if r.ai[1]>wait{r.velocity_x+=(side*8)as f32/60.0;if r.velocity_x.abs()>=8.0{r.velocity_x=if r.velocity_x>=0.0{8.0}else{-8.0}}}
             let mut c=host(state,P25_AI_PAL_PROBE,11);c.ints[0]=side;c.ints[1]=(a==1.0)as i32;return Ok(c)}
         11=>{let side=state.scratch_2;let bits=host_value;let r=&mut state.record;let mut digging=true;
@@ -2939,10 +2944,10 @@ fn ai204_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
                 if r.frame_counter>=wait_frames{r.local_ai[1]+=1.0;r.frame_counter=0;r.frame+=1;if r.frame>=10{r.frame=3}}
                 state.phase=12;if r.sound_delay<=0{r.sound_delay=10;return Ok(present(state,626,12))}continue}
             state.phase=13}
-        12=>{let bits=state.scratch_0>>4;let floor=state.record.ai[0]==1.0&&bits&4!=0;let wall=state.scratch_2!=0&&bits&2!=0;let mut c=present(state,627,13);c.ints[1]=(floor||wall)as i32;c.ints[2]=state.scratch_2;return Ok(c)}
+        12=>{let bits=state.scratch_0>>4;let floor=state.scratch_1==1&&bits&4!=0;let wall=state.scratch_2!=0&&bits&2!=0;let mut c=present(state,627,13);c.ints[1]=(floor||wall)as i32;c.ints[2]=state.scratch_2;return Ok(c)}
         13=>{let r=&mut state.record;let digging=state.scratch_0&1!=0;if digging&&r.ai[1]<=wait{r.ai[1]+=1.0;r.frame=0}if !digging||!(r.ai[1]>wait){return Ok(KillCommand::default())}
             r.ai[1]+=1.0;if !(r.ai[1]>=wait+30.0){return Ok(KillCommand::default())}r.ai[1]=wait+10.0;if t==1123{r.ai[1]=wait+20.0}if !mine{return Ok(KillCommand::default())}
-            let down=(r.ai[0]==1.0)as i32;let side=state.scratch_2;let mut c=host(state,P25_AI_PAL_DIG,14);c.ints[0]=side;c.ints[1]=down;return Ok(c)}
+            let down=(state.scratch_1==1)as i32;let side=state.scratch_2;let mut c=host(state,P25_AI_PAL_DIG,14);c.ints[0]=side;c.ints[1]=down;return Ok(c)}
         14=>{if host_value==1{let r=&mut state.record;r.ai[1]=0.0;r.ai[0]=4.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
@@ -3031,6 +3036,62 @@ fn ai60_advance(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
         0=>{let r=&mut state.record;r.scale-=0.015;state.phase=1;if r.scale<=0.0{r.velocity_x*=5.0;r.velocity_y*=5.0;r.old_velocity_x=r.velocity_x;r.old_velocity_y=r.velocity_y;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
         1=>{let r=&mut state.record;if !(r.ai[0]>3.0){r.ai[0]+=1.0;return Ok(KillCommand::default())}state.phase=2;if r.owner==state.input.my_player{state.waiting=P25_AI_SPRAY_CONTACT;return Ok(p25_ai_command(P25_AI_SPRAY_CONTACT))}}
         2=>{let r=&mut state.record;r.ai[0]+=r.ai[1];if r.ai[0]>30.0{r.velocity_y+=0.1}state.phase=99;if matches!(r.projectile_type,358|406|1042){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=641;return Ok(c)}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 99, the yoyos (pristine AI_099_2_Yoyos). The type's range and top speed and the owner's yoyo/magic strings come
+// in the input. Rust owns the second-yoyo test, the owner writes (heldProj 40, SetDummyItemTime 37, ChangeDir 38), the
+// steering to the mouse (clamped to range), the overreach recall, the magic-string clone spawn, the counterweight fall
+// (penetrate roll), the return and spin. C#: host commands 93 (the lifetime: localAI[0], its Next(10, 31) for a second yoyo
+// and the recall of every yoyo; returning the projectile), 94 (Amarok's 604 shot), 95 (AI_AdjustPlayerItemRotationTo
+// FaceProjectile), presentation 642 (545/553 dust). scratch_0: bit 0 second yoyo.
+fn ai99_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let t=state.record.projectile_type;let mine=owner==state.input.my_player;
+    let len=|x:f32,y:f32|(x*x+y*y).sqrt();let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    let cmd=|state:&mut ProjectileAiContextState,kind:u16,v:i32,next:u16|{state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=v;c};
+    loop{match state.phase{
+        // The counterweights (556-561, 1079) run AI_099_1_Counterweights in C# for now (host command 96, returning the projectile).
+        0=>{if (556..=561).contains(&t)||t==1079{state.phase=99;state.waiting=P25_AI_YOYO_COUNTERWEIGHT;return Ok(p25_ai_command(P25_AI_YOYO_COUNTERWEIGHT))}
+            let r=&state.record;let second=peers.iter().take(r.who_am_i.max(0)as usize).any(|q|q.active!=0&&q.owner==r.owner&&q.projectile_type==t&&q.ai_0>=-1.0);state.scratch_0=second as i32;
+            if mine{let mut c=cmd(state,P25_AI_YOYO_LIFETIME,second as i32,1);c.ints[1]=0;return Ok(c)}state.phase=1}
+        1=>{state.phase=2;if t==603&&mine&&state.record.ai[0]!=3.0{state.record.local_ai[1]+=1.0;if state.record.local_ai[1]>=6.0{state.record.local_ai[1]=0.0;return Ok(cmd(state,P25_AI_YOYO_AMAROK,0,2))}}}
+        2=>{if p.dead!=0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}let weight=(556..=561).contains(&t)||t==1079;let second=state.scratch_0!=0;
+            if !weight&&!second&&state.record.ai[0]!=-2.0{let w=state.record.who_am_i;return Ok(cmd(state,P25_AI_PLAYER_HELD_PROJ,w,3))}state.record.draw_layer=0;state.phase=6}
+        3=>return Ok(cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,2,4)),
+        4=>{let(cx,_)=center(&state.record);state.phase=6;if cx>p.center_x+2.0{state.record.direction=1;return Ok(cmd(state,P25_AI_PLAYER_CHANGE_DIR,1,6))}if cx<p.center_x-2.0{state.record.direction=-1;return Ok(cmd(state,P25_AI_PLAYER_CHANGE_DIR,-1,6))}}
+        6=>{let r=&mut state.record;state.phase=7;if r.velocity_x.is_nan()||r.velocity_y.is_nan(){state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
+        7=>{let r=&mut state.record;r.time_left=6;let second=state.scratch_0!=0;let mut range=state.input.yoyo_range;let mut top=state.input.yoyo_top_speed;if (t==554)&second{top*=0.75}
+            state.phase=8;if t==545||t==553{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=642;state.scratch_1=range.to_bits()as i32;state.scratch_2=top.to_bits()as i32;return Ok(c)}
+            state.scratch_1=range.to_bits()as i32;state.scratch_2=top.to_bits()as i32;let _=(&mut range,&mut top);}
+        8=>{let r=&mut state.record;let second=state.scratch_0!=0;let mut range=f32::from_bits(state.scratch_1 as u32);let mut top=f32::from_bits(state.scratch_2 as u32);
+            if state.input.owner_yoyo_string!=0{range=range*1.25+30.0}range/=(1.0+p.melee_speed*3.0)/4.0;top/=(1.0+p.melee_speed*3.0)/4.0;let mut ease=14.0-top/2.0;if ease<1.0{ease=1.0}let mut near=5.0+top/2.0;if second{near+=20.0}
+            if r.ai[0]>=0.0{if len(r.velocity_x,r.velocity_y)>top{r.velocity_x*=0.98;r.velocity_y*=0.98}let(mut far,mut lost)=(false,false);
+                if r.ai[0]!=-2.0{let(cx,cy)=center(r);let d=len(p.center_x-cx,p.center_y-cy);if d>range{far=true;if (d as f64)>(range as f64)*1.3{lost=true}}}
+                if mine{if p.channel==0||p.cced!=0{r.ai[0]=-1.0;r.ai[1]=0.0;r.flags_0|=1<<12}
+                    else{let(mut x,mut y)=(state.input.mouse_world_x,state.input.mouse_world_y);let(mut vx,mut vy)=(x-p.center_x,y-p.center_y);if len(vx,vy)>range{let(nx,ny)=xna_normalize_f32(vx,vy);vx=nx*range;vy=ny*range;x=p.center_x+vx;y=p.center_y+vy}
+                        if r.ai[0]!=x||r.ai[1]!=y{let(mut wx,mut wy)=(x-p.center_x,y-p.center_y);if len(wx,wy)>range-1.0{let(nx,ny)=xna_normalize_f32(wx,wy);wx=nx*(range-1.0);wy=ny*(range-1.0);x=p.center_x+wx;y=p.center_y+wy}r.ai[0]=x;r.ai[1]=y;r.flags_0|=1<<12}}}
+                if lost&&mine{r.ai[0]=-1.0;r.flags_0|=1<<12}
+                if r.ai[0]>=0.0{let(cx,cy)=center(r);if far{ease/=2.0;top*=2.0;if cx>p.center_x&&r.velocity_x>0.0{r.velocity_x*=0.5}if cy>p.center_y&&r.velocity_y>0.0{r.velocity_y*=0.5}if cx<p.center_x&&r.velocity_x<0.0{r.velocity_x*=0.5}if cy<p.center_y&&r.velocity_y<0.0{r.velocity_y*=0.5}}
+                    let(mut gx,mut gy)=(r.ai[0]-cx,r.ai[1]-cy);if far{ease=1.0}let d=len(gx,gy);
+                    if d>near{let(nx,ny)=xna_normalize_f32(gx,gy);let mut step=(d/2.0).min(top);if far{step=step.min(top/2.0)}gx=nx*step;gy=ny*step;r.velocity_x=(r.velocity_x*(ease-1.0)+gx)/ease;r.velocity_y=(r.velocity_y*(ease-1.0)+gy)/ease}
+                    else if second{if (len(r.velocity_x,r.velocity_y)as f64)<(top as f64)*0.6{let(nx,ny)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));let(gx,gy)=(nx*(top*0.6),ny*(top*0.6));r.velocity_x=(r.velocity_x*(ease-1.0)+gx)/ease;r.velocity_y=(r.velocity_y*(ease-1.0)+gy)/ease}}
+                    else{r.velocity_x*=0.8;r.velocity_y*=0.8}
+                    if second&&!far&&(len(r.velocity_x,r.velocity_y)as f64)<(top as f64)*0.6{let(nx,ny)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));r.velocity_x=nx*(top*0.6);r.velocity_y=ny*(top*0.6)}}}
+            state.scratch_1=ease.to_bits()as i32;state.scratch_2=top.to_bits()as i32;state.phase=9;
+            if r.ai[0]==-1.0&&state.input.owner_magic_string!=0{r.ai[0]=-3.0;if mine{r.flags_0|=1<<12;let(cx,cy)=center(r);let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=t;c.ints[1]=(r.damage as f64*0.75)as i32;c.ints[2]=owner;
+                c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=r.velocity_x;c.floats[3]=r.velocity_y;c.floats[4]=((r.knock_back as f64*0.75)as i32)as f32;c.floats[5]=-2.0;state.waiting=P25_AI_SPAWN;return Ok(c)}}}
+        9=>{let r=&mut state.record;if r.ai[0]==-3.0{r.alpha=255;r.damage=0}state.phase=11;
+            if r.ai[0]==-2.0&&r.penetrate<0{state.phase=10;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=3;c.ints[1]=7;return Ok(c)}}
+        10=>{state.record.penetrate=host_value;state.phase=11}
+        11=>{let r=&mut state.record;let mut ease=f32::from_bits(state.scratch_1 as u32);let mut top=f32::from_bits(state.scratch_2 as u32);let(cx,_)=center(r);state.phase=12;
+            if r.ai[0]==-2.0{r.velocity_y+=0.3;if len(r.velocity_x,r.velocity_y)>16.0{let(nx,ny)=xna_normalize_f32(r.velocity_x,r.velocity_y);r.velocity_x=nx*16.0;r.velocity_y=ny*16.0}
+                else if r.velocity_y<=3.0{if top>16.0{top=16.0}if (r.velocity_x.abs()as f64)<0.1{if cx<p.center_x{r.velocity_x-=0.1;r.direction=-1}else{r.velocity_x+=0.1;r.direction=1}}
+                    else if r.velocity_x>0.0&&r.velocity_x<top{r.velocity_x+=0.1}else if r.velocity_x<0.0&&r.velocity_x>0.0-top{r.velocity_x-=0.1}}}
+            else if r.ai[0]<0.0{ease*=0.8;top*=1.5;r.flags_0&=!(1<<15);let(cx,cy)=center(r);let(mut vx,mut vy)=(p.center_x-cx,p.center_y-cy);let d=len(vx,vy);
+                if d<top+10.0||d==0.0||d>2000.0{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}let(nx,ny)=xna_normalize_f32(vx,vy);vx=nx*top;vy=ny*top;r.velocity_x=(r.velocity_x*(ease-1.0)+vx)/ease;r.velocity_y=(r.velocity_y*(ease-1.0)+vy)/ease}}
+        12=>{let r=&mut state.record;if r.ai[0]==-2.0||t==554{r.rotation+=0.45*r.direction as f32}else{r.rotation+=0.45}state.phase=99;state.waiting=P25_AI_PLAYER_FACE_ITEM;return Ok(p25_ai_command(P25_AI_PLAYER_FACE_ITEM))}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5146,6 +5207,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==113{return ai113_advance(state,host_value,players,npcs)}
     if state.record.ai_style==108{return ai108_advance(state,host_value,players)}
     if state.record.ai_style==60{return ai60_advance(state)}
+    if state.record.ai_style==99{return ai99_advance(state,host_value,players,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
