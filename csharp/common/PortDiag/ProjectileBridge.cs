@@ -369,6 +369,7 @@ internal static unsafe class ProjectileBridge
 	private static readonly MethodInfo SpawnWebsMethod=typeof(Projectile).GetMethod("SpawnWebs",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo LightningLiquidMethod=typeof(Projectile).GetMethod("SpawnLightningLiquidElectrificationParticles",BindingFlags.NonPublic|BindingFlags.Instance,null,Type.EmptyTypes,null);
 	private static readonly MethodInfo RainbowTreasureMethod=typeof(Projectile).GetMethod("RainbowBoulder_GetTreasureCoords",BindingFlags.NonPublic|BindingFlags.Instance);
+	private static readonly MethodInfo Ai197TileCollisionMethod=typeof(Projectile).GetMethod("AI_197_HandleTileCollision",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static readonly MethodInfo SentryRepositionMethod=typeof(Projectile).GetMethod("AI_Sentries_HeavySlingReposition",BindingFlags.NonPublic|BindingFlags.Instance);
 	private static NativeProjectileRecord[] _records,_roundRecords;
 	private static NativeProjectileAux[] _aux,_roundAux;
@@ -787,6 +788,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==169)return 1; // P25-AI-169 (port first, validate later)
 		if(aiStyle==206)return 1; // P25-AI-206 (port first, validate later)
 		if(aiStyle==142)return 1; // P25-AI-142 (port first, validate later)
+		if(aiStyle==197)return 1; // P25-AI-197 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1689,6 +1691,20 @@ internal static unsafe class ProjectileBridge
 			shot*=10f+(float)Main.rand.Next(4);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center,shot,709,projectile.damage,0f,projectile.owner);return true;
 		}
 		case 50: owner.reuseDelay=command.Ints[0];return true;
+		// Style 197: the turret carried on the sentry backpack (pristine AI_197_CeilingAndHoverTurret's flag4 block).
+		case 51:
+		{
+			projectile.SetAsSelectedSentryBackpackTarget();
+			projectile.Center=owner.MountedCenter+new Vector2(0f,owner.gravDir*4f);{Vector2 pos=projectile.position;pos.Y+=owner.gfxOffY;pos.X+=owner.direction*-26;projectile.position=pos;}
+			projectile.spriteDirection=(projectile.direction=owner.direction);
+			Vector2 headgear=Main.OffsetsPlayerHeadgear[owner.bodyFrame.Y/owner.bodyFrame.Height];headgear.Y-=2f;projectile.position+=headgear;
+			projectile.Center=owner.RotatedRelativePoint(projectile.Center);projectile.position=projectile.position.Floor();projectile.velocity=Vector2.Zero;
+			projectile.rotation=(owner.direction==1)?((float)Math.PI/2f):(-(float)Math.PI/2f);projectile.rotation+=owner.fullRotation;
+			if((float)owner.height<owner.DefaultSize.Y){projectile.rotation=(float)Math.PI;projectile.scale=0.5f;projectile.Bottom=owner.Bottom+new Vector2(owner.direction*-4,4f);}else projectile.scale=1f;
+			if(projectile.ai[0]==0f)Ai197TileCollisionMethod.Invoke(projectile,null);
+			SentryRepositionMethod.Invoke(projectile,null);projectile.tileCollide=false;
+			Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
+		}
 		// Style 169 (Smolstars): the recoil's sound, two dusts and the random kick, on the staged projectile.
 		case 48:
 			SoundEngine.PlaySound(0,(int)projectile.position.X,(int)projectile.position.Y);
@@ -1723,6 +1739,7 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		if(command.Kind==3&&command.Ints[0]==563){int r=10;for(int i=0;i<40;i++){int d=Dust.NewDust(projectile.Center-new Vector2(r,r),r*2,r*2,2);Main.dust[d].alpha=100;Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;}return true;}
 		if(command.Kind==3&&command.Ints[0]==561){Lighting.AddLight(owner.Center,0.75f,0.9f,1.15f);return true;}
 		if(command.Kind==3&&command.Ints[0]==562)
 		{

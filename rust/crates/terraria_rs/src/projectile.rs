@@ -1617,6 +1617,7 @@ pub const P25_AI_GOLF_CANCEL:u16=47;
 pub const P25_AI_SMOLSTAR_BURST:u16=48;
 pub const P25_AI_MONK_SHOT:u16=49;
 pub const P25_AI_PLAYER_REUSE_DELAY:u16=50;
+pub const P25_AI_TURRET_CARRY:u16=51;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1819,6 +1820,54 @@ fn ai142_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
         3=>return Ok(present(state,562,5)),
         5=>{if mine&&anim<=2{state.phase=6;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}return Ok(KillCommand::default())}
         6=>{state.phase=99;state.waiting=P25_AI_PLAYER_REUSE_DELAY;let mut c=p25_ai_command(P25_AI_PLAYER_REUSE_DELAY);c.ints[0]=2;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Projectile.AI_053_HandleSentryNPCTargeting: (target slot or -1, aim x, aim y) from Center + offset, Manhattan range,
+// CanHit (or CanHitLine) from the firing point with zero-size boxes; the owner's target first.
+fn sentry_npc_targeting(r:&ProjectileRecord,p:&ProjectileAiPlayer,npcs:&[ProjectileAiNpc],offset:(f32,f32),straight:bool,mut max:f32,mx:i32,my:i32)->Result<(i32,f32,f32),i32>{
+    let(fx,fy)=(r.position_x+(r.width/2)as f32+offset.0,r.position_y+(r.height/2)as f32+offset.1);let(mut x,mut y,mut slot)=(fx,fy,-1);
+    let hit=|cx:f32,cy:f32|->Result<bool,i32>{if straight{crate::tile_grid::projectile_can_hit_line(fx,fy,0,0,cx,cy,0,0,mx,my)}else{crate::tile_grid::projectile_can_hit(fx as i32,fy as i32,0,0,cx as i32,cy as i32,0,0)}};
+    let owned=p.minion_attack_target;
+    if owned>=0&&(owned as usize)<npcs.len(){let n=&npcs[owned as usize];if n.chaseable!=0{let(cx,cy)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=(x-cx).abs()+(y-cy).abs();
+        if d<max&&hit(cx,cy)?{max=d;x=cx;y=cy;slot=owned}}}
+    if slot==-1{for (i,n) in npcs.iter().enumerate(){if n.chaseable==0{continue}let(cx,cy)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=(fx-cx).abs()+(fy-cy).abs();
+        if d<max&&hit(cx,cy)?{max=d;x=cx;y=cy;slot=i as i32}}}
+    Ok((slot,x,y))
+}
+
+// Style 197, the ceiling and hover turrets (1025, 1027) (pristine AI_197_CeilingAndHoverTurret). Phase 0: first-tick
+// setup (1025's dust burst, presentation 563); 1 the lift test and the backpack pickup, with the carried positioning in C#
+// (host command 51, which returns the projectile); 2 the ceiling scan and frame; 3 the frame roll; 4 movement, targeting and
+// the shot (1026). scratch_0: bit 0 the lift test, bit 1 carried, bit 2 a ceiling within 15 tiles.
+fn ai197_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
+    let ceiling=state.record.projectile_type==1025;let mine=owner==state.input.my_player;
+    loop{match state.phase{
+        0=>{state.phase=1;if state.record.local_ai[1]==0.0{state.record.local_ai[1]=1.0;if ceiling{state.record.frame=3;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=563;return Ok(c)}}}
+        1=>{let r=&mut state.record;let lift=crate::tile_grid::projectile_solid_collision(r.position_x+r.velocity_x,r.position_y+(r.velocity_y-2.0),r.width,r.height,mx,my)?;
+            let can_pick=r.flags_0&(1<<5)!=0&&mine&&p.acc_sentry_backpack!=0&&p.acc_sentry_backpack_cooldown<=0&&strict_rect_intersects(r.position_x as i32,r.position_y as i32,r.width,r.height,p.position_x as i32,p.position_y as i32,p.width,p.height);
+            if r.ai[2]==0.0&&can_pick{r.ai[2]=1.0;r.flags_0|=1<<12}let carried=r.ai[2]==1.0;state.scratch_0=(lift as i32)|((carried as i32)<<1);state.phase=2;
+            if carried{state.scratch_0|=1;state.waiting=P25_AI_TURRET_CARRY;return Ok(p25_ai_command(P25_AI_TURRET_CARRY))}}
+        2=>{let r=&mut state.record;let(tx,ty)=(((r.position_x+(r.width/2)as f32)as i32)>>4,(r.position_y as i32)>>4);
+            for j in 0..15{let y=ty+j;if !(tx>=2&&tx<mx-2&&y>=2&&y<my-2){break}if crate::tile_grid::projectile_tile_solid_not_top(tx,y)?.unwrap_or(true){state.scratch_0|=4;break}}
+            if mine&&r.ai[0]==1.0&&state.scratch_0&1==0{r.ai[0]=0.0;r.flags_0|=1<<12}
+            state.phase=4;if ceiling{if r.ai[0]==1.0{if r.frame<0||r.frame>=3{state.phase=3;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=3;return Ok(c)}}else{r.frame=3}}}
+        3=>{if !(0..3).contains(&host_value){return Err(-2)}state.record.frame=host_value;state.phase=4}
+        4=>{let r=&mut state.record;
+            if state.scratch_0&4!=0{if r.ai[0]==1.0{r.velocity_x=0.0;r.velocity_y=0.0}else{r.velocity_y-=0.1;if r.velocity_y< -12.0{r.velocity_y=-12.0}}}
+            else{r.velocity_x*=0.9;r.velocity_y*=0.9;if (r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()<0.01{r.velocity_x=0.0;r.velocity_y=0.0}}
+            if !mine{return Ok(KillCommand::default())}
+            let offset=(0.0,if state.scratch_0&2!=0{0.0}else{10.0});let range=1000.0+if ceiling{(15*16)as f32}else{0.0};
+            let(slot,_,_)=sentry_npc_targeting(r,&p,npcs,offset,false,range,mx,my)?;
+            r.local_ai[0]+=1.0;if r.local_ai[0]<50.0{return Ok(KillCommand::default())}
+            if slot==-1{r.local_ai[0]=50.0;return Ok(KillCommand::default())}
+            r.local_ai[0]=0.0;let n=&npcs[slot as usize];let(fx,fy)=(r.position_x+(r.width/2)as f32+offset.0,r.position_y+(r.height/2)as f32+offset.1);
+            let(nx,ny)=safe_normalize_or(n.position_x+(n.width/2)as f32-fx,n.position_y+(n.height/2)as f32-fy,(0.0,0.0));
+            let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=1026;c.ints[1]=r.damage;c.ints[2]=r.owner;c.floats[0]=fx;c.floats[1]=fy;c.floats[2]=nx*12.0;c.floats[3]=ny*12.0;c.floats[4]=r.knock_back;
+            state.phase=99;state.waiting=P25_AI_SPAWN;return Ok(c)}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -3904,6 +3953,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==169{return ai169_advance(state,players,npcs,peers)}
     if state.record.ai_style==206{return ai206_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==142{return ai142_advance(state,players)}
+    if state.record.ai_style==197{return ai197_advance(state,host_value,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

@@ -785,7 +785,7 @@ records 978 Kill calls, ten save hashes are unchanged and no process survives. A
 
 ## Active Projectile ABI-25 status (2026-11-26)
 
-**165 of 210 AI styles are ported; 45 remain. `CP25-160` PASSED; smoke 165 PASSED (2026-11-27).** Styles 163, 150, 169, 206 and 142 ported after the checkpoint.
+**166 of 210 AI styles are ported; 44 remain. `CP25-160` PASSED; smoke 165 PASSED (2026-11-27).** Styles 163, 150, 169, 206, 142 and 197 ported after the checkpoint.
 **Method changed 2026-11-27 (user decision): port first, validate later.** Per style: port, `cargo build`, host build with
 0 errors, route in `SchedulerAiRoute`, commit, and add the style to the unvalidated list in LOG.md ("Port first, validate
 later"). Every five styles: one AI-only smoke run (no crash, exception or hang), then push. Controls, filtered sweeps

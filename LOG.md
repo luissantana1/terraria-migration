@@ -8251,3 +8251,10 @@ Styles 163, 150, 169, 206 and 142 (165 of 210). Port-first batch check in parall
 (6 types, 930 AI ticks, 0 divergences, 424 update boundaries, 0 failures, `result=PASS`, 0 MISMATCH lines, no exception);
 default 600-tick arm hashes `mybase` (21 s). Not run (deferred by the method): controls, the full sweeps, the shadow
 and live arms.
+
+Port-first styles after smoke 165 (awaiting validation):
+- 197 (ceiling turret 1025, hover turret 1027): ported, not validated. Rust: the first-tick setup, the lift test, the
+  backpack pickup, the 15-tile ceiling scan, frames, movement, a new `sentry_npc_targeting`
+  (AI_053_HandleSentryNPCTargeting, reusable for style 53) and the 1026 shot. C#: presentation 563 (1025's dust burst),
+  host command 51 (the carried positioning, AI_197_HandleTileCollision and the heavy-sling reposition, returning the
+  projectile).
