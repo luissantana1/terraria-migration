@@ -8123,3 +8123,28 @@ animation, selected item's `shoot`, `Main.cloudAlpha`, `Main.GlobalTimeWrappedHo
   speed bands, the 824-family re-roll threshold). All 28 fail.
 - **Sweeps** (`PROJECTILE_SWEEP_STYLES=160`): 24 types; in the sweep the owner holds no kite, so every kite takes the
   Kill path on its first tick and the kill checkpoints agree; 0 divergences, 0 boundary failures. Routed `aiStyle==160 → 1`.
+
+## P25-AI-156 (style 156: Bat of Light 755, Terraprisma 946): passed at style level (2026-11-27)
+
+Pristine `AI_156_BatOfLight`, `AI_156_Think`, `AI_156_GetIdlePosition`, `AI_156_TryAttackingNPCs`,
+`AI_GetMyGroupIndexAndFillBlackList` (52502-52861), context pump. The blacklist pristine threads through is never
+filled, so it is always empty. Rust owns the summon time refresh, 755's frames and facing, the 2,000 reset, the group
+index (from the peer snapshot, the projectile's own slot included, as pristine reads `Main.projectile[i]`), both idle
+positions (755's fan, 946's orbit with `miscCounterNormalized`), the returning move (`MoveTowards` 32, `AngleLerp` 0.2,
+arrival within 2), the idle `SmoothStep` 0.45 (FNA's double Hermite, new helper `xna_smooth_step`), the `Next(20)` attack
+roll, the target search (the owner's focus first, then the nearest chaseable NPC within 1,000, with
+`CanHitWithOwnBody` natively: range, `CanHit` and the three `CanHitLine` probes; types 755/946 have no extended range),
+`StartAttack` (the local immunity reset on the aux record), 755's swoop (wind-up, the saved point, the owner-tracking
+half, the key-index wobble, the re-target at the end), 946's two-stage attack (spin, then lift and dash with
+`AngleTowards` π/5 and the 60-150 clamp) and its `NextFromList` draws. C# keeps the owner's summon flag reset on death
+(command 42) and the light (presentation 555, `AI_156_GetColor` and `CastLightOpen`).
+- **Laboratory** (`RunAi156Cases`; the style 7 runner now also compares the aux record and the owner's summon flags,
+  and can seed a non-zero local immunity): 51 cases, 0 mismatches.
+- **Controls** (26 mutants): all fail exactly their cases after two rounds of boundary cases (arrival 2.5 px short after
+  a 32 px move, the owner's focus beyond a nearer live NPC, a non-zero key index, a stage-1 point within 60 of the target
+  with the full lift, a non-zero immunity before an attack).
+- **Sweep harness fix (all styles):** the AI sweep's context and simple runners now put the reference projectile in its
+  own `Main.projectile` slot for both sides, as production always has it. Before, a style that reads its own slot
+  (156's group count) saw an empty projectile: pristine produced a NaN position (755) or threw on `% 0` (946). A zero
+  group now returns an error in Rust instead of panicking. Filtered sweep over styles 156, 160, 39, 7, 6 and 5: 76 types,
+  9,096 AI ticks, 0 divergences, 0 skipped; 6,853 update boundaries, 0 failures. Routed `aiStyle==156 → 1`.
