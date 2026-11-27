@@ -691,7 +691,7 @@ pub struct ProjectileAiPlayer {
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32 }
+pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32 }
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1618,6 +1618,43 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
+
+// Style 79, the Martian Saucer's deathray (type 447) (pristine 31325-31447). Phase 0: the saucer/core validity chain and
+// the Kill, the beam's anchor, the target's feet, the solid scan, the height and its end trim, then the two dust kinds
+// (presentation 556) around the Next(5) smoke roll, and the frames.
+fn ai79_solid(x:i32,y:i32)->Result<bool,i32>{crate::tile_grid::projectile_tile_solid_not_top(x,y)?.ok_or(-5)}
+fn ai79_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let n=state.record.ai[0]as i32-1;let max_npcs=NPC_SLOTS as i32;
+    let npc_at=|i:i32|->Result<ProjectileAiNpc,i32>{if (0..max_npcs).contains(&i){Ok(npcs[i as usize])}else{Err(-5)}};
+    let core_firing=|c:&ProjectileAiNpc|c.ai_3%120.0>=60.0&&c.ai_0==2.0;
+    loop{match state.phase{
+        0=>{let mut flag=true;
+            if t==447{
+                if state.record.ai[0]==0.0{flag=false}else{let a=npc_at(n)?;if !(a.active!=0&&a.projectile_type==392)&&!(a.active!=0&&a.projectile_type==395&&core_firing(&a)){flag=false}}
+                if flag&&n>=0&&n<max_npcs-1{let mut c=npcs[n as usize];let mut via_saucer=false;
+                    if c.active!=0&&c.projectile_type==392{via_saucer=true;let m=c.ai_0 as i32;if m<0||m>=max_npcs||npcs[m as usize].active==0||npcs[m as usize].projectile_type!=395{flag=false}else{c=npcs[m as usize]}}
+                    if c.active!=0&&c.projectile_type==395{if !via_saucer&&!core_firing(&c){flag=false}if flag&&(c.ai_0==1.0||c.ai_0==-1.0||c.ai_0==-2.0){flag=false}}else{flag=false}}}
+            if !flag{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            let npc=npc_at(n)?;let(ncx,ncy)=(npc.position_x+npc.width as f32/2.0,npc.position_y+npc.height as f32/2.0);let top=ncy+46.0;let mut floor=top;
+            if t==447{let mut target=npc.target;if npc.projectile_type==392{target=npc_at(npc.ai_0 as i32)?.target}
+                // Main.player has 256 entries: pristine throws outside 0..=255 (NPC.target defaults to -1); 255 is never active here.
+                if !(0..=255).contains(&target){return Err(-5)}
+                if (0..PLAYER_SLOTS as i32).contains(&target){let p=players[target as usize];if p.active!=0&&p.dead==0{floor=p.position_y+p.height as f32}}}
+            floor/=16.0;let x=(ncx as i32)/16;let y=(top as i32)/16;let mut length=0;
+            if (y as f32)>=floor&&ai79_solid(x,y)?{length=1}else{while length<150&&y+length<state.input.max_tiles_y{let row=y+length;if (row as f32)>=floor&&ai79_solid(x,row)?{length-=1;break}length+=1}}
+            let r=&mut state.record;r.position_x=ncx-(r.width/2)as f32;r.position_y=top;r.height=(length+1)*16;let end=r.position_y as i32+r.height;
+            if ai79_solid(x,end/16)?{let trim=end%16;state.record.height-=trim-2}
+            state.scratch_0=npc.velocity_x.to_bits()as i32;
+            if t==447{state.phase=1;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=556;c.ints[1]=0;c.floats[0]=npc.velocity_x;return Ok(c)}
+            state.phase=4}
+        1=>{state.phase=2;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=5;return Ok(c)}
+        2=>{if !(0..5).contains(&host_value){return Err(-2)}state.phase=4;if host_value==0{state.phase=3;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=556;c.ints[1]=1;c.floats[0]=f32::from_bits(state.scratch_0 as u32);return Ok(c)}}
+        3=>{state.phase=4}
+        4=>{if t==447{state.record.frame_counter+=1;if state.record.frame_counter>=5{state.record.frame_counter=0;state.record.frame+=1;if state.record.frame>=4{state.record.frame=0}}}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
 
 // Style 35, rope coils (pristine 27582-27684). Phase 0: fall, spin and, for the owner, the landing test; 1 the rope column
 // walk (scratch_0 the row, scratch_1 the remaining count, scratch_2 bit 0 the platform toggle, bit 1 "placed this row",
@@ -3612,6 +3649,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==160{return ai160_advance(state,host_value,players)}
     if state.record.ai_style==156{return ai156_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==35{return ai35_advance(state)}
+    if state.record.ai_style==79{return ai79_advance(state,host_value,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

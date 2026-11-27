@@ -219,6 +219,15 @@ pub(crate) fn projectile_hook_tile(x:i32,y:i32)->Result<(bool,u16,bool,bool,i16)
     Ok((nactive,tile.tile_type,solid,tile.s_header&0x400!=0,tile.frame_y))
 }
 
+// `tile.nactive() && Main.tileSolid[type] && !Main.tileSolidTop[type]`; None outside the grid (pristine would throw).
+pub(crate) fn projectile_tile_solid_not_top(x:i32,y:i32)->Result<Option<bool>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(None)}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(None)}
+    let nactive=tile.s_header&0x20!=0&&tile.s_header&0x40==0;let t=tile.tile_type as usize;
+    Ok(Some(nactive&&grid.solid.get(t).copied().unwrap_or(0)!=0&&grid.solid_top.get(t).copied().unwrap_or(0)==0))
+}
+
 // One cell as (active, type, slope), or None outside the grid (pristine's null `Main.tile` entry).
 pub(crate) fn projectile_tile_cell(x:i32,y:i32)->Result<Option<(bool,u16,u8)>,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};

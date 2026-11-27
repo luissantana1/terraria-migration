@@ -8169,3 +8169,23 @@ platform, cuttable) is imported natively.
 - **Controls** (17 mutants): all fail exactly their cases.
 - **Sweeps** (styles 35, 156, 160, 39, 7, 6, 5): 80 types, 9,816 AI ticks, 0 divergences; 7,333 update boundaries,
   0 failures. Routed `aiStyle==35 → 1`.
+
+## P25-AI-079 (style 79, the Martian Saucer deathray 447): passed at style level (2026-11-27)
+
+Pristine 31325-31447, context pump. Rust owns the saucer/core validity chain (392 and 395, the core's firing window
+`ai[3] % 120 >= 60` with `ai[0] == 2`, the 1/−1/−2 states, the chain skipped at slot 199) and the Kill, the beam anchor
+(+46), the target's feet (the saucer redirects to its core's target), the solid scan down to 150 rows (natively:
+`nactive`, `tileSolid`, not `tileSolidTop`), the height and its end trim, the `Next(5)` smoke roll and the frames. C#
+draws the two dust kinds (presentation 556). The NPC snapshot gained `ai[3]` and `target`.
+- **Defect found:** `NPC.target` defaults to −1 and `Main.player` has 256 entries, so pristine throws on an unset target;
+  Rust had skipped it silently. Rust now fails exactly where pristine throws (outside 0..=255).
+- **Incident:** a fixture that reached that throw crashed the managed reference in the laboratory; the eight control
+  servers then crashed and each opened a Terraria crash window on the user's desktop and hung on it. They were stopped by
+  PID, the control script stopped, and both Rust sources restored from their clean copies and rebuilt. Fixes: oracle
+  runs start without `DISPLAY`/`WAYLAND_DISPLAY`; the style 7 runner catches a pristine exception, logs it and requires
+  the native side to fail too; `PROJECTILE_CASE_TRACE=1` names each case before it runs; `tools/run-controls.sh` also
+  restores `tile_grid.rs`; the style 7 runner centres the screen for client cases and compares the live dust.
+- **Laboratory** (`RunAi79Cases`): 24 cases, 0 mismatches. **Controls** (16 mutants): all fail exactly their cases
+  after one round of boundary cases (ground between the beam's top and the target's feet, a 170-row clear column, ground
+  on the start row, client dust with the screen on the fixture). **Sweeps** (styles 79, 35, 156, 160, 39, 7, 6, 5): 81
+  types, 9,817 AI ticks, 0 divergences; 7,334 update boundaries, 0 failures. Routed `aiStyle==79 → 1`.

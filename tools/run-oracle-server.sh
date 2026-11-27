@@ -118,7 +118,9 @@ cfg() { if [ -n "${!1+x}" ]; then printf '%s=%s' "$1" "${!1}"; else printf '%s=u
   printf '[run-config] build=%s ticks=%s cap=%ss slot=%s%s ' "$(md5sum < "$EXE" | cut -c1-12)" "$TICKS" "$WAIT_CAP" "${SLOT:-serial}" "$([ "${ORACLE_SLOT_FROZEN:-0}" = "1" ] && echo /frozen)"
   cfg PROJECTILE_LAB_GUARD; printf ' '; cfg TILE_GRID_SHADOW; printf ' '; cfg RUST_LIVE; printf ' '
   cfg PROJECTILE_SHADOW; printf ' '; cfg PROJECTILE_KILL_LAB_FILTER; printf '\n'
-  env ORACLE_HASH="$OUT" ORACLE_TICKS="$TICKS" \
+  # No display: a crashing server must not open a crash window on the user's desktop (it then also exits instead of
+  # waiting on the window until the cap).
+  env -u DISPLAY -u WAYLAND_DISPLAY ORACLE_HASH="$OUT" ORACLE_TICKS="$TICKS" \
     ./TerrariaServer -world "$WORLD_PATH" -savedirectory "$SANDBOX" "${PORT_ARGS[@]}" -noupnp < /dev/null 2>&1
 } > "$LOG" &
 RUN_PID=$!
