@@ -852,6 +852,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==204)return 1; // P25-AI-204 (port first, validate later)
 		if(aiStyle==113)return 1; // P25-AI-113 (port first, validate later)
 		if(aiStyle==108)return 1; // P25-AI-108 (port first, validate later)
+		if(aiStyle==60)return 1; // P25-AI-060 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1909,6 +1910,41 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(4)!=0){dust.velocity*=0.7f;dust.noGravity=true;dust.scale+=0.2f;}else{dust.velocity*=0.3f;dust.scale-=0.5f;}
 		}
 	}
+	// Pristine aiStyle 60's owner block (buffs on touch, the light/torch pass over the spray's tiles, Kills).
+	private static void ExecuteStyle60Contact(Projectile p)
+	{
+		int buff=103,time=1500;bool players=true;switch(p.type){case 406:buff=137;time=180;break;case 1042:buff=353;time=100;players=false;break;}
+		Rectangle box=new Rectangle((int)p.position.X,(int)p.position.Y,p.width,p.height);
+		for(int i=0;i<Main.maxNPCs;i++){NPC npc=Main.npc[i];if(!npc.active||npc.dontTakeDamage||npc.lifeMax<=1)continue;if(box.Intersects(new Rectangle((int)npc.position.X,(int)npc.position.Y,npc.width,npc.height))){npc.AddBuff(buff,time);p.Kill();}}
+		if(players)for(int i=0;i<255;i++){if(i!=p.owner&&Main.player[i].active&&!Main.player[i].dead&&box.Intersects(new Rectangle((int)Main.player[i].position.X,(int)Main.player[i].position.Y,Main.player[i].width,Main.player[i].height))){p.ApplyBuffTo(Main.player[i],buff,time);p.Kill();}}
+		float bottom=p.Bottom.Y;int x0=(int)p.Left.X/16,x1=(int)p.Right.X/16,y0=(int)(p.Top.Y/16f),y1=(int)(bottom/16f);
+		for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)
+		{
+			if(!WorldGen.InWorld(x,y,10))continue;byte liquid=Main.tile[x,y].liquid;
+			if(liquid>0){int k=(256-liquid)/32;if(bottom>(float)(y*16+k*2))p.Kill();}
+			else if(buff==103&&Main.tile[x,y].active())WorldGen.TryToggleLight(x,y,false,skipWires:false);
+			else if(buff==137&&Main.tile[x,y].active())WorldGen.TryToggleLight(x,y,true,skipWires:false);
+			else if(buff==353&&Main.tile[x,y].active()&&Main.tile[x,y].type==4&&TorchID.Sets.IsABiomeTorch[Main.tile[x,y].frameY/22]){int torch=4,style=0;Main.player[p.owner].BiomeTorchPlaceStyle(ref torch,ref style,useWithoutTorchGodsFavor:true);if(style!=Main.tile[x,y].frameY/22){Main.tile[x,y].frameY=(short)(style*22);NetMessage.SendTileSquare(-1,x,y);}}
+		}
+	}
+	private static void ExecuteStyle60Dust(Projectile p)
+	{
+		int kind=p.type==358?211:p.type==406?4:324;int alpha=p.type==406?175:75;Color color=p.type==406?new Color(0,80,255,100):default(Color);float big=p.type==1042?1f:1.2f;
+		Color[] glitter={new Color(255,255,220),new Color(230,255,255),new Color(255,210,255),new Color(225,210,255)};
+		for(int i=0;i<6;i++)
+		{
+			float dx=p.type==406?(p.velocity*i/6f).X:p.velocity.X/6f*(float)i,dy=p.type==406?(p.velocity*i/6f).Y:p.velocity.Y/6f*(float)i;
+			int d=p.type==406?Dust.NewDust(p.position+Vector2.One*6f,p.width-12,p.height-12,kind,0f,0f,alpha,color,big):Dust.NewDust(new Vector2(p.position.X+6f,p.position.Y+6f),p.width-12,p.height-12,kind,0f,0f,alpha,default(Color),big);
+			if(Main.rand.Next(2)==0)Main.dust[d].alpha+=25;if(Main.rand.Next(2)==0)Main.dust[d].alpha+=25;if(Main.rand.Next(2)==0)Main.dust[d].alpha+=25;
+			Main.dust[d].noGravity=true;Main.dust[d].velocity*=0.3f;Main.dust[d].velocity+=p.velocity*0.5f;Main.dust[d].position=p.Center;Main.dust[d].position.X-=dx;Main.dust[d].position.Y-=dy;Main.dust[d].velocity*=0.2f;
+			if(p.type==1042){int pick=Main.rand.Next(6);Main.dust[d].color=glitter[pick<3?pick:3];}
+		}
+		if(Main.rand.Next(4)==0)
+		{
+			int d=p.type==406?Dust.NewDust(p.position+Vector2.One*6f,p.width-12,p.height-12,kind,0f,0f,alpha,color,1.2f):Dust.NewDust(new Vector2(p.position.X+6f,p.position.Y+6f),p.width-12,p.height-12,kind,0f,0f,75,default(Color),p.type==358?0.65f:0.6f);
+			Main.dust[d].velocity*=0.5f;Main.dust[d].velocity+=p.velocity*0.5f;if(p.type==1042){int pick=Main.rand.Next(6);Main.dust[d].color=glitter[pick<3?pick:3];}
+		}
+	}
 	// The portal swirl: inward (Next(10, 21) radius, +90 degrees) and outward (radius 30, -90 degrees) dusts.
 	private static void Ai108In(Projectile p,int kind,float speed,float shrink,bool tag){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);if(!float.IsNaN(shrink))v*=shrink;Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,kind)];d.noGravity=true;d.position=p.Center-v*Main.rand.Next(10,21);d.velocity=v.RotatedBy(1.5707963705062866)*speed;d.scale=0.5f+Main.rand.NextFloat();d.fadeIn=0.5f;if(tag)d.customData=p.Center;}
 	private static void Ai108Out(Projectile p,float speed,float shrink,bool tag){Vector2 v=Vector2.UnitY.RotatedByRandom(6.2831854820251465);if(!float.IsNaN(shrink))v*=shrink;Dust d=Main.dust[Dust.NewDust(p.Center-v*30f,0,0,240)];d.noGravity=true;d.position=p.Center-v*30f;d.velocity=v.RotatedBy(-1.5707963705062866)*speed;d.scale=0.5f+Main.rand.NextFloat();d.fadeIn=0.5f;if(tag)d.customData=p.Center;}
@@ -2028,7 +2064,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==90;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77||kind==82||kind==90||kind==92;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -2087,6 +2123,8 @@ internal static unsafe class ProjectileBridge
 			if(side!=0){int col=at.X+side*2;for(int y2=at.Y-2;y2<=at.Y;y2++)if(WorldGen.SolidTile3(col,y2)){tried++;owner.PickTile_DetermineDamage(col,y2,power,Main.tile[col,y2],respectTransformingTiles:false,out var _,out var dmg);if(dmg>0){hit++;owner.PickTile(col,y2,power,asIf);}}}
 			result.IntValue=(tried>0&&hit<tried)?1:0;return true;
 		}
+		// Style 60: 92 the owner's spray contact pass (returning the projectile).
+		case 92: ExecuteStyle60Contact(projectile);Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 108: 91 the portal's release at tick 90.
 		case 91:
 			if(projectile.type==578){Vector2 v=projectile.ai[1].ToRotationVector2()*8f;float seed=Main.rand.Next(80);Projectile.NewProjectile(projectile.GetProjectileSource_FromThis(),projectile.Center.X-v.X,projectile.Center.Y-v.Y,v.X,v.Y,580,50,1f,Main.myPlayer,projectile.ai[1],seed);}
@@ -2289,6 +2327,8 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 60: 641 the spray's trail dusts.
+		if(command.Kind==3&&command.Ints[0]==641){ExecuteStyle60Dust(projectile);return true;}
 		// Style 108: 633-640 the portal's sounds and stage dusts.
 		if(command.Kind==3&&command.Ints[0]>=633&&command.Ints[0]<=640){ExecuteStyle108Presentation(projectile,command.Ints[0]);return true;}
 		// Style 113: 628 1024's launch dusts, 629 its stick burst, 630 971/975's stuck dusts (Ints[1] the first stuck tick),

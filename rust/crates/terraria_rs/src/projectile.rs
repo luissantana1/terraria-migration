@@ -1656,6 +1656,7 @@ pub const P25_AI_PAL_DIG:u16=88;
 pub const P25_AI_NPC_HIT_EFFECT:u16=89;
 pub const P25_AI_RESET_IMMUNITY_DAMAGE:u16=90;
 pub const P25_AI_PORTAL_RELEASE:u16=91;
+pub const P25_AI_SPRAY_CONTACT:u16=92;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -3017,6 +3018,19 @@ fn ai108_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
         6=>{let r=&mut state.record;state.phase=9;if r.ai[0]==90.0&&net!=1{if t==579{r.ai[1]=1.0;r.flags_0|=1<<12}state.waiting=P25_AI_PORTAL_RELEASE;return Ok(p25_ai_command(P25_AI_PORTAL_RELEASE))}}
         8=>return Ok(present(state,639,9)),
         9=>{if t==813{return Ok(present(state,640,99))}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 60, the sprays 358, 406 and 1042 (pristine inline aiStyle == 60). Rust owns the shrink and its Kill, the timer and
+// gravity. C#: the owner's contact pass (host command 92: NPC and player buffs, the light toggles or biome-torch restyle,
+// and the Kills, returning the projectile), presentation 641 (the trail dusts).
+fn ai60_advance(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.scale-=0.015;state.phase=1;if r.scale<=0.0{r.velocity_x*=5.0;r.velocity_y*=5.0;r.old_velocity_x=r.velocity_x;r.old_velocity_y=r.velocity_y;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
+        1=>{let r=&mut state.record;if !(r.ai[0]>3.0){r.ai[0]+=1.0;return Ok(KillCommand::default())}state.phase=2;if r.owner==state.input.my_player{state.waiting=P25_AI_SPRAY_CONTACT;return Ok(p25_ai_command(P25_AI_SPRAY_CONTACT))}}
+        2=>{let r=&mut state.record;r.ai[0]+=r.ai[1];if r.ai[0]>30.0{r.velocity_y+=0.1}state.phase=99;if matches!(r.projectile_type,358|406|1042){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=641;return Ok(c)}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -5131,6 +5145,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==204{return ai204_advance(state,host_value,players)}
     if state.record.ai_style==113{return ai113_advance(state,host_value,players,npcs)}
     if state.record.ai_style==108{return ai108_advance(state,host_value,players)}
+    if state.record.ai_style==60{return ai60_advance(state)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

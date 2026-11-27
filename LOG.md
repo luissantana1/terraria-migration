@@ -8415,3 +8415,6 @@ Port-first styles after smoke 190 (awaiting validation):
 - 108 (portals 578, 579, 813): ported, not validated. Rust: the timers, 578's aim at the closest player (command 70 with
   the centre box), the open/hold/close scale, alpha and spin, 579's ai[1] mark, the close Kill. C#: presentations
   633-640 (sounds and stage dusts), host command 91 (the tick-90 release: 580 bolt, two 427s, or 619).
+- 60 (sprays 358, 406, 1042): ported, not validated. Rust: the shrink and its Kill (velocity x5 into oldVelocity), the
+  timer and gravity. C#: host command 92 (`ExecuteStyle60Contact`, the owner's contact pass, returning the projectile),
+  presentation 641 (`ExecuteStyle60Dust`).
