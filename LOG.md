@@ -8364,3 +8364,16 @@ Port-first styles after smoke 180 (awaiting validation):
   owner's fullRotation from the input), the anchor, scale, 972/1043's thrust extension, the ai[2] scale and the end
   Kill. C#: presentation 609 (984's sound), host command 76 (`ExecuteStyle190Effects`: dusts, lights, 1126's spore
   clouds and 1128 shots).
+
+## Smoke 185: PASSED (2026-11-27)
+
+Styles 9, 45, 112, 22 and 190 (185 of 210). Build `ebb7d41be31c`, `reports/projectile-abi25/smoke-185/`: AI-only run with
+every laboratory and the sweep filtered to the five styles (22 types, 2,587 AI ticks, 0 divergences, 2,167 update
+boundaries, 0 failures, `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`; client host
+build 0 errors.
+
+Port-first styles after smoke 185 (awaiting validation):
+- 121 (Stardust Dragon 625-628): ported, not validated; the body segments' parent link still runs in C# (host command
+  77, `ExecuteStyle121Body`, returning the projectile) and must be ported before P25-FINAL. Rust: the sync pulse
+  (timeForVisualEffects input), owner checks, the head's targeting, homing and idle flight, rotation, growth, fade and
+  the world clamp. C#: command 42 clears `stardustDragon`, presentations 610 and 611.

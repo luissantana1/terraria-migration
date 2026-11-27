@@ -236,7 +236,7 @@ internal struct NativeProjectileMovementCoreResult
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextPeer { internal byte Active,Reserved0,Reserved1,Reserved2;internal int Index,Owner,Type,TimeLeft;internal float PositionX,PositionY,VelocityX,VelocityY;internal int Width,Height,Direction,AiStyle;internal float Ai0,LocalAi0,Ai1; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleInput { internal int MyPlayer,NetMode,ProjectileFrames,MaxTilesX,MaxTilesY;internal byte OwnerValid,OwnerSetSolar,TargetPlayerValid,LocalUnlockedBiomeTorches,ExpertMode;internal int OwnerMiscCounter;internal float OwnerCenterX,OwnerCenterY,OwnerVelocityX,OwnerVelocityY,WindForVisuals,TargetPlayerCenterX,TargetPlayerCenterY,MouseWorldX,MouseWorldY;internal double TimeForVisualEffects;internal byte RemixWorld;internal int WorldSurface; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiSimpleState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiSimpleInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
-	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation; }
+	[StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextInput { internal int MyPlayer,NetMode,ProjectileFrames,DayRate,MaxTilesX,MaxTilesY,MouseTextColor,CrystalLeafDamage;internal float CrystalLeafKnockback,LocalPlayerPositionY,MouseWorldX,MouseWorldY,ReverseMouseWorldY;internal double WorldSurface;internal byte DayTime,RemixWorld,PortalInWorld,PortalSupported,ExpertMode,GoodWorld,MouseRight,MouseRightRelease;internal float DiscoHue;internal int Difficulty;internal float WindSpeedCurrent,WindPhysicsStrength;internal byte WindPhysics;internal byte SelfPhaseblade,HeldShootPhaseblade;internal int PhaseColorR,PhaseColorG,PhaseColorB;internal float ScreenX,ScreenY;internal int ScreenWidth,ScreenHeight;internal byte TenthAnniversary;internal float OwnerArmX,OwnerArmY,CloudAlpha,GlobalTime;internal byte OwnerPulley;internal int OwnerItemAnimation,OwnerSelectedShoot;internal double WorldSurfaceF64;internal byte OwnerBatsOfLight,OwnerEmpressBlade,OwnerSmolstar,OwnerForbiddenMinion,OwnerSetForbidden;internal int OwnerItemAnimationMax;internal byte OwnerFrozen,OwnerCoolWhipBuff,OwnerBabyBird,OwnerUpright;internal float HomeX,HomeY;internal int GroupIndex;internal byte BobberValid;internal int FishingLevel,FishingBait;internal float SpearOffset,ReachX,ReachY,OwnerFullRotation;internal double TimeForVisualEffects;internal byte OwnerStardustDragon; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileAiContextState { internal uint Version;internal ushort Phase,Waiting;internal int Scratch0,Scratch1,Scratch2;internal NativeProjectileAiContextInput Input;internal NativeProjectileRecord Record;internal NativeProjectileAux Aux; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3Input { internal float LastVelocityX,LastVelocityY,WetVelocityX,WetVelocityY;internal int MyPlayer,NetMode,MaxTilesX,MaxTilesY;internal byte Phaseblade;internal float ClosestPlayerX,ClosestPlayerY,ClosestPlayerVelocityX,ClosestPlayerVelocityY;internal int MaxViewWidth,MaxViewHeight;internal byte TreasureValid;internal int TreasureX,TreasureY; }
 [StructLayout(LayoutKind.Sequential,Pack=1)] internal struct NativeProjectileCollisionD3HostResult { internal int Status,IntValue;internal float FloatValue;internal byte BoolValue; }
@@ -838,6 +838,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==112)return 1; // P25-AI-112 (port first, validate later)
 		if(aiStyle==22)return 1; // P25-AI-022 (port first, validate later)
 		if(aiStyle==190)return 1; // P25-AI-190 (port first, validate later)
+		if(aiStyle==121)return 1; // P25-AI-121 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -929,7 +930,7 @@ internal static unsafe class ProjectileBridge
 	private static NativeProjectileAiContextInput BuildContextAiInput(int frames)
 	{
 		Projectile projectile=_aiContextSource;
-		Player local=Main.LocalPlayer;bool portal=projectile.aiStyle==114;return new NativeProjectileAiContextInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,DayRate=Main.dayRate,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MouseTextColor=Main.mouseTextColor,CrystalLeafDamage=Player.crystalLeafDamage,CrystalLeafKnockback=Player.crystalLeafKB,LocalPlayerPositionY=local==null?0f:local.position.Y,MouseWorldX=Main.screenPosition.X+Main.mouseX,MouseWorldY=Main.screenPosition.Y+Main.mouseY,ReverseMouseWorldY=Main.screenPosition.Y+Main.screenHeight-Main.mouseY,WorldSurface=Main.worldSurface,DayTime=B(Main.dayTime),RemixWorld=B(Main.remixWorld),PortalInWorld=B(!portal||WorldGen.InWorld((int)projectile.Center.X/16,(int)projectile.Center.Y/16,40)),PortalSupported=B(!portal||PortalHelper.SupportedTilesAreFine(projectile.Center,projectile.ai[0])),ExpertMode=B(Main.expertMode),GoodWorld=B(Main.getGoodWorld),MouseRight=B(Main.mouseRight),MouseRightRelease=B(Main.mouseRightRelease),DiscoHue=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X,Difficulty=(int)Main.Difficulty,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,WindPhysics=B(Main.windPhysics),SelfPhaseblade=_aiSelfPhaseblade,HeldShootPhaseblade=_aiHeldShootPhaseblade,PhaseColorR=_aiPhaseColorR,PhaseColorG=_aiPhaseColorG,PhaseColorB=_aiPhaseColorB,ScreenX=Main.screenPosition.X,ScreenY=Main.screenPosition.Y,ScreenWidth=Main.screenWidth,ScreenHeight=Main.screenHeight,TenthAnniversary=B(Main.tenthAnniversaryWorld),OwnerArmX=AiOwnerArm(projectile).X,OwnerArmY=AiOwnerArm(projectile).Y,CloudAlpha=Main.cloudAlpha,GlobalTime=Main.GlobalTimeWrappedHourly,OwnerPulley=B(AiOwner(projectile)!=null&&AiOwner(projectile).pulley),OwnerItemAnimation=AiOwner(projectile)?.itemAnimation??0,OwnerSelectedShoot=AiOwner(projectile)==null?0:AiOwner(projectile).inventory[AiOwner(projectile).selectedItem].shoot,WorldSurfaceF64=Main.worldSurface,OwnerBatsOfLight=B(AiOwner(projectile)!=null&&AiOwner(projectile).batsOfLight),OwnerEmpressBlade=B(AiOwner(projectile)!=null&&AiOwner(projectile).empressBlade),OwnerSmolstar=B(AiOwner(projectile)!=null&&AiOwner(projectile).smolstar),OwnerForbiddenMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).forbiddenMinion),OwnerSetForbidden=B(AiOwner(projectile)!=null&&AiOwner(projectile).setForbidden),OwnerItemAnimationMax=AiOwner(projectile)==null?0:AiOwner(projectile).itemAnimationMax,OwnerFrozen=B(AiOwner(projectile)!=null&&AiOwner(projectile).frozen),OwnerCoolWhipBuff=B(AiOwner(projectile)!=null&&AiOwner(projectile).coolWhipBuff),OwnerBabyBird=B(AiOwner(projectile)!=null&&AiOwner(projectile).babyBird),OwnerUpright=B(AiOwner(projectile)!=null&&AiOwner(projectile).gravDir>0f&&AiOwner(projectile).fullRotation==0f&&AiOwner(projectile).headRotation==0f),HomeX=Ai158Home(projectile).X,HomeY=Ai158Home(projectile).Y,GroupIndex=Ai158GroupIndex(projectile),BobberValid=B(Ai61Valid(projectile)),FishingLevel=Ai61Fishing(projectile).FinalFishingLevel,FishingBait=Ai61Fishing(projectile).BaitItemType,SpearOffset=Ai19Offset(projectile),ReachX=Ai9Reach(projectile).X,ReachY=Ai9Reach(projectile).Y,OwnerFullRotation=AiOwner(projectile)==null?0f:AiOwner(projectile).fullRotation};
+		Player local=Main.LocalPlayer;bool portal=projectile.aiStyle==114;return new NativeProjectileAiContextInput{MyPlayer=Main.myPlayer,NetMode=Main.netMode,ProjectileFrames=frames,DayRate=Main.dayRate,MaxTilesX=Main.maxTilesX,MaxTilesY=Main.maxTilesY,MouseTextColor=Main.mouseTextColor,CrystalLeafDamage=Player.crystalLeafDamage,CrystalLeafKnockback=Player.crystalLeafKB,LocalPlayerPositionY=local==null?0f:local.position.Y,MouseWorldX=Main.screenPosition.X+Main.mouseX,MouseWorldY=Main.screenPosition.Y+Main.mouseY,ReverseMouseWorldY=Main.screenPosition.Y+Main.screenHeight-Main.mouseY,WorldSurface=Main.worldSurface,DayTime=B(Main.dayTime),RemixWorld=B(Main.remixWorld),PortalInWorld=B(!portal||WorldGen.InWorld((int)projectile.Center.X/16,(int)projectile.Center.Y/16,40)),PortalSupported=B(!portal||PortalHelper.SupportedTilesAreFine(projectile.Center,projectile.ai[0])),ExpertMode=B(Main.expertMode),GoodWorld=B(Main.getGoodWorld),MouseRight=B(Main.mouseRight),MouseRightRelease=B(Main.mouseRightRelease),DiscoHue=Main.rgbToHsl(new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB)).X,Difficulty=(int)Main.Difficulty,WindSpeedCurrent=Main.windSpeedCurrent,WindPhysicsStrength=Main.windPhysicsStrength,WindPhysics=B(Main.windPhysics),SelfPhaseblade=_aiSelfPhaseblade,HeldShootPhaseblade=_aiHeldShootPhaseblade,PhaseColorR=_aiPhaseColorR,PhaseColorG=_aiPhaseColorG,PhaseColorB=_aiPhaseColorB,ScreenX=Main.screenPosition.X,ScreenY=Main.screenPosition.Y,ScreenWidth=Main.screenWidth,ScreenHeight=Main.screenHeight,TenthAnniversary=B(Main.tenthAnniversaryWorld),OwnerArmX=AiOwnerArm(projectile).X,OwnerArmY=AiOwnerArm(projectile).Y,CloudAlpha=Main.cloudAlpha,GlobalTime=Main.GlobalTimeWrappedHourly,OwnerPulley=B(AiOwner(projectile)!=null&&AiOwner(projectile).pulley),OwnerItemAnimation=AiOwner(projectile)?.itemAnimation??0,OwnerSelectedShoot=AiOwner(projectile)==null?0:AiOwner(projectile).inventory[AiOwner(projectile).selectedItem].shoot,WorldSurfaceF64=Main.worldSurface,OwnerBatsOfLight=B(AiOwner(projectile)!=null&&AiOwner(projectile).batsOfLight),OwnerEmpressBlade=B(AiOwner(projectile)!=null&&AiOwner(projectile).empressBlade),OwnerSmolstar=B(AiOwner(projectile)!=null&&AiOwner(projectile).smolstar),OwnerForbiddenMinion=B(AiOwner(projectile)!=null&&AiOwner(projectile).forbiddenMinion),OwnerSetForbidden=B(AiOwner(projectile)!=null&&AiOwner(projectile).setForbidden),OwnerItemAnimationMax=AiOwner(projectile)==null?0:AiOwner(projectile).itemAnimationMax,OwnerFrozen=B(AiOwner(projectile)!=null&&AiOwner(projectile).frozen),OwnerCoolWhipBuff=B(AiOwner(projectile)!=null&&AiOwner(projectile).coolWhipBuff),OwnerBabyBird=B(AiOwner(projectile)!=null&&AiOwner(projectile).babyBird),OwnerUpright=B(AiOwner(projectile)!=null&&AiOwner(projectile).gravDir>0f&&AiOwner(projectile).fullRotation==0f&&AiOwner(projectile).headRotation==0f),HomeX=Ai158Home(projectile).X,HomeY=Ai158Home(projectile).Y,GroupIndex=Ai158GroupIndex(projectile),BobberValid=B(Ai61Valid(projectile)),FishingLevel=Ai61Fishing(projectile).FinalFishingLevel,FishingBait=Ai61Fishing(projectile).BaitItemType,SpearOffset=Ai19Offset(projectile),ReachX=Ai9Reach(projectile).X,ReachY=Ai9Reach(projectile).Y,OwnerFullRotation=AiOwner(projectile)==null?0f:AiOwner(projectile).fullRotation,TimeForVisualEffects=Main.timeForVisualEffects,OwnerStardustDragon=B(AiOwner(projectile)!=null&&AiOwner(projectile).stardustDragon)};
 	}
 
 	private static void ExecuteSchedulerContextAi(Projectile projectile)
@@ -1718,6 +1719,31 @@ internal static unsafe class ProjectileBridge
 	// Style 7 host services (commands 32-36, presentation 553). The owner's grapple state and the tile effects stay in C#;
 	// Rust issues each call in source order. Returns true when the command was a style 7 command.
 	private static readonly MethodInfo Ai112BlastMethod=typeof(Projectile).GetMethod("DoRainbowCrystalStaffExplosion",BindingFlags.NonPublic|BindingFlags.Instance);
+	// Pristine AI_121_StardustDragon's segment branch; returns true where pristine returns before the world clamp.
+	private static bool ExecuteStyle121Body(Projectile p)
+	{
+		int type=p.type;bool body=type==625||type==626||type==627||type==628;int size=body?30:10;bool linked=false;Vector2 at=Vector2.Zero;float turn=0f,gap=0f,grow=1f;
+		if(p.ai[1]==1f){p.ai[1]=0f;p.netUpdate=true;}
+		ProjectileKey key=(ProjectileKey)p.ai[0];
+		if(key.TryGetActive(ProjectileID.Sets.StardustDragon,out var parent)&&body&&(parent.type==625||parent.type==626||parent.type==627))
+		{
+			linked=true;at=parent.Center;turn=parent.rotation;grow=MathHelper.Clamp(parent.scale,0f,50f);gap=16f;parent.localAI[0]=p.localAI[0]+1f;if(parent.type!=625)parent.localAI[1]=p.whoAmI;
+			if(p.owner==Main.myPlayer&&type==628&&parent.type==625){parent.Kill();p.Kill();return true;}
+		}
+		if(!linked)
+		{
+			if(p.owner!=Main.myPlayer)return true;
+			for(int k=0;k<1000;k++){Projectile q=Main.projectile[k];if(q.active&&q.owner==p.owner&&ProjectileID.Sets.StardustDragon[q.type]&&q.localAI[1]==(float)key.Index){p.ai[0]=q.key;q.localAI[1]=p.whoAmI;p.netUpdate=true;}}
+			return true;
+		}
+		if(p.alpha>0)for(int l=0;l<2;l++){int d=Dust.NewDust(p.position,p.width,p.height,135,0f,0f,100,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].noLight=true;}
+		p.alpha-=42;if(p.alpha<0)p.alpha=0;p.velocity=Vector2.Zero;
+		Vector2 toward=at-p.Center;if(turn!=p.rotation){float delta=MathHelper.WrapAngle(turn-p.rotation);toward=toward.RotatedBy(delta*0.1f);}
+		p.rotation=toward.ToRotation()+(float)Math.PI/2f;p.position=p.Center;p.scale=grow;p.width=(p.height=(int)((float)size*p.scale));p.Center=p.position;
+		if(toward!=Vector2.Zero)p.Center=at-Vector2.Normalize(toward)*gap*grow;
+		p.spriteDirection=(toward.X>0f)?1:(-1);
+		return false;
+	}
 	private static readonly MethodInfo Ai190FindSporeMethod=typeof(Projectile).GetMethod("FindChlorophyteSporeCloudSpawn",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public),Ai190SpawnSporeMethod=typeof(Projectile).GetMethod("SpawnChlorophyteSporeCloud",BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public);
 	private static bool Ai190TrySpore(Projectile p,ref Vector2 at,Vector2 dir){object[] args={at,dir};bool ok=(bool)Ai190FindSporeMethod.Invoke(p,args);at=(Vector2)args[0];if(ok)Ai190SpawnSporeMethod.Invoke(p,new object[]{at,dir});return ok;}
 	// Style 190's per-type effects (pristine AI_190_NightsEdge after the swing geometry, before the ai[2] scale).
@@ -1925,7 +1951,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67||kind==71||kind==72||kind==73||kind==77;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -1941,7 +1967,7 @@ internal static unsafe class ProjectileBridge
 		case 39: owner.itemRotation=command.Floats[0];return true;
 		case 40: owner.heldProj=command.Ints[0];return true;
 		case 41: owner.afkCounter=0;owner.afkCounterForKiting=0;return true;
-		case 42: if(command.Ints[1]==755)owner.batsOfLight=false;else if(command.Ints[1]==864)owner.smolstar=false;else if(command.Ints[1]==1119)owner.forbiddenMinion=false;else if(command.Ints[1]==917)owner.coolWhipBuff=false;else if(command.Ints[1]==759)owner.babyBird=false;else owner.empressBlade=false;return true;
+		case 42: if(command.Ints[1]==755)owner.batsOfLight=false;else if(command.Ints[1]==864)owner.smolstar=false;else if(command.Ints[1]==1119)owner.forbiddenMinion=false;else if(command.Ints[1]==917)owner.coolWhipBuff=false;else if(command.Ints[1]==759)owner.babyBird=false;else if(command.Ints[1]==625)owner.stardustDragon=false;else owner.empressBlade=false;return true;
 		// Style 142 (Monk staff 708): 49 the shot on item animations 2/6/10, 50 the end-of-swing reuseDelay.
 		case 49:
 		{
@@ -1954,6 +1980,9 @@ internal static unsafe class ProjectileBridge
 		case 62: owner.afkCounterForKiting=0;return true;
 		// Style 19: 68 MatchItemTimeToItemAnimation, 69 the 367 spear's random spread of 1107-1109.
 		case 68: owner.MatchItemTimeToItemAnimation();return true;
+		// Style 121: 77 a Stardust Dragon segment's link to its parent (pristine's else branch; still managed, returning the
+		// projectile; IntValue 1 when pristine returns before the world clamp).
+		case 77: result.IntValue=ExecuteStyle121Body(projectile)?1:0;Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		// Style 190: 76 the swing's per-type effects.
 		case 76: ExecuteStyle190Effects(projectile);return true;
 		// Style 22: 74 KillTile with the client sync, 75 PlaceTile for the owner with the client sync (result: success).
@@ -2104,6 +2133,13 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 121: 610 the sparkle roll, 611 the head's fade-in dusts.
+		if(command.Kind==3&&command.Ints[0]==610)
+		{
+			if(Main.rand.Next(30)==0){int d=Dust.NewDust(projectile.position,projectile.width,projectile.height,135,0f,0f,0,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].fadeIn=2f;Point at=Main.dust[d].position.ToTileCoordinates();if(WorldGen.InWorld(at.X,at.Y,5)&&WorldGen.SolidTile(at.X,at.Y))Main.dust[d].noLight=true;}
+			return true;
+		}
+		if(command.Kind==3&&command.Ints[0]==611){for(int j=0;j<2;j++){int d=Dust.NewDust(new Vector2(projectile.position.X,projectile.position.Y),projectile.width,projectile.height,135,0f,0f,100,default(Color),2f);Main.dust[d].noGravity=true;Main.dust[d].noLight=true;}return true;}
 		// Style 190: 609 984's first-tick sound.
 		if(command.Kind==3&&command.Ints[0]==609){SoundEffectInstance sound=SoundEngine.PlaySound(SoundID.Item60,projectile.position);if(sound!=null)sound.Volume*=0.65f;return true;}
 		// Style 22: 606 the bolt dust, 607 the block's first-tick burst, 608 its idle dust (after Rust's Next(30)).
