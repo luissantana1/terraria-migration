@@ -8384,3 +8384,7 @@ Port-first styles after smoke 185 (awaiting validation):
 - 92 (smoke 511-513, gas trap 1007, spore cloud 1128): ported, not validated. Rust: 1128's frame roll, lifetime and the
   post-Kill ai[0], growth and opacity, spin and drag, the peer push (host command 80 per touching peer), the wall dodge
   (new `projectile_world_point_solid`), 1007's pulse timer. C#: host command 81 (the poison pulse), presentation 613.
+- 144 (pets 701-703, 764, 1050): ported, not validated. Rust: the per-type timers, bobbing and opacity, the follow
+  spot (with the tentacle/ghost side shift), the catch-up teleport, glide, rotation and frames. The owner's pet flags
+  come in the input. C#: host command 82 (1050's tree search and shake with its drops, returning the projectile and the
+  found tile), presentations 614 (702's dust and lights) and 615 (764's dusts).

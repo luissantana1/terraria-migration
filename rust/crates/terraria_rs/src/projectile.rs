@@ -1646,10 +1646,11 @@ pub const P25_AI_KILL_TILE_NET_SYNC:u16=78;
 pub const P25_AI_SLOPE_TILE_SYNC:u16=79;
 pub const P25_AI_PEER_VELOCITY:u16=80;
 pub const P25_AI_GAS_TRAP_BUFF:u16=81;
+pub const P25_AI_AXE_FAIRY_SHAKE:u16=82;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2745,6 +2746,55 @@ fn ai92_advance(state:&mut ProjectileAiContextState,host_value:i32,peers:&[Proje
         5=>{let r=&mut state.record;let f=r.ai[0]/limit(r);let radius=clamp_xna(p25_remap(f,0.0,0.2,0.0,1.0),0.0,1.0)*180.0;if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}
             if !(r.local_ai[1]<=0.0){return Ok(KillCommand::default())}r.local_ai[1]=15.0;state.phase=99;state.waiting=P25_AI_GAS_TRAP_BUFF;let mut c=p25_ai_command(P25_AI_GAS_TRAP_BUFF);c.floats[0]=radius;return Ok(c)}
         98=>{let top=limit(&state.record);state.record.ai[0]=top;return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 144, the floating pets 701-703, 764, 1050 (pristine AI_144_DD2Pet). The owner's pet flags come in the input
+// (bits: 0 DD2Ghost, 1 DD2Gato, 2 DD2Dragon, 3 UpbeatStar, 4 AxeFairyPet, 5 suspiciouslookingTentacle). Phase 0: the per-type
+// state (702's light and dust 614; 764's timers, opacity and dust 615; 1050's tree search and shake: host command 82,
+// returning the projectile with the found tile packed x << 16 | y and the shake flag); 1 the follow, rotation and frames.
+fn ai144_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let pi=std::f32::consts::PI;let t=state.record.projectile_type;
+    let flag=|b:u32|state.input.owner_pet_flags&(1<<b)!=0;let(ghost,gato,dragon,star,fairy,tentacle)=(flag(0),flag(1),flag(2),flag(3),flag(4),flag(5));
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let cosine=|v:f32|(v as f64).cos()as f32;
+    loop{match state.phase{
+        0=>{if p.dead!=0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}let r=&mut state.record;state.scratch_0=0;
+            match t{
+                702=>{if ghost{r.time_left=2}return Ok(present(state,614,1))}
+                703=>{if gato{r.time_left=2}}
+                701=>{if dragon{r.time_left=2}}
+                764=>{r.local_ai[0]+=1.0;if r.local_ai[0]>120.0{r.local_ai[0]=0.0}r.local_ai[1]+=r.velocity_x*0.01;r.local_ai[1]+=1.0/120.0;if r.local_ai[1]<pi*-2.0{r.local_ai[1]+=pi*2.0}if r.local_ai[1]>pi*2.0{r.local_ai[1]-=pi*2.0}
+                    if (r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()<4.0{r.local_ai[1]*=0.9}
+                    let mut wave=r.local_ai[0]/120.0*2.0;if wave>1.0{wave=2.0-wave}r.alpha=clamp_xna((1.0-(0.4+(0.75-0.4)*wave))*255.0,0.0,255.0)as i32;if star{r.time_left=2}
+                    return Ok(present(state,615,1))}
+                1050=>{if fairy{r.time_left=2}if r.local_ai[1]<0.0{r.local_ai[1]+=1.0}
+                    if r.local_ai[1]>=0.0{let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+                        if ((cx-p.mounted_center_x)*(cx-p.mounted_center_x)+(cy-p.mounted_center_y)*(cy-p.mounted_center_y)).sqrt()<320.0{r.local_ai[2]+=1.0;state.phase=2;state.waiting=P25_AI_AXE_FAIRY_SHAKE;return Ok(p25_ai_command(P25_AI_AXE_FAIRY_SHAKE))}
+                        r.local_ai[1]=-300.0}}
+                _=>{}}
+            state.phase=1}
+        2=>{if host_bool!=0{state.scratch_0=1;state.scratch_1=host_value}state.phase=1}
+        1=>{let r=&mut state.record;let(mut speed,mut idle,mut moving,mut frames,mut first,mut turn,mut glide,mut keep,mut offset_side)=(4.0f32,6,4,state.input.projectile_frames,0,0.08f32,0.1f32,false,true);
+            let mut v=((p.direction*30)as f32,-20.0f32);
+            match t{702=>{v.1+=cosine(r.local_ai[0]*(pi/60.0))*2.0;moving=4;idle=10;offset_side=false;speed=6.0}
+                703=>{v.1+=cosine(r.local_ai[0]*(pi/30.0))*2.0;idle=4;moving=2;speed=3.0;frames=4}
+                764=>{glide=0.025;turn=0.04;keep=true;v.1+=cosine(r.local_ai[0]/120.0*(pi*2.0))*2.0}
+                1050=>{idle=5;moving=3;frames=3;v.0*=-1.0;speed=3.0;
+                    if state.scratch_0!=0{let(tx,ty)=(state.scratch_1>>16,state.scratch_1&0xffff);let d=r.direction;v=((tx*16+8)as f32+(-d*30)as f32-p.mounted_center_x,(ty*16+8)as f32+0.0-p.mounted_center_y);frames=16;first=8;idle=3}
+                    v.1+=cosine(r.local_ai[0]*(pi/30.0))*2.0}
+                _=>{}}
+            if offset_side&&(tentacle||ghost){v.0+=(-p.direction*64)as f32}
+            r.direction=p.direction;r.sprite_direction=p.direction;let goal=(p.mounted_center_x+v.0,p.mounted_center_y+v.1);let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+            let dist=((cx-goal.0)*(cx-goal.0)+(cy-goal.1)*(cy-goal.1)).sqrt();if dist>1000.0{r.position_x=p.center_x+v.0-r.width as f32/2.0;r.position_y=p.center_y+v.1-r.height as f32/2.0}
+            let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);let(dx,dy)=(goal.0-cx,goal.1-cy);if dist<speed{r.velocity_x*=0.25;r.velocity_y*=0.25}
+            if !(dx==0.0&&dy==0.0){if (dx*dx+dy*dy).sqrt()<speed*0.5{r.velocity_x=dx;r.velocity_y=dy}else{r.velocity_x=dx*glide;r.velocity_y=dy*glide}}
+            if (r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt()>6.0{let aim=r.velocity_x*turn+r.velocity_y*r.sprite_direction as f32*0.02;if (r.rotation-aim).abs()>=pi{if aim<r.rotation{r.rotation-=pi*2.0}else{r.rotation+=pi*2.0}}
+                r.rotation=(r.rotation*(12.0-1.0)+aim)/12.0;r.frame_counter+=1;if r.frame_counter>=moving{r.frame_counter=0;r.frame+=1;if r.frame>=frames{r.frame=first}}}
+            else{if r.rotation>pi{r.rotation-=pi*2.0}if r.rotation> -0.005&&r.rotation<0.005{r.rotation=0.0}else{r.rotation*=0.96}r.frame_counter+=1;if r.frame_counter>=idle{r.frame_counter=0;r.frame+=1;if r.frame>=frames{r.frame=first}}}
+            if !keep{r.local_ai[0]+=1.0;if r.local_ai[0]>120.0{r.local_ai[0]=0.0}}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4853,6 +4903,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==121{return ai121_advance(state,host_value,players,npcs)}
     if state.record.ai_style==10{return ai10_advance(state,host_value,players)}
     if state.record.ai_style==92{return ai92_advance(state,host_value,peers)}
+    if state.record.ai_style==144{return ai144_advance(state,host_value,host_bool,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
