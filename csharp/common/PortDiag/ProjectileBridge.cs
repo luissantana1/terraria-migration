@@ -816,6 +816,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==117)return 1; // P25-AI-117 (port first, validate later)
 		if(aiStyle==140)return 1; // P25-AI-140 (port first, validate later)
 		if(aiStyle==61)return 1; // P25-AI-061 (port first, validate later)
+		if(aiStyle==147)return 1; // P25-AI-147 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1767,7 +1768,7 @@ internal static unsafe class ProjectileBridge
 	}
 	// Host commands that return the projectile must run on the native side's staged state: the AI sweep's reference
 	// projectile has already run the managed AI.
-	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66;}
+	private static bool HostDeltaCommand(int kind){return kind==48||kind==51||kind==52||kind==54||kind==55||kind==66||kind==67;}
 	private static Projectile Staged(NativeProjectileRecord record,NativeProjectileAux aux){Projectile staged=new Projectile();Apply(staged,ref record,ref aux);return staged;}
 	private static bool ExecuteStyle7Command(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
@@ -1794,6 +1795,8 @@ internal static unsafe class ProjectileBridge
 		case 50: owner.reuseDelay=command.Ints[0];return true;
 		// Style 61 (fishing bobbers): 62 afkCounterForKiting, 64 ReduceRemainingChumsInPool, 65 the bait warning, 66 FishingCheck.
 		case 62: owner.afkCounterForKiting=0;return true;
+		// Style 147: 67 AI_147_Explosion (returning the projectile).
+		case 67: projectile.AI_147_Explosion();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
 		case 64: Ai61ReduceChumsMethod.Invoke(projectile,null);return true;
 		case 65: owner.displayedFishingInfo=Terraria.Localization.Language.GetTextValue("GameUI.FishingWarning");return true;
 		case 66: projectile.FishingCheck();Pack(projectile,ref result.Record,ref result.Aux);result.HasProjectileDelta=1;return true;
@@ -1909,6 +1912,20 @@ internal static unsafe class ProjectileBridge
 			Vector2 toTarget=anchor.DirectionTo(target);Vector2 dir=projectile.velocity.SafeNormalize(Vector2.UnitY);float count=2f;
 			for(int i=0;(float)i<count;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+dir.RotatedBy(progress*((float)Math.PI*2f)*2f+(float)i/count*((float)Math.PI*2f))*10f;dust.scale=1f+0.6f*Main.rand.NextFloat();dust.velocity+=dir*3f;dust.noGravity=true;}
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
+			return true;
+		}
+		// Style 147: 588 the rocket's light, 589 kind 1's ring dusts.
+		if(command.Kind==3&&command.Ints[0]==588){Lighting.AddLight(projectile.Center,projectile.GetCeleb2Color().ToVector3()*0.5f);return true;}
+		if(command.Kind==3&&command.Ints[0]==589)
+		{
+			float t=projectile.localAI[0];
+			for(float k=0f;k<1f;k+=0.12f)
+			{
+				Vector2 spin=Vector2.UnitX*-8f;spin+=-Vector2.UnitY.RotatedBy(k*((float)Math.PI*2f))*new Vector2(2f,4f);spin=spin.RotatedBy(projectile.rotation-(float)Math.PI/2f);
+				int d=Dust.NewDust(projectile.Center,0,0,267,0f,0f,0,Color.Lerp(projectile.GetCeleb2Color(),Color.White,Main.rand.NextFloat()*0.3f));
+				Main.dust[d].scale=0.9f;Main.dust[d].fadeIn=1.1f;Main.dust[d].noGravity=true;Main.dust[d].position=projectile.Center+spin;Main.dust[d].velocity=-projectile.velocity*0.35f+spin*0.35f;Main.dust[d].velocity*=projectile.scale;
+				if(t==10f)Main.dust[d].velocity=spin.RotatedBy(projectile.velocity.ToRotation())*0.3f;
+			}
 			return true;
 		}
 		// Style 61: 585 the splash, 586 the reel-in sound (and the splash when Ints[1]), 587 the shimmer sound.

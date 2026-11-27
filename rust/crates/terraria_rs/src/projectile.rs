@@ -1631,6 +1631,7 @@ pub const P25_AI_PLAYER_KITE_AFK_RESET:u16=62;
 pub const P25_AI_REDUCE_CHUMS:u16=64;
 pub const P25_AI_FISHING_WARNING:u16=65;
 pub const P25_AI_FISHING_CHECK:u16=66;
+pub const P25_AI_CELEB2_EXPLOSION:u16=67;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2237,6 +2238,41 @@ fn ai61_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         20=>{state.record.velocity_y=host_value as f32*0.015;return Ok(rng(state,-100,101,21))}
         21=>{let r=&mut state.record;r.velocity_x=host_value as f32*0.015;r.wet=0;r.lava_wet=0;r.honey_wet=0;return Ok(rng(state,1,5,23))}
         23=>{let r=&mut state.record;r.ai[1]+=host_value as f32;if r.ai[1]>=0.0{r.ai[1]=0.0;r.local_ai[1]=0.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 147, the Celebration Mk2 rockets (pristine AI_147_Celeb2Rocket). Phase 0: the timer, rotation and the light
+// (presentation 588); 1 the rocket kind's flight: 0 the bursting fall (host command 67 AI_147_Explosion, returning the
+// projectile), 1 the jump with its ring dusts (589), 2/5/6 delayed gravity, 3 homing (CanHit, the ai[1] lock), 4 the weave.
+fn ai147_advance(state:&mut ProjectileAiContextState,npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let pi=std::f32::consts::PI;let cap=|r:&mut ProjectileRecord|if r.velocity_y>16.0{r.velocity_y=16.0};
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.local_ai[0]+=1.0;r.alpha=0;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+pi/2.0;state.phase=1;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=588;return Ok(c)}
+        1=>{state.phase=99;let r=&mut state.record;let t=r.local_ai[0];
+            match r.ai[0]as i32{
+                0=>{if t>=20.0{r.velocity_y+=0.12;r.max_penetrate=-1;r.penetrate=-1}cap(r);if t>20.0&&t%20.0==0.0{state.waiting=P25_AI_CELEB2_EXPLOSION;return Ok(p25_ai_command(P25_AI_CELEB2_EXPLOSION))}}
+                1=>{if t==10.0{r.velocity_y-=10.0}if t>=10.0{r.velocity_y+=0.25}cap(r);if t>=10.0{r.scale+=0.015;if r.scale>2.5{r.scale=2.5}
+                    if t%10.0==0.0{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=589;return Ok(c)}}}
+                2=>{if t>=60.0{r.velocity_y+=0.15}cap(r)}
+                3=>{let mut speed=r.local_ai[1];if speed==0.0{let l=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();r.local_ai[1]=l;speed=l}
+                    if t>=25.0&&r.ai[1]==0.0{if t>=20.0{r.velocity_y+=0.15}cap(r)}
+                    if t>=20.0{let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let(mut aim_x,mut aim_y,mut best,mut found,mut index)=(r.position_x,r.position_y,800.0f32,false,0);
+                        if r.ai[1]==0.0{for (i,n) in npcs.iter().enumerate(){if n.chaseable==0||!(r.ai[1]==0.0||r.ai[1]==(i+1)as f32){continue}let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=(cx-nx).abs()+(cy-ny).abs();
+                                if d<best&&crate::tile_grid::projectile_can_hit(cx as i32,cy as i32,1,1,n.position_x as i32,n.position_y as i32,n.width,n.height)?{best=d;aim_x=nx;aim_y=ny;found=true;index=i}}
+                            if found{r.ai[1]=(index+1)as f32}found=false}
+                        if r.ai[1]!=0.0{let k=(r.ai[1]-1.0)as i32;if k<0||k>NPC_SLOTS as i32{return Err(-5)}if (k as usize)<npcs.len(){let n=&npcs[k as usize];if n.active!=0&&n.chaseable_ignore_dont_take_damage!=0{let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);
+                            if (cx-nx).abs()+(cy-ny).abs()<1000.0{found=true;aim_x=nx;aim_y=ny}}}}
+                        if r.flags_0&(1<<8)==0{found=false}
+                        if found{let(px,py)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);let(mut dx,mut dy)=(aim_x-px,aim_y-py);let d=(dx*dx+dy*dy).sqrt();let k=speed/d;dx*=k;dy*=k;
+                            r.velocity_x=(r.velocity_x*7.0+dx)/8.0;r.velocity_y=(r.velocity_y*7.0+dy)/8.0}}}
+                4=>{if r.local_ai[0]==1.0&&r.ai[1]==1.0{r.local_ai[0]+=45.0}let(nx,ny)=safe_normalize_or(r.velocity_x,r.velocity_y,(0.0,0.0));let(wx,_)=rotated_by(nx,ny,(r.local_ai[0]*(pi/45.0))as f64);
+                    let(sx,sy)=rotated_by(nx,ny,1.5707963705062866);r.position_x+=sx*wx*3.0;r.position_y+=sy*wx*3.0;r.scale=2.0;if r.local_ai[0]>=10.0{r.velocity_y+=0.04}cap(r)}
+                5=>{if t>=40.0{r.velocity_y+=0.08}cap(r)}
+                6=>{if t>=30.0{r.velocity_y+=0.1}cap(r)}
+                _=>{}}
+            return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4332,6 +4368,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==117{return ai117_advance(state)}
     if state.record.ai_style==140{return ai140_advance(state,players)}
     if state.record.ai_style==61{return ai61_advance(state,host_value,players)}
+    if state.record.ai_style==147{return ai147_advance(state,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

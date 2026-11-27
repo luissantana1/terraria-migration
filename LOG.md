@@ -8305,3 +8305,16 @@ Port-first styles after smoke 170 (awaiting validation):
   homing pull, the pickup Kill), the cast's float on the water line, the shimmer buff, the bite timer (fishing level
   rolls) and the struggle. The rod checks and the owner's fishing level and bait come in the input. C#: host commands
   62, 64, 65 and 66 (FishingCheck, returning the projectile), presentations 585-587.
+
+## Smoke 175: PASSED (2026-11-27)
+
+Styles 158, 29, 117, 140 and 61 (175 of 210). Build `f08849630c17`, `reports/projectile-abi25/smoke-175/`: AI-only
+run with every laboratory and the sweep filtered to the five styles (40 types, 2,314 AI ticks, 0 divergences, 2,000
+update boundaries, 0 failures, `result=PASS`, 0 MISMATCH lines, no exception); default 600-tick arm hashes `mybase`;
+client host build 0 errors. Known sweep gap: style 117's five types are skipped because the AI kill sweep does not
+execute Damage (command 13); production executes it. Validation for 117 must cover Damage outside the sweep.
+
+Port-first styles after smoke 175 (awaiting validation):
+- 147 (Celebration Mk2 rockets): ported, not validated. Rust: the timer, rotation and the seven rocket kinds' flight
+  (bursting fall, jump, delayed gravity, homing with the ai[1] lock, weave). C#: host command 67 (AI_147_Explosion,
+  returning the projectile), presentations 588 (light) and 589 (ring dusts).
