@@ -805,6 +805,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==155)return 1; // P25-AI-155 (port first, validate later)
 		if(aiStyle==158)return 1; // P25-AI-158 (port first, validate later)
 		if(aiStyle==29)return 1; // P25-AI-029 (port first, validate later)
+		if(aiStyle==117)return 1; // P25-AI-117 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1684,6 +1685,39 @@ internal static unsafe class ProjectileBridge
 
 	// Style 7 host services (commands 32-36, presentation 553). The owner's grapple state and the tile effects stay in C#;
 	// Rust issues each call in source order. Returns true when the command was a style 7 command.
+	private static void ExecuteStyle117Burst(Projectile p,int kind)
+	{
+		Player o=Main.player[p.owner];
+		if(kind==58)
+		{
+			SoundEngine.PlaySound(SoundID.Item14,p.position);
+			for(int i=0;i<4;i++){int d=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,31,0f,0f,100,default(Color),1.5f);Main.dust[d].position=p.Center+Vector2.UnitY.RotatedByRandom(3.1415927410125732)*(float)Main.rand.NextDouble()*p.width/2f;}
+			for(int i=0;i<10;i++)
+			{
+				int d=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,6,0f,0f,200,default(Color),2.7f);Main.dust[d].position=p.Center+Vector2.UnitY.RotatedByRandom(3.1415927410125732)*(float)Main.rand.NextDouble()*p.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;
+				d=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,6,0f,0f,100,default(Color),1.5f);Main.dust[d].position=p.Center+Vector2.UnitY.RotatedByRandom(3.1415927410125732)*(float)Main.rand.NextDouble()*p.width/2f;Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=2.5f;
+			}
+			for(int i=0;i<5;i++){int d=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,6,0f,0f,0,default(Color),2.7f);Main.dust[d].position=p.Center+Vector2.UnitX.RotatedByRandom(3.1415927410125732).RotatedBy(p.velocity.ToRotation())*p.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;}
+			for(int i=0;i<10;i++){int d=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,31,0f,0f,0,default(Color),1.5f);Main.dust[d].position=p.Center+Vector2.UnitX.RotatedByRandom(3.1415927410125732).RotatedBy(p.velocity.ToRotation())*p.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;}
+		}
+		else if(kind==59)
+		{
+			SoundEngine.PlaySound(SoundID.Item14,p.position);
+			for(int i=0;i<20;i++){int d=Dust.NewDust(p.position,p.width,p.height,135,0f,0f,100,default(Color),1.5f);Main.dust[d].position=p.Center+Vector2.UnitY.RotatedByRandom(3.1415927410125732)*(float)Main.rand.NextDouble()*p.width/2f;Main.dust[d].velocity*=2f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=2.5f;Main.dust[d].shader=GameShaders.Armor.GetSecondaryShader(o.cPet,o);}
+			for(int i=0;i<15;i++){int d=Dust.NewDust(p.position,p.width,p.height,135,0f,0f,0,default(Color),2.7f);Main.dust[d].position=p.Center+Vector2.UnitX.RotatedByRandom(3.1415927410125732).RotatedBy(p.velocity.ToRotation())*p.width/2f;Main.dust[d].noGravity=true;Main.dust[d].velocity*=3f;Main.dust[d].shader=GameShaders.Armor.GetSecondaryShader(o.cPet,o);}
+			float a1=(float)Main.rand.NextDouble()*((float)Math.PI*2f),a2=(float)Main.rand.NextDouble()*((float)Math.PI*2f),a3=(float)Main.rand.NextDouble()*((float)Math.PI*2f);
+			float s1=7f+(float)Main.rand.NextDouble()*7f,s2=7f+(float)Main.rand.NextDouble()*7f,s3=7f+(float)Main.rand.NextDouble()*7f;float top=s1;if(s2>top)top=s2;if(s3>top)top=s3;
+			for(int i=0;i<200;i++)
+			{
+				float sp=top;if(i>50)sp=s2;if(i>100)sp=s1;if(i>150)sp=s3;
+				int d=Dust.NewDust(p.position,6,6,135,0f,0f,100);Vector2 v=Main.dust[d].velocity;Main.dust[d].position=p.Center;v.Normalize();v*=sp;
+				if(i>150){v.Y*=0.5f;v=v.RotatedBy(a3);}else if(i>100){v.X*=0.5f;v=v.RotatedBy(a1);}else if(i>50){v.Y*=0.5f;v=v.RotatedBy(a2);}
+				Main.dust[d].velocity*=0.2f;Main.dust[d].velocity+=v;Main.dust[d].shader=GameShaders.Armor.GetSecondaryShader(o.cPet,o);
+				if(i<=200){Main.dust[d].scale=2f;Main.dust[d].noGravity=true;Main.dust[d].fadeIn=Main.rand.NextFloat()*2f;if(Main.rand.Next(4)==0)Main.dust[d].fadeIn=2.5f;Main.dust[d].noLight=true;if(i<100){Main.dust[d].position+=Main.dust[d].velocity*20f;Main.dust[d].velocity*=-1f;}}
+			}
+		}
+		else if(kind==60)ParticleOrchestrator.RequestParticleSpawn(clientOnly:true,ParticleOrchestraType.DeadCellsMushroomBoiExplosion,new ParticleOrchestraSettings{PositionInWorld=p.Center,MovementVector=Vector2.Zero},p.owner);
+	}
 	private static void ExecuteStyle29Presentation(Projectile p,int id,float fade)
 	{
 		Vector2 pos=new Vector2(p.position.X,p.position.Y);
@@ -1856,6 +1890,9 @@ internal static unsafe class ProjectileBridge
 			if(Main.rand.Next(3)==0){Dust dust=Dust.NewDustDirect(projectile.Center,20,20,228,0f,0f,110);dust.velocity=anchor.DirectionTo(dust.position)*2f;dust.position=projectile.Center+toTarget*-110f;dust.scale=0.45f+0.4f*Main.rand.NextFloat();dust.fadeIn=0.7f+0.4f*Main.rand.NextFloat();dust.noGravity=true;dust.noLight=true;}
 			return true;
 		}
+		// Style 117: 580 the fiery burst's light, 581 the burst (Ints[1]: 58 fiery, 59 type 624, 60 type 1044).
+		if(command.Kind==3&&command.Ints[0]==580){Lighting.AddLight(projectile.Center,0.9f,0.8f,0.6f);return true;}
+		if(command.Kind==3&&command.Ints[0]==581){ExecuteStyle117Burst(projectile,command.Ints[1]);return true;}
 		// Style 29 (pristine AI_029_GemStaffs): 574 the 619/521 trail, 575 the 620/522 sparks (Floats[0] the fade), 576 731's
 		// dust and light, 577 the gem staff dust loop, 578 the first-tick sound (and 1120's ring), 579 the gem light.
 		if(command.Kind==3&&command.Ints[0]>=574&&command.Ints[0]<=579){ExecuteStyle29Presentation(projectile,command.Ints[0],command.Floats[0]);return true;}

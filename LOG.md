@@ -8294,3 +8294,6 @@ Port-first styles after smoke 170 (awaiting validation):
   731's hop with its Next(4), and the gem staffs' homing (new `find_target_with_line_of_sight`, `rotate_towards`,
   `angle_towards`), twin swirl, fast-then-slow decay with its Kill, and rotation. C#: presentations 574-579
   (`ExecuteStyle29Presentation`: dusts, the first-tick sound with 1120's ring, lights).
+- 117 (bursts 612/953/978, 624, 1044): ported, not validated. Rust: growth, the lifetime Kill, frames and hide, fade,
+  the first-tick resize around the centre and Damage (command 13). C#: presentations 580 (light) and 581
+  (`ExecuteStyle117Burst`: the fiery, the 624 shader-dyed and the 1044 particle bursts).

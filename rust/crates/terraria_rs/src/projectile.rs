@@ -2119,6 +2119,26 @@ fn ai29_advance(state:&mut ProjectileAiContextState,host_value:i32,npcs:&[Projec
     }}
 }
 
+// Style 117, the timed bursts (612, 953, 978, 624, 1044) (pristine inline aiStyle == 117). Phase 0: growth, the
+// lifetime Kill, frames (hide on the last), fade and the light (presentation 580); 1 on the first tick the resize around
+// the centre and Damage (command 13); 2 the burst's dusts, sound or particle (581, Ints[1] the kind).
+fn ai117_advance(state:&mut ProjectileAiContextState)->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let fiery=matches!(t,612|953|978);let frames=state.input.projectile_frames;
+    loop{match state.phase{
+        0=>{let r=&mut state.record;r.ai[1]+=0.01;r.scale=r.ai[1];r.ai[0]+=1.0;
+            if r.ai[0]>=(3*frames)as f32{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            r.frame_counter+=1;if r.frame_counter>=3{r.frame_counter=0;r.frame+=1;if r.frame>=frames{r.flags_0|=1<<21}}r.alpha-=63;if r.alpha<0{r.alpha=0}
+            state.phase=1;if fiery{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=580;return Ok(c)}}
+        1=>{let r=&mut state.record;if r.ai[0]!=1.0{return Ok(KillCommand::default())}
+            let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let size=(52.0*r.scale)as i32;r.width=size;r.height=size;r.position_x=cx-(size/2)as f32;r.position_y=cy-(size/2)as f32;
+            state.phase=2;state.waiting=P25_AI_DAMAGE;return Ok(p25_ai_command(P25_AI_DAMAGE))}
+        2=>{let kind=if fiery{58}else if t==624{59}else if t==1044{60}else{0};state.phase=99;if kind==0{return Ok(KillCommand::default())}
+            state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=581;c.ints[1]=kind;return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
 // 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
@@ -4206,6 +4226,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==155{return ai155_advance(state,host_value,players)}
     if state.record.ai_style==158{return ai158_advance(state,players,npcs,peers)}
     if state.record.ai_style==29{return ai29_advance(state,host_value,npcs)}
+    if state.record.ai_style==117{return ai117_advance(state)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
