@@ -8547,3 +8547,22 @@ velocities: `RotatedByRandom` and `NextVector2CircularEdge` draw doubles); prese
 is deferred to the end of the tick (nothing after it draws from the random stream for that type).
 `reports/projectile-abi25/smoke-208/`: filtered sweep 18 types, 3,240 AI ticks, 0 divergences, 2,160 update
 boundaries, 0 failures, `result=PASS`; default arm hashes `mybase`; host and server builds 0 errors.
+
+## P25-AI-001 and P25-AI-026: the last two styles, ported (port first, validate later)
+
+210 of 210 styles now run through Rust. Parity notes for the validation pass: `plans/p25-validation-notes.md`.
+
+- **Style 1.** The A-G state machine written earlier (`ai001_prelude_advance`) now runs through the context pump:
+  `ai1_context_advance` keeps it in the handle store between yields and syncs the record both ways. Its presentation
+  ids are routed by aiStyle to `ProjectileStyle1.cs`, which lifts pristine's visual blocks per segment (first-tick
+  effects inferred by a per-slot tracker); 479's split spawn carries `IchorDartUpdatePenetrate`; 706's sound slot
+  returns through the presentation result. Fixed on the way: phase F ran its default gravity for the types phase E
+  handles (pristine runs E and F as one else-if chain).
+- **Style 26.** Split into segments of one phase machine (contract above `ai26_advance`): entry, leash and tail in
+  projectile.rs; segments A (the Pal block and the flying pets), B (rejoin and fly-back), C (walking), D1/D2 (frames)
+  in `projectile/ai26_*.rs` with C# in `ProjectileStyle26*.cs`. `ProjectileAiContextState` gained `extra[8]`
+  cross-yield slots. The Pals' held block (1094/1113) still runs as a lifted C# block (host command 130).
+  Command 42 clears the 67 style-26 summon flags.
+- `reports/projectile-abi25/smoke-210b/`: sweep filtered to styles 1 and 26, 232 types, 41,126 AI ticks, no crash or
+  skip; 188 divergences on 3 style-1 types (467, 468, 706) and one 437 kill-checkpoint line, 0 on style 26; default
+  arm hashes `mybase`; host and server builds 0 errors; 449 Rust tests pass.

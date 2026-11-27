@@ -1025,7 +1025,8 @@ fn ai001_phase_e_state(state:&mut ProjectileAi001PreludeState)->Result<(bool,boo
 
 fn ai001_phase_f_state(state:&mut ProjectileAi001PreludeState)->Result<(bool,bool),i32>{
     let mut r=state.record;let t=r.projectile_type;let mut visual=false;let mut kill=false;
-    if matches!(t,239|264){return Ok((false,false))}
+    // Pristine runs phase E and this phase as one else-if chain (57743-58178): a type phase E handled skips it.
+    if matches!(t,239|264|357|207|837|81|91|174|605|920|921|926|937|962|337|645|424|425|426|344|336|345|246|311|1023|312){return Ok((false,false))}
     match t{
         176=>{if r.ai[0]>=15.0{r.ai[0]=15.0;r.velocity_y+=0.05}}
         275|276=>{if r.alpha>0{r.alpha-=30}if r.alpha<0{r.alpha=0}if r.ai[0]>=35.0{r.ai[0]=35.0;r.velocity_y+=0.025}if state.expert_mode!=0{let center=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);let mut target=0usize;let mut best=f32::MAX;for(i,p)in state.players.iter().copied().enumerate(){if p.active==0||p.dead!=0{continue}let dx=p.center_x-center.0;let dy=p.center_y-center.1;let d=dx*dx+dy*dy;if d<best{best=d;target=i}}let p=state.players[target];let dx=p.center_x-center.0;let dy=p.center_y-center.1;let n=xna_normalize_f32(dx,dy);let tx=n.0*18.0;let ty=n.1*18.0;r.velocity_x=(r.velocity_x*69.0+tx)/70.0;r.velocity_y=(r.velocity_y*69.0+ty)/70.0;let speed=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();if speed<14.0{let n=xna_normalize_f32(r.velocity_x,r.velocity_y);r.velocity_x=n.0*14.0;r.velocity_y=n.1*14.0}r.flags_0&=!(1<<15);if r.time_left>180{r.time_left=180}}}
@@ -1157,6 +1158,35 @@ fn ai001_prelude_advance(state:&mut ProjectileAi001PreludeState,host:Option<Proj
         52=>return Ok(KillCommand::default()),
         _=>return Err(-2),
     }}
+}
+
+// Style 1 through the context pump (P25-AI-001, port first): the AI_001 state machine above (ai001_prelude_advance) keeps
+// its own state in the handle store between yields; scratch_0/1 hold the handle. Host deltas land on the context record
+// first, which is then handed to the inner machine as its delta, and the inner record is copied back after every step.
+fn ai1_context_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let mut store=projectile_ai001_store().lock().unwrap_or_else(|error|error.into_inner());
+    let handle=(state.scratch_0 as u32 as u64)|((state.scratch_1 as u32 as u64)<<32);
+    let command=if state.waiting==P25_AI_DONE{
+        if host.is_some()||state.phase!=0{return Err(-2)}
+        let mut inner=Box::new(ProjectileAi001PreludeState::default());
+        inner.my_player=state.input.my_player;inner.net_mode=state.input.net_mode;inner.max_tiles_x=state.input.max_tiles_x;inner.max_tiles_y=state.input.max_tiles_y;inner.world_surface=state.input.world_surface;
+        inner.projectile_frames=state.input.projectile_frames.max(1);inner.expert_mode=state.input.expert_mode;inner.record=state.record;inner.aux=state.aux;
+        inner.players.copy_from_slice(players);inner.npcs.copy_from_slice(npcs);
+        for(slot,peer)in inner.peers.iter_mut().zip(peers.iter()){*slot=ProjectileAiPeer{active:peer.active,reserved:[0;3],index:peer.index,projectile_type:peer.projectile_type,position_x:peer.position_x,position_y:peer.position_y}}
+        let command=ai001_prelude_advance(&mut inner,None)?;state.record=inner.record;state.aux=inner.aux;
+        if command.kind!=P25_AI_DONE{let h=store.next.max(1);store.next=h.wrapping_add(1).max(1);store.states.insert(h,inner);state.scratch_0=h as u32 as i32;state.scratch_1=(h>>32)as u32 as i32;state.phase=1}
+        command
+    }else{
+        let Some(mut result)=host else{return Err(-2)};if result.status!=0{store.states.remove(&handle);return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}
+        if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}
+        result.has_projectile_delta=1;result.record=state.record;result.aux=state.aux;
+        let Some(inner)=store.states.get_mut(&handle)else{return Err(-2)};
+        let command=match ai001_prelude_advance(inner,Some(result)){Ok(c)=>c,Err(e)=>{store.states.remove(&handle);return Err(e)}};
+        state.record=inner.record;state.aux=inner.aux;
+        if command.kind==P25_AI_DONE{store.states.remove(&handle);state.scratch_0=0;state.scratch_1=0}
+        command
+    };
+    state.waiting=command.kind;Ok(command)
 }
 
 fn projectile_ai001_input_valid(input:&ProjectileAi001Input)->bool{
@@ -1695,7 +1725,8 @@ pub const P25_AI_SENTRY_REPOSITION:u16=28;
 pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32,pub spear_offset:f32,pub reach_x:f32,pub reach_y:f32,pub owner_full_rotation:f32,pub time_for_visual_effects:f64,pub owner_stardust_dragon:u8,pub owner_pet_flags:u32,pub trail_settled:u8,pub owner_stardust_guardian:u8,pub owner_rest_x:f32,pub owner_rest_y:f32,pub yoyo_range:f32,pub yoyo_top_speed:f32,pub owner_yoyo_string:u8,pub owner_magic_string:u8,pub tile_frame_665:i32,pub map_fullscreen:u8,pub flail_reverse:u8,pub owner_twins_minion:u8,pub owner_deadly_sphere:u8,pub whip_time:f32,pub no_traps_world:u8,pub owned_650:i32,pub owned_888:i32,pub owned_895:i32,pub owner_minion_flags:u32,pub abigail_damage:i32,pub owned_970:i32,pub strong_bees:u8,pub ai67_flag:u8,pub ai67_petting:u8,pub owner_mount_hidden:u8,pub storm_tiger_damage:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
+// extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
+pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux,pub extra:[i32;8]}
 
 // Style 79, the Martian Saucer's deathray (type 447) (pristine 31325-31447). Phase 0: the saucer/core validity chain and
 // the Kill, the beam's anchor, the target's feet, the solid scan, the height and its end trim, then the two dust kinds
@@ -4061,6 +4092,106 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
     }}
 }
 
+// Style 26, the walking and flying pets and minions (pristine AI_026, lines 59104-66072 of the decompiled Projectile.cs).
+// Port first, validate later. The method is split into segments, each a phase range of this one state machine:
+//   0-99      entry (59104-60029): owner check, `num`, the Pal sounds, the summon flags and lifetimes, the side flags
+//   100-199   segment A (60030-61272, projectile/ai26_a.rs): the flag8 Pal block, then the self-contained flying pets
+//             175, 197, 198/380/774/..., 211, 199, 885/889 (each ends the tick)
+//   300-349   the leash (61273-61363): flag23, the distance checks, the switch to ai[0] 1
+//   400-599   segment B (61364-62582, ai26_b.rs): the 209/956/1027 rejoin and the fly-back mode; when neither branch
+//             applies it continues at 600
+//   600-799   segment C (62583-63352, ai26_c.rs): the walking mode up to (not including) `bool flag33`
+//   800-899   segment D1 (63353-64678, ai26_d1.rs): flag33, the first frame chain (956 ... 816), 860, and the second
+//             chain from 859 through 821; a type that chain doesn't reach there continues at 900
+//   900-999   segment D2 (64679-66063, ai26_d2.rs): the rest of the second chain (flag6 ... 398)
+//   1000-1009 the tail (66064-66072): 891's light
+// A segment that runs past the end of its range sets the next segment's first phase and returns Err(AI26_NEXT); the
+// dispatcher then continues without yielding. A pristine `return` is Ok(KillCommand::default()).
+// Shared locals: scratch_2 bits (AI26_*) hold flag..flag5, flag9, flag11-13, flag23, flag29, flag30, and bits 16-31
+// `num`; flag6/7/8/10 come from the type (Ai26::of). scratch_0/1 and extra[0..6] are free for the running segment (not
+// kept across segments); extra[6]/extra[7] carry vector15 (f32 bits) from C to D2.
+// Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
+// D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
+// style 67's Pal appear trail).
+mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;
+pub(crate) const AI26_NEXT:i32=-26026;
+pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
+pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
+pub(crate) const AI26_FLAG29:u32=10;pub(crate) const AI26_FLAG30:u32=11;
+#[derive(Clone,Copy)]
+pub(crate) struct Ai26{pub(crate) t:i32,pub(crate) flag6:bool,pub(crate) flag7:bool,pub(crate) flag8:bool,pub(crate) flag10:bool}
+impl Ai26{pub(crate) fn of(t:i32)->Self{let flag6=(191..=194).contains(&t);let flag8=t==1094||t==1113;Ai26{t,flag6,flag7:(390..=392).contains(&t),flag8,flag10:flag6||flag8}}}
+// The types with a summon flag block (command 42 clears them).
+const AI26_FLAG_TYPES:&[i32]=&[111,112,127,175,191,192,193,194,197,198,199,200,208,209,210,211,236,266,268,269,313,314,319,324,334,353,380,390,391,392,398,499,765,774,815,816,817,821,825,854,858,859,860,875,881,884,885,886,889,890,891,892,894,897,899,900,901,934,956,958,959,960,994,998,1003,1004,1027,1046,1094,1095,1096,1113];
+pub(crate) fn ai26_bit(state:&ProjectileAiContextState,bit:u32)->bool{state.scratch_2&(1<<bit)!=0}
+pub(crate) fn ai26_set_bit(state:&mut ProjectileAiContextState,bit:u32,on:bool){if on{state.scratch_2|=1<<bit}else{state.scratch_2&=!(1<<bit)}}
+pub(crate) fn ai26_num(state:&ProjectileAiContextState)->i32{((state.scratch_2 as u32)>>16)as i32}
+pub(crate) fn ai26_set_num(state:&mut ProjectileAiContextState,num:i32){state.scratch_2=((state.scratch_2 as u32&0xffff)|((num as u32)<<16))as i32}
+fn ai26_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,host_bool:u8,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let k=Ai26::of(state.record.projectile_type);let t=k.t;
+    let cmd=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;p25_ai_command(kind)};
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{let mut c=cmd(state,P25_AI_PRESENTATION,next);c.ints[0]=id;c};
+    let center=|r:&ProjectileRecord|(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
+    loop{
+        let segment=match state.phase{
+            100..=199=>Some(ai26_a::ai26_seg_a(state,host_value,host_float,host_bool,players,npcs,peers)),
+            400..=599=>Some(ai26_b::ai26_seg_b(state,host_value,host_float,host_bool,players,npcs,peers)),
+            600..=799=>Some(ai26_c::ai26_seg_c(state,host_value,host_float,host_bool,players,npcs,peers)),
+            800..=899=>Some(ai26_d1::ai26_seg_d1(state,host_value,host_float,host_bool,players,npcs,peers)),
+            900..=999=>Some(ai26_d2::ai26_seg_d2(state,host_value,host_float,host_bool,players,npcs,peers)),
+            _=>None};
+        if let Some(result)=segment{match result{Err(AI26_NEXT)=>continue,other=>return other}}
+        match state.phase{
+        // The owner, `num`, the Pals' sounds and joy timer.
+        0=>{if p.active==0{state.record.active=0;return Ok(KillCommand::default())}
+            let mut num=85;if t==324{num=120}if t==112{num=100}if t==127{num=50}
+            match t{816|821|825|854|858|859|860|885|889|891|897|899|900|934=>num=95,884|890=>num=80,881=>{num=95;if p.owned_projectile_count>0{num=120}}_=>{}}
+            state.scratch_0=0;state.scratch_1=0;state.extra=[0;8];state.scratch_2=0;ai26_set_num(state,num);ai26_set_bit(state,AI26_FLAG9,state.input.ai67_petting!=0);
+            if k.flag8{state.record.sound_delay-=1;state.phase=1;if state.record.sound_delay==-20{let mut c=present(state,881,1);c.ints[1]=0;return Ok(c)}continue}
+            state.phase=4}
+        1=>{state.phase=2;if state.record.sound_delay==-1{let mut c=present(state,881,2);c.ints[1]=1;return Ok(c)}}
+        2=>{state.phase=3;if ai26_bit(state,AI26_FLAG9)&&state.record.local_ai[2]==0.0{state.record.local_ai[2]=60.0;let mut c=present(state,881,3);c.ints[1]=2;return Ok(c)}}
+        3=>{let petting=ai26_bit(state,AI26_FLAG9);let r=&mut state.record;if r.local_ai[2]>(petting as i32)as f32{r.local_ai[2]-=1.0}state.phase=4}
+        // 960 marks an interactable projectile; flag10 leaves lava; flag11-13; the summon flag (cleared when the owner is dead).
+        4=>{state.phase=5;if t==960{ai26_set_bit(state,AI26_FLAG,true);return Ok(present(state,882,5))}}
+        5=>{let r=&mut state.record;
+            if k.flag10{if r.lava_wet!=0{r.ai[0]=1.0;r.ai[1]=0.0}ai26_set_num(state,60+30*state.record.minion_pos)}else if t==266{ai26_set_num(state,60+30*state.record.minion_pos)}
+            let a0=state.record.ai[0];ai26_set_bit(state,AI26_FLAG11,a0==-1.0||a0==-2.0);ai26_set_bit(state,AI26_FLAG12,a0==-1.0);ai26_set_bit(state,AI26_FLAG13,a0==-2.0);
+            state.phase=6;if p.dead!=0&&AI26_FLAG_TYPES.contains(&t){state.scratch_0=1;let mut c=cmd(state,P25_AI_PLAYER_CLEAR_SUMMON_FLAG,6);c.ints[0]=owner;c.ints[1]=t;return Ok(c)}}
+        6=>{let alive=state.scratch_0==0;state.scratch_0=0;
+            if alive&&state.input.ai67_flag!=0{if k.flag6{let mut c=cmd(state,P25_AI_RNG_RANGE,7);c.ints[0]=2;c.ints[1]=10;return Ok(c)}state.record.time_left=2}
+            state.phase=8}
+        7=>{state.record.time_left=host_value;state.phase=8}
+        // 1094/1113: the light and DoPalAppearEffect.
+        8=>{state.phase=10;if k.flag8{return Ok(present(state,883,9))}}
+        9=>{state.phase=10;let r=&mut state.record;if r.alpha>0{let old=r.alpha;r.alpha-=15;if r.alpha<0{r.alpha=0}let mut n2=1.0-old as f32/255.0;let mut n3=1.0-r.alpha as f32/255.0;n2*=2.0;n3*=2.0;
+                if n2<1.0&&r.ai[0]!=1.0{let mut c=present(state,698,10);c.floats[0]=n2;c.floats[1]=n3;return Ok(c)}}}
+        // flag11's lifetime and the side flags (flag2: the owner is left, flag3: right).
+        10=>{let f11=ai26_bit(state,AI26_FLAG11);let r=&mut state.record;if f11{r.time_left=2}let(cx,_)=center(r);let w2=(r.width/2)as f32;let px=r.position_x;let mut num=ai26_num(state);let(mut f2,mut f3)=(false,false);
+            if k.flag10||t==266||k.flag7{num=10;let num2=40*(state.record.minion_pos+1)*p.direction;if p.center_x<cx-num as f32+num2 as f32{f2=true}else if p.center_x>cx+num as f32+num2 as f32{f3=true}}
+            else if t==1027{num=10;let n3=(28*-p.direction)as f32;let n4=p.center_x+n3;if n4<cx-num as f32{f2=true}else if n4>cx+num as f32{f3=true}}
+            else if t==891{num=30;let n5=(-50*-p.direction)as f32;let n6=p.center_x+n5;if n6<px+w2-num as f32{f2=true}else if n6>px+w2+num as f32{f3=true}}
+            else if t==960&&!f11{num=10;let mut n7=if p.center_x-cx>0.0{1}else{-1};if p.velocity_x!=0.0{n7=p.direction}let n8=(-70*n7)as f32;let n9=p.center_x+n8;if n9<cx-num as f32{f2=true}else if n9>cx+num as f32{f3=true}}
+            else if p.position_x+((p.width/2)as f32)<px+w2-num as f32{f2=true}else if p.position_x+((p.width/2)as f32)>px+w2+num as f32{f3=true}
+            if ai26_bit(state,AI26_FLAG12){f2=false;f3=true;num=30}if ai26_bit(state,AI26_FLAG13){f2=false;f3=false}
+            ai26_set_bit(state,AI26_FLAG2,f2);ai26_set_bit(state,AI26_FLAG3,f3);ai26_set_num(state,num);state.phase=100}
+        // The leash: too far from the owner switches to the fly-back mode.
+        300=>{let flag23=state.record.ai[1]==0.0||ai26_bit(state,AI26_FLAG);ai26_set_bit(state,AI26_FLAG23,flag23);
+            let f11=ai26_bit(state,AI26_FLAG11);if flag23{let r=&mut state.record;let mut n86=500;if t==127{n86=200}if t==208{n86=300}
+                match t{816|825|854|858|859|860|881|884|890|891|897|900|934=>n86=400,821|899=>n86=500,_=>{}}
+                let group=k.flag10||t==266||k.flag7;if group{n86+=40*r.minion_pos}if r.local_ai[0]>0.0{n86+=500}if t==266&&r.local_ai[0]>0.0{n86+=100}if k.flag7&&r.local_ai[0]>0.0{n86+=400}
+                let mut f24=false;let(vx,vy)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);let n87=p.position_x+(p.width/2)as f32-vx;let n88=p.position_y+(p.height/2)as f32-vy;let n89=((n87*n87+n88*n88)as f64).sqrt()as f32;
+                if !f11{
+                    if n89>2000.0{r.position_x=p.position_x+(p.width/2)as f32-(r.width/2)as f32;r.position_y=p.position_y+(p.height/2)as f32-(r.height/2)as f32}
+                    else if n89>n86 as f32||(n88.abs()>300.0&&(!group||!(r.local_ai[0]>0.0))){if t!=324{if n88>0.0&&r.velocity_y<0.0{r.velocity_y=0.0}if n88<0.0&&r.velocity_y>0.0{r.velocity_y=0.0}}f24=true}}
+                if f24{if k.flag8&&r.ai[0]!=1.0{r.alpha=255}r.ai[0]=1.0}}
+            state.phase=400}
+        1000=>{if t==891{return Ok(present(state,880,1001))}return Ok(KillCommand::default())}
+        1001=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
 // Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
 // near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
 // 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
@@ -6125,6 +6256,7 @@ fn ai3_chain_182(state:&mut ProjectileAiContextState,host_value:i32,host_float:f
 fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
     let my_player=state.input.my_player;let net_mode=state.input.net_mode;if state.version!=1||!(0..=255).contains(&my_player)||!(0..=2).contains(&net_mode)||state.input.projectile_frames<0||state.input.day_rate<0||state.input.day_time>1||state.input.remix_world>1||state.input.portal_in_world>1||state.input.portal_supported>1||state.input.expert_mode>1||state.input.good_world>1||state.input.mouse_right>1||state.input.mouse_right_release>1||players.len()!=PLAYER_SLOTS||npcs.len()!=NPC_SLOTS||peers.len()!=ACTIVE_SLOTS||players.iter().any(|player|player.active>1||player.dead>1||player.hostile>1||player.immune>1||player.moon_leech>1||player.creative_god>1||player.channel>1||player.no_items>1||player.cced>1||player.mount_ability_charging>1||player.mount_ability_active>1||player.crystal_leaf>1||player.spore_sac>1||player.titanium_storm>1||player.pet_eater>1||player.pet_destroyer>1||player.pet_cultist>1||player.blue_fairy>1||player.red_fairy>1||player.green_fairy>1||player.light_orb>1||player.control_up>1||player.control_down>1||player.control_use_item>1||player.held_item_present>1||player.magic_lantern>1||player.storm_tiger>1||player.abigail_minion>1||player.dryad_ward>1||player.acc_sentry_backpack>1||player.set_huntress_t2>1||player.set_huntress_t3>1||player.set_squire_t2>1||player.set_squire_t3>1||player.ballista_panic>1||player.set_apprentice_t2>1||player.set_monk_t2>1||player.set_monk_t3>1)||npcs.iter().any(|npc|npc.active>1||npc.chaseable>1||npc.dont_take_damage>1||npc.friendly>1||npc.counts_as_critter>1||npc.town_npc>1||npc.wet>1||npc.dryad_bane>1)||peers.iter().any(|peer|peer.active>1){return Err(-2)}
     if players.iter().any(|player|player.input_left>1||player.input_right>1||player.input_up>1||player.input_down>1){return Err(-2)}
+    if state.record.ai_style==1{return ai1_context_advance(state,host,players,npcs,peers)}
     if matches!(state.record.ai_style,51|55|69|76|80|85|87|122|127){let mut simple=ProjectileAiSimpleState{version:state.version,phase:state.phase,waiting:state.waiting,scratch_0:state.scratch_0,scratch_1:state.scratch_1,scratch_2:state.scratch_2,input:ProjectileAiSimpleInput{my_player:state.input.my_player,net_mode:state.input.net_mode,projectile_frames:state.input.projectile_frames,max_tiles_x:state.input.max_tiles_x,max_tiles_y:state.input.max_tiles_y,mouse_world_x:state.input.mouse_world_x,mouse_world_y:state.input.mouse_world_y,expert_mode:state.input.expert_mode,..ProjectileAiSimpleInput::default()},record:state.record,aux:state.aux};let command=projectile_ai_simple_advance_with_context(&mut simple,host,players,npcs)?;state.phase=simple.phase;state.waiting=simple.waiting;state.scratch_0=simple.scratch_0;state.scratch_1=simple.scratch_1;state.scratch_2=simple.scratch_2;state.record=simple.record;state.aux=simple.aux;return Ok(command)}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;let mut host_record=ProjectileRecord::default();let mut host_aux=ProjectileAux::default();if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}host_record=result.record;host_aux=result.aux;if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
     if state.record.ai_style==2{return ai2_advance(state,host_value,host_float,players,npcs)}
@@ -6184,6 +6316,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==62{return ai62_advance(state,host_value,players,npcs,peers)}
     if state.record.ai_style==75{return ai75_advance(state,host_value,host_float,host_bool,players)}
     if state.record.ai_style==67{return ai67_advance(state,host_value,host_float,host_bool,players,npcs)}
+    if state.record.ai_style==26{return ai26_advance(state,host_value,host_float,host_bool,players,npcs,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
