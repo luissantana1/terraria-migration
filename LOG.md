@@ -8324,3 +8324,7 @@ Port-first styles after smoke 175 (awaiting validation):
   (MatchItemTimeToItemAnimation) and 69 (367's random 1107-1109 spread), presentation 591 (`ExecuteStyle19Dust`).
 - 81 (type 451 and kin): ported, not validated. Rust: the glide and pulse modes, the fade-out with its nearest-target
   teleport (P25_AI_RNG_FLOAT for the angle) and Kills, the strike with target tracking. C#: presentations 592-595.
+- 102 (NPC-linked shots 539, 573, 574): ported, not validated. Rust: the parent check (574 dies with it), the follow
+  through the parent's oldPos[1], the drift, frames, 574's aim, the launch target (the parent's or Player.FindClosest
+  via host command 70), the four aim rolls, the dash or 574's 576 shot, and the flight. C#: presentations 596 and 597.
+  The NPC row gained `old_pos1_x`/`old_pos1_y`.

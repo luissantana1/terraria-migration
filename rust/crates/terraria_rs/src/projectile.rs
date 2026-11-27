@@ -691,7 +691,7 @@ pub struct ProjectileAiPlayer {
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8 }
+pub struct ProjectileAiNpc { pub active:u8,pub chaseable:u8,pub dont_take_damage:u8,pub friendly:u8,pub counts_as_critter:u8,pub wet:u8,pub index:i32,pub projectile_type:i32,pub position_x:f32,pub position_y:f32,pub width:i32,pub height:i32,pub velocity_x:f32,pub velocity_y:f32,pub rotation:f32,pub sprite_direction:i32,pub direction:i32,pub town_npc:u8,pub life:i32,pub life_max:i32,pub damage:i32,pub owner_immunity:i32,pub ai_0:f32,pub dryad_bane:u8,pub dryad_ward_time:i32,pub dryad_bane_time:i32,pub ai_3:f32,pub target:i32,pub boss:u8,pub chaseable_ignore_dont_take_damage:u8,pub old_pos1_x:f32,pub old_pos1_y:f32 }
 
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1634,6 +1634,7 @@ pub const P25_AI_FISHING_CHECK:u16=66;
 pub const P25_AI_CELEB2_EXPLOSION:u16=67;
 pub const P25_AI_PLAYER_MATCH_ITEM_TIME:u16=68;
 pub const P25_AI_SPEAR_SPREAD:u16=69;
+pub const P25_AI_FIND_CLOSEST_PLAYER:u16=70;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -2342,6 +2343,52 @@ fn ai81_advance(state:&mut ProjectileAiContextState,host_float:f32,npcs:&[Projec
             if r.ai[1]>=15.0{r.alpha+=51;r.velocity_x*=0.8;r.velocity_y*=0.8;if r.alpha>=255{return Ok(kill(state,21))}}else{r.alpha-=125;if r.alpha<0{r.alpha=0}r.velocity_x*=0.98;r.velocity_y*=0.98}}
         21=>{let r=&mut state.record;r.local_ai[0]+=1.0;let t=ai81_nearest(r,npcs);if t>=0{let n=&npcs[t as usize];r.position_x+=n.velocity_x;r.position_y+=n.velocity_y}return Ok(present(state,594,30))}
         30=>return Ok(present(state,595,99)),
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 102, NPC-linked shots (539 of NPC 407, 573 of 424, 574 of 420) (pristine inline aiStyle == 102). Phase 0: the
+// parent check, the follow and drift, the per-type pre-launch dusts (596); 1-6 the launch: the target (the parent's or
+// Player.FindClosest via host command 70), the four aim rolls, then the dash or 574's 576 shot; 7 the flight (597).
+// scratch_0 the target player, scratch_1 the two offsets (+64, packed), scratch_2 the X scale roll.
+fn ai102_params(t:i32,expert:bool)->(i32,f32,f32,f32,i32,i32,f32,bool,bool,bool){match t{539=>(407,210.0,0.15,0.075,-1,0,16.0,true,false,false),573=>(424,90.0,0.0,0.0,-1,0,20.0,false,true,false),574=>(420,180.0,0.15,0.075,576,if expert{50}else{65},8.0,false,false,true),_=>(0,0.0,0.0,0.0,-1,0,0.0,true,false,false)}}
+fn ai102_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let t=state.record.projectile_type;let pi=std::f32::consts::PI;let(parent,launch,px,py,shot,shot_damage,speed,closest,ghost,bound)=ai102_params(t,state.input.expert_mode!=0);
+    let npc_at=|i:i32|->Result<ProjectileAiNpc,i32>{if (0..npcs.len()as i32).contains(&i){Ok(npcs[i as usize])}else if i==NPC_SLOTS as i32{Ok(ProjectileAiNpc::default())}else{Err(-5)}};
+    let player_at=|i:i32|->Result<ProjectileAiPlayer,i32>{if (0..players.len()as i32).contains(&i){Ok(players[i as usize])}else{Err(-5)}};
+    let center=|r:&ProjectileRecord|(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let sign=|v:f32|if v>0.0{1.0f32}else if v<0.0{-1.0}else{0.0};
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
+    loop{match state.phase{
+        0=>{let n=npc_at(state.record.ai[1]as i32)?;let alive=n.active!=0&&n.projectile_type==parent;
+            if bound{if !alive{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}state.record.time_left=2}
+            let r=&mut state.record;r.ai[0]+=1.0;state.phase=1;if r.ai[0]>=launch{continue}
+            let mut follow=true;if alive{if !ghost&&!(n.old_pos1_x==0.0&&n.old_pos1_y==0.0){r.position_x+=n.position_x-n.old_pos1_x;r.position_y+=n.position_y-n.old_pos1_y}}else{r.ai[0]=launch;follow=false}
+            if follow&&!ghost{let(cx,cy)=center(r);let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);r.velocity_x+=sign(nx-cx)*px;r.velocity_y+=sign(ny-cy)*py;
+                let l=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();if l>6.0{let k=6.0/l;r.velocity_x*=k;r.velocity_y*=k}}
+            if t==539{r.frame_counter+=1;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}r.rotation=r.velocity_x*0.1}
+            if t==573{r.alpha=255}
+            if t==574{if follow{let target=player_at(n.target)?;let(cx,cy)=center(r);let mut aim=to_rotation(r.velocity_x,r.velocity_y);
+                    if crate::tile_grid::projectile_can_hit_line(cx,cy,0,0,target.center_x,target.center_y,0,0,state.input.max_tiles_x,state.input.max_tiles_y)?{let(ux,uy)=xna_normalize_f32(target.center_x-cx,target.center_y-cy);aim=to_rotation(ux,uy)}
+                    r.rotation=angle_lerp(r.rotation,aim+pi/2.0,0.2)}r.frame=1}
+            if matches!(t,539|573|574){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=596;return Ok(c)}}
+        1=>{if state.record.ai[0]!=launch{state.phase=7;continue}let mut target=-1;let mut found=false;
+            if !closest{let n=npc_at(state.record.ai[1]as i32)?;if n.active!=0&&n.projectile_type==parent{target=n.target;found=true}}
+            if !found{state.phase=2;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;return Ok(p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER))}state.scratch_0=target;return Ok(rng(state,-50,51,3))}
+        2=>{state.scratch_0=host_value;return Ok(rng(state,-50,51,3))}
+        3=>{state.scratch_1=host_value+64;return Ok(rng(state,-50,51,4))}
+        4=>{state.scratch_1|=(host_value+64)<<8;return Ok(rng(state,80,121,5))}
+        5=>{state.scratch_2=host_value;return Ok(rng(state,80,121,6))}
+        6=>{let target=player_at(state.scratch_0)?;let r=&mut state.record;let(cx,cy)=center(r);let(mut vx,mut vy)=(target.center_x-cx,target.center_y-cy);
+            vx+=((state.scratch_1&0xff)-64)as f32;vy+=((state.scratch_1>>8)-64)as f32;vx*=state.scratch_2 as f32*0.01;vy*=host_value as f32*0.01;
+            let(mut ux,mut uy)=xna_normalize_f32(vx,vy);if ux.is_nan()||uy.is_nan(){ux=0.0;uy=1.0}state.phase=7;
+            if shot==-1{r.velocity_x=ux*speed;r.velocity_y=uy*speed;r.flags_0|=1<<12;continue}
+            r.ai[0]=0.0;if state.input.net_mode!=1&&crate::tile_grid::projectile_can_hit_line(cx,cy,0,0,target.center_x,target.center_y,0,0,state.input.max_tiles_x,state.input.max_tiles_y)?{
+                let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=shot;c.ints[1]=shot_damage;c.ints[2]=state.input.my_player;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=ux*speed;c.floats[3]=uy*speed;c.floats[4]=1.0;state.waiting=P25_AI_SPAWN;return Ok(c)}}
+        7=>{let r=&mut state.record;if !(r.ai[0]>=launch){return Ok(KillCommand::default())}r.rotation=angle_lerp(r.rotation,to_rotation(r.velocity_x,r.velocity_y)+pi/2.0,0.4);
+            if t==539{r.frame_counter+=1;if r.frame_counter>=2{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}}
+            if t==573{r.alpha=0}
+            state.phase=99;if matches!(t,539|573){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=597;return Ok(c)}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4440,6 +4487,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==147{return ai147_advance(state,npcs)}
     if state.record.ai_style==19{return ai19_advance(state,players)}
     if state.record.ai_style==81{return ai81_advance(state,host_float,npcs)}
+    if state.record.ai_style==102{return ai102_advance(state,host_value,players,npcs)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
