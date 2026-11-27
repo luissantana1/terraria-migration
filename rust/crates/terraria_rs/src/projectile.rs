@@ -1611,6 +1611,9 @@ pub const P25_AI_PLAYER_AFK_RESET:u16=41;
 pub const P25_AI_PLAYER_CLEAR_SUMMON_FLAG:u16=42;
 pub const P25_AI_KILL_TILE_SYNC:u16=43;
 pub const P25_AI_PLACE_TILE_SYNC:u16=44;
+pub const P25_AI_GOLF_TEE:u16=45;
+pub const P25_AI_GOLF_SWING:u16=46;
+pub const P25_AI_GOLF_CANCEL:u16=47;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -1651,6 +1654,47 @@ fn ai79_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         2=>{if !(0..5).contains(&host_value){return Err(-2)}state.phase=4;if host_value==0{state.phase=3;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=556;c.ints[1]=1;c.floats[0]=f32::from_bits(state.scratch_0 as u32);return Ok(c)}}
         3=>{state.phase=4}
         4=>{if t==447{state.record.frame_counter+=1;if state.record.frame_counter>=5{state.record.frame_counter=0;state.record.frame+=1;if state.record.frame>=4{state.record.frame=0}}}return Ok(KillCommand::default())}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 150, the golf club helper (type 722) (pristine AI_150_GolfClubHelper). Rust owns the control flow, the ball search
+// near the owner, the aim (Center follows the mouse), the direction and the item-time arithmetic. C# runs the services:
+// 45 TryPlacingAGolfBallNearANearbyTee, 46 the swing (sound, then for every valid ball: dust, sound, HitGolfBall, sync),
+// 47 the right-click cancel's player resets. Phases: 0 checks and search, 1 Kill after the grav reset, 2 swing test,
+// 3 after the swing, 4 follow-through, 5-6 its owner writes, 8 aiming, 9 after the cancel Kill, 10-11 the aiming owner writes.
+fn ai150_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let player=players[owner as usize];let my=state.input.my_player;
+    let use_animation=player.held_item_use_animation;
+    let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;Ok(p25_ai_command(P25_AI_KILL))};
+    let owner_cmd=|state:&mut ProjectileAiContextState,kind:u16,value:i32,next:u16|{state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=value;Ok(c)};
+    loop{match state.phase{
+        0=>{if player.active==0{return kill(state,99)}
+            if player.grav_dir==-1.0{return owner_cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,0,1)}
+            let(rx,ry)=((player.center_x-500.0/2.0)as i32,(player.center_y-500.0/2.0)as i32);
+            let golf=|t:i32|with_store(|store|store.update_rules.get(t.max(0)as usize).map(|r|r.flags&UPDATE_RULE_GOLF!=0).unwrap_or(false));
+            let near=peers.iter().any(|p|{if p.active==0||p.owner!=my||!golf(p.projectile_type){return false}let(px,py)=((p.position_x+(p.width/2)as f32)as i32,(p.position_y+(p.height/2)as f32)as i32);rx<=px&&px<rx+500&&ry<=py&&py<ry+500});
+            state.phase=2;
+            if !near&&owner==my&&state.record.ai[0]==0.0{state.waiting=P25_AI_GOLF_TEE;let mut c=p25_ai_command(P25_AI_GOLF_TEE);c.ints[0]=owner;c.floats[0]=player.center_x;c.floats[1]=player.center_y;return Ok(c)}}
+        1=>return kill(state,99),
+        2=>{if player.channel==0&&state.record.ai[0]==0.0{state.phase=3;state.waiting=P25_AI_GOLF_SWING;let mut c=p25_ai_command(P25_AI_GOLF_SWING);c.ints[0]=owner;return Ok(c)}state.phase=4}
+        3=>{let r=&mut state.record;r.ai[0]=1.0;r.ai[1]=0.0;r.flags_0|=1<<12;state.phase=4}
+        4=>{if state.record.ai[0]!=1.0{state.phase=8;continue}
+            state.record.ai[1]+=1.0;if state.record.ai[1]>=(use_animation+30)as f32{return kill(state,99)}
+            state.record.velocity_x=0.0;state.record.velocity_y=0.0;let d=state.record.direction;return owner_cmd(state,P25_AI_PLAYER_CHANGE_DIR,d,5)}
+        5=>{let w=state.record.who_am_i;return owner_cmd(state,P25_AI_PLAYER_HELD_PROJ,w,6)}
+        6=>{let t=(use_animation-state.record.ai[1]as i32).max(2);return owner_cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,t,8)}
+        8=>{if state.record.ai[0]!=0.0{return Ok(KillCommand::default())}
+            if owner==my{let r=&mut state.record;let(mx,my_)=(state.input.mouse_world_x,state.input.mouse_world_y);
+                if mx!=r.position_x+(r.width/2)as f32||my_!=r.position_y+(r.height/2)as f32{r.flags_0|=1<<12;r.position_x=mx-(r.width/2)as f32;r.position_y=my_-(r.height/2)as f32}
+                if state.input.mouse_right!=0&&state.input.mouse_right_release!=0{return kill(state,9)}}
+            let r=&mut state.record;if r.position_x!=r.old_position_x||r.position_y!=r.old_position_y{r.direction=if r.position_x+(r.width/2)as f32-player.center_x>0.0{1}else{-1}}
+            r.velocity_x=0.0;r.velocity_y=0.0;let d=r.direction;return owner_cmd(state,P25_AI_PLAYER_CHANGE_DIR,d,10)}
+        9=>return owner_cmd(state,P25_AI_GOLF_CANCEL,owner,99),
+        10=>{let w=state.record.who_am_i;return owner_cmd(state,P25_AI_PLAYER_HELD_PROJ,w,11)}
+        11=>{let r=&mut state.record;r.ai[1]+=1.0;let swing=use_animation*4;if r.ai[1]>(swing*3)as f32{r.ai[1]=swing as f32}
+            let t=(use_animation+swing.min(r.ai[1]as i32)).max(2);return owner_cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,t,99)}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -3691,6 +3735,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==35{return ai35_advance(state)}
     if state.record.ai_style==79{return ai79_advance(state,host_value,players,npcs)}
     if state.record.ai_style==163{return ai163_advance(state,host_value,peers)}
+    if state.record.ai_style==150{return ai150_advance(state,players,peers)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}

@@ -783,6 +783,7 @@ internal static unsafe class ProjectileBridge
 		if(aiStyle==35)return 1; // P25-AI-035 admission
 		if(aiStyle==79)return 1; // P25-AI-079 admission
 		if(aiStyle==163)return 1; // P25-AI-163 admission
+		if(aiStyle==150)return 1; // P25-AI-150 (port first, validate later)
 		if(aiStyle==125)return 1;
 		if(aiStyle==126)return 1;
 		if(aiStyle==13)return 1;
@@ -1679,6 +1680,21 @@ internal static unsafe class ProjectileBridge
 		case 42: if(command.Ints[1]==755)owner.batsOfLight=false;else owner.empressBlade=false;return true;
 		case 43: WorldGen.KillTile(x,y);NetMessage.SendData(17,-1,-1,null,0,x,y);return true;
 		case 44: WorldGen.PlaceTile(x,y,command.Ints[2]);NetMessage.SendData(17,-1,-1,null,1,x,y,command.Ints[2]);return true;
+		// Style 150 (golf club helper): 45 the tee placement, 46 the swing over every valid ball, 47 the right-click cancel.
+		case 45: owner.TryPlacingAGolfBallNearANearbyTee(new Vector2(command.Floats[0],command.Floats[1]));return true;
+		case 46:
+			SoundEngine.PlaySound(SoundID.Item1,owner.Center);
+			for(int j=0;j<1000;j++)
+			{
+				Projectile ball=Main.projectile[j];Vector2 shotVector=Main.MouseWorld-ball.Center;
+				if(!ball.active||!ProjectileID.Sets.IsAGolfBall[ball.type]||ball.owner!=projectile.owner||!GolfHelper.ValidateShot(ball,owner,ref shotVector))continue;
+				float spin=Main.rand.NextFloatDirection();
+				for(float k=0f;k<1f;k+=0.1f){Dust dust=Dust.NewDustPerfect(ball.Center,31,((float)Math.PI*2f*k+spin).ToRotationVector2()*0.8f,127);dust.fadeIn=0f;if(k%0.2f==0f)dust.velocity*=0.4f;}
+				SoundEngine.PlaySound(SoundID.Item126,ball.Center);
+				if(projectile.owner==Main.myPlayer){GolfHelper.ShotStrength strength=GolfHelper.CalculateShotStrength(projectile,ball);Vector2 hit=Vector2.Normalize(shotVector)*strength.AbsoluteStrength;GolfHelper.HitGolfBall(ball,hit,strength.RoughLandResistance);NetMessage.SendData(27,-1,-1,null,j);}
+			}
+			return true;
+		case 47: owner.mouseInterface=true;Main.blockMouse=true;owner.SetItemTime(0);owner.itemAnimation=0;owner.itemAnimationMax=0;owner.reuseDelay=0;return true;
 		case 36: owner.UpdateBlacklistedTilesForGrappling();if(command.Ints[0]!=0)owner.DoQueenSlimeHookTeleport(projectile.Center);NetMessage.SendData(13,-1,-1,null,projectile.owner);return true;
 		}
 		// Style 163 (Chum): 557 the wet splash gores, 558 the trail gore, 559 the chum location (pristine AI_163_Chum).

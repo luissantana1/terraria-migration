@@ -8227,3 +8227,5 @@ library and host builds, route, commit. Every five styles: an AI-only smoke run 
 push. Deferred to a validation pass before `P25-FINAL`: mutant controls, filtered sweeps and the four guarded 600-tick
 arms. Styles awaiting that pass:
 - 163 (lab done; the m09/m10/m20 control re-run and its sweeps are still owed)
+- 150 (golf club helper 722): ported, not validated. Rust: ball search near the owner, the aim, direction and item time;
+  C# host commands 45 tee placement, 46 swing (ValidateShot, dust, HitGolfBall, sync), 47 right-click cancel resets.
