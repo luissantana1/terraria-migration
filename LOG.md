@@ -8301,3 +8301,7 @@ Port-first styles after smoke 170 (awaiting validation):
   reuseDelay (command 50), the mid-swing turn toward the mouse (command 38), the held position and the owner writes
   (38, 40, 37, 39). C#: presentations 582-584 (dusts, 707's light), host command 61 (the 698 ground impact with
   bonusCritChance and its tracked sound).
+- 61 (fishing bobbers): ported, not validated. Rust: the rod check result, the reel-in (chum pool, the 3,000 Kill, the
+  homing pull, the pickup Kill), the cast's float on the water line, the shimmer buff, the bite timer (fishing level
+  rolls) and the struggle. The rod checks and the owner's fishing level and bait come in the input. C#: host commands
+  62, 64, 65 and 66 (FishingCheck, returning the projectile), presentations 585-587.

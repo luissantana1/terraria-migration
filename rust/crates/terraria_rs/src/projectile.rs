@@ -1627,10 +1627,14 @@ pub const P25_AI_SNAKE_ROPE_REMOVE:u16=58;
 pub const P25_AI_SNAKE_ROPE_PLACE:u16=59;
 pub const P25_AI_SNAKE_ROPE_SPAWN_IN:u16=60;
 pub const P25_AI_MONK_GROUND_IMPACT:u16=61;
+pub const P25_AI_PLAYER_KITE_AFK_RESET:u16=62;
+pub const P25_AI_REDUCE_CHUMS:u16=64;
+pub const P25_AI_FISHING_WARNING:u16=65;
+pub const P25_AI_FISHING_CHECK:u16=66;
 pub const P25_AI_SENTRY_REPOSITION:u16=28;
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
-pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32}
+pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub projectile_frames:i32,pub day_rate:i32,pub max_tiles_x:i32,pub max_tiles_y:i32,pub mouse_text_color:i32,pub crystal_leaf_damage:i32,pub crystal_leaf_knockback:f32,pub local_player_position_y:f32,pub mouse_world_x:f32,pub mouse_world_y:f32,pub reverse_mouse_world_y:f32,pub world_surface:f64,pub day_time:u8,pub remix_world:u8,pub portal_in_world:u8,pub portal_supported:u8,pub expert_mode:u8,pub good_world:u8,pub mouse_right:u8,pub mouse_right_release:u8,pub disco_hue:f32,pub difficulty:i32,pub wind_speed_current:f32,pub wind_physics_strength:f32,pub wind_physics:u8,pub self_phaseblade:u8,pub held_shoot_phaseblade:u8,pub phase_color_r:i32,pub phase_color_g:i32,pub phase_color_b:i32,pub screen_x:f32,pub screen_y:f32,pub screen_width:i32,pub screen_height:i32,pub tenth_anniversary:u8,pub owner_arm_x:f32,pub owner_arm_y:f32,pub cloud_alpha:f32,pub global_time:f32,pub owner_pulley:u8,pub owner_item_animation:i32,pub owner_selected_shoot:i32,pub world_surface_f64:f64,pub owner_bats_of_light:u8,pub owner_empress_blade:u8,pub owner_smolstar:u8,pub owner_forbidden_minion:u8,pub owner_set_forbidden:u8,pub owner_item_animation_max:i32,pub owner_frozen:u8,pub owner_cool_whip_buff:u8,pub owner_baby_bird:u8,pub owner_upright:u8,pub home_x:f32,pub home_y:f32,pub group_index:i32,pub bobber_valid:u8,pub fishing_level:i32,pub fishing_bait:i32}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 pub struct ProjectileAiContextState{pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiContextInput,pub record:ProjectileRecord,pub aux:ProjectileAux}
@@ -2183,6 +2187,56 @@ fn ai140_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
         31=>{let w=state.record.who_am_i;return Ok(cmd(state,P25_AI_PLAYER_HELD_PROJ,w,32))}
         32=>return Ok(cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,2,33)),
         33=>{state.phase=99;state.waiting=P25_AI_PLAYER_ITEM_ROTATION;let mut c=p25_ai_command(P25_AI_PLAYER_ITEM_ROTATION);c.floats[0]=xna_wrap_angle(state.record.rotation);return Ok(c)}
+        99=>return Ok(KillCommand::default()),
+        _=>return Err(-4),
+    }}
+}
+
+// Style 61, the fishing bobbers (pristine AI_061_FishingBobber). The rod checks (pole, shoot type, CC, noItems, pulley,
+// death) and the fishing level and bait come in the input. Rust owns the reel-in, the cast's float on the water line
+// (shared with style 163), the bite timer and the struggle. C#: host commands 62 (afkCounterForKiting), 64
+// (ReduceRemainingChumsInPool), 65 (the bait warning text), 66 (FishingCheck, returning the projectile); presentations
+// 585 (the splash), 586 (the reel sound and splash) and 587 (the shimmer sound). scratch: 0/1 the reel step, 2 the bite test.
+fn ai61_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=owner==state.input.my_player;
+    let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
+    let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
+    let host=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=state.record.owner;c};
+    let to_owner=|r:&ProjectileRecord|{let(cx,cy)=(r.position_x+r.width as f32*0.5,r.position_y+r.height as f32*0.5);(p.position_x+(p.width/2)as f32-cx,p.position_y+(p.height/2)as f32-cy)};
+    loop{match state.phase{
+        0=>{state.record.time_left=60;if state.input.bobber_valid==0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}return Ok(host(state,P25_AI_PLAYER_KITE_AFK_RESET,1))}
+        1=>{let r=&mut state.record;state.phase=2;if r.ai[1]>0.0&&r.local_ai[1]!=0.0{r.local_ai[1]=0.0;if r.lava_wet==0&&r.honey_wet==0{return Ok(present(state,585,2))}}}
+        2=>{let r=&mut state.record;if r.ai[0]<1.0{state.phase=10;continue}state.phase=3;if r.ai[0]==2.0{r.ai[0]+=1.0;let splash=(r.lava_wet==0&&r.honey_wet==0)as i32;let mut c=present(state,586,3);c.ints[1]=splash;return Ok(c)}}
+        3=>{let r=&mut state.record;if r.local_ai[0]<100.0{r.local_ai[0]+=1.0}state.phase=4;if r.frame_counter==0{r.frame_counter=1;return Ok(host(state,P25_AI_REDUCE_CHUMS,4))}}
+        4=>{let r=&mut state.record;r.flags_0&=!(1<<15);let(mut dx,mut dy)=to_owner(r);let mut d=(dx*dx+dy*dy).sqrt();let far=d>3000.0;d=15.9/d;dx*=d;dy*=d;
+            state.scratch_0=dx.to_bits()as i32;state.scratch_1=dy.to_bits()as i32;state.phase=5;if far{state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}}
+        5=>{let r=&mut state.record;let(dx,dy)=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));r.velocity_x=(r.velocity_x*9.0+dx)/10.0;r.velocity_y=(r.velocity_y*9.0+dy)/10.0;
+            r.rotation=to_rotation(r.velocity_x,r.velocity_y)+1.57;state.phase=99;
+            if mine&&strict_rect_intersects(r.position_x as i32,r.position_y as i32,r.width,r.height,p.position_x as i32,p.position_y as i32,p.width,p.height){state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}
+            return Ok(KillCommand::default())}
+        10=>{let r=&mut state.record;state.scratch_2=0;let(dx,dy)=to_owner(r);r.rotation=to_rotation(dx,dy)+1.57;if (dx*dx+dy*dy).sqrt()>900.0{r.ai[0]=1.0}state.phase=11;
+            if r.wet!=0&&r.shimmer_wet!=0&&mine{state.waiting=P25_AI_PLAYER_BUFF;let mut c=p25_ai_command(P25_AI_PLAYER_BUFF);c.ints[0]=owner;c.ints[1]=353;c.ints[2]=60;return Ok(c)}}
+        11=>{let r=&mut state.record;state.phase=12;if r.wet!=0&&r.shimmer_wet!=0&&r.local_ai[2]==0.0{r.local_ai[2]=1.0;return Ok(present(state,587,12))}}
+        12=>{let r=&mut state.record;
+            if r.wet!=0{r.rotation=0.0;r.velocity_x*=0.9;let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+                let ahead=(cx+((r.width/2+8)*r.direction)as f32)as i32/16;let row=(cy/16.0)as i32;let feet=((r.position_y+r.height as f32)/16.0)as i32;if ahead<0||ahead>=mx||row<0||row>=my||feet<0||feet>=my{return Err(-5)}
+                if r.velocity_y>0.0{r.velocity_y*=0.5}let line=ai163_water_line(r,(cx/16.0)as i32,(cy/16.0)as i32,mx,my)?;
+                if cy>line{r.velocity_y-=0.1;if r.velocity_y< -8.0{r.velocity_y=-8.0}if cy+r.velocity_y<line{r.velocity_y=line-cy}}else{r.velocity_y=line-cy}
+                if (r.velocity_y as f64)>=-0.01&&(r.velocity_y as f64)<=0.01{state.scratch_2=1}}
+            else{if r.velocity_y==0.0{r.velocity_x*=0.95}r.velocity_x*=0.98;r.velocity_y+=0.2;if r.velocity_y>15.9{r.velocity_y=15.9}}
+            state.phase=13;if mine&&state.input.fishing_bait==2673{return Ok(host(state,P25_AI_FISHING_WARNING,13))}}
+        13=>{let r=&state.record;if r.ai[1]!=0.0{state.scratch_2=1}if state.scratch_2==0{return Ok(KillCommand::default())}
+            if r.ai[1]==0.0&&mine{return Ok(rng(state,0,300,14))}
+            if r.ai[1]<0.0{if r.velocity_y==0.0||(r.honey_wet!=0&&r.velocity_y.abs()<=0.01){return Ok(rng(state,100,500,20))}return Ok(rng(state,1,5,23))}
+            return Ok(KillCommand::default())}
+        14=>{if host_value<state.input.fishing_level{return Ok(rng(state,1,3,15))}state.phase=16}
+        15=>{state.record.local_ai[1]+=host_value as f32;state.phase=16}
+        16=>{state.record.local_ai[1]+=(state.input.fishing_level/30)as f32;return Ok(rng(state,1,3,17))}
+        17=>{state.record.local_ai[1]+=host_value as f32;return Ok(rng(state,0,60,18))}
+        18=>{let r=&mut state.record;if host_value==0{r.local_ai[1]+=60.0}if r.local_ai[1]>660.0{r.local_ai[1]=0.0;state.phase=99;state.waiting=P25_AI_FISHING_CHECK;return Ok(p25_ai_command(P25_AI_FISHING_CHECK))}return Ok(KillCommand::default())}
+        20=>{state.record.velocity_y=host_value as f32*0.015;return Ok(rng(state,-100,101,21))}
+        21=>{let r=&mut state.record;r.velocity_x=host_value as f32*0.015;r.wet=0;r.lava_wet=0;r.honey_wet=0;return Ok(rng(state,1,5,23))}
+        23=>{let r=&mut state.record;r.ai[1]+=host_value as f32;if r.ai[1]>=0.0{r.ai[1]=0.0;r.local_ai[1]=0.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
         99=>return Ok(KillCommand::default()),
         _=>return Err(-4),
     }}
@@ -4277,6 +4331,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==29{return ai29_advance(state,host_value,npcs)}
     if state.record.ai_style==117{return ai117_advance(state)}
     if state.record.ai_style==140{return ai140_advance(state,players)}
+    if state.record.ai_style==61{return ai61_advance(state,host_value,players)}
     if state.record.ai_style==20{return projectile_ai20_advance(state,host_value,players)}
     if state.record.ai_style==11{return projectile_ai11_advance(state,host_value,players)}
     if state.record.ai_style==132{return projectile_ai132_advance(state)}
