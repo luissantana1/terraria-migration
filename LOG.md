@@ -8239,3 +8239,7 @@ arms. Styles awaiting that pass:
   the Next(105, 115) shot spawning 1120 with GemStaffFeatures.FastThenSlow (ai[0] bits 2), the recoil, movement and
   frames. C#: command 42 clears `forbiddenMinion`. The peer row gained `local_ai_0`, the input the owner's
   `forbiddenMinion` and `setForbidden`.
+- 142 (Monk staff 699, 708): ported, not validated. Rust: heldProj, the anchor, the death Kill, alpha, the swing
+  geometry and rotation, the end-of-swing Kill. C#: presentations 560 (699 dusts), 561 (708 light), 562 (708 dusts), host
+  commands 49 (708 shot with its random spread and 709 spawn) and 50 (reuseDelay). Input gained the owner's
+  `itemAnimationMax` and `frozen`. Styles 169 and 206 now take rotations through `to_rotation` (double atan2).
