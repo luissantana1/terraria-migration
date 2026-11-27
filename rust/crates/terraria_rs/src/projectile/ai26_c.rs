@@ -97,7 +97,7 @@ pub(super) fn ai26_seg_c(state:&mut ProjectileAiContextState,host_value:i32,host
                         if r.velocity_x>0.0&&v16.0<0.0{r.velocity_x*=0.5}if r.velocity_x<0.0&&v16.0>0.0{r.velocity_x*=0.5}
                         if (((v16.0*v16.0+v16.1*v16.1)as f64).sqrt()as f32)>14.0{v16=xna_normalize_f32(v16.0,v16.1);v16.0*=14.0;v16.1*=14.0}
                         r.rotation=(r.rotation*5.0+to_rotation(v16.0,v16.1)+std::f32::consts::PI/2.0)/6.0;
-                        let inv=1.0f32/10.0;r.velocity_x=(r.velocity_x*9.0+v16.0)*inv;r.velocity_y=(r.velocity_y*9.0+v16.1)*inv}}
+                        r.velocity_x=fna_div(r.velocity_x*9.0+v16.0,10.0);r.velocity_y=fna_div(r.velocity_y*9.0+v16.1,10.0)}}
                 ai26_set_bit(state,AI26_FLAG29,true)}
             ai26_set_bit(state,AI26_FLAG30,flag30);
             state.extra[0]=bx(num159);state.extra[1]=bx(num160);state.extra[2]=bx(num161);state.scratch_0=num163;state.scratch_1=1;

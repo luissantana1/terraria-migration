@@ -4,8 +4,8 @@
 - First-tick effects are guessed by a per-slot tracker (`Style1Fresh`); Rust should send i1 = first tick instead.
 - Phase 31 sends 30000+type, the same id phases 30/32 use for 660/712: give it an i1.
 - Kills skip visuals pristine runs first (594, 622, 376, 1097, 645, 710 wet: its rand(2) and dusts).
-- 479's split: the five type-170 dusts per child (pristine 58331-58338) have no presentation.
-- Type 225's `Main.rand.Next(2)` dust (pristine 56001) is not in the phase-23 early list.
+- (fixed) 479's split: the five type-170 dusts per child now run as presentation 60479 after each spawn.
+- (fixed) Type 225's rand(2) dust now runs as presentation 10225.
 - 357/207 dust alpha, 594 dust count, 299 burst, 645 dust box, 706 ring are reconstructed from post-update state.
 - 634/635 spiral reset read as localAI[0]==0 after the increment.
 
@@ -17,3 +17,20 @@
   kill checkpoint differs (sweep-type-437-tick-19); style 26 had 0 divergences.
 - Segment C: `SolidTileAllowBottomSlope` goes through `trs_worldgen_solid_tile` predicate 5; command 151 (spider peer
   push) does not refresh the `_aiContextPeers` snapshot.
+
+## Validation pass (2026-11-27)
+- validation-1 (full checkpoint on the port-first build): default/shadow/plive/rlive all hash `mybase`, 0 MISMATCH.
+  Full sweep 1,083 types, 161,078 ticks: divergences in styles 1 (467, 468, 706), 67 (758, 1093, 1112, 1118) and 108
+  (579, 813: npcSnapshotStale, 0 field diffs, harness); boundary failures 1 (467, 468, 1124), 62 (407), 100 (535, the
+  known noise floor); kill-checkpoint lines 437 (style 1) and 600/611 (style 75's lifted block); skips: style 117
+  (fixture lacked command 13) and type 456 (style 85, IndexOutOfRange in the fixture).
+- Fixed: 706's sound slot returned as a value (the sweep's reference is already advanced, so a packed delta doubled
+  alpha and frameCounter); 467/468 rotate with double cos/sin like `RotatedBy`; 437 adds its alpha after Kill; 225's
+  dust and 479's split dust; FNA `Vector2 / float` is `x * (1.0 / d)` in double (`fna_div`), applied to the
+  port-first sites (styles 67, 62, 16, 169, 206, 26 C/D2); the sweep fixture now runs command 13 on a staged copy.
+- Open: 407's boundary failure looks like a harness artifact (native separation sees ~3 more same-owner 407 peers than
+  the managed fixture array); 1124's frame at boundary 3; 456's fixture exception.
+
+**Method change (user, 2026-11-27):** the precision validation pass is deferred to the parity phases. Until then only
+smoke runs gate the work (filtered sweep for crashes/skips/hangs plus the default arm hashing `mybase`). Items above
+stay open here for that phase.

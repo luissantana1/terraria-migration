@@ -74,7 +74,7 @@ pub(super) fn ai26_seg_d2(state:&mut ProjectileAiContextState,host_value:i32,hos
             if d2_walls(r)?>1{let n227=9.0f32;let mut n228=(40*(r.minion_pos+1))as f32;let mut v=(p.center_x-cx,p.center_y-cy);if f29{v=v15;n228=10.0}
                 let vl=d2_len(v.0,v.1);
                 if vl<n228{r.velocity_x*=0.9;r.velocity_y*=0.9;if ((r.velocity_x.abs()+r.velocity_y.abs())as f64)<0.1{r.velocity_x*=0.0;r.velocity_y*=0.0}}
-                else if vl<800.0||!f29{let(nx,ny)=safe_normalize_or(v.0,v.1,(0.0,0.0));let inv=1.0f32/10.0;r.velocity_x=(r.velocity_x*9.0+nx*n227)*inv;r.velocity_y=(r.velocity_y*9.0+ny*n227)*inv}
+                else if vl<800.0||!f29{let(nx,ny)=safe_normalize_or(v.0,v.1,(0.0,0.0));r.velocity_x=fna_div(r.velocity_x*9.0+nx*n227,10.0);r.velocity_y=fna_div(r.velocity_y*9.0+ny*n227,10.0)}
                 if d2_len(v.0,v.1)>=n228{r.sprite_direction=r.direction;r.rotation=to_rotation(r.velocity_x,r.velocity_y)+std::f32::consts::PI/2.0}
                 else{r.rotation=to_rotation(v.0,v.1)+std::f32::consts::PI/2.0}
                 r.frame_counter+=(r.velocity_x.abs()+r.velocity_y.abs())as i32;if r.frame_counter>8{r.frame+=1;r.frame_counter=0}if r.frame>7{r.frame=4}if r.frame<4{r.frame=7}}

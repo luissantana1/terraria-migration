@@ -796,9 +796,9 @@ fn ai001_player_homing(state:&mut ProjectileAi001PreludeState)->Result<(bool,boo
                 let current=(state.record.velocity_y as f64).atan2(state.record.velocity_x as f64) as f32;
                 let target_angle=if dx==0.0&&dy==0.0{current}else{(dy as f64).atan2(dx as f64) as f32};
                 let angle=ai001_angle_lerp(current,target_angle,if t==467{0.008}else{0.01});
-                let speed=(state.record.velocity_x*state.record.velocity_x+state.record.velocity_y*state.record.velocity_y).sqrt();
-                state.record.velocity_x=angle.cos()*speed;
-                state.record.velocity_y=angle.sin()*speed;
+                // new Vector2(velocity.Length(), 0).RotatedBy(angle): double sqrt and double cos/sin, cast to float.
+                let speed=((state.record.velocity_x*state.record.velocity_x+state.record.velocity_y*state.record.velocity_y)as f64).sqrt()as f32;
+                let(vx,vy)=rotated_by(speed,0.0,angle as f64);state.record.velocity_x=vx;state.record.velocity_y=vy;
             }
         }
     }
@@ -1044,7 +1044,8 @@ fn ai001_phase_f_state(state:&mut ProjectileAi001PreludeState)->Result<(bool,boo
         507|508|662|680|685=>{if r.ai[0]>60.0{r.velocity_x*=0.98;r.velocity_y+=0.3}}
         495=>{visual=true;if r.ai[0]>=30.0{r.ai[0]=30.0;r.velocity_y+=0.04}}
         498=>{if r.local_ai[0]==0.0{r.local_ai[0]+=1.0;visual=true}r.ai[0]+=1.0;if r.ai[0]>=50.0{r.velocity_x*=0.98;r.velocity_y+=0.15;r.rotation+=r.direction as f32*0.5}else{r.rotation=(r.velocity_y as f64).atan2(r.velocity_x as f64)as f32+1.57}}
-        437=>{if r.ai[0]>=12.0{if r.ai[0]>=20.0{kill=true}r.alpha+=30}}
+        // Pristine adds the alpha after Kill(): the driver applies it once the Kill has run.
+        437=>{if r.ai[0]>=12.0{if r.ai[0]>=20.0{kill=true}else{r.alpha+=30}}}
         442|634|635|675=>{}
         686|711=>{if r.ai[0]>=10.0{r.velocity_y+=0.1}if r.ai[0]>=20.0{r.velocity_y+=0.1}if r.ai[0]>20.0{r.ai[0]=20.0}r.velocity_x*=0.99;if r.velocity_y>32.0{r.velocity_y=32.0}}
         639=>{if r.time_left<=(r.extra_updates+1)*45-14{r.velocity_y+=0.1}}
@@ -1125,7 +1126,7 @@ fn ai001_prelude_advance(state:&mut ProjectileAi001PreludeState,host:Option<Proj
         18=>{state.phase=19;if matches!(state.record.projectile_type,467|468){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=state.record.projectile_type;return Ok(c)}}
         19=>{let t=state.record.projectile_type;if matches!(t,634|635){state.phase=24;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=6340;c.ints[1]=t;return Ok(c)}state.phase=23;if t==920&&state.record.frame_counter==0{state.phase=22;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=3;return Ok(c)}}
         22=>{if !(0..3).contains(&host_value){return Err(-2)}state.record.frame_counter=1;state.record.frame=host_value;state.phase=23}
-        23=>{state.phase=21;let t=state.record.projectile_type;if matches!(t,459|709|442|440|449|606|438|593|592|462|437|435|682|684|408|282|275|276|174|605|920|921|926|937|176){if ai001_early_state(state){state.phase=20;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=10000+t;return Ok(c)}}
+        23=>{state.phase=21;let t=state.record.projectile_type;if matches!(t,459|709|442|440|449|606|438|593|592|462|437|435|682|684|408|282|275|276|225|174|605|920|921|926|937|176){if ai001_early_state(state){state.phase=20;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=10000+t;return Ok(c)}}
         24=>{state.phase=25;state.scratch_i32=0;if state.record.ai[1]==0.0{state.record.ai[1]=1.0;state.scratch_i32=1;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=48;return Ok(c)}}
         25=>{let initial=state.scratch_i32==1;if initial{if !(0..48).contains(&host_value){return Err(-2)}state.record.local_ai[0]=(-host_value)as f32;state.scratch_i32=0}state.phase=26;if ai001_npc_homing(state,initial)?{state.phase=20;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=6341;c.ints[1]=state.record.projectile_type;return Ok(c)}
         20=>return Ok(KillCommand::default()),
@@ -1137,7 +1138,8 @@ fn ai001_prelude_advance(state:&mut ProjectileAi001PreludeState,host:Option<Proj
         31=>{if !(0..14).contains(&host_value){return Err(-2)}state.record.alpha=0;state.record.scale=1.1;state.record.frame=host_value;state.phase=33;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=30000+state.record.projectile_type;return Ok(c)}
         32=>{if state.record.alpha==255{if !(0..2).contains(&host_value){return Err(-2)}state.record.frame=host_value*4}state.record.frame_counter+=1;if state.record.frame_counter>=4{state.record.frame_counter=0;state.record.frame+=1;if state.record.frame==4{state.record.frame=0}if state.record.frame>=8{state.record.frame=4}}if state.record.alpha>0{state.phase=31;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=14;return Ok(c)}state.phase=33;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=30712;return Ok(c)}
         33=>{state.phase=35}
-        34=>{if state.scratch_i32!=0{state.record.local_ai[0]=host_float;state.scratch_i32=0}state.record.frame_counter+=1;if state.record.frame_counter>=40{state.record.frame_counter=0}state.record.frame=state.record.frame_counter/5;if state.record.alpha>0{state.record.alpha-=55;if state.record.alpha<0{state.record.alpha=0}}state.phase=35}
+        // 706: the presentation returns the tracked sound slot (pristine writes localAI[0] there every tick).
+        34=>{state.record.local_ai[0]=host_float;state.scratch_i32=0;state.record.frame_counter+=1;if state.record.frame_counter>=40{state.record.frame_counter=0}state.record.frame=state.record.frame_counter/5;if state.record.alpha>0{state.record.alpha-=55;if state.record.alpha<0{state.record.alpha=0}}state.phase=35}
         35=>{state.phase=36}
         36=>{let t=state.record.projectile_type;let(kill,visual)=ai001_phase_d_state(state);state.phase=37;if kill{state.phase=20;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}if visual{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=40000+t;return Ok(c)}}
         37=>{state.phase=38}
@@ -1148,11 +1150,13 @@ fn ai001_prelude_advance(state:&mut ProjectileAi001PreludeState,host:Option<Proj
         42=>{if !(2..4).contains(&host_value){return Err(-2)}state.effect_count=host_value;state.phase=43;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=4;return Ok(c)}
         43=>{if !(0..4).contains(&host_value){return Err(-2)}if host_value==0{state.effect_count+=1}state.effect_cursor=0;state.phase=44;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}
         44=>{if !(-100..101).contains(&host_value){return Err(-2)}state.scratch_i32=host_value;state.phase=45;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}
-        45=>{if !(-100..101).contains(&host_value){return Err(-2)}let mut x=state.scratch_i32 as f32;let mut y=host_value as f32;let n=xna_normalize_f32(x,y);x=n.0;y=n.1;x+=state.scratch_f32[1]*2.0;y+=state.scratch_f32[2]*2.0;let n=xna_normalize_f32(x,y);x=n.0*state.scratch_f32[0];y=n.1*state.scratch_f32[0];state.scratch_f32[3]=y;state.phase=46;state.waiting=P25_AI_SPAWN;let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=479;c.ints[1]=(state.record.damage as f32*0.9)as i32;c.ints[2]=state.record.owner;c.ints[3]=1;c.floats[0]=state.record.position_x+state.record.width as f32*0.5;c.floats[1]=state.record.position_y+state.record.height as f32*0.5;c.floats[2]=x;c.floats[3]=y;c.floats[4]=state.record.knock_back;c.floats[6]=-1000.0;return Ok(c)}
-        46=>{state.effect_cursor+=1;if state.effect_cursor<state.effect_count{state.phase=44;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}state.phase=47}
+        45=>{if !(-100..101).contains(&host_value){return Err(-2)}let mut x=state.scratch_i32 as f32;let mut y=host_value as f32;let n=xna_normalize_f32(x,y);x=n.0;y=n.1;x+=state.scratch_f32[1]*2.0;y+=state.scratch_f32[2]*2.0;let n=xna_normalize_f32(x,y);x=n.0*state.scratch_f32[0];y=n.1*state.scratch_f32[0];state.scratch_f32[3]=y;state.scratch_i32=x.to_bits()as i32;state.phase=46;state.waiting=P25_AI_SPAWN;let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=479;c.ints[1]=(state.record.damage as f32*0.9)as i32;c.ints[2]=state.record.owner;c.ints[3]=1;c.floats[0]=state.record.position_x+state.record.width as f32*0.5;c.floats[1]=state.record.position_y+state.record.height as f32*0.5;c.floats[2]=x;c.floats[3]=y;c.floats[4]=state.record.knock_back;c.floats[6]=-1000.0;return Ok(c)}
+        // 479's split: the five type-170 dusts after each child (pristine 58332-58338), then the next child.
+        46=>{state.phase=53;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=60479;c.floats[0]=f32::from_bits(state.scratch_i32 as u32);c.floats[1]=state.scratch_f32[3];return Ok(c)}
+        53=>{state.effect_cursor+=1;if state.effect_cursor<state.effect_count{state.phase=44;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}state.phase=47}
         48=>{if !(5..20).contains(&host_value){return Err(-2)}if state.record.ai[1]>host_value as f32{if state.record.time_left>40{state.record.time_left-=20}state.record.ai[1]=0.0;state.phase=49;state.waiting=P25_AI_SPAWN;let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=480;c.ints[1]=(state.record.damage as f64*0.8)as i32;c.ints[2]=state.record.owner;c.floats[0]=state.record.position_x+state.record.width as f32*0.5;c.floats[1]=state.record.position_y+state.record.height as f32*0.5;c.floats[4]=state.record.knock_back*0.5;return Ok(c)}state.phase=47}
         49=>{state.phase=47}
-        47=>{state.phase=50}
+        47=>{if state.record.projectile_type==437&&state.record.ai[0]>=20.0{state.record.alpha+=30}state.phase=50}
         50=>{if state.record.projectile_type==311&&state.record.ai[1]!=0.0{state.phase=51;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-10;c.ints[1]=11;return Ok(c)}let visual=ai001_phase_g_state(state)?;state.phase=52;if visual{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=70000+state.record.projectile_type;return Ok(c)}}
         51=>{if !(-10..11).contains(&host_value){return Err(-2)}state.record.rotation+=state.record.velocity_x*0.1+host_value as f32*0.025;let visual=ai001_phase_g_state(state)?;state.phase=52;if visual{state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=70000+state.record.projectile_type;return Ok(c)}}
         52=>return Ok(KillCommand::default()),
@@ -1811,7 +1815,7 @@ fn ai169_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
         1=>{let mut spot=(p.position_x+p.width as f32/2.0,p.position_y-30.0);
             if star{if state.input.owner_smolstar!=0&&state.scratch_0==0{state.record.time_left=2}
                 if state.record.ai[0]==0.0{let(index,total)=ai156_group(state,peers);let num=pi*2.0/total as f32;let num2=total as f32*0.66;
-                    let f=1.0f32/5.0;let(sx,sy)=(30.0*f*(total-1)as f32,6.0*f*(total-1)as f32);
+                    let(sx,sy)=(fna_div(30.0,5.0)*(total-1)as f32,fna_div(6.0,5.0)*(total-1)as f32);
                     let(ox,oy)=rotated_by(0.0,1.0,(num*index as f32+state.input.global_time%num2/num2*(pi*2.0))as f64);
                     spot.0+=ox*sx;spot.1+=oy*sy;spot.1+=p.gfx_off_y;spot=(spot.0.floor(),spot.1.floor())}}
             let r=&mut state.record;
@@ -1860,7 +1864,7 @@ fn ai206_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
             let r0=state.record;
             let target=minion_find_target_with(&r0,&p,npcs,800.0,mx,my,&|n|crate::tile_grid::projectile_can_hit_line(r0.position_x,r0.position_y,r0.width,r0.height,n.position_x,n.position_y,n.width,n.height,mx,my))?;
             state.record.local_ai[0]=target as f32;
-            let(index,total)=ai206_group(&state.record,peers);let num=pi*2.0/total as f32;let num2=total as f32*0.66;let f=1.0f32/5.0;let(sx,sy)=(30.0*f*(total-1)as f32,6.0*f*(total-1)as f32);
+            let(index,total)=ai206_group(&state.record,peers);let num=pi*2.0/total as f32;let num2=total as f32*0.66;let(sx,sy)=(fna_div(30.0,5.0)*(total-1)as f32,fna_div(6.0,5.0)*(total-1)as f32);
             let num3=if p.owned_projectile_count%2==0{pi/2.0}else{pi};
             let(v2x,mut v2y)=rotated_by(0.0,1.0,(num*index as f32+num3)as f64);v2y*=1.2;
             if state.input.owner_set_forbidden!=0&&target==-1{v2y*=4.0;spot.1+=20.0;spot.0+=(p.direction*4)as f32}
@@ -3585,7 +3589,7 @@ fn ai16_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8,
             if r.ai[0]>30.0{r.ai[0]=30.0;let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);for n in npcs.iter(){if n.chaseable==0{continue}let(nx,ny)=(n.position_x+(n.width/2)as f32,n.position_y+(n.height/2)as f32);let d=(cx-nx).abs()+(cy-ny).abs();
                 if d<range&&crate::tile_grid::projectile_can_hit(r.position_x as i32,r.position_y as i32,r.width,r.height,n.position_x as i32,n.position_y as i32,n.width,n.height)?{range=d;x=nx;y=ny;found=true}}}
             if !found{x=r.position_x+(r.width/2)as f32+r.velocity_x*100.0;y=r.position_y+(r.height/2)as f32+r.velocity_y*100.0}let speed=if t==930{12.0}else{16.0f32};let(cx,cy)=center(r);
-            let(ux,uy)=safe_normalize_or(x-cx,y-cy,(0.0,-1.0));let(gx,gy)=(ux*speed,uy*speed);r.velocity_x+=(gx-r.velocity_x)*(1.0/12.0);r.velocity_y+=(gy-r.velocity_y)*(1.0/12.0);state.phase=4}
+            let(ux,uy)=safe_normalize_or(x-cx,y-cy,(0.0,-1.0));let(gx,gy)=(ux*speed,uy*speed);r.velocity_x+=fna_div(gx-r.velocity_x,12.0);r.velocity_y+=fna_div(gy-r.velocity_y,12.0);state.phase=4}
         33=>{let r=&mut state.record;if r.velocity_x.abs()<15.0&&r.velocity_y.abs()<15.0{r.velocity_x*=1.1;r.velocity_y*=1.1}state.phase=4}
         34=>{if state.record.frame_counter==0{state.record.frame_counter=1;return Ok(rng(state,0,4,31))}state.phase=4}
         4=>{let r=&mut state.record;r.ai[0]+=1.0;
@@ -3691,7 +3695,7 @@ fn ai62_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         1=>{let r=&mut state.record;if bit>=0&&flags&(1<<bit)!=0&&state.scratch_0==0{r.time_left=2}if t==963{r.original_damage=state.input.abigail_damage}
             if t==613{if r.local_ai[1]>0.0{r.local_ai[1]-=1.0}return Ok(present(state,691,2))}state.phase=2}
         2=>{let r=&mut state.record;if (t==423||t==613)&&r.ai[0]==2.0{r.ai[1]-=1.0;r.flags_0&=!(1<<15);if r.ai[1]>3.0{return Ok(present(state,if t==423{684}else{685},3))}}state.phase=3}
-        3=>{let r=&mut state.record;if (t==423||t==613)&&r.ai[0]==2.0{if r.ai[1]!=0.0{return Ok(KillCommand::default())}r.ai[1]=30.0;r.ai[0]=0.0;let k=1.0f32/5.0;r.velocity_x*=k;r.velocity_y*=k;r.velocity_y=0.0;r.extra_updates=0;r.num_updates=0;r.flags_0|=1<<12;
+        3=>{let r=&mut state.record;if (t==423||t==613)&&r.ai[0]==2.0{if r.ai[1]!=0.0{return Ok(KillCommand::default())}r.ai[1]=30.0;r.ai[0]=0.0;r.velocity_x=fna_div(r.velocity_x,5.0);r.velocity_y=fna_div(r.velocity_y,5.0);r.velocity_y=0.0;r.extra_updates=0;r.num_updates=0;r.flags_0|=1<<12;
                 if t==613{return Ok(present(state,692,4))}}state.phase=4}
         4=>{let r=&mut state.record;if t==423||t==613{if r.extra_updates>1{r.extra_updates=0}if r.num_updates>1{r.num_updates=0}if r.local_ai[0]>0.0{r.local_ai[0]-=1.0}}
             let(push,reach)=if t==407{(0.1f32,r.width as f32*2.0)}else{(0.05f32,r.width as f32)};
@@ -3753,7 +3757,7 @@ fn ai62_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
                 c.ints[0]=shot;c.ints[1]=r.damage;c.ints[2]=state.input.my_player;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=ux*speed;c.floats[3]=uy*speed;c.floats[4]=r.knock_back;if timed{c.ints[3]=300;c.ints[4]=1;c.floats[6]=ai1}state.waiting=c.kind;c};
             if t==423{if (to_rotation(dx,dy)-std::f32::consts::PI/2.0).abs()>std::f32::consts::PI/4.0{let(ux,uy)=safe_normalize_or(dx,dy-80.0,(0.0,0.0));r.velocity_x+=ux;r.velocity_y+=uy}
                 if !(len(dx,dy)>400.0)&&r.ai[1]==0.0{r.ai[1]+=1.0;if mine{r.flags_0|=1<<12;state.phase=99;return Ok(spawn(state,false,0.0))}}return Ok(KillCommand::default())}
-            if r.ai[1]==0.0&&t==613{if len(dx,dy)>500.0{return Ok(KillCommand::default())}r.ai[1]+=1.0;if mine{let(ux,uy)=safe_normalize_or(dx,dy,(0.0,0.0));let k=1.0f32/3.0;r.velocity_x-=(ux*speed)*k;r.velocity_y-=(uy*speed)*k;r.flags_0|=1<<12;let idx=state.scratch_2 as f32;state.phase=11;
+            if r.ai[1]==0.0&&t==613{if len(dx,dy)>500.0{return Ok(KillCommand::default())}r.ai[1]+=1.0;if mine{let(ux,uy)=safe_normalize_or(dx,dy,(0.0,0.0));r.velocity_x-=fna_div(ux*speed,3.0);r.velocity_y-=fna_div(uy*speed,3.0);r.flags_0|=1<<12;let idx=state.scratch_2 as f32;state.phase=11;
                     let mut c=spawn(state,true,idx);c.floats[0]=cx;return Ok(c)}state.phase=11;continue}
             if r.ai[1]==0.0{r.ai[1]+=1.0;if mine{r.flags_0|=1<<12;state.phase=99;return Ok(spawn(state,true,0.0))}}return Ok(KillCommand::default())}
         11=>return Ok(present(state,690,99)),
@@ -3989,7 +3993,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
         31=>{if state.scratch_2&(1<<12)!=0{let n=npc_of(target)?;let r=&mut state.record;let(v,v7,_)=ai67_points(&k,r,&n);let(cx,cy)=center(r);
                 if (k.pirate||k.pal)&&r.ai[1]==0.0&&len(v7.0-cx,v7.1-cy)>600.0&&n.boss!=0{r.ai[0]=5.0;r.ai[1]=0.0;r.flags_0|=1<<12;return done()}
                 let num30=if k.frog{50.0}else{20.0f32};
-                if flag14&&len(cx-v.0,cy-v.1)<num30&&r.ai[0]!=2.0{let f17=!(k.pirate&&r.velocity_y!=0.0);let l=len(r.velocity_x,r.velocity_y);if f17&&l>10.0{let q=1.0/(l/10.0);r.velocity_x*=q;r.velocity_y*=q}
+                if flag14&&len(cx-v.0,cy-v.1)<num30&&r.ai[0]!=2.0{let f17=!(k.pirate&&r.velocity_y!=0.0);let l=len(r.velocity_x,r.velocity_y);if f17&&l>10.0{let d=l/10.0;r.velocity_x=fna_div(r.velocity_x,d);r.velocity_y=fna_div(r.velocity_y,d)}
                     r.ai[0]=2.0;r.ai[1]=num10 as f32;r.flags_0|=1<<12;r.direction=if v7.0-cx>0.0{1}else{-1}}
                 if k.tiger{let(px,mut y)=(((n.position_x+n.width as f32/2.0)as i32)>>4,(n.position_y as i32)>>4);let mut c=0;
                     while c<15{let(present_,active,..)=crate::tile_grid::projectile_tile_bits(px,y)?;if !present_||active{break}c+=1;y+=1}
@@ -4009,7 +4013,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
                 if len(cx-p.center_x,cy-p.center_y)>60.0&&len(cx-v.0,cy-v.1)>60.0&&math_sign(v.0-p.center_x)!=math_sign(cx-p.center_x){v=(p.center_x,p.center_y)}
                 if r.ai[0]==3.0{v=(r.ai[1]*16.0+8.0,r.ai[2]*16.0+8.0);ai67_jump(r,(0.0,0.0),v,v,true);
                     let(hx,hy)=(r.position_x as i32,r.position_y as i32);let mut q=v;if q.0<hx as f32{q.0=hx as f32}if q.0>(hx+r.width)as f32{q.0=(hx+r.width)as f32}if q.1<hy as f32{q.1=hy as f32}if q.1>(hy+r.height)as f32{q.1=(hy+r.height)as f32}
-                    if flag14&&len(q.0-v.0,q.1-v.1)<20.0{let l=len(r.velocity_x,r.velocity_y);if l>10.0{let s=1.0/(l/10.0);r.velocity_x*=s;r.velocity_y*=s}r.ai[0]=2.0;r.ai[1]=num10 as f32;r.flags_0|=1<<12;r.direction=if v.0-center(r).0>0.0{1}else{-1};
+                    if flag14&&len(q.0-v.0,q.1-v.1)<20.0{let l=len(r.velocity_x,r.velocity_y);if l>10.0{let d=l/10.0;r.velocity_x=fna_div(r.velocity_x,d);r.velocity_y=fna_div(r.velocity_y,d)}r.ai[0]=2.0;r.ai[1]=num10 as f32;r.flags_0|=1<<12;r.direction=if v.0-center(r).0>0.0{1}else{-1};
                         if k.pal{state.scratch_0=v.0.to_bits()as i32;state.scratch_1=v.1.to_bits()as i32;let mut c=cmd(state,P25_AI_PAL_HIT,37);c.floats[0]=v.0;c.floats[1]=v.1;return Ok(c)}}}}
             state.scratch_0=v.0.to_bits()as i32;state.scratch_1=v.1.to_bits()as i32;state.phase=37}
         37=>{let mut v=(f32::from_bits(state.scratch_0 as u32),f32::from_bits(state.scratch_1 as u32));let r=&mut state.record;let size=(r.width as f32,r.height as f32);
@@ -6163,6 +6167,9 @@ fn ai3_find_target(state:&ProjectileAiContextState,npcs:&[ProjectileAiNpc])->Res
 // Vector2.ToRotation: Math.Atan2 in double, narrowed (Utils.cs 1729). Pristine never uses a float atan2.
 // Math.Sign: 0 for zero, where f32::signum gives 1.
 fn math_sign(value:f32)->f32{if value>0.0{1.0}else if value<0.0{-1.0}else{0.0}}
+// FNA `Vector2 / float` under Mono: the reciprocal `1 / divider` stays in double, then the product rounds to float
+// (validation-1, style 67: a float reciprocal is one bit off where this matches).
+fn fna_div(x:f32,divider:f32)->f32{(x as f64*(1.0/divider as f64))as f32}
 fn to_rotation(x:f32,y:f32)->f32{((y as f64).atan2(x as f64))as f32}
 // Utils.RotatedBy about the origin: the result starts at the (zero) centre, so a -0 component comes out +0.
 fn rotated_by(x:f32,y:f32,radians:f64)->(f32,f32){let c=radians.cos()as f32;let s=radians.sin()as f32;(0.0f32+(x*c-y*s),0.0f32+(x*s+y*c))}
@@ -18211,7 +18218,7 @@ mod tests {
         let mut state=ProjectileAi001PreludeState{my_player:7,record:ProjectileRecord{projectile_type:479,owner:7,position_x:100.0,position_y:200.0,width:10,height:10,velocity_x:4.0,damage:100,knock_back:3.0,penetrate:2,max_penetrate:2,ai:[0.0,29.0,0.0],..ProjectileRecord::default()},..ProjectileAi001PreludeState::default()};
         let mut command=ai001_prelude_advance(&mut state,None).unwrap();assert_eq!((command.kind,command.ints[0],command.ints[1]),(P25_AI_RNG_RANGE,5,30));
         let draws=[5,2,0,100,0,0,100,-100,0];let mut cursor=0;let mut spawns=0;
-        while command.kind!=P25_AI_DONE{let kind=command.kind;let result=if kind==P25_AI_RNG_RANGE{let value=draws[cursor];cursor+=1;ProjectileSchedulerHostResult{int_value:value,..ProjectileSchedulerHostResult::default()}}else{assert_eq!(kind,P25_AI_SPAWN);let ints=command.ints;assert_eq!((ints[0],ints[1],ints[2],ints[3]),(479,90,7,1));spawns+=1;ProjectileSchedulerHostResult::default()};let next_command=ai001_prelude_advance(&mut state,Some(result)).unwrap();command=next_command}
+        while command.kind!=P25_AI_DONE{let kind=command.kind;let result=if kind==P25_AI_RNG_RANGE{let value=draws[cursor];cursor+=1;ProjectileSchedulerHostResult{int_value:value,..ProjectileSchedulerHostResult::default()}}else if kind==P25_AI_PRESENTATION{let ints=command.ints;assert_eq!(ints[0],60479);ProjectileSchedulerHostResult::default()}else{assert_eq!(kind,P25_AI_SPAWN);let ints=command.ints;assert_eq!((ints[0],ints[1],ints[2],ints[3]),(479,90,7,1));spawns+=1;ProjectileSchedulerHostResult::default()};let next_command=ai001_prelude_advance(&mut state,Some(result)).unwrap();command=next_command}
         let r=state.record;assert_eq!((spawns,cursor,r.ai[1].to_bits(),r.penetrate,r.max_penetrate),(3,9,(-1000.0f32).to_bits(),-1,-1));
 
         state=ProjectileAi001PreludeState{my_player:7,record:ProjectileRecord{projectile_type:478,owner:7,position_x:20.0,position_y:30.0,width:10,height:10,damage:50,knock_back:4.0,time_left:100,ai:[0.0,19.0,0.0],..ProjectileRecord::default()},..ProjectileAi001PreludeState::default()};let rng=ai001_prelude_advance(&mut state,None).unwrap();assert_eq!((rng.kind,rng.ints[0],rng.ints[1]),(P25_AI_RNG_RANGE,5,20));let spawn=ai001_prelude_advance(&mut state,Some(ProjectileSchedulerHostResult{int_value:5,..ProjectileSchedulerHostResult::default()})).unwrap();assert_eq!((spawn.kind,spawn.ints[0],spawn.ints[1],state.record.time_left,state.record.ai[1].to_bits()),(P25_AI_SPAWN,480,40,80,0.0f32.to_bits()));

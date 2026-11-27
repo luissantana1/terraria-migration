@@ -137,6 +137,7 @@ internal static unsafe partial class ProjectileBridge
 				Lighting.AddLight((int)p.Center.X/16,(int)p.Center.Y/16,0.5f,0.2f,1.1f);return;
 			case 684: {Vector2 spinningpoint4=Utils.RandomVector2(Main.rand,-0.5f,0.5f)*new Vector2(20f,80f);spinningpoint4=spinningpoint4.RotatedBy(p.velocity.ToRotation());Dust dust3=Dust.NewDustDirect(p.Center,0,0,60);dust3.alpha=127;dust3.fadeIn=1.5f;dust3.scale=1.3f;dust3.velocity*=0.3f;dust3.position=p.Center+spinningpoint4;dust3.noGravity=true;dust3.noLight=true;dust3.color=new Color(255,255,255,0);Lighting.AddLight(p.Center,1.1f,0.3f,0.4f);return;}
 			case 408: case 275: case 276: return; // no visuals in this segment
+			case 225: if(Main.rand.Next(2)==0){int num68=Dust.NewDust(new Vector2(p.position.X,p.position.Y),p.width,p.height,40);Main.dust[num68].noGravity=true;Main.dust[num68].scale=1.3f;Main.dust[num68].velocity*=0.5f;}return;
 			case 282: {int num67=Dust.NewDust(p.position,p.width,p.height,171,0f,0f,100);Main.dust[num67].scale=(float)Main.rand.Next(1,10)*0.1f;Main.dust[num67].noGravity=true;Main.dust[num67].fadeIn=1.5f;Main.dust[num67].velocity*=0.25f;Main.dust[num67].velocity+=p.velocity*0.25f;return;}
 			case 174:
 				if(Style1PreAlpha(p,prevAlpha,50)==0){int num69=Dust.NewDust(p.oldPosition-p.velocity*3f,p.width,p.height,76,0f,0f,50);Main.dust[num69].noGravity=true;Main.dust[num69].noLight=true;Main.dust[num69].velocity*=0.5f;}
