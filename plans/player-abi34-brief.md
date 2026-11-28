@@ -204,3 +204,20 @@ because a single match at a length where the managed arms disagree is one draw f
 
 This supersedes the earlier "rng flake" framing. It is not a drift in one column. It is the managed oracle being
 nondeterministic beyond some length with the native path off, and the draw count is where it first shows.
+
+## Managed oracle boundary: census off, two managed arms per length (build `cfe8540b98c6`)
+
+| Length | Result | First rng difference | First state difference (rng removed) |
+|---|---|---|---|
+| 600 | identical; both = `oracle/mybase.txt` | none | none |
+| 2,000 | identical (one pair) | none | none |
+| 4,000 | diverge | line 2676 (tick 2675): 13 vs 10, all state columns equal | line 3101 (tick 3100): items 32 vs 31 |
+| 8,000 | diverge | line 2305 (tick 2304): 55 vs 51, all state columns equal | line 6501 (tick 6500) |
+
+**Ceiling.** Only 600 ticks reproduced across runs. A 2,000-tick match is one pair, and the 4,000- and 8,000-tick pairs
+diverge. The onset tick varies between pairs (2304, 2675), so no single length is a sharp boundary. For evidence, treat
+600 ticks as the admissible length. Runs beyond it need several pairs to establish agreement, and one match proves nothing.
+
+**Mechanism shape.** The draw count moves first, with every state column equal at that tick. The state then diverges
+later, and the first state difference is an item count (items 32 against 31 at tick 3100). So an upstream draw difference
+propagates into state. The source of the draw difference is not named.

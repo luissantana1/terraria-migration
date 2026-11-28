@@ -349,3 +349,8 @@ draw from a distribution and do not establish reproducible agreement. The projec
 
 Not yet named: which managed code path draws `Main.rand` one way on one run and differently on another, with no state change
 at that tick. The next step would be to find the cosmetic or time-dependent draw that runs without changing state.
+
+**Boundary (census off, two managed arms per length).** 600 ticks: identical, both equal `mybase`. 2,000: identical (one
+pair). 4,000: diverge (draw count at tick 2675, state at tick 3100 by an item count). 8,000: diverge (draw count at tick 2304,
+state at tick 6500). Onset varies between pairs. 600 ticks is the admissible length for evidence; longer runs need several
+pairs before they establish agreement.
