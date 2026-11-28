@@ -69,7 +69,7 @@ public static class Oracle
 	{
 		if (_force == -1)
 		{
-			_force = (Environment.GetEnvironmentVariable("ORACLE_HASH") != null) ? 1 : 0;
+			_force = (PortDiagEnv.Get("ORACLE_HASH") != null) ? 1 : 0;
 		}
 		return _force == 1;
 	}
@@ -127,7 +127,7 @@ public static class Oracle
 
 	private static int Setting(string name, int fallback)
 	{
-		if (!int.TryParse(Environment.GetEnvironmentVariable(name), out var v) || v < 1)
+		if (!int.TryParse(PortDiagEnv.Get(name), out var v) || v < 1)
 		{
 			return fallback;
 		}
@@ -137,17 +137,17 @@ public static class Oracle
 	private static void Init()
 	{
 		_enabled = 0;
-		string path = Environment.GetEnvironmentVariable("ORACLE_HASH");
+		string path = PortDiagEnv.Get("ORACLE_HASH");
 		if (string.IsNullOrEmpty(path))
 		{
 			return;
 		}
-		int.TryParse(Environment.GetEnvironmentVariable("ORACLE_TICKS"), out _limit);
+		int.TryParse(PortDiagEnv.Get("ORACLE_TICKS"), out _limit);
 		_rectX = Main.spawnTileX - 32;
 		_rectY = Main.spawnTileY - 32;
 		_rectW = 64;
 		_rectH = 64;
-		string rect = Environment.GetEnvironmentVariable("ORACLE_RECT");
+		string rect = PortDiagEnv.Get("ORACLE_RECT");
 		if (!string.IsNullOrEmpty(rect))
 		{
 			string[] parts = rect.Split(',');
@@ -171,7 +171,7 @@ public static class Oracle
 		PinRandom();
 		// Bring the Rust bridge up once, where its log line lands beside the oracle header.
 		Rust.Available();
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY") == "1")
+		if(PortDiagEnv.Get("PROJECTILE_AI_ONLY") == "1")
 		{
 			ProjectileBridge.AiDispatchSweep();
 			_enabled = 1;
@@ -1942,7 +1942,7 @@ public static class Oracle
 	{
 		if (_luck == -1)
 		{
-			_luck = (Environment.GetEnvironmentVariable("ORACLE_LUCK") == "1") ? 1 : 0;
+			_luck = (PortDiagEnv.Get("ORACLE_LUCK") == "1") ? 1 : 0;
 		}
 		return _luck == 1;
 	}
@@ -1991,7 +1991,7 @@ public static class Oracle
 	{
 		if (_pickDriver == -1)
 		{
-			_pickDriver = (Environment.GetEnvironmentVariable("ORACLE_PICK_DRIVER") == "0") ? 0 : 1;
+			_pickDriver = (PortDiagEnv.Get("ORACLE_PICK_DRIVER") == "0") ? 0 : 1;
 		}
 		return _pickDriver == 1;
 	}
@@ -2001,7 +2001,7 @@ public static class Oracle
 	{
 		if (_input == -1)
 		{
-			_input = (Environment.GetEnvironmentVariable("ORACLE_INPUT") == "1") ? 1 : 0;
+			_input = (PortDiagEnv.Get("ORACLE_INPUT") == "1") ? 1 : 0;
 		}
 		return _input == 1;
 	}
@@ -2220,7 +2220,7 @@ public static class Oracle
 	{
 		if (_activity == -1)
 		{
-			_activity = (Environment.GetEnvironmentVariable("ORACLE_NO_ACTIVITY") == "1") ? 0 : 1;
+			_activity = (PortDiagEnv.Get("ORACLE_NO_ACTIVITY") == "1") ? 0 : 1;
 			if (_activity == 1)
 			{
 				// Tile edits below must never reach the world file. The run is killed or exits

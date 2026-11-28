@@ -32,7 +32,7 @@ public static unsafe class AnyAdvancedCollisionBridge
 	public static long AdvancedCalls=>_advancedCalls;
 	public static long AdvancedMismatches=>_advancedMismatches;
 	private static string F(float value)=>value.ToString("R",CultureInfo.InvariantCulture);
-	private static bool Live=>Environment.GetEnvironmentVariable("RUST_LIVE")=="1";
+	private static bool Live=>PortDiagEnv.RustLive;
 
 	private static byte[] Pack(bool[] rules)
 	{

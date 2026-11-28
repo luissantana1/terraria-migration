@@ -65,7 +65,7 @@ public static class UnifiedRandomBridge
 	internal static void BeginSuppressed() { _suppressedDepth++; }
 	internal static void EndSuppressed() { if(_suppressedDepth<=0)throw new InvalidOperationException("RNG suppressed scope is not active");_suppressedDepth--; }
 	private static bool IsUntracked(UnifiedRandom owner) => _suppressedDepth!=0||_untrackedDepth!=0&&ReferenceEquals(_untrackedOwner,owner);
-	private static bool Live => Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+	private static bool Live => PortDiagEnv.RustLive;
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_create(int seed, out ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_destroy(ulong handle);
@@ -192,8 +192,8 @@ public static class UnifiedRandomBridge
 			if (!_tapeInitialized)
 			{
 				_tapeInitialized = true;
-				string record = Environment.GetEnvironmentVariable("RNG_TAPE_RECORD");
-				string replay = Environment.GetEnvironmentVariable("RNG_TAPE_REPLAY");
+				string record = PortDiagEnv.Get("RNG_TAPE_RECORD");
+				string replay = PortDiagEnv.Get("RNG_TAPE_REPLAY");
 				if (!string.IsNullOrEmpty(record) && !string.IsNullOrEmpty(replay)) throw new InvalidOperationException("RNG_TAPE_RECORD and RNG_TAPE_REPLAY are mutually exclusive");
 				if (!string.IsNullOrEmpty(record)) _tapeWriter = new StreamWriter(record, false) { AutoFlush = true };
 				if (!string.IsNullOrEmpty(replay)) _tapeReader = new StreamReader(replay);

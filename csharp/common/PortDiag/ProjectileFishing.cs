@@ -147,7 +147,7 @@ internal static unsafe partial class ProjectileBridge
 	private static int _fishCensusCasts,_fishPondX,_fishPondY;private static bool _fishCensusReady;
 	internal static void FishingCensusTick(long tick)
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_FISHING_CENSUS")!="1"||tick<CensusFirstTick)return;
+		if(PortDiagEnv.Get("PROJECTILE_FISHING_CENSUS")!="1"||tick<CensusFirstTick)return;
 		Player me=Main.player[Main.myPlayer];
 		if(!_fishCensusReady)
 		{
@@ -162,7 +162,7 @@ internal static unsafe partial class ProjectileBridge
 			me.inventory[me.selectedItem].SetDefaults(2294);me.inventory[54].SetDefaults(2676);me.inventory[54].stack=99;me.sonarPotion=true;
 			me.position=new Vector2(_fishPondX*16f-me.width/2f,(_fishPondY-4)*16f);
 		}
-		bool trace=Environment.GetEnvironmentVariable("PROJECTILE_FISHING_CENSUS_TRACE")=="1";
+		bool trace=PortDiagEnv.Get("PROJECTILE_FISHING_CENSUS_TRACE")=="1";
 		if(trace&&tick>=60&&tick<75){Projectile b0=Main.projectile[_fishCensusSlots.Count>0?_fishCensusSlots[0]:0];Console.WriteLine("[FISH-TICK] tick="+tick+" posY="+b0.position.Y.ToString("R")+" vy="+b0.velocity.Y.ToString("R")+" oldPosY="+b0.oldPosition.Y.ToString("R")+" localAI1="+b0.localAI[1]);}
 		if((tick-CensusFirstTick)%60!=0)return;
 		if(trace){PlayerFishingConditions c=me.GetFishingConditions();Console.WriteLine("[FISH-TRACE] tick="+tick+" level="+c.FinalFishingLevel+" pole="+c.PoleItemType+"/"+c.PolePower+" bait="+c.BaitItemType+"/"+c.BaitPower+" held="+me.inventory[me.selectedItem].type+" dead="+me.dead+" cc="+me.CCed);
@@ -178,7 +178,7 @@ internal static unsafe partial class ProjectileBridge
 	}
 	internal static void ReportFishingCensus()
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_FISHING_CENSUS")!="1")return;
+		if(PortDiagEnv.Get("PROJECTILE_FISHING_CENSUS")!="1")return;
 		List<string> caught=new List<string>();foreach(KeyValuePair<int,int> entry in _fishCaught)caught.Add(entry.Key+"x"+entry.Value);
 		Console.WriteLine("[PROJECTILE-FISHING-CENSUS] nativeChecks="+_fishChecks+" notEnoughWater="+_fishShortWater+" truffle="+_fishTruffle+" itemCatches="+_fishItemCatches+" enemyCatches="+_fishEnemyCatches+" sparkles="+_fishSparkles+" fakeFish="+_fishFakeFish+" achievements="+_fishAchievements+" casts="+_fishCensusCasts+" owner="+Main.myPlayer+" netMode="+Main.netMode+" pond="+_fishPondX+","+_fishPondY+" caught="+(caught.Count==0?"none":string.Join(",",caught)));
 	}

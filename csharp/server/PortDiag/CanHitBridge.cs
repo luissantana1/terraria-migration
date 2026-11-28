@@ -60,7 +60,7 @@ public static unsafe class CanHitBridge
 		bool rust = raw != 0;
 		Compare("CanHitWithCheck", _canHitCheckCalls, ref _canHitCheckMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ") tape=" + count);
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareCanHit(Point p1, int w1, int h1, Point p2, int w2, int h2, bool csharp)
@@ -72,7 +72,7 @@ public static unsafe class CanHitBridge
 		bool rust = raw != 0;
 		Compare("CanHit", _canHitCalls, ref _canHitMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ")");
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareCanHitLine(Vector2 p1, int w1, int h1, Vector2 p2, int w2, int h2, bool csharp)
@@ -84,7 +84,7 @@ public static unsafe class CanHitBridge
 		bool rust = raw != 0;
 		Compare("CanHitLine", _canHitLineCalls, ref _canHitLineMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ")");
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	private static void Compare(string name, long call, ref long mismatches, int status, bool csharp, bool rust, string inputs)

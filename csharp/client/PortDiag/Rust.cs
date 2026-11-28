@@ -179,7 +179,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH CalculateDamageNPCsTake damage=" + damage + " defense=" + defense + " csharp=" + csharp.ToString("R", CultureInfo.InvariantCulture) + " rust=" + rust.ToString("R", CultureInfo.InvariantCulture));
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for `Main.CalculateDamagePlayersTake`. Same discipline as the NPC version: the
@@ -201,7 +201,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH CalculateDamagePlayersTake damage=" + damage + " defense=" + defense + " difficulty=" + difficulty + " csharp=" + csharp.ToString("R", CultureInfo.InvariantCulture) + " rust=" + rust.ToString("R", CultureInfo.InvariantCulture));
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for the knockback block in `NPC.StrikeNPC_Inner` (NPC.cs, the block that begins
@@ -232,11 +232,11 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH NpcKnockback" + inputs + " csharp=(" + F(velX) + "," + F(velY) + ") rust=(" + F(rustX) + "," + F(rustY) + ") status=" + status);
 		}
-		if (Environment.GetEnvironmentVariable("SHADOW_TRACE") == "1")
+		if (PortDiagEnv.Get("SHADOW_TRACE") == "1")
 		{
 			Shadow("CALL NpcKnockback" + inputs + " csharp=(" + F(velX) + "," + F(velY) + ") rust=(" + F(rustX) + "," + F(rustY) + ") status=" + status, always: true);
 		}
-		if (status == 1 && Environment.GetEnvironmentVariable("RUST_LIVE") == "1")
+		if (status == 1 && PortDiagEnv.RustLive)
 		{
 			velX = rustX;
 			velY = rustY;
@@ -281,7 +281,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH CheckAABBvAABBCollision p1=(" + F(position1.X) + "," + F(position1.Y) + ") d1=(" + F(dimensions1.X) + "," + F(dimensions1.Y) + ") p2=(" + F(position2.X) + "," + F(position2.Y) + ") d2=(" + F(dimensions2.X) + "," + F(dimensions2.Y) + ") csharp=" + csharp + " rust=" + rust);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for `Collision.DistFromSeg` (Collision.cs:122, unit 6). `csharp` is the C# distance for a non-degenerate
@@ -303,7 +303,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH DistFromSeg p=(" + F(p.X) + "," + F(p.Y) + ") q0=(" + F(q0.X) + "," + F(q0.Y) + ") q1=(" + F(q1.X) + "," + F(q1.Y) + ") csharp=" + csharp.ToString("R", CultureInfo.InvariantCulture) + " rust=" + rust.ToString("R", CultureInfo.InvariantCulture) + " status=" + status);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// The degenerate case of DistFromSeg: the C# throws, and Rust must report the same status (2).
@@ -339,7 +339,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH PointOnLine p=(" + F(p.X) + "," + F(p.Y) + ") a1=(" + F(a1.X) + "," + F(a1.Y) + ") a2=(" + F(a2.X) + "," + F(a2.Y) + ") csharp=" + csharp + " rust=" + rust + " status=" + status);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for `Collision.FindOverlapPoints` (Collision.cs:169). The array is compared by its count, which is the
@@ -364,7 +364,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH FindOverlapPoints rp1=" + F(relativePoint1) + " rp1bits=" + BitConverter.SingleToInt32Bits(relativePoint1).ToString("X8") + " rp2=" + F(relativePoint2) + " rp2bits=" + BitConverter.SingleToInt32Bits(relativePoint2).ToString("X8") + " csharpCount=" + csharp.Length + " rustCount=" + count + " status=" + status + " csharpBits=" + Bits(csharp) + " rustBits=" + Bits(rust));
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for `Collision.CheckAABBvLineCollision2` (Collision.cs:265, unit 4). The gate stays in C# and is
@@ -385,7 +385,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH CheckAABBvLineCollision2 gate=" + gate + " csharp=" + csharp + " rust=" + rust + " aabb=(" + F(aabbPosition.X) + "," + F(aabbPosition.Y) + ") d=(" + F(aabbDimensions.X) + "," + F(aabbDimensions.Y) + ") ls=(" + F(lineStart.X) + "," + F(lineStart.Y) + ") le=(" + F(lineEnd.X) + "," + F(lineEnd.Y) + ")");
 		}
-		bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+		bool live = PortDiagEnv.RustLive;
 		return live ? rust : csharp;
 	}
 
@@ -412,7 +412,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH CheckAABBvLineCollisionWidth obj=(" + F(objectPosition.X) + "," + F(objectPosition.Y) + ") objd=(" + F(objectDimensions.X) + "," + F(objectDimensions.Y) + ") ls=(" + F(lineStart.X) + "," + F(lineStart.Y) + ") le=(" + F(lineEnd.X) + "," + F(lineEnd.Y) + ") lw=" + F(lineWidth) + " cpIn=" + F(cpIn) + " csharp=" + csharp + " rust=" + rust + " csharpCp=" + F(csharpCp) + " rustCp=" + F(rustCp) + " status=" + status);
 		}
-		bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+		bool live = PortDiagEnv.RustLive;
 		collisionPoint = live ? rustCp : csharpCp;
 		return live ? rust : csharp;
 	}
@@ -434,7 +434,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH DamageVarScale dmg=" + F(dmg) + " k=" + k + " csharp=" + F(csharp) + " rust=" + F(rust));
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for the chain of `Player.GetPickaxeDamage` (Player.cs, swing_damage). `csharp` is
@@ -453,7 +453,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH PickChain ty=" + ty + " pp=" + pp + " csharp=" + csharp + " rust=" + rust);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for the gate of `Player.PickTile_DetermineDamage` (CanKillTile, then getGoodWorld doubling). `csharp` is
@@ -472,7 +472,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH PickGate num=" + num + " canKill=" + canKill + " gw=" + gw + " csharp=" + csharp + " rust=" + rust);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	/// Shadow mode for the final rounding of `Main.DamageVar`. `csharp` is `Main.DamageVarRoundCSharp(num)`.
@@ -492,7 +492,7 @@ public static class Rust
 			_mismatches++;
 			Shadow("MISMATCH DamageVarRound num=" + F(num) + " csharp=" + csharp + " rust=" + rust);
 		}
-		return (Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? rust : csharp;
+		return (PortDiagEnv.RustLive) ? rust : csharp;
 	}
 
 	private static string Bits(float[] v)
@@ -511,7 +511,7 @@ public static class Rust
 	{
 		if (_shadow == null)
 		{
-			string path = Environment.GetEnvironmentVariable("SHADOW_OUT");
+			string path = PortDiagEnv.Get("SHADOW_OUT");
 			if (string.IsNullOrEmpty(path))
 			{
 				return;
@@ -548,7 +548,7 @@ public static class Rust
 			return;
 		}
 		_reported = true;
-		string summary = "[RUST] shadow: " + _calls + " calls, " + _mismatches + " mismatches" + ((Environment.GetEnvironmentVariable("RUST_LIVE") == "1") ? " (RUST LIVE)" : " (C# live)");
+		string summary = "[RUST] shadow: " + _calls + " calls, " + _mismatches + " mismatches" + ((PortDiagEnv.RustLive) ? " (RUST LIVE)" : " (C# live)");
 		Console.WriteLine(summary);
 		// Per function, so each replacement's in-situ count is visible on its own. A shadow total cannot
 		// show which function a change in the count came from.
@@ -563,7 +563,7 @@ public static class Rust
 		}
 		else
 		{
-			string path = Environment.GetEnvironmentVariable("SHADOW_OUT");
+			string path = PortDiagEnv.Get("SHADOW_OUT");
 			if (!string.IsNullOrEmpty(path))
 			{
 				try

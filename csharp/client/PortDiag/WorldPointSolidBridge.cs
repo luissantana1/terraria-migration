@@ -33,7 +33,7 @@ public static class WorldPointSolidBridge
 				Console.Error.WriteLine("[WORLD-POINT-SOLID] " + _firstMismatch);
 			}
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static void Report()

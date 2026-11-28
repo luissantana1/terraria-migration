@@ -72,7 +72,7 @@ public static unsafe class EmptyTileBridge
 				Console.Error.WriteLine("[EMPTY-TILE] " + _firstMismatch);
 			}
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	private static string DescribeBlocker(int x, int y, bool ignoreTiles)

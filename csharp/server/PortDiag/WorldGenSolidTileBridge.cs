@@ -43,7 +43,7 @@ public static class WorldGenSolidTileBridge
 				Console.Error.WriteLine("[WORLDGEN-SOLID-TILE] " + _firstMismatch);
 			}
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareSolidTile(int i, int j, bool noDoors, bool csharp) => Compare(SolidTileKind, i, j, noDoors, csharp);

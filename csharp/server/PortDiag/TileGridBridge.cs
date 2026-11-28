@@ -30,12 +30,12 @@ public static unsafe class TileGridBridge
 		{
 			if (_on == -1)
 			{
-				_on = Environment.GetEnvironmentVariable("TILE_GRID_SHADOW") == "1" || Environment.GetEnvironmentVariable("TILE_GRID_LIVE") == "1" || Environment.GetEnvironmentVariable("SOLID_COLLISION_SHADOW") == "1" || Environment.GetEnvironmentVariable("EMPTY_TILE_SHADOW") == "1" || Environment.GetEnvironmentVariable("WORLD_POINT_SOLID_SHADOW") == "1" || Environment.GetEnvironmentVariable("WORLDGEN_SOLID_TILE_SHADOW") == "1" || Environment.GetEnvironmentVariable("CAN_HIT_SHADOW") == "1" || Environment.GetEnvironmentVariable("LINE_SIGHT_SHADOW") == "1" || Environment.GetEnvironmentVariable("LIQUID_CONTACT_SHADOW") == "1" || Environment.GetEnvironmentVariable("WATER_COLLISION_SHADOW") == "1" || Environment.GetEnvironmentVariable("MOVEMENT_COLLISION_SHADOW") == "1" || Environment.GetEnvironmentVariable("COLLISION_SEARCH_SHADOW") == "1" || Environment.GetEnvironmentVariable("ANY_ADVANCED_COLLISION_SHADOW") == "1" || Environment.GetEnvironmentVariable("COLLISION_COMPLETE_SHADOW") == "1" || Environment.GetEnvironmentVariable("PROJECTILE_SHADOW") == "1" || Environment.GetEnvironmentVariable("PROJECTILE_LIVE") == "1" || Environment.GetEnvironmentVariable("RUST_LIVE") == "1" ? 1 : 0;
+				_on = PortDiagEnv.TileGridShadow || PortDiagEnv.TileGridLive || PortDiagEnv.Get("SOLID_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("EMPTY_TILE_SHADOW") == "1" || PortDiagEnv.Get("WORLD_POINT_SOLID_SHADOW") == "1" || PortDiagEnv.Get("WORLDGEN_SOLID_TILE_SHADOW") == "1" || PortDiagEnv.Get("CAN_HIT_SHADOW") == "1" || PortDiagEnv.Get("LINE_SIGHT_SHADOW") == "1" || PortDiagEnv.Get("LIQUID_CONTACT_SHADOW") == "1" || PortDiagEnv.Get("WATER_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("MOVEMENT_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_SEARCH_SHADOW") == "1" || PortDiagEnv.Get("ANY_ADVANCED_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_COMPLETE_SHADOW") == "1" || PortDiagEnv.ProjectileShadow || PortDiagEnv.ProjectileLive || PortDiagEnv.RustLive ? 1 : 0;
 			}
 			return _on == 1;
 		}
 	}
-	internal static bool Live => Environment.GetEnvironmentVariable("TILE_GRID_LIVE") == "1" || Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+	internal static bool Live => PortDiagEnv.TileGridLive || PortDiagEnv.RustLive;
 
 	// Used by the mechanical rewrite for every assignment into any Tile[,]. Only Main.tile is
 	// bound; temporary/snapshot arrays retain ordinary array semantics.

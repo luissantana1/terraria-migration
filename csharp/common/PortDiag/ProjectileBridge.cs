@@ -543,8 +543,8 @@ internal static unsafe partial class ProjectileBridge
 	internal delegate void DamageReference();
 	internal delegate void SelfHurtReference();
 
-	internal static bool On { get { if(_mode<0)_mode=Environment.GetEnvironmentVariable("PROJECTILE_SHADOW")=="1"||Environment.GetEnvironmentVariable("PROJECTILE_LIVE")=="1"||Environment.GetEnvironmentVariable("RUST_LIVE")=="1"?1:0;return _mode!=0; } }
-	internal static bool Live=>Environment.GetEnvironmentVariable("PROJECTILE_LIVE")=="1"||Environment.GetEnvironmentVariable("RUST_LIVE")=="1";
+	internal static bool On { get { if(_mode<0)_mode=PortDiagEnv.ProjectileShadow||PortDiagEnv.ProjectileLive||PortDiagEnv.RustLive?1:0;return _mode!=0; } }
+	internal static bool Live=>PortDiagEnv.ProjectileLive||PortDiagEnv.RustLive;
 
 	// Main.tileRope and Main.tileCut are filled in Main.Initialize (Initialize_TileAndNPCData1), which can run after the
 	// first Ensure. The flags are imported at Ensure, at every ClearAll, and once more at the first context packing after
@@ -708,7 +708,7 @@ internal static unsafe partial class ProjectileBridge
 	/// original try/catch loop as the safe fallback.
 	internal static bool UpdateAll()
 	{
-		if(!Live&&Environment.GetEnvironmentVariable("PROJECTILE_ABI24_EXPERIMENTAL")!="1")return false;
+		if(!Live&&PortDiagEnv.Get("PROJECTILE_ABI24_EXPERIMENTAL")!="1")return false;
 		long started=System.Diagnostics.Stopwatch.GetTimestamp();RunUpdateAll();_updateAllTimestamp+=System.Diagnostics.Stopwatch.GetTimestamp()-started;_updateAllCalls++;_schedulerCalls++;_schedulerAuthoritativeCalls++;return true;
 	}
 
@@ -3870,7 +3870,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void KillCommonSweep()
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_C4_PROBE")=="1")C4Probe();
+		if(PortDiagEnv.Get("PROJECTILE_C4_PROBE")=="1")C4Probe();
 		LaboratoryGuard.Active=true;try{KillCommonSweepBody();}finally{LaboratoryGuard.Active=false;}
 	}
 
@@ -3889,9 +3889,9 @@ internal static unsafe partial class ProjectileBridge
 		// the reviewed boomerang/vilethorn/powder types have only the common destruction path.
 		foreach(int type in new[]{472,1122,1091,1117,1080,985,932,931,1039,1047,79,16,34,1023,312,246,69,70,621,114,115,116,132,156,157,173,370,371,936,167,168,169,170,415,416,417,418,514,306,469,183,981,1006,660,712,638,14,20,36,83,84,88,100,104,110,180,207,242,257,259,279,302,357,389,576,577,876,968,283,286,282,284,285,287,162,240,281,9,12,503,955,474,172,103,278,3,48,54,599,909,330,4,5,477,479,76,77,78,55,719,51,267,2,82,121,122,123,124,125,126,597,731,1115,337,377,379,1120,118,119,128,359,309,308,89,91,92,1134,967,1026,969,177,723,724,725,726,907,1133,728,729,655,1078,772,1005,763,1053,1048,99,1013,727,1014,1021,1054,1055,1057,191,192,193,194,1024,93,117,475,505,506,171,1124,166,158,159,160,161,181,189,566,178,289,1,81,98,980,1073,336,345,384,385,386,399,323,378,1097,270,837,265,355,304,263,261,928,229,239,245,264,206,225,227,120,424,425,426,502,510,836,868,869,996,1092,1037,1049,507,508,598,971,344,343,349,346,335,318,311,316,184,195,275,276,358,406,408,1042,237,243,291,295,478,249,818,710,856,608,658,616,617,618,619,620,601,625,626,627,628,631,539,585,587,589,590,572,581,671,811,814,819,675,676,1038,1116,1036,756,961,962,949,1084,1098,1123,1105,1020,1085,920,921,926,937,873,1012,255,260,290,294,433,596,659,661,662,680,685,686,704,614,634,635,636,641,643,644,645,651,664,666,668,706,1054,681,28,37,516,519,30,397,517,588,29,470,637,1086,1087,779,783,862,863,164,108,1002,133,134,135,136,137,138,303,338,339,930,139,140,141,142,143,144,340,341,1077,910,911,784,785,786,805,903,787,788,789,806,904,790,791,792,807,905,799,800,801,810,906,793,794,795,796,797,798,808,809,776,777,778,780,781,782,803,804,773,1088,6,7,8,10})
 		{
-			string labFilter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");if(labFilter!=null){bool selected=false;foreach(string value in labFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;}
+			string labFilter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");if(labFilter!=null){bool selected=false;foreach(string value in labFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;}
 			if(type==472||type==1122||type==1091||type==1117)continue; // Exercised below through the production pump only.
-			bool worldRandomizationType=type==868||type==869||type==996;if(worldRandomizationType&&Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")!="1")continue;
+			bool worldRandomizationType=type==868||type==869||type==996;if(worldRandomizationType&&PortDiagEnv.Get("PROJECTILE_WORLD_EFFECT_LAB")!="1")continue;
 			bool spawnType=type==237||type==243||type==291||type==295||type==478,beamType=type==255||type==260||type==290||type==294||type==433,apprenticeType=type==664||type==666||type==668||type==706,rngDiscardType=type==634||type==635,childCleanupType=type==641||type==643,randomSpawnType=type==385||type==510||type==636||type==619||type==617,damageResizeType=type>=424&&type<=426,largeDamageType=type==1037||type==1049,legacyChildType=type==399||type==1097||type==229||type==246,type99Group=type==99||type==1013||type==727||type==1014||type==1021||type==1048||type==1053||type==1054||type==1055||type==1057,complexLegacyType=type==514||type==306||type==469||type==183,variantExplosionType=(type>=167&&type<=170)||(type>=415&&type<=418),variantLocalOwner=type>=167&&type<=170,finalLegacyOwnerType=type==246||type==69||type==70||type==621||type==370||type==371||type==936;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=type==773?0:(type==1020&&Main.netMode!=2)?Main.myPlayer:((type==283||type==286||spawnType||beamType||childCleanupType||randomSpawnType||damageResizeType||largeDamageType||legacyChildType||type99Group||complexLegacyType||variantLocalOwner||finalLegacyOwnerType||type==772||type==117||type==644||type==651)?Main.myPlayer:(Main.myPlayer+1)%256);p.whoAmI=778;p.position=new Vector2(47.5f,58.25f);p.timeLeft=92;if(type==283||type==286||type==469||type==246)p.oldVelocity=new Vector2(3f,4f);if(type==385){p.ai[1]=2f;p.position=new Vector2((Main.spawnTileX+20)*16f,(Main.spawnTileY-30)*16f);p.direction=1;}if(type==1097)p.ai[1]=1f;if(type==239||type==245||type==264)p.velocity=new Vector2(p.velocity.X,2f);if(type==206)p.alpha=200;if(damageResizeType||largeDamageType){p.scale=1.25f;p.direction=-1;}if(type==502)for(int trail=0;trail<p.oldPos.Length;trail++)p.oldPos[trail]=new Vector2(20f+trail*3f,30f+trail*2f);if(beamType){p.localAI[0]=20f;p.localAI[1]=2f;p.localAI[2]=3f;}if(type==651){p.localAI[0]=1f;p.ai[0]=3f;p.ai[1]=3f;p.position=new Vector2(48f-p.width*0.5f,48f-p.height*0.5f);}if(type==773||type==910||type==911||(type>=784&&type<=792)||type==799||type==800||type==801||(type>=805&&type<=807)||type==810||(type>=903&&type<=906))p.position=new Vector2(1600f,1600f);if(type==676&&Main.netMode!=2&&Main.myPlayer>=0&&Main.myPlayer<Main.player.Length&&Main.player[Main.myPlayer]!=null)p.Center=Main.player[Main.myPlayer].Center;
 			int savedNetModeForType=Main.netMode,savedMyPlayerForType=Main.myPlayer;NPC rainbowNpc=null;bool rainbowActive=false;int rainbowType=0,rainbowWidth=0,rainbowHeight=0;Vector2 rainbowPosition=default(Vector2);Color rainbowColor=default(Color);if(type==587){for(int i=Main.maxNPCs-1;i>=0;i--)if(!Main.npc[i].active){rainbowNpc=Main.npc[i];break;}if(rainbowNpc==null){Fail(-1,"Kill type=587 has no inactive NPC laboratory slot");continue;}rainbowActive=rainbowNpc.active;rainbowType=rainbowNpc.type;rainbowWidth=rainbowNpc.width;rainbowHeight=rainbowNpc.height;rainbowPosition=rainbowNpc.position;rainbowColor=rainbowNpc.color;rainbowNpc.active=true;rainbowNpc.type=1;rainbowNpc.width=16;rainbowNpc.height=16;rainbowNpc.position=p.position;p.ai[1]=0.625f;}if(type==1085){Main.netMode=1;Main.myPlayer=0;p.Center=badLuckPlayer.Center;}before=default;beforeAux=default;csharp=default;csharpAux=default;Pack(p,ref before,ref beforeAux);if(type==1054)Main.netMode=1;try{KillTargetNpc=rainbowNpc;KillTargetAlpha=-1;_censusKillTarget=p;_censusKillRunDamageCheckpoints=0;p.Kill();if(type==587&&(KillTargetAlpha>=0?KillTargetAlpha:rainbowNpc.color.A)!=100){Fail(-1,"Kill type=587 did not mutate the target NPC color");continue;}}finally{_censusKillTarget=null;KillTargetNpc=null;KillTargetAlpha=-1;if(rainbowNpc!=null){rainbowNpc.active=rainbowActive;rainbowNpc.type=rainbowType;rainbowNpc.width=rainbowWidth;rainbowNpc.height=rainbowHeight;rainbowNpc.position=rainbowPosition;rainbowNpc.color=rainbowColor;}Main.netMode=savedNetModeForType;Main.myPlayer=savedMyPlayerForType;}Pack(p,ref csharp,ref csharpAux);
 			status=trs_projectile_kill_begin(&before,&beforeAux,&context,out state,out command);_killCalls++;
@@ -3936,7 +3936,7 @@ internal static unsafe partial class ProjectileBridge
 		// is repeated at the local player's rectangle to cover its strict intersection/buff path.
 		foreach(int type in new[]{472,1122,1091,1117,1080})
 		{
-			string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null; if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
+			string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null; if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
 			int savedLocalPlayer=Main.myPlayer,savedNetMode=Main.netMode,savedPlayerWidth=badLuckPlayer.width,savedPlayerHeight=badLuckPlayer.height;bool savedGoodWorld=Main.getGoodWorld,savedPlayerActive=badLuckPlayer.active,savedPlayerDead=badLuckPlayer.dead;Vector2 savedPlayerPosition=badLuckPlayer.position;int[] savedBuffType=(int[])badLuckPlayer.buffType.Clone(),savedBuffTime=(int[])badLuckPlayer.buffTime.Clone();
 			try{Main.myPlayer=0;Main.getGoodWorld=type==472;if(type==1080){Main.netMode=0;badLuckPlayer.active=true;badLuckPlayer.dead=false;badLuckPlayer.width=20;badLuckPlayer.height=40;badLuckPlayer.position=new Vector2(320f,320f);}p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=0;p.whoAmI=795;p.Center=badLuckPlayer.Center;p.timeLeft=93;p.ai[2]=123f;p.Kill();}
 			finally{Array.Copy(savedBuffType,badLuckPlayer.buffType,savedBuffType.Length);Array.Copy(savedBuffTime,badLuckPlayer.buffTime,savedBuffTime.Length);badLuckPlayer.position=savedPlayerPosition;badLuckPlayer.width=savedPlayerWidth;badLuckPlayer.height=savedPlayerHeight;badLuckPlayer.active=savedPlayerActive;badLuckPlayer.dead=savedPlayerDead;Main.getGoodWorld=savedGoodWorld;Main.netMode=savedNetMode;Main.myPlayer=savedLocalPlayer;}
@@ -3951,7 +3951,7 @@ internal static unsafe partial class ProjectileBridge
 		foreach(int type in new[]{711,669,405,501,410,629,567,568,452,454,467,468,485,484,483,523,522,521,520,459,709,441,444,639,640,684,435,732,682,436,462,442,440,606,449,495,497,448})
 		{
 			labRandom.SetSeed(97531+type);
-			string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
+			string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
 			p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=(type==711||type==567||type==568||type==483||type==521||type==709||type==444||type==639||type==442)?Main.myPlayer:(Main.myPlayer+1)%256;p.whoAmI=796;p.position=new Vector2(-20000f,-20000f);p.timeLeft=94;if(type==567||type==568)p.ai[1]=0f;if(type==629)p.ai[0]=0f;p.Kill();
 		}
 		K23Service3TargetSweep(labRandom);
@@ -3961,7 +3961,7 @@ internal static unsafe partial class ProjectileBridge
 		Console.WriteLine("[C4-FIXTURE] player 1 mount active after the sweep="+Main.player[1].mount.Active);
 		// P23-035: state-driven generic roots, including every default bobber type. A negative
 		// bobber item exercises sonar cleanup and ai[1] reset without modifying player inventory.
-		string genericStateFilter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool seraphSelected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(174==int.Parse(value)){seraphSelected=true;break;}if(seraphSelected){p=new Projectile();p.SetDefaults(174);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=797;p.position=new Vector2(79.5f,90.25f);p.timeLeft=94;p.ai[2]=BitConverter.ToSingle(BitConverter.GetBytes(8),0);p.Kill();}
+		string genericStateFilter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");bool seraphSelected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(174==int.Parse(value)){seraphSelected=true;break;}if(seraphSelected){p=new Projectile();p.SetDefaults(174);p.active=true;p.owner=(Main.myPlayer+1)%256;p.whoAmI=797;p.position=new Vector2(79.5f,90.25f);p.timeLeft=94;p.ai[2]=BitConverter.ToSingle(BitConverter.GetBytes(8),0);p.Kill();}
 		foreach(int type in new[]{360,361,362,363,364,365,366,381,382,760,775,986,987,988,989,990,991,992,993}){bool selected=genericStateFilter==null;if(genericStateFilter!=null)foreach(string value in genericStateFilter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;p=new Projectile();p.SetDefaults(type);p.active=true;p.owner=Main.myPlayer;p.whoAmI=798;p.position=new Vector2(79.5f,90.25f);p.timeLeft=94;p.ai[1]=-1f;p.Kill();}
 		// P23-036: all aiStyle-10 payloads run against a restored tile pair; cracked-brick types
 		// retry their deterministic RNG probe only until their own cracked tile is removed. Reset the
@@ -4000,7 +4000,7 @@ internal static unsafe partial class ProjectileBridge
 		// Exercise both equipment-dependent Apprentice blast sizes through the production wrapper.
 		foreach(bool upgraded in new[]{false,true}){badLuckPlayer.setApprenticeT3=upgraded;p=new Projectile();p.SetDefaults(664);p.active=true;p.owner=0;p.whoAmI=783;p.position=new Vector2(-10000f,-10000f);p.timeLeft=97;p.Kill();}
 		// The owner-local scarab path mutates a long tile corridor, so only run it in a disposable effects lab.
-		if(Environment.GetEnvironmentVariable("PROJECTILE_WORLD_EFFECT_LAB")=="1"){Main.myPlayer=0;p=new Projectile();p.SetDefaults(773);p.active=true;p.owner=0;p.whoAmI=781;p.position=new Vector2(1600f,1600f);p.velocity=new Vector2(2f,-1f);p.timeLeft=95;p.Kill();p=new Projectile();p.SetDefaults(1088);p.active=true;p.owner=0;p.whoAmI=782;p.position=new Vector2(1600f,1600f);p.timeLeft=96;p.Kill();Main.myPlayer=savedMyPlayer;}
+		if(PortDiagEnv.Get("PROJECTILE_WORLD_EFFECT_LAB")=="1"){Main.myPlayer=0;p=new Projectile();p.SetDefaults(773);p.active=true;p.owner=0;p.whoAmI=781;p.position=new Vector2(1600f,1600f);p.velocity=new Vector2(2f,-1f);p.timeLeft=95;p.Kill();p=new Projectile();p.SetDefaults(1088);p.active=true;p.owner=0;p.whoAmI=782;p.position=new Vector2(1600f,1600f);p.timeLeft=96;p.Kill();Main.myPlayer=savedMyPlayer;}
 		Ai147KillSweep();
 		ReportKillTypeCoverage();
 		}finally{if(LaboratoryGuard.Leak!="unisolated-tiles")for(int x=0;x<type1053TileSpan;x++)for(int y=0;y<type1053TileSpan;y++){Tile original=savedType1053TileRefs[x,y],snapshot=savedType1053TileValues[x,y];if(!object.ReferenceEquals(Main.tile[x,y],original))TileGridBridge.Assign(Main.tile,x,y,original);if(original!=null)original.CopyFrom(snapshot);}badLuckPlayer.setApprenticeT3=savedApprenticeT3;badLuckPlayer.brokenMirrorBadLuckTime=savedBadLuck;Main.myPlayer=savedMyPlayer;Main.rand=savedRandom;Main.NoPooling=savedNoPooling;Main.projectile=savedProjectiles;Main.dust=savedDust;Main.gore=savedGore;Main.item=savedItems;Main.npc=savedNpcs;Array.Copy(savedGenerations,generations,savedGenerations.Length);Array.Copy(savedKeys,keys,savedKeys.Length);SyncFromManaged(-1,"KillCommonSweep restore");UnifiedRandomBridge.EndUntracked();}
@@ -4008,7 +4008,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static void ReportKillTypeCoverage()
 	{
-		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");
 		string compared=string.Join(",",ComparedKillTypes);
 		if(filter!=null){Console.WriteLine("[PROJECTILE] type-coverage fixed=disabled filter="+filter+" compared="+ComparedKillTypes.Count+" types="+compared);return;}
 		SortedSet<int> expected=new SortedSet<int>(ExpectedKillTypes),missing=new SortedSet<int>(expected);missing.ExceptWith(ComparedKillTypes);
@@ -4020,7 +4020,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static void K23Service3TargetSweep(UnifiedRandom labRandom)
 	{
-		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(483==int.Parse(value)){selected=true;break;}if(!selected)return;
+		string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(483==int.Parse(value)){selected=true;break;}if(!selected)return;
 		const int spanX=32,spanY=16;int left=Math.Max(10,Math.Min(Main.maxTilesX-spanX-10,Main.spawnTileX+40)),top=Math.Max(42,Math.Min(Main.maxTilesY-spanY-10,Main.spawnTileY-30));Tile[,] savedTiles=new Tile[spanX,spanY];NPC[] savedNpcs=new NPC[6];
 		for(int x=0;x<spanX;x++)for(int y=0;y<spanY;y++){savedTiles[x,y]=Main.tile[left+x,top+y];TileGridBridge.Assign(Main.tile,left+x,top+y,new Tile());}
 		for(int i=0;i<savedNpcs.Length;i++)savedNpcs[i]=Main.npc[i];
@@ -4041,7 +4041,7 @@ internal static unsafe partial class ProjectileBridge
 	/// overlaps the source and is selected; a different owner, an inactive slot and a distant one must be left alone.
 	private static void K23ProjectileGroupSweep(UnifiedRandom labRandom)
 	{
-		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");
 		foreach(int type in new[]{709,442})
 		{
 			bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
@@ -4304,7 +4304,7 @@ internal static unsafe partial class ProjectileBridge
 			else if(command.Kind==5)
 			{
 				if(tape==null||tape.DamageCursor>=tape.DamageRecords.Count){Fail(-1,"Kill damage tape exhausted type="+before.Type);return;}
-				int i=tape.DamageCursor++;{NativeProjectileRecord plan50NativeRecord=state.Record;NativeProjectileAux plan50NativeAux=state.Aux;NativeProjectileRecord plan50Expected=tape.DamagePreRecords[i];NativeProjectileAux plan50ExpectedAux=tape.DamagePreAux[i];if(projectile==_censusKillTarget&&Environment.GetEnvironmentVariable("PROJECTILE_PLAN51_CONTROL")!="census-uncounted")_censusKillRunDamageCheckpoints++;if(!RecordEqual(ref plan50NativeRecord,ref plan50Expected)||!AuxEqual(ref plan50NativeAux,ref plan50ExpectedAux)){Fail(-1,"Kill damage checkpoint command=5 type="+before.Type+" recordByte="+FirstRecordDifference(ref plan50NativeRecord,ref plan50Expected)+" auxByte="+FirstAuxDifference(ref plan50NativeAux,ref plan50ExpectedAux));return;}}
+				int i=tape.DamageCursor++;{NativeProjectileRecord plan50NativeRecord=state.Record;NativeProjectileAux plan50NativeAux=state.Aux;NativeProjectileRecord plan50Expected=tape.DamagePreRecords[i];NativeProjectileAux plan50ExpectedAux=tape.DamagePreAux[i];if(projectile==_censusKillTarget&&PortDiagEnv.Get("PROJECTILE_PLAN51_CONTROL")!="census-uncounted")_censusKillRunDamageCheckpoints++;if(!RecordEqual(ref plan50NativeRecord,ref plan50Expected)||!AuxEqual(ref plan50NativeAux,ref plan50ExpectedAux)){Fail(-1,"Kill damage checkpoint command=5 type="+before.Type+" recordByte="+FirstRecordDifference(ref plan50NativeRecord,ref plan50Expected)+" auxByte="+FirstAuxDifference(ref plan50NativeAux,ref plan50ExpectedAux));return;}}
 				result=new NativeProjectileKillResult{Status=0,HasProjectileDelta=1,Record=tape.DamageRecords[i],Aux=tape.DamageAux[i]};
 			}
 			else if(command.Kind==6)
@@ -4449,7 +4449,7 @@ internal static unsafe partial class ProjectileBridge
 			}
 			else if(command.Kind==64)
 			{
-				if(tape==null||tape.K23RngCursor>=tape.K23Rng.Count){Fail(-1,"Kill K23 RNG tape exhausted type="+before.Type);return;}K23RngTapeEntry entry=tape.K23Rng[tape.K23RngCursor++];if(entry.Min!=command.Ints[0]||entry.Max!=command.Ints[1]){Fail(-1,"Kill K23 RNG request mismatch type="+before.Type+" range="+command.Ints[0]+".."+command.Ints[1]);return;}result=new NativeProjectileKillResult{Status=0};result.Ints[0]=entry.Value;if(Environment.GetEnvironmentVariable("PROJECTILE_LAB_TRACE")=="1")Console.WriteLine("[PROJECTILE-K23-RNG] shadow type="+before.Type+" range="+entry.Min+".."+entry.Max+" value="+entry.Value);
+				if(tape==null||tape.K23RngCursor>=tape.K23Rng.Count){Fail(-1,"Kill K23 RNG tape exhausted type="+before.Type);return;}K23RngTapeEntry entry=tape.K23Rng[tape.K23RngCursor++];if(entry.Min!=command.Ints[0]||entry.Max!=command.Ints[1]){Fail(-1,"Kill K23 RNG request mismatch type="+before.Type+" range="+command.Ints[0]+".."+command.Ints[1]);return;}result=new NativeProjectileKillResult{Status=0};result.Ints[0]=entry.Value;if(PortDiagEnv.Get("PROJECTILE_LAB_TRACE")=="1")Console.WriteLine("[PROJECTILE-K23-RNG] shadow type="+before.Type+" range="+entry.Min+".."+entry.Max+" value="+entry.Value);
 			}
 			else if(command.Kind==65)
 			{
@@ -6082,7 +6082,7 @@ internal static unsafe partial class ProjectileBridge
 		case 63:
 			{Color color=Main.hslToRgb(projectile.ai[1],1f,0.5f);color.A=200;ReferenceRainbowSlimeDust(projectile,color);break;}
 		case 64:
-			if(command.Ints[0]>=command.Ints[1])return new NativeProjectileKillResult{Status=-1};result.Ints[0]=Main.rand.Next(command.Ints[0],command.Ints[1]);if(Environment.GetEnvironmentVariable("PROJECTILE_LAB_TRACE")=="1")Console.WriteLine("[PROJECTILE-K23-RNG] live type="+projectile.type+" range="+command.Ints[0]+".."+command.Ints[1]+" value="+result.Ints[0]);break;
+			if(command.Ints[0]>=command.Ints[1])return new NativeProjectileKillResult{Status=-1};result.Ints[0]=Main.rand.Next(command.Ints[0],command.Ints[1]);if(PortDiagEnv.Get("PROJECTILE_LAB_TRACE")=="1")Console.WriteLine("[PROJECTILE-K23-RNG] live type="+projectile.type+" range="+command.Ints[0]+".."+command.Ints[1]+" value="+result.Ints[0]);break;
 		case 77:
 			if(command.Ints[0]<0||command.Ints[0]>=Main.maxNPCs)return new NativeProjectileKillResult{Status=-1};
 			if(command.Ints[3]!=0)Main.npc[command.Ints[0]].ai[3]=1f;
@@ -6360,7 +6360,7 @@ internal static unsafe partial class ProjectileBridge
 		int status;NativeProjectileRecord defaultsRecord=_lastDefaultsRecord;NativeProjectileAux defaultsAux=_lastDefaultsAux;
 		fixed(int* c=cooldowns)status=trs_projectile_spawn_initialize_detached(&defaultsRecord,&defaultsAux,&input,c,cooldowns==null?0:cooldowns.Length,out rust,out rustAux);
 		_spawnCalls++;
-		if(Environment.GetEnvironmentVariable("PROJECTILE_LAB_TRACE")=="1"){int sourceType=-1;if(source is EntitySource_Parent parent&&parent.Entity is Projectile parentProjectile)sourceType=parentProjectile.type;Console.WriteLine("[PROJECTILE-LAB-SPAWN] call="+_spawnCalls+" type="+type+" sourceType="+sourceType+" owner="+owner+" index="+index);}
+		if(PortDiagEnv.Get("PROJECTILE_LAB_TRACE")=="1"){int sourceType=-1;if(source is EntitySource_Parent parent&&parent.Entity is Projectile parentProjectile)sourceType=parentProjectile.type;Console.WriteLine("[PROJECTILE-LAB-SPAWN] call="+_spawnCalls+" type="+type+" sourceType="+sourceType+" owner="+owner+" index="+index);}
 		NativeProjectileRecord csharp=default;NativeProjectileAux csharpAux=default;Pack(projectile,ref csharp,ref csharpAux);
 		if(modifier!=null){_modifierCommands++;rust=csharp;rustAux=csharpAux;}
 		else if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux))Fail(-1,"NewProjectile type="+type+" status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));
@@ -6452,7 +6452,7 @@ internal static unsafe partial class ProjectileBridge
 			NetworkChecks(tick);
 			SchedulerChecks(tick);
 			AiPureChecks(tick);
-			if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAiKillSweep(tick);RunUpdateBoundarySweep(tick);}
+			if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1"){RunAiKillSweep(tick);RunUpdateBoundarySweep(tick);}
 		}
 	}
 
@@ -6467,7 +6467,7 @@ internal static unsafe partial class ProjectileBridge
 	private static readonly SortedSet<int> _updateSweepFailedStyles=new SortedSet<int>(),_updateSweepFinalStyles=new SortedSet<int>(),_updateSweepSkippedStyles=new SortedSet<int>(),_updateSweepBoundaryKinds=new SortedSet<int>();
 	private static void RunUpdateBoundarySweep(long tick)
 	{
-		if(_updateSweepDone)return;_updateSweepDone=true;int budget=60;string budgetText=Environment.GetEnvironmentVariable("PROJECTILE_UPDATE_SWEEP_TICKS");if(budgetText!=null)budget=int.Parse(budgetText);
+		if(_updateSweepDone)return;_updateSweepDone=true;int budget=60;string budgetText=PortDiagEnv.Get("PROJECTILE_UPDATE_SWEEP_TICKS");if(budgetText!=null)budget=int.Parse(budgetText);
 		for(int type=1;type<ProjectileID.Count;type++)if(SweepTypeSelected(type))
 		{
 			Projectile p=new Projectile();p.SetDefaults(type);p.active=true;p.whoAmI=777;p.owner=0;p.position=new Vector2(Main.spawnTileX*16f,120*16f);p.velocity=new Vector2(3f,-1f);
@@ -6494,7 +6494,7 @@ internal static unsafe partial class ProjectileBridge
 			for(int i=0;i<activeBefore.Length;i++)if(!activeBefore[i]&&Main.projectile[i].active)Main.projectile[i].active=false;FreshEffectArrays(savedItems,savedDust,savedGore);sweepOwner.numMinions=savedNumMinions;sweepOwner.slotsMinions=savedSlotsMinions;
 			UnifiedRandom second=new UnifiedRandom(13579+k);UnifiedRandomBridge.BeginUntracked(second);untracked=true;Main.rand=second;
 			// Harness control: the managed reference on both sides. Whatever still differs comes from state the two runs share.
-			if(Environment.GetEnvironmentVariable("PROJECTILE_UPDATE_SWEEP_CONTROL")=="managed-twice"){List<UpdateBoundary> firstRun=new List<UpdateBoundary>(_updateBoundaryManaged);_updateBoundaryManaged.Clear();Main.projectile=SweepProjectiles(native);_updateBoundaryTarget=native;_updateBoundaryDepth=0;try{native.__PortDiagUpdateReference(777);}finally{_updateBoundaryTarget=null;_updateBoundaryDepth=0;Main.projectile=savedProjectiles;}_updateBoundaryNative.AddRange(_updateBoundaryManaged);_updateBoundaryManaged.Clear();_updateBoundaryManaged.AddRange(firstRun);}else{Main.projectile=SweepProjectiles(native);_updateBoundaryNativeArmed=true;try{RunUpdateAll();}finally{_updateBoundaryNativeArmed=false;Main.projectile=savedProjectiles;}}
+			if(PortDiagEnv.Get("PROJECTILE_UPDATE_SWEEP_CONTROL")=="managed-twice"){List<UpdateBoundary> firstRun=new List<UpdateBoundary>(_updateBoundaryManaged);_updateBoundaryManaged.Clear();Main.projectile=SweepProjectiles(native);_updateBoundaryTarget=native;_updateBoundaryDepth=0;try{native.__PortDiagUpdateReference(777);}finally{_updateBoundaryTarget=null;_updateBoundaryDepth=0;Main.projectile=savedProjectiles;}_updateBoundaryNative.AddRange(_updateBoundaryManaged);_updateBoundaryManaged.Clear();_updateBoundaryManaged.AddRange(firstRun);}else{Main.projectile=SweepProjectiles(native);_updateBoundaryNativeArmed=true;try{RunUpdateAll();}finally{_updateBoundaryNativeArmed=false;Main.projectile=savedProjectiles;}}
 			Pack(native,ref nativeAfter,ref nativeAfterAux);UnifiedRandomBridge.EndUntracked();untracked=false;
 		}
 		finally{sweepOwner.numMinions=savedNumMinions;sweepOwner.slotsMinions=savedSlotsMinions;if(untracked)UnifiedRandomBridge.EndUntracked();Main.rand=saved;Main.projectile=savedProjectiles;Main.item=savedItems;Main.dust=savedDust;Main.gore=savedGore;for(int i=0;i<activeBefore.Length;i++)if(!activeBefore[i]&&Main.projectile[i].active)Main.projectile[i].active=false;}
@@ -6516,9 +6516,9 @@ internal static unsafe partial class ProjectileBridge
 	// PROJECTILE_SWEEP_STYLES ("7,6") keeps only types of those styles. PROJECTILE_SWEEP_TYPES narrows both laboratory sweeps to a list of types and ranges, such as "721,739-752".
 	private static bool SweepTypeSelected(int type)
 	{
-		string styles=Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_STYLES");
+		string styles=PortDiagEnv.Get("PROJECTILE_SWEEP_STYLES");
 		if(!string.IsNullOrEmpty(styles)){Projectile probe=new Projectile();probe.SetDefaults(type);bool hit=false;foreach(string part in styles.Split(','))if(int.Parse(part)==probe.aiStyle){hit=true;break;}if(!hit)return false;}
-		string text=Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_TYPES");if(string.IsNullOrEmpty(text))return true;
+		string text=PortDiagEnv.Get("PROJECTILE_SWEEP_TYPES");if(string.IsNullOrEmpty(text))return true;
 		foreach(string part in text.Split(',')){int dash=part.IndexOf('-');if(dash<0?int.Parse(part)==type:type>=int.Parse(part.Substring(0,dash))&&type<=int.Parse(part.Substring(dash+1)))return true;}
 		return false;
 	}
@@ -6540,11 +6540,11 @@ internal static unsafe partial class ProjectileBridge
 	private static bool _aiKillSweepDone,_aiKillSweepActive;private static int _aiKillSweepDivergences;private static readonly SortedSet<int> _aiKillSweepDivergentStyles=new SortedSet<int>();private static int _aiKillSweepStyle,_aiKillSweepType,_aiKillSweepPrintedType=-1,_aiKillSweepDivergentTypes;private static int _aiKillSweepTypes,_aiKillSweepKilled,_aiKillSweepSkipped,_aiKillSweepTicks;private static readonly SortedSet<int> _aiKillSweepKilledStyles=new SortedSet<int>(),_aiKillSweepSkippedStyles=new SortedSet<int>();
 	private static void RunAiKillSweep(long tick)
 	{
-		if(_aiKillSweepDone)return;_aiKillSweepDone=true;int budget=180;string budgetText=Environment.GetEnvironmentVariable("PROJECTILE_AI_KILL_SWEEP_TICKS");if(budgetText!=null)budget=int.Parse(budgetText);
+		if(_aiKillSweepDone)return;_aiKillSweepDone=true;int budget=180;string budgetText=PortDiagEnv.Get("PROJECTILE_AI_KILL_SWEEP_TICKS");if(budgetText!=null)budget=int.Parse(budgetText);
 		for(int type=1;type<ProjectileID.Count;type++)if(SweepTypeSelected(type))
 		{
 			Projectile p=new Projectile();p.SetDefaults(type);int route=SchedulerAiRoute(p.aiStyle);if(route!=1&&route!=2&&route!=4&&route!=5)continue;
-			p.active=true;p.whoAmI=777;p.owner=Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_OWNER")!=null?int.Parse(Environment.GetEnvironmentVariable("PROJECTILE_SWEEP_OWNER")):0;p.position=new Vector2(Main.spawnTileX*16f,(Main.spawnTileY-12)*16f);p.velocity=new Vector2(3f,-1f);
+			p.active=true;p.whoAmI=777;p.owner=PortDiagEnv.Get("PROJECTILE_SWEEP_OWNER")!=null?int.Parse(PortDiagEnv.Get("PROJECTILE_SWEEP_OWNER")):0;p.position=new Vector2(Main.spawnTileX*16f,(Main.spawnTileY-12)*16f);p.velocity=new Vector2(3f,-1f);
 			NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(p,ref record,ref aux);_aiKillSweepTypes++;
 			try
 			{
@@ -6566,7 +6566,7 @@ internal static unsafe partial class ProjectileBridge
 	{
 		// Style 2 laboratory cases run only in AI-only fixture mode. On the tick path they shifted the generator index on
 		// some lab-enabled runs (plans/48), so the tick path must match an unguarded trace exactly.
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1"){RunAi163Cases(tick);RunAi79Cases(tick);RunAi35Cases(tick);RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
+		if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1"){RunAi163Cases(tick);RunAi79Cases(tick);RunAi35Cases(tick);RunAi156Cases(tick);RunAi160Cases(tick);RunAi39Cases(tick);RunAi7Cases(tick);RunAi6Cases(tick);RunAi5PhaseACases(tick);RunAi5PhaseBCases(tick);RunAi5PhaseCCases(tick);RunAi5PhaseDCases(tick);RunAi2PhaseACases(tick);RunAi3PhaseACases(tick);RunAi3B1Cases(tick);RunAi3B2Cases(tick);RunAi3B3Cases(tick);RunAi3C1Cases(tick);RunAi3C2Cases(tick);RunAi3DCases(tick);RunAi3B4301Cases(tick);RunAi3B4866Cases(tick);RunAi3GenericCases(tick);RunAi3BoundaryCases(tick);}
 		NativeProjectileRecord record=default;record.Present=1;record.Active=1;record.AiStyle=56;record.VelocityX=-3f;record.VelocityY=4f;record.Rotation=9f;record.Ai[0]=0.25f;record.Ai[1]=-1f;RunAiPureCase(tick,"style-56-init",ref record,1);
 		record.LocalAi[0]=1f;record.VelocityX=12f;record.VelocityY=5f;RunAiPureCase(tick,"style-56-established",ref record,1);
 		record=default;record.Present=1;record.Active=1;record.AiStyle=58;record.Alpha=20;record.VelocityX=2f;record.VelocityY=-0.05f;record.Ai[1]=30f;RunAiPureCase(tick,"style-58-transition",ref record,2);
@@ -7140,7 +7140,7 @@ internal static unsafe partial class ProjectileBridge
 		byte[] players=new byte[255],sections=new byte[255];NativeProjectileAux aux=default;IntPtr allocation=Marshal.AllocHGlobal(sizeof(NativeProjectileSchedulerState)*2);try{NativeProjectileSchedulerState* state=(NativeProjectileSchedulerState*)allocation,output=state+1;fixed(byte* pPlayers=players,pSections=sections){int status=trs_projectile_scheduler_start(&record,&aux,&input,null,0,null,0,pPlayers,pSections,255,state,out NativeProjectileKillCommand command);_schedulerCalls++;int steps=0;while(status==0&&command.Kind!=0&&command.Kind!=299&&steps<16){_schedulerCommands++;_schedulerCommandKinds|=command.Kind>=200&&command.Kind<=209?1<<((int)command.Kind-200):1<<10;NativeProjectileSchedulerHostResult host=default;status=trs_projectile_scheduler_resume(state,&host,null,0,null,0,pPlayers,pSections,255,output,out command);NativeProjectileSchedulerState* swap=state;state=output;output=swap;steps++;}if(status!=0||command.Kind!=0||steps!=4||state->Record.TimeLeft!=9||state->Phase!=16||state->CompletedSubsteps!=1)Fail(tick,"scheduler pump status="+status+" steps="+steps+" final="+command.Kind+" phase="+state->Phase+" substeps="+state->CompletedSubsteps+" time="+state->Record.TimeLeft);
 			status=trs_projectile_scheduler_start(&record,&aux,&input,null,0,null,0,pPlayers,pSections,255,state,out command);NativeProjectileSchedulerHostResult failed=new NativeProjectileSchedulerHostResult{Status=-77};if(status==0)status=trs_projectile_scheduler_resume(state,&failed,null,0,null,0,pPlayers,pSections,255,output,out command);if(status!=0||command.Kind!=299||output->Phase!=ushort.MaxValue)Fail(tick,"scheduler fatal proof status="+status+" command="+command.Kind+" phase="+output->Phase);else _schedulerFatalProofs++;}}
 		finally{Marshal.FreeHGlobal(allocation);}
-		if(Environment.GetEnvironmentVariable("PROJECTILE_ABI24_EXPERIMENTAL")=="1")ExperimentalSchedulerCase(tick);
+		if(PortDiagEnv.Get("PROJECTILE_ABI24_EXPERIMENTAL")=="1")ExperimentalSchedulerCase(tick);
 	}
 
 	private static void ExperimentalSchedulerCase(long tick)
@@ -7796,7 +7796,7 @@ internal static unsafe partial class ProjectileBridge
 	// peers: (slot, timeLeft, ai0) hooks of the same type and owner placed in Main.projectile.
 	private static void RunAi7Case(long tick,string name,NativeProjectileRecord record,int myPlayer,int seed,(int slot,int timeLeft,float ai0)[] peers,Action<Player> playerSetup,(int slot,Action<NPC> setup)[] npcFixtures=null)
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_CASE_TRACE")=="1")Console.Error.WriteLine("[PROJECTILE] case "+name);
+		if(PortDiagEnv.Get("PROJECTILE_CASE_TRACE")=="1")Console.Error.WriteLine("[PROJECTILE] case "+name);
 		int x0=Math.Max(0,(int)(record.PositionX/16f)-8),x1=Math.Min(Main.maxTilesX-1,(int)(record.PositionX/16f)+8),y0=Math.Max(0,(int)(record.PositionY/16f)-8),y1=Math.Min(Main.maxTilesY-1,(int)(record.PositionY/16f)+_ai7WindowDown);
 		Player owner=Main.player[0];int savedMy=Main.myPlayer,savedNet=Main.netMode,savedGrap=owner.grapCount;Vector2 savedScreen=Main.screenPosition;int[] savedGrappling=(int[])owner.grappling.Clone();var savedBlack=new HashSet<Point>((HashSet<Point>)_ai7Blacklist.GetValue(owner));Vector2 savedPos=owner.position,savedVel=owner.velocity;bool savedDead=owner.dead,savedFrozen=owner.frozen,savedChannel=owner.channel,savedActive=owner.active,savedPulley=owner.pulley,savedUse=owner.controlUseItem,savedBats=owner.batsOfLight,savedBlade=owner.empressBlade;int savedDir=owner.direction,savedAnim=owner.itemAnimation,savedTime=owner.itemTime,savedAnimMax=owner.itemAnimationMax,savedTimeMax=owner.itemTimeMax;float savedRot=owner.itemRotation;int[] savedBuffType=(int[])owner.buffType.Clone(),savedBuffTime=(int[])owner.buffTime.Clone();float savedPitch=Projectile.kiteSoundPitch;int savedHeldProj=owner.heldProj,savedAfk=owner.afkCounter,savedAfkKite=owner.afkCounterForKiting;npcFixtures=npcFixtures??new (int,Action<NPC>)[0];NPC[] savedNpcs=new NPC[npcFixtures.Length];for(int i=0;i<npcFixtures.Length;i++)savedNpcs[i]=Main.npc[npcFixtures[i].slot];
 		int[] slots=new int[peers.Length+1];for(int i=0;i<peers.Length;i++)slots[i]=peers[i].slot;slots[peers.Length]=record.WhoAmI;Projectile[] savedSlots=new Projectile[slots.Length];for(int i=0;i<slots.Length;i++)savedSlots[i]=Main.projectile[slots[i]];
@@ -8552,7 +8552,7 @@ internal static unsafe partial class ProjectileBridge
 	/// reads inside the laboratory's disposable arrays. Every value a fixture touches is restored before the sweep returns.
 	private static void C4ServiceSweep(UnifiedRandom labRandom)
 	{
-		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");
+		string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");
 		foreach(int type in new[]{629,453,441,669})
 		{
 			bool selected=filter==null;if(filter!=null)foreach(string value in filter.Split(','))if(type==int.Parse(value)){selected=true;break;}if(!selected)continue;
@@ -8567,7 +8567,7 @@ internal static unsafe partial class ProjectileBridge
 	/// restore it before returning, while LaboratoryGuard independently verifies the surrounding managed storage.
 	private static void C5ServiceSweep(UnifiedRandom labRandom)
 	{
-		string filter=Environment.GetEnvironmentVariable("PROJECTILE_KILL_LAB_FILTER");bool run444=filter==null,run639=filter==null;
+		string filter=PortDiagEnv.Get("PROJECTILE_KILL_LAB_FILTER");bool run444=filter==null,run639=filter==null;
 		if(filter!=null)foreach(string value in filter.Split(',')){int type=int.Parse(value);if(type==444)run444=true;if(type==639)run639=true;}
 		int savedMyPlayer=Main.myPlayer,savedMouseX=Main.mouseX,savedMouseY=Main.mouseY,savedScreenHeight=Main.screenHeight,savedLoop=Main.ProjectileUpdateLoopIndex;Vector2 savedScreen=Main.screenPosition;Player owner=Main.player[0];float savedGravity=owner.gravDir;Projectile savedSlot0=Main.projectile[0];
 		try
@@ -8686,7 +8686,7 @@ internal static unsafe partial class ProjectileBridge
 	private static bool _expectedSetArmed;
 	private static long _expectedFailures;
 	private static void FailCase(string name,long tick,string detail){if(_aiKillSweepActive&&!detail.StartsWith("AI kill checkpoint")){_aiKillSweepDivergences++;_aiKillSweepDivergentStyles.Add(_aiKillSweepStyle);if(_aiKillSweepPrintedType!=_aiKillSweepType){_aiKillSweepPrintedType=_aiKillSweepType;_aiKillSweepDivergentTypes++;Console.Error.WriteLine("[PROJECTILE] SWEEP-DIVERGENCE style="+_aiKillSweepStyle+" "+detail);}return;}if(ExpectedFailures.Contains(name)){_expectedFailures++;ExpectedFailuresSeen.Add(name);Console.Error.WriteLine("[PROJECTILE] EXPECTED-FAIL "+name+" tick "+tick+" "+detail);return;}Fail(tick,detail);}
-	private static void Fail(long tick,string detail){_mismatches++;string message="tick "+tick+" "+detail;if(_first==null){_first=message;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}else if(Environment.GetEnvironmentVariable("PROJECTILE_AI_ONLY")=="1")Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}
+	private static void Fail(long tick,string detail){_mismatches++;string message="tick "+tick+" "+detail;if(_first==null){_first=message;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}else if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1")Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}
 	internal static long DemoKillCalls=>_killCalls;
 	internal static long DemoUnsupportedKills=>_killUnsupported;
 	internal static long DemoMismatches=>_mismatches;

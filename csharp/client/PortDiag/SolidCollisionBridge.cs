@@ -58,7 +58,7 @@ public static unsafe class SolidCollisionBridge
 				Console.Error.WriteLine("[SOLID-COLLISION] " + _firstMismatch);
 			}
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareWithTop(Vector2 position, int width, int height, bool acceptTopSurfaces, bool csharp)
@@ -80,7 +80,7 @@ public static unsafe class SolidCollisionBridge
 				Console.Error.WriteLine("[SOLID-COLLISION] " + _firstMismatch);
 			}
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	internal static void EnsureRules()

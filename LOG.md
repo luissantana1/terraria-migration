@@ -8897,3 +8897,13 @@ PvE hits, 871 tiles cut), fishing census (23 checks and catches) and misc census
 7,779 shimmer runs) run with no crash. Builds 0 errors; 462 tests. Still managed by design or deferred: presentation,
 player/NPC/world effects and net sync; the items listed in plans/53 and plans/54. Untested in game (no client player on
 the oracle): PvP and enemy-vs-player hits, kite interruption, normal player fishing and golf.
+
+## Play-test slowdown fixed: environment switches cached (2026-11-28)
+
+The first client play test (`tools/run-playtest.sh`, plans/55) was unplayably slow. Profiling the projectile-live oracle
+arm with mono's SIGQUIT thread dumps put the main thread in `TileGridBridge.get_Live` → `Environment.GetEnvironmentVariable`
+in 6 of 15 samples: every tile getter (`type`, `wall`, `liquid`, ...) checks `TileGridBridge.Live`, and every bridge
+flag re-read its environment variable on each call. New `csharp/common/PortDiag/PortDiagEnv.cs` reads RUST_LIVE,
+PROJECTILE_LIVE, PROJECTILE_SHADOW, TILE_GRID_LIVE and TILE_GRID_SHADOW once (113 sites) and caches every other variable
+(128 sites); nothing sets them at runtime. Alone, 600 ticks: projectile-live 80 s → 25 s, rust-live 28 s, default 20 s;
+all three still hash `mybase`. Builds 0 errors; 462 tests.

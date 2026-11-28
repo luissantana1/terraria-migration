@@ -24,10 +24,10 @@ namespace Terraria.PortDiag
 	///   owner-mount-unrestored  the captured dynamic owner mount is deliberately not restored
 	internal static class LaboratoryGuard
 	{
-		private static readonly bool _enabled = Environment.GetEnvironmentVariable("PROJECTILE_LAB_GUARD") == "1";
-		private static readonly string _leak = Environment.GetEnvironmentVariable("PROJECTILE_LAB_LEAK") ?? "";
+		private static readonly bool _enabled = PortDiagEnv.Get("PROJECTILE_LAB_GUARD") == "1";
+		private static readonly string _leak = PortDiagEnv.Get("PROJECTILE_LAB_LEAK") ?? "";
 		// Diagnostic only (LAB-004 step 2): tile storage is captured but neither restored nor compared.
-		private static readonly bool _tileObserve = Environment.GetEnvironmentVariable("PROJECTILE_LAB_TILE_OBSERVE") == "1";
+		private static readonly bool _tileObserve = PortDiagEnv.Get("PROJECTILE_LAB_TILE_OBSERVE") == "1";
 
 		/// True while KillCommonSweep runs. Only laboratory runs are bracketed.
 		internal static bool Active;
@@ -56,7 +56,7 @@ namespace Terraria.PortDiag
 		private static List<Section> _sections;
 
 		/// PROJECTILE_CONTEXT_AUDIT=1: print, for each laboratory Kill, the pump facts its reference changes. Printed, not failed.
-		internal static bool Audit { get { return Environment.GetEnvironmentVariable("PROJECTILE_CONTEXT_AUDIT") == "1"; } }
+		internal static bool Audit { get { return PortDiagEnv.Get("PROJECTILE_CONTEXT_AUDIT") == "1"; } }
 
 		/// P23-LAB-004: the pump's context, or one of its buffers, differs from the capture taken before the reference. The
 		/// names say which fact was read after a reference had already run.
@@ -157,7 +157,7 @@ namespace Terraria.PortDiag
 		/// PROJECTILE_LAB_GUARD_SELFTEST=1. Under a PROJECTILE_LAB_LEAK value, the affected storage reports restored=false.
 		internal static void SelfTest()
 		{
-			if (Environment.GetEnvironmentVariable("PROJECTILE_LAB_GUARD_SELFTEST") != "1")
+			if (PortDiagEnv.Get("PROJECTILE_LAB_GUARD_SELFTEST") != "1")
 			{
 				return;
 			}

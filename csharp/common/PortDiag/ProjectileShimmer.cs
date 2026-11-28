@@ -69,7 +69,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void MiscCensusTick(long tick)
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_MISC_CENSUS")!="1"||tick<CensusFirstTick)return;
+		if(PortDiagEnv.Get("PROJECTILE_MISC_CENSUS")!="1"||tick<CensusFirstTick)return;
 		Player me=Main.player[Main.myPlayer];
 		if(!_miscReady)
 		{
@@ -111,7 +111,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void ReportMiscCensus()
 	{
-		if(Environment.GetEnvironmentVariable("PROJECTILE_MISC_CENSUS")!="1")return;
+		if(PortDiagEnv.Get("PROJECTILE_MISC_CENSUS")!="1")return;
 		Console.WriteLine("[PROJECTILE-MISC-CENSUS] shimmerRuns="+_nativeShimmerRuns+" shimmerKills="+_nativeShimmerKills+" rainbowSlimes="+_nativeShimmerRainbow+" reflections="+_nativeReflections+" golfSteps="+_nativeGolfSteps+" golfDust="+_nativeGolfDust+" golfCups="+_nativeGolfCups+" golfSwings="+_nativeGolfSwings+" golfShots="+_nativeGolfShots+" spawned="+_miscSpawned+" owner="+Main.myPlayer+" netMode="+Main.netMode+" area="+_miscX+","+_miscY);
 	}
 }

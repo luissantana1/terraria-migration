@@ -27,15 +27,15 @@ internal static unsafe partial class ProjectileBridge
 	internal static void AiCensusTick(long tick)
 	{
 		FishingCensusTick(tick);MiscCensusTick(tick);
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1"||tick<CensusFirstTick||(tick-CensusFirstTick)%CensusBatchTicks!=0)return;
+		if(PortDiagEnv.Get("PROJECTILE_AI_CENSUS")!="1"||tick<CensusFirstTick||(tick-CensusFirstTick)%CensusBatchTicks!=0)return;
 		foreach(int slot in _censusSlots)if(Main.projectile[slot].active)Main.projectile[slot].active=false;
 		_censusSlots.Clear();
 		foreach(int slot in _censusNpcSlots)if(Main.npc[slot].active)Main.npc[slot].active=false;
 		_censusNpcSlots.Clear();
-		bool damageCensus=Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1";
+		bool damageCensus=PortDiagEnv.Get("PROJECTILE_DAMAGE_CENSUS")=="1";
 		// The owner (Main.player[myPlayer], never updated on a server) never resets its minion slots, so after the first minion
 		// every later one would be killed before its AI runs; reset them per batch.
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS_STYLES")!=null){Player census=Main.player[Main.myPlayer];census.slotsMinions=0f;census.numMinions=0;}
+		if(PortDiagEnv.Get("PROJECTILE_AI_CENSUS_STYLES")!=null){Player census=Main.player[Main.myPlayer];census.slotsMinions=0f;census.numMinions=0;}
 		Vector2 at=new Vector2(Main.spawnTileX*16f,(Main.spawnTileY-12)*16f);
 		for(int n=0;n<CensusBatch&&_censusNextType<ProjectileID.Count;n++,_censusNextType++)
 		{
@@ -44,7 +44,7 @@ internal static unsafe partial class ProjectileBridge
 			if(type==456){_censusSkipped++;continue;}
 			// PROJECTILE_AI_CENSUS_STYLES: only those styles, one projectile per batch (minions over the owner's slot limit are killed
 			// before their AI runs, so a crowded batch can hide a minion style).
-			string only=Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS_STYLES");
+			string only=PortDiagEnv.Get("PROJECTILE_AI_CENSUS_STYLES");
 			if(only!=null){Projectile probe=new Projectile();probe.SetDefaults(type);if(Array.IndexOf(only.Split(','),probe.aiStyle.ToString())<0)continue;if(n>0)break;}
 			try
 			{
@@ -81,8 +81,8 @@ internal static unsafe partial class ProjectileBridge
 	internal static void ReportAiCensus()
 	{
 		ReportFishingCensus();ReportMiscCensus();
-		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1")return;
-		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" nativePvpHits="+_nativePvpHits+" nativeEvpHits="+_nativeEvpHits+" tilesCut="+_nativeTilesCut+" plantsPlaced="+_censusPlants+" netMode="+Main.netMode+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
+		if(PortDiagEnv.Get("PROJECTILE_AI_CENSUS")!="1")return;
+		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" nativePvpHits="+_nativePvpHits+" nativeEvpHits="+_nativeEvpHits+" tilesCut="+_nativeTilesCut+" plantsPlaced="+_censusPlants+" netMode="+Main.netMode+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(PortDiagEnv.Get("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
 		List<int> missing=new List<int>(),managed=new List<int>();
 		foreach(int style in _censusStyles){if(style!=0&&_liveAiNative[style]==0)missing.Add(style);if(_liveAiManaged[style]>0&&style!=0)managed.Add(style);}
 		long native=0,fallback=0;for(int s=1;s<_liveAiNative.Length;s++){native+=_liveAiNative[s];fallback+=_liveAiManaged[s];}

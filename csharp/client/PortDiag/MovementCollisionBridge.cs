@@ -54,7 +54,7 @@ public static class MovementCollisionBridge
 		int status = trs_walk_down_slope(position.X, position.Y, velocity.X, velocity.Y, width, height, gravity, Main.maxTilesX, Main.maxTilesY, out Vector4 rust);
 		_walkCalls++;
 		if (status != 0 || rust != csharp) { _walkMismatches++; Record("WalkDownSlope size=" + width + "x" + height + " tiles=" + DescribeTiles(position, width, height), status, position, velocity, csharp, rust); }
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static Vector4 CompareSlope(Vector2 position, Vector2 velocity, int width, int height, float gravity,
@@ -74,7 +74,7 @@ public static class MovementCollisionBridge
 			_slopeMismatches++; Record("SlopeCollision flags csharp=" + csharpStair + "," + csharpStairFall + "," + csharpSloping + "," + csharpUp + "," + csharpDown
 				+ " rust=" + rustStair + "," + rustStairFall + "," + rustSloping + "," + rustUp + "," + rustDown, status, position, velocity, csharp, rust);
 		}
-		if (Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0)
+		if (PortDiagEnv.RustLive && status == 0)
 		{
 			Collision.stair=rustStair; Collision.stairFall=rustStairFall; Collision.sloping=rustSloping; Collision.up=rustUp; Collision.down=rustDown;
 			return rust;
@@ -122,7 +122,7 @@ public static class MovementCollisionBridge
 				Console.Error.WriteLine("[MOVEMENT-COLLISION] " + _firstMismatch);
 			}
 		}
-		if (Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0)
+		if (PortDiagEnv.RustLive && status == 0)
 		{
 			Collision.up = rustUp;
 			Collision.down = rustDown;

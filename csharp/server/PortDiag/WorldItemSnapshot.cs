@@ -68,7 +68,7 @@ namespace Terraria.PortDiag
 			{
 				if (_on == -1)
 				{
-					_on = Environment.GetEnvironmentVariable("ORACLE_WISNAP") == "1" ? 1 : 0;
+					_on = PortDiagEnv.Get("ORACLE_WISNAP") == "1" ? 1 : 0;
 				}
 				return _on == 1;
 			}

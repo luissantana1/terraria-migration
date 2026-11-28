@@ -51,7 +51,7 @@ public static class LiquidContactBridge
 	public static long IterateMismatches => _iterateMismatches;
 
 	private static string F(float value) => value.ToString("R", CultureInfo.InvariantCulture);
-	private static bool Live => Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+	private static bool Live => PortDiagEnv.RustLive;
 
 	public static bool CompareWet(Vector2 position, int width, int height, bool csharp, bool csharpHoney, bool csharpShimmer)
 	{

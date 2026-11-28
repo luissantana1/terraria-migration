@@ -38,7 +38,7 @@ public static class UnifiedRandomBridge
 	internal static void BeginSuppressed() { _suppressedDepth++; }
 	internal static void EndSuppressed() { if(_suppressedDepth<=0)throw new InvalidOperationException("RNG suppressed scope is not active");_suppressedDepth--; }
 	private static bool IsUntracked(UnifiedRandom owner) => _suppressedDepth!=0||_untrackedDepth!=0&&ReferenceEquals(_untrackedOwner,owner);
-	private static bool Live => Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+	private static bool Live => PortDiagEnv.RustLive;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_create(int seed, out ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_destroy(ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_set_seed(ulong handle, int seed);

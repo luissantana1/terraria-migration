@@ -29,7 +29,7 @@ public static class SyntheticPlayer
 
 	/// Whether the scripted player is wanted for this run. On by default, since the player is the
 	/// point of the oracle's player coverage; `SYNTH_PLAYER=0` restores the no-player baseline.
-	public static bool Wanted => Environment.GetEnvironmentVariable("SYNTH_PLAYER") != "0";
+	public static bool Wanted => PortDiagEnv.Get("SYNTH_PLAYER") != "0";
 
 	/// Make the player active, once. Called from `Oracle.Activity` at a fixed tick.
 	public static void Activate()

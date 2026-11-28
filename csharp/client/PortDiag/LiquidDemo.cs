@@ -68,7 +68,7 @@ public static class LiquidDemo
 			return;
 		if (_enabled < 0)
 		{
-			_enabled = Environment.GetEnvironmentVariable("LIQUID_DEMO") == "1" ? 1 : 0;
+			_enabled = PortDiagEnv.Get("LIQUID_DEMO") == "1" ? 1 : 0;
 			if (_enabled == 0)
 				return;
 		}
@@ -163,7 +163,7 @@ public static class LiquidDemo
 
 	private static void Initialize()
 	{
-		_outDir = Environment.GetEnvironmentVariable("LIQUID_DEMO_OUT");
+		_outDir = PortDiagEnv.Get("LIQUID_DEMO_OUT");
 		if (string.IsNullOrEmpty(_outDir))
 			throw new InvalidOperationException("LIQUID_DEMO_OUT is required");
 		Directory.CreateDirectory(_outDir);
@@ -278,10 +278,10 @@ public static class LiquidDemo
 		SwapNetChangeField?.SetValue(null, new HashSet<int>());
 	}
 
-	private static bool IsLive => Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+	private static bool IsLive => PortDiagEnv.RustLive;
 	private static int RunTicks()
 	{
-		return int.TryParse(Environment.GetEnvironmentVariable("LIQUID_DEMO_TICKS"), out int ticks) && ticks > 0 ? ticks : DefaultRunTicks;
+		return int.TryParse(PortDiagEnv.Get("LIQUID_DEMO_TICKS"), out int ticks) && ticks > 0 ? ticks : DefaultRunTicks;
 	}
 
 	private static void SnapshotWorldState()

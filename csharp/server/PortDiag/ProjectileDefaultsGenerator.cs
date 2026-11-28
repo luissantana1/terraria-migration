@@ -13,7 +13,7 @@ internal static unsafe class ProjectileDefaultsGenerator
 	internal static void RunIfRequested()
 	{
 		if (_ran) return;
-		string path = Environment.GetEnvironmentVariable("PROJECTILE_DUMP_DEFAULTS");
+		string path = PortDiagEnv.Get("PROJECTILE_DUMP_DEFAULTS");
 		if (string.IsNullOrEmpty(path)) return;
 		_ran = true;
 		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));

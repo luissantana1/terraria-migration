@@ -83,7 +83,7 @@ public static class LiquidBridge
 
 	public static bool TryLive(ref global::Terraria.Liquid liquid, Snapshot snapshot)
 	{
-		if (Environment.GetEnvironmentVariable("RUST_LIVE") != "1" || !Rust.Available()) return false;
+		if (PortDiagEnv.Get("RUST_LIVE") != "1" || !Rust.Available()) return false;
 		if (!Run(snapshot, out NativeTile[] tiles, out NativeEntry entry, out NativeCommand[] commands)) return false;
 		ApplyTiles(snapshot, tiles);
 		ApplyCommands(commands);
@@ -147,7 +147,7 @@ public static class LiquidBridge
 		}
 	}
 
-	public static int NextRoundUp30(){if(global::System.Environment.GetEnvironmentVariable("LIQUID_DEMO")=="1"){if(_demoRandom==null)_demoRandom=new global::Terraria.Utilities.UnifiedRandom(0x51A7E);return _demoRandom.Next(30);}return global::Terraria.WorldGen.genRand.Next(30);}
+	public static int NextRoundUp30(){if(global::Terraria.PortDiag.PortDiagEnv.Get("LIQUID_DEMO")=="1"){if(_demoRandom==null)_demoRandom=new global::Terraria.Utilities.UnifiedRandom(0x51A7E);return _demoRandom.Next(30);}return global::Terraria.WorldGen.genRand.Next(30);}
 	public static void ResetDemoRandom(){_demoRandom=new global::Terraria.Utilities.UnifiedRandom(0x51A7E);}
 
 	private static string Describe(NativeTile[] tiles)
@@ -211,7 +211,7 @@ public static class LiquidBridge
 	}
 	public static bool TryLiveReInit(StateSnapshot snapshot, ref int wetCounter)
 	{
-		if (snapshot == null || snapshot.Status != 0 || Environment.GetEnvironmentVariable("RUST_LIVE") != "1") return false;
+		if (snapshot == null || snapshot.Status != 0 || PortDiagEnv.Get("RUST_LIVE") != "1") return false;
 		ApplySchedulerState(snapshot.State, ref wetCounter); return true;
 	}
 	public static void CompareReInit(StateSnapshot snapshot, int wetCounter)
@@ -229,7 +229,7 @@ public static class LiquidBridge
 	}
 	public static bool TryLiveStartPanic(StateSnapshot snapshot, ref int wetCounter)
 	{
-		if (snapshot == null || snapshot.Status != 0 || Environment.GetEnvironmentVariable("RUST_LIVE") != "1") return false;
+		if (snapshot == null || snapshot.Status != 0 || PortDiagEnv.Get("RUST_LIVE") != "1") return false;
 		ApplySchedulerState(snapshot.State, ref wetCounter); return true;
 	}
 	public static void CompareStartPanic(StateSnapshot snapshot, int wetCounter)
@@ -264,7 +264,7 @@ public static class LiquidBridge
 
 	public static bool TryLiveUpdateLiquid(ref int wetCounter)
 	{
-		if (Environment.GetEnvironmentVariable("RUST_LIVE") != "1" || !Rust.Available()) return false;
+		if (PortDiagEnv.Get("RUST_LIVE") != "1" || !Rust.Available()) return false;
 		global::Terraria.Liquid.tilesIgnoreWater(true);
 		SchedulerState state = CaptureSchedulerState(wetCounter);
 		int status = SchedulerBegin(ref state, out SchedulerPlan plan);
@@ -383,7 +383,7 @@ public static class LiquidBridge
 		_schedulerCalls++;
 		int status = trs_liquid_merge_types(thisType, water ? 1 : 0, lava ? 1 : 0, honey ? 1 : 0, shimmer ? 1 : 0, out int rustTile, out int rustType);
 		if (status != 0 || rustTile != csharpTile || rustType != csharpType) { _schedulerMismatches++; Mismatch("merge this=" + thisType + " flags=" + water + "/" + lava + "/" + honey + "/" + shimmer + " csharp=" + csharpTile + "/" + csharpType + " rust=" + rustTile + "/" + rustType + " status=" + status); }
-		bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0;
+		bool live = PortDiagEnv.RustLive && status == 0;
 		tile = live ? rustTile : csharpTile; liquidType = live ? rustType : csharpType;
 	}
 
@@ -399,7 +399,7 @@ public static class LiquidBridge
 		_schedulerCalls++; int status = trs_liquid_scheduler_admission(ref input, out int action);
 		return new AdmissionSnapshot { X = x, Y = y, Action = action, Status = status, ActiveBefore = input.NumLiquid, BufferBefore = input.NumBuffer, CheckingBefore = input.Checking != 0 };
 	}
-	public static bool AdmissionAllowsLive(AdmissionSnapshot snapshot) => snapshot == null || Environment.GetEnvironmentVariable("RUST_LIVE") != "1" || snapshot.Status != 0 || snapshot.Action != 0;
+	public static bool AdmissionAllowsLive(AdmissionSnapshot snapshot) => snapshot == null || PortDiagEnv.Get("RUST_LIVE") != "1" || snapshot.Status != 0 || snapshot.Action != 0;
 	public static void CompareAdmission(AdmissionSnapshot snapshot)
 	{
 		if (snapshot == null) return;
@@ -434,7 +434,7 @@ public static class LiquidBridge
 	}
 	public static bool TryLiveDelete(int index, DeleteSnapshot snapshot)
 	{
-		if (snapshot == null || Environment.GetEnvironmentVariable("RUST_LIVE") != "1") return false;
+		if (snapshot == null || PortDiagEnv.Get("RUST_LIVE") != "1") return false;
 		int status = RunDelete(snapshot, out NativeTile[] tiles, out NativeEntry entry, out NativeCommand[] commands, out bool keep);
 		if (status != 0) { _deleteMismatches++; Mismatch("DelWater native status=" + status); return false; }
 		ApplyDeleteTiles(snapshot, tiles);
@@ -462,7 +462,7 @@ public static class LiquidBridge
 	public static QuickSnapshot CaptureQuickSettle(int x, int y)
 	{
 		if (!Rust.Available() || !TileGridBridge.On) return null;
-		SolidCollisionBridge.EnsureRules(); bool live = Environment.GetEnvironmentVariable("RUST_LIVE") == "1";
+		SolidCollisionBridge.EnsureRules(); bool live = PortDiagEnv.RustLive;
 		LiquidDelta[] deltas = new LiquidDelta[256]; bool generating = global::Terraria.WorldGen.generatingWorld;
 		int status = CallQuick(x, y, 0, live && !generating, ref deltas, out int count, out int finalX, out int finalY, out int originalKind);
 		if (status == 0 && generating)

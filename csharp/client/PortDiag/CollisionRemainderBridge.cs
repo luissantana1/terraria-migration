@@ -24,7 +24,7 @@ public static unsafe class CollisionRemainderBridge
 
 	private static long _calls,_mismatches; private static string _first;
 	public static long Calls=>_calls; public static long Mismatches=>_mismatches;
-	private static bool On=>TileGridBridge.On; private static bool Live=>Environment.GetEnvironmentVariable("RUST_LIVE")=="1";
+	private static bool On=>TileGridBridge.On; private static bool Live=>PortDiagEnv.RustLive;
 	private static string F(float v)=>v.ToString("R",CultureInfo.InvariantCulture);
 	private static void Miss(string method,string detail){_mismatches++;if(_first==null){_first=method+" "+detail;Console.Error.WriteLine("[COLLISION-REMAINDER] MISMATCH "+_first);}}
 	private static void Ready(){SolidCollisionBridge.EnsureRules();}

@@ -55,7 +55,7 @@ public static unsafe class LineSightBridge
 		_wallSubstepCalls++;
 		bool rust = raw != 0;
 		if (status != 0 || rust != csharp) { _wallSubstepMismatches++; First("HitWallSubstep call=" + _wallSubstepCalls + " tile=(" + x + "," + y + ") csharp=" + csharp + " rust=" + rust + " status=" + status); }
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareSpecificWallSubstep(int x, int y, ushort wallId, bool csharp)
@@ -65,7 +65,7 @@ public static unsafe class LineSightBridge
 		_specificSubstepCalls++;
 		bool rust = raw != 0;
 		if (status != 0 || rust != csharp) { _specificSubstepMismatches++; First("HitSpecificWallSubstep call=" + _specificSubstepCalls + " tile=(" + x + "," + y + ") wall=" + wallId + " csharp=" + csharp + " rust=" + rust + " status=" + status); }
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareHitLine(int x1, int y1, int x2, int y2, int ignoreX, int ignoreY, List<Point> targets, bool csharp, Point csharpPoint, out Point col)
@@ -82,7 +82,7 @@ public static unsafe class LineSightBridge
 		Point rustPoint = new Point(rx, ry);
 		Record("HitLine", _hitLineCalls, ref _hitLineMismatches, status, csharp, rust, csharpPoint, rustPoint,
 			"from=(" + x1 + "," + y1 + ") to=(" + x2 + "," + y2 + ") ignore=(" + ignoreX + "," + ignoreY + ") targets=" + count);
-		if (Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0) { col = rustPoint; return rust; }
+		if (PortDiagEnv.RustLive && status == 0) { col = rustPoint; return rust; }
 		return csharp;
 	}
 
@@ -97,7 +97,7 @@ public static unsafe class LineSightBridge
 			_specificWallMismatches++;
 			First("AnyWallOfTypeOnLine call=" + _specificWallCalls + " from=(" + x1 + "," + y1 + ") to=(" + x2 + "," + y2 + ") wall=" + wallId + " csharp=" + csharp + " rust=" + rust + " status=" + status);
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static Point CompareHitLineWall(int x1, int y1, int x2, int y2, Point csharp)
@@ -112,7 +112,7 @@ public static unsafe class LineSightBridge
 			_wallLineMismatches++;
 			First("HitLineWall call=" + _wallLineCalls + " from=(" + x1 + "," + y1 + ") to=(" + x2 + "," + y2 + ") csharp=" + csharp + " rust=" + rust + " status=" + status);
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	private static void EnsureWallRules()

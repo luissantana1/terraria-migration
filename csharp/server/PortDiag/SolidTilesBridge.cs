@@ -44,7 +44,7 @@ public static class SolidTilesBridge
 			if (topOverload) _topMismatches++; else _mismatches++;
 			Mismatch("SolidTiles" + (topOverload ? "WithTop" : "") + " region=(" + startX + "," + endX + "," + startY + "," + endY + ") allowTopSurfaces=" + allowTopSurfaces + " csharp=" + csharp + " rust=" + rust + " status=" + status);
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	public static bool CompareFull(Vector2 position, Vector2 size, bool csharp)
@@ -59,7 +59,7 @@ public static class SolidTilesBridge
 			_fullMismatches++;
 			Mismatch("SolidFullTiles position=(" + F(position.X) + "," + F(position.Y) + ") size=(" + F(size.X) + "," + F(size.Y) + ") csharp=" + csharp + " rust=" + rust + " status=" + status);
 		}
-		return Environment.GetEnvironmentVariable("RUST_LIVE") == "1" && status == 0 ? rust : csharp;
+		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
 
 	private static string F(float value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);

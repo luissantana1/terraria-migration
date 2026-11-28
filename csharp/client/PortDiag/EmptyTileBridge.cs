@@ -22,7 +22,7 @@ public static unsafe class EmptyTileBridge
 		for (int index=0;index<npcCount;index++) { NPC npc=Main.npc[index]; npcs[index]=new NativeNpc { X=(int)npc.position.X,Y=(int)npc.position.Y,Width=npc.width,Height=npc.height,Active=npc.active?(byte)1:(byte)0 }; }
 		int status=trs_empty_tile(x,y,ignoreTiles?1:0,players,255,npcs,npcCount,out int raw); _calls++; bool rust=raw!=0;
 		if(status!=0||rust!=csharp){_mismatches++;if(_firstMismatch==null){_firstMismatch="MISMATCH tile=("+x+","+y+") ignoreTiles="+ignoreTiles+" csharp="+csharp+" rust="+rust+" status="+status+" blocker="+DescribeBlocker(x,y,ignoreTiles);Console.Error.WriteLine("[EMPTY-TILE] "+_firstMismatch);}}
-		return Environment.GetEnvironmentVariable("RUST_LIVE")=="1"&&status==0?rust:csharp;
+		return PortDiagEnv.RustLive&&status==0?rust:csharp;
 	}
 	private static string DescribeBlocker(int x,int y,bool ignoreTiles){Tile tile=Main.tile[x,y];if(!ignoreTiles&&tile.active())return "tile type="+tile.type+" inactive="+tile.inActive();var target=new Microsoft.Xna.Framework.Rectangle(x*16,y*16,16,16);for(int index=0;index<255;index++){Player player=Main.player[index];if(player.active&&!player.dead&&!player.ghost&&target.Intersects(new Microsoft.Xna.Framework.Rectangle((int)player.position.X,(int)player.position.Y,player.width,player.height)))return "player="+index;}for(int index=0;index<Main.maxNPCs;index++){NPC npc=Main.npc[index];if(npc.active&&target.Intersects(new Microsoft.Xna.Framework.Rectangle((int)npc.position.X,(int)npc.position.Y,npc.width,npc.height)))return "npc="+index;}return "none";}
 	public static void Report(){if(TileGridBridge.On)Console.WriteLine("[EMPTY-TILE] summary calls="+_calls+" mismatches="+_mismatches+(_firstMismatch==null?"":" first=\""+_firstMismatch+"\""));}

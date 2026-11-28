@@ -61,7 +61,7 @@ public static class Oracle
 
 	private static int SettleTicks()
 	{
-		if (!int.TryParse(Environment.GetEnvironmentVariable("ORACLE_SETTLE"), out var n) || n < 1)
+		if (!int.TryParse(PortDiagEnv.Get("ORACLE_SETTLE"), out var n) || n < 1)
 		{
 			n = 120;
 		}
@@ -82,7 +82,7 @@ public static class Oracle
 	{
 		if (_noPause == -1)
 		{
-			_noPause = (Environment.GetEnvironmentVariable("ORACLE_NOPAUSE") == "1") ? 1 : 0;
+			_noPause = (PortDiagEnv.Get("ORACLE_NOPAUSE") == "1") ? 1 : 0;
 		}
 		return _noPause == 1;
 	}
@@ -101,8 +101,8 @@ public static class Oracle
 		}
 		if (_world == null)
 		{
-			_world = Environment.GetEnvironmentVariable("ORACLE_WORLD") ?? string.Empty;
-			if (!int.TryParse(Environment.GetEnvironmentVariable("ORACLE_WARMUP"), out _warm) || _warm <= 0)
+			_world = PortDiagEnv.Get("ORACLE_WORLD") ?? string.Empty;
+			if (!int.TryParse(PortDiagEnv.Get("ORACLE_WARMUP"), out _warm) || _warm <= 0)
 			{
 				_warm = 120;
 			}
@@ -266,7 +266,7 @@ public static class Oracle
 	/// its call counts are reported, not used as a deterministic oracle.
 	private static void ScriptedActivity()
 	{
-		if (Environment.GetEnvironmentVariable("ORACLE_SCRIPT") != "1")
+		if (PortDiagEnv.Get("ORACLE_SCRIPT") != "1")
 		{
 			return;
 		}
@@ -307,18 +307,18 @@ public static class Oracle
 	private static void Init()
 	{
 		_enabled = 0;
-		string path = Environment.GetEnvironmentVariable("ORACLE_HASH");
+		string path = PortDiagEnv.Get("ORACLE_HASH");
 		if (string.IsNullOrEmpty(path))
 		{
 			return;
 		}
-		int.TryParse(Environment.GetEnvironmentVariable("ORACLE_TICKS"), out _limit);
+		int.TryParse(PortDiagEnv.Get("ORACLE_TICKS"), out _limit);
 		// Default to a 64x64 window on the world spawn, which is where a scripted run begins.
 		_rectX = Main.spawnTileX - 32;
 		_rectY = Main.spawnTileY - 32;
 		_rectW = 64;
 		_rectH = 64;
-		string rect = Environment.GetEnvironmentVariable("ORACLE_RECT");
+		string rect = PortDiagEnv.Get("ORACLE_RECT");
 		if (!string.IsNullOrEmpty(rect))
 		{
 			string[] parts = rect.Split(',');
@@ -352,7 +352,7 @@ public static class Oracle
 		// rather than lazily on the first damage call.
 		Rust.Available();
 		TileGridBridge.SelfTest(Math.Max(0, _rectX), Math.Max(0, _rectY));
-		if(Environment.GetEnvironmentVariable("PROJECTILE_LAB")=="1"){ProjectileBridge.KillCommonSweep();ProjectileBridge.BombPrepareSweep();}
+		if(PortDiagEnv.Get("PROJECTILE_LAB")=="1"){ProjectileBridge.KillCommonSweep();ProjectileBridge.BombPrepareSweep();}
 		_enabled = 1;
 		Console.WriteLine("[ORACLE] recording to " + path + ", rect " + _rectX + "," + _rectY + "," + _rectW + "x" + _rectH + (_limit > 0 ? (", " + _limit + " ticks") : ""));
 	}
@@ -432,8 +432,8 @@ public static class Oracle
 	private static void InitInput()
 	{
 		_inputMode = 0;
-		string rec = Environment.GetEnvironmentVariable("ORACLE_INPUT_RECORD");
-		string rep = Environment.GetEnvironmentVariable("ORACLE_INPUT_REPLAY");
+		string rec = PortDiagEnv.Get("ORACLE_INPUT_RECORD");
+		string rep = PortDiagEnv.Get("ORACLE_INPUT_REPLAY");
 		try
 		{
 			if (!string.IsNullOrEmpty(rep))
@@ -521,7 +521,7 @@ public static class Oracle
 	private static void PinRandom()
 	{
 		int seed = 12345;
-		if (int.TryParse(Environment.GetEnvironmentVariable("ORACLE_SEED"), out var s))
+		if (int.TryParse(PortDiagEnv.Get("ORACLE_SEED"), out var s))
 		{
 			seed = s;
 		}
@@ -699,11 +699,11 @@ public static class Oracle
 		// entity sub-hash can be attributed to a slot and a field instead of guessed at.
 		if (_npcFrom < 0)
 		{
-			if (!int.TryParse(Environment.GetEnvironmentVariable("ORACLE_NPC_FROM"), out _npcFrom))
+			if (!int.TryParse(PortDiagEnv.Get("ORACLE_NPC_FROM"), out _npcFrom))
 			{
 				_npcFrom = int.MaxValue;
 			}
-			if (!int.TryParse(Environment.GetEnvironmentVariable("ORACLE_NPC_TO"), out _npcTo))
+			if (!int.TryParse(PortDiagEnv.Get("ORACLE_NPC_TO"), out _npcTo))
 			{
 				_npcTo = int.MaxValue;
 			}
