@@ -257,6 +257,15 @@ pub(crate) fn projectile_tile_liquid(x:i32,y:i32)->Result<(bool,u8,u8),i32>{
     let tile=grid.records[x as usize*grid.height+y as usize];Ok((tile.present!=0,tile.liquid,(tile.b_header>>5)&3))
 }
 
+// P27 fishing: one cell of a pond scan as (liquid, liquidType, WorldGen.SolidTile), or None outside the grid or for a null
+// `Main.tile` entry. SolidTile is only evaluated when the cell holds liquid (pristine's `&&` order).
+pub(crate) fn projectile_fishing_cell(x:i32,y:i32)->Result<Option<(u8,u8,bool)>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(None)}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(None)}
+    let solid=if tile.liquid>0{worldgen_solid_tile(grid,WG_SOLID_TILE,x,y,false,grid.width as i32,grid.height as i32)?}else{false};
+    Ok(Some((tile.liquid,(tile.b_header>>5)&3,solid)))
+}
 // WorldGen.SolidTile(x, y) on the native grid.
 pub(crate) fn projectile_worldgen_solid_tile(x:i32,y:i32)->Result<bool,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};

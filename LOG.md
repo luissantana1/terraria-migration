@@ -8713,3 +8713,41 @@ fixture's reference. `trs_abi_version` and both hosts' `ExpectedAbi` are 26.
 (1,129 types, 0 managed AI calls) and the damage census (997 native PvE hits, 864 tiles cut) run with no crash. PvP and
 enemy-vs-player hits are untested in game (dedicated-server oracle; see `plans/p25-validation-notes.md`). The roadmap's
 client-owned hit demonstration is left for a play test. Builds 0 errors; 453 tests.
+
+## ABI 27 opened; P27-001..003 (fishing context, rolls, bobber results) in Rust, smoke passes (2026-11-27)
+
+`Projectile.FishingCheck` runs in Rust (`projectile/fishing.rs`, style 61 phases 200-298, entered from the bite timer in
+place of host command 66, which is retired along with its managed `FishingCheck()` call). Rust owns, in pristine draw order
+(Main.rand through commands 1/5): the pond census (`GetFishingPondWidth`/`GetFishingPondState` over the native grid, new
+reader `tile_grid::projectile_fishing_cell`), `TryBuildFishingContext` (owner-underwater gate, notTheBees honey roll, the
+75-tile floor, the truffle-worm Duke roll and its bobber state, chum bonus, atmosphere/water quality, luck, height level
+with the remix variant, junk), `FishingCheck_RollDropLevels` (pristine divides by a level that can scale down to 0 and
+throws; clamped to 1 here), `FishingCheck_ProbeForQuestFish`, `PrepareFishingContext`'s biome rolls, `SpawnFakeFishInWater`'s
+decisions, the bite roll, `FishingCheck_RollEnemySpawns`, the whole `FishDropsDB` (`RULES`: all 158 rules of
+`GameContentFishDropPopulator` in order, `TryGetItemDropType` and `GetDisplayableDrops`) drawn from the fishing context's own
+UnifiedRandom (Rust-owned `CONTEXT_RNG`; pristine seeds it from Environment.TickCount, Rust from a fixed seed), and
+`SetFishingCheckResults`' writes (ai[1], localAI[1]/[2], netUpdate, the lava bonus). `FishingCheck_RollItemDropOld` has no
+caller in pristine and is not ported. Cross-yield state lives in a Rust side store keyed by whoAmI for one AI call.
+C# (`csharp/common/PortDiag/ProjectileFishing.cs`): inputs `fish_*` appended to the context input (owner geometry for player
+255, mounted-center Y, pole type, luck, FB_* bits (lava pole/bait/accessory, crate/sonar potions, quest item held, angler
+and Duke present, quest finished, chums recorded, notTheBees, blood moon, hardmode, red slime unlocked, Skeletron, combat
+book, owner wet), FZ_* zones, the angler quest item, rockLayer), filled only for bobbers; host 300 (chums per pond column,
+only when any chum is recorded), 301 (`displayedFishingInfo` texts), 302 (lava achievement); presentations 1100 (lake
+sparkle), 1101 (fake fish and its jump draws), 1102 (rolled-item particles), 1103/1104 (sonar popups). Bobbers owned by
+player 255 now read `Main.player[255]` (`FishOwner`; `AiOwner` still excludes it). The live context pump's step cap is 4096
+(a FishingCheck issues up to ~200 commands). No rewriter adapter needed; all rewriter modes 0 edits on both trees,
+check-lifecycle PASS.
+Fix found by the census: the native scheduler kept HandleMovement's pre-AI `wetVelocity` for wet projectiles (phase 6 dropped
+the movement core's `velocity * 0.5/0.375/0.25`), so a floating bobber rang around the water line and never settled (and
+never fished). Phase 6 now passes the movement core's wet velocity to UpdatePosition and the D3 response.
+Census: `PROJECTILE_FISHING_CENSUS=1` (with PROJECTILE_LIVE=1; `_TRACE=1` prints bobber state) arms player 255 (the only
+owner a dedicated server fishes for: pristine rolls the bite for Main.myPlayer only) with a Golden Fishing Rod, Master Bait
+and the sonar flag, seals a 31x13 water pond in stone above the spawn and casts eight bobbers.
+`reports/projectile-abi27/smoke-p27-003/`: default, projectile-live and rust-live hash `mybase`, 0 MISMATCH; AI census and
+damage census no crash or exception (the known 1 SetDefaults recordByte 163 line each; 1,009 native PvE hits); fishing census
+`nativeChecks=23 itemCatches=23` (2290 x22, 3196 x1), 74 sparkles, 50 fake fish, no exception. Builds 0 errors; 456 Rust
+tests (new `pond_census_and_crate_catch_walk_the_native_pipeline`, `rule_list_keeps_pristine_size_and_stoppers`,
+`bobber_float_step_targets_the_water_line`). Not validated against managed FishingCheck; enemy catches, lava/honey ponds,
+quest fish, chums and the truffle worm are not exercised by the census. Stays managed: the catch delivery on Kill
+(`KillBobberReward`/`GiveItemToPlayer`, including 3196/3197's stack rolls; ABI 24 decides it natively) and the reel-in in
+`Player.ItemCheck`.

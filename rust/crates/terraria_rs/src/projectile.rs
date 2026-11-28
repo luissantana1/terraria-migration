@@ -1996,7 +1996,12 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
     pub dmg_owner_bits:u32,pub dmg_proj_sets:u32,pub dmg_armor_pen:i32,pub dmg_melee_crit:i32,pub dmg_ranged_crit:i32,pub dmg_magic_crit:i32,pub dmg_luck:f32,pub dmg_owned_831:i32,pub dmg_melee_enchant:i32,
     pub dmg_owner_center_x:f32,pub dmg_owner_center_y:f32,pub dmg_owner_position_x:f32,pub dmg_owner_position_y:f32,pub dmg_owner_width:i32,pub dmg_owner_height:i32,pub dmg_owner_direction:i32,pub dmg_owner_speed:f32,
     // P26-005 (CutTiles' spear extension): Main.player[owner]'s itemAnimation, itemAnimationMax and meleeSpeed.
-    pub dmg_item_animation:i32,pub dmg_item_animation_max:i32,pub dmg_melee_speed:f32}
+    pub dmg_item_animation:i32,pub dmg_item_animation_max:i32,pub dmg_melee_speed:f32,
+    // P27-001 (FishingCheck; filled for bobbers only, see projectile/fishing.rs): Main.player[owner]'s geometry (used for
+    // player 255), RotatedRelativePoint(MountedCenter).Y, the pole type, luck, FB_* and FZ_* bits, the angler quest item and
+    // Main.rockLayer.
+    pub fish_owner_x:f32,pub fish_owner_y:f32,pub fish_owner_w:i32,pub fish_owner_h:i32,pub fish_owner_mounted_y:f32,pub fish_pole:i32,pub fish_luck:f32,
+    pub fish_bits:u32,pub fish_zones:u32,pub fish_quest_item:i32,pub fish_rock_layer:f64}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
@@ -2558,10 +2563,15 @@ fn ai140_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
 // Style 61, the fishing bobbers (pristine AI_061_FishingBobber). The rod checks (pole, shoot type, CC, noItems, pulley,
 // death) and the fishing level and bait come in the input. Rust owns the reel-in, the cast's float on the water line
 // (shared with style 163), the bite timer and the struggle. C#: host commands 62 (afkCounterForKiting), 64
-// (ReduceRemainingChumsInPool), 65 (the bait warning text), 66 (FishingCheck, returning the projectile); presentations
+// (ReduceRemainingChumsInPool), 65 (the bait warning text); FishingCheck runs natively (P27, phases 200-299 in
+// projectile/fishing.rs; command 66 is retired); presentations
 // 585 (the splash), 586 (the reel sound and splash) and 587 (the shimmer sound). scratch: 0/1 the reel step, 2 the bite test.
-fn ai61_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
-    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let p=players[owner as usize];let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=owner==state.input.my_player;
+fn ai61_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let phase=state.phase;if (200..300).contains(&phase){return fishing::fishing_advance(state,host_value,host_float)}
+    let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-5)}let mut p=players[owner as usize];
+    // Player 255 (the server's own player, the only owner a dedicated server fishes for) is not in the context table; its
+    // geometry comes in the fishing inputs.
+    if owner as usize==PLAYER_SLOTS&&state.input.fish_owner_w>0{p.position_x=state.input.fish_owner_x;p.position_y=state.input.fish_owner_y;p.width=state.input.fish_owner_w;p.height=state.input.fish_owner_h}let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=owner==state.input.my_player;
     let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
     let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
     let host=|state:&mut ProjectileAiContextState,kind:u16,next:u16|{state.phase=next;state.waiting=kind;let mut c=p25_ai_command(kind);c.ints[0]=state.record.owner;c};
@@ -2596,7 +2606,7 @@ fn ai61_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         15=>{state.record.local_ai[1]+=host_value as f32;state.phase=16}
         16=>{state.record.local_ai[1]+=(state.input.fishing_level/30)as f32;return Ok(rng(state,1,3,17))}
         17=>{state.record.local_ai[1]+=host_value as f32;return Ok(rng(state,0,60,18))}
-        18=>{let r=&mut state.record;if host_value==0{r.local_ai[1]+=60.0}if r.local_ai[1]>660.0{r.local_ai[1]=0.0;state.phase=99;state.waiting=P25_AI_FISHING_CHECK;return Ok(p25_ai_command(P25_AI_FISHING_CHECK))}return Ok(KillCommand::default())}
+        18=>{let r=&mut state.record;if host_value==0{r.local_ai[1]+=60.0}if r.local_ai[1]>660.0{r.local_ai[1]=0.0;state.phase=200;return fishing::fishing_advance(state,0,0.0)}return Ok(KillCommand::default())}
         20=>{state.record.velocity_y=host_value as f32*0.015;return Ok(rng(state,-100,101,21))}
         21=>{let r=&mut state.record;r.velocity_x=host_value as f32*0.015;r.wet=0;r.lava_wet=0;r.honey_wet=0;return Ok(rng(state,1,5,23))}
         23=>{let r=&mut state.record;r.ai[1]+=host_value as f32;if r.ai[1]>=0.0{r.ai[1]=0.0;r.local_ai[1]=0.0;r.flags_0|=1<<12}return Ok(KillCommand::default())}
@@ -4650,7 +4660,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+mod fishing;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -6825,7 +6835,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==29{return ai29_advance(state,host_value,npcs)}
     if state.record.ai_style==117{return ai117_advance(state)}
     if state.record.ai_style==140{return ai140_advance(state,players)}
-    if state.record.ai_style==61{return ai61_advance(state,host_value,players)}
+    if state.record.ai_style==61{return ai61_advance(state,host_value,host_float,players)}
     if state.record.ai_style==147{return ai147_advance(state,npcs)}
     if state.record.ai_style==19{return ai19_advance(state,players)}
     if state.record.ai_style==81{return ai81_advance(state,host_float,npcs)}
@@ -9600,7 +9610,10 @@ fn scheduler_advance(state:&mut ProjectileSchedulerState,host:Option<ProjectileS
             4=>{let mut input=state.input.common;input.phase=2;let center_x=state.record.position_x+state.record.width as f32*0.5;let center_y=state.record.position_y+state.record.height as f32*0.5;let(present,wall)=crate::tile_grid::projectile_tile_presence_wall((center_x as i32)/16,(center_y as i32)/16)?;input.center_tile_present=present;input.center_tile_wall=wall;let(record,aux,result)=update_common(state.record,state.aux,input)?;state.record=record;state.aux=aux;scheduler_queue(state,P24_SCHED_DOMAIN_COMMON as u8,&result.command_kinds[..result.command_count as usize])?;state.phase=5;}
             5=>{let contacts=if state.record.flags_0&(1<<17)!=0{(false,false,false,false)}else{crate::tile_grid::projectile_liquid_contacts(state.record.position_x,state.record.position_y,state.record.width,state.record.height,state.input.d3.max_tiles_x,state.input.d3.max_tiles_y)?};let(record,commands)=update_liquid_from_contacts(state.record,state.input.destroyed_by_water!=0,contacts.0,contacts.1,contacts.2,contacts.3);state.record=record;scheduler_queue(state,P24_SCHED_DOMAIN_LIQUID as u8,&commands.kinds[..commands.count as usize])?;state.phase=6;}
             // HandleMovement's lastVelocity (pristine 17698) is a local taken here, after AI; oldVelocity is the pre-AI copy.
-            6=>{state.record.old_position_x=state.record.position_x;state.record.old_position_y=state.record.position_y;state.record.old_direction=state.record.direction;let setup=movement_setup(state.record,state.input.movement_setup);state.input.movement.setup=setup;state.input.response.last_velocity_x=state.record.velocity_x;state.input.response.last_velocity_y=state.record.velocity_y;state.input.d3.last_velocity_x=state.record.velocity_x;state.input.d3.last_velocity_y=state.record.velocity_y;state.input.d3.wet_velocity_x=state.input.movement.wet_velocity_x;state.input.d3.wet_velocity_y=state.input.movement.wet_velocity_y;let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(crate::tile_grid::BAD_ARGUMENT)};let(record,movement)=movement_core_with_grid(state.record,state.input.movement,grid)?;state.record=record;drop(lock);state.collision_segmented=movement.segmented;state.collision_ai1=state.record.ai[1];state.collision_local_ai1=state.record.local_ai[1];state.collision_local_ai2=state.record.local_ai[2];state.collision_scan_kind=0;state.phase=if movement.collided!=0{18}else{8};}
+            6=>{state.record.old_position_x=state.record.position_x;state.record.old_position_y=state.record.position_y;state.record.old_direction=state.record.direction;let setup=movement_setup(state.record,state.input.movement_setup);state.input.movement.setup=setup;state.input.response.last_velocity_x=state.record.velocity_x;state.input.response.last_velocity_y=state.record.velocity_y;state.input.d3.last_velocity_x=state.record.velocity_x;state.input.d3.last_velocity_y=state.record.velocity_y;state.input.d3.wet_velocity_x=state.input.movement.wet_velocity_x;state.input.d3.wet_velocity_y=state.input.movement.wet_velocity_y;let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(crate::tile_grid::BAD_ARGUMENT)};let(record,movement)=movement_core_with_grid(state.record,state.input.movement,grid)?;state.record=record;drop(lock);
+                // HandleMovement's wetVelocity is its own parameter: the wet branch replaces it (velocity * 0.5/0.375/0.25 after the
+                // tile collision) and UpdatePosition and the collision responses use that value (P27: bobbers never settled).
+                state.input.movement.wet_velocity_x=movement.wet_velocity_x;state.input.movement.wet_velocity_y=movement.wet_velocity_y;state.input.d3.wet_velocity_x=movement.wet_velocity_x;state.input.d3.wet_velocity_y=movement.wet_velocity_y;state.collision_segmented=movement.segmented;state.collision_ai1=state.record.ai[1];state.collision_local_ai1=state.record.local_ai[1];state.collision_local_ai2=state.record.local_ai[2];state.collision_scan_kind=0;state.phase=if movement.collided!=0{18}else{8};}
             17=>{let mut d3=ProjectileCollisionD3State::default();d3.record=state.record;d3.aux=state.aux;d3.input=state.input.d3;let(next,mut command)=collision_response_d3(d3,None,npcs,peers)?;state.d3_state=next;state.phase=7;if command.kind!=P24_D3_DONE{state.waiting_command=command.kind;state.effect_started=1;command.reserved=P24_SCHED_DOMAIN_D3 as u16;return Ok(command)}state.record=state.d3_state.record;state.aux=state.d3_state.aux;state.phase=8;}
             18=>{if state.collision_scan_kind==0{scheduler_init_collision_scan(state,1);if scheduler_toy_collision(&state)?{state.waiting_command=P24_SCHED_KILL;state.effect_started=1;return Ok(scheduler_host(P24_SCHED_KILL))}}if let Some((x,y,kind))=scheduler_next_collision_candidate(state)?{state.waiting_command=P24_COLLISION_TILE_CANDIDATE;state.effect_started=1;return Ok(scheduler_tile_candidate(x,y,kind))}state.phase=20;state.waiting_command=P24_D3_RNG_RANGE;state.effect_started=1;let mut command=scheduler_host(P24_D3_RNG_RANGE);command.ints[0]=0;command.ints[1]=3;return Ok(command)}
             19=>{let(record,d1)=collision_response_d1(state.record,state.input.response);state.record=record;if d1.supported!=0{scheduler_queue(state,P24_SCHED_DOMAIN_COLLISION as u8,&d1.command_kinds[..d1.command_count as usize])?;state.phase=8}else if scheduler_uses_d3(&state.record,&state.input.d3){state.phase=17}else{let(record,d2)=collision_response_d2(state.record,state.input.response);state.record=record;if d2.supported!=0{scheduler_queue(state,P24_SCHED_DOMAIN_COLLISION_D2 as u8,&d2.command_kinds[..d2.command_count as usize])?;state.phase=8}else{let(record,ordinary)=collision_response_ordinary(state.record,state.input.response);state.record=record;if ordinary.supported!=0{scheduler_queue(state,P24_SCHED_DOMAIN_COLLISION_D2 as u8,&ordinary.command_kinds[..ordinary.command_count as usize])?}state.phase=8}}}
