@@ -186,3 +186,21 @@ identically named NPC method is a different entry. So this is not a coverage gap
 Whoever owns the completion of ABI 34 should decide whether 566 stays admitted at all. Options: keep it admitted, on the
 argument that a later source or a mod might call it; or unadmit it, so its dispatch arm returns `PLAYER_ERR_NOT_ADMITTED`
 and the port stops claiming a behaviour nothing exercises. This is a decision, not a note, and it is not taken here.
+
+## Determinism of the managed oracle (census off): what is established
+
+Census off, build `cfe8540b98c6`, two managed arms per length:
+
+- **600 ticks: identical** (rng kept). Both arms hash `54776527fc73ef34…`, the same as `oracle/mybase.txt`.
+- **2,000 ticks: identical** (rng kept).
+- **8,000 ticks: diverge.** The first differing line is tick 2304 (line 2305). At that tick `hash`, `he`, `htile`,
+  `guc` and `time` are identical. Only `rng` differs, 55 against 51. The previous line (tick 2303) matches on every
+  column, including `rng=45`. So the draw count moves first, and the state has not yet diverged at that tick. The state
+  diverges later, at tick 6500 (line 6501).
+
+Both halves matter. The projectile and NPC evidence stands: every one of those arms was 600 ticks, and each reproduced
+`mybase`, which this run has confirmed independently. The Player module's 8,000-tick claims do not stand as recorded,
+because a single match at a length where the managed arms disagree is one draw from a distribution.
+
+This supersedes the earlier "rng flake" framing. It is not a drift in one column. It is the managed oracle being
+nondeterministic beyond some length with the native path off, and the draw count is where it first shows.

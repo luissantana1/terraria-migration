@@ -335,3 +335,17 @@ None of these fired: every census arm has failures=0.
   arm of census1 reproduces the managed reference bit for bit over 4,200 ticks, and the native code has no source of
   run-to-run variation (no hash maps, clocks or threads; buffers fully written). The live arms flaked 3 times in 4
   here (the managed arm 1 in 4): finding the flake before the parity pass matters more now.
+
+## Managed oracle determinism (2026-11-28): supersedes the "rng flake" framing
+
+With the native path off and the census off, two managed arms of build `cfe8540b98c6` are identical at 600 and 2,000 ticks
+(rng kept), and reproduce `oracle/mybase.txt` at 600. They diverge by 8,000 ticks. The first difference is in the draw
+count (`rng`) at tick 2304, with every state column identical at that tick. The state diverges later.
+
+So the oracle is a reproducible baseline up to some length and stops being one beyond it. That is the mechanism, and it is
+not in the census: census-on and census-off both diverge. Long-run hash matches recorded earlier, including ABI 33's
+`4a8af3cc` and ABI 34's census pair, were single matches where the managed arms disagree with each other, so they are one
+draw from a distribution and do not establish reproducible agreement. The projectile and NPC 600-tick arms are unaffected.
+
+Not yet named: which managed code path draws `Main.rand` one way on one run and differently on another, with no state change
+at that tick. The next step would be to find the cosmetic or time-dependent draw that runs without changing state.
