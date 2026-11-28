@@ -267,22 +267,29 @@ table.
 | ID | Status | Result |
 |---|---|---|
 | N33-001 | done | `ItemRecord` (105 fields, 258 bytes) generated with Pack/Apply/layout/self-checks; item table (61 rows) with dirty-row write-back and restore; argument rule, `ArgReader`/`OutWriter`, entry and reflected CALLs, item specials; 117 hooks; 12 units pre-wired (Rust file with `ADMITTED`/`admits`, C# partial pair, id block); `ItemCheck_Shoot` segment chain; shared item-time helpers ported; 12 small entries ported and admitted (ApplyReuseDelay, TryAllowingItemReuse, ItemCheck_ApplyManaRegenDelay, GetWeaponKnockback, GetWeaponCrit, HasAmmo, GetSlowMagicUseTime, the four melee hit cooldown entries, ApplyAttackCooldown); census item phases; ABI 33 |
-| N33-002 | todo | unit 13 use (~1,290) |
-| N33-003 | todo | unit 14 gate (~1,260) |
-| N33-004 | todo | unit 15 styles (~1,520) |
-| N33-005 | todo | unit 16 melee (~790) |
-| N33-006 | todo | units 17..=19 shoot A/B/C (~1,050 / ~990 / ~975; entry 272 admitted with all three) |
-| N33-007 | todo | unit 20 mining (~1,230) |
-| N33-008 | todo | unit 21 place tiles (~1,480) |
-| N33-009 | todo | unit 22 place misc (~1,030) |
-| N33-010 | todo | unit 23 tools (~740) |
-| N33-011 | todo | unit 24 owner (~1,190) |
-| N33-012 | todo | integration census with every unit native; client play test (use every item kind) |
+| N33-002 | done | unit 13 use: 16 entries admitted (ItemCheckWrapped, ItemCheck, HandleMount, AutoReuse, HackHoldStyles, StartActualUse, AnimateAndGetItemFrame, right-click / shield, ChangeDir, channel, Foxsparks); `item` is the pinned held object (loose row 59) |
+| N33-003 | done | unit 14 gate: 15 entries admitted (TryStartUse / CanUse with CheckCanUse_Inner, CheckMana and the pay-mana helpers, potions, life/mana, weapon damage / knockback / crit, HasAmmo, PickAmmo, DD2 crystals, SummonItemCheck, mana heat, slow magic) |
+| N33-004 | done | unit 15 styles: 9 entries admitted (use and hold styles, mount / head offsets, item scale, range compensation, CanVisuallyHoldItem, gravity flip, arm position); f64 libm trig (1-ulp risk, validation notes) |
+| N33-005 | done | unit 16 melee: 13 entries admitted (melee hitbox, NPC / PvP hits, ProcessHitAgainstNPC and on-hit effects, hammush, critters, cooldowns, jellyfish, banner buff); NPC-side operations are services |
+| N33-006 | done | units 17..=19 shoot A/B/C: segments A, B, C and entries 272..=277, 288..=291, 304..=306 admitted (`ItemCheck_Shoot` native end to end) |
+| N33-007 | done | unit 20 mining: 14 entries admitted (mining tools, PickTile / PickWall, pick power, ranges, fairy / NPC proximity, lawn mower, drones, teleport rod, herbs, mining cache, reverse-gravity target); WorldGen ops are TILE_OP / services |
+| N33-008 | done | unit 21 place tiles: 9 entries admitted (PlaceThing with the tile placement chain, placement preview, biome torches / campfires, torch god, flexible wand); TileObject and WorldGen placement are services |
+| N33-009 | done | unit 22 place misc: 15 entries admitted (walls, lock chest, extractinator, Xmas tree, cannon ball and cannon, paint scraper / roller / brush, TryPainting, the usability checks) |
+| N33-010 | done | unit 23 tools: 8 entries admitted (buckets, wiring tools, CanDoWireStuffHere, fishing bobbers and bait, critter release, PutItemInInventoryFromItemUsage, Horseman's blade pumpkin) |
+| N33-011 | done | unit 24 owner: 5 entries admitted (ItemCheck_OwnerOnlyCode with the consumables, pet buffs, FreeUpPetsAndMinions, boss spawners, event items) |
+| N33-012 | in progress | integration done (mid-pump context refresh, pinned held item, unit 21 cache discard on failure, CALL 147 `cutExtraTiles`; validation notes); census with every unit native: failures=0, 34/34 phases same flags, native=193,625 managed=0 (`reports/player-abi33/units/`); client play test (use every item kind) still to do |
 
 N33-001 evidence (LOG.md "N33-001", `reports/player-abi33/scaffold/`): Rust 966 tests; server errors=0 (702 warnings), host
 errors=0 (705); default and `PLAYER_LIVE=1` (600 ticks) `54776527fc73ef34` = `mybase`; census pairs (4,200 ticks) 0
 exceptions, 0 MISMATCH, failures=0, identical except the `rng=` column (harness flake, validation notes); 80 of 117 item
 entries reached.
+
+N33-002..012 evidence (`reports/player-abi33/units/`): Rust 1,035 tests; server and host errors=0; default and
+`PLAYER_LIVE=1` (600 ticks) `54776527fc73ef34` = `mybase`, `NPC_LIVE=1` and `RUST_LIVE=1` `mybase`; four census pairs
+(4,200 ticks): 0 exceptions, 0 MISMATCH, failures=0, every item entry the script reaches runs native (79 reached on the
+managed arm, as in the scaffold; 69 run native, the other 10 inlined by their native callers); without the `rng=` column one arm of each
+pair is `4a8af3ccffd582cb` and the other diverged after a harness-flake `rng=` offset (validation notes, "Census with
+every unit native").
 
 ### ABI 34: buffs, equipment, regen (~8,900)
 

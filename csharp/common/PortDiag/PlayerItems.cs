@@ -574,7 +574,7 @@ internal static unsafe partial class PlayerBridge
 				Item item = ItemAtRow(p, a1, depth);
 				if (item == null) return false;
 				object ignore = _cutIgnore.Invoke(p, new object[] { item });
-				_cutTiles.Invoke(p, new object[] { item, new Rectangle(a2, c.Ints[3], c.Ints[4], c.Ints[5]), ignore, false });
+				_cutTiles.Invoke(p, new object[] { item, new Rectangle(a2, c.Ints[3], c.Ints[4], c.Ints[5]), ignore, c.Ints[6] != 0 });
 				InvalidateContext();
 				return true;
 			}

@@ -208,3 +208,130 @@ these blocks a row; each says what to check.
   (mostly items the script does not use: shields, Foxsparks, golf, zenith, DD2, biome torches, paint, cannons, critters,
   fishing bait, pumpkins; and helpers only other modules call). The hammer phase reaches `PickWall` twice but the scripted
   hits (every 40 ticks) knock the player out of range before the third hit, so `wallHit` is not seen.
+
+## ABI 33 units 13-24 (N33-002..011) and their integration (2026-11-28)
+
+### Integration changes (shared code)
+
+- **Mid-pump context refresh.** The player, NPC and projectile rows were packed at the first native call of a tick and
+  repacked only at the next pump start (or a nested pump's start), so a pump read its own kills, spawns and field
+  writes stale until it ended. `PlayerBridge.RunPumpAt` now repacks the three tables in place after any command whose
+  handler called `InvalidateContext` (every spawn, strike, hurt, CALL, and the unit services that write another
+  entity), before it resumes; all depths point at the same arrays, so an outer pump also sees what a nested one
+  repacked. Native loops now read projectiles and NPCs live, as pristine does. Audit of what relied on the stale
+  snapshot: only unit 18's `DestroyOldestProximityMinesOverMinesCap`, which rebuilt its list from the start snapshot
+  and replayed the kills so far; with the refresh the replay would have dropped one survivor per kill, so it now
+  rebuilds the list from the live table (the killed mine reads inactive, as pristine removes it from its list) and
+  kills the oldest while over the cap. The other loops that yield mid-scan (u13 channel / foxsparks, u18 digtoise,
+  pets, turrets, stardust dragon, u19 golf / zenith / killing cards, u21 torch god, u23 bobbers) only resume after the
+  index they handled, so they read the same or a more pristine state. Units 16, 19 and 24 keep their host-side scans
+  (services), which are exact either way (u24's also needs `minion` / `minionSlots`, not in the rows). ABI 32 entries
+  see the refresh too: `PLAYER_LIVE=1` (600 ticks) still hashes `mybase`.
+- **Held item identity.** Pristine `ItemCheck` keeps `Item item = inventory[selectedItem]` for the whole call. The only
+  reachable path that replaces that slot during `ItemCheck` is `PlaceThing_LockChest` (42062: the last key used,
+  `inventory[selectedItem] = new Item()`); `TurnToAir`, `SetDefaults`, `ChangeItemType`, `ConsumeItem`,
+  `PutItemInInventoryFromItemUsage` and the consumables change the object in place, and the wand-material loop
+  (43692) replaces another slot. Fixed: `RunNative` pins the held object as loose row 59 for entry 209 (`ItemCheck()`
+  has no `Item` parameter), and native `ItemCheck` uses row 59 as `item`; CALLs given that row resolve it to the
+  original object (`ItemAtRow`), entry wrappers re-map it to its inventory slot while it is still there. Without the
+  row (the Rust tests) it falls back to the held inventory row.
+- **Unit 21 `AUTO_CACHE`** (the `Vector3[11, 11]` of `PlaceThing_Tiles_GetAutoAccessoryCache`, a process-wide
+  `Mutex<Vec<(whoAmI, cells)>>`): written before it is read in every call, so nothing crosses calls. A native failure
+  of 336 / 337 now discards the player's slot (`trs_player_native_failed(entry, whoAmI)`, called by `RunNative` after
+  the other restores), and a snapshot taken without `autoPaint` / `autoActuator` removes the slot (pristine's null
+  array). Threading: one global mutex keyed by `whoAmI`; it assumes a given player is updated by one thread at a time
+  (true for the server's player loop; a parallel player update would need it in per-call state).
+- **CALL 147** (`ItemCheck_CutTiles`) takes `cutExtraTiles` in i6 (0 when the caller builds no seventh int, the
+  pristine default). Unit 24's private service 224115 (the same call with `true`) is gone; u24 uses CALL 147 with i6 = 1.
+- **CALL 146** `KillMe`: the comment now says the damage is a double in ints 4 / 5 (low / high bits), as the host reads it.
+- **`PickSentryLandingSpot`**: unit 18 had an inline copy; it now calls unit 17's `pick_sentry_landing_spot` (signature
+  `(record, input, item type)`), and the `dead_code` allow is gone.
+
+### Errors after a side effect (the managed rerun repeats it)
+
+A native error restores the record, statics, item rows and `Main.rand`, then runs the managed body; commands already
+executed (TILE_OP, NET_SEND, spawns, services, CALLs) are not undone, so the rerun repeats them. Where an item entry can
+still error after its first command:
+- **Grid reads (`PLAYER_ERR_GRID`)**: a null `Main.tile` cell where pristine dereferences it, or an index outside the
+  array (pristine throws `IndexOutOfRange` there too, so the rerun ends in the same exception after repeating the
+  side effects). Units 14 (gate checks), 17-19 (shoot segments: `CanHit*`, `SolidTile*`, golf tee), 20 (mining,
+  `tile()` / `wall_house`), 21 (placement), 22 (`PLAYER_ERR_GRID` by design), 23 (buckets, wires, critter release). Not
+  reachable on a loaded server world: the native grid is `Main.tile`'s full size and has no null cells after load (the
+  units read null as pristine would where pristine tests for null). A client with unloaded sections could reach them.
+- **Iteration guards** (`PLAYER_ERR_BAD_STATE`): u17 `GetFarthestSpawnPositionOnLine` (4,000,000 steps), u18 segment
+  3014 (1,000,000), u19 item 65 and the 6155 / tail `CanHitLine` walks (100,000 each). Each fires only where pristine's
+  loop would never end (a zero step along an open line); the managed rerun then hangs as pristine does. u22's
+  `STEP_GUARD` (4,096 phase steps per advance, no command inside) is a bug guard only.
+- **The pump's `MaxSteps` (4,096 commands per pump)**: no item entry comes near it in the census (the largest is
+  `FreeUpPetsAndMinions` / the mine cap at one command per projectile, at most 1,000).
+- **Projectile index 1000**: `Projectile.NewProjectile` returns 1000 when `Owner != Main.myPlayer` in multiplayer;
+  pristine then writes the dummy `Main.projectile[1000]`, while the rows stop at 999 (`ctx.projectile(1000)` is
+  `PLAYER_ERR_TABLE`). Owner-only code spawns with `owner = whoAmI == Main.myPlayer`, so it is not reachable on a server
+  (or in the census); recorded for the client play test.
+- **Unhandled service ids**: unit services return unhandled (a native failure) on a null projectile / item argument
+  (e.g. 218000..218009 `Unit18Projectile == null`). The indices come from the rows or SPAWN answers, so only the
+  index-1000 case above reaches them.
+None of these fired: every census arm has failures=0.
+
+### Constant sets, tables and statics written out natively (check against pristine's tables in the parity pass)
+
+- u14: `AmmoID.Sets.IsArrow` {40, 1836}, `IsBullet` {97, 1783}, `IsSpecialist` (10 ids), the
+  `SpecificLauncherAmmoProjectileMatches` table (5 launchers x 12 ammo); `DebugOptions.ManaV2 = true`,
+  `ManaPotionDelay = false` (initializers, never assigned).
+- u15: `Main.OffsetsPlayerOnhand` / `OffsetsPlayerHeadgear` (Main.cs 506-552), `MountID.Sets.DontHoldItems` {55, 56, 61}.
+- u13: the Red Potion buff lists (18 / 11 buffs, pristine literals).
+- u16, u20: `DebugOptions.NoDamageVar = false` (`Main.DamageVar` ported); u17: `DebugOptions.noLimits = false`.
+- u18: the 12 proximity-mine types of `DestroyOldestProximityMinesOverMinesCap` (pristine's literal switch).
+- u19: `ProjectileID.Sets.IsAGolfBall` {721, 739..=752}, `FinalFractalHelper._fractalProfiles.Keys` (21 ids in
+  insertion order), the gem staff list (7 projectiles).
+- u23: the wire cutter's kill order and net numbers; the wire tool table (item -> wire op, net number).
+
+### Order changes on pure reads, skipped calls, other approximations
+
+- u15: the facts, `HandPosition`, the petting arm, the flare gun's `RotateRelativePoint` and the campfire test are
+  asked first, then the native pass, then the queued presentation (arm composites, dust, gore, marshmallow) in
+  pristine order; valid because none of those reads state the pass writes and the pass's `Main.rand` draws precede its
+  queued presentation's. `GetItemDrawFrame` stays managed (no caller in the unit); `GetBackHandPosition` not ported (no
+  caller). **Float risk**: `ToRotationVector2`, `RotatedBy`, the `cos`/`sin`/`powf`/`sqrt` in the use styles go through
+  Rust's f64 libm (`(x as f64).cos() as f32`); .NET's `Math.Cos/Sin/Pow` on the same double may differ by 1 ulp in rare
+  inputs, which can flip the f32 rounding. Compare `itemLocation` / `itemRotation` bit for bit in the parity pass.
+- u16: the candidate scans (`active && immune[whoAmI] == 0`, the PvP filter, `active && catchItem > 0`) are one
+  service each, taken before the loop; exact because the pristine loops only change state that ends them (attackCD)
+  or the entity just visited. `ProcessHitAgainstNPC` and `TakeDamageFromJellyfish` are CALLed (not inlined) so the
+  managed `netOffset` shift around them stays.
+- u13: input and UI statics are one query service evaluating only the bits asked for (pristine's short-circuits);
+  `_channelShotCache` through services 213113 / 213114. Pure own entries are inlined (`ApplyReuseDelay`,
+  `TryAllowingItemReuse`, `TryTogglingShield`, `StartChanneling`).
+- u18: `ProjectileID.Sets.MinionTargetingFeature` is asked only when the other tests pass (pure lookup).
+- u21: the zones are asked only when a torch / campfire style can change; `StaffOfRegrowthCheck` is dead code in
+  pristine (not ported); the per-type tile tables are one service for up to seven types.
+- u22: tile-type facts are fetched lazily by re-running a pure stage after the facts arrive (stages change nothing
+  until they complete).
+- u23: `CanShowWireStuffHere`, `GetFishingConditions`, `Fishing_GetPowerMultiplier`, `Fishing_GetBestFishingPole`
+  stay managed (no caller in the family).
+- **Inlined entries** (the live census counts them lower than the managed arm; same hash): 213 TryAllowingItemReuse,
+  214 ApplyReuseDelay, 220 StartChannelingItem, 226 CheckMana, 233 HasAmmo, 236 SummonItemCheck, 265
+  CanHitNPCWithMeleeHit, 325 IsTargetTileInItemRange, 332 ClearMiningCacheAt, 370 CanDoWireStuffHere run inside their
+  native callers (0 native calls; the managed arm reaches them 1..2,334 times), like 98 / 180 in ABI 32.
+- **Still managed through a service, TILE_OP or CALL** (tile-grid code to port with the tile-grid module, decision 1):
+  `WorldGen.KillTile` / `SquareTileFrame` / `SendTileSquare` (TILE_OP), `PlaceTile`, `ReplaceTile`, `SlopeTile`,
+  `PoundTile`, `KillWall`, `PlaceWall`, `ReplaceWall`, paint and coating, `PlaceActuator`, the wire and actuator ops and
+  `Wiring.Actuate` / `PokeLogicGate`, the bucket liquid writes and `Liquid.AddWater` / `sendWater`, `TileObject.CanPlace`
+  / `Place`, `Chest.Lock`, the Xmas tree ops, `ShootFromCannon`, `ItemCheck_CutTiles` (CALL 147), `hitTile` /
+  `hitReplace` buffers, `Minecart.FrameTrack` (units 20-23's tables).
+
+### Census with every unit native (2026-11-28, `reports/player-abi33/units/`)
+
+- `base/`: default and `PLAYER_LIVE=1` (600 ticks) both `54776527fc73ef34` = `mybase` (live: native=22,314,
+  failures=0); `live/`: `NPC_LIVE=1`, `RUST_LIVE=1` both `mybase`.
+- `census1/`..`census4/` (4,200 ticks, pairs run together): every arm 0 exceptions, 0 MISMATCH, failures=0, 34/34
+  phases with the same `seen=` flags in all eight arms; the live arm native=193,625 managed=0 in all four (identical
+  per-entry counts). Without the `rng=` column, one arm of each pair is `4a8af3ccffd582cb` (= scaffold `final1/`):
+  census1 the live arm (the managed arm diverged), census2-4 the managed arm. Each divergence starts as a +3 / +4
+  `Main.rand` offset in the `rng=` column in one arm (ticks 2518, 1575 (the dash/water phases: no item use), 3577,
+  3460), in either arm, with the state hash still equal, and the state differs only at the next draw-dependent event
+  (NPC loot at tick 3720 in census3/4, ticks 3100 / 1600 in census1/2). Other `rng=` windows open and close again with
+  no state change (census4 2757-2857, the managed arm ahead). That is the known harness flake's signature; the live
+  arm of census1 reproduces the managed reference bit for bit over 4,200 ticks, and the native code has no source of
+  run-to-run variation (no hash maps, clocks or threads; buffers fully written). The live arms flaked 3 times in 4
+  here (the managed arm 1 in 4): finding the flake before the parity pass matters more now.

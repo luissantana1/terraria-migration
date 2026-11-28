@@ -663,7 +663,7 @@ pub const PLAYER_CALL_QUICK_GRAPPLE: i32 = 142; // V0 (input-driven)
 pub const PLAYER_CALL_QUICK_MOUNT: i32 = 143; // V0 (input-driven)
 pub const PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES: i32 = 144; // V0 (presentation)
 pub const PLAYER_CALL_MAKE_FLOOR_DUST: i32 = 145; // S: MakeFloorDust(i1 Falling, i2 type, i3 frameX, i4 frameY, i5 paintColor) (presentation)
-pub const PLAYER_CALL_KILL_ME_BY_OTHER: i32 = 146; // S: KillMe(PlayerDeathReason.ByOther(i1), f0 dmg (double), i2 hitDirection, i3 pvp)
+pub const PLAYER_CALL_KILL_ME_BY_OTHER: i32 = 146; // S: KillMe(PlayerDeathReason.ByOther(i1), dmg (double: low bits i4, high bits i5), i2 hitDirection, i3 pvp)
 // Helper objects and the mount (the facts mirror their state; changing it is a CALL).
 pub const PLAYER_CALL_MOUNT_TRY_DISMOUNT: i32 = 160; // B0 mount.TryDismount(this)
 pub const PLAYER_CALL_MOUNT_DISMOUNT: i32 = 161; // VB mount.Dismount(this, ignoreEffect)
@@ -687,8 +687,9 @@ pub const PLAYER_CALL_LOCK_ON_HELPER_UPDATE: i32 = 178; // V0 LockOnHelper.Updat
 pub const PLAYER_CALL_DONT_STARVE_DARKNESS: i32 = 179; // V0 DontStarveDarknessDamageDealer.Update(this)
 pub const PLAYER_CALL_MOUNT_SET_MOUNT: i32 = 180; // S: mount.SetMount(i1 type, this)
 // ABI 33 specials (item use). Item arguments are rows of the item table (module comment, "ABI 33").
-/// S: `ItemCheck_CutTiles(item(i1), new Rectangle(i2, i3, i4, i5), ItemCheck_GetTileCutIgnoreList(item(i1)))` (the
-/// ignore list is a `bool[]`, so the pair is one CALL).
+/// S: `ItemCheck_CutTiles(item(i1), new Rectangle(i2, i3, i4, i5), ItemCheck_GetTileCutIgnoreList(item(i1)),
+/// cutExtraTiles: i6 != 0)` (the ignore list is a `bool[]`, so the pair is one CALL; i6 is 0 when the caller builds
+/// no seventh int, the pristine default `false`).
 pub const PLAYER_CALL_CUT_TILES_FOR_ITEM: i32 = 147;
 /// S: `GetSparkleGuitarTarget(out list)`; i1 = k: bool_value = found, int_value = list.Count, ints[0] = list[k].whoAmI
 /// when 0 <= k < Count, else -1 (draw k natively, then CALL again with it: the list is rebuilt the same way).
@@ -1682,6 +1683,17 @@ pub fn player_admitted(entry: i32) -> bool {
 #[no_mangle]
 pub extern "C" fn trs_player_update_route(entry: i32) -> i32 {
     player_admitted(entry) as i32
+}
+
+/// The host calls this when a native entry failed (after it restored the record, statics, item rows and `Main.rand`):
+/// native state that lives outside `PlayerState` is discarded for player `who` too. Today that is unit 21's
+/// auto-accessory cache (`PlaceThing` / `UpdatePlacementPreview`). Returns 0.
+#[no_mangle]
+pub extern "C" fn trs_player_native_failed(entry: i32, who: i32) -> i32 {
+    if entry == PLAYER_ENTRY_PLACE_THING || entry == PLAYER_ENTRY_UPDATE_PLACEMENT_PREVIEW {
+        u21_place_tiles::discard_auto_cache(who);
+    }
+    0
 }
 
 fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {

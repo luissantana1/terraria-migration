@@ -164,6 +164,7 @@ internal static unsafe partial class PlayerBridge
 {
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_layout(out int recordSize, out int inputSize, out int factsSize, out int stateSize, out int hostSize, out int projectileSize, out int staticsSize, out int recordFields, out int itemRowSize);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_route(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_native_failed(int entry, int who);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_start(NativeNpcCommand* args, NativePlayerRecord* record, NativePlayerFacts* facts, NativePlayerStatics* statics, NativePlayerWorldInput* input, NativeNpcRng* rng, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_resume(NativePlayerState* state, NativePlayerHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* outputState, NativeNpcCommand* command);
 
@@ -500,7 +501,9 @@ internal static unsafe partial class PlayerBridge
 
 	// ---------------------------------------------------------------------------------------------------------------
 	// Context tables: packed at the first native call of a tick (keyed on Main.GameUpdateCount) and kept for the tick. A
-	// command that changes another entity (spawn, strike, hurt, CALL) calls InvalidateContext so the next call repacks.
+	// command that changes another entity (spawn, strike, hurt, CALL, a service that writes one) calls InvalidateContext:
+	// the running pump then repacks the tables in place before it resumes (RunPumpAt), and so does the next call. Every
+	// pump of every depth points at the same arrays, so an outer pump sees what a nested one repacked.
 
 	internal static void InvalidateContext() { _contextTick = -1; }
 
@@ -686,6 +689,11 @@ internal static unsafe partial class PlayerBridge
 		NativePlayerRecord* before = Buffer<NativePlayerRecord>(2, depth);
 		Pack(p, ref *before);
 		bool items = IsItemEntry(entry);
+		// ItemCheck keeps its `Item item = inventory[selectedItem]` object for the whole call, even when a CALL replaces
+		// the slot (PlaceThing_LockChest's `inventory[selectedItem] = new Item()`): the held object is pinned as loose row
+		// 59, which native ItemCheck uses as `item` (u13_use.rs). ItemCheck() has no Item parameter, so the row is free.
+		if (items && entry == PlayerEntry.ItemCheck && loose0 == null && p.inventory != null && p.selectedItem >= 0 && p.selectedItem < p.inventory.Length)
+			loose0 = p.inventory[p.selectedItem];
 		if (items) BeginItems(p, depth, loose0, loose1);
 		NativePlayerStatics staticsBefore = default;
 		PackStatics(ref staticsBefore);
@@ -707,6 +715,7 @@ internal static unsafe partial class PlayerBridge
 		if (items) RestoreItems(p, depth);
 		ApplyStatics(ref staticsBefore);
 		NpcBridge.WriteRng(ref rngBefore);
+		trs_player_native_failed(entry, p.whoAmI); // native state outside the record (unit 21's auto-accessory cache)
 		if (_failedEntries.Add(entry))
 			Console.WriteLine("[PLAYER] native entry " + entry + " failed (player " + p.whoAmI + "): status=" + status + " command=" + kind + " executed=" + executed + (error == null ? "" : " " + error.GetType().Name + ": " + error.Message + " at " + FirstFrames(error)) + "; running managed (logged once per entry)");
 		return false;
@@ -784,6 +793,9 @@ internal static unsafe partial class PlayerBridge
 				executed++;
 				// Update_ReadInput moves the mouse and the screen the body reads next (tile target): refresh the world input.
 				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) state->Input = BuildInput();
+				// A command that changed other entities invalidated the context: repack the player, NPC and projectile rows
+				// before resuming, so native code reads them live (as pristine reads the objects).
+				if (_contextTick != Main.GameUpdateCount) EnsureContext();
 				Pack(p, ref host->Record);
 				host->RecordChanged = 1;
 				if (items != null) PackItems(p, depth, items);
