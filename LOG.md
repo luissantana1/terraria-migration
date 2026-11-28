@@ -8907,3 +8907,45 @@ flag re-read its environment variable on each call. New `csharp/common/PortDiag/
 PROJECTILE_LIVE, PROJECTILE_SHADOW, TILE_GRID_LIVE and TILE_GRID_SHADOW once (113 sites) and caches every other variable
 (128 sites); nothing sets them at runtime. Alone, 600 ticks: projectile-live 80 s → 25 s, rust-live 28 s, default 20 s;
 all three still hash `mybase`. Builds 0 errors; 462 tests.
+
+## Automated client play test of the projectile port; three client-only bugs fixed (2026-11-28)
+
+New `tools/run-projectile-playtest-auto.sh` and `csharp/client/PortDiag/ProjectilePlaytest.cs` (PROJECTILE_PLAYTEST=1, hooked
+next to ProjectileDemo in `Oracle.Tick`/`Oracle.Input`): builds Rust release and the client, installs it, copies
+`~/.cache/ref-sandbox-1` to `~/.cache/terraria-playtest-auto/<stamp>/` (windowed 1280x720), runs the client with
+PROJECTILE_LIVE=1 and writes `reports/playtest-auto-<stamp>/` (REPORT.md, demo-result.txt, phases.txt, client.log, 20
+screenshots). It builds an arena above the spawn and drives the LOCAL player through the real input path (left mouse,
+mouse position, hotbar keys) in seven scenarios, each with explicit pass conditions on the native-path counters (new read-only
+`csharp/common/PortDiag/ProjectilePlaytestProbe.cs`; IsInterruptible/Interrupt now count `_nativeInterruptChecks/_nativeInterrupts`;
+`PROJECTILE_MISMATCH_ALL=1` prints every MISMATCH, not only the first; unsupported Kill types are collected).
+`PROJECTILE_PLAYTEST_ONLY=<phase prefixes>` runs a subset. PvP is out of scope (two clients).
+
+Bugs the client exposed (the dedicated-server oracle has no local player, so none could show there):
+- **Style 53 sentries died on landing** (Frost Hydra 308, Queen Spider 377, Houndius Shootius 966): pristine's collision
+  chain wraps every later branch in `else if (type != 308 && type != 377 && type != 966)`, so these land with no response;
+  native d2 had no case for them and fell through to the ordinary-impact Kill. Fixed in `collision_response_d2`
+  (`rust/crates/terraria_rs/src/projectile.rs`), test `p24_007d2_style53_sentries_land_without_response`.
+- **Item-summoned minions were not restored after the local player's death**: `Apply` always cleared
+  `Projectile.MinionSpawnInfo` (a managed object; the record only mirrors its presence), and native spawn init never set the
+  flag, so every live update dropped it and `MinionRespawner` had nothing to restore. Apply now clears it only when the flag
+  is 0, and NewProjectile copies the managed flag (host-owned) into the native record. Repro before the fix:
+  `reports/playtest-auto-20261128-035401-minion-bug-repro/` (spawn info false, 0 minions after respawn); after: restored.
+- **Style 20 (drills/chainsaws) on release**: pristine AI_020 calls Kill() when the owner (= myPlayer) stops channelling and
+  does NOT return; the hold block still runs (ChangeDir, heldProj, SetDummyItemTime(2), position, rotation, itemRotation,
+  the velocity-jitter and dust draws). Native stopped after the Kill. Phase 2 now runs the same hold tail (`ai20_hold`).
+  The style-20-drill lab case (it runs with player 0 = the real local player in a client) now matches position, rotation
+  and player effects; one velocity-jitter draw still differs in that lab case (RNG offset from the lab's Kill; parity note).
+
+Results: `reports/playtest-auto-20261128-040053/` **PASS** (exit 0, 231 s): EvP nativeEvpHits=10, life lost 328, immunity 40;
+PvE all 11 weapons hit natively (bow/gun/magic/thrown/yoyo/flail/spear/whip/drill/minion/sentry, 113 hits, 10 tiles cut,
+On Fire applied); fishing water 6 checks/5 bites/5 catches delivered, lava 7 checks, honey 7 checks/1 bite; golf 2 shots,
+1 cup; kite flew, released on item switch, flew again, released by Interrupt (vanilla never calls TryInterruptingItemUsage;
+the script does); shimmer 4,414 runs, 10 reflections (1 reflected arrow hit the player), 3 tiles cut, powders converted 4/4
+and 3/3; 6 minions + pets/light pets in 5 rotations, sentry alive, minion restored after death. AI census for the session:
+28 styles, 52,295 native calls, 0 managed. 0 exceptions, 0 native failures, 0 new MISMATCH (known: SetDefaults
+recordByte 163, the drill lab residual). killUnsupported=61 (28 types run the managed Kill by design). Saves unchanged.
+Server smoke `reports/projectile-abi27/smoke-playtest-fix/`: default, plive, rlive hash `mybase`, 0 MISMATCH; fishing and misc
+census unchanged (nativeChecks=23; golfCups=30, reflections=90); census and damage census hashes changed by the fixes
+(census f356f31c → 2fdaeaf4, nativeCalls 22,666 → 22,653: the drill's post-Kill draws; dcensus 22c42e08 → 0b88a6d5, 1,018
+PvE hits, 875 tiles cut: drill + sentries now alive, attribution run `smoke-playtest-fix/attrib-drill-only/`); the known
+recordByte 163 line only; no exception. Builds 0 errors (host and server); 463 Rust tests.

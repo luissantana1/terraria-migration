@@ -4233,7 +4233,7 @@ internal static unsafe partial class ProjectileBridge
 		int status=trs_projectile_kill_begin(&before,&beforeAux,&context,out NativeProjectileKillState state,out NativeProjectileKillCommand command);_killCalls++;
 		if(status==-10)
 		{
-			_killUnsupported++;
+			_killUnsupported++;_killUnsupportedTypes.Add(before.Type);
 			if(live)reference();
 			return;
 		}
@@ -6362,6 +6362,10 @@ internal static unsafe partial class ProjectileBridge
 		_spawnCalls++;
 		if(PortDiagEnv.Get("PROJECTILE_LAB_TRACE")=="1"){int sourceType=-1;if(source is EntitySource_Parent parent&&parent.Entity is Projectile parentProjectile)sourceType=parentProjectile.type;Console.WriteLine("[PROJECTILE-LAB-SPAWN] call="+_spawnCalls+" type="+type+" sourceType="+sourceType+" owner="+owner+" index="+index);}
 		NativeProjectileRecord csharp=default;NativeProjectileAux csharpAux=default;Pack(projectile,ref csharp,ref csharpAux);
+		// The minion spawn info (TrackMinionSpawnSource, an item-use source) is a managed object; the record only mirrors whether
+		// the managed spawn set it, and Apply keeps the object while the flag is set (playtest 2026-11-28: live Apply dropped it,
+		// so the local player's minions were not restored after death).
+		rust.MinionSpawnInfoPresent=csharp.MinionSpawnInfoPresent;
 		if(modifier!=null){_modifierCommands++;rust=csharp;rustAux=csharpAux;}
 		else if(status!=0||!RecordEqual(ref csharp,ref rust)||!AuxEqual(ref csharpAux,ref rustAux))Fail(-1,"NewProjectile type="+type+" status="+status+" recordByte="+FirstRecordDifference(ref csharp,ref rust)+" auxByte="+FirstAuxDifference(ref csharpAux,ref rustAux));
 		if(status==0&&Live&&modifier==null)Apply(projectile,ref rust,ref rustAux);
@@ -7248,7 +7252,7 @@ internal static unsafe partial class ProjectileBridge
 		for(int i=0;i<3;i++){p.ai[i]=r.Ai[i];p.localAI[i]=r.LocalAi[i];}
 		for(int i=0;i<200;i++)p.localNPCImmunity[i]=a.LocalNpcImmunity[i];for(int i=0;i<255;i++){p.playerImmune[i]=a.PlayerImmune[i];p.netSyncSkippedForPlayer[i]=V(a.NetSyncSkipped[i]);}
 		int trail=r.TrailLength;if(p.oldPos==null||p.oldPos.Length!=trail){Array.Resize(ref p.oldPos,trail);Array.Resize(ref p.oldRot,trail);Array.Resize(ref p.oldSpriteDirection,trail);}for(int i=0;i<trail;i++){p.oldPos[i]=new Vector2(a.OldPosX[i],a.OldPosY[i]);p.oldRot[i]=a.OldRot[i];p.oldSpriteDirection[i]=a.OldSpriteDirection[i];}
-		p.MinionSpawnInfo=null;p.miscText="";p.hostileDamageScaling=r.DifficultyCurveKind==1?GameDifficultyData.LightningPlayerDamageScaling:r.DifficultyCurveKind==2?GameDifficultyData.NoDifficultyPlayerDamageScaling:GameDifficultyData.HostileProjectileDamageMultiplier;
+		if(r.MinionSpawnInfoPresent==0)p.MinionSpawnInfo=null;p.miscText="";p.hostileDamageScaling=r.DifficultyCurveKind==1?GameDifficultyData.LightningPlayerDamageScaling:r.DifficultyCurveKind==2?GameDifficultyData.NoDifficultyPlayerDamageScaling:GameDifficultyData.HostileProjectileDamageMultiplier;
 		if(r.LightningPresent!=0)LightningField.SetValue(p,(Vector2?)new Vector2(r.LightningX,r.LightningY));else LightningField.SetValue(p,null);
 	}
 
@@ -8686,7 +8690,7 @@ internal static unsafe partial class ProjectileBridge
 	private static bool _expectedSetArmed;
 	private static long _expectedFailures;
 	private static void FailCase(string name,long tick,string detail){if(_aiKillSweepActive&&!detail.StartsWith("AI kill checkpoint")){_aiKillSweepDivergences++;_aiKillSweepDivergentStyles.Add(_aiKillSweepStyle);if(_aiKillSweepPrintedType!=_aiKillSweepType){_aiKillSweepPrintedType=_aiKillSweepType;_aiKillSweepDivergentTypes++;Console.Error.WriteLine("[PROJECTILE] SWEEP-DIVERGENCE style="+_aiKillSweepStyle+" "+detail);}return;}if(ExpectedFailures.Contains(name)){_expectedFailures++;ExpectedFailuresSeen.Add(name);Console.Error.WriteLine("[PROJECTILE] EXPECTED-FAIL "+name+" tick "+tick+" "+detail);return;}Fail(tick,detail);}
-	private static void Fail(long tick,string detail){_mismatches++;string message="tick "+tick+" "+detail;if(_first==null){_first=message;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}else if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1")Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}
+	private static void Fail(long tick,string detail){_mismatches++;string message="tick "+tick+" "+detail;if(_first==null){_first=message;Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}else if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1"||PortDiagEnv.Get("PROJECTILE_MISMATCH_ALL")=="1")Console.Error.WriteLine("[PROJECTILE] MISMATCH "+message);}
 	internal static long DemoKillCalls=>_killCalls;
 	internal static long DemoUnsupportedKills=>_killUnsupported;
 	internal static long DemoMismatches=>_mismatches;

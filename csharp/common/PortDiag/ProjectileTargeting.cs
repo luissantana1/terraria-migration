@@ -18,11 +18,12 @@ internal static unsafe partial class ProjectileBridge
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_is_interruptible(int aiStyle);
 	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_interrupt(int aiStyle);
 
-	internal static bool IsInterruptible(Projectile projectile,Player player)=>trs_projectile_is_interruptible(projectile.aiStyle)!=0;
+	internal static long _nativeInterruptChecks,_nativeInterrupts;
+	internal static bool IsInterruptible(Projectile projectile,Player player){_nativeInterruptChecks++;return trs_projectile_is_interruptible(projectile.aiStyle)!=0;}
 
 	internal static void Interrupt(Projectile projectile,Player player)
 	{
-		int bits=trs_projectile_interrupt(projectile.aiStyle);
+		_nativeInterrupts++;int bits=trs_projectile_interrupt(projectile.aiStyle);
 		if((bits&1)!=0)projectile.Kill();
 		if((bits&2)!=0){player.heldProj=-1;player.itemAnimation=0;player.itemTime=0;}
 	}

@@ -48,3 +48,16 @@ phase.
 - 2026-11-28 `reports/playtest-20261128-031222`, PROJECTILE_LIVE=1, sandbox saves: normal speed (user), exit 0, 0 native
   failures, 0 exceptions, 0 MISMATCH, saves unchanged. The client log shows 9 NPC damage and 3 player damage rolls in the
   session. Which checklist items were exercised: to be filled in from the user's report.
+
+### Automated play test
+
+`tools/run-projectile-playtest-auto.sh` runs the scripted version of this checklist with the local player (scenarios 1-9 above
+except PvP), screenshots each scenario and writes `reports/playtest-auto-<stamp>/REPORT.md` with PASS/FAIL per scenario.
+`PROJECTILE_PLAYTEST_ONLY=05,07` runs a subset; `PLAYTEST_SKIP_BUILD=1` uses the installed client.
+
+- 2026-11-28 `reports/playtest-auto-20261128-033419` and `-034122`: first runs; found sentries dying on landing, the drill
+  release divergence, the lost minion spawn info, and script issues (EvP knockback into the shimmer pool, pet check, kite timing).
+- 2026-11-28 `reports/playtest-auto-20261128-035401-minion-bug-repro`: minion not restored after death (bridge before the fix).
+- 2026-11-28 `reports/playtest-auto-20261128-040053`: **PASS**, all seven scenarios (details and counters in LOG.md,
+  "Automated client play test"). PvP not covered (needs two clients). Lava and honey bites are random in a ~15 s window
+  (pass needs native checks there, bites only in water).
