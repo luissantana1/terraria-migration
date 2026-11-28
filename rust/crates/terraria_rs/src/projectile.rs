@@ -9991,6 +9991,99 @@ pub extern "C" fn trs_projectile_batch_scheduler_resume(
     unsafe{std::ptr::write_unaligned(state_out,batch);std::ptr::write_unaligned(command,next_command)}0
 }
 
+
+/// P27-011: host command asking the managed view to take the finished slot's record (the scheduler state's `record`/`aux`).
+pub const P27_UPDATE_ALL_COMMIT:u16=480;
+const P27_UPDATE_ALL_RUNNING:u16=1;
+
+/// P27-011: the one-call projectile update. One resumable native walk owns the fixed 0..999 slot order, the per-slot
+/// scheduler (extraUpdates loop, substeps, host-command order) and the commit points; the host only answers commands.
+/// Unlike the P24 batch scheduler it holds no host arrays: the host passes one `active` byte per slot (refreshed when it
+/// answers a commit, since only the seek after a commit reads it), the current slot's input (read when the snapshot 298
+/// is answered) and the per-step entity context. Waiting: 0 begin, 1 scheduler command, 298 snapshot, 480 commit.
+#[repr(C,packed)]
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct ProjectileUpdateAllState {
+    pub version:u32,
+    pub slot:i32,
+    pub waiting:u16,
+    pub complete:u8,
+    pub reserved:u8,
+    pub snapshots:i32,
+    pub commits:i32,
+    pub host_commands:i32,
+    pub scheduler:ProjectileSchedulerState,
+}
+impl Default for ProjectileUpdateAllState { fn default()->Self { Self { version:1,slot:0,waiting:0,complete:0,reserved:0,snapshots:0,commits:0,host_commands:0,scheduler:ProjectileSchedulerState::default() } } }
+
+#[no_mangle]
+pub extern "C" fn trs_projectile_update_all_layout(state_size:*mut i32)->i32{
+    if state_size.is_null(){return -1}
+    unsafe{*state_size=std::mem::size_of::<ProjectileUpdateAllState>()as i32}0
+}
+
+/// Skips inactive slots without running anything (pristine `Update` returns at once for them, and the managed view of an
+/// inactive slot is never written), then asks for the next active slot's snapshot or reports the walk complete.
+fn update_all_seek(state:&mut ProjectileUpdateAllState,active:&[u8])->KillCommand{
+    while state.slot<ACTIVE_SLOTS as i32{
+        if active[state.slot as usize]!=0{state.waiting=P24_SCHED_SLOT_SNAPSHOT;state.snapshots+=1;return batch_slot_command(state.slot)}
+        state.slot+=1;
+    }
+    state.waiting=0;state.complete=1;KillCommand::default()
+}
+
+fn update_all_after_scheduler(state:&mut ProjectileUpdateAllState,command:KillCommand)->KillCommand{
+    if command.kind!=P24_SCHED_DONE{state.waiting=P27_UPDATE_ALL_RUNNING;state.host_commands+=1;return command}
+    state.waiting=P27_UPDATE_ALL_COMMIT;state.commits+=1;let mut commit=KillCommand::default();commit.kind=P27_UPDATE_ALL_COMMIT;commit.ints[0]=state.slot;commit
+}
+
+/// One entry point for the whole per-tick projectile update. Call with `result` null to begin; then answer every command
+/// and call again with the answer until the command is 0 (complete) or 299 (fatal). On any error status the state and
+/// command outputs are left untouched.
+#[no_mangle]
+pub extern "C" fn trs_projectile_update_all(
+    state:*mut ProjectileUpdateAllState,result:*const ProjectileSchedulerHostResult,
+    active:*const u8,count:i32,input:*const ProjectileSchedulerInput,
+    npcs:*const ProjectileCollisionNpc,npc_count:i32,peers:*const ProjectileCollisionPeer,peer_count:i32,
+    players:*const u8,sections:*const u8,player_count:i32,command:*mut KillCommand)->i32{
+    if crate::ffi_slice::is_bad(npcs, npc_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(peers, peer_count as i32) { return -1; }
+    if crate::ffi_slice::is_bad(players, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(sections, PLAYER_SLOTS as i32) { return -1; }
+    if crate::ffi_slice::is_bad(active, ACTIVE_SLOTS as i32) { return -1; }
+    if state.is_null()||active.is_null()||input.is_null()||command.is_null()||count!=ACTIVE_SLOTS as i32||player_count!=PLAYER_SLOTS as i32||players.is_null()||sections.is_null()||npc_count<0||peer_count<0||(npc_count>0&&npcs.is_null())||(peer_count>0&&peers.is_null()){return -1}
+    let ns=if npc_count==0{&[]}else{unsafe{crate::ffi_slice::slice(npcs,npc_count as usize)}};
+    let ps=if peer_count==0{&[]}else{unsafe{crate::ffi_slice::slice(peers,peer_count as usize)}};
+    let pls=unsafe{crate::ffi_slice::slice(players,PLAYER_SLOTS)};let secs=unsafe{crate::ffi_slice::slice(sections,PLAYER_SLOTS)};
+    let act=unsafe{crate::ffi_slice::slice(active,ACTIVE_SLOTS)};
+    let mut walk;let next;
+    if result.is_null(){
+        walk=ProjectileUpdateAllState::default();next=update_all_seek(&mut walk,act);
+    }else{
+        walk=unsafe{std::ptr::read_unaligned(state)};let host=unsafe{std::ptr::read_unaligned(result)};
+        if walk.version!=1||walk.complete!=0||walk.slot<0||walk.slot>=ACTIVE_SLOTS as i32{return -2}
+        match walk.waiting{
+            P24_SCHED_SLOT_SNAPSHOT=>{
+                if host.status!=0{return host.status}if host.has_projectile_delta!=1{return -2}
+                let slot_input=unsafe{std::ptr::read_unaligned(input)};
+                if [slot_input.lava_contact,slot_input.wet_contact,slot_input.honey_contact,slot_input.shimmer_contact,slot_input.destroyed_by_water,slot_input.is_dd2_turret,slot_input.dd2_ongoing].iter().any(|&v|v>1){return -2}
+                if host.record.active==0{walk.slot+=1;next=update_all_seek(&mut walk,act);}
+                else{
+                    let mut inner=ProjectileSchedulerState::default();inner.record=host.record;inner.aux=host.aux;inner.input=slot_input;
+                    let c=match scheduler_advance(&mut inner,None,ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};walk.scheduler=inner;next=update_all_after_scheduler(&mut walk,c);
+                }
+            }
+            P27_UPDATE_ALL_RUNNING=>{
+                let mut inner=walk.scheduler;let c=match scheduler_advance(&mut inner,Some(host),ns,ps,pls,secs){Ok(v)=>v,Err(e)=>return e};walk.scheduler=inner;
+                next=update_all_after_scheduler(&mut walk,c);
+            }
+            P27_UPDATE_ALL_COMMIT=>{if host.status!=0{return host.status}walk.slot+=1;next=update_all_seek(&mut walk,act);}
+            _=>return -2,
+        }
+    }
+    unsafe{std::ptr::write_unaligned(state,walk);std::ptr::write_unaligned(command,next)}0
+}
+
 fn projectile_network(mut record:ProjectileRecord,aux:ProjectileAux,input:ProjectileNetworkInput,players:&[u8],sections:&[u8])->Result<(ProjectileRecord,ProjectileAux,Vec<ProjectileNetworkCommand>),i32>{
     let net_mode=input.net_mode;let my_player=input.my_player;if !(0..=2).contains(&net_mode)||!(0..=255).contains(&my_player)||input.process_owner>1||input.finalize_tick>1||players.len()!=PLAYER_SLOTS||sections.len()!=PLAYER_SLOTS||players.iter().chain(sections).any(|&v|v>1){return Err(-2)}
     let mut commands=Vec::new();
@@ -19455,6 +19548,30 @@ mod k23_group_tests {
             state=next;safety+=1;assert!(safety<ACTIVE_SLOTS*16);
         }
         let complete=state.complete;let slot=state.slot;let first=records[0].who_am_i;assert_eq!(snapshots,1);assert_eq!(complete,1);assert_eq!(slot,ACTIVE_SLOTS as i32);assert_eq!(first,0);
+    }
+
+    #[test]
+    fn p27_update_all_walks_active_slots_commits_and_rejects_bad_input() {
+        let _projectile=PROJECTILE_TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());
+        let (mut record,input)=scheduler_fixture();record.projectile_type=640;record.ai[1]=5.0;record.extra_updates=0;
+        let mut active=vec![0u8;ACTIVE_SLOTS];active[2]=1;active[5]=1;let players=[0u8;PLAYER_SLOTS];let sections=[0u8;PLAYER_SLOTS];
+        let mut state=ProjectileUpdateAllState::default();let mut command=KillCommand::default();
+        let call=|state:&mut ProjectileUpdateAllState,host:Option<&ProjectileSchedulerHostResult>,active:&[u8],command:&mut KillCommand|trs_projectile_update_all(state,host.map_or(std::ptr::null(),|h|h as *const _),active.as_ptr(),ACTIVE_SLOTS as i32,&input,std::ptr::null(),0,std::ptr::null(),0,players.as_ptr(),sections.as_ptr(),PLAYER_SLOTS as i32,command);
+        assert_eq!(call(&mut state,None,&active,&mut command),0);
+        let mut seen=Vec::new();let mut safety=0;
+        while command.kind!=P24_SCHED_DONE{
+            let kind=command.kind;let slot=command.ints[0];assert_ne!(kind,P24_SCHED_FATAL);seen.push((kind,if kind==P24_SCHED_SLOT_SNAPSHOT||kind==P27_UPDATE_ALL_COMMIT{slot}else{-1}));
+            let mut host=ProjectileSchedulerHostResult::default();
+            if kind==P24_SCHED_SLOT_SNAPSHOT{host.has_projectile_delta=1;host.record=record;host.record.who_am_i=slot;if slot==2{host.record.active=0}}
+            if kind==P27_UPDATE_ALL_COMMIT{let committed=state.scheduler.record;let ai1=committed.ai[1];let who=committed.who_am_i;assert_eq!((ai1,who),(4.0,slot));active[9]=1;}
+            assert_eq!(call(&mut state,Some(&host),&active,&mut command),0);safety+=1;assert!(safety<64);
+        }
+        assert_eq!(seen,vec![(P24_SCHED_SLOT_SNAPSHOT,2),(P24_SCHED_SLOT_SNAPSHOT,5),(P27_UPDATE_ALL_COMMIT,5),(P24_SCHED_SLOT_SNAPSHOT,9),(P27_UPDATE_ALL_COMMIT,9)]);
+        let (complete,slot,snapshots,commits)=(state.complete,state.slot,state.snapshots,state.commits);assert_eq!((complete,slot,snapshots,commits),(1,ACTIVE_SLOTS as i32,3,2));
+        let original=state;let mut untouched=KillCommand{kind:77,..KillCommand::default()};let host=ProjectileSchedulerHostResult::default();
+        assert_eq!(trs_projectile_update_all(&mut state,&host,active.as_ptr(),1,&input,std::ptr::null(),0,std::ptr::null(),0,players.as_ptr(),sections.as_ptr(),PLAYER_SLOTS as i32,&mut untouched),-1);
+        assert_eq!(trs_projectile_update_all(&mut state,&host,active.as_ptr(),ACTIVE_SLOTS as i32,&input,std::ptr::null(),0,std::ptr::null(),0,players.as_ptr(),sections.as_ptr(),PLAYER_SLOTS as i32,&mut untouched),-2);
+        let kind=untouched.kind;assert_eq!(state,original);assert_eq!(kind,77);
     }
 
     #[test]

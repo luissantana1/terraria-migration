@@ -8857,3 +8857,34 @@ what moved and what stays (with the reason) per kind.
   exception lines are the style 79 lab case, as before). Builds 0 errors; 461 Rust tests (new
   `managed_port_helpers_follow_pristine`; two scheduler tests now expect the presentation kind and 4 steps per substep).
   All rewriter modes 0 edits on both trees, check-lifecycle PASS. Not validated against the managed code (port first).
+
+## P27-011: one-call projectile update and the compatibility-view contract, smoke passes (2026-11-28)
+
+`ProjectileBridge.UpdateAll` now drives one native entry point, `trs_projectile_update_all` (resumable command loop,
+`RunUpdateAll`), instead of the P24 batch scheduler. Native owns the 0..999 order, the inactive skip, each slot's
+scheduler (extraUpdates loop, substeps, every host-command order unchanged) and the commit points; C# only answers.
+- **Commands**: 298 snapshot (pack that slot's record/aux/input just before its update; also sets
+  `Main.ProjectileUpdateLoopIndex = slot` as pristine 18194 does, which the live path never did; it only matters to type
+  639's Kill), the unchanged scheduler services, and new **480 commit** (apply `state.scheduler.record/aux` once, then
+  refresh the later slots' active flags, the only other-slot state the seek reads). New `ProjectileUpdateAllState`
+  (Rust/C# same order), `trs_projectile_update_all_layout` checked in `Ensure`. Rust receives no host arrays; the
+  P24 batch exports stay for their tests, no C# caller left.
+- **Churn removed**: every tick used to pack all 1,000 records/aux and build 1,000 scheduler inputs (FindClosest, tile
+  read, 1047 reflection each), and re-pack all later slots after every host command. Now: one bool per slot at begin,
+  one bool per later slot per commit, packs only for updating slots. Apply/Pack around each host command and the
+  per-resume player/section/D3 context are unchanged (order-sensitive).
+- **Sync contract**: `Main.projectile` stays the authority between native calls; nothing native caches projectile
+  state across calls (lifecycle ops `SyncFromManaged`, Kill packs at begin, AI/damage pumps pack their context), so
+  NewProjectile/Kill from NPC/player/item code and net receive are seen at the next pack. Table and outside-writer
+  list in the new `plans/54-projectile-one-call-update.md`, with what remains (persistent native authority, folding the
+  AI/damage pumps into the walk, narrowing per-resume context packing, Apply/Pack around pure commands, per-spawn full
+  import, pristine's per-slot exception handler). WIRING.md has a P27-011 section.
+- `[PROJECTILE-UPDATE]` now prints `updateAllCalls/Snapshots/Commits/Micros/MicrosPerCall`. Before (same timing code on
+  the old path, `reports/projectile-abi27/smoke-p27-011-before/`): plive 7,614 us per UpdateAll, rlive 7,959, AI census
+  559,840 (census wall 519 s). After: plive 112, rlive 93, census 25,774 (wall 207 s), dcensus 62,996, fcensus 5,813,
+  mcensus 26,401.
+- `reports/projectile-abi27/smoke-p27-011/`: default, plive, rlive hash `mybase`, 0 MISMATCH, no exception; census
+  (f356f31c, nativeCalls 22666, managedCalls 0), dcensus (22c42e08, 1,009 PvE hits, 871 tiles cut), fcensus
+  (nativeChecks=23), mcensus (golfCups=30, reflections=90) keep the p27-010 hashes and counts; the known recordByte 163
+  line in census/dcensus. Builds 0 errors; 462 Rust tests (new `p27_update_all_walks_active_slots_commits_and_rejects_bad_input`).
+  All rewriter modes 0 edits on both trees (no rewriter change), check-lifecycle PASS.

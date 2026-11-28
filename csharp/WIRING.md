@@ -1027,3 +1027,17 @@ disabled in production until its presentation recipes and final differential adm
 
 The release suite passes **434 tests** under the plain `cargo test`. ABI remains 24. `P25-AI-005` is the
 active row; ABI 26 is not wired and must not begin before `P25-FINAL`.
+
+## Projectile one-call update and compatibility view (P27-011, 2026-11-28)
+
+`Main.UpdateWorld_Projectiles` still calls `ProjectileBridge.UpdateAll()` once (rewriter unchanged). Its loop
+(`RunUpdateAll`) now drives one native entry point, `trs_projectile_update_all`, instead of the P24 batch
+scheduler: native owns the 0..999 order, the inactive skip, each slot's scheduler and the commit points, and the
+host only answers commands. Host kinds: 298 snapshot (pack the slot's record/aux/input; sets
+`Main.ProjectileUpdateLoopIndex`), the unchanged scheduler services (100-117, 200-209, the D3 kinds), and new
+**480 commit** (apply `state.scheduler.record/aux` once, then refresh the later slots' active flags, the only
+other-slot state native reads). `Main.projectile` remains the authority between native calls; nothing native
+caches projectile state across calls, so writes from NPC/player/item/net code are seen at the next pack. The sync
+table, the list of outside writers and what remains are in `plans/54-projectile-one-call-update.md`. The
+`[PROJECTILE-UPDATE]` line now also prints `updateAllCalls`, `updateAllSnapshots`, `updateAllCommits` and the
+time spent in `UpdateAll` (`updateAllMicros`, `updateAllMicrosPerCall`).
