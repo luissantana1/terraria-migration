@@ -121,6 +121,7 @@ public static class Oracle
 			CopyCost.Report();
 			WorldItemSnapshot.Report();
 			Rust.ReportShadow();
+			PlayerCensus.Report();
 			Close();
 			Environment.Exit(0);
 		}
@@ -2317,6 +2318,8 @@ public static class Oracle
 		{
 			InputTick(t);
 		}
+		// N32-012: the scripted player census (PlayerCensus.cs), PLAYER_CENSUS=1 only.
+		PlayerCensus.Tick(t);
 	}
 
 	// ---- plans/11: DamageVar luck branches, behind ORACLE_LUCK=1 -----------------------------------

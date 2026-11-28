@@ -19,6 +19,24 @@ Same as the NPC module (memory: port now, validate later):
 - Helper agents do the porting, in parallel, after the units are pre-wired (own Rust file with `ADMITTED`/`admits`,
   own C# partial pair, own id block), as in NPC ABIs 29-31.
 
+## Decisions
+
+Accepted by the user on 2026-11-28 ("Finish the player"):
+
+1. **WorldGen.** The tile-grid operations `Player` performs (`KillTile`, `PlaceTile`, paint, wires, doors, ...) are
+   tile-grid code and get ported with their callers. Only `WorldGen.StartRoomCheck`, `WorldGen.StartImpendingDoom` and
+   `WorldGen.spawnEye` stay managed calls.
+2. **Netcode.** The 233 `NetMessage` sends in `Player.cs` stay managed services (NET_SEND). Remote players' controls
+   keep arriving through the managed `MessageBuffer`; native code never parses packets.
+3. **ItemCheck (ABI 33)** gets a generated `ItemRecord`, made the way `PlayerRecord` is (a generator over pristine's
+   declarations, Pack/Apply, a layout table, a round-trip check), and shared with the Item module (module 7) later.
+4. **Mounts** get their own roadmap row (below, "Mounts"), not mixed into the ABI 32 units. Until then mount state is
+   read through `PlayerFacts` and changed through CALLs.
+5. **Private fields.** `Player`'s private instance fields are reached through a rewriter mode that makes them internal
+   (`player-private-fields`), not through per-unit services. Done: 47 of the 48 (the 44 counted earlier left out four
+   reference-typed ones); `_channelShotCache` stays private because its type is a private nested struct. The 41 plain
+   ones are in the generated record.
+
 ## Size
 
 PORT_PLAN §5 says 35,789 lines; pristine `Terraria/Player.cs` is **57,911** lines (54,481 in 927 members; the rest is
@@ -49,19 +67,22 @@ the sitting/sleeping helpers 605, `PlayerDeathReason.cs` 222.
 
 What is ported: about 3,460 (body) + 3,900 (movement) + ~15,700 (ItemCheck, minus visuals) + 8,940 (buffs, equips,
 regen) + ~2,900 (hurt/death minus sounds and dust) ≈ **35,000 lines** over four ABIs. What stays managed: input reading,
-UI, tile-interaction UI, presentation, sounds and dust, saves, netcode `SendData`, the item drop database, the housing
-query (`WorldGen.StartRoomCheck`, as for town NPCs).
+UI, tile-interaction UI, presentation, sounds and dust, saves, netcode `SendData` (decision 2), the item drop database,
+and three WorldGen calls (decision 1): the housing query `WorldGen.StartRoomCheck`, `StartImpendingDoom` and `spawnEye`.
+Player's other tile-grid operations (KillTile, PlaceTile, paint, wires, doors) are ported.
 
 ## Architecture (lessons from the projectile and NPC modules)
 
 - **One record, generated.** `PlayerRecord` (`repr(C, packed)`, `player/record.rs`) holds every plain instance field
-  of `Entity` and `Player`: 1,002 fields, 8,269 bytes (592 bools as bytes, 378 scalars, 17 Vector2/Point pairs, 9 fixed
-  int arrays such as `buffType[44]`, `grappling[20]`, `ownedProjectileCounts[1136]`, `meleeNPCHitCooldown[200]`, 4
-  Vector2 arrays, and `buffImmune` / `npcTypeNoAggro` as bit sets). With ~1,000 fields a hand-written mirror would be a
+  of `Entity` and `Player`, private ones included (decision 5): 1,043 fields, 10,013 bytes (606 bools as bytes, 394
+  scalars, 25 Vector2/Point pairs, 11 fixed int arrays such as `buffType[44]`, `grappling[20]`,
+  `ownedProjectileCounts[1136]`, `meleeNPCHitCooldown[200]`, `unlitTorchX/Y[200]`, 4 Vector2 arrays, and `buffImmune` /
+  `npcTypeNoAggro` / `nearbyTorch` as bit sets). Before decision 5 it was 1,002 fields, 8,269 bytes. With ~1,000 fields a hand-written mirror would be a
   transcription job, so `tools/gen-player-record.py` generates the Rust struct, the C# `NativePlayerRecord`,
   `PlayerBridge.Pack` / `Apply` and a (name, offset, size, kind) layout table from pristine's declarations. Re-running it
-  is a fixed point (`--check`). Left out (99 declarations): reference-typed fields (Item, Mount, helper objects),
-  strings, DateTime, Color, frames, nullable vectors, private fields, presentation arrays.
+  is a fixed point (`--check`). Left out (105 declarations): reference-typed fields (Item, Mount, helper objects, the
+  private grapple blacklist, refund and temporary item slots, ...), strings, DateTime, Color, frames, nullable vectors,
+  presentation arrays.
 - **Facts and statics next to the record.**
   - `PlayerFacts` (228 bytes, read-only for native code) carries what the record cannot: the held item's fields, the
     effective armor slots, the mount (type, speeds, `JumpHeight(velocity.X)`, flags, the `PlayerSize` override), the
@@ -78,6 +99,8 @@ query (`WorldGen.StartRoomCheck`, as for town NPCs).
   pre-numbered, mount and helper-object ops included) without a per-unit edit. Multi-valued answers come back in the
   host result's `ints[8]` / `floats[8]`. Host buffers are unmanaged, one set per nesting depth (a CALL can start a
   nested pump).
+- **Private fields.** Rewriter mode `player-private-fields` turns `private` into `internal` on Player's private
+  instance fields (47 edits per tree, then 0), so the generated Pack/Apply reach them. Nothing else changes.
 - **Hooks.** Rewriter mode `player-unit-boundaries`:
   - It moves the local-input block of `Update` into `private void Update_ReadInput(int i)`. The move is checked to
     be pure: the block reads no `Update` local and does not return.
@@ -92,7 +115,9 @@ query (`WorldGen.StartRoomCheck`, as for town NPCs).
     so a field packed from one member and applied to another is caught.
   - `[PLAYER] pump self-check ok`: a native draw, a service echo, a CALL, a record write and a static write-back.
 - **Counters.** `[PLAYER] update: native/managed/failures` per unit and the native count per entry, printed with the
-  shadow summary when `PLAYER_LIVE` is on.
+  shadow summary when `PLAYER_LIVE` is on. Units 1-5 share entry 16, so they are one bucket (`1-body1-5`) plus
+  `bodySegments(yielded/failed)`: a native `Update` run marks each segment (phase / 1000) it yielded a command from,
+  and a failure is charged to the segment of its last phase.
 - **Files.** Rust `player.rs` (module comment = entry and CALL tables), `player/record.rs` (generated),
   `player/body.rs` (the body segment chain), `player/uN_<name>.rs` per unit. C# `PlayerBridge.cs`, `PlayerCalls.cs`,
   `PlayerRecord.g.cs` (generated), `PlayerUnitN<Name>.cs` per unit. Brief: `plans/player-unit-brief.md`.
@@ -107,15 +132,21 @@ hitbox) and the hurt path, but not walking, jumping, liquids, wings, grapples, m
 
 Because `ResetControls` only runs for the local player, a script can set a remote player's controls before
 `UpdatePlayers`, which is what `ORACLE_INPUT` already does for `controlUseItem`. Row **N32-012** builds on that:
-`PLAYER_CENSUS=1`, the player's counterpart of `NPC_AI_CENSUS`. It is a deterministic scripted sequence on the
-synthetic player:
-- walk left and right, jump, fall from a height, stand in liquid placed by the script;
-- equip batches of wings, boots, hooks and accessories; mount each mount type;
-- apply each buff type in batches;
-- use each item type in batches (ABI 33);
-- die and respawn (ABI 35).
+`PLAYER_CENSUS=1` (`csharp/server/PortDiag/PlayerCensus.cs`), the player's counterpart of `NPC_AI_CENSUS`. At tick 35 it
+clears a box of sky beside spawn in the oracle's own world copy (never the canonical files) and builds an arena: floor,
+end walls, a hook ceiling, a rope, a ramp with slopes and half bricks, plain stairs, spikes, a platform row, and pools of
+water, lava, honey and shimmer. From tick 40, 18 phases of fixed length (2,190 ticks; run the arm for 2,300) each
+teleport the player to a fixed spot and then set its controls every tick: walk, run (Hermes Boots), short / held /
+moving jumps, slopes and stairs, platform drop, spikes, a 45-tile fall, a grappling hook, a rope, a double jump (Cloud
+in a Bottle), wings, the flying carpet, a dash (Tabi), water, lava with Obsidian Skin, honey, shimmer, death and respawn.
+The server cannot spawn a remote player's hook or respawn it, so the script does what a client's packets would
+(`MessageBuffer` case 27 with a latched hook, `Spawn(ReviveFromDeath)`). Later ABIs add their phases: buffs and
+equipment in batches (34), item types in batches (33), mounts (their own row).
 
-It counts native/managed/failures per entry and per item, buff and mount type. Being headless it is reproducible, so a
+It prints `[PLAYER-CENSUS]` lines at exit: native/managed/failures per entry (on both arms; without `PLAYER_LIVE` the
+managed calls are counted too), the unreached entries, the per-unit totals with the body segments, and one line per
+phase with what the player did (`seen=` flags such as `grapple`, `rope`, `flew`, `carpet`, `dash`, `wet`, `lava`,
+`honey`, `shimmerWet`, `dead`, `respawned`). Being headless it is reproducible, so a
 census with `PLAYER_LIVE=1` can later be compared with one without at tier A. The client play test (walk, jump, fly,
 swim, grapple, mount, use items, die; with the unfocused-window `delayUseItem` undo of ProjectilePlaytest) stays the
 real gate, at the end of each ABI.
@@ -137,7 +168,7 @@ real gate, at the end of each ABI.
 | N32-009 | todo | unit 6 horizontal (~557) and unit 7 jump (`JumpMovement`, ~517 left) |
 | N32-010 | todo | unit 8 dash (~568) and unit 9 wings (~574) |
 | N32-011 | todo | unit 10 grapple (~548), unit 11 liquid (~430 left), unit 12 tiles (~540 left) |
-| N32-012 | todo | `PLAYER_CENSUS=1` scripted synthetic-player census (movement phases); client movement play test |
+| N32-012 | census done; play test todo | `PLAYER_CENSUS=1` scripted synthetic-player census (18 movement phases, 31 of 42 entries reached, see below); the private-field rewriter mode and record (decision 5); body-segment counters. Client movement play test still todo |
 
 Foundation evidence (N32-001..003):
 - Rust: 876 tests pass (was 862).
@@ -153,10 +184,33 @@ Foundation evidence (N32-001..003):
 - The first default arm (`a/default`) diverged at tick 534 and matched when rerun (`b/default`). This is the
   load-dependent harness divergence already recorded for the NPC module.
 
+N32-012 evidence (`reports/player-abi32/census/`):
+- Rewriter `player-private-fields`: 47 edits on `server/` and on `host/`, then 0; `player-unit-boundaries` still 0.
+  `gen-player-record.py --check` unchanged. Startup: `layout ok: record=10013 (1043 fields) ... state=11129`,
+  `record self-check: 1043 fields, round trip same, per-field mapping same`.
+- Rust 876 tests; server errors=0 (702 warnings), host errors=0 (705 warnings).
+- `base/`: default and `PLAYER_LIVE=1` (600 ticks) both `54776527fc73ef34` = `mybase`; `PLAYER_LIVE` counters as in
+  the foundation (native=4193, failures=0).
+- `final2/`: `PLAYER_CENSUS=1` and `PLAYER_LIVE=1 PLAYER_CENSUS=1` (2,300 ticks) both `ea99d2dfc05db8b3`,
+  0 exceptions, 0 MISMATCH, failures=0. Live arm: native=16022 managed=40331. Reached 31 entries; unreached:
+  `CanBePushedByWind` (wind), `MowTheLawn`/`MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement` (mounts),
+  `QueenSlimeHookTeleport` (Queen Slime's hook latches only for its owner), `CheckCrackedBrickBreak`/`CheckIceBreak`
+  and `ApplyTouchDamage` (inside `Main.myPlayer == whoAmI` blocks: local player only; the spikes phase still runs the
+  collision side), `TryToShimmerUnstuck`/`ShimmerUnstuck` (they need `shimmering`, which the remote player never gets
+  on the server). These wait for the client play test.
+- `t2/`, `t3/`, `final/`: one arm each with a few extra `Main.rand` draws in one tick (1307, 2174, 1656): the
+  load-dependent harness flake (validation notes); reruns match (`final2/`). `t1/`-`t3/` are earlier script versions.
+
+### Mounts (decision 4)
+
+| ID | Status | Result |
+|---|---|---|
+| NM-001 | todo | `Mount.cs` behaviour (~2,000 of its 6,730 lines: `UpdateEffects`, `UpdateFrame` simulation parts, abilities, `Dismount`/`SetMount`, the cart and track code, `JumpHeight`/`JumpSpeed`), and the mount-gated entries of ABI 32 (`MowTheLawn`, `MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement`, `TryUsingDiggerCart`). Until then mount state comes from `PlayerFacts` and changes through CALLs. Census phase: mount each mount type |
+
 ### ABI 33: ItemCheck (~15,700 native lines)
 
 Needs a held-item record first (N33-001): `ItemCheck` reads and writes dozens of `Item` fields (use time, animation,
-shoot, ammo, stack, consumption). Proposal: an `ItemRecord` generated like the player record, shared with module 7
+shoot, ammo, stack, consumption). Decision 3: an `ItemRecord` generated like the player record, shared with module 7
 (Item), for the held item and the slots ItemCheck touches (ammo, potions, buckets), with Apply on the managed items.
 `ItemCheck_Shoot` (2,526 lines, one method) is a segment chain like `SpawnAnNPC`. Units: use flow and gate, use and
 hold styles with the item location, melee hitbox and hits, shoot (3 segments), mining, placement/paint/wires/buckets,

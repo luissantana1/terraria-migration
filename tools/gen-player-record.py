@@ -17,9 +17,13 @@ What goes in:
   * the fixed arrays in ARRAYS below (simulation state the Update/ItemCheck/buff code indexes); bool arrays become bit
     sets of u32 words.
 What stays out (and is reached through facts or services instead): reference-typed fields (Item, Mount, the helper
-objects), strings, DateTime, Color, Rectangle (frames), nullable vectors, private fields (44, listed in
-plans/player-validation-notes.md), and presentation/UI arrays (shadows, item flames, speedometer, hide flags, spawn
-points, adjTile).
+objects), strings, DateTime, Color, Rectangle (frames), nullable vectors, and presentation/UI arrays (shadows, item
+flames, speedometer, hide flags, spawn points, adjTile).
+
+Player's private instance fields (decision 5 of plan 58) are included by the same type rules: the rewriter mode
+`player-private-fields` makes them internal in server/ and host/ (all but `_channelShotCache`, whose type is a private
+nested struct), so Pack / Apply can reach them. Pristine still declares them private, which is why this script reads
+`private` declarations of Player too.
 
 Usage: tools/gen-player-record.py [--check]   (--check: exit 1 if the outputs would change)
 """
@@ -65,7 +69,14 @@ ARRAYS = {
     "solarShieldVel": ("Vector2", 3, None),
     "beetlePos": ("Vector2", 3, None),
     "beetleVel": ("Vector2", 3, None),
+    # private (made internal by the rewriter mode player-private-fields): the torch god / torch luck state
+    "nearbyTorch": ("bits", 24, "TorchID.Count"),
+    "unlitTorchX": ("int", 200, None),
+    "unlitTorchY": ("int", 200, None),
 }
+
+# Private fields the rewriter keeps private (their type is a private nested type of Player).
+PRIVATE_KEPT = {"_channelShotCache"}
 
 RUST_KEYWORDS = {"type", "move", "loop", "ref", "box", "mod", "use", "self", "crate", "fn", "match", "impl", "trait",
                  "struct", "enum", "where", "async", "await", "dyn", "final", "macro", "override", "priv", "typeof",
@@ -73,7 +84,7 @@ RUST_KEYWORDS = {"type", "move", "loop", "ref", "box", "mod", "use", "self", "cr
                  "continue", "else", "extern", "false", "for", "if", "let", "mut", "pub", "return", "static", "super",
                  "true", "unsafe", "while", "gen"}
 
-DECL = re.compile(r"^\t(public|internal) (?!static\b)(?!const\b)(readonly )?([A-Za-z0-9_\.<>\[\]\?]+) ([A-Za-z_][A-Za-z0-9_]*)( = [^;]*)?;$")
+DECL = re.compile(r"^\t(public|internal|private) (?!static\b)(?!const\b)(readonly )?([A-Za-z0-9_\.<>\[\]\?]+) ([A-Za-z_][A-Za-z0-9_]*)( = [^;]*)?;$")
 
 
 def snake(name):
@@ -87,8 +98,9 @@ def snake(name):
     return s
 
 
-def declarations(path, cls_line):
-    """Instance field declarations (one tab deep) of the top-level class starting at `cls_line`."""
+def declarations(path, cls_line, private_ok):
+    """Instance field declarations (one tab deep) of the top-level class starting at `cls_line`. Private ones only when
+    `private_ok` (Player, whose private fields the rewriter makes internal)."""
     out = []
     with open(path, encoding="utf-8-sig") as f:
         lines = f.read().split("\n")
@@ -97,6 +109,8 @@ def declarations(path, cls_line):
         if i < cls_line:
             continue
         m = DECL.match(line)
+        if m and m.group(1) == "private" and (not private_ok or m.group(4) in PRIVATE_KEPT):
+            continue
         if m:
             out.append((m.group(3), m.group(4), bool(m.group(2)), i + 1))
     return out
@@ -117,7 +131,7 @@ def collect():
     skipped = []
     for path, cls in ((entity, "Entity"), (player, "Player")):
         start = find_class(path, cls)
-        for cs_type, name, readonly, line in declarations(path, start):
+        for cs_type, name, readonly, line in declarations(path, start, cls == "Player"):
             if readonly:
                 skipped.append((name, cs_type, "readonly"))
                 continue

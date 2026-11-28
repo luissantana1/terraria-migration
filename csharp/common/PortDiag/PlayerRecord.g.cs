@@ -51,6 +51,7 @@ internal unsafe struct NativePlayerRecord
 	internal byte usedAmbrosia;
 	internal int extraAccessorySlots;
 	internal byte extraAccessory;
+	internal byte dontConsumeWand;
 	internal int tankPet;
 	internal byte tankPetReset;
 	internal int stringColor;
@@ -59,6 +60,7 @@ internal unsafe struct NativePlayerRecord
 	internal byte magicString;
 	internal byte yoyoString;
 	internal byte yoyoGlove;
+	internal float rapidAttackBonus;
 	internal byte stressBall;
 	internal byte stressBallPrevious;
 	internal byte staffOfRegrowthBonus;
@@ -291,6 +293,7 @@ internal unsafe struct NativePlayerRecord
 	internal int environmentBuffImmunityTimer;
 	internal int _framesLeftEligibleForDeadmansChestDeathAchievement;
 	internal byte pvpDeath;
+	internal byte _wasInShimmerZone;
 	internal byte boneArmor;
 	internal byte frostArmor;
 	internal byte honey;
@@ -317,6 +320,8 @@ internal unsafe struct NativePlayerRecord
 	internal int immuneAlphaDirection;
 	internal int immuneAlpha;
 	internal int team;
+	internal int _timeSinceLastImmuneGet;
+	internal int _immuneStrikes;
 	internal byte hbLocked;
 	internal int sign;
 	internal byte editedChestName;
@@ -493,6 +498,7 @@ internal unsafe struct NativePlayerRecord
 	internal byte skipAnimatingValuesInPlayerFrame;
 	internal byte creativeGodMode;
 	internal int availableAdvancedShadowsCount;
+	internal int _lastAddedAvancedShadow;
 	internal int anglerQuestsFinished;
 	internal int golferScoreAccumulated;
 	internal int bartenderQuestLog;
@@ -514,6 +520,7 @@ internal unsafe struct NativePlayerRecord
 	internal float manaRegenDelay;
 	internal byte manaRegenBuff;
 	internal byte noKnockback;
+	internal byte shimmerImmune;
 	internal byte spaceGun;
 	internal float gravDir;
 	internal byte chloroAmmoCost80;
@@ -939,6 +946,11 @@ internal unsafe struct NativePlayerRecord
 	internal int restorationDelayTime;
 	internal int eggnogDelayTime;
 	internal int mushroomDelayTime;
+	internal byte _batbatCanHeal;
+	internal byte _spawnTentacleSpikes;
+	internal byte _spawnBloodButcherer;
+	internal byte _spawnVolcanoExplosion;
+	internal byte _spawnMuramasaCut;
 	internal int cHead;
 	internal int cBody;
 	internal int cLegs;
@@ -990,13 +1002,27 @@ internal unsafe struct NativePlayerRecord
 	internal int itemTime;
 	internal int itemTimeMax;
 	internal int toolTime;
+	internal int FailedNoSpaceLocation_X, FailedNoSpaceLocation_Y;
+	internal int FailedNoSpaceCount;
+	internal byte makeStrongBee;
 	internal byte equippedAnyTileRangeAcc;
 	internal byte equippedAnyTileSpeedAcc;
 	internal byte equippedAnyWallSpeedAcc;
 	internal byte behindBackWall;
 	internal int _funkytownAchievementCheckCooldown;
+	internal int _lastSmartCursorToolStrategy;
+	internal fixed uint nearbyTorch[1];
+	internal byte dryCoralTorch;
+	internal int luckyTorchCounter;
+	internal int nearbyTorches;
 	internal float torchLuck;
+	internal float _nextTorchLuckCheckCenter_X, _nextTorchLuckCheckCenter_Y;
 	internal byte happyFunTorchTime;
+	internal int torchFunTimer;
+	internal int torchGodCooldown;
+	internal int numberOfTorchAttacksMade;
+	internal fixed int unlitTorchX[200];
+	internal fixed int unlitTorchY[200];
 	internal int ladyBugLuckTimeLeft;
 	internal float luck;
 	internal float luckMinimumCap;
@@ -1005,23 +1031,38 @@ internal unsafe struct NativePlayerRecord
 	internal byte kiteLuckLevel;
 	internal byte luckNeedsSync;
 	internal int disableVoidBag;
+	internal int _quickGrappleCooldown;
+	internal int _unbreakableWallScanCooldown;
+	internal float _unbreakableWallScanLastPosition_X, _unbreakableWallScanLastPosition_Y;
 	internal float wingAccRunSpeed;
 	internal float wingRunAccelerationMult;
 	internal byte hasRaisableShield;
 	internal byte shieldRaised;
 	internal int shieldParryTimeLeft;
 	internal int shield_parry_cooldown;
+	internal byte _forceForwardCursor;
+	internal int _inputMouseCoordsForward_X, _inputMouseCoordsForward_Y;
+	internal int _mainMouseCoordsForward_X, _mainMouseCoordsForward_Y;
+	internal byte _forceSmartSelectCursor;
+	internal int _inputMouseCoordsSmartSelect_X, _inputMouseCoordsSmartSelect_Y;
+	internal int _mainMouseCoordsSmartSelect_X, _mainMouseCoordsSmartSelect_Y;
+	internal int _tileTargetSmartSelect_X, _tileTargetSmartSelect_Y;
+	internal byte botherWithUnaimedMinecartTracks;
+	internal int _lockTileInteractionsTimer;
+	internal byte extractinateHover;
 	internal int hoveredChestIndex;
 	internal fixed int hurtCooldowns[6];
+	internal ushort cannonCooldown;
 	internal int framesInMovementForPlacementPreview;
 	internal fixed int meleeNPCHitCooldown[200];
 	internal float musicDist;
+	internal int killingCardFireType;
 	internal int CurrentLoadoutIndex;
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int RecordFieldCount = 1002;
+	internal const int RecordFieldCount = 1043;
 
 	internal static void Pack(Player p, ref NativePlayerRecord r)
 	{
@@ -1065,6 +1106,7 @@ internal static unsafe partial class PlayerBridge
 		r.usedAmbrosia = p.usedAmbrosia ? (byte)1 : (byte)0;
 		r.extraAccessorySlots = p.extraAccessorySlots;
 		r.extraAccessory = p.extraAccessory ? (byte)1 : (byte)0;
+		r.dontConsumeWand = p.dontConsumeWand ? (byte)1 : (byte)0;
 		r.tankPet = p.tankPet;
 		r.tankPetReset = p.tankPetReset ? (byte)1 : (byte)0;
 		r.stringColor = p.stringColor;
@@ -1073,6 +1115,7 @@ internal static unsafe partial class PlayerBridge
 		r.magicString = p.magicString ? (byte)1 : (byte)0;
 		r.yoyoString = p.yoyoString ? (byte)1 : (byte)0;
 		r.yoyoGlove = p.yoyoGlove ? (byte)1 : (byte)0;
+		r.rapidAttackBonus = p.rapidAttackBonus;
 		r.stressBall = p.stressBall ? (byte)1 : (byte)0;
 		r.stressBallPrevious = p.stressBallPrevious ? (byte)1 : (byte)0;
 		r.staffOfRegrowthBonus = p.staffOfRegrowthBonus ? (byte)1 : (byte)0;
@@ -1301,6 +1344,7 @@ internal static unsafe partial class PlayerBridge
 		r.environmentBuffImmunityTimer = p.environmentBuffImmunityTimer;
 		r._framesLeftEligibleForDeadmansChestDeathAchievement = p._framesLeftEligibleForDeadmansChestDeathAchievement;
 		r.pvpDeath = p.pvpDeath ? (byte)1 : (byte)0;
+		r._wasInShimmerZone = p._wasInShimmerZone ? (byte)1 : (byte)0;
 		r.boneArmor = p.boneArmor ? (byte)1 : (byte)0;
 		r.frostArmor = p.frostArmor ? (byte)1 : (byte)0;
 		r.honey = p.honey ? (byte)1 : (byte)0;
@@ -1327,6 +1371,8 @@ internal static unsafe partial class PlayerBridge
 		r.immuneAlphaDirection = p.immuneAlphaDirection;
 		r.immuneAlpha = p.immuneAlpha;
 		r.team = p.team;
+		r._timeSinceLastImmuneGet = p._timeSinceLastImmuneGet;
+		r._immuneStrikes = p._immuneStrikes;
 		r.hbLocked = p.hbLocked ? (byte)1 : (byte)0;
 		r.sign = p.sign;
 		r.editedChestName = p.editedChestName ? (byte)1 : (byte)0;
@@ -1503,6 +1549,7 @@ internal static unsafe partial class PlayerBridge
 		r.skipAnimatingValuesInPlayerFrame = p.skipAnimatingValuesInPlayerFrame ? (byte)1 : (byte)0;
 		r.creativeGodMode = p.creativeGodMode ? (byte)1 : (byte)0;
 		r.availableAdvancedShadowsCount = p.availableAdvancedShadowsCount;
+		r._lastAddedAvancedShadow = p._lastAddedAvancedShadow;
 		r.anglerQuestsFinished = p.anglerQuestsFinished;
 		r.golferScoreAccumulated = p.golferScoreAccumulated;
 		r.bartenderQuestLog = p.bartenderQuestLog;
@@ -1524,6 +1571,7 @@ internal static unsafe partial class PlayerBridge
 		r.manaRegenDelay = p.manaRegenDelay;
 		r.manaRegenBuff = p.manaRegenBuff ? (byte)1 : (byte)0;
 		r.noKnockback = p.noKnockback ? (byte)1 : (byte)0;
+		r.shimmerImmune = p.shimmerImmune ? (byte)1 : (byte)0;
 		r.spaceGun = p.spaceGun ? (byte)1 : (byte)0;
 		r.gravDir = p.gravDir;
 		r.chloroAmmoCost80 = p.chloroAmmoCost80 ? (byte)1 : (byte)0;
@@ -1949,6 +1997,11 @@ internal static unsafe partial class PlayerBridge
 		r.restorationDelayTime = p.restorationDelayTime;
 		r.eggnogDelayTime = p.eggnogDelayTime;
 		r.mushroomDelayTime = p.mushroomDelayTime;
+		r._batbatCanHeal = p._batbatCanHeal ? (byte)1 : (byte)0;
+		r._spawnTentacleSpikes = p._spawnTentacleSpikes ? (byte)1 : (byte)0;
+		r._spawnBloodButcherer = p._spawnBloodButcherer ? (byte)1 : (byte)0;
+		r._spawnVolcanoExplosion = p._spawnVolcanoExplosion ? (byte)1 : (byte)0;
+		r._spawnMuramasaCut = p._spawnMuramasaCut ? (byte)1 : (byte)0;
 		r.cHead = p.cHead;
 		r.cBody = p.cBody;
 		r.cLegs = p.cLegs;
@@ -2000,13 +2053,27 @@ internal static unsafe partial class PlayerBridge
 		r.itemTime = p.itemTime;
 		r.itemTimeMax = p.itemTimeMax;
 		r.toolTime = p.toolTime;
+		r.FailedNoSpaceLocation_X = p.FailedNoSpaceLocation.X; r.FailedNoSpaceLocation_Y = p.FailedNoSpaceLocation.Y;
+		r.FailedNoSpaceCount = p.FailedNoSpaceCount;
+		r.makeStrongBee = p.makeStrongBee ? (byte)1 : (byte)0;
 		r.equippedAnyTileRangeAcc = p.equippedAnyTileRangeAcc ? (byte)1 : (byte)0;
 		r.equippedAnyTileSpeedAcc = p.equippedAnyTileSpeedAcc ? (byte)1 : (byte)0;
 		r.equippedAnyWallSpeedAcc = p.equippedAnyWallSpeedAcc ? (byte)1 : (byte)0;
 		r.behindBackWall = p.behindBackWall ? (byte)1 : (byte)0;
 		r._funkytownAchievementCheckCooldown = p._funkytownAchievementCheckCooldown;
+		r._lastSmartCursorToolStrategy = p._lastSmartCursorToolStrategy;
+		{ bool[] a = p.nearbyTorch; for (int w = 0; w < 1; w++) r.nearbyTorch[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < 32; b++) if (a[b]) r.nearbyTorch[b >> 5] |= 1u << (b & 31); }
+		r.dryCoralTorch = p.dryCoralTorch ? (byte)1 : (byte)0;
+		r.luckyTorchCounter = p.luckyTorchCounter;
+		r.nearbyTorches = p.nearbyTorches;
 		r.torchLuck = p.torchLuck;
+		r._nextTorchLuckCheckCenter_X = p._nextTorchLuckCheckCenter.X; r._nextTorchLuckCheckCenter_Y = p._nextTorchLuckCheckCenter.Y;
 		r.happyFunTorchTime = p.happyFunTorchTime ? (byte)1 : (byte)0;
+		r.torchFunTimer = p.torchFunTimer;
+		r.torchGodCooldown = p.torchGodCooldown;
+		r.numberOfTorchAttacksMade = p.numberOfTorchAttacksMade;
+		{ int[] a = p.unlitTorchX; for (int k = 0; k < 200; k++) r.unlitTorchX[k] = a != null && k < a.Length ? a[k] : default; }
+		{ int[] a = p.unlitTorchY; for (int k = 0; k < 200; k++) r.unlitTorchY[k] = a != null && k < a.Length ? a[k] : default; }
 		r.ladyBugLuckTimeLeft = p.ladyBugLuckTimeLeft;
 		r.luck = p.luck;
 		r.luckMinimumCap = p.luckMinimumCap;
@@ -2015,17 +2082,32 @@ internal static unsafe partial class PlayerBridge
 		r.kiteLuckLevel = p.kiteLuckLevel;
 		r.luckNeedsSync = p.luckNeedsSync ? (byte)1 : (byte)0;
 		r.disableVoidBag = p.disableVoidBag;
+		r._quickGrappleCooldown = p._quickGrappleCooldown;
+		r._unbreakableWallScanCooldown = p._unbreakableWallScanCooldown;
+		r._unbreakableWallScanLastPosition_X = p._unbreakableWallScanLastPosition.X; r._unbreakableWallScanLastPosition_Y = p._unbreakableWallScanLastPosition.Y;
 		r.wingAccRunSpeed = p.wingAccRunSpeed;
 		r.wingRunAccelerationMult = p.wingRunAccelerationMult;
 		r.hasRaisableShield = p.hasRaisableShield ? (byte)1 : (byte)0;
 		r.shieldRaised = p.shieldRaised ? (byte)1 : (byte)0;
 		r.shieldParryTimeLeft = p.shieldParryTimeLeft;
 		r.shield_parry_cooldown = p.shield_parry_cooldown;
+		r._forceForwardCursor = p._forceForwardCursor ? (byte)1 : (byte)0;
+		r._inputMouseCoordsForward_X = p._inputMouseCoordsForward.X; r._inputMouseCoordsForward_Y = p._inputMouseCoordsForward.Y;
+		r._mainMouseCoordsForward_X = p._mainMouseCoordsForward.X; r._mainMouseCoordsForward_Y = p._mainMouseCoordsForward.Y;
+		r._forceSmartSelectCursor = p._forceSmartSelectCursor ? (byte)1 : (byte)0;
+		r._inputMouseCoordsSmartSelect_X = p._inputMouseCoordsSmartSelect.X; r._inputMouseCoordsSmartSelect_Y = p._inputMouseCoordsSmartSelect.Y;
+		r._mainMouseCoordsSmartSelect_X = p._mainMouseCoordsSmartSelect.X; r._mainMouseCoordsSmartSelect_Y = p._mainMouseCoordsSmartSelect.Y;
+		r._tileTargetSmartSelect_X = p._tileTargetSmartSelect.X; r._tileTargetSmartSelect_Y = p._tileTargetSmartSelect.Y;
+		r.botherWithUnaimedMinecartTracks = p.botherWithUnaimedMinecartTracks ? (byte)1 : (byte)0;
+		r._lockTileInteractionsTimer = p._lockTileInteractionsTimer;
+		r.extractinateHover = p.extractinateHover ? (byte)1 : (byte)0;
 		r.hoveredChestIndex = p.hoveredChestIndex;
 		{ int[] a = p.hurtCooldowns; for (int k = 0; k < 6; k++) r.hurtCooldowns[k] = a != null && k < a.Length ? a[k] : default; }
+		r.cannonCooldown = p.cannonCooldown;
 		r.framesInMovementForPlacementPreview = p.framesInMovementForPlacementPreview;
 		{ int[] a = p.meleeNPCHitCooldown; for (int k = 0; k < 200; k++) r.meleeNPCHitCooldown[k] = a != null && k < a.Length ? a[k] : default; }
 		r.musicDist = p.musicDist;
+		r.killingCardFireType = p.killingCardFireType;
 		r.CurrentLoadoutIndex = p.CurrentLoadoutIndex;
 	}
 
@@ -2071,6 +2153,7 @@ internal static unsafe partial class PlayerBridge
 		p.usedAmbrosia = r.usedAmbrosia != 0;
 		p.extraAccessorySlots = r.extraAccessorySlots;
 		p.extraAccessory = r.extraAccessory != 0;
+		p.dontConsumeWand = r.dontConsumeWand != 0;
 		p.tankPet = r.tankPet;
 		p.tankPetReset = r.tankPetReset != 0;
 		p.stringColor = r.stringColor;
@@ -2079,6 +2162,7 @@ internal static unsafe partial class PlayerBridge
 		p.magicString = r.magicString != 0;
 		p.yoyoString = r.yoyoString != 0;
 		p.yoyoGlove = r.yoyoGlove != 0;
+		p.rapidAttackBonus = r.rapidAttackBonus;
 		p.stressBall = r.stressBall != 0;
 		p.stressBallPrevious = r.stressBallPrevious != 0;
 		p.staffOfRegrowthBonus = r.staffOfRegrowthBonus != 0;
@@ -2307,6 +2391,7 @@ internal static unsafe partial class PlayerBridge
 		p.environmentBuffImmunityTimer = r.environmentBuffImmunityTimer;
 		p._framesLeftEligibleForDeadmansChestDeathAchievement = r._framesLeftEligibleForDeadmansChestDeathAchievement;
 		p.pvpDeath = r.pvpDeath != 0;
+		p._wasInShimmerZone = r._wasInShimmerZone != 0;
 		p.boneArmor = r.boneArmor != 0;
 		p.frostArmor = r.frostArmor != 0;
 		p.honey = r.honey != 0;
@@ -2333,6 +2418,8 @@ internal static unsafe partial class PlayerBridge
 		p.immuneAlphaDirection = r.immuneAlphaDirection;
 		p.immuneAlpha = r.immuneAlpha;
 		p.team = r.team;
+		p._timeSinceLastImmuneGet = r._timeSinceLastImmuneGet;
+		p._immuneStrikes = r._immuneStrikes;
 		p.hbLocked = r.hbLocked != 0;
 		p.sign = r.sign;
 		p.editedChestName = r.editedChestName != 0;
@@ -2509,6 +2596,7 @@ internal static unsafe partial class PlayerBridge
 		p.skipAnimatingValuesInPlayerFrame = r.skipAnimatingValuesInPlayerFrame != 0;
 		p.creativeGodMode = r.creativeGodMode != 0;
 		p.availableAdvancedShadowsCount = r.availableAdvancedShadowsCount;
+		p._lastAddedAvancedShadow = r._lastAddedAvancedShadow;
 		p.anglerQuestsFinished = r.anglerQuestsFinished;
 		p.golferScoreAccumulated = r.golferScoreAccumulated;
 		p.bartenderQuestLog = r.bartenderQuestLog;
@@ -2530,6 +2618,7 @@ internal static unsafe partial class PlayerBridge
 		p.manaRegenDelay = r.manaRegenDelay;
 		p.manaRegenBuff = r.manaRegenBuff != 0;
 		p.noKnockback = r.noKnockback != 0;
+		p.shimmerImmune = r.shimmerImmune != 0;
 		p.spaceGun = r.spaceGun != 0;
 		p.gravDir = r.gravDir;
 		p.chloroAmmoCost80 = r.chloroAmmoCost80 != 0;
@@ -2955,6 +3044,11 @@ internal static unsafe partial class PlayerBridge
 		p.restorationDelayTime = r.restorationDelayTime;
 		p.eggnogDelayTime = r.eggnogDelayTime;
 		p.mushroomDelayTime = r.mushroomDelayTime;
+		p._batbatCanHeal = r._batbatCanHeal != 0;
+		p._spawnTentacleSpikes = r._spawnTentacleSpikes != 0;
+		p._spawnBloodButcherer = r._spawnBloodButcherer != 0;
+		p._spawnVolcanoExplosion = r._spawnVolcanoExplosion != 0;
+		p._spawnMuramasaCut = r._spawnMuramasaCut != 0;
 		p.cHead = r.cHead;
 		p.cBody = r.cBody;
 		p.cLegs = r.cLegs;
@@ -3006,13 +3100,27 @@ internal static unsafe partial class PlayerBridge
 		p.itemTime = r.itemTime;
 		p.itemTimeMax = r.itemTimeMax;
 		p.toolTime = r.toolTime;
+		p.FailedNoSpaceLocation = new Point(r.FailedNoSpaceLocation_X, r.FailedNoSpaceLocation_Y);
+		p.FailedNoSpaceCount = r.FailedNoSpaceCount;
+		p.makeStrongBee = r.makeStrongBee != 0;
 		p.equippedAnyTileRangeAcc = r.equippedAnyTileRangeAcc != 0;
 		p.equippedAnyTileSpeedAcc = r.equippedAnyTileSpeedAcc != 0;
 		p.equippedAnyWallSpeedAcc = r.equippedAnyWallSpeedAcc != 0;
 		p.behindBackWall = r.behindBackWall != 0;
 		p._funkytownAchievementCheckCooldown = r._funkytownAchievementCheckCooldown;
+		p._lastSmartCursorToolStrategy = r._lastSmartCursorToolStrategy;
+		{ bool[] a = p.nearbyTorch; if (a != null) for (int b = 0; b < a.Length && b < 32; b++) a[b] = (r.nearbyTorch[b >> 5] & (1u << (b & 31))) != 0; }
+		p.dryCoralTorch = r.dryCoralTorch != 0;
+		p.luckyTorchCounter = r.luckyTorchCounter;
+		p.nearbyTorches = r.nearbyTorches;
 		p.torchLuck = r.torchLuck;
+		p._nextTorchLuckCheckCenter = new Vector2(r._nextTorchLuckCheckCenter_X, r._nextTorchLuckCheckCenter_Y);
 		p.happyFunTorchTime = r.happyFunTorchTime != 0;
+		p.torchFunTimer = r.torchFunTimer;
+		p.torchGodCooldown = r.torchGodCooldown;
+		p.numberOfTorchAttacksMade = r.numberOfTorchAttacksMade;
+		{ int[] a = p.unlitTorchX; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.unlitTorchX[k]; }
+		{ int[] a = p.unlitTorchY; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.unlitTorchY[k]; }
 		p.ladyBugLuckTimeLeft = r.ladyBugLuckTimeLeft;
 		p.luck = r.luck;
 		p.luckMinimumCap = r.luckMinimumCap;
@@ -3021,17 +3129,32 @@ internal static unsafe partial class PlayerBridge
 		p.kiteLuckLevel = r.kiteLuckLevel;
 		p.luckNeedsSync = r.luckNeedsSync != 0;
 		p.disableVoidBag = r.disableVoidBag;
+		p._quickGrappleCooldown = r._quickGrappleCooldown;
+		p._unbreakableWallScanCooldown = r._unbreakableWallScanCooldown;
+		p._unbreakableWallScanLastPosition = new Vector2(r._unbreakableWallScanLastPosition_X, r._unbreakableWallScanLastPosition_Y);
 		p.wingAccRunSpeed = r.wingAccRunSpeed;
 		p.wingRunAccelerationMult = r.wingRunAccelerationMult;
 		p.hasRaisableShield = r.hasRaisableShield != 0;
 		p.shieldRaised = r.shieldRaised != 0;
 		p.shieldParryTimeLeft = r.shieldParryTimeLeft;
 		p.shield_parry_cooldown = r.shield_parry_cooldown;
+		p._forceForwardCursor = r._forceForwardCursor != 0;
+		p._inputMouseCoordsForward = new Point(r._inputMouseCoordsForward_X, r._inputMouseCoordsForward_Y);
+		p._mainMouseCoordsForward = new Point(r._mainMouseCoordsForward_X, r._mainMouseCoordsForward_Y);
+		p._forceSmartSelectCursor = r._forceSmartSelectCursor != 0;
+		p._inputMouseCoordsSmartSelect = new Point(r._inputMouseCoordsSmartSelect_X, r._inputMouseCoordsSmartSelect_Y);
+		p._mainMouseCoordsSmartSelect = new Point(r._mainMouseCoordsSmartSelect_X, r._mainMouseCoordsSmartSelect_Y);
+		p._tileTargetSmartSelect = new Point(r._tileTargetSmartSelect_X, r._tileTargetSmartSelect_Y);
+		p.botherWithUnaimedMinecartTracks = r.botherWithUnaimedMinecartTracks != 0;
+		p._lockTileInteractionsTimer = r._lockTileInteractionsTimer;
+		p.extractinateHover = r.extractinateHover != 0;
 		p.hoveredChestIndex = r.hoveredChestIndex;
 		{ int[] a = p.hurtCooldowns; if (a != null) for (int k = 0; k < 6 && k < a.Length; k++) a[k] = r.hurtCooldowns[k]; }
+		p.cannonCooldown = r.cannonCooldown;
 		p.framesInMovementForPlacementPreview = r.framesInMovementForPlacementPreview;
 		{ int[] a = p.meleeNPCHitCooldown; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.meleeNPCHitCooldown[k]; }
 		p.musicDist = r.musicDist;
+		p.killingCardFireType = r.killingCardFireType;
 		p.CurrentLoadoutIndex = r.CurrentLoadoutIndex;
 	}
 
@@ -3046,166 +3169,173 @@ internal static unsafe partial class PlayerBridge
 		("GoingDownWithGrapple", 64, 1, "bool"), ("spelunkerTimer", 65, 1, "int1"), ("builderAccStatus", 66, 48, "ai"), ("lostCoins", 114, 8, "int8"), ("soulDrain", 122, 4, "int4"), ("drainBoost", 126, 4, "f4"),
 		("dd2Accessory", 130, 1, "bool"), ("taxMoney", 131, 4, "int4"), ("taxTimer", 135, 4, "int4"), ("numberOfDeathsPVE", 139, 4, "int4"), ("numberOfDeathsPVP", 143, 4, "int4"), ("basiliskCharge", 147, 4, "f4"),
 		("lastDeathPostion", 151, 8, "pf"), ("showLastDeath", 159, 1, "bool"), ("usedAegisCrystal", 160, 1, "bool"), ("usedAegisFruit", 161, 1, "bool"), ("usedArcaneCrystal", 162, 1, "bool"), ("usedGalaxyPearl", 163, 1, "bool"),
-		("usedGummyWorm", 164, 1, "bool"), ("usedAmbrosia", 165, 1, "bool"), ("extraAccessorySlots", 166, 4, "int4"), ("extraAccessory", 170, 1, "bool"), ("tankPet", 171, 4, "int4"), ("tankPetReset", 175, 1, "bool"),
-		("stringColor", 176, 4, "int4"), ("counterWeight", 180, 4, "int4"), ("vanityCounterWeight", 184, 4, "int4"), ("magicString", 188, 1, "bool"), ("yoyoString", 189, 1, "bool"), ("yoyoGlove", 190, 1, "bool"),
-		("stressBall", 191, 1, "bool"), ("stressBallPrevious", 192, 1, "bool"), ("staffOfRegrowthBonus", 193, 1, "bool"), ("chlorophyteBladeCounter", 194, 4, "int4"), ("beetleOrbs", 198, 4, "int4"), ("beetleCounter", 202, 4, "f4"),
-		("beetleCountdown", 206, 4, "int4"), ("beetleDefense", 210, 1, "bool"), ("beetleOffense", 211, 1, "bool"), ("beetleBuff", 212, 1, "bool"), ("solarShields", 213, 4, "int4"), ("solarCounter", 217, 4, "int4"),
-		("solarShieldPos", 221, 24, "av"), ("solarShieldVel", 245, 24, "av"), ("solarDashing", 269, 1, "bool"), ("solarDashConsumedFlare", 270, 1, "bool"), ("nebulaLevelLife", 271, 4, "int4"), ("nebulaLevelMana", 275, 4, "int4"),
-		("nebulaManaCounter", 279, 4, "int4"), ("nebulaLevelDamage", 283, 4, "int4"), ("manaMagnet", 287, 1, "bool"), ("lifeMagnet", 288, 1, "bool"), ("treasureMagnet", 289, 1, "bool"), ("chiselSpeed", 290, 1, "bool"),
-		("lifeForce", 291, 1, "bool"), ("hasDeadCellsDownDash", 292, 1, "bool"), ("calmed", 293, 1, "bool"), ("inferno", 294, 1, "bool"), ("flameRingRot", 295, 4, "f4"), ("flameRingScale", 299, 4, "f4"),
-		("flameRingFrame", 303, 1, "int1"), ("flameRingAlpha", 304, 1, "int1"), ("netManaTime", 305, 4, "int4"), ("netLifeTime", 309, 4, "int4"), ("netMana", 313, 1, "bool"), ("netLife", 314, 1, "bool"),
-		("beetlePos", 315, 24, "av"), ("beetleVel", 339, 24, "av"), ("beetleFrame", 363, 4, "int4"), ("beetleFrameCounter", 367, 4, "int4"), ("manaSickReduction", 371, 4, "f4"), ("manaSick", 375, 1, "bool"),
-		("slowMagicUse", 376, 1, "bool"), ("manaHeat", 377, 4, "f4"), ("latestManaPotionDamageBonus", 381, 4, "f4"), ("latestManaPotionDuration", 385, 4, "f4"), ("afkCounter", 389, 4, "int4"), ("afkCounterForKiting", 393, 4, "int4"),
-		("stairFall", 397, 1, "bool"), ("loadStatus", 398, 4, "int4"), ("itemFlameCount", 402, 4, "int4"), ("outOfRange", 406, 1, "bool"), ("lifeSteal", 407, 4, "f4"), ("ghostDmg", 411, 4, "f4"),
-		("teleporting", 415, 1, "bool"), ("teleportTime", 416, 4, "f4"), ("teleportStyle", 420, 4, "int4"), ("unacknowledgedTeleports", 424, 4, "int4"), ("sloping", 428, 1, "bool"), ("chilled", 429, 1, "bool"),
-		("dazed", 430, 1, "bool"), ("frozen", 431, 1, "bool"), ("stoned", 432, 1, "bool"), ("lastStoned", 433, 1, "bool"), ("ichor", 434, 1, "bool"), ("webbed", 435, 1, "bool"),
-		("tipsy", 436, 1, "bool"), ("noBuilding", 437, 1, "bool"), ("ropeCount", 438, 4, "int4"), ("manaRegenBonus", 442, 4, "int4"), ("manaRegenDelayBonus", 446, 4, "f4"), ("dashType", 450, 4, "int4"),
-		("dash", 454, 4, "int4"), ("dashTime", 458, 4, "int4"), ("timeSinceLastDashStarted", 462, 4, "int4"), ("dashDelay", 466, 4, "int4"), ("eocDash", 470, 4, "int4"), ("eocHit", 474, 4, "int4"),
-		("accRunSpeed", 478, 4, "f4"), ("cordage", 482, 1, "bool"), ("gem", 483, 4, "int4"), ("gemCount", 487, 4, "int4"), ("meleeEnchant", 491, 1, "int1"), ("pulleyDir", 492, 1, "int1"),
-		("pulley", 493, 1, "bool"), ("pulleyFrame", 494, 4, "int4"), ("pulleyFrameCounter", 498, 4, "f4"), ("blackBelt", 502, 1, "bool"), ("mysticSashDodge", 503, 1, "bool"), ("sliding", 504, 1, "bool"),
-		("slideDir", 505, 4, "int4"), ("snowBallLauncherInteractionCooldown", 509, 4, "int4"), ("iceSkate", 513, 1, "bool"), ("carpet", 514, 1, "bool"), ("spikedBoots", 515, 4, "int4"), ("carpetFrame", 519, 4, "int4"),
-		("carpetFrameCounter", 523, 4, "f4"), ("canCarpet", 527, 1, "bool"), ("carpetTime", 528, 4, "int4"), ("miscCounter", 532, 4, "int4"), ("infernoCounter", 536, 4, "int4"), ("insanityShadowCooldown", 540, 4, "int4"),
-		("starCloakCooldown", 544, 4, "int4"), ("sandStorm", 548, 1, "bool"), ("crimsonRegen", 549, 1, "bool"), ("ghostHeal", 550, 1, "bool"), ("ghostHurt", 551, 1, "bool"), ("sticky", 552, 1, "bool"),
-		("slippy", 553, 1, "bool"), ("slippy2", 554, 1, "bool"), ("powerrun", 555, 1, "bool"), ("runningOnSand", 556, 1, "bool"), ("flapSound", 557, 1, "bool"), ("iceBarrier", 558, 1, "bool"),
-		("dangerSense", 559, 1, "bool"), ("luckPotion", 560, 1, "int1"), ("oldLuckPotion", 561, 1, "int1"), ("endurance", 562, 4, "f4"), ("whipRangeMultiplier", 566, 4, "f4"), ("whipUseTimeMultiplier", 570, 4, "f4"),
-		("loveStruck", 574, 1, "bool"), ("stinky", 575, 1, "bool"), ("resistCold", 576, 1, "bool"), ("electrified", 577, 1, "bool"), ("dryadWard", 578, 1, "bool"), ("panic", 579, 1, "bool"),
-		("brainOfConfusionDodgeAnimationCounter", 580, 4, "int4"), ("iceBarrierFrame", 584, 1, "int1"), ("iceBarrierFrameCounter", 585, 1, "int1"), ("shadowDodge", 586, 1, "bool"), ("shadowDodgeCount", 587, 4, "f4"), ("palladiumRegen", 591, 1, "bool"),
-		("onHitDodge", 592, 1, "bool"), ("onHitRegen", 593, 1, "bool"), ("onHitPetal", 594, 1, "bool"), ("onHitTitaniumStorm", 595, 1, "bool"), ("titaniumStormCooldown", 596, 4, "int4"), ("hasTitaniumStormBuff", 600, 1, "bool"),
-		("petalTimer", 601, 4, "int4"), ("shadowDodgeTimer", 605, 4, "int4"), ("boneGloveTimer", 609, 4, "int4"), ("phantomPhoneixCounter", 613, 4, "int4"), ("fishingSkill", 617, 4, "int4"), ("cratePotion", 621, 1, "bool"),
-		("sonarPotion", 622, 1, "bool"), ("accFishingLine", 623, 1, "bool"), ("accFishingBobber", 624, 1, "bool"), ("accTackleBox", 625, 1, "bool"), ("accLavaFishing", 626, 1, "bool"), ("maxTagEffects", 627, 4, "int4"),
-		("tagEffectDuration", 631, 4, "f4"), ("accSnakeBand", 635, 1, "bool"), ("accSilverBracer", 636, 1, "bool"), ("accMobiusStrip", 637, 1, "bool"), ("accWickedArmlet", 638, 1, "bool"), ("repeatWhipSwings", 639, 4, "int4"),
-		("repeatWhipsResetCooldown", 643, 4, "int4"), ("yoyoHitCounter", 647, 4, "int4"), ("accAmmoCyclerDamage", 651, 1, "bool"), ("accSharpBarb", 652, 1, "bool"), ("accSnappingStone", 653, 1, "bool"), ("accPyroclast", 654, 1, "bool"),
-		("accArmletOfRuin", 655, 1, "bool"), ("accSnappingStoneCooldown", 656, 4, "int4"), ("accHarpyCharm", 660, 1, "bool"), ("accHarpyCharmCooldown", 661, 4, "int4"), ("accSeraphNecklace", 665, 1, "bool"), ("accPoisonBarb", 666, 1, "bool"),
-		("accHoneyedBarb", 667, 1, "bool"), ("ammoCyclingCooldown", 668, 4, "int4"), ("ammoCyclingOffset", 672, 4, "int4"), ("accSentryBackpack", 676, 1, "bool"), ("accGolemSentryBackpack", 677, 1, "bool"), ("accSentryBackpackGrabCooldown", 678, 4, "int4"),
-		("accTimerCrit", 682, 1, "bool"), ("accTimerCritCharge", 683, 4, "f4"), ("maxMinions", 687, 4, "int4"), ("numMinions", 691, 4, "int4"), ("slotsMinions", 695, 4, "f4"), ("pygmy", 699, 1, "bool"),
-		("raven", 700, 1, "bool"), ("slime", 701, 1, "bool"), ("hornetMinion", 702, 1, "bool"), ("impMinion", 703, 1, "bool"), ("twinsMinion", 704, 1, "bool"), ("spiderMinion", 705, 1, "bool"),
-		("nextCycledSpiderMinionType", 706, 4, "int4"), ("pirateMinion", 710, 1, "bool"), ("sharknadoMinion", 711, 1, "bool"), ("UFOMinion", 712, 1, "bool"), ("DeadlySphereMinion", 713, 1, "bool"), ("stardustMinion", 714, 1, "bool"),
-		("stardustGuardian", 715, 1, "bool"), ("stardustDragon", 716, 1, "bool"), ("batsOfLight", 717, 1, "bool"), ("babyBird", 718, 1, "bool"), ("vampireFrog", 719, 1, "bool"), ("stormTiger", 720, 1, "bool"),
-		("highestStormTigerGemOriginalDamage", 721, 4, "int4"), ("smolstar", 725, 1, "bool"), ("empressBlade", 726, 1, "bool"), ("flinxMinion", 727, 1, "bool"), ("abigailMinion", 728, 1, "bool"), ("highestAbigailCounterOriginalDamage", 729, 4, "int4"),
-		("deadCellsMushroomBoiMinion", 733, 1, "bool"), ("palworldCattivaMinion", 734, 1, "bool"), ("palworldFoxsparksMinion", 735, 1, "bool"), ("palworldTrustyCattivaMinion", 736, 1, "bool"), ("palworldTrustyFoxsparksMinion", 737, 1, "bool"), ("clayPotMinion", 738, 1, "bool"),
-		("forbiddenMinion", 739, 1, "bool"), ("wingTime", 740, 4, "f4"), ("wings", 744, 4, "int4"), ("wingsLogic", 748, 4, "int4"), ("hasWings", 752, 1, "bool"), ("wingTimeMax", 753, 4, "int4"),
-		("wingFrame", 757, 4, "int4"), ("wingFrameCounter", 761, 4, "int4"), ("skinVariant", 765, 4, "int4"), ("voiceVariant", 769, 4, "int4"), ("voicePitchOffset", 773, 4, "f4"), ("ghost", 777, 1, "bool"),
-		("ghostFrame", 778, 4, "int4"), ("ghostFrameCounter", 782, 4, "int4"), ("miscTimer", 786, 4, "int4"), ("environmentBuffImmunityTimer", 790, 4, "int4"), ("_framesLeftEligibleForDeadmansChestDeathAchievement", 794, 4, "int4"), ("pvpDeath", 798, 1, "bool"),
-		("boneArmor", 799, 1, "bool"), ("frostArmor", 800, 1, "bool"), ("honey", 801, 1, "bool"), ("crystalLeaf", 802, 1, "bool"), ("crystalLeafCooldown", 803, 4, "int4"), ("preventAllItemPickups", 807, 1, "bool"),
-		("dontHurtCritters", 808, 1, "bool"), ("hasLucyTheAxe", 809, 1, "bool"), ("dontHurtNature", 810, 1, "bool"), ("acceleratePoisons", 811, 1, "bool"), ("blueLightning", 812, 1, "bool"), ("redLightning", 813, 1, "bool"),
-		("doubleTapCardinalTimer", 814, 16, "ai"), ("holdDownCardinalTimer", 830, 16, "ai"), ("defendedByPaladin", 846, 1, "bool"), ("hasPaladinShield", 847, 1, "bool"), ("townNPCs", 848, 4, "int4"), ("headFrameCounter", 852, 8, "f8"),
-		("bodyFrameCounter", 860, 8, "f8"), ("legFrameCounter", 868, 8, "f8"), ("immune", 876, 1, "bool"), ("immuneNoBlink", 877, 1, "bool"), ("immuneTime", 878, 4, "int4"), ("immuneAlphaDirection", 882, 4, "int4"),
-		("immuneAlpha", 886, 4, "int4"), ("team", 890, 4, "int4"), ("hbLocked", 894, 1, "bool"), ("sign", 895, 4, "int4"), ("editedChestName", 899, 1, "bool"), ("reuseDelay", 900, 4, "int4"),
-		("aggro", 904, 4, "int4"), ("nearbyActiveNPCs", 908, 4, "f4"), ("creativeInterface", 912, 1, "bool"), ("mouseInterface", 913, 1, "bool"), ("lastMouseInterface", 914, 1, "bool"), ("noThrow", 915, 4, "int4"),
-		("changeItem", 919, 4, "int4"), ("pendingItemReuse", 923, 1, "bool"), ("selectedKite", 924, 4, "int4"), ("afkSelectedItem", 928, 4, "int4"), ("itemRotation", 932, 4, "f4"), ("itemLocation", 936, 8, "pf"),
-		("poundRelease", 944, 1, "bool"), ("ghostFade", 945, 4, "f4"), ("ghostDir", 949, 4, "f4"), ("buffType", 953, 176, "ai"), ("buffTime", 1129, 176, "ai"), ("buffImmune", 1305, 52, "bits"),
-		("heldProj", 1357, 4, "int4"), ("breathCD", 1361, 4, "int4"), ("breathMax", 1365, 4, "int4"), ("breath", 1369, 4, "int4"), ("lavaCD", 1373, 4, "int4"), ("lavaMax", 1377, 4, "int4"),
-		("lavaTime", 1381, 4, "int4"), ("ignoreWater", 1385, 1, "bool"), ("lavaVision", 1386, 1, "bool"), ("lavaOpacity", 1387, 4, "f4"), ("armorEffectDrawShadow", 1391, 1, "bool"), ("armorEffectDrawShadowSubtle", 1392, 1, "bool"),
-		("armorEffectDrawOutlines", 1393, 1, "bool"), ("armorEffectDrawShadowLokis", 1394, 1, "bool"), ("armorEffectDrawShadowBasilisk", 1395, 1, "bool"), ("armorEffectDrawOutlinesForbidden", 1396, 1, "bool"), ("armorEffectDrawShadowEOCShield", 1397, 1, "bool"), ("socialShadowRocketBoots", 1398, 1, "bool"),
-		("socialGhost", 1399, 1, "bool"), ("shroomiteStealth", 1400, 1, "bool"), ("ashWoodBonus", 1401, 1, "bool"), ("socialIgnoreLight", 1402, 1, "bool"), ("stealthTimer", 1403, 4, "int4"), ("stealth", 1407, 4, "f4"),
-		("beardGrowthTimer", 1411, 4, "int4"), ("isDisplayDollOrInanimate", 1415, 1, "bool"), ("isFullbright", 1416, 1, "bool"), ("isHatRackDoll", 1417, 1, "bool"), ("isFirstFractalAfterImage", 1418, 1, "bool"), ("firstFractalAfterImageOpacity", 1419, 4, "f4"),
-		("headRotation", 1423, 4, "f4"), ("bodyRotation", 1427, 4, "f4"), ("legRotation", 1431, 4, "f4"), ("headPosition", 1435, 8, "pf"), ("bodyPosition", 1443, 8, "pf"), ("legPosition", 1451, 8, "pf"),
-		("headVelocity", 1459, 8, "pf"), ("bodyVelocity", 1467, 8, "pf"), ("legVelocity", 1475, 8, "pf"), ("fullRotation", 1483, 4, "f4"), ("fullRotationOrigin", 1487, 8, "pf"), ("fartKartCloudDelay", 1495, 4, "int4"),
-		("gfxOffY", 1499, 4, "f4"), ("stepSpeed", 1503, 4, "f4"), ("netOffset", 1507, 8, "pf"), ("dead", 1515, 1, "bool"), ("deadTime", 1516, 4, "int4"), ("spectating", 1520, 4, "int4"),
-		("respawnTimer", 1524, 4, "int4"), ("lastTimePlayerWasSaved", 1528, 8, "int8"), ("attackCD", 1536, 4, "int4"), ("potionDelay", 1540, 4, "int4"), ("manaPotionDelay", 1544, 4, "int4"), ("difficulty", 1548, 1, "int1"),
-		("wetSlime", 1549, 1, "int1"), ("jump", 1550, 4, "int4"), ("head", 1554, 4, "int4"), ("body", 1558, 4, "int4"), ("legs", 1562, 4, "int4"), ("coat", 1566, 4, "int4"),
-		("handon", 1570, 1, "int1"), ("handoff", 1571, 1, "int1"), ("back", 1572, 1, "int1"), ("front", 1573, 1, "int1"), ("shoe", 1574, 1, "int1"), ("waist", 1575, 1, "int1"),
-		("shield", 1576, 1, "int1"), ("neck", 1577, 1, "int1"), ("face", 1578, 1, "int1"), ("balloon", 1579, 1, "int1"), ("backpack", 1580, 1, "int1"), ("tail", 1581, 1, "int1"),
-		("faceHead", 1582, 1, "int1"), ("faceFlower", 1583, 1, "int1"), ("faceMask", 1584, 1, "int1"), ("balloonFront", 1585, 1, "int1"), ("beard", 1586, 1, "int1"), ("voiceOverride", 1587, 1, "int1"),
-		("controlLeft", 1588, 1, "bool"), ("controlRight", 1589, 1, "bool"), ("controlUp", 1590, 1, "bool"), ("controlDown", 1591, 1, "bool"), ("controlJump", 1592, 1, "bool"), ("controlUseItem", 1593, 1, "bool"),
-		("controlUseTile", 1594, 1, "bool"), ("controlThrow", 1595, 1, "bool"), ("controlInv", 1596, 1, "bool"), ("controlHook", 1597, 1, "bool"), ("controlTorch", 1598, 1, "bool"), ("controlMap", 1599, 1, "bool"),
-		("controlSmart", 1600, 1, "bool"), ("controlMount", 1601, 1, "bool"), ("controlDash", 1602, 1, "bool"), ("controlArmorSetAbility", 1603, 1, "bool"), ("releaseJump", 1604, 1, "bool"), ("releaseUp", 1605, 1, "bool"),
-		("releaseUseItem", 1606, 1, "bool"), ("releaseUseTile", 1607, 1, "bool"), ("releaseInventory", 1608, 1, "bool"), ("releaseHook", 1609, 1, "bool"), ("releaseThrow", 1610, 1, "bool"), ("releaseQuickMana", 1611, 1, "bool"),
-		("releaseQuickHeal", 1612, 1, "bool"), ("releaseLeft", 1613, 1, "bool"), ("releaseRight", 1614, 1, "bool"), ("releaseSmart", 1615, 1, "bool"), ("releaseMount", 1616, 1, "bool"), ("releaseDown", 1617, 1, "bool"),
-		("releaseLoadout1", 1618, 1, "bool"), ("releaseLoadout2", 1619, 1, "bool"), ("releaseLoadout3", 1620, 1, "bool"), ("releaseNextLoadout", 1621, 1, "bool"), ("releasePreviousLoadout", 1622, 1, "bool"), ("releaseArmorSetAbility", 1623, 1, "bool"),
-		("releaseDash", 1624, 1, "bool"), ("controlQuickMana", 1625, 1, "bool"), ("controlQuickHeal", 1626, 1, "bool"), ("controlCreativeMenu", 1627, 1, "bool"), ("releaseCreativeMenu", 1628, 1, "bool"), ("tileInteractionHappened", 1629, 1, "bool"),
-		("tileInteractAttempted", 1630, 1, "bool"), ("controlDownHold", 1631, 1, "bool"), ("isOperatingAnotherEntity", 1632, 1, "bool"), ("lastItemUseAttemptSuccess", 1633, 1, "bool"), ("autoReuseAllWeapons", 1634, 1, "bool"), ("isControlledByFilm", 1635, 1, "bool"),
-		("tryKeepingHoveringDown", 1636, 1, "bool"), ("tryKeepingHoveringUp", 1637, 1, "bool"), ("altFunctionUse", 1638, 4, "int4"), ("mapZoomIn", 1642, 1, "bool"), ("mapZoomOut", 1643, 1, "bool"), ("mapAlphaUp", 1644, 1, "bool"),
-		("mapAlphaDown", 1645, 1, "bool"), ("mapFullScreen", 1646, 1, "bool"), ("mapStyle", 1647, 1, "bool"), ("releaseMapFullscreen", 1648, 1, "bool"), ("releaseMapStyle", 1649, 1, "bool"), ("leftTimer", 1650, 4, "int4"),
-		("rightTimer", 1654, 4, "int4"), ("delayUseItem", 1658, 1, "bool"), ("cursorItemIconEnabled", 1659, 1, "bool"), ("cursorItemIconReversed", 1660, 1, "bool"), ("cursorItemIconID", 1661, 4, "int4"), ("cursorItemIconPush", 1665, 4, "int4"),
-		("runSoundDelay", 1669, 4, "int4"), ("opacityForAnimation", 1673, 4, "f4"), ("shadowCount", 1677, 4, "int4"), ("manaCost", 1681, 4, "f4"), ("fireWalk", 1685, 1, "bool"), ("channel", 1686, 1, "bool"),
-		("step", 1687, 4, "int4"), ("skipAnimatingValuesInPlayerFrame", 1691, 1, "bool"), ("creativeGodMode", 1692, 1, "bool"), ("availableAdvancedShadowsCount", 1693, 4, "int4"), ("anglerQuestsFinished", 1697, 4, "int4"), ("golferScoreAccumulated", 1701, 4, "int4"),
-		("bartenderQuestLog", 1705, 4, "int4"), ("downedDD2EventAnyDifficulty", 1709, 1, "bool"), ("armorPenetration", 1710, 4, "int4"), ("meleeArmorPenetration", 1714, 4, "int4"), ("statDefense", 1718, 4, "int4"), ("statLifeMax", 1722, 4, "int4"),
-		("statLifeMax2", 1726, 4, "int4"), ("statLife", 1730, 4, "int4"), ("statMana", 1734, 4, "int4"), ("statManaMax", 1738, 4, "int4"), ("statManaMax2", 1742, 4, "int4"), ("lifeRegen", 1746, 4, "int4"),
-		("lifeRegenCount", 1750, 4, "int4"), ("lifeRegenTime", 1754, 4, "f4"), ("manaRegen", 1758, 4, "int4"), ("manaRegenCount", 1762, 4, "int4"), ("manaRegenDelay", 1766, 4, "f4"), ("manaRegenBuff", 1770, 1, "bool"),
-		("noKnockback", 1771, 1, "bool"), ("spaceGun", 1772, 1, "bool"), ("gravDir", 1773, 4, "f4"), ("chloroAmmoCost80", 1777, 1, "bool"), ("huntressAmmoCost90", 1778, 1, "bool"), ("ammoCost80", 1779, 1, "bool"),
-		("ammoCost75", 1780, 1, "bool"), ("stickyBreak", 1781, 4, "int4"), ("magicQuiver", 1785, 1, "bool"), ("magmaStone", 1786, 1, "bool"), ("lavaRose", 1787, 1, "bool"), ("hasMoltenQuiver", 1788, 1, "bool"),
-		("hasPhoenixQuiver", 1789, 1, "bool"), ("catalystBand", 1790, 1, "bool"), ("phantasmTime", 1791, 4, "int4"), ("ammoBox", 1795, 1, "bool"), ("ammoPotion", 1796, 1, "bool"), ("chaosState", 1797, 1, "bool"),
-		("strongBees", 1798, 1, "bool"), ("sporeSac", 1799, 1, "bool"), ("shinyStone", 1800, 1, "bool"), ("empressBrooch", 1801, 1, "bool"), ("volatileGelatin", 1802, 1, "bool"), ("volatileGelatinCounter", 1803, 4, "int4"),
-		("hasMagiluminescence", 1807, 1, "bool"), ("shadowArmor", 1808, 1, "bool"), ("dontStarveShader", 1809, 1, "bool"), ("noirShader", 1810, 1, "bool"), ("eyebrellaCloud", 1811, 1, "bool"), ("yoraiz0rEye", 1812, 4, "int4"),
-		("yoraiz0rDarkness", 1816, 1, "bool"), ("hasUnicornHorn", 1817, 1, "bool"), ("hasAngelHalo", 1818, 1, "bool"), ("hasRainbowCursor", 1819, 1, "bool"), ("leinforsHair", 1820, 1, "bool"), ("musicBoxSilence", 1821, 1, "bool"),
-		("stardustMonolithShader", 1822, 1, "bool"), ("nebulaMonolithShader", 1823, 1, "bool"), ("vortexMonolithShader", 1824, 1, "bool"), ("solarMonolithShader", 1825, 1, "bool"), ("moonLordMonolithShader", 1826, 1, "bool"), ("bloodMoonMonolithShader", 1827, 1, "bool"),
-		("shimmerMonolithShader", 1828, 1, "bool"), ("CRTMonolithShader", 1829, 1, "bool"), ("retroMonolithShader", 1830, 1, "bool"), ("musicBox", 1831, 4, "int4"), ("overrideFishingBobber", 1835, 4, "int4"), ("unlockedBiomeTorches", 1839, 1, "bool"),
-		("ateArtisanBread", 1840, 1, "bool"), ("oldStyleParkour", 1841, 1, "bool"), ("unlockedSuperCart", 1842, 1, "bool"), ("enabledSuperCart", 1843, 1, "bool"), ("suspiciouslookingTentacle", 1844, 1, "bool"), ("crimsonHeart", 1845, 1, "bool"),
-		("lightOrb", 1846, 1, "bool"), ("blueFairy", 1847, 1, "bool"), ("redFairy", 1848, 1, "bool"), ("greenFairy", 1849, 1, "bool"), ("bunny", 1850, 1, "bool"), ("turtle", 1851, 1, "bool"),
-		("eater", 1852, 1, "bool"), ("penguin", 1853, 1, "bool"), ("HasGardenGnomeNearby", 1854, 1, "bool"), ("brokenMirrorBadLuck", 1855, 1, "bool"), ("brokenMirrorBadLuckTime", 1856, 4, "int4"), ("magicLantern", 1860, 1, "bool"),
-		("rabid", 1861, 1, "bool"), ("sunflower", 1862, 1, "bool"), ("wellFed", 1863, 1, "bool"), ("puppy", 1864, 1, "bool"), ("grinch", 1865, 1, "bool"), ("miniMinotaur", 1866, 1, "bool"),
-		("flowerBoots", 1867, 1, "bool"), ("fairyBoots", 1868, 1, "bool"), ("hellfireTreads", 1869, 1, "bool"), ("moonLordLegs", 1870, 1, "bool"), ("deadMansSweater", 1871, 1, "bool"), ("arcticDivingGear", 1872, 1, "bool"),
-		("coolWhipBuff", 1873, 1, "bool"), ("cobWhipBuff", 1874, 1, "bool"), ("wearsRobe", 1875, 1, "bool"), ("onWrongGround", 1876, 1, "bool"), ("onTrack", 1877, 1, "bool"), ("cartRampTime", 1878, 4, "int4"),
-		("cartFlip", 1882, 1, "bool"), ("trackBoost", 1883, 4, "f4"), ("lastBoost", 1887, 8, "pf"), ("blackCat", 1895, 1, "bool"), ("spider", 1896, 1, "bool"), ("squashling", 1897, 1, "bool"),
-		("petFlagDD2Gato", 1898, 1, "bool"), ("petFlagDD2Ghost", 1899, 1, "bool"), ("petFlagDD2Dragon", 1900, 1, "bool"), ("petFlagUpbeatStar", 1901, 1, "bool"), ("petFlagSugarGlider", 1902, 1, "bool"), ("petFlagBabyShark", 1903, 1, "bool"),
-		("petFlagLilHarpy", 1904, 1, "bool"), ("petFlagFennecFox", 1905, 1, "bool"), ("petFlagGlitteryButterfly", 1906, 1, "bool"), ("petFlagBabyImp", 1907, 1, "bool"), ("petFlagBabyRedPanda", 1908, 1, "bool"), ("petFlagPlantero", 1909, 1, "bool"),
-		("petFlagDynamiteKitten", 1910, 1, "bool"), ("petFlagBabyWerewolf", 1911, 1, "bool"), ("petFlagShadowMimic", 1912, 1, "bool"), ("petFlagVoltBunny", 1913, 1, "bool"), ("petFlagKingSlimePet", 1914, 1, "bool"), ("petFlagEyeOfCthulhuPet", 1915, 1, "bool"),
-		("petFlagEaterOfWorldsPet", 1916, 1, "bool"), ("petFlagBrainOfCthulhuPet", 1917, 1, "bool"), ("petFlagSkeletronPet", 1918, 1, "bool"), ("petFlagQueenBeePet", 1919, 1, "bool"), ("petFlagDestroyerPet", 1920, 1, "bool"), ("petFlagTwinsPet", 1921, 1, "bool"),
-		("petFlagSkeletronPrimePet", 1922, 1, "bool"), ("petFlagPlanteraPet", 1923, 1, "bool"), ("petFlagGolemPet", 1924, 1, "bool"), ("petFlagDukeFishronPet", 1925, 1, "bool"), ("petFlagLunaticCultistPet", 1926, 1, "bool"), ("petFlagMoonLordPet", 1927, 1, "bool"),
-		("petFlagFairyQueenPet", 1928, 1, "bool"), ("petFlagPumpkingPet", 1929, 1, "bool"), ("petFlagEverscreamPet", 1930, 1, "bool"), ("petFlagIceQueenPet", 1931, 1, "bool"), ("petFlagMartianPet", 1932, 1, "bool"), ("petFlagDD2OgrePet", 1933, 1, "bool"),
-		("petFlagDD2BetsyPet", 1934, 1, "bool"), ("petFlagQueenSlimePet", 1935, 1, "bool"), ("petFlagBerniePet", 1936, 1, "bool"), ("petFlagGlommerPet", 1937, 1, "bool"), ("petFlagDeerclopsPet", 1938, 1, "bool"), ("petFlagPigPet", 1939, 1, "bool"),
-		("petFlagChesterPet", 1940, 1, "bool"), ("petFlagJunimoPet", 1941, 1, "bool"), ("petFlagBlueChickenPet", 1942, 1, "bool"), ("petFlagSpiffo", 1943, 1, "bool"), ("petFlagCaveling", 1944, 1, "bool"), ("petFlagDirtiestBlock", 1945, 1, "bool"),
-		("petFlagBoulderPet", 1946, 1, "bool"), ("petFlagRainbowBoulderPet", 1947, 1, "bool"), ("petFlagDeadCellsSwarmBiter", 1948, 1, "bool"), ("petFlagPufferfish", 1949, 1, "bool"), ("petFlagAxeFairyPet", 1950, 1, "bool"), ("petFlagChillet", 1951, 1, "bool"),
-		("petFlagChilletIgnis", 1952, 1, "bool"), ("companionCube", 1953, 1, "bool"), ("babyFaceMonster", 1954, 1, "bool"), ("magicCuffs", 1955, 1, "bool"), ("coldDash", 1956, 1, "bool"), ("sailDash", 1957, 1, "bool"),
-		("desertDash", 1958, 1, "bool"), ("desertBoots", 1959, 1, "bool"), ("eyeSpring", 1960, 1, "bool"), ("snowman", 1961, 1, "bool"), ("scope", 1962, 1, "bool"), ("dino", 1963, 1, "bool"),
-		("skeletron", 1964, 1, "bool"), ("hornet", 1965, 1, "bool"), ("zephyrfish", 1966, 1, "bool"), ("tiki", 1967, 1, "bool"), ("parrot", 1968, 1, "bool"), ("truffle", 1969, 1, "bool"),
-		("sapling", 1970, 1, "bool"), ("cSapling", 1971, 1, "bool"), ("wisp", 1972, 1, "bool"), ("lizard", 1973, 1, "bool"), ("archery", 1974, 1, "bool"), ("poisoned", 1975, 1, "bool"),
-		("venom", 1976, 1, "bool"), ("chlorophyteSpore", 1977, 1, "bool"), ("blind", 1978, 1, "bool"), ("blackout", 1979, 1, "bool"), ("headcovered", 1980, 1, "bool"), ("frostBurn", 1981, 1, "bool"),
-		("onFrostBurn", 1982, 1, "bool"), ("onFrostBurn2", 1983, 1, "bool"), ("burned", 1984, 1, "bool"), ("shimmering", 1985, 1, "bool"), ("timeShimmering", 1986, 4, "int4"), ("shimmerTransparency", 1990, 4, "f4"),
-		("suffocating", 1994, 1, "bool"), ("suffocateDelay", 1995, 1, "int1"), ("dripping", 1996, 1, "bool"), ("drippingSlime", 1997, 1, "bool"), ("drippingSparkleSlime", 1998, 1, "bool"), ("onFire", 1999, 1, "bool"),
-		("onFire2", 2000, 1, "bool"), ("onFire3", 2001, 1, "bool"), ("noItems", 2002, 1, "bool"), ("cursed", 2003, 1, "bool"), ("hungry", 2004, 1, "bool"), ("starving", 2005, 1, "bool"),
-		("heartyMeal", 2006, 1, "bool"), ("windPushed", 2007, 1, "bool"), ("wereWolf", 2008, 1, "bool"), ("wolfAcc", 2009, 1, "bool"), ("hideMerman", 2010, 1, "bool"), ("hideWolf", 2011, 1, "bool"),
-		("forceMerman", 2012, 1, "bool"), ("forceWerewolf", 2013, 1, "bool"), ("sunScorchCounter", 2014, 4, "int4"), ("rulerGrid", 2018, 1, "bool"), ("rulerLine", 2019, 1, "bool"), ("bleed", 2020, 1, "bool"),
-		("confused", 2021, 1, "bool"), ("accMerman", 2022, 1, "bool"), ("merman", 2023, 1, "bool"), ("trident", 2024, 1, "bool"), ("brokenArmor", 2025, 1, "bool"), ("silence", 2026, 1, "bool"),
-		("slow", 2027, 1, "bool"), ("gross", 2028, 1, "bool"), ("tongued", 2029, 1, "bool"), ("kbGlove", 2030, 1, "bool"), ("autoReuseGlove", 2031, 1, "bool"), ("meleeScaleGlove", 2032, 1, "bool"),
-		("kbBuff", 2033, 1, "bool"), ("remoteVisionForDrone", 2034, 1, "bool"), ("longInvince", 2035, 1, "bool"), ("pStone", 2036, 1, "bool"), ("manaFlower", 2037, 1, "bool"), ("moonLeech", 2038, 1, "bool"),
-		("vortexDebuff", 2039, 1, "bool"), ("trapDebuffSource", 2040, 1, "bool"), ("witheredArmor", 2041, 1, "bool"), ("witheredWeapon", 2042, 1, "bool"), ("slowOgreSpit", 2043, 1, "bool"), ("parryDamageBuff", 2044, 1, "bool"),
-		("ballistaPanic", 2045, 1, "bool"), ("JustDroppedAnItem", 2046, 1, "bool"), ("IsAllowedToHoldItems", 2047, 1, "bool"), ("meleeCrit", 2048, 4, "int4"), ("magicCrit", 2052, 4, "int4"), ("rangedCrit", 2056, 4, "int4"),
-		("meleeDamage", 2060, 4, "f4"), ("magicDamage", 2064, 4, "f4"), ("rangedDamage", 2068, 4, "f4"), ("rangedMultDamage", 2072, 4, "f4"), ("arrowDamageAdditiveStack", 2076, 4, "f4"), ("arrowDamage", 2080, 4, "f4"),
-		("bulletDamage", 2084, 4, "f4"), ("rocketDamage", 2088, 4, "f4"), ("minionDamage", 2092, 4, "f4"), ("minionKB", 2096, 4, "f4"), ("revolverCritChanceBonus", 2100, 4, "int4"), ("meleeSpeed", 2104, 4, "f4"),
-		("summonerWeaponSpeedBonus", 2108, 4, "f4"), ("strongestMoveSpeedDebuff", 2112, 4, "f4"), ("moveSpeed", 2116, 4, "f4"), ("pickSpeed", 2120, 4, "f4"), ("wallSpeed", 2124, 4, "f4"), ("tileSpeed", 2128, 4, "f4"),
-		("autoPaint", 2132, 1, "bool"), ("autoActuator", 2133, 1, "bool"), ("SpawnX", 2134, 4, "int4"), ("SpawnY", 2138, 4, "int4"), ("lastTileRangeX", 2142, 4, "int4"), ("lastTileRangeY", 2146, 4, "int4"),
-		("gravity", 2150, 4, "f4"), ("maxFallSpeed", 2154, 4, "f4"), ("maxRunSpeed", 2158, 4, "f4"), ("runAcceleration", 2162, 4, "f4"), ("runSlowdown", 2166, 4, "f4"), ("adjWaterSource", 2170, 1, "bool"),
-		("adjHoney", 2171, 1, "bool"), ("adjLava", 2172, 1, "bool"), ("oldAdjWaterSource", 2173, 1, "bool"), ("oldAdjHoney", 2174, 1, "bool"), ("oldAdjLava", 2175, 1, "bool"), ("hairDye", 2176, 1, "int1"),
-		("hairDyeVar", 2177, 4, "f4"), ("skinDyePacked", 2181, 4, "int4"), ("hair", 2185, 4, "int4"), ("hostile", 2189, 1, "bool"), ("instantMovementAccumulatedThisFrame", 2190, 8, "pf"), ("accCompass", 2198, 4, "int4"),
-		("accWatch", 2202, 4, "int4"), ("accWatchTime", 2206, 8, "f8"), ("accDepthMeter", 2214, 4, "int4"), ("accFishFinder", 2218, 1, "bool"), ("accWeatherRadio", 2219, 1, "bool"), ("accJarOfSouls", 2220, 1, "bool"),
-		("accCalendar", 2221, 1, "bool"), ("lastCreatureHit", 2222, 4, "int4"), ("accThirdEye", 2226, 1, "bool"), ("accThirdEyeCounter", 2227, 1, "int1"), ("accThirdEyeNumber", 2228, 1, "int1"), ("accStopwatch", 2229, 1, "bool"),
-		("accOreFinder", 2230, 1, "bool"), ("accCritterGuide", 2231, 1, "bool"), ("accCritterGuideCounter", 2232, 1, "int1"), ("accCritterGuideNumber", 2233, 1, "int1"), ("accDreamCatcher", 2234, 1, "bool"), ("hasFootball", 2235, 1, "bool"),
-		("drawingFootball", 2236, 1, "bool"), ("ActuationRodLock", 2237, 1, "bool"), ("ActuationRodLockSetting", 2238, 1, "bool"), ("InfoAccMechShowWires", 2239, 1, "bool"), ("dpsDamage", 2240, 4, "int4"), ("dpsStarted", 2244, 1, "bool"),
-		("discountEquipped", 2245, 1, "bool"), ("discountAvailable", 2246, 1, "bool"), ("hasLuckyCoin", 2247, 1, "bool"), ("goldRing", 2248, 1, "bool"), ("accDivingHelm", 2249, 1, "bool"), ("accFlipper", 2250, 1, "bool"),
-		("deadCellsPotionStation", 2251, 1, "bool"), ("hasLuck_LuckyCoin", 2252, 1, "bool"), ("hasLuck_LuckyHorseshoe", 2253, 1, "bool"), ("hasLuck_LuckyClover", 2254, 1, "bool"), ("hasLuck_WiltedClover", 2255, 1, "bool"), ("hasLuck_RavenFeather", 2256, 1, "bool"),
-		("isPerformingJump_DownDash", 2257, 1, "bool"), ("downDashTime", 2258, 4, "int4"), ("hasJumpOption_Cloud", 2262, 1, "bool"), ("canJumpAgain_Cloud", 2263, 1, "bool"), ("isPerformingJump_Cloud", 2264, 1, "bool"), ("hasJumpOption_Sandstorm", 2265, 1, "bool"),
-		("canJumpAgain_Sandstorm", 2266, 1, "bool"), ("isPerformingJump_Sandstorm", 2267, 1, "bool"), ("hasJumpOption_Blizzard", 2268, 1, "bool"), ("canJumpAgain_Blizzard", 2269, 1, "bool"), ("isPerformingJump_Blizzard", 2270, 1, "bool"), ("hasJumpOption_Fart", 2271, 1, "bool"),
-		("canJumpAgain_Fart", 2272, 1, "bool"), ("isPerformingJump_Fart", 2273, 1, "bool"), ("hasJumpOption_Sail", 2274, 1, "bool"), ("canJumpAgain_Sail", 2275, 1, "bool"), ("isPerformingJump_Sail", 2276, 1, "bool"), ("hasJumpOption_Unicorn", 2277, 1, "bool"),
-		("canJumpAgain_Unicorn", 2278, 1, "bool"), ("isPerformingJump_Unicorn", 2279, 1, "bool"), ("hasJumpOption_Santank", 2280, 1, "bool"), ("canJumpAgain_Santank", 2281, 1, "bool"), ("isPerformingJump_Santank", 2282, 1, "bool"), ("hasJumpOption_WallOfFleshGoat", 2283, 1, "bool"),
-		("canJumpAgain_WallOfFleshGoat", 2284, 1, "bool"), ("isPerformingJump_WallOfFleshGoat", 2285, 1, "bool"), ("hasJumpOption_Basilisk", 2286, 1, "bool"), ("canJumpAgain_Basilisk", 2287, 1, "bool"), ("isPerformingJump_Basilisk", 2288, 1, "bool"), ("isPerformingPogostickTricks", 2289, 1, "bool"),
-		("autoJump", 2290, 1, "bool"), ("justJumped", 2291, 1, "bool"), ("jumpSpeedBoost", 2292, 4, "f4"), ("extraFall", 2296, 4, "int4"), ("canFloatInWater", 2300, 1, "bool"), ("hasFloatingTube", 2301, 1, "bool"),
-		("frogLegJumpBoost", 2302, 1, "bool"), ("skyStoneEffects", 2303, 1, "bool"), ("spawnMax", 2304, 1, "bool"), ("blockRange", 2305, 4, "int4"), ("grappling", 2309, 80, "ai"), ("grapCount", 2389, 4, "int4"),
-		("rocketTime", 2393, 4, "int4"), ("rocketTimeMax", 2397, 4, "int4"), ("rocketDelay", 2401, 4, "int4"), ("rocketDelay2", 2405, 4, "int4"), ("rocketSoundDelay", 2409, 4, "int4"), ("rocketRelease", 2413, 1, "bool"),
-		("rocketFrame", 2414, 1, "bool"), ("rocketBoots", 2415, 4, "int4"), ("vanityRocketBoots", 2419, 4, "int4"), ("canRocket", 2423, 1, "bool"), ("jumpBoost", 2424, 1, "bool"), ("noFallDmg", 2425, 1, "bool"),
-		("swimTime", 2426, 4, "int4"), ("killGuide", 2430, 1, "bool"), ("killClothier", 2431, 1, "bool"), ("equipmentBasedLuckBonus", 2432, 4, "f4"), ("lastEquipmentBasedLuckBonus", 2436, 4, "f4"), ("hasCreditsSceneMusicBox", 2440, 1, "bool"),
-		("lavaImmune", 2441, 1, "bool"), ("gills", 2442, 1, "bool"), ("slowFall", 2443, 1, "bool"), ("findTreasure", 2444, 1, "bool"), ("biomeSight", 2445, 1, "bool"), ("invis", 2446, 1, "bool"),
-		("detectCreature", 2447, 1, "bool"), ("nightVision", 2448, 1, "bool"), ("enemySpawns", 2449, 1, "bool"), ("thorns", 2450, 4, "f4"), ("turtleArmor", 2454, 1, "bool"), ("turtleThorns", 2455, 1, "bool"),
-		("cactusThorns", 2456, 1, "bool"), ("spiderArmor", 2457, 1, "bool"), ("anglerSetSpawnReduction", 2458, 1, "bool"), ("vampireBurningInSunlight", 2459, 1, "bool"), ("insideUnbreakableWalls", 2460, 1, "bool"), ("CanSeeInvisibleBlocks", 2461, 1, "bool"),
-		("setSolar", 2462, 1, "bool"), ("setVortex", 2463, 1, "bool"), ("setNebula", 2464, 1, "bool"), ("nebulaCD", 2465, 4, "int4"), ("setStardust", 2469, 1, "bool"), ("setForbidden", 2470, 1, "bool"),
-		("setForbiddenCooldownLocked", 2471, 1, "bool"), ("setChlorophyte", 2472, 1, "bool"), ("setSquireT3", 2473, 1, "bool"), ("setHuntressT3", 2474, 1, "bool"), ("setApprenticeT3", 2475, 1, "bool"), ("setMonkT3", 2476, 1, "bool"),
-		("setSquireT2", 2477, 1, "bool"), ("setHuntressT2", 2478, 1, "bool"), ("setApprenticeT2", 2479, 1, "bool"), ("setMonkT2", 2480, 1, "bool"), ("maxTurrets", 2481, 4, "int4"), ("maxTurretsOld", 2485, 4, "int4"),
-		("vortexStealthActive", 2489, 1, "bool"), ("hasClickPanOn", 2490, 1, "bool"), ("waterWalk", 2491, 1, "bool"), ("waterWalk2", 2492, 1, "bool"), ("forcedGravity", 2493, 4, "int4"), ("gravControl", 2497, 1, "bool"),
-		("gravControl2", 2498, 1, "bool"), ("wireOperationsCooldown", 2499, 4, "int4"), ("lastChest", 2503, 4, "int4"), ("chest", 2507, 4, "int4"), ("chestX", 2511, 4, "int4"), ("chestY", 2515, 4, "int4"),
-		("fallStart", 2519, 4, "int4"), ("fallStart2", 2523, 4, "int4"), ("potionDelayTime", 2527, 4, "int4"), ("restorationDelayTime", 2531, 4, "int4"), ("eggnogDelayTime", 2535, 4, "int4"), ("mushroomDelayTime", 2539, 4, "int4"),
-		("cHead", 2543, 4, "int4"), ("cBody", 2547, 4, "int4"), ("cLegs", 2551, 4, "int4"), ("cHandOn", 2555, 4, "int4"), ("cHandOff", 2559, 4, "int4"), ("cBack", 2563, 4, "int4"),
-		("cFront", 2567, 4, "int4"), ("cShoe", 2571, 4, "int4"), ("cWaist", 2575, 4, "int4"), ("cShield", 2579, 4, "int4"), ("cNeck", 2583, 4, "int4"), ("cFace", 2587, 4, "int4"),
-		("cFaceHead", 2591, 4, "int4"), ("cFaceFlower", 2595, 4, "int4"), ("cFaceMask", 2599, 4, "int4"), ("cBalloon", 2603, 4, "int4"), ("cBalloonFront", 2607, 4, "int4"), ("cWings", 2611, 4, "int4"),
-		("cCarpet", 2615, 4, "int4"), ("cFloatingTube", 2619, 4, "int4"), ("cBackpack", 2623, 4, "int4"), ("cTail", 2627, 4, "int4"), ("cShieldFallback", 2631, 4, "int4"), ("cGrapple", 2635, 4, "int4"),
-		("cMount", 2639, 4, "int4"), ("cMinecart", 2643, 4, "int4"), ("cPet", 2647, 4, "int4"), ("cLight", 2651, 4, "int4"), ("cYorai", 2655, 4, "int4"), ("cPortableStool", 2659, 4, "int4"),
-		("cUnicornHorn", 2663, 4, "int4"), ("cAngelHalo", 2667, 4, "int4"), ("cBeard", 2671, 4, "int4"), ("cMinion", 2675, 4, "int4"), ("cLeinShampoo", 2679, 4, "int4"), ("cFlameWaker", 2683, 4, "int4"),
-		("cCoat", 2687, 4, "int4"), ("ownedProjectileCounts", 2691, 4544, "ai"), ("npcTypeNoAggro", 7235, 88, "bits"), ("lastPortalColorIndex", 7323, 4, "int4"), ("_portalPhysicsTime", 7327, 4, "int4"), ("portalPhysicsFlag", 7331, 1, "bool"),
-		("lastTeleportPylonStyleUsed", 7332, 4, "int4"), ("MountFishronSpecialCounter", 7336, 4, "f4"), ("MinionRestTargetPoint", 7340, 8, "pf"), ("MinionAttackTargetNPC", 7348, 4, "int4"), ("itemAnimation", 7352, 4, "int4"), ("itemAnimationMax", 7356, 4, "int4"),
-		("itemTime", 7360, 4, "int4"), ("itemTimeMax", 7364, 4, "int4"), ("toolTime", 7368, 4, "int4"), ("equippedAnyTileRangeAcc", 7372, 1, "bool"), ("equippedAnyTileSpeedAcc", 7373, 1, "bool"), ("equippedAnyWallSpeedAcc", 7374, 1, "bool"),
-		("behindBackWall", 7375, 1, "bool"), ("_funkytownAchievementCheckCooldown", 7376, 4, "int4"), ("torchLuck", 7380, 4, "f4"), ("happyFunTorchTime", 7384, 1, "bool"), ("ladyBugLuckTimeLeft", 7385, 4, "int4"), ("luck", 7389, 4, "f4"),
-		("luckMinimumCap", 7393, 4, "f4"), ("luckMaximumCap", 7397, 4, "f4"), ("coinLuck", 7401, 4, "f4"), ("kiteLuckLevel", 7405, 1, "int1"), ("luckNeedsSync", 7406, 1, "bool"), ("disableVoidBag", 7407, 4, "int4"),
-		("wingAccRunSpeed", 7411, 4, "f4"), ("wingRunAccelerationMult", 7415, 4, "f4"), ("hasRaisableShield", 7419, 1, "bool"), ("shieldRaised", 7420, 1, "bool"), ("shieldParryTimeLeft", 7421, 4, "int4"), ("shield_parry_cooldown", 7425, 4, "int4"),
-		("hoveredChestIndex", 7429, 4, "int4"), ("hurtCooldowns", 7433, 24, "ai"), ("framesInMovementForPlacementPreview", 7457, 4, "int4"), ("meleeNPCHitCooldown", 7461, 800, "ai"), ("musicDist", 8261, 4, "f4"), ("CurrentLoadoutIndex", 8265, 4, "int4"),
+		("usedGummyWorm", 164, 1, "bool"), ("usedAmbrosia", 165, 1, "bool"), ("extraAccessorySlots", 166, 4, "int4"), ("extraAccessory", 170, 1, "bool"), ("dontConsumeWand", 171, 1, "bool"), ("tankPet", 172, 4, "int4"),
+		("tankPetReset", 176, 1, "bool"), ("stringColor", 177, 4, "int4"), ("counterWeight", 181, 4, "int4"), ("vanityCounterWeight", 185, 4, "int4"), ("magicString", 189, 1, "bool"), ("yoyoString", 190, 1, "bool"),
+		("yoyoGlove", 191, 1, "bool"), ("rapidAttackBonus", 192, 4, "f4"), ("stressBall", 196, 1, "bool"), ("stressBallPrevious", 197, 1, "bool"), ("staffOfRegrowthBonus", 198, 1, "bool"), ("chlorophyteBladeCounter", 199, 4, "int4"),
+		("beetleOrbs", 203, 4, "int4"), ("beetleCounter", 207, 4, "f4"), ("beetleCountdown", 211, 4, "int4"), ("beetleDefense", 215, 1, "bool"), ("beetleOffense", 216, 1, "bool"), ("beetleBuff", 217, 1, "bool"),
+		("solarShields", 218, 4, "int4"), ("solarCounter", 222, 4, "int4"), ("solarShieldPos", 226, 24, "av"), ("solarShieldVel", 250, 24, "av"), ("solarDashing", 274, 1, "bool"), ("solarDashConsumedFlare", 275, 1, "bool"),
+		("nebulaLevelLife", 276, 4, "int4"), ("nebulaLevelMana", 280, 4, "int4"), ("nebulaManaCounter", 284, 4, "int4"), ("nebulaLevelDamage", 288, 4, "int4"), ("manaMagnet", 292, 1, "bool"), ("lifeMagnet", 293, 1, "bool"),
+		("treasureMagnet", 294, 1, "bool"), ("chiselSpeed", 295, 1, "bool"), ("lifeForce", 296, 1, "bool"), ("hasDeadCellsDownDash", 297, 1, "bool"), ("calmed", 298, 1, "bool"), ("inferno", 299, 1, "bool"),
+		("flameRingRot", 300, 4, "f4"), ("flameRingScale", 304, 4, "f4"), ("flameRingFrame", 308, 1, "int1"), ("flameRingAlpha", 309, 1, "int1"), ("netManaTime", 310, 4, "int4"), ("netLifeTime", 314, 4, "int4"),
+		("netMana", 318, 1, "bool"), ("netLife", 319, 1, "bool"), ("beetlePos", 320, 24, "av"), ("beetleVel", 344, 24, "av"), ("beetleFrame", 368, 4, "int4"), ("beetleFrameCounter", 372, 4, "int4"),
+		("manaSickReduction", 376, 4, "f4"), ("manaSick", 380, 1, "bool"), ("slowMagicUse", 381, 1, "bool"), ("manaHeat", 382, 4, "f4"), ("latestManaPotionDamageBonus", 386, 4, "f4"), ("latestManaPotionDuration", 390, 4, "f4"),
+		("afkCounter", 394, 4, "int4"), ("afkCounterForKiting", 398, 4, "int4"), ("stairFall", 402, 1, "bool"), ("loadStatus", 403, 4, "int4"), ("itemFlameCount", 407, 4, "int4"), ("outOfRange", 411, 1, "bool"),
+		("lifeSteal", 412, 4, "f4"), ("ghostDmg", 416, 4, "f4"), ("teleporting", 420, 1, "bool"), ("teleportTime", 421, 4, "f4"), ("teleportStyle", 425, 4, "int4"), ("unacknowledgedTeleports", 429, 4, "int4"),
+		("sloping", 433, 1, "bool"), ("chilled", 434, 1, "bool"), ("dazed", 435, 1, "bool"), ("frozen", 436, 1, "bool"), ("stoned", 437, 1, "bool"), ("lastStoned", 438, 1, "bool"),
+		("ichor", 439, 1, "bool"), ("webbed", 440, 1, "bool"), ("tipsy", 441, 1, "bool"), ("noBuilding", 442, 1, "bool"), ("ropeCount", 443, 4, "int4"), ("manaRegenBonus", 447, 4, "int4"),
+		("manaRegenDelayBonus", 451, 4, "f4"), ("dashType", 455, 4, "int4"), ("dash", 459, 4, "int4"), ("dashTime", 463, 4, "int4"), ("timeSinceLastDashStarted", 467, 4, "int4"), ("dashDelay", 471, 4, "int4"),
+		("eocDash", 475, 4, "int4"), ("eocHit", 479, 4, "int4"), ("accRunSpeed", 483, 4, "f4"), ("cordage", 487, 1, "bool"), ("gem", 488, 4, "int4"), ("gemCount", 492, 4, "int4"),
+		("meleeEnchant", 496, 1, "int1"), ("pulleyDir", 497, 1, "int1"), ("pulley", 498, 1, "bool"), ("pulleyFrame", 499, 4, "int4"), ("pulleyFrameCounter", 503, 4, "f4"), ("blackBelt", 507, 1, "bool"),
+		("mysticSashDodge", 508, 1, "bool"), ("sliding", 509, 1, "bool"), ("slideDir", 510, 4, "int4"), ("snowBallLauncherInteractionCooldown", 514, 4, "int4"), ("iceSkate", 518, 1, "bool"), ("carpet", 519, 1, "bool"),
+		("spikedBoots", 520, 4, "int4"), ("carpetFrame", 524, 4, "int4"), ("carpetFrameCounter", 528, 4, "f4"), ("canCarpet", 532, 1, "bool"), ("carpetTime", 533, 4, "int4"), ("miscCounter", 537, 4, "int4"),
+		("infernoCounter", 541, 4, "int4"), ("insanityShadowCooldown", 545, 4, "int4"), ("starCloakCooldown", 549, 4, "int4"), ("sandStorm", 553, 1, "bool"), ("crimsonRegen", 554, 1, "bool"), ("ghostHeal", 555, 1, "bool"),
+		("ghostHurt", 556, 1, "bool"), ("sticky", 557, 1, "bool"), ("slippy", 558, 1, "bool"), ("slippy2", 559, 1, "bool"), ("powerrun", 560, 1, "bool"), ("runningOnSand", 561, 1, "bool"),
+		("flapSound", 562, 1, "bool"), ("iceBarrier", 563, 1, "bool"), ("dangerSense", 564, 1, "bool"), ("luckPotion", 565, 1, "int1"), ("oldLuckPotion", 566, 1, "int1"), ("endurance", 567, 4, "f4"),
+		("whipRangeMultiplier", 571, 4, "f4"), ("whipUseTimeMultiplier", 575, 4, "f4"), ("loveStruck", 579, 1, "bool"), ("stinky", 580, 1, "bool"), ("resistCold", 581, 1, "bool"), ("electrified", 582, 1, "bool"),
+		("dryadWard", 583, 1, "bool"), ("panic", 584, 1, "bool"), ("brainOfConfusionDodgeAnimationCounter", 585, 4, "int4"), ("iceBarrierFrame", 589, 1, "int1"), ("iceBarrierFrameCounter", 590, 1, "int1"), ("shadowDodge", 591, 1, "bool"),
+		("shadowDodgeCount", 592, 4, "f4"), ("palladiumRegen", 596, 1, "bool"), ("onHitDodge", 597, 1, "bool"), ("onHitRegen", 598, 1, "bool"), ("onHitPetal", 599, 1, "bool"), ("onHitTitaniumStorm", 600, 1, "bool"),
+		("titaniumStormCooldown", 601, 4, "int4"), ("hasTitaniumStormBuff", 605, 1, "bool"), ("petalTimer", 606, 4, "int4"), ("shadowDodgeTimer", 610, 4, "int4"), ("boneGloveTimer", 614, 4, "int4"), ("phantomPhoneixCounter", 618, 4, "int4"),
+		("fishingSkill", 622, 4, "int4"), ("cratePotion", 626, 1, "bool"), ("sonarPotion", 627, 1, "bool"), ("accFishingLine", 628, 1, "bool"), ("accFishingBobber", 629, 1, "bool"), ("accTackleBox", 630, 1, "bool"),
+		("accLavaFishing", 631, 1, "bool"), ("maxTagEffects", 632, 4, "int4"), ("tagEffectDuration", 636, 4, "f4"), ("accSnakeBand", 640, 1, "bool"), ("accSilverBracer", 641, 1, "bool"), ("accMobiusStrip", 642, 1, "bool"),
+		("accWickedArmlet", 643, 1, "bool"), ("repeatWhipSwings", 644, 4, "int4"), ("repeatWhipsResetCooldown", 648, 4, "int4"), ("yoyoHitCounter", 652, 4, "int4"), ("accAmmoCyclerDamage", 656, 1, "bool"), ("accSharpBarb", 657, 1, "bool"),
+		("accSnappingStone", 658, 1, "bool"), ("accPyroclast", 659, 1, "bool"), ("accArmletOfRuin", 660, 1, "bool"), ("accSnappingStoneCooldown", 661, 4, "int4"), ("accHarpyCharm", 665, 1, "bool"), ("accHarpyCharmCooldown", 666, 4, "int4"),
+		("accSeraphNecklace", 670, 1, "bool"), ("accPoisonBarb", 671, 1, "bool"), ("accHoneyedBarb", 672, 1, "bool"), ("ammoCyclingCooldown", 673, 4, "int4"), ("ammoCyclingOffset", 677, 4, "int4"), ("accSentryBackpack", 681, 1, "bool"),
+		("accGolemSentryBackpack", 682, 1, "bool"), ("accSentryBackpackGrabCooldown", 683, 4, "int4"), ("accTimerCrit", 687, 1, "bool"), ("accTimerCritCharge", 688, 4, "f4"), ("maxMinions", 692, 4, "int4"), ("numMinions", 696, 4, "int4"),
+		("slotsMinions", 700, 4, "f4"), ("pygmy", 704, 1, "bool"), ("raven", 705, 1, "bool"), ("slime", 706, 1, "bool"), ("hornetMinion", 707, 1, "bool"), ("impMinion", 708, 1, "bool"),
+		("twinsMinion", 709, 1, "bool"), ("spiderMinion", 710, 1, "bool"), ("nextCycledSpiderMinionType", 711, 4, "int4"), ("pirateMinion", 715, 1, "bool"), ("sharknadoMinion", 716, 1, "bool"), ("UFOMinion", 717, 1, "bool"),
+		("DeadlySphereMinion", 718, 1, "bool"), ("stardustMinion", 719, 1, "bool"), ("stardustGuardian", 720, 1, "bool"), ("stardustDragon", 721, 1, "bool"), ("batsOfLight", 722, 1, "bool"), ("babyBird", 723, 1, "bool"),
+		("vampireFrog", 724, 1, "bool"), ("stormTiger", 725, 1, "bool"), ("highestStormTigerGemOriginalDamage", 726, 4, "int4"), ("smolstar", 730, 1, "bool"), ("empressBlade", 731, 1, "bool"), ("flinxMinion", 732, 1, "bool"),
+		("abigailMinion", 733, 1, "bool"), ("highestAbigailCounterOriginalDamage", 734, 4, "int4"), ("deadCellsMushroomBoiMinion", 738, 1, "bool"), ("palworldCattivaMinion", 739, 1, "bool"), ("palworldFoxsparksMinion", 740, 1, "bool"), ("palworldTrustyCattivaMinion", 741, 1, "bool"),
+		("palworldTrustyFoxsparksMinion", 742, 1, "bool"), ("clayPotMinion", 743, 1, "bool"), ("forbiddenMinion", 744, 1, "bool"), ("wingTime", 745, 4, "f4"), ("wings", 749, 4, "int4"), ("wingsLogic", 753, 4, "int4"),
+		("hasWings", 757, 1, "bool"), ("wingTimeMax", 758, 4, "int4"), ("wingFrame", 762, 4, "int4"), ("wingFrameCounter", 766, 4, "int4"), ("skinVariant", 770, 4, "int4"), ("voiceVariant", 774, 4, "int4"),
+		("voicePitchOffset", 778, 4, "f4"), ("ghost", 782, 1, "bool"), ("ghostFrame", 783, 4, "int4"), ("ghostFrameCounter", 787, 4, "int4"), ("miscTimer", 791, 4, "int4"), ("environmentBuffImmunityTimer", 795, 4, "int4"),
+		("_framesLeftEligibleForDeadmansChestDeathAchievement", 799, 4, "int4"), ("pvpDeath", 803, 1, "bool"), ("_wasInShimmerZone", 804, 1, "bool"), ("boneArmor", 805, 1, "bool"), ("frostArmor", 806, 1, "bool"), ("honey", 807, 1, "bool"),
+		("crystalLeaf", 808, 1, "bool"), ("crystalLeafCooldown", 809, 4, "int4"), ("preventAllItemPickups", 813, 1, "bool"), ("dontHurtCritters", 814, 1, "bool"), ("hasLucyTheAxe", 815, 1, "bool"), ("dontHurtNature", 816, 1, "bool"),
+		("acceleratePoisons", 817, 1, "bool"), ("blueLightning", 818, 1, "bool"), ("redLightning", 819, 1, "bool"), ("doubleTapCardinalTimer", 820, 16, "ai"), ("holdDownCardinalTimer", 836, 16, "ai"), ("defendedByPaladin", 852, 1, "bool"),
+		("hasPaladinShield", 853, 1, "bool"), ("townNPCs", 854, 4, "int4"), ("headFrameCounter", 858, 8, "f8"), ("bodyFrameCounter", 866, 8, "f8"), ("legFrameCounter", 874, 8, "f8"), ("immune", 882, 1, "bool"),
+		("immuneNoBlink", 883, 1, "bool"), ("immuneTime", 884, 4, "int4"), ("immuneAlphaDirection", 888, 4, "int4"), ("immuneAlpha", 892, 4, "int4"), ("team", 896, 4, "int4"), ("_timeSinceLastImmuneGet", 900, 4, "int4"),
+		("_immuneStrikes", 904, 4, "int4"), ("hbLocked", 908, 1, "bool"), ("sign", 909, 4, "int4"), ("editedChestName", 913, 1, "bool"), ("reuseDelay", 914, 4, "int4"), ("aggro", 918, 4, "int4"),
+		("nearbyActiveNPCs", 922, 4, "f4"), ("creativeInterface", 926, 1, "bool"), ("mouseInterface", 927, 1, "bool"), ("lastMouseInterface", 928, 1, "bool"), ("noThrow", 929, 4, "int4"), ("changeItem", 933, 4, "int4"),
+		("pendingItemReuse", 937, 1, "bool"), ("selectedKite", 938, 4, "int4"), ("afkSelectedItem", 942, 4, "int4"), ("itemRotation", 946, 4, "f4"), ("itemLocation", 950, 8, "pf"), ("poundRelease", 958, 1, "bool"),
+		("ghostFade", 959, 4, "f4"), ("ghostDir", 963, 4, "f4"), ("buffType", 967, 176, "ai"), ("buffTime", 1143, 176, "ai"), ("buffImmune", 1319, 52, "bits"), ("heldProj", 1371, 4, "int4"),
+		("breathCD", 1375, 4, "int4"), ("breathMax", 1379, 4, "int4"), ("breath", 1383, 4, "int4"), ("lavaCD", 1387, 4, "int4"), ("lavaMax", 1391, 4, "int4"), ("lavaTime", 1395, 4, "int4"),
+		("ignoreWater", 1399, 1, "bool"), ("lavaVision", 1400, 1, "bool"), ("lavaOpacity", 1401, 4, "f4"), ("armorEffectDrawShadow", 1405, 1, "bool"), ("armorEffectDrawShadowSubtle", 1406, 1, "bool"), ("armorEffectDrawOutlines", 1407, 1, "bool"),
+		("armorEffectDrawShadowLokis", 1408, 1, "bool"), ("armorEffectDrawShadowBasilisk", 1409, 1, "bool"), ("armorEffectDrawOutlinesForbidden", 1410, 1, "bool"), ("armorEffectDrawShadowEOCShield", 1411, 1, "bool"), ("socialShadowRocketBoots", 1412, 1, "bool"), ("socialGhost", 1413, 1, "bool"),
+		("shroomiteStealth", 1414, 1, "bool"), ("ashWoodBonus", 1415, 1, "bool"), ("socialIgnoreLight", 1416, 1, "bool"), ("stealthTimer", 1417, 4, "int4"), ("stealth", 1421, 4, "f4"), ("beardGrowthTimer", 1425, 4, "int4"),
+		("isDisplayDollOrInanimate", 1429, 1, "bool"), ("isFullbright", 1430, 1, "bool"), ("isHatRackDoll", 1431, 1, "bool"), ("isFirstFractalAfterImage", 1432, 1, "bool"), ("firstFractalAfterImageOpacity", 1433, 4, "f4"), ("headRotation", 1437, 4, "f4"),
+		("bodyRotation", 1441, 4, "f4"), ("legRotation", 1445, 4, "f4"), ("headPosition", 1449, 8, "pf"), ("bodyPosition", 1457, 8, "pf"), ("legPosition", 1465, 8, "pf"), ("headVelocity", 1473, 8, "pf"),
+		("bodyVelocity", 1481, 8, "pf"), ("legVelocity", 1489, 8, "pf"), ("fullRotation", 1497, 4, "f4"), ("fullRotationOrigin", 1501, 8, "pf"), ("fartKartCloudDelay", 1509, 4, "int4"), ("gfxOffY", 1513, 4, "f4"),
+		("stepSpeed", 1517, 4, "f4"), ("netOffset", 1521, 8, "pf"), ("dead", 1529, 1, "bool"), ("deadTime", 1530, 4, "int4"), ("spectating", 1534, 4, "int4"), ("respawnTimer", 1538, 4, "int4"),
+		("lastTimePlayerWasSaved", 1542, 8, "int8"), ("attackCD", 1550, 4, "int4"), ("potionDelay", 1554, 4, "int4"), ("manaPotionDelay", 1558, 4, "int4"), ("difficulty", 1562, 1, "int1"), ("wetSlime", 1563, 1, "int1"),
+		("jump", 1564, 4, "int4"), ("head", 1568, 4, "int4"), ("body", 1572, 4, "int4"), ("legs", 1576, 4, "int4"), ("coat", 1580, 4, "int4"), ("handon", 1584, 1, "int1"),
+		("handoff", 1585, 1, "int1"), ("back", 1586, 1, "int1"), ("front", 1587, 1, "int1"), ("shoe", 1588, 1, "int1"), ("waist", 1589, 1, "int1"), ("shield", 1590, 1, "int1"),
+		("neck", 1591, 1, "int1"), ("face", 1592, 1, "int1"), ("balloon", 1593, 1, "int1"), ("backpack", 1594, 1, "int1"), ("tail", 1595, 1, "int1"), ("faceHead", 1596, 1, "int1"),
+		("faceFlower", 1597, 1, "int1"), ("faceMask", 1598, 1, "int1"), ("balloonFront", 1599, 1, "int1"), ("beard", 1600, 1, "int1"), ("voiceOverride", 1601, 1, "int1"), ("controlLeft", 1602, 1, "bool"),
+		("controlRight", 1603, 1, "bool"), ("controlUp", 1604, 1, "bool"), ("controlDown", 1605, 1, "bool"), ("controlJump", 1606, 1, "bool"), ("controlUseItem", 1607, 1, "bool"), ("controlUseTile", 1608, 1, "bool"),
+		("controlThrow", 1609, 1, "bool"), ("controlInv", 1610, 1, "bool"), ("controlHook", 1611, 1, "bool"), ("controlTorch", 1612, 1, "bool"), ("controlMap", 1613, 1, "bool"), ("controlSmart", 1614, 1, "bool"),
+		("controlMount", 1615, 1, "bool"), ("controlDash", 1616, 1, "bool"), ("controlArmorSetAbility", 1617, 1, "bool"), ("releaseJump", 1618, 1, "bool"), ("releaseUp", 1619, 1, "bool"), ("releaseUseItem", 1620, 1, "bool"),
+		("releaseUseTile", 1621, 1, "bool"), ("releaseInventory", 1622, 1, "bool"), ("releaseHook", 1623, 1, "bool"), ("releaseThrow", 1624, 1, "bool"), ("releaseQuickMana", 1625, 1, "bool"), ("releaseQuickHeal", 1626, 1, "bool"),
+		("releaseLeft", 1627, 1, "bool"), ("releaseRight", 1628, 1, "bool"), ("releaseSmart", 1629, 1, "bool"), ("releaseMount", 1630, 1, "bool"), ("releaseDown", 1631, 1, "bool"), ("releaseLoadout1", 1632, 1, "bool"),
+		("releaseLoadout2", 1633, 1, "bool"), ("releaseLoadout3", 1634, 1, "bool"), ("releaseNextLoadout", 1635, 1, "bool"), ("releasePreviousLoadout", 1636, 1, "bool"), ("releaseArmorSetAbility", 1637, 1, "bool"), ("releaseDash", 1638, 1, "bool"),
+		("controlQuickMana", 1639, 1, "bool"), ("controlQuickHeal", 1640, 1, "bool"), ("controlCreativeMenu", 1641, 1, "bool"), ("releaseCreativeMenu", 1642, 1, "bool"), ("tileInteractionHappened", 1643, 1, "bool"), ("tileInteractAttempted", 1644, 1, "bool"),
+		("controlDownHold", 1645, 1, "bool"), ("isOperatingAnotherEntity", 1646, 1, "bool"), ("lastItemUseAttemptSuccess", 1647, 1, "bool"), ("autoReuseAllWeapons", 1648, 1, "bool"), ("isControlledByFilm", 1649, 1, "bool"), ("tryKeepingHoveringDown", 1650, 1, "bool"),
+		("tryKeepingHoveringUp", 1651, 1, "bool"), ("altFunctionUse", 1652, 4, "int4"), ("mapZoomIn", 1656, 1, "bool"), ("mapZoomOut", 1657, 1, "bool"), ("mapAlphaUp", 1658, 1, "bool"), ("mapAlphaDown", 1659, 1, "bool"),
+		("mapFullScreen", 1660, 1, "bool"), ("mapStyle", 1661, 1, "bool"), ("releaseMapFullscreen", 1662, 1, "bool"), ("releaseMapStyle", 1663, 1, "bool"), ("leftTimer", 1664, 4, "int4"), ("rightTimer", 1668, 4, "int4"),
+		("delayUseItem", 1672, 1, "bool"), ("cursorItemIconEnabled", 1673, 1, "bool"), ("cursorItemIconReversed", 1674, 1, "bool"), ("cursorItemIconID", 1675, 4, "int4"), ("cursorItemIconPush", 1679, 4, "int4"), ("runSoundDelay", 1683, 4, "int4"),
+		("opacityForAnimation", 1687, 4, "f4"), ("shadowCount", 1691, 4, "int4"), ("manaCost", 1695, 4, "f4"), ("fireWalk", 1699, 1, "bool"), ("channel", 1700, 1, "bool"), ("step", 1701, 4, "int4"),
+		("skipAnimatingValuesInPlayerFrame", 1705, 1, "bool"), ("creativeGodMode", 1706, 1, "bool"), ("availableAdvancedShadowsCount", 1707, 4, "int4"), ("_lastAddedAvancedShadow", 1711, 4, "int4"), ("anglerQuestsFinished", 1715, 4, "int4"), ("golferScoreAccumulated", 1719, 4, "int4"),
+		("bartenderQuestLog", 1723, 4, "int4"), ("downedDD2EventAnyDifficulty", 1727, 1, "bool"), ("armorPenetration", 1728, 4, "int4"), ("meleeArmorPenetration", 1732, 4, "int4"), ("statDefense", 1736, 4, "int4"), ("statLifeMax", 1740, 4, "int4"),
+		("statLifeMax2", 1744, 4, "int4"), ("statLife", 1748, 4, "int4"), ("statMana", 1752, 4, "int4"), ("statManaMax", 1756, 4, "int4"), ("statManaMax2", 1760, 4, "int4"), ("lifeRegen", 1764, 4, "int4"),
+		("lifeRegenCount", 1768, 4, "int4"), ("lifeRegenTime", 1772, 4, "f4"), ("manaRegen", 1776, 4, "int4"), ("manaRegenCount", 1780, 4, "int4"), ("manaRegenDelay", 1784, 4, "f4"), ("manaRegenBuff", 1788, 1, "bool"),
+		("noKnockback", 1789, 1, "bool"), ("shimmerImmune", 1790, 1, "bool"), ("spaceGun", 1791, 1, "bool"), ("gravDir", 1792, 4, "f4"), ("chloroAmmoCost80", 1796, 1, "bool"), ("huntressAmmoCost90", 1797, 1, "bool"),
+		("ammoCost80", 1798, 1, "bool"), ("ammoCost75", 1799, 1, "bool"), ("stickyBreak", 1800, 4, "int4"), ("magicQuiver", 1804, 1, "bool"), ("magmaStone", 1805, 1, "bool"), ("lavaRose", 1806, 1, "bool"),
+		("hasMoltenQuiver", 1807, 1, "bool"), ("hasPhoenixQuiver", 1808, 1, "bool"), ("catalystBand", 1809, 1, "bool"), ("phantasmTime", 1810, 4, "int4"), ("ammoBox", 1814, 1, "bool"), ("ammoPotion", 1815, 1, "bool"),
+		("chaosState", 1816, 1, "bool"), ("strongBees", 1817, 1, "bool"), ("sporeSac", 1818, 1, "bool"), ("shinyStone", 1819, 1, "bool"), ("empressBrooch", 1820, 1, "bool"), ("volatileGelatin", 1821, 1, "bool"),
+		("volatileGelatinCounter", 1822, 4, "int4"), ("hasMagiluminescence", 1826, 1, "bool"), ("shadowArmor", 1827, 1, "bool"), ("dontStarveShader", 1828, 1, "bool"), ("noirShader", 1829, 1, "bool"), ("eyebrellaCloud", 1830, 1, "bool"),
+		("yoraiz0rEye", 1831, 4, "int4"), ("yoraiz0rDarkness", 1835, 1, "bool"), ("hasUnicornHorn", 1836, 1, "bool"), ("hasAngelHalo", 1837, 1, "bool"), ("hasRainbowCursor", 1838, 1, "bool"), ("leinforsHair", 1839, 1, "bool"),
+		("musicBoxSilence", 1840, 1, "bool"), ("stardustMonolithShader", 1841, 1, "bool"), ("nebulaMonolithShader", 1842, 1, "bool"), ("vortexMonolithShader", 1843, 1, "bool"), ("solarMonolithShader", 1844, 1, "bool"), ("moonLordMonolithShader", 1845, 1, "bool"),
+		("bloodMoonMonolithShader", 1846, 1, "bool"), ("shimmerMonolithShader", 1847, 1, "bool"), ("CRTMonolithShader", 1848, 1, "bool"), ("retroMonolithShader", 1849, 1, "bool"), ("musicBox", 1850, 4, "int4"), ("overrideFishingBobber", 1854, 4, "int4"),
+		("unlockedBiomeTorches", 1858, 1, "bool"), ("ateArtisanBread", 1859, 1, "bool"), ("oldStyleParkour", 1860, 1, "bool"), ("unlockedSuperCart", 1861, 1, "bool"), ("enabledSuperCart", 1862, 1, "bool"), ("suspiciouslookingTentacle", 1863, 1, "bool"),
+		("crimsonHeart", 1864, 1, "bool"), ("lightOrb", 1865, 1, "bool"), ("blueFairy", 1866, 1, "bool"), ("redFairy", 1867, 1, "bool"), ("greenFairy", 1868, 1, "bool"), ("bunny", 1869, 1, "bool"),
+		("turtle", 1870, 1, "bool"), ("eater", 1871, 1, "bool"), ("penguin", 1872, 1, "bool"), ("HasGardenGnomeNearby", 1873, 1, "bool"), ("brokenMirrorBadLuck", 1874, 1, "bool"), ("brokenMirrorBadLuckTime", 1875, 4, "int4"),
+		("magicLantern", 1879, 1, "bool"), ("rabid", 1880, 1, "bool"), ("sunflower", 1881, 1, "bool"), ("wellFed", 1882, 1, "bool"), ("puppy", 1883, 1, "bool"), ("grinch", 1884, 1, "bool"),
+		("miniMinotaur", 1885, 1, "bool"), ("flowerBoots", 1886, 1, "bool"), ("fairyBoots", 1887, 1, "bool"), ("hellfireTreads", 1888, 1, "bool"), ("moonLordLegs", 1889, 1, "bool"), ("deadMansSweater", 1890, 1, "bool"),
+		("arcticDivingGear", 1891, 1, "bool"), ("coolWhipBuff", 1892, 1, "bool"), ("cobWhipBuff", 1893, 1, "bool"), ("wearsRobe", 1894, 1, "bool"), ("onWrongGround", 1895, 1, "bool"), ("onTrack", 1896, 1, "bool"),
+		("cartRampTime", 1897, 4, "int4"), ("cartFlip", 1901, 1, "bool"), ("trackBoost", 1902, 4, "f4"), ("lastBoost", 1906, 8, "pf"), ("blackCat", 1914, 1, "bool"), ("spider", 1915, 1, "bool"),
+		("squashling", 1916, 1, "bool"), ("petFlagDD2Gato", 1917, 1, "bool"), ("petFlagDD2Ghost", 1918, 1, "bool"), ("petFlagDD2Dragon", 1919, 1, "bool"), ("petFlagUpbeatStar", 1920, 1, "bool"), ("petFlagSugarGlider", 1921, 1, "bool"),
+		("petFlagBabyShark", 1922, 1, "bool"), ("petFlagLilHarpy", 1923, 1, "bool"), ("petFlagFennecFox", 1924, 1, "bool"), ("petFlagGlitteryButterfly", 1925, 1, "bool"), ("petFlagBabyImp", 1926, 1, "bool"), ("petFlagBabyRedPanda", 1927, 1, "bool"),
+		("petFlagPlantero", 1928, 1, "bool"), ("petFlagDynamiteKitten", 1929, 1, "bool"), ("petFlagBabyWerewolf", 1930, 1, "bool"), ("petFlagShadowMimic", 1931, 1, "bool"), ("petFlagVoltBunny", 1932, 1, "bool"), ("petFlagKingSlimePet", 1933, 1, "bool"),
+		("petFlagEyeOfCthulhuPet", 1934, 1, "bool"), ("petFlagEaterOfWorldsPet", 1935, 1, "bool"), ("petFlagBrainOfCthulhuPet", 1936, 1, "bool"), ("petFlagSkeletronPet", 1937, 1, "bool"), ("petFlagQueenBeePet", 1938, 1, "bool"), ("petFlagDestroyerPet", 1939, 1, "bool"),
+		("petFlagTwinsPet", 1940, 1, "bool"), ("petFlagSkeletronPrimePet", 1941, 1, "bool"), ("petFlagPlanteraPet", 1942, 1, "bool"), ("petFlagGolemPet", 1943, 1, "bool"), ("petFlagDukeFishronPet", 1944, 1, "bool"), ("petFlagLunaticCultistPet", 1945, 1, "bool"),
+		("petFlagMoonLordPet", 1946, 1, "bool"), ("petFlagFairyQueenPet", 1947, 1, "bool"), ("petFlagPumpkingPet", 1948, 1, "bool"), ("petFlagEverscreamPet", 1949, 1, "bool"), ("petFlagIceQueenPet", 1950, 1, "bool"), ("petFlagMartianPet", 1951, 1, "bool"),
+		("petFlagDD2OgrePet", 1952, 1, "bool"), ("petFlagDD2BetsyPet", 1953, 1, "bool"), ("petFlagQueenSlimePet", 1954, 1, "bool"), ("petFlagBerniePet", 1955, 1, "bool"), ("petFlagGlommerPet", 1956, 1, "bool"), ("petFlagDeerclopsPet", 1957, 1, "bool"),
+		("petFlagPigPet", 1958, 1, "bool"), ("petFlagChesterPet", 1959, 1, "bool"), ("petFlagJunimoPet", 1960, 1, "bool"), ("petFlagBlueChickenPet", 1961, 1, "bool"), ("petFlagSpiffo", 1962, 1, "bool"), ("petFlagCaveling", 1963, 1, "bool"),
+		("petFlagDirtiestBlock", 1964, 1, "bool"), ("petFlagBoulderPet", 1965, 1, "bool"), ("petFlagRainbowBoulderPet", 1966, 1, "bool"), ("petFlagDeadCellsSwarmBiter", 1967, 1, "bool"), ("petFlagPufferfish", 1968, 1, "bool"), ("petFlagAxeFairyPet", 1969, 1, "bool"),
+		("petFlagChillet", 1970, 1, "bool"), ("petFlagChilletIgnis", 1971, 1, "bool"), ("companionCube", 1972, 1, "bool"), ("babyFaceMonster", 1973, 1, "bool"), ("magicCuffs", 1974, 1, "bool"), ("coldDash", 1975, 1, "bool"),
+		("sailDash", 1976, 1, "bool"), ("desertDash", 1977, 1, "bool"), ("desertBoots", 1978, 1, "bool"), ("eyeSpring", 1979, 1, "bool"), ("snowman", 1980, 1, "bool"), ("scope", 1981, 1, "bool"),
+		("dino", 1982, 1, "bool"), ("skeletron", 1983, 1, "bool"), ("hornet", 1984, 1, "bool"), ("zephyrfish", 1985, 1, "bool"), ("tiki", 1986, 1, "bool"), ("parrot", 1987, 1, "bool"),
+		("truffle", 1988, 1, "bool"), ("sapling", 1989, 1, "bool"), ("cSapling", 1990, 1, "bool"), ("wisp", 1991, 1, "bool"), ("lizard", 1992, 1, "bool"), ("archery", 1993, 1, "bool"),
+		("poisoned", 1994, 1, "bool"), ("venom", 1995, 1, "bool"), ("chlorophyteSpore", 1996, 1, "bool"), ("blind", 1997, 1, "bool"), ("blackout", 1998, 1, "bool"), ("headcovered", 1999, 1, "bool"),
+		("frostBurn", 2000, 1, "bool"), ("onFrostBurn", 2001, 1, "bool"), ("onFrostBurn2", 2002, 1, "bool"), ("burned", 2003, 1, "bool"), ("shimmering", 2004, 1, "bool"), ("timeShimmering", 2005, 4, "int4"),
+		("shimmerTransparency", 2009, 4, "f4"), ("suffocating", 2013, 1, "bool"), ("suffocateDelay", 2014, 1, "int1"), ("dripping", 2015, 1, "bool"), ("drippingSlime", 2016, 1, "bool"), ("drippingSparkleSlime", 2017, 1, "bool"),
+		("onFire", 2018, 1, "bool"), ("onFire2", 2019, 1, "bool"), ("onFire3", 2020, 1, "bool"), ("noItems", 2021, 1, "bool"), ("cursed", 2022, 1, "bool"), ("hungry", 2023, 1, "bool"),
+		("starving", 2024, 1, "bool"), ("heartyMeal", 2025, 1, "bool"), ("windPushed", 2026, 1, "bool"), ("wereWolf", 2027, 1, "bool"), ("wolfAcc", 2028, 1, "bool"), ("hideMerman", 2029, 1, "bool"),
+		("hideWolf", 2030, 1, "bool"), ("forceMerman", 2031, 1, "bool"), ("forceWerewolf", 2032, 1, "bool"), ("sunScorchCounter", 2033, 4, "int4"), ("rulerGrid", 2037, 1, "bool"), ("rulerLine", 2038, 1, "bool"),
+		("bleed", 2039, 1, "bool"), ("confused", 2040, 1, "bool"), ("accMerman", 2041, 1, "bool"), ("merman", 2042, 1, "bool"), ("trident", 2043, 1, "bool"), ("brokenArmor", 2044, 1, "bool"),
+		("silence", 2045, 1, "bool"), ("slow", 2046, 1, "bool"), ("gross", 2047, 1, "bool"), ("tongued", 2048, 1, "bool"), ("kbGlove", 2049, 1, "bool"), ("autoReuseGlove", 2050, 1, "bool"),
+		("meleeScaleGlove", 2051, 1, "bool"), ("kbBuff", 2052, 1, "bool"), ("remoteVisionForDrone", 2053, 1, "bool"), ("longInvince", 2054, 1, "bool"), ("pStone", 2055, 1, "bool"), ("manaFlower", 2056, 1, "bool"),
+		("moonLeech", 2057, 1, "bool"), ("vortexDebuff", 2058, 1, "bool"), ("trapDebuffSource", 2059, 1, "bool"), ("witheredArmor", 2060, 1, "bool"), ("witheredWeapon", 2061, 1, "bool"), ("slowOgreSpit", 2062, 1, "bool"),
+		("parryDamageBuff", 2063, 1, "bool"), ("ballistaPanic", 2064, 1, "bool"), ("JustDroppedAnItem", 2065, 1, "bool"), ("IsAllowedToHoldItems", 2066, 1, "bool"), ("meleeCrit", 2067, 4, "int4"), ("magicCrit", 2071, 4, "int4"),
+		("rangedCrit", 2075, 4, "int4"), ("meleeDamage", 2079, 4, "f4"), ("magicDamage", 2083, 4, "f4"), ("rangedDamage", 2087, 4, "f4"), ("rangedMultDamage", 2091, 4, "f4"), ("arrowDamageAdditiveStack", 2095, 4, "f4"),
+		("arrowDamage", 2099, 4, "f4"), ("bulletDamage", 2103, 4, "f4"), ("rocketDamage", 2107, 4, "f4"), ("minionDamage", 2111, 4, "f4"), ("minionKB", 2115, 4, "f4"), ("revolverCritChanceBonus", 2119, 4, "int4"),
+		("meleeSpeed", 2123, 4, "f4"), ("summonerWeaponSpeedBonus", 2127, 4, "f4"), ("strongestMoveSpeedDebuff", 2131, 4, "f4"), ("moveSpeed", 2135, 4, "f4"), ("pickSpeed", 2139, 4, "f4"), ("wallSpeed", 2143, 4, "f4"),
+		("tileSpeed", 2147, 4, "f4"), ("autoPaint", 2151, 1, "bool"), ("autoActuator", 2152, 1, "bool"), ("SpawnX", 2153, 4, "int4"), ("SpawnY", 2157, 4, "int4"), ("lastTileRangeX", 2161, 4, "int4"),
+		("lastTileRangeY", 2165, 4, "int4"), ("gravity", 2169, 4, "f4"), ("maxFallSpeed", 2173, 4, "f4"), ("maxRunSpeed", 2177, 4, "f4"), ("runAcceleration", 2181, 4, "f4"), ("runSlowdown", 2185, 4, "f4"),
+		("adjWaterSource", 2189, 1, "bool"), ("adjHoney", 2190, 1, "bool"), ("adjLava", 2191, 1, "bool"), ("oldAdjWaterSource", 2192, 1, "bool"), ("oldAdjHoney", 2193, 1, "bool"), ("oldAdjLava", 2194, 1, "bool"),
+		("hairDye", 2195, 1, "int1"), ("hairDyeVar", 2196, 4, "f4"), ("skinDyePacked", 2200, 4, "int4"), ("hair", 2204, 4, "int4"), ("hostile", 2208, 1, "bool"), ("instantMovementAccumulatedThisFrame", 2209, 8, "pf"),
+		("accCompass", 2217, 4, "int4"), ("accWatch", 2221, 4, "int4"), ("accWatchTime", 2225, 8, "f8"), ("accDepthMeter", 2233, 4, "int4"), ("accFishFinder", 2237, 1, "bool"), ("accWeatherRadio", 2238, 1, "bool"),
+		("accJarOfSouls", 2239, 1, "bool"), ("accCalendar", 2240, 1, "bool"), ("lastCreatureHit", 2241, 4, "int4"), ("accThirdEye", 2245, 1, "bool"), ("accThirdEyeCounter", 2246, 1, "int1"), ("accThirdEyeNumber", 2247, 1, "int1"),
+		("accStopwatch", 2248, 1, "bool"), ("accOreFinder", 2249, 1, "bool"), ("accCritterGuide", 2250, 1, "bool"), ("accCritterGuideCounter", 2251, 1, "int1"), ("accCritterGuideNumber", 2252, 1, "int1"), ("accDreamCatcher", 2253, 1, "bool"),
+		("hasFootball", 2254, 1, "bool"), ("drawingFootball", 2255, 1, "bool"), ("ActuationRodLock", 2256, 1, "bool"), ("ActuationRodLockSetting", 2257, 1, "bool"), ("InfoAccMechShowWires", 2258, 1, "bool"), ("dpsDamage", 2259, 4, "int4"),
+		("dpsStarted", 2263, 1, "bool"), ("discountEquipped", 2264, 1, "bool"), ("discountAvailable", 2265, 1, "bool"), ("hasLuckyCoin", 2266, 1, "bool"), ("goldRing", 2267, 1, "bool"), ("accDivingHelm", 2268, 1, "bool"),
+		("accFlipper", 2269, 1, "bool"), ("deadCellsPotionStation", 2270, 1, "bool"), ("hasLuck_LuckyCoin", 2271, 1, "bool"), ("hasLuck_LuckyHorseshoe", 2272, 1, "bool"), ("hasLuck_LuckyClover", 2273, 1, "bool"), ("hasLuck_WiltedClover", 2274, 1, "bool"),
+		("hasLuck_RavenFeather", 2275, 1, "bool"), ("isPerformingJump_DownDash", 2276, 1, "bool"), ("downDashTime", 2277, 4, "int4"), ("hasJumpOption_Cloud", 2281, 1, "bool"), ("canJumpAgain_Cloud", 2282, 1, "bool"), ("isPerformingJump_Cloud", 2283, 1, "bool"),
+		("hasJumpOption_Sandstorm", 2284, 1, "bool"), ("canJumpAgain_Sandstorm", 2285, 1, "bool"), ("isPerformingJump_Sandstorm", 2286, 1, "bool"), ("hasJumpOption_Blizzard", 2287, 1, "bool"), ("canJumpAgain_Blizzard", 2288, 1, "bool"), ("isPerformingJump_Blizzard", 2289, 1, "bool"),
+		("hasJumpOption_Fart", 2290, 1, "bool"), ("canJumpAgain_Fart", 2291, 1, "bool"), ("isPerformingJump_Fart", 2292, 1, "bool"), ("hasJumpOption_Sail", 2293, 1, "bool"), ("canJumpAgain_Sail", 2294, 1, "bool"), ("isPerformingJump_Sail", 2295, 1, "bool"),
+		("hasJumpOption_Unicorn", 2296, 1, "bool"), ("canJumpAgain_Unicorn", 2297, 1, "bool"), ("isPerformingJump_Unicorn", 2298, 1, "bool"), ("hasJumpOption_Santank", 2299, 1, "bool"), ("canJumpAgain_Santank", 2300, 1, "bool"), ("isPerformingJump_Santank", 2301, 1, "bool"),
+		("hasJumpOption_WallOfFleshGoat", 2302, 1, "bool"), ("canJumpAgain_WallOfFleshGoat", 2303, 1, "bool"), ("isPerformingJump_WallOfFleshGoat", 2304, 1, "bool"), ("hasJumpOption_Basilisk", 2305, 1, "bool"), ("canJumpAgain_Basilisk", 2306, 1, "bool"), ("isPerformingJump_Basilisk", 2307, 1, "bool"),
+		("isPerformingPogostickTricks", 2308, 1, "bool"), ("autoJump", 2309, 1, "bool"), ("justJumped", 2310, 1, "bool"), ("jumpSpeedBoost", 2311, 4, "f4"), ("extraFall", 2315, 4, "int4"), ("canFloatInWater", 2319, 1, "bool"),
+		("hasFloatingTube", 2320, 1, "bool"), ("frogLegJumpBoost", 2321, 1, "bool"), ("skyStoneEffects", 2322, 1, "bool"), ("spawnMax", 2323, 1, "bool"), ("blockRange", 2324, 4, "int4"), ("grappling", 2328, 80, "ai"),
+		("grapCount", 2408, 4, "int4"), ("rocketTime", 2412, 4, "int4"), ("rocketTimeMax", 2416, 4, "int4"), ("rocketDelay", 2420, 4, "int4"), ("rocketDelay2", 2424, 4, "int4"), ("rocketSoundDelay", 2428, 4, "int4"),
+		("rocketRelease", 2432, 1, "bool"), ("rocketFrame", 2433, 1, "bool"), ("rocketBoots", 2434, 4, "int4"), ("vanityRocketBoots", 2438, 4, "int4"), ("canRocket", 2442, 1, "bool"), ("jumpBoost", 2443, 1, "bool"),
+		("noFallDmg", 2444, 1, "bool"), ("swimTime", 2445, 4, "int4"), ("killGuide", 2449, 1, "bool"), ("killClothier", 2450, 1, "bool"), ("equipmentBasedLuckBonus", 2451, 4, "f4"), ("lastEquipmentBasedLuckBonus", 2455, 4, "f4"),
+		("hasCreditsSceneMusicBox", 2459, 1, "bool"), ("lavaImmune", 2460, 1, "bool"), ("gills", 2461, 1, "bool"), ("slowFall", 2462, 1, "bool"), ("findTreasure", 2463, 1, "bool"), ("biomeSight", 2464, 1, "bool"),
+		("invis", 2465, 1, "bool"), ("detectCreature", 2466, 1, "bool"), ("nightVision", 2467, 1, "bool"), ("enemySpawns", 2468, 1, "bool"), ("thorns", 2469, 4, "f4"), ("turtleArmor", 2473, 1, "bool"),
+		("turtleThorns", 2474, 1, "bool"), ("cactusThorns", 2475, 1, "bool"), ("spiderArmor", 2476, 1, "bool"), ("anglerSetSpawnReduction", 2477, 1, "bool"), ("vampireBurningInSunlight", 2478, 1, "bool"), ("insideUnbreakableWalls", 2479, 1, "bool"),
+		("CanSeeInvisibleBlocks", 2480, 1, "bool"), ("setSolar", 2481, 1, "bool"), ("setVortex", 2482, 1, "bool"), ("setNebula", 2483, 1, "bool"), ("nebulaCD", 2484, 4, "int4"), ("setStardust", 2488, 1, "bool"),
+		("setForbidden", 2489, 1, "bool"), ("setForbiddenCooldownLocked", 2490, 1, "bool"), ("setChlorophyte", 2491, 1, "bool"), ("setSquireT3", 2492, 1, "bool"), ("setHuntressT3", 2493, 1, "bool"), ("setApprenticeT3", 2494, 1, "bool"),
+		("setMonkT3", 2495, 1, "bool"), ("setSquireT2", 2496, 1, "bool"), ("setHuntressT2", 2497, 1, "bool"), ("setApprenticeT2", 2498, 1, "bool"), ("setMonkT2", 2499, 1, "bool"), ("maxTurrets", 2500, 4, "int4"),
+		("maxTurretsOld", 2504, 4, "int4"), ("vortexStealthActive", 2508, 1, "bool"), ("hasClickPanOn", 2509, 1, "bool"), ("waterWalk", 2510, 1, "bool"), ("waterWalk2", 2511, 1, "bool"), ("forcedGravity", 2512, 4, "int4"),
+		("gravControl", 2516, 1, "bool"), ("gravControl2", 2517, 1, "bool"), ("wireOperationsCooldown", 2518, 4, "int4"), ("lastChest", 2522, 4, "int4"), ("chest", 2526, 4, "int4"), ("chestX", 2530, 4, "int4"),
+		("chestY", 2534, 4, "int4"), ("fallStart", 2538, 4, "int4"), ("fallStart2", 2542, 4, "int4"), ("potionDelayTime", 2546, 4, "int4"), ("restorationDelayTime", 2550, 4, "int4"), ("eggnogDelayTime", 2554, 4, "int4"),
+		("mushroomDelayTime", 2558, 4, "int4"), ("_batbatCanHeal", 2562, 1, "bool"), ("_spawnTentacleSpikes", 2563, 1, "bool"), ("_spawnBloodButcherer", 2564, 1, "bool"), ("_spawnVolcanoExplosion", 2565, 1, "bool"), ("_spawnMuramasaCut", 2566, 1, "bool"),
+		("cHead", 2567, 4, "int4"), ("cBody", 2571, 4, "int4"), ("cLegs", 2575, 4, "int4"), ("cHandOn", 2579, 4, "int4"), ("cHandOff", 2583, 4, "int4"), ("cBack", 2587, 4, "int4"),
+		("cFront", 2591, 4, "int4"), ("cShoe", 2595, 4, "int4"), ("cWaist", 2599, 4, "int4"), ("cShield", 2603, 4, "int4"), ("cNeck", 2607, 4, "int4"), ("cFace", 2611, 4, "int4"),
+		("cFaceHead", 2615, 4, "int4"), ("cFaceFlower", 2619, 4, "int4"), ("cFaceMask", 2623, 4, "int4"), ("cBalloon", 2627, 4, "int4"), ("cBalloonFront", 2631, 4, "int4"), ("cWings", 2635, 4, "int4"),
+		("cCarpet", 2639, 4, "int4"), ("cFloatingTube", 2643, 4, "int4"), ("cBackpack", 2647, 4, "int4"), ("cTail", 2651, 4, "int4"), ("cShieldFallback", 2655, 4, "int4"), ("cGrapple", 2659, 4, "int4"),
+		("cMount", 2663, 4, "int4"), ("cMinecart", 2667, 4, "int4"), ("cPet", 2671, 4, "int4"), ("cLight", 2675, 4, "int4"), ("cYorai", 2679, 4, "int4"), ("cPortableStool", 2683, 4, "int4"),
+		("cUnicornHorn", 2687, 4, "int4"), ("cAngelHalo", 2691, 4, "int4"), ("cBeard", 2695, 4, "int4"), ("cMinion", 2699, 4, "int4"), ("cLeinShampoo", 2703, 4, "int4"), ("cFlameWaker", 2707, 4, "int4"),
+		("cCoat", 2711, 4, "int4"), ("ownedProjectileCounts", 2715, 4544, "ai"), ("npcTypeNoAggro", 7259, 88, "bits"), ("lastPortalColorIndex", 7347, 4, "int4"), ("_portalPhysicsTime", 7351, 4, "int4"), ("portalPhysicsFlag", 7355, 1, "bool"),
+		("lastTeleportPylonStyleUsed", 7356, 4, "int4"), ("MountFishronSpecialCounter", 7360, 4, "f4"), ("MinionRestTargetPoint", 7364, 8, "pf"), ("MinionAttackTargetNPC", 7372, 4, "int4"), ("itemAnimation", 7376, 4, "int4"), ("itemAnimationMax", 7380, 4, "int4"),
+		("itemTime", 7384, 4, "int4"), ("itemTimeMax", 7388, 4, "int4"), ("toolTime", 7392, 4, "int4"), ("FailedNoSpaceLocation", 7396, 8, "pi"), ("FailedNoSpaceCount", 7404, 4, "int4"), ("makeStrongBee", 7408, 1, "bool"),
+		("equippedAnyTileRangeAcc", 7409, 1, "bool"), ("equippedAnyTileSpeedAcc", 7410, 1, "bool"), ("equippedAnyWallSpeedAcc", 7411, 1, "bool"), ("behindBackWall", 7412, 1, "bool"), ("_funkytownAchievementCheckCooldown", 7413, 4, "int4"), ("_lastSmartCursorToolStrategy", 7417, 4, "int4"),
+		("nearbyTorch", 7421, 4, "bits"), ("dryCoralTorch", 7425, 1, "bool"), ("luckyTorchCounter", 7426, 4, "int4"), ("nearbyTorches", 7430, 4, "int4"), ("torchLuck", 7434, 4, "f4"), ("_nextTorchLuckCheckCenter", 7438, 8, "pf"),
+		("happyFunTorchTime", 7446, 1, "bool"), ("torchFunTimer", 7447, 4, "int4"), ("torchGodCooldown", 7451, 4, "int4"), ("numberOfTorchAttacksMade", 7455, 4, "int4"), ("unlitTorchX", 7459, 800, "ai"), ("unlitTorchY", 8259, 800, "ai"),
+		("ladyBugLuckTimeLeft", 9059, 4, "int4"), ("luck", 9063, 4, "f4"), ("luckMinimumCap", 9067, 4, "f4"), ("luckMaximumCap", 9071, 4, "f4"), ("coinLuck", 9075, 4, "f4"), ("kiteLuckLevel", 9079, 1, "int1"),
+		("luckNeedsSync", 9080, 1, "bool"), ("disableVoidBag", 9081, 4, "int4"), ("_quickGrappleCooldown", 9085, 4, "int4"), ("_unbreakableWallScanCooldown", 9089, 4, "int4"), ("_unbreakableWallScanLastPosition", 9093, 8, "pf"), ("wingAccRunSpeed", 9101, 4, "f4"),
+		("wingRunAccelerationMult", 9105, 4, "f4"), ("hasRaisableShield", 9109, 1, "bool"), ("shieldRaised", 9110, 1, "bool"), ("shieldParryTimeLeft", 9111, 4, "int4"), ("shield_parry_cooldown", 9115, 4, "int4"), ("_forceForwardCursor", 9119, 1, "bool"),
+		("_inputMouseCoordsForward", 9120, 8, "pi"), ("_mainMouseCoordsForward", 9128, 8, "pi"), ("_forceSmartSelectCursor", 9136, 1, "bool"), ("_inputMouseCoordsSmartSelect", 9137, 8, "pi"), ("_mainMouseCoordsSmartSelect", 9145, 8, "pi"), ("_tileTargetSmartSelect", 9153, 8, "pi"),
+		("botherWithUnaimedMinecartTracks", 9161, 1, "bool"), ("_lockTileInteractionsTimer", 9162, 4, "int4"), ("extractinateHover", 9166, 1, "bool"), ("hoveredChestIndex", 9167, 4, "int4"), ("hurtCooldowns", 9171, 24, "ai"), ("cannonCooldown", 9195, 2, "int2"),
+		("framesInMovementForPlacementPreview", 9197, 4, "int4"), ("meleeNPCHitCooldown", 9201, 800, "ai"), ("musicDist", 10001, 4, "f4"), ("killingCardFireType", 10005, 4, "int4"), ("CurrentLoadoutIndex", 10009, 4, "int4"),
 	};
 }

@@ -5,17 +5,17 @@ these blocks a row; each says what to check.
 
 ## Foundation (ABI 32, N32-001..003)
 
-- **What the record leaves out.** The generated record has the 1,002 plain public/internal fields. It leaves out 99
-  declarations (`tools/gen-player-record.py -v` lists them):
-  - reference-typed objects (Item, Mount, the sitting/sleeping/petting/eye helpers, TagEffectStack, ...);
-  - strings, DateTime, Color, frames, nullable vectors, presentation arrays.
-  - The 44 private fields are also out, among them simulation state: `_quickGrappleCooldown`,
-    `_timeSinceLastImmuneGet`, `_immuneStrikes`, `rapidAttackBonus`, `shimmerImmune`, `_wasInShimmerZone`,
-    `luckyTorchCounter`, `nearbyTorches`, `torchFunTimer`, `torchGodCooldown`, `_unbreakableWallScanCooldown`,
-    `cannonCooldown`, `makeStrongBee`, `dontConsumeWand`, the `_spawn*` flags.
+- **What the record leaves out.** The generated record has 1,043 plain fields, private ones included (decision 5:
+  the rewriter mode `player-private-fields` makes 47 private fields internal; the 41 plain ones are in the record). It
+  leaves out 105 declarations (`tools/gen-player-record.py -v` lists them):
+  - reference-typed objects (Item, Mount, the sitting/sleeping/petting/eye helpers, TagEffectStack, the private grapple
+    blacklist `HashSet<Point>`, `_projectilesToInteractWith`, `_temporaryItemSlots`, `_pendingRefunds`, ...);
+  - strings, DateTime, Color, frames, nullable vectors, presentation arrays (`_advancedShadows`), `_sizzleAudioHandle`;
+  - `_channelShotCache` stays private (its type is a private nested struct).
 
-  A unit that writes one of these needs a service. If several units need one, add it to the record through the
-  generator (a reflection-free option is a rewriter mode that makes those fields internal).
+  A unit that needs one of these needs a service or a CALL.
+- **`nearbyTorch` bits.** The record stores `nearbyTorch` (bool[24]) as one u32; the self-check knows its length
+  (`TorchID.Count`), so bits 24..31 are never applied.
 - **Facts are packed, not live.** `PlayerFacts` is packed at the start and after every command.
   - `mount.JumpHeight(velocity.X)` / `JumpSpeed(velocity.X)` and `Delegations.PlayerSize` are evaluated at packing
     time. An entry that changes `velocity.X` and then reads them sees the pre-change value until its next command;
@@ -44,3 +44,22 @@ these blocks a row; each says what to check.
   - `PLAYER_LIVE=1` smoke: 4,193 native calls, hash = `mybase`.
   - `CancelAllJumpVisualEffects` leaves the goat and basilisk flags alone, as pristine does.
   - `UpdateControlHolds` moves `FlexibleWandCycleOffset` only for the local player. On the server it never does.
+
+## Census (N32-012)
+
+- **Remote player only.** The census player is remote on the server. What the server never runs for it, and the script
+  does not imitate, stays out of the census: the input block, `ApplyTouchDamage`, `CheckCrackedBrickBreak`,
+  `CheckIceBreak`, `TryToShimmerUnstuck` / `ShimmerUnstuck` (inside `Main.myPlayer == whoAmI` blocks), drowning damage,
+  wind (`CanBePushedByWind`), mounts. The client play test covers them.
+- **What the script imitates** (as a client's packets would): the hook (MessageBuffer case 27, latched with `ai[0] = 2`;
+  the server cannot `NewProjectile` for a remote owner), `Spawn(ReviveFromDeath)` after a short `respawnTimer`, and the
+  Shimmer buff (the local player gives it to itself). Each phase teleports the player and refills its life, so phases
+  are independent; the existing scripted hits (every 40 ticks) still land during the census.
+- **Arena.** Built at tick 35 in the run's own world copy, 70 tiles right of spawn and 40 above it (Kingdom_of_Hoodlums:
+  x 2165..2317, floor row 195), by clearing a 153 x 73 box and writing tiles through the setters (so the native tile
+  mirror follows). No frames are computed (collision does not read them).
+- **Harness flake, more often in long arms.** Over 8 census arms of 2,300 ticks, 3 had one tick with a few extra
+  `Main.rand` draws (`rng=` column first, at ticks 1307, 1656, 2174; on either arm), sometimes followed by a state
+  divergence. Reruns match (`final2/`: both arms `ea99d2dfc05db8b3`). Same signature as the NPC module's load-dependent
+  flake ("another thread touching the global call counter"); worth finding before parity work, since a long census is
+  where it shows.

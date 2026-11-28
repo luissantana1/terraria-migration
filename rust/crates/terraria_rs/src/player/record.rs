@@ -100,6 +100,8 @@ pub struct PlayerRecord {
     pub extra_accessory_slots: i32,
     /// `extraAccessory (bool)`
     pub extra_accessory: u8,
+    /// `dontConsumeWand (bool)`
+    pub dont_consume_wand: u8,
     /// `tankPet (int)`
     pub tank_pet: i32,
     /// `tankPetReset (bool)`
@@ -116,6 +118,8 @@ pub struct PlayerRecord {
     pub yoyo_string: u8,
     /// `yoyoGlove (bool)`
     pub yoyo_glove: u8,
+    /// `rapidAttackBonus (float)`
+    pub rapid_attack_bonus: f32,
     /// `stressBall (bool)`
     pub stress_ball: u8,
     /// `stressBallPrevious (bool)`
@@ -580,6 +584,8 @@ pub struct PlayerRecord {
     pub frames_left_eligible_for_deadmans_chest_death_achievement: i32,
     /// `pvpDeath (bool)`
     pub pvp_death: u8,
+    /// `_wasInShimmerZone (bool)`
+    pub was_in_shimmer_zone: u8,
     /// `boneArmor (bool)`
     pub bone_armor: u8,
     /// `frostArmor (bool)`
@@ -632,6 +638,10 @@ pub struct PlayerRecord {
     pub immune_alpha: i32,
     /// `team (int)`
     pub team: i32,
+    /// `_timeSinceLastImmuneGet (int)`
+    pub time_since_last_immune_get: i32,
+    /// `_immuneStrikes (int)`
+    pub immune_strikes: i32,
     /// `hbLocked (bool)`
     pub hb_locked: u8,
     /// `sign (int)`
@@ -1002,6 +1012,8 @@ pub struct PlayerRecord {
     pub creative_god_mode: u8,
     /// `availableAdvancedShadowsCount (int)`
     pub available_advanced_shadows_count: i32,
+    /// `_lastAddedAvancedShadow (int)`
+    pub last_added_avanced_shadow: i32,
     /// `anglerQuestsFinished (int)`
     pub angler_quests_finished: i32,
     /// `golferScoreAccumulated (int)`
@@ -1044,6 +1056,8 @@ pub struct PlayerRecord {
     pub mana_regen_buff: u8,
     /// `noKnockback (bool)`
     pub no_knockback: u8,
+    /// `shimmerImmune (bool)`
+    pub shimmer_immune: u8,
     /// `spaceGun (bool)`
     pub space_gun: u8,
     /// `gravDir (float)`
@@ -1898,6 +1912,16 @@ pub struct PlayerRecord {
     pub eggnog_delay_time: i32,
     /// `mushroomDelayTime (int)`
     pub mushroom_delay_time: i32,
+    /// `_batbatCanHeal (bool)`
+    pub batbat_can_heal: u8,
+    /// `_spawnTentacleSpikes (bool)`
+    pub spawn_tentacle_spikes: u8,
+    /// `_spawnBloodButcherer (bool)`
+    pub spawn_blood_butcherer: u8,
+    /// `_spawnVolcanoExplosion (bool)`
+    pub spawn_volcano_explosion: u8,
+    /// `_spawnMuramasaCut (bool)`
+    pub spawn_muramasa_cut: u8,
     /// `cHead (int)`
     pub c_head: i32,
     /// `cBody (int)`
@@ -2002,6 +2026,14 @@ pub struct PlayerRecord {
     pub item_time_max: i32,
     /// `toolTime (int)`
     pub tool_time: i32,
+    /// `FailedNoSpaceLocation.X` (Point)
+    pub failed_no_space_location_x: i32,
+    /// `FailedNoSpaceLocation.Y`
+    pub failed_no_space_location_y: i32,
+    /// `FailedNoSpaceCount (int)`
+    pub failed_no_space_count: i32,
+    /// `makeStrongBee (bool)`
+    pub make_strong_bee: u8,
     /// `equippedAnyTileRangeAcc (bool)`
     pub equipped_any_tile_range_acc: u8,
     /// `equippedAnyTileSpeedAcc (bool)`
@@ -2012,10 +2044,34 @@ pub struct PlayerRecord {
     pub behind_back_wall: u8,
     /// `_funkytownAchievementCheckCooldown (int)`
     pub funkytown_achievement_check_cooldown: i32,
+    /// `_lastSmartCursorToolStrategy (int)`
+    pub last_smart_cursor_tool_strategy: i32,
+    /// `nearbyTorch` (bool[24]) as bits
+    pub nearby_torch: [u32; 1],
+    /// `dryCoralTorch (bool)`
+    pub dry_coral_torch: u8,
+    /// `luckyTorchCounter (int)`
+    pub lucky_torch_counter: i32,
+    /// `nearbyTorches (int)`
+    pub nearby_torches: i32,
     /// `torchLuck (float)`
     pub torch_luck: f32,
+    /// `_nextTorchLuckCheckCenter.X` (Vector2)
+    pub next_torch_luck_check_center_x: f32,
+    /// `_nextTorchLuckCheckCenter.Y`
+    pub next_torch_luck_check_center_y: f32,
     /// `happyFunTorchTime (bool)`
     pub happy_fun_torch_time: u8,
+    /// `torchFunTimer (int)`
+    pub torch_fun_timer: i32,
+    /// `torchGodCooldown (int)`
+    pub torch_god_cooldown: i32,
+    /// `numberOfTorchAttacksMade (int)`
+    pub number_of_torch_attacks_made: i32,
+    /// `unlitTorchX (int[])`, 200 entries
+    pub unlit_torch_x: [i32; 200],
+    /// `unlitTorchY (int[])`, 200 entries
+    pub unlit_torch_y: [i32; 200],
     /// `ladyBugLuckTimeLeft (int)`
     pub lady_bug_luck_time_left: i32,
     /// `luck (float)`
@@ -2032,6 +2088,14 @@ pub struct PlayerRecord {
     pub luck_needs_sync: u8,
     /// `disableVoidBag (int)`
     pub disable_void_bag: i32,
+    /// `_quickGrappleCooldown (int)`
+    pub quick_grapple_cooldown: i32,
+    /// `_unbreakableWallScanCooldown (int)`
+    pub unbreakable_wall_scan_cooldown: i32,
+    /// `_unbreakableWallScanLastPosition.X` (Vector2)
+    pub unbreakable_wall_scan_last_position_x: f32,
+    /// `_unbreakableWallScanLastPosition.Y`
+    pub unbreakable_wall_scan_last_position_y: f32,
     /// `wingAccRunSpeed (float)`
     pub wing_acc_run_speed: f32,
     /// `wingRunAccelerationMult (float)`
@@ -2044,24 +2108,58 @@ pub struct PlayerRecord {
     pub shield_parry_time_left: i32,
     /// `shield_parry_cooldown (int)`
     pub shield_parry_cooldown: i32,
+    /// `_forceForwardCursor (bool)`
+    pub force_forward_cursor: u8,
+    /// `_inputMouseCoordsForward.X` (Point)
+    pub input_mouse_coords_forward_x: i32,
+    /// `_inputMouseCoordsForward.Y`
+    pub input_mouse_coords_forward_y: i32,
+    /// `_mainMouseCoordsForward.X` (Point)
+    pub main_mouse_coords_forward_x: i32,
+    /// `_mainMouseCoordsForward.Y`
+    pub main_mouse_coords_forward_y: i32,
+    /// `_forceSmartSelectCursor (bool)`
+    pub force_smart_select_cursor: u8,
+    /// `_inputMouseCoordsSmartSelect.X` (Point)
+    pub input_mouse_coords_smart_select_x: i32,
+    /// `_inputMouseCoordsSmartSelect.Y`
+    pub input_mouse_coords_smart_select_y: i32,
+    /// `_mainMouseCoordsSmartSelect.X` (Point)
+    pub main_mouse_coords_smart_select_x: i32,
+    /// `_mainMouseCoordsSmartSelect.Y`
+    pub main_mouse_coords_smart_select_y: i32,
+    /// `_tileTargetSmartSelect.X` (Point)
+    pub tile_target_smart_select_x: i32,
+    /// `_tileTargetSmartSelect.Y`
+    pub tile_target_smart_select_y: i32,
+    /// `botherWithUnaimedMinecartTracks (bool)`
+    pub bother_with_unaimed_minecart_tracks: u8,
+    /// `_lockTileInteractionsTimer (int)`
+    pub lock_tile_interactions_timer: i32,
+    /// `extractinateHover (bool)`
+    pub extractinate_hover: u8,
     /// `hoveredChestIndex (int)`
     pub hovered_chest_index: i32,
     /// `hurtCooldowns (int[])`, 6 entries
     pub hurt_cooldowns: [i32; 6],
+    /// `cannonCooldown (ushort)`
+    pub cannon_cooldown: u16,
     /// `framesInMovementForPlacementPreview (int)`
     pub frames_in_movement_for_placement_preview: i32,
     /// `meleeNPCHitCooldown (int[])`, 200 entries
     pub melee_npc_hit_cooldown: [i32; 200],
     /// `musicDist (float)`
     pub music_dist: f32,
+    /// `killingCardFireType (int)`
+    pub killing_card_fire_type: i32,
     /// `CurrentLoadoutIndex (int)`
     pub current_loadout_index: i32,
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 8269;
+pub const PLAYER_RECORD_SIZE: usize = 10013;
 /// Number of managed fields the record mirrors (a Vector2 or an array counts once).
-pub const PLAYER_RECORD_FIELDS: usize = 1002;
+pub const PLAYER_RECORD_FIELDS: usize = 1043;
 
 impl Default for PlayerRecord {
     /// All zero. Every field is a plain number, so zero is valid.

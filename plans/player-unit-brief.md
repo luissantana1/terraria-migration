@@ -13,9 +13,17 @@ Pristine source: `/home/luis/games/Terraria-port-decomp/terraria-reference/decom
   `PlayerFacts`, `PlayerStatics`, `PlayerWorldInput` and their bit constants, the collision wrappers,
   `cs_max_f32` / `cs_min_f32`, the `HeightOffsetBoost` family, and `yield_at` / `finish` / `call` / `service` /
   `presentation`;
-- the generated record `rust/crates/terraria_rs/src/player/record.rs`. Field names are pristine's in snake_case
-  (`isPerformingJump_DownDash` → `is_performing_jump_down_dash`); a Vector2 `position` is `position_x` / `position_y`;
-  bools are `u8` 0/1;
+- the generated record `rust/crates/terraria_rs/src/player/record.rs` (1,043 fields, 10,013 bytes). Field names are
+  pristine's in snake_case (`isPerformingJump_DownDash` → `is_performing_jump_down_dash`, leading underscores dropped:
+  `_quickGrappleCooldown` → `quick_grapple_cooldown`); a Vector2 `position` is `position_x` / `position_y`; bools are
+  `u8` 0/1. **Private fields are in the record too** (decision 5 of plan 58): the rewriter mode `player-private-fields`
+  made Player's private instance fields internal, so `_timeSinceLastImmuneGet`, `_immuneStrikes`, `rapidAttackBonus`,
+  `shimmerImmune`, `_wasInShimmerZone`, `_quickGrappleCooldown`, `_unbreakableWallScanCooldown` /
+  `_unbreakableWallScanLastPosition`, `cannonCooldown`, `makeStrongBee`, `dontConsumeWand`, the `_spawn*` flags, the
+  torch state (`luckyTorchCounter`, `nearbyTorches`, `nearbyTorch` bits, `torchFunTimer`, `torchGodCooldown`,
+  `unlitTorchX/Y`, ...) are plain record fields: read and write them directly, no service. Only reference-typed private
+  fields stay out (`_blackListedTileCoordsForGrappling`, `_projectilesToInteractWith`, `_temporaryItemSlots`,
+  `_pendingRefunds`, `_advancedShadows`, `_sizzleAudioHandle`, and `_channelShotCache`, which stays private);
 - `player/body.rs` if you own a body segment;
 - `csharp/common/PortDiag/PlayerBridge.cs` (hooks, pump loop, `Execute`, facts, statics) and `PlayerCalls.cs` (the
   CALL table);
@@ -53,8 +61,9 @@ logs once per entry and runs `MCSharp`, so an unported or broken entry always ha
 - **Context.** `ctx.players` (the NPC module's player rows), `ctx.npcs` (NPC rows) and `ctx.projectiles` (hooks,
   minions, owned projectiles) are packed once per tick and repacked after commands that change other entities. Your own
   player is `state.record`, not the table row.
-- **The server smoke** runs the synthetic player as a remote player (`input.my_player` = 255) every tick with all
-  controls false. Your idle path runs; the rest is covered by the census row and the client play test.
+- **The server smoke** runs the synthetic player as a remote player (`input.my_player` = 255) every tick. In the default
+  arm its controls stay false and only your idle path runs; `PLAYER_CENSUS=1` drives it through scripted movement (see
+  "Smoke" below). Code inside `Main.myPlayer == whoAmI` / `i == Main.myPlayer` blocks never runs on the server.
 
 ## Units
 
@@ -97,7 +106,11 @@ Entry ids: `unit * 16 + k`. Ids: `player_unit_id(N, n)` = 200000 + N * 1000 + n,
   `SpawnFastRunParticles`, `MakeFloorDust`, armor lights, particles, hair dye dust, shadows, dust, sounds;
 - later ABIs, until they are ported: `ResetEffects`, buffs, equips, armor sets, regen, `ItemCheckWrapped`, `Hurt`,
   `KillMe`, `UpdateDead`, `Ghost`;
-- the item drop database, `NetMessage.SendData` (NET_SEND), `WorldGen.StartRoomCheck` (housing).
+- the item drop database;
+- netcode (decision 2): every `NetMessage.SendData` is NET_SEND; remote controls arrive through managed `MessageBuffer`;
+- WorldGen (decision 1): only `WorldGen.StartRoomCheck` (housing), `StartImpendingDoom` and `spawnEye` stay managed
+  calls. Player's other tile-grid operations (`KillTile`, `PlaceTile`, paint, wires, doors) are tile-grid code to port
+  (none of them is in an ABI 32 unit; if you meet one, CALL it for now and report it).
 
 ## Your files
 
@@ -106,7 +119,7 @@ Entry ids: `unit * 16 + k`. Ids: `player_unit_id(N, n)` = 200000 + N * 1000 + n,
 - **C#:** your `csharp/common/PortDiag/PlayerUnitN<Name>.cs` only: the bodies of `PresentationUnitN` / `ServiceUnitN`.
   Check `c.Ints[0]` against your ids, run the id, set `handled = true`. An id nobody handles is a native failure.
 - **Do NOT edit** any shared file: player.rs, body.rs, record.rs (generated), PlayerBridge.cs, PlayerCalls.cs,
-  PlayerRecord.g.cs, the generator, the rewriter, or the trees `server/` and `host/`. Several porters work in parallel.
+  PlayerRecord.g.cs, PlayerCensus.cs, Oracle.cs, the generator, the rewriter, or the trees `server/` and `host/`. Several porters work in parallel.
   A helper you need goes in your own file; a missing fact becomes a service id of your own. If you truly need a
   record, facts or statics field or a new CALL, report it; do not add it.
 
@@ -143,6 +156,45 @@ Entry ids: `unit * 16 + k`. Ids: `player_unit_id(N, n)` = 200000 + N * 1000 + n,
   rerun.
 - Do not run the game, do not commit, and do not touch other porters' files.
 
+## Smoke (optional for a porter, required before admitting)
+
+The server oracle (not the game client) runs the synthetic player. `PLAYER_CENSUS=1` (row N32-012,
+`csharp/server/PortDiag/PlayerCensus.cs`) builds an arena in the oracle's own world copy at tick 35 and, from tick 40,
+drives the player through 18 fixed phases (2,190 ticks): walk, run, jumps (short, held, moving), slopes and stairs,
+platform drop, spikes, a 45-tile fall, a latched grappling hook, a rope, a double jump, wings, the flying carpet, a dash,
+water, lava (immune), honey, shimmer, death and respawn. Run it with at most two arms at a time:
+
+```
+# jobs.txt: <slot> <out.txt> <ticks> [VAR=value ...]
+1 reports/player-abi32/<unit>/census.txt 2300 PLAYER_CENSUS=1
+2 reports/player-abi32/<unit>/plive-census.txt 2300 PLAYER_LIVE=1 PLAYER_CENSUS=1
+```
+then `/tmp/claude-1000/-home-luis-games-Terraria-port-decomp/5726d07d-f77e-4464-b95f-cfab9cdc28a3/scratchpad/smoke.sh <jobs.txt>`
+(about a minute; create the output directory first). **Slots (1-8) are machine-wide**: each slot has its own world
+copy, so two runs on the same slot at the same time spoil each other. Use only the slots you were assigned. The summary shows each arm's hash, MISMATCH and exception counts and the `[PLAYER-CENSUS]` lines; the
+server log (`reports/run-server-*.log`, named in the arm's `.log`) has them in full:
+- `[PLAYER-CENSUS] entries native/managed/failures: <id>-<Name>:n/m/f ...`: every entry that ran, on both arms (without
+  `PLAYER_LIVE` the managed calls are counted too). Your entries must show `/0` failures, and native calls once
+  admitted.
+- `[PLAYER-CENSUS] unreached entries:` the server cannot reach `CanBePushedByWind`, `MowTheLawn`, `MowGrassTile`,
+  `WallClimbMovement`, `RollerSkateMovement` (mounts or wind), `QueenSlimeHookTeleport`, `TryToShimmerUnstuck`,
+  `ShimmerUnstuck`, `CheckCrackedBrickBreak`, `CheckIceBreak`, `ApplyTouchDamage` (local-player blocks). For those, the
+  Rust tests are the check until the client play test.
+- `[PLAYER-CENSUS] units ...`: units 1-5 are one bucket (`1-body1-5`, entry 16) plus `body segments yielded/failed`:
+  segment k counts the native `Update` runs that yielded a command from phases k*1000..k*1000+999; a failure is
+  charged to the segment of its last phase. The same appears as `bodySegments(...)` in the `[PLAYER] update:` line.
+- `[PLAYER-CENSUS] phase <name>: ... seen=...`: what the player did in each phase (`grapple`, `rope`, `flew`, `carpet`,
+  `dash`, `cloud`, `wet`, `lava`, `honey`, `shimmering`, `dead`, `respawned`, ...). If a phase you own stops showing its
+  flag after your change, look there first.
+- A native failure is also logged once per entry: `[PLAYER] native entry N failed ... status=... command=...`.
+
+Reference (2026-11-28, 7 small entries native): both census arms hash `ea99d2dfc05db8b3`, `PLAYER_LIVE` arm
+native=16022 failures=0; default and `PLAYER_LIVE=1` (600 ticks) hash `54776527fc73ef34` (= `oracle/mybase.txt`).
+Once your unit is admitted the `PLAYER_LIVE` census hash may differ from the census-only one (parity is a later pass):
+report both hashes. Known harness flake: one arm now and then runs a few extra `Main.rand` draws in one tick (the `rng=`
+column of the `.txt` differs first) and may diverge later; rerun that pair before reporting a divergence. With
+`ORACLE_INPUT=1` the census teleports the player away from the pick target, so do not combine them.
+
 ## Report
 
 Report concisely:
@@ -150,4 +202,5 @@ Report concisely:
 - the phases;
 - each presentation, service and CALL id you use, with what it does;
 - anything approximated, skipped or still managed;
-- any field you wish the record, facts or statics had.
+- any field you wish the record, facts or statics had;
+- if you ran the census: both hashes, your entries' `n/m/f`, and any phase whose `seen=` changed.

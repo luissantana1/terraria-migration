@@ -9264,3 +9264,36 @@ Checks:
   - `ORACLE_INPUT=1` with and without `PLAYER_LIVE`: the same hash (`81405c1502ba42c5`) and the same mining result.
 - The first default arm (`a/`) diverged at tick 534 and matched on rerun (`b/`). This is the known load-dependent
   harness divergence.
+
+## N32-012: private Player fields, the player census, body-segment counters (2026-11-28)
+
+"Finish the player": five decisions accepted and recorded in `plans/58-player-module-roadmap.md` ("Decisions"):
+WorldGen tile-grid ops are ported (only `StartRoomCheck`, `StartImpendingDoom`, `spawnEye` stay managed); the 233
+NetMessage sends stay managed services; ItemCheck gets a generated `ItemRecord`; mounts get their own row (NM-001);
+private fields are reached through a rewriter mode.
+
+- **Private fields.** New rewriter mode `player-private-fields`: `private` → `internal` on Player's private instance
+  fields. 47 edits on `server/` and on `host/`, then 0 (fixed point); `_channelShotCache` stays private (private nested
+  type). `tools/gen-player-record.py` now reads Player's private declarations too, with three more arrays
+  (`nearbyTorch` bits, `unlitTorchX/Y[200]`): 1,043 fields, 10,013 bytes (was 1,002 / 8,269); `PlayerState` 11,129.
+  `[PLAYER] record self-check: 1043 fields, round trip same, per-field mapping same` (the bit-set fill knows
+  `nearbyTorch`'s length).
+- **Census.** `PLAYER_CENSUS=1` (`csharp/server/PortDiag/PlayerCensus.cs`, called from `Oracle.Activity` and the exit
+  path): builds an arena in the run's own world copy at tick 35, then 18 phases (2,190 ticks) set the synthetic
+  player's controls every tick: walk, run, jumps, slopes/stairs, platform drop, spikes, a long fall, a latched hook
+  (spawned as MessageBuffer case 27 would), a rope, double jump, wings, carpet, dash, water, lava (Obsidian Skin), honey,
+  shimmer (buff added as a client would sync it), death and `Spawn`. `[PLAYER-CENSUS]` lines: n/m/f per entry (managed
+  calls counted on the non-live arm too), unreached entries, per-unit totals, one line per phase with what was seen.
+  31 of 42 entries reached; the other 11 need the local player, wind or mounts.
+- **Counters.** Units 1-5 share entry 16: the summary now shows them as `1-body1-5` plus `bodySegments(yielded/failed)`
+  (segments a native `Update` run yielded from; a failure is charged to the segment of its last phase).
+- Brief (`plans/player-unit-brief.md`): private fields in the record, the decisions, a "Smoke" section on running and
+  reading the census. Notes: remote-player limits, arena, the flake.
+
+Checks:
+- `cargo test --release -p terraria_rs`: 876 passed. Builds: server errors=0 (702 warnings), host errors=0 (705).
+- `reports/player-abi32/census/base/`: default and `PLAYER_LIVE=1` (600 ticks) both `54776527fc73ef34` = `mybase`.
+- `reports/player-abi32/census/final2/`: `PLAYER_CENSUS=1` and `PLAYER_LIVE=1 PLAYER_CENSUS=1` (2,300 ticks) both
+  `ea99d2dfc05db8b3`; 0 exceptions, 0 MISMATCH, failures=0; live arm native=16022 managed=40331.
+- Harness flake: 3 of 8 long census arms had a few extra `Main.rand` draws in one tick (`t2/`, `t3/`, `final/`);
+  reruns match.

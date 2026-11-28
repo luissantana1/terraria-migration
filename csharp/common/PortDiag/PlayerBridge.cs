@@ -160,19 +160,36 @@ internal static unsafe partial class PlayerBridge
 
 	private static byte B(bool value) => value ? (byte)1 : (byte)0;
 
+	/// `PLAYER_CENSUS=1` (N32-012) also counts the managed calls of the arm without `PLAYER_LIVE`, so the census line shows
+	/// which entries the script reached on either arm. Counting only: nothing the game reads changes.
+	internal static readonly bool CensusCounting = PortDiagEnv.Get("PLAYER_CENSUS") == "1";
+
+	private static void CountOff(int entry)
+	{
+		if (CensusCounting && entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
+	}
+
+	// Units 1-5 are the five segments of one entry (16, `Update`), so the per-entry counters cannot tell them apart. A
+	// native `Update` run marks the segments it yielded a command from (phase / 1000), and a failed run is charged to the
+	// segment of its last phase.
+	private static readonly long[] _bodySegmentRuns = new long[5], _bodySegmentFailures = new long[5];
+	private static int _bodySegmentsSeen, _bodyLastPhase = -1;
+
+	private static int BodySegment(int phase) => Math.Max(0, Math.Min(4, phase / 1000));
+
 	// ---------------------------------------------------------------------------------------------------------------
 	// The hooks the rewritten wrappers call. Each costs one cached flag check in the default arm.
 
 	internal static void RunVoid(Player p, int entry, Action managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(); return; }
 		NativeNpcCommand args = default;
 		if (!TryEntry(p, entry, ref args, out _)) managed();
 	}
 
 	internal static void RunVoidInt(Player p, int entry, int a, Action<int> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(a); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(a); return; }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a;
 		if (!TryEntry(p, entry, ref args, out _)) managed(a);
@@ -180,7 +197,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void RunVoidBool(Player p, int entry, bool a, Action<bool> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(a); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(a); return; }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a ? 1 : 0;
 		if (!TryEntry(p, entry, ref args, out _)) managed(a);
@@ -188,7 +205,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void RunVoidBool2(Player p, int entry, bool a, bool b, Action<bool, bool> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(a, b); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(a, b); return; }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a ? 1 : 0; args.Ints[1] = b ? 1 : 0;
 		if (!TryEntry(p, entry, ref args, out _)) managed(a, b);
@@ -196,7 +213,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void RunVoidBool2Float(Player p, int entry, bool a, bool b, float f, Action<bool, bool, float> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(a, b, f); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(a, b, f); return; }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a ? 1 : 0; args.Ints[1] = b ? 1 : 0; args.Floats[0] = f;
 		if (!TryEntry(p, entry, ref args, out _)) managed(a, b, f);
@@ -204,7 +221,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void RunVoidInt3(Player p, int entry, int a, int b, int c, Action<int, int, int> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(a, b, c); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(a, b, c); return; }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a; args.Ints[1] = b; args.Ints[2] = c;
 		if (!TryEntry(p, entry, ref args, out _)) managed(a, b, c);
@@ -212,7 +229,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static void RunVoidVector(Player p, int entry, Vector2 v, Action<Vector2> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) { managed(v); return; }
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(v); return; }
 		NativeNpcCommand args = default;
 		args.Floats[0] = v.X; args.Floats[1] = v.Y;
 		if (!TryEntry(p, entry, ref args, out _)) managed(v);
@@ -220,7 +237,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static bool RunRetBool(Player p, int entry, Func<bool> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) return managed();
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); return managed(); }
 		NativeNpcCommand args = default;
 		if (!TryEntry(p, entry, ref args, out NativeNpcCommand done)) return managed();
 		return done.Ints[0] != 0;
@@ -228,7 +245,7 @@ internal static unsafe partial class PlayerBridge
 
 	internal static bool RunRetBoolInt3(Player p, int entry, int a, int b, int c, Func<int, int, int, bool> managed)
 	{
-		if (!PortDiagEnv.PlayerLive) return managed(a, b, c);
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); return managed(a, b, c); }
 		NativeNpcCommand args = default;
 		args.Ints[0] = a; args.Ints[1] = b; args.Ints[2] = c;
 		if (!TryEntry(p, entry, ref args, out NativeNpcCommand done)) return managed(a, b, c);
@@ -246,19 +263,25 @@ internal static unsafe partial class PlayerBridge
 			native += n; managed += m; failures += f;
 			if (n > 0 || m > 0 || f > 0) units.Add(u + "-" + UnitNames[u] + ":" + n + "/" + m + "/" + f);
 		}
+		string segments = "";
+		for (int k = 0; k < 5; k++) if (_bodySegmentRuns[k] > 0 || _bodySegmentFailures[k] > 0) segments += (segments.Length == 0 ? "" : " ") + (k + 1) + ":" + _bodySegmentRuns[k] + "/" + _bodySegmentFailures[k];
 		List<string> entries = new List<string>();
 		for (int e = 0; e < PlayerEntry.Slots; e++) if (_native[e] > 0) entries.Add(e + ":" + _native[e]);
 		return "[PLAYER] update: native=" + native + " managed=" + managed + " failures=" + failures + (_updateOff ? " (PLAYER_UPDATE_OFF)" : "") + " ready=" + _ready
 			+ " units(native/managed/failures)=" + (units.Count == 0 ? "none" : string.Join(" ", units))
 			+ " nativeEntries=" + (entries.Count == 0 ? "none" : string.Join(",", entries))
+			+ " bodySegments(yielded/failed)=" + (segments.Length == 0 ? "none" : segments)
 			+ (_failedEntries.Count == 0 ? "" : " failedEntries=" + string.Join(",", _failedEntries));
 	}
 
-	private static readonly string[] UnitNames = { "shared", "bodyA", "bodyB", "bodyC", "bodyD", "bodyE", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles" };
+	private static readonly string[] UnitNames = { "shared", "body1-5", "unused2", "unused3", "unused4", "unused5", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles" };
 
 	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
 	internal static long ManagedCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _managed[entry] : 0;
 	internal static long Failures(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _failures[entry] : 0;
+	internal static long BodySegmentRuns(int segment) => segment >= 0 && segment < 5 ? _bodySegmentRuns[segment] : 0;
+	internal static long BodySegmentFailures(int segment) => segment >= 0 && segment < 5 ? _bodySegmentFailures[segment] : 0;
+	internal static string UnitName(int unit) => unit >= 0 && unit < UnitNames.Length ? UnitNames[unit] : "?";
 
 	// ---------------------------------------------------------------------------------------------------------------
 
@@ -396,7 +419,7 @@ internal static unsafe partial class PlayerBridge
 				case "av": for (int j = 0; j < f.Size / 4; j++) ((float*)at)[j] = k + j * 0.5f; break;
 				case "bits":
 				{
-					int length = f.Name == "buffImmune" ? BuffID.Count : f.Name == "npcTypeNoAggro" ? NPCID.Count : f.Size * 8;
+					int length = f.Name == "buffImmune" ? BuffID.Count : f.Name == "npcTypeNoAggro" ? NPCID.Count : f.Name == "nearbyTorch" ? TorchID.Count : f.Size * 8;
 					for (int bit = 0; bit < f.Size * 8; bit++) if (bit < length && (bit + k) % 3 == 0) ((uint*)at)[bit >> 5] |= 1u << (bit & 31);
 					break;
 				}
@@ -628,8 +651,15 @@ internal static unsafe partial class PlayerBridge
 		NativeNpcRng rngBefore = NpcBridge.ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
 		done = default;
+		bool body = entry == PlayerEntry.Update;
+		if (body) { _bodySegmentsSeen = 0; _bodyLastPhase = -1; }
 		try { status = RunPump(p, entry, ref args, out done, out kind, out executed); }
 		catch (Exception e) { status = -100; error = e; }
+		if (body)
+		{
+			for (int k = 0; k < 5; k++) if ((_bodySegmentsSeen & (1 << k)) != 0) _bodySegmentRuns[k]++;
+			if (status != 0) _bodySegmentFailures[BodySegment(Math.Max(0, _bodyLastPhase))]++;
+		}
 		if (status == 0) return true;
 		_failures[entry]++;
 		Apply(p, ref *before);
@@ -686,6 +716,7 @@ internal static unsafe partial class PlayerBridge
 			while (status == 0)
 			{
 				lastKind = command.Kind;
+				if (entry == PlayerEntry.Update && depth == 0) { _bodyLastPhase = state->Phase; _bodySegmentsSeen |= 1 << BodySegment(state->Phase); }
 				NpcBridge.WriteRng(ref state->Rng);
 				ApplyStatics(ref state->Statics);
 				Apply(p, ref state->Record);
