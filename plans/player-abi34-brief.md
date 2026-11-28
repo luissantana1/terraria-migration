@@ -284,3 +284,13 @@ for the same family matching. The census counts only entry-level calls (`PLAYER_
 0 native). Entry 496 is admitted all-or-nothing, so a family can only route native if the entry dispatches per family with a
 managed fallback. Counting families needs per-family counters in the bridge. That is an apparatus change, and it is for the
 plan owner to decide before phase 1 is admitted. Nothing is admitted by this plan.
+
+## Unit 31: routing mechanics, confirmed before phase 1 is written
+
+- **Per-call routing already exists.** The rewritten wrapper for `GrantArmorBenefits` (server/Terraria/Player.cs 13610-13621)
+  calls `RunEntry` for entry 496, and falls back to `GrantArmorBenefitsCSharp` when Rust declines. So Rust's admits answer
+  is the only gate, per type, per call. C# keeps no type list.
+- **The prologue helpers need no new ids.** `RefreshInfoAccsFromItemType` (484) and `RefreshMechanicalAccsFromItemType` (485)
+  are in the reflected table (`PlayerItems.cs:423`), one int argument each. Native code calls them as CALLs with those ids.
+- **Counter: not yet written.** It must count per family, native and managed, and reconcile with the entry-level 3,160.
+- **Phase 1 Rust: not yet written.** The state is the stub, returning NOT_ADMITTED for every call (`u31_armor.rs`).
