@@ -1,0 +1,90 @@
+# NPC module: roadmap (module 5 of PORT_PLAN §5)
+
+Started 2026-11-28 at the user's request ("Start NPC module"), after the projectile module (ABIs 23-27) and its play test.
+
+## Policy
+
+Same as the end of the projectile module (memory: port now, validate later):
+
+- Port first. Each piece must build, pass the Rust tests, keep the host and server builds at 0 errors, and survive a
+  smoke run. Parity (hash equality with the managed path, sweeps, mutant controls) waits until the user asks.
+- Aim for the same arithmetic and the same order of random draws anyway, so the later parity pass is cheap.
+- The default arm (native NPC path off) must still hash `oracle/mybase.txt`. The NPC-live arm only has to run
+  without crashes, exceptions or native failures; its hash is recorded, not gated.
+- Fix a divergence only if it is a real logic bug that is cheap to fix. Record the rest in `plans/npc-validation-notes.md`.
+- Helper agents do the porting; style segments run in parallel in separate files, as with projectile style 26.
+
+## Size
+
+`Terraria/NPC.cs` (pristine) is 96,804 lines. What this module ports:
+
+| Part | Lines | Notes |
+|---|---|---|
+| `AI()` inline styles 0-106 | 21,716 | 89 styles inline; largest 4 (EoC, 850), 43 (698), 14 (651), 31, 30, 8, 22, 75 |
+| `AI_0xx_*` methods | ~24,000 | 39 styles in their own methods; largest 3 Fighters (4,499), 7 Town (2,622), 107 (1,549), 1 Slimes (1,408), 6 Worms (1,316) |
+| `UpdateNPC` and its `UpdateNPC_*` helpers | ~3,000 | gravity, collision, water, buffs, DOTs, immunity, trails |
+| Strike, death, loot hooks | ~1,500 | `StrikeNPC`, `checkDead`, `DoDeathEvents`; `NPCLoot` drops stay a managed service (item drop database) |
+| Spawning | ~2,000 | `SpawnNPC`, `SpawnOnPlayer`, boss spawns |
+
+Stays managed (presentation, to be rewritten with the renderer): `FindFrame` (10,777), `GetChat` (1,358),
+`GetAlpha`, `UpdateNPC_BuffApplyVFX`, draw code. Town-NPC housing (`WorldGen` room checks) stays a managed service
+(deferred `WorldGen`, PORT_PLAN §7). Netcode stays `NetMessage.SendData` services.
+
+## Architecture (lessons from the projectile module)
+
+- **One record.** `NpcRecord` (`repr(C, packed)`) holds every simulation field the AI and update touch (Entity fields,
+  `ai[4]`, `localAI[4]`, life, damage, defense, flags, target, timers, `oldPos`, buffs). `Pack`/`Apply` in C# with a
+  layout check at startup (like `trs_projectile_ai_context_layout`). No second "aux" record.
+- **One context.** Per tick the host packs the players, NPCs and the projectile peers once into tables the AI reads
+  (instead of per-call packing). Owner/target lookups never index past the table.
+- **One resumable pump.** `trs_npc_ai_start/resume` with an `NpcAiState` (phase, waiting, scratch slots) and an
+  `NpcCommand` (kind, `ints[8]`, `floats[8]`). The command kinds are fixed and numbered once in `npc.rs` (RNG, kill,
+  presentation id, spawn NPC, spawn projectile, sound, net update/SendData, strike/hit, tile ops, generic service id).
+  Presentation ids and service ids are allocated per style in ranges written in `npc.rs`.
+- **Native RNG.** Import `Main.rand`'s state into a native `UnifiedRandom` at pump start, draw natively, and export it
+  back before every yield and at the end, so host services draw from the same stream. This removes the per-draw round
+  trip the projectile pump paid. If the export is not possible, fall back to RNG host commands.
+- **Native helpers first.** `TargetClosest`, `HasValidTarget`, the collision calls (`Collision.TileCollision`,
+  `SlopeCollision`, `StepUp`, `SolidCollision`, `CanHit`, `WetCollision`; all already native in the tile grid),
+  `Center`, FNA vector math (`fna_div`, the reciprocal division) live in `npc.rs` and are shared by every style.
+- **Hook.** A rewriter mode `npc-update-boundaries` turns `NPC.AI()` into `NpcBridge.RunAi(this, AICSharp)` (the same
+  pattern as `projectile-update-boundaries`). `NpcBridge` picks the native route when `NPC_LIVE=1` (or `RUST_LIVE=1`)
+  and the style is admitted, else calls `AICSharp`. Default runs stay managed.
+- **Census.** `NPC_AI_CENSUS=1` spawns every NPC type in batches through the real update loop and reports per style
+  native and managed calls, spawn failures and exceptions (like `PROJECTILE_AI_CENSUS`).
+- Restoring the private trees: apply rewriter mode `npc-update-boundaries` to `server/` and `host/` (the bridge's hook
+  calls `NPC.AICSharp`). `NPC_LIVE=1` also turns the native tile-grid mirror on (`TileGridBridge.On`), which the
+  collision wrappers read.
+- C# lives in `csharp/common/PortDiag/NpcBridge.cs` (partial class) with one partial file per style family;
+  Rust in `rust/crates/terraria_rs/src/npc.rs` plus `npc/` per style family.
+
+## ABIs and slices
+
+### ABI 28: foundation and first styles
+
+| ID | Status | Result |
+|---|---|---|
+| N28-001 | done | `NpcRecord` (630 bytes), `Pack`/`Apply`, layout check; startup round trip `696 types, 0 differ` (`reports/npc-abi28/foundation-smoke/`) |
+| N28-002 | done | Pump, command kinds 0-19, native RNG sync via state import/export (works; `trs_rng_export_state` added), command loop, `npc-update-boundaries` on both trees, route table empty, `NPC_LIVE`; `[NPC] pump self-check ok`, 3 smoke arms hash `mybase` |
+| N28-003 | done | `NpcPlayer`/`NpcPeer` tables (bounds-checked), `TargetClosest`, `TargetClosest_WOF`, `FaceTarget`, `HasValidTarget`, `Center`, collision wrappers, vector math; 11 new Rust tests (474 pass) |
+| N28-004 | queued | Styles 0 (none/bound), 1 (slimes), 2 (floating eye), 5 (eater of souls) admitted |
+| N28-005 | queued | `NPC_AI_CENSUS`, smoke arms (default, nlive, census), ABI 28 closed |
+
+### ABI 29: every AI style
+
+Families, each one or more parallel segments (helper agents, one file each):
+fighters 3 (segmented), walkers 107, town 7 (segmented), worms 6/37, flyers and bats, critters (65, 112-119, 24, ...),
+casters and ranged, the slime and spider families, the inline bulk styles 8-106 in batches of about 1,500 lines, then
+bosses: 4 EoC, 15 King Slime, 37 Destroyer, 45/47 Golem, 69 Fishron, 77-79 Moon Lord, 81, 84 Cultist, 110 Betsy,
+120 Empress, 121 Queen Slime, 123 Deerclops, and the remaining event bosses. Census target: every style native, 0
+managed calls.
+
+### ABI 30: update, strike and death
+
+`UpdateNPC` body (gravity, collision, water and lava, despawn, buff flags and DOTs, immunity, trails), `StrikeNPC`,
+`checkDead`, `DoDeathEvents` (drops stay `NPCLoot` service), NPC-vs-player contact damage.
+
+### ABI 31: spawning and one-call update
+
+`SpawnNPC` and friends, then `trs_npc_update_all` (snapshot once, run every NPC natively, commit once), then an
+automated NPC play test (fight slimes, fighters, flyers, a worm boss, town NPCs walking and talking).

@@ -63,7 +63,19 @@ impl UnifiedRandom {
         self.inext = 0;
     }
 
-    fn import_state(&mut self, inext: u32, seed_array: [i32; 56]) -> Result<(), ()> {
+    /// A generator in the given state (`inext`, `SeedArray`), as read from a managed `UnifiedRandom`.
+    pub fn from_state(inext: u32, seed_array: [i32; 56]) -> Result<Self, ()> {
+        let mut out = Self { inext: 0, seed_array: [0; 56] };
+        out.import_state(inext, seed_array)?;
+        Ok(out)
+    }
+
+    /// The state to write back into a managed `UnifiedRandom` (`inext`, `SeedArray`).
+    pub fn export_state(&self) -> (u32, [i32; 56]) {
+        (self.inext, self.seed_array)
+    }
+
+    pub fn import_state(&mut self, inext: u32, seed_array: [i32; 56]) -> Result<(), ()> {
         if inext > 55 {
             return Err(());
         }
@@ -258,6 +270,25 @@ pub extern "C" fn trs_rng_import_state(
     })
 }
 
+/// Writes a handle's state (`inext`, the 56-entry `SeedArray`) so the host can copy it into a managed instance.
+#[no_mangle]
+pub extern "C" fn trs_rng_export_state(handle: u64, inext: *mut u32, seed_array: *mut i32, len: i32) -> i32 {
+    if inext.is_null() || seed_array.is_null() || len != 56 {
+        return BAD_ARGUMENT;
+    }
+    if crate::ffi_slice::is_bad(seed_array as *const i32, 56) { return BAD_ARGUMENT; }
+    guarded(|| match with_rng(handle, |r| r.export_state()) {
+        Ok((value, array)) => {
+            unsafe {
+                *inext = value;
+                crate::ffi_slice::slice_mut(seed_array, 56).copy_from_slice(&array);
+            }
+            OK
+        }
+        Err(e) => e,
+    })
+}
+
 macro_rules! out_call {
     ($name:ident, $ty:ty, |$rng:ident| $body:expr) => {
         #[no_mangle]
@@ -329,6 +360,24 @@ pub extern "C" fn trs_rng_next_bytes(handle: u64, bytes: *mut u8, len: i32) -> i
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_import_round_trip_continues_the_stream() {
+        let mut a = UnifiedRandom::new(4242);
+        for _ in 0..77 { a.next(); }
+        let (inext, array) = a.export_state();
+        let mut b = UnifiedRandom::from_state(inext, array).unwrap();
+        for _ in 0..200 { assert_eq!(a.next_max(1000), b.next_max(1000)); }
+        let mut handle = 0u64;
+        assert_eq!(trs_rng_create(9, &mut handle), OK);
+        let mut out_inext = 0u32;
+        let mut out_array = [0i32; 56];
+        assert_eq!(trs_rng_export_state(handle, &mut out_inext, out_array.as_mut_ptr(), 56), OK);
+        assert_eq!((out_inext, out_array), UnifiedRandom::new(9).export_state());
+        assert_eq!(trs_rng_export_state(handle, &mut out_inext, out_array.as_mut_ptr(), 55), BAD_ARGUMENT);
+        assert_eq!(trs_rng_destroy(handle), OK);
+        assert!(UnifiedRandom::from_state(56, [0; 56]).is_err());
+    }
 
     #[test]
     fn known_reference_sequence() {

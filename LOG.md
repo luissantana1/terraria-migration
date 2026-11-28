@@ -8949,3 +8949,38 @@ census unchanged (nativeChecks=23; golfCups=30, reflections=90); census and dama
 (census f356f31c → 2fdaeaf4, nativeCalls 22,666 → 22,653: the drill's post-Kill draws; dcensus 22c42e08 → 0b88a6d5, 1,018
 PvE hits, 875 tiles cut: drill + sentries now alive, attribution run `smoke-playtest-fix/attrib-drill-only/`); the known
 recordByte 163 line only; no exception. Builds 0 errors (host and server); 463 Rust tests.
+
+## N28-001..003: NPC module foundation (record, pump, native RNG sync, helpers), smoke passes (2026-11-28)
+
+Plan: `plans/56-npc-module-roadmap.md`. ABI 27 → 28. No AI style is admitted yet (N28-004); the default arm is unchanged.
+
+- **Record (N28-001).** `NpcRecord` (`rust/crates/terraria_rs/src/npc.rs`, 630 bytes, `repr(C, packed)`): Entity fields,
+  type/netID/aiStyle/aiAction, `ai[4]`, `localAI[4]`, target/oldTarget/targetRect/targetSetFrame, directions, life and
+  stats, timers, home/door tiles, frame/frameCounter/color, 36 one-byte flags, `buffType/buffTime[20]`, `oldPos/oldRot[10]`.
+  `NpcBridge.Pack`/`Apply` (`csharp/common/PortDiag/NpcBridge.cs`); layout checked against `trs_npc_layout` at first use.
+- **Pump (N28-002).** `trs_npc_ai_start/resume` over `NpcAiState`; `NpcCommand` (kind u16, `ints[8]`, `floats[8]`), kinds
+  numbered once in npc.rs (0 done, 1-3 RNG fallback, 10 kill, 11 presentation, 12 spawn NPC, 13 spawn projectile,
+  14 sound, 15 SendData, 16 strike NPC, 17 hit player, 18 tile op, 19 service) with the per-family id ranges.
+  Native RNG: the host passes `Main.rand`'s (`inext`, `SeedArray`) at start and with every resume; the pump draws from a
+  native `UnifiedRandom` and returns the state on every yield and at the end, which the loop writes into `Main.rand`
+  (and re-imports into the shadow handle) before running the command. New `UnifiedRandom::from_state/export_state`,
+  `trs_rng_export_state`, `UnifiedRandomBridge.ReadManagedState/WriteManagedState/ExportShadowToManaged`.
+  `NpcBridge.RunAi(npc, managed)`: native only when `NPC_LIVE=1` (or `RUST_LIVE=1`, new `PortDiagEnv.NpcLive`) and
+  `trs_npc_ai_route(style)` (empty table); a native failure restores the record and `Main.rand`, logs once per style
+  (`[NPC]`), counts, and runs managed. Rewriter mode `npc-update-boundaries` (applied to `server/` and `host/`):
+  `NPC.AI()` → `NpcBridge.RunAi(this, AICSharp)`; restoring the private trees needs it too.
+- **Helpers (N28-003).** Context tables `NpcPlayer[255]`/`NpcPeer[200]` packed at the first native call of a tick,
+  bounds-checked lookups; native `TargetClosest`, `TargetClosest_WOF`, `FaceTarget`, `HasValidTarget`, `Center`;
+  wrappers for TileCollision, SlopeCollision, SolidCollision, WetCollision, StepUp/StepDown, CanHit; `fna_div`,
+  `xna_normalize`, `to_rotation`, `rotated_by`. `NPC_LIVE` also turns on the native tile-grid mirror.
+- **Self-checks (NPC_LIVE).** At first use: `[NPC] record round trip: 696 types, 0 differ, 0 SetDefaults threw` and
+  `[NPC] pump self-check ok (status=0 executed=1 draw=5/5 serviceDraw=1206269142/1206269142 stream=same)` (self-test
+  style -1: one native draw, a service echo that draws from the exported stream, done; `Main.rand` restored after).
+
+Checks: `cargo test --release -p terraria_rs` 474 passed (463 + 11). Builds: server `errors=0 warnings=700`, host
+`errors=0 warnings=703`. Rewriter fixed points (both trees, 0 edits): `npc-update-boundaries`,
+`projectile-update-boundaries`, `projectile-update`, `projectile-kill-foundation`, `projectile-kill-damage-tape`,
+`projectile-bomb-prepare`, `entity-struct-calls`; `check-lifecycle.sh` passes. Smoke
+`reports/npc-abi28/foundation-smoke/` (600 ticks): default, nlive (`NPC_LIVE=1`), rlive (`RUST_LIVE=1`) all hash
+`54776527fc73ef34` = `mybase`, 0 MISMATCH, 0 exceptions; nlive/rlive `[NPC] ai: native=0 managed=4278 failures=0`.
+Not committed.

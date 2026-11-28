@@ -1104,6 +1104,16 @@ fn step_up(
     Ok(e)
 }
 
+// NPC module (plans/56, N28-003): `Collision.StepUp`/`StepDown` with every argument, for `npc.rs`.
+pub(crate) fn npc_step_up(input:TrsEntityState,grav:i32,holds_matching:bool,special:i32,max_x:i32,max_y:i32)->Result<TrsEntityState,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(g)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    step_up(g,input,grav,holds_matching,special,max_x,max_y)
+}
+pub(crate) fn npc_step_down(input:TrsEntityState,grav:i32,water_walk:bool,bottom_world:f32,max_x:i32,max_y:i32)->Result<TrsEntityState,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(g)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    step_down(g,input,grav,water_walk,bottom_world,max_x,max_y)
+}
+
 pub(crate) fn projectile_step_up(
     input: TrsEntityState,
     max_x: i32,

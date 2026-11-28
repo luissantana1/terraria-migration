@@ -13,6 +13,8 @@ internal static class PortDiagEnv
 	internal static readonly bool ProjectileShadow=Read("PROJECTILE_SHADOW")=="1";
 	internal static readonly bool TileGridLive=Read("TILE_GRID_LIVE")=="1";
 	internal static readonly bool TileGridShadow=Read("TILE_GRID_SHADOW")=="1";
+	// NPC module (plans/56): NPC_LIVE=1 routes admitted AI styles to the native pump; RUST_LIVE=1 implies it.
+	internal static readonly bool NpcLive=Read("NPC_LIVE")=="1"||RustLive;
 	private static readonly Dictionary<string,string> _cache=new Dictionary<string,string>();
 
 	private static string Read(string name)=>Environment.GetEnvironmentVariable(name);

@@ -43,6 +43,7 @@ public static class UnifiedRandomBridge
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_destroy(ulong handle);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_set_seed(ulong handle, int seed);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_import_state(ulong handle, uint inext, [In] int[] seedArray, int length);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_export_state(ulong handle, out uint inext, [Out] int[] seedArray, int length);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_peek(ulong handle, out int value);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_next(ulong handle, out int value);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_rng_next_max(ulong handle, int max, out int value);
@@ -52,6 +53,44 @@ public static class UnifiedRandomBridge
 	public static void Register(UnifiedRandom owner, int seed) { if (!Rust.Available()) return; lock (Gate) { if (States.TryGetValue(owner, out State old)) { States.Remove(owner); old.Handle.Dispose(); } if (trs_rng_create(seed, out ulong handle) == 0) States.Add(owner, new State(handle)); else Mismatch("create", "seed=" + seed, -1); } }
 	public static void SetSeed(UnifiedRandom owner, int seed) { State state = Get(owner, seed); if (state == null) return; _calls++; int status = trs_rng_set_seed(state.Handle.Value, seed); if (status != 0) Mismatch("SetSeed", "seed=" + seed, status); }
 	internal static void ResyncFromManaged(UnifiedRandom owner) { if(owner==null||!Rust.Available()||InextField==null||SeedArrayField==null)return;State state=Get(owner,0);if(state==null)return;uint inext=Convert.ToUInt32(InextField.GetValue(owner));int[] seedArray=(int[])SeedArrayField.GetValue(owner);int status=seedArray==null?-2:trs_rng_import_state(state.Handle.Value,inext,seedArray,seedArray.Length);if(status!=0)Mismatch("ImportState","inext="+inext+" length="+(seedArray==null?-1:seedArray.Length),status); }
+
+	// NPC module (plans/56, N28-002): the native NPC pump draws from its own copy of Main.rand's state. These read and
+	// write the managed state (inext, SeedArray) around a native call; a write re-imports the state into the shadow
+	// handle too, so the shadow comparison stays in step. ExportShadowToManaged is the reverse direction of
+	// ResyncFromManaged (trs_rng_export_state).
+	internal static bool ReadManagedState(UnifiedRandom owner, out uint inext, int[] seedArray)
+	{
+		inext = 0;
+		if (owner == null || InextField == null || SeedArrayField == null || seedArray == null || seedArray.Length != 56) return false;
+		int[] source = (int[])SeedArrayField.GetValue(owner);
+		if (source == null || source.Length != 56) return false;
+		inext = Convert.ToUInt32(InextField.GetValue(owner));
+		Array.Copy(source, seedArray, 56);
+		return true;
+	}
+	internal static bool WriteManagedState(UnifiedRandom owner, uint inext, int[] seedArray)
+	{
+		if (owner == null || InextField == null || SeedArrayField == null || seedArray == null || seedArray.Length != 56 || inext > 55) return false;
+		int[] target = (int[])SeedArrayField.GetValue(owner);
+		if (target == null || target.Length != 56) return false;
+		Array.Copy(seedArray, target, 56);
+		InextField.SetValue(owner, inext);
+		ResyncFromManaged(owner);
+		return true;
+	}
+	internal static bool ExportShadowToManaged(UnifiedRandom owner)
+	{
+		if (owner == null || !Rust.Available() || InextField == null || SeedArrayField == null) return false;
+		State state = Get(owner, 0);
+		if (state == null) return false;
+		int[] seedArray = new int[56];
+		if (trs_rng_export_state(state.Handle.Value, out uint inext, seedArray, seedArray.Length) != 0) return false;
+		int[] target = (int[])SeedArrayField.GetValue(owner);
+		if (target == null || target.Length != 56) return false;
+		Array.Copy(seedArray, target, 56);
+		InextField.SetValue(owner, inext);
+		return true;
+	}
 	public static int Peek(UnifiedRandom owner, int csharp) => IntCall(owner, "Peek", "", csharp, (ulong h, out int value) => trs_rng_peek(h, out value));
 	public static int Next(UnifiedRandom owner, int csharp) => IntCall(owner, "Next", "", csharp, (ulong h, out int value) => trs_rng_next(h, out value));
 	public static int NextMax(UnifiedRandom owner, int max, int csharp) => IntCall(owner, "Next(max)", "max=" + max, csharp, (ulong h, out int value) => trs_rng_next_max(h, max, out value));

@@ -30,7 +30,7 @@ public static unsafe class TileGridBridge
 		{
 			if (_on == -1)
 			{
-				_on = PortDiagEnv.TileGridShadow || PortDiagEnv.TileGridLive || PortDiagEnv.Get("SOLID_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("EMPTY_TILE_SHADOW") == "1" || PortDiagEnv.Get("WORLD_POINT_SOLID_SHADOW") == "1" || PortDiagEnv.Get("WORLDGEN_SOLID_TILE_SHADOW") == "1" || PortDiagEnv.Get("CAN_HIT_SHADOW") == "1" || PortDiagEnv.Get("LINE_SIGHT_SHADOW") == "1" || PortDiagEnv.Get("LIQUID_CONTACT_SHADOW") == "1" || PortDiagEnv.Get("WATER_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("MOVEMENT_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_SEARCH_SHADOW") == "1" || PortDiagEnv.Get("ANY_ADVANCED_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_COMPLETE_SHADOW") == "1" || PortDiagEnv.ProjectileShadow || PortDiagEnv.ProjectileLive || PortDiagEnv.RustLive ? 1 : 0;
+				_on = PortDiagEnv.TileGridShadow || PortDiagEnv.TileGridLive || PortDiagEnv.Get("SOLID_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("EMPTY_TILE_SHADOW") == "1" || PortDiagEnv.Get("WORLD_POINT_SOLID_SHADOW") == "1" || PortDiagEnv.Get("WORLDGEN_SOLID_TILE_SHADOW") == "1" || PortDiagEnv.Get("CAN_HIT_SHADOW") == "1" || PortDiagEnv.Get("LINE_SIGHT_SHADOW") == "1" || PortDiagEnv.Get("LIQUID_CONTACT_SHADOW") == "1" || PortDiagEnv.Get("WATER_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("MOVEMENT_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_SEARCH_SHADOW") == "1" || PortDiagEnv.Get("ANY_ADVANCED_COLLISION_SHADOW") == "1" || PortDiagEnv.Get("COLLISION_COMPLETE_SHADOW") == "1" || PortDiagEnv.ProjectileShadow || PortDiagEnv.ProjectileLive || PortDiagEnv.NpcLive || PortDiagEnv.RustLive ? 1 : 0;
 			}
 			return _on == 1;
 		}

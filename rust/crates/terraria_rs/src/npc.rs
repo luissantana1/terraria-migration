@@ -1,0 +1,1109 @@
+//! NPC module (plans/56-npc-module-roadmap.md), ABI 28 foundation: rows N28-001..003.
+//!
+//! * [`NpcRecord`]: every simulation field `NPC.AI()` and `UpdateNPC` touch, packed by `NpcBridge.Pack` and written back
+//!   by `NpcBridge.Apply` (csharp/common/PortDiag/NpcBridge.cs). One record, no auxiliary record.
+//! * The resumable pump `trs_npc_ai_start` / `trs_npc_ai_resume` over [`NpcAiState`]: the AI runs natively until it
+//!   needs the host, yields one [`NpcCommand`], and is resumed with an [`NpcHostResult`].
+//! * Native RNG: the host passes `Main.rand`'s state ([`NpcRng`]) at start and with every resume; the pump draws from a
+//!   native [`UnifiedRandom`] in that state and returns the advanced state in `NpcAiState::rng` on every yield and at
+//!   the end, which the host writes back into `Main.rand` before it runs the command. Host services therefore draw from
+//!   the same stream, and no draw costs a boundary crossing. The RNG host commands remain as a fallback.
+//! * Shared helpers (N28-003): the per-tick context tables ([`NpcPlayer`], [`NpcPeer`]), `TargetClosest`,
+//!   `TargetClosest_WOF`, `FaceTarget`, `HasValidTarget`, `Center`, and wrappers for the native collision.
+//!
+//! No AI style is admitted yet (N28-004 admits the first ones): [`trs_npc_ai_route`] answers 0 for every style, and the
+//! dispatcher returns [`NPC_ERR_NOT_ADMITTED`]. The only runnable path is the pump self-test style
+//! [`NPC_AI_SELFTEST_STYLE`], which the host's startup self-check drives once.
+
+use crate::collision_remaining::TrsEntityState;
+use crate::unified_random::UnifiedRandom;
+
+pub const NPC_SLOTS: usize = 200; // Main.maxNPCs; Main.npc[200] is a dummy and is not in the table.
+pub const PLAYER_SLOTS: usize = 255; // Main.player[255] is the server's dummy and is not in the table.
+pub const NPC_AI_SLOTS: usize = 4; // NPC.maxAI
+pub const NPC_BUFF_SLOTS: usize = 20; // NPC.maxBuffs
+pub const NPC_TRAIL_SLOTS: usize = 10; // NPC.oldPos / oldRot length
+pub const NPC_AI_STATE_VERSION: u32 = 1;
+/// The step limit of the C# command loop; a style that yields more often per call is a bug.
+pub const NPC_AI_MAX_STEPS: i32 = 4096;
+
+/// A style value no NPC has: routes the pump self-test (one native draw, one service echo, done). Never routed by
+/// `trs_npc_ai_route`.
+pub const NPC_AI_SELFTEST_STYLE: i32 = -1;
+
+// Status codes of the pump entry points (0 = ok).
+pub const NPC_ERR_BAD_ARGUMENT: i32 = -1;
+pub const NPC_ERR_NOT_ADMITTED: i32 = -2;
+pub const NPC_ERR_BAD_STATE: i32 = -3;
+pub const NPC_ERR_BAD_HOST: i32 = -4;
+pub const NPC_ERR_RNG: i32 = -5;
+pub const NPC_ERR_TABLE: i32 = -6;
+pub const NPC_ERR_PANIC: i32 = -7;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Command kinds. Numbered once here; the C# loop (NpcBridge.Execute) mirrors them as NpcCommandKind.
+//
+//   kind                 ints / floats                                                 host result
+//   0  DONE              -                                                             -
+//   1  RNG_NEXT_MAX      i0 = max                                    (RNG fallback)    int_value = Main.rand.Next(max)
+//   2  RNG_NEXT_RANGE    i0 = min, i1 = max                          (RNG fallback)    int_value = Main.rand.Next(min,max)
+//   3  RNG_NEXT_FLOAT    -                                           (RNG fallback)    float_value = Main.rand.NextFloat()
+//   10 KILL              i0 = 1: also NetMessage.SendData(23) on a server           -
+//                        (`active = false`; a plain field write needs no command, this is for the synced form)
+//   11 PRESENTATION      i0 = presentation id (table below), i1..i7 / f0..f7 args    -
+//   12 SPAWN_NPC         i0 = x, i1 = y, i2 = type, i3 = start, i4 = target,         int_value = new index
+//                        i5 = source (0 NPCFromNPCAI, 1 ProjectileNPC, 2 NaturalSpawn), f0..f3 = ai0..ai3
+//   13 SPAWN_PROJECTILE  f0 = x, f1 = y, f2 = vx, f3 = vy, f4 = knockBack, f5..f7 = ai0..ai2,
+//                        i0 = type, i1 = damage, i2 = owner, i3 = source (0 ForProjectile)   int_value = new index
+//   14 SOUND             i0 = legacy type, i1 = x, i2 = y, i3 = style, f0 = volume, f1 = pitch  -
+//                        (SoundStyle sounds are presentation ids)
+//   15 NET_SEND          NetMessage.SendData(i0 msgType, i1 remoteClient, i2 ignoreClient, null, i3 number,
+//                        f0 number2, f1 number3, f2 number4, i4 number5, i5 number6, i6 number7)   -
+//   16 STRIKE_NPC        i0 = npc index, i1 = damage, i2 = hitDirection, i3 = 1 no interaction, i4 = crit,
+//                        f0 = knockBack (NPC.StrikeNPC / StrikeNPCNoInteraction)    float_value = damage dealt
+//   17 HIT_PLAYER        i0 = player, i1 = damage, i2 = hitDirection, i3 = pvp, i4 = quiet, i5 = crit,
+//                        i6 = cooldownCounter (Player.Hurt with PlayerDeathReason.ByNPC(whoAmI))   float_value = result
+//   18 TILE_OP           i0 = op: 0 KillTile(i1, i2, fail i3, effectOnly i4, noItem i5),
+//                        1 SquareTileFrame(i1, i2, resetFrame i3), 2 NetMessage.SendTileSquare(-1, i1, i2, size i3)  -
+//   19 SERVICE           i0 = service id (table below), args in i1..i7 / f0..f7       int/float/bool_value
+//
+// After every command the host repacks the NPC (record_changed = 1) and `Main.rand` into the NpcHostResult.
+pub const NPC_CMD_DONE: u16 = 0;
+pub const NPC_CMD_RNG_NEXT_MAX: u16 = 1;
+pub const NPC_CMD_RNG_NEXT_RANGE: u16 = 2;
+pub const NPC_CMD_RNG_NEXT_FLOAT: u16 = 3;
+pub const NPC_CMD_KILL: u16 = 10;
+pub const NPC_CMD_PRESENTATION: u16 = 11;
+pub const NPC_CMD_SPAWN_NPC: u16 = 12;
+pub const NPC_CMD_SPAWN_PROJECTILE: u16 = 13;
+pub const NPC_CMD_SOUND: u16 = 14;
+pub const NPC_CMD_NET_SEND: u16 = 15;
+pub const NPC_CMD_STRIKE_NPC: u16 = 16;
+pub const NPC_CMD_HIT_PLAYER: u16 = 17;
+pub const NPC_CMD_TILE_OP: u16 = 18;
+pub const NPC_CMD_SERVICE: u16 = 19;
+
+// Presentation and service ids, allocated per style family (one id space each for PRESENTATION and SERVICE; the C#
+// side has one partial method per family, NpcBridge.Presentation<Family>/Service<Family>, which returns true when it
+// handled the id):
+//
+//   0..=49            shared (foundation helpers; 0 = pump self-test echo service)
+//   style * 100 + n   n in 0..=99, the default block of every style 0..=127 (so 100..=12799)
+//                     e.g. 100..=199 style 1 slimes, 200..=299 style 2 demon eye, 500..=599 style 5 eater of souls
+//   20000 + style * 1000 + n   n in 0..=999, overflow blocks for the large families only:
+//                     23000..=23999 style 3 fighters, 27000..=27999 style 7 town, 21000..=21999 style 1 slimes,
+//                     26000..=26999 style 6 worms, 127000.. style 107 is 20000 + 107 * 1000 = 127000..=127999
+//   A style never uses another family's ids; a segment port that needs more asks for an overflow block here first.
+pub const NPC_SERVICE_SELFTEST_ECHO: i32 = 0;
+
+pub const fn npc_family_id(style: i32, n: i32) -> i32 {
+    style * 100 + n
+}
+pub const fn npc_family_overflow_id(style: i32, n: i32) -> i32 {
+    20000 + style * 1000 + n
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// N28-001: the record.
+
+/// The simulation fields of one `NPC`. Field order is the ABI; `NativeNpcRecord` in NpcBridge.cs mirrors it.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcRecord {
+    // Entity
+    pub active: u8,
+    pub wet: u8,
+    pub lava_wet: u8,
+    pub honey_wet: u8,
+    pub shimmer_wet: u8,
+    pub wet_count: u8,
+    pub who_am_i: i32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub old_position_x: f32,
+    pub old_position_y: f32,
+    pub old_velocity_x: f32,
+    pub old_velocity_y: f32,
+    pub old_direction: i32,
+    pub direction: i32,
+    pub width: i32,
+    pub height: i32,
+    // identity and AI state
+    pub npc_type: i32,
+    pub net_id: i32,
+    pub ai_style: i32,
+    pub ai_action: i32,
+    pub ai: [f32; NPC_AI_SLOTS],
+    pub local_ai: [f32; NPC_AI_SLOTS],
+    // targeting
+    pub target: i32,
+    pub old_target: i32,
+    pub direction_y: i32,
+    pub old_direction_y: i32,
+    pub sprite_direction: i32,
+    pub target_rect_x: i32,
+    pub target_rect_y: i32,
+    pub target_rect_width: i32,
+    pub target_rect_height: i32,
+    pub target_set_frame: u64,
+    // stats
+    pub life: i32,
+    pub life_max: i32,
+    pub damage: i32,
+    pub defense: i32,
+    pub def_damage: i32,
+    pub def_defense: i32,
+    pub def_life_max: i32,
+    pub real_life: i32,
+    pub knock_back_resist: f32,
+    pub scale: f32,
+    pub rotation: f32,
+    pub value: f32,
+    pub npc_slots: f32,
+    pub taken_damage_multiplier: f32,
+    pub shimmer_transparency: f32,
+    pub gfx_off_y: f32,
+    pub step_speed: f32,
+    pub teleport_time: f32,
+    pub net_offset_x: f32,
+    pub net_offset_y: f32,
+    pub time_left: i32,
+    pub alpha: i32,
+    pub sound_delay: i32,
+    pub extra_value: i32,
+    pub home_tile_x: i32,
+    pub home_tile_y: i32,
+    pub door_x: i32,
+    pub door_y: i32,
+    pub breath: i32,
+    pub alt_texture: i32,
+    pub town_npc_variation_index: i32,
+    pub last_interaction: i32,
+    pub teleport_style: i32,
+    pub catch_item: i16,
+    pub release_owner: i16,
+    /// `Color.PackedValue` of `NPC.color`.
+    pub color: u32,
+    pub frame_counter: f64,
+    pub frame_x: i32,
+    pub frame_y: i32,
+    pub frame_width: i32,
+    pub frame_height: i32,
+    // flags, one byte each (0/1)
+    pub just_hit: u8,
+    pub no_gravity: u8,
+    pub no_tile_collide: u8,
+    pub collide_x: u8,
+    pub collide_y: u8,
+    pub boss: u8,
+    pub friendly: u8,
+    pub town_npc: u8,
+    pub homeless: u8,
+    pub dont_take_damage: u8,
+    pub immortal: u8,
+    pub lava_immune: u8,
+    pub behind_tiles: u8,
+    pub hide: u8,
+    pub net_update: u8,
+    pub net_always: u8,
+    pub close_door: u8,
+    pub confused: u8,
+    pub spawned_from_statue: u8,
+    pub can_be_replaced_by_other_npcs: u8,
+    pub chaseable: u8,
+    pub dont_take_damage_from_hostiles: u8,
+    pub reflects_projectiles: u8,
+    pub shimmering: u8,
+    pub stinky: u8,
+    pub dryad_ward: u8,
+    pub midas: u8,
+    pub ichor: u8,
+    pub on_fire2: u8,
+    pub daybreak: u8,
+    pub betsys_curse: u8,
+    pub set_frame_size: u8,
+    pub spawn_needs_syncing: u8,
+    pub despawn_encouraged: u8,
+    pub dont_take_damage_still_show_life: u8,
+    pub dont_count_me: u8,
+    // arrays
+    pub buff_type: [i32; NPC_BUFF_SLOTS],
+    pub buff_time: [i32; NPC_BUFF_SLOTS],
+    pub old_pos_x: [f32; NPC_TRAIL_SLOTS],
+    pub old_pos_y: [f32; NPC_TRAIL_SLOTS],
+    pub old_rot: [f32; NPC_TRAIL_SLOTS],
+}
+
+impl NpcRecord {
+    /// `Entity.Center`: `position + new Vector2(width / 2f, height / 2f)`, in f32.
+    pub fn center(&self) -> (f32, f32) {
+        let (px, py, w, h) = (self.position_x, self.position_y, self.width, self.height);
+        (px + w as f32 / 2.0, py + h as f32 / 2.0)
+    }
+
+    /// `NPC.HasPlayerTarget`.
+    pub fn has_player_target(&self) -> bool {
+        let t = self.target;
+        (0..255).contains(&t)
+    }
+
+    /// `NPC.HasNPCTarget`.
+    pub fn has_npc_target(&self) -> bool {
+        let t = self.target;
+        t >= 300 && t < 300 + NPC_SLOTS as i32
+    }
+
+    /// `NPC.TranslatedTargetIndex`.
+    pub fn translated_target_index(&self) -> i32 {
+        if self.has_npc_target() {
+            self.target - 300
+        } else {
+            self.target
+        }
+    }
+
+    fn entity_state(&self) -> TrsEntityState {
+        TrsEntityState {
+            x: self.position_x,
+            y: self.position_y,
+            velocity_x: self.velocity_x,
+            velocity_y: self.velocity_y,
+            width: self.width,
+            height: self.height,
+            step_speed: self.step_speed,
+            gfx_off_y: self.gfx_off_y,
+        }
+    }
+
+    fn set_entity_state(&mut self, e: TrsEntityState) {
+        self.position_x = e.x;
+        self.position_y = e.y;
+        self.velocity_x = e.velocity_x;
+        self.velocity_y = e.velocity_y;
+        self.step_speed = e.step_speed;
+        self.gfx_off_y = e.gfx_off_y;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// N28-002: the pump.
+
+/// The state of a managed `UnifiedRandom` (`inext`, `SeedArray[56]`).
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NpcRng {
+    pub inext: u32,
+    pub seed_array: [i32; 56],
+}
+
+impl Default for NpcRng {
+    fn default() -> Self {
+        let (inext, seed_array) = UnifiedRandom::new(0).export_state();
+        Self { inext, seed_array }
+    }
+}
+
+impl NpcRng {
+    pub fn to_rng(&self) -> Result<UnifiedRandom, i32> {
+        let (inext, array) = (self.inext, self.seed_array);
+        UnifiedRandom::from_state(inext, array).map_err(|_| NPC_ERR_RNG)
+    }
+    pub fn from_rng(rng: &UnifiedRandom) -> Self {
+        let (inext, seed_array) = rng.export_state();
+        Self { inext, seed_array }
+    }
+}
+
+/// Per-call world input, built by the host for each pump start.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcAiInput {
+    pub net_mode: i32,
+    pub my_player: i32,
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+    pub game_update_count: u32,
+    pub ever_lasting_ticker: u64,
+    pub time: f64,
+    pub world_surface: f64,
+    pub rock_layer: f64,
+    pub bottom_world: f32,
+    pub spawn_tile_x: i32,
+    pub spawn_tile_y: i32,
+    pub day_time: u8,
+    pub hard_mode: u8,
+    pub expert_mode: u8,
+    pub master_mode: u8,
+    pub get_good_world: u8,
+    pub remix_world: u8,
+    pub zenith_world: u8,
+    pub blood_moon: u8,
+    pub eclipse: u8,
+    /// `NPCID.Sets.UsesNewTargeting[type]` (`NPC.SupportsNPCTargets`).
+    pub uses_new_targeting: u8,
+    pub reserved: [u8; 2],
+    /// Bit `i` = `Main.player[i].npcTypeNoAggro[type]` for this NPC's type.
+    pub no_aggro_mask: [u32; 8],
+}
+
+impl NpcAiInput {
+    pub fn no_aggro(&self, player: usize) -> bool {
+        let mask = self.no_aggro_mask;
+        player < 256 && mask[player / 32] & (1u32 << (player % 32)) != 0
+    }
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcCommand {
+    pub kind: u16,
+    pub reserved: u16,
+    pub ints: [i32; 8],
+    pub floats: [f32; 8],
+}
+
+impl NpcCommand {
+    pub fn new(kind: u16) -> Self {
+        Self { kind, ..Self::default() }
+    }
+}
+
+/// The host's answer to a command. The host always repacks `Main.rand` into `rng`; `record` is the NPC after the
+/// command (`record_changed` = 1) since a service may change it.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcHostResult {
+    pub status: i32,
+    pub int_value: i32,
+    pub float_value: f32,
+    pub bool_value: u8,
+    pub record_changed: u8,
+    pub reserved: [u8; 2],
+    pub record: NpcRecord,
+    pub rng: NpcRng,
+}
+
+/// The resumable AI state. `rng` is the native stream after the last step: the host copies it into `Main.rand` after
+/// every start/resume, before it runs the command.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcAiState {
+    pub version: u32,
+    pub phase: u16,
+    pub waiting: u16,
+    pub ai_style: i32,
+    pub steps: i32,
+    pub scratch: [i32; 4],
+    pub scratch_f: [f32; 4],
+    pub extra: [i32; 8],
+    pub rng: NpcRng,
+    pub input: NpcAiInput,
+    pub record: NpcRecord,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// N28-003: context tables, packed once per tick by the host (NpcBridge.PackContext) and passed by pointer to every call.
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcPlayer {
+    pub active: u8,
+    pub dead: u8,
+    pub ghost: u8,
+    pub invis: u8,
+    pub gross: u8,
+    pub hostile: u8,
+    pub reserved: [u8; 2],
+    pub index: i32,
+    pub team: i32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub width: i32,
+    pub height: i32,
+    pub aggro: i32,
+    pub item_animation: i32,
+    pub stat_life: i32,
+    pub stat_life_max2: i32,
+    pub grav_dir: f32,
+    /// `Player.tankPet` (a projectile index, -1 none) and that projectile's hitbox, packed when it is in range.
+    pub tank_pet: i32,
+    pub tank_pet_position_x: f32,
+    pub tank_pet_position_y: f32,
+    pub tank_pet_width: i32,
+    pub tank_pet_height: i32,
+}
+
+impl NpcPlayer {
+    /// `Entity.Center`.
+    pub fn center(&self) -> (f32, f32) {
+        (self.position_x + self.width as f32 / 2.0, self.position_y + self.height as f32 / 2.0)
+    }
+    fn tank_pet_center(&self) -> (f32, f32) {
+        (self.tank_pet_position_x + self.tank_pet_width as f32 / 2.0, self.tank_pet_position_y + self.tank_pet_height as f32 / 2.0)
+    }
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcPeer {
+    pub active: u8,
+    pub friendly: u8,
+    pub town_npc: u8,
+    pub boss: u8,
+    pub dont_take_damage: u8,
+    pub reserved: [u8; 3],
+    pub index: i32,
+    pub npc_type: i32,
+    pub net_id: i32,
+    pub ai_style: i32,
+    pub target: i32,
+    pub real_life: i32,
+    pub direction: i32,
+    pub life: i32,
+    pub life_max: i32,
+    pub width: i32,
+    pub height: i32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub ai: [f32; NPC_AI_SLOTS],
+}
+
+impl NpcPeer {
+    pub fn center(&self) -> (f32, f32) {
+        (self.position_x + self.width as f32 / 2.0, self.position_y + self.height as f32 / 2.0)
+    }
+}
+
+/// The read-only world an AI step sees. Index lookups are bounds-checked: an index past the table is `None`, never a
+/// read past the end (the projectile module once indexed player 255 in a 255-entry table).
+pub struct NpcContext<'a> {
+    pub input: &'a NpcAiInput,
+    pub players: &'a [NpcPlayer],
+    pub npcs: &'a [NpcPeer],
+}
+
+impl<'a> NpcContext<'a> {
+    pub fn player(&self, index: i32) -> Option<&'a NpcPlayer> {
+        usize::try_from(index).ok().and_then(|i| self.players.get(i))
+    }
+    pub fn npc(&self, index: i32) -> Option<&'a NpcPeer> {
+        usize::try_from(index).ok().and_then(|i| self.npcs.get(i))
+    }
+}
+
+/// `NPC.HasValidTarget`.
+pub fn has_valid_target(r: &NpcRecord, ctx: &NpcContext) -> bool {
+    let player_ok = r.has_player_target()
+        && ctx.player(r.target).is_some_and(|p| p.active != 0 && p.dead == 0 && p.ghost == 0);
+    if player_ok {
+        return true;
+    }
+    if ctx.input.uses_new_targeting != 0 && r.has_npc_target() {
+        return ctx.npc(r.translated_target_index()).is_some_and(|n| n.active != 0);
+    }
+    false
+}
+
+/// `NPC.FaceTarget`.
+pub fn face_target(r: &mut NpcRecord) {
+    let (cx, cy) = r.center();
+    let rect_cx = r.target_rect_x + r.target_rect_width / 2;
+    let rect_cy = r.target_rect_y + r.target_rect_height / 2;
+    r.direction = if (rect_cx as f32) < cx { -1 } else { 1 };
+    r.direction_y = if (rect_cy as f32) < cy { -1 } else { 1 };
+}
+
+/// `NPC.TargetClosest(faceTarget)`.
+pub fn target_closest(r: &mut NpcRecord, ctx: &NpcContext, face: bool) -> Result<(), i32> {
+    target_closest_filtered(r, ctx, face, false)
+}
+
+/// `NPC.TargetClosest_WOF(faceTarget)`: only players inside the Wall of Flesh (`Player.gross`).
+pub fn target_closest_wof(r: &mut NpcRecord, ctx: &NpcContext, face: bool) -> Result<(), i32> {
+    target_closest_filtered(r, ctx, face, true)
+}
+
+struct Tracking {
+    distance: f32,
+    real_dist: f32,
+    found: bool,
+    /// The tank pet the NPC aims at, as its hitbox (projectile position and size), with its projectile index.
+    tank: Option<(i32, f32, f32, i32, i32)>,
+}
+
+fn target_closest_filtered(r: &mut NpcRecord, ctx: &NpcContext, face: bool, wof: bool) -> Result<(), i32> {
+    let mut t = Tracking { distance: 0.0, real_dist: 0.0, found: false, tank: None };
+    for i in 0..PLAYER_SLOTS.min(ctx.players.len()) {
+        let p = &ctx.players[i];
+        if p.active != 0 && p.dead == 0 && p.ghost == 0 && (!wof || p.gross != 0) {
+            try_tracking_target(r, ctx, &mut t, i)?;
+        }
+    }
+    let _ = t.real_dist;
+    set_target_tracking_values(r, ctx, face, t.tank)
+}
+
+/// `NPC.TryTrackingTarget`.
+fn try_tracking_target(r: &mut NpcRecord, ctx: &NpcContext, t: &mut Tracking, j: usize) -> Result<(), i32> {
+    let p = &ctx.players[j];
+    let (pcx, pcy) = p.center();
+    let (cx, cy) = r.center();
+    let num = (pcx - cx).abs() + (pcy - cy).abs();
+    let mut num2 = num - p.aggro as f32;
+    let no_aggro = ctx.input.no_aggro(j);
+    if no_aggro && r.direction != 0 {
+        num2 += 1000.0;
+    }
+    if !t.found || num2 < t.distance {
+        t.found = true;
+        t.tank = None;
+        t.real_dist = num;
+        t.distance = num2;
+        r.target = j as i32;
+    }
+    if p.tank_pet >= 0 && !no_aggro {
+        let (tcx, tcy) = p.tank_pet_center();
+        let mut num3 = (tcx - cx).abs() + (tcy - cy).abs();
+        num3 -= 200.0;
+        if num3 < t.distance && num3 < 200.0 && can_hit_points(cx, cy, 1, 1, tcx, tcy, 1, 1)? {
+            t.tank = Some((p.tank_pet, p.tank_pet_position_x, p.tank_pet_position_y, p.tank_pet_width, p.tank_pet_height));
+        }
+    }
+    Ok(())
+}
+
+/// `NPC.SetTargetTrackingValues`.
+fn set_target_tracking_values(r: &mut NpcRecord, ctx: &NpcContext, mut face: bool, tank: Option<(i32, f32, f32, i32, i32)>) -> Result<(), i32> {
+    if let Some((_, tx, ty, tw, th)) = tank {
+        r.target_rect_x = tx as i32;
+        r.target_rect_y = ty as i32;
+        r.target_rect_width = tw;
+        r.target_rect_height = th;
+        face_rect(r);
+    } else {
+        if r.target < 0 || r.target >= 255 {
+            r.target = 0;
+        }
+        let p = ctx.player(r.target).ok_or(NPC_ERR_TABLE)?;
+        r.target_rect_x = p.position_x as i32;
+        r.target_rect_y = p.position_y as i32;
+        r.target_rect_width = p.width;
+        r.target_rect_height = p.height;
+        if p.dead != 0 {
+            face = false;
+        }
+        if ctx.input.no_aggro(r.target as usize) && r.direction != 0 {
+            face = false;
+        }
+        if face {
+            let old_target = r.old_target;
+            let flag = (0..=254).contains(&old_target);
+            let num = p.item_animation == 0 && p.aggro < 0;
+            let flag2 = r.boss == 0;
+            if !(num & flag & flag2) {
+                face_rect(r);
+                if r.ai_style == 3 {
+                    r.direction_y = 1;
+                    if ((r.target_rect_y + r.target_rect_height) as f32) <= r.position_y + r.height as f32 {
+                        r.direction_y = -1;
+                    }
+                }
+            }
+        }
+    }
+    if r.confused != 0 {
+        r.direction *= -1;
+    }
+    if (r.direction != r.old_direction || r.direction_y != r.old_direction_y || r.target != r.old_target)
+        && r.collide_x == 0
+        && r.collide_y == 0
+    {
+        r.net_update = 1;
+    }
+    r.target_set_frame = ctx.input.ever_lasting_ticker;
+    Ok(())
+}
+
+/// The direction block of `SetTargetTrackingValues`: `(float)(targetRect.X + targetRect.Width / 2) < position.X +
+/// (float)(width / 2)` -- integer halves, as in the C#.
+fn face_rect(r: &mut NpcRecord) {
+    r.direction = 1;
+    if ((r.target_rect_x + r.target_rect_width / 2) as f32) < r.position_x + (r.width / 2) as f32 {
+        r.direction = -1;
+    }
+    r.direction_y = 1;
+    if ((r.target_rect_y + r.target_rect_height / 2) as f32) < r.position_y + (r.height / 2) as f32 {
+        r.direction_y = -1;
+    }
+}
+
+// Collision wrappers (the tile grid is the native mirror kept by TileGridBridge; with no grid they return an error and
+// the call falls back to managed).
+
+/// `Collision.CanHit(Vector2, w, h, Vector2, w, h)`: `Vector2.ToPoint()` truncates, then the integer overload.
+pub fn can_hit_points(x1: f32, y1: f32, w1: i32, h1: i32, x2: f32, y2: f32, w2: i32, h2: i32) -> Result<bool, i32> {
+    crate::tile_grid::projectile_can_hit(x1 as i32, y1 as i32, w1, h1, x2 as i32, y2 as i32, w2, h2)
+}
+
+/// `Collision.CanHit(Entity, Entity)` for the NPC and a player (position and size of both).
+pub fn can_hit_player(r: &NpcRecord, p: &NpcPlayer) -> Result<bool, i32> {
+    can_hit_points(r.position_x, r.position_y, r.width, r.height, p.position_x, p.position_y, p.width, p.height)
+}
+
+/// `Collision.TileCollision(position, velocity, width, height, fallThrough, fall2, gravDir)`: the new velocity and the
+/// static `Collision.up`/`down` flags.
+pub fn tile_collision(r: &NpcRecord, input: &NpcAiInput, fall_through: bool, fall2: bool, grav_dir: i32) -> Result<(f32, f32, bool, bool), i32> {
+    crate::tile_grid::npc_tile_collision(r.position_x, r.position_y, r.velocity_x, r.velocity_y, r.width, r.height, fall_through, fall2, grav_dir, input.max_tiles_x, input.max_tiles_y)
+}
+
+/// `Collision.SlopeCollision(position, velocity, width, height, gravity, fall)`: the Vector4 (position, velocity) and
+/// the static flags (stair, stairFall, sloping, up, down).
+pub fn slope_collision(r: &NpcRecord, input: &NpcAiInput, gravity: f32, fall: bool) -> Result<([f32; 4], bool, bool, bool, bool, bool), i32> {
+    crate::tile_grid::npc_slope_collision(r.position_x, r.position_y, r.velocity_x, r.velocity_y, r.width, r.height, gravity, fall, input.max_tiles_x, input.max_tiles_y)
+}
+
+/// `Collision.SolidCollision(position, width, height[, acceptTopSurfaces])`.
+pub fn solid_collision(px: f32, py: f32, width: i32, height: i32, accept_top_surfaces: bool, input: &NpcAiInput) -> Result<bool, i32> {
+    crate::tile_grid::npc_solid_collision(px, py, width, height, accept_top_surfaces, input.max_tiles_x, input.max_tiles_y)
+}
+
+/// `Collision.WetCollision(position, width, height)`: (wet, honey, shimmer).
+pub fn wet_collision(r: &NpcRecord, input: &NpcAiInput) -> Result<(bool, bool, bool), i32> {
+    crate::tile_grid::npc_wet_collision(r.position_x, r.position_y, r.width, r.height, input.max_tiles_x, input.max_tiles_y)
+}
+
+/// `Collision.StepUp(ref position, ref velocity, width, height, ref stepSpeed, ref gfxOffY, gravDir, holdsMatching,
+/// specialChecksMode)` on the record.
+pub fn step_up(r: &mut NpcRecord, input: &NpcAiInput, grav_dir: i32, holds_matching: bool, special: i32) -> Result<(), i32> {
+    let e = crate::collision_remaining::npc_step_up(r.entity_state(), grav_dir, holds_matching, special, input.max_tiles_x, input.max_tiles_y)?;
+    r.set_entity_state(e);
+    Ok(())
+}
+
+/// `Collision.StepDown(ref position, ref velocity, width, height, ref stepSpeed, ref gfxOffY, gravDir, waterWalk)`.
+pub fn step_down(r: &mut NpcRecord, input: &NpcAiInput, grav_dir: i32, water_walk: bool) -> Result<(), i32> {
+    let e = crate::collision_remaining::npc_step_down(r.entity_state(), grav_dir, water_walk, input.bottom_world, input.max_tiles_x, input.max_tiles_y)?;
+    r.set_entity_state(e);
+    Ok(())
+}
+
+// FNA vector math, as the projectile module does it (projectile.rs): the C# `Vector2 / float` multiplies by the
+// reciprocal, computed in double on Mono.
+pub fn fna_div(x: f32, divider: f32) -> f32 {
+    (x as f64 * (1.0 / divider as f64)) as f32
+}
+pub fn xna_normalize(x: f32, y: f32) -> (f32, f32) {
+    let inverse = 1.0f32 / (x * x + y * y).sqrt();
+    (x * inverse, y * inverse)
+}
+pub fn to_rotation(x: f32, y: f32) -> f32 {
+    ((y as f64).atan2(x as f64)) as f32
+}
+pub fn rotated_by(x: f32, y: f32, radians: f64) -> (f32, f32) {
+    let c = radians.cos() as f32;
+    let s = radians.sin() as f32;
+    (0.0f32 + (x * c - y * s), 0.0f32 + (x * s + y * c))
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Routing and dispatch.
+
+/// The styles the native pump runs in production. Empty until N28-004.
+pub const NPC_AI_ADMITTED: &[i32] = &[];
+
+#[no_mangle]
+pub extern "C" fn trs_npc_ai_route(style: i32) -> i32 {
+    NPC_AI_ADMITTED.contains(&style) as i32
+}
+
+/// One step of the AI: run until the next host command or the end. Every style is a function of
+/// (state, host answer, context, rng).
+fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+    match state.ai_style {
+        NPC_AI_SELFTEST_STYLE => selftest_advance(state, host, rng),
+        // N28-004 adds `0 => ai000::advance(state, host, ctx, rng)`, `1 => ...` here, one arm per admitted style.
+        _ => {
+            let _ = ctx;
+            Err(NPC_ERR_NOT_ADMITTED)
+        }
+    }
+}
+
+/// Pump self-test: draw `Next(100)` natively, ask the host to echo it (a SERVICE round trip whose RNG export the host
+/// can check against `Main.rand`), then write the draw to `ai[0]` and the echo to `localAI[0]`.
+fn selftest_advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => {
+            let draw = rng.next_max(100).map_err(|_| NPC_ERR_RNG)?;
+            state.scratch[0] = draw;
+            state.phase = 1;
+            state.waiting = NPC_CMD_SERVICE;
+            let mut c = NpcCommand::new(NPC_CMD_SERVICE);
+            c.ints[0] = NPC_SERVICE_SELFTEST_ECHO;
+            c.ints[1] = draw;
+            Ok(c)
+        }
+        (1, Some(h)) => {
+            if h.status != 0 || h.int_value != state.scratch[0] {
+                return Err(NPC_ERR_BAD_HOST);
+            }
+            state.record.ai[0] = state.scratch[0] as f32;
+            state.record.local_ai[0] = h.int_value as f32;
+            state.phase = 2;
+            state.waiting = NPC_CMD_DONE;
+            Ok(NpcCommand::new(NPC_CMD_DONE))
+        }
+        _ => Err(NPC_ERR_BAD_STATE),
+    }
+}
+
+fn advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext) -> Result<NpcCommand, i32> {
+    if state.version != NPC_AI_STATE_VERSION {
+        return Err(NPC_ERR_BAD_STATE);
+    }
+    if state.steps >= NPC_AI_MAX_STEPS {
+        return Err(NPC_ERR_BAD_STATE);
+    }
+    state.steps += 1;
+    let mut rng = state.rng.to_rng()?;
+    let result = dispatch(state, host, ctx, &mut rng);
+    state.rng = NpcRng::from_rng(&rng);
+    result
+}
+
+/// Borrow the context tables; both must be the full tables (255 players, 200 NPCs).
+unsafe fn tables<'a>(players: *const NpcPlayer, player_count: i32, npcs: *const NpcPeer, npc_count: i32) -> Option<(&'a [NpcPlayer], &'a [NpcPeer])> {
+    if crate::ffi_slice::is_bad(players, player_count) || crate::ffi_slice::is_bad(npcs, npc_count) {
+        return None;
+    }
+    if player_count != PLAYER_SLOTS as i32 || npc_count != NPC_SLOTS as i32 || players.is_null() || npcs.is_null() {
+        return None;
+    }
+    Some((crate::ffi_slice::slice(players, PLAYER_SLOTS), crate::ffi_slice::slice(npcs, NPC_SLOTS)))
+}
+
+fn guarded(f: impl FnOnce() -> i32 + std::panic::UnwindSafe) -> i32 {
+    std::panic::catch_unwind(f).unwrap_or(NPC_ERR_PANIC)
+}
+
+#[no_mangle]
+pub extern "C" fn trs_npc_layout(
+    record_size: *mut i32,
+    input_size: *mut i32,
+    rng_size: *mut i32,
+    state_size: *mut i32,
+    host_size: *mut i32,
+    command_size: *mut i32,
+    player_size: *mut i32,
+    peer_size: *mut i32,
+) -> i32 {
+    let outs = [record_size, input_size, rng_size, state_size, host_size, command_size, player_size, peer_size];
+    if outs.iter().any(|p| p.is_null()) {
+        return NPC_ERR_BAD_ARGUMENT;
+    }
+    let sizes = [
+        std::mem::size_of::<NpcRecord>(),
+        std::mem::size_of::<NpcAiInput>(),
+        std::mem::size_of::<NpcRng>(),
+        std::mem::size_of::<NpcAiState>(),
+        std::mem::size_of::<NpcHostResult>(),
+        std::mem::size_of::<NpcCommand>(),
+        std::mem::size_of::<NpcPlayer>(),
+        std::mem::size_of::<NpcPeer>(),
+    ];
+    for (out, size) in outs.iter().zip(sizes) {
+        unsafe { **out = size as i32 };
+    }
+    0
+}
+
+/// Start one AI call. `ai_style` is normally `record.ai_style`; the host passes [`NPC_AI_SELFTEST_STYLE`] for the
+/// self-check. Writes the state (with the advanced RNG) and the first command; returns 0 or an `NPC_ERR_*` code.
+#[no_mangle]
+pub extern "C" fn trs_npc_ai_start(
+    ai_style: i32,
+    record: *const NpcRecord,
+    input: *const NpcAiInput,
+    rng: *const NpcRng,
+    players: *const NpcPlayer,
+    player_count: i32,
+    npcs: *const NpcPeer,
+    npc_count: i32,
+    state_out: *mut NpcAiState,
+    command_out: *mut NpcCommand,
+) -> i32 {
+    if record.is_null() || input.is_null() || rng.is_null() || state_out.is_null() || command_out.is_null() {
+        return NPC_ERR_BAD_ARGUMENT;
+    }
+    let Some((ps, ns)) = (unsafe { tables(players, player_count, npcs, npc_count) }) else {
+        return NPC_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let mut state = NpcAiState {
+            version: NPC_AI_STATE_VERSION,
+            ai_style,
+            rng: unsafe { std::ptr::read_unaligned(rng) },
+            input: unsafe { std::ptr::read_unaligned(input) },
+            record: unsafe { std::ptr::read_unaligned(record) },
+            ..NpcAiState::default()
+        };
+        let input = state.input;
+        let ctx = NpcContext { input: &input, players: ps, npcs: ns };
+        match advance(&mut state, None, &ctx) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// Resume after the host ran the pending command. The host result carries `Main.rand` (always imported) and the NPC
+/// (imported when `record_changed`).
+#[no_mangle]
+pub extern "C" fn trs_npc_ai_resume(
+    state: *const NpcAiState,
+    host: *const NpcHostResult,
+    players: *const NpcPlayer,
+    player_count: i32,
+    npcs: *const NpcPeer,
+    npc_count: i32,
+    state_out: *mut NpcAiState,
+    command_out: *mut NpcCommand,
+) -> i32 {
+    if state.is_null() || host.is_null() || state_out.is_null() || command_out.is_null() {
+        return NPC_ERR_BAD_ARGUMENT;
+    }
+    let Some((ps, ns)) = (unsafe { tables(players, player_count, npcs, npc_count) }) else {
+        return NPC_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let mut state = unsafe { std::ptr::read_unaligned(state) };
+        let host = unsafe { std::ptr::read_unaligned(host) };
+        if state.waiting == NPC_CMD_DONE {
+            return NPC_ERR_BAD_STATE;
+        }
+        state.rng = host.rng;
+        if host.record_changed != 0 {
+            state.record = host.record;
+        }
+        let input = state.input;
+        let ctx = NpcContext { input: &input, players: ps, npcs: ns };
+        match advance(&mut state, Some(&host), &ctx) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn player(x: f32, y: f32) -> NpcPlayer {
+        NpcPlayer { active: 1, position_x: x, position_y: y, width: 20, height: 42, tank_pet: -1, grav_dir: 1.0, ..NpcPlayer::default() }
+    }
+
+    fn tables_with(players: &[(usize, NpcPlayer)]) -> (Vec<NpcPlayer>, Vec<NpcPeer>) {
+        let mut ps = vec![NpcPlayer { tank_pet: -1, ..NpcPlayer::default() }; PLAYER_SLOTS];
+        for (i, p) in players {
+            ps[*i] = NpcPlayer { index: *i as i32, ..*p };
+        }
+        (ps, vec![NpcPeer::default(); NPC_SLOTS])
+    }
+
+    fn npc_at(x: f32, y: f32) -> NpcRecord {
+        NpcRecord { active: 1, position_x: x, position_y: y, width: 18, height: 40, direction: 1, direction_y: 1, target: 255, old_target: 255, ..NpcRecord::default() }
+    }
+
+    #[test]
+    fn layout_sizes_are_stable() {
+        // The C# mirror checks the same numbers at first use; a change here is an ABI change.
+        assert_eq!(std::mem::size_of::<NpcRecord>(), 630);
+        assert_eq!(std::mem::size_of::<NpcRng>(), 228);
+        assert_eq!(std::mem::size_of::<NpcCommand>(), 68);
+        let mut s = [0i32; 8];
+        let [a, b, c, d, e, f, g, h] = &mut s;
+        assert_eq!(trs_npc_layout(a, b, c, d, e, f, g, h), 0);
+        assert_eq!(s[0], 630);
+        assert_eq!(s[3] as usize, std::mem::size_of::<NpcAiState>());
+    }
+
+    #[test]
+    fn target_closest_picks_the_nearest_live_player_and_faces_it() {
+        let (ps, ns) = tables_with(&[(0, player(1000.0, 100.0)), (3, player(100.0, 300.0)), (5, NpcPlayer { dead: 1, ..player(205.0, 100.0) })]);
+        let input = NpcAiInput { ever_lasting_ticker: 77, ..NpcAiInput::default() };
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.target }, 3);
+        let (rx, ry, rw, rh) = (r.target_rect_x, r.target_rect_y, r.target_rect_width, r.target_rect_height);
+        assert_eq!((rx, ry, rw, rh), (100, 300, 20, 42));
+        assert_eq!((r.direction, r.direction_y), (-1, 1));
+        assert_eq!({ r.net_update }, 1);
+        assert_eq!({ r.target_set_frame }, 77);
+    }
+
+    #[test]
+    fn target_closest_aggro_and_no_aggro_shift_the_choice() {
+        let mut far = player(600.0, 100.0);
+        far.aggro = 1000;
+        let (ps, ns) = tables_with(&[(1, player(250.0, 100.0)), (2, far)]);
+        let mut input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.target }, 2, "aggro 1000 outweighs 350 px");
+        input.no_aggro_mask[0] = 1 << 2;
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.target }, 1, "npcTypeNoAggro adds 1000");
+    }
+
+    #[test]
+    fn target_closest_with_no_players_falls_back_to_player_zero() {
+        let (ps, ns) = tables_with(&[]);
+        let input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        r.target = 254;
+        r.old_target = 254;
+        r.collide_y = 1;
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.target }, 254, "no candidate: target is kept when it is in range");
+        r.target = 255;
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.target }, 0, "out of range: reset to 0");
+        assert_eq!({ r.net_update }, 0, "collideY suppresses netUpdate");
+    }
+
+    #[test]
+    fn target_closest_confused_flips_and_style3_uses_feet() {
+        let (ps, ns) = tables_with(&[(0, player(300.0, 90.0))]);
+        let input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        r.confused = 1;
+        target_closest(&mut r, &ctx, true).unwrap();
+        assert_eq!({ r.direction }, -1);
+        let mut r = npc_at(200.0, 100.0);
+        r.ai_style = 3;
+        target_closest(&mut r, &ctx, true).unwrap();
+        // player bottom 132 > npc bottom 140? 90 + 42 = 132 <= 140: directionY = -1.
+        assert_eq!({ r.direction_y }, -1);
+    }
+
+    #[test]
+    fn target_closest_wof_only_sees_gross_players() {
+        let (ps, ns) = tables_with(&[(0, player(210.0, 100.0)), (7, NpcPlayer { gross: 1, ..player(900.0, 100.0) })]);
+        let input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(200.0, 100.0);
+        target_closest_wof(&mut r, &ctx, false).unwrap();
+        assert_eq!({ r.target }, 7);
+        assert_eq!({ r.direction }, 1, "faceTarget false keeps the direction");
+    }
+
+    #[test]
+    fn has_valid_target_is_bounds_checked() {
+        let (ps, mut ns) = tables_with(&[(4, player(0.0, 0.0))]);
+        ns[10].active = 1;
+        let mut input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        let mut r = npc_at(0.0, 0.0);
+        r.target = 4;
+        assert!(has_valid_target(&r, &ctx));
+        r.target = 255;
+        assert!(!has_valid_target(&r, &ctx));
+        r.target = 310;
+        assert!(!has_valid_target(&r, &ctx), "NPC targets need UsesNewTargeting");
+        input.uses_new_targeting = 1;
+        let ctx = NpcContext { input: &input, players: &ps, npcs: &ns };
+        assert!(has_valid_target(&r, &ctx));
+        r.target = 499;
+        assert!(!has_valid_target(&r, &ctx));
+        assert!(ctx.player(255).is_none() && ctx.npc(200).is_none() && ctx.player(-1).is_none());
+    }
+
+    #[test]
+    fn no_style_is_admitted_yet() {
+        for style in -1..=130 {
+            assert_eq!(trs_npc_ai_route(style), 0);
+        }
+        let (ps, ns) = tables_with(&[]);
+        let record = npc_at(0.0, 0.0);
+        let input = NpcAiInput::default();
+        let rng = NpcRng::default();
+        let mut state = NpcAiState::default();
+        let mut command = NpcCommand::default();
+        let status = trs_npc_ai_start(3, &record, &input, &rng, ps.as_ptr(), ps.len() as i32, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
+        assert_eq!(status, NPC_ERR_NOT_ADMITTED);
+        let status = trs_npc_ai_start(3, &record, &input, &rng, ps.as_ptr(), 254, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
+        assert_eq!(status, NPC_ERR_BAD_ARGUMENT, "short tables are refused");
+    }
+
+    #[test]
+    fn selftest_pump_round_trips_the_rng_through_the_host() {
+        let (ps, ns) = tables_with(&[]);
+        let record = npc_at(0.0, 0.0);
+        let input = NpcAiInput::default();
+        // The "managed" stream: a reference generator the host would hold as Main.rand.
+        let mut managed = UnifiedRandom::new(20261128);
+        for _ in 0..13 {
+            managed.next();
+        }
+        let start_rng = NpcRng::from_rng(&managed);
+        let mut state = NpcAiState::default();
+        let mut command = NpcCommand::default();
+        assert_eq!(trs_npc_ai_start(NPC_AI_SELFTEST_STYLE, &record, &input, &start_rng, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut state, &mut command), 0);
+        let expected = managed.next_max(100).unwrap();
+        assert_eq!({ command.kind }, NPC_CMD_SERVICE);
+        assert_eq!({ command.ints }[1], expected);
+        // Export before the yield: the state's RNG is the managed stream after exactly one draw.
+        assert_eq!(state.rng, NpcRng::from_rng(&managed));
+        // The host service draws from the shared stream too, then hands it back.
+        let mut host_stream = state.rng.to_rng().unwrap();
+        let service_draw = host_stream.next();
+        assert_eq!(service_draw, managed.next());
+        let host = NpcHostResult { int_value: expected, record_changed: 1, record: state.record, rng: NpcRng::from_rng(&host_stream), ..NpcHostResult::default() };
+        let mut out = NpcAiState::default();
+        assert_eq!(trs_npc_ai_resume(&state, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut out, &mut command), 0);
+        assert_eq!({ command.kind }, NPC_CMD_DONE);
+        assert_eq!({ out.record.ai }[0], expected as f32);
+        assert_eq!({ out.record.local_ai }[0], expected as f32);
+        assert_eq!(out.rng, NpcRng::from_rng(&managed), "the end state includes the host's draw");
+        // Resuming a finished pump is refused.
+        let mut again = NpcAiState::default();
+        assert_eq!(trs_npc_ai_resume(&out, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut again, &mut command), NPC_ERR_BAD_STATE);
+        // A wrong echo is a host error.
+        let bad = NpcHostResult { int_value: expected + 1, ..host };
+        assert_eq!(trs_npc_ai_resume(&state, &bad, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut again, &mut command), NPC_ERR_BAD_HOST);
+    }
+
+    #[test]
+    fn vector_helpers_match_the_projectile_module() {
+        assert_eq!(fna_div(10.0, 3.0), (10.0f64 * (1.0 / 3.0f64)) as f32);
+        let (x, y) = xna_normalize(3.0, 4.0);
+        assert!((x - 0.6).abs() < 1e-6 && (y - 0.8).abs() < 1e-6);
+        assert_eq!(to_rotation(0.0, 1.0), std::f32::consts::FRAC_PI_2);
+        let r = npc_at(10.0, 20.0);
+        assert_eq!(r.center(), (19.0, 40.0));
+    }
+}

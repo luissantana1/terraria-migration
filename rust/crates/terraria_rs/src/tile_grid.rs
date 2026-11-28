@@ -5691,6 +5691,27 @@ pub(crate) fn projectile_flint_surface(x:i32, mut y:i32, ceiling:bool)->Result<O
 
 pub(crate) fn projectile_tile_collision_basic(position_x:f32,position_y:f32,velocity_x:f32,velocity_y:f32,width:i32,height:i32,max_tiles_x:i32,max_tiles_y:i32)->Result<(f32,f32),i32>{let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};let(x,y,_,_)=tile_collision(grid,MOVEMENT_TILE,position_x,position_y,velocity_x,velocity_y,width,height,false,false,1,false,false,false,max_tiles_x,max_tiles_y)?;Ok((x,y))}
 
+// NPC module (plans/56, N28-003): crate-level entry points for `npc.rs`, one per `Collision` overload the NPC AI uses.
+// Defaults follow the C# signatures: TileCollision(fallThrough, fall2, gravDir, ignoreDoors=false,
+// ignoreAetheriumPlatforms=false, hoik=true); SlopeCollision(gravity, fall, ignoreAetheriumPlatforms=false).
+pub(crate) fn npc_tile_collision(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i32,fall_through:bool,fall2:bool,grav_dir:i32,max_x:i32,max_y:i32)->Result<(f32,f32,bool,bool),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    tile_collision(grid,MOVEMENT_TILE,px,py,vx,vy,width,height,fall_through,fall2,grav_dir,false,false,true,max_x,max_y)
+}
+pub(crate) fn npc_slope_collision(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i32,gravity:f32,fall:bool,max_x:i32,max_y:i32)->Result<([f32;4],bool,bool,bool,bool,bool),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    slope_collision(grid,px,py,vx,vy,width,height,gravity,fall,false,max_x,max_y)
+}
+pub(crate) fn npc_solid_collision(px:f32,py:f32,width:i32,height:i32,accept_top_surfaces:bool,max_x:i32,max_y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    solid_collision(grid,px,py,width,height,max_x,max_y,accept_top_surfaces)
+}
+/// `Collision.WetCollision`: (wet, honey, shimmer) -- the last two are the static flags the C# sets.
+pub(crate) fn npc_wet_collision(px:f32,py:f32,width:i32,height:i32,max_x:i32,max_y:i32)->Result<(bool,bool,bool),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    wet_collision(grid,px,py,width,height,max_x,max_y)
+}
+
 /// Native reader for both integer-region `Collision.SolidTiles` overloads.
 #[no_mangle]
 pub extern "C" fn trs_solid_tiles(
