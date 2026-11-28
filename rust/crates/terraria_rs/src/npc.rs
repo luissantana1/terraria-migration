@@ -1442,9 +1442,9 @@ mod tests {
         let rng = NpcRng::default();
         let mut state = NpcAiState::default();
         let mut command = NpcCommand::default();
-        let status = trs_npc_ai_start(3, &record, &input, &rng, ps.as_ptr(), ps.len() as i32, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
+        let status = trs_npc_ai_start(200, &record, &input, &rng, ps.as_ptr(), ps.len() as i32, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
         assert_eq!(status, NPC_ERR_NOT_ADMITTED);
-        let status = trs_npc_ai_start(3, &record, &input, &rng, ps.as_ptr(), 254, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
+        let status = trs_npc_ai_start(200, &record, &input, &rng, ps.as_ptr(), 254, ns.as_ptr(), ns.len() as i32, &mut state, &mut command);
         assert_eq!(status, NPC_ERR_BAD_ARGUMENT, "short tables are refused");
     }
 

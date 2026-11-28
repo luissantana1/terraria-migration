@@ -8994,3 +8994,14 @@ hornets) ported to `npc/ai_000.rs`, `ai_001.rs`, `ai_002.rs`, `ai_005.rs` with C
 builds errors=0. Smoke `reports/npc-abi28/n004-smoke/` and `n004-rlive/`: default, nlive (native=1704 managed=2574
 failures=0) and rlive all hash `mybase`; census arm `types=761 spawned=761 spawnFailed=0 styles=126 nativeCalls=2180
 failures=0`, 0 exceptions.
+
+### ABI 29: every NPC AI style native (2026-11-28)
+
+All 128 NPC AI styles are ported and admitted. Each style lives in its own `npc/ai_NNN.rs` (plus batch `kit.rs`
+helpers) and C# partial `NpcStyleN.cs`, written by ten parallel helper agents after pre-wiring every style. Smoke fixes
+after the merge: styles 25 and 75 and the style-6 batch kit read `Main.player[255]` / `Main.npc[200]` as pristine's
+dummies instead of failing. 771 Rust tests; server and host builds errors=0. Smoke `reports/npc-abi29/smoke5/`: default
+and nlive hash `mybase` (nlive `native=4278 managed=0 failures=0`); census `types=761 spawned=761 styles=126
+nativeCalls=22797 managedCalls=0 failures=0`, 0 exceptions. Two harness flakes (one startup RNG-sweep crash and one
+default-arm divergence, both under 4 parallel servers, neither repeated) and the porting approximations are in
+`plans/npc-validation-notes.md`.

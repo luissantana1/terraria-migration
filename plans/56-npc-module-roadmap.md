@@ -70,14 +70,15 @@ Stays managed (presentation, to be rewritten with the renderer): `FindFrame` (10
 | N28-004 | **done** | Styles 0 (none/bound), 1 (slimes), 2 (floating eye), 5 (eater of souls) admitted; 494 tests; census 0:160 1:850 2:410 5:760 native calls, 0 failures |
 | N28-005 | **done** | `NPC_AI_CENSUS` (761 types/netIDs spawned, 0 failed, 126 styles seen); default, nlive (1,704 native calls) and rlive all still hash mybase; census arm 0 exceptions. ABI 28 closed |
 
-### ABI 29: every AI style
+### ABI 29: every AI style (**done 2026-11-28**)
 
-Families, each one or more parallel segments (helper agents, one file each):
-fighters 3 (segmented), walkers 107, town 7 (segmented), worms 6/37, flyers and bats, critters (65, 112-119, 24, ...),
-casters and ranged, the slime and spider families, the inline bulk styles 8-106 in batches of about 1,500 lines, then
-bosses: 4 EoC, 15 King Slime, 37 Destroyer, 45/47 Golem, 69 Fishron, 77-79 Moon Lord, 81, 84 Cultist, 110 Betsy,
-120 Empress, 121 Queen Slime, 123 Deerclops, and the remaining event bosses. Census target: every style native, 0
-managed calls.
+All 128 styles ported in parallel by ten helper agents, after pre-wiring every style (`npc/ai_NNN.rs` with its own
+`ADMITTED`, a C# partial pair per style) so ports never touched shared files. Each batch keeps its helpers in a `kit.rs`
+(`ai_003/`, `ai_006/`, `ai_008/`, `ai_011/`, `ai_012/`, `ai_015/`, `ai_016/`). Evidence: 771 Rust tests; both builds
+errors=0; smoke `reports/npc-abi29/smoke5/`: default and nlive hash `mybase` (nlive: native=4278 managed=0), census
+`types=761 spawned=761 nativeCalls=22797 managedCalls=0 failures=0`, 0 exceptions. Approximations to revisit in the
+parity pass are in `plans/npc-validation-notes.md`. The census holds each type for only 20 ticks, so most boss phases
+and rare branches have not run yet; the ABI 31 play test covers them.
 
 ### ABI 30: update, strike and death
 
