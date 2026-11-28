@@ -9344,3 +9344,42 @@ Checks:
   item entries reached.
 - Earlier tries: `census1/`-`census3/` found the `Main.Camera` view-matrix NRE (fixed in the scope) and the yoyo
   achievement NRE (phase replaced); `census4/`, `census5/`, `seq1/`, `seq2/` are the flake.
+
+## 2026-11-28: managed oracle determinism; RNG thread attribution; build-id record correction
+
+**Conclusion of the investigation (diagnosis only; nothing fixed).**
+- With the native path off and the census off, two managed arms of one binary are identical at 600 and 2,000 ticks, and
+  both 600-tick arms reproduce `oracle/mybase.txt`. They diverge by 4,000 and 8,000 ticks. The onset tick varies between
+  pairs (2304 and 2675), so there is no sharp boundary.
+- The divergence begins in the draw count (`rng`) with every state column equal at that tick, then propagates to state.
+  The first state difference in the 4,000-tick pair is an item count (32 against 31) at tick 3100.
+- Not the cause: the census (census-off arms diverge too); the wall clock and update scheduling (`time` and `guc` match at
+  the first divergence); a non-main thread drawing inside the counted window (see below).
+- Unexplained: the managed code path that draws `Main.rand` differently between runs.
+- **Evidence ceiling: 600 ticks.** It is the only length shown reproducible across runs. A single match at any longer length
+  establishes nothing on its own.
+- Consequence: the Player module's 8,000-tick hash claims for ABIs 33 and 34 (the `4a8af3cc` matches) must be restated against
+  this ceiling. The projectile and NPC evidence stands: all of it was 600-tick, and each arm reproduced `mybase`.
+
+**RNG thread attribution (instrumented, managed, census off, 4,000 ticks; audit build `5d2226060420`).**
+- The main thread made 11,109,682 draws, 10,413,343 of them on `Main.rand`.
+- Thread 10 made 2,370 draws, none on `Main.rand`, all before tick 0 (last at game update 65,640; tick 0 is 65,655).
+- Thread 4 made 19 draws, 8 on `Main.rand`, all at game update 0 (startup).
+- No non-main draw falls inside the counted window. The `NpcBridge.ReadRng`/`WriteRng` concern is closed for the counted window.
+- Thread 4's startup draws on `Main.rand` are harmless **for the oracle's counted stream**, for this reason: the oracle
+  reseeds `Main.rand` in `PinRandom()` (csharp/server/PortDiag/Oracle.cs, called from `Init()` after the settle gate of 120
+  hook calls), which discards everything drawn before it, and game update 0 is before that gate.
+- They are **not** harmless in shipped code. Production does not reseed, and `Main.rand` is an unsynchronised generator
+  shared across threads (Netplay, world load via `WorldFile.LoadWorld` which reseeds from `DateTime.Now.Ticks`, and the main
+  update). Concurrent draws can corrupt the generator's internal state, not merely reorder it. This is a real race, open, and
+  for the user to decide. Nothing was fixed here.
+- The audit covers only draws through `UnifiedRandomBridge`, so the thread list is a lower bound. Counts vary between runs
+  (thread 10: 2,391, then 2,370).
+
+**Build identity: correction to the record (affects every hash claim in the project).**
+- `build=` in `[run-config]` is a hash of the executable. It changes on every rebuild of identical source (one tree produced
+  `39b3f2c7bca0` and then `47cd1a300aff`).
+- So `build=` identifies a **binary**, not a **source**. Two runs with the same `build=` came from the same binary, and that
+  claim is sufficient. Differing `build=` values do **not** imply differing source: that inference is unsafe.
+- Source identity must be cited as a git commit (and tree) alongside the binary hash. Earlier "same build" statements hold
+  only because no rebuild occurred between the runs compared.
