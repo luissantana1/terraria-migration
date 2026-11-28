@@ -80,6 +80,14 @@ errors=0; smoke `reports/npc-abi29/smoke5/`: default and nlive hash `mybase` (nl
 parity pass are in `plans/npc-validation-notes.md`. The census holds each type for only 20 ticks, so most boss phases
 and rare branches have not run yet; the ABI 31 play test covers them.
 
+### Client play test of the native AI (2026-11-28)
+
+`tools/run-npc-playtest-auto.sh` + `csharp/client/PortDiag/NpcPlaytest.cs` (plans/57). With NPC_LIVE=1 and a local
+player, eight scenarios ran: surface mobs, cave shooters/casters/bats/worms, town NPCs with a house, critters, all
+19 bosses pushed through their phases, event groups and lunar pillars, death and respawn. Final run
+`reports/npc-playtest-auto-20261128-094339`: PASS, `native=536028 managed=0 failures=0`, 0 exceptions, 71 of 128 styles
+exercised. No AI bug found; the failed checks in the first run behaved the same with the managed AI (script issues).
+
 ### ABI 30: update, strike and death
 
 `UpdateNPC` body (gravity, collision, water and lava, despawn, buff flags and DOTs, immunity, trails), `StrikeNPC`,

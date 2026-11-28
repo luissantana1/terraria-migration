@@ -9005,3 +9005,31 @@ and nlive hash `mybase` (nlive `native=4278 managed=0 failures=0`); census `type
 nativeCalls=22797 managedCalls=0 failures=0`, 0 exceptions. Two harness flakes (one startup RNG-sweep crash and one
 default-arm divergence, both under 4 parallel servers, neither repeated) and the porting approximations are in
 `plans/npc-validation-notes.md`.
+
+## Automated client play test of the native NPC AI (2026-11-28)
+
+New `tools/run-npc-playtest-auto.sh` and `csharp/client/PortDiag/NpcPlaytest.cs` (`NPC_PLAYTEST=1`, called from `Oracle.Tick`
+next to ProjectilePlaytest; `NPC_PLAYTEST_ONLY=<phase prefixes>`, `PLAYTEST_SKIP_BUILD=1`, and `PLAYTEST_MANAGED=1` for a
+managed baseline). The new read-only `csharp/common/PortDiag/NpcPlaytestProbe.cs` exposes the per-style
+native/managed/failure counters. It uses the same save copy and hash guard, screenshot method, phase log and
+REPORT.md layout as the projectile play test. The local player is healed every tick but not invulnerable, and natural
+spawns are suppressed. Eight scenarios (plans/57): surface night mobs, cave
+ranged/caster/bat/worm mobs, town NPCs in a two-door house built at the spawn, critters, 7 pre-hardmode and 12 hardmode
+bosses (life pushed to 60%/30%, BoC creepers removed, Moon Lord hands/head killed), goblin/pirate/martian/pumpkin/frost
+groups and the four pillars, death and respawn among hostiles.
+
+Result `reports/npc-playtest-auto-20261128-094339`: **PASS**, all eight scenarios; `[NPC] ai: native=536028 managed=0
+failures=0`, 0 exceptions, canonical saves unchanged. 71 of the 128 styles ran in the play test; the other 57 are
+listed in plans/57 and are covered only by the census. No bug was found in the native NPC AI; no Rust or `NpcStyleN.cs`
+change. The first run (`-090143`) failed four behaviour checks. A managed baseline (`-091304-managed`) showed the same
+behaviour, so all four were script design problems:
+- the worms despawn above the surface (scenario 2 moved to a cave pocket);
+- the Wall of Flesh and Plantera states are not in ai[0] (the check now uses ai[0..2], and Plantera's tentacles mark
+  her phase 2);
+- the kamikaze Martian Drone explodes on contact;
+- the pumpkin-moon enemies need `Main.pumpkinMoon`.
+
+A screenshot showed the Guide stuck in the house floor (fixed in the script by lifting NPCs onto the new floor). Checks:
+`cargo test --release -p terraria_rs` 771 passed; host and server builds errors=0; smoke `reports/npc-playtest/smoke/`:
+default and nlive hash `mybase`, census 761/761 spawned, 22797 native calls, 0 failures, 0 exceptions.
+
