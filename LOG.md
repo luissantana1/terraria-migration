@@ -9297,3 +9297,50 @@ Checks:
   `ea99d2dfc05db8b3`; 0 exceptions, 0 MISMATCH, failures=0; live arm native=16022 managed=40331.
 - Harness flake: 3 of 8 long census arms had a few extra `Main.rand` draws in one tick (`t2/`, `t3/`, `final/`);
   reruns match.
+
+## N33-001: Player ABI 33 scaffolding: ItemRecord, item table, 117 item hooks, 12 pre-wired units (2026-11-28)
+
+"Finish the player": the shared scaffolding for `ItemCheck` (plan 58, decision 3), so the twelve ItemCheck units can be
+ported in parallel. Brief: `plans/player-itemcheck-brief.md`; roadmap rows N33-001..012.
+
+- **ItemRecord.** `tools/gen-item-record.py` generates `rust/crates/terraria_rs/src/item_record.rs` and
+  `csharp/common/PortDiag/ItemRecord.g.cs` from pristine `Item.cs` (a fixed point, `--check`): 105 fields, 258 bytes, Pack,
+  Apply, a layout table, `ItemRecord::new_item()` (= `new Item()`), `trs_item_record_layout` / `_new_item`. The family
+  touches at least 52 of the fields. Startup `[ITEM] record self-check: 105 fields, 258 bytes, round trip same,
+  per-field mapping same, new Item() same` (`ItemRecordBridge.cs`).
+- **Item table.** Item entries get 61 rows (`PlayerItemRow`, 298 bytes: record + 33 `ItemID.Sets`/derived bits + 3
+  int sets): inventory 0..58 (the held item is row `selectedItem`) and two loose-argument rows. Host memory per nesting
+  depth, a new pointer on `trs_player_update_start/resume`; native writes through `set_item` mark `state.item_dirty`,
+  the host applies dirty rows before every command and at DONE, repacks after every command, and restores all rows on a
+  native failure. `PlayerState` 11,137 bytes (state version 33).
+- **Hooks.** `player-unit-boundaries` also wraps 116 item entries with wrappers generated from their parameter types
+  (the argument rule; outputs = return value then each ref/out) and `ItemCheckWrapped` with an int hook: 117 edits on
+  `server/` and on `host/`, then 0; `player-private-fields` still 0. Entry CALLs (`1000 + entry`), 48 reflected CALLs
+  (512..559) and 11 item specials (147..157). Startup `[PLAYER] item entries: 117 hooked, 48 reflected CALLs, ok`. A
+  native failure now logs the first stack frames of an exception.
+- **Units.** 13 use, 14 gate, 15 styles, 16 melee, 17..19 shoot A/B/C (`ItemCheck_Shoot` as a three-segment chain,
+  `player/shoot.rs`), 20 mining, 21 place tiles, 22 place misc, 23 tools, 24 owner: own Rust file (`ADMITTED`/`admits`),
+  C# partial pair, id block 213000..224999; ~13,500 pristine lines. Shared item-time helpers ported in
+  `player/item_use.rs`. Twelve small entries ported and admitted: ApplyReuseDelay, TryAllowingItemReuse,
+  ItemCheck_ApplyManaRegenDelay, GetWeaponKnockback, GetWeaponCrit, HasAmmo, GetSlowMagicUseTime,
+  Reset/UpdateMeleeHitCooldowns, CanHitNPCWithMeleeHit, SetMeleeHitCooldown, ApplyAttackCooldown().
+- **Census.** `PLAYER_CENSUS=1` adds 16 item phases (sword, bow, magic, throw, potion, place, pickaxe, axe, hammer,
+  summon, channel, whip, spear, flail, bucket, wrench; run 4,200 ticks). Owner-only item code never runs for a remote
+  player on a server, so during those phases the census acts as the player's client for the length of its
+  `ItemCheckWrapped` (`PlayerBridge.ItemUseScope`: `Main.myPlayer`, mouse, tile target, a client view matrix) and
+  reports exceptions leaving it. A yoyo throw cannot run there (`AchievementsHelper` needs `Main.Achievements`).
+- ABI 33 (`trs_abi_version`, `ExpectedAbi` in both `Rust.cs`).
+
+Checks:
+- `cargo test --release -p terraria_rs`: 966 passed (was 959).
+- Builds: server errors=0 (702 warnings), host errors=0 (705 warnings).
+- `reports/player-abi33/scaffold/base/`: default and `PLAYER_LIVE=1` (600 ticks) both `54776527fc73ef34` = `mybase`,
+  0 exceptions; live `native=13928 failures=0`.
+- `reports/player-abi33/scaffold/final1/`, `final2/`: `PLAYER_CENSUS=1` and `PLAYER_LIVE=1 PLAYER_CENSUS=1` (4,200
+  ticks): 0 exceptions, 0 MISMATCH, failures=0, every phase's `seen=` flags equal; the arms are identical except the
+  `rng=` column (validation notes: the harness flake, now in most long runs), so the file hashes differ
+  (`03231f52746863dd` / `ecccc2f4f76368e4`; without `rng=` both `4a8af3ccffd582cb`). Live arm native=98,862; the
+  ported item entries ran natively (213:1790, 214:3, 227:125, 230:21, 233:58, 262:58, 263:520, 265:2334). 80 of 117
+  item entries reached.
+- Earlier tries: `census1/`-`census3/` found the `Main.Camera` view-matrix NRE (fixed in the scope) and the yoyo
+  achievement NRE (phase replaced); `census4/`, `census5/`, `seq1/`, `seq2/` are the flake.

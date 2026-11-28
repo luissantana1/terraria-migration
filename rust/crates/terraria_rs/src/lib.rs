@@ -18,6 +18,7 @@ pub mod collision_remaining;
 /// their output through a pointer instead of returning the value directly.
 pub mod layout;
 pub mod ffi_slice;
+pub mod item_record;
 pub mod liquid;
 pub mod liquid_bridge;
 pub mod liquid_scheduler;
@@ -45,7 +46,7 @@ pub extern "C" fn trs_add(a: i32, b: i32) -> i32 {
 /// so a stale `.so` beside a fresh host fails loudly instead of corrupting state silently.
 #[no_mangle]
 pub extern "C" fn trs_abi_version() -> i32 {
-    32
+    33
 }
 
 /// `Main.CalculateDamageNPCsTake` (server/Terraria/Main.cs:67646).

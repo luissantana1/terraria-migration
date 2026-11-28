@@ -220,15 +220,69 @@ N32-012 evidence (`reports/player-abi32/census/`):
 |---|---|---|
 | NM-001 | todo | `Mount.cs` behaviour (~2,000 of its 6,730 lines: `UpdateEffects`, `UpdateFrame` simulation parts, abilities, `Dismount`/`SetMount`, the cart and track code, `JumpHeight`/`JumpSpeed`), and the mount-gated entries of ABI 32 (`MowTheLawn`, `MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement`, `TryUsingDiggerCart`). Until then mount state comes from `PlayerFacts` and changes through CALLs. Census phase: mount each mount type |
 
-### ABI 33: ItemCheck (~15,700 native lines)
+### ABI 33: ItemCheck (~13,500 native lines)
 
-Needs a held-item record first (N33-001): `ItemCheck` reads and writes dozens of `Item` fields (use time, animation,
-shoot, ammo, stack, consumption). Decision 3: an `ItemRecord` generated like the player record, shared with module 7
-(Item), for the held item and the slots ItemCheck touches (ammo, potions, buckets), with Apply on the managed items.
-`ItemCheck_Shoot` (2,526 lines, one method) is a segment chain like `SpawnAnNPC`. Units: use flow and gate, use and
-hold styles with the item location, melee hitbox and hits, shoot (3 segments), mining, placement/paint/wires/buckets,
-fishing/instruments/misc tools, pets and minions, owner-only code. Census phase: every item type used in batches by the
-synthetic player.
+Porter brief: `plans/player-itemcheck-brief.md`. The family, measured member by member from pristine (the ~17,170 above
+less ~1,070 lines of held-item visuals that stay managed, the ~2,600 lines of tile interaction, item ops and dead code
+that are not ItemCheck): ~13,500 lines in twelve units of 740-1,520 lines. Per decision 3 every `Item` the family touches
+reaches native code as a generated `ItemRecord`; the held item is not a separate block but row `selectedItem` of an item
+table.
+
+**Design (N33-001).**
+- `ItemRecord` (`tools/gen-item-record.py` → `rust/crates/terraria_rs/src/item_record.rs`, `ItemRecord.g.cs`): every
+  plain instance field of pristine `Item` (in this decompile `Item` is plain data; the world copy is `WorldItem :
+  Entity`): 105 fields, 258 bytes (35 bools, 4 byte, 13 sbyte, 3 short, 46 int, 4 float). Left out: `UseSound`,
+  `ToolTip`, `Variant`, the strings, `Color color`, `int? shopCustomPrice`, the private price constants. The family
+  reads or writes at least 52 of the 105 (a scan of `item.field` uses); the record carries all of them for module 7.
+  `ItemRecord::new_item()` is `new Item()` (the declaration initializers). Startup:
+  `[ITEM] record self-check: 105 fields, 258 bytes, round trip same, per-field mapping same, new Item() same` (round
+  trip over six SetDefaults items, distinct-value mapping, and the Rust `new_item()` against a packed `new Item()`).
+- **Item table.** Item entries (units 13..=24) get 61 `PlayerItemRow`s (298 bytes each: the record, a `u64` of 33
+  `ItemID.Sets` / derived bits such as `IsAir`, `IsAKite`, `ShootsOnUseRelease`, `ForceConsumption`, three int sets,
+  `present`). Rows 0..=58 are `Player.inventory` (the held item is row `selectedItem`; ammo, potions, buckets, wand
+  materials are the other rows), rows 59 and 60 the call's loose `Item` arguments (an item that is not an inventory
+  object). Host memory, one buffer per nesting depth, passed to `trs_player_update_start/resume` as a new pointer (empty
+  for ABI 32 entries). Native code reads rows through `ctx.item(row)` and writes them only through `set_item`, which marks
+  the row in `state.item_dirty`; the host `Apply`s dirty rows to their `Item` objects before every command and at DONE,
+  repacks the table after every command, and on a native failure restores every row from the copy taken at the start.
+  Object replacement (`inventory[k] = new Item()`), `TurnToAir`, `SetDefaults` are CALLs.
+- **Hooks.** The rewriter mode `player-unit-boundaries` now also wraps 116 item entries with wrappers generated from
+  their parameter types (the argument rule: int-like/bool/enum/Item row/NPC or Projectile index/ItemCheckContext → one
+  int, float → one float, double → two ints, Vector2 → two floats, Point → two ints, Rectangle → four ints; outputs = the
+  return value then every `ref`/`out` in order) plus `ItemCheckWrapped` with the int hook: 117 edits per tree, then 0.
+  `PlayerBridge.Wants` costs one flag check in the default arm. Entry CALLs (`1000 + entry`) and 48 reflected CALLs
+  (512..559: presentation and other ABIs' methods) marshal by the same rule through reflection; 11 item specials
+  (147..157). Startup: `[PLAYER] item entries: 117 hooked, 48 reflected CALLs, ok` (every entry wrapped and inside the
+  rule).
+- **Units.** 13 `use` (208..=223), 14 `gate` (224..=238), 15 `styles` (240..=248), 16 `melee` (256..=268), 17..=19
+  `shoot_a/b/c` (272..=277, 288..=291, 304..=306; `ItemCheck_Shoot` is a three-segment chain, `player/shoot.rs`,
+  admitted when all three are), 20 `mining` (320..=333), 21 `place_tiles` (336..=344), 22 `place_misc` (352..=366),
+  23 `tools` (368..=375), 24 `owner` (384..=388); id blocks 213000..=224999. Shared helpers in `player/item_use.rs`.
+- **Census.** `PLAYER_CENSUS=1` adds 16 item phases after the movement phases (run 4,200 ticks). Owner-only code never
+  runs for a remote player on a server, so during the item phases the script acts as the synthetic player's own client
+  for the length of its `ItemCheckWrapped` only (`PlayerBridge.ItemUseScope`: `Main.myPlayer`, the mouse,
+  `Player.tileTargetX/Y` and a client view matrix for `Main.Camera`), and reports exceptions leaving that call
+  (`ItemUseScopeError`; Main swallows them).
+
+| ID | Status | Result |
+|---|---|---|
+| N33-001 | done | `ItemRecord` (105 fields, 258 bytes) generated with Pack/Apply/layout/self-checks; item table (61 rows) with dirty-row write-back and restore; argument rule, `ArgReader`/`OutWriter`, entry and reflected CALLs, item specials; 117 hooks; 12 units pre-wired (Rust file with `ADMITTED`/`admits`, C# partial pair, id block); `ItemCheck_Shoot` segment chain; shared item-time helpers ported; 12 small entries ported and admitted (ApplyReuseDelay, TryAllowingItemReuse, ItemCheck_ApplyManaRegenDelay, GetWeaponKnockback, GetWeaponCrit, HasAmmo, GetSlowMagicUseTime, the four melee hit cooldown entries, ApplyAttackCooldown); census item phases; ABI 33 |
+| N33-002 | todo | unit 13 use (~1,290) |
+| N33-003 | todo | unit 14 gate (~1,260) |
+| N33-004 | todo | unit 15 styles (~1,520) |
+| N33-005 | todo | unit 16 melee (~790) |
+| N33-006 | todo | units 17..=19 shoot A/B/C (~1,050 / ~990 / ~975; entry 272 admitted with all three) |
+| N33-007 | todo | unit 20 mining (~1,230) |
+| N33-008 | todo | unit 21 place tiles (~1,480) |
+| N33-009 | todo | unit 22 place misc (~1,030) |
+| N33-010 | todo | unit 23 tools (~740) |
+| N33-011 | todo | unit 24 owner (~1,190) |
+| N33-012 | todo | integration census with every unit native; client play test (use every item kind) |
+
+N33-001 evidence (LOG.md "N33-001", `reports/player-abi33/scaffold/`): Rust 966 tests; server errors=0 (702 warnings), host
+errors=0 (705); default and `PLAYER_LIVE=1` (600 ticks) `54776527fc73ef34` = `mybase`; census pairs (4,200 ticks) 0
+exceptions, 0 MISMATCH, failures=0, identical except the `rng=` column (harness flake, validation notes); 80 of 117 item
+entries reached.
 
 ### ABI 34: buffs, equipment, regen (~8,900)
 

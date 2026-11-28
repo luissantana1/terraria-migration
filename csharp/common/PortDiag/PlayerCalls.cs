@@ -30,6 +30,10 @@ internal static class PlayerCall
 		MountUpdateEffects = 166, MountUseDrill = 167, MountUpdateDrill = 168, MountTryEarlyDismount = 169, MountResetFlightTime = 170, SittingUpdate = 171,
 		SleepingUpdate = 172, EyeHelperUpdate = 173, TagEffectStackUpdate = 174, IntentionGuesserUpdate = 175, ShimmerUnstuckHelperUpdate = 176,
 		PressurePlateUpdate = 177, LockOnHelperUpdate = 178, DontStarveDarkness = 179, MountSetMount = 180, SelfTestNop = 255;
+	// ABI 33 item specials (PlayerItems.cs ExecuteItemSpecialCall); 512.. reflected, 1000 + entry entry CALLs.
+	internal const int CutTilesForItem = 147, SparkleGuitarTarget = 148, SpawnMinionOnCursor = 149, GetPickaxeDamage = 150, GetBestPickaxe = 151,
+		ItemTurnToAir = 152, ItemSetDefaults = 153, InventoryNewItem = 154, CloneToLastVisualized = 155, MouseItemFromSelected = 156, IsNotSameAsLastVisualized = 157;
+	internal const int EntryBase = 1000;
 	internal const int Slots = 256;
 }
 
@@ -146,6 +150,9 @@ internal static unsafe partial class PlayerBridge
 			InvalidateContext();
 			return true;
 		}
+		// ABI 33: entry CALLs (1000 + entry), reflected CALLs (512..) and the item specials (147..157), PlayerItems.cs.
+		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
+		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)
 		{
 			case PlayerCall.AddBuff: p.AddBuff(a1, a2, a3 != 0); return true;

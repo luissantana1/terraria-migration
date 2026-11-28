@@ -615,7 +615,7 @@ mod tests {
     fn step(state: &mut PlayerState, host: Option<&PlayerHostResult>, npcs: &[NpcPeer], my_player: i32) -> PlayerCommand {
         let (ps, _, js) = crate::player::tests::tables_empty();
         let input = PlayerWorldInput { my_player, ..PlayerWorldInput::default() };
-        let ctx = PlayerContext { input: &input, players: &ps, npcs, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs, projectiles: &js, items: &[] };
         jump_movement(state, host, &ctx).expect("jump movement step")
     }
 

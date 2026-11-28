@@ -872,7 +872,7 @@ mod tests {
     /// Run segment E from phase 4000, answering every command with `answer(command)`; returns the commands (DONE last).
     fn run(record: PlayerRecord, facts: PlayerFacts, input: PlayerWorldInput, mut answer: impl FnMut(&PlayerCommand, &mut PlayerState) -> PlayerHostResult) -> (Result<Vec<PlayerCommand>, i32>, Box<PlayerState>) {
         let (ps, ns, js) = tables_empty();
-        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut state = Box::new(PlayerState { version: PLAYER_STATE_VERSION, phase: START, record, facts, input, ..PlayerState::default() });
         state.args.kind = PLAYER_ENTRY_UPDATE as u16;
         let mut rng = UnifiedRandom::new(5);

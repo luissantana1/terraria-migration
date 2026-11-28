@@ -1771,7 +1771,193 @@ internal static class Program
 		new PlayerUnitHook("UpdateControlHolds", new string[0], false, "RunVoid", "UpdateControlHolds"),
 		new PlayerUnitHook("FloorVisuals", new[] { "Falling" }, false, "RunVoidBool", "FloorVisuals"),
 		new PlayerUnitHook("ResetFloorFlags", new string[0], false, "RunVoid", "ResetFloorFlags"),
+		// ABI 33: ItemCheckWrapped keeps an int hook (bracketed by the census scope); the other item entries are below.
+		new PlayerUnitHook("ItemCheckWrapped", new[] { "i" }, false, "RunItemCheckWrapped", "ItemCheckWrapped"),
 	};
+
+	// ABI 33 (plans/58, N33-001): the ItemCheck family's entries. Each becomes a wrapper generated from its parameter types
+	// (csharp/common/PortDiag/PlayerItems.cs, "the argument rule"):
+	//   if (PlayerBridge.Wants(this, PlayerEntry.X)) { PlayerArgs a = default; a.<pack each input>;
+	//     if (PlayerBridge.RunEntry(this, PlayerEntry.X, ref a)) { <read the return value and each ref/out back>; return; } }
+	//   <XCSharp(args)>;
+	// so the managed body runs unchanged whenever the native path is off, not admitted or fails. (name, parameter count,
+	// PlayerEntry constant); the parameter names are read from the method.
+	private sealed class PlayerItemHook
+	{
+		internal string Name, Entry; internal int Params;
+		internal PlayerItemHook(string name, int parameters, string entry) { Name = name; Params = parameters; Entry = entry; }
+		internal string Marker() => "global::Terraria.PortDiag.PlayerBridge.RunEntry(this, global::Terraria.PortDiag.PlayerEntry." + Entry + ",";
+	}
+
+	private static readonly PlayerItemHook[] PlayerItemHooks =
+	{
+		new PlayerItemHook("ItemCheck", 0, "ItemCheck"),
+		new PlayerItemHook("ItemCheck_HandleMount", 0, "HandleMount"),
+		new PlayerItemHook("ItemCheck_AutoReuseLogic", 1, "AutoReuseLogic"),
+		new PlayerItemHook("ItemCheck_HackHoldStyles", 1, "HackHoldStyles"),
+		new PlayerItemHook("TryAllowingItemReuse", 1, "TryAllowingItemReuse"),
+		new PlayerItemHook("ApplyReuseDelay", 0, "ApplyReuseDelay"),
+		new PlayerItemHook("ItemCheck_StartActualUse", 1, "StartActualUse"),
+		new PlayerItemHook("AnimatePlayerAndGetItemFrame", 2, "AnimateAndGetItemFrame"),
+		new PlayerItemHook("ItemCheck_ManageRightClickFeatures", 0, "ManageRightClickFeatures"),
+		new PlayerItemHook("TryTogglingShield", 1, "TryTogglingShield"),
+		new PlayerItemHook("ChangeDir", 1, "ChangeDir"),
+		new PlayerItemHook("StartChanneling", 1, "StartChannelingItem"),
+		new PlayerItemHook("TryUpdateChannel", 1, "TryUpdateChannel"),
+		new PlayerItemHook("TryCancelChannel", 1, "TryCancelChannel"),
+		new PlayerItemHook("TryUsingFoxsparksAbility", 1, "TryUsingFoxsparksAbility"),
+		new PlayerItemHook("ItemCheck_TryStartUse", 2, "TryStartUse"),
+		new PlayerItemHook("ItemCheck_CanUse", 2, "CanUse"),
+		new PlayerItemHook("CheckMana", 3, "CheckMana"),
+		new PlayerItemHook("ItemCheck_ApplyManaRegenDelay", 1, "ApplyManaRegenDelay"),
+		new PlayerItemHook("ApplyPotionDelay", 1, "ApplyPotionDelay"),
+		new PlayerItemHook("ApplyLifeAndOrMana", 1, "ApplyLifeAndOrMana"),
+		new PlayerItemHook("GetWeaponKnockback", 2, "GetWeaponKnockback"),
+		new PlayerItemHook("GetWeaponCrit", 1, "GetWeaponCrit"),
+		new PlayerItemHook("GetWeaponDamage", 1, "GetWeaponDamage"),
+		new PlayerItemHook("HasAmmo", 2, "HasAmmo"),
+		new PlayerItemHook("PickAmmo", 8, "PickAmmo"),
+		new PlayerItemHook("PayDD2CrystalsBeforeUse", 1, "PayDd2CrystalsBeforeUse"),
+		new PlayerItemHook("SummonItemCheck", 1, "SummonItemCheck"),
+		new PlayerItemHook("TryApplyManaHeat", 2, "TryApplyManaHeat"),
+		new PlayerItemHook("GetSlowMagicUseTime", 1, "GetSlowMagicUseTime"),
+		new PlayerItemHook("ItemCheck_ApplyUseStyle", 3, "ApplyUseStyle"),
+		new PlayerItemHook("ItemCheck_ApplyHoldStyle", 3, "ApplyHoldStyle"),
+		new PlayerItemHook("ApplyItemPositionOffsetFromMount", 1, "ApplyItemPositionOffsetFromMount"),
+		new PlayerItemHook("ApplyHeadOffsetFromMount", 1, "ApplyHeadOffsetFromMount"),
+		new PlayerItemHook("GetAdjustedItemScale", 1, "GetAdjustedItemScale"),
+		new PlayerItemHook("ApplyRangeCompensation", 3, "ApplyRangeCompensation"),
+		new PlayerItemHook("CanVisuallyHoldItem", 1, "CanVisuallyHoldItem"),
+		new PlayerItemHook("FlipItemLocationAndRotationForGravity", 0, "FlipItemLocationForGravity"),
+		new PlayerItemHook("GetArmPosition", 0, "GetArmPosition"),
+		new PlayerItemHook("ItemCheck_GetMeleeHitbox", 4, "GetMeleeHitbox"),
+		new PlayerItemHook("ItemCheck_MeleeHitNPCs", 4, "MeleeHitNpcs"),
+		new PlayerItemHook("ItemCheck_MeleeHitPVP", 4, "MeleeHitPvp"),
+		new PlayerItemHook("ProcessHitAgainstNPC", 5, "ProcessHitAgainstNpc"),
+		new PlayerItemHook("ItemCheck_EmitHammushProjectiles", 4, "EmitHammushProjectiles"),
+		new PlayerItemHook("ItemCheck_CatchCritters", 2, "CatchCritters"),
+		new PlayerItemHook("ResetMeleeHitCooldowns", 0, "ResetMeleeHitCooldowns"),
+		new PlayerItemHook("UpdateMeleeHitCooldowns", 0, "UpdateMeleeHitCooldowns"),
+		new PlayerItemHook("ApplyAttackCooldown", 0, "ApplyAttackCooldown"),
+		new PlayerItemHook("CanHitNPCWithMeleeHit", 1, "CanHitNpcWithMeleeHit"),
+		new PlayerItemHook("SetMeleeHitCooldown", 2, "SetMeleeHitCooldown"),
+		new PlayerItemHook("TakeDamageFromJellyfish", 1, "TakeDamageFromJellyfish"),
+		new PlayerItemHook("HasNPCBannerBuff", 1, "HasNpcBannerBuff"),
+		new PlayerItemHook("ItemCheck_Shoot", 4, "Shoot"),
+		new PlayerItemHook("SilentlyShootItem", 1, "SilentlyShootItem"),
+		new PlayerItemHook("FindSentryRestingSpot", 4, "FindSentryRestingSpot"),
+		new PlayerItemHook("LimitPointToPlayerReachableArea", 1, "LimitPointToReachableArea"),
+		new PlayerItemHook("GetFarthestSpawnPositionOnLine", 3, "GetFarthestSpawnPositionOnLine"),
+		new PlayerItemHook("PackGemStaffFeatures", 1, "PackGemStaffFeatures"),
+		new PlayerItemHook("DestroyOldestProximityMinesOverMinesCap", 1, "DestroyOldestProximityMines"),
+		new PlayerItemHook("FindSharpTearsSpot", 1, "FindSharpTearsSpot"),
+		new PlayerItemHook("ItemCheck_MinionAltFeatureUse", 2, "MinionAltFeatureUse"),
+		new PlayerItemHook("ItemCheck_TurretAltFeatureUse", 2, "TurretAltFeatureUse"),
+		new PlayerItemHook("TryPlacingAGolfBallNearANearbyTee", 1, "TryPlacingGolfBallNearTee"),
+		new PlayerItemHook("GetPreferredGolfBallToUse", 1, "GetPreferredGolfBallToUse"),
+		new PlayerItemHook("GetZenithTarget", 3, "GetZenithTarget"),
+		new PlayerItemHook("ItemCheck_UseMiningTools", 1, "UseMiningTools"),
+		new PlayerItemHook("PickTile", 4, "PickTile"),
+		new PlayerItemHook("PickWall", 3, "PickWall"),
+		new PlayerItemHook("GetOtherPlayersPickTile", 3, "GetOtherPlayersPickTile"),
+		new PlayerItemHook("HasEnoughPickPowerToHurtTile", 2, "HasEnoughPickPowerToHurtTile"),
+		new PlayerItemHook("IsTargetTileInItemRange", 1, "IsTargetTileInItemRange"),
+		new PlayerItemHook("isNearFairy", 0, "IsNearFairy"),
+		new PlayerItemHook("isNearNPC", 2, "IsNearNpc"),
+		new PlayerItemHook("ItemCheck_UseLawnMower", 1, "UseLawnMower"),
+		new PlayerItemHook("ItemCheck_TryDestroyingDrones", 1, "TryDestroyingDrones"),
+		new PlayerItemHook("ItemCheck_UseTeleportRod", 1, "UseTeleportRod"),
+		new PlayerItemHook("TryReplantingHerbs", 1, "TryReplantingHerbs"),
+		new PlayerItemHook("ClearMiningCacheAt", 3, "ClearMiningCacheAt"),
+		new PlayerItemHook("GetTargetTileWithReverseGravity", 2, "GetTargetTileWithReverseGravity"),
+		new PlayerItemHook("PlaceThing", 2, "PlaceThing"),
+		new PlayerItemHook("UpdatePlacementPreview", 1, "UpdatePlacementPreview"),
+		new PlayerItemHook("BiomeTorchPlaceStyle", 3, "BiomeTorchPlaceStyle"),
+		new PlayerItemHook("BiomeTorchHoldStyle", 1, "BiomeTorchHoldStyle"),
+		new PlayerItemHook("BiomeCampfirePlaceStyle", 2, "BiomeCampfirePlaceStyle"),
+		new PlayerItemHook("BiomeCampfireHoldStyle", 1, "BiomeCampfireHoldStyle"),
+		new PlayerItemHook("TorchGodsFlavor", 0, "TorchGodsFlavor"),
+		new PlayerItemHook("PlaceThing_Tiles_PlaceIt_ConsumeFlexibleWandMaterial", 0, "ConsumeFlexibleWandMaterial"),
+		new PlayerItemHook("GetPlacementPreviewOpacity", 0, "GetPlacementPreviewOpacity"),
+		new PlayerItemHook("PlaceThing_Walls", 0, "PlaceWalls"),
+		new PlayerItemHook("PlaceThing_LockChest", 0, "PlaceLockChest"),
+		new PlayerItemHook("PlaceThing_ItemInExtractinator", 1, "PlaceItemInExtractinator"),
+		new PlayerItemHook("PlaceThing_XMasTreeTops", 0, "PlaceXMasTreeTops"),
+		new PlayerItemHook("PlaceThing_CannonBall", 0, "PlaceCannonBall"),
+		new PlayerItemHook("PlaceThing_PaintScraper", 0, "PlacePaintScraper"),
+		new PlayerItemHook("PlaceThing_PaintRoller", 0, "PlacePaintRoller"),
+		new PlayerItemHook("PlaceThing_Paintbrush", 0, "PlacePaintbrush"),
+		new PlayerItemHook("PlaceThing_Tiles_BlockPlacementForAssortedThings", 1, "BlockPlacementForAssortedThings"),
+		new PlayerItemHook("PlaceThing_Tiles_CheckRopeUsability", 1, "CheckRopeUsability"),
+		new PlayerItemHook("PlaceThing_Tiles_CheckWandUsability", 1, "CheckWandUsability"),
+		new PlayerItemHook("PlaceThing_Tiles_CheckFlexibleWand", 1, "CheckFlexibleWand"),
+		new PlayerItemHook("PlaceThing_Tiles_CheckGamepadTorchUsability", 1, "CheckGamepadTorchUsability"),
+		new PlayerItemHook("TryPainting", 4, "TryPainting"),
+		new PlayerItemHook("ShootFromCannon", 2, "ShootFromCannon"),
+		new PlayerItemHook("ItemCheck_UseBuckets", 1, "UseBuckets"),
+		new PlayerItemHook("ItemCheck_UseWiringTools", 1, "UseWiringTools"),
+		new PlayerItemHook("CanDoWireStuffHere", 2, "CanDoWireStuffHere"),
+		new PlayerItemHook("ItemCheck_PullFishingBobbers", 1, "PullFishingBobbers"),
+		new PlayerItemHook("ItemCheck_ReleaseCritter", 1, "ReleaseCritter"),
+		new PlayerItemHook("Fishing_GetBait", 2, "FishingGetBait"),
+		new PlayerItemHook("PutItemInInventoryFromItemUsage", 1, "PutItemInInventoryFromItemUsage"),
+		new PlayerItemHook("HorsemansBlade_SpawnPumpkin", 3, "HorsemansBladeSpawnPumpkin"),
+		new PlayerItemHook("ItemCheck_OwnerOnlyCode", 4, "OwnerOnlyCode"),
+		new PlayerItemHook("ItemCheck_ApplyPetBuffs", 1, "ApplyPetBuffs"),
+		new PlayerItemHook("FreeUpPetsAndMinions", 1, "FreeUpPetsAndMinions"),
+		new PlayerItemHook("ItemCheck_UseBossSpawners", 2, "UseBossSpawners"),
+		new PlayerItemHook("ItemCheck_UseEventItems", 1, "UseEventItems"),
+	};
+
+	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.
+	private static readonly Dictionary<string, (string In, string Out)> PlayerArgRule = new Dictionary<string, (string, string)>
+	{
+		{ "int", ("{1}.I({0});", "{1}.OutI()") }, { "short", ("{1}.I({0});", "(short){1}.OutI()") }, { "byte", ("{1}.I({0});", "(byte){1}.OutI()") },
+		{ "sbyte", ("{1}.I({0});", "(sbyte){1}.OutI()") }, { "ushort", ("{1}.I({0});", "(ushort){1}.OutI()") }, { "bool", ("{1}.B({0});", "{1}.OutB()") },
+		{ "float", ("{1}.F({0});", "{1}.OutF()") }, { "double", ("{1}.D({0});", "{1}.OutD()") }, { "Vector2", ("{1}.V({0});", "{1}.OutV()") },
+		{ "Point", ("{1}.P({0});", "{1}.OutP()") }, { "Rectangle", ("{1}.R({0});", "{1}.OutR()") }, { "Item", ("{1}.Item(this, {0});", null) },
+		{ "NPC", ("{1}.Npc({0});", null) }, { "Projectile", ("{1}.Proj({0});", null) },
+		{ "ItemCheckContext", ("{1}.B({0}.SkipItemConsumption);", null) },
+		{ "CompositeArmStretchAmount", ("{1}.I((int){0});", "(CompositeArmStretchAmount){1}.OutI()") },
+	};
+
+	private static string PlayerItemWrapperBody(MethodDeclarationSyntax m, PlayerItemHook h, out string error)
+	{
+		error = null;
+		const string a = "portArgs__";
+		string entry = "global::Terraria.PortDiag.PlayerEntry." + h.Entry;
+		var pack = new List<string>();
+		var back = new List<string>();
+		var call = new List<string>();
+		string retType = m.ReturnType.ToString().Trim();
+		bool returns = retType != "void";
+		if (returns && (!PlayerArgRule.TryGetValue(retType, out var rr) || rr.Out == null)) { error = "return type " + retType; return null; }
+		foreach (var prm in m.ParameterList.Parameters)
+		{
+			string name = prm.Identifier.ValueText, type = prm.Type.ToString().Trim();
+			bool isRef = prm.Modifiers.Any(t => t.IsKind(SyntaxKind.RefKeyword)), isOut = prm.Modifiers.Any(t => t.IsKind(SyntaxKind.OutKeyword));
+			if (prm.Modifiers.Any(t => !t.IsKind(SyntaxKind.RefKeyword) && !t.IsKind(SyntaxKind.OutKeyword))) { error = "parameter " + name + " modifier"; return null; }
+			if (!PlayerArgRule.TryGetValue(type, out var rule)) { error = "parameter " + name + " type " + type; return null; }
+			if (!isOut) pack.Add(string.Format(rule.In, name, a));
+			if (isRef || isOut)
+			{
+				if (type == "ItemCheckContext") back.Add(name + ".SkipItemConsumption = " + a + ".OutB();");
+				else if (rule.Out == null) { error = "ref/out parameter " + name + " type " + type; return null; }
+				else back.Add(name + " = " + string.Format(rule.Out, name, a) + ";");
+			}
+			call.Add((isRef ? "ref " : isOut ? "out " : "") + name);
+		}
+		var sb = new System.Text.StringBuilder();
+		sb.Append("{\n\t\tif (global::Terraria.PortDiag.PlayerBridge.Wants(this, " + entry + "))\n\t\t{\n");
+		sb.Append("\t\t\tglobal::Terraria.PortDiag.PlayerArgs " + a + " = default;\n");
+		if (pack.Count > 0) sb.Append("\t\t\t" + string.Join(" ", pack) + "\n");
+		sb.Append("\t\t\tif (" + h.Marker() + " ref " + a + "))\n\t\t\t{\n");
+		if (returns) sb.Append("\t\t\t\t" + retType + " portRet__ = " + string.Format(PlayerArgRule[retType].Out, "", a) + ";\n");
+		foreach (var line in back) sb.Append("\t\t\t\t" + line + "\n");
+		sb.Append("\t\t\t\treturn" + (returns ? " portRet__" : "") + ";\n\t\t\t}\n\t\t}\n");
+		sb.Append("\t\t" + (returns ? "return " : "") + h.Name + "CSharp(" + string.Join(", ", call) + ");\n\t}");
+		return sb.ToString();
+	}
 
 	private const string PlayerInputCondition = "i == Main.myPlayer && !isControlledByFilm";
 
@@ -1837,6 +2023,24 @@ internal static class Program
 			if (wrapped) continue;
 			var statement = SyntaxFactory.ParseStatement((h.Returns ? "return " : "") + h.Call() + ";");
 			var wrapper = current[0].WithBody(SyntaxFactory.Block(statement).WithOpenBraceToken(current[0].Body.OpenBraceToken.WithTrailingTrivia())).WithExpressionBody(null).WithSemicolonToken(default).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var body = MakePrivate(current[0].WithIdentifier(SyntaxFactory.Identifier(current[0].Identifier.LeadingTrivia, h.Name + "CSharp", current[0].Identifier.TrailingTrivia)));
+			replacements[current[0]] = new[] { wrapper, body };
+		}
+		// 3. ABI 33: the item entries (generated wrappers, PlayerItemWrapperBody).
+		foreach (var h in PlayerItemHooks)
+		{
+			var current = methods.Where(m => m.Identifier.ValueText == h.Name && m.ParameterList.Parameters.Count == h.Params).ToList();
+			var renamed = methods.Where(m => m.Identifier.ValueText == h.Name + "CSharp" && m.ParameterList.Parameters.Count == h.Params).ToList();
+			if (current.Count != 1 || renamed.Count > 1 || current[0].Body == null) { Console.Error.WriteLine(tag + ": Player." + h.Name + "/" + h.Params + " is not a single bodied method; nothing written"); return 4; }
+			if (current[0].Modifiers.Any(t => t.IsKind(SyntaxKind.StaticKeyword))) { Console.Error.WriteLine(tag + ": Player." + h.Name + " is static; nothing written"); return 4; }
+			bool wrapped = current[0].Body.ToFullString().Contains(h.Marker(), StringComparison.Ordinal);
+			if (wrapped != (renamed.Count == 1)) { Console.Error.WriteLine(tag + ": partial transformation of Player." + h.Name + "; nothing written"); return 4; }
+			if (wrapped) continue;
+			string text = PlayerItemWrapperBody(current[0], h, out string error);
+			if (text == null) { Console.Error.WriteLine(tag + ": Player." + h.Name + " is outside the argument rule (" + error + "); nothing written"); return 4; }
+			var block = SyntaxFactory.ParseStatement(text) as BlockSyntax;
+			if (block == null) { Console.Error.WriteLine(tag + ": wrapper of Player." + h.Name + " does not parse; nothing written"); return 4; }
+			var wrapper = current[0].WithBody(block.WithOpenBraceToken(block.OpenBraceToken.WithLeadingTrivia(current[0].Body.OpenBraceToken.LeadingTrivia))).WithExpressionBody(null).WithSemicolonToken(default).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
 			var body = MakePrivate(current[0].WithIdentifier(SyntaxFactory.Identifier(current[0].Identifier.LeadingTrivia, h.Name + "CSharp", current[0].Identifier.TrailingTrivia)));
 			replacements[current[0]] = new[] { wrapper, body };
 		}

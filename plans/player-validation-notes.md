@@ -151,3 +151,60 @@ these blocks a row; each says what to check.
 - `census/` (first pair): the live arm diverged (`dd369ca867fc6209`): 4 extra `Main.rand` draws at tick 1195 (the
   double-jump phase) with the state hash still equal, one more at 1198, the state from 1200. The `.txt` `rng=` column
   moved first and the rerun (`census2/`) matched: the known load-dependent harness flake, not a port bug.
+
+## ABI 33 scaffolding (N33-001, 2026-11-28)
+
+- **What the item record leaves out.** `ItemRecord` has the 105 plain fields of pristine `Item`; `UseSound`, `ToolTip`,
+  `Variant`, `_nameOverride`, `BestiaryNotes`, `Color color`, `int? shopCustomPrice` and the private price constants
+  stay out (`tools/gen-item-record.py -v`). A unit that needs one needs a service.
+- **Item table scope.** Rows 0..=58 are `Player.inventory` and rows 59..=60 the call's loose `Item` arguments. Banks,
+  the void vault, `Main.mouseItem`, armor and dyes are not rows; the ItemCheck family reads only the inventory for ammo,
+  potions, wands and buckets (`HasAmmo`, `PickAmmo_IterateRange` take `inventory`). A call with more than two distinct
+  non-inventory `Item` arguments overflows the rule and runs managed (none of the 116 entries has more than one).
+- **Object identity.** Native code changes item *fields*; replacing an inventory object (`inventory[k] = new Item()`),
+  `TurnToAir` and `SetDefaults` are CALLs, so pristine's object replacement is kept where a port calls them. A native
+  failure restores every row's fields from the start copy onto whatever object is in the slot then (if a CALL replaced
+  an object before the failure, the new object gets the old fields).
+- **Row facts are packed, not live.** `PackItemRow` evaluates `IsAir`, `IsACoin`, `IsCurrency`
+  (`CustomCurrencyManager.IsCustomCurrency`), `GetFlexibleTileWand()`, `CanBeQuickUsed` and the `ItemID.Sets` bits at
+  packing time (start and after every command). An entry that changes `type` or `stack` and then reads a derived bit
+  (`IsAir`) sees the packed value until its next command; compute it from the record instead (`type > 0 && stack > 0`).
+- **`DebugOptions.ManaV2`** is a mutable static (default `true`); `player/item_use.rs` reads it as `true`.
+  `DebugOptions.LogItemUse` (chat lines) is not ported.
+- **Ported entries (12).** `ApplyReuseDelay`, `TryAllowingItemReuse`, `ItemCheck_ApplyManaRegenDelay` (the delay itself
+  is reflected CALL 550 until ABI 34), `GetWeaponKnockback`, `GetWeaponCrit`, `HasAmmo`, `GetSlowMagicUseTime`,
+  `ResetMeleeHitCooldowns`, `UpdateMeleeHitCooldowns` (`meleeNPCHitCooldown[i]--` wraps like C#'s unchecked int),
+  `CanHitNPCWithMeleeHit`, `SetMeleeHitCooldown` (an index outside 0..200 is an error, so the managed body throws the
+  same IndexOutOfRangeException), `ApplyAttackCooldown()`. Exact by reading; checked by Rust tests and the census
+  counters only.
+- **The census acts as the owner.** Pristine runs `ItemCheck_OwnerOnlyCode` (shoot, melee hits, mining, placement,
+  buckets, wires) only for `whoAmI == Main.myPlayer`; a dedicated server never is. During the item phases the census
+  sets `Main.myPlayer` to the synthetic slot for the length of its `ItemCheckWrapped` only, puts the mouse and
+  `Player.tileTargetX/Y` on the phase's target and gives `Main.Camera` a 1920x1080 client view matrix
+  (`ItemCheck_PlayInstruments` reads `Camera.SmallerScaledAxis`); everything else in the tick still sees a remote player
+  (projectile AI, NPCs, net). This is a client emulation, not a server path: it exists to reach the code. Projectiles
+  spawned this way are owned by player 0 but updated as a remote player's on the server, so their AI is the non-owner
+  branch; the client play test is the real check.
+- **No yoyo on the server.** A yoyo throw ends in `AchievementsHelper.HandleSpecialEvent(this, 7)` (pristine 50062),
+  which dereferences `Main.Achievements` (null on a dedicated server) once the thrower is `Main.myPlayer`; the exception
+  escaped `Update` (Main swallows it) and, in the live arm, failed the native `Update` (which then re-ran managed, so the
+  tick's earlier commands ran twice and the arms diverged). The census uses Magic Missile for the channelled path.
+- **Exceptions are swallowed.** `Main.UpdateWorld_Players` catches every exception from `Player.Update` silently. The
+  census therefore reports exceptions leaving `ItemCheckWrapped` during its item phases (`[PLAYER-CENSUS] item use
+  threw`); outside the scope they stay invisible, as in pristine.
+- **Census evidence (`reports/player-abi33/scaffold/`).** `final1/`, `final2/`: both arms of each pair have 0
+  exceptions, 0 MISMATCH, failures=0, all 34 phases with the same `seen=` flags, and are line-for-line identical except
+  the `rng=` column (no-`rng=` hashes: `final1/` both `4a8af3ccffd582cb`, `final2/` both `c0ea93e3307eb921`). The
+  `rng=` column (`Main.rand.inext` read by reflection) differs in windows of 80-450 ticks inside the item phases and
+  then agrees again while the state hash never moves, on either arm and on sequential runs too (`seq1/`, `seq2/`), so
+  the file hashes differ (`final1/` `03231f52746863dd` vs `ecccc2f4f76368e4`). That is the harness flake's signature
+  (`rng=` first), now in most long runs: the item phases allocate many short-lived `UnifiedRandom`s (projectile
+  visuals) whose native handles a finalizer thread destroys (`UnifiedRandomBridge.RngHandle.ReleaseHandle`), the likely
+  "other thread". Worth finding before the parity pass; compare census arms without the `rng=` column until then.
+- **Run-to-run.** The two pairs agree with each other up to tick 3,720 (the spear phase) and differ after it, while
+  the arms inside each pair (run at the same time) agree: some code the item phases reach depends on wall-clock time.
+  Not chased (port now, validate later).
+- **Census reach.** 80 of the 117 ABI 33 entries run (both arms); the 37 unreached are listed in the ItemCheck brief
+  (mostly items the script does not use: shields, Foxsparks, golf, zenith, DD2, biome torches, paint, cannons, critters,
+  fishing bait, pumpkins; and helpers only other modules call). The hammer phase reaches `PickWall` twice but the scripted
+  hits (every 40 ticks) knock the player out of range before the third hit, so `wallHit` is not seen.

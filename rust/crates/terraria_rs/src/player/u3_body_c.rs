@@ -762,7 +762,7 @@ mod tests {
     fn step(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> PlayerCommand {
         let (ps, ns, js) = crate::player::tests::tables_empty();
         let input = state.input;
-        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut rng = UnifiedRandom::new(1);
         advance(state, host, &ctx, &mut rng).expect("segment C step")
     }

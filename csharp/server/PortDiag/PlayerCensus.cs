@@ -20,6 +20,17 @@
 // itself, so the script adds it. Still out of reach on the server: the input block, touch damage (ApplyTouchDamage),
 // cracked brick / ice breaking, the shimmer unstuck helpers (all inside `Main.myPlayer == whoAmI` blocks), wind, mounts.
 //
+// ABI 33 (N33-001) adds item phases after the movement phases. Almost all of ItemCheck's item use runs only for its
+// owner (`whoAmI == Main.myPlayer`: ItemCheck_OwnerOnlyCode, the shoot, the melee hits, mining, placement, buckets,
+// wires), which a dedicated server never is. So during the item phases the script plays the synthetic player's own
+// client for the duration of its ItemCheckWrapped call only (PlayerBridge.ItemUseScope, around the native and the
+// managed path alike): Main.myPlayer is the synthetic slot, and the mouse and Player.tileTargetX/Y point at the phase's
+// target. Everything else in the tick (Update, the input block, projectiles, NPCs, net) still sees the remote player.
+// The item phases give the player one item each (inventory slot 0, selected) plus ammo, mana, a target NPC, a block or a
+// wall as needed, pulse controlUseItem (or hold it for channelled items), and report what happened (`seen=`: anim,
+// shot, hitNpc, manaUsed, ammoUsed, stackUsed, healed, placed, mined, wallHit, minion, buff, bucket, wire). A yoyo is not
+// among them: its throw ends in AchievementsHelper, which needs Main.Achievements (null on a dedicated server).
+//
 // Report at exit: `[PLAYER-CENSUS] entries native/managed/failures: ...` (every hooked entry, both arms: without
 // PLAYER_LIVE the managed calls are counted too, PlayerBridge.CensusCounting), the per-unit totals, the body segments,
 // and one `[PLAYER-CENSUS] phase` line per phase with what the player did (flags seen, x range, lowest point, ...).
@@ -29,6 +40,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
+using Terraria.Graphics;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
@@ -63,6 +75,14 @@ internal static class PlayerCensus
 	private static long _phaseStart;
 	private static int _hook = -1;
 	private static bool _respawned;
+
+	// ABI 33 item phases: the owner scope (ItemUseScope), the aim and the phase's target NPC.
+	private static bool _owner;
+	private static int _aimX, _aimY, _target = -1;
+	private static int _savedMyPlayer, _savedMouseX, _savedMouseY;
+	private static bool _viewMatrixMade;
+	private static readonly SortedDictionary<string, int> _itemErrors = new SortedDictionary<string, int>();
+	private static int _startStack, _startAmmo, _startLife, _startMana, _lastOwned;
 
 	private static Phase P(string name, int length, Action<Player> setup, Action<Player, int> controls, Action<Player> teardown = null)
 		=> new Phase { Name = name, Length = length, Setup = setup, Controls = controls, Teardown = teardown };
@@ -162,7 +182,148 @@ internal static class PlayerCensus
 				if (p.dead && p.respawnTimer <= 0) { p.Spawn(PlayerSpawnContext.ReviveFromDeath); _respawned = !p.dead; Place(p, _ax + 15, fx); }
 				p.controlRight = !p.dead && r >= 90 && r < 110;
 			}),
+			// ---- ABI 33 item phases (owner scope on; see the header) ----
+			IP("sword", 120, p => { Give(p, ItemID.CopperBroadsword); SpawnTarget(_ax + 17, fx); }, _ax + 17, fx - 1, Pulse(40, 110)),
+			IP("bow", 110, p => { Give(p, ItemID.WoodenBow); Give(p, ItemID.WoodenArrow, 54, 100); }, _ax + 26, fx - 2, Pulse(40, 100)),
+			IP("magic", 110, p => { Give(p, ItemID.AmethystStaff); p.statManaMax = 100; p.statMana = 100; }, _ax + 26, fx - 2, Pulse(40, 100)),
+			IP("throw", 110, p => Give(p, ItemID.Shuriken, 0, 50), _ax + 26, fx - 2, Pulse(30, 100)),
+			IP("potion", 90, p => { Give(p, ItemID.LesserHealingPotion, 0, 5); p.statLife = 50; }, _ax + 16, fx - 1, Pulse(40, 60)),
+			IP("place", 100, p => { Give(p, ItemID.DirtBlock, 0, 50); At(_ax + 17, fx - 1).ClearEverything(); }, _ax + 17, fx - 1, Pulse(30, 90)),
+			IP("pickaxe", 130, p => Give(p, ItemID.CopperPickaxe), _ax + 17, fx - 1, Hold(120)),
+			IP("axe", 80, p => Give(p, ItemID.CopperAxe), _ax + 17, fx, Hold(70)),
+			IP("hammer", 260, p => Give(p, ItemID.WoodenHammer), _ax + 13, fx - 2, Hold(250)),
+			IP("summon", 100, p => Give(p, ItemID.SlimeStaff), _ax + 18, fx - 3, Pulse(50, 60)),
+			// A yoyo cannot be thrown here: ItemCheck_Shoot ends a yoyo throw with AchievementsHelper.HandleSpecialEvent(this, 7)
+			// (pristine 50062), which dereferences Main.Achievements, null on a dedicated server, as soon as the thrower is
+			// Main.myPlayer. The channelled-weapon path runs with Magic Missile instead (channel, aiStyle 9).
+			IP("channel", 100, p => { Give(p, ItemID.MagicMissile); p.statManaMax = 100; p.statMana = 100; }, _ax + 22, fx - 3, Hold(70)),
+			IP("whip", 100, p => { Give(p, ItemID.BlandWhip); SpawnTarget(_ax + 18, fx); }, _ax + 18, fx - 1, Pulse(45, 95)),
+			IP("spear", 100, p => { Give(p, ItemID.Spear); SpawnTarget(_ax + 18, fx); }, _ax + 18, fx - 1, Pulse(40, 90)),
+			IP("flail", 110, p => { Give(p, ItemID.Mace); SpawnTarget(_ax + 19, fx); }, _ax + 19, fx - 1, Hold(80)),
+			IP("bucket", 80, p => Give(p, ItemID.EmptyBucket), _ax + 86, fx, Pulse(40, 60), _ax + 82),
+			IP("wrench", 90, p => { Give(p, ItemID.Wrench); Give(p, ItemID.Wire, 1, 50); }, _ax + 17, fx - 3, Hold(60)),
 		};
+	}
+
+	// ---- ABI 33 item phases --------------------------------------------------------------------------------------
+
+	/// An item phase: the player stands at (standX or _ax + 15, floor), aims at tile (aimX, aimY), and the owner scope is
+	/// on. The teardown clears the inventory slots the phase used, kills the player's projectiles and the target NPC.
+	private static Phase IP(string name, int length, Action<Player> give, int aimX, int aimY, Action<Player, int> controls, int standX = -1)
+		=> P(name, length, p =>
+		{
+			Place(p, standX >= 0 ? standX : _ax + 15, _floor);
+			p.direction = aimX * 16 + 8 >= p.Center.X ? 1 : -1;
+			p.lastItemUseAttemptSuccess = true;
+			give(p);
+			p.selectedItemState.Select(0);
+			_aimX = aimX; _aimY = aimY; _owner = true;
+			_startStack = p.inventory[0].stack; _startAmmo = p.inventory[54].stack; _startLife = p.statLife; _startMana = p.statMana; _lastOwned = OwnedProjectiles(p);
+		}, controls, p =>
+		{
+			_owner = false;
+			p.controlUseItem = false;
+			p.channel = false;
+			p.itemAnimation = p.itemAnimationMax = 0;
+			p.itemTime = p.itemTimeMax = 0;
+			for (int k = 0; k < 58; k++) p.inventory[k] = new Item();
+			p.selectedItemState.Select(0);
+			for (int j = 0; j < Main.maxProjectiles; j++) if (Main.projectile[j].active && Main.projectile[j].owner == p.whoAmI) Main.projectile[j].Kill();
+			if (_target >= 0 && Main.npc[_target].active) Main.npc[_target].active = false;
+			_target = -1;
+			ClearBuffs(p);
+		});
+
+	private static void Give(Player p, int type, int slot = 0, int stack = 1)
+	{
+		p.inventory[slot] = new Item();
+		p.inventory[slot].SetDefaults(type);
+		p.inventory[slot].stack = stack;
+	}
+
+	/// Press for one tick out of every `period` (ItemCheck starts a use on the release edge), until `until`.
+	private static Action<Player, int> Pulse(int period, int until) => (p, r) => p.controlUseItem = r < until && r % period != 0;
+
+	/// Hold the use button (channelled items, mining) until `until`.
+	private static Action<Player, int> Hold(int until) => (p, r) => p.controlUseItem = r >= 1 && r < until;
+
+	/// A sturdy Blue Slime standing on tile (x, floor - 1) as the phase's target.
+	private static void SpawnTarget(int tileX, int floorRow)
+	{
+		int n = NPC.NewNPC(new EntitySource_DebugCommand(), tileX * 16 + 8, floorRow * 16, NPCID.BlueSlime);
+		if (n < 0 || n >= Main.maxNPCs) return;
+		NPC npc = Main.npc[n];
+		npc.lifeMax = npc.life = 5000;
+		npc.knockBackResist = 0f;
+		_target = n;
+	}
+
+	private static int OwnedProjectiles(Player p)
+	{
+		int n = 0;
+		for (int j = 0; j < Main.maxProjectiles; j++) if (Main.projectile[j].active && Main.projectile[j].owner == p.whoAmI) n++;
+		return n;
+	}
+
+	/// PlayerBridge.ItemUseScope: around every ItemCheckWrapped of a player. Acts as the synthetic player's own client
+	/// while an item phase runs (see the header); everything is restored at the end of the call.
+	private static void ItemScope(Player p, bool begin)
+	{
+		if (!_owner || p.whoAmI != SyntheticPlayer.Slot) return;
+		if (begin)
+		{
+			_savedMyPlayer = Main.myPlayer; _savedMouseX = Main.mouseX; _savedMouseY = Main.mouseY;
+			Main.myPlayer = p.whoAmI;
+			Main.mouseX = (int)Math.Round(16.0 * _aimX + 8.0 - Main.screenPosition.X);
+			Main.mouseY = (int)Math.Round(16.0 * _aimY + 8.0 - Main.screenPosition.Y);
+			Player.tileTargetX = _aimX;
+			Player.tileTargetY = _aimY;
+			// The owner code reads Main.Camera (ItemCheck_PlayInstruments: Camera.SmallerScaledAxis), whose view matrix a
+			// dedicated server never builds. A client's 1920x1080 view, for the scope only.
+			if (Main.GameViewMatrix == null)
+			{
+				SpriteViewMatrix view = new SpriteViewMatrix(null);
+				view.SetViewportOverride(new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 1920, 1080));
+				Main.GameViewMatrix = view;
+				_viewMatrixMade = true;
+			}
+		}
+		else
+		{
+			Main.myPlayer = _savedMyPlayer; Main.mouseX = _savedMouseX; Main.mouseY = _savedMouseY;
+			if (_viewMatrixMade) { Main.GameViewMatrix = null; _viewMatrixMade = false; }
+		}
+	}
+
+	/// An exception leaving ItemCheckWrapped in an item phase (Main swallows it): counted per phase and first frame, and
+	/// reported at exit as `[PLAYER-CENSUS] item use threw ...`.
+	private static void ItemScopeError(Exception e)
+	{
+		string at = (e.StackTrace ?? "").Split('\n')[0].Trim();
+		string key = (_phaseIndex >= 0 && _phaseIndex < _phases.Count ? _phases[_phaseIndex].Name : "?") + " " + e.GetType().Name + " " + at;
+		_itemErrors[key] = _itemErrors.TryGetValue(key, out int n) ? n + 1 : 1;
+	}
+
+	private static void ObserveItems(Phase ph, Player p)
+	{
+		if (!_owner) return;
+		if (p.itemAnimation > 0) ph.Seen.Add("anim");
+		int owned = OwnedProjectiles(p);
+		if (owned > _lastOwned) ph.Seen.Add("shot");
+		_lastOwned = owned;
+		if (_target >= 0 && Main.npc[_target].active && Main.npc[_target].life < Main.npc[_target].lifeMax) ph.Seen.Add("hitNpc");
+		if (p.statMana < _startMana) ph.Seen.Add("manaUsed");
+		if (p.inventory[54].stack < _startAmmo) ph.Seen.Add("ammoUsed");
+		if (p.inventory[0].stack < _startStack || (p.inventory[0].IsAir && _startStack > 0)) ph.Seen.Add("stackUsed");
+		if (p.statLife > _startLife) ph.Seen.Add("healed");
+		Tile aim = Main.tile[_aimX, _aimY];
+		if (ph.Name == "place" && aim.active() && aim.type == TileID.Dirt) ph.Seen.Add("placed");
+		if (ph.Name == "pickaxe" && !aim.active()) ph.Seen.Add("mined");
+		if (ph.Name == "hammer" && aim.wall == 0) ph.Seen.Add("wallHit");
+		if (p.numMinions > 0 || p.ownedProjectileCounts[ProjectileID.BabySlime] > 0) ph.Seen.Add("minion");
+		for (int b = 0; b < Player.maxBuffs; b++) if (p.buffType[b] > 0 && p.buffTime[b] > 0) { ph.Seen.Add("buff"); break; }
+		if (p.inventory[0].type == ItemID.WaterBucket) ph.Seen.Add("bucket");
+		if (aim.wire()) ph.Seen.Add("wire");
 	}
 
 	private static void ClearBuffs(Player p)
@@ -266,6 +427,8 @@ internal static class PlayerCensus
 		// Plain stairs (one-tile steps, no slopes): up x 51..55, down x 56..60.
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= k + 1; y++) Solid(_ax + 51 + k, _floor - y);
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= 5 - k; y++) Solid(_ax + 56 + k, _floor - y);
+		// ABI 33: a wood wall patch for the hammer phase (x 12..13, rows floor-3..floor-1).
+		for (int x = _ax + 12; x <= _ax + 13; x++) for (int y = _floor - 3; y <= _floor - 1; y++) At(x, y).wall = WallID.Wood;
 		// Rope column hanging from the ceiling (x 5, rows floor-13..floor-3) and a spike patch on the floor (x 61..63).
 		for (int y = _floor - 13; y <= _floor - 3; y++) Solid(_ax + 5, y, TileID.Rope);
 		for (int x = _ax + 61; x <= _ax + 63; x++) Solid(x, _floor - 1, TileID.Spikes);
@@ -297,6 +460,8 @@ internal static class PlayerCensus
 			if (Main.myPlayer != 255) throw new InvalidOperationException("PLAYER_CENSUS: Main.myPlayer is " + Main.myPlayer + ", expected 255; the control injection assumes a remote player");
 			Build();
 			_phases = Schedule();
+			PlayerBridge.ItemUseScope = ItemScope;
+			PlayerBridge.ItemUseScopeError = ItemScopeError;
 		}
 		if (!_built || t < FirstTick || _phaseIndex >= _phases.Count) return;
 		Player p = Main.player[SyntheticPlayer.Slot];
@@ -316,6 +481,7 @@ internal static class PlayerCensus
 	private static void Release(Player p)
 	{
 		p.controlLeft = p.controlRight = p.controlUp = p.controlDown = p.controlJump = p.controlHook = false;
+		if (_owner) p.controlUseItem = false;
 	}
 
 	private static void Observe(Phase ph, Player p)
@@ -349,6 +515,7 @@ internal static class PlayerCensus
 		if (p.statLife < p.statLifeMax2) ph.Seen.Add("hurt");
 		if (p.gfxOffY != 0f) ph.Seen.Add("stepOffset");
 		if (p.controlDown && p.velocity.Y > 0f) ph.Seen.Add("dropDown");
+		ObserveItems(ph, p);
 	}
 
 	// ---- report ------------------------------------------------------------------------------------------------
@@ -358,7 +525,7 @@ internal static class PlayerCensus
 		List<(int, string)> list = new List<(int, string)>();
 		foreach (FieldInfo f in typeof(PlayerEntry).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
 		{
-			if (!f.IsLiteral || f.FieldType != typeof(int) || f.Name == "Slots" || f.Name == "SelfTest") continue;
+			if (!f.IsLiteral || f.FieldType != typeof(int) || f.Name == "Slots" || f.Name == "SelfTest" || f.Name == "FirstItemEntry") continue;
 			list.Add(((int)f.GetRawConstantValue(), f.Name));
 		}
 		list.Sort((a, b) => a.Item1.CompareTo(b.Item1));
@@ -371,25 +538,27 @@ internal static class PlayerCensus
 		if (!On) return;
 		long native = 0, managed = 0, failures = 0;
 		List<string> perEntry = new List<string>(), unreached = new List<string>();
-		long[] un = new long[13], um = new long[13], uf = new long[13];
+		int unitCount = PlayerBridge.UnitCount;
+		long[] un = new long[unitCount], um = new long[unitCount], uf = new long[unitCount];
 		foreach (var (id, name) in Entries())
 		{
 			long n = PlayerBridge.NativeCalls(id), m = PlayerBridge.ManagedCalls(id), f = PlayerBridge.Failures(id);
 			native += n; managed += m; failures += f;
 			int u = id / 16;
-			if (u < 13) { un[u] += n; um[u] += m; uf[u] += f; }
+			if (u < unitCount) { un[u] += n; um[u] += m; uf[u] += f; }
 			if (n + m + f == 0) unreached.Add(id + "-" + name);
 			else perEntry.Add(id + "-" + name + ":" + n + "/" + m + "/" + f);
 		}
 		List<string> units = new List<string>();
-		for (int u = 1; u < 13; u++) if (u == 1 || u >= 6) units.Add(u + "-" + PlayerBridge.UnitName(u) + ":" + un[u] + "/" + um[u] + "/" + uf[u]);
+		for (int u = 1; u < unitCount; u++) if (u == 1 || u >= 6) units.Add(u + "-" + PlayerBridge.UnitName(u) + ":" + un[u] + "/" + um[u] + "/" + uf[u]);
 		string segments = "";
 		for (int k = 0; k < 5; k++) segments += (k == 0 ? "" : " ") + (k + 1) + ":" + PlayerBridge.BodySegmentRuns(k) + "/" + PlayerBridge.BodySegmentFailures(k);
 		Console.WriteLine("[PLAYER-CENSUS] live=" + (PortDiagEnv.PlayerLive ? 1 : 0) + " phases=" + Math.Min(_phaseIndex, _phases == null ? 0 : _phases.Count) + "/" + (_phases == null ? 0 : _phases.Count)
 			+ " nativeCalls=" + native + " managedCalls=" + managed + " failures=" + failures + " " + _buildNote);
 		Console.WriteLine("[PLAYER-CENSUS] entries native/managed/failures: " + string.Join(" ", perEntry));
+ 		foreach (var kv in _itemErrors) Console.WriteLine("[PLAYER-CENSUS] item use threw x" + kv.Value + ": " + kv.Key);
 		Console.WriteLine("[PLAYER-CENSUS] unreached entries: " + (unreached.Count == 0 ? "none" : string.Join(" ", unreached)));
-		Console.WriteLine("[PLAYER-CENSUS] units native/managed/failures: " + string.Join(" ", units) + " (units 1-5 are entry 16; body segments yielded/failed " + segments + ")");
+		Console.WriteLine("[PLAYER-CENSUS] units native/managed/failures: " + string.Join(" ", units) + " (units 1-5 are entry 16; 17-19 share entry 272 ItemCheck_Shoot, counted in 17; body segments yielded/failed " + segments + ")");
 		if (_phases == null) return;
 		foreach (Phase ph in _phases)
 		{

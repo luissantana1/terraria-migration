@@ -761,7 +761,7 @@ mod tests {
 
     fn ctx_run(state: &mut PlayerState, host: Option<&PlayerHostResult>, input: &PlayerWorldInput) -> Result<PlayerCommand, i32> {
         let (ps, ns, js) = crate::player::tests::tables_empty();
-        let ctx = PlayerContext { input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut rng = UnifiedRandom::new(1);
         advance(state, host, &ctx, &mut rng)
     }

@@ -1063,7 +1063,7 @@ mod tests {
     fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
         let (ps, ns, js) = tables_empty();
         let input = state.input;
-        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut rng = state.rng.to_rng().expect("rng");
         let c = advance(state, host, &ctx, &mut rng);
         state.rng = PlayerRng::from_rng(&rng);
@@ -1213,7 +1213,7 @@ mod tests {
         let mut s = start_state(r, PlayerFacts::default(), PlayerWorldInput::default());
         s.phase = P_BRAIN_ANSWER;
         let input = s.input;
-        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut rng = UnifiedRandom::new(1);
         let h = PlayerHostResult { int_value: 7, ..PlayerHostResult::default() };
         let c = advance(&mut s, Some(&h), &ctx, &mut rng).unwrap();

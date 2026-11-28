@@ -841,7 +841,7 @@ mod tests {
 
     fn drive_with_statics(record: PlayerRecord, facts: PlayerFacts, input: PlayerWorldInput, statics: PlayerStatics) -> (Vec<(u16, i32)>, Box<PlayerState>, i32) {
         let (ps, ns, js) = crate::player::tests::tables_empty();
-        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut state = Box::new(PlayerState { version: PLAYER_STATE_VERSION, entry: PLAYER_ENTRY_UPDATE, input, facts, statics, record, args: PlayerCommand { kind: PLAYER_ENTRY_UPDATE as u16, ..args(3) }, ..PlayerState::default() });
         let mut rng = UnifiedRandom::new(11);
         let mut seen = Vec::new();
