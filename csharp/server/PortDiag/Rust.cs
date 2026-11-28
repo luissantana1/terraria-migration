@@ -24,7 +24,7 @@ public static class Rust
 	/// The ABI the C# side expects. Must match `trs_abi_version()`. Bump both together whenever an
 	/// exported signature changes, so a stale .so beside a fresh host fails loudly instead of
 	/// corrupting state quietly.
-	private const int ExpectedAbi = 28;
+	private const int ExpectedAbi = 30;
 
 	private static int _state = -1;
 
@@ -557,6 +557,7 @@ public static class Rust
 		Console.WriteLine(UnifiedRandomBridge.Summary());
 		Console.WriteLine(LiquidBridge.Summary());
 		if (PortDiagEnv.NpcLive) Console.WriteLine(NpcBridge.Summary());
+		if (PortDiagEnv.NpcLive) Console.WriteLine(NpcBridge.UpdateSummary());
 		NpcBridge.ReportAiCensus();
 		if (_shadow != null)
 		{

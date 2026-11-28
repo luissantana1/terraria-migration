@@ -56,7 +56,8 @@ Stays managed (presentation, to be rewritten with the renderer): `FindFrame` (10
   calls `NPC.AICSharp`). `NPC_LIVE=1` also turns the native tile-grid mirror on (`TileGridBridge.On`), which the
   collision wrappers read.
 - C# lives in `csharp/common/PortDiag/NpcBridge.cs` (partial class) with one partial file per style family;
-  Rust in `rust/crates/terraria_rs/src/npc.rs` plus `npc/` per style family.
+  Rust in `rust/crates/terraria_rs/src/npc.rs` plus `npc/` per style family. ABI 30 adds `NpcUpdateBridge.cs`,
+  `npc/update.rs` and one file pair per update unit, and the trees also need rewriter mode `npc-unit-boundaries`.
 
 ## ABIs and slices
 
@@ -92,6 +93,42 @@ exercised. No AI bug found; the failed checks in the first run behaved the same 
 
 `UpdateNPC` body (gravity, collision, water and lava, despawn, buff flags and DOTs, immunity, trails), `StrikeNPC`,
 `checkDead`, `DoDeathEvents` (drops stay `NPCLoot` service), NPC-vs-player contact damage.
+
+**Design (N30-001).**
+- **Hook.** Rewriter mode `npc-unit-boundaries` wraps 21 entry methods (20 in NPC.cs, `Player.Update_NPCCollision`)
+  as `NpcBridge.RunUnit*(this, NpcEntry.X, args.., <Name>CSharp)`.
+- **Pump.** A second resumable pump, `trs_npc_update_start/resume` + `trs_npc_update_route`. It shares `NpcAiState`
+  (state version 2; the new `args` holds the entry id and arguments), the command kinds, the native RNG sync and the
+  context tables.
+  - New command kind 20 CALL: managed NPC methods by name, through their wrappers.
+  - DONE carries the return value.
+- **Units.** Eight units in `npc/update/uN_<name>.rs` (own `ADMITTED` + per-entry `admits`) and
+  `NpcUnitN<Name>.cs` (`PresentationUnitN`/`ServiceUnitN`). Ids are `150000 + unit * 1000 + n`.
+- **Restore.** Same restore-and-fall-back as `RunAi`. `NPC_UPDATE_OFF=1` keeps every entry managed.
+- **Brief:** `plans/npc-update-brief.md`.
+
+| ID | Status | Result |
+|---|---|---|
+| N30-001 | done | Scaffolding: record +1,856 bytes (2,486), peer and input fields, update pump + self-check, CALL kind and table, 21 hooks on both trees, per-entry counters (`[NPC] update:` line, census per-entry line), ABI 30. Smoke `reports/npc-abi30/scaffold/` (see below) |
+| N30-002 | todo | unit 1 `body`: `UpdateNPC` body + gravity + catchable immunity (~360 lines) |
+| N30-003 | todo | unit 2 `buffs`: flags reset/set, soul drain, expiry, blood-moon conversion, DOTs, life regen, buff helpers (~780) |
+| N30-004 | todo | unit 3 `collision`: `UpdateCollision` dry path, movers, fall-through decision (~510) |
+| N30-005 | todo | unit 4 `water`: water/lava/honey/shimmer contact, perishable effects, drowning (~370) |
+| N30-006 | partly | unit 5 `despawn`: trails ported and admitted (hash-neutral: census hash unchanged); `CheckActive` todo (~250) |
+| N30-007 | todo | unit 6 `strike`: `StrikeNPC_Inner`, armor penetration, luck, `checkDead` (~710) |
+| N30-008 | todo | unit 7 `death`: `DoDeathEvents` and its helpers, moon-event progress (~790) |
+| N30-009 | todo | unit 8 `contact`: `Player.Update_NPCCollision`, `GetMeleeCollisionData`, `GetHurtByOtherNPCs` (~380) |
+
+N30-001 evidence:
+- 780 Rust tests; server and host builds errors=0; rewriter fixed point (0 edits) on both trees for
+  `npc-unit-boundaries` and `npc-update-boundaries`.
+- Smoke `reports/npc-abi30/scaffold/`:
+  - default, nlive and rlive hash `mybase`, and so does nlive with `NPC_UPDATE_OFF=1` (`extra/`);
+  - nlive: `[NPC] update: native=4278` (trails) `failures=0`;
+  - census: `ed04a3fdeaf93914`, the same hash as the ABI 29 census, with `nativeCalls=22797 failures=0` and update
+    `failures=0`, 0 exceptions.
+- Peer rows are not refreshed after a unit (only after AI). A refresh after trails made the peers fresher than ABI 29
+  and changed the census hash.
 
 ### ABI 31: spawning and one-call update
 

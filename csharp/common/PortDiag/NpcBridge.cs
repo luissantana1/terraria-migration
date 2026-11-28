@@ -42,9 +42,17 @@ internal unsafe struct NativeNpcRecord
 	// arrays
 	internal fixed int BuffType[20];
 	internal fixed int BuffTime[20];
-	internal fixed float OldPosX[10];
-	internal fixed float OldPosY[10];
-	internal fixed float OldRot[10];
+	internal fixed float OldPosX[64];
+	internal fixed float OldPosY[64];
+	internal fixed float OldRot[64];
+	// ABI 30 (update, strike, death)
+	internal int TrailLength, LifeRegen, LifeRegenCount, FriendlyRegen, BreathCounter, ElectricEelCounter, LookForHomeTimeout, NetSpam, StatsAreScaledForThisManyPlayers;
+	internal float WaterMovementSpeed, LavaMovementSpeed, HoneyMovementSpeed, ShimmerMovementSpeed, Difficulty;
+	internal byte SoulDrain, Poisoned, AcceleratePoisons, Venom, ChlorophyteSpore, PotentAcid, Tipsy, Bleeding, Hemorrhage, ShadowFlame, OnFire, BrokenArmor, OnFrostBurn, OnFrostBurn2, OnFire3, LoveStruck, Dripping, DrippingSlime, DrippingSparkleSlime, Javelined, TentacleSpiked, BloodButchered, Celled, DryadBane, Oiled, MarkedByScytheWhip, MarkedByEelWhip, BlueLightning, RedLightning;
+	internal byte ColdDamage, StairFall, NetUpdatePendingFullSpamCooldown;
+	internal fixed int Immune[256];
+	internal fixed uint BuffImmune[16];
+	internal fixed uint PlayerInteraction[8];
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -61,6 +69,11 @@ internal unsafe struct NativeNpcAiInput
 	internal int SpawnTileX, SpawnTileY;
 	internal byte DayTime, HardMode, ExpertMode, MasterMode, GetGoodWorld, RemixWorld, ZenithWorld, BloodMoon, Eclipse, UsesNewTargeting, Reserved0, Reserved1;
 	internal fixed uint NoAggroMask[8];
+	// ABI 30
+	internal float Gravity;
+	internal int TrailingMode;
+	internal uint TypeFlags, WorldFlags;
+	internal int InvasionType, SWidth, SHeight, ActiveRangeX, ActiveRangeY, MultiplayerNpcSmoothingRange, OffSetDelayTime;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -81,6 +94,7 @@ internal unsafe struct NativeNpcAiState
 	internal NativeNpcRng Rng;
 	internal NativeNpcAiInput Input;
 	internal NativeNpcRecord Record;
+	internal NativeNpcCommand Args; // ABI 30: the update pump's entry (Kind) and arguments; zero for the AI pump
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -99,16 +113,19 @@ internal struct NativeNpcPlayer
 [StructLayout(LayoutKind.Sequential, Pack=1)]
 internal unsafe struct NativeNpcPeer
 {
-	internal byte Active, Friendly, TownNpc, Boss, DontTakeDamage, Reserved0, Reserved1, Reserved2;
+	internal byte Active, Friendly, TownNpc, Boss, DontTakeDamage, ColdDamage, Reserved1, Reserved2;
 	internal int Index, Type, NetId, AiStyle, Target, RealLife, Direction, Life, LifeMax, Width, Height;
 	internal float PositionX, PositionY, VelocityX, VelocityY;
 	internal fixed float Ai[4];
+	// ABI 30: contact damage
+	internal int Damage, SpriteDirection;
+	internal float NetOffsetX, NetOffsetY;
 }
 
 /// Command kinds, numbered once in npc.rs (NPC_CMD_*).
 internal static class NpcCommandKind
 {
-	internal const ushort Done = 0, RngNextMax = 1, RngNextRange = 2, RngNextFloat = 3, Kill = 10, Presentation = 11, SpawnNpc = 12, SpawnProjectile = 13, Sound = 14, NetSend = 15, StrikeNpc = 16, HitPlayer = 17, TileOp = 18, Service = 19;
+	internal const ushort Done = 0, RngNextMax = 1, RngNextRange = 2, RngNextFloat = 3, Kill = 10, Presentation = 11, SpawnNpc = 12, SpawnProjectile = 13, Sound = 14, NetSend = 15, StrikeNpc = 16, HitPlayer = 17, TileOp = 18, Service = 19, Call = 20;
 }
 
 /// The NPC bridge: the AI hook (RunAi, installed by the rewriter mode npc-update-boundaries), Pack/Apply, the context
@@ -122,10 +139,11 @@ internal static unsafe partial class NpcBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_npc_ai_resume(NativeNpcAiState* state, NativeNpcHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, out NativeNpcAiState outputState, out NativeNpcCommand command);
 
 	private const int PlayerSlots = 255;
+	private const int TrailSlots = 64; // NPC_TRAIL_SLOTS
 	private const int NpcSlots = 200;
 	private const int SelfTestStyle = -1;
 	private const int MaxSteps = 4096;
-	private const int ServiceSelfTestEcho = 0;
+	private const int ServiceSelfTestEcho = 0, ServiceSetGravity = 1, ServiceGetGravity = 2;
 
 	private static int _ready = -1; // -1 not checked, 0 native path disabled, 1 ready
 	private static readonly sbyte[] _route = new sbyte[256]; // 0 unknown, 1 native, 2 managed
@@ -314,12 +332,29 @@ internal static unsafe partial class NpcBridge
 		r.Ichor = B(npc.ichor); r.OnFire2 = B(npc.onFire2); r.Daybreak = B(npc.daybreak); r.BetsysCurse = B(npc.betsysCurse); r.SetFrameSize = B(npc.setFrameSize);
 		r.SpawnNeedsSyncing = B(npc.spawnNeedsSyncing); r.DespawnEncouraged = B(npc.despawnEncouraged); r.DontTakeDamageStillShowLife = B(npc.dontTakeDamageStillShowLife); r.DontCountMe = B(npc.dontCountMe);
 		for (int i = 0; i < 20; i++) { r.BuffType[i] = i < npc.buffType.Length ? npc.buffType[i] : 0; r.BuffTime[i] = i < npc.buffTime.Length ? npc.buffTime[i] : 0; }
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < TrailSlots; i++)
 		{
 			bool has = i < npc.oldPos.Length;
 			r.OldPosX[i] = has ? npc.oldPos[i].X : 0f; r.OldPosY[i] = has ? npc.oldPos[i].Y : 0f;
 			r.OldRot[i] = i < npc.oldRot.Length ? npc.oldRot[i] : 0f;
 		}
+		// ABI 30
+		r.TrailLength = npc.oldPos.Length;
+		r.LifeRegen = npc.lifeRegen; r.LifeRegenCount = npc.lifeRegenCount; r.FriendlyRegen = npc.friendlyRegen; r.BreathCounter = npc.breathCounter; r.ElectricEelCounter = npc.electricEelCounter;
+		r.LookForHomeTimeout = npc.lookForHomeTimeout; r.NetSpam = npc.netSpam; r.StatsAreScaledForThisManyPlayers = npc.statsAreScaledForThisManyPlayers;
+		r.WaterMovementSpeed = npc.waterMovementSpeed; r.LavaMovementSpeed = npc.lavaMovementSpeed; r.HoneyMovementSpeed = npc.honeyMovementSpeed; r.ShimmerMovementSpeed = npc.shimmerMovementSpeed; r.Difficulty = npc.difficulty;
+		r.SoulDrain = B(npc.soulDrain); r.Poisoned = B(npc.poisoned); r.AcceleratePoisons = B(npc.acceleratePoisons); r.Venom = B(npc.venom); r.ChlorophyteSpore = B(npc.chlorophyteSpore);
+		r.PotentAcid = B(npc.potentAcid); r.Tipsy = B(npc.tipsy); r.Bleeding = B(npc.bleeding); r.Hemorrhage = B(npc.hemorrhage); r.ShadowFlame = B(npc.shadowFlame); r.OnFire = B(npc.onFire);
+		r.BrokenArmor = B(npc.brokenArmor); r.OnFrostBurn = B(npc.onFrostBurn); r.OnFrostBurn2 = B(npc.onFrostBurn2); r.OnFire3 = B(npc.onFire3); r.LoveStruck = B(npc.loveStruck);
+		r.Dripping = B(npc.dripping); r.DrippingSlime = B(npc.drippingSlime); r.DrippingSparkleSlime = B(npc.drippingSparkleSlime); r.Javelined = B(npc.javelined); r.TentacleSpiked = B(npc.tentacleSpiked);
+		r.BloodButchered = B(npc.bloodButchered); r.Celled = B(npc.celled); r.DryadBane = B(npc.dryadBane); r.Oiled = B(npc.oiled); r.MarkedByScytheWhip = B(npc.markedByScytheWhip);
+		r.MarkedByEelWhip = B(npc.markedByEelWhip); r.BlueLightning = B(npc.blueLightning); r.RedLightning = B(npc.redLightning);
+		r.ColdDamage = B(npc.coldDamage); r.StairFall = B(npc.stairFall); r.NetUpdatePendingFullSpamCooldown = B(npc.netUpdatePendingFullSpamCooldown);
+		for (int i = 0; i < 256; i++) r.Immune[i] = i < npc.immune.Length ? npc.immune[i] : 0;
+		for (int w = 0; w < 16; w++) r.BuffImmune[w] = 0;
+		for (int b = 0; b < npc.buffImmune.Length && b < 512; b++) if (npc.buffImmune[b]) r.BuffImmune[b >> 5] |= 1u << (b & 31);
+		for (int w = 0; w < 8; w++) r.PlayerInteraction[w] = 0;
+		for (int p = 0; p < npc.playerInteraction.Length && p < 256; p++) if (npc.playerInteraction[p]) r.PlayerInteraction[p >> 5] |= 1u << (p & 31);
 	}
 
 	internal static void Apply(NPC npc, ref NativeNpcRecord r)
@@ -352,11 +387,25 @@ internal static unsafe partial class NpcBridge
 		npc.ichor = r.Ichor != 0; npc.onFire2 = r.OnFire2 != 0; npc.daybreak = r.Daybreak != 0; npc.betsysCurse = r.BetsysCurse != 0; npc.setFrameSize = r.SetFrameSize != 0;
 		npc.spawnNeedsSyncing = r.SpawnNeedsSyncing != 0; npc.despawnEncouraged = r.DespawnEncouraged != 0; npc.dontTakeDamageStillShowLife = r.DontTakeDamageStillShowLife != 0; npc.dontCountMe = r.DontCountMe != 0;
 		for (int i = 0; i < 20; i++) { if (i < npc.buffType.Length) npc.buffType[i] = r.BuffType[i]; if (i < npc.buffTime.Length) npc.buffTime[i] = r.BuffTime[i]; }
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < TrailSlots; i++)
 		{
 			if (i < npc.oldPos.Length) npc.oldPos[i] = new Vector2(r.OldPosX[i], r.OldPosY[i]);
 			if (i < npc.oldRot.Length) npc.oldRot[i] = r.OldRot[i];
 		}
+		// ABI 30 (TrailLength is read-only: the arrays are not resized)
+		npc.lifeRegen = r.LifeRegen; npc.lifeRegenCount = r.LifeRegenCount; npc.friendlyRegen = r.FriendlyRegen; npc.breathCounter = r.BreathCounter; npc.electricEelCounter = r.ElectricEelCounter;
+		npc.lookForHomeTimeout = r.LookForHomeTimeout; npc.netSpam = r.NetSpam; npc.statsAreScaledForThisManyPlayers = r.StatsAreScaledForThisManyPlayers;
+		npc.waterMovementSpeed = r.WaterMovementSpeed; npc.lavaMovementSpeed = r.LavaMovementSpeed; npc.honeyMovementSpeed = r.HoneyMovementSpeed; npc.shimmerMovementSpeed = r.ShimmerMovementSpeed; npc.difficulty = r.Difficulty;
+		npc.soulDrain = r.SoulDrain != 0; npc.poisoned = r.Poisoned != 0; npc.acceleratePoisons = r.AcceleratePoisons != 0; npc.venom = r.Venom != 0; npc.chlorophyteSpore = r.ChlorophyteSpore != 0;
+		npc.potentAcid = r.PotentAcid != 0; npc.tipsy = r.Tipsy != 0; npc.bleeding = r.Bleeding != 0; npc.hemorrhage = r.Hemorrhage != 0; npc.shadowFlame = r.ShadowFlame != 0; npc.onFire = r.OnFire != 0;
+		npc.brokenArmor = r.BrokenArmor != 0; npc.onFrostBurn = r.OnFrostBurn != 0; npc.onFrostBurn2 = r.OnFrostBurn2 != 0; npc.onFire3 = r.OnFire3 != 0; npc.loveStruck = r.LoveStruck != 0;
+		npc.dripping = r.Dripping != 0; npc.drippingSlime = r.DrippingSlime != 0; npc.drippingSparkleSlime = r.DrippingSparkleSlime != 0; npc.javelined = r.Javelined != 0; npc.tentacleSpiked = r.TentacleSpiked != 0;
+		npc.bloodButchered = r.BloodButchered != 0; npc.celled = r.Celled != 0; npc.dryadBane = r.DryadBane != 0; npc.oiled = r.Oiled != 0; npc.markedByScytheWhip = r.MarkedByScytheWhip != 0;
+		npc.markedByEelWhip = r.MarkedByEelWhip != 0; npc.blueLightning = r.BlueLightning != 0; npc.redLightning = r.RedLightning != 0;
+		npc.coldDamage = r.ColdDamage != 0; npc.stairFall = r.StairFall != 0; npc.netUpdatePendingFullSpamCooldown = r.NetUpdatePendingFullSpamCooldown != 0;
+		for (int i = 0; i < 256 && i < npc.immune.Length; i++) npc.immune[i] = r.Immune[i];
+		for (int b = 0; b < npc.buffImmune.Length && b < 512; b++) npc.buffImmune[b] = (r.BuffImmune[b >> 5] & (1u << (b & 31))) != 0;
+		for (int p = 0; p < npc.playerInteraction.Length && p < 256; p++) npc.playerInteraction[p] = (r.PlayerInteraction[p >> 5] & (1u << (p & 31))) != 0;
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -405,6 +454,7 @@ internal static unsafe partial class NpcBridge
 		n.Life = npc.life; n.LifeMax = npc.lifeMax; n.Width = npc.width; n.Height = npc.height;
 		n.PositionX = npc.position.X; n.PositionY = npc.position.Y; n.VelocityX = npc.velocity.X; n.VelocityY = npc.velocity.Y;
 		for (int k = 0; k < 4; k++) n.Ai[k] = k < npc.ai.Length ? npc.ai[k] : 0f;
+		n.ColdDamage = B(npc.coldDamage); n.Damage = npc.damage; n.SpriteDirection = npc.spriteDirection; n.NetOffsetX = npc.netOffset.X; n.NetOffsetY = npc.netOffset.Y;
 	}
 
 	private static NativeNpcAiInput BuildInput(NPC npc)
@@ -416,6 +466,8 @@ internal static unsafe partial class NpcBridge
 		input.SpawnTileX = Main.spawnTileX; input.SpawnTileY = Main.spawnTileY;
 		input.DayTime = B(Main.dayTime); input.HardMode = B(Main.hardMode); input.ExpertMode = B(Main.expertMode); input.MasterMode = B(Main.masterMode);
 		input.GetGoodWorld = B(Main.getGoodWorld); input.RemixWorld = B(Main.remixWorld); input.ZenithWorld = B(Main.zenithWorld); input.BloodMoon = B(Main.bloodMoon); input.Eclipse = B(Main.eclipse);
+		FillUpdateInput(ref input, npc);
+		if (npc == null) return input;
 		int type = npc.type;
 		input.UsesNewTargeting = B(type >= 0 && type < NPCID.Sets.UsesNewTargeting.Length && NPCID.Sets.UsesNewTargeting[type]);
 		if (type >= 0 && type < NPCID.Count)
@@ -527,6 +579,8 @@ internal static unsafe partial class NpcBridge
 	/// Execute one command. Generic kinds run here; presentation and service ids go to the family partials.
 	private static bool Execute(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result)
 	{
+		// The contact entry (ABI 30, Player.Update_NPCCollision) has no NPC: kinds that act on the pumped NPC fail.
+		if (npc == null && (c.Kind == NpcCommandKind.Kill || c.Kind == NpcCommandKind.SpawnNpc || c.Kind == NpcCommandKind.SpawnProjectile || c.Kind == NpcCommandKind.HitPlayer || c.Kind == NpcCommandKind.Call)) return false;
 		switch (c.Kind)
 		{
 			case NpcCommandKind.RngNextMax: result.IntValue = Main.rand.Next(c.Ints[0]); return true;
@@ -578,6 +632,7 @@ internal static unsafe partial class NpcBridge
 				bool handled = false;
 				PresentationShared(npc, ref c, ref handled);
 				if (!handled) PresentationFamilies(npc, ref c, ref handled);
+				if (!handled) PresentationUnits(npc, ref c, ref handled);
 				return handled;
 			}
 			case NpcCommandKind.Service:
@@ -585,8 +640,10 @@ internal static unsafe partial class NpcBridge
 				bool handled = false;
 				ServiceShared(npc, ref c, ref result, ref handled);
 				if (!handled) ServiceFamilies(npc, ref c, ref result, ref handled);
+				if (!handled) ServiceUnits(npc, ref c, ref result, ref handled);
 				return handled;
 			}
+			case NpcCommandKind.Call: return ExecuteCall(npc, ref c, ref result);
 			default: return false;
 		}
 	}
@@ -601,6 +658,8 @@ internal static unsafe partial class NpcBridge
 			_selfTestServiceDraw = Main.rand.Next();
 			handled = true;
 		}
+		else if (c.Ints[0] == ServiceSetGravity) { SetGravity(c.Floats[0]); handled = true; }
+		else if (c.Ints[0] == ServiceGetGravity) { result.FloatValue = GetGravity(); handled = true; }
 	}
 
 	private static void PresentationShared(NPC npc, ref NativeNpcCommand c, ref bool handled) { }

@@ -22,7 +22,11 @@ pub const NPC_SLOTS: usize = 200; // Main.maxNPCs; Main.npc[200] is a dummy and 
 pub const PLAYER_SLOTS: usize = 255; // Main.player[255] is the server's dummy and is not in the table.
 pub const NPC_AI_SLOTS: usize = 4; // NPC.maxAI
 pub const NPC_BUFF_SLOTS: usize = 20; // NPC.maxBuffs
-pub const NPC_TRAIL_SLOTS: usize = 10; // NPC.oldPos / oldRot length
+/// `NPC.oldPos` / `oldRot` capacity: `NPCID.Sets.TrailCacheLength` is at most 60 (type 677); `trail_length` holds the
+/// NPC's actual length (ABI 30; it was 10 before, which truncated the long trails).
+pub const NPC_TRAIL_SLOTS: usize = 64;
+pub const NPC_IMMUNE_SLOTS: usize = 256; // NPC.immune / playerInteraction length
+pub const NPC_BUFF_IMMUNE_WORDS: usize = 16; // NPC.buffImmune as a bit set (BuffID.Count = 401 <= 512)
 pub const NPC_AI_STATE_VERSION: u32 = 1;
 /// The step limit of the C# command loop; a style that yields more often per call is a bug.
 pub const NPC_AI_MAX_STEPS: i32 = 4096;
@@ -66,7 +70,12 @@ pub const NPC_ERR_PANIC: i32 = -7;
 //   18 TILE_OP           i0 = op: 0 KillTile(i1, i2, fail i3, effectOnly i4, noItem i5),
 //                        1 SquareTileFrame(i1, i2, resetFrame i3), 2 NetMessage.SendTileSquare(-1, i1, i2, size i3)  -
 //   19 SERVICE           i0 = service id (table below), args in i1..i7 / f0..f7       int/float/bool_value
+//   20 CALL              (ABI 30) i0 = managed NPC method (NPC_CALL_* in npc/update.rs), args i1.. / f0..   int/bool_value
+//                        The host calls the method by its managed name, so a method the rewriter hooked runs native
+//                        when its unit is admitted. Used by the update units for the parts that stay managed or live
+//                        in another unit.
 //
+// DONE of the update pump (npc/update.rs) carries the entry's return value: ints[0] (int / bool) and floats[0].
 // After every command the host repacks the NPC (record_changed = 1) and `Main.rand` into the NpcHostResult.
 pub const NPC_CMD_DONE: u16 = 0;
 pub const NPC_CMD_RNG_NEXT_MAX: u16 = 1;
@@ -82,6 +91,7 @@ pub const NPC_CMD_STRIKE_NPC: u16 = 16;
 pub const NPC_CMD_HIT_PLAYER: u16 = 17;
 pub const NPC_CMD_TILE_OP: u16 = 18;
 pub const NPC_CMD_SERVICE: u16 = 19;
+pub const NPC_CMD_CALL: u16 = 20;
 
 // Presentation and service ids, allocated per style family (one id space each for PRESENTATION and SERVICE; the C#
 // side has one partial method per family, NpcBridge.Presentation<Family>/Service<Family>, which returns true when it
@@ -94,7 +104,15 @@ pub const NPC_CMD_SERVICE: u16 = 19;
 //                     23000..=23999 style 3 fighters, 27000..=27999 style 7 town, 21000..=21999 style 1 slimes,
 //                     26000..=26999 style 6 worms, 127000.. style 107 is 20000 + 107 * 1000 = 127000..=127999
 //   A style never uses another family's ids; a segment port that needs more asks for an overflow block here first.
+//   150000 + unit * 1000 + n   n in 0..=999, ABI 30 update units 1..=8 (npc/update.rs): 151000.. body,
+//                     152000.. buffs, 153000.. collision, 154000.. water, 155000.. despawn, 156000.. strike,
+//                     157000.. death events, 158000.. contact.
+//
+// Shared services (0..=49): 0 pump self-test echo; 1 set `NPC.gravity` = f0 (private static); 2 get `NPC.gravity`
+// (float_value).
 pub const NPC_SERVICE_SELFTEST_ECHO: i32 = 0;
+pub const NPC_SERVICE_SET_GRAVITY: i32 = 1;
+pub const NPC_SERVICE_GET_GRAVITY: i32 = 2;
 
 pub const fn npc_family_id(style: i32, n: i32) -> i32 {
     style * 100 + n
@@ -102,13 +120,17 @@ pub const fn npc_family_id(style: i32, n: i32) -> i32 {
 pub const fn npc_family_overflow_id(style: i32, n: i32) -> i32 {
     20000 + style * 1000 + n
 }
+/// The id block of an ABI 30 update unit (npc/update.rs).
+pub const fn npc_unit_id(unit: i32, n: i32) -> i32 {
+    150000 + unit * 1000 + n
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // N28-001: the record.
 
 /// The simulation fields of one `NPC`. Field order is the ABI; `NativeNpcRecord` in NpcBridge.cs mirrors it.
 #[repr(C, packed)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NpcRecord {
     // Entity
     pub active: u8,
@@ -234,6 +256,70 @@ pub struct NpcRecord {
     pub old_pos_x: [f32; NPC_TRAIL_SLOTS],
     pub old_pos_y: [f32; NPC_TRAIL_SLOTS],
     pub old_rot: [f32; NPC_TRAIL_SLOTS],
+    // ABI 30 (update, strike, death): appended so the AI fields above keep their order.
+    /// `oldPos.Length` (= `NPCID.Sets.TrailCacheLength[type]` after SetDefaults); entries past it are 0 and not applied.
+    pub trail_length: i32,
+    pub life_regen: i32,
+    pub life_regen_count: i32,
+    pub friendly_regen: i32,
+    pub breath_counter: i32,
+    pub electric_eel_counter: i32,
+    pub look_for_home_timeout: i32,
+    pub net_spam: i32,
+    pub stats_are_scaled_for_this_many_players: i32,
+    pub water_movement_speed: f32,
+    pub lava_movement_speed: f32,
+    pub honey_movement_speed: f32,
+    pub shimmer_movement_speed: f32,
+    pub difficulty: f32,
+    // buff flags (UpdateNPC_BuffFlagsReset clears them, UpdateNPC_BuffSetFlags sets them), one byte each
+    pub soul_drain: u8,
+    pub poisoned: u8,
+    pub accelerate_poisons: u8,
+    pub venom: u8,
+    pub chlorophyte_spore: u8,
+    pub potent_acid: u8,
+    pub tipsy: u8,
+    pub bleeding: u8,
+    pub hemorrhage: u8,
+    pub shadow_flame: u8,
+    pub on_fire: u8,
+    pub broken_armor: u8,
+    pub on_frost_burn: u8,
+    pub on_frost_burn2: u8,
+    pub on_fire3: u8,
+    pub love_struck: u8,
+    pub dripping: u8,
+    pub dripping_slime: u8,
+    pub dripping_sparkle_slime: u8,
+    pub javelined: u8,
+    pub tentacle_spiked: u8,
+    pub blood_butchered: u8,
+    pub celled: u8,
+    pub dryad_bane: u8,
+    pub oiled: u8,
+    pub marked_by_scythe_whip: u8,
+    pub marked_by_eel_whip: u8,
+    pub blue_lightning: u8,
+    pub red_lightning: u8,
+    // other flags
+    pub cold_damage: u8,
+    pub stair_fall: u8,
+    pub net_update_pending_full_spam_cooldown: u8,
+    /// `NPC.immune[256]`: per-player hit cooldowns (index 255 = other NPCs / the world).
+    pub immune: [i32; NPC_IMMUNE_SLOTS],
+    /// `NPC.buffImmune[BuffID.Count]` as bits: bit `b % 32` of word `b / 32`.
+    pub buff_immune: [u32; NPC_BUFF_IMMUNE_WORDS],
+    /// `NPC.playerInteraction[256]` as bits.
+    pub player_interaction: [u32; NPC_IMMUNE_SLOTS / 32],
+}
+
+impl Default for NpcRecord {
+    /// All zero (arrays past 32 entries have no derived `Default`). Every field is a plain number, so zero is valid.
+    fn default() -> Self {
+        // SAFETY: `NpcRecord` is `repr(C, packed)` plain old data (integers and floats only).
+        unsafe { std::mem::zeroed() }
+    }
 }
 
 impl NpcRecord {
@@ -241,6 +327,35 @@ impl NpcRecord {
     pub fn center(&self) -> (f32, f32) {
         let (px, py, w, h) = (self.position_x, self.position_y, self.width, self.height);
         (px + w as f32 / 2.0, py + h as f32 / 2.0)
+    }
+
+    /// `NPC.buffImmune[buff]` (false out of range).
+    pub fn buff_immune(&self, buff: i32) -> bool {
+        let words = self.buff_immune;
+        buff >= 0 && (buff as usize) < NPC_BUFF_IMMUNE_WORDS * 32 && words[buff as usize / 32] & (1u32 << (buff as usize % 32)) != 0
+    }
+    pub fn set_buff_immune(&mut self, buff: i32, value: bool) {
+        if buff < 0 || buff as usize >= NPC_BUFF_IMMUNE_WORDS * 32 {
+            return;
+        }
+        let mut words = self.buff_immune;
+        let bit = 1u32 << (buff as usize % 32);
+        if value { words[buff as usize / 32] |= bit } else { words[buff as usize / 32] &= !bit }
+        self.buff_immune = words;
+    }
+    /// `NPC.playerInteraction[player]` (false out of range).
+    pub fn player_interaction(&self, player: i32) -> bool {
+        let words = self.player_interaction;
+        (0..256).contains(&player) && words[player as usize / 32] & (1u32 << (player as usize % 32)) != 0
+    }
+    pub fn set_player_interaction(&mut self, player: i32, value: bool) {
+        if !(0..256).contains(&player) {
+            return;
+        }
+        let mut words = self.player_interaction;
+        let bit = 1u32 << (player as usize % 32);
+        if value { words[player as usize / 32] |= bit } else { words[player as usize / 32] &= !bit }
+        self.player_interaction = words;
     }
 
     /// `NPC.HasPlayerTarget`.
@@ -346,7 +461,41 @@ pub struct NpcAiInput {
     pub reserved: [u8; 2],
     /// Bit `i` = `Main.player[i].npcTypeNoAggro[type]` for this NPC's type.
     pub no_aggro_mask: [u32; 8],
+    // ABI 30 (update, strike, death).
+    /// `NPC.gravity` (private static) when the call starts; the body unit sets it through shared service 1.
+    pub gravity: f32,
+    /// `NPCID.Sets.TrailingMode[type]` (-1 none).
+    pub trailing_mode: i32,
+    /// `NPC_TYPE_*` bits for this NPC's type and AI style.
+    pub type_flags: u32,
+    /// `NPC_WORLD_*` bits.
+    pub world_flags: u32,
+    pub invasion_type: i32,
+    /// `NPC.sWidth`, `NPC.sHeight`, `NPC.activeRangeX`, `NPC.activeRangeY` (despawn rectangles).
+    pub s_width: i32,
+    pub s_height: i32,
+    pub active_range_x: i32,
+    pub active_range_y: i32,
+    pub multiplayer_npc_smoothing_range: i32,
+    pub off_set_delay_time: i32,
 }
+
+// NpcAiInput::type_flags bits (for this NPC's type, or its aiStyle where noted).
+pub const NPC_TYPE_NO_MP_SMOOTHING_BY_TYPE: u32 = 1 << 0; // NPCID.Sets.NoMultiplayerSmoothingByType[type]
+pub const NPC_TYPE_NO_MP_SMOOTHING_BY_AI: u32 = 1 << 1; // NPCID.Sets.NoMultiplayerSmoothingByAI[aiStyle]
+pub const NPC_TYPE_TAKES_DAMAGE_FROM_HOSTILES: u32 = 1 << 2; // NPCID.Sets.TakesDamageFromHostilesWithoutBeingFriendly[type]
+pub const NPC_TYPE_CAN_BE_HURT_BY_BEES: u32 = 1 << 3; // NPCID.Sets.CanBeHurtByBees[type]
+pub const NPC_TYPE_CATCHABLE: u32 = 1 << 4; // Main.npcCatchable[type]
+pub const NPC_TYPE_CRITTER_TURNS_ON_PLAYERS: u32 = 1 << 5; // NPCID.Sets.CritterThatCanTurnOnPlayers[type]
+pub const NPC_TYPE_SKIP_UPDATE_UNSYNCED: u32 = 1 << 6; // NPCID.Sets.SkipUpdateInUnsyncedTiles[type]
+pub const NPC_TYPE_HURTING_BEES: u32 = 1 << 7; // NPCID.Sets.HurtingBees[type]
+// NpcAiInput::world_flags bits.
+pub const NPC_WORLD_RAINING: u32 = 1 << 0; // Main.raining
+pub const NPC_WORLD_SLIME_RAIN: u32 = 1 << 1; // Main.slimeRain
+pub const NPC_WORLD_PUMPKIN_MOON: u32 = 1 << 2; // Main.pumpkinMoon
+pub const NPC_WORLD_SNOW_MOON: u32 = 1 << 3; // Main.snowMoon
+pub const NPC_WORLD_BEES_FOUND: u32 = 1 << 4; // NPC.npcsFoundForCheckActive[210] || [211]
+pub const NPC_WORLD_DONT_STARVE: u32 = 1 << 5; // Main.dontStarveWorld
 
 impl NpcAiInput {
     pub fn no_aggro(&self, player: usize) -> bool {
@@ -401,6 +550,9 @@ pub struct NpcAiState {
     pub rng: NpcRng,
     pub input: NpcAiInput,
     pub record: NpcRecord,
+    /// ABI 30: the update pump's call (`kind` = entry id, arguments in `ints`/`floats`, see npc/update.rs). Zero for
+    /// the AI pump.
+    pub args: NpcCommand,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -455,7 +607,9 @@ pub struct NpcPeer {
     pub town_npc: u8,
     pub boss: u8,
     pub dont_take_damage: u8,
-    pub reserved: [u8; 3],
+    /// ABI 30 (was reserved).
+    pub cold_damage: u8,
+    pub reserved: [u8; 2],
     pub index: i32,
     pub npc_type: i32,
     pub net_id: i32,
@@ -472,6 +626,11 @@ pub struct NpcPeer {
     pub velocity_x: f32,
     pub velocity_y: f32,
     pub ai: [f32; NPC_AI_SLOTS],
+    // ABI 30: contact damage (Player.Update_NPCCollision, NPC.GetHurtByOtherNPCs, GetMeleeCollisionData).
+    pub damage: i32,
+    pub sprite_direction: i32,
+    pub net_offset_x: f32,
+    pub net_offset_y: f32,
 }
 
 impl NpcPeer {
@@ -842,6 +1001,9 @@ mod ai_124;
 mod ai_125;
 mod ai_126;
 mod ai_127;
+
+// ABI 30: the update / strike / death / contact pump and its units.
+pub mod update;
 
 /// Whether the native pump runs a style in production: each style module's own `ADMITTED` (so parallel ports never
 /// edit a shared list).
@@ -1324,13 +1486,14 @@ mod tests {
     #[test]
     fn layout_sizes_are_stable() {
         // The C# mirror checks the same numbers at first use; a change here is an ABI change.
-        assert_eq!(std::mem::size_of::<NpcRecord>(), 630);
+        // 630 at ABI 28/29; 2486 at ABI 30 (64 trail slots, immune[256], buff and interaction bit sets, buff flags).
+        assert_eq!(std::mem::size_of::<NpcRecord>(), 2486);
         assert_eq!(std::mem::size_of::<NpcRng>(), 228);
         assert_eq!(std::mem::size_of::<NpcCommand>(), 68);
         let mut s = [0i32; 8];
         let [a, b, c, d, e, f, g, h] = &mut s;
         assert_eq!(trs_npc_layout(a, b, c, d, e, f, g, h), 0);
-        assert_eq!(s[0], 630);
+        assert_eq!(s[0], 2486);
         assert_eq!(s[3] as usize, std::mem::size_of::<NpcAiState>());
     }
 

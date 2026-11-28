@@ -9033,3 +9033,59 @@ A screenshot showed the Guide stuck in the house floor (fixed in the script by l
 `cargo test --release -p terraria_rs` 771 passed; host and server builds errors=0; smoke `reports/npc-playtest/smoke/`:
 default and nlive hash `mybase`, census 761/761 spawned, 22797 native calls, 0 failures, 0 exceptions.
 
+
+## N30-001: ABI 30 scaffolding: update / strike / death / contact pump, eight pre-wired units (2026-11-28)
+
+Plan: `plans/56-npc-module-roadmap.md` (ABI 30 rows) and the porter brief `plans/npc-update-brief.md`. ABI 28 → 30
+(`trs_abi_version`, both `ExpectedAbi`; ABI 29 had no export change).
+
+- **Record and tables.**
+  - `NpcRecord` is 630 → 2,486 bytes. Trails now hold 64 slots plus `trail_length`, because `TrailCacheLength`
+    reaches 60.
+  - Appended: the buff flags, life regen and counters, movement speeds, `immune[256]`, and bit sets for `buffImmune`
+    and `playerInteraction`.
+  - `NpcPeer` gains damage, coldDamage, spriteDirection and netOffset.
+  - `NpcAiInput` gains gravity, trailingMode, type and world flag bits, invasionType, the despawn rectangles,
+    smoothing range and offSetDelayTime.
+  - `NpcAiState` gains `args` (the update entry and its arguments).
+  - Pack/Apply and the round trip are updated: `696 types, 0 differ`.
+- **Pump.**
+  - New `trs_npc_update_start/resume/route` (`npc/update.rs`, state version 2), sharing the command kinds, the RNG sync
+    and the tables with the AI pump.
+  - New kind 20 CALL (`NPC_CALL_*`, 36 managed NPC methods called by name through their wrappers).
+  - DONE carries return values.
+  - Shared services 1/2 set/get the private static `NPC.gravity`.
+  - Startup prints `[NPC] update pump self-check ok`: a native draw, a service echo and a CALL round trip.
+- **Hook.** New rewriter mode `npc-unit-boundaries`, applied to `server/` and `host/` (fixed point 0 edits). It wraps
+  21 entry methods as `NpcBridge.RunUnit*(this, NpcEntry.X, .., <Name>CSharp)`:
+  - `UpdateNPC`;
+  - the buff, DOT and regen helpers;
+  - `UpdateCollision`, the water and lava checks, `CheckDrowning`;
+  - `CheckActive`, the trails;
+  - `StrikeNPC_Inner`, `checkDead`;
+  - `DoDeathEvents(_BeforeLoot)`;
+  - `GetHurtByOtherNPCs`, `Player.Update_NPCCollision`.
+
+  The hooks live in `csharp/common/PortDiag/NpcUpdateBridge.cs`. Each runs native when `NPC_LIVE`/`RUST_LIVE` is set
+  and the entry is admitted, and the managed body otherwise. It keeps RunAi's restore-and-fall-back.
+  `NPC_UPDATE_OFF=1` forces managed.
+- **Units.** Eight units are pre-wired: body, buffs, collision, water, despawn, strike, death, contact.
+  - Rust: `npc/update/uN_<name>.rs`, with `ADMITTED` and per-entry `admits`.
+  - C#: `NpcUnitN<Name>.cs`.
+  - Ids: `150000 + unit * 1000 + n`.
+  - `UpdateNPC_UpdateTrails` is ported (5 tests) and admitted. Every other entry is a stub.
+- **Counters.** A new `[NPC] update:` summary line (native/managed/failures per unit) and an `[NPC-CENSUS] update`
+  per-entry line.
+
+Checks:
+- `cargo test --release -p terraria_rs`: 780 passed.
+- Builds: server errors=0 warnings=700, host errors=0 warnings=703.
+- Smoke `reports/npc-abi30/scaffold/`:
+  - default and nlive hash `54776527fc73ef34` = `mybase`; nlive `[NPC] update: native=4278 managed=188586 failures=0`;
+  - census `types=761 spawned=761 nativeCalls=22797 failures=0`, update failures=0, 0 exceptions, hash
+    `ed04a3fdeaf93914` (= the ABI 29 census hash);
+  - `extra/`: rlive and nlive with `NPC_UPDATE_OFF=1` hash `mybase`.
+
+A first version also refreshed the NPC's peer row after each native unit. With nothing else changed, that alone moved
+the census hash; an experiment with the refresh off restored it. It was removed: peers are refreshed after AI only,
+as in ABI 29.

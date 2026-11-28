@@ -103,5 +103,6 @@ internal static unsafe partial class NpcBridge
 			+ " nativeCalls=" + native + " managedCalls=" + managed + " failures=" + failures
 			+ " nativeStyles=" + (nativeStyles.Count == 0 ? "none" : string.Join(",", nativeStyles)) + " failedStyles=" + (failedStyles.Count == 0 ? "none" : string.Join(",", failedStyles)));
 		Console.WriteLine("[NPC-CENSUS] per style native/managed/failures: " + (perStyle.Count == 0 ? "none" : string.Join(" ", perStyle)) + " removed=" + _npcCensusRemoved);
+		ReportUpdateCensus();
 	}
 }
