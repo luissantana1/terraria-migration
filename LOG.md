@@ -9095,3 +9095,8 @@ as in ABI 29.
 All eight update units (body, buffs, collision, water, despawn, strike, death, contact) ported in parallel and admitted.
 834 Rust tests; server and host errors=0. Smoke `reports/npc-abi30/units/`: default and nlive hash mybase; census 761
 types, AI and update failures=0 for every entry, 0 exceptions. Approximations recorded in `plans/npc-validation-notes.md`.
+
+## ABI 30 play test (2026-11-28)
+
+`tools/run-npc-playtest-auto.sh` with every ABI 30 unit admitted: 8/8 PASS, saves unchanged, 0 exceptions, AI 507,125
+native calls and update 11,921,392 native calls, 0 managed, 0 failures (`reports/npc-playtest-auto-20261128-104711-abi30`).

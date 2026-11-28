@@ -126,6 +126,12 @@ hash `mybase`; census `nativeCalls=22797 managedCalls=0 failures=0`, update `fai
 32-37:22802, 48/64/65:13123, 80/81:22797, 96:78, 97:117, 112/113:73, 129:4104; 128 needs a player, so it is untested
 until the play test), 0 exceptions, census hash `47f4895280c2148c` (was `ed04a3fdeaf93914`; not gated).
 
+Play test with all units on (`reports/npc-playtest-auto-20261128-104711-abi30`): all 8 scenarios PASS, canonical saves
+unchanged, 0 exceptions; `[NPC] ai: native=507125 managed=0 failures=0`; `[NPC] update: native=11921392 managed=0
+failures=0` (body 6691000, buffs 3187041, collision 238225, water 609861, despawn 1014250, strike 155, death 6,
+contact 180854). Strike and death counts are low: the test player never attacks, so hits come only from town NPCs and
+the life pushes.
+
 N30-001 evidence:
 - 780 Rust tests; server and host builds errors=0; rewriter fixed point (0 edits) on both trees for
   `npc-unit-boundaries` and `npc-update-boundaries`.
