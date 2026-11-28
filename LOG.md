@@ -9401,3 +9401,14 @@ Checks:
 **Entry 566 un-admitted** (owner decision, recorded in `plans/player-abi34-brief.md`). `RollBadLuckExtreme` has no caller in
 pristine. The code is retained, `admits()` omits 566, and a test asserts it stays un-admitted. ABI 34's distinct admitted
 entries: 20.
+
+## 2026-11-28: the startup RNG race is vanilla's, not ours (closed)
+
+The non-main `Main.rand` draws the audit found at startup are both Terraria's own code, not this project's:
+- Thread 4, a Thread Pool Worker, draws inside `WorldGen.serverLoadWorld()` → `WorldFile.LoadWorld` → `LoadWorldFlags`
+  → `UnifiedRandom.Next(min,max)`, started by `Main.cs:5800`. A pre-existing race in vanilla's startup.
+- Thread 10 runs `Program.ForceLoadThread` and its static constructors on a private generator, not `Main.rand`.
+
+The project's only contribution in this area is the oracle's `PinRandom`, which reseeds `Main.rand` after the settle gate
+and makes the counted stream deterministic. The race is noted here and not fixed. It is vanilla's and is outside this
+module.
