@@ -292,7 +292,7 @@ internal static unsafe partial class NpcBridge
 
 	private static int _selfTestServiceDraw;
 
-	private static bool SameBytes(void* a, void* b, int length)
+	internal static bool SameBytes(void* a, void* b, int length)
 	{
 		byte* x = (byte*)a, y = (byte*)b;
 		for (int i = 0; i < length; i++) if (x[i] != y[i]) return false;
@@ -426,7 +426,7 @@ internal static unsafe partial class NpcBridge
 		for (int i = 0; i < NpcSlots; i++) PackPeer(Main.npc[i], i, ref _peers[i]);
 	}
 
-	private static void PackPlayer(int i, ref NativeNpcPlayer p)
+	internal static void PackPlayer(int i, ref NativeNpcPlayer p)
 	{
 		Player player = Main.player[i];
 		p = default;
@@ -446,7 +446,7 @@ internal static unsafe partial class NpcBridge
 		}
 	}
 
-	private static void PackPeer(NPC npc, int i, ref NativeNpcPeer n)
+	internal static void PackPeer(NPC npc, int i, ref NativeNpcPeer n)
 	{
 		n = default;
 		n.Index = i;
@@ -486,7 +486,7 @@ internal static unsafe partial class NpcBridge
 	// ---------------------------------------------------------------------------------------------------------------
 	// N28-002: the command loop.
 
-	private static NativeNpcRng ReadRng()
+	internal static NativeNpcRng ReadRng()
 	{
 		NativeNpcRng rng = default;
 		if (!UnifiedRandomBridge.ReadManagedState(Main.rand, out uint inext, _rngScratch)) throw new InvalidOperationException("Main.rand state unreadable");
@@ -495,7 +495,7 @@ internal static unsafe partial class NpcBridge
 		return rng;
 	}
 
-	private static void WriteRng(ref NativeNpcRng rng)
+	internal static void WriteRng(ref NativeNpcRng rng)
 	{
 		for (int i = 0; i < 56; i++) _rngScratch[i] = rng.SeedArray[i];
 		if (!UnifiedRandomBridge.WriteManagedState(Main.rand, rng.Inext, _rngScratch)) throw new InvalidOperationException("Main.rand state not writable");

@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Generate the Player record (plans/58-player-module-roadmap.md, N32-001).
+
+`Player` has about 1,000 plain instance fields (602 bools alone). Writing the record, its C# mirror and Pack/Apply by
+hand would be a transcription job with one silent typo per hundred lines, so they are generated from the pristine
+declarations instead:
+
+  rust/crates/terraria_rs/src/player/record.rs     PlayerRecord (repr(C, packed)), PLAYER_RECORD_SIZE, PLAYER_RECORD_FIELDS
+  csharp/common/PortDiag/PlayerRecord.g.cs         NativePlayerRecord, PlayerBridge.Pack / Apply, PlayerBridge.RecordLayout
+
+Field order is pristine declaration order (Entity's fields first, then Player's), so the layout only changes if this
+script's include rules change. Re-running on unchanged input is a fixed point (byte-identical output).
+
+What goes in:
+  * every public/internal instance field of Entity and Player whose type is a plain scalar (bool, byte, sbyte, short,
+    ushort, int, uint, long, ulong, float, double) or Vector2 / Point (two components);
+  * the fixed arrays in ARRAYS below (simulation state the Update/ItemCheck/buff code indexes); bool arrays become bit
+    sets of u32 words.
+What stays out (and is reached through facts or services instead): reference-typed fields (Item, Mount, the helper
+objects), strings, DateTime, Color, Rectangle (frames), nullable vectors, private fields (44, listed in
+plans/player-validation-notes.md), and presentation/UI arrays (shadows, item flames, speedometer, hide flags, spawn
+points, adjTile).
+
+Usage: tools/gen-player-record.py [--check]   (--check: exit 1 if the outputs would change)
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PRISTINE = os.path.join(os.path.dirname(ROOT), "terraria-reference", "decompiled-pristine", "Terraria")
+RUST_OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "player", "record.rs")
+CS_OUT = os.path.join(ROOT, "csharp", "common", "PortDiag", "PlayerRecord.g.cs")
+
+SCALARS = {
+    # C# type: (rust type, C# storage type, size, pack expression format, apply expression format)
+    "bool": ("u8", "byte", 1),
+    "byte": ("u8", "byte", 1),
+    "sbyte": ("i8", "sbyte", 1),
+    "short": ("i16", "short", 2),
+    "ushort": ("u16", "ushort", 2),
+    "int": ("i32", "int", 4),
+    "uint": ("u32", "uint", 4),
+    "long": ("i64", "long", 8),
+    "ulong": ("u64", "ulong", 8),
+    "float": ("f32", "float", 4),
+    "double": ("f64", "double", 8),
+}
+PAIRS = {"Vector2": ("f32", "float", 4, "X", "Y", "new Vector2({x}, {y})"), "Point": ("i32", "int", 4, "X", "Y", "new Point({x}, {y})")}
+
+# Fixed arrays: C# name -> (element kind, length, length expression for the guard). "bits" = bool[] as u32 words.
+ARRAYS = {
+    "buffType": ("int", 44, "Player.maxBuffs"),
+    "buffTime": ("int", 44, "Player.maxBuffs"),
+    "buffImmune": ("bits", 401, "BuffID.Count"),
+    "grappling": ("int", 20, None),
+    "hurtCooldowns": ("int", 6, "ImmunityCooldownID.Count"),
+    "doubleTapCardinalTimer": ("int", 4, None),
+    "holdDownCardinalTimer": ("int", 4, None),
+    "ownedProjectileCounts": ("int", 1136, "ProjectileID.Count"),
+    "npcTypeNoAggro": ("bits", 697, "NPCID.Count"),
+    "meleeNPCHitCooldown": ("int", 200, "Main.maxNPCs"),
+    "builderAccStatus": ("int", 12, "Player.BuilderAccToggleIDs.Count"),
+    "solarShieldPos": ("Vector2", 3, None),
+    "solarShieldVel": ("Vector2", 3, None),
+    "beetlePos": ("Vector2", 3, None),
+    "beetleVel": ("Vector2", 3, None),
+}
+
+RUST_KEYWORDS = {"type", "move", "loop", "ref", "box", "mod", "use", "self", "crate", "fn", "match", "impl", "trait",
+                 "struct", "enum", "where", "async", "await", "dyn", "final", "macro", "override", "priv", "typeof",
+                 "unsized", "virtual", "yield", "try", "abstract", "become", "do", "in", "as", "break", "const",
+                 "continue", "else", "extern", "false", "for", "if", "let", "mut", "pub", "return", "static", "super",
+                 "true", "unsafe", "while", "gen"}
+
+DECL = re.compile(r"^\t(public|internal) (?!static\b)(?!const\b)(readonly )?([A-Za-z0-9_\.<>\[\]\?]+) ([A-Za-z_][A-Za-z0-9_]*)( = [^;]*)?;$")
+
+
+def snake(name):
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", s)
+    s = re.sub(r"_+", "_", s).strip("_").lower()
+    if s in RUST_KEYWORDS:
+        s += "_"
+    if s[0].isdigit():
+        s = "f_" + s
+    return s
+
+
+def declarations(path, cls_line):
+    """Instance field declarations (one tab deep) of the top-level class starting at `cls_line`."""
+    out = []
+    with open(path, encoding="utf-8-sig") as f:
+        lines = f.read().split("\n")
+    depth_ok = False
+    for i, line in enumerate(lines):
+        if i < cls_line:
+            continue
+        m = DECL.match(line)
+        if m:
+            out.append((m.group(3), m.group(4), bool(m.group(2)), i + 1))
+    return out
+
+
+def find_class(path, name):
+    with open(path, encoding="utf-8-sig") as f:
+        for i, line in enumerate(f):
+            if re.match(r"^public (abstract )?class " + name + r"\b", line):
+                return i
+    raise SystemExit("class " + name + " not found in " + path)
+
+
+def collect():
+    fields = []  # (cs_name, kind, rust_type, cs_type, size, extra)
+    entity = os.path.join(PRISTINE, "Entity.cs")
+    player = os.path.join(PRISTINE, "Player.cs")
+    skipped = []
+    for path, cls in ((entity, "Entity"), (player, "Player")):
+        start = find_class(path, cls)
+        for cs_type, name, readonly, line in declarations(path, start):
+            if readonly:
+                skipped.append((name, cs_type, "readonly"))
+                continue
+            if cs_type in SCALARS:
+                rt, ct, size = SCALARS[cs_type]
+                fields.append(dict(cs=name, kind="bool" if cs_type == "bool" else "scalar", rt=rt, ct=ct, size=size, src=cs_type))
+            elif cs_type in PAIRS:
+                rt, ct, size, a, b, ctor = PAIRS[cs_type]
+                fields.append(dict(cs=name, kind="pair", rt=rt, ct=ct, size=size * 2, src=cs_type, a=a, b=b, ctor=ctor))
+            elif name in ARRAYS:
+                elem, length, guard = ARRAYS[name]
+                if elem == "bits":
+                    words = (length + 31) // 32
+                    fields.append(dict(cs=name, kind="bits", rt="u32", ct="uint", size=4 * words, words=words, length=length, src=cs_type))
+                elif elem == "Vector2":
+                    fields.append(dict(cs=name, kind="vecarray", rt="f32", ct="float", size=8 * length, length=length, src=cs_type))
+                else:
+                    rt, ct, size = SCALARS[elem]
+                    fields.append(dict(cs=name, kind="array", rt=rt, ct=ct, size=size * length, length=length, src=cs_type))
+            else:
+                skipped.append((name, cs_type, "type"))
+    missing = set(ARRAYS) - {f["cs"] for f in fields}
+    if missing:
+        raise SystemExit("arrays not found: " + ", ".join(sorted(missing)))
+    used = set()
+    for f in fields:
+        base = snake(f["cs"])
+        name = base
+        k = 2
+        while name in used:
+            name = base + "_" + str(k)
+            k += 1
+        used.add(name)
+        f["rs"] = name
+    return fields, skipped
+
+
+def layout_kind(f):
+    k = f["kind"]
+    if k == "bool":
+        return "bool"
+    if k == "scalar":
+        return {"f32": "f4", "f64": "f8"}.get(f["rt"], "int" + str(f["size"]))
+    if k == "pair":
+        return "pf" if f["rt"] == "f32" else "pi"
+    if k == "array":
+        return "ai"
+    if k == "vecarray":
+        return "av"
+    return "bits"
+
+
+HEADER = "GENERATED by tools/gen-player-record.py from pristine Entity.cs / Player.cs (plans/58, N32-001). Do not edit by hand."
+
+
+def rust(fields):
+    out = ["//! " + HEADER, "//!",
+           "//! `PlayerRecord`: every plain instance field of `Entity` and `Player` (bools as 0/1 bytes, Vector2/Point as two",
+           "//! components `_x`/`_y`) plus the fixed simulation arrays, in pristine declaration order. The C# mirror is",
+           "//! `NativePlayerRecord` in csharp/common/PortDiag/PlayerRecord.g.cs, with `PlayerBridge.Pack` / `Apply`.",
+           "//! Bool arrays are bit sets (`bit b % 32` of word `b / 32`); use the `*_bit` helpers in player.rs.",
+           "", "#![allow(clippy::all)]", "",
+           "#[repr(C, packed)]", "#[derive(Clone, Copy, Debug, PartialEq)]", "pub struct PlayerRecord {"]
+    total = 0
+    for f in fields:
+        doc = f["cs"] + " (" + f["src"] + ")"
+        if f["kind"] in ("bool", "scalar"):
+            out.append("    /// `" + doc + "`")
+            out.append("    pub " + f["rs"] + ": " + f["rt"] + ",")
+        elif f["kind"] == "pair":
+            out.append("    /// `" + f["cs"] + "." + f["a"] + "` (" + f["src"] + ")")
+            out.append("    pub " + f["rs"] + "_x: " + f["rt"] + ",")
+            out.append("    /// `" + f["cs"] + "." + f["b"] + "`")
+            out.append("    pub " + f["rs"] + "_y: " + f["rt"] + ",")
+        elif f["kind"] == "array":
+            out.append("    /// `" + doc + "`, " + str(f["length"]) + " entries")
+            out.append("    pub " + f["rs"] + ": [" + f["rt"] + "; " + str(f["length"]) + "],")
+        elif f["kind"] == "vecarray":
+            out.append("    /// `" + f["cs"] + "[k].X`, " + str(f["length"]) + " entries")
+            out.append("    pub " + f["rs"] + "_x: [f32; " + str(f["length"]) + "],")
+            out.append("    /// `" + f["cs"] + "[k].Y`")
+            out.append("    pub " + f["rs"] + "_y: [f32; " + str(f["length"]) + "],")
+        elif f["kind"] == "bits":
+            out.append("    /// `" + f["cs"] + "` (bool[" + str(f["length"]) + "]) as bits")
+            out.append("    pub " + f["rs"] + ": [u32; " + str(f["words"]) + "],")
+        total += f["size"]
+    out.append("}")
+    out.append("")
+    out.append("/// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.")
+    out.append("pub const PLAYER_RECORD_SIZE: usize = " + str(total) + ";")
+    out.append("/// Number of managed fields the record mirrors (a Vector2 or an array counts once).")
+    out.append("pub const PLAYER_RECORD_FIELDS: usize = " + str(len(fields)) + ";")
+    out.append("")
+    out.append("impl Default for PlayerRecord {")
+    out.append("    /// All zero. Every field is a plain number, so zero is valid.")
+    out.append("    fn default() -> Self {")
+    out.append("        // SAFETY: `PlayerRecord` is `repr(C, packed)` plain old data (integers and floats only).")
+    out.append("        unsafe { std::mem::zeroed() }")
+    out.append("    }")
+    out.append("}")
+    out.append("")
+    return "\n".join(out), total
+
+
+def csharp(fields):
+    o = ["// " + HEADER,
+         "// NativePlayerRecord mirrors PlayerRecord (rust/crates/terraria_rs/src/player/record.rs) field for field. Pack reads",
+         "// a Player into it, Apply writes it back; the startup round trip (PlayerBridge.RoundTripSelfCheck) checks",
+         "// Pack -> Apply -> Pack is byte-identical. RecordLayout lists (name, offset, size, kind) for the self-check.",
+         "using System;", "using Microsoft.Xna.Framework;", "using Terraria.ID;", "", "namespace Terraria.PortDiag;", "",
+         "[StructLayout(LayoutKind.Sequential, Pack=1)]".replace("[StructLayout", "[System.Runtime.InteropServices.StructLayout").replace("(LayoutKind", "(System.Runtime.InteropServices.LayoutKind"),
+         "internal unsafe struct NativePlayerRecord", "{"]
+    for f in fields:
+        n = f["cs"]
+        if f["kind"] in ("bool", "scalar"):
+            o.append("\tinternal " + f["ct"] + " " + n + ";")
+        elif f["kind"] == "pair":
+            o.append("\tinternal " + f["ct"] + " " + n + "_X, " + n + "_Y;")
+        elif f["kind"] == "array":
+            o.append("\tinternal fixed " + f["ct"] + " " + n + "[" + str(f["length"]) + "];")
+        elif f["kind"] == "vecarray":
+            o.append("\tinternal fixed float " + n + "_X[" + str(f["length"]) + "];")
+            o.append("\tinternal fixed float " + n + "_Y[" + str(f["length"]) + "];")
+        elif f["kind"] == "bits":
+            o.append("\tinternal fixed uint " + n + "[" + str(f["words"]) + "];")
+    o.append("}")
+    o.append("")
+    o.append("internal static unsafe partial class PlayerBridge")
+    o.append("{")
+    o.append("\tinternal const int RecordFieldCount = " + str(len(fields)) + ";")
+    o.append("")
+    o.append("\tinternal static void Pack(Player p, ref NativePlayerRecord r)")
+    o.append("\t{")
+    for f in fields:
+        n = f["cs"]
+        k = f["kind"]
+        if k == "bool":
+            o.append("\t\tr." + n + " = p." + n + " ? (byte)1 : (byte)0;")
+        elif k == "scalar":
+            o.append("\t\tr." + n + " = p." + n + ";")
+        elif k == "pair":
+            o.append("\t\tr." + n + "_X = p." + n + "." + f["a"] + "; r." + n + "_Y = p." + n + "." + f["b"] + ";")
+        elif k == "array":
+            L = str(f["length"])
+            o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; for (int k = 0; k < " + L + "; k++) r." + n + "[k] = a != null && k < a.Length ? a[k] : default; }")
+        elif k == "vecarray":
+            L = str(f["length"])
+            o.append("\t\t{ Vector2[] a = p." + n + "; for (int k = 0; k < " + L + "; k++) { bool has = a != null && k < a.Length; r." + n + "_X[k] = has ? a[k].X : 0f; r." + n + "_Y[k] = has ? a[k].Y : 0f; } }")
+        elif k == "bits":
+            W = str(f["words"])
+            o.append("\t\t{ bool[] a = p." + n + "; for (int w = 0; w < " + W + "; w++) r." + n + "[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < " + str(f["words"] * 32) + "; b++) if (a[b]) r." + n + "[b >> 5] |= 1u << (b & 31); }")
+    o.append("\t}")
+    o.append("")
+    o.append("\tinternal static void Apply(Player p, ref NativePlayerRecord r)")
+    o.append("\t{")
+    for f in fields:
+        n = f["cs"]
+        k = f["kind"]
+        if k == "bool":
+            o.append("\t\tp." + n + " = r." + n + " != 0;")
+        elif k == "scalar":
+            o.append("\t\tp." + n + " = r." + n + ";")
+        elif k == "pair":
+            o.append("\t\tp." + n + " = " + f["ctor"].format(x="r." + n + "_X", y="r." + n + "_Y") + ";")
+        elif k == "array":
+            L = str(f["length"])
+            o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; if (a != null) for (int k = 0; k < " + L + " && k < a.Length; k++) a[k] = r." + n + "[k]; }")
+        elif k == "vecarray":
+            L = str(f["length"])
+            o.append("\t\t{ Vector2[] a = p." + n + "; if (a != null) for (int k = 0; k < " + L + " && k < a.Length; k++) a[k] = new Vector2(r." + n + "_X[k], r." + n + "_Y[k]); }")
+        elif k == "bits":
+            o.append("\t\t{ bool[] a = p." + n + "; if (a != null) for (int b = 0; b < a.Length && b < " + str(f["words"] * 32) + "; b++) a[b] = (r." + n + "[b >> 5] & (1u << (b & 31))) != 0; }")
+    o.append("\t}")
+    o.append("")
+    o.append("\t/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that")
+    o.append("\t/// differs, and the self-check fills each field with a value of its kind (bool, int1/int2/int4/int8 = an integer of that")
+    o.append("\t/// many bytes, f4 / f8 = float / double, pf / pi = a float / int pair, ai = int array, av = Vector2 array, bits).")
+    o.append("\tinternal static readonly (string Name, int Offset, int Size, string Kind)[] RecordLayout =")
+    o.append("\t{")
+    off = 0
+    row = []
+    for f in fields:
+        row.append('("' + f["cs"] + '", ' + str(off) + ", " + str(f["size"]) + ', "' + layout_kind(f) + '")')
+        off += f["size"]
+        if len(row) == 6:
+            o.append("\t\t" + ", ".join(row) + ",")
+            row = []
+    if row:
+        o.append("\t\t" + ", ".join(row) + ",")
+    o.append("\t};")
+    o.append("}")
+    o.append("")
+    return "\n".join(o)
+
+
+def main():
+    fields, skipped = collect()
+    rs, total = rust(fields)
+    cs = csharp(fields)
+    check = "--check" in sys.argv
+    changed = False
+    for path, text in ((RUST_OUT, rs), (CS_OUT, cs)):
+        old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        if old != text:
+            changed = True
+            if not check:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+    kinds = {}
+    for f in fields:
+        kinds[f["kind"]] = kinds.get(f["kind"], 0) + 1
+    print("player record: %d fields (%s), %d bytes; %d declarations skipped; %s" % (
+        len(fields), ", ".join("%s %d" % kv for kv in sorted(kinds.items())), total, len(skipped),
+        ("would change" if check else "written") if changed else "unchanged"))
+    if "-v" in sys.argv:
+        for name, t, why in skipped:
+            print("  skipped %s %s (%s)" % (t, name, why))
+    return 1 if (check and changed) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -168,7 +168,7 @@ postponed unless it is done first.
 | 3 | Tile grid (`Tile`, `Collision`) | 3,291 | A → C | Gates most AI. The aliasing blocker (51 confirmed, 779 unresolved) **matters much less now**: without bit-exact behaviour, a stale-binding difference is a behaviour difference to assess, not an automatic failure. Re-price before paying for a Roslyn call graph. |
 | 4 | `Projectile` | 56,786 | A → C | `Entity` and `Item` already interceptable. |
 | 5 | `NPC` | 68,779 | A → C | Largest reference surface: 172 fields, 15 references, 25 detached instances. |
-| 6 | `Player` | 35,789 | C → D | Input-driven; the server never decides player actions. Play-testing is the real gate here, and that is now legitimate rather than a gap. |
+| 6 | `Player` | 57,911 (measured 2026-11-28; ~35,000 to port) | C → D | Input-driven; the server never decides player actions. Play-testing is the real gate here, and that is now legitimate rather than a gap. |
 | 7 | `Item` / `Recipe` | 48,439 / 16,325 | B | Inventory and crafting. Sweeps plus play-testing. |
 | — | `WorldGen` | 54,173 | — | **Decision open.** Worlds are a large part of how the game feels, so "not bit-exact" does not mean "anything will do". §7. |
 | — | draw path, UI, audio | ~24,000+ | D | **Not migrated — rewritten later, in this tree**, targeting Vulkan rather than FNA parity. Look parity is the gate. §6. |

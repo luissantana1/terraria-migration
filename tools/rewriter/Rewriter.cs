@@ -132,9 +132,9 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "entity-struct-calls") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "entity-struct-calls") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
-		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
+		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
 		if (projectileUpdateMode) mode = "projectile-update";
 
@@ -190,6 +190,7 @@ internal static class Program
 		if (mode == "projectile-update-boundaries") return RewriteProjectileUpdateBoundaries(trees, texts, apply);
 		if (mode == "npc-update-boundaries") return RewriteNpcUpdateBoundaries(trees, texts, apply);
 		if (mode == "npc-unit-boundaries") return RewriteNpcUnitBoundaries(trees, texts, apply);
+		if (mode == "player-unit-boundaries") return RewritePlayerUnitBoundaries(trees, texts, apply);
 		if (mode == "projectile-kill-foundation") return RewriteProjectileKillFoundation(trees, texts, apply);
 		if (mode == "projectile-kill-damage-tape") return RewriteProjectileKillDamageTape(trees, texts, apply);
 		if (mode == "projectile-kill-player-buff-tape") return RewriteProjectileKillPlayerBuffTape(trees, texts, apply);
@@ -1703,6 +1704,154 @@ internal static class Program
 		outputs.Add((mainTree[0].FilePath, mainRoot.ReplaceNode(loop, guarded).ToFullString()));
 		return 1;
 	}
+
+	// Plan 58, N32-002: the player module's hooks. Every entry method of Player in the table below becomes a wrapper that
+	// calls PlayerBridge.<Hook>(this, PlayerEntry.<Entry>, args.., <Name>CSharp); the body moves unchanged to the private
+	// <Name>CSharp (the npc-unit-boundaries pattern). Before that, Update's local-input block
+	// `if (i == Main.myPlayer && !isControlledByFilm) { ResetControls(); .. }` moves unchanged into a new method
+	// `private void Update_ReadInput(int i)` and Update calls it in its place: the block declares and reads only its own
+	// locals (checked here: it may not use a local of Update), so this is a pure extraction, and the native Update body can
+	// CALL it. Re-running reports zero edits.
+	private sealed class PlayerUnitHook
+	{
+		internal string Name, Hook, Entry; internal string[] Params; internal bool Returns;
+		internal PlayerUnitHook(string name, string[] parameters, bool returns, string hook, string entry)
+		{ Name = name; Params = parameters; Returns = returns; Hook = hook; Entry = entry; }
+		internal string Call()
+		{
+			var args = new List<string> { "this", "global::Terraria.PortDiag.PlayerEntry." + Entry };
+			args.AddRange(Params);
+			args.Add(Name + "CSharp");
+			return "global::Terraria.PortDiag.PlayerBridge." + Hook + "(" + string.Join(",", args) + ")";
+		}
+	}
+
+	private static readonly PlayerUnitHook[] PlayerUnitHooks =
+	{
+		new PlayerUnitHook("Update", new[] { "i" }, false, "RunVoidInt", "Update"),
+		new PlayerUnitHook("HorizontalMovement", new string[0], false, "RunVoid", "HorizontalMovement"),
+		new PlayerUnitHook("CanBePushedByWind", new string[0], true, "RunRetBool", "CanBePushedByWind"),
+		new PlayerUnitHook("TryUsingDiggerCart", new string[0], false, "RunVoid", "TryUsingDiggerCart"),
+		new PlayerUnitHook("MowTheLawn", new string[0], false, "RunVoid", "MowTheLawn"),
+		new PlayerUnitHook("MowGrassTile", new[] { "thePos" }, false, "RunVoidVector", "MowGrassTile"),
+		new PlayerUnitHook("JumpMovement", new string[0], false, "RunVoid", "JumpMovement"),
+		new PlayerUnitHook("UpdateJumpHeight", new string[0], false, "RunVoid", "UpdateJumpHeight"),
+		new PlayerUnitHook("RefreshDoubleJumps", new string[0], false, "RunVoid", "RefreshDoubleJumps"),
+		new PlayerUnitHook("CancelAllJumpVisualEffects", new[] { "includeDownDash" }, false, "RunVoidBool", "CancelJumpVisuals"),
+		new PlayerUnitHook("DashMovement", new string[0], false, "RunVoid", "DashMovement"),
+		new PlayerUnitHook("WingMovement", new string[0], false, "RunVoid", "WingMovement"),
+		new PlayerUnitHook("WingAirLogicTweaks", new string[0], false, "RunVoid", "WingAirLogicTweaks"),
+		new PlayerUnitHook("CarpetMovement", new string[0], false, "RunVoid", "CarpetMovement"),
+		new PlayerUnitHook("WallClimbMovement", new string[0], false, "RunVoid", "WallClimbMovement"),
+		new PlayerUnitHook("WallslideMovement", new string[0], false, "RunVoid", "WallslideMovement"),
+		new PlayerUnitHook("RollerSkateMovement", new string[0], false, "RunVoid", "RollerSkateMovement"),
+		new PlayerUnitHook("GrappleMovement", new string[0], false, "RunVoid", "GrappleMovement"),
+		new PlayerUnitHook("StickyMovement", new string[0], false, "RunVoid", "StickyMovement"),
+		new PlayerUnitHook("FindPulley", new string[0], false, "RunVoid", "FindPulley"),
+		new PlayerUnitHook("CanMoveForwardOnRope", new[] { "dir", "x", "y" }, true, "RunRetBoolInt3", "CanMoveForwardOnRope"),
+		new PlayerUnitHook("DoQueenSlimeHookTeleport", new[] { "targetPosition" }, false, "RunVoidVector", "QueenSlimeHookTeleport"),
+		new PlayerUnitHook("WetCollision", new[] { "fallThrough", "ignorePlats", "movementSpeed" }, false, "RunVoidBool2Float", "WetCollision"),
+		new PlayerUnitHook("DryCollision", new[] { "fallThrough", "ignorePlats" }, false, "RunVoidBool2", "DryCollision"),
+		new PlayerUnitHook("SlopingCollision", new[] { "fallThrough", "ignorePlats" }, false, "RunVoidBool2", "SlopingCollision"),
+		new PlayerUnitHook("SlopeDownMovement", new string[0], false, "RunVoid", "SlopeDownMovement"),
+		new PlayerUnitHook("TryFloatingInFluid", new string[0], false, "RunVoid", "TryFloatingInFluid"),
+		new PlayerUnitHook("CheckDrowning", new string[0], false, "RunVoid", "CheckDrowning"),
+		new PlayerUnitHook("TryToShimmerUnstuck", new string[0], false, "RunVoid", "TryToShimmerUnstuck"),
+		new PlayerUnitHook("ShimmerUnstuck", new string[0], false, "RunVoid", "ShimmerUnstuck"),
+		new PlayerUnitHook("UpdateTouchingTiles", new string[0], false, "RunVoid", "UpdateTouchingTiles"),
+		new PlayerUnitHook("TryBouncingBlocks", new[] { "Falling" }, false, "RunVoidBool", "TryBouncingBlocks"),
+		new PlayerUnitHook("CheckCrackedBrickBreak", new string[0], false, "RunVoid", "CheckCrackedBrickBreak"),
+		new PlayerUnitHook("CheckIceBreak", new string[0], false, "RunVoid", "CheckIceBreak"),
+		new PlayerUnitHook("ApplyTouchDamage", new[] { "tileId", "x", "y" }, false, "RunVoidInt3", "ApplyTouchDamage"),
+		new PlayerUnitHook("BordersMovement", new string[0], false, "RunVoid", "BordersMovement"),
+		new PlayerUnitHook("TryLandingOnDetonator", new string[0], false, "RunVoid", "TryLandingOnDetonator"),
+		new PlayerUnitHook("UpdateNetOffset", new[] { "fallThrough", "ignorePlats" }, false, "RunVoidBool2", "UpdateNetOffset"),
+		new PlayerUnitHook("ResizeHitbox", new string[0], false, "RunVoid", "ResizeHitbox"),
+		new PlayerUnitHook("UpdateControlHolds", new string[0], false, "RunVoid", "UpdateControlHolds"),
+		new PlayerUnitHook("FloorVisuals", new[] { "Falling" }, false, "RunVoidBool", "FloorVisuals"),
+		new PlayerUnitHook("ResetFloorFlags", new string[0], false, "RunVoid", "ResetFloorFlags"),
+	};
+
+	private const string PlayerInputCondition = "i == Main.myPlayer && !isControlledByFilm";
+
+	private static int RewritePlayerUnitBoundaries(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		const string tag = "player-unit-boundaries";
+		var matches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Player.cs")).ToList();
+		if (matches.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one Terraria/Player.cs, found " + matches.Count + "; nothing written"); return 4; }
+		var tree = matches[0]; var root = tree.GetRoot();
+		ClassDeclarationSyntax FindPlayer(SyntaxNode r) => r.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == "Player" && c.Parent is not ClassDeclarationSyntax);
+		var cls = FindPlayer(root);
+		if (cls == null) { Console.Error.WriteLine(tag + ": class Player not found; nothing written"); return 4; }
+		int edits = 0;
+
+		// 1. The input block. The Update body is in Update until the wrap below, in UpdateCSharp after it.
+		var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		var readInput = methods.Where(m => m.Identifier.ValueText == "Update_ReadInput").ToList();
+		var bodyHolder = methods.SingleOrDefault(m => m.Identifier.ValueText == "UpdateCSharp" && m.ParameterList.Parameters.Count == 1)
+			?? methods.SingleOrDefault(m => m.Identifier.ValueText == "Update" && m.ParameterList.Parameters.Count == 1);
+		if (bodyHolder?.Body == null) { Console.Error.WriteLine(tag + ": Player.Update(int) not found; nothing written"); return 4; }
+		var inputIfs = bodyHolder.Body.Statements.OfType<IfStatementSyntax>().Where(st => Normalize(st.Condition.ToString()) == PlayerInputCondition
+			&& st.Statement is BlockSyntax b && b.Statements.Count > 0 && b.Statements[0].ToString().Trim() == "ResetControls();").ToList();
+		if (readInput.Count > 1) { Console.Error.WriteLine(tag + ": more than one Update_ReadInput; nothing written"); return 4; }
+		if (readInput.Count == 1 && inputIfs.Count != 0) { Console.Error.WriteLine(tag + ": partial transformation of the input block; nothing written"); return 4; }
+		if (readInput.Count == 0)
+		{
+			if (inputIfs.Count != 1) { Console.Error.WriteLine(tag + ": expected one local-input block in Update, found " + inputIfs.Count + "; nothing written"); return 4; }
+			var block = inputIfs[0];
+			// Pure extraction only: the block may not read a local or parameter of Update other than i.
+			var outerLocals = new HashSet<string>(bodyHolder.Body.Statements.TakeWhile(st => st != block).OfType<LocalDeclarationStatementSyntax>().SelectMany(d => d.Declaration.Variables.Select(v => v.Identifier.ValueText)));
+			var used = block.DescendantNodes().OfType<IdentifierNameSyntax>().Select(n => n.Identifier.ValueText).Where(outerLocals.Contains).Distinct().ToList();
+			var declaredInside = new HashSet<string>(block.DescendantNodes().OfType<VariableDeclaratorSyntax>().Select(v => v.Identifier.ValueText));
+			used = used.Where(n => !declaredInside.Contains(n)).ToList();
+			if (used.Count > 0) { Console.Error.WriteLine(tag + ": the input block reads Update locals (" + string.Join(", ", used) + "); nothing written"); return 4; }
+			if (block.DescendantNodes().OfType<ReturnStatementSyntax>().Any()) { Console.Error.WriteLine(tag + ": the input block returns; nothing written"); return 4; }
+			var call = SyntaxFactory.ParseStatement("Update_ReadInput(i);").WithTriviaFrom(block);
+			var newHolder = bodyHolder.ReplaceNode(block, call);
+			var extracted = SyntaxFactory.ParseMemberDeclaration("private void Update_ReadInput(int i)\n\t{\n\t}\n") as MethodDeclarationSyntax;
+			var open = SyntaxFactory.Token(SyntaxKind.OpenBraceToken).WithLeadingTrivia(SyntaxFactory.Whitespace("\t")).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var close = SyntaxFactory.Token(SyntaxKind.CloseBraceToken).WithLeadingTrivia(SyntaxFactory.Whitespace("\t")).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var moved = block.WithoutLeadingTrivia().WithLeadingTrivia(SyntaxFactory.Whitespace("\t\t")).WithoutTrailingTrivia().WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			extracted = extracted.WithParameterList(extracted.ParameterList.WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"))).WithBody(SyntaxFactory.Block(open, SyntaxFactory.SingletonList<StatementSyntax>(moved), close))
+				.WithLeadingTrivia(SyntaxFactory.EndOfLine("\n"), SyntaxFactory.Whitespace("\t"));
+			var rebuiltMembers = new List<MemberDeclarationSyntax>();
+			foreach (var member in cls.Members) { if (member == bodyHolder) { rebuiltMembers.Add(newHolder); rebuiltMembers.Add(extracted); } else rebuiltMembers.Add(member); }
+			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuiltMembers)));
+			cls = FindPlayer(root);
+			edits++;
+		}
+
+		// 2. The entry wrappers.
+		methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
+		var replacements = new Dictionary<MethodDeclarationSyntax, MethodDeclarationSyntax[]>();
+		foreach (var h in PlayerUnitHooks)
+		{
+			var current = methods.Where(m => m.Identifier.ValueText == h.Name && m.ParameterList.Parameters.Count == h.Params.Length).ToList();
+			var renamed = methods.Where(m => m.Identifier.ValueText == h.Name + "CSharp" && m.ParameterList.Parameters.Count == h.Params.Length).ToList();
+			if (current.Count != 1 || renamed.Count > 1 || current[0].Body == null) { Console.Error.WriteLine(tag + ": Player." + h.Name + " is not a single bodied method; nothing written"); return 4; }
+			var names = current[0].ParameterList.Parameters.Select(p => p.Identifier.ValueText).ToArray();
+			if (!names.SequenceEqual(h.Params)) { Console.Error.WriteLine(tag + ": Player." + h.Name + " parameters are (" + string.Join(", ", names) + "), expected (" + string.Join(", ", h.Params) + "); nothing written"); return 4; }
+			bool wrapped = current[0].Body.ToFullString().Contains(h.Call(), StringComparison.Ordinal);
+			if (wrapped != (renamed.Count == 1)) { Console.Error.WriteLine(tag + ": partial transformation of Player." + h.Name + "; nothing written"); return 4; }
+			if (wrapped) continue;
+			var statement = SyntaxFactory.ParseStatement((h.Returns ? "return " : "") + h.Call() + ";");
+			var wrapper = current[0].WithBody(SyntaxFactory.Block(statement).WithOpenBraceToken(current[0].Body.OpenBraceToken.WithTrailingTrivia())).WithExpressionBody(null).WithSemicolonToken(default).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+			var body = MakePrivate(current[0].WithIdentifier(SyntaxFactory.Identifier(current[0].Identifier.LeadingTrivia, h.Name + "CSharp", current[0].Identifier.TrailingTrivia)));
+			replacements[current[0]] = new[] { wrapper, body };
+		}
+		if (replacements.Count > 0)
+		{
+			var rebuilt = new List<MemberDeclarationSyntax>();
+			foreach (var member in cls.Members) { if (member is MethodDeclarationSyntax m && replacements.TryGetValue(m, out var with)) rebuilt.AddRange(with); else rebuilt.Add(member); }
+			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt)));
+			edits += replacements.Count;
+		}
+		if (apply && edits > 0) File.WriteAllText(tree.FilePath, root.ToFullString());
+		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + (edits > 0 ? 1 : 0) + " file(s)");
+		return 0;
+	}
+
+	private static string Normalize(string text) => string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
 
 	private static int RewriteProjectileLifecycleFoundation(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
 	{

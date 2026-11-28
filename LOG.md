@@ -9200,3 +9200,67 @@ and removed after it.
 Result: dry `reports/playtest-auto-20261128-133545` 7/7 PASS, watered `-133926` 7/7 PASS; 0 exceptions, 0 native
 failures, 0 new MISMATCH, saves unchanged. Checks: 862 Rust tests; server and client builds errors=0; smoke
 `reports/playtest-focus-fix/smoke/` default and nlive hash `54776527fc73ef34`; NPC play test 9/9 PASS (`reports/npc-playtest-auto-20261128-134409-postfix`).
+
+## N32-001..003: Player module started, ABI 32 foundation (2026-11-28)
+
+"Start Player module" (PORT_PLAN §5 module 6). Roadmap `plans/58-player-module-roadmap.md`; porter brief
+`plans/player-unit-brief.md`; notes `plans/player-validation-notes.md`. ABI 31 → 32 (`trs_abi_version`, both
+`ExpectedAbi`).
+
+- **Size.** Pristine `Player.cs` is 57,911 lines, not the 35,789 in PORT_PLAN §5.
+  - About 35,000 lines will be ported, in four ABIs:
+    - 32: the `Update` body (3,992 lines) and movement (3,900);
+    - 33: ItemCheck (~17,170, ~15,700 native);
+    - 34: buffs, equipment and regen (~8,900);
+    - 35: hurt, death and respawn (~3,300), plus the one-call update and the play test.
+  - The rest stays managed: input, UI and tile-interaction UI (3,597), presentation (5,930), saves (1,176), loot bags
+    (2,987, the item drop database), inventory (module 7).
+- **Record, generated.** `tools/gen-player-record.py` generates the record from pristine's field declarations:
+  `player/record.rs` (`PlayerRecord`, 1,002 fields, 8,269 bytes) and `PlayerRecord.g.cs` (`NativePlayerRecord`,
+  `Pack`/`Apply` and a layout table). Re-running it is a fixed point (`--check`). Next to the record:
+  - `PlayerFacts` (held item, armor slots, mount, helper objects; read-only);
+  - `PlayerStatics` (`jumpHeight`, `jumpSpeed`, `tileTargetX/Y`, ...: `Player`'s mutable statics, written back
+    like the NPC spawner's fields).
+- **Pump.**
+  - New `trs_player_update_start/resume/route/layout` over `PlayerState`, state version 32.
+  - It reuses the NPC command struct and kinds 0..=20, and the native RNG import/export.
+  - Context: the NPC module's player and NPC rows, plus a new projectile row.
+  - CALL is table-driven: 144 ids, mapped by name and signature in `PlayerCalls.cs`. They cover every method
+    `Update` calls, the mount operations and the helper objects.
+  - The host result gains `ints[8]` / `floats[8]` for multi-valued answers. Host buffers are unmanaged, one set per
+    nesting depth.
+- **Hooks.** New rewriter mode `player-unit-boundaries`, applied to `server/` and `host/`: 43 edits each, then 0.
+  - It moves `Update`'s local-input block into `Update_ReadInput(int i)`. The move is checked to be pure; reading
+    input stays managed.
+  - It wraps 42 entry methods as `PlayerBridge.Run*(this, PlayerEntry.X, .., <Name>CSharp)`.
+  - `PLAYER_LIVE=1` (or `RUST_LIVE=1`) turns the native path and the tile-grid mirror on; `PLAYER_UPDATE_OFF=1` keeps
+    every entry managed.
+  - Restore-and-fall-back on error, logged once per entry. The `[PLAYER] update:` line has per-unit and per-entry
+    counters.
+- **Startup.**
+  - `[PLAYER] layout ok`;
+  - `[PLAYER] record self-check: 1002 fields, round trip same, per-field mapping same`. The mapping check fills every
+    field with a distinct value of its kind, applies it to a fresh player and packs it back;
+  - `[PLAYER] pump self-check ok`: a draw, a service echo, a CALL, a record write and a static write-back.
+- **Units pre-wired.**
+  - Twelve units, each with its own Rust file (`ADMITTED`/`admits`), C# partial pair and id block
+    (`200000 + unit * 1000`).
+  - Units 1-5 are the five segments of `Update` (`player/body.rs`, admitted only together; only `flag19`/`flag20`
+    cross a boundary). Units 6-12 are horizontal, jump, dash, wings, grapple, liquid and tiles.
+  - Seven small entries are ported and admitted per entry: `UpdateJumpHeight`, `RefreshDoubleJumps`,
+    `CancelAllJumpVisualEffects`, `SlopeDownMovement`, `ResizeHitbox`, `UpdateControlHolds`, `ResetFloorFlags`.
+- **Shared files touched.**
+  - `NpcBridge.cs`: `PackPlayer`, `PackPeer`, `ReadRng`, `WriteRng` and `SameBytes` are now internal.
+  - `tile_grid.rs`: new `player_tile_collision` (every `Collision.TileCollision` argument).
+  - `TileGridBridge.cs` (client and server): also on under `PLAYER_LIVE`.
+
+Checks:
+- `cargo test --release -p terraria_rs`: 876 passed (was 862).
+- Builds: server errors=0 (702 warnings), host errors=0 (705 warnings).
+- Smoke `reports/player-abi32/foundation/{a,b,c,d}`, two arms per run, 0 exceptions, 0 MISMATCH:
+  - default, `PLAYER_LIVE=1`, `NPC_LIVE=1`, `RUST_LIVE=1` and `PLAYER_LIVE=1 PLAYER_UPDATE_OFF=1` all hash
+    `54776527fc73ef34` = `mybase`;
+  - `PLAYER_LIVE=1`: `[PLAYER] update: native=4193 managed=11163 failures=0`, from the seven admitted entries;
+  - `ORACLE_INPUT=1` with and without `PLAYER_LIVE`: the same hash (`81405c1502ba42c5`) and the same mining result.
+- The first default arm (`a/`) diverged at tick 534 and matched on rerun (`b/`). This is the known load-dependent
+  harness divergence.

@@ -5754,6 +5754,12 @@ pub(crate) fn npc_tile_collision(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i3
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     tile_collision(grid,MOVEMENT_TILE,px,py,vx,vy,width,height,fall_through,fall2,grav_dir,false,false,true,max_x,max_y)
 }
+/// Player module (plans/58): `Collision.TileCollision` with every argument (`Player.TileCollision` passes gravDir and
+/// hoik = the hitbox is larger than 16 pixels).
+pub(crate) fn player_tile_collision(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i32,fall_through:bool,fall2:bool,grav_dir:i32,ignore_doors:bool,ignore_aetherium_platforms:bool,hoik:bool,max_x:i32,max_y:i32)->Result<(f32,f32,bool,bool),i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    tile_collision(grid,MOVEMENT_TILE,px,py,vx,vy,width,height,fall_through,fall2,grav_dir,ignore_doors,ignore_aetherium_platforms,hoik,max_x,max_y)
+}
 pub(crate) fn npc_slope_collision(px:f32,py:f32,vx:f32,vy:f32,width:i32,height:i32,gravity:f32,fall:bool,max_x:i32,max_y:i32)->Result<([f32;4],bool,bool,bool,bool,bool),i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     slope_collision(grid,px,py,vx,vy,width,height,gravity,fall,false,max_x,max_y)

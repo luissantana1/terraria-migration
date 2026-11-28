@@ -1,0 +1,858 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Microsoft.Xna.Framework;
+using Terraria.Audio;
+using Terraria.DataStructures;
+using Terraria.GameContent.Creative;
+using Terraria.GameContent.Events;
+using Terraria.ID;
+using Terraria.Utilities;
+
+namespace Terraria.PortDiag;
+
+// Player module (plans/58-player-module-roadmap.md), ABI 32 foundation (N32-001..003). The Rust side is
+// rust/crates/terraria_rs/src/player.rs; every struct here mirrors one there field for field (the record itself is
+// generated: PlayerRecord.g.cs), and the layout is checked against trs_player_layout at first use.
+//
+// The rewriter mode player-unit-boundaries turns every entry method of Player (Update and the movement helpers, the
+// table in player.rs) into a wrapper over its managed body (<Name>CSharp) that calls one of the Run* hooks below. A
+// hook runs the native pump when PLAYER_LIVE=1 (or RUST_LIVE=1), PLAYER_UPDATE_OFF is not 1 and trs_player_update_route
+// admits the entry; otherwise, and on any native failure (the player record, the statics and Main.rand are restored
+// first, logged once per entry), it runs the managed body. The same mode moves Update's local-input block into
+// Update_ReadInput(int i), which the native body CALLs: reading input stays managed.
+//
+// Units add their presentation and service ids in their own files (PlayerUnit<N><Name>.cs) as implementations of the
+// PresentationUnit<N> / ServiceUnit<N> partials declared at the end of this file (ids 200000 + N * 1000 + n).
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerWorldInput
+{
+	internal int NetMode, MyPlayer, MaxTilesX, MaxTilesY;
+	internal uint GameUpdateCount;
+	internal ulong EverLastingTicker;
+	internal double Time, WorldSurface, RockLayer;
+	internal float BottomWorld, RightWorld, LeftWorld, TopWorld;
+	internal int SpawnTileX, SpawnTileY;
+	internal float WindSpeedCurrent, WindPhysicsStrength;
+	internal int MouseX, MouseY;
+	internal float ScreenPositionX, ScreenPositionY;
+	internal int ScreenWidth, ScreenHeight, NpcShop, InvasionType;
+	internal ulong WorldFlags;
+	internal fixed int Reserved[8];
+}
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerStatics
+{
+	internal int JumpHeight;
+	internal float JumpSpeed, DefaultGravity, OriginalRunSpeed;
+	internal int TileRangeX, TileRangeY, TileTargetX, TileTargetY, TaxRate, CrystalLeafDamage, CrystalLeafKB, ManaSickTime;
+	internal int FlexibleWandRandomSeed, FlexibleWandCycleOffset, FlexibleWandLastPositionX, FlexibleWandLastPositionY;
+	internal byte LastPound, DeadForGood, Reserved0, Reserved1;
+	internal fixed int ReservedInts[8];
+}
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerFacts
+{
+	internal int SelectedItem;
+	internal int HeldType, HeldStack, HeldDamage, HeldCrit, HeldPick, HeldAxe, HeldHammer, HeldCreateTile, HeldCreateWall, HeldMountType;
+	internal int HeldHoldStyle, HeldUseStyle, HeldUseTime, HeldUseAnimation, HeldShoot, HeldFishingPole, HeldTileBoost;
+	internal uint HeldFlags;
+	internal fixed int ArmorType[6];
+	internal fixed int ArmorSlot[6];
+	internal int MountType, MountFlyTime, MountExtraFall, MountHeightBoost, MountPlayerOffset, MountPlayerOffsetHitbox, MountJumpHeight;
+	internal float MountJumpSpeed, MountRunSpeed, MountDashSpeed, MountAcceleration, MountFallDamage;
+	internal int MountSizeX, MountSizeY;
+	internal uint MountFlags, HelperFlags;
+	internal int StoolHeightBoost, StoolVisualYOffset, MountPlayerXOffset, MountPlayerHeadOffset;
+	internal fixed int Reserved[6];
+}
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerProjectilePeer
+{
+	internal byte Active, Reserved0, Reserved1, Reserved2;
+	internal int Index, Owner, Type, AiStyle;
+	internal float PositionX, PositionY, VelocityX, VelocityY;
+	internal int Width, Height;
+	internal fixed float Ai[3];
+	internal fixed float LocalAi[3];
+	internal int TimeLeft, Damage;
+}
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerHostResult
+{
+	internal int Status, IntValue;
+	internal float FloatValue;
+	internal byte BoolValue, RecordChanged, Reserved0, Reserved1;
+	internal fixed int Ints[8];
+	internal fixed float Floats[8];
+	internal NativePlayerFacts Facts;
+	internal NativePlayerStatics Statics;
+	internal NativePlayerRecord Record;
+	internal NativeNpcRng Rng;
+}
+
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePlayerState
+{
+	internal uint Version;
+	internal ushort Phase, Waiting;
+	internal int Steps, Entry;
+	internal fixed int Scratch[8];
+	internal fixed float ScratchF[8];
+	internal fixed int Extra[16];
+	internal fixed int Locals[32];
+	internal fixed float LocalsF[16];
+	internal NativeNpcRng Rng;
+	internal NativePlayerWorldInput Input;
+	internal NativePlayerFacts Facts;
+	internal NativePlayerStatics Statics;
+	internal NativeNpcCommand Args;
+	internal NativePlayerRecord Record;
+}
+
+/// Entry ids, numbered once in player.rs (PLAYER_ENTRY_*). The rewriter writes these names into the wrappers.
+internal static class PlayerEntry
+{
+	internal const int SelfTest = 1;
+	internal const int Update = 16;
+	internal const int HorizontalMovement = 96, CanBePushedByWind = 97, TryUsingDiggerCart = 98, MowTheLawn = 99, MowGrassTile = 100;
+	internal const int JumpMovement = 112, UpdateJumpHeight = 113, RefreshDoubleJumps = 114, CancelJumpVisuals = 115;
+	internal const int DashMovement = 128;
+	internal const int WingMovement = 144, WingAirLogicTweaks = 145, CarpetMovement = 146, WallClimbMovement = 147, WallslideMovement = 148, RollerSkateMovement = 149;
+	internal const int GrappleMovement = 160, StickyMovement = 161, FindPulley = 162, CanMoveForwardOnRope = 163, QueenSlimeHookTeleport = 164;
+	internal const int WetCollision = 176, DryCollision = 177, SlopingCollision = 178, SlopeDownMovement = 179, TryFloatingInFluid = 180, CheckDrowning = 181, TryToShimmerUnstuck = 182, ShimmerUnstuck = 183;
+	internal const int UpdateTouchingTiles = 192, TryBouncingBlocks = 193, CheckCrackedBrickBreak = 194, CheckIceBreak = 195, ApplyTouchDamage = 196, BordersMovement = 197, TryLandingOnDetonator = 198, UpdateNetOffset = 199, ResizeHitbox = 200, UpdateControlHolds = 201, FloorVisuals = 202, ResetFloorFlags = 203;
+	internal const int Slots = 208; // 13 units * 16
+}
+
+internal static unsafe partial class PlayerBridge
+{
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_layout(out int recordSize, out int inputSize, out int factsSize, out int stateSize, out int hostSize, out int projectileSize, out int staticsSize, out int recordFields);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_route(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_start(NativeNpcCommand* args, NativePlayerRecord* record, NativePlayerFacts* facts, NativePlayerStatics* statics, NativePlayerWorldInput* input, NativeNpcRng* rng, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerState* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_resume(NativePlayerState* state, NativePlayerHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerState* outputState, NativeNpcCommand* command);
+
+	private const int PlayerSlots = 255, NpcSlots = 200, ProjectileSlots = 1000, MaxSteps = 4096;
+	private const int ServiceSelfTestEcho = 200000;
+	private const int StatusUnsupported = -101, StatusTooManySteps = -102;
+
+	private static readonly bool _updateOff = PortDiagEnv.Get("PLAYER_UPDATE_OFF") == "1";
+	private static int _ready = -1; // -1 not checked, 0 native path disabled, 1 ready
+	private static readonly sbyte[] _route = new sbyte[PlayerEntry.Slots]; // 0 unknown, 1 native, 2 managed
+	private static readonly long[] _native = new long[PlayerEntry.Slots], _managed = new long[PlayerEntry.Slots], _failures = new long[PlayerEntry.Slots];
+	private static readonly HashSet<int> _failedEntries = new HashSet<int>();
+	private static NativeNpcPlayer[] _players;
+	private static NativeNpcPeer[] _peers;
+	private static NativePlayerProjectilePeer[] _projectiles;
+	private static long _contextTick = -1;
+	private static int _selfTestServiceDraw;
+
+	// The pump state and host result are ~17 KB each: kept off the stack, one pair per nesting depth (a CALL can run
+	// another hooked method, which starts its own pump).
+	private static readonly List<IntPtr> _buffers = new List<IntPtr>();
+	private static int _depth;
+
+	private static byte B(bool value) => value ? (byte)1 : (byte)0;
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// The hooks the rewritten wrappers call. Each costs one cached flag check in the default arm.
+
+	internal static void RunVoid(Player p, int entry, Action managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(); return; }
+		NativeNpcCommand args = default;
+		if (!TryEntry(p, entry, ref args, out _)) managed();
+	}
+
+	internal static void RunVoidInt(Player p, int entry, int a, Action<int> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(a); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a;
+		if (!TryEntry(p, entry, ref args, out _)) managed(a);
+	}
+
+	internal static void RunVoidBool(Player p, int entry, bool a, Action<bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(a); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a ? 1 : 0;
+		if (!TryEntry(p, entry, ref args, out _)) managed(a);
+	}
+
+	internal static void RunVoidBool2(Player p, int entry, bool a, bool b, Action<bool, bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(a, b); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a ? 1 : 0; args.Ints[1] = b ? 1 : 0;
+		if (!TryEntry(p, entry, ref args, out _)) managed(a, b);
+	}
+
+	internal static void RunVoidBool2Float(Player p, int entry, bool a, bool b, float f, Action<bool, bool, float> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(a, b, f); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a ? 1 : 0; args.Ints[1] = b ? 1 : 0; args.Floats[0] = f;
+		if (!TryEntry(p, entry, ref args, out _)) managed(a, b, f);
+	}
+
+	internal static void RunVoidInt3(Player p, int entry, int a, int b, int c, Action<int, int, int> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(a, b, c); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a; args.Ints[1] = b; args.Ints[2] = c;
+		if (!TryEntry(p, entry, ref args, out _)) managed(a, b, c);
+	}
+
+	internal static void RunVoidVector(Player p, int entry, Vector2 v, Action<Vector2> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { managed(v); return; }
+		NativeNpcCommand args = default;
+		args.Floats[0] = v.X; args.Floats[1] = v.Y;
+		if (!TryEntry(p, entry, ref args, out _)) managed(v);
+	}
+
+	internal static bool RunRetBool(Player p, int entry, Func<bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) return managed();
+		NativeNpcCommand args = default;
+		if (!TryEntry(p, entry, ref args, out NativeNpcCommand done)) return managed();
+		return done.Ints[0] != 0;
+	}
+
+	internal static bool RunRetBoolInt3(Player p, int entry, int a, int b, int c, Func<int, int, int, bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) return managed(a, b, c);
+		NativeNpcCommand args = default;
+		args.Ints[0] = a; args.Ints[1] = b; args.Ints[2] = c;
+		if (!TryEntry(p, entry, ref args, out NativeNpcCommand done)) return managed(a, b, c);
+		return done.Ints[0] != 0;
+	}
+
+	internal static string Summary()
+	{
+		long native = 0, managed = 0, failures = 0;
+		List<string> units = new List<string>();
+		for (int u = 0; u < UnitNames.Length; u++)
+		{
+			long n = 0, m = 0, f = 0;
+			for (int e = u * 16; e < u * 16 + 16 && e < PlayerEntry.Slots; e++) { n += _native[e]; m += _managed[e]; f += _failures[e]; }
+			native += n; managed += m; failures += f;
+			if (n > 0 || m > 0 || f > 0) units.Add(u + "-" + UnitNames[u] + ":" + n + "/" + m + "/" + f);
+		}
+		List<string> entries = new List<string>();
+		for (int e = 0; e < PlayerEntry.Slots; e++) if (_native[e] > 0) entries.Add(e + ":" + _native[e]);
+		return "[PLAYER] update: native=" + native + " managed=" + managed + " failures=" + failures + (_updateOff ? " (PLAYER_UPDATE_OFF)" : "") + " ready=" + _ready
+			+ " units(native/managed/failures)=" + (units.Count == 0 ? "none" : string.Join(" ", units))
+			+ " nativeEntries=" + (entries.Count == 0 ? "none" : string.Join(",", entries))
+			+ (_failedEntries.Count == 0 ? "" : " failedEntries=" + string.Join(",", _failedEntries));
+	}
+
+	private static readonly string[] UnitNames = { "shared", "bodyA", "bodyB", "bodyC", "bodyD", "bodyE", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles" };
+
+	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
+	internal static long ManagedCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _managed[entry] : 0;
+	internal static long Failures(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _failures[entry] : 0;
+
+	// ---------------------------------------------------------------------------------------------------------------
+
+	private static bool TryEntry(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done)
+	{
+		done = default;
+		if (_updateOff || p == null || !Routed(entry) || !Ready() || !RunNative(p, entry, ref args, out done))
+		{
+			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
+			return false;
+		}
+		_native[entry]++;
+		return true;
+	}
+
+	private static bool Routed(int entry)
+	{
+		if (entry < 0 || entry >= _route.Length) return false;
+		sbyte r = _route[entry];
+		if (r == 0)
+		{
+			if (!Rust.Available()) return false;
+			r = (sbyte)(trs_player_update_route(entry) != 0 ? 1 : 2);
+			_route[entry] = r;
+		}
+		return r == 1;
+	}
+
+	// Startup: layout check, record self-checks, pump self-check. Any failure disables the native path (logged once);
+	// the game continues on the managed player code.
+	private static bool Ready()
+	{
+		if (_ready >= 0) return _ready == 1;
+		_ready = 0;
+		try
+		{
+			if (!Rust.Available()) { Console.WriteLine("[PLAYER] native library unavailable; the player stays managed"); return false; }
+			if (trs_player_layout(out int rs, out int ins, out int fs, out int ss, out int hs, out int ps, out int sts, out int fields) != 0
+				|| rs != sizeof(NativePlayerRecord) || ins != sizeof(NativePlayerWorldInput) || fs != sizeof(NativePlayerFacts) || ss != sizeof(NativePlayerState)
+				|| hs != sizeof(NativePlayerHostResult) || ps != sizeof(NativePlayerProjectilePeer) || sts != sizeof(NativePlayerStatics) || fields != RecordFieldCount)
+			{
+				Console.WriteLine("[PLAYER] layout mismatch: native=" + rs + "/" + ins + "/" + fs + "/" + ss + "/" + hs + "/" + ps + "/" + sts + "/" + fields
+					+ " managed=" + sizeof(NativePlayerRecord) + "/" + sizeof(NativePlayerWorldInput) + "/" + sizeof(NativePlayerFacts) + "/" + sizeof(NativePlayerState) + "/" + sizeof(NativePlayerHostResult) + "/" + sizeof(NativePlayerProjectilePeer) + "/" + sizeof(NativePlayerStatics) + "/" + RecordFieldCount
+					+ "; the player stays managed");
+				return false;
+			}
+			Console.WriteLine("[PLAYER] layout ok: record=" + rs + " (" + fields + " fields) input=" + ins + " facts=" + fs + " statics=" + sts + " state=" + ss + " host=" + hs + " projectile=" + ps);
+			_players = new NativeNpcPlayer[PlayerSlots];
+			_peers = new NativeNpcPeer[NpcSlots];
+			_projectiles = new NativePlayerProjectilePeer[ProjectileSlots];
+			if (!RecordSelfCheck() || !PumpSelfCheck()) return false;
+			_ready = 1;
+			return true;
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[PLAYER] startup failed, the player stays managed: " + e.GetType().Name + ": " + e.Message);
+			_ready = 0;
+			return false;
+		}
+	}
+
+	// Two checks on fresh Player objects (never the live ones; Main.rand is saved and restored around them):
+	// 1. round trip: Pack -> Apply -> Pack of a constructed player is byte-identical;
+	// 2. mapping: a record filled with a distinct value per field (of the field's kind) survives Apply -> Pack, which
+	//    catches a field packed from one member and applied to another.
+	private static bool RecordSelfCheck()
+	{
+		UnifiedRandom rand = Main.rand;
+		int[] saved = new int[56];
+		bool haveRng = UnifiedRandomBridge.ReadManagedState(rand, out uint savedInext, saved);
+		string roundTrip = "?", mapping = "?";
+		bool ok = false;
+		UnifiedRandomBridge.BeginSuppressed();
+		try
+		{
+			Player fresh = new Player();
+			fresh.whoAmI = PlayerSlots - 1;
+			NativePlayerRecord a = default, b = default;
+			Pack(fresh, ref a);
+			Apply(fresh, ref a);
+			Pack(fresh, ref b);
+			string first = FirstDifference(&a, &b);
+			roundTrip = first == null ? "same" : "differs at " + first;
+			NativePlayerRecord noisy = default, back = default;
+			FillDistinct(&noisy);
+			Player target = new Player();
+			Apply(target, ref noisy);
+			Pack(target, ref back);
+			string firstMap = FirstDifference(&noisy, &back);
+			mapping = firstMap == null ? "same" : "differs at " + firstMap;
+			ok = first == null && firstMap == null && haveRng;
+		}
+		finally
+		{
+			UnifiedRandomBridge.EndSuppressed();
+			if (haveRng) UnifiedRandomBridge.WriteManagedState(rand, savedInext, saved);
+		}
+		Console.WriteLine("[PLAYER] record self-check: " + RecordFieldCount + " fields, round trip " + roundTrip + ", per-field mapping " + mapping + (haveRng ? "" : " (Main.rand not saved)"));
+		return ok;
+	}
+
+	private static string FirstDifference(NativePlayerRecord* a, NativePlayerRecord* b)
+	{
+		byte* x = (byte*)a, y = (byte*)b;
+		for (int i = 0; i < sizeof(NativePlayerRecord); i++)
+		{
+			if (x[i] == y[i]) continue;
+			foreach (var f in RecordLayout) if (i >= f.Offset && i < f.Offset + f.Size) return f.Name + " (byte " + (i - f.Offset) + ")";
+			return "byte " + i;
+		}
+		return null;
+	}
+
+	private static void FillDistinct(NativePlayerRecord* r)
+	{
+		byte* bytes = (byte*)r;
+		int k = 0;
+		foreach (var f in RecordLayout)
+		{
+			byte* at = bytes + f.Offset;
+			k++;
+			switch (f.Kind)
+			{
+				case "bool": *at = (byte)(k % 3 == 0 ? 1 : 0); break;
+				case "int1": *at = (byte)(k & 0x7F); break;
+				case "int2": *(short*)at = (short)(k * 3); break;
+				case "int4": *(int*)at = k * 7 + 1; break;
+				case "int8": *(long*)at = k * 11L + 5; break;
+				case "f4": *(float*)at = k * 0.5f + 0.25f; break;
+				case "f8": *(double*)at = k * 0.25 + 0.125; break;
+				case "pf": ((float*)at)[0] = k * 1.5f; ((float*)at)[1] = -k * 0.75f; break;
+				case "pi": ((int*)at)[0] = k * 13; ((int*)at)[1] = -k * 5; break;
+				case "ai": for (int j = 0; j < f.Size / 4; j++) ((int*)at)[j] = k * 1000 + j; break;
+				case "av": for (int j = 0; j < f.Size / 4; j++) ((float*)at)[j] = k + j * 0.5f; break;
+				case "bits":
+				{
+					int length = f.Name == "buffImmune" ? BuffID.Count : f.Name == "npcTypeNoAggro" ? NPCID.Count : f.Size * 8;
+					for (int bit = 0; bit < f.Size * 8; bit++) if (bit < length && (bit + k) % 3 == 0) ((uint*)at)[bit >> 5] |= 1u << (bit & 31);
+					break;
+				}
+			}
+		}
+	}
+
+	// Entry 1 on a fresh player: Rust draws Next(100), yields the echo service (which draws Main.rand.Next() from the
+	// shared stream), then the no-op CALL (answers draw + 1), sets ghostDmg to the draw, adds 1 to the static jumpHeight
+	// and finishes with DONE (draw, CALL answer, selectedItem, jumpHeight as packed). Main.rand and jumpHeight are
+	// restored after.
+	private static bool PumpSelfCheck()
+	{
+		UnifiedRandom rand = Main.rand;
+		int[] saved = new int[56];
+		if (!UnifiedRandomBridge.ReadManagedState(rand, out uint savedInext, saved)) { Console.WriteLine("[PLAYER] pump self-check: Main.rand state unreadable"); return false; }
+		int savedJumpHeight = Player.jumpHeight;
+		bool ok = false;
+		string detail = "";
+		UnifiedRandomBridge.BeginSuppressed();
+		try
+		{
+			UnifiedRandom reference = new UnifiedRandom(0);
+			UnifiedRandomBridge.WriteManagedState(reference, savedInext, saved);
+			int expectedDraw = reference.Next(100);
+			int expectedServiceDraw = reference.Next();
+			Player p = new Player();
+			p.whoAmI = PlayerSlots - 1;
+			_selfTestServiceDraw = int.MinValue;
+			NativeNpcCommand args = default;
+			int status = RunPump(p, PlayerEntry.SelfTest, ref args, out NativeNpcCommand done, out ushort lastKind, out int executed);
+			ok = status == 0 && executed == 2 && done.Ints[0] == expectedDraw && done.Ints[1] == expectedDraw + 1 && done.Ints[2] == p.selectedItem
+				&& done.Ints[3] == savedJumpHeight && Player.jumpHeight == savedJumpHeight + 1 && p.ghostDmg == expectedDraw && _selfTestServiceDraw == expectedServiceDraw;
+			detail = "status=" + status + " executed=" + executed + " draw=" + done.Ints[0] + "/" + expectedDraw + " call=" + done.Ints[1] + " ghostDmg=" + p.ghostDmg
+				+ " jumpHeight=" + done.Ints[3] + "->" + Player.jumpHeight + " serviceDraw=" + _selfTestServiceDraw + "/" + expectedServiceDraw;
+		}
+		finally
+		{
+			UnifiedRandomBridge.EndSuppressed();
+			UnifiedRandomBridge.WriteManagedState(rand, savedInext, saved);
+			Player.jumpHeight = savedJumpHeight;
+		}
+		Console.WriteLine(ok ? "[PLAYER] pump self-check ok (" + detail + ")" : "[PLAYER] pump self-check FAILED (" + detail + "); the player stays managed");
+		return ok;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Context tables: packed at the first native call of a tick (keyed on Main.GameUpdateCount) and kept for the tick. A
+	// command that changes another entity (spawn, strike, hurt, CALL) calls InvalidateContext so the next call repacks.
+
+	internal static void InvalidateContext() { _contextTick = -1; }
+
+	private static void EnsureContext()
+	{
+		long tick = Main.GameUpdateCount;
+		if (tick == _contextTick) return;
+		_contextTick = tick;
+		for (int i = 0; i < PlayerSlots; i++) NpcBridge.PackPlayer(i, ref _players[i]);
+		for (int i = 0; i < NpcSlots; i++) NpcBridge.PackPeer(Main.npc[i], i, ref _peers[i]);
+		for (int i = 0; i < ProjectileSlots; i++) PackProjectile(i, ref _projectiles[i]);
+	}
+
+	private static void PackProjectile(int i, ref NativePlayerProjectilePeer r)
+	{
+		r = default;
+		r.Index = i;
+		Projectile j = i < Main.projectile.Length ? Main.projectile[i] : null;
+		if (j == null) return;
+		r.Active = B(j.active); r.Owner = j.owner; r.Type = j.type; r.AiStyle = j.aiStyle;
+		r.PositionX = j.position.X; r.PositionY = j.position.Y; r.VelocityX = j.velocity.X; r.VelocityY = j.velocity.Y;
+		r.Width = j.width; r.Height = j.height;
+		for (int k = 0; k < 3; k++) { r.Ai[k] = k < j.ai.Length ? j.ai[k] : 0f; r.LocalAi[k] = k < j.localAI.Length ? j.localAI[k] : 0f; }
+		r.TimeLeft = j.timeLeft; r.Damage = j.damage;
+	}
+
+	private static NativePlayerWorldInput BuildInput()
+	{
+		NativePlayerWorldInput input = default;
+		input.NetMode = Main.netMode; input.MyPlayer = Main.myPlayer; input.MaxTilesX = Main.maxTilesX; input.MaxTilesY = Main.maxTilesY;
+		input.GameUpdateCount = Main.GameUpdateCount; input.EverLastingTicker = Main.EverLastingTicker;
+		input.Time = Main.time; input.WorldSurface = Main.worldSurface; input.RockLayer = Main.rockLayer;
+		input.BottomWorld = Main.bottomWorld; input.RightWorld = Main.rightWorld; input.LeftWorld = Main.leftWorld; input.TopWorld = Main.topWorld;
+		input.SpawnTileX = Main.spawnTileX; input.SpawnTileY = Main.spawnTileY;
+		input.WindSpeedCurrent = Main.windSpeedCurrent; input.WindPhysicsStrength = Main.windPhysicsStrength;
+		input.MouseX = Main.mouseX; input.MouseY = Main.mouseY; input.ScreenPositionX = Main.screenPosition.X; input.ScreenPositionY = Main.screenPosition.Y;
+		input.ScreenWidth = Main.screenWidth; input.ScreenHeight = Main.screenHeight; input.NpcShop = Main.npcShop; input.InvasionType = Main.invasionType;
+		ulong w = 0;
+		if (Main.dayTime) w |= 1UL << 0;
+		if (Main.hardMode) w |= 1UL << 1;
+		if (Main.expertMode) w |= 1UL << 2;
+		if (Main.masterMode) w |= 1UL << 3;
+		if (Main.getGoodWorld) w |= 1UL << 4;
+		if (Main.remixWorld) w |= 1UL << 5;
+		if (Main.zenithWorld) w |= 1UL << 6;
+		if (Main.dontStarveWorld) w |= 1UL << 7;
+		if (Main.bloodMoon) w |= 1UL << 8;
+		if (Main.eclipse) w |= 1UL << 9;
+		if (Main.raining) w |= 1UL << 10;
+		if (Main.slimeRain) w |= 1UL << 11;
+		if (Main.pumpkinMoon) w |= 1UL << 12;
+		if (Main.snowMoon) w |= 1UL << 13;
+		if (Main.windPhysics) w |= 1UL << 14;
+		if (Main.mapFullscreen) w |= 1UL << 15;
+		if (DD2Event.Ongoing) w |= 1UL << 16;
+		if (Sandstorm.Happening) w |= 1UL << 17;
+		if (Main.noTrapsWorld) w |= 1UL << 18;
+		if (Main.notTheBeesWorld) w |= 1UL << 19;
+		if (Main.mouseItem == null || Main.mouseItem.IsAir) w |= 1UL << 20;
+		if (Main.drawingPlayerChat) w |= 1UL << 21;
+		if (Main.gameMenu) w |= 1UL << 22;
+		if (Main.ReversedUpDownArmorSetBonuses) w |= 1UL << 23;
+		input.WorldFlags = w;
+		return input;
+	}
+
+	internal static void PackStatics(ref NativePlayerStatics s)
+	{
+		s.JumpHeight = Player.jumpHeight; s.JumpSpeed = Player.jumpSpeed; s.DefaultGravity = Player.defaultGravity; s.OriginalRunSpeed = Player.originalRunSpeed;
+		s.TileRangeX = Player.tileRangeX; s.TileRangeY = Player.tileRangeY; s.TileTargetX = Player.tileTargetX; s.TileTargetY = Player.tileTargetY;
+		s.TaxRate = Player.taxRate; s.CrystalLeafDamage = Player.crystalLeafDamage; s.CrystalLeafKB = Player.crystalLeafKB; s.ManaSickTime = Player.manaSickTime;
+		s.FlexibleWandRandomSeed = Player.FlexibleWandRandomSeed; s.FlexibleWandCycleOffset = Player.FlexibleWandCycleOffset;
+		s.FlexibleWandLastPositionX = Player.FlexibleWandLastPosition.X; s.FlexibleWandLastPositionY = Player.FlexibleWandLastPosition.Y;
+		s.LastPound = B(Player.lastPound); s.DeadForGood = B(Player.deadForGood);
+	}
+
+	internal static void ApplyStatics(ref NativePlayerStatics s)
+	{
+		Player.jumpHeight = s.JumpHeight; Player.jumpSpeed = s.JumpSpeed; Player.defaultGravity = s.DefaultGravity; Player.originalRunSpeed = s.OriginalRunSpeed;
+		Player.tileRangeX = s.TileRangeX; Player.tileRangeY = s.TileRangeY; Player.tileTargetX = s.TileTargetX; Player.tileTargetY = s.TileTargetY;
+		Player.taxRate = s.TaxRate; Player.crystalLeafDamage = s.CrystalLeafDamage; Player.crystalLeafKB = s.CrystalLeafKB; Player.manaSickTime = s.ManaSickTime;
+		Player.FlexibleWandRandomSeed = s.FlexibleWandRandomSeed; Player.FlexibleWandCycleOffset = s.FlexibleWandCycleOffset;
+		Player.FlexibleWandLastPosition = new Point(s.FlexibleWandLastPositionX, s.FlexibleWandLastPositionY);
+		Player.lastPound = s.LastPound != 0; Player.deadForGood = s.DeadForGood != 0;
+	}
+
+	private static readonly int[] ArmorSlotsRead = { 0, 1, 2, 10, 11, 12 };
+
+	internal static void PackFacts(Player p, ref NativePlayerFacts f)
+	{
+		f = default;
+		f.SelectedItem = p.selectedItem;
+		Item held = p.inventory != null && p.selectedItem >= 0 && p.selectedItem < p.inventory.Length ? p.inventory[p.selectedItem] : null;
+		if (held != null)
+		{
+			f.HeldType = held.type; f.HeldStack = held.stack; f.HeldDamage = held.damage; f.HeldCrit = held.crit; f.HeldPick = held.pick; f.HeldAxe = held.axe; f.HeldHammer = held.hammer;
+			f.HeldCreateTile = held.createTile; f.HeldCreateWall = held.createWall; f.HeldMountType = held.mountType; f.HeldHoldStyle = held.holdStyle; f.HeldUseStyle = held.useStyle;
+			f.HeldUseTime = held.useTime; f.HeldUseAnimation = held.useAnimation; f.HeldShoot = held.shoot; f.HeldFishingPole = held.fishingPole; f.HeldTileBoost = held.tileBoost;
+			uint h = 0;
+			if (held.type >= 0 && held.type < ItemID.Sets.IsAKite.Length && ItemID.Sets.IsAKite[held.type]) h |= 1u << 0;
+			if (held.GetFlexibleTileWand() != null) h |= 1u << 1;
+			if (held.IsAir) h |= 1u << 2;
+			if (held.channel) h |= 1u << 3;
+			if (held.autoReuse) h |= 1u << 4;
+			if (held.noMelee) h |= 1u << 5;
+			if (held.melee) h |= 1u << 6;
+			if (held.magic) h |= 1u << 7;
+			if (held.ranged) h |= 1u << 8;
+			if (held.summon) h |= 1u << 9;
+			f.HeldFlags = h;
+		}
+		else f.HeldFlags = 1u << 2;
+		if (p.armor != null)
+		{
+			for (int k = 0; k < ArmorSlotsRead.Length; k++)
+			{
+				int slot = ArmorSlotsRead[k];
+				if (slot >= p.armor.Length || p.armor[slot] == null) continue;
+				Item a = p.GetEffectiveArmor(slot);
+				if (a == null) continue;
+				f.ArmorType[k] = a.type;
+				f.ArmorSlot[k] = (slot % 10) == 0 ? a.headSlot : (slot % 10) == 1 ? a.bodySlot : a.legSlot;
+			}
+		}
+		Mount m = p.mount;
+		if (m != null)
+		{
+			uint mf = 0;
+			if (m.Active) mf |= 1u << 0;
+			if (m.Active)
+			{
+				f.MountType = m.Type; f.MountFlyTime = m.FlyTime; f.MountExtraFall = m.ExtraFall; f.MountHeightBoost = m.HeightBoost;
+				f.MountPlayerOffset = m.PlayerOffset; f.MountPlayerOffsetHitbox = m.PlayerOffsetHitbox; f.MountPlayerXOffset = m.PlayerXOFfset; f.MountPlayerHeadOffset = m.PlayerHeadOffset;
+				f.MountJumpHeight = m.JumpHeight(p.velocity.X); f.MountJumpSpeed = m.JumpSpeed(p.velocity.X);
+				f.MountRunSpeed = m.RunSpeed; f.MountDashSpeed = m.DashSpeed; f.MountAcceleration = m.Acceleration; f.MountFallDamage = m.FallDamage;
+				if (m.Cart) mf |= 1u << 1;
+				if (m.CanUseWings) mf |= 1u << 2;
+				if (m.IsConsideredASlimeMount) mf |= 1u << 3;
+				if (m.CanHover()) mf |= 1u << 4;
+				if (m.CanFly(p)) mf |= 1u << 5;
+				if (m.AnyTrackRider) mf |= 1u << 6;
+				if (m.MovementStatsAreAdditive) mf |= 1u << 7;
+				if (m.BlockExtraJumps) mf |= 1u << 8;
+				if (m.AutoJump) mf |= 1u << 9;
+				if (m.AbilityCharging) mf |= 1u << 10;
+				if (m.AbilityActive) mf |= 1u << 11;
+				Mount.MountDelegatesData.OverrideSizeMethod size = m.Delegations?.PlayerSize;
+				if (size != null && size(p, out Vector2? s) && s.HasValue) { mf |= 1u << 12; f.MountSizeX = (int)s.Value.X; f.MountSizeY = (int)s.Value.Y; }
+				if (m.CanGrindRails) mf |= 1u << 13;
+				if (m.AllowDirectionChange) mf |= 1u << 14;
+				if (m.IsAtIdle) mf |= 1u << 15;
+			}
+			f.MountFlags = mf;
+		}
+		uint hf = 0;
+		if (p.sitting.isSitting) hf |= 1u << 0;
+		if (p.sleeping.isSleeping) hf |= 1u << 1;
+		if (p.sleeping.FullyFallenAsleep) hf |= 1u << 2;
+		if (p.petting.isPetting) hf |= 1u << 3;
+		if (p.portableStoolInfo.IsInUse) hf |= 1u << 4;
+		if (CreativePowerManager.Instance.GetPower<CreativePowers.GodmodePower>().IsEnabledForPlayer(p.whoAmI)) hf |= 1u << 5;
+		if (p.isControlledByFilm) hf |= 1u << 6;
+		f.HelperFlags = hf;
+		f.StoolHeightBoost = p.portableStoolInfo.HeightBoost; f.StoolVisualYOffset = p.portableStoolInfo.VisualYOffset;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// The pump.
+
+	// Run one entry natively. On failure the player, the statics and Main.rand are restored and the caller runs the
+	// managed body; host side effects already executed (a CALL, a sound, a spawn) cannot be undone, which is why a failure
+	// is logged once per entry and counted.
+	private static bool RunNative(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done)
+	{
+		int depth = _depth; // the depth this call's pump runs at; nested pumps use deeper buffers
+		NativePlayerRecord* before = Buffer<NativePlayerRecord>(2, depth);
+		Pack(p, ref *before);
+		NativePlayerStatics staticsBefore = default;
+		PackStatics(ref staticsBefore);
+		NativeNpcRng rngBefore = NpcBridge.ReadRng();
+		int status; ushort kind = 0; int executed = 0; Exception error = null;
+		done = default;
+		try { status = RunPump(p, entry, ref args, out done, out kind, out executed); }
+		catch (Exception e) { status = -100; error = e; }
+		if (status == 0) return true;
+		_failures[entry]++;
+		Apply(p, ref *before);
+		ApplyStatics(ref staticsBefore);
+		NpcBridge.WriteRng(ref rngBefore);
+		if (_failedEntries.Add(entry))
+			Console.WriteLine("[PLAYER] native entry " + entry + " failed (player " + p.whoAmI + "): status=" + status + " command=" + kind + " executed=" + executed + (error == null ? "" : " " + error.GetType().Name + ": " + error.Message) + "; running managed (logged once per entry)");
+		return false;
+	}
+
+	// Unmanaged scratch buffers per nesting depth: slot 0 = state, 1 = host result, 2 = the restore copy of the record.
+	private static T* Buffer<T>(int slot, int depth) where T : unmanaged
+	{
+		int index = depth * 3 + slot;
+		while (_buffers.Count <= index) _buffers.Add(Marshal.AllocHGlobal(Math.Max(sizeof(NativePlayerState), sizeof(NativePlayerHostResult))));
+		return (T*)_buffers[index];
+	}
+
+	/// The pump loop: start, then for every command write Main.rand, the statics and the record back, run the command,
+	/// repack, and resume. Returns 0 when the entry finished; `done` is the DONE command (the return value).
+	private static int RunPump(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed)
+	{
+		int depth = _depth++;
+		try { return RunPumpAt(depth, p, entry, ref args, out done, out lastKind, out executed); }
+		finally { _depth--; }
+	}
+
+	private static int RunPumpAt(int depth, Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed)
+	{
+		EnsureContext();
+		executed = 0;
+		lastKind = 0;
+		done = default;
+		args.Kind = (ushort)entry;
+		NativePlayerState* state = Buffer<NativePlayerState>(0, depth);
+		NativePlayerHostResult* host = Buffer<NativePlayerHostResult>(1, depth);
+		NativePlayerRecord* record = &host->Record;
+		*host = default;
+		Pack(p, ref *record);
+		NativePlayerFacts facts = default;
+		PackFacts(p, ref facts);
+		NativePlayerStatics statics = default;
+		PackStatics(ref statics);
+		NativePlayerWorldInput input = BuildInput();
+		NativeNpcRng rng = NpcBridge.ReadRng();
+		NativeNpcCommand command = default;
+		fixed (NativeNpcPlayer* players = _players)
+		fixed (NativeNpcPeer* peers = _peers)
+		fixed (NativePlayerProjectilePeer* projectiles = _projectiles)
+		fixed (NativeNpcCommand* a = &args)
+		{
+			int status = trs_player_update_start(a, record, &facts, &statics, &input, &rng, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, state, &command);
+			int steps = 0;
+			while (status == 0)
+			{
+				lastKind = command.Kind;
+				NpcBridge.WriteRng(ref state->Rng);
+				ApplyStatics(ref state->Statics);
+				Apply(p, ref state->Record);
+				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
+				if (++steps > MaxSteps) return StatusTooManySteps;
+				*host = default;
+				if (!Execute(p, ref command, host)) return StatusUnsupported;
+				executed++;
+				Pack(p, ref host->Record);
+				host->RecordChanged = 1;
+				PackFacts(p, ref host->Facts);
+				PackStatics(ref host->Statics);
+				host->Rng = NpcBridge.ReadRng();
+				status = trs_player_update_resume(state, host, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, state, &command);
+			}
+			return status;
+		}
+	}
+
+	private static IEntitySource ProjectileSource(Player p, ref NativeNpcCommand c)
+	{
+		int a = c.Ints[4], b = c.Ints[5];
+		Item item = a >= 0 && p.inventory != null && a < p.inventory.Length ? p.inventory[a] : p.HeldItem;
+		switch (c.Ints[3])
+		{
+			case 1: return p.GetProjectileSource_Item(item);
+			case 2: return p.GetProjectileSource_Item_WithPotentialAmmo(item, b);
+			case 3: return p.GetProjectileSource_Buff(a);
+			case 4: return p.GetProjectileSource_SetBonus(a);
+			case 5: return p.GetProjectileSource_Accessory(a >= 0 && p.armor != null && a < p.armor.Length ? p.armor[a] : p.HeldItem);
+			case 6: return p.GetProjectileSource_OnHit(a >= 0 && a < Main.maxNPCs ? Main.npc[a] : null, b);
+			case 7: return p.GetProjectileSource_TileInteraction(a, b);
+			case 8: return a >= 0 && a < Main.maxProjectiles && Main.projectile[a] != null ? Main.projectile[a].GetProjectileSource_FromThis() : p.GetProjectileSource_Misc(0);
+			case 9: return p.mount.GetProjectileSpawnSource(p);
+			default: return p.GetProjectileSource_Misc(a);
+		}
+	}
+
+	/// Execute one command. Generic kinds run here; presentation and service ids go to the unit partials.
+	private static bool Execute(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result)
+	{
+		switch (c.Kind)
+		{
+			case NpcCommandKind.RngNextMax: result->IntValue = Main.rand.Next(c.Ints[0]); return true;
+			case NpcCommandKind.RngNextRange: result->IntValue = Main.rand.Next(c.Ints[0], c.Ints[1]); return true;
+			case NpcCommandKind.RngNextFloat: result->FloatValue = Main.rand.NextFloat(); return true;
+			case NpcCommandKind.SpawnNpc:
+				if (c.Ints[5] != 5) return false;
+				result->IntValue = NPC.NewNPC(p.GetNPCSource_TileInteraction(c.Ints[6], c.Ints[7]), c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], c.Ints[4]);
+				InvalidateContext(); NpcBridge.InvalidateContext();
+				return true;
+			case NpcCommandKind.SpawnProjectile:
+				result->IntValue = Projectile.NewProjectile(ProjectileSource(p, ref c), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], c.Ints[0], c.Ints[1], c.Floats[4], c.Ints[2], c.Floats[5], c.Floats[6], c.Floats[7]);
+				InvalidateContext();
+				return true;
+			case NpcCommandKind.Sound:
+				SoundEngine.PlaySound(c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1]);
+				return true;
+			case NpcCommandKind.NetSend:
+				NetMessage.SendData(c.Ints[0], c.Ints[1], c.Ints[2], null, c.Ints[3], c.Floats[0], c.Floats[1], c.Floats[2], c.Ints[4], c.Ints[5], c.Ints[6]);
+				return true;
+			case NpcCommandKind.StrikeNpc:
+			{
+				int index = c.Ints[0];
+				if (index < 0 || index >= Main.maxNPCs || Main.npc[index] == null) return false;
+				result->FloatValue = c.Ints[3] != 0 ? Main.npc[index].StrikeNPCNoInteraction(c.Ints[1], c.Floats[0], c.Ints[2]) : Main.npc[index].StrikeNPC(c.Ints[1], c.Floats[0], c.Ints[2], c.Ints[4] != 0);
+				InvalidateContext(); NpcBridge.InvalidateContext();
+				return true;
+			}
+			case NpcCommandKind.HitPlayer:
+			{
+				int index = c.Ints[0];
+				if (index < 0 || index >= PlayerSlots || Main.player[index] == null) return false;
+				result->FloatValue = (float)Main.player[index].Hurt(PlayerDeathReason.ByPlayer(p.whoAmI), c.Ints[1], c.Ints[2], c.Ints[3] != 0, c.Ints[4] != 0, c.Ints[5] != 0, c.Ints[6]);
+				InvalidateContext(); NpcBridge.InvalidateContext();
+				return true;
+			}
+			case NpcCommandKind.TileOp:
+				switch (c.Ints[0])
+				{
+					case 0: WorldGen.KillTile(c.Ints[1], c.Ints[2], c.Ints[3] != 0, c.Ints[4] != 0, c.Ints[5] != 0); return true;
+					case 1: WorldGen.SquareTileFrame(c.Ints[1], c.Ints[2], c.Ints[3] != 0); return true;
+					case 2: NetMessage.SendTileSquare(-1, c.Ints[1], c.Ints[2], c.Ints[3]); return true;
+					default: return false;
+				}
+			case NpcCommandKind.Presentation:
+			{
+				bool handled = false;
+				PresentationUnits(p, ref c, ref handled);
+				return handled;
+			}
+			case NpcCommandKind.Service:
+			{
+				bool handled = false;
+				if (c.Ints[0] == ServiceSelfTestEcho) { result->IntValue = c.Ints[1]; _selfTestServiceDraw = Main.rand.Next(); handled = true; }
+				if (!handled) ServiceUnits(p, ref c, result, ref handled);
+				return handled;
+			}
+			case NpcCommandKind.Call: return ExecuteCall(p, ref c, result);
+			default: return false; // KILL and the walk kinds have no player meaning
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Unit families: one partial pair per unit, implemented in PlayerUnit<N><Name>.cs (ids 200000 + N * 1000 + n). Check
+	// the id range, run the id, set handled = true; an id nobody handles is a native failure.
+
+	static partial void PresentationUnit1(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit2(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit3(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit4(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit5(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit6(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit7(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit8(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit9(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit10(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit11(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit12(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceUnit1(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit2(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit3(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit4(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit5(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit6(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit7(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit8(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit9(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit10(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit11(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit12(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+
+	private static void PresentationUnits(Player p, ref NativeNpcCommand c, ref bool handled)
+	{
+		switch ((c.Ints[0] - 200000) / 1000)
+		{
+			case 1: PresentationUnit1(p, ref c, ref handled); break;
+			case 2: PresentationUnit2(p, ref c, ref handled); break;
+			case 3: PresentationUnit3(p, ref c, ref handled); break;
+			case 4: PresentationUnit4(p, ref c, ref handled); break;
+			case 5: PresentationUnit5(p, ref c, ref handled); break;
+			case 6: PresentationUnit6(p, ref c, ref handled); break;
+			case 7: PresentationUnit7(p, ref c, ref handled); break;
+			case 8: PresentationUnit8(p, ref c, ref handled); break;
+			case 9: PresentationUnit9(p, ref c, ref handled); break;
+			case 10: PresentationUnit10(p, ref c, ref handled); break;
+			case 11: PresentationUnit11(p, ref c, ref handled); break;
+			case 12: PresentationUnit12(p, ref c, ref handled); break;
+		}
+	}
+
+	private static void ServiceUnits(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled)
+	{
+		switch ((c.Ints[0] - 200000) / 1000)
+		{
+			case 1: ServiceUnit1(p, ref c, result, ref handled); break;
+			case 2: ServiceUnit2(p, ref c, result, ref handled); break;
+			case 3: ServiceUnit3(p, ref c, result, ref handled); break;
+			case 4: ServiceUnit4(p, ref c, result, ref handled); break;
+			case 5: ServiceUnit5(p, ref c, result, ref handled); break;
+			case 6: ServiceUnit6(p, ref c, result, ref handled); break;
+			case 7: ServiceUnit7(p, ref c, result, ref handled); break;
+			case 8: ServiceUnit8(p, ref c, result, ref handled); break;
+			case 9: ServiceUnit9(p, ref c, result, ref handled); break;
+			case 10: ServiceUnit10(p, ref c, result, ref handled); break;
+			case 11: ServiceUnit11(p, ref c, result, ref handled); break;
+			case 12: ServiceUnit12(p, ref c, result, ref handled); break;
+		}
+	}
+}
