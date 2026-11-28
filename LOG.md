@@ -8815,3 +8815,45 @@ quest fish, chums and the truffle worm are not exercised by the census. Stays ma
   p27-006m (golfCups=30, reflections=90); no exception anywhere. Builds 0 errors; 460 Rust tests (new
   `closest_player_and_interrupt_follow_pristine`). All rewriter modes 0 edits on both trees, check-lifecycle PASS. Not
   validated against the managed helpers; interruption is not exercised by any census (needs a client using a kite).
+
+## P27-010: plan 53's managed projectile decisions ported into the native pumps, smoke passes (2026-11-28)
+
+Rust owns each decision, its arithmetic and the random-draw order; C# keeps spawns, other entities, world/player effects,
+presentation and net sync. New module `projectile/managed_ports.rs`, C# `ProjectileManagedPorts.cs`; plan 53 now lists
+what moved and what stays (with the reason) per kind.
+- **Small group**: 103 (1058 petals), 105 (346's 347 burst), 69 (367's spread), 49 (708's shot), 121 (1090 return and the
+  attack kick), 48 (smolstar recoil kick; presentation 1250 for its sound/dusts), 107 (1035 clone volley), 110 (957's floor
+  probe on the native grid: new `tile_grid::projectile_worldgen_solid` for any `WG_SOLID_TILE_*`), 116 (653's lava counter
+  and Kill; 431 keeps the private static scream cooldown), 11 (style 87's duplicate check over the peer table). 96's dead C#
+  case deleted; 77's dead case and `ExecuteStyle121Body` too (180-182 were already native).
+- **New data/services**: Medusa 54 (cadence, sight, target sort, spread; 432 CheckMana, 433 the 536 strike/spawn), axe fairy
+  82 (tile flag 16 `IsShakeable`, the shake gate and drop roll; 434 drop, presentation 1251), Digtoise 85/87/88 (Kill, pulse,
+  SolidTile3 probes, dig cells and "blocked"; 435 section/petting, 436 one PickTile cell), damage 236 (flail sibling over a
+  damage peer table packed by 437 through new export `trs_projectile_set_damage_peers`).
+- **Private methods**: 118 `AI_067_TigerSpecialAttack` (whole decision; input `mp_owned_831`), 119 `TryAssigningHelp`'s
+  writes (438 answers the IntentionGuesser/SmartCursorHelper), 120 `HitIntention` (436 pick, presentation 1253), 73 (644's
+  resize dance around command 13; presentation 1252), 102 (1047's frames, tileCollide/ai[1] and bounce gates; 440 keeps
+  `PerformSmartBounce`, presentations 1255/1256), 51 (the turret's first-carry collision decision; presentation 1254, 439
+  the HeavySlingReposition).
+- **Lifted blocks**: 92 (spray contact: who it touches, the Kills, the cells; 441 buffs, 442 TryToggleLight, 443 torch
+  restyle), 111/112 (tentacle search and eye; tile flag 32 `tileSpelunker`, NPC field `raw_chaseable` and `immortal`
+  packed for the AI context; presentations 1257/1258).
+- **Adapters**: the scheduler decides magicQuiver's arrow `extraUpdates` (new scheduler input `owner_magic_quiver`) and
+  434's first-update writes; new adapters `__PortDiagPostMovementPresentation` (kind 208) and `__PortDiagPostDamageSwitchTiles`
+  (kind 209, only for the switch types) in tools/rewriter (applied to both trees); 206/207 are unused now.
+- **Colliding (235)**: aiStyle 137 (Rectangle.Distance + AI_137_LightningAura_CanHit) and 19 (spear extension boxes) natively.
+- New context-input fields `mp_slow_magic_scalar`, `mp_owner_no_building`, `mp_update_mod60`, `mp_best_pick`,
+  `mp_owned_831`; tile flags now allow 6 bits.
+- **Left managed** (plan 53): 67 (presentation only), 72 (legacy 491 block), 71/28 (sentry placement is player geometry,
+  like 55), 97 (needs NPC localAI), 76/666 (mixed per-type effects), 98, 117 (lighting), the dragon repair adapter, the
+  rest of Colliding (whips, 871, 203, ownerless 15/697/707) and the P26-004 damage services.
+- Fix found by the smoke: the startup scheduler self-test expected 5 host steps per substep; it is 4 now (post-damage is
+  only issued for the switch types).
+- `reports/projectile-abi27/smoke-p27-010/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; AI census
+  (nativeCalls 22666, managedCalls 0) and damage census (1,009 native PvE hits, 871 tiles cut) keep their counts (hashes
+  changed: f356f31c / 22c42e08, the ported draws), fishing census nativeChecks=23 and misc census golfCups=30/reflections=90
+  unchanged; the known recordByte 163 line in census/dcensus; no exception. Style sweep (`smoke-p27-010s/`, styles
+  15,14,19,142,169,67,165,124,87,100,144,204,112,197,25,60): 135 types, divergences=0, skipped=0, boundaryFailures=0 (its two
+  exception lines are the style 79 lab case, as before). Builds 0 errors; 461 Rust tests (new
+  `managed_port_helpers_follow_pristine`; two scheduler tests now expect the presentation kind and 4 steps per substep).
+  All rewriter modes 0 edits on both trees, check-lifecycle PASS. Not validated against the managed code (port first).

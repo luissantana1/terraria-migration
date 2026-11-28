@@ -271,6 +271,11 @@ pub(crate) fn projectile_worldgen_solid_tile(x:i32,y:i32)->Result<bool,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
     worldgen_solid_tile(grid,WG_SOLID_TILE,x,y,false,grid.width as i32,grid.height as i32)
 }
+// P27-010: any WorldGen.SolidTile* predicate (WG_SOLID_TILE_*) on the native grid, world-sized.
+pub(crate) fn projectile_worldgen_solid(predicate:i32,x:i32,y:i32)->Result<bool,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    worldgen_solid_tile(grid,predicate,x,y,false,grid.width as i32,grid.height as i32)
+}
 // A present tile that is active (or nactive), solid, not solid-top, and not the given type.
 pub(crate) fn projectile_tile_solid_block(x:i32,y:i32,nactive:bool,except:u16)->Result<bool,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
@@ -845,10 +850,10 @@ fn platform_proper_top_frame(frame_x: i16, frame_width: i32) -> bool {
 
 const WG_SOLID_TILE: i32 = 0;
 const WG_SOLID_TILE_2: i32 = 1;
-const WG_SOLID_TILE_3: i32 = 2;
+pub(crate) const WG_SOLID_TILE_3: i32 = 2;
 const WG_SOLID_TILE_NO_PLATFORMS: i32 = 3;
 const WG_SOLID_TILE_NO_ATTACH: i32 = 4;
-const WG_SOLID_TILE_ALLOW_BOTTOM_SLOPE: i32 = 5;
+pub(crate) const WG_SOLID_TILE_ALLOW_BOTTOM_SLOPE: i32 = 5;
 const WG_SOLID_TILE_ALLOW_PLATFORM_TOP_FRAME: i32 = 6;
 const WG_SOLID_TILE_ALLOW_TOP_SLOPE: i32 = 7;
 const WG_SOLID_TILE_ALLOW_LEFT_SLOPE: i32 = 8;

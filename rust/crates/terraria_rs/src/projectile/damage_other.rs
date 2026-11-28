@@ -253,7 +253,7 @@ fn pvp_scan(state:&mut S,players:&[ProjectileAiPlayer])->R{
             if owner_hit_check{if let Some(o)=owner{flag|=damage_can_hit_with_melee(&r,&o,(p.position_x,p.position_y),p.width,p.height,(state.input.max_tiles_x,state.input.max_tiles_y))?}}
             if flag{
                 let t=prect(&p);let b=damage_rect(state);
-                match damage_colliding(&r,&state.aux,owner,b,t,(state.input.max_tiles_x,state.input.max_tiles_y))?{
+                match damage_colliding(&r,&state.aux,owner,b,t,(state.input.max_tiles_x,state.input.max_tiles_y),&state.input)?{
                     Some(true)=>{state.hit=[0;16];state.hit[HV]=i as i32;state.phase=310;return Ok(None)}
                     Some(false)=>{}
                     None=>{let mut c=cmd(state,P26_DAMAGE_COLLIDING,302);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=t.0;c.ints[5]=t.1;c.ints[6]=t.2;c.ints[7]=t.3;return Ok(Some(c))}
@@ -324,7 +324,7 @@ fn evp_step(state:&mut S,hv:&ProjectileSchedulerHostResult,players:&[ProjectileA
                 if t==1078&&state.hit[HLB]&LB_SPACE_GUN!=0{flag=false}
                 if !flag{state.phase=11;return Ok(None)}
                 let b=damage_rect(state);let tr=prect(&p);let owner=damage_owner(state,players);
-                match damage_colliding(&r,&state.aux,owner,b,tr,(inp.max_tiles_x,inp.max_tiles_y))?{
+                match damage_colliding(&r,&state.aux,owner,b,tr,(inp.max_tiles_x,inp.max_tiles_y),&inp)?{
                     Some(true)=>state.phase=403,Some(false)=>{state.phase=11;return Ok(None)}
                     None=>{let mut c=cmd(state,P26_DAMAGE_COLLIDING,402);c.ints[0]=b.0;c.ints[1]=b.1;c.ints[2]=b.2;c.ints[3]=b.3;c.ints[4]=tr.0;c.ints[5]=tr.1;c.ints[6]=tr.2;c.ints[7]=tr.3;return Ok(Some(c))}
                 }}

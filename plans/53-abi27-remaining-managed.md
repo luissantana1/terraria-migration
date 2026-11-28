@@ -1,4 +1,4 @@
-# Plan 53: ABI 27, the projectile gameplay still decided in managed code (P27-007..009)
+# Plan 53: ABI 27, the projectile gameplay still decided in managed code (P27-007..010)
 
 Scope: every host command or service in `csharp/common/PortDiag/` that the native projectile pumps call and that runs a
 *projectile gameplay decision* in C# (targeting, a lifted pristine block, an `Invoke` of a private Projectile method that
@@ -23,44 +23,55 @@ Line numbers are `csharp/common/PortDiag/ProjectileBridge.cs` as of P27-009 unle
 | AI 94 | 3119 | Amarok 603's 604: the kick draws and the target search | ai99 phases 450-454 + `amarok_target`; spawn by 4 |
 | DMG 266 | adapter `__PortDiagDamageHit` (Rewriter.cs) | `FindTargetWithLineOfSight` after a hit (HT2 == 2 path, 931/1039) | `npc_target_los` in damage_hit.rs; CanBeChasedBy now packed in the damage NPC table (`chaseable`, refreshed for the victim after the strike) |
 
-## Still managed: projectile gameplay decisions (the next slice)
+## Moved to Rust in P27-010
 
-Ordered roughly by how mechanical the port is. "Small" = a few phases over data Rust already has.
+New host commands 430-443, presentations 1250-1258 (`projectile/managed_ports.rs`, `csharp/common/PortDiag/ProjectileManagedPorts.cs`),
+scheduler kinds 208/209, rewriter adapters `__PortDiagPostMovementPresentation` / `__PortDiagPostDamageSwitchTiles`.
 
-| Kind | Line | What C# decides | Why it is still here / what the port needs |
-|---|---|---|---|
-| AI 103 | 3190 | Flower Pow 1058: petal cadence (localAI[2], Next(3,6)), petal velocity and spread | small: two draws + NextDouble (184) + spawn |
-| AI 105 | 3185 | 346's five 347s (draw order, speed normalisation) | small: draws + spawns |
-| AI 69 | 3325 | 367 spear: count Next(1,4), per-shot NextFloat scaling, timeLeft Next(30,150) | small; needs a spawn-then-timeLeft command (106 exists) |
-| AI 49 | 3068 | Monk staff 708 shot: direction by animation frame, NextVector2Square, speed draw | small |
-| AI 121 / 48 | 3158 / 3418 | random velocity (RotatedByRandom / NextVector2CircularEdge) for 1090/967 and smolstar recoil | small: raw samples (184) |
-| AI 107 | 3175 | whip 1035 clone volley direction toward the mouse | small: mouse is in the input; NextFloatDirection |
-| AI 110 | 3161 | 957's floor probe (SolidTileAllowBottomSlope x5) | small: native grid reader for slopes |
-| AI 116 | 3136 | companion cube 653: lava counter, Kill, scream cooldown (private static array) | the cooldown array is Projectile static state; keep it as a service, move the counter/Kill |
-| AI 11 (inline 1139) | 1139 | duplicate check over Main.projectile | peer table has type/owner/timeLeft: small |
-| DMG 236 | 965 | sibling 35/26 check | peer data in the damage pump: needs a peer table there |
-| AI 54 | 3360 | Medusa 535: gaze cadence, NPC search + distance sort (top 3), CheckMana(pay), child 536 strikes via `Damage()` | search/sort can move; the child strikes need a "spawn and Damage()" service |
-| AI 82 | 3268 | axe fairy 1050: tree search, shake gate, drop roll | needs `TileID.Sets.IsShakeable` in the tile flags; drop stays a service |
-| AI 85/87/88 | 3081-3100 | Digtoise 1123/…: prologue bits, SolidTile3 probes, PickTile dig and "blocked" | probes are grid reads (SolidTile3 flag import); PickTile stays a world service |
-| AI 102 | 3205 | rainbow boulder 1047: tileCollide/ai[1], smart bounce (private `RainbowBoulder_GetAreas/PerformSmartBounce`) | port the two private methods |
-| AI 118/119/120 | 3155-3157 | `AI_067_TigerSpecialAttack`, `AI_067_FreakingPirates_TryAssigningHelp/HitIntention` (reflection) | large private methods over NPCs/peers; port each |
-| AI 72 | 3317 | `AI_009_MagicMissiles_Old` (type 491, reflection), whole legacy block | port the block (style 9 already native otherwise) |
-| AI 73 | 3307 | 644 blast: `DoRainbowCrystalStaffExplosion` (reflection) + 60x60 `Damage()` | explosion is presentation + Damage; the resize/penetrate dance could move |
-| AI 67 | 3333 | `AI_147_Explosion` | small block, port |
-| AI 96 | 3242 | `AI_099_1_Counterweights` (reflection) | dead: Rust no longer issues 96 (ai99 phase 300 is native); delete the C# case |
-| AI 77 | 3300 | Stardust Dragon segment branch (`ExecuteStyle121Body`, lifted pristine) | port; 180-182 services exist for the parent link |
-| AI 97 | 3237 | style 84 laser anchoring (`ExecuteStyle84Anchor`, lifted; NPC-owned beams read NPC localAI) | NPC localAI not packed; needs NPC fields |
-| AI 92 | 3244 | style 60 spray contact: who it touches (NPCs/players) and the Kills | intersect decision can move; buffs stay services |
-| AI 111/112 | 3167-3168 | tentacle 650: spelunker search, eye look target | port; spelunker spot stays presentation |
-| AI 76 / pres 666 | 3302 / 3479 | style 190 per-type effects (chlorophyte spore placement via reflection) and style 165 whip per-type effects (lifted, mixed presentation and spawns) | split presentation from the spawns/decisions |
-| AI 71 / 51 / 28 | 3319 / 3404 / 1139 | sentry backpack carry: `AI_Sentries_HeavySlingReposition`, `AI_197_HandleTileCollision` (reflection), style 138 reposition | port the two private methods; player headgear offsets are packed already |
-| AI 98 | 3219 | RC car: jump toggles swim (ai[0] bit 5) | input bits are managed by nature; the toggle can move |
-| AI 117 | 3145 | cube darkness bite: reads `Lighting.GetColor`, hurts the owner | depends on lighting (presentation data); stays until lighting is native |
-| SCH 206 | adapter `__PortDiagPostMovement` | magicQuiver `extraUpdates = 1` for arrows (+ ProjLight/dusts) | needs a new adapter name (adapters are never replaced in place) to split the decision from the presentation |
-| SCH 207 | adapter `__PortDiagPostDamage` | 434's first-update state (extraUpdates, velocity, localAI, netUpdate) + SwitchTiles | same: move the 434 writes, keep SwitchTiles |
-| SCH 202/1/4 | adapter `__PortDiagMinionDragonRepair` | Stardust Dragon chain repair (peer writes, Invariant) | peer writes: a service like 181/182 |
-| DMG 235 | 963 | `Projectile.Colliding` per-type hit shapes | large (every special hitbox); next ABI |
-| DMG 239+ | adapter `__PortDiagDamageHit` | the P26-004 service list (876 chaos block, ReflectProjectile is retired, javelins, 699/728/477 …) | see LOG P26-004; each is a separate small port |
+| Kind | What moved | What stays in C# |
+|---|---|---|
+| AI 103 | 1058's petal cadence (localAI[2], Next(3,6)), Next(45,65), the NextDouble spread (raw 184) | spawn (4) |
+| AI 105 | 346's five 347s: the four draws each and the speed normalisation | spawn (4) |
+| AI 69 | 367's Next(1,4) count, three NextFloat scales, Next(3) type, Next(30,150) timeLeft (drawn before the spawn; pristine after) | spawn with timeLeft (430) |
+| AI 49 | 708's NextVector2Square draws (overridden as pristine), the animation direction, Next(4) speed | spawn (4) |
+| AI 121 | 1090's RotatedByRandom(pi/6) and the attack's NextVector2CircularEdge(4,4) | nothing |
+| AI 48 | smolstar recoil's NextVector2CircularEdge | presentation 1250 (sound, two dusts) |
+| AI 107 | 1035's clone direction (mouse + reverse gravity), NextFloatDirection | spawn with ai[2] (430) |
+| AI 110 | 957's floor probe (`WorldGen.SolidTileAllowBottomSlope` on the native grid, new `tile_grid::projectile_worldgen_solid`) | nothing |
+| AI 116 | 653's lava counter and Kill | 431: the private static scream cooldown and its sound |
+| AI 11 | style 87's duplicate check over the context peer table | nothing |
+| AI 96 | dead: C# case and its reflection field deleted | - |
+| AI 54 | Medusa's cadence (new input `mp_slow_magic_scalar`), the sight search, the target search/sort (top 3), the angle, the four spread draws, ai[0]/netUpdate | 432 CheckMana(pay), 433 the 536 child (strike via Damage() or plain spawn) |
+| AI 82 | axe fairy tree search (tile flag 16 = `IsShakeable`, `WorldGen.SolidTile`), the shake gate, Next(100)/Next(20)/Next(5) drop roll | presentation 1251 (tile dust/sound), 434 KillTile_DropItems |
+| AI 85/87/88 | Digtoise death/noBuilding Kill and sync pulse (inputs `mp_owner_no_building`, `mp_update_mod60`), the SolidTile3 probes, the dig cells and "blocked" | 435 section/loaded check + petting, 436 one PickTile cell (power from `mp_best_pick`) |
+| DMG 236 | flail sibling check over a damage peer table | 437 packs the peers (`trs_projectile_set_damage_peers`) |
+| AI 118 | `AI_067_TigerSpecialAttack` (candidates, nearest picks, Next(count) draws, 818 chain, head writes; input `mp_owned_831`) | spawn (4) |
+| AI 119 | `TryAssigningHelp`'s writes | 438 the owner's IntentionGuesser + SmartCursorHelper step (player systems) |
+| AI 120 | `HitIntention`'s tile test and reset | 436 the pick (power 41), presentation 1253 |
+| AI 73 | 644's resize/penetrate/friendly dance around the damage pump (command 13) | presentation 1252 (DoRainbowCrystalStaffExplosion) |
+| AI 102 | 1047's frames, tileCollide/ai[1], the Next(4) play-area gate and the owner's Next(180) | 440 `RainbowBoulder_PerformSmartBounce` (needs ore-finder tile data and Utils.GetChaseResults), presentations 1255/1256 |
+| AI 51 | the carried turret's first collision (ai[0] = 1, netUpdate) | 51 placement, presentation 1254 (HitTiles/sounds/gores), 439 HeavySlingReposition |
+| AI 77 | already native (180-182); dead C# case and `ExecuteStyle121Body` deleted | - |
+| AI 92 | spray contact: which NPCs/players the box meets, the Kills, the liquid Kill and which cells toggle | 441 buffs, 442 TryToggleLight, 443 the biome-torch restyle |
+| AI 111/112 | tentacle 650's spelunker search (Next(15), Next(8) per cell, tile flag 32 = `tileSpelunker` + 185/186 frames) and the eye (new NPC field `raw_chaseable`, `immortal` packed for AI) | presentations 1257/1258 (dusts) |
+| SCH 206 | magicQuiver `extraUpdates = 1` (new scheduler input `owner_magic_quiver`) | 208 `__PortDiagPostMovementPresentation` (ProjLight, dusts) |
+| SCH 207 | 434's first-update writes | 209 `__PortDiagPostDamageSwitchTiles` (issued only for the switch types, net mode != 1) |
+| DMG 235 (part) | Colliding for aiStyle 137 (lightning aura: Rectangle.Distance and AI_137_LightningAura_CanHit over the native grid) and aiStyle 19 (the spear extension boxes) | the rest of 235 (below) |
+
+## Still managed after P27-010
+
+| Kind | Line | Why it stays / what a port needs |
+|---|---|---|
+| AI 67 | `AI_147_Explosion` | presentation only (dust, gores, CreateGroundExplosion's tile dust): managed by design |
+| AI 72 | `AI_009_MagicMissiles_Old` (type 491, reflection) | 227-line legacy block; port it as its own slice |
+| AI 71 / 28 | sentry backpack carry (style 53, style 138 reposition) | `AI_Sentries_HeavySlingReposition` is player-geometry placement like host 55 (MountedCenter, RotatedRelativePoint, mounts); the Kill on !accSentryBackpack could move |
+| AI 97 | style 84 laser anchoring | NPC-owned beams read NPC localAI; needs NPC fields |
+| AI 76 / pres 666 | style 190 / 165 per-type effects | presentation interleaved with spawns and reflection (chlorophyte spores); split per type |
+| AI 98 | RC car jump toggle | input bits are managed; the toggle could move |
+| AI 117 | cube darkness bite | reads `Lighting.GetColor` (managed until lighting is native) |
+| SCH 202/1/4 | Stardust Dragon chain repair (adapter `__PortDiagMinionDragonRepair`) | peer writes: a service like 181/182 |
+| DMG 235 | `Projectile.Colliding` | still managed: whips (FillWhipControlPoints needs the whip settings and the owner's arm as inputs, plus the segment walk), 871's pellet storms (AI_172 storm info), aiStyle 203 (StormLightningCollisionCheck), and 15/697/707 when the owner is outside the packed players (the owner's MountedCenter) |
+| DMG 239+ | the P26-004 service list | see LOG P26-004; each is a separate small port |
 
 ## Managed by design (not gameplay decisions of the projectile)
 
