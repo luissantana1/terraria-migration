@@ -41,9 +41,10 @@ SAVES=unchanged; cmp -s "$OUT/source-before.sha256" "$OUT/source-after.sha256" &
   echo "- exit code: $(cat "$OUT/exit-code.txt")"
   echo "- original saves: $SAVES (the test used the copy in $CACHE)"
   echo "- native failures (ABI-2x failed / context AI failed / damage failed): $(grep -ac 'failed style\|ABI-2[0-9] [a-z ]*failed\|damage failed\|context AI failed' "$OUT/client.log")"
-  echo "- exceptions: $(grep -ac 'Exception' "$OUT/client.log")"
+  NOISE='gpath.c:115|not supported: System.DllNotFoundException'
+  echo "- exceptions (excluding the known RGB-keyboard SDK probes): $(grep -a 'Exception' "$OUT/client.log" | grep -Evc "$NOISE")"
   echo "- MISMATCH lines: $(grep -ac 'MISMATCH' "$OUT/client.log")"
   echo "- client crash: $(grep -ac 'crash' "$OUT/client.log")"
-  echo; echo "First error lines:"; grep -a -m 20 'Exception\|failed\|MISMATCH\|crash' "$OUT/client.log" | cut -c1-300
+  echo; echo "First error lines (known harmless GTK/RGB-SDK lines hidden):"; grep -a 'Exception\|failed\|MISMATCH\|crash' "$OUT/client.log" | grep -Ev "$NOISE" | head -20 | cut -c1-300
 } > "$OUT/SUMMARY.md"
 cat "$OUT/SUMMARY.md"
