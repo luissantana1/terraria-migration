@@ -1614,16 +1614,18 @@ fn step_conveyor(
     artificial: bool,
     max_x: i32,
     max_y: i32,
-) -> Result<TrsEntityState, i32> {
+) -> Result<(TrsEntityState, Option<(bool, bool)>), i32> {
     if is_player && (gfx.abs() > 2.0 || grap > 0 || pulley) {
-        return Ok(e);
+        return Ok((e, None));
     }
     let original_height = e.height;
     if is_player {
         e.height -= 5;
         e.y += 5.0
     }
-    let bottom_y = e.y + e.height as f32;
+    // `int num3 = (int)entity.position.Y + entity.height;` (a pixel row) compared with the tile row `point.Y`, as
+    // pristine does.
+    let bottom_y = (e.y as i32).wrapping_add(e.height);
     let points = edge_tiles(e.x, e.y, e.width, e.height, false, false, true, true);
     let mut horizontal = 0;
     let mut vertical = 0;
@@ -1633,7 +1635,7 @@ fn step_conveyor(
             || p.y < 0
             || p.x >= max_x
             || p.y >= max_y
-            || (is_player && on_track && ((p.y * 16) as f32) < bottom_y)
+            || (is_player && on_track && p.y < bottom_y)
         {
             continue;
         }
@@ -1716,11 +1718,12 @@ fn step_conveyor(
         e.y -= 5.0
     }
     if !found {
-        return Ok(e);
+        return Ok((e, None));
     }
     if artificial {
         vertical = -1
     }
+    let mut touched = None;
     if horizontal != 0 || artificial {
         let hx = horizontal.signum() as f32 * grav;
         let vy = vertical.signum() as f32;
@@ -1792,8 +1795,31 @@ fn step_conveyor(
             e.x += vx;
             e.y += vy
         }
+        touched = Some(state.up_down());
     }
-    Ok(e)
+    Ok((e, touched))
+}
+
+/// `Collision.StepConveyorBelt(player, gravDir)` for the player module: the moved entity and, when a belt moved it,
+/// the `Collision.up` / `down` its last `TileCollision` wrote.
+pub(crate) fn player_step_conveyor(
+    e: TrsEntityState,
+    grav: f32,
+    gfx: f32,
+    grap: i32,
+    pulley: u8,
+    on_track: bool,
+    max_x: i32,
+    max_y: i32,
+) -> Result<(TrsEntityState, Option<(bool, bool)>), i32> {
+    if !(grav == 1.0 || grav == -1.0) {
+        return Err(BAD_ARGUMENT);
+    }
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    step_conveyor(g, e, grav, true, gfx, grap, pulley != 0, on_track, false, max_x, max_y)
 }
 
 #[no_mangle]
@@ -1831,7 +1857,7 @@ pub extern "C" fn trs_step_conveyor(
             return BAD_ARGUMENT;
         };
         match step_conveyor(g, input, grav, ip, gfx, grap, pu, track, art, max_x, max_y) {
-            Ok(v) => {
+            Ok((v, _)) => {
                 unsafe { *out = v };
                 OK
             }

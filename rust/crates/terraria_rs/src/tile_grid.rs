@@ -3633,6 +3633,10 @@ pub(crate) struct ComposeState {
     sloping: bool,
 }
 impl ComposeState {
+    /// The `Collision.up` / `down` the last composed call wrote.
+    pub(crate) fn up_down(&self) -> (bool, bool) {
+        (self.up, self.down)
+    }
     fn from_ffi(v: TrsCollisionState) -> Result<Self, i32> {
         if [v.up, v.down, v.stair, v.stair_fall, v.sloping]
             .iter()

@@ -160,14 +160,14 @@ real gate, at the end of each ABI.
 | N32-001 | done | `PlayerRecord` generated (1,002 fields, 8,269 bytes) with `Pack`/`Apply`/layout table; facts (228) and statics (100) blocks; layout check; startup `record self-check: 1002 fields, round trip same, per-field mapping same` |
 | N32-002 | done | Pump `trs_player_update_start/resume/route/layout`, state version 32, NPC command kinds reused, table-driven CALL (144 ids), host-result `ints`/`floats`, native RNG sync, statics write-back, per-depth unmanaged buffers; rewriter mode `player-unit-boundaries` (input-block extraction + 42 wrappers = 43 edits) on both trees, fixed point; `PLAYER_LIVE`, `PLAYER_UPDATE_OFF`; `[PLAYER]` counters; `[PLAYER] pump self-check ok`; ABI 32 |
 | N32-003 | done | Shared helpers (`player_tile_collision`, slope/wet/solid collision, step up/down, bit helpers, `HeightOffsetBoost` and friends, Mono `Math.Max/Min`), the context tables, and seven small entries ported and admitted per entry: `UpdateJumpHeight`, `RefreshDoubleJumps`, `CancelAllJumpVisualEffects`, `SlopeDownMovement`, `ResizeHitbox`, `UpdateControlHolds`, `ResetFloorFlags`. 876 Rust tests |
-| N32-004 | todo | unit 1 body A (24542-25671, ~600 native) |
-| N32-005 | todo | unit 2 body B (25672-26497, ~830) |
-| N32-006 | todo | unit 3 body C (26498-27155, ~660) |
-| N32-007 | todo | unit 4 body D (27156-27868, ~710) |
-| N32-008 | todo | unit 5 body E (27869-28533, ~665); entry 16 admitted when units 1-5 are |
-| N32-009 | todo | unit 6 horizontal (~557) and unit 7 jump (`JumpMovement`, ~517 left) |
-| N32-010 | todo | unit 8 dash (~568) and unit 9 wings (~574) |
-| N32-011 | todo | unit 10 grapple (~548), unit 11 liquid (~430 left), unit 12 tiles (~540 left) |
+| N32-004 | done | unit 1 body A (24542-25671, ~600 native) |
+| N32-005 | done | unit 2 body B (25672-26497, ~830) |
+| N32-006 | done | unit 3 body C (26498-27155, ~660) |
+| N32-007 | done | unit 4 body D (27156-27868, ~710) |
+| N32-008 | done | unit 5 body E (27869-28533, ~665); entry 16 admitted when units 1-5 are |
+| N32-009 | done | unit 6 horizontal (~557) and unit 7 jump (`JumpMovement`, ~517 left) |
+| N32-010 | done | unit 8 dash (~568) and unit 9 wings (~574) |
+| N32-011 | done | unit 10 grapple (~548), unit 11 liquid (~430 left), unit 12 tiles (~540 left) |
 | N32-012 | census done; play test todo | `PLAYER_CENSUS=1` scripted synthetic-player census (18 movement phases, 31 of 42 entries reached, see below); the private-field rewriter mode and record (decision 5); body-segment counters. Client movement play test still todo |
 
 Foundation evidence (N32-001..003):
@@ -183,6 +183,19 @@ Foundation evidence (N32-001..003):
   - 0 exceptions, 0 MISMATCH.
 - The first default arm (`a/default`) diverged at tick 534 and matched when rerun (`b/default`). This is the
   load-dependent harness divergence already recorded for the NPC module.
+
+N32-004..011 evidence (all 12 units ported in parallel and admitted; integration 2026-11-28,
+`reports/player-abi32/units/`; details and approximations in the validation notes):
+- Integration: `Collision.up/down/stair/stairFall/sloping/honey/shimmer` carried in `PlayerStatics.collision` and
+  written back with the statics; `PlayerFacts.mount_type` = -1 when no mount is active; pristine's row test in
+  `StepConveyorBelt` (player on a track); world input refreshed after `Update_ReadInput`; CALL 145 `MakeFloorDust`
+  with its five arguments; the two shared admission tests updated (entry 16 admitted).
+- Rust 959 tests; server errors=0 (702 warnings), host errors=0 (705 warnings).
+- `base/`: default and `PLAYER_LIVE=1` (600 ticks) `54776527fc73ef34` = `mybase`; live native=13928 managed=0
+  failures=0, every body segment 599. `npc/`: `NPC_LIVE=1` and `RUST_LIVE=1` = `mybase`.
+- `census2/`: both census arms `ea99d2dfc05db8b3`, 0 exceptions, 0 MISMATCH, failures=0, same phase flags; live arm
+  native=49795 managed=0. `census/`: the first live arm hit the harness flake (extra draws at tick 1195); the rerun
+  matched.
 
 N32-012 evidence (`reports/player-abi32/census/`):
 - Rewriter `player-private-fields`: 47 edits on `server/` and on `host/`, then 0; `player-unit-boundaries` still 0.

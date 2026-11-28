@@ -374,7 +374,7 @@ pub const PLAYER_CALL_TRY_CONSUMING_TIMER_CRIT: i32 = 140;
 pub const PLAYER_CALL_QUICK_GRAPPLE: i32 = 142; // V0 (input-driven)
 pub const PLAYER_CALL_QUICK_MOUNT: i32 = 143; // V0 (input-driven)
 pub const PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES: i32 = 144; // V0 (presentation)
-pub const PLAYER_CALL_MAKE_FLOOR_DUST: i32 = 145; // S: MakeFloorDust(i1 Falling, i2 type, i3 paintColor) (presentation)
+pub const PLAYER_CALL_MAKE_FLOOR_DUST: i32 = 145; // S: MakeFloorDust(i1 Falling, i2 type, i3 frameX, i4 frameY, i5 paintColor) (presentation)
 pub const PLAYER_CALL_KILL_ME_BY_OTHER: i32 = 146; // S: KillMe(PlayerDeathReason.ByOther(i1), f0 dmg (double), i2 hitDirection, i3 pvp)
 // Helper objects and the mount (the facts mirror their state; changing it is a CALL).
 pub const PLAYER_CALL_MOUNT_TRY_DISMOUNT: i32 = 160; // B0 mount.TryDismount(this)
@@ -497,8 +497,48 @@ pub struct PlayerStatics {
     pub flexible_wand_last_position_y: i32,
     pub last_pound: u8,
     pub dead_for_good: u8,
-    pub reserved: [u8; 2],
+    /// `Collision`'s result statics (bits [`COLLISION_UP`] ..= [`COLLISION_SHIMMER`]): not `Player`'s, but every
+    /// `Collision` call writes them and later code reads them (`Update` reads `Collision.up` / `down` after the
+    /// collision block). Packed and written back like the rest, so a native collision call that records its flags here
+    /// ([`PlayerStatics::set_tile_collision`], [`PlayerStatics::set_slope_collision`]) leaves the managed statics as
+    /// pristine's call would.
+    pub collision: u8,
+    pub reserved: u8,
     pub reserved_ints: [i32; 8],
+}
+
+pub const COLLISION_UP: u8 = 1 << 0;
+pub const COLLISION_DOWN: u8 = 1 << 1;
+pub const COLLISION_STAIR: u8 = 1 << 2;
+pub const COLLISION_STAIR_FALL: u8 = 1 << 3;
+pub const COLLISION_SLOPING: u8 = 1 << 4;
+pub const COLLISION_HONEY: u8 = 1 << 5;
+pub const COLLISION_SHIMMER: u8 = 1 << 6;
+
+impl PlayerStatics {
+    /// Set the `Collision` statics in `mask` to the bits of `values`; the others keep their value.
+    pub fn set_collision(&mut self, mask: u8, values: u8) {
+        self.collision = (self.collision & !mask) | (values & mask);
+    }
+    pub fn collision_flag(&self, bit: u8) -> bool {
+        self.collision & bit != 0
+    }
+    /// `Collision.TileCollision` writes `up` and `down`.
+    pub fn set_tile_collision(&mut self, up: bool, down: bool) {
+        self.set_collision(COLLISION_UP | COLLISION_DOWN, if up { COLLISION_UP } else { 0 } | if down { COLLISION_DOWN } else { 0 });
+    }
+    /// `Collision.SlopeCollision` writes `stair`, `stairFall`, `sloping` and (through its `TileCollision`) `up`, `down`.
+    pub fn set_slope_collision(&mut self, stair: bool, stair_fall: bool, sloping: bool, up: bool, down: bool) {
+        let b = |f: bool, bit: u8| if f { bit } else { 0 };
+        self.set_collision(
+            COLLISION_UP | COLLISION_DOWN | COLLISION_STAIR | COLLISION_STAIR_FALL | COLLISION_SLOPING,
+            b(up, COLLISION_UP) | b(down, COLLISION_DOWN) | b(stair, COLLISION_STAIR) | b(stair_fall, COLLISION_STAIR_FALL) | b(sloping, COLLISION_SLOPING),
+        );
+    }
+    /// `Collision.WetCollision` writes `honey` and `shimmer`.
+    pub fn set_wet_collision(&mut self, honey: bool, shimmer: bool) {
+        self.set_collision(COLLISION_HONEY | COLLISION_SHIMMER, if honey { COLLISION_HONEY } else { 0 } | if shimmer { COLLISION_SHIMMER } else { 0 });
+    }
 }
 
 /// Facts the simulation reads from objects outside the record. The host packs them at the start and after every command
@@ -534,6 +574,8 @@ pub struct PlayerFacts {
     pub armor_type: [i32; 6],
     pub armor_slot: [i32; 6],
     // mount
+    /// `mount.Type`: -1 (`MountID.None`) when no mount is active, as managed code reads it. (`PlayerFacts::default()`
+    /// has 0 here; units that key on the type check `mount_active()` or map an inactive mount to -1 themselves.)
     pub mount_type: i32,
     pub mount_fly_time: i32,
     pub mount_extra_fall: i32,
@@ -845,14 +887,16 @@ pub fn set_bit(words: &mut [u32], b: i32, value: bool) {
 
 /// `Player.TileCollision(position, velocity, fallThrough, ignorePlats)` (pristine Player.cs 23781): the hitbox loses 10
 /// pixels of height on a track, and `Collision.TileCollision` gets `gravDir` and `hoik` = the box is larger than 16.
-pub fn player_tile_collision(r: &PlayerRecord, input: &PlayerWorldInput, px: f32, py: f32, vx: f32, vy: f32, fall_through: bool, ignore_plats: bool) -> Result<(f32, f32), i32> {
+/// The `Collision.up` / `down` it writes go to `statics` (see [`PlayerStatics::collision`]).
+pub fn player_tile_collision(r: &PlayerRecord, statics: &mut PlayerStatics, input: &PlayerWorldInput, px: f32, py: f32, vx: f32, vy: f32, fall_through: bool, ignore_plats: bool) -> Result<(f32, f32), i32> {
     let mut h = r.height;
     if r.on_track != 0 {
         h -= 10;
     }
     let small = r.width <= 16 || h <= 16;
-    let (x, y, _, _) = crate::tile_grid::player_tile_collision(px, py, vx, vy, r.width, h, fall_through, ignore_plats, r.grav_dir as i32, false, false, !small, input.max_tiles_x, input.max_tiles_y)
+    let (x, y, up, down) = crate::tile_grid::player_tile_collision(px, py, vx, vy, r.width, h, fall_through, ignore_plats, r.grav_dir as i32, false, false, !small, input.max_tiles_x, input.max_tiles_y)
         .map_err(|_| PLAYER_ERR_GRID)?;
+    statics.set_tile_collision(up, down);
     Ok((x, y))
 }
 
@@ -1356,7 +1400,9 @@ pub(crate) mod tests {
             assert_eq!(trs_player_update_route(entry), player_admitted(entry) as i32);
         }
         assert!(!player_admitted(PLAYER_ENTRY_SELFTEST), "the self-test is never routed");
-        assert!(!player_admitted(PLAYER_ENTRY_UPDATE), "the body is admitted only when all five segments are");
+        let segments = [u1_body_a::ADMITTED, u2_body_b::ADMITTED, u3_body_c::ADMITTED, u4_body_d::ADMITTED, u5_body_e::ADMITTED];
+        assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE), segments.iter().all(|&a| a), "the body is admitted only when all five segments are");
+        assert!(segments.iter().all(|&a| a), "units 1-5 are ported (N32-004..008)");
         for entry in [PLAYER_ENTRY_UPDATE_JUMP_HEIGHT, PLAYER_ENTRY_REFRESH_DOUBLE_JUMPS, PLAYER_ENTRY_CANCEL_JUMP_VISUALS, PLAYER_ENTRY_SLOPE_DOWN_MOVEMENT, PLAYER_ENTRY_RESIZE_HITBOX, PLAYER_ENTRY_UPDATE_CONTROL_HOLDS, PLAYER_ENTRY_RESET_FLOOR_FLAGS] {
             assert!(player_admitted(entry), "entry {entry} is ported (N32-003)");
         }

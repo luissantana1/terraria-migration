@@ -71,10 +71,19 @@ mod tests {
     }
 
     #[test]
-    fn the_chain_is_not_admitted_until_every_segment_is() {
-        assert!(!player_admitted(PLAYER_ENTRY_UPDATE));
+    fn the_chain_is_admitted_exactly_when_every_segment_is() {
+        let all = u1_body_a::ADMITTED && u2_body_b::ADMITTED && u3_body_c::ADMITTED && u4_body_d::ADMITTED && u5_body_e::ADMITTED;
+        assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE), all);
+        // Only entry 16 of unit 1's slot range is the body; the other 15 slots never route.
+        for entry in PLAYER_ENTRY_UPDATE + 1..PLAYER_ENTRY_UPDATE + 16 {
+            assert!(!player_admitted(entry), "entry {entry}");
+        }
         let (status, _, _) = tests_support::run_update();
-        assert_eq!(status, PLAYER_ERR_NOT_ADMITTED);
+        if all {
+            assert_ne!(status, PLAYER_ERR_NOT_ADMITTED);
+        } else {
+            assert_eq!(status, PLAYER_ERR_NOT_ADMITTED);
+        }
     }
 
     mod tests_support {

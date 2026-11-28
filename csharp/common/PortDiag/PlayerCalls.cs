@@ -204,7 +204,7 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			}
 			case PlayerCall.MakeFloorDust:
-				typeof(Player).GetMethod("MakeFloorDust", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(p, new object[] { a1 != 0, a2, a3 });
+				typeof(Player).GetMethod("MakeFloorDust", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(p, new object[] { a1 != 0, a2, a3, c.Ints[4], c.Ints[5] });
 				return true;
 			case PlayerCall.MountTryDismount: SetBool(result, p.mount.TryDismount(p)); return true;
 			case PlayerCall.MountDismount: p.mount.Dismount(p, a1 != 0); return true;

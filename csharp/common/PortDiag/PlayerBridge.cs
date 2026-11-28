@@ -50,7 +50,9 @@ internal unsafe struct NativePlayerStatics
 	internal float JumpSpeed, DefaultGravity, OriginalRunSpeed;
 	internal int TileRangeX, TileRangeY, TileTargetX, TileTargetY, TaxRate, CrystalLeafDamage, CrystalLeafKB, ManaSickTime;
 	internal int FlexibleWandRandomSeed, FlexibleWandCycleOffset, FlexibleWandLastPositionX, FlexibleWandLastPositionY;
-	internal byte LastPound, DeadForGood, Reserved0, Reserved1;
+	internal byte LastPound, DeadForGood;
+	// Collision.up/down/stair/stairFall/sloping/honey/shimmer as bits 0..6 (player.rs COLLISION_*).
+	internal byte Collision, Reserved1;
 	internal fixed int ReservedInts[8];
 }
 
@@ -543,6 +545,8 @@ internal static unsafe partial class PlayerBridge
 		s.FlexibleWandRandomSeed = Player.FlexibleWandRandomSeed; s.FlexibleWandCycleOffset = Player.FlexibleWandCycleOffset;
 		s.FlexibleWandLastPositionX = Player.FlexibleWandLastPosition.X; s.FlexibleWandLastPositionY = Player.FlexibleWandLastPosition.Y;
 		s.LastPound = B(Player.lastPound); s.DeadForGood = B(Player.deadForGood);
+		s.Collision = (byte)((Terraria.Collision.up ? 1 : 0) | (Terraria.Collision.down ? 2 : 0) | (Terraria.Collision.stair ? 4 : 0) | (Terraria.Collision.stairFall ? 8 : 0)
+			| (Terraria.Collision.sloping ? 16 : 0) | (Terraria.Collision.honey ? 32 : 0) | (Terraria.Collision.shimmer ? 64 : 0));
 	}
 
 	internal static void ApplyStatics(ref NativePlayerStatics s)
@@ -553,6 +557,9 @@ internal static unsafe partial class PlayerBridge
 		Player.FlexibleWandRandomSeed = s.FlexibleWandRandomSeed; Player.FlexibleWandCycleOffset = s.FlexibleWandCycleOffset;
 		Player.FlexibleWandLastPosition = new Point(s.FlexibleWandLastPositionX, s.FlexibleWandLastPositionY);
 		Player.lastPound = s.LastPound != 0; Player.deadForGood = s.DeadForGood != 0;
+		Terraria.Collision.up = (s.Collision & 1) != 0; Terraria.Collision.down = (s.Collision & 2) != 0; Terraria.Collision.stair = (s.Collision & 4) != 0;
+		Terraria.Collision.stairFall = (s.Collision & 8) != 0; Terraria.Collision.sloping = (s.Collision & 16) != 0;
+		Terraria.Collision.honey = (s.Collision & 32) != 0; Terraria.Collision.shimmer = (s.Collision & 64) != 0;
 	}
 
 	private static readonly int[] ArmorSlotsRead = { 0, 1, 2, 10, 11, 12 };
@@ -594,13 +601,15 @@ internal static unsafe partial class PlayerBridge
 			}
 		}
 		Mount m = p.mount;
+		f.MountType = -1; // MountID.None, as managed `mount.Type` reads when no mount is active
 		if (m != null)
 		{
+			f.MountType = m.Type;
 			uint mf = 0;
 			if (m.Active) mf |= 1u << 0;
 			if (m.Active)
 			{
-				f.MountType = m.Type; f.MountFlyTime = m.FlyTime; f.MountExtraFall = m.ExtraFall; f.MountHeightBoost = m.HeightBoost;
+				f.MountFlyTime = m.FlyTime; f.MountExtraFall = m.ExtraFall; f.MountHeightBoost = m.HeightBoost;
 				f.MountPlayerOffset = m.PlayerOffset; f.MountPlayerOffsetHitbox = m.PlayerOffsetHitbox; f.MountPlayerXOffset = m.PlayerXOFfset; f.MountPlayerHeadOffset = m.PlayerHeadOffset;
 				f.MountJumpHeight = m.JumpHeight(p.velocity.X); f.MountJumpSpeed = m.JumpSpeed(p.velocity.X);
 				f.MountRunSpeed = m.RunSpeed; f.MountDashSpeed = m.DashSpeed; f.MountAcceleration = m.Acceleration; f.MountFallDamage = m.FallDamage;
@@ -725,6 +734,8 @@ internal static unsafe partial class PlayerBridge
 				*host = default;
 				if (!Execute(p, ref command, host)) return StatusUnsupported;
 				executed++;
+				// Update_ReadInput moves the mouse and the screen the body reads next (tile target): refresh the world input.
+				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) state->Input = BuildInput();
 				Pack(p, ref host->Record);
 				host->RecordChanged = 1;
 				PackFacts(p, ref host->Facts);
