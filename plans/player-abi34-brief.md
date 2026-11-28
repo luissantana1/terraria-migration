@@ -178,3 +178,11 @@ agreement, and it cannot support an acceptance claim on its own.
 
 Consequence for the ABI 33 and ABI 34 hash claims: they were taken as matches from single pairs of runs. Under this control,
 a single match is weaker evidence than it was recorded as.
+
+## Decision for the owner of ABI 34: entry 566 (RollBadLuckExtreme)
+
+Entry 566 is admitted and ported, and nothing in the pristine source calls it. Its Player method has no caller, and the
+identically named NPC method is a different entry. So this is not a coverage gap: it is ported code that nothing can reach.
+Whoever owns the completion of ABI 34 should decide whether 566 stays admitted at all. Options: keep it admitted, on the
+argument that a later source or a mod might call it; or unadmit it, so its dispatch arm returns `PLAYER_ERR_NOT_ADMITTED`
+and the port stops claiming a behaviour nothing exercises. This is a decision, not a note, and it is not taken here.
