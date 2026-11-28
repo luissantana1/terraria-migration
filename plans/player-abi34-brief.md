@@ -140,3 +140,41 @@ What the match establishes: one live run of this build agrees with managed on th
 rng column. It is a whole-state claim. It does not attribute correctness to any of the 21 entries. Because the rng column
 is removed, the comparison is blind to the draw-count difference in the 3353-7320 window, which is measured above and is
 not explained.
+
+## Bad-luck entries: callers of the Player methods (pristine source, all textual occurrences checked)
+
+Only calls that resolve to the Player method count. The NPC class has its own `RollOnlyBadLuck` and `RollBadLuckExtreme`
+(NPC.cs 5373 and 5378); the NPC natural-spawn calls (NPC.cs 925, 1578, 2449, 4630, 4635) use those, not the Player entries.
+
+| Entry | Player method | Callers in pristine | Category |
+|---|---|---|---|
+| 564 RollBadLuck | Player.cs 18856 region | ProcessHitAgainstNPC (Player.cs 44815, Lucky Coin, sItem 3351); GetClosestRollBadLuck, static, which has no caller found | Has a caller. The census hit the coin target and the entry was still zero, so the branch did not run as driven. Cause not established. |
+| 565 RollOnlyBadLuck | Player.cs 18312 | CommonDropScalingWithOnlyBadLuck.cs:17 (`info.player.RollOnlyBadLuck`), an item drop rule | Has a caller. Untriggered: it needs an NPC kill whose drop rule uses this rule. Not dead. |
+| 566 RollBadLuckExtreme | Player.cs 18317 | **none** in the pristine source | **Dead code by search**: no caller in any pristine file. The NPC's own method is a different entry. |
+| 567 RollOnlyBadLuckExtreme | Player.cs 18322 | TryToPoop (Player.cs 19042, seated on a toilet); PlayGuitarChord (Player.cs 47166) | Has callers. Untriggered: needs the toilet seat or a guitar chord. |
+
+Correction to the earlier census note: NPC natural spawn does **not** reach entry 567. Those calls are on the NPC class.
+
+## Determinism control: two managed runs (build `cfe8540b98c6`, 8,000 ticks)
+
+Five runs of one build: managed `m` (run-server-552933), managed `mA` and `mB` (run-server-553373 and its pair), live `l1`
+(run-server-551978) and live `l2` (the repeat). First divergence, `rng=` removed (state), and with `rng=` kept (draw count):
+
+| Pair | State (rng-free) first diff | Rng-kept first diff |
+|---|---|---|
+| m vs l1 | none in 8,000 ticks | 3353 |
+| m vs mA | 5801 | 3300 |
+| m vs mB | 5801 | 2177 |
+| mA vs mB | 7881 | 2177 |
+| l1 vs l2 | 3721 | 3464 |
+| l2 vs m | 3721 | 3353 |
+
+**Reading.** The managed runs are not stable across runs. Managed `mA` and `mB` diverge from managed `m` in state at tick 5801,
+and in draw count at 2177 (the earlier line), before any live-versus-managed difference. So the oracle and harness are
+nondeterministic on their own, with the port's native path off. That is the first branch of the control: the nondeterminism
+is in the oracle or the harness, not the port. It is not proof that the port adds none on top, because the baseline is
+itself noisy. A rng-excluded match, like `m` against `l1`, is one outcome among several. It does not establish reproducible
+agreement, and it cannot support an acceptance claim on its own.
+
+Consequence for the ABI 33 and ABI 34 hash claims: they were taken as matches from single pairs of runs. Under this control,
+a single match is weaker evidence than it was recorded as.
