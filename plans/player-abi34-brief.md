@@ -261,3 +261,26 @@ exercise. The ported code is retained in `player/u35_luck.rs` with a comment. `a
 does not reach it, and `player.rs` asserts that it stays un-admitted. This is recorded as a deliberate un-admission, not an
 omission. It is reversible: add the entry back to `admits()` and remove the assertion if the owner decides otherwise.
 The admitted count for ABI 34 is therefore 20 distinct entries, not 21.
+
+## Unit 31 (`GrantArmorBenefits`, entry 496): phase plan (pristine Player.cs 13201-14050)
+
+**Unconditional writes, identified from source** (every path through the method):
+- 13203 `int type = armorPiece.type;`
+- 13204 `RefreshInfoAccsFromItemType(type);` and 13205 `RefreshMechanicalAccsFromItemType(type);`: unconditional calls to
+  other methods, which write many fields. They are managed CALLs, not ported here.
+- 13219 `statDefense += armorPiece.defense;` and 13220 `lifeRegen += armorPiece.lifeRegen;`: unconditional writes.
+
+These land in phase 1, together with the switch that follows them.
+
+**Phase 1 (proposed):** 13201-13224 (prologue, unconditional writes, the 3017/3993 and 5001 tests, the shield test) plus the
+switch 13225-13342 (25 cases: 5007, 3797-3808, 3803-3805, 3871-3882). The switch IDs do not recur as type tests elsewhere
+in the method, so the phase owns its families completely.
+
+**Remaining phases:** 13343-14050 are about 70 single-type or small-group `if` blocks. Splitting them so that no family is
+cut across a boundary needs a pass over each group's IDs (any ID that appears in two places). Not done yet.
+
+**Blocker on the evidence bar.** The peer's bar for a phase is a per-family native count that rises, with the managed count
+for the same family matching. The census counts only entry-level calls (`PLAYER_ENTRY_GRANT_ARMOR_BENEFITS`, 3,160 managed,
+0 native). Entry 496 is admitted all-or-nothing, so a family can only route native if the entry dispatches per family with a
+managed fallback. Counting families needs per-family counters in the bridge. That is an apparatus change, and it is for the
+plan owner to decide before phase 1 is admitted. Nothing is admitted by this plan.
