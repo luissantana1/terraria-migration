@@ -9167,3 +9167,11 @@ Kit service 165004 now accepts index 200, as pristine announces the spare slot t
 
 Checks: 862 Rust tests passed; server build errors=0. Smoke `reports/npc-abi31/playtest-smoke/`: default and nlive
 hash `54776527fc73ef34`.
+
+## Play tests use a world with liquid (2026-11-28)
+
+The sandbox world behind `oracle/mybase.txt` has had 0 water since early November (cause unrecorded; its `.wld.bak2` and
+the real save still hold ~310k liquid cells; the port loads the file correctly). The automated play tests now copy the
+real save's world, read only, into their disposable directory (`PLAYTEST_DRY_WORLD=1` keeps the old one); smoke runs and
+`mybase` are unchanged. NPC play test on it: 9/9 PASS, 0 failures, ocean spawns (jellyfish, crab, dolphin, seagull,
+angler) (`reports/npc-playtest-auto-20261128-122457-abi31-wet`).

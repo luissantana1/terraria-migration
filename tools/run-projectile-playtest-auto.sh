@@ -37,6 +37,14 @@ if [ "${PLAYTEST_SKIP_BUILD:-0}" != 1 ]; then
 fi
 
 cp -a "$SOURCE/." "$CACHE/"
+# The sandbox world lost almost all its liquid in early November (0 water, 20 lava) and stays that way because
+# oracle/mybase.txt depends on it. Play tests use the real save's copy of the world instead (read only), so oceans,
+# lakes and lava layers exist. PLAYTEST_DRY_WORLD=1 keeps the sandbox world.
+WORLD_SOURCE="sandbox (dry)"
+if [ "${PLAYTEST_DRY_WORLD:-0}" != 1 ] && [ -f "$REAL/Worlds/$WORLD.wld" ]; then
+  cp "$REAL/Worlds/$WORLD.wld" "$CACHE/Worlds/$WORLD.wld" && WORLD_SOURCE="real save (with liquid)"
+fi
+WORLD_MD5="$(md5sum "$CACHE/Worlds/$WORLD.wld" 2>/dev/null | cut -c1-8)"
 # The disposable copy runs windowed at 1280x720 (the sandbox config is fullscreen 1920x1080).
 if [ -f "$CACHE/config.json" ]; then
   sed -i -e 's/"Fullscreen": true/"Fullscreen": false/' -e 's/"DisplayWidth": [0-9]*/"DisplayWidth": 1280/' -e 's/"DisplayHeight": [0-9]*/"DisplayHeight": 720/' \
@@ -76,6 +84,7 @@ RESULT=PASS; [ "$STATUS" -eq 0 ] || RESULT=FAIL
   echo "- Stamp: \`$STAMP\`, world \`$WORLD\`, character from the sandbox copy, PROJECTILE_LIVE=1, single player (local player = Main.myPlayer)"
   echo "- Client exit code: $RC (0 = every scenario passed, 5 = a scenario failed, 124 = timeout); wall time ${WALL}s"
   echo "- Build: $BUILD"
+  echo "- World file: $WORLD_SOURCE, md5 \`$WORLD_MD5\`"
   echo "- Canonical saves (\`~/.cache/ref-sandbox-1\`, \`~/.local/share/Terraria\`): $SAVES; disposable copy: \`$CACHE\`"
   echo "- Log: exceptions (excluding known SDK probes) $EXC, native failures $NATIVE_FAIL, MISMATCH $MISMATCH new ($MISMATCH_ALL in all, the rest known: SetDefaults recordByte 163, the style-20-drill lab case)"
   echo

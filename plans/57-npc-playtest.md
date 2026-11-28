@@ -181,3 +181,16 @@ slot is free, and pristine still announces. The service now accepts 0..=200 (`Np
 Checks after the change: `cargo test --release -p terraria_rs` 862 passed; server build errors=0. Smoke
 `reports/npc-abi31/playtest-smoke/` (two arms, 600 ticks): default and nlive both hash `54776527fc73ef34` = `mybase`,
 0 MISMATCH, 0 exceptions. In nlive: `[NPC] walk: on calls=718 ... fallbacks=0` and `9-spawnflow:718/0/0`.
+
+## Watered world (2026-11-28)
+
+The sandbox world (`~/.cache/ref-sandbox-1/Worlds/Kingdom_of_Hoodlums.wld`, md5 `af696f24`) holds 0 water and 20 lava
+cells: a save between 2026-11-05 11:37 and 2026-11-07 04:22 dropped its liquid, and `oracle/mybase.txt` depends on it,
+so it stays. Both automated play tests (`run-npc-playtest-auto.sh`, `run-projectile-playtest-auto.sh`) now copy the
+real save's world (`~/.local/share/Terraria`, md5 `36be1e8e`, ~114k water, ~194k lava, honey, shimmer) into their
+disposable directory, read only; `PLAYTEST_DRY_WORLD=1` keeps the sandbox world. REPORT.md names the world file.
+
+First run on it (`reports/npc-playtest-auto-20261128-122457-abi31-wet`): 9/9 PASS, saves unchanged, 0 exceptions,
+AI 819,812 and update 17,828,088 native calls, 0 managed, 0 failures, walk 0 fallbacks. Water unit calls doubled
+(1,276,448 against 609,861 on the dry world). The ocean phase spawned pink jellyfish, a crab, a dolphin, a seagull and a
+sleeping angler; caverns added piranhas, a goldfish and blue jellyfish.
