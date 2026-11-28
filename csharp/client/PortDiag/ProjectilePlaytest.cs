@@ -35,6 +35,7 @@ public static class ProjectilePlaytest
 	private static long[] _phaseStart,_runStart;private static readonly List<string> _shots=new List<string>();
 	private static FieldInfo _fMouseX,_fMouseY,_fLastX,_fLastY,_fScreenW,_fScreenH;
 
+	private static long _unfocusedTicks,_phaseUnfocused;private static readonly bool _honorFocus=PortDiagEnv.Get("PROJECTILE_PLAYTEST_HONOR_FOCUS")=="1";
 	private static Player Me=>Main.LocalPlayer;
 	private static long[] C()=>ProjectileBridge.PlaytestCounters();
 	private static int Idx(string name)=>Array.IndexOf(ProjectileBridge.PlaytestCounterNames,name);
@@ -64,6 +65,10 @@ public static class ProjectilePlaytest
 	{
 		if(_enabled!=1||!_ready||_done||Main.gameMenu)return;
 		TriggersSet c=PlayerInput.Triggers.Current;
+		// An unfocused window (the play test runs in the background) makes FocusHelper.UpdateFocus set
+		// LocalPlayer.delayUseItem every frame, and TriggersSet.CopyInto then clears controlUseItem: the scripted clicks
+		// never use an item. The script owns the input, so it undoes that (PROJECTILE_PLAYTEST_HONOR_FOCUS=1 keeps it).
+		if(!FocusHelper.AllowInputProcessing){_unfocusedTicks++;_phaseUnfocused++;if(!_honorFocus)Me.delayUseItem=false;}
 		c.MouseLeft=_mouseLeft;c.MouseRight=false;Main.blockMouse=false;Main.playerInventory=false;
 		if(_aim.HasValue)SetMouse(_aim.Value);
 		if(_hotbar2){c.Hotbar2=true;_hotbar2=false;}
@@ -105,7 +110,7 @@ public static class ProjectilePlaytest
 
 	// Arena (offsets from _ax, rows from _fy; row 0 is the air row the player stands in, row 1 the floor's top):
 	//  -89..-77 shimmer pool | -61 stone pillar, -58 EvP stand, archers -44/-40 | -30 PvE stand, slimes -25,-21,-16,-11, plants -29..-27,
-	//  corrupt grass -36..-33 | +4 fishing stand, pond +6..+35 | +45 golf stand, cup +58 | +75 kite stand.
+	//  corrupt grass -36..-33 | +4 fishing stand, pond +6..+35 | +45 golf stand, cup +58 | +75 kite stand (an 8-tile pillar during 05-kite).
 	private static void BuildArena()
 	{
 		for(int x=-92;x<=92;x++)for(int y=-32;y<=16;y++)Cell(x,y,y>=1?TileID.Stone:-1,-1);
@@ -137,9 +142,10 @@ public static class ProjectilePlaytest
 	private static void Give(int slot,int type,int stack=1){Me.inventory[slot]=new Item();Me.inventory[slot].SetDefaults(type);if(stack>1)Me.inventory[slot].stack=Math.Min(stack,Math.Max(1,Me.inventory[slot].maxStack));}
 	private static void Hold(int type,int stack=1){Me.itemAnimation=0;Me.itemTime=0;Me.channel=false;Give(0,type,stack);Me.selectedItemState.Select(0);}
 
-	private static void Stand(int xOff)
+	private const int KitePillar=8;
+	private static void Stand(int xOff,int raised=0)
 	{
-		Player me=Me;me.position=new Vector2((_ax+xOff)*16f+8f-me.width/2f,(_fy+1)*16f-me.height);me.velocity=Vector2.Zero;me.fallStart=(int)(me.position.Y/16f);me.gravDir=1f;
+		Player me=Me;me.position=new Vector2((_ax+xOff)*16f+8f-me.width/2f,(_fy+1-raised)*16f-me.height);me.velocity=Vector2.Zero;me.fallStart=(int)(me.position.Y/16f);me.gravDir=1f;
 	}
 	private static Vector2 W(float xOff,float yOff)=>new Vector2((_ax+xOff)*16f+8f,(_fy+yOff)*16f+8f);
 
@@ -246,9 +252,12 @@ public static class ProjectilePlaytest
 
 		// 5. Kite: fly, release by switching hotbar slot (the AI's held-item check), fly again, release through
 		// Player.TryInterruptingItemUsage (the native IsInterruptible/Interrupt; vanilla never calls it, so the script does).
-		Add("05-kite",420,()=>{Stand(75);Hold(ItemID.KiteBlue);Give(1,ItemID.Wood,1);_kiteFlewA=_kiteFlewB=_kiteSwitchReleased=_kiteInterruptReleased=false;},
+		// The kite stand is a stone pillar (KitePillar rows above the floor): with the string at full length and the wind
+		// across, the kite sinks to about the anchor's height, and on the bare floor it then touches a tile and dies
+		// (depends on the GlobalTime bob phase, so it failed now and then on either world).
+		Add("05-kite",420,()=>{for(int x=74;x<=76;x++)for(int y=1-KitePillar;y<=0;y++)Cell(x,y,TileID.Stone,-1);Frame(73,77,-KitePillar,1);Stand(75,KitePillar);Hold(ItemID.KiteBlue);Give(1,ItemID.Wood,1);_kiteFlewA=_kiteFlewB=_kiteSwitchReleased=_kiteInterruptReleased=false;},
 			t=>{
-				Main.windSpeedCurrent=Main.windSpeedTarget=0.6f;_aim=W(85,-12);
+				Main.windSpeedCurrent=Main.windSpeedTarget=0.6f;_aim=W(85,-12-KitePillar);
 				_mouseLeft=(t>=10&&t<130&&Kite()<0&&t%16<8)||(t>=200&&t<320&&Kite()<0&&t%16<8);
 				if(t==150||t==340){int k=Kite();Console.WriteLine("[PLAYTEST] kite t="+t+" kite="+k+(k>=0?" distance="+Vector2.Distance(Main.projectile[k].Center,Me.Center)+" type="+Main.projectile[k].type:"")+" heldProj="+Me.heldProj+" held="+Me.HeldItem.type+" wind="+Main.windSpeedCurrent);}
 				if(t==150){_kiteFlewA=KiteFlying();Shot("05a-kite-flying");}
@@ -261,6 +270,7 @@ public static class ProjectilePlaytest
 			()=>{Scenario s=S("5","Kite and interruption","kite flew, released on item switch, flew again, released by Interrupt (native checks/interrupts>0)");
 				long checks=C()[Idx("interruptChecks")]-_kiteInterruptChecks0,inter=C()[Idx("interrupts")]-_kiteInterrupts0;
 				s.Pass=_kiteFlewA&&_kiteSwitchReleased&&_kiteFlewB&&_kiteInterruptReleased&&checks>0&&inter>0;
+				for(int x=74;x<=76;x++)for(int y=1-KitePillar;y<=0;y++)Cell(x,y,-1,-1);Frame(73,77,-KitePillar,1);
 				s.Notes.Add("flewA="+_kiteFlewA+" releasedOnSwitch="+_kiteSwitchReleased+" flewB="+_kiteFlewB+" releasedByInterrupt="+_kiteInterruptReleased+" nativeIsInterruptible="+checks+" nativeInterrupt="+inter+" (vanilla 1.4.4 never calls TryInterruptingItemUsage; the script calls it with a hotbar key down)");ClearProjectiles(false);});
 
 		// 6. Shimmer, reflection, tile cutting and powders.
@@ -400,6 +410,7 @@ public static class ProjectilePlaytest
 	private static void Trace(string name)
 	{
 		long[] now=C();var parts=new List<string>();for(int i=0;i<now.Length;i++){long d=now[i]-_phaseStart[i];if(d!=0)parts.Add(ProjectileBridge.PlaytestCounterNames[i]+"="+d);}
+		if(_phaseUnfocused>0)parts.Add("unfocusedTicks="+_phaseUnfocused);_phaseUnfocused=0;
 		string line="PHASE "+name+" "+string.Join(" ",parts);_trace.WriteLine(line);Console.WriteLine("[PLAYTEST] "+line);
 	}
 	private static void Shot(string name){_shot=name;_capture=true;}
@@ -433,6 +444,7 @@ public static class ProjectilePlaytest
 		var totals=new List<string>();for(int i=0;i<now.Length;i++)totals.Add(ProjectileBridge.PlaytestCounterNames[i]+"="+(now[i]-_runStart[i]));
 		string counters="[PROJECTILE-PLAYTEST-COUNTERS] "+string.Join(" ",totals);string census="[PROJECTILE-CENSUS] client "+ProjectileBridge.PlaytestAiCensusLine();
 		_result.WriteLine("counters="+string.Join(" ",totals));_result.WriteLine("ai_census="+ProjectileBridge.PlaytestAiCensusLine());_result.WriteLine("kill_unsupported_types="+ProjectileBridge.PlaytestUnsupportedKillTypes());_result.WriteLine("screenshots="+string.Join(",",_shots));
+		_result.WriteLine("window_focus=unfocusedTicks="+_unfocusedTicks+(_honorFocus?" (PROJECTILE_PLAYTEST_HONOR_FOCUS=1: item use blocked while unfocused)":" (delayUseItem from the focus check undone)"));
 		_result.WriteLine("status="+(all?"PASS":"FAIL"));_result.Flush();_result.Close();
 		Console.WriteLine(counters);Console.WriteLine(census);Console.WriteLine("[PLAYTEST] killUnsupportedTypes="+ProjectileBridge.PlaytestUnsupportedKillTypes());Console.WriteLine("[PLAYTEST] status="+(all?"PASS":"FAIL"));
 		Oracle.FinishForDemo();Environment.Exit(all?0:5);

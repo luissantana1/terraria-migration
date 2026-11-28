@@ -9175,3 +9175,28 @@ the real save still hold ~310k liquid cells; the port loads the file correctly).
 real save's world, read only, into their disposable directory (`PLAYTEST_DRY_WORLD=1` keeps the old one); smoke runs and
 `mybase` are unchanged. NPC play test on it: 9/9 PASS, 0 failures, ocean spawns (jellyfish, crab, dolphin, seagull,
 angler) (`reports/npc-playtest-auto-20261128-122457-abi31-wet`).
+
+## Projectile play test: unfocused window blocked item use; kite stand on a pillar (2026-11-28)
+
+The projectile play test went from 7/7 (`reports/playtest-auto-20261128-040053`) to 5-6 FAIL after the NPC module
+(`reports/playtest-auto-20261128-131225` dry, `-130755` watered): no item the script "clicked" was ever used (no casts
+reached the water, no golf swings, no kite, no powders, no item-summoned minion). Not a port regression and not the NPC
+commits: `FocusHelper.UpdateFocus` (pristine) sets `LocalPlayer.delayUseItem = true` every frame while the window is
+not the active application, and `TriggersSet.CopyInto` then clears `controlUseItem`. The 04:00 run had the game window
+focused; the later runs were launched in the background and never were (the new per-phase `unfocusedTicks` counter
+shows every tick unfocused). Reproduced with `PROJECTILE_PLAYTEST_HONOR_FOCUS=1 PROJECTILE_PLAYTEST_ONLY=04,05`
+(`-131949`, FAIL, unfocusedTicks=1081) and fixed with the same subset (`-132040`, PASS, counters identical to the
+04:00 run).
+
+Fix (`csharp/client/PortDiag/ProjectilePlaytest.cs`, script only): `Input()` undoes `delayUseItem` while
+`!FocusHelper.AllowInputProcessing` (the script owns the input; `PROJECTILE_PLAYTEST_HONOR_FOCUS=1` keeps vanilla
+behaviour); `phases.txt` shows `unfocusedTicks` per phase and demo-result/REPORT a `window_focus=` line.
+
+The watered world then failed only `flewA` once (`-132618`): with the string at full length and the wind across, the
+kite sinks to about the anchor's height and on the bare floor touches a tile and dies. It depends on the GlobalTime bob
+phase, not the map (a rerun on the same world passed). The kite stand is now an 8-tile stone pillar built for 05-kite
+and removed after it.
+
+Result: dry `reports/playtest-auto-20261128-133545` 7/7 PASS, watered `-133926` 7/7 PASS; 0 exceptions, 0 native
+failures, 0 new MISMATCH, saves unchanged. Checks: 862 Rust tests; server and client builds errors=0; smoke
+`reports/playtest-focus-fix/smoke/` default and nlive hash `54776527fc73ef34`; NPC play test 9/9 PASS (`reports/npc-playtest-auto-20261128-134409-postfix`).
