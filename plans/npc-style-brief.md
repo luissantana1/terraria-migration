@@ -14,13 +14,16 @@ native RNG and the helpers. Then read `csharp/common/PortDiag/NpcBridge.cs`, whi
 
 ## Your files
 
-**Rust:** `rust/crates/terraria_rs/src/npc/ai_<NNN>.rs`, a child module of `npc`.
+**Rust:** `rust/crates/terraria_rs/src/npc/ai_<NNN>.rs`, a child module of `npc`. A stub with `ADMITTED = false` and
+`advance` already exists and is wired into dispatch and the route table. A big style may add a directory
+`npc/ai_<NNN>/` of submodules declared from its own file.
 
-**C#:** `csharp/common/PortDiag/NpcStyle<N>.cs`, a partial of `NpcBridge`. It handles only your own presentation and
-service ids (`style*100+n`, or the overflow block). Other ids are not yours.
+**C#:** `csharp/common/PortDiag/NpcStyle<N>.cs`, a partial of `NpcBridge`, implementing
+`static partial void PresentationStyle<N>(...)` / `ServiceStyle<N>(...)` (already declared and called in NpcBridge.cs)
+for your own ids only (`style*100+n`, or the overflow block `20000+style*1000+n`).
 
-**Shared files** (`npc.rs` dispatch/`mod` lines and the route table): add exactly the lines that wire in your style,
-nothing else. Other agents edit them in parallel, so re-read the file just before each edit and keep the edit minimal.
+**Do NOT edit npc.rs, NpcBridge.cs or any other shared file**: everything is pre-wired and many agents work in
+parallel. A helper you need goes in your own file; a missing input becomes a service id.
 
 ## Rules
 
@@ -42,7 +45,7 @@ nothing else. Other agents edit them in parallel, so re-read the file just befor
   - `(double)x < c` comparisons stay in double.
   - Integer casts truncate.
   - Use `TargetClosest` / `HasValidTarget` from npc.rs; don't rewrite them.
-- **Admitting a style.** Admit it in the route table only when the whole style is ported. A partial port can still be
+- **Admitting a style.** Set `ADMITTED = true` only when the whole style is ported. A partial port can still be
   admitted per type, by making the route function check the type.
 
 ## Build and report
