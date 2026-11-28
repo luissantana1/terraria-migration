@@ -9412,3 +9412,10 @@ The non-main `Main.rand` draws the audit found at startup are both Terraria's ow
 The project's only contribution in this area is the oracle's `PinRandom`, which reseeds `Main.rand` after the settle gate
 and makes the counted stream deterministic. The race is noted here and not fixed. It is vanilla's and is outside this
 module.
+
+## 2026-11-28: apparatus change: per-family routing for GrantArmorBenefits (entry 496), approved
+
+Adds `PLAYER_ERR_DECLINED` (-9), a per-call decline. `PlayerBridge.RunNative` treats it as a decline, not a failure, and
+counts it in `_declined`. The census prints the declined count per entry. Routing is per call: each `GrantArmorBenefits`
+call is wholly native or wholly managed, because every branch keys on the one item's type. Rust answers the per-type
+question; C# keeps no type list. Approved by the plan owner. Documented in `plans/player-abi34-brief.md`.

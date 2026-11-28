@@ -294,3 +294,23 @@ plan owner to decide before phase 1 is admitted. Nothing is admitted by this pla
   are in the reflected table (`PlayerItems.cs:423`), one int argument each. Native code calls them as CALLs with those ids.
 - **Counter: not yet written.** It must count per family, native and managed, and reconcile with the entry-level 3,160.
 - **Phase 1 Rust: not yet written.** The state is the stub, returning NOT_ADMITTED for every call (`u31_armor.rs`).
+
+## APPARATUS CHANGE (approved by the plan owner): per-family routing and counting for entry 496
+
+**What it adds.** (1) `PLAYER_ERR_DECLINED` (-9, player.rs): a per-call decline. Unit 31 returns it for a call whose item
+type is not in family 1, or whose armor row holds no item. (2) `PlayerBridge.RunNative` treats that status as a decline: it
+returns false before the failure path, so nothing is rolled back, no failure is counted and `trs_player_native_failed` is not
+called. (3) A `_declined` counter per entry, shown in the census as `declined (routed to managed per call, not failures)`.
+The counter is additive observation.
+
+**Why per-call routing is safe.** `GrantArmorBenefits` takes one `Item armorPiece`, and every branch keys on
+`armorPiece.type`. The one non-type test is `shieldSlot > 0`, a property of the same item. So each invocation is wholly
+native or wholly managed. No state is handed over midway, and the two sides never both act within one call. The routing
+decision is Rust's (`armor_family`), and C# keeps no type list.
+
+**Failure semantics.** A decline is not a failure. A native failure still rolls back and is counted as before.
+
+**Reconciliation to check.** Per entry: native + managed = total calls, where managed includes declines and failures. The
+declined and failure counts are reported separately so both can be read.
+
+**Approved** by the plan owner, on the ground that the alternative was an 850-line port with no evidence until the last family landed.
