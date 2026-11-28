@@ -40,3 +40,11 @@ tools/run-playtest.sh
 Send `reports/playtest-<stamp>/SUMMARY.md` (or just describe what looked wrong). Anything that crashes or logs an
 error gets fixed first; things that only look a bit different go to `plans/p25-validation-notes.md` for the parity
 phase.
+
+## Results
+
+- 2026-11-28 `reports/playtest-20261128-025801`: unplayably slow (bridge flags re-read environment variables on every
+  tile access); fixed by `PortDiagEnv` (LOG.md, "Play-test slowdown fixed").
+- 2026-11-28 `reports/playtest-20261128-031222`, PROJECTILE_LIVE=1, sandbox saves: normal speed (user), exit 0, 0 native
+  failures, 0 exceptions, 0 MISMATCH, saves unchanged. The client log shows 9 NPC damage and 3 player damage rolls in the
+  session. Which checklist items were exercised: to be filled in from the user's report.
