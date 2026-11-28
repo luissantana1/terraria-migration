@@ -229,6 +229,9 @@ internal static class PlayerCensus
 			// ABI 34, appended last so the earlier phases keep their tick offsets. Negative luck (the Lucky Coin roll is the
 			// only bad-luck caller the item phases reach: ProcessHitAgainstNPC, sItem TaxCollectorsStickOfDoom, RollBadLuck(25)).
 			IP("lucky-coin", 100, p => { Give(p, ItemID.TaxCollectorsStickOfDoom); SpawnTarget(_ax + 18, fx); p.luck = -0.5f; }, _ax + 18, fx - 1, Pulse(45, 95)),
+			// ABI 34 unit 31 family 1 (GrantArmorBenefits switch and 5001): the phase wears the family-1 types, nine sets of
+			// three (pristine Player.cs 13201-13342). Appended last, so the earlier phases keep their tick offsets.
+			EP("armor-family1", 9 * SetTicks, p => { }, (p, r) => { if (r % SetTicks == 0) WearSet(p, Family1Sets[r / SetTicks]); }),
 		};
 	}
 
@@ -238,6 +241,14 @@ internal static class PlayerCensus
 
 	/// Head, body, legs of fourteen sets (ArmorSetBonuses.Initialize): Wood, Iron, Necro, Shadow, Jungle, Molten, Frost,
 	/// Turtle, Titanium, Beetle (damage), Spooky, Solar, Nebula, Stardust.
+	// ABI 34 family 1 types (25 switch cases of GrantArmorBenefits plus 5001): 26 ids in nine sets; the last set repeats one id.
+	private static readonly int[][] Family1Sets =
+	{
+		new[] { 5007, 3797, 3798 }, new[] { 3799, 3800, 3801 }, new[] { 3802, 3806, 3807 }, new[] { 3808, 3803, 3804 },
+		new[] { 3805, 3871, 3872 }, new[] { 3873, 3874, 3875 }, new[] { 3876, 3877, 3878 }, new[] { 3879, 3880, 3881 },
+		new[] { 3882, 5001, 5001 },
+	};
+
 	private static readonly int[][] ArmorSets =
 	{
 		new[] { 727, 728, 729 }, new[] { 90, 81, 77 }, new[] { 151, 152, 153 }, new[] { 102, 101, 100 }, new[] { 228, 229, 230 }, new[] { 231, 232, 233 },
@@ -567,6 +578,15 @@ internal static class PlayerCensus
 			if (Main.myPlayer != 255) throw new InvalidOperationException("PLAYER_CENSUS: Main.myPlayer is " + Main.myPlayer + ", expected 255; the control injection assumes a remote player");
 			Build();
 			_phases = Schedule();
+			// PLAYER_CENSUS_ONLY=<phase name>: ITERATION ONLY. Keeps the named phase and nothing else; the phase then runs
+			// without the 41 phases before it, so its counts are not phase evidence. Unset, the schedule is untouched.
+			string only = PortDiagEnv.Get("PLAYER_CENSUS_ONLY");
+			if (!string.IsNullOrEmpty(only))
+			{
+				_phases = _phases.FindAll(ph => ph.Name == only);
+				if (_phases.Count == 0) throw new InvalidOperationException("PLAYER_CENSUS_ONLY: no phase named " + only);
+				Console.WriteLine("[PLAYER-CENSUS] ITERATION-ONLY short mode, phase " + only + " alone (not phase evidence)");
+			}
 			PlayerBridge.ItemUseScope = ItemScope;
 			PlayerBridge.ItemUseScopeError = ItemScopeError;
 		}
@@ -647,6 +667,7 @@ internal static class PlayerCensus
 		if (!On) return;
 		long native = 0, managed = 0, failures = 0;
 		List<string> perEntry = new List<string>(), unreached = new List<string>();
+		var declinedList = new List<string>();
 		int unitCount = PlayerBridge.UnitCount;
 		long[] un = new long[unitCount], um = new long[unitCount], uf = new long[unitCount];
 		foreach (var (id, name) in Entries())
@@ -655,6 +676,7 @@ internal static class PlayerCensus
 			native += n; managed += m; failures += f;
 			int u = id / 16;
 			if (u < unitCount) { un[u] += n; um[u] += m; uf[u] += f; }
+			long dc = PlayerBridge.DeclinedCalls(id); if (dc > 0) declinedList.Add(id + "-" + name + ":" + dc);
 			if (n + m + f == 0) unreached.Add(id + "-" + name);
 			else perEntry.Add(id + "-" + name + ":" + n + "/" + m + "/" + f);
 		}
@@ -665,6 +687,13 @@ internal static class PlayerCensus
 		Console.WriteLine("[PLAYER-CENSUS] live=" + (PortDiagEnv.PlayerLive ? 1 : 0) + " phases=" + Math.Min(_phaseIndex, _phases == null ? 0 : _phases.Count) + "/" + (_phases == null ? 0 : _phases.Count)
 			+ " nativeCalls=" + native + " managedCalls=" + managed + " failures=" + failures + " " + _buildNote);
 		Console.WriteLine("[PLAYER-CENSUS] entries native/managed/failures: " + string.Join(" ", perEntry));
+		Console.WriteLine("[PLAYER-CENSUS] declined (routed to managed per call, not failures): " + (declinedList.Count == 0 ? "none" : string.Join(" ", declinedList)));
+		{
+			int famTypes, famZeros; ulong famSum; var famLines = new List<string>();
+			PlayerBridge.ArmorFamilyCounts(out famTypes, out famSum, out famZeros, famLines);
+			Console.WriteLine("[PLAYER-CENSUS] armor family 1 native per type (type:count): " + string.Join(" ", famLines)
+				+ " | types=" + famTypes + " zero=" + famZeros + " sum=" + famSum + " entry496native=" + PlayerBridge.NativeCalls(PlayerEntry.GrantArmorBenefits));
+		}
  		foreach (var kv in _itemErrors) Console.WriteLine("[PLAYER-CENSUS] item use threw x" + kv.Value + ": " + kv.Key);
 		Console.WriteLine("[PLAYER-CENSUS] unreached entries: " + (unreached.Count == 0 ? "none" : string.Join(" ", unreached)));
 		Console.WriteLine("[PLAYER-CENSUS] units native/managed/failures: " + string.Join(" ", units) + " (units 1-5 are entry 16; 17-19 share entry 272 ItemCheck_Shoot, counted in 17; 25-27 share entry 400 UpdateBuffs, counted in 25; 32-33 share entry 512 ApplyEquipFunctional, counted in 32; body segments yielded/failed " + segments + ")");

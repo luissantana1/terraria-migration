@@ -314,3 +314,37 @@ decision is Rust's (`armor_family`), and C# keeps no type list.
 declined and failure counts are reported separately so both can be read.
 
 **Approved** by the plan owner, on the ground that the alternative was an 850-line port with no evidence until the last family landed.
+
+## Unit 31 phase 1: status (PARTIAL, not done)
+
+**Apparatus addition (approved): the short census mode, `PLAYER_CENSUS_ONLY=<phase name>`.** It keeps one named census phase
+and nothing else. Unset, the 42-phase schedule is untouched. It is for **iteration only**: a phase run alone is not the
+same as the phase run after 41 others (different inventory, player state and world). Its counts are never phase evidence.
+The final per-family figures come from the full 42-phase run. Short-mode counts must not be cited as phase evidence.
+
+**Apparatus addition (approved): per-family counting.** Rust counts native completions per family-1 type
+(`u31_armor::NATIVE_BY_TYPE`, read by `trs_player_armor_native_count`). The census lists them and their sum. Counting only.
+
+**Defect 1 (port defect, found by the census).** The prologue helpers were emitted as CALLs to entry ids 484 and 485. Those ids
+are in the entry-name table, not the reflected CALL table, so `ExecuteCall` returned unsupported. The call failed loudly
+(`status=-101 command=20 executed=0`), 25 failures, and the rollback held. Nothing was silently dropped. Fix: registered
+`RefreshInfoAccsFromItemType` and `RefreshMechanicalAccsFromItemType` as reflected CALLs 580 and 581 (`PlayerItems.cs`,
+`player.rs`), and unit 31 now calls those.
+
+**Defect 2 (port defect, in the prologue's 5001 branch).** Type 5001 is in family 1 but is not a switch case. `apply_switch`
+returned false after the 5001 branch had run, so each call failed with `status=-2 command=20 executed=2`, 25 failures,
+rolled back. Fix: the switch runs only for the 25 case types.
+
+Both defects were in the unconditional, prologue region. The census caught both loudly, and the rollback held in each case.
+That is the apparatus working as designed: the `_failures` counter plus rollback caught both.
+
+**Final figures, full 42-phase live run, 9,000 ticks, build `d1638a00ebfe`** (`reports/run-server-579096.log`), within one arm:
+- Entry 496: native 25, managed 3,160 (all declined per call, not failures), failures 0. Total 3,185 = 25 + 3,160 + 0.
+- Per-type native counts sum to 25, the native total.
+- Families: 26 types, **25 zero**. Only 5001 is native (25 completions).
+
+**Phase 1 is not done.** The 25 switch types never reach `GrantArmorBenefits` in this census, so they have no native evidence.
+Even 5001 has counts only. No value comparison against managed has been made for phase 1, so these counts do not show the native
+path produces the same effects. The census's armor-set phase is what reaches the switch's neighbours; the family-1 phase
+(`armor-family1`) equips the switch types in nine sets, but only the last set's 5001 calls reach `GrantArmorBenefits`. Why the
+earlier sets' items do not reach the call is not established. It is a census coverage question and is open.

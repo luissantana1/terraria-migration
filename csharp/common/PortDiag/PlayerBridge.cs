@@ -181,6 +181,8 @@ internal static unsafe partial class PlayerBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_route(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_native_failed(int entry, int who);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_item_rows(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_armor_family_type(int index); // ABI 34 apparatus, counting only
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern ulong trs_player_armor_native_count(int itemType); // ABI 34 apparatus, counting only
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_set_buff_table(NativePlayerBuffInfo* rows, int count, int rowSize);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_start(NativeNpcCommand* args, NativePlayerRecord* record, NativePlayerFacts* facts, NativePlayerStatics* statics, NativePlayerWorldInput* input, NativeNpcRng* rng, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_resume(NativePlayerState* state, NativePlayerHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* outputState, NativeNpcCommand* command);
@@ -193,6 +195,24 @@ internal static unsafe partial class PlayerBridge
 	private static int _ready = -1; // -1 not checked, 0 native path disabled, 1 ready
 	private static readonly sbyte[] _route = new sbyte[PlayerEntry.Slots]; // 0 unknown, 1 native, 2 managed
 	private static readonly long[] _native = new long[PlayerEntry.Slots], _managed = new long[PlayerEntry.Slots], _failures = new long[PlayerEntry.Slots];
+	// ABI 34 per-family routing (apparatus, counting only): calls the native path declined for this call (Rust answered
+	// PlayerDeclined, the managed body ran). A decline is not a failure: nothing was mutated and nothing is rolled back.
+	private const int PlayerDeclined = -9; // PLAYER_ERR_DECLINED in player.rs
+	private static readonly long[] _declined = new long[PlayerEntry.Slots];
+	/// Per-family-1-type native completions and their sum, read from Rust (the list is Rust's; nothing here repeats it).
+	internal static void ArmorFamilyCounts(out int types, out ulong sum, out int zeros, List<string> lines)
+	{
+		types = 0; sum = 0; zeros = 0;
+		for (int i = 0; ; i++)
+		{
+			int t = trs_player_armor_family_type(i);
+			if (t == 0) break;
+			ulong n = trs_player_armor_native_count(t);
+			types++; sum += n; if (n == 0) zeros++;
+			lines.Add(t + ":" + n);
+		}
+	}
+	internal static long DeclinedCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _declined[entry] : 0;
 	private static readonly HashSet<int> _failedEntries = new HashSet<int>();
 	private static NativeNpcPlayer[] _players;
 	private static NativeNpcPeer[] _peers;
@@ -741,6 +761,7 @@ internal static unsafe partial class PlayerBridge
 			for (int k = 0; k < 5; k++) if ((_bodySegmentsSeen & (1 << k)) != 0) _bodySegmentRuns[k]++;
 			if (status != 0) _bodySegmentFailures[BodySegment(Math.Max(0, _bodyLastPhase))]++;
 		}
+		if (status == PlayerDeclined) { _declined[entry]++; return false; }
 		if (status == 0) return true;
 		_failures[entry]++;
 		Apply(p, ref *before);

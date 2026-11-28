@@ -454,6 +454,7 @@ internal static unsafe partial class PlayerBridge
 		{ 568, ("SporeSac", 1) }, { 569, ("VolatileGelatin", 1) }, { 570, ("TryToPoop", 0) }, { 571, ("UpdateBootVisualEffects", 1) },
 		{ 572, ("UpdateFishingBobber", 1) }, { 573, ("DoGlassSlipperSparkles", 0) }, { 574, ("UpdateForbiddenSetLock", 0) }, { 575, ("IsThisCenx", 0) },
 		{ 576, ("DoEyebrellaRainEffect", 0) }, { 577, ("NebulaLevelup", 1) }, { 578, ("TryConsumingTimerCrit", 2) }, { 579, ("ApplyWilsonBeard", 1) },
+		{ 580, ("RefreshInfoAccsFromItemType", 1) }, { 581, ("RefreshMechanicalAccsFromItemType", 1) }, // ABI 34 unit 31: prologue helpers as reflected CALLs
 	};
 
 	private static readonly Dictionary<int, MethodInfo> _reflected = new Dictionary<int, MethodInfo>();

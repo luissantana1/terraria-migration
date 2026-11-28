@@ -350,6 +350,9 @@ pub const PLAYER_ERR_TABLE: i32 = -6;
 pub const PLAYER_ERR_PANIC: i32 = -7;
 /// A collision helper was called with no native tile grid (the host runs the entry managed).
 pub const PLAYER_ERR_GRID: i32 = -8;
+/// A per-call decline (ABI 34 per-family routing): Rust declines this call, the bridge runs the managed body for it, and it is
+/// counted as declined, not as a native failure. Nothing has been mutated when this is returned.
+pub const PLAYER_ERR_DECLINED: i32 = -9;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Command kinds: the NPC numbers (npc.rs), with the player's meaning where it differs. The C# loop is
@@ -957,7 +960,11 @@ pub const PLAYER_CALL_IS_THIS_CENX: i32 = 575; // IsThisCenx() -> bool
 pub const PLAYER_CALL_DO_EYEBRELLA_RAIN_EFFECT: i32 = 576; // DoEyebrellaRainEffect() (presentation)
 pub const PLAYER_CALL_NEBULA_LEVELUP: i32 = 577; // NebulaLevelup(int)
 pub const PLAYER_CALL_TRY_CONSUMING_TIMER_CRIT_REFLECTED: i32 = 578; // TryConsumingTimerCrit(Rectangle, ref bool) (same as CALL 140)
-pub const PLAYER_CALL_APPLY_WILSON_BEARD: i32 = 579; // ApplyWilsonBeard(Item)
+pub const PLAYER_CALL_APPLY_WILSON_BEARD: i32 = 579;
+/// ABI 34 unit 31 prologue: `RefreshInfoAccsFromItemType(type)` (reflected CALL, GrantArmorBenefits 13204).
+pub const PLAYER_CALL_REFRESH_INFO_ACCS_FROM_ITEM_TYPE: i32 = 580;
+/// ABI 34 unit 31 prologue: `RefreshMechanicalAccsFromItemType(type)` (reflected CALL, GrantArmorBenefits 13205).
+pub const PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE: i32 = 581; // ApplyWilsonBeard(Item)
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
@@ -1358,6 +1365,14 @@ pub const fn player_item_rows(entry: i32) -> usize {
     }
 }
 
+#[no_mangle]
+pub extern "C" fn trs_player_armor_family_type(index: i32) -> i32 {
+    u31_armor::family1_type(index)
+}
+#[no_mangle]
+pub extern "C" fn trs_player_armor_native_count(item_type: i32) -> u64 {
+    u31_armor::native_completions(item_type)
+}
 #[no_mangle]
 pub extern "C" fn trs_player_item_rows(entry: i32) -> i32 {
     player_item_rows(entry) as i32

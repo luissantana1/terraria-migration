@@ -9419,3 +9419,13 @@ Adds `PLAYER_ERR_DECLINED` (-9), a per-call decline. `PlayerBridge.RunNative` tr
 counts it in `_declined`. The census prints the declined count per entry. Routing is per call: each `GrantArmorBenefits`
 call is wholly native or wholly managed, because every branch keys on the one item's type. Rust answers the per-type
 question; C# keeps no type list. Approved by the plan owner. Documented in `plans/player-abi34-brief.md`.
+
+## 2026-11-28: unit 31 phase 1 partial: apparatus additions and two prologue defects
+
+- Apparatus (approved): per-family routing and counting for entry 496 (`PLAYER_ERR_DECLINED`, `_declined`); a short census
+  mode `PLAYER_CENSUS_ONLY` for iteration only; per-type native counting read through `trs_player_armor_native_count`.
+- Port defects, both in the unconditional prologue, both caught by the census with loud failure and rollback: the
+  helper CALLs were unregistered (fixed: reflected CALLs 580/581), and type 5001 went through the switch (fixed).
+- Final full 9,000-tick live run (`reports/run-server-579096.log`, build `d1638a00ebfe`): entry 496 native 25, managed 3,160
+  declined, failures 0; per-type native sum 25; 25 of 26 families zero.
+- Phase 1 is not done: the 25 switch types are not reached by the census, and no value comparison has been made.
