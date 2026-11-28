@@ -221,3 +221,34 @@ diverge. The onset tick varies between pairs (2304, 2675), so no single length i
 **Mechanism shape.** The draw count moves first, with every state column equal at that tick. The state then diverges
 later, and the first state difference is an item count (items 32 against 31 at tick 3100). So an upstream draw difference
 propagates into state. The source of the draw difference is not named.
+
+## RNG thread attribution (diagnostic, managed only, census off, 4,000 ticks)
+
+Audit build `5d2226060420`, instrumented. It is not comparable with the uninstrumented pairs (build `cfe8540b98c6`).
+Log `reports/run-server-558519.log`. Counted window: oracle ticks 0 to 3,999, game updates 65,655 to 69,654.
+
+| Thread | Role | Draws | To `Main.rand` | To other generators | Instances | Non-main draws in the window |
+|---|---|---|---|---|---|---|
+| 1 | main (writes the trace) | 11,109,682 | 10,413,343 | 696,339 | 1,039 | (main) |
+| 4 | non-main | 19 | 8 | 11 | 2 | none: all at game update 0 (startup, before tick 0) |
+| 10 | non-main | 2,370 | 0 | 2,370 | 3 | none: last at game update 65,640, 15 updates before tick 0 |
+
+Reading. In this run no non-main draw falls inside the counted window. Thread 10 stops before the window opens and never
+draws on `Main.rand`. Thread 4 draws on `Main.rand` eight times, but only at startup. The in-window draw-count divergence
+(from tick 2304 in census-off pairs) is therefore not explained by a non-main thread in this run.
+
+Two findings remain open:
+- Thread 4's eight startup draws on `Main.rand` are unsynchronised with the main thread's startup draws. Whether they
+  interleave is not recorded. If they do, the sequence of values the main thread receives is timing-dependent even when the
+  count is not. That is a correctness question for shipped code, for the user to decide.
+- The `NpcBridge.ReadRng`/`WriteRng` concern (shared generator state across the native boundary) is not checked here.
+
+**Limits.** (1) The audit covers only draws that go through `UnifiedRandomBridge` (Peek, Next, Next(max), Next(min,max),
+NextDouble, NextBytes). A thread that draws without the bridge is invisible to this audit, so the thread list is a lower
+bound, not a census. (2) One run. Thread 10's draw count was 2,391 in the first audit and 2,370 in this one, so counts vary
+between runs.
+
+**Build identity caveat.** The `build=` value in `[run-config]` is a hash of the executable, and it changes on every rebuild
+of identical source (`39b3f2c7bca0` and `47cd1a300aff` from the same tree). It identifies a binary, not a source. Earlier
+"same build" comparisons were valid only because no rebuild happened between those runs. Source identity should be recorded
+by git commit.
