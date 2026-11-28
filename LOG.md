@@ -9143,3 +9143,27 @@ Checks:
     0 exceptions, `[NPC] walk: on calls=718 slots=22802 skipped=120798 fallbacks=0 abandons=0 aborts=0`.
 - A first 5-arm parallel run (`parallel5/`) diverged late (default at tick 551, walk at 514). Both matched when
   rerun, which is the known load-dependent harness divergence.
+
+## N31-009: NPC play test with native spawning (2026-11-28)
+
+The play test (plans/57) gains scenario 10, which runs native spawning with a real player. Natural spawning is on,
+at raised rates and with the battle buff. The player is held in twelve places: surface day, surface night, cavern,
+jungle, snow, desert, ocean edge, crimson, dungeon, underworld, a blood moon, and a boss summon
+(`NPC.SpawnOnPlayer(EyeofCthulhu)` → `SpawnBoss`, then `NPC.SpawnSkeletron`). The places are found by a tile scan
+of the disposable world copy. Per phase, the scenario checks that entries 144/160/161/162/176 ran natively
+(163/164 for the boss), that there were 0 spawn failures and that at least one NPC spawned naturally, and it logs
+the spawned types. Per-entry update/spawn counters and the `[NPC] walk:` line are now in REPORT.md.
+`tools/run-npc-playtest-auto.sh` was replaced by a new file + mv.
+
+Result: `reports/npc-playtest-auto-20261128-120406-abi31` **PASS**, all nine scenarios. 0 exceptions, 0 native
+failures, saves unchanged.
+- Spawn entries: `144:44436 160:486 161:434 162:391 163:1 164:1 165:1 166:1 176:391` native, 0 managed, 0 failures.
+- `[NPC] walk: on calls=44555 slots=806057 skipped=8104943 fallbacks=0 abandons=0 aborts=0`.
+- The spawned types fit every biome (table in plan 57).
+
+This world's oceans hold no water, so the ocean phase stands on the dry beach. No port bug was found.
+
+Kit service 165004 now accepts index 200, as pristine announces the spare slot too.
+
+Checks: 862 Rust tests passed; server build errors=0. Smoke `reports/npc-abi31/playtest-smoke/`: default and nlive
+hash `54776527fc73ef34`.

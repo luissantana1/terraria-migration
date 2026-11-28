@@ -7,7 +7,8 @@
 # (~/.cache/ref-sandbox-1) to a disposable directory, and runs the client with NPC_LIVE=1 and NPC_PLAYTEST=1
 # (csharp/client/PortDiag/NpcPlaytest.cs): eight scripted scenarios with the local player (surface mobs, ranged and
 # underground mobs, town NPCs, critters, pre-hardmode and hardmode bosses pushed through their phases, event enemies and
-# pillars, death and respawn), screenshots, per-AI-style counters.
+# pillars, death and respawn), then natural spawning (ABI 31) held in each biome, an event and a boss summon;
+# screenshots, per-AI-style counters, per-entry update/spawn counters and the one-call walk line.
 # Output: reports/npc-playtest-auto-<stamp>/ (REPORT.md, demo-result.txt, phases.txt, client.log, *.png). The canonical
 # saves (~/.cache/ref-sandbox-1 and ~/.local/share/Terraria) are hashed before and after and must be unchanged.
 # NPC_PLAYTEST_ONLY=01,05 runs a subset; PLAYTEST_SKIP_BUILD=1 skips the builds (uses the installed runtime/Terraria.exe);
@@ -77,8 +78,10 @@ RESULT_FILE="$OUT/demo-result.txt"
 [ -f "$RESULT_FILE" ] && grep -q '^status=PASS$' "$RESULT_FILE" || STATUS=1
 NOISE='gpath.c:115|not supported: System.DllNotFoundException|DllNotFoundException'
 EXC=$(grep -a 'Exception' "$OUT/client.log" | grep -Evc "$NOISE")
-NATIVE_FAIL=$(grep -ac '\[NPC\] native AI failed\|failed style\|ABI-2[0-9] [a-z ]*failed\|damage failed\|context AI failed' "$OUT/client.log")
+NATIVE_FAIL=$(grep -ac '\[NPC\] native AI failed\|failed style\|ABI-2[0-9] [a-z ]*failed\|damage failed\|context AI failed\|native update entry [0-9]* failed\|native spawn entry [0-9]* failed' "$OUT/client.log")
 NPC_LINE=$(grep -a '^\[NPC\] ai:' "$OUT/client.log" | tail -1)
+UPDATE_LINE=$(grep -a '^\[NPC\] update:' "$OUT/client.log" | tail -1)
+WALK_LINE=$(grep -a '^\[NPC\] walk:' "$OUT/client.log" | tail -1)
 [ "$EXC" = 0 ] && [ "$NATIVE_FAIL" = 0 ] || STATUS=1
 RESULT=PASS; [ "$STATUS" -eq 0 ] || RESULT=FAIL
 
@@ -91,11 +94,13 @@ RESULT=PASS; [ "$STATUS" -eq 0 ] || RESULT=FAIL
   echo "- Canonical saves (\`~/.cache/ref-sandbox-1\`, \`~/.local/share/Terraria\`): $SAVES; disposable copy: \`$CACHE\`"
   echo "- Log: exceptions (excluding known SDK probes) $EXC, native failure lines $NATIVE_FAIL"
   echo "- Summary line: \`${NPC_LINE:-missing}\`"
+  echo "- Update line: \`${UPDATE_LINE:-missing}\`"
+  echo "- Walk line: \`${WALK_LINE:-missing}\`"
   echo
   echo "## Scenarios"
   echo
   if [ -f "$RESULT_FILE" ]; then
-    echo '```'; grep -v '^style_calls=\|^styles_without_calls=\|^styles_with_failures=\|^npc_summary=\|^screenshots=' "$RESULT_FILE"; echo '```'
+    echo '```'; grep -v '^style_calls=\|^styles_without_calls=\|^styles_with_failures=\|^npc_summary=\|^screenshots=\|^entry_calls=\|^spawn_entry_calls=\|^walk=' "$RESULT_FILE"; echo '```'
     echo
     echo "## Per AI style native calls during the play test"
     echo
@@ -103,6 +108,15 @@ RESULT=PASS; [ "$STATUS" -eq 0 ] || RESULT=FAIL
     echo
     echo '```'; grep '^style_calls=' "$RESULT_FILE" | sed 's/^style_calls=//' | tr ' ' '\n' | paste -sd' ' | fold -s -w 110; echo
     grep '^styles_without_calls=\|^styles_with_failures=\|^npc_summary=' "$RESULT_FILE"; echo '```'
+    echo
+    echo "## Per entry update and spawn calls during the play test"
+    echo
+    echo "Format \`entry:native/managed/failures\` (deltas over the script). Entries 16-129 are the update units 1-8; 144 SpawnNPC,"
+    echo "160 FindSpawnTile, 161 PostCheckChosenSpawnTile, 162 SetSpawnFlagsForChosenTile, 163 SpawnOnPlayer, 164 SpawnBoss, 165 SpawnWOF,"
+    echo "166 SpawnSkeletron, 176 SpawnAnNPC (units 11-14)."
+    echo
+    echo '```'; grep '^entry_calls=' "$RESULT_FILE" | sed 's/^entry_calls=//' | fold -s -w 110; echo
+    grep '^spawn_entry_calls=\|^walk=' "$RESULT_FILE"; echo '```'
   else
     echo "demo-result.txt missing: the client did not reach the end of the script (see client.log)."
   fi

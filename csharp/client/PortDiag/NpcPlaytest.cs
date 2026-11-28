@@ -18,6 +18,9 @@ namespace Terraria.PortDiag;
 /// respawn among hostiles. The player is healed every tick (not god mode, so hits land and are counted). Natural spawns
 /// are suppressed (NPC.noSpawnCycle) so only scripted NPCs run. Each phase records the per-AI-style native/managed/failed
 /// call deltas (NpcPlaytestProbe.cs) and a screenshot; demo-result.txt holds PASS/FAIL per scenario. Smoke level only.
+/// Scenario 10 (ABI 31) switches natural spawning back on (raised rates, battle buff) and holds the player in each biome
+/// of the world (found by a tile scan), an event and a boss summon, so the native spawn units (entries 144-176) and the
+/// one-call update run with a real player; it records the per-entry counters and the naturally spawned types.
 public static class NpcPlaytest
 {
 	private sealed class Phase{public string Name,Sid;public int Ticks;public Action Enter;public Action<int> Step;public Action Leave;}
@@ -25,6 +28,7 @@ public static class NpcPlaytest
 	{
 		public string Id,Title,Condition;public readonly List<string> Notes=new List<string>();public readonly List<(string name,bool ok)> Checks=new List<(string,bool)>();
 		public readonly SortedSet<int> Expected=new SortedSet<int>();public readonly long[] Native=new long[256],Managed=new long[256],Fail=new long[256];public bool Ran;
+		public long EntryFail;public readonly SortedSet<int> FailedEntries=new SortedSet<int>();
 	}
 	private sealed class Track
 	{
@@ -36,10 +40,10 @@ public static class NpcPlaytest
 	private static bool _ready,_done,_capture,_night,_noHeal,_expectDeath;
 	private static string _out,_shot;private static StreamWriter _trace;
 	private static readonly List<Phase> _phases=new List<Phase>();
-	private static readonly SortedDictionary<string,Scenario> _scenarios=new SortedDictionary<string,Scenario>();
+	private static readonly SortedDictionary<string,Scenario> _scenarios=new SortedDictionary<string,Scenario>(Comparer<string>.Create((a,b)=>{bool na=int.TryParse(a,out int ia),nb=int.TryParse(b,out int ib);if(na&&nb)return ia.CompareTo(ib);if(na!=nb)return na?-1:1;return string.CompareOrdinal(a,b);}));
 	private static readonly List<Track> _tracks=new List<Track>();
 	private static readonly List<string> _shots=new List<string>();
-	private static long[] _n0,_m0,_f0,_runN,_runM,_runF;
+	private static long[] _n0,_m0,_f0,_runN,_runM,_runF,_e0n,_e0m,_e0f,_runEN,_runEM,_runEF;
 	private static Vector2 _anchor;private static bool _anchored;
 	private static FieldInfo _fNoSpawn;
 	// Per-phase observations.
@@ -91,6 +95,9 @@ public static class NpcPlaytest
 		ClearAll();BuildArena();OutfitPlayer();
 		Main.OnPostDraw+=Draw;
 		_runN=NpcBridge.PlaytestNative();_runM=NpcBridge.PlaytestManaged();_runF=NpcBridge.PlaytestFailures();
+		_runEN=NpcBridge.PlaytestEntryNative();_runEM=NpcBridge.PlaytestEntryManaged();_runEF=NpcBridge.PlaytestEntryFailures();
+		_fRate=typeof(NPC).GetField("defaultSpawnRate",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static);_fMax=typeof(NPC).GetField("defaultMaxSpawns",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static);
+		_hardMode0=Main.hardMode;_downedBoss3_0=NPC.downedBoss3;
 		DefinePhases();
 		string only=PortDiagEnv.Get("NPC_PLAYTEST_ONLY");
 		if(!string.IsNullOrEmpty(only)){string[] keep=only.Split(',');_phases.RemoveAll(ph=>ph.Name!="00-arena"&&Array.FindIndex(keep,k=>ph.Name.StartsWith(k.Trim()))<0);}
@@ -172,6 +179,12 @@ public static class NpcPlaytest
 	{
 		Player me=Me;
 		if(!me.dead&&me.statLife<_lifeRef){_hits++;_damage+=_lifeRef-me.statLife;}
+		for(int i=0;i<Main.maxNPCs;i++)
+		{
+			NPC n=Main.npc[i];bool isNew=n.active&&(!_npcWas[i]||n.type!=_npcWasType[i]);
+			if(isNew&&_spawnOn&&!n.townNPC&&!_scripted.Contains(i)&&!BossParts.Contains(n.type)){_natural.TryGetValue(n.type,out int c);_natural[n.type]=c+1;}
+			_npcWas[i]=n.active;_npcWasType[i]=n.type;
+		}
 		for(int i=0;i<1000;i++)
 		{
 			Projectile p=Main.projectile[i];bool isNew=p.active&&(!_pWas[i]||p.type!=_pType[i]||p.timeLeft>_pLeft[i]);
@@ -183,10 +196,10 @@ public static class NpcPlaytest
 	private static void Housekeeping()
 	{
 		Player me=Me;
-		_fNoSpawn?.SetValue(null,true);
+		if(!_spawnOn)_fNoSpawn?.SetValue(null,true);
 		Main.dayTime=!_night;Main.time=_night?16200.0:27000.0;Main.autoSave=false;if(Main.raining)Main.StopRain(instant:true);Main.slimeRain=false;
-		Main.invasionType=0;Main.bloodMoon=false;Main.eclipse=false;Main.pumpkinMoon=_moon==1;Main.snowMoon=_moon==2;
-		if(!me.dead){me.AddBuff(BuffID.ObsidianSkin,600);me.AddBuff(BuffID.Ironskin,600);me.AddBuff(BuffID.Endurance,600);me.AddBuff(BuffID.Gills,600);}
+		Main.invasionType=0;Main.bloodMoon=_bloodMoon;Main.eclipse=false;Main.pumpkinMoon=_moon==1;Main.snowMoon=_moon==2;
+		if(!me.dead){me.AddBuff(BuffID.ObsidianSkin,600);me.AddBuff(BuffID.Ironskin,600);me.AddBuff(BuffID.Endurance,600);me.AddBuff(BuffID.Gills,600);if(_spawnOn)me.AddBuff(BuffID.Battle,600);}
 		if(me.dead&&!_expectDeath)
 		{
 			_unexpectedDeaths++;Note("9w","the local player died unexpectedly in phase "+(_index<_phases.Count?_phases[_index].Name:"end")+" (revived in place)");
@@ -215,6 +228,8 @@ public static class NpcPlaytest
 	private static void StartPhase(Phase p)
 	{
 		_n0=NpcBridge.PlaytestNative();_m0=NpcBridge.PlaytestManaged();_f0=NpcBridge.PlaytestFailures();
+		_e0n=NpcBridge.PlaytestEntryNative();_e0m=NpcBridge.PlaytestEntryManaged();_e0f=NpcBridge.PlaytestEntryFailures();
+		_natural.Clear();_scripted.Clear();for(int i=0;i<Main.maxNPCs;i++){_npcWas[i]=Main.npc[i].active;_npcWasType[i]=Main.npc[i].type;}
 		_hits=0;_damage=0;_hostileNew=0;_townProjNew=0;_children.Clear();_tracks.Clear();_unexpectedDeaths=0;
 		S(p.Sid).Ran=true;
 		Main.NewText("NPC play test: "+p.Name,Color.Yellow);Console.WriteLine("[NPC-PLAYTEST] phase "+p.Name+" tick="+Main.GameUpdateCount);
@@ -226,7 +241,10 @@ public static class NpcPlaytest
 		long[] n=NpcBridge.PlaytestNative(),m=NpcBridge.PlaytestManaged(),f=NpcBridge.PlaytestFailures();Scenario s=S(p.Sid);
 		var parts=new List<string>();long fails=0;
 		for(int i=0;i<256;i++){long dn=n[i]-_n0[i],dm=m[i]-_m0[i],df=f[i]-_f0[i];s.Native[i]+=dn;s.Managed[i]+=dm;s.Fail[i]+=df;fails+=df;if(dn!=0||dm!=0||df!=0)parts.Add(i+":"+dn+(dm!=0?"/m"+dm:"")+(df!=0?"/F"+df:""));}
-		string line="PHASE "+p.Name+" hits="+_hits+" damage="+_damage+" hostileProjectiles="+_hostileNew+" townProjectiles="+_townProjNew+" failures="+fails+(_unexpectedDeaths>0?" unexpectedDeaths="+_unexpectedDeaths:"")+" styles="+string.Join(",",parts)+(_children.Count>0?" otherTypes="+string.Join(",",_children):"");
+		long[] en=NpcBridge.PlaytestEntryNative(),em=NpcBridge.PlaytestEntryManaged(),ef=NpcBridge.PlaytestEntryFailures();long entryFails=0;var spawnParts=new List<string>();
+		for(int e=0;e<NpcBridge.PlaytestEntries;e++){long d=ef[e]-_e0f[e];entryFails+=d;s.EntryFail+=d;if(d>0)s.FailedEntries.Add(e);}
+		foreach(int e in SpawnEntries){long dn=en[e]-_e0n[e],dm=em[e]-_e0m[e],df=ef[e]-_e0f[e];if(dn+dm+df>0)spawnParts.Add(e+":"+dn+(dm!=0?"/m"+dm:"")+(df!=0?"/F"+df:""));}
+		string line="PHASE "+p.Name+" hits="+_hits+" damage="+_damage+" hostileProjectiles="+_hostileNew+" townProjectiles="+_townProjNew+" failures="+fails+" entryFailures="+entryFails+(_unexpectedDeaths>0?" unexpectedDeaths="+_unexpectedDeaths:"")+" spawnEntries="+(spawnParts.Count==0?"none":string.Join(",",spawnParts))+(_natural.Count>0?" natural="+string.Join(",",_natural.Select(kv=>kv.Key+"x"+kv.Value)):"")+" styles="+string.Join(",",parts)+(_children.Count>0?" otherTypes="+string.Join(",",_children):"");
 		_trace.WriteLine(line);Console.WriteLine("[NPC-PLAYTEST] "+line);
 		ClearAll();_tracks.Clear();_noHeal=false;_expectDeath=false;
 	}
@@ -237,6 +255,7 @@ public static class NpcPlaytest
 	{
 		int slot=NPC.NewNPC(new EntitySource_DebugCommand(),(int)bottom.X,(int)bottom.Y,type);
 		if(slot<0||slot>=Main.maxNPCs||!Main.npc[slot].active||Main.npc[slot].type!=type){Note(_phases[_index].Sid,"spawn of type "+type+" failed (slot "+slot+")");return null;}
+		_scripted.Add(slot);
 		NPC n=Main.npc[slot];if(life>0){n.lifeMax=life;n.life=life;}
 		if(expect)Cur.Expected.Add(n.aiStyle);
 		Track tr=new Track{Slot=slot,Type=type,Style=n.aiStyle,Label=label??("type"+type),Start=n.Center,Last=n.Center,StartDist=Vector2.Distance(n.Center,Me.Center),LifeStart=n.life};
@@ -406,7 +425,9 @@ public static class NpcPlaytest
 				Check("8","player died",_died);Check("8","player respawned",_respawned);Check("8","NPC AI ran natively after the respawn",after>0);
 				s.Notes.Add("diedAt="+_diedAt+" respawnAt="+_respawnAt+" nativeCallsAfterRespawn="+after+" hostilesStillActive="+alive+"/"+_tracks.Count+" hitsTaken="+_hits+" damage="+_damage);
 				foreach(Track tr in _tracks)s.Notes.Add("  "+Brief(tr));});
-		Add("0","09-end",30,()=>{_night=false;Stand(0);},t=>{if(t==20)Shot("09-end");},null);
+		// 10. Natural spawning (ABI 31) in each biome, an event and a boss summon.
+		NaturalSpawnPhases();
+		Add("0","09-end",30,()=>{_night=false;_spawnOn=false;Stand(0);},t=>{if(t==20)Shot("09-end");},null);
 	}
 
 	private static Track _zombieA,_zombieB;private static int _doorsAtStart,_openAtStart,_maxOpen,_diedAt,_respawnAt,_eventProjectiles,_eventHits;private static bool _died,_respawned;private static long _nativeAfterRespawn0;
@@ -481,6 +502,197 @@ public static class NpcPlaytest
 				foreach(Track tr in _tracks)s.Notes.Add("  "+Brief(tr));});
 	}
 
+	// --- 10. natural spawning (ABI 31) -----------------------------------------------------------------------------------
+
+	// Parts and minions of the summoned bosses (not natural spawns).
+	private static readonly HashSet<int> BossParts=new HashSet<int>{NPCID.EyeofCthulhu,NPCID.ServantofCthulhu,NPCID.SkeletronHead,NPCID.SkeletronHand};
+	private static readonly int[] SpawnEntries={144,160,161,162,163,164,165,166,176};
+	private static bool _spawnOn,_bloodMoon,_hardMode0,_downedBoss3_0;private static FieldInfo _fRate,_fMax;
+	private static readonly bool[] _npcWas=new bool[200];private static readonly int[] _npcWasType=new int[200];
+	private static readonly SortedDictionary<int,int> _natural=new SortedDictionary<int,int>();private static readonly HashSet<int> _scripted=new HashSet<int>();
+	private static readonly Dictionary<string,Vector2?> _spots=new Dictionary<string,Vector2?>();
+	private static string _zones="";
+
+	private static bool Solid(int x,int y){if(x<1||y<1||x>=Main.maxTilesX-1||y>=Main.maxTilesY-1)return false;Tile t=Main.tile[x,y];return t!=null&&t.active()&&Main.tileSolid[t.type]&&!Main.tileSolidTop[t.type];}
+	private static bool Wet(int x,int y){if(x<1||y<1||x>=Main.maxTilesX-1||y>=Main.maxTilesY-1)return true;Tile t=Main.tile[x,y];return t!=null&&t.liquid>0;}
+	/// Ground row g at column x where the player can stand: (x,g) and (x+1,g) solid, three dry air rows above x-1..x+1.
+	private static bool Standable(int x,int g)
+	{
+		if(!Solid(x,g)||!Solid(x+1,g))return false;
+		for(int dx=-1;dx<=1;dx++)for(int dy=1;dy<=3;dy++){if(Solid(x+dx,g-dy)||Wet(x+dx,g-dy))return false;}
+		return true;
+	}
+	private static readonly HashSet<int> SkyTiles=new HashSet<int>{TileID.Cloud,TileID.RainCloud,TileID.SnowCloud,TileID.Sunplate};
+	/// The first ground row of column x below the sky (-1 when the column is under water or has no ground above worldSurface+40).
+	private static int SurfaceY(int x)
+	{
+		int top=Math.Max(10,(int)(Main.worldSurface*0.4)),bottom=Math.Min(Main.maxTilesY-10,(int)Main.worldSurface+40);
+		int y=top;while(y>10&&Solid(x,y))y--;
+		for(;y<bottom;y++){Tile t=Main.tile[x,y];if(t==null)continue;if(t.liquid>0)return -1;if(Solid(x,y)&&!SkyTiles.Contains(t.type))return y;}
+		return -1;
+	}
+	private static Vector2 Feet(int x,int g)=>new Vector2(x*16f+16f,g*16f);
+	/// The surface column whose +-50 column window holds the most tiles of the given types (rows surface-5..surface+45),
+	/// away from the spawn town and the dungeon; null when the best window holds fewer than minCount.
+	private static Vector2? FindSurface(string key,int[] types,int minCount,int edge=100)
+	{
+		var set=new HashSet<int>(types);int w=Main.maxTilesX;int[] sy=new int[w];long[] pre=new long[w+1];
+		for(int x=0;x<w;x++)
+		{
+			sy[x]=x<20||x>=w-20?-1:SurfaceY(x);int c=0;
+			if(sy[x]>0)for(int y=sy[x]-5;y<=sy[x]+45&&y<Main.maxTilesY-1;y++){Tile t=Main.tile[x,y];if(t!=null&&t.active()&&set.Contains(t.type))c++;}
+			pre[x+1]=pre[x]+c;
+		}
+		int best=-1;long bestSum=-1;
+		for(int x=edge;x<w-edge;x++)
+		{
+			if(sy[x]<=0||Math.Abs(x-Main.spawnTileX)<150||Math.Abs(x-Main.dungeonX)<120||!Standable(x,sy[x]))continue;
+			long sum=pre[Math.Min(w,x+51)]-pre[Math.Max(0,x-50)];if(sum>bestSum){bestSum=sum;best=x;}
+		}
+		string at=best<0?"none":best+","+sy[best]+" (tile "+Main.tile[best,sy[best]].type+")";
+		Console.WriteLine("[NPC-PLAYTEST] spot "+key+": "+at+" count="+bestSum+" min="+minCount);
+		Note("10","spot "+key+": "+at+" biome tiles in window="+bestSum);
+		if(best<0||bestSum<minCount)return null;
+		return Feet(best,sy[best]);
+	}
+	/// The beach: the first dry, standable column from a world edge (x >= 45; the side away from the dungeon first) with
+	/// ocean water within 60 columns (rows g-30..g+30).
+	private static Vector2? FindBeach()
+	{
+		bool leftFirst=Math.Abs(Main.dungeonX-60)>Math.Abs(Main.dungeonX-(Main.maxTilesX-60));
+		var diag=new List<string>();int firstDryAny=-1;
+		foreach(bool left in new[]{leftFirst,!leftFirst})
+		{
+			int firstDry=-1;
+			for(int k=45;k<450;k++)
+			{
+				int x=left?k:Main.maxTilesX-1-k;int g=SurfaceY(x);if(g<0||!Standable(x,g))continue;
+				if(firstDry<0)firstDry=x;
+				bool water=false;for(int d=-60;d<60&&!water;d++){if(d==0)continue;int cx=x+d;for(int y=g-30;y<g+30;y++)if(y>0&&y<Main.maxTilesY-1&&cx>0&&cx<Main.maxTilesX-1&&Main.tile[cx,y]!=null&&Main.tile[cx,y].liquid>0){water=true;break;}}
+				if(!water)continue;
+				int sx=left?x+3:x-3;int sg=SurfaceY(sx);if(sg>0&&Standable(sx,sg)){x=sx;g=sg;}
+				string at=x+","+g+" ("+(left?"left":"right")+" beach, tile "+Main.tile[x,g].type+")";
+				Console.WriteLine("[NPC-PLAYTEST] spot ocean: "+at);Note("10","spot ocean: "+at);
+				return Feet(x,g);
+			}
+			diag.Add((left?"left":"right")+": first dry standable column "+firstDry+", no water within 60 columns of a dry column");
+			if(firstDryAny<0&&firstDry>=0)firstDryAny=firstDry;
+		}
+		long wet=0,wetEdge=0;for(int x=1;x<Main.maxTilesX-1;x++)for(int y=1;y<(int)Main.worldSurface+60;y++){Tile t=Main.tile[x,y];if(t!=null&&t.liquid>0){wet++;if(x<450||x>Main.maxTilesX-450)wetEdge++;}}
+		diag.Add("liquid cells above worldSurface+60: "+wet+" (within 450 of an edge: "+wetEdge+")");
+		if(firstDryAny>=0)
+		{
+			int x=firstDryAny,g=SurfaceY(x);diag.Add("standing on the first dry beach column "+x+","+g+" (tile "+Main.tile[x,g].type+")");
+			Console.WriteLine("[NPC-PLAYTEST] spot ocean: "+string.Join("; ",diag));Note("10","spot ocean: "+string.Join("; ",diag));
+			return Feet(x,g);
+		}
+		Console.WriteLine("[NPC-PLAYTEST] spot ocean: none ("+string.Join("; ",diag)+")");Note("10","spot ocean: none ("+string.Join("; ",diag)+")");return null;
+	}
+	/// A cave floor in the cavern layer with room around it (>= 220 open cells in 31x13), searched outward from the spawn.
+	private static Vector2? FindCavern()
+	{
+		int y0=(int)Main.rockLayer+30,y1=Math.Min((int)Main.rockLayer+260,Main.maxTilesY-260);
+		for(int k=0;k<1600;k+=6)foreach(int x in new[]{Main.spawnTileX+k,Main.spawnTileX-k})
+		{
+			if(x<120||x>Main.maxTilesX-120||Math.Abs(x-Main.dungeonX)<150)continue;
+			for(int g=y0;g<y1;g++)
+			{
+				if(!Standable(x,g))continue;int open=0;
+				for(int dx=-15;dx<=15;dx++)for(int dy=1;dy<=13;dy++)if(!Solid(x+dx,g-dy)&&!Wet(x+dx,g-dy))open++;
+				if(open<220)continue;
+				Console.WriteLine("[NPC-PLAYTEST] spot cavern: "+x+","+g+" open="+open+" rockLayer="+(int)Main.rockLayer);Note("10","spot cavern: "+x+","+g+" open cells="+open+" (rockLayer "+(int)Main.rockLayer+", tile "+Main.tile[x,g].type+")");
+				return Feet(x,g);
+			}
+		}
+		Note("10","spot cavern: none");return null;
+	}
+	/// A dungeon floor below the surface: dungeon brick under the feet, dungeon wall behind the player.
+	private static Vector2? FindDungeon()
+	{
+		int bestX=-1,bestG=-1,bestScore=-1;
+		for(int x=Math.Max(60,Main.dungeonX-250);x<Math.Min(Main.maxTilesX-60,Main.dungeonX+250);x+=2)
+			for(int g=(int)Main.worldSurface+8;g<Math.Min(Main.maxTilesY-220,Main.dungeonY+320);g++)
+			{
+				if(!Standable(x,g)||!Main.tileDungeon[Main.tile[x,g].type])continue;
+				if(!Main.wallDungeon[Main.tile[x,g-1].wall]||!Main.wallDungeon[Main.tile[x,g-2].wall])continue;
+				int score=0;for(int dx=-20;dx<=20;dx+=2)for(int dy=-15;dy<=15;dy+=2){Tile t=Main.tile[x+dx,g+dy];if(t!=null&&(Main.wallDungeon[t.wall]||(t.active()&&Main.tileDungeon[t.type])))score++;}
+				if(score>bestScore){bestScore=score;bestX=x;bestG=g;}
+			}
+		string at=bestX<0?"none":bestX+","+bestG+" score="+bestScore+" (dungeon entrance "+Main.dungeonX+","+Main.dungeonY+")";
+		Console.WriteLine("[NPC-PLAYTEST] spot dungeon: "+at);Note("10","spot dungeon: "+at);
+		return bestX<0?(Vector2?)null:Feet(bestX,bestG);
+	}
+	private static string Zones(){Player p=Me;var z=new List<string>();
+		if(p.ZoneOverworldHeight)z.Add("overworld");if(p.ZoneDirtLayerHeight)z.Add("dirtLayer");if(p.ZoneRockLayerHeight)z.Add("rockLayer");if(p.ZoneUnderworldHeight)z.Add("underworld");
+		if(p.ZoneJungle)z.Add("jungle");if(p.ZoneSnow)z.Add("snow");if(p.ZoneDesert)z.Add("desert");if(p.ZoneUndergroundDesert)z.Add("undergroundDesert");if(p.ZoneBeach)z.Add("beach");
+		if(p.ZoneCorrupt)z.Add("corrupt");if(p.ZoneCrimson)z.Add("crimson");if(p.ZoneHallow)z.Add("hallow");if(p.ZoneDungeon)z.Add("dungeon");if(p.ZoneGlowshroom)z.Add("glowshroom");
+		return string.Join("+",z)+" townNPCs="+p.townNPCs.ToString("0.#");}
+	private static string TypeName(int type){try{return Lang.GetNPCNameValue(type);}catch{return "?";}}
+
+	/// One natural-spawn phase: hold the player at a spot (found once by a tile scan of the disposable world) with natural
+	/// spawning on (default spawn rate 600 -> 60, max spawns 5 -> 12, battle buff), then check the spawn entries' native
+	/// calls and that something spawned. The spawned NPCs are removed at the end of the phase like every other phase.
+	private static void SpawnPhase(string name,string biome,Func<Vector2?> find,bool night,bool optional=false,int ticks=900,Action enter=null,Action<int> step=null,int[] extraEntries=null,bool requireNatural=true)
+	{
+		bool found=false;
+		Add("10",name,ticks,()=>{
+				if(!_spots.TryGetValue(biome,out Vector2? at)){at=find();_spots[biome]=at;}
+				found=at.HasValue;_zones="";
+				if(!found){if(!optional)Note("10",biome+": no spot found");_spawnOn=false;Stand(0);return;}
+				_night=night;Main.hardMode=_hardMode0;_spawnOn=true;_fRate?.SetValue(null,60);_fMax?.SetValue(null,12);
+				StandAt(at.Value);enter?.Invoke();},
+			t=>{if(!found)return;if(t==ticks/2)_zones=Zones();if(t==ticks-150)Shot(name);step?.Invoke(t);},
+			()=>{
+				Scenario s=S("10");string label=name.Substring(4);
+				_spawnOn=false;_bloodMoon=false;_fRate?.SetValue(null,600);_fMax?.SetValue(null,5);NPC.downedBoss3=_downedBoss3_0;
+				if(!found){if(optional)s.Notes.Add(label+": skipped (no spot found)");else Check("10",label+": spot found",false);return;}
+				long[] en=NpcBridge.PlaytestEntryNative(),ef=NpcBridge.PlaytestEntryFailures();
+				var need=new List<int>{144,160,161,162,176};if(extraEntries!=null)need.AddRange(extraEntries);
+				var missing=need.Where(e=>en[e]-_e0n[e]<=0).ToList();long fails=SpawnEntries.Sum(e=>ef[e]-_e0f[e]);int natural=_natural.Values.Sum();
+				Check("10",label+": native calls>0 for entries "+string.Join(",",need)+(missing.Count>0?" (missing "+string.Join(",",missing)+")":""),missing.Count==0);
+				Check("10",label+": 0 spawn entry failures",fails==0);
+				if(requireNatural)Check("10",label+": at least one NPC spawned naturally",natural>0);
+				s.Notes.Add(label+" ("+(night?"night":"day")+"): zones="+_zones+" natural="+natural+" entries="+string.Join(",",SpawnEntries.Where(e=>en[e]-_e0n[e]>0).Select(e=>e+":"+(en[e]-_e0n[e])))+" hits="+_hits);
+				s.Notes.Add("  types: "+(_natural.Count==0?"none":string.Join(", ",_natural.Select(kv=>kv.Key+" "+TypeName(kv.Key)+" x"+kv.Value))));
+			});
+	}
+
+	private static void NaturalSpawnPhases()
+	{
+		Define("10","Natural spawning (ABI 31): biomes, an event and a boss summon","per phase: native calls>0 for entries 144,160,161,162,176 (+163,164 for the boss summon), 0 failures, >=1 NPC spawned naturally; the spawned types are listed");
+		Func<Vector2?> forest=()=>FindSurface("forest",new[]{(int)TileID.Grass},300);
+		SpawnPhase("10a-spawn-surface-day","forest",forest,night:false);
+		SpawnPhase("10b-spawn-surface-night","forest",forest,night:true);
+		SpawnPhase("10c-spawn-cavern","cavern",FindCavern,night:false);
+		SpawnPhase("10d-spawn-jungle","jungle",()=>FindSurface("jungle",new[]{(int)TileID.JungleGrass,TileID.Mud},400),night:false);
+		SpawnPhase("10e-spawn-snow","snow",()=>FindSurface("snow",new[]{(int)TileID.SnowBlock,TileID.IceBlock,TileID.CorruptIce,TileID.FleshIce,TileID.HallowedIce},400),night:false);
+		SpawnPhase("10f-spawn-desert","desert",()=>FindSurface("desert",new[]{(int)TileID.Sand,TileID.Sandstone,TileID.HardenedSand},400,edge:450),night:false);
+		SpawnPhase("10g-spawn-ocean","ocean",FindBeach,night:false);
+		SpawnPhase("10h-spawn-evil","evil",()=>FindSurface("evil",new[]{(int)TileID.CorruptGrass,TileID.Ebonstone,TileID.Ebonsand,TileID.CrimsonGrass,TileID.Crimstone,TileID.Crimsand},300),night:true);
+		SpawnPhase("10i-spawn-dungeon","dungeon",FindDungeon,night:false,optional:true,enter:()=>{NPC.downedBoss3=true;});
+		SpawnPhase("10j-spawn-underworld","underworld",()=>{BuildUnderworld();return new Vector2(_ux*16f+8f,(_uy+1)*16f);},night:false,enter:()=>BuildUnderworld());
+		SpawnPhase("10k-spawn-blood-moon","forest",forest,night:true,enter:()=>{_bloodMoon=true;});
+		// Boss summon: natural spawns for 450 ticks, then NPC.SpawnOnPlayer (entry 163 -> SpawnBoss 164) for the Eye of
+		// Cthulhu and NPC.SpawnSkeletron (166) on the Old Man if he is still there.
+		SpawnPhase("10l-spawn-boss-summon","forest",forest,night:true,ticks:1200,extraEntries:new[]{163,164},
+			step:t=>{
+				if(t==450)
+				{
+					NPC.SpawnOnPlayer(Main.myPlayer,NPCID.EyeofCthulhu);int eoc=-1;
+					for(int i=0;i<Main.maxNPCs;i++)if(Main.npc[i].active&&Main.npc[i].type==NPCID.EyeofCthulhu){eoc=i;_scripted.Add(i);Adopt(i,"eye of cthulhu (SpawnOnPlayer)");break;}
+					Note("10","  boss summon: NPC.SpawnOnPlayer(EyeofCthulhu) -> "+(eoc<0?"no eye spawned":"slot "+eoc+" at "+(int)(Main.npc[eoc].Center.X/16)+","+(int)(Main.npc[eoc].Center.Y/16)));
+					if(eoc<0)Check("10","boss summon: the Eye of Cthulhu spawned",false);
+				}
+				if(t==520)
+				{
+					int old=-1;for(int i=0;i<Main.maxNPCs;i++)if(Main.npc[i].active&&Main.npc[i].type==NPCID.OldMan){old=i;break;}
+					NPC.SpawnSkeletron(Main.myPlayer);int head=-1;for(int i=0;i<Main.maxNPCs;i++)if(Main.npc[i].active&&Main.npc[i].type==NPCID.SkeletronHead){head=i;_scripted.Add(i);break;}
+					Note("10","  boss summon: NPC.SpawnSkeletron (old man "+(old<0?"absent":"slot "+old)+") -> "+(head<0?"no head":"head slot "+head));
+				}
+				if(t==700)Shot("10l-boss-summon-a");
+			});
+	}
+
 	// --- reporting -----------------------------------------------------------------------------------------------------
 
 	private static void Note(string id,string text){Scenario s=S(id);if(id=="9"&&s.Title==null){s.Title="Errors raised by the script";s.Condition="none";}if(id=="9w"&&s.Title==null){s.Title="Warnings (not failures)";s.Condition="informational";}s.Notes.Add(text);}
@@ -516,6 +728,7 @@ public static class NpcPlaytest
 				var missing=s.Expected.Where(st=>s.Native[st]==0).ToList();long fails=Sum(s.Fail);
 				s.Checks.Insert(0,("native calls>0 for every spawned style ("+string.Join(",",s.Expected)+")"+(missing.Count>0?" missing "+string.Join(",",missing):""),missing.Count==0));
 				s.Checks.Insert(1,("0 native failures"+(fails>0?" (failed styles "+string.Join(",",Enumerable.Range(0,256).Where(i=>s.Fail[i]>0).Select(i=>i+"x"+s.Fail[i]))+")":""),fails==0));
+				s.Checks.Insert(2,("0 update/spawn entry failures"+(s.EntryFail>0?" (failed entries "+string.Join(",",s.FailedEntries)+")":""),s.EntryFail==0));
 				status=s.Checks.All(c=>c.ok)?"PASS":"FAIL";
 			}
 			if(status=="FAIL")all=false;
@@ -532,6 +745,14 @@ public static class NpcPlaytest
 		w.WriteLine("styles_without_calls="+(zero.Count==0?"none":string.Join(",",zero)));
 		w.WriteLine("styles_with_failures="+(failed.Count==0?"none":string.Join(",",failed)));
 		w.WriteLine("npc_summary="+NpcBridge.Summary());
+		{
+			long[] en=NpcBridge.PlaytestEntryNative(),em=NpcBridge.PlaytestEntryManaged(),ef=NpcBridge.PlaytestEntryFailures();var ent=new List<string>();var spawnEnt=new List<string>();
+			for(int e=0;e<NpcBridge.PlaytestEntries;e++){long dn=en[e]-_runEN[e],dm=em[e]-_runEM[e],df=ef[e]-_runEF[e];if(dn+dm+df>0){string v=e+":"+dn+"/"+dm+"/"+df;ent.Add(v);if(e>=144)spawnEnt.Add(v);}}
+			w.WriteLine("entry_calls="+string.Join(" ",ent));
+			w.WriteLine("spawn_entry_calls="+(spawnEnt.Count==0?"none":string.Join(" ",spawnEnt)));
+			w.WriteLine("walk="+NpcBridge.PlaytestWalk());
+			Console.WriteLine("[NPC-PLAYTEST] entry_calls="+string.Join(" ",ent));
+		}
 		w.WriteLine("screenshots="+string.Join(",",_shots));
 		w.WriteLine("status="+(all?"PASS":"FAIL"));w.Flush();w.Close();
 		Console.WriteLine("[NPC-PLAYTEST] style_calls="+string.Join(" ",per));Console.WriteLine("[NPC-PLAYTEST] "+NpcBridge.Summary());Console.WriteLine("[NPC-PLAYTEST] status="+(all?"PASS":"FAIL"));

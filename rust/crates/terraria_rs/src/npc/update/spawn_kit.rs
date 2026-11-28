@@ -71,7 +71,7 @@ pub const KIT_S_REVENGE_CHECK_RESPAWNS: i32 = kit_id(2);
 /// No managed effect: the host repacks `spawner.player` for `spawner.player_index` (set it, then yield this).
 pub const KIT_S_SELECT_PLAYER: i32 = kit_id(3);
 /// `ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Announcement.HasAwoken", Main.npc[i1].GetTypeNetName()),
-/// ChatColors.BossOrEvent)`.
+/// ChatColors.BossOrEvent)`; i1 may be 0..=200 (200: NewNPC found no free slot, pristine still announces).
 pub const KIT_S_HAS_AWOKEN: i32 = kit_id(4);
 /// A SERVICE command of the kit.
 pub fn kit_service(id: i32) -> NpcCommand {

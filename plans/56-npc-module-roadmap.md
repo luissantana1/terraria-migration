@@ -203,13 +203,13 @@ of plan 54 applied to the NPC loop. The rewriter guards `Main.UpdateWorld_NPCs`'
 |---|---|---|
 | N31-001 | done | Spawn scaffolding (above). ABI 31; 841 Rust tests; both builds errors=0; rewriter fixed point on both trees (`npc-unit-boundaries` 10 edits then 0; `npc-update-boundaries` 0). Six unit stubs (all entries managed). |
 | N31-002 | done | One-call update, on by default under NPC_LIVE. Smoke `reports/npc-abi31/scaffold/` (two arms at a time): default, nlive (walk on), nlive with `NPC_ONE_CALL=0` and with `NPC_ONE_CALL=1` all hash `mybase`; census with the walk `47f4895280c2148c` = census without it = the ABI 30 census hash, `failures=0`, 0 exceptions; `[NPC] walk: on calls=718 slots=22802 skipped=120798 fallbacks=0`. |
-| N31-003 | todo | unit 9 `spawn flow` (~760) |
-| N31-004 | todo | unit 10 `spawn tile and bosses` (~720) |
-| N31-005 | todo | unit 11 `select A` (~1,350) |
-| N31-006 | todo | unit 12 `select B` (~990) |
-| N31-007 | todo | unit 13 `select C` (~650) |
-| N31-008 | todo | unit 14 `select D` (~1,075) |
-| N31-009 | todo | automated NPC play test with spawning native |
+| N31-003 | done | unit 9 `spawn flow` (~760), admitted. Play test: entry 144 native 44,436 calls, 0 failures, in every phase |
+| N31-004 | done | unit 10 `spawn tile and bosses` (~720), admitted. Play test: 160/161/162 native 486/434/391; 163, 164, 165, 166 one call each; 0 failures |
+| N31-005 | done | unit 11 `select A` (~1,350), admitted (entry 176 counts under unit 11) |
+| N31-006 | done | unit 12 `select B` (~990), admitted; play test: dungeon types selected natively |
+| N31-007 | done | unit 13 `select C` (~650), admitted |
+| N31-008 | done | unit 14 `select D` (~1,075), admitted; play test: entry 176 native 391 calls, 0 failures, biome-appropriate types in every biome |
+| N31-009 | done | Play test with spawning native (plans/57, "ABI 31"): `reports/npc-playtest-auto-20261128-120406-abi31` **PASS**, all 9 scenarios. Scenario 10 holds the player in 12 places with natural spawning on; every phase spawned naturally with entries 144/160/161/162/176 native and 0 failures. `[NPC] walk: on calls=44555 slots=806057 skipped=8104943 fallbacks=0 abandons=0 aborts=0`. No port bug found. Kit 165004 now accepts index 200. Smoke `reports/npc-abi31/playtest-smoke/`: default and nlive hash `54776527fc73ef34`; 862 Rust tests |
 
 Smoke note: a 5-arm parallel run (`reports/npc-abi31/scaffold/parallel5/`) diverged from `mybase` late in the
 default arm (tick 551, NPC path off) and in the walk arm (tick 514). Both matched `mybase` when rerun two arms at a

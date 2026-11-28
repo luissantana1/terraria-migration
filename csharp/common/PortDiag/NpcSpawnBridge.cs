@@ -660,7 +660,8 @@ internal static unsafe partial class NpcBridge
 				handled = true; // the repack after the command packs spawner.player for spawner.player_index
 				break;
 			case KitHasAwoken:
-				if (c.Ints[1] < 0 || c.Ints[1] >= Main.maxNPCs) return;
+				// Index 200 (NewNPC found no free slot) is the spare Main.npc[200]: pristine still announces it.
+				if (c.Ints[1] < 0 || c.Ints[1] > Main.maxNPCs) return;
 				ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Announcement.HasAwoken", Main.npc[c.Ints[1]].GetTypeNetName()), ChatColors.BossOrEvent);
 				handled = true;
 				break;

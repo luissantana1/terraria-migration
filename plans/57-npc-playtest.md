@@ -86,3 +86,98 @@ did not move in the managed run either); a daytime zombie outside the house desp
 Smoke after the play test (`reports/npc-playtest/smoke/`, 600 ticks): default and nlive hash `54776527fc73ef34` =
 `mybase`; census `types=761 spawned=761 styles=126 nativeCalls=22797 managedCalls=0 failures=0`; 0 MISMATCH and 0
 exceptions in every arm. `cargo test --release -p terraria_rs`: 771 passed. Builds: host and server `errors=0`.
+
+## ABI 31: natural spawning (scenario 10)
+
+Before this, spawn units 9-14 (entries 144 `SpawnNPC`, 160-166 spawn tile, flags, `SpawnOnPlayer`, `SpawnBoss`,
+`SpawnWOF`, `SpawnSkeletron`, 176 `SpawnAnNPC` in four segments) had only run in the server smoke. The smoke has no
+real player, so only entry 144's outer loop ran (718 calls). Tile search and enemy selection had never run natively.
+Scenario 10 runs them with the local player.
+
+- **Spawning on.** Scenarios 1-8 still suppress natural spawns. Scenario 10 does not set `NPC.noSpawnCycle`. It raises
+  the default spawn rate from 600 to 60 and the default max spawns from 5 to 12 (private statics, set by reflection
+  and restored after each phase), and it gives the player the battle buff. The player is still healed every tick.
+  The world stays in its own mode (pre-hardmode).
+- **Places.** The script finds them once with a tile scan of the disposable world copy:
+  - surface: the ±50-column window with the most biome tiles below the surface, at least 150 columns from the spawn
+    town and 120 from the dungeon;
+  - cavern: a cave floor 30+ rows below `rockLayer` with open space around it;
+  - dungeon: a dungeon-brick floor with a dungeon wall behind it. `NPC.downedBoss3` is set for that phase, or every
+    dungeon spawn would be the Guardian;
+  - underworld: the ash box used for the Wall of Flesh;
+  - ocean: the first dry beach column from the edge.
+
+  The places are logged as `spot ...` notes.
+- **Phases.** Each runs 900 ticks (the boss phase 1200):
+  - 10a surface day, 10b surface night, 10c cavern, 10d jungle, 10e snow, 10f desert, 10g ocean edge;
+  - 10h corruption/crimson (night), 10i dungeon (optional: skipped if no place is found), 10j underworld;
+  - 10k blood moon (`Main.bloodMoon` at night);
+  - 10l boss summon: natural spawns, then `NPC.SpawnOnPlayer(EyeofCthulhu)` at t=450 (entry 163 → `SpawnBoss` 164)
+    and `NPC.SpawnSkeletron` at t=520 (166; it transforms the Old Man if he is still there).
+- **Pass criteria per phase:**
+  - native calls > 0 for entries 144, 160, 161, 162 and 176 (plus 163 and 164 for the boss phase);
+  - 0 failures in the spawn entries;
+  - at least one NPC spawned naturally: a non-town NPC that appeared and was not spawned by the script, not counting
+    the summoned bosses' parts.
+
+  The spawned types (with names), the player's zone flags at mid-phase and the per-entry native counts are written
+  as notes.
+- **New counters**, kept for every phase and scenario:
+  - per-entry update and spawn counters (`NpcPlaytestProbe.cs` now also exposes the update bridge's per-entry
+    arrays and the walk summary);
+  - a `0 update/spawn entry failures` check in every scenario.
+
+  `REPORT.md` gains the `[NPC] update:` and `[NPC] walk:` lines and a "Per entry update and spawn calls" section
+  (`entry:native/managed/failures`). The phase lines in `phases.txt` gain `entryFailures=`, `spawnEntries=` and
+  `natural=`. The script also counts `native update entry N failed` and `native spawn entry N failed` lines as
+  native failures. Entry 176 is counted under unit 11 in the `[NPC] update:` line (entry = unit * 16 + k); units
+  12-14 are segments of that entry.
+- **Ocean.** This world's oceans hold no water. A scan found 20 liquid cells above `worldSurface + 60` in the whole
+  world, none within 450 columns of an edge, and the screenshot shows a dry sand seabed. So 10g stands on the first
+  dry beach column (45, 303) instead of at a shoreline. `ZoneBeach` is set and a seagull and a sleeping angler spawn.
+  Water spawns (sharks, jellyfish, squid) cannot be exercised in this world. It was not checked whether the water
+  is missing in the world file itself or lost when the port loads it.
+
+### Results
+
+- `reports/npc-playtest-auto-20261128-115530-abi31-sub10` (scenario 10 only): every phase passed except the ocean,
+  where no place was found because the beach search needed water. The same run had the Old Man in the boss phase:
+  `SpawnSkeletron` turned him into Skeletron's head.
+- `-120037-abi31-ocean`, `-120148-abi31-ocean`: the diagnostics showed no water near either edge.
+- `-120257-abi31-ocean`: PASS with the dry-beach fallback.
+- `reports/npc-playtest-auto-20261128-120406-abi31`: **PASS**. All nine scenarios (1-8 unchanged, plus 10), 0
+  exceptions, 0 native failure lines, saves unchanged, wall time 843 s.
+  - `[NPC] ai: native=806057 managed=0 failures=0`.
+  - `[NPC] update: native=17639379 managed=0 failures=0`.
+  - `[NPC] walk: on calls=44555 slots=806057 skipped=8104943 fallbacks=0 abandons=0 aborts=0`.
+  - Spawn entries (native/managed/failures): `144:44436/0/0 160:486/0/0 161:434/0/0 162:391/0/0 163:1/0/0
+    164:1/0/0 165:1/0/0 166:1/0/0 176:391/0/0`.
+  - 77 of the 128 AI styles ran (71 before).
+  - The Old Man was gone by the boss phase of this run, so `SpawnSkeletron` ran natively and found no one to
+    transform.
+
+Naturally spawned types (full run) all fit their biome:
+
+| Phase | Types |
+|---|---|
+| surface day | blue slime, bird, blue jay, cardinal |
+| surface night | zombie variants (3, 132, 186-189, 200, 590), demon eyes |
+| cavern | blue and mother slimes, cave bats, skeletons, wall creepers, worm, snail, mouse, crawdad, giant shelly, webbed stylist, skeleton merchant |
+| jungle | jungle bat, snatcher, frog, macaw, toucan, cockatiels, blue slime |
+| snow | ice slime, penguin |
+| desert | vulture, antlion, giant antlion charger, scorpion, sand slime, golfer (sleeping town NPC) |
+| ocean (dry) | seagull, sleeping angler, blue slime |
+| crimson | crimera, face monster, blood crawler |
+| dungeon | angry bones (31, 294-296), dark caster, water sphere, spike ball, bound mechanic, old shaking chest |
+| underworld | fire imp, lava slime, hellbat, demon, voodoo demon, hell butterfly, magma snail (the subset run also had a bone serpent) |
+| blood moon | blood zombie, drippler, plus the night zombies and demon eyes |
+| boss summon | Eye of Cthulhu through `SpawnOnPlayer`/`SpawnBoss`, natural night spawns around it |
+
+No port bug was found: every phase passed natively, so no managed comparison was needed, and no Rust unit file
+changed. One cheap fix: kit service 165004 (the "has awoken" message) refused index 200. NewNPC returns 200 when no
+slot is free, and pristine still announces. The service now accepts 0..=200 (`NpcSpawnBridge.cs`; doc comment in
+`spawn_kit.rs`). Unit 10 already routed slot 200 through its own chat service, so nothing else changed.
+
+Checks after the change: `cargo test --release -p terraria_rs` 862 passed; server build errors=0. Smoke
+`reports/npc-abi31/playtest-smoke/` (two arms, 600 ticks): default and nlive both hash `54776527fc73ef34` = `mybase`,
+0 MISMATCH, 0 exceptions. In nlive: `[NPC] walk: on calls=718 ... fallbacks=0` and `9-spawnflow:718/0/0`.
