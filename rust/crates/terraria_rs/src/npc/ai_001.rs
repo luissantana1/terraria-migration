@@ -15,6 +15,9 @@
 
 use super::*;
 
+/// In production (the route table reads this).
+pub const ADMITTED: bool = true;
+
 // Presentation ids (style 1 block, npc.rs).
 pub const P_GOLDEN: i32 = npc_family_id(1, 0); // ai[1] == 75 on type 1: AddLight, i1 = 1 also the dust (draws in C#)
 pub const P_NAME: i32 = npc_family_id(1, 1); // _givenName = SpecialNPCName for item id i1
@@ -313,7 +316,7 @@ fn hostile_target<'a>(r: &NpcRecord, ctx: &NpcContext<'a>) -> Option<&'a NpcPlay
     }
 }
 
-pub(crate) fn advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+pub fn advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
     // On a resume the host answer belongs to the phase the yield named; phases that need its values take it once.
     let mut host = host.copied();
     if host.is_none() != (state.phase == PH_START) {

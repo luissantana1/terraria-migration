@@ -717,14 +717,271 @@ pub fn rotated_by(x: f32, y: f32, radians: f64) -> (f32, f32) {
 mod ai_000;
 mod ai_001;
 mod ai_002;
+mod ai_003;
+mod ai_004;
 mod ai_005;
+mod ai_006;
+mod ai_007;
+mod ai_008;
+mod ai_009;
+mod ai_010;
+mod ai_011;
+mod ai_012;
+mod ai_013;
+mod ai_014;
+mod ai_015;
+mod ai_016;
+mod ai_017;
+mod ai_018;
+mod ai_019;
+mod ai_020;
+mod ai_021;
+mod ai_022;
+mod ai_023;
+mod ai_024;
+mod ai_025;
+mod ai_026;
+mod ai_027;
+mod ai_028;
+mod ai_029;
+mod ai_030;
+mod ai_031;
+mod ai_032;
+mod ai_033;
+mod ai_034;
+mod ai_035;
+mod ai_036;
+mod ai_037;
+mod ai_038;
+mod ai_039;
+mod ai_040;
+mod ai_041;
+mod ai_042;
+mod ai_043;
+mod ai_044;
+mod ai_045;
+mod ai_046;
+mod ai_047;
+mod ai_048;
+mod ai_049;
+mod ai_050;
+mod ai_051;
+mod ai_052;
+mod ai_053;
+mod ai_054;
+mod ai_055;
+mod ai_056;
+mod ai_057;
+mod ai_058;
+mod ai_059;
+mod ai_060;
+mod ai_061;
+mod ai_062;
+mod ai_063;
+mod ai_064;
+mod ai_065;
+mod ai_066;
+mod ai_067;
+mod ai_068;
+mod ai_069;
+mod ai_070;
+mod ai_071;
+mod ai_072;
+mod ai_073;
+mod ai_074;
+mod ai_075;
+mod ai_076;
+mod ai_077;
+mod ai_078;
+mod ai_079;
+mod ai_080;
+mod ai_081;
+mod ai_082;
+mod ai_083;
+mod ai_084;
+mod ai_085;
+mod ai_086;
+mod ai_087;
+mod ai_088;
+mod ai_089;
+mod ai_090;
+mod ai_091;
+mod ai_092;
+mod ai_093;
+mod ai_094;
+mod ai_095;
+mod ai_096;
+mod ai_097;
+mod ai_098;
+mod ai_099;
+mod ai_100;
+mod ai_101;
+mod ai_102;
+mod ai_103;
+mod ai_104;
+mod ai_105;
+mod ai_106;
+mod ai_107;
+mod ai_108;
+mod ai_109;
+mod ai_110;
+mod ai_111;
+mod ai_112;
+mod ai_113;
+mod ai_114;
+mod ai_115;
+mod ai_116;
+mod ai_117;
+mod ai_118;
+mod ai_119;
+mod ai_120;
+mod ai_121;
+mod ai_122;
+mod ai_123;
+mod ai_124;
+mod ai_125;
+mod ai_126;
+mod ai_127;
 
-/// The styles the native pump runs in production. Empty until N28-004.
-pub const NPC_AI_ADMITTED: &[i32] = &[0, 1, 2, 5];
+/// Whether the native pump runs a style in production: each style module's own `ADMITTED` (so parallel ports never
+/// edit a shared list).
+pub fn npc_ai_admitted(style: i32) -> bool {
+    match style {
+        0 => ai_000::ADMITTED,
+        1 => ai_001::ADMITTED,
+        2 => ai_002::ADMITTED,
+        3 => ai_003::ADMITTED,
+        4 => ai_004::ADMITTED,
+        5 => ai_005::ADMITTED,
+        6 => ai_006::ADMITTED,
+        7 => ai_007::ADMITTED,
+        8 => ai_008::ADMITTED,
+        9 => ai_009::ADMITTED,
+        10 => ai_010::ADMITTED,
+        11 => ai_011::ADMITTED,
+        12 => ai_012::ADMITTED,
+        13 => ai_013::ADMITTED,
+        14 => ai_014::ADMITTED,
+        15 => ai_015::ADMITTED,
+        16 => ai_016::ADMITTED,
+        17 => ai_017::ADMITTED,
+        18 => ai_018::ADMITTED,
+        19 => ai_019::ADMITTED,
+        20 => ai_020::ADMITTED,
+        21 => ai_021::ADMITTED,
+        22 => ai_022::ADMITTED,
+        23 => ai_023::ADMITTED,
+        24 => ai_024::ADMITTED,
+        25 => ai_025::ADMITTED,
+        26 => ai_026::ADMITTED,
+        27 => ai_027::ADMITTED,
+        28 => ai_028::ADMITTED,
+        29 => ai_029::ADMITTED,
+        30 => ai_030::ADMITTED,
+        31 => ai_031::ADMITTED,
+        32 => ai_032::ADMITTED,
+        33 => ai_033::ADMITTED,
+        34 => ai_034::ADMITTED,
+        35 => ai_035::ADMITTED,
+        36 => ai_036::ADMITTED,
+        37 => ai_037::ADMITTED,
+        38 => ai_038::ADMITTED,
+        39 => ai_039::ADMITTED,
+        40 => ai_040::ADMITTED,
+        41 => ai_041::ADMITTED,
+        42 => ai_042::ADMITTED,
+        43 => ai_043::ADMITTED,
+        44 => ai_044::ADMITTED,
+        45 => ai_045::ADMITTED,
+        46 => ai_046::ADMITTED,
+        47 => ai_047::ADMITTED,
+        48 => ai_048::ADMITTED,
+        49 => ai_049::ADMITTED,
+        50 => ai_050::ADMITTED,
+        51 => ai_051::ADMITTED,
+        52 => ai_052::ADMITTED,
+        53 => ai_053::ADMITTED,
+        54 => ai_054::ADMITTED,
+        55 => ai_055::ADMITTED,
+        56 => ai_056::ADMITTED,
+        57 => ai_057::ADMITTED,
+        58 => ai_058::ADMITTED,
+        59 => ai_059::ADMITTED,
+        60 => ai_060::ADMITTED,
+        61 => ai_061::ADMITTED,
+        62 => ai_062::ADMITTED,
+        63 => ai_063::ADMITTED,
+        64 => ai_064::ADMITTED,
+        65 => ai_065::ADMITTED,
+        66 => ai_066::ADMITTED,
+        67 => ai_067::ADMITTED,
+        68 => ai_068::ADMITTED,
+        69 => ai_069::ADMITTED,
+        70 => ai_070::ADMITTED,
+        71 => ai_071::ADMITTED,
+        72 => ai_072::ADMITTED,
+        73 => ai_073::ADMITTED,
+        74 => ai_074::ADMITTED,
+        75 => ai_075::ADMITTED,
+        76 => ai_076::ADMITTED,
+        77 => ai_077::ADMITTED,
+        78 => ai_078::ADMITTED,
+        79 => ai_079::ADMITTED,
+        80 => ai_080::ADMITTED,
+        81 => ai_081::ADMITTED,
+        82 => ai_082::ADMITTED,
+        83 => ai_083::ADMITTED,
+        84 => ai_084::ADMITTED,
+        85 => ai_085::ADMITTED,
+        86 => ai_086::ADMITTED,
+        87 => ai_087::ADMITTED,
+        88 => ai_088::ADMITTED,
+        89 => ai_089::ADMITTED,
+        90 => ai_090::ADMITTED,
+        91 => ai_091::ADMITTED,
+        92 => ai_092::ADMITTED,
+        93 => ai_093::ADMITTED,
+        94 => ai_094::ADMITTED,
+        95 => ai_095::ADMITTED,
+        96 => ai_096::ADMITTED,
+        97 => ai_097::ADMITTED,
+        98 => ai_098::ADMITTED,
+        99 => ai_099::ADMITTED,
+        100 => ai_100::ADMITTED,
+        101 => ai_101::ADMITTED,
+        102 => ai_102::ADMITTED,
+        103 => ai_103::ADMITTED,
+        104 => ai_104::ADMITTED,
+        105 => ai_105::ADMITTED,
+        106 => ai_106::ADMITTED,
+        107 => ai_107::ADMITTED,
+        108 => ai_108::ADMITTED,
+        109 => ai_109::ADMITTED,
+        110 => ai_110::ADMITTED,
+        111 => ai_111::ADMITTED,
+        112 => ai_112::ADMITTED,
+        113 => ai_113::ADMITTED,
+        114 => ai_114::ADMITTED,
+        115 => ai_115::ADMITTED,
+        116 => ai_116::ADMITTED,
+        117 => ai_117::ADMITTED,
+        118 => ai_118::ADMITTED,
+        119 => ai_119::ADMITTED,
+        120 => ai_120::ADMITTED,
+        121 => ai_121::ADMITTED,
+        122 => ai_122::ADMITTED,
+        123 => ai_123::ADMITTED,
+        124 => ai_124::ADMITTED,
+        125 => ai_125::ADMITTED,
+        126 => ai_126::ADMITTED,
+        127 => ai_127::ADMITTED,
+        _ => false,
+    }
+}
 
 #[no_mangle]
 pub extern "C" fn trs_npc_ai_route(style: i32) -> i32 {
-    NPC_AI_ADMITTED.contains(&style) as i32
+    npc_ai_admitted(style) as i32
 }
 
 /// One step of the AI: run until the next host command or the end. Every style is a function of
@@ -735,8 +992,131 @@ fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcConte
         0 => ai_000::advance(state, host, ctx, rng),
         1 => ai_001::advance(state, host, ctx, rng),
         2 => ai_002::advance(state, host, ctx, rng),
+        3 => ai_003::advance(state, host, ctx, rng),
+        4 => ai_004::advance(state, host, ctx, rng),
         5 => ai_005::advance(state, host, ctx, rng),
-        // N28-004 adds `0 => ai000::advance(state, host, ctx, rng)`, `1 => ...` here, one arm per admitted style.
+        6 => ai_006::advance(state, host, ctx, rng),
+        7 => ai_007::advance(state, host, ctx, rng),
+        8 => ai_008::advance(state, host, ctx, rng),
+        9 => ai_009::advance(state, host, ctx, rng),
+        10 => ai_010::advance(state, host, ctx, rng),
+        11 => ai_011::advance(state, host, ctx, rng),
+        12 => ai_012::advance(state, host, ctx, rng),
+        13 => ai_013::advance(state, host, ctx, rng),
+        14 => ai_014::advance(state, host, ctx, rng),
+        15 => ai_015::advance(state, host, ctx, rng),
+        16 => ai_016::advance(state, host, ctx, rng),
+        17 => ai_017::advance(state, host, ctx, rng),
+        18 => ai_018::advance(state, host, ctx, rng),
+        19 => ai_019::advance(state, host, ctx, rng),
+        20 => ai_020::advance(state, host, ctx, rng),
+        21 => ai_021::advance(state, host, ctx, rng),
+        22 => ai_022::advance(state, host, ctx, rng),
+        23 => ai_023::advance(state, host, ctx, rng),
+        24 => ai_024::advance(state, host, ctx, rng),
+        25 => ai_025::advance(state, host, ctx, rng),
+        26 => ai_026::advance(state, host, ctx, rng),
+        27 => ai_027::advance(state, host, ctx, rng),
+        28 => ai_028::advance(state, host, ctx, rng),
+        29 => ai_029::advance(state, host, ctx, rng),
+        30 => ai_030::advance(state, host, ctx, rng),
+        31 => ai_031::advance(state, host, ctx, rng),
+        32 => ai_032::advance(state, host, ctx, rng),
+        33 => ai_033::advance(state, host, ctx, rng),
+        34 => ai_034::advance(state, host, ctx, rng),
+        35 => ai_035::advance(state, host, ctx, rng),
+        36 => ai_036::advance(state, host, ctx, rng),
+        37 => ai_037::advance(state, host, ctx, rng),
+        38 => ai_038::advance(state, host, ctx, rng),
+        39 => ai_039::advance(state, host, ctx, rng),
+        40 => ai_040::advance(state, host, ctx, rng),
+        41 => ai_041::advance(state, host, ctx, rng),
+        42 => ai_042::advance(state, host, ctx, rng),
+        43 => ai_043::advance(state, host, ctx, rng),
+        44 => ai_044::advance(state, host, ctx, rng),
+        45 => ai_045::advance(state, host, ctx, rng),
+        46 => ai_046::advance(state, host, ctx, rng),
+        47 => ai_047::advance(state, host, ctx, rng),
+        48 => ai_048::advance(state, host, ctx, rng),
+        49 => ai_049::advance(state, host, ctx, rng),
+        50 => ai_050::advance(state, host, ctx, rng),
+        51 => ai_051::advance(state, host, ctx, rng),
+        52 => ai_052::advance(state, host, ctx, rng),
+        53 => ai_053::advance(state, host, ctx, rng),
+        54 => ai_054::advance(state, host, ctx, rng),
+        55 => ai_055::advance(state, host, ctx, rng),
+        56 => ai_056::advance(state, host, ctx, rng),
+        57 => ai_057::advance(state, host, ctx, rng),
+        58 => ai_058::advance(state, host, ctx, rng),
+        59 => ai_059::advance(state, host, ctx, rng),
+        60 => ai_060::advance(state, host, ctx, rng),
+        61 => ai_061::advance(state, host, ctx, rng),
+        62 => ai_062::advance(state, host, ctx, rng),
+        63 => ai_063::advance(state, host, ctx, rng),
+        64 => ai_064::advance(state, host, ctx, rng),
+        65 => ai_065::advance(state, host, ctx, rng),
+        66 => ai_066::advance(state, host, ctx, rng),
+        67 => ai_067::advance(state, host, ctx, rng),
+        68 => ai_068::advance(state, host, ctx, rng),
+        69 => ai_069::advance(state, host, ctx, rng),
+        70 => ai_070::advance(state, host, ctx, rng),
+        71 => ai_071::advance(state, host, ctx, rng),
+        72 => ai_072::advance(state, host, ctx, rng),
+        73 => ai_073::advance(state, host, ctx, rng),
+        74 => ai_074::advance(state, host, ctx, rng),
+        75 => ai_075::advance(state, host, ctx, rng),
+        76 => ai_076::advance(state, host, ctx, rng),
+        77 => ai_077::advance(state, host, ctx, rng),
+        78 => ai_078::advance(state, host, ctx, rng),
+        79 => ai_079::advance(state, host, ctx, rng),
+        80 => ai_080::advance(state, host, ctx, rng),
+        81 => ai_081::advance(state, host, ctx, rng),
+        82 => ai_082::advance(state, host, ctx, rng),
+        83 => ai_083::advance(state, host, ctx, rng),
+        84 => ai_084::advance(state, host, ctx, rng),
+        85 => ai_085::advance(state, host, ctx, rng),
+        86 => ai_086::advance(state, host, ctx, rng),
+        87 => ai_087::advance(state, host, ctx, rng),
+        88 => ai_088::advance(state, host, ctx, rng),
+        89 => ai_089::advance(state, host, ctx, rng),
+        90 => ai_090::advance(state, host, ctx, rng),
+        91 => ai_091::advance(state, host, ctx, rng),
+        92 => ai_092::advance(state, host, ctx, rng),
+        93 => ai_093::advance(state, host, ctx, rng),
+        94 => ai_094::advance(state, host, ctx, rng),
+        95 => ai_095::advance(state, host, ctx, rng),
+        96 => ai_096::advance(state, host, ctx, rng),
+        97 => ai_097::advance(state, host, ctx, rng),
+        98 => ai_098::advance(state, host, ctx, rng),
+        99 => ai_099::advance(state, host, ctx, rng),
+        100 => ai_100::advance(state, host, ctx, rng),
+        101 => ai_101::advance(state, host, ctx, rng),
+        102 => ai_102::advance(state, host, ctx, rng),
+        103 => ai_103::advance(state, host, ctx, rng),
+        104 => ai_104::advance(state, host, ctx, rng),
+        105 => ai_105::advance(state, host, ctx, rng),
+        106 => ai_106::advance(state, host, ctx, rng),
+        107 => ai_107::advance(state, host, ctx, rng),
+        108 => ai_108::advance(state, host, ctx, rng),
+        109 => ai_109::advance(state, host, ctx, rng),
+        110 => ai_110::advance(state, host, ctx, rng),
+        111 => ai_111::advance(state, host, ctx, rng),
+        112 => ai_112::advance(state, host, ctx, rng),
+        113 => ai_113::advance(state, host, ctx, rng),
+        114 => ai_114::advance(state, host, ctx, rng),
+        115 => ai_115::advance(state, host, ctx, rng),
+        116 => ai_116::advance(state, host, ctx, rng),
+        117 => ai_117::advance(state, host, ctx, rng),
+        118 => ai_118::advance(state, host, ctx, rng),
+        119 => ai_119::advance(state, host, ctx, rng),
+        120 => ai_120::advance(state, host, ctx, rng),
+        121 => ai_121::advance(state, host, ctx, rng),
+        122 => ai_122::advance(state, host, ctx, rng),
+        123 => ai_123::advance(state, host, ctx, rng),
+        124 => ai_124::advance(state, host, ctx, rng),
+        125 => ai_125::advance(state, host, ctx, rng),
+        126 => ai_126::advance(state, host, ctx, rng),
+        127 => ai_127::advance(state, host, ctx, rng),
         _ => {
             let _ = ctx;
             Err(NPC_ERR_NOT_ADMITTED)
@@ -1052,9 +1432,9 @@ mod tests {
     }
 
     #[test]
-    fn no_style_is_admitted_yet() {
+    fn route_matches_admitted() {
         for style in -1..=130 {
-            assert_eq!(trs_npc_ai_route(style), NPC_AI_ADMITTED.contains(&style) as i32);
+            assert_eq!(trs_npc_ai_route(style), npc_ai_admitted(style) as i32);
         }
         let (ps, ns) = tables_with(&[]);
         let record = npc_at(0.0, 0.0);

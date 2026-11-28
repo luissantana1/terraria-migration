@@ -18,6 +18,9 @@
 
 use super::*;
 
+/// In production (the route table reads this).
+pub const ADMITTED: bool = true;
+
 pub const PRESENTATION_LIGHT_116: i32 = npc_family_id(2, 0);
 pub const PRESENTATION_EYE_DUST: i32 = npc_family_id(2, 1);
 pub const SERVICE_DESPAWN_DISCOURAGED: i32 = npc_family_id(2, 0);

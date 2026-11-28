@@ -40,6 +40,9 @@
 
 use super::*;
 
+/// In production (the route table reads this).
+pub const ADMITTED: bool = true;
+
 pub const PRESENTATION_SQUID_BURST: i32 = npc_family_id(5, 0);
 pub const PRESENTATION_SQUID_FADE: i32 = npc_family_id(5, 1);
 pub const PRESENTATION_PROBE_LIGHT: i32 = npc_family_id(5, 2);

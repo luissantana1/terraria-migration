@@ -17,6 +17,9 @@
 
 use super::*;
 
+/// In production (the route table reads this).
+pub const ADMITTED: bool = true;
+
 pub const SERVICE_BOUND_TRANSFORM: i32 = npc_family_id(0, 50);
 pub const SERVICE_WATER_PROBE: i32 = npc_family_id(0, 51);
 
