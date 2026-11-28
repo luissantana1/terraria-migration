@@ -48,6 +48,25 @@
 //! | 128 | 8    | `Player.Update_NPCCollision()`                  | see [`NPC_ENTRY_PLAYER_CONTACT`]       | -            |
 //! | 129 | 8    | `GetHurtByOtherNPCs(bool[] acceptableNPCIDs)`   | i0 = set: 0 `AllNPCs`, 1 `HurtingBees` | -            |
 //!
+//! | 144 | 9    | `NPC.SpawnNPC()` (static; the whole spawn tick)  | -                                      | -            |
+//! | 160 | 10   | `Spawner.FindSpawnTile(player, out x, out y, out xRange)` | i0 = player.whoAmI           | i0 = bool, i1 = x, i2 = y, i3 = xRange |
+//! | 161 | 10   | `Spawner.PostCheckChosenSpawnTile(x, y, tileType, wallType)` | i0..i3                    | i0 = bool    |
+//! | 162 | 10   | `Spawner.SetSpawnFlagsForChosenTile(x, y, groundTileY, tileType, wallType)` | i0..i4     | -            |
+//! | 163 | 10   | `NPC.SpawnOnPlayer(plr, npcType, ai0..ai3)` (static) | i0 = plr, i1 = npcType, f0..f3     | -            |
+//! | 164 | 10   | `NPC.SpawnBoss(x, y, Type, targetPlayerIndex, ai0..ai3)` (static) | i0..i3, f0..f3        | -            |
+//! | 165 | 10   | `NPC.SpawnWOF(Vector2 pos)` (static)            | f0 = pos.X, f1 = pos.Y                 | -            |
+//! | 166 | 10   | `NPC.SpawnSkeletron(onWho, redHatMode)` (static) | i0 = onWho, i1 = redHatMode           | -            |
+//! | 176 | 11   | `Spawner.SpawnAnNPC(x, y, tileType, wallType, xRange, target)` (the select chain: units 11..=14) | i0..i5 | - |
+//!
+//! Spawn entries (units 9..=14, ABI 31, plans/npc-spawn-brief.md) have no NPC: the record is zero with `who_am_i` = -1,
+//! and `state.spawner` ([`NpcSpawner`]) holds the managed `NPC.Spawner`'s fields (a fresh one for the static entries),
+//! the packed player (`spawner.player_index`) and the world facts. The host applies the spawner's instance and
+//! written-back fields before every command and repacks them (and the player and world facts) after it; the working
+//! set (`player_index` .. `sub`) is native only. Kill / HIT_PLAYER / SPAWN_PROJECTILE and NPC CALLs are refused;
+//! SPAWN_NPC takes sources 2..=4 only. The context tables are re-packed before a resume when a command invalidated
+//! them (so `AnyNPCs` sees an NPC spawned earlier in the same entry). Shared helpers and the kit's services
+//! (`165000..`) are in `update/spawn_kit.rs`.
+//!
 //! Presentation and service ids of unit N: `npc_unit_id(N, n)` = 150000 + N * 1000 + n, n in 0..=999.
 
 use super::*;
@@ -64,7 +83,14 @@ pub const NPC_UNIT_DESPAWN: i32 = 5;
 pub const NPC_UNIT_STRIKE: i32 = 6;
 pub const NPC_UNIT_DEATH: i32 = 7;
 pub const NPC_UNIT_CONTACT: i32 = 8;
-pub const NPC_UNIT_COUNT: i32 = 9;
+// ABI 31: spawning.
+pub const NPC_UNIT_SPAWN_FLOW: i32 = 9;
+pub const NPC_UNIT_SPAWN_TILE: i32 = 10;
+pub const NPC_UNIT_SELECT_A: i32 = 11;
+pub const NPC_UNIT_SELECT_B: i32 = 12;
+pub const NPC_UNIT_SELECT_C: i32 = 13;
+pub const NPC_UNIT_SELECT_D: i32 = 14;
+pub const NPC_UNIT_COUNT: i32 = 15;
 
 // Entries. The C# mirror is `NpcEntry` in NpcUpdateBridge.cs; the rewriter writes those names into the wrappers.
 pub const NPC_ENTRY_SELFTEST: i32 = 1;
@@ -95,6 +121,23 @@ pub const NPC_ENTRY_DEATH_EVENTS_BEFORE_LOOT: i32 = 113;
 /// after a hit) is a service of unit 8.
 pub const NPC_ENTRY_PLAYER_CONTACT: i32 = 128;
 pub const NPC_ENTRY_HURT_BY_OTHER_NPCS: i32 = 129;
+// ABI 31: spawning (no NPC record; see the module comment).
+pub const NPC_ENTRY_SPAWN_NPC: i32 = 144;
+/// Spawn pump self-test (no managed method; never routed): checks the spawner round trip through the host.
+pub const NPC_ENTRY_SPAWN_SELFTEST: i32 = 145;
+pub const NPC_ENTRY_FIND_SPAWN_TILE: i32 = 160;
+pub const NPC_ENTRY_POST_CHECK_SPAWN_TILE: i32 = 161;
+pub const NPC_ENTRY_SET_SPAWN_FLAGS_FOR_TILE: i32 = 162;
+pub const NPC_ENTRY_SPAWN_ON_PLAYER: i32 = 163;
+pub const NPC_ENTRY_SPAWN_BOSS: i32 = 164;
+pub const NPC_ENTRY_SPAWN_WOF: i32 = 165;
+pub const NPC_ENTRY_SPAWN_SKELETRON: i32 = 166;
+pub const NPC_ENTRY_SPAWN_AN_NPC: i32 = 176;
+
+/// Whether an entry belongs to a spawn unit (no NPC record; `state.spawner` in use).
+pub const fn is_spawn_entry(entry: i32) -> bool {
+    entry >= NPC_UNIT_SPAWN_FLOW * 16 && entry < NPC_UNIT_COUNT * 16
+}
 
 // CALL ids (NPC_CMD_CALL, i0). Numbered once here; the C# mirror is `NpcCall` in NpcUpdateBridge.cs. Each calls the
 // managed method of the same name on the pumped NPC (hooked ones through their wrapper).
@@ -135,6 +178,14 @@ pub const NPC_CALL_UPDATE_GRAVITY: i32 = 33; // float_value = maxFallSpeed (Upda
 pub const NPC_CALL_SWITCH_TILES: i32 = 34; // bool: Collision.SwitchTiles(npc, position, width, height, oldPosition, 2)
 pub const NPC_CALL_IS_TILE_LOADED: i32 = 35; // i1 = x, i2 = y; bool: WorldGen.IsTileLoaded(x, y)
 pub const NPC_CALL_SELFTEST_NOP: i32 = 63; // int_value = i1 + 1, no managed call (plumbing self-test)
+// ABI 31: spawn CALLs (Spawner methods on the pumped spawner, NPC statics). The host applies the spawner first and
+// repacks it after, so a hooked method comes back native when its unit is admitted.
+pub const NPC_CALL_FIND_SPAWN_TILE: i32 = 64; // i1 = player; bool_value / int_value; also writes spawner.spawn_tile_x/y and x_range
+pub const NPC_CALL_POST_CHECK_SPAWN_TILE: i32 = 65; // i1..i4 = x, y, tileType, wallType; bool_value / int_value
+pub const NPC_CALL_SET_SPAWN_FLAGS_FOR_TILE: i32 = 66; // i1..i5 = x, y, groundTileY, tileType, wallType
+pub const NPC_CALL_SPAWN_AN_NPC: i32 = 67; // i1..i6 = x, y, tileType, wallType, xRange, target
+pub const NPC_CALL_SPAWN_BOSS: i32 = 68; // i1..i4 = x, y, Type, targetPlayerIndex; f0..f3 = ai0..ai3
+pub const NPC_CALL_SPAWN_SKELETRON: i32 = 69; // i1 = onWho, i2 = redHatMode
 
 /// Split an `f64` into the (low, high) 32-bit halves NPC_CALL_HIT_EFFECT carries.
 pub fn f64_to_ints(v: f64) -> (i32, i32) {
@@ -165,6 +216,15 @@ mod u5_despawn;
 mod u6_strike;
 mod u7_death;
 mod u8_contact;
+// ABI 31: spawning. The kit is shared (helpers, tables, kit services); u11..=u14 are the four segments of one select
+// chain (entry 176), admitted only together.
+pub mod spawn_kit;
+mod u9_spawn_flow;
+mod u10_spawn_tile;
+mod u11_select_a;
+mod u12_select_b;
+mod u13_select_c;
+mod u14_select_d;
 
 /// Whether the native pump runs an entry in production: the unit module's own `admits` (so parallel ports never edit
 /// a shared list). The self-test entry is never routed.
@@ -181,6 +241,10 @@ pub fn npc_update_admitted(entry: i32) -> bool {
         NPC_UNIT_STRIKE => u6_strike::admits(entry),
         NPC_UNIT_DEATH => u7_death::admits(entry),
         NPC_UNIT_CONTACT => u8_contact::admits(entry),
+        NPC_UNIT_SPAWN_FLOW => u9_spawn_flow::admits(entry),
+        NPC_UNIT_SPAWN_TILE => u10_spawn_tile::admits(entry),
+        // The select chain is one managed method split in four segments: native only when every segment is ported.
+        NPC_UNIT_SELECT_A => u11_select_a::admits(entry) && u12_select_b::ADMITTED && u13_select_c::ADMITTED && u14_select_d::ADMITTED,
         _ => false,
     }
 }
@@ -195,6 +259,9 @@ fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcConte
     if entry == NPC_ENTRY_SELFTEST {
         return selftest_advance(state, host, rng);
     }
+    if entry == NPC_ENTRY_SPAWN_SELFTEST {
+        return spawn_selftest_advance(state, host, rng);
+    }
     match entry >> 4 {
         NPC_UNIT_BODY => u1_body::advance(state, host, ctx, rng),
         NPC_UNIT_BUFFS => u2_buffs::advance(state, host, ctx, rng),
@@ -204,8 +271,35 @@ fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcConte
         NPC_UNIT_STRIKE => u6_strike::advance(state, host, ctx, rng),
         NPC_UNIT_DEATH => u7_death::advance(state, host, ctx, rng),
         NPC_UNIT_CONTACT => u8_contact::advance(state, host, ctx, rng),
+        NPC_UNIT_SPAWN_FLOW => u9_spawn_flow::advance(state, host, ctx, rng),
+        NPC_UNIT_SPAWN_TILE => u10_spawn_tile::advance(state, host, ctx, rng),
+        NPC_UNIT_SELECT_A => select_chain(state, host, ctx, rng),
         _ => Err(NPC_ERR_NOT_ADMITTED),
     }
+}
+
+/// The select chain (`Spawner.SpawnAnNPC`, entry 176): one if/else-if chain split in four segments by pristine line
+/// (u11 1284-2635, u12 2636-3622, u13 3623-4174, u14 4175-5250). `state.phase` picks the segment: 0..=999 u11,
+/// 1000..=1999 u12, 2000..=2999 u13, 3000..=3999 u14. A segment whose branches all fail to match moves on by setting
+/// `state.phase` to the next segment's base and returning [`spawn_kit::SEGMENT_NEXT`] (never sent to the host);
+/// the last segment ends the chain with DONE.
+fn select_chain(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+    let mut host = host;
+    for _ in 0..8 {
+        let command = match state.phase {
+            0..=999 => u11_select_a::advance(state, host, ctx, rng)?,
+            1000..=1999 => u12_select_b::advance(state, host, ctx, rng)?,
+            2000..=2999 => u13_select_c::advance(state, host, ctx, rng)?,
+            3000..=3999 => u14_select_d::advance(state, host, ctx, rng)?,
+            _ => return Err(NPC_ERR_BAD_STATE),
+        };
+        if command.kind != spawn_kit::SEGMENT_NEXT {
+            return Ok(command);
+        }
+        // A segment entered from the previous one starts fresh (no host answer is meant for it).
+        host = None;
+    }
+    Err(NPC_ERR_BAD_STATE)
 }
 
 /// Update pump self-test: draw `Next(100)` natively, ask the host to echo it (SERVICE 0), then make the no-op CALL
@@ -241,6 +335,41 @@ fn selftest_advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, rng: &
             state.phase = 3;
             state.waiting = NPC_CMD_DONE;
             Ok(done_with(state.scratch[0], 0.0))
+        }
+        _ => Err(NPC_ERR_BAD_STATE),
+    }
+}
+
+/// One step of an update entry (the walk in npc/update_all.rs drives entry 16 through this).
+pub(crate) fn advance_entry(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext) -> Result<NpcCommand, i32> {
+    advance_update(state, host, ctx)
+}
+
+/// Spawn pump self-test (entry 145, args i0 = a player index): draw `Next(100)` natively, write `default_target` = 77
+/// (an instance field the host applies to its managed Spawner and packs back), select the player and yield the kit's
+/// select-player service; then DONE with i0 = the draw, i1 = the packed player's index, i2 = the default target seen
+/// after the round trip, i3 = `world.s_width`.
+fn spawn_selftest_advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => {
+            state.scratch[0] = rng.next_max(100).map_err(|_| NPC_ERR_RNG)?;
+            state.spawner.default_target = 77;
+            state.spawner.player_index = state.args.ints[0];
+            state.phase = 1;
+            state.waiting = NPC_CMD_SERVICE;
+            Ok(spawn_kit::kit_service(spawn_kit::KIT_S_SELECT_PLAYER))
+        }
+        (1, Some(h)) => {
+            if h.status != 0 {
+                return Err(NPC_ERR_BAD_HOST);
+            }
+            state.phase = 2;
+            state.waiting = NPC_CMD_DONE;
+            let mut c = done_with(state.scratch[0], 0.0);
+            c.ints[1] = state.spawner.player.index;
+            c.ints[2] = state.spawner.default_target;
+            c.ints[3] = state.spawner.world.s_width;
+            Ok(c)
         }
         _ => Err(NPC_ERR_BAD_STATE),
     }
@@ -305,6 +434,73 @@ pub extern "C" fn trs_npc_update_start(
             Err(e) => e,
         }
     })
+}
+
+/// ABI 31: start one spawn entry (units 9..=14). Like `trs_npc_update_start` with no NPC (the record is zero with
+/// `who_am_i` = -1) and the host's packed spawner. Resume with `trs_npc_update_resume`; before each resume the host
+/// writes its repacked spawner (instance fields, player and world facts; it keeps the working set) into the state.
+#[no_mangle]
+pub extern "C" fn trs_npc_spawn_start(
+    args: *const NpcCommand,
+    spawner: *const NpcSpawner,
+    input: *const NpcAiInput,
+    rng: *const NpcRng,
+    players: *const NpcPlayer,
+    player_count: i32,
+    npcs: *const NpcPeer,
+    npc_count: i32,
+    state_out: *mut NpcAiState,
+    command_out: *mut NpcCommand,
+) -> i32 {
+    if args.is_null() || spawner.is_null() || input.is_null() || rng.is_null() || state_out.is_null() || command_out.is_null() {
+        return NPC_ERR_BAD_ARGUMENT;
+    }
+    let Some((ps, ns)) = (unsafe { tables(players, player_count, npcs, npc_count) }) else {
+        return NPC_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let args = unsafe { std::ptr::read_unaligned(args) };
+        if !is_spawn_entry(args.kind as i32) {
+            return NPC_ERR_BAD_ARGUMENT;
+        }
+        let mut state = NpcAiState {
+            version: NPC_UPDATE_STATE_VERSION,
+            ai_style: -1,
+            rng: unsafe { std::ptr::read_unaligned(rng) },
+            input: unsafe { std::ptr::read_unaligned(input) },
+            record: NpcRecord { who_am_i: -1, ..NpcRecord::default() },
+            args,
+            spawner: unsafe { std::ptr::read_unaligned(spawner) },
+            ..NpcAiState::default()
+        };
+        let input = state.input;
+        let ctx = NpcContext { input: &input, players: ps, npcs: ns };
+        match advance_update(&mut state, None, &ctx) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// ABI 31: the sizes of the spawner and of the one-call walk state (checked by the host with the other layouts).
+#[no_mangle]
+pub extern "C" fn trs_npc_spawn_layout(spawner_size: *mut i32, spawn_player_size: *mut i32, spawn_world_size: *mut i32, walk_state_size: *mut i32) -> i32 {
+    if spawner_size.is_null() || spawn_player_size.is_null() || spawn_world_size.is_null() || walk_state_size.is_null() {
+        return NPC_ERR_BAD_ARGUMENT;
+    }
+    unsafe {
+        *spawner_size = std::mem::size_of::<NpcSpawner>() as i32;
+        *spawn_player_size = std::mem::size_of::<NpcSpawnPlayer>() as i32;
+        *spawn_world_size = std::mem::size_of::<NpcSpawnWorld>() as i32;
+        *walk_state_size = std::mem::size_of::<super::update_all::NpcUpdateAllState>() as i32;
+    }
+    0
 }
 
 /// Resume an update entry after the host ran the pending command (same contract as `trs_npc_ai_resume`).
@@ -416,6 +612,42 @@ mod tests {
         // An AI-pump state is never resumed here.
         let ai_state = NpcAiState { version: NPC_AI_STATE_VERSION, waiting: NPC_CMD_SERVICE, ..done };
         assert_eq!(trs_npc_update_resume(&ai_state, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut next, &mut command), NPC_ERR_BAD_STATE);
+    }
+
+    #[test]
+    fn spawn_entries_start_with_a_spawner_and_stubs_fail_cleanly() {
+        let (ps, ns) = tables_empty();
+        let (rng, input) = (NpcRng::default(), NpcAiInput::default());
+        let mut sp = NpcSpawner { player_index: -1, ..NpcSpawner::default() };
+        sp.world.s_width = 1920;
+        let (mut state, mut command) = (NpcAiState::default(), NpcCommand::default());
+        // Not a spawn entry: refused.
+        let args = NpcCommand { kind: NPC_ENTRY_UPDATE_NPC as u16, ..NpcCommand::default() };
+        assert_eq!(trs_npc_spawn_start(&args, &sp, &input, &rng, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut state, &mut command), NPC_ERR_BAD_ARGUMENT);
+        // Unported spawn entries fail with NOT_ADMITTED (the host runs managed).
+        for entry in [NPC_ENTRY_SPAWN_NPC, NPC_ENTRY_FIND_SPAWN_TILE, NPC_ENTRY_SPAWN_BOSS, NPC_ENTRY_SPAWN_AN_NPC] {
+            assert!(is_spawn_entry(entry));
+            if npc_update_admitted(entry) {
+                continue;
+            }
+            let args = NpcCommand { kind: entry as u16, ..NpcCommand::default() };
+            assert_eq!(trs_npc_spawn_start(&args, &sp, &input, &rng, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut state, &mut command), NPC_ERR_NOT_ADMITTED, "entry {entry}");
+        }
+        assert!(!npc_update_admitted(NPC_ENTRY_SPAWN_SELFTEST));
+        // The self-test: start, then resume with the spawner as the host repacked it.
+        let mut args = NpcCommand { kind: NPC_ENTRY_SPAWN_SELFTEST as u16, ..NpcCommand::default() };
+        args.ints[0] = 0;
+        assert_eq!(trs_npc_spawn_start(&args, &sp, &input, &rng, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut state, &mut command), 0);
+        assert_eq!(({ command.kind }, { command.ints }[0], { state.spawner.player_index }, { state.record.who_am_i }), (NPC_CMD_SERVICE, spawn_kit::KIT_S_SELECT_PLAYER, 0, -1));
+        state.spawner.player.index = 0;
+        let host = NpcHostResult { rng: state.rng, ..NpcHostResult::default() };
+        let mut next = NpcAiState::default();
+        assert_eq!(trs_npc_update_resume(&state, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut next, &mut command), 0);
+        assert_eq!(({ command.kind }, { command.ints }[1], { command.ints }[2], { command.ints }[3]), (NPC_CMD_DONE, 0, 77, 1920));
+        let mut sizes = [0i32; 4];
+        let [a, b, c, d] = &mut sizes;
+        assert_eq!(trs_npc_spawn_layout(a, b, c, d), 0);
+        assert_eq!(sizes, [441, 64, 156, std::mem::size_of::<super::super::update_all::NpcUpdateAllState>() as i32]);
     }
 
     #[test]

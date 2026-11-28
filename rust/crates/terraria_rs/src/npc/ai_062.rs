@@ -85,9 +85,12 @@ mod tests {
 
     #[test]
     fn far_target_closes_in() {
+        // Its own empty grid (held for the test): the style's collision reads the native grid, and another test's
+        // smaller grid (or none) made this test order-dependent (it failed when run alone).
+        let _grid = super::super::ai_118::tests::grid_tiles(200, 200, |_, _| crate::tile_grid::TileRecord { present: 1, ..crate::tile_grid::TileRecord::default() });
         let (ps, ns) = world(2000.0, 1000.0);
         let r = npc(62, 347, 1000.0, 1000.0, 40, 40);
-        let input = NpcAiInput { max_tiles_x: 4200, max_tiles_y: 1200, ..NpcAiInput::default() };
+        let input = NpcAiInput { max_tiles_x: 200, max_tiles_y: 200, ..NpcAiInput::default() };
         let (r2, cs) = run(62, r, input, &ps, &ns, 1, ok);
         assert!(cs.is_empty());
         assert!({ r2.velocity_x } > 0.0);

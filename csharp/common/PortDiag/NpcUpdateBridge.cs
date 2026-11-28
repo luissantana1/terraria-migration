@@ -30,7 +30,11 @@ internal static class NpcEntry
 	internal const int Strike = 96, CheckDead = 97;
 	internal const int DoDeathEvents = 112, DeathEventsBeforeLoot = 113;
 	internal const int PlayerContact = 128, HurtByOtherNpcs = 129;
-	internal const int Slots = 144; // 9 units * 16
+	// ABI 31: spawning (NpcSpawnBridge.cs)
+	internal const int SpawnNpc = 144, SpawnSelfTest = 145;
+	internal const int FindSpawnTile = 160, PostCheckSpawnTile = 161, SetSpawnFlagsForTile = 162, SpawnOnPlayer = 163, SpawnBoss = 164, SpawnWof = 165, SpawnSkeletron = 166;
+	internal const int SpawnAnNpc = 176;
+	internal const int Slots = 240; // 15 units * 16
 }
 
 /// CALL ids (NPC_CMD_CALL ints[0]), numbered once in npc/update.rs (NPC_CALL_*).
@@ -42,6 +46,8 @@ internal static class NpcCall
 		TeleportVisuals = 22, CritterSounds = 23, IdleSounds = 24, TryPortalJumping = 25, CheckDialogue = 26, SyncUniqueTownData = 27, HitEffect = 28,
 		NpcLoot = 29, CatchableImmunity = 30, DoDeathEvents = 31, DeathEventsBeforeLoot = 32, UpdateGravity = 33, SwitchTiles = 34, IsTileLoaded = 35,
 		SelfTestNop = 63;
+	// ABI 31: spawn CALLs (NpcSpawnBridge.ExecuteSpawnCall)
+	internal const int FindSpawnTile = 64, PostCheckSpawnTile = 65, SetSpawnFlagsForTile = 66, SpawnAnNpc = 67, SpawnBoss = 68, SpawnSkeletron = 69;
 }
 
 internal static unsafe partial class NpcBridge
@@ -439,7 +445,7 @@ internal static unsafe partial class NpcBridge
 	// ---------------------------------------------------------------------------------------------------------------
 	// Counters: the [NPC] update line and the census per-entry line.
 
-	private static readonly string[] UnitNames = { "shared", "body", "buffs", "collision", "water", "despawn", "strike", "death", "contact" };
+	private static readonly string[] UnitNames = { "shared", "body", "buffs", "collision", "water", "despawn", "strike", "death", "contact", "spawnflow", "spawntile", "selectA", "selectB", "selectC", "selectD" };
 
 	internal static string UpdateSummary()
 	{
@@ -454,7 +460,9 @@ internal static unsafe partial class NpcBridge
 		}
 		return "[NPC] update: native=" + native + " managed=" + managed + " failures=" + failures + (_updateOff ? " (NPC_UPDATE_OFF)" : "")
 			+ " units(native/managed/failures)=" + (units.Count == 0 ? "none" : string.Join(" ", units))
-			+ (_failedEntries.Count == 0 ? "" : " failedEntries=" + string.Join(",", _failedEntries));
+			+ (_failedEntries.Count == 0 ? "" : " failedEntries=" + string.Join(",", _failedEntries))
+			+ (_failedSpawnEntries.Count == 0 ? "" : " failedSpawnEntries=" + string.Join(",", _failedSpawnEntries))
+			+ "\n" + WalkSummary();
 	}
 
 	internal static void ReportUpdateCensus()

@@ -45,3 +45,17 @@ AI may differ from pristine, to check when the user asks for parity.
 - Unit 7: world facts read once at the start of `DoDeathEvents`; WoF brick box skips out-of-world tiles.
 - Unit 8: three NPC sets hard-coded; `npcTypeNoAggro` check moved after the geometry; refresh/restore of the peer table per call (cost); `frame.Y` via a service.
 - Test `npc::ai_062::tests::far_target_closes_in` depends on test order (fails alone with start error 1).
+
+## ABI 31 (spawning scaffold, one-call update)
+
+- Spawn kit: `Main.tile` reads outside the grid (or a null entry) read as an empty tile where pristine would throw
+  (`cell_or_empty`); `FindCattailTop` and `SpawnTileOrAboveHasAnyWallInSet` keep pristine's null checks.
+- Spawn kit: `TILE_SOLID` is `Main.tileSolid` at upload; `tileSolid[379]` flips every frame, so the kit's helpers
+  use the grid's live `solid` (`cell().solid`) instead.
+- Spawn kit: `GetSpawnArea` reads `inventory[selectedItem].type`, `scope`, position and the two height zones from the
+  packed player; `CheckNotSpawningOnScreen` reads every player from the per-tick player table (positions are not
+  refreshed within the spawn call; players do not move during it).
+- Spawn pump: player facts include `isNearFairy()`, `isNearNPC(398, ..)`, `GetEffectiveArmor` and the journey slider,
+  evaluated eagerly at every repack (pristine evaluates them only on the paths that read them). Assumed pure.
+- One-call update: inactive slots get only `whoAmI = k` (the per-NPC path packed and re-applied their whole record).
+  Hash-neutral in every smoke arm so far.

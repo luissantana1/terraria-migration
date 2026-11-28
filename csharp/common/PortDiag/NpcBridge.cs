@@ -80,7 +80,7 @@ internal unsafe struct NativeNpcAiInput
 internal unsafe struct NativeNpcCommand { internal ushort Kind, Reserved; internal fixed int Ints[8]; internal fixed float Floats[8]; }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
-internal struct NativeNpcHostResult { internal int Status, IntValue; internal float FloatValue; internal byte BoolValue, RecordChanged, Reserved0, Reserved1; internal NativeNpcRecord Record; internal NativeNpcRng Rng; }
+internal struct NativeNpcHostResult { internal int Status, IntValue; internal float FloatValue; internal byte BoolValue, RecordChanged, WalkAbandon, Reserved1; internal NativeNpcRecord Record; internal NativeNpcRng Rng; }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
 internal unsafe struct NativeNpcAiState
@@ -95,12 +95,13 @@ internal unsafe struct NativeNpcAiState
 	internal NativeNpcAiInput Input;
 	internal NativeNpcRecord Record;
 	internal NativeNpcCommand Args; // ABI 30: the update pump's entry (Kind) and arguments; zero for the AI pump
+	internal NativeNpcSpawner Spawner; // ABI 31: the spawner of a spawn entry (NpcSpawnBridge.cs); zero otherwise
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
 internal struct NativeNpcPlayer
 {
-	internal byte Active, Dead, Ghost, Invis, Gross, Hostile, Reserved0, Reserved1;
+	internal byte Active, Dead, Ghost, Invis, Gross, Hostile, InsideUnbreakableWalls, Reserved1; // ABI 31: InsideUnbreakableWalls (was reserved)
 	internal int Index, Team;
 	internal float PositionX, PositionY, VelocityX, VelocityY;
 	internal int Width, Height, Aggro, ItemAnimation, StatLife, StatLifeMax2;
@@ -126,6 +127,7 @@ internal unsafe struct NativeNpcPeer
 internal static class NpcCommandKind
 {
 	internal const ushort Done = 0, RngNextMax = 1, RngNextRange = 2, RngNextFloat = 3, Kill = 10, Presentation = 11, SpawnNpc = 12, SpawnProjectile = 13, Sound = 14, NetSend = 15, StrikeNpc = 16, HitPlayer = 17, TileOp = 18, Service = 19, Call = 20;
+	internal const ushort WalkSnapshot = 21, WalkCommit = 22, WalkFallback = 23; // ABI 31, trs_npc_update_all only (NpcUpdateAll.cs)
 }
 
 /// The NPC bridge: the AI hook (RunAi, installed by the rewriter mode npc-update-boundaries), Pack/Apply, the context
@@ -431,7 +433,7 @@ internal static unsafe partial class NpcBridge
 		p.Index = i;
 		p.TankPet = -1;
 		if (player == null) return;
-		p.Active = B(player.active); p.Dead = B(player.dead); p.Ghost = B(player.ghost); p.Invis = B(player.invis); p.Gross = B(player.gross); p.Hostile = B(player.hostile);
+		p.Active = B(player.active); p.Dead = B(player.dead); p.Ghost = B(player.ghost); p.Invis = B(player.invis); p.Gross = B(player.gross); p.Hostile = B(player.hostile); p.InsideUnbreakableWalls = B(player.insideUnbreakableWalls);
 		p.Team = player.team;
 		p.PositionX = player.position.X; p.PositionY = player.position.Y; p.VelocityX = player.velocity.X; p.VelocityY = player.velocity.Y;
 		p.Width = player.width; p.Height = player.height; p.Aggro = player.aggro; p.ItemAnimation = player.itemAnimation;
@@ -566,12 +568,14 @@ internal static unsafe partial class NpcBridge
 		}
 	}
 
-	private static IEntitySource NpcSource(NPC npc, int kind)
+	private static IEntitySource NpcSource(NPC npc, int kind, int player)
 	{
 		switch (kind)
 		{
 			case 1: return npc.GetSpawnSourceForProjectileNPC();
 			case 2: return NPC.GetSpawnSourceForNaturalSpawn();
+			case 3: return NPC.GetBossSpawnSource(player); // ABI 31 (spawning)
+			case 4: return NPC.GetSpawnSourceForTownSpawn(); // ABI 31 (spawning)
 			default: return npc.GetSpawnSourceForNPCFromNPCAI();
 		}
 	}
@@ -579,8 +583,15 @@ internal static unsafe partial class NpcBridge
 	/// Execute one command. Generic kinds run here; presentation and service ids go to the family partials.
 	private static bool Execute(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result)
 	{
-		// The contact entry (ABI 30, Player.Update_NPCCollision) has no NPC: kinds that act on the pumped NPC fail.
-		if (npc == null && (c.Kind == NpcCommandKind.Kill || c.Kind == NpcCommandKind.SpawnNpc || c.Kind == NpcCommandKind.SpawnProjectile || c.Kind == NpcCommandKind.HitPlayer || c.Kind == NpcCommandKind.Call)) return false;
+		// The contact entry (ABI 30, Player.Update_NPCCollision) and the spawn entries (ABI 31) have no NPC: kinds that act
+		// on the pumped NPC fail. A spawn entry may spawn with the sources that need no NPC (2..4) and make spawn CALLs.
+		if (npc == null)
+		{
+			bool spawning = _spawnDepth > 0;
+			if (c.Kind == NpcCommandKind.Kill || c.Kind == NpcCommandKind.SpawnProjectile || c.Kind == NpcCommandKind.HitPlayer) return false;
+			if (c.Kind == NpcCommandKind.SpawnNpc && (!spawning || c.Ints[5] < 2 || c.Ints[5] > 4)) return false;
+			if (c.Kind == NpcCommandKind.Call && (!spawning || c.Ints[0] < NpcCall.FindSpawnTile)) return false;
+		}
 		switch (c.Kind)
 		{
 			case NpcCommandKind.RngNextMax: result.IntValue = Main.rand.Next(c.Ints[0]); return true;
@@ -591,7 +602,8 @@ internal static unsafe partial class NpcBridge
 				if (c.Ints[0] != 0 && Main.netMode == 2) NetMessage.SendData(23, -1, -1, null, npc.whoAmI);
 				return true;
 			case NpcCommandKind.SpawnNpc:
-				result.IntValue = NPC.NewNPC(NpcSource(npc, c.Ints[5]), c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], c.Ints[4]);
+				if (c.Ints[5] == 3 && (c.Ints[6] < 0 || c.Ints[6] >= PlayerSlots)) return false;
+				result.IntValue = NPC.NewNPC(NpcSource(npc, c.Ints[5], c.Ints[6]), c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], c.Ints[4]);
 				InvalidateContext();
 				return true;
 			case NpcCommandKind.SpawnProjectile:
@@ -633,6 +645,7 @@ internal static unsafe partial class NpcBridge
 				PresentationShared(npc, ref c, ref handled);
 				if (!handled) PresentationFamilies(npc, ref c, ref handled);
 				if (!handled) PresentationUnits(npc, ref c, ref handled);
+				if (!handled) PresentationSpawnUnits(ref c, ref handled);
 				return handled;
 			}
 			case NpcCommandKind.Service:
@@ -641,9 +654,10 @@ internal static unsafe partial class NpcBridge
 				ServiceShared(npc, ref c, ref result, ref handled);
 				if (!handled) ServiceFamilies(npc, ref c, ref result, ref handled);
 				if (!handled) ServiceUnits(npc, ref c, ref result, ref handled);
+				if (!handled) ServiceSpawnUnits(ref c, ref result, ref handled);
 				return handled;
 			}
-			case NpcCommandKind.Call: return ExecuteCall(npc, ref c, ref result);
+			case NpcCommandKind.Call: return c.Ints[0] >= NpcCall.FindSpawnTile ? ExecuteSpawnCall(ref c, ref result) : ExecuteCall(npc, ref c, ref result);
 			default: return false;
 		}
 	}

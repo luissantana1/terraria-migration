@@ -58,6 +58,8 @@ Stays managed (presentation, to be rewritten with the renderer): `FindFrame` (10
 - C# lives in `csharp/common/PortDiag/NpcBridge.cs` (partial class) with one partial file per style family;
   Rust in `rust/crates/terraria_rs/src/npc.rs` plus `npc/` per style family. ABI 30 adds `NpcUpdateBridge.cs`,
   `npc/update.rs` and one file pair per update unit, and the trees also need rewriter mode `npc-unit-boundaries`.
+  ABI 31 adds `NpcSpawnBridge.cs` + `npc/update/spawn_kit.rs` (spawning) and `NpcUpdateAll.cs` + `npc/update_all.rs`
+  (the one-call update); the same rewriter mode installs their hooks.
 
 ## ABIs and slices
 
@@ -147,3 +149,68 @@ N30-001 evidence:
 
 `SpawnNPC` and friends, then `trs_npc_update_all` (snapshot once, run every NPC natively, commit once), then an
 automated NPC play test (fight slimes, fighters, flyers, a worm boss, town NPCs walking and talking).
+
+**Size.** Spawning is bigger than the 2,000 lines estimated above: `NPC.Spawner` alone is 5,874 lines
+(`SpawnAnNPC`, the biome/type chain, is 3,968), plus about 450 for the boss spawns. About 5,500 lines are ported.
+Six units of 650-1,350 lines plus a shared kit.
+
+**Spawn design (N31-001).**
+- **Hook.** The `npc-unit-boundaries` rewriter mode now also wraps nine methods:
+  - static `NPC.SpawnNPC()`;
+  - `Spawner.FindSpawnTile`, `PostCheckChosenSpawnTile`, `SetSpawnFlagsForChosenTile`, `SpawnAnNPC`;
+  - static `NPC.SpawnOnPlayer`, `SpawnBoss`, `SpawnWOF`, `SpawnSkeletron`.
+
+  The rewriter supports nested classes, static methods and `out` parameters for this. The hooks are in
+  `NpcSpawnBridge.cs`.
+- **Pump.** Spawn entries (units 9-14, entries 144-176) run on the update pump with no NPC.
+  - The state gains `spawner` (`NpcSpawner`, 441 bytes): the managed Spawner's fields, a native working set, the
+    facts of one player and the world facts. The host applies the spawner and repacks it around every command.
+  - `trs_npc_spawn_start` starts an entry; resume is the update pump's.
+  - The context tables are re-packed before a resume after a spawn.
+- **Kit.** `npc/update/spawn_kit.rs` is shared:
+  - the static tile, wall and NPC sets and `NetIdMap`, uploaded once (`trs_npc_spawn_set_tables`);
+  - cell reads on the native grid;
+  - the small helpers, ported once: `AnyNPCs`, `CountNPCS`, `Luck.Roll*`, `GetSpawnArea`,
+    `CheckNotSpawningOnScreen`, `HasTileSpawnSpace`, `FindGroundTile`, `GetSpawnWallType`, the gem and slime picks,
+    the sandstone and antlion checks, `FindCattailTop`, `GetGnomeChance`, `CanSpawnDevourer`;
+  - the spawn commands (`Spawner.SpawnNPC` with its luck draws, frog, hornet, the lava-bait sub-machine).
+- **Select chain.** `SpawnAnNPC` is one entry split into four segment units, admitted only together.
+- **Self-check.** At startup, `[NPC] spawn pump self-check ok` runs a native draw, a spawner field round trip through
+  the managed Spawner and a player select.
+- **Stays managed:** `NewNPC` (a kit service), chat, achievements, netcode, `RevengeManager`, the dual-dungeon zone
+  scan.
+- **Brief:** `plans/npc-spawn-brief.md`.
+
+**One-call design (N31-002).** `trs_npc_update_all` (`npc/update_all.rs`, `NpcUpdateAll.cs`) is the projectile walk
+of plan 54 applied to the NPC loop. The rewriter guards `Main.UpdateWorld_NPCs`'s slot loop as
+`if (!NpcBridge.UpdateAll(ref anyActiveBossNPC)) { <pristine loop> }`.
+- **What native owns:** the 0..199 order and the inactive skip. For a skipped slot the host writes `whoAmI = k`,
+  which is all pristine `UpdateNPC` does for an inactive NPC.
+- **Per slot:** snapshot (21: the record, input and `Main.rand` packed just before the slot), the slot's entry-16
+  pump with the same command contract as the per-NPC loop, then commit (22: the record and stream applied once, the
+  boss check, the later active flags refreshed).
+- **Context:** the tables are packed once per tick, as before.
+- **Fallback, per NPC:**
+  - a native error yields 23; the host restores the snapshot and runs the managed body;
+  - a host-side failure is handled the same way, answered with `walk_abandon`;
+  - a failure of the walk itself finishes the tick per NPC.
+- **Not folded:** the entries that entry 16 CALLs (AI, collision, buffs, ...) still start their own nested pumps
+  (plan 54, remaining item 2).
+- **Switch:** on by default under `NPC_LIVE`; `NPC_ONE_CALL=0` turns it off.
+- **Counters:** the `[NPC] walk:` line (calls, slots, skipped, fallbacks, abandons, aborts).
+
+| ID | Status | Result |
+|---|---|---|
+| N31-001 | done | Spawn scaffolding (above). ABI 31; 841 Rust tests; both builds errors=0; rewriter fixed point on both trees (`npc-unit-boundaries` 10 edits then 0; `npc-update-boundaries` 0). Six unit stubs (all entries managed). |
+| N31-002 | done | One-call update, on by default under NPC_LIVE. Smoke `reports/npc-abi31/scaffold/` (two arms at a time): default, nlive (walk on), nlive with `NPC_ONE_CALL=0` and with `NPC_ONE_CALL=1` all hash `mybase`; census with the walk `47f4895280c2148c` = census without it = the ABI 30 census hash, `failures=0`, 0 exceptions; `[NPC] walk: on calls=718 slots=22802 skipped=120798 fallbacks=0`. |
+| N31-003 | todo | unit 9 `spawn flow` (~760) |
+| N31-004 | todo | unit 10 `spawn tile and bosses` (~720) |
+| N31-005 | todo | unit 11 `select A` (~1,350) |
+| N31-006 | todo | unit 12 `select B` (~990) |
+| N31-007 | todo | unit 13 `select C` (~650) |
+| N31-008 | todo | unit 14 `select D` (~1,075) |
+| N31-009 | todo | automated NPC play test with spawning native |
+
+Smoke note: a 5-arm parallel run (`reports/npc-abi31/scaffold/parallel5/`) diverged from `mybase` late in the
+default arm (tick 551, NPC path off) and in the walk arm (tick 514). Both matched `mybase` when rerun two arms at a
+time. This is the load-dependent harness divergence already in the validation notes (ABI 29, tick 510).

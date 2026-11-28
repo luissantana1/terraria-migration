@@ -9100,3 +9100,46 @@ types, AI and update failures=0 for every entry, 0 exceptions. Approximations re
 
 `tools/run-npc-playtest-auto.sh` with every ABI 30 unit admitted: 8/8 PASS, saves unchanged, 0 exceptions, AI 507,125
 native calls and update 11,921,392 native calls, 0 managed, 0 failures (`reports/npc-playtest-auto-20261128-104711-abi30`).
+
+## N31-001/002: ABI 31 spawn scaffolding and the one-call NPC update (2026-11-28)
+
+"Start ABI 31" (plan 56). ABI 30 → 31 (`trs_abi_version`, both `ExpectedAbi`).
+
+- **Spawning is pre-wired, not ported.** `NPC.Spawner` is 5,874 pristine lines; with the boss spawns, about 5,500
+  lines are scoped into six units, each a stub that runs managed:
+  - 9 spawn flow;
+  - 10 spawn tile and bosses;
+  - 11-14: the four segments of the `SpawnAnNPC` select chain, admitted only together.
+
+  Brief: `plans/npc-spawn-brief.md`.
+  - **Hooks.** `npc-unit-boundaries` now also wraps nine methods: static `NPC.SpawnNPC`, `SpawnOnPlayer`,
+    `SpawnBoss`, `SpawnWOF`, `SpawnSkeletron`, and `Spawner.FindSpawnTile`, `PostCheckChosenSpawnTile`,
+    `SetSpawnFlagsForChosenTile`, `SpawnAnNPC`. The rewriter learned nested classes, static methods and `out`
+    parameters.
+  - **Record.** `NpcAiState` gains `spawner` (`NpcSpawner`, 441 bytes: Spawner fields, a native working set, one
+    player's facts, the world facts), so the state is 3,014 → 3,455 bytes.
+  - **Renamed reserved fields** (layout unchanged): `NpcPlayer.inside_unbreakable_walls` and
+    `NpcHostResult.walk_abandon`.
+  - **Exports.** New `trs_npc_spawn_start`, `trs_npc_spawn_layout` and `trs_npc_spawn_set_tables`. Command kinds
+    21-23 are the walk's. SPAWN_NPC sources 3 (boss) and 4 (town) are new. CALLs 64-69 are spawn CALLs.
+  - **Kit.** `npc/update/spawn_kit.rs` holds the tables, cell reads and the shared helpers, ported here once (see the
+    roadmap). New tile-grid accessors: `npc_spawn_cell`, `npc_worldgen_solid_tile`, `npc_solid_tiles`.
+  - **Self-check.** `[NPC] spawn pump self-check ok` (entry 145).
+- **One-call update.** `trs_npc_update_all` + `NpcUpdateAll.cs` follow plan 54. The rewriter guards
+  `Main.UpdateWorld_NPCs`'s loop with `NpcBridge.UpdateAll(ref anyActiveBossNPC)`.
+  - Per slot: snapshot, the entry-16 pump, commit. Inactive slots are skipped and only get `whoAmI`.
+  - A native error falls back to managed for that NPC; a failure of the walk itself finishes the tick per NPC.
+  - On by default under `NPC_LIVE`; `NPC_ONE_CALL=0` turns it off. Counted in the `[NPC] walk:` line.
+- **Test fix.** `npc::ai_062::tests::far_target_closes_in` now holds its own 200x200 grid. It had failed when run
+  alone (another test's grid or none); it now passes alone and in the suite.
+
+Checks:
+- `cargo test --release -p terraria_rs`: 841 passed.
+- Builds: server errors=0 (702 warnings), host errors=0 (705 warnings).
+- Rewriter fixed point on both trees: `npc-unit-boundaries` 10 edits, then 0; `npc-update-boundaries` 0.
+- Smoke `reports/npc-abi31/scaffold/{a,b,c}` (two arms per run):
+  - default, nlive (walk on), `NPC_ONE_CALL=0` and `NPC_ONE_CALL=1` all hash `54776527fc73ef34` = mybase;
+  - census with and without the walk: `47f4895280c2148c`, the ABI 30 census hash. AI and update failures=0,
+    0 exceptions, `[NPC] walk: on calls=718 slots=22802 skipped=120798 fallbacks=0 abandons=0 aborts=0`.
+- A first 5-arm parallel run (`parallel5/`) diverged late (default at tick 551, walk at 514). Both matched when
+  rerun, which is the known load-dependent harness divergence.

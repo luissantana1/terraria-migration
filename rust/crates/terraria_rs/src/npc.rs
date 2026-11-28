@@ -56,7 +56,8 @@ pub const NPC_ERR_PANIC: i32 = -7;
 //                        (`active = false`; a plain field write needs no command, this is for the synced form)
 //   11 PRESENTATION      i0 = presentation id (table below), i1..i7 / f0..f7 args    -
 //   12 SPAWN_NPC         i0 = x, i1 = y, i2 = type, i3 = start, i4 = target,         int_value = new index
-//                        i5 = source (0 NPCFromNPCAI, 1 ProjectileNPC, 2 NaturalSpawn), f0..f3 = ai0..ai3
+//                        i5 = source (0 NPCFromNPCAI, 1 ProjectileNPC, 2 NaturalSpawn, 3 BossSpawn(player i6),
+//                        4 TownSpawn; ABI 31: a spawn entry has no NPC, so only 2..=4), f0..f3 = ai0..ai3
 //   13 SPAWN_PROJECTILE  f0 = x, f1 = y, f2 = vx, f3 = vy, f4 = knockBack, f5..f7 = ai0..ai2,
 //                        i0 = type, i1 = damage, i2 = owner, i3 = source (0 ForProjectile)   int_value = new index
 //   14 SOUND             i0 = legacy type, i1 = x, i2 = y, i3 = style, f0 = volume, f1 = pitch  -
@@ -75,6 +76,14 @@ pub const NPC_ERR_PANIC: i32 = -7;
 //                        when its unit is admitted. Used by the update units for the parts that stay managed or live
 //                        in another unit.
 //
+//   21 WALK_SNAPSHOT     (ABI 31, trs_npc_update_all only) i0 = slot: pack that NPC's record (host.record,
+//                        record_changed = 1), Main.rand (host.rng) and its input (the `input` argument), then resume
+//   22 WALK_COMMIT       i0 = slot: entry 16 finished; apply `state.inner.record` and `state.inner.rng`, refresh
+//                        the active flags of the later slots, resume
+//   23 WALK_FALLBACK     i0 = slot, i1 = native status: restore the slot's NPC and Main.rand as they were at the
+//                        snapshot, run the managed UpdateNPC for it, refresh the later active flags, resume
+//   (kinds 21..=23 never reach a unit; the walk answers kinds 0..=20 of the slot's pump as in the per-NPC loop)
+
 // DONE of the update pump (npc/update.rs) carries the entry's return value: ints[0] (int / bool) and floats[0].
 // After every command the host repacks the NPC (record_changed = 1) and `Main.rand` into the NpcHostResult.
 pub const NPC_CMD_DONE: u16 = 0;
@@ -92,6 +101,9 @@ pub const NPC_CMD_HIT_PLAYER: u16 = 17;
 pub const NPC_CMD_TILE_OP: u16 = 18;
 pub const NPC_CMD_SERVICE: u16 = 19;
 pub const NPC_CMD_CALL: u16 = 20;
+pub const NPC_CMD_WALK_SNAPSHOT: u16 = 21;
+pub const NPC_CMD_WALK_COMMIT: u16 = 22;
+pub const NPC_CMD_WALK_FALLBACK: u16 = 23;
 
 // Presentation and service ids, allocated per style family (one id space each for PRESENTATION and SERVICE; the C#
 // side has one partial method per family, NpcBridge.Presentation<Family>/Service<Family>, which returns true when it
@@ -106,7 +118,9 @@ pub const NPC_CMD_CALL: u16 = 20;
 //   A style never uses another family's ids; a segment port that needs more asks for an overflow block here first.
 //   150000 + unit * 1000 + n   n in 0..=999, ABI 30 update units 1..=8 (npc/update.rs): 151000.. body,
 //                     152000.. buffs, 153000.. collision, 154000.. water, 155000.. despawn, 156000.. strike,
-//                     157000.. death events, 158000.. contact.
+//                     157000.. death events, 158000.. contact; ABI 31 spawn units 9..=14: 159000.. spawn flow,
+//                     160000.. spawn tile and bosses, 161000.. select A, 162000.. select B, 163000.. select C,
+//                     164000.. select D; 165000..=165999 the spawn kit (npc/update/spawn_kit.rs).
 //
 // Shared services (0..=49): 0 pump self-test echo; 1 set `NPC.gravity` = f0 (private static); 2 get `NPC.gravity`
 // (float_value).
@@ -120,7 +134,8 @@ pub const fn npc_family_id(style: i32, n: i32) -> i32 {
 pub const fn npc_family_overflow_id(style: i32, n: i32) -> i32 {
     20000 + style * 1000 + n
 }
-/// The id block of an ABI 30 update unit (npc/update.rs).
+/// The id block of an ABI 30 update unit (npc/update.rs); ABI 31 spawn units 9..=14 use the same formula
+/// (159000..=164999).
 pub const fn npc_unit_id(unit: i32, n: i32) -> i32 {
     150000 + unit * 1000 + n
 }
@@ -529,7 +544,10 @@ pub struct NpcHostResult {
     pub float_value: f32,
     pub bool_value: u8,
     pub record_changed: u8,
-    pub reserved: [u8; 2],
+    /// ABI 31 (was reserved), `trs_npc_update_all` only: the host gave up on the slot's native run after a host-side
+    /// failure (it already restored the NPC and ran the managed UpdateNPC); the walk moves on to the next slot.
+    pub walk_abandon: u8,
+    pub reserved: u8,
     pub record: NpcRecord,
     pub rng: NpcRng,
 }
@@ -553,6 +571,292 @@ pub struct NpcAiState {
     /// ABI 30: the update pump's call (`kind` = entry id, arguments in `ints`/`floats`, see npc/update.rs). Zero for
     /// the AI pump.
     pub args: NpcCommand,
+    /// ABI 31: the spawner of a spawn entry (units 9..=14, npc/update.rs); zero for every other call. The host packs
+    /// it before the start and after every command, and applies its write-back fields before every command.
+    pub spawner: NpcSpawner,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// ABI 31: the spawner (plans/npc-spawn-brief.md). `NativeNpcSpawner` in NpcSpawnBridge.cs mirrors these field for field.
+
+/// Bits of [`NpcSpawnPlayer::zones`] (the `Player.Zone*` properties of the player being spawned for).
+pub const SPAWN_ZONE_CORRUPT: u32 = 1 << 0;
+pub const SPAWN_ZONE_CRIMSON: u32 = 1 << 1;
+pub const SPAWN_ZONE_HALLOW: u32 = 1 << 2;
+pub const SPAWN_ZONE_JUNGLE: u32 = 1 << 3;
+pub const SPAWN_ZONE_SNOW: u32 = 1 << 4;
+pub const SPAWN_ZONE_GLOWSHROOM: u32 = 1 << 5;
+pub const SPAWN_ZONE_METEOR: u32 = 1 << 6;
+pub const SPAWN_ZONE_GRAVEYARD: u32 = 1 << 7;
+pub const SPAWN_ZONE_DUNGEON: u32 = 1 << 8;
+pub const SPAWN_ZONE_LIHZHARD_TEMPLE: u32 = 1 << 9;
+pub const SPAWN_ZONE_SANDSTORM: u32 = 1 << 10;
+pub const SPAWN_ZONE_TOWER_SOLAR: u32 = 1 << 11;
+pub const SPAWN_ZONE_TOWER_VORTEX: u32 = 1 << 12;
+pub const SPAWN_ZONE_TOWER_NEBULA: u32 = 1 << 13;
+pub const SPAWN_ZONE_TOWER_STARDUST: u32 = 1 << 14;
+pub const SPAWN_ZONE_OLD_ONE_ARMY: u32 = 1 << 15;
+pub const SPAWN_ZONE_WATER_CANDLE: u32 = 1 << 16;
+pub const SPAWN_ZONE_PEACE_CANDLE: u32 = 1 << 17;
+pub const SPAWN_ZONE_SHADOW_CANDLE: u32 = 1 << 18;
+pub const SPAWN_ZONE_UNDERGROUND_DESERT: u32 = 1 << 19;
+pub const SPAWN_ZONE_SKY_HEIGHT: u32 = 1 << 20;
+pub const SPAWN_ZONE_OVERWORLD_HEIGHT: u32 = 1 << 21;
+
+/// Bits of [`NpcSpawnPlayer::flags`] (other facts of that player, several precomputed by the host).
+pub const SPAWN_PLAYER_INSIDE_UNBREAKABLE_WALLS: u32 = 1 << 0; // player.insideUnbreakableWalls
+pub const SPAWN_PLAYER_KILL_CLOTHIER: u32 = 1 << 1; // player.killClothier
+pub const SPAWN_PLAYER_SUNFLOWER: u32 = 1 << 2; // player.sunflower
+pub const SPAWN_PLAYER_INVIS: u32 = 1 << 3; // player.invis
+pub const SPAWN_PLAYER_CALMED: u32 = 1 << 4; // player.calmed
+pub const SPAWN_PLAYER_ANGLER_SET: u32 = 1 << 5; // player.anglerSetSpawnReduction
+pub const SPAWN_PLAYER_NEAR_FAIRY: u32 = 1 << 6; // player.isNearFairy()
+pub const SPAWN_PLAYER_NEAR_MOON_LORD: u32 = 1 << 7; // player.isNearNPC(398, NPC.MoonLordFightingDistance)
+pub const SPAWN_PLAYER_JOURNEY_NO_SPAWNS: u32 = 1 << 8; // journey spawn-rate slider unlocked and GetShouldDisableSpawnsFor
+pub const SPAWN_PLAYER_JOURNEY_REMAP: u32 = 1 << 9; // slider unlocked and GetRemappedSliderValueFor -> journey_remap
+pub const SPAWN_PLAYER_DUNGEON_TRESPASS: u32 = 1 << 10; // DangerousDungeonCurse.GetProgressPlayerCanSafelyMatch() < GetProgressPlayerNeedsToMatch(player)
+pub const SPAWN_PLAYER_ENEMY_SPAWNS: u32 = 1 << 11; // player.enemySpawns (battle potion)
+pub const SPAWN_PLAYER_SCOPE: u32 = 1 << 12; // player.scope
+pub const SPAWN_PLAYER_ACTIVE: u32 = 1 << 13; // player.active
+pub const SPAWN_PLAYER_DEAD: u32 = 1 << 14; // player.dead
+
+/// The facts of one player (`player_index`), packed by the host for the player a spawn entry is working on.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcSpawnPlayer {
+    /// `whoAmI` of the packed player (-1: none packed).
+    pub index: i32,
+    pub zones: u32,
+    pub flags: u32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub width: i32,
+    pub height: i32,
+    pub nearby_active_npcs: f32,
+    pub town_npcs: i32,
+    pub afk_counter: i32,
+    pub luck: f32,
+    pub stat_life_max: i32,
+    /// `GetEffectiveArmor(0).type` and `GetEffectiveArmor(1).type`.
+    pub armor_head_type: i32,
+    pub armor_body_type: i32,
+    /// `inventory[selectedItem].type`.
+    pub selected_item_type: i32,
+    /// The journey slider's remapped value (valid when `SPAWN_PLAYER_JOURNEY_REMAP`).
+    pub journey_remap: f32,
+}
+
+impl NpcSpawnPlayer {
+    pub fn center(&self) -> (f32, f32) {
+        (self.position_x + self.width as f32 / 2.0, self.position_y + self.height as f32 / 2.0)
+    }
+    pub fn zone(&self, bit: u32) -> bool {
+        self.zones & bit != 0
+    }
+    pub fn flag(&self, bit: u32) -> bool {
+        self.flags & bit != 0
+    }
+}
+
+/// Bits of [`NpcSpawnWorld::world`].
+pub const SPAWN_WORLD_HALLOWEEN: u64 = 1 << 0; // Main.halloween
+pub const SPAWN_WORLD_XMAS: u64 = 1 << 1; // Main.xMas
+pub const SPAWN_WORLD_TENTH_ANNIVERSARY: u64 = 1 << 2; // Main.tenthAnniversaryWorld
+pub const SPAWN_WORLD_DUAL_DUNGEONS: u64 = 1 << 3; // Main.dualDungeonsSeed
+pub const SPAWN_WORLD_INFECTED: u64 = 1 << 4; // Main.infectedSeed
+pub const SPAWN_WORLD_TEAM_BASED_SPAWNS: u64 = 1 << 5; // Main.teamBasedSpawnsSeed
+pub const SPAWN_WORLD_NOT_THE_BEES: u64 = 1 << 6; // Main.notTheBeesWorld
+pub const SPAWN_WORLD_DRUNK: u64 = 1 << 7; // Main.drunkWorld
+pub const SPAWN_WORLD_HAS_SURFACE: u64 = 1 << 8; // Main.isThereAWorldSurface
+pub const SPAWN_WORLD_HAPPY_WINDY_DAY: u64 = 1 << 9; // Main.IsItAHappyWindyDay
+pub const SPAWN_WORLD_CLOUD_BG_ACTIVE: u64 = 1 << 10; // Main.cloudBGActive (as a bool: != 0)
+pub const SPAWN_WORLD_JOURNEY: u64 = 1 << 11; // Main.IsJourneyMode
+pub const SPAWN_WORLD_SLIME_RAIN: u64 = 1 << 12; // Main.slimeRain
+pub const SPAWN_WORLD_DONT_STARVE: u64 = 1 << 13; // Main.dontStarveWorld
+pub const SPAWN_WORLD_RAINING: u64 = 1 << 14; // Main.raining
+pub const SPAWN_WORLD_SKYBLOCK_LOW_TILES: u64 = 1 << 15; // WorldGen.Skyblock.lowTiles
+pub const SPAWN_WORLD_SHADOW_ORB_SMASHED: u64 = 1 << 16; // WorldGen.shadowOrbSmashed
+pub const SPAWN_WORLD_SANDSTORM: u64 = 1 << 17; // Sandstorm.Happening
+pub const SPAWN_WORLD_DD2_ONGOING: u64 = 1 << 18; // DD2Event.Ongoing
+pub const SPAWN_WORLD_DD2_FIND_BARTENDER: u64 = 1 << 19; // DD2Event.ReadyToFindBartender
+pub const SPAWN_WORLD_PARTY_UP: u64 = 1 << 20; // BirthdayParty.PartyIsUp
+pub const SPAWN_WORLD_NO_SPAWN_CYCLE: u64 = 1 << 21; // NPC.noSpawnCycle (written back)
+pub const SPAWN_WORLD_FAIRY_LOG: u64 = 1 << 22; // NPC.Spawner.fairyLog
+pub const SPAWN_WORLD_TOO_WINDY_FOR_BUTTERFLIES: u64 = 1 << 23; // NPC.TooWindyForButterflies
+pub const SPAWN_WORLD_DOWNED_ANY_PRE_HARDMODE_BOSS: u64 = 1 << 24; // NPC.DownedAnyPreHardmodeBoss
+pub const SPAWN_WORLD_ANY_ACTIVE_BOSS: u64 = 1 << 25; // Main.CurrentFrameFlags.AnyActiveBossNPC
+pub const SPAWN_WORLD_GET_GOOD: u64 = 1 << 26; // Main.getGoodWorld (also in the input)
+pub const SPAWN_WORLD_PUMPKIN_MOON: u64 = 1 << 27; // Main.pumpkinMoon
+pub const SPAWN_WORLD_SNOW_MOON: u64 = 1 << 28; // Main.snowMoon
+
+/// Bits of [`NpcSpawnWorld::progress`] (`NPC.downed*`, `NPC.saved*`, `NPC.unlocked*`).
+pub const SPAWN_DOWNED_BOSS1: u64 = 1 << 0;
+pub const SPAWN_DOWNED_BOSS2: u64 = 1 << 1;
+pub const SPAWN_DOWNED_BOSS3: u64 = 1 << 2;
+pub const SPAWN_DOWNED_PLANT_BOSS: u64 = 1 << 3;
+pub const SPAWN_DOWNED_GOLEM_BOSS: u64 = 1 << 4;
+pub const SPAWN_DOWNED_MECH_BOSS_ANY: u64 = 1 << 5;
+pub const SPAWN_DOWNED_MECH_BOSS1: u64 = 1 << 6;
+pub const SPAWN_DOWNED_MECH_BOSS2: u64 = 1 << 7;
+pub const SPAWN_DOWNED_MECH_BOSS3: u64 = 1 << 8;
+pub const SPAWN_DOWNED_MARTIANS: u64 = 1 << 9;
+pub const SPAWN_DOWNED_GOBLINS: u64 = 1 << 10;
+pub const SPAWN_SAVED_ANGLER: u64 = 1 << 16;
+pub const SPAWN_SAVED_BARTENDER: u64 = 1 << 17;
+pub const SPAWN_SAVED_GOBLIN: u64 = 1 << 18;
+pub const SPAWN_SAVED_WIZARD: u64 = 1 << 19;
+pub const SPAWN_SAVED_MECH: u64 = 1 << 20;
+pub const SPAWN_SAVED_STYLIST: u64 = 1 << 21;
+pub const SPAWN_SAVED_TAX_COLLECTOR: u64 = 1 << 22;
+pub const SPAWN_SAVED_GOLFER: u64 = 1 << 23;
+pub const SPAWN_UNLOCKED_SLIME_OLD: u64 = 1 << 32;
+pub const SPAWN_UNLOCKED_SLIME_YELLOW: u64 = 1 << 33;
+pub const SPAWN_UNLOCKED_SLIME_PURPLE: u64 = 1 << 34;
+
+/// World facts a spawn entry reads (packed by the host at the start and after every command). Fields marked
+/// "written back" are applied to their managed statics before every command and at the end.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcSpawnWorld {
+    pub world: u64,
+    pub progress: u64,
+    pub invasion_x: f64,
+    pub invasion_type: i32,
+    pub invasion_delay: i32,
+    pub invasion_size: i32,
+    pub invasion_size_start: i32,
+    pub moon_phase: i32,
+    pub wof_npc_index: i32,
+    /// `Main.UnderworldLayer`.
+    pub underworld_layer: i32,
+    /// `Main.MaxWorldViewSize`.
+    pub max_world_view_x: i32,
+    pub max_world_view_y: i32,
+    pub num_clouds: i32,
+    pub wind_speed_target: f32,
+    pub cloud_alpha: f32,
+    /// `Main.CurrentFrameFlags.ActivePlayersCount`.
+    pub active_players: i32,
+    /// `NPC.mechQueen` (written back).
+    pub mech_queen: i32,
+    pub default_max_spawns: i32,
+    pub default_spawn_rate: i32,
+    /// `NPC.safeRangeX` / `safeRangeY` (written back: `GetSpawnArea` sets them).
+    pub safe_range_x: i32,
+    pub safe_range_y: i32,
+    pub s_width: i32,
+    pub s_height: i32,
+    /// `NPC.Spawner.spawnSpaceX` / `spawnSpaceY`.
+    pub spawn_space_x: i32,
+    pub spawn_space_y: i32,
+    /// `WorldGen.beachDistance`, `oceanDistance` (`WorldGen.oceanDepths(x, y)` is a method: a unit service).
+    pub beach_distance: i32,
+    pub ocean_distance: i32,
+    pub gold_critter_chance: i32,
+    pub fire_fly_chance: i32,
+    pub fire_fly_multiple: i32,
+    pub fire_fly_friendly: i32,
+    pub butterfly_chance: i32,
+    pub stink_bug_chance: i32,
+    /// `NPC.waveNumber`.
+    pub wave_number: i32,
+    /// `NPC.MoonLordFightingDistance`.
+    pub moon_lord_fighting_distance: i32,
+    /// `Star.starfallBoost`.
+    pub starfall_boost: f32,
+}
+
+impl NpcSpawnWorld {
+    pub fn has(&self, bit: u64) -> bool {
+        self.world & bit != 0
+    }
+    pub fn done(&self, bit: u64) -> bool {
+        self.progress & bit != 0
+    }
+}
+
+/// The spawner of a spawn entry: `NPC.Spawner`'s instance fields (pristine NPC.cs 152-262, grouped by type), the
+/// working set of `TrySpawnAnNPC` and the select chain, the packed player and the world facts.
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcSpawner {
+    // NPC.Spawner instance fields (applied to the managed Spawner before every command, packed after).
+    pub number_of_active_players: i32,
+    pub reached_invasion_boss_cap: u8,
+    pub day_time: u8,
+    pub raining: u8,
+    pub sky_mob: u8,
+    pub p_x: i32,
+    pub p_y: i32,
+    pub luck: f32,
+    pub town_npcs: i32,
+    pub default_target: i32,
+    pub no_worms: u8,
+    pub no_ground_worms: u8,
+    pub invaders: u8,
+    pub spawn_friendly: u8,
+    pub ignore_safe_walls: u8,
+    pub water_tile: u8,
+    pub near_granite: u8,
+    pub near_marble: u8,
+    pub spawn_spider: u8,
+    pub surface_spawn: u8,
+    pub spawn_underground_desert: u8,
+    pub hard_dungeon: u8,
+    pub deeper_than_rock_layer: u8,
+    pub under_ground: u8,
+    pub is_ocean: u8,
+    pub is_beach: u8,
+    pub is_spawning_in_wind_direction: u8,
+    pub sky_behind_player: u8,
+    pub living_tree: u8,
+    pub dual_dungeons_spawn_rules: u8,
+    pub in_dual_dungeon: u8,
+    pub tresspassing_dual_dungeon: u8,
+    pub in_remix_starting_area: u8,
+    pub offensive_to_tim: u8,
+    pub player_has_starting_health: u8,
+    pub zone_corrupt: u8,
+    pub zone_crimson: u8,
+    pub zone_hallow: u8,
+    pub zone_jungle: u8,
+    pub zone_snow: u8,
+    pub zone_glowshroom: u8,
+    pub zone_meteor: u8,
+    pub zone_graveyard: u8,
+    pub zone_dungeon: u8,
+    pub zone_lihzhard_temple: u8,
+    pub zone_granite: u8,
+    pub zone_marble: u8,
+    pub zone_sandstorm: u8,
+    pub zone_tower_solar: u8,
+    pub zone_tower_vortex: u8,
+    pub zone_tower_nebula: u8,
+    pub zone_tower_stardust: u8,
+    pub zone_old_one_army: u8,
+    pub zone_water_candle: u8,
+    pub zone_peace_candle: u8,
+    pub zone_shadow_candle: u8,
+    pub reserved: [u8; 3],
+    // Working set (native only; the host never reads it).
+    /// The player `player` describes. Setting it and yielding any command makes the host repack `player` for it.
+    pub player_index: i32,
+    pub spawn_tile_x: i32,
+    pub spawn_tile_y: i32,
+    pub ground_tile_y: i32,
+    pub tile_type: i32,
+    pub wall_type: i32,
+    pub x_range: i32,
+    pub spawn_rate: i32,
+    pub max_spawns: i32,
+    /// Locals that live across segments of the select chain (u11..=u14) or across yields of a kit helper.
+    pub locals: [i32; 16],
+    pub locals_f: [f32; 4],
+    /// The kit's sub-machines (spawn_kit.rs): their phase and locals; 0 = idle.
+    pub sub_phase: i32,
+    pub sub: [i32; 6],
+    pub player: NpcSpawnPlayer,
+    pub world: NpcSpawnWorld,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -567,7 +871,9 @@ pub struct NpcPlayer {
     pub invis: u8,
     pub gross: u8,
     pub hostile: u8,
-    pub reserved: [u8; 2],
+    /// ABI 31 (was reserved): `Player.insideUnbreakableWalls` (spawning: `CheckNotSpawningOnScreen`).
+    pub inside_unbreakable_walls: u8,
+    pub reserved: u8,
     pub index: i32,
     pub team: i32,
     pub position_x: f32,
@@ -1002,8 +1308,10 @@ mod ai_125;
 mod ai_126;
 mod ai_127;
 
-// ABI 30: the update / strike / death / contact pump and its units.
+// ABI 30: the update / strike / death / contact pump and its units (ABI 31: and the spawn units).
 pub mod update;
+// ABI 31: the one-call update (trs_npc_update_all).
+pub mod update_all;
 
 /// Whether the native pump runs a style in production: each style module's own `ADMITTED` (so parallel ports never
 /// edit a shared list).

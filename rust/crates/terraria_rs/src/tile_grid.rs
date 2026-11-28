@@ -5671,6 +5671,62 @@ pub(crate) fn projectile_solid_tiles_box(x:f32,y:f32,width:i32,height:i32)->Resu
     solid_tiles(grid,(x/16.0)as i32,((x+width as f32)/16.0)as i32,(y/16.0)as i32,((y+height as f32)/16.0)as i32,grid.width as i32,grid.height as i32,false)
 }
 
+/// ABI 31 spawning: one cell of `Main.tile`, or None outside the grid or for a null entry (pristine would throw or
+/// read a fresh tile; callers decide).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpawnCell {
+    pub active: bool,
+    pub nactive: bool,
+    pub tile_type: u16,
+    pub wall: u16,
+    pub liquid: u8,
+    /// 0 water, 1 lava, 2 honey, 3 shimmer (`(bTileHeader & 0x60) >> 5`).
+    pub liquid_type: u8,
+    pub frame_x: i16,
+    pub frame_y: i16,
+    pub solid: bool,
+    pub solid_top: bool,
+}
+
+pub(crate) fn npc_spawn_cell(x: i32, y: i32) -> Result<Option<SpawnCell>, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    if x < 0 || y < 0 || x as usize >= grid.width || y as usize >= grid.height {
+        return Ok(None);
+    }
+    let tile = grid.records[x as usize * grid.height + y as usize];
+    if tile.present == 0 {
+        return Ok(None);
+    }
+    let t = tile.tile_type as usize;
+    Ok(Some(SpawnCell {
+        active: tile.s_header & 0x20 != 0,
+        nactive: tile.s_header & 0x60 == 0x20,
+        tile_type: tile.tile_type,
+        wall: tile.wall,
+        liquid: tile.liquid,
+        liquid_type: (tile.b_header >> 5) & 3,
+        frame_x: tile.frame_x,
+        frame_y: tile.frame_y,
+        solid: grid.solid.get(t).copied().unwrap_or(0) != 0,
+        solid_top: grid.solid_top.get(t).copied().unwrap_or(0) != 0,
+    }))
+}
+
+/// `WorldGen.SolidTile(x, y)` / `WorldGen.SolidTile3(x, y)` on the native grid (spawning).
+pub(crate) fn npc_worldgen_solid_tile(x: i32, y: i32, three: bool) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    worldgen_solid_tile(grid, if three { WG_SOLID_TILE_3 } else { WG_SOLID_TILE }, x, y, false, grid.width as i32, grid.height as i32)
+}
+
+/// `Collision.SolidTiles(startX, endX, startY, endY)` on the native grid (spawning).
+pub(crate) fn npc_solid_tiles(start_x: i32, end_x: i32, start_y: i32, end_y: i32) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    solid_tiles(grid, start_x, end_x, start_y, end_y, grid.width as i32, grid.height as i32, false)
+}
+
 pub(crate) fn projectile_solid_tiles_point(world_x: f32, world_y: f32) -> Result<bool, i32> {
     let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
     let Some(grid) = lock.as_ref() else {

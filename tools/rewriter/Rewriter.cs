@@ -1573,14 +1573,18 @@ internal static class Program
 	// admitted entries when NPC_LIVE=1 (or RUST_LIVE=1) and the managed body otherwise. The wrapper keeps the original
 	// signature and modifiers; the body is moved unchanged under the new name (made private). A fixed point reports
 	// zero edits; a half-transformed method (wrapper without body or body without wrapper) aborts with nothing written.
+	// ABI 31: hooks on the nested class NPC.Spawner (Class "Spawner"), static methods (no `this`) and `out` parameters
+	// (written "out name" in Params; the parameter name check strips the modifier).
 	private sealed class NpcUnitHook
 	{
-		internal string File, Class, Name, Hook, Entry; internal string[] Params; internal bool Returns;
-		internal NpcUnitHook(string file, string cls, string name, string[] parameters, bool returns, string hook, string entry)
-		{ File = file; Class = cls; Name = name; Params = parameters; Returns = returns; Hook = hook; Entry = entry; }
+		internal string File, Class, Name, Hook, Entry; internal string[] Params; internal bool Returns, Static;
+		internal NpcUnitHook(string file, string cls, string name, string[] parameters, bool returns, string hook, string entry, bool isStatic = false)
+		{ File = file; Class = cls; Name = name; Params = parameters; Returns = returns; Hook = hook; Entry = entry; Static = isStatic; }
+		internal string[] Names => Params.Select(p => p.StartsWith("out ", StringComparison.Ordinal) ? p.Substring(4) : p).ToArray();
 		internal string Call()
 		{
-			var args = new List<string> { "this" };
+			var args = new List<string>();
+			if (!Static) args.Add("this");
 			if (Entry != null) args.Add("global::Terraria.PortDiag.NpcEntry." + Entry);
 			args.AddRange(Params);
 			args.Add(Name + "CSharp");
@@ -1611,6 +1615,16 @@ internal static class Program
 		new NpcUnitHook("NPC.cs", "NPC", "DoDeathEvents_BeforeLoot", new[] { "closestPlayer" }, false, "RunUnitPlayer", "DeathEventsBeforeLoot"),
 		new NpcUnitHook("NPC.cs", "NPC", "GetHurtByOtherNPCs", new[] { "acceptableNPCIDs" }, false, "RunHurtByOthers", null),
 		new NpcUnitHook("Player.cs", "Player", "Update_NPCCollision", new string[0], false, "RunPlayerContact", null),
+		// ABI 31: spawning (csharp/common/PortDiag/NpcSpawnBridge.cs).
+		new NpcUnitHook("NPC.cs", "NPC", "SpawnNPC", new string[0], false, "RunSpawnTop", "SpawnNpc", isStatic: true),
+		new NpcUnitHook("NPC.cs", "NPC", "SpawnOnPlayer", new[] { "plr", "npcType", "ai0", "ai1", "ai2", "ai3" }, false, "RunSpawnOnPlayer", "SpawnOnPlayer", isStatic: true),
+		new NpcUnitHook("NPC.cs", "NPC", "SpawnBoss", new[] { "spawnPositionX", "spawnPositionY", "Type", "targetPlayerIndex", "ai0", "ai1", "ai2", "ai3" }, false, "RunSpawnBoss", "SpawnBoss", isStatic: true),
+		new NpcUnitHook("NPC.cs", "NPC", "SpawnWOF", new[] { "pos" }, false, "RunSpawnWof", "SpawnWof", isStatic: true),
+		new NpcUnitHook("NPC.cs", "NPC", "SpawnSkeletron", new[] { "onWho", "redHatMode" }, false, "RunSpawnSkeletron", "SpawnSkeletron", isStatic: true),
+		new NpcUnitHook("NPC.cs", "Spawner", "FindSpawnTile", new[] { "player", "out spawnTileX", "out spawnTileY", "out xRange" }, true, "RunFindSpawnTile", "FindSpawnTile"),
+		new NpcUnitHook("NPC.cs", "Spawner", "PostCheckChosenSpawnTile", new[] { "spawnTileX", "spawnTileY", "tileType", "wallType" }, true, "RunSpawnerBool4", "PostCheckSpawnTile"),
+		new NpcUnitHook("NPC.cs", "Spawner", "SetSpawnFlagsForChosenTile", new[] { "spawnTileX", "spawnTileY", "groundTileY", "tileType", "wallType" }, false, "RunSpawnerVoid5", "SetSpawnFlagsForTile"),
+		new NpcUnitHook("NPC.cs", "Spawner", "SpawnAnNPC", new[] { "spawnTileX", "spawnTileY", "tileType", "wallType", "xRange", "target" }, false, "RunSpawnAnNpc", "SpawnAnNpc"),
 	};
 
 	private static int RewriteNpcUnitBoundaries(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
@@ -1623,9 +1637,15 @@ internal static class Program
 			var matches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/" + file)).ToList();
 			if (matches.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one Terraria/" + file + ", found " + matches.Count + "; nothing written"); return 4; }
 			var tree = matches[0]; var root = tree.GetRoot();
-			var hooks = NpcUnitHooks.Where(h => h.File == file).ToList();
-			var cls = root.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == hooks[0].Class);
-			if (cls == null) { Console.Error.WriteLine(tag + ": class " + hooks[0].Class + " not found in " + file + "; nothing written"); return 4; }
+			int fileEdits = 0;
+			// One pass per class; each class is looked up again in the current root, so a nested class (NPC.Spawner) is
+			// found inside its already rewritten parent.
+			foreach (var className in NpcUnitHooks.Where(h => h.File == file).Select(h => h.Class).Distinct())
+			{
+			var hooks = NpcUnitHooks.Where(h => h.File == file && h.Class == className).ToList();
+			var classes = root.DescendantNodes().OfType<ClassDeclarationSyntax>().Where(c => c.Identifier.ValueText == className).ToList();
+			if (classes.Count != 1) { Console.Error.WriteLine(tag + ": expected one class " + className + " in " + file + ", found " + classes.Count + "; nothing written"); return 4; }
+			var cls = classes[0];
 			var methods = cls.Members.OfType<MethodDeclarationSyntax>().ToList();
 			var replacements = new Dictionary<MethodDeclarationSyntax, MethodDeclarationSyntax[]>();
 			foreach (var h in hooks)
@@ -1634,7 +1654,7 @@ internal static class Program
 				var renamed = methods.Where(m => m.Identifier.ValueText == h.Name + "CSharp" && m.ParameterList.Parameters.Count == h.Params.Length).ToList();
 				if (current.Count != 1 || renamed.Count > 1 || current[0].Body == null) { Console.Error.WriteLine(tag + ": " + h.Class + "." + h.Name + " is not a single bodied method; nothing written"); return 4; }
 				var names = current[0].ParameterList.Parameters.Select(p => p.Identifier.ValueText).ToArray();
-				if (!names.SequenceEqual(h.Params)) { Console.Error.WriteLine(tag + ": " + h.Class + "." + h.Name + " parameters are (" + string.Join(", ", names) + "), expected (" + string.Join(", ", h.Params) + "); nothing written"); return 4; }
+				if (!names.SequenceEqual(h.Names)) { Console.Error.WriteLine(tag + ": " + h.Class + "." + h.Name + " parameters are (" + string.Join(", ", names) + "), expected (" + string.Join(", ", h.Names) + "); nothing written"); return 4; }
 				bool wrapped = current[0].Body.ToFullString().Contains(h.Call(), StringComparison.Ordinal);
 				if (wrapped != (renamed.Count == 1)) { Console.Error.WriteLine(tag + ": partial transformation of " + h.Class + "." + h.Name + "; nothing written"); return 4; }
 				if (wrapped) continue;
@@ -1646,12 +1666,42 @@ internal static class Program
 			if (replacements.Count == 0) continue;
 			var rebuilt = new List<MemberDeclarationSyntax>();
 			foreach (var member in cls.Members) { if (member is MethodDeclarationSyntax m && replacements.TryGetValue(m, out var with)) rebuilt.AddRange(with); else rebuilt.Add(member); }
-			outputs.Add((tree.FilePath, root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString()));
-			edits += replacements.Count; files++;
+			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt)));
+			fileEdits += replacements.Count;
+			}
+			// ABI 31 (N31-002): the one-call update guards Main.UpdateWorld_NPCs's slot loop (Main.cs; no hook class).
+			if (file == "NPC.cs")
+			{
+				int guardEdit = GuardNpcUpdateLoop(trees, outputs, tag, out bool guardFailed);
+				if (guardFailed) return 4;
+				if (guardEdit > 0) { edits += guardEdit; files++; }
+			}
+			if (fileEdits == 0) continue;
+			outputs.Add((tree.FilePath, root.ToFullString()));
+			edits += fileEdits; files++;
 		}
 		if (apply) foreach (var (path, text) in outputs) File.WriteAllText(path, text);
 		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + files + " file(s)");
 		return 0;
+	}
+
+	// N31-002: `for (int k = 0; k < maxNPCs; k++) { try { npc[k].UpdateNPC(k); .. } catch .. }` in Main.UpdateWorld_NPCs
+	// becomes `if (!NpcBridge.UpdateAll(ref anyActiveBossNPC)) { <the loop, unchanged> }`. Zero edits when guarded.
+	private static int GuardNpcUpdateLoop(List<SyntaxTree> trees, List<(string Path, string Text)> outputs, string tag, out bool failed)
+	{
+		failed = false;
+		var mainTree = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Main.cs")).ToList();
+		if (mainTree.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one Terraria/Main.cs; nothing written"); failed = true; return 0; }
+		var mainRoot = mainTree[0].GetRoot();
+		var method = mainRoot.DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "UpdateWorld_NPCs" && m.ParameterList.Parameters.Count == 0);
+		if (method?.Body == null) { Console.Error.WriteLine(tag + ": Main.UpdateWorld_NPCs not found; nothing written"); failed = true; return 0; }
+		const string call = "global::Terraria.PortDiag.NpcBridge.UpdateAll(ref anyActiveBossNPC)";
+		if (method.Body.ToFullString().Contains(call, StringComparison.Ordinal)) return 0;
+		var loop = method.Body.Statements.OfType<ForStatementSyntax>().SingleOrDefault(f => f.Statement.ToString().Contains("npc[k].UpdateNPC(k)", StringComparison.Ordinal));
+		if (loop == null) { Console.Error.WriteLine(tag + ": the UpdateNPC loop of Main.UpdateWorld_NPCs is missing or divergent; nothing written"); failed = true; return 0; }
+		var guarded = SyntaxFactory.IfStatement(SyntaxFactory.ParseExpression("!" + call), SyntaxFactory.Block(loop.WithoutLeadingTrivia())).WithTriviaFrom(loop);
+		outputs.Add((mainTree[0].FilePath, mainRoot.ReplaceNode(loop, guarded).ToFullString()));
+		return 1;
 	}
 
 	private static int RewriteProjectileLifecycleFoundation(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
