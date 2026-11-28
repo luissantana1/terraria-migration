@@ -8788,3 +8788,30 @@ quest fish, chums and the truffle worm are not exercised by the census. Stays ma
   golfCups=30 golfSwings=30 golfShots=30, no exception. Builds 0 errors; 459 Rust tests (new `shot_math_follows_the_club_table`,
   `a_ball_dropped_on_a_cup_lands_in_it`, `shimmer_branches_write_the_projectile`; the style 149 test now steps natively). All
   rewriter modes 0 edits on both trees, check-lifecycle PASS. Not validated against managed Step/Shimmer/ReflectProjectile.
+
+## P27-007..009: targeting utilities, interruption and the yoyo/storm-orb helpers in Rust, smoke passes (2026-11-28)
+
+- **Audit** (`plans/53-abi27-remaining-managed.md`): every host command/service in `csharp/common/PortDiag/` (style,
+  fishing, golf, shimmer and census partials excluded) that still decides projectile gameplay in C#, with file:line, what it
+  decides and what a port needs; presentation, net sync, owner/NPC/world effects and lookups are listed as managed by design.
+- **Interruption**: `Projectile.IsInterruptible/Interrupt` (pristine 22372-22393) decided in Rust (`projectile/targeting.rs`,
+  exports `trs_projectile_is_interruptible` / `trs_projectile_interrupt`: bits 1 Kill, 2 owner heldProj/itemAnimation/itemTime
+  resets). The rewriter's projectile-update mode now replaces the two method bodies with calls to
+  `ProjectileBridge.IsInterruptible/Interrupt` (`ProjectileTargeting.cs`); Player.cs is untouched. Applied to both trees.
+- **Moved** (all in `targeting.rs` plus the style pumps): host 70 `Player.FindClosest` (styles 14/25/102/108, inline),
+  109 75's proximity test (new `ProjectileAiPlayer.ghost`), 83 the storm orb's targets and spread (ai88 phases 40-43:
+  Next(100), RotatedByRandom's two NextDouble as raw samples 184, spawn 4), 93 the yoyo lifetime and recall (ai99 460-462;
+  new host **380** writes another yoyo's ai[0] = -1 + netUpdate; new input `yoyo_lifetime`, `my_player_yoyo_string`), 94
+  Amarok's 604 shot (ai99 450-454: kick draws, the search, spawn), and the damage pump's 266 `FindTargetWithLineOfSight`
+  (damage_hit.rs; `PackDamageContext` now packs `Chaseable = CanBeChasedBy(projectile)`, refreshed for the victim after the
+  strike; the victim keeps its netOffset as in Inner). The context AI loop answers 184 (raw `Main.rand.Next()`) for every
+  style. C# cases 70/83/93/94/109 removed; the adapter's 266 case is unused.
+- **Left managed** (plan 53): the small helpers 103/105/69/49/121/48/107/110/116/11 (next slice, mechanical), Medusa 54,
+  axe fairy 82, Digtoise 85/87/88, rainbow boulder 102, the reflection blocks 118-120/72/73/67/71/51/28, the lifted blocks
+  77/97/92/111/112/76/666, the PostMovement/PostDamage adapter decisions (need new adapter names), Colliding (235); 96 is dead.
+- `reports/projectile-abi27/smoke-p27-009/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; AI census and
+  damage census keep their p27-006 hashes and counts (nativeCalls 22666/21096, managedCalls 0, 1,009 native PvE hits, 871
+  tiles cut; the known recordByte 163 line each), fishing census unchanged (nativeChecks=23), misc census same counts as
+  p27-006m (golfCups=30, reflections=90); no exception anywhere. Builds 0 errors; 460 Rust tests (new
+  `closest_player_and_interrupt_follow_pristine`). All rewriter modes 0 edits on both trees, check-lifecycle PASS. Not
+  validated against the managed helpers; interruption is not exercised by any census (needs a client using a kite).

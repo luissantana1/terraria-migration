@@ -687,6 +687,8 @@ pub struct ProjectileAiPlayer {
     pub input_down:u8,
     pub dash_delay:i32,
     pub raven:u8,
+    // P27-007: Player.ghost (style 16's proximity test).
+    pub ghost:u8,
 }
 
 #[repr(C,packed)]
@@ -2004,7 +2006,9 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
     pub fish_bits:u32,pub fish_zones:u32,pub fish_quest_item:i32,pub fish_rock_layer:f64,
     // P27-006 (style 150 only): Main.player[owner] when the owner is 255 (the server's own player, absent from the 255-entry
     // player table), so the golf club helper can act for it.
-    pub golf_owner:ProjectileAiPlayer}
+    pub golf_owner:ProjectileAiPlayer,
+    // P27-008 (style 99 only): ProjectileID.Sets.YoyosLifeTimeMultiplier[type] and Main.player[Main.myPlayer].yoyoString.
+    pub yoyo_lifetime:f32,pub my_player_yoyo_string:u8}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
@@ -2746,7 +2750,7 @@ fn ai102_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
             if matches!(t,539|573|574){state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=596;return Ok(c)}}
         1=>{if state.record.ai[0]!=launch{state.phase=7;continue}let mut target=-1;let mut found=false;
             if !closest{let n=npc_at(state.record.ai[1]as i32)?;if n.active!=0&&n.projectile_type==parent{target=n.target;found=true}}
-            if !found{state.phase=2;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;return Ok(p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER))}state.scratch_0=target;return Ok(rng(state,-50,51,3))}
+            if !found{target=find_closest_player_for(&state.record,players,0)}state.scratch_0=target;return Ok(rng(state,-50,51,3))}
         2=>{state.scratch_0=host_value;return Ok(rng(state,-50,51,3))}
         3=>{state.scratch_1=host_value+64;return Ok(rng(state,-50,51,4))}
         4=>{state.scratch_1|=(host_value+64)<<8;return Ok(rng(state,80,121,5))}
@@ -3209,7 +3213,7 @@ fn ai144_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8
 // (616), fade, the volley every 30 ticks (host command 83: visible players, random spread, 466 spawns), light and frames
 // (617), dusts (618). The bolts: light (617), the settle Kill (the trail-settled flag comes in the input), the idle dusts
 // (619), the zigzag from a UnifiedRandom seeded with ai[1], and 580's branch roll (Next(4), Next(-3, 4), CanHitLine, spawn).
-fn ai88_advance(state:&mut ProjectileAiContextState,host_value:i32)->Result<KillCommand,i32>{
+fn ai88_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
     let t=state.record.projectile_type;let pi=std::f32::consts::PI;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);
     let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
     let rng=|state:&mut ProjectileAiContextState,a:i32,b:i32,next:u16|{state.phase=next;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=a;c.ints[1]=b;c};
@@ -3220,7 +3224,19 @@ fn ai88_advance(state:&mut ProjectileAiContextState,host_value:i32)->Result<Kill
             466|580=>{let r=&mut state.record;if t==580&&r.local_ai[1]==0.0&&r.ai[0]>=900.0{r.ai[0]-=1000.0;r.local_ai[1]=-1.0}r.frame_counter+=1;return Ok(present(state,617,10))}
             _=>return Ok(KillCommand::default())},
         1=>{let r=&mut state.record;if r.ai[0]<180.0{r.alpha-=5;if r.alpha<0{r.alpha=0}}else{r.alpha+=5;if r.alpha>255{r.alpha=255;return Ok(kill(state))}}
-            r.ai[0]+=1.0;state.phase=2;if r.ai[0]%30.0==0.0&&r.ai[0]<180.0&&state.input.net_mode!=1{state.waiting=P25_AI_STORM_ORB_VOLLEY;return Ok(p25_ai_command(P25_AI_STORM_ORB_VOLLEY))}}
+            r.ai[0]+=1.0;state.phase=2;if r.ai[0]%30.0==0.0&&r.ai[0]<180.0&&state.input.net_mode!=1{
+                // P27-007: the volley's targets (was host command 83). extra[0..5] the players, scratch_0 the count, scratch_1 the cursor.
+                let targets=storm_orb_targets(&state.record,players)?;for(k,&i)in targets.iter().enumerate(){state.extra[k]=i}state.scratch_0=targets.len()as i32;state.scratch_1=0;state.phase=40}}
+        // One 466 per target: Next(100) (ai[1]), RotatedByRandom(pi/4)'s two NextDouble draws (raw samples), the spawn.
+        40=>{if state.scratch_1>=state.scratch_0{state.phase=2;continue}return Ok(rng(state,0,100,41))}
+        41=>{state.extra[5]=host_value;state.phase=42;state.waiting=P25_AI_RAW_SAMPLE;return Ok(p25_ai_command(P25_AI_RAW_SAMPLE))}
+        42=>{state.extra[6]=host_value;state.phase=43;state.waiting=P25_AI_RAW_SAMPLE;return Ok(p25_ai_command(P25_AI_RAW_SAMPLE))}
+        43=>{let k=state.scratch_1 as usize;let i=state.extra[k];if !(0..players.len()as i32).contains(&i){return Err(-5)}let p=players[i as usize];let r=&state.record;
+            let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);let(vx,vy)=(p.center_x-cx,p.center_y-cy);
+            let m=0.7853981852531433f64;let a=state.extra[6]as f64*4.656612875245797E-10*m-host_value as f64*4.656612875245797E-10*m;
+            let(rx,ry)=rotated_by(vx,vy,a);let(nx,ny)=xna_normalize_f32(rx,ry);
+            let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=466;c.ints[1]=r.damage;c.ints[2]=state.input.my_player;c.floats[0]=cx;c.floats[1]=cy;c.floats[2]=nx*7.0;c.floats[3]=ny*7.0;c.floats[4]=0.0;c.floats[5]=to_rotation(vx,vy);c.floats[6]=state.extra[5]as f32;
+            state.scratch_1+=1;state.phase=40;state.waiting=P25_AI_SPAWN;return Ok(c)}
         2=>{let r=&mut state.record;r.frame_counter+=1;if r.frame_counter>=4{r.frame_counter=0;r.frame+=1;if r.frame>=state.input.projectile_frames{r.frame=0}}return Ok(present(state,617,3))}
         3=>{let r=&state.record;if r.alpha>=150||!(r.ai[0]<180.0){return Ok(KillCommand::default())}return Ok(present(state,618,99))}
         10=>{let r=&mut state.record;let eu=r.extra_updates;
@@ -3397,12 +3413,13 @@ fn ai113_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pr
 // mark and the close Kill. C#: presentations 633-640 (sounds and the stage dusts) and host command 91 (the release at tick
 // 90: 578's 580 bolt, 579's two 427s, 813's 619).
 fn ai108_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let mut host_value=host_value;
     let t=state.record.projectile_type;let pi=std::f32::consts::PI;let net=state.input.net_mode;let gate=t==579||t==578;
     let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
     loop{match state.phase{
         0=>{state.phase=1;if gate&&state.record.ai[1]==1.0&&net!=2{state.record.ai[1]=0.0;return Ok(present(state,633,1))}}
         1=>{state.phase=2;if gate&&state.record.local_ai[1]==0.0{state.record.local_ai[1]=1.0;return Ok(present(state,634,2))}}
-        2=>{state.phase=4;if t==578&&state.record.local_ai[0]==0.0{state.record.local_ai[0]=1.0;state.phase=3;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;let mut c=p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER);c.ints[0]=1;return Ok(c)}}
+        2=>{state.phase=4;if t==578&&state.record.local_ai[0]==0.0{state.record.local_ai[0]=1.0;host_value=find_closest_player_for(&state.record,players,1);state.phase=3;continue}}
         3=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
             let(mut vx,mut vy)=(p.center_x-cx,p.center_y-cy);if vx==0.0&&vy==0.0{vx=0.0;vy=1.0}r.ai[1]=to_rotation(vx,vy);r.flags_0|=1<<12;state.phase=4}
         4=>{let r=&mut state.record;r.ai[0]+=1.0;let a=r.ai[0];
@@ -3446,8 +3463,26 @@ fn ai99_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         // The counterweights (556-561, 1079) run AI_099_1_Counterweights in C# for now (host command 96, returning the projectile).
         0=>{if (556..=561).contains(&t)||t==1079{state.phase=300;continue}
             let r=&state.record;let second=peers.iter().take(r.who_am_i.max(0)as usize).any(|q|q.active!=0&&q.owner==r.owner&&q.projectile_type==t&&q.ai_0>=-1.0);state.scratch_0=second as i32;
-            if mine{let mut c=cmd(state,P25_AI_YOYO_LIFETIME,second as i32,1);c.ints[1]=0;return Ok(c)}state.phase=1}
-        1=>{state.phase=2;if t==603&&mine&&state.record.ai[0]!=3.0{state.record.local_ai[1]+=1.0;if state.record.local_ai[1]>=6.0{state.record.local_ai[1]=0.0;return Ok(cmd(state,P25_AI_YOYO_AMAROK,0,2))}}}
+            // P27-008: the lifetime (was host command 93): localAI[0], a second yoyo's Next(10, 31), the recall of every yoyo.
+            if mine{state.record.local_ai[0]+=1.0;if second{state.phase=460;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=10;c.ints[1]=31;return Ok(c)}state.phase=461;continue}state.phase=1}
+        460=>{state.record.local_ai[0]+=host_value as f32*0.1;state.phase=461}
+        461=>{let r=&mut state.record;let mut life=r.local_ai[0]/60.0;life/=(1.0+p.melee_speed)/2.0;let mut limit=state.input.yoyo_lifetime;if state.input.my_player_yoyo_string!=0&&limit>0.0{limit*=1.5}if r.ai[0]<=-2.0{limit=-1.0}
+            state.phase=1;if limit!=-1.0&&life>limit{if r.ai[0]>=0.0{r.flags_0|=1<<12}r.ai[0]=-1.0;state.scratch_1=0;state.phase=462}}
+        // The other yoyos of this owner with ai[0] >= 0 (the peer table; the projectile itself was written above): host 380 each.
+        462=>{let me=state.record.who_am_i;let(st,o)=(state.record.ai_style,state.record.owner);let mut j=state.scratch_1.max(0)as usize;
+            while j<peers.len(){let q=peers[j];j+=1;if q.active!=0&&q.index!=me&&q.ai_style==st&&q.ai_0>=0.0&&q.owner==o{state.scratch_1=j as i32;let mut c=cmd(state,P27_AI_PEER_RECALL,q.index,462);c.ints[1]=0;return Ok(c)}}
+            state.phase=1}
+        1=>{state.phase=2;if t==603&&mine&&state.record.ai[0]!=3.0{state.record.local_ai[1]+=1.0;if state.record.local_ai[1]>=6.0{state.phase=450;continue}}}
+        // P27-008: Amarok's 604 shot (was host command 94): the non-zero kick from Next(-100, 101) pairs, its length
+        // Next(10, 41) * 0.1 and the Next(3) doubling, then the target search (targeting.rs) and the spawn.
+        450=>{state.phase=451;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}
+        451=>{state.scratch_1=host_value;state.phase=452;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=-100;c.ints[1]=101;return Ok(c)}
+        452=>{if state.scratch_1==0&&host_value==0{state.phase=450;continue}state.scratch_2=host_value;state.phase=453;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=10;c.ints[1]=41;return Ok(c)}
+        453=>{state.extra[0]=host_value;state.phase=454;state.waiting=P25_AI_RNG_RANGE;let mut c=p25_ai_command(P25_AI_RNG_RANGE);c.ints[0]=0;c.ints[1]=3;return Ok(c)}
+        454=>{let r=&state.record;let(mut kx,mut ky)=xna_normalize_f32(state.scratch_1 as f32,state.scratch_2 as f32);let k=state.extra[0]as f32*0.1;kx*=k;ky*=k;if host_value==0{kx*=2.0;ky*=2.0}
+            let(mut vx,mut vy)=(r.velocity_x*0.25,r.velocity_y*0.25);vx+=kx;vy+=ky;let(mut vx,mut vy)=amarok_target(r,npcs,(vx,vy))?;vx*=0.8;vy*=0.8;let(cx,cy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+            let mut c=p25_ai_command(P25_AI_SPAWN);c.ints[0]=604;c.ints[1]=r.damage;c.ints[2]=r.owner;c.floats[0]=cx-vx;c.floats[1]=cy-vy;c.floats[2]=vx;c.floats[3]=vy;c.floats[4]=r.knock_back;
+            state.record.local_ai[1]=0.0;state.phase=2;state.waiting=P25_AI_SPAWN;return Ok(c)}
         2=>{if p.dead!=0{state.phase=99;state.waiting=P25_AI_KILL;return Ok(p25_ai_command(P25_AI_KILL))}let weight=(556..=561).contains(&t)||t==1079;let second=state.scratch_0!=0;
             if !weight&&!second&&state.record.ai[0]!=-2.0{let w=state.record.who_am_i;return Ok(cmd(state,P25_AI_PLAYER_HELD_PROJ,w,3))}state.record.draw_layer=0;state.phase=6}
         3=>return Ok(cmd(state,P25_AI_PLAYER_DUMMY_ITEM_TIME,2,4)),
@@ -3630,6 +3665,7 @@ fn ai205_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
 // 101 (1054's cobweb placement) and 102 (1047's rainbow lights, collision, smart bounce and particle; returning the
 // projectile, IntValue 1 when it is flying through blocks). scratch_0: that flag.
 fn ai25_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer])->Result<KillCommand,i32>{
+    let mut host_value=host_value;
     let t=state.record.projectile_type;let pi=std::f32::consts::PI;let net=state.input.net_mode;
     let solid=|x:i32,y:i32|crate::tile_grid::projectile_worldgen_solid_tile(x,y);
     let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
@@ -3641,7 +3677,7 @@ fn ai25_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
         2=>{state.phase=3;if t==1047{state.phase=21;state.waiting=P25_AI_RAINBOW_BOULDER;return Ok(p25_ai_command(P25_AI_RAINBOW_BOULDER))}}
         21=>{state.scratch_0=(host_value==1)as i32;state.phase=3}
         3=>{let r=&mut state.record;if t!=1055{state.phase=5;continue}if (r.rotation as f64)<std::f64::consts::PI* -2.0{r.rotation+=pi*2.0}else if (r.rotation as f64)>std::f64::consts::PI*2.0{r.rotation-=pi*2.0}
-            if r.ai[1]==1.0{state.scratch_0=1;state.phase=4;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;return Ok(p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER))}r.rotation+=r.velocity_x*0.06;r.frame=0;state.phase=5}
+            if r.ai[1]==1.0{state.scratch_0=1;host_value=find_closest_player_for(&state.record,players,0);state.phase=4;continue}r.rotation+=r.velocity_x*0.06;r.frame=0;state.phase=5}
         4=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(left,right,cx)=(r.position_x,r.position_x+r.width as f32,r.position_x+r.width as f32/2.0);
             let(pl,pr)=(p.position_x,p.position_x+p.width as f32);let seen=if right>pl&&left<pr{true}else if cx<p.center_x{p.direction>0}else{p.direction<0};
             if seen{if r.local_ai[0]<84.0{r.local_ai[0]+=3.0}else{r.local_ai[0]=84.0}if r.frame<7{frame_step(r,true)}else if r.frame>7{frame_step(r,false)}else{r.frame=7;r.frame_counter=0}
@@ -3750,6 +3786,7 @@ fn ai15_spawn928(state:&mut ProjectileAiContextState,k:f32)->KillCommand{let r=&
 // 480, 326-328, 400-402/1107-1109: presentation 657 with Ints[1] the first-tick sound; the wet Kills), the fall cap.
 // Presentations 651 (346's sound), 652 (346's light), 653 (196's dust), 654 (261's dust), 655 (378's sound).
 fn ai14_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{
+    let mut host_value=host_value;
     let t=state.record.projectile_type;let(mx,my)=(state.input.max_tiles_x,state.input.max_tiles_y);let mine=state.record.owner==state.input.my_player;
     let present=|state:&mut ProjectileAiContextState,id:i32,next:u16|{state.phase=next;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=id;c};
     let kill=|state:&mut ProjectileAiContextState,next:u16|{state.phase=next;state.waiting=P25_AI_KILL;p25_ai_command(P25_AI_KILL)};
@@ -3773,7 +3810,7 @@ fn ai14_advance(state:&mut ProjectileAiContextState,host_value:i32,players:&[Pro
                     if r.position_x+r.width as f32>tx&&r.position_x<tx+16.0&&r.position_y+r.height as f32>ty&&r.position_y<ty+16.0{r.velocity_x=0.0;r.velocity_y=-0.2;
                         if breaks{if let Some((_,tile,_))=crate::tile_grid::projectile_tile_cell(x,y)?{if with_store(|store|store.collision_toys.get(tile as usize).copied().unwrap_or(0)!=0){broke=true}}}}}}
                 if broke{return Ok(kill(state,16))}}
-            if t==277{if r.alpha>0{r.alpha-=30;if r.alpha<0{r.alpha=0}}if state.input.expert_mode!=0{state.phase=15;state.waiting=P25_AI_FIND_CLOSEST_PLAYER;let mut c=p25_ai_command(P25_AI_FIND_CLOSEST_PLAYER);c.ints[0]=2;return Ok(c)}}}
+            if t==277{if r.alpha>0{r.alpha-=30;if r.alpha<0{r.alpha=0}}if state.input.expert_mode!=0{host_value=find_closest_player_for(&state.record,players,2);state.phase=15;continue}}}
         15=>{if !(0..players.len()as i32).contains(&host_value){return Err(-5)}let p=players[host_value as usize];let r=&mut state.record;let(cx,cy)=(r.position_x+r.width as f32/2.0,r.position_y+r.height as f32/2.0);
             let(nx,_)=xna_normalize_f32(p.center_x-cx,p.center_y-cy);r.velocity_x=(r.velocity_x*199.0+nx*12.0)/200.0;let l=(r.velocity_x*r.velocity_x+r.velocity_y*r.velocity_y).sqrt();if l>16.0{let(ux,uy)=xna_normalize_f32(r.velocity_x,r.velocity_y);r.velocity_x=ux*16.0;r.velocity_y=uy*16.0}state.phase=16}
         16=>{let r=&mut state.record;state.phase=3;
@@ -3928,7 +3965,7 @@ fn ai16_advance(state:&mut ProjectileAiContextState,host_value:i32,host_bool:u8,
         1=>{let r=&mut state.record;
             if t==102{let(cx,cy)=center(r);let(x,y)=((cx/16.0)as i32,(cy/16.0)as i32);if x>=0&&x<mx&&y>=0&&y<my{if let Some((active,tile,_))=crate::tile_grid::projectile_tile_cell(x,y)?{if active&&(tile_flag(tile,TILE_FLAG_PLATFORM)||tile==380){return Ok(kill(state,99))}}}}
             state.phase=2;if t==75{let first=r.sound_delay==0;if first{r.sound_delay=-1}state.phase=21;if first{return Ok(present(state,670,21))}}}
-        21=>{state.phase=2;if state.input.tenth_anniversary==0{state.phase=22;state.waiting=P25_AI_BOMB_PROXIMITY;return Ok(p25_ai_command(P25_AI_BOMB_PROXIMITY))}}
+        21=>{state.phase=2;if state.input.tenth_anniversary==0&&any_player_near(&state.record,players,40.0){return Ok(kill(state,99))}}
         22=>{if host_bool!=0{return Ok(kill(state,99))}state.phase=2}
         2=>{let r=&mut state.record;let mut stopped=false;
             if ai16_has(&[37,397,470,519,773,911,1087],t){let(x0,x1,y0,y1)=(((r.position_x/16.0)as i32-1).max(0),(((r.position_x+r.width as f32)/16.0)as i32+2).min(mx),((r.position_y/16.0)as i32-1).max(0),(((r.position_y+r.height as f32)/16.0)as i32+2).min(my));
@@ -4663,7 +4700,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-mod fishing;mod golf;mod shimmer;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -6871,7 +6908,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==10{return ai10_advance(state,host_value,players)}
     if state.record.ai_style==92{return ai92_advance(state,host_value,peers)}
     if state.record.ai_style==144{return ai144_advance(state,host_value,host_bool,players)}
-    if state.record.ai_style==88{return ai88_advance(state,host_value)}
+    if state.record.ai_style==88{return ai88_advance(state,host_value,players)}
     if state.record.ai_style==120{return ai120_advance(state,players,npcs)}
     if state.record.ai_style==204{return ai204_advance(state,host_value,players)}
     if state.record.ai_style==113{return ai113_advance(state,host_value,players,npcs)}

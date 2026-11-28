@@ -1406,8 +1406,21 @@ internal static class Program
 		int adapterCount=adapterNames.Count(name=>methods.Any(m=>m.Identifier.ValueText==name));
 		bool wrapped=current!=null&&current.Body!=null&&current.Body.ToFullString().Contains("ProjectileBridge.Update(this",StringComparison.Ordinal);
 		bool mainWrapped=texts[mainTree.FilePath].Contains("ProjectileBridge.UpdateAll()",StringComparison.Ordinal);
+		// P27-007: Projectile.IsInterruptible(Player) / Interrupt(Player) (called from Player.ItemCheck) forward to the bridge,
+		// which asks Rust. The two bodies are replaced; the callers in Player.cs stay untouched.
+		var interruptible=methods.SingleOrDefault(m=>m.Identifier.ValueText=="IsInterruptible"&&m.ParameterList.Parameters.Count==1);
+		var interrupt=methods.SingleOrDefault(m=>m.Identifier.ValueText=="Interrupt"&&m.ParameterList.Parameters.Count==1);
+		if(interruptible==null||interrupt==null||interruptible.Body==null||interrupt.Body==null){Console.Error.WriteLine("projectile-update: IsInterruptible/Interrupt not found; nothing written");return 4;}
+		bool interruptWrapped=interruptible.Body.ToFullString().Contains("ProjectileBridge.IsInterruptible(",StringComparison.Ordinal)&&interrupt.Body.ToFullString().Contains("ProjectileBridge.Interrupt(",StringComparison.Ordinal);
+		MemberDeclarationSyntax Redirect(MemberDeclarationSyntax member)
+		{
+			if(interruptWrapped)return member;
+			if(member==interruptible)return ((MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration("public bool IsInterruptible(Player player){return global::Terraria.PortDiag.ProjectileBridge.IsInterruptible(this,player);}")).WithTriviaFrom(interruptible);
+			if(member==interrupt)return ((MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration("public void Interrupt(Player player){global::Terraria.PortDiag.ProjectileBridge.Interrupt(this,player);}")).WithTriviaFrom(interrupt);
+			return member;
+		}
 		if(adapterCount!=0&&adapterCount<8){Console.Error.WriteLine("projectile-update: partial host-adapter surface; nothing written");return 4;}
-		if(wrapped&&reference!=null&&adapterCount==adapterNames.Length&&mainWrapped){Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
+		if(wrapped&&reference!=null&&adapterCount==adapterNames.Length&&mainWrapped&&interruptWrapped){Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": 0 edit(s) in 0 file(s)");return 0;}
 		if((wrapped!=(reference!=null))||current==null||current.Body==null){Console.Error.WriteLine("projectile-update: partial or divergent transformation; nothing written");return 4;}
 		var adapterSource=new[]{
 @"internal void __PortDiagPreAI(){if(!noEnchantmentVisuals)UpdateEnchantmentVisuals();}",
@@ -1433,16 +1446,16 @@ internal static class Program
 		};
 		var adapters=adapterSource.Select(source=>(MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(source)).Where(adapter=>!methods.Any(m=>m.Identifier.ValueText==adapter.Identifier.ValueText)).ToList();
 		var rebuilt=new List<MemberDeclarationSyntax>();
-		if(wrapped){rebuilt.AddRange(cls.Members);rebuilt.AddRange(adapters);}
+		if(wrapped){rebuilt.AddRange(cls.Members.Select(Redirect));rebuilt.AddRange(adapters);}
 		else{
 			var wrapper=(MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(@"public void Update(int i){global::Terraria.PortDiag.ProjectileBridge.Update(this,i,UpdateCSharp);}");wrapper=wrapper.WithTriviaFrom(current);
 			var renamed=MakePrivate(current.WithIdentifier(SyntaxFactory.Identifier(current.Identifier.LeadingTrivia,"UpdateCSharp",current.Identifier.TrailingTrivia)));
-			foreach(var member in cls.Members){if(member==current){rebuilt.Add(wrapper);rebuilt.Add(renamed);}else rebuilt.Add(member);}rebuilt.AddRange(adapters);
+			foreach(var member in cls.Members){if(member==current){rebuilt.Add(wrapper);rebuilt.Add(renamed);}else rebuilt.Add(Redirect(member));}rebuilt.AddRange(adapters);
 		}
 		var output=root.ReplaceNode(cls,cls.WithMembers(SyntaxFactory.List(rebuilt))).ToFullString();
 		string mainOutput=texts[mainTree.FilePath];
 		if(!mainWrapped){var mainRoot=mainTree.GetRoot();var updateWorld=mainRoot.DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m=>m.Identifier.ValueText=="UpdateWorld_Projectiles"&&m.ParameterList.Parameters.Count==0);var loop=updateWorld?.Body?.Statements.OfType<ForStatementSyntax>().SingleOrDefault(f=>f.Condition!=null&&f.Condition.ToString().Contains("i < 1000",StringComparison.Ordinal));if(loop==null){Console.Error.WriteLine("projectile-update: Main.UpdateWorld_Projectiles loop is missing or divergent; nothing written");return 4;}var guarded=SyntaxFactory.IfStatement(SyntaxFactory.ParseExpression("!global::Terraria.PortDiag.ProjectileBridge.UpdateAll()"),SyntaxFactory.Block(loop.WithoutLeadingTrivia())).WithTriviaFrom(loop);mainOutput=mainRoot.ReplaceNode(loop,guarded).ToFullString();}
-		if(apply){File.WriteAllText(tree.FilePath,output);File.WriteAllText(mainTree.FilePath,mainOutput);}int edits=(wrapped?0:1)+(mainWrapped?0:1);Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": "+edits+" edit(s) in "+edits+" file(s)");return 0;
+		if(apply){File.WriteAllText(tree.FilePath,output);File.WriteAllText(mainTree.FilePath,mainOutput);}int edits=(wrapped&&adapters.Count==0&&interruptWrapped?0:1)+(mainWrapped?0:1);Console.WriteLine("projectile-update "+(apply?"applied":"would apply")+": "+edits+" edit(s) in "+edits+" file(s)");return 0;
 	}
 
 	// Stage B turned the Entity struct fields into properties, and Stage A only rewrote member assignments. A method call on a

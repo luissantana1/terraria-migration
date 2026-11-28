@@ -107,11 +107,13 @@ fn mul32(v:i32,k:f32)->i32{(v as f32*k)as i32}
 pub(super) fn damage_hit_advance(state:&mut S,hv:&ProjectileSchedulerHostResult,npcs:&[ProjectileAiNpc])->R{
     let i=state.hit[HI];if !(0..NPC_SLOTS as i32).contains(&i)||i as usize>=npcs.len(){return Err(-2)}
     let n=npcs[i as usize];let nt=n.projectile_type;let vc=vctr(&n);
+    // P27-007: FindTargetWithLineOfSight runs here (targeting.rs); its answer stands in for the old host value.
+    let mut found:Option<i32>=None;
     loop{
         let r=state.record;let t=r.projectile_type;let s=r.ai_style;let f0=r.flags_0;let bit=|b:u32|f0&(1<<b)!=0;
         let(hostile,friendly,trap,npc_proj,melee,ranged,magic,arrow,sentry)=(bit(6),bit(8),bit(30),bit(31),bit(24),bit(25),bit(26),bit(1),bit(5));
         let owned=!npc_proj&&!trap;let inp=state.input;let ob=inp.dmg_owner_bits;let ps=inp.dmg_proj_sets;let fl=state.hit[HF];let c=ctr(&r);
-        let(ai0,ai1)=(r.ai[0],r.ai[1]);let hvi=hv.int_value;
+        let(ai0,ai1)=(r.ai[0],r.ai[1]);let hvi=found.take().unwrap_or(hv.int_value);
         match state.phase{
             // Zapping jellyfish, 876, reflection.
             100=>{let mut flag=n.friendly==0||t==318||(nt==22&&r.owner<255&&inp.owner_kill_guide!=0)||(nt==54&&r.owner<255&&inp.owner_kill_clothier!=0);
@@ -319,7 +321,7 @@ pub(super) fn damage_hit_advance(state:&mut S,hv:&ProjectileSchedulerHostResult,
                 if javelin{return h0(state,P26_HIT_JAVELIN,193)}
                 if imm.is_some()||idw!=0||alt!=i32::MIN{return hc(state,P26_HIT_IMMUNITY,193,imm.unwrap_or(i32::MIN),idw,alt,if slow{1.0}else{0.0},0.0)}
                 state.phase=193}
-            193=>{match state.hit[HT2]{1=>return end(state,false),2=>return h0(state,P26_HIT_FIND_TARGET,195),_=>{}}state.phase=196}
+            193=>{match state.hit[HT2]{1=>return end(state,false),2=>{found=Some(npc_target_los(&state.record,&state.aux,npcs,i,800.0)?);state.phase=195;continue}_=>{}}state.phase=196}
             195=>{let num78=hvi;let num79=state.record.ai[1];state.record.ai[1]=num78 as f32;if state.record.ai[1]!=num79{net(state)}
                 if num78!=-1{if !(0..NPC_SLOTS as i32).contains(&num78)||num78 as usize>=npcs.len(){return Err(-2)}let tn=npcs[num78 as usize];
                     let tc=if num78==i{vc}else{(tn.position_x+(tn.width/2)as f32,tn.position_y+(tn.height/2)as f32)};let l=v_len((r.velocity_x,r.velocity_y));let(nx,ny)=xna_normalize_f32(tc.0-c.0,tc.1-c.1);state.record.velocity_x=l*nx;state.record.velocity_y=l*ny}
@@ -346,7 +348,7 @@ pub(super) fn damage_hit_advance(state:&mut S,hv:&ProjectileSchedulerHostResult,
                 else if t==706{rr.damage=mul32(rr.damage,0.95)}
                 else if t==34{if rr.ai[0]==-1.0{rr.ai[1]=-1.0;rr.flags_0|=1<<12}}
                 else if t==79{if rr.ai[0]==-1.0{rr.ai[1]=-1.0;rr.flags_0|=1<<12}return pres(state,P26_PRES_RAINBOW_ROD,202,0)}
-                else if t==931||t==1039{return h0(state,P26_HIT_FIND_TARGET,203)}
+                else if t==931||t==1039{found=Some(npc_target_los(&state.record,&state.aux,npcs,i,800.0)?);state.phase=203;continue}
                 else if s==165{if fl&F_ACT!=0{return hc(state,P26_HIT_PLAYER_WRITE,202,1,0,0,0.0,0.0)}}
                 else if t==623{return pres(state,P26_PRES_STARDUST_PUNCH,202,3)}
                 else if t==1047{return h0(state,P26_HIT_RAINBOW_BOSS,204)}
