@@ -7,7 +7,7 @@
 //! * `PLAYER_ENTRY_ROLL_LUCK` (563): `RollLuck(int range) -> int` (**ported**)
 //! * `PLAYER_ENTRY_ROLL_BAD_LUCK` (564): `RollBadLuck(int range) -> int` (**ported**)
 //! * `PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK` (565): `RollOnlyBadLuck(int range) -> int` (**ported**)
-//! * `PLAYER_ENTRY_ROLL_BAD_LUCK_EXTREME` (566): `RollBadLuckExtreme(int range) -> int` (**ported**)
+//! * `PLAYER_ENTRY_ROLL_BAD_LUCK_EXTREME` (566): `RollBadLuckExtreme(int range) -> int` (**ported, un-admitted: no caller in pristine**)
 //! * `PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK_EXTREME` (567): `RollOnlyBadLuckExtreme(int range) -> int` (**ported**)
 //! * `PLAYER_ENTRY_ADD_COIN_LUCK` (568): `AddCoinLuck(Vector2 coinPosition, int coinAmount)`
 //! * `PLAYER_ENTRY_UPDATE_SUN_SCORCH` (569): `UpdateSunScorch()`
@@ -25,7 +25,10 @@ pub const ADMITTED: bool = false;
 
 /// Per-entry admission (a finished entry may be admitted before the whole unit).
 pub fn admits(entry: i32) -> bool {
-    ADMITTED || matches!(entry, PLAYER_ENTRY_ROLL_LUCK | PLAYER_ENTRY_ROLL_BAD_LUCK | PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK | PLAYER_ENTRY_ROLL_BAD_LUCK_EXTREME | PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK_EXTREME)
+    // PLAYER_ENTRY_ROLL_BAD_LUCK_EXTREME (566) is deliberately NOT admitted: `RollBadLuckExtreme` has no caller anywhere in the
+    // pristine source, so nothing can reach it. Its code is retained below, unreachable, and the un-admission is recorded in
+    // plans/player-abi34-brief.md (ABI 34, entry 566). Reverse by adding the entry back here if the owner decides otherwise.
+    ADMITTED || matches!(entry, PLAYER_ENTRY_ROLL_LUCK | PLAYER_ENTRY_ROLL_BAD_LUCK | PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK | PLAYER_ENTRY_ROLL_ONLY_BAD_LUCK_EXTREME)
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {

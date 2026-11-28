@@ -9383,3 +9383,21 @@ Checks:
   claim is sufficient. Differing `build=` values do **not** imply differing source: that inference is unsafe.
 - Source identity must be cited as a git commit (and tree) alongside the binary hash. Earlier "same build" statements hold
   only because no rebuild occurred between the runs compared.
+
+## 2026-11-28: identity of the non-main RNG threads; entry 566 un-admitted
+
+**Thread identity (instrumented, managed, census off, 4,000 ticks; build `7a5487c43f13`; restored and proven).**
+- Thread 4 is a **Thread Pool Worker**. Its first `Main.rand` draw is inside the server's world-load task: `Main.cs:5800`
+  calls `WorldGen.serverLoadWorld()` (pristine `WorldGen.cs:6885`), whose `LoadWorld` (`IO/WorldFile.cs`) calls
+  `LoadWorldFlags`, which calls `UnifiedRandom.Next(min,max)`. This is Terraria's own startup code. **Pre-existing race, not
+  introduced by this project.**
+- Thread 10 is an unnamed background thread running `Program.ForceLoadThread` (pristine `Program.cs:68`), which force-loads
+  assemblies and runs static constructors (`NoiseHelper..cctor`). Its first draw is on a private generator, not `Main.rand`.
+  **Vanilla code, not ours.**
+- So neither non-main draw thread is introduced by the project. Finding: pre-existing vanilla race in the startup of
+  shipped code (Thread 4's startup draws on `Main.rand` while the main thread waits on the load task). The oracle is unaffected
+  for its counted stream because of `PinRandom()`, as recorded above.
+
+**Entry 566 un-admitted** (owner decision, recorded in `plans/player-abi34-brief.md`). `RollBadLuckExtreme` has no caller in
+pristine. The code is retained, `admits()` omits 566, and a test asserts it stays un-admitted. ABI 34's distinct admitted
+entries: 20.

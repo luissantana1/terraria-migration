@@ -252,3 +252,12 @@ between runs.
 of identical source (`39b3f2c7bca0` and `47cd1a300aff` from the same tree). It identifies a binary, not a source. Earlier
 "same build" comparisons were valid only because no rebuild happened between those runs. Source identity should be recorded
 by git commit.
+
+## Deliberate un-admission: entry 566 (`RollBadLuckExtreme`)
+
+Entry 566 is un-admitted by decision of the owner of ABI 34. `RollBadLuckExtreme` has no caller anywhere in the pristine
+source (every textual occurrence checked), so nothing can reach it, and its admission asserted a status nothing could
+exercise. The ported code is retained in `player/u35_luck.rs` with a comment. `admits()` no longer lists 566, so routing
+does not reach it, and `player.rs` asserts that it stays un-admitted. This is recorded as a deliberate un-admission, not an
+omission. It is reversible: add the entry back to `admits()` and remove the assertion if the owner decides otherwise.
+The admitted count for ABI 34 is therefore 20 distinct entries, not 21.
