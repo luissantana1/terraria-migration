@@ -40,7 +40,9 @@ internal unsafe struct NativePlayerWorldInput
 	internal float ScreenPositionX, ScreenPositionY;
 	internal int ScreenWidth, ScreenHeight, NpcShop, InvasionType;
 	internal ulong WorldFlags;
-	internal fixed int Reserved[8];
+	internal float DebuffTimeMultiplier; // ABI 34: GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty)
+	internal int DayRate; // ABI 34: Main.dayRate
+	internal fixed int Reserved[6];
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -70,19 +72,22 @@ internal unsafe struct NativePlayerFacts
 	internal int MountSizeX, MountSizeY;
 	internal uint MountFlags, HelperFlags;
 	internal int StoolHeightBoost, StoolVisualYOffset, MountPlayerXOffset, MountPlayerHeadOffset;
-	internal fixed int Reserved[6];
+	internal uint HideVisibleAccessory; // ABI 34: hideVisibleAccessory[k] as bit k
+	internal fixed int Reserved[5];
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
 internal unsafe struct NativePlayerProjectilePeer
 {
-	internal byte Active, Reserved0, Reserved1, Reserved2;
+	internal byte Active, Flags, Reserved1, Reserved2; // Flags (ABI 34): 1 WipableTurret, 2 minion, 4 sentry
 	internal int Index, Owner, Type, AiStyle;
 	internal float PositionX, PositionY, VelocityX, VelocityY;
 	internal int Width, Height;
 	internal fixed float Ai[3];
 	internal fixed float LocalAi[3];
 	internal int TimeLeft, Damage;
+	internal int OriginalDamage; // ABI 34
+	internal float KnockBack; // ABI 34
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -110,7 +115,7 @@ internal unsafe struct NativePlayerState
 	internal fixed int Extra[16];
 	internal fixed int Locals[32];
 	internal fixed float LocalsF[16];
-	internal ulong ItemDirty; // ABI 33: item-table rows native code wrote (bit = row), applied by the host
+	internal ulong ItemDirty, ItemDirtyHi; // item-table rows native code wrote (bit = row; ABI 34: a u128, rows 64..100 in ItemDirtyHi), applied by the host
 	internal NativeNpcRng Rng;
 	internal NativePlayerWorldInput Input;
 	internal NativePlayerFacts Facts;
@@ -156,8 +161,18 @@ internal static class PlayerEntry
 	internal const int PlaceWalls = 352, PlaceLockChest = 353, PlaceItemInExtractinator = 354, PlaceXMasTreeTops = 355, PlaceCannonBall = 356, PlacePaintScraper = 357, PlacePaintRoller = 358, PlacePaintbrush = 359, BlockPlacementForAssortedThings = 360, CheckRopeUsability = 361, CheckWandUsability = 362, CheckFlexibleWand = 363, CheckGamepadTorchUsability = 364, TryPainting = 365, ShootFromCannon = 366; // unit 22 place_misc
 	internal const int UseBuckets = 368, UseWiringTools = 369, CanDoWireStuffHere = 370, PullFishingBobbers = 371, ReleaseCritter = 372, FishingGetBait = 373, PutItemInInventoryFromItemUsage = 374, HorsemansBladeSpawnPumpkin = 375; // unit 23 tools
 	internal const int OwnerOnlyCode = 384, ApplyPetBuffs = 385, FreeUpPetsAndMinions = 386, UseBossSpawners = 387, UseEventItems = 388; // unit 24 owner
+	// ABI 34: buffs, equipment, set bonuses, luck, regen (units 25..36). Arguments and outputs follow player.rs's "ABI 34" table.
+	internal const int UpdateBuffs = 400; // units 25..27 (segments A/B/C)
+	internal const int AddBuff = 448, DelBuff = 449, ClearBuff = 450, FindBuffIndex = 451, CountBuffs = 452, UpdateHungerBuffs = 453, TryToResetHungerToNeutral = 454, UpdateStarvingState = 455, UpdateProjectileCaches = 456, ResetProjectileCaches = 457, UpdateImmunity = 458, AdjustRemainingPotionSickness = 459, UpdateAbigailStatus = 460, UpdateStormTigerStatus = 461; // unit 28 buff_ops
+	internal const int ResetEffects = 464, UpdatePermanentBoosters = 465; // unit 29 reset
+	internal const int UpdateEquips = 480, GrantPrefixBenefits = 481, ApplyEquipVanity = 482, IsItemSlotUnlockedAndUsable = 483, RefreshInfoAccsFromItemType = 484, RefreshMechanicalAccsFromItemType = 485, RefreshAutoKitingFromItemTypeAndSlot = 486, RefreshInfoAccsFromTeamPlayers = 487, CanUseStressBall = 488, SpawnHallucination = 489; // unit 30 equips
+	internal const int GrantArmorBenefits = 496; // unit 31 armor
+	internal const int ApplyEquipFunctional = 512; // units 32..33 (segments A/B)
+	internal const int UpdateArmorSets = 544, UpdateTimerCrit = 545, UpdateSnappingStone = 546, UpdateSnakeBand = 547, UpdateAmmoCycler = 548, UpdateSentryBackpack = 549, UpdateHarpyCharm = 550, UpdateMaxTurrets = 551, CapAttackSpeeds = 552; // unit 34 sets
+	internal const int UpdateLuck = 560, UpdateLuckFactors = 561, RecalculateLuck = 562, RollLuck = 563, RollBadLuck = 564, RollOnlyBadLuck = 565, RollBadLuckExtreme = 566, RollOnlyBadLuckExtreme = 567, AddCoinLuck = 568, UpdateSunScorch = 569, UpdateBiomes = 570; // unit 35 luck
+	internal const int UpdateLifeRegen = 576, UpdateManaRegen = 577, ApplyManaRegenerationDelay = 578, HurtLifeRegen = 579; // unit 36 regen
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 400; // 25 units * 16
+	internal const int Slots = 592; // 37 units * 16
 }
 
 internal static unsafe partial class PlayerBridge
@@ -165,11 +180,13 @@ internal static unsafe partial class PlayerBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_layout(out int recordSize, out int inputSize, out int factsSize, out int stateSize, out int hostSize, out int projectileSize, out int staticsSize, out int recordFields, out int itemRowSize);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_route(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_native_failed(int entry, int who);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_item_rows(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_set_buff_table(NativePlayerBuffInfo* rows, int count, int rowSize);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_start(NativeNpcCommand* args, NativePlayerRecord* record, NativePlayerFacts* facts, NativePlayerStatics* statics, NativePlayerWorldInput* input, NativeNpcRng* rng, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_resume(NativePlayerState* state, NativePlayerHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, NativePlayerProjectilePeer* projectiles, int projectileCount, NativePlayerItemRow* items, int itemCount, NativePlayerState* outputState, NativeNpcCommand* command);
 
 	private const int PlayerSlots = 255, NpcSlots = 200, ProjectileSlots = 1000, MaxSteps = 4096;
-	private const int ServiceSelfTestEcho = 200000;
+	private const int ServiceSelfTestEcho = 200000, ServiceArmorSetBonus = 200001;
 	private const int StatusUnsupported = -101, StatusTooManySteps = -102;
 
 	private static readonly bool _updateOff = PortDiagEnv.Get("PLAYER_UPDATE_OFF") == "1";
@@ -305,7 +322,8 @@ internal static unsafe partial class PlayerBridge
 	}
 
 	private static readonly string[] UnitNames = { "shared", "body1-5", "unused2", "unused3", "unused4", "unused5", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles",
-		"use", "gate", "styles", "melee", "shootA", "shootB", "shootC", "mining", "placeTiles", "placeMisc", "tools", "owner" };
+		"use", "gate", "styles", "melee", "shootA", "shootB", "shootC", "mining", "placeTiles", "placeMisc", "tools", "owner",
+		"buffsA", "buffsB", "buffsC", "buffOps", "reset", "equips", "armor", "equipFuncA", "equipFuncB", "sets", "luck", "regen" };
 	internal static int UnitCount => UnitNames.Length;
 
 	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
@@ -365,7 +383,7 @@ internal static unsafe partial class PlayerBridge
 			_players = new NativeNpcPlayer[PlayerSlots];
 			_peers = new NativeNpcPeer[NpcSlots];
 			_projectiles = new NativePlayerProjectilePeer[ProjectileSlots];
-			if (!RecordSelfCheck() || !ItemRecordBridge.SelfCheck() || !ItemEntrySelfCheck() || !PumpSelfCheck()) return false;
+			if (!RecordSelfCheck() || !ItemRecordBridge.SelfCheck() || !ItemEntrySelfCheck() || !PushBuffTable() || !ArmorSetBenefitsCheck() || !PumpSelfCheck()) return false;
 			_ready = 1;
 			return true;
 		}
@@ -528,6 +546,8 @@ internal static unsafe partial class PlayerBridge
 		r.Width = j.width; r.Height = j.height;
 		for (int k = 0; k < 3; k++) { r.Ai[k] = k < j.ai.Length ? j.ai[k] : 0f; r.LocalAi[k] = k < j.localAI.Length ? j.localAI[k] : 0f; }
 		r.TimeLeft = j.timeLeft; r.Damage = j.damage;
+		r.OriginalDamage = j.originalDamage; r.KnockBack = j.knockBack;
+		r.Flags = (byte)((j.WipableTurret ? 1 : 0) | (j.minion ? 2 : 0) | (j.sentry ? 4 : 0));
 	}
 
 	private static NativePlayerWorldInput BuildInput()
@@ -566,7 +586,13 @@ internal static unsafe partial class PlayerBridge
 		if (Main.drawingPlayerChat) w |= 1UL << 21;
 		if (Main.gameMenu) w |= 1UL << 22;
 		if (Main.ReversedUpDownArmorSetBonuses) w |= 1UL << 23;
+		if (LanternNight.LanternsUp) w |= 1UL << 24;
+		if (Main.IsJourneyMode) w |= 1UL << 25;
+		if (Terraria.Testing.DebugOptions.ManaV2) w |= 1UL << 26;
+		if (BirthdayParty.PartyIsUp) w |= 1UL << 27;
 		input.WorldFlags = w;
+		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
+		input.DayRate = Main.dayRate;
 		return input;
 	}
 
@@ -675,6 +701,9 @@ internal static unsafe partial class PlayerBridge
 		if (p.isControlledByFilm) hf |= 1u << 6;
 		f.HelperFlags = hf;
 		f.StoolHeightBoost = p.portableStoolInfo.HeightBoost; f.StoolVisualYOffset = p.portableStoolInfo.VisualYOffset;
+		uint hide = 0;
+		if (p.hideVisibleAccessory != null) for (int k = 0; k < p.hideVisibleAccessory.Length && k < 32; k++) if (p.hideVisibleAccessory[k]) hide |= 1u << k;
+		f.HideVisibleAccessory = hide;
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -689,12 +718,15 @@ internal static unsafe partial class PlayerBridge
 		NativePlayerRecord* before = Buffer<NativePlayerRecord>(2, depth);
 		Pack(p, ref *before);
 		bool items = IsItemEntry(entry);
+		// ABI 34: UpdateProjectileCaches counts every projectile the player owns right now; managed code earlier in the tick
+		// may have spawned some without invalidating the context, so repack before it.
+		if (entry == PlayerEntry.UpdateProjectileCaches) InvalidateContext();
 		// ItemCheck keeps its `Item item = inventory[selectedItem]` object for the whole call, even when a CALL replaces
 		// the slot (PlaceThing_LockChest's `inventory[selectedItem] = new Item()`): the held object is pinned as loose row
 		// 59, which native ItemCheck uses as `item` (u13_use.rs). ItemCheck() has no Item parameter, so the row is free.
 		if (items && entry == PlayerEntry.ItemCheck && loose0 == null && p.inventory != null && p.selectedItem >= 0 && p.selectedItem < p.inventory.Length)
 			loose0 = p.inventory[p.selectedItem];
-		if (items) BeginItems(p, depth, loose0, loose1);
+		if (items) BeginItems(p, depth, ItemRowCount(entry), loose0, loose1);
 		NativePlayerStatics staticsBefore = default;
 		PackStatics(ref staticsBefore);
 		NativeNpcRng rngBefore = NpcBridge.ReadRng();
@@ -769,8 +801,8 @@ internal static unsafe partial class PlayerBridge
 		NativeNpcRng rng = NpcBridge.ReadRng();
 		NativeNpcCommand command = default;
 		// ABI 33: item entries get the item table RunNative packed for this depth (the self-test and ABI 32 entries none).
-		NativePlayerItemRow* items = IsItemEntry(entry) ? ItemTable(depth) : null;
-		int itemCount = items != null ? ItemRows : 0;
+		int itemCount = ItemRowCount(entry);
+		NativePlayerItemRow* items = itemCount > 0 ? ItemTable(depth) : null;
 		fixed (NativeNpcPlayer* players = _players)
 		fixed (NativeNpcPeer* peers = _peers)
 		fixed (NativePlayerProjectilePeer* projectiles = _projectiles)
@@ -785,7 +817,7 @@ internal static unsafe partial class PlayerBridge
 				NpcBridge.WriteRng(ref state->Rng);
 				ApplyStatics(ref state->Statics);
 				Apply(p, ref state->Record);
-				if (items != null && state->ItemDirty != 0) { ApplyDirtyItems(p, depth, items, state->ItemDirty); state->ItemDirty = 0; }
+				if (items != null && (state->ItemDirty != 0 || state->ItemDirtyHi != 0)) { ApplyDirtyItems(p, depth, items, state->ItemDirty, state->ItemDirtyHi); state->ItemDirty = 0; state->ItemDirtyHi = 0; }
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
 				*host = default;
@@ -798,7 +830,7 @@ internal static unsafe partial class PlayerBridge
 				if (_contextTick != Main.GameUpdateCount) EnsureContext();
 				Pack(p, ref host->Record);
 				host->RecordChanged = 1;
-				if (items != null) PackItems(p, depth, items);
+				if (items != null) PackItems(p, depth, items, itemCount);
 				PackFacts(p, ref host->Facts);
 				PackStatics(ref host->Statics);
 				host->Rng = NpcBridge.ReadRng();
@@ -811,7 +843,8 @@ internal static unsafe partial class PlayerBridge
 	private static IEntitySource ProjectileSource(Player p, ref NativeNpcCommand c)
 	{
 		int a = c.Ints[4], b = c.Ints[5];
-		// i4 is an inventory slot, an item-table row of the running pump (ABI 33: 59 / 60 are its loose items), or -1.
+		// i4 is an inventory slot, an item-table row of the running pump (ABI 33: 59 / 60 are its loose items; ABI 34: 61..100
+		// the equipment), or -1.
 		Item item = a >= 0 && p.inventory != null && a < p.inventory.Length ? p.inventory[a] : a >= ItemRowLoose0 && a < ItemRows ? (ItemAtRow(p, a, _depth - 1) ?? p.HeldItem) : p.HeldItem;
 		switch (c.Ints[3])
 		{
@@ -819,7 +852,7 @@ internal static unsafe partial class PlayerBridge
 			case 2: return p.GetProjectileSource_Item_WithPotentialAmmo(item, b);
 			case 3: return p.GetProjectileSource_Buff(a);
 			case 4: return p.GetProjectileSource_SetBonus(a);
-			case 5: return p.GetProjectileSource_Accessory(a >= 0 && p.armor != null && a < p.armor.Length ? p.armor[a] : p.HeldItem);
+			case 5: return p.GetProjectileSource_Accessory(a >= ItemRowArmor && a < ItemRows ? (ItemAtRow(p, a, _depth - 1) ?? p.HeldItem) : a >= 0 && p.armor != null && a < p.armor.Length ? p.armor[a] : p.HeldItem); // i4: armor slot, or (ABI 34) an equipment row
 			case 6: return p.GetProjectileSource_OnHit(a >= 0 && a < Main.maxNPCs ? Main.npc[a] : null, b);
 			case 7: return p.GetProjectileSource_TileInteraction(a, b);
 			case 8: return a >= 0 && a < Main.maxProjectiles && Main.projectile[a] != null ? Main.projectile[a].GetProjectileSource_FromThis() : p.GetProjectileSource_Misc(0);
@@ -885,6 +918,7 @@ internal static unsafe partial class PlayerBridge
 			{
 				bool handled = false;
 				if (c.Ints[0] == ServiceSelfTestEcho) { result->IntValue = c.Ints[1]; _selfTestServiceDraw = Main.rand.Next(); handled = true; }
+				else if (c.Ints[0] == ServiceArmorSetBonus) { int k = ArmorSetBenefitIndex(p); result->IntValue = k; handled = k >= -1; }
 				if (!handled) ServiceUnits(p, ref c, result, ref handled);
 				return handled;
 			}
@@ -921,6 +955,18 @@ internal static unsafe partial class PlayerBridge
 	static partial void PresentationUnit22(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit23(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit24(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit25(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit26(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit27(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit28(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit29(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit30(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit31(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit32(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit33(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit34(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit35(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit36(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void ServiceUnit1(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit2(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit3(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
@@ -945,6 +991,18 @@ internal static unsafe partial class PlayerBridge
 	static partial void ServiceUnit22(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit23(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit24(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit25(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit26(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit27(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit28(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit29(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit30(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit31(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit32(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit33(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit34(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit35(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit36(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 
 	private static void PresentationUnits(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -974,6 +1032,18 @@ internal static unsafe partial class PlayerBridge
 			case 22: PresentationUnit22(p, ref c, ref handled); break;
 			case 23: PresentationUnit23(p, ref c, ref handled); break;
 			case 24: PresentationUnit24(p, ref c, ref handled); break;
+			case 25: PresentationUnit25(p, ref c, ref handled); break;
+			case 26: PresentationUnit26(p, ref c, ref handled); break;
+			case 27: PresentationUnit27(p, ref c, ref handled); break;
+			case 28: PresentationUnit28(p, ref c, ref handled); break;
+			case 29: PresentationUnit29(p, ref c, ref handled); break;
+			case 30: PresentationUnit30(p, ref c, ref handled); break;
+			case 31: PresentationUnit31(p, ref c, ref handled); break;
+			case 32: PresentationUnit32(p, ref c, ref handled); break;
+			case 33: PresentationUnit33(p, ref c, ref handled); break;
+			case 34: PresentationUnit34(p, ref c, ref handled); break;
+			case 35: PresentationUnit35(p, ref c, ref handled); break;
+			case 36: PresentationUnit36(p, ref c, ref handled); break;
 		}
 	}
 
@@ -1005,6 +1075,18 @@ internal static unsafe partial class PlayerBridge
 			case 22: ServiceUnit22(p, ref c, result, ref handled); break;
 			case 23: ServiceUnit23(p, ref c, result, ref handled); break;
 			case 24: ServiceUnit24(p, ref c, result, ref handled); break;
+			case 25: ServiceUnit25(p, ref c, result, ref handled); break;
+			case 26: ServiceUnit26(p, ref c, result, ref handled); break;
+			case 27: ServiceUnit27(p, ref c, result, ref handled); break;
+			case 28: ServiceUnit28(p, ref c, result, ref handled); break;
+			case 29: ServiceUnit29(p, ref c, result, ref handled); break;
+			case 30: ServiceUnit30(p, ref c, result, ref handled); break;
+			case 31: ServiceUnit31(p, ref c, result, ref handled); break;
+			case 32: ServiceUnit32(p, ref c, result, ref handled); break;
+			case 33: ServiceUnit33(p, ref c, result, ref handled); break;
+			case 34: ServiceUnit34(p, ref c, result, ref handled); break;
+			case 35: ServiceUnit35(p, ref c, result, ref handled); break;
+			case 36: ServiceUnit36(p, ref c, result, ref handled); break;
 		}
 	}
 }

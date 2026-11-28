@@ -23,6 +23,10 @@ namespace Terraria.PortDiag;
 // * CALLs. 1000 + entry calls a hooked entry by name; 512.. are reflected CALLs of managed methods the family calls
 //   (presentation, other ABIs). Both marshal their arguments and outputs by the same rule, through reflection
 //   (ExecuteReflectedCall). 147..157 are special CALLs (player.rs PLAYER_CALL_CUT_TILES_FOR_ITEM ..).
+// * ABI 34: the table grows to 101 rows for the buff / equipment / regen entries: 61..80 GetEffectiveArmor(0..19),
+//   81..90 GetEffectiveDye(0..9), 91..95 miscEquips, 96..100 miscDyes (player.rs PLAYER_ITEM_ROW_ARMOR ..). How many rows
+//   an entry gets is Rust's answer (trs_player_item_rows: 0, 61 or 101), cached per entry. An Item argument that is an
+//   equipped object packs as its equipment row; an entry whose table does not reach that row runs managed.
 // * Census hook. ItemCheckWrapped has a typed hook (RunItemCheckWrapped) bracketed by ItemUseScope, which the server's
 //   PLAYER_CENSUS census sets to act as the synthetic player's client during item phases (PlayerCensus.cs). Null otherwise.
 
@@ -34,6 +38,8 @@ internal unsafe struct PlayerArgs
 	internal Item Loose0, Loose1;
 	private int _ni, _nf, _oi, _of, _loose;
 	internal bool Overflow;
+	/// 1 + the highest item-table row an Item argument packed as (0: none); RunEntry refuses a table that is too short.
+	internal int MaxRowPlus1;
 
 	internal void I(int v) { if (_ni < 8) Command.Ints[_ni++] = v; else Overflow = true; }
 	internal void B(bool v) { I(v ? 1 : 0); }
@@ -49,8 +55,10 @@ internal unsafe struct PlayerArgs
 	internal void Item(Player p, Item item)
 	{
 		int slot = PlayerBridge.InventorySlotOf(p, item);
-		if (slot >= 0) { I(slot); return; }
+		if (slot < 0) slot = PlayerBridge.EquipRowOf(p, item);
+		if (slot >= 0) { I(slot); if (slot + 1 > MaxRowPlus1) MaxRowPlus1 = slot + 1; return; }
 		if (item == null) { I(-1); return; }
+		if (PlayerBridge.ItemRowLoose0 + 2 > MaxRowPlus1) MaxRowPlus1 = PlayerBridge.ItemRowLoose0 + 2;
 		if (_loose == 0) { Loose0 = item; _loose = 1; I(PlayerBridge.ItemRowLoose0); }
 		else if (_loose == 1 && !ReferenceEquals(item, Loose0)) { Loose1 = item; _loose = 2; I(PlayerBridge.ItemRowLoose0 + 1); }
 		else if (ReferenceEquals(item, Loose0)) I(PlayerBridge.ItemRowLoose0);
@@ -69,9 +77,45 @@ internal unsafe struct PlayerArgs
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int ItemRows = 61, ItemRowLoose0 = 59;
+	internal const int ItemRows = 101, ItemRowsAbi33 = 61, ItemRowLoose0 = 59;
+	internal const int ItemRowArmor = 61, ItemRowDye = 81, ItemRowMiscEquip = 91, ItemRowMiscDye = 96;
 	private const int InventoryRows = 59;
 	private static readonly Item[] _looseItems = new Item[64 * 2];
+	private static readonly int[] _itemCounts = new int[64]; // rows packed per nesting depth
+	private static readonly short[] _itemRowCount = NewRowCounts();
+
+	private static short[] NewRowCounts() { short[] a = new short[PlayerEntry.Slots]; for (int k = 0; k < a.Length; k++) a[k] = -1; return a; }
+
+	/// How many item-table rows `entry` gets (Rust's trs_player_item_rows: 0, 61 or 101), cached.
+	internal static int ItemRowCount(int entry)
+	{
+		if (entry < 0 || entry >= PlayerEntry.Slots) return 0;
+		short n = _itemRowCount[entry];
+		if (n < 0) { n = (short)Math.Clamp(trs_player_item_rows(entry), 0, ItemRows); _itemRowCount[entry] = n; }
+		return n;
+	}
+
+	/// ABI 34: the equipment row of an equipped Item object (GetEffectiveArmor / GetEffectiveDye / miscEquips / miscDyes),
+	/// or -1.
+	internal static int EquipRowOf(Player p, Item item)
+	{
+		if (item == null || p == null) return -1;
+		for (int k = 0; k < 20; k++) if (ReferenceEquals(EquipAt(p, ItemRowArmor + k), item)) return ItemRowArmor + k;
+		for (int k = 0; k < 10; k++) if (ReferenceEquals(EquipAt(p, ItemRowDye + k), item)) return ItemRowDye + k;
+		for (int k = 0; k < 5; k++) if (ReferenceEquals(EquipAt(p, ItemRowMiscEquip + k), item)) return ItemRowMiscEquip + k;
+		for (int k = 0; k < 5; k++) if (ReferenceEquals(EquipAt(p, ItemRowMiscDye + k), item)) return ItemRowMiscDye + k;
+		return -1;
+	}
+
+	/// The Item of equipment row `row` (61..100), or null.
+	private static Item EquipAt(Player p, int row)
+	{
+		if (row >= ItemRowArmor && row < ItemRowDye) { int k = row - ItemRowArmor; return p.armor != null && k < p.armor.Length ? p.GetEffectiveArmor(k) : null; }
+		if (row >= ItemRowDye && row < ItemRowMiscEquip) { int k = row - ItemRowDye; return p.dye != null && k < p.dye.Length ? p.GetEffectiveDye(k) : null; }
+		if (row >= ItemRowMiscEquip && row < ItemRowMiscDye) { int k = row - ItemRowMiscEquip; return p.miscEquips != null && k < p.miscEquips.Length ? p.miscEquips[k] : null; }
+		if (row >= ItemRowMiscDye && row < ItemRows) { int k = row - ItemRowMiscDye; return p.miscDyes != null && k < p.miscDyes.Length ? p.miscDyes[k] : null; }
+		return null;
+	}
 
 	/// Set by the server census (PLAYER_CENSUS=1) for its item phases: called with true before and false after every
 	/// ItemCheckWrapped of a player, native or managed. Null otherwise (the default arm never sets it).
@@ -79,7 +123,7 @@ internal static unsafe partial class PlayerBridge
 	internal static Action<Player, bool> ItemUseScope;
 #pragma warning restore CS0649
 
-	internal static bool IsItemEntry(int entry) => entry >= PlayerEntry.FirstItemEntry && entry < PlayerEntry.Slots;
+	internal static bool IsItemEntry(int entry) => ItemRowCount(entry) > 0;
 
 	internal static int InventorySlotOf(Player p, Item item)
 	{
@@ -95,30 +139,34 @@ internal static unsafe partial class PlayerBridge
 	internal static Item ItemAtRow(Player p, int row, int depth)
 	{
 		if (row >= 0 && row < InventoryRows) return p.inventory != null && row < p.inventory.Length ? p.inventory[row] : null;
-		if (row >= ItemRowLoose0 && row < ItemRows && depth >= 0 && depth * 2 + 1 < _looseItems.Length) return _looseItems[depth * 2 + row - ItemRowLoose0];
+		if (row >= ItemRowLoose0 && row < ItemRowArmor && depth >= 0 && depth * 2 + 1 < _looseItems.Length) return _looseItems[depth * 2 + row - ItemRowLoose0];
+		if (row >= ItemRowArmor && row < ItemRows) return EquipAt(p, row);
 		return null;
 	}
 
-	private static void BeginItems(Player p, int depth, Item loose0, Item loose1)
+	private static void BeginItems(Player p, int depth, int count, Item loose0, Item loose1)
 	{
-		if (depth * 2 + 1 >= _looseItems.Length) throw new InvalidOperationException("player pump nested too deep");
+		if (depth * 2 + 1 >= _looseItems.Length || depth >= _itemCounts.Length) throw new InvalidOperationException("player pump nested too deep");
 		_looseItems[depth * 2] = loose0;
 		_looseItems[depth * 2 + 1] = loose1;
+		_itemCounts[depth] = count;
 		NativePlayerItemRow* table = ItemTable(depth);
-		PackItems(p, depth, table);
-		System.Buffer.MemoryCopy(table, Buffer<NativePlayerItemRow>(4, depth), ItemRows * sizeof(NativePlayerItemRow), ItemRows * sizeof(NativePlayerItemRow));
+		PackItems(p, depth, table, count);
+		System.Buffer.MemoryCopy(table, Buffer<NativePlayerItemRow>(4, depth), ItemRows * sizeof(NativePlayerItemRow), count * sizeof(NativePlayerItemRow));
 	}
 
-	private static void PackItems(Player p, int depth, NativePlayerItemRow* table)
+	private static void PackItems(Player p, int depth, NativePlayerItemRow* table, int count)
 	{
-		for (int row = 0; row < ItemRows; row++) PackItemRow(ItemAtRow(p, row, depth), table + row);
+		for (int row = 0; row < count; row++) PackItemRow(ItemAtRow(p, row, depth), table + row);
 	}
 
-	private static void ApplyDirtyItems(Player p, int depth, NativePlayerItemRow* table, ulong dirty)
+	private static void ApplyDirtyItems(Player p, int depth, NativePlayerItemRow* table, ulong dirty, ulong dirtyHi)
 	{
-		for (int row = 0; row < ItemRows; row++)
+		int count = _itemCounts[depth];
+		for (int row = 0; row < count; row++)
 		{
-			if ((dirty & (1UL << row)) == 0) continue;
+			bool d = row < 64 ? (dirty & (1UL << row)) != 0 : (dirtyHi & (1UL << (row - 64))) != 0;
+			if (!d) continue;
 			Item item = ItemAtRow(p, row, depth);
 			if (item != null) ItemRecordBridge.Apply(item, ref table[row].Record);
 		}
@@ -127,7 +175,8 @@ internal static unsafe partial class PlayerBridge
 	private static void RestoreItems(Player p, int depth)
 	{
 		NativePlayerItemRow* copy = Buffer<NativePlayerItemRow>(4, depth);
-		for (int row = 0; row < ItemRows; row++)
+		int count = _itemCounts[depth];
+		for (int row = 0; row < count; row++)
 		{
 			Item item = ItemAtRow(p, row, depth);
 			if (item != null && copy[row].Present != 0) ItemRecordBridge.Apply(item, ref copy[row].Record);
@@ -206,7 +255,7 @@ internal static unsafe partial class PlayerBridge
 	/// Run an item entry natively with the packed arguments; true when it finished (the outputs are in a.Done).
 	internal static bool RunEntry(Player p, int entry, ref PlayerArgs a)
 	{
-		if (a.Overflow || !RunNative(p, entry, ref a.Command, out NativeNpcCommand done, a.Loose0, a.Loose1))
+		if (a.Overflow || a.MaxRowPlus1 > ItemRowCount(entry) || !RunNative(p, entry, ref a.Command, out NativeNpcCommand done, a.Loose0, a.Loose1))
 		{
 			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
 			return false;
@@ -363,6 +412,25 @@ internal static unsafe partial class PlayerBridge
 		{ 386, ("FreeUpPetsAndMinions", 1) },
 		{ 387, ("ItemCheck_UseBossSpawners", 2) },
 		{ 388, ("ItemCheck_UseEventItems", 1) },
+		// ABI 34.
+		{ 400, ("UpdateBuffs", 1) },
+		{ 448, ("AddBuff", 3) }, { 449, ("DelBuff", 1) }, { 450, ("ClearBuff", 1) }, { 451, ("FindBuffIndex", 1) }, { 452, ("CountBuffs", 0) },
+		{ 453, ("UpdateHungerBuffs", 0) }, { 454, ("TryToResetHungerToNeutral", 0) }, { 455, ("UpdateStarvingState", 1) }, { 456, ("UpdateProjectileCaches", 1) },
+		{ 457, ("ResetProjectileCaches", 0) }, { 458, ("UpdateImmunity", 0) }, { 459, ("AdjustRemainingPotionSickness", 0) }, { 460, ("UpdateAbigailStatus", 0) },
+		{ 461, ("UpdateStormTigerStatus", 0) },
+		{ 464, ("ResetEffects", 0) }, { 465, ("UpdatePermanentBoosters", 0) },
+		{ 480, ("UpdateEquips", 1) }, { 481, ("GrantPrefixBenefits", 1) }, { 482, ("ApplyEquipVanity", 2) }, { 483, ("IsItemSlotUnlockedAndUsable", 1) },
+		{ 484, ("RefreshInfoAccsFromItemType", 1) }, { 485, ("RefreshMechanicalAccsFromItemType", 1) }, { 486, ("RefreshAutoKitingFromItemTypeAndSlot", 2) },
+		{ 487, ("RefreshInfoAccsFromTeamPlayers", 0) }, { 488, ("CanUseStressBall", 0) }, { 489, ("SpawnHallucination", 1) },
+		{ 496, ("GrantArmorBenefits", 1) },
+		{ 512, ("ApplyEquipFunctional", 2) },
+		{ 544, ("UpdateArmorSets", 1) }, { 545, ("Update_TimerCrit", 0) }, { 546, ("Update_SnappingStone", 0) }, { 547, ("Update_SnakeBand", 0) },
+		{ 548, ("Update_AmmoCycler", 0) }, { 549, ("Update_SentryBackpack", 0) }, { 550, ("Update_HarpyCharm", 0) }, { 551, ("UpdateMaxTurrets", 0) },
+		{ 552, ("CapAttackSpeeds", 0) },
+		{ 560, ("UpdateLuck", 0) }, { 561, ("UpdateLuckFactors", 0) }, { 562, ("RecalculateLuck", 0) }, { 563, ("RollLuck", 1) }, { 564, ("RollBadLuck", 1) },
+		{ 565, ("RollOnlyBadLuck", 1) }, { 566, ("RollBadLuckExtreme", 1) }, { 567, ("RollOnlyBadLuckExtreme", 1) }, { 568, ("AddCoinLuck", 2) },
+		{ 569, ("UpdateSunScorch", 0) }, { 570, ("UpdateBiomes", 0) },
+		{ 576, ("UpdateLifeRegen", 0) }, { 577, ("UpdateManaRegen", 0) }, { 578, ("ApplyManaRegenerationDelay", 0) }, { 579, ("HurtLifeRegen", 1) },
 	};
 
 	private static readonly Dictionary<int, (string Name, int Params)> ReflectedCalls = new Dictionary<int, (string, int)>
@@ -380,6 +448,12 @@ internal static unsafe partial class PlayerBridge
 		{ 550, ("ApplyManaRegenerationDelay", 0) }, { 551, ("SetImmuneTimeForAllTypes", 1) }, { 552, ("QuickMana", 0) }, { 553, ("AnyoneToSpectate", 0) },
 		{ 554, ("useVoidBag", 0) }, { 555, ("TryingToUseItem", 0) }, { 556, ("ForceForwardCursor", 1) }, { 557, ("ForceSmartSelectCursor", 1) },
 		{ 558, ("RotateRelativePoint", 2) }, { 559, ("UpdateMaxTurrets", 0) },
+		// ABI 34 (player.rs PLAYER_CALL_APPLY_ARMOR_SOUND_AND_DUST ..).
+		{ 560, ("ApplyArmorSoundAndDustChanges", 0) }, { 561, ("ApplyMusicBox", 1) }, { 562, ("ApplyShader", 1) }, { 563, ("ArmorSetDye", 0) },
+		{ 564, ("CanSpawnWalkingEffects", 0) }, { 565, ("FindItem", 1) }, { 566, ("HarpyCharmEffect", 0) }, { 567, ("SetOrRequestSpectating", 1) },
+		{ 568, ("SporeSac", 1) }, { 569, ("VolatileGelatin", 1) }, { 570, ("TryToPoop", 0) }, { 571, ("UpdateBootVisualEffects", 1) },
+		{ 572, ("UpdateFishingBobber", 1) }, { 573, ("DoGlassSlipperSparkles", 0) }, { 574, ("UpdateForbiddenSetLock", 0) }, { 575, ("IsThisCenx", 0) },
+		{ 576, ("DoEyebrellaRainEffect", 0) }, { 577, ("NebulaLevelup", 1) }, { 578, ("TryConsumingTimerCrit", 2) }, { 579, ("ApplyWilsonBeard", 1) },
 	};
 
 	private static readonly Dictionary<int, MethodInfo> _reflected = new Dictionary<int, MethodInfo>();
@@ -396,6 +470,7 @@ internal static unsafe partial class PlayerBridge
 		foreach (MethodInfo candidate in typeof(Player).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
 		{
 			if (candidate.Name != target.Name || candidate.GetParameters().Length != target.Params) continue;
+			if (!InRule(candidate)) continue; // an overload outside the rule (FindItem(List<int>), ...) is never the target
 			if (found != null) throw new AmbiguousMatchException("Player." + target.Name + "/" + target.Params);
 			found = candidate;
 		}
@@ -428,6 +503,17 @@ internal static unsafe partial class PlayerBridge
 		}
 		Console.WriteLine("[PLAYER] item entries: " + entries + " hooked, " + reflected + " reflected CALLs" + (problems.Count == 0 ? ", ok" : "; problems: " + string.Join("; ", problems)));
 		return problems.Count == 0;
+	}
+
+	private static bool InRule(MethodInfo m)
+	{
+		if (m.ReturnType != typeof(void) && SlotInts(m.ReturnType) < 0) return false;
+		foreach (ParameterInfo p in m.GetParameters())
+		{
+			Type t = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
+			if (SlotInts(t) < 0) return false;
+		}
+		return true;
 	}
 
 	private static Type[] ParameterTypes(MethodInfo m)

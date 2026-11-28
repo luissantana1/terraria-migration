@@ -31,6 +31,17 @@
 // shot, hitNpc, manaUsed, ammoUsed, stackUsed, healed, placed, mined, wallHit, minion, buff, bucket, wire). A yoyo is not
 // among them: its throw ends in AchievementsHelper, which needs Main.Achievements (null on a dedicated server).
 //
+// ABI 34 (N34-001) adds buff, equipment and regen phases after the item phases. The synthetic player stays a remote
+// player there (no owner scope): Update runs ResetEffects, UpdateBuffs, UpdateEquips, UpdateArmorSets, the luck and the
+// regen for every player, so their remote paths run as they would on a server. The phases wear fourteen armor sets in
+// turn (set bonuses), two batches of seven accessories (slots 3..9; 8 and 9 stay locked outside expert / master mode, so
+// the last two of each batch exercise the locked-slot path) plus a vanity accessory, a batch of potion buffs (Lucky among
+// them), a batch of debuffs (fire, poison, bleeding, ichor, ...) and low life and mana with regen gear. A remote player's
+// buff timers do not run down on a server (only the owner decrements them), so each phase clears its buffs at the end.
+// Seen flags: `set:<Benefit>` (the complete set's ArmorSetBonuses.Benefits method), `defense`, `noFall`, `noKB`,
+// `pStone`, `lifeforce`, `luck` (only the owner sets luckPotion, so not on a server), `moveBoost`, `dot` (life lost to debuffs), `lifeRegen`, `manaRegen`, and the debuff
+// flags `onFire`, `poisoned`, `bleed`, `ichor`, `slow`, `chilled`.
+//
 // Report at exit: `[PLAYER-CENSUS] entries native/managed/failures: ...` (every hooked entry, both arms: without
 // PLAYER_LIVE the managed calls are counted too, PlayerBridge.CensusCounting), the per-unit totals, the body segments,
 // and one `[PLAYER-CENSUS] phase` line per phase with what the player did (flags seen, x range, lowest point, ...).
@@ -202,8 +213,101 @@ internal static class PlayerCensus
 			IP("flail", 110, p => { Give(p, ItemID.Mace); SpawnTarget(_ax + 19, fx); }, _ax + 19, fx - 1, Hold(80)),
 			IP("bucket", 80, p => Give(p, ItemID.EmptyBucket), _ax + 86, fx, Pulse(40, 60), _ax + 82),
 			IP("wrench", 90, p => { Give(p, ItemID.Wrench); Give(p, ItemID.Wire, 1, 50); }, _ax + 17, fx - 3, Hold(60)),
+			// ---- ABI 34 phases: buffs, equipment, set bonuses, luck, regen (remote player; see the header) ----
+			EP("armor-sets", ArmorSets.Length * SetTicks, p => { }, (p, r) => { if (r % SetTicks == 0) WearSet(p, ArmorSets[r / SetTicks]); }),
+			EP("accessories-1", 120, p => { Wear(p, 3, ItemID.CharmofMyths, ItemID.BandofRegeneration, ItemID.LuckyHorseshoe, ItemID.ObsidianShield, ItemID.FeralClaws, ItemID.WarriorEmblem, ItemID.MagicQuiver); Equip(p, 13, ItemID.HermesBoots); },
+				(p, r) => { p.controlRight = r >= 20 && r < 60; Jump(p, r, 70, 90); }),
+			EP("accessories-2", 120, p => Wear(p, 3, ItemID.AnkhShield, ItemID.FrogLeg, ItemID.LavaWaders, ItemID.CelestialShell, ItemID.ManaFlower, ItemID.ManaRegenerationBand, ItemID.Shackle),
+				(p, r) => { p.controlLeft = r >= 20 && r < 60; Jump(p, r, 70, 90); }),
+			EP("potions", 150, p => AddBuffs(p, 18000, BuffID.Regeneration, BuffID.Swiftness, BuffID.Ironskin, BuffID.ManaRegeneration, BuffID.MagicPower, BuffID.Featherfall,
+				BuffID.Spelunker, BuffID.Shine, BuffID.NightOwl, BuffID.Archery, BuffID.Hunter, BuffID.Lifeforce, BuffID.Endurance, BuffID.Rage, BuffID.Wrath, BuffID.WellFed, BuffID.Lucky),
+				(p, r) => { p.controlRight = r >= 30 && r < 70; }),
+			EP("debuffs", 150, p => { SetPools(p, 400, 400, 100, 100); AddBuffs(p, 600, BuffID.OnFire, BuffID.Poisoned, BuffID.Bleeding, BuffID.Ichor, BuffID.Slow, BuffID.Darkness,
+				BuffID.Weak, BuffID.Chilled, BuffID.BrokenArmor, BuffID.Stinky, BuffID.Frostburn); }, (p, r) => { p.controlLeft = r >= 30 && r < 70; }),
+			EP("regen", 180, p => { SetPools(p, 400, 20, 200, 0); Wear(p, 3, ItemID.BandofRegeneration, ItemID.ManaRegenerationBand); AddBuffs(p, 18000, BuffID.Regeneration, BuffID.ManaRegeneration); },
+				(p, r) => { }),
 		};
 	}
+
+	// ---- ABI 34 phases ---------------------------------------------------------------------------------------------
+
+	private const int SetTicks = 25;
+
+	/// Head, body, legs of fourteen sets (ArmorSetBonuses.Initialize): Wood, Iron, Necro, Shadow, Jungle, Molten, Frost,
+	/// Turtle, Titanium, Beetle (damage), Spooky, Solar, Nebula, Stardust.
+	private static readonly int[][] ArmorSets =
+	{
+		new[] { 727, 728, 729 }, new[] { 90, 81, 77 }, new[] { 151, 152, 153 }, new[] { 102, 101, 100 }, new[] { 228, 229, 230 }, new[] { 231, 232, 233 },
+		new[] { 684, 685, 686 }, new[] { 1316, 1317, 1318 }, new[] { 1215, 1218, 1219 }, new[] { 2199, 2200, 2202 }, new[] { 1832, 1833, 1834 },
+		new[] { 2763, 2764, 2765 }, new[] { 2760, 2761, 2762 }, new[] { 3381, 3382, 3383 },
+	};
+
+	private static int _savedLifeMax = -1, _savedManaMax = -1, _phaseStartLife, _phaseStartMana, _lastLife, _lastMana;
+
+	/// An equipment phase: the player stands at _ax + 15; the teardown takes every armor and accessory off, clears the buffs
+	/// and restores the life and mana pools.
+	private static Phase EP(string name, int length, Action<Player> setup, Action<Player, int> controls)
+		=> P(name, length, p =>
+		{
+			Place(p, _ax + 15, _floor);
+			setup(p);
+			_phaseStartLife = p.statLife; _phaseStartMana = p.statMana;
+		}, controls, p =>
+		{
+			for (int k = 0; k < p.armor.Length; k++) p.armor[k] = new Item();
+			ClearBuffs(p);
+			if (_savedLifeMax >= 0) { p.statLifeMax = _savedLifeMax; p.statLife = _savedLifeMax; _savedLifeMax = -1; }
+			if (_savedManaMax >= 0) { p.statManaMax = _savedManaMax; p.statMana = _savedManaMax; _savedManaMax = -1; }
+		});
+
+	private static void WearSet(Player p, int[] set)
+	{
+		for (int k = 0; k < 3; k++) Equip(p, k, set[k]);
+	}
+
+	private static void Wear(Player p, int firstSlot, params int[] types)
+	{
+		for (int k = 0; k < types.Length; k++) Equip(p, firstSlot + k, types[k]);
+	}
+
+	private static void AddBuffs(Player p, int time, params int[] types)
+	{
+		foreach (int t in types) p.AddBuff(t, time);
+	}
+
+	private static void SetPools(Player p, int lifeMax, int life, int manaMax, int mana)
+	{
+		_savedLifeMax = p.statLifeMax; _savedManaMax = p.statManaMax;
+		p.statLifeMax = lifeMax; p.statLifeMax2 = lifeMax; p.statLife = life;
+		p.statManaMax = manaMax; p.statManaMax2 = manaMax; p.statMana = mana;
+	}
+
+	private static void ObserveEquipment(Phase ph, Player p)
+	{
+		if (_phaseIndex < 0 || _phases[_phaseIndex].Name == null || !IsEquipmentPhase(ph)) return;
+		ArmorSetBonus set = ArmorSetBonuses.GetCompleteSet(new ArmorSetBonus.QueryContext(p));
+		if (set?.Effect != null) ph.Seen.Add("set:" + set.Effect.Method.Name);
+		if (p.statDefense > 0) ph.Seen.Add("defense");
+		if (p.noFallDmg) ph.Seen.Add("noFall");
+		if (p.noKnockback) ph.Seen.Add("noKB");
+		if (p.statLifeMax2 > p.statLifeMax) ph.Seen.Add("lifeforce");
+		if (p.luck > 0f) ph.Seen.Add("luck");
+		if (p.moveSpeed > 1f) ph.Seen.Add("moveBoost");
+		if (p.onFire) ph.Seen.Add("onFire");
+		if (p.poisoned) ph.Seen.Add("poisoned");
+		if (p.bleed) ph.Seen.Add("bleed");
+		if (p.ichor) ph.Seen.Add("ichor");
+		if (p.slow) ph.Seen.Add("slow");
+		if (p.chilled) ph.Seen.Add("chilled");
+		if (ph.Name == "debuffs" && p.statLife < _phaseStartLife) ph.Seen.Add("dot");
+		// The synthetic player's scripted hits (every 40 ticks) outweigh the regen, so regen is a tick-to-tick rise.
+		if (ph.Name == "regen" && ph.Ticks > 1 && p.statLife > _lastLife) ph.Seen.Add("lifeRegen");
+		if (ph.Name == "regen" && ph.Ticks > 1 && p.statMana > _lastMana) ph.Seen.Add("manaRegen");
+		if (p.pStone) ph.Seen.Add("pStone");
+		_lastLife = p.statLife; _lastMana = p.statMana;
+	}
+
+	private static bool IsEquipmentPhase(Phase ph) => ph.Name == "armor-sets" || ph.Name.StartsWith("accessories", StringComparison.Ordinal) || ph.Name == "potions" || ph.Name == "debuffs" || ph.Name == "regen";
 
 	// ---- ABI 33 item phases --------------------------------------------------------------------------------------
 
@@ -516,6 +620,7 @@ internal static class PlayerCensus
 		if (p.gfxOffY != 0f) ph.Seen.Add("stepOffset");
 		if (p.controlDown && p.velocity.Y > 0f) ph.Seen.Add("dropDown");
 		ObserveItems(ph, p);
+		ObserveEquipment(ph, p);
 	}
 
 	// ---- report ------------------------------------------------------------------------------------------------
@@ -526,6 +631,7 @@ internal static class PlayerCensus
 		foreach (FieldInfo f in typeof(PlayerEntry).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
 		{
 			if (!f.IsLiteral || f.FieldType != typeof(int) || f.Name == "Slots" || f.Name == "SelfTest" || f.Name == "FirstItemEntry") continue;
+			// Names a CALL-only use shares (none today); every other constant is an entry.
 			list.Add(((int)f.GetRawConstantValue(), f.Name));
 		}
 		list.Sort((a, b) => a.Item1.CompareTo(b.Item1));
@@ -558,7 +664,7 @@ internal static class PlayerCensus
 		Console.WriteLine("[PLAYER-CENSUS] entries native/managed/failures: " + string.Join(" ", perEntry));
  		foreach (var kv in _itemErrors) Console.WriteLine("[PLAYER-CENSUS] item use threw x" + kv.Value + ": " + kv.Key);
 		Console.WriteLine("[PLAYER-CENSUS] unreached entries: " + (unreached.Count == 0 ? "none" : string.Join(" ", unreached)));
-		Console.WriteLine("[PLAYER-CENSUS] units native/managed/failures: " + string.Join(" ", units) + " (units 1-5 are entry 16; 17-19 share entry 272 ItemCheck_Shoot, counted in 17; body segments yielded/failed " + segments + ")");
+		Console.WriteLine("[PLAYER-CENSUS] units native/managed/failures: " + string.Join(" ", units) + " (units 1-5 are entry 16; 17-19 share entry 272 ItemCheck_Shoot, counted in 17; 25-27 share entry 400 UpdateBuffs, counted in 25; 32-33 share entry 512 ApplyEquipFunctional, counted in 32; body segments yielded/failed " + segments + ")");
 		if (_phases == null) return;
 		foreach (Phase ph in _phases)
 		{

@@ -2,6 +2,41 @@
 
 Started 2026-11-28 at the user's request ("Start Player module"), after the NPC module (ABIs 28-31) and its play test.
 
+## Status at the end of 2026-11-28 (work paused by the user)
+
+**Committed and pushed** (last commit `d824d10`):
+
+| ABI | State | Evidence |
+|---|---|---|
+| 32 foundation | done (`6c238dc`, `7eafb4c`) | PlayerRecord (1,043 fields), pump, hooks, `PLAYER_LIVE`, private fields internal, `PLAYER_CENSUS` scripted player |
+| 32 Update + movement | done (`94baf68`) | 12 units native; 18-phase census hashes the same live and managed (`ea99d2dfc05db8b3`) |
+| 33 ItemCheck | done (`1ec744c`, `d824d10`) | ItemRecord, 12 units native; 34-phase census 193,625 native calls, 0 failures; live state hash = managed (`4a8af3cc`, rng column excluded) when the flake does not strike |
+
+Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
+
+**Uncommitted: ABI 34 scaffolding, stopped part-way.** The scaffolding helper was stopped while appending the small
+ported entries to the unit files. In the working tree:
+- units 25-36 pre-wired: `player/u25_buffs_a.rs` ... `u36_regen.rs` (buffs A/B/C, buff ops, ResetEffects, equips, armor,
+  equip functions A/B, set bonuses, luck, regen), shared `player/buffs.rs` and `player/equip.rs`, C# `PlayerAbi34.cs`
+  and `PlayerUnit25..36*.cs`; edits to `player.rs`, `lib.rs`, `PlayerBridge.cs`, `PlayerItems.cs`, `PlayerCensus.cs`,
+  both `Rust.cs`, `tools/rewriter/Rewriter.cs`.
+- The rewriter was already applied: `server/` and `host/` `Player.cs` contain the ABI 34 wrappers
+  (e.g. `UpdateBuffsCSharp`).
+- The Rust crate builds (with unused-variable warnings). The C# builds, the tests, the census extension and the smoke
+  were **not** checked. No `plans/player-abi34-brief.md` yet; no ABI 34 roadmap rows.
+- Backup of the unfinished work: `reports/wip-abi34-20261128-1754/` (`tracked.diff`, `untracked.tgz`, `untracked.txt`).
+
+**To resume:** finish the ABI 34 scaffolding (check where the helper stopped, complete the ported entries, item-table
+extension for armor/dye/misc slots, census phases with armor sets, accessories, buffs and low life/mana, the brief,
+ABI version 34, rows, builds, tests, smoke), commit; then the parallel unit ports and integration as for ABIs 32-33.
+After that: ABI 35 (hurt, death, respawn, one-call update), mounts (row NM-001), the client player play test (with
+the unfocused-window guard from `ProjectilePlaytest.cs`).
+
+**Open issue to chase before the parity pass:** the oracle's `rng=` flake. Long census arms drift +3/+4 `Main.rand`
+draws at a random tick (managed and live arms alike) and diverge at the next random event; it struck one arm in each
+of four 4,200-tick pairs at ABI 33, and two runs also differ after tick ~3,720 (spear phase), which suggests something
+wall-clock dependent. Details in `plans/player-validation-notes.md`.
+
 ## Policy
 
 Same as the NPC module (memory: port now, validate later):

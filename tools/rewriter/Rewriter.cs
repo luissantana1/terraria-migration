@@ -1775,7 +1775,7 @@ internal static class Program
 		new PlayerUnitHook("ItemCheckWrapped", new[] { "i" }, false, "RunItemCheckWrapped", "ItemCheckWrapped"),
 	};
 
-	// ABI 33 (plans/58, N33-001): the ItemCheck family's entries. Each becomes a wrapper generated from its parameter types
+	// ABI 33 (plans/58, N33-001): the ItemCheck family's entries, and (ABI 34) the buff / equipment / regen entries. Each becomes a wrapper generated from its parameter types
 	// (csharp/common/PortDiag/PlayerItems.cs, "the argument rule"):
 	//   if (PlayerBridge.Wants(this, PlayerEntry.X)) { PlayerArgs a = default; a.<pack each input>;
 	//     if (PlayerBridge.RunEntry(this, PlayerEntry.X, ref a)) { <read the return value and each ref/out back>; return; } }
@@ -1907,6 +1907,61 @@ internal static class Program
 		new PlayerItemHook("FreeUpPetsAndMinions", 1, "FreeUpPetsAndMinions"),
 		new PlayerItemHook("ItemCheck_UseBossSpawners", 2, "UseBossSpawners"),
 		new PlayerItemHook("ItemCheck_UseEventItems", 1, "UseEventItems"),
+		// ABI 34 (plans/58, N34-001): buffs, equipment, set bonuses, luck, regen. Same generated wrappers; the item table these
+		// entries get (0, 61 or 101 rows) is Rust's choice (trs_player_item_rows).
+		new PlayerItemHook("UpdateBuffs", 1, "UpdateBuffs"),
+		new PlayerItemHook("AddBuff", 3, "AddBuff"),
+		new PlayerItemHook("DelBuff", 1, "DelBuff"),
+		new PlayerItemHook("ClearBuff", 1, "ClearBuff"),
+		new PlayerItemHook("FindBuffIndex", 1, "FindBuffIndex"),
+		new PlayerItemHook("CountBuffs", 0, "CountBuffs"),
+		new PlayerItemHook("UpdateHungerBuffs", 0, "UpdateHungerBuffs"),
+		new PlayerItemHook("TryToResetHungerToNeutral", 0, "TryToResetHungerToNeutral"),
+		new PlayerItemHook("UpdateStarvingState", 1, "UpdateStarvingState"),
+		new PlayerItemHook("UpdateProjectileCaches", 1, "UpdateProjectileCaches"),
+		new PlayerItemHook("ResetProjectileCaches", 0, "ResetProjectileCaches"),
+		new PlayerItemHook("UpdateImmunity", 0, "UpdateImmunity"),
+		new PlayerItemHook("AdjustRemainingPotionSickness", 0, "AdjustRemainingPotionSickness"),
+		new PlayerItemHook("UpdateAbigailStatus", 0, "UpdateAbigailStatus"),
+		new PlayerItemHook("UpdateStormTigerStatus", 0, "UpdateStormTigerStatus"),
+		new PlayerItemHook("ResetEffects", 0, "ResetEffects"),
+		new PlayerItemHook("UpdatePermanentBoosters", 0, "UpdatePermanentBoosters"),
+		new PlayerItemHook("UpdateEquips", 1, "UpdateEquips"),
+		new PlayerItemHook("GrantPrefixBenefits", 1, "GrantPrefixBenefits"),
+		new PlayerItemHook("ApplyEquipVanity", 2, "ApplyEquipVanity"),
+		new PlayerItemHook("IsItemSlotUnlockedAndUsable", 1, "IsItemSlotUnlockedAndUsable"),
+		new PlayerItemHook("RefreshInfoAccsFromItemType", 1, "RefreshInfoAccsFromItemType"),
+		new PlayerItemHook("RefreshMechanicalAccsFromItemType", 1, "RefreshMechanicalAccsFromItemType"),
+		new PlayerItemHook("RefreshAutoKitingFromItemTypeAndSlot", 2, "RefreshAutoKitingFromItemTypeAndSlot"),
+		new PlayerItemHook("RefreshInfoAccsFromTeamPlayers", 0, "RefreshInfoAccsFromTeamPlayers"),
+		new PlayerItemHook("CanUseStressBall", 0, "CanUseStressBall"),
+		new PlayerItemHook("SpawnHallucination", 1, "SpawnHallucination"),
+		new PlayerItemHook("GrantArmorBenefits", 1, "GrantArmorBenefits"),
+		new PlayerItemHook("ApplyEquipFunctional", 2, "ApplyEquipFunctional"),
+		new PlayerItemHook("UpdateArmorSets", 1, "UpdateArmorSets"),
+		new PlayerItemHook("Update_TimerCrit", 0, "UpdateTimerCrit"),
+		new PlayerItemHook("Update_SnappingStone", 0, "UpdateSnappingStone"),
+		new PlayerItemHook("Update_SnakeBand", 0, "UpdateSnakeBand"),
+		new PlayerItemHook("Update_AmmoCycler", 0, "UpdateAmmoCycler"),
+		new PlayerItemHook("Update_SentryBackpack", 0, "UpdateSentryBackpack"),
+		new PlayerItemHook("Update_HarpyCharm", 0, "UpdateHarpyCharm"),
+		new PlayerItemHook("UpdateMaxTurrets", 0, "UpdateMaxTurrets"),
+		new PlayerItemHook("CapAttackSpeeds", 0, "CapAttackSpeeds"),
+		new PlayerItemHook("UpdateLuck", 0, "UpdateLuck"),
+		new PlayerItemHook("UpdateLuckFactors", 0, "UpdateLuckFactors"),
+		new PlayerItemHook("RecalculateLuck", 0, "RecalculateLuck"),
+		new PlayerItemHook("RollLuck", 1, "RollLuck"),
+		new PlayerItemHook("RollBadLuck", 1, "RollBadLuck"),
+		new PlayerItemHook("RollOnlyBadLuck", 1, "RollOnlyBadLuck"),
+		new PlayerItemHook("RollBadLuckExtreme", 1, "RollBadLuckExtreme"),
+		new PlayerItemHook("RollOnlyBadLuckExtreme", 1, "RollOnlyBadLuckExtreme"),
+		new PlayerItemHook("AddCoinLuck", 2, "AddCoinLuck"),
+		new PlayerItemHook("UpdateSunScorch", 0, "UpdateSunScorch"),
+		new PlayerItemHook("UpdateBiomes", 0, "UpdateBiomes"),
+		new PlayerItemHook("UpdateLifeRegen", 0, "UpdateLifeRegen"),
+		new PlayerItemHook("UpdateManaRegen", 0, "UpdateManaRegen"),
+		new PlayerItemHook("ApplyManaRegenerationDelay", 0, "ApplyManaRegenerationDelay"),
+		new PlayerItemHook("HurtLifeRegen", 1, "HurtLifeRegen"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.
