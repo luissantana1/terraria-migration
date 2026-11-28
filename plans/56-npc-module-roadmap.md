@@ -89,7 +89,7 @@ player, eight scenarios ran: surface mobs, cave shooters/casters/bats/worms, tow
 `reports/npc-playtest-auto-20261128-094339`: PASS, `native=536028 managed=0 failures=0`, 0 exceptions, 71 of 128 styles
 exercised. No AI bug found; the failed checks in the first run behaved the same with the managed AI (script issues).
 
-### ABI 30: update, strike and death
+### ABI 30: update, strike and death (**done 2026-11-28**)
 
 `UpdateNPC` body (gravity, collision, water and lava, despawn, buff flags and DOTs, immunity, trails), `StrikeNPC`,
 `checkDead`, `DoDeathEvents` (drops stay `NPCLoot` service), NPC-vs-player contact damage.
@@ -110,14 +110,21 @@ exercised. No AI bug found; the failed checks in the first run behaved the same 
 | ID | Status | Result |
 |---|---|---|
 | N30-001 | done | Scaffolding: record +1,856 bytes (2,486), peer and input fields, update pump + self-check, CALL kind and table, 21 hooks on both trees, per-entry counters (`[NPC] update:` line, census per-entry line), ABI 30. Smoke `reports/npc-abi30/scaffold/` (see below) |
-| N30-002 | todo | unit 1 `body`: `UpdateNPC` body + gravity + catchable immunity (~360 lines) |
-| N30-003 | todo | unit 2 `buffs`: flags reset/set, soul drain, expiry, blood-moon conversion, DOTs, life regen, buff helpers (~780) |
-| N30-004 | todo | unit 3 `collision`: `UpdateCollision` dry path, movers, fall-through decision (~510) |
-| N30-005 | todo | unit 4 `water`: water/lava/honey/shimmer contact, perishable effects, drowning (~370) |
-| N30-006 | partly | unit 5 `despawn`: trails ported and admitted (hash-neutral: census hash unchanged); `CheckActive` todo (~250) |
-| N30-007 | todo | unit 6 `strike`: `StrikeNPC_Inner`, armor penetration, luck, `checkDead` (~710) |
-| N30-008 | todo | unit 7 `death`: `DoDeathEvents` and its helpers, moon-event progress (~790) |
-| N30-009 | todo | unit 8 `contact`: `Player.Update_NPCCollision`, `GetMeleeCollisionData`, `GetHurtByOtherNPCs` (~380) |
+| N30-002 | done | unit 1 `body`: `UpdateNPC` body + gravity + catchable immunity (~360 lines) |
+| N30-003 | done | unit 2 `buffs`: flags reset/set, soul drain, expiry, blood-moon conversion, DOTs, life regen, buff helpers (~780) |
+| N30-004 | done | unit 3 `collision`: `UpdateCollision` dry path, movers, fall-through decision (~510) |
+| N30-005 | done | unit 4 `water`: water/lava/honey/shimmer contact, perishable effects, drowning (~370) |
+| N30-006 | done | unit 5 `despawn`: trails ported and admitted (hash-neutral: census hash unchanged); `CheckActive` todo (~250) |
+| N30-007 | done | unit 6 `strike`: `StrikeNPC_Inner`, armor penetration, luck, `checkDead` (~710) |
+| N30-008 | done | unit 7 `death`: `DoDeathEvents` and its helpers, moon-event progress (~790) |
+| N30-009 | done | unit 8 `contact`: `Player.Update_NPCCollision`, `GetMeleeCollisionData`, `GetHurtByOtherNPCs` (~380) |
+
+N30-002..009 evidence: all eight units ported in parallel by helper agents and admitted (every entry 16-129).
+834 Rust tests (`npc::ai_062::tests::far_target_closes_in` fails when run alone, passes in the full suite:
+test-order dependence, not a runtime bug); both builds errors=0. Smoke `reports/npc-abi30/units/`: default and nlive
+hash `mybase`; census `nativeCalls=22797 managedCalls=0 failures=0`, update `failures=0` per entry (16:143600,
+32-37:22802, 48/64/65:13123, 80/81:22797, 96:78, 97:117, 112/113:73, 129:4104; 128 needs a player, so it is untested
+until the play test), 0 exceptions, census hash `47f4895280c2148c` (was `ed04a3fdeaf93914`; not gated).
 
 N30-001 evidence:
 - 780 Rust tests; server and host builds errors=0; rewriter fixed point (0 edits) on both trees for

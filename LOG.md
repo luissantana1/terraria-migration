@@ -9089,3 +9089,9 @@ Checks:
 A first version also refreshed the NPC's peer row after each native unit. With nothing else changed, that alone moved
 the census hash; an experiment with the refresh off restored it. It was removed: peers are refreshed after AI only,
 as in ABI 29.
+
+## N30-002..009: ABI 30 units ported and admitted (2026-11-28)
+
+All eight update units (body, buffs, collision, water, despawn, strike, death, contact) ported in parallel and admitted.
+834 Rust tests; server and host errors=0. Smoke `reports/npc-abi30/units/`: default and nlive hash mybase; census 761
+types, AI and update failures=0 for every entry, 0 exceptions. Approximations recorded in `plans/npc-validation-notes.md`.

@@ -34,3 +34,14 @@ AI may differ from pristine, to check when the user asks for parity.
   in a 4-arm parallel run; reruns pass. Likely another thread touching the global call counter during the check.
 - One default arm (NPC path off) diverged from `mybase` at tick 510 in a 4-arm parallel run (`reports/npc-abi29/smoke3`);
   four reruns match. Looks load-dependent; watch for it.
+
+## ABI 30 (update, strike, death, contact)
+
+- Unit 1: a native failure mid-body falls back to the whole managed `UpdateNPC`, re-running CALLs already made (AI included) for that NPC and tick.
+- Unit 3: `BelongsToInvasionOldOnesArmy` and `ConveyorBeltCollision` sets hard-coded; target 255 uses a dummy (Y 0, height 42); native collision does not update the `Collision.up/down/stair/stairFall` statics.
+- Unit 4: type 620 reads the target NPC's centre from the per-tick tables (may be a tick stale).
+- Unit 5: every active non-town NPC pays a facts service (`activeTime`, slime rain slots, found[134]/[548]) per tick; candidates for input fields.
+- Unit 6: `Invariant.Assert` in strike dropped.
+- Unit 7: world facts read once at the start of `DoDeathEvents`; WoF brick box skips out-of-world tiles.
+- Unit 8: three NPC sets hard-coded; `npcTypeNoAggro` check moved after the geometry; refresh/restore of the peer table per call (cost); `frame.Y` via a service.
+- Test `npc::ai_062::tests::far_target_closes_in` depends on test order (fails alone with start error 1).
