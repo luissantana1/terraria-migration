@@ -298,6 +298,10 @@ server-owned and client-owned hit demonstrations.
 
 ## ABI 27: remaining gameplay and scheduler completion
 
+**Closed 2026-11-28 (smoke checks only).** P27-001..003 fishing, P27-004..006 reflection/shimmer/golf, P27-007..009
+interruption and targeting helpers (audit: plan 53), P27-010 plan 53's managed decisions, P27-011 the one-call update
+(plan 54), P27-FINAL. See LOG.md.
+
 The fixed sequence is fishing context, fishing rolls, bobber delivery, reflection, shimmer behavior,
 golf, targeting utilities, interruption, remaining special gameplay helpers, compatibility-view
 reconciliation, and the one-call `Main.UpdateProjectiles` replacement. These are numbered `P27-001`

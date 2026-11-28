@@ -8888,3 +8888,12 @@ scheduler (extraUpdates loop, substeps, every host-command order unchanged) and 
   (nativeChecks=23), mcensus (golfCups=30, reflections=90) keep the p27-010 hashes and counts; the known recordByte 163
   line in census/dcensus. Builds 0 errors; 462 Rust tests (new `p27_update_all_walks_active_slots_commits_and_rejects_bad_input`).
   All rewriter modes 0 edits on both trees (no rewriter change), check-lifecycle PASS.
+
+## P27-FINAL: PASSED, ABI 27 closed; the projectile module is complete (2026-11-28)
+
+`trs_abi_version` and both hosts' `ExpectedAbi` are 27. `reports/projectile-abi27/p27-final/`: default, projectile-live and
+rust-live hash `mybase`, 0 MISMATCH; AI census (1,129 types, 22,666 native calls, 0 managed), damage census (1,009 native
+PvE hits, 871 tiles cut), fishing census (23 checks and catches) and misc census (90 reflections, 30 golf cups and shots,
+7,779 shimmer runs) run with no crash. Builds 0 errors; 462 tests. Still managed by design or deferred: presentation,
+player/NPC/world effects and net sync; the items listed in plans/53 and plans/54. Untested in game (no client player on
+the oracle): PvP and enemy-vs-player hits, kite interruption, normal player fishing and golf.
