@@ -226,6 +226,9 @@ internal static class PlayerCensus
 				BuffID.Weak, BuffID.Chilled, BuffID.BrokenArmor, BuffID.Stinky, BuffID.Frostburn); }, (p, r) => { p.controlLeft = r >= 30 && r < 70; }),
 			EP("regen", 180, p => { SetPools(p, 400, 20, 200, 0); Wear(p, 3, ItemID.BandofRegeneration, ItemID.ManaRegenerationBand); AddBuffs(p, 18000, BuffID.Regeneration, BuffID.ManaRegeneration); },
 				(p, r) => { }),
+			// ABI 34, appended last so the earlier phases keep their tick offsets. Negative luck (the Lucky Coin roll is the
+			// only bad-luck caller the item phases reach: ProcessHitAgainstNPC, sItem TaxCollectorsStickOfDoom, RollBadLuck(25)).
+			IP("lucky-coin", 100, p => { Give(p, ItemID.TaxCollectorsStickOfDoom); SpawnTarget(_ax + 18, fx); p.luck = -0.5f; }, _ax + 18, fx - 1, Pulse(45, 95)),
 		};
 	}
 

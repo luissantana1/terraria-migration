@@ -51,6 +51,32 @@ dye 81..90, misc equips 91..95, misc dyes 96..100 (`PLAYER_ITEM_ROW_ARMOR`, `_DY
 entry gets 0, 61 or 101 rows, decided by Rust (`trs_player_item_rows`) and cached per entry. An entry whose table does not
 reach an equipped object's row runs managed. The C# side is `PlayerItems.cs` (`EquipAt`, `ItemRowArmor` and the rest).
 
+## Failure counter: what "failures" means
+
+`failures` (PlayerBridge.cs, around line 744) counts native refusals and exceptions only. It increments when `RunPump`
+returns a non-zero status or throws (caught as status -100), and then the player is rolled back. Nothing compares native
+output with managed output. So "0 failures" for an entry means it ran without a native refusal or exception, and nothing
+more. Value agreement is not established by any census count in this brief.
+
+## CountBuffs (452): caller trace
+
+`CountBuffs` has one managed caller, `QuickBuff`. `QuickBuff` is called from two places: the radial quickbar branch of
+`Player.Update` (pristine Player.cs 25355), and `TriggersSet.CopyInto` (GameInput/TriggersSet.cs 803). The quickbar branch
+sits inside `if (i == Main.myPlayer && !isControlledByFilm)` (Player.cs 24957). So `CountBuffs` runs only for the local
+player, when the quick-buff input is pressed. It is reached from client input, not from the server update or any census
+phase. It is not dead code. A server-side census cannot reach it.
+
+## Unreachable by the census as scoped (547, 548, 549)
+
+`UpdateSnakeBand` (547), `UpdateAmmoCycler` (548) and `UpdateSentryBackpack` (549) run from `Player.Update` (pristine
+24758-24760), inside `if (Main.myPlayer == i)` (24750). `ItemUseScope` wraps only `ItemCheckWrapped`, so during the census
+the synthetic player is a remote player and these updates never run. Wearing the three items does not help: each body only
+decrements a cooldown (`repeatWhipsResetCooldown`, `ammoCyclingCooldown`, `accSentryBackpackGrabCooldown`), and the census
+does not run the update that would set the cooldowns. They are reachable by the ABI 35 one-call update, which runs
+`Player.Update` through the pump, or by the client player play test. Widening `ItemUseScope` to the whole update would
+change every per-entry count and hash already recorded (ABI 32, ABI 33), so it is not done in this ABI. Decision recorded
+for the plan owner.
+
 ## Census phases
 
 The ABI 34 phases follow the ABI 33 item phases: armor-sets (fourteen armor sets in turn), accessories-1 and accessories-2,
@@ -69,3 +95,48 @@ buff timers only run down on the owner.
 - The eight zero-count entries need a census phase that reaches them (for example a snake band, ammo cycler, sentry
   backpack, or a bad-luck condition), or a reason recorded for leaving them unreached.
 - No hash comparison, sweep or mutant control is run for any entry. That is parity work and waits until the user asks.
+
+## Comparing the two census arms
+
+Each comparison is a pair of arms, managed (`PLAYER_CENSUS=1`) and live (`PLAYER_CENSUS=1 PLAYER_LIVE=1`), run on the same
+build. Each arm's build id is in its `[run-config]` line. The `rng=` column (`Main.rand.inext`) is removed before the
+lines are compared. This is the established practice (plan 58 records ABI 33 the same way). Its cost has two halves, and
+both matter:
+
+- It makes the comparison robust to the known harness flake, which shows up in the `rng=` column.
+- It makes the comparison blind to any genuine draw-count divergence, because that divergence also shows up in the
+  `rng=` column.
+
+So a pair that matches without `rng=` shows that the state, not the draw count, agrees. It says nothing about the draws.
+
+## Census result at build `cfe8540b98c6` (8,000 ticks, 41 phases)
+
+- **Per-entry, live arm** (`reports/run-server-551978.log`): 13 of the 21 admitted entries are called natively, with no
+  recorded failure. The same 13 as before. CountBuffs, the three set-band entries and the four bad-luck entries are zero.
+  The new `lucky-coin` phase (negative luck, Tax Collector's Stick of Doom) reports `hitNpc`, but `RollBadLuck` (564) is
+  still zero. The entry wrapper is present in the rewritten server source, so the coin branch was not reached, or not in
+  the form this phase drives. The cause is not established. 565, 566 and 567 are zero: their managed callers (TryToPoop,
+  PlayGuitarChord, natural NPC spawn) are not triggered by any phase, and no caller of 565 was found.
+- **Comparison, managed arm vs live arm, same build `cfe8540b98c6`**, `rng=` column removed: the first 3,720 ticks are
+  identical. From tick 3721 the state hash differs in one live run and not in the other. See the next section.
+- **Repeat live run:** the same build, run again, diverges from managed at tick 3721 (state hash). The first run did not.
+  Both runs are on the same build with the same switches.
+
+## Comparing the two census arms: the result
+
+Build `cfe8540b98c6` for both arms (`[run-config]` lines in `reports/run-server-551639.log`, managed, and
+`reports/run-server-551978.log`, live). Managed: 8,000 ticks, nativeCalls 0. Live: 8,000 ticks, nativeCalls 782,088.
+
+- With `rng=` removed: the two arms are identical for all 8,000 ticks.
+- With `rng=` kept: they differ in the rng column for ticks 3353 to 7320 (measured, first and last differing tick). In that
+  window the live arm reads 3 draws behind managed, with occasional wraps, while the state hash stays identical. This is the
+  rng-column flake's signature. The state does not diverge, but the draw count does, in that window.
+- A repeat live run on the same build differs from managed in the state hash from tick 3721 on. That is the wall-clock
+  pattern the validation notes describe at about 3,720 ticks, and it is not yet attributed. It is not reproduced as a
+  deterministic result and is not evidence of a port defect. Two live runs of one build already disagree with each other,
+  so the live arm is not deterministic at this length.
+
+What the match establishes: one live run of this build agrees with managed on the whole state, for 8,000 ticks, without the
+rng column. It is a whole-state claim. It does not attribute correctness to any of the 21 entries. Because the rng column
+is removed, the comparison is blind to the draw-count difference in the 3353-7320 window, which is measured above and is
+not explained.
