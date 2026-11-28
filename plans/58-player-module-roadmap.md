@@ -14,23 +14,25 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
-**Uncommitted: ABI 34 scaffolding, stopped part-way.** The scaffolding helper was stopped while appending the small
-ported entries to the unit files. In the working tree:
-- units 25-36 pre-wired: `player/u25_buffs_a.rs` ... `u36_regen.rs` (buffs A/B/C, buff ops, ResetEffects, equips, armor,
-  equip functions A/B, set bonuses, luck, regen), shared `player/buffs.rs` and `player/equip.rs`, C# `PlayerAbi34.cs`
-  and `PlayerUnit25..36*.cs`; edits to `player.rs`, `lib.rs`, `PlayerBridge.cs`, `PlayerItems.cs`, `PlayerCensus.cs`,
-  both `Rust.cs`, `tools/rewriter/Rewriter.cs`.
-- The rewriter was already applied: `server/` and `host/` `Player.cs` contain the ABI 34 wrappers
-  (e.g. `UpdateBuffsCSharp`).
-- The Rust crate builds (with unused-variable warnings). The C# builds, the tests, the census extension and the smoke
-  were **not** checked. No `plans/player-abi34-brief.md` yet; no ABI 34 roadmap rows.
-- Backup of the unfinished work: `reports/wip-abi34-20261128-1754/` (`tracked.diff`, `untracked.tgz`, `untracked.txt`).
+**ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides
+reported (admitted arms and not admitted):
 
-**To resume:** finish the ABI 34 scaffolding (check where the helper stopped, complete the ported entries, item-table
-extension for armor/dye/misc slots, census phases with armor sets, accessories, buffs and low life/mana, the brief,
-ABI version 34, rows, builds, tests, smoke), commit; then the parallel unit ports and integration as for ABIs 32-33.
-After that: ABI 35 (hurt, death, respawn, one-call update), mounts (row NM-001), the client player play test (with
-the unfocused-window guard from `ProjectilePlaytest.cs`).
+- **Partly ported, per-entry admission, reachable and untested:** `u28_buff_ops`, `u29_reset`, `u30_equips`,
+  `u34_sets`, `u35_luck`, `u36_regen`. Each admits some entries through `admits(entry)` and dispatches them to real
+  ported functions. Twenty-one distinct entries are admitted across these six. The dispatch arms for them number more
+  than that (not yet reconciled).
+- **Stubs, nothing admitted:** `u25_buffs_a`, `u26_buffs_b`, `u27_buffs_c`, `u31_armor`, `u32_equip_func_a`,
+  `u33_equip_func_b`. Their arms all return `PLAYER_ERR_NOT_ADMITTED`.
+- **No unit is admitted as a whole** (`ADMITTED` is false in all twelve).
+- **None of the admitted entries has been exercised by census or smoke.** An admitted entry with a zero call count
+  shows nothing.
+- The rewriter wrappers are applied in `server/` and `host/`. The ABI version is 34 in `07e46f0` and 33 in `d824d10`.
+  Mixing a host from one with a library from the other will refuse to run.
+- Backup of the earlier working tree: `reports/wip-abi34-20261128-1754/`.
+
+**Next (step 2, not started):** first, put the twenty-one admitted entries under the census and report the native call
+count per entry, plus any failures. Then the item-table extension for armor, dye and misc slots, the census phases for
+armor sets, accessories, buffs and low life/mana, `plans/player-abi34-brief.md`, and the ABI 34 rows in this file.
 
 **Open issue to chase before the parity pass:** the oracle's `rng=` flake. Long census arms drift +3/+4 `Main.rand`
 draws at a random tick (managed and live arms alike) and diverge at the next random event; it struck one arm in each
