@@ -107,6 +107,7 @@ public static class Oracle
 		TileGridBridge.CompareRegion(mirrorX, mirrorY, mirrorW, mirrorH, _tick);
 		ProjectileBridge.SnapshotTick(_tick);
 		ProjectileBridge.AiCensusTick(_tick);
+		NpcBridge.AiCensusTick(_tick);
 		Emit();
 		if (WorldItemSnapshot.On)
 		{

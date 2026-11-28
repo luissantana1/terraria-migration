@@ -8983,4 +8983,14 @@ Checks: `cargo test --release -p terraria_rs` 474 passed (463 + 11). Builds: ser
 `projectile-bomb-prepare`, `entity-struct-calls`; `check-lifecycle.sh` passes. Smoke
 `reports/npc-abi28/foundation-smoke/` (600 ticks): default, nlive (`NPC_LIVE=1`), rlive (`RUST_LIVE=1`) all hash
 `54776527fc73ef34` = `mybase`, 0 MISMATCH, 0 exceptions; nlive/rlive `[NPC] ai: native=0 managed=4278 failures=0`.
-Not committed.
+Committed as the foundation commit.
+
+### N28-004/005: first NPC styles and the NPC census (ABI 28 closed, 2026-11-28)
+
+Styles 0, 1 (`AI_001_Slimes`, every item/shooter/rainbow branch), 2 (floating eye) and 5 (eater of souls, probes,
+hornets) ported to `npc/ai_000.rs`, `ai_001.rs`, `ai_002.rs`, `ai_005.rs` with C# partials `NpcStyle{0,1,2,5}.cs`;
+`NPC_AI_ADMITTED = [0, 1, 2, 5]`. `PresentationFamilies`/`ServiceFamilies` now call one partial pair per style.
+`NpcCensus.cs`: `NPC_AI_CENSUS=1` spawns types 1..696 and netIDs -1..-65 in 40-type batches. 494 Rust tests; both
+builds errors=0. Smoke `reports/npc-abi28/n004-smoke/` and `n004-rlive/`: default, nlive (native=1704 managed=2574
+failures=0) and rlive all hash `mybase`; census arm `types=761 spawned=761 spawnFailed=0 styles=126 nativeCalls=2180
+failures=0`, 0 exceptions.

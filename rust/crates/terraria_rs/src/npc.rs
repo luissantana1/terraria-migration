@@ -714,8 +714,13 @@ pub fn rotated_by(x: f32, y: f32, radians: f64) -> (f32, f32) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Routing and dispatch.
 
+mod ai_000;
+mod ai_001;
+mod ai_002;
+mod ai_005;
+
 /// The styles the native pump runs in production. Empty until N28-004.
-pub const NPC_AI_ADMITTED: &[i32] = &[];
+pub const NPC_AI_ADMITTED: &[i32] = &[0, 1, 2, 5];
 
 #[no_mangle]
 pub extern "C" fn trs_npc_ai_route(style: i32) -> i32 {
@@ -727,6 +732,10 @@ pub extern "C" fn trs_npc_ai_route(style: i32) -> i32 {
 fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
     match state.ai_style {
         NPC_AI_SELFTEST_STYLE => selftest_advance(state, host, rng),
+        0 => ai_000::advance(state, host, ctx, rng),
+        1 => ai_001::advance(state, host, ctx, rng),
+        2 => ai_002::advance(state, host, ctx, rng),
+        5 => ai_005::advance(state, host, ctx, rng),
         // N28-004 adds `0 => ai000::advance(state, host, ctx, rng)`, `1 => ...` here, one arm per admitted style.
         _ => {
             let _ = ctx;
@@ -1045,7 +1054,7 @@ mod tests {
     #[test]
     fn no_style_is_admitted_yet() {
         for style in -1..=130 {
-            assert_eq!(trs_npc_ai_route(style), 0);
+            assert_eq!(trs_npc_ai_route(style), NPC_AI_ADMITTED.contains(&style) as i32);
         }
         let (ps, ns) = tables_with(&[]);
         let record = npc_at(0.0, 0.0);

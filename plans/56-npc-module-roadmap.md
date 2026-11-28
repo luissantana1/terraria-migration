@@ -67,8 +67,8 @@ Stays managed (presentation, to be rewritten with the renderer): `FindFrame` (10
 | N28-001 | done | `NpcRecord` (630 bytes), `Pack`/`Apply`, layout check; startup round trip `696 types, 0 differ` (`reports/npc-abi28/foundation-smoke/`) |
 | N28-002 | done | Pump, command kinds 0-19, native RNG sync via state import/export (works; `trs_rng_export_state` added), command loop, `npc-update-boundaries` on both trees, route table empty, `NPC_LIVE`; `[NPC] pump self-check ok`, 3 smoke arms hash `mybase` |
 | N28-003 | done | `NpcPlayer`/`NpcPeer` tables (bounds-checked), `TargetClosest`, `TargetClosest_WOF`, `FaceTarget`, `HasValidTarget`, `Center`, collision wrappers, vector math; 11 new Rust tests (474 pass) |
-| N28-004 | queued | Styles 0 (none/bound), 1 (slimes), 2 (floating eye), 5 (eater of souls) admitted |
-| N28-005 | queued | `NPC_AI_CENSUS`, smoke arms (default, nlive, census), ABI 28 closed |
+| N28-004 | **done** | Styles 0 (none/bound), 1 (slimes), 2 (floating eye), 5 (eater of souls) admitted; 494 tests; census 0:160 1:850 2:410 5:760 native calls, 0 failures |
+| N28-005 | **done** | `NPC_AI_CENSUS` (761 types/netIDs spawned, 0 failed, 126 styles seen); default, nlive (1,704 native calls) and rlive all still hash mybase; census arm 0 exceptions. ABI 28 closed |
 
 ### ABI 29: every AI style
 

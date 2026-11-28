@@ -146,8 +146,9 @@ internal static unsafe partial class NpcBridge
 	{
 		if (!PortDiagEnv.NpcLive) { managed(); return; }
 		int style = npc.aiStyle;
-		if (!Ready() || !Routed(style) || !RunNative(npc, style)) { _managedCalls++; managed(); return; }
+		if (!Ready() || !Routed(style) || !RunNative(npc, style)) { _managedCalls++; CensusCount(style, false); managed(); return; }
 		_nativeCalls++;
+		CensusCount(style, true);
 	}
 
 	internal static string Summary() => "[NPC] ai: native=" + _nativeCalls + " managed=" + _managedCalls + " failures=" + _failures + (_failedStyles.Count == 0 ? "" : " failedStyles=" + string.Join(",", _failedStyles));
@@ -459,6 +460,7 @@ internal static unsafe partial class NpcBridge
 		catch (Exception e) { status = -100; error = e; }
 		if (status == 0) { PackPeer(npc, npc.whoAmI, ref PeerRow(npc.whoAmI)); return true; }
 		_failures++;
+		CensusFailure(style);
 		Apply(npc, ref before);
 		WriteRng(ref rngBefore);
 		if (_failedStyles.Add(style))
@@ -603,8 +605,30 @@ internal static unsafe partial class NpcBridge
 
 	private static void PresentationShared(NPC npc, ref NativeNpcCommand c, ref bool handled) { }
 
-	// Style families implement these in their own files (NpcStyle001.cs, ...): check the id range, run the id, set
-	// handled = true. An id nobody handles is a native failure (the call is restored and runs managed).
-	static partial void PresentationFamilies(NPC npc, ref NativeNpcCommand c, ref bool handled);
-	static partial void ServiceFamilies(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled);
+	// Style families implement one partial pair each in their own files (NpcStyle<N>.cs: PresentationStyle<N> /
+	// ServiceStyle<N>): check the id range, run the id, set handled = true. A C# partial method can have only one
+	// implementation, so every family gets its own pair, declared and called here (one line each). An id nobody
+	// handles is a native failure (the call is restored and runs managed).
+	private static void PresentationFamilies(NPC npc, ref NativeNpcCommand c, ref bool handled)
+	{
+		if (!handled) PresentationStyle0(npc, ref c, ref handled);
+		if (!handled) PresentationStyle1(npc, ref c, ref handled);
+		if (!handled) PresentationStyle2(npc, ref c, ref handled);
+		if (!handled) PresentationStyle5(npc, ref c, ref handled);
+	}
+	private static void ServiceFamilies(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled)
+	{
+		if (!handled) ServiceStyle0(npc, ref c, ref result, ref handled);
+		if (!handled) ServiceStyle1(npc, ref c, ref result, ref handled);
+		if (!handled) ServiceStyle2(npc, ref c, ref result, ref handled);
+		if (!handled) ServiceStyle5(npc, ref c, ref result, ref handled);
+	}
+	static partial void PresentationStyle0(NPC npc, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceStyle0(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled);
+	static partial void PresentationStyle1(NPC npc, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceStyle1(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled);
+	static partial void PresentationStyle2(NPC npc, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceStyle2(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled);
+	static partial void PresentationStyle5(NPC npc, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceStyle5(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result, ref bool handled);
 }

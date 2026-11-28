@@ -557,6 +557,7 @@ public static class Rust
 		Console.WriteLine(UnifiedRandomBridge.Summary());
 		Console.WriteLine(LiquidBridge.Summary());
 		if (PortDiagEnv.NpcLive) Console.WriteLine(NpcBridge.Summary());
+		NpcBridge.ReportAiCensus();
 		if (_shadow != null)
 		{
 			_shadow.WriteLine(summary);
