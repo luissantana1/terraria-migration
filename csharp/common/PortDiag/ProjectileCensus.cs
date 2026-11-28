@@ -26,7 +26,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void AiCensusTick(long tick)
 	{
-		FishingCensusTick(tick);
+		FishingCensusTick(tick);MiscCensusTick(tick);
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1"||tick<CensusFirstTick||(tick-CensusFirstTick)%CensusBatchTicks!=0)return;
 		foreach(int slot in _censusSlots)if(Main.projectile[slot].active)Main.projectile[slot].active=false;
 		_censusSlots.Clear();
@@ -80,7 +80,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void ReportAiCensus()
 	{
-		ReportFishingCensus();
+		ReportFishingCensus();ReportMiscCensus();
 		if(Environment.GetEnvironmentVariable("PROJECTILE_AI_CENSUS")!="1")return;
 		Console.WriteLine("[PROJECTILE-DAMAGE-CENSUS] nativePveHits="+_nativePveHits+" nativePvpHits="+_nativePvpHits+" nativeEvpHits="+_nativeEvpHits+" tilesCut="+_nativeTilesCut+" plantsPlaced="+_censusPlants+" netMode="+Main.netMode+" targetsSpawned="+_censusNpcSpawned+" damageCensus="+(Environment.GetEnvironmentVariable("PROJECTILE_DAMAGE_CENSUS")=="1"?"on":"off"));
 		List<int> missing=new List<int>(),managed=new List<int>();

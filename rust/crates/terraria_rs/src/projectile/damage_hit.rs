@@ -5,12 +5,13 @@
 // its netOffset as Damage_StartIteratingNPC does) and presentations 1000-1003.
 // Hit locals live in `state.hit` (see the H* slots); the victim index is hit[HI], the multiplier is extra[4], the hitbox
 // extra[0..4] and the Stardust Dragon head (626-628's immunity array owner) extra[6].
+// P27-004: ReflectProjectile (both sites) runs in phases 230-233; hit[15] holds where it returns. Command 240 is retired.
 #![allow(unused_imports,unused_variables,clippy::all)]
 use super::*;
 
 pub const P26_HIT_JELLYFISH:u16=238;
 pub const P26_HIT_CHAOS_876:u16=239;
-pub const P26_HIT_REFLECT:u16=240;
+pub const P26_HIT_REFLECT:u16=240; // retired by P27-004 (reflection runs in Rust, phases 230-233)
 pub const P26_HIT_HEAL_1091:u16=241;
 pub const P26_HIT_TIMER_CRIT:u16=242;
 pub const P26_HIT_TAG_MODIFY:u16=243;
@@ -40,6 +41,7 @@ pub const P26_HIT_FIND_TARGET:u16=266;
 pub const P26_HIT_PLAYER_WRITE:u16=267;
 pub const P26_HIT_SUMMON:u16=268;
 pub const P26_HIT_RAINBOW_BOSS:u16=269;
+pub const P27_PRES_REFLECT:i32=1150;
 pub const P26_PRES_OWNED_PARTICLES:i32=1000;
 pub const P26_PRES_HIT_VISUALS:i32=1001;
 pub const P26_PRES_RAINBOW_ROD:i32=1002;
@@ -58,11 +60,22 @@ pub const NB_REFLECTS:u32=1;pub const NB_STAR_WORTHY:u32=2;pub const NB_OOA:u32=
 const HI:usize=0;const HDMG:usize=1;const HKB:usize=2;const HCRIT:usize=3;const HNUM7:usize=4;const HPEN:usize=5;const HPCT:usize=6;const HF:usize=7;
 const HDIR:usize=8;const HN41:usize=9;const HK:usize=10;const HN:usize=11;const HT0:usize=12;const HT1:usize=13;const HT2:usize=14;
 const F_FLAG:i32=1;const F8:i32=2;const F9:i32=4;const F10:i32=8;const F_STOP:i32=16;const F_TAG:i32=32;const F_ACT:i32=64;const F_ZAP:i32=128;
+const HRET:usize=15;
 const END_KEEP:u16=250;const END_STOP:u16=251;
 
 type S=ProjectileAiContextState;
 type R=Result<Option<KillCommand>,i32>;
 
+// Projectile.CanBeReflected.
+pub(super) fn can_be_reflected(r:&ProjectileRecord)->bool{
+    let f0=r.flags_0;if !(r.active!=0&&f0&(1<<8)!=0&&f0&(1<<6)==0&&r.damage>0){return false}
+    r.projectile_type==728||r.projectile_type==955||matches!(r.ai_style,1|2|8|21|24|28|29|131)
+}
+// NPC.CanReflectProjectile: proj.Hitbox.Intersects(Hitbox), the victim moved by its netOffset as Damage_StartIteratingNPC has it.
+fn can_reflect(r:&ProjectileRecord,n:&ProjectileAiNpc)->bool{
+    let(ax,ay,aw,ah)=(r.position_x as i32,r.position_y as i32,r.width,r.height);let(bx,by,bw,bh)=((n.position_x+n.net_offset_x)as i32,(n.position_y+n.net_offset_y)as i32,n.width,n.height);
+    bx<ax+aw&&ax<bx+bw&&by<ay+ah&&ay<by+bh
+}
 pub(super) fn damage_hit_begin(state:&mut S,i:i32){state.hit=[0;16];state.hit[HI]=i;state.phase=100}
 fn ctr(r:&ProjectileRecord)->(f32,f32){(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32)}
 // The victim's Center while Damage_StartIteratingNPC has it moved by its netOffset.
@@ -105,8 +118,10 @@ pub(super) fn damage_hit_advance(state:&mut S,hv:&ProjectileSchedulerHostResult,
                 if r.owner<255&&n.can_be_hit_by_owner==0{flag=false}let zap=zapping_jellyfish(nt);state.hit[HF]=(if flag{F_FLAG}else{0})|(if zap{F_ZAP}else{0});
                 if zap&&(n.dont_take_damage!=0||n.can_be_hit_by_owner==0)&&(matches!(s,19|161|75|140)||ps&(SET_WHIP|SET_JELLY)!=0){return h0(state,P26_HIT_JELLYFISH,101)}state.phase=101}
             101=>{if fl&F_ZAP!=0&&(n.dont_take_damage!=0||fl&F_FLAG==0){return end(state,true)}if t==876{return h0(state,P26_HIT_CHAOS_876,102)}state.phase=102}
-            102=>{let flag6=n.hit_bits&NB_REFLECTS!=0||(inp.good_world!=0&&n.hit_bits&NB_STAR_WORTHY!=0&&(t==955||t==728));if flag6{return h0(state,P26_HIT_REFLECT,103)}state.phase=104}
-            103=>{if hvi!=0{return end(state,false)}state.phase=104}
+            // P27-004: CanBeReflected, CanReflectProjectile (the hitboxes; 618's mouth lookup has no effect) and ReflectProjectile
+            // run in Rust (phases 230-233); keepIterating = false and the hit ends after a reflection.
+            102=>{let flag6=n.hit_bits&NB_REFLECTS!=0||(inp.good_world!=0&&n.hit_bits&NB_STAR_WORTHY!=0&&(t==955||t==728));
+                if flag6&&can_be_reflected(&r)&&can_reflect(&r,&n){state.hit[HRET]=0;state.phase=230;continue}state.phase=104}
             104=>{
                 if t==1091&&ob&OB_LIGHTNING_SEEDS!=0{let m=f32::from_bits(state.extra[4]as u32);return hc(state,P26_HIT_HEAL_1091,END_KEEP,0,0,0,m,0.0)}
                 if t==442{return kill(state,END_STOP)}
@@ -248,8 +263,22 @@ pub(super) fn damage_hit_advance(state:&mut S,hv:&ProjectileSchedulerHostResult,
             171=>{state.hit[HN41]=hvi;if hv.bool_value!=0{state.hit[HF]|=F_ACT}
                 if hvi>0&&n.life_max>5&&friendly&&!hostile&&s!=59{state.hit[HF]|=F10}
                 if arrow&&owned&&s==1{state.record.ai[2]=f32::from_bits(r.ai[2].to_bits()|3);net(state)}
-                let f=state.hit[HF];if f&F8!=0&&r.active!=0&&r.time_left>10&&f&F_ACT!=0&&nt==676{return hc(state,P26_HIT_REFLECT,172,1,0,0,0.0,0.0)}state.phase=173}
-            172=>{if hvi!=0{state.record.penetrate+=1}state.phase=173}
+                let f=state.hit[HF];if f&F8!=0&&r.active!=0&&r.time_left>10&&f&F_ACT!=0&&nt==676&&can_be_reflected(&state.record){state.hit[HRET]=1;state.phase=230;continue}state.phase=173}
+            // NPC.ReflectProjectile: the sound and dusts (presentation 1150), then the two Main.rand draws and the projectile's
+            // writes. hit[HRET] 0 ends the hit (Inner's first site), 1 adds the penetrate and goes on (the 676 site).
+            230=>return pres(state,P27_PRES_REFLECT,231,0),
+            231=>return rng(state,-100,101,232),
+            232=>{state.scratch_0=hvi;return rng(state,-100,101,233)}
+            233=>{let rx=state.scratch_0 as f32;let ry=hvi as f32;let r=&mut state.record;
+                r.flags_0|=(1<<7)|(1<<6);r.flags_0&=!(1<<8);
+                let(pcx,pcy)=(r.position_x+(r.width/2)as f32,r.position_y+(r.height/2)as f32);
+                let(mut vx,mut vy)=xna_normalize_f32(inp.dmg_owner_center_x-pcx,inp.dmg_owner_center_y-pcy);
+                let old_len=(r.old_velocity_x*r.old_velocity_x+r.old_velocity_y*r.old_velocity_y).sqrt();vx*=old_len;vy*=old_len;
+                let vlen=(vx*vx+vy*vy).sqrt();
+                let(mut wx,mut wy)=xna_normalize_f32(rx,ry);wx*=vlen;wy*=vlen;wx+=vx*20.0;wy+=vy*20.0;
+                let(nx,ny)=xna_normalize_f32(wx,wy);let vlen=(vx*vx+vy*vy).sqrt();r.velocity_x=nx*vlen;r.velocity_y=ny*vlen;
+                r.damage/=2;r.damage/=2;r.penetrate=1;
+                if state.hit[HRET]==0{return end(state,false)}state.record.penetrate+=1;state.phase=173}
             // ownedBySomeone & flag8: 997, 756, the lucky coin, 999, the yoyo procs, flag10's lifesteal and set-bonus procs.
             173=>{if !(owned&&fl&F8!=0){state.phase=190;continue}if t==997{let f9=(fl&F9!=0)as i32;return hc(state,P26_HIT_PUMPKIN,175,f9,0,0,0.0,0.0)}state.phase=175}
             175=>{if t==756&&r.penetrate==1{state.record.damage=0;state.record.penetrate=-1;state.hit[HF]|=F_STOP}

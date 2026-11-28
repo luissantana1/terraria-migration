@@ -8751,3 +8751,40 @@ tests (new `pond_census_and_crate_catch_walk_the_native_pipeline`, `rule_list_ke
 quest fish, chums and the truffle worm are not exercised by the census. Stays managed: the catch delivery on Kill
 (`KillBobberReward`/`GiveItemToPlayer`, including 3196/3197's stack rolls; ABI 24 decides it natively) and the reel-in in
 `Player.ItemCheck`.
+
+## P27-004..006: reflection, Shimmer and golf in Rust, smoke passes (2026-11-27)
+
+- **P27-004 reflection** (`projectile/damage_hit.rs`, damage-pump phases 230-233): `CanBeReflected`, `NPC.CanReflectProjectile`
+  (the two hitboxes, victim moved by its netOffset; 618's mouth lookup has no effect) and `NPC.ReflectProjectile`'s projectile
+  writes (reflected/hostile on, friendly off, the velocity from the owner's Center, oldVelocity and the two `Main.rand.Next(-100,
+  101)` draws through command 1, damage /2 /2, penetrate 1) run in Rust for both pristine sites (Inner's first site ends the
+  hit with keepIterating false; the 676 site adds the penetrate). Presentation 1150 is the sound and three dusts. Command 240 is
+  retired (its adapter case stays unused). `NPC.ReflectProjectiles` (NPC AI) stays managed: it is NPC code.
+- **P27-005 Shimmer** (`projectile/shimmer.rs`): the scheduler's liquid component (domain 2, kind 12) calls the new pump
+  `trs_projectile_shimmer_start/resume` (`ExecuteShimmer`, `csharp/common/PortDiag/ProjectileShimmer.cs`) instead of the adapter
+  `__PortDiagShimmer`. Rust owns the gate, every branch's velocity/timeLeft/ai/wet/netUpdate writes, the shimmer-cell test on the
+  native grid and the Kill decision. Host: 2 Kill, 332 "rainbow slime still locked", 333 unlock + `NPC.NewNPC(681)` + SendData(7)
+  + achievement check. Input: the context input's my_player, net_mode, max tiles, self_phaseblade.
+- **P27-006 golf** (`projectile/golf.rs`): `GolfHelper.StepGolfBall` (BallCollision.Step + ContactListener: pass-through
+  dampening, edge search with slopes/half bricks/platforms, reflection, impact dampening, conveyors 421/422, the cup 476, the
+  toy breaker) runs natively for style 149 (command 26 retired; phases 10-12). The listener's effects are issued after the step
+  in order and before its writes (pristine writes the ball only at the end of Step): presentation 1151 (collision dust + its
+  NextVector2CircularEdge draw), service 330 (PutBallInCup's scoring part) then Kill, Kill (toy breaker). Style 150's swing runs
+  natively (command 46 retired; phases 20-21): the ball loop, `ValidateShot`, `CalculateShotStrength`/`GetClubProperties`/
+  `FindVectorOnOval`, `HitGolfBall`'s tile dampening and values; presentation 1152 (swing sound), 1153 (one ball's dust ring
+  + NextFloatDirection draw + sound), service 331 (the hit's writes on ball j, `LocalGolfState.RecordSwing`, SendData(27)).
+  Stays managed: 45 (the tee placement; the peers are repacked after it), 47 (the cancel's player resets), GolfState/score/chat.
+  New: `trs_projectile_golf_materials` (TileMaterials' golf numbers, imported once), `tile_grid::projectile_golf_cell`, input
+  field `golf_owner` (a `ProjectileAiPlayer` appended to `ProjectileAiContextInput`: Main.player[255] for a style 150 helper
+  owned by the server's player, which the 255-entry player table lacks). C#: `ProjectileGolf.cs`. No rewriter adapter.
+- Census `PROJECTILE_MISC_CENSUS=1` (with PROJECTILE_LIVE=1): a sealed shimmer pool, a pinned blue slime with
+  `reflectsProjectiles` forced on, player 255 marked active with a golf club next to a cup (476); every 20 ticks 15 projectile
+  types into the shimmer, three arrows at the slime, a ball at the player's feet + a club helper, a rolled ball and one dropped on
+  the cup. Player 255 is forced active only in this arm (pristine AI_150 kills the helper for an inactive owner).
+- `reports/projectile-abi27/smoke-p27-006/`: default, projectile-live, rust-live hash `mybase`, 0 MISMATCH; AI census, damage census
+  (1,009 native PvE hits, 871 tiles cut) and fishing census (nativeChecks=23) keep their p27-003 hashes and counts, no exception
+  (the known SetDefaults recordByte 163 line in census/dcensus). Misc census (`smoke-p27-006m/`, after moving the cup drop low
+  enough to land within a batch): shimmerRuns=7779 shimmerKills=150 rainbowSlimes=1 reflections=90 golfSteps=2827 golfDust=30
+  golfCups=30 golfSwings=30 golfShots=30, no exception. Builds 0 errors; 459 Rust tests (new `shot_math_follows_the_club_table`,
+  `a_ball_dropped_on_a_cup_lands_in_it`, `shimmer_branches_write_the_projectile`; the style 149 test now steps natively). All
+  rewriter modes 0 edits on both trees, check-lifecycle PASS. Not validated against managed Step/Shimmer/ReflectProjectile.

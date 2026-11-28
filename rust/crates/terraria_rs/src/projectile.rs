@@ -2001,7 +2001,10 @@ pub struct ProjectileAiContextInput{pub my_player:i32,pub net_mode:i32,pub proje
     // player 255), RotatedRelativePoint(MountedCenter).Y, the pole type, luck, FB_* and FZ_* bits, the angler quest item and
     // Main.rockLayer.
     pub fish_owner_x:f32,pub fish_owner_y:f32,pub fish_owner_w:i32,pub fish_owner_h:i32,pub fish_owner_mounted_y:f32,pub fish_pole:i32,pub fish_luck:f32,
-    pub fish_bits:u32,pub fish_zones:u32,pub fish_quest_item:i32,pub fish_rock_layer:f64}
+    pub fish_bits:u32,pub fish_zones:u32,pub fish_quest_item:i32,pub fish_rock_layer:f64,
+    // P27-006 (style 150 only): Main.player[owner] when the owner is 255 (the server's own player, absent from the 255-entry
+    // player table), so the golf club helper can act for it.
+    pub golf_owner:ProjectileAiPlayer}
 #[repr(C,packed)]
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
 // extra: eight more cross-yield slots (style 26 segments; see ai26_advance).
@@ -4660,7 +4663,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-mod fishing;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+mod fishing;mod golf;mod shimmer;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -4758,7 +4761,21 @@ fn ai150_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlaye
             state.phase=2;
             if !near&&owner==my&&state.record.ai[0]==0.0{state.waiting=P25_AI_GOLF_TEE;let mut c=p25_ai_command(P25_AI_GOLF_TEE);c.ints[0]=owner;c.floats[0]=player.center_x;c.floats[1]=player.center_y;return Ok(c)}}
         1=>return kill(state,99),
-        2=>{if player.channel==0&&state.record.ai[0]==0.0{state.phase=3;state.waiting=P25_AI_GOLF_SWING;let mut c=p25_ai_command(P25_AI_GOLF_SWING);c.ints[0]=owner;return Ok(c)}state.phase=4}
+        // P27-006: the swing in Rust (command 46 retired): presentation 1152 (the sound), then for every valid ball (phase 20,
+        // cursor extra[0], shot extra[1..3], ball extra[3]) presentation 1153 and, for the local owner, the shot math and
+        // HitGolfBall's values, applied by service 331.
+        2=>{if player.channel==0&&state.record.ai[0]==0.0{state.extra[0]=0;state.phase=20;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=golf::P27_PRES_GOLF_SWING;c.floats[0]=player.center_x;c.floats[1]=player.center_y;return Ok(c)}state.phase=4}
+        20=>{let golf=|t:i32|with_store(|store|store.update_rules.get(t.max(0)as usize).map(|r|r.flags&UPDATE_RULE_GOLF!=0).unwrap_or(false));
+            let mut j=state.extra[0].max(0)as usize;let(mx,my_)=(state.input.mouse_world_x,state.input.mouse_world_y);
+            while j<peers.len(){let p=peers[j];j+=1;let bc=(p.position_x+(p.width/2)as f32,p.position_y+(p.height/2)as f32);let mut shot=(mx-bc.0,my_-bc.1);
+                if p.active==0||!golf(p.projectile_type)||p.owner!=owner||!golf::validate_shot(bc,&player,&mut shot){continue}
+                state.extra[0]=j as i32;state.extra[1]=shot.0.to_bits()as i32;state.extra[2]=shot.1.to_bits()as i32;state.extra[3]=(j-1)as i32;
+                state.phase=21;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=golf::P27_PRES_GOLF_BALL;c.ints[1]=(j-1)as i32;c.floats[0]=bc.0;c.floats[1]=bc.1;return Ok(c)}
+            state.extra[0]=peers.len()as i32;state.phase=3}
+        21=>{state.phase=20;if owner==my{let b=state.extra[3]as usize;let p=peers[b];let bc=(p.position_x+(p.width/2)as f32,p.position_y+(p.height/2)as f32);
+                let shot=(f32::from_bits(state.extra[1]as u32),f32::from_bits(state.extra[2]as u32));let(abs,rough)=golf::shot_strength(&state.record,bc,player.held_item_type);
+                let n=xna_normalize_f32(shot.0,shot.1);let v=golf::hit_velocity(&p,(n.0*abs,n.1*abs),rough)?;let ai1=(if p.ai_1<0.0{0.0}else{p.ai_1})+1.0;
+                state.waiting=golf::P27_GOLF_HIT;let mut c=p25_ai_command(golf::P27_GOLF_HIT);c.ints[0]=b as i32;c.floats[0]=v.0;c.floats[1]=v.1;c.floats[2]=ai1;return Ok(c)}}
         3=>{let r=&mut state.record;r.ai[0]=1.0;r.ai[1]=0.0;r.flags_0|=1<<12;state.phase=4}
         4=>{if state.record.ai[0]!=1.0{state.phase=8;continue}
             state.record.ai[1]+=1.0;if state.record.ai[1]>=(use_animation+30)as f32{return kill(state,99)}
@@ -5387,10 +5404,14 @@ fn projectile_ai64_advance(state:&mut ProjectileAiContextState,host_value:i32)->
     4=>Ok(KillCommand::default()),_=>Err(-4)}}
 
 fn projectile_ai149_advance(state:&mut ProjectileAiContextState,host_value:i32)->Result<KillCommand,i32>{match state.phase{
-    0=>{if state.record.flags_0&(1<<31)==0&&state.record.time_left<10{state.record.time_left=10}if state.record.ai[1]==-1.0{let x=((state.record.position_x+state.record.width as f32*0.5)as i32)>>4;let y=((state.record.position_y+state.record.height as f32)as i32)>>4;let(active,tile_type)=crate::tile_grid::projectile_tile_active_type(x,y)?;if !active||tile_type!=494{state.record.ai[1]=0.0;state.record.flags_0|=1<<12}state.phase=5;return Ok(KillCommand::default())}state.scratch_0=state.record.local_ai[1].to_bits()as i32;state.phase=1;state.waiting=P25_AI_GOLF_STEP;Ok(p25_ai_command(P25_AI_GOLF_STEP))}
+    0=>{if state.record.flags_0&(1<<31)==0&&state.record.time_left<10{state.record.time_left=10}if state.record.ai[1]==-1.0{let x=((state.record.position_x+state.record.width as f32*0.5)as i32)>>4;let y=((state.record.position_y+state.record.height as f32)as i32)>>4;let(active,tile_type)=crate::tile_grid::projectile_tile_active_type(x,y)?;if !active||tile_type!=494{state.record.ai[1]=0.0;state.record.flags_0|=1<<12}state.phase=5;return Ok(KillCommand::default())}state.scratch_0=state.record.local_ai[1].to_bits()as i32;state.phase=10;projectile_ai149_advance(state,host_value)}
     1=>{if !(0..=2).contains(&host_value){return Err(-2)}if host_value==0{state.record.damage=0;if state.input.net_mode==1&&state.record.owner==state.input.my_player&&f32::from_bits(state.scratch_0 as u32)!=0.0{state.record.flags_0|=1<<12}}state.record.local_ai[1]=host_value as f32;state.record.rotation+=state.record.local_ai[0];if state.record.velocity_y!=0.0&&host_value==1{state.record.rotation+=state.record.velocity_x*0.1+state.record.velocity_y*0.1}if host_value==1&&state.record.owner==state.input.my_player{state.phase=2;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=481;return Ok(c)}state.phase=3;projectile_ai149_advance(state,host_value)}
     2=>{state.phase=3;projectile_ai149_advance(state,host_value)}
     3=>{if state.record.local_ai[1]==1.0{state.phase=4;state.waiting=P25_AI_PRESENTATION;let mut c=p25_ai_command(P25_AI_PRESENTATION);c.ints[0]=482;return Ok(c)}state.phase=5;Ok(KillCommand::default())}
+    // P27-006: GolfHelper.StepGolfBall in Rust (projectile/golf.rs) in place of command 26; its listener's effects go out
+    // as commands from phase 11 (12 is PutBallInCup's Kill after service 330), then phase 1 takes the step's state.
+    10|11=>match golf::ai149_step(state)?{Some(c)=>Ok(c),None=>{let hv=state.extra[7];state.phase=1;projectile_ai149_advance(state,hv)}},
+    12=>Ok(golf::ai149_cup_kill(state)),
     4=>{state.phase=5;Ok(KillCommand::default())},5=>Ok(KillCommand::default()),_=>Err(-4)}}
 
 fn projectile_ai138_advance(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<KillCommand,i32>{let owner=state.record.owner;if !(0..players.len()as i32).contains(&owner){return Err(-2)}let player=players[owner as usize];match state.phase{
@@ -6809,7 +6830,7 @@ fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option
     if state.record.ai_style==1{return ai1_context_advance(state,host,players,npcs,peers)}
     // Main.player has 256 slots and the server owns NPC-shot projectiles as player 255, which the 255-entry context table
     // lacks: such a projectile sees an inactive default player there (P25-FINAL census).
-    let extended:Vec<ProjectileAiPlayer>;let players=if state.record.owner==players.len()as i32{extended=players.iter().copied().chain(std::iter::once(ProjectileAiPlayer::default())).collect();&extended[..]}else{players};
+    let extended:Vec<ProjectileAiPlayer>;let players=if state.record.owner==players.len()as i32{extended=players.iter().copied().chain(std::iter::once(if state.record.ai_style==150{state.input.golf_owner}else{ProjectileAiPlayer::default()})).collect();&extended[..]}else{players};
     if matches!(state.record.ai_style,51|55|69|76|80|85|87|122|127){let mut simple=ProjectileAiSimpleState{version:state.version,phase:state.phase,waiting:state.waiting,scratch_0:state.scratch_0,scratch_1:state.scratch_1,scratch_2:state.scratch_2,input:ProjectileAiSimpleInput{my_player:state.input.my_player,net_mode:state.input.net_mode,projectile_frames:state.input.projectile_frames,max_tiles_x:state.input.max_tiles_x,max_tiles_y:state.input.max_tiles_y,mouse_world_x:state.input.mouse_world_x,mouse_world_y:state.input.mouse_world_y,expert_mode:state.input.expert_mode,..ProjectileAiSimpleInput::default()},record:state.record,aux:state.aux};let command=projectile_ai_simple_advance_with_context(&mut simple,host,players,npcs)?;state.phase=simple.phase;state.waiting=simple.waiting;state.scratch_0=simple.scratch_0;state.scratch_1=simple.scratch_1;state.scratch_2=simple.scratch_2;state.record=simple.record;state.aux=simple.aux;return Ok(command)}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;let mut host_record=ProjectileRecord::default();let mut host_aux=ProjectileAux::default();if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}host_record=result.record;host_aux=result.aux;if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
     if state.record.ai_style==2{return ai2_advance(state,host_value,host_float,players,npcs)}
@@ -18565,7 +18586,9 @@ mod tests {
     fn p25_styles64_and149_own_cell_and_golf_state_around_typed_services(){
         let _test=TEST_LOCK.lock().unwrap_or_else(|p|p.into_inner());let _grid=crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p|p.into_inner());let mut tiles=std::ptr::null_mut();assert_eq!(crate::tile_grid::trs_tile_grid_allocate(64,64,std::mem::size_of::<crate::tile_grid::TileRecord>()as i32,&mut tiles),0);let solid=[0u8;512];let top=[0u8;512];assert_eq!(crate::tile_grid::trs_tile_grid_set_solid_rules(solid.as_ptr(),top.as_ptr(),512),0);for index in 0..64*64{unsafe{*tiles.add(index)=crate::tile_grid::TileRecord{present:1,..crate::tile_grid::TileRecord::default()}}}
         let players=[ProjectileAiPlayer::default();PLAYER_SLOTS];let npcs=[ProjectileAiNpc::default();NPC_SLOTS];let peers=[ProjectileAiContextPeer::default();ACTIVE_SLOTS];let mut state=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,max_tiles_x:64,max_tiles_y:64,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:64,projectile_type:385,owner:0,position_x:160.0,position_y:160.0,width:150,height:42,alpha:120,scale:1.0,direction:1,sprite_direction:1,velocity_x:2.0,velocity_y:-1.0,ai:[0.0,-1.0,0.0],local_ai:[1.0,0.0,0.0],..ProjectileRecord::default()},..ProjectileAiContextState::default()};let done=projectile_ai_context_advance(&mut state,None,&players,&npcs,&peers).unwrap();assert_eq!((done.kind,state.record.alpha,state.record.ai[0].to_bits(),state.record.frame_counter),(0,90,(-1.0f32).to_bits(),1));
-        let mut state=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,net_mode:1,max_tiles_x:64,max_tiles_y:64,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:149,projectile_type:135,owner:0,time_left:5,velocity_x:2.0,local_ai:[0.25,1.0,0.0],..ProjectileRecord::default()},..ProjectileAiContextState::default()};let step=projectile_ai_context_advance(&mut state,None,&players,&npcs,&peers).unwrap();assert_eq!((step.kind,state.record.time_left),(P25_AI_GOLF_STEP,10));let mut host=ProjectileSchedulerHostResult{int_value:0,has_projectile_delta:1,record:state.record,aux:state.aux,..ProjectileSchedulerHostResult::default()};host.record.local_ai[0]=0.5;let done=projectile_ai_context_advance(&mut state,Some(host),&players,&npcs,&peers).unwrap();assert_eq!((done.kind,state.record.damage,state.record.local_ai[1].to_bits(),state.record.rotation.to_bits(),state.record.flags_0&(1<<12)),(0,0,0.0f32.to_bits(),0.5f32.to_bits(),1<<12));
+        // P27-006: the step runs natively; a ball in free fall over the empty grid moves (state 1) and the local owner's
+        // plate presentation (481) follows.
+        let mut state=ProjectileAiContextState{version:1,input:ProjectileAiContextInput{my_player:0,net_mode:1,max_tiles_x:64,max_tiles_y:64,..ProjectileAiContextInput::default()},record:ProjectileRecord{active:1,ai_style:149,projectile_type:135,owner:0,time_left:5,position_x:300.0,position_y:300.0,width:7,height:7,velocity_x:2.0,local_ai:[0.25,1.0,0.0],..ProjectileRecord::default()},..ProjectileAiContextState::default()};let step=projectile_ai_context_advance(&mut state,None,&players,&npcs,&peers).unwrap();let(k,id,tl,py,vx,la1)=(step.kind,step.ints[0],state.record.time_left,state.record.position_y,state.record.velocity_x,state.record.local_ai[1]);assert_eq!((k,id,tl,la1),(P25_AI_PRESENTATION,481,10,1.0));assert!(py>300.0&&vx==2.0*0.99);
     }
 
     #[test]

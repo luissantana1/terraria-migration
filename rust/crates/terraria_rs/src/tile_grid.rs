@@ -287,6 +287,16 @@ pub(crate) fn projectile_tile_bits(x:i32,y:i32)->Result<(bool,bool,bool,bool,i32
     if tile.present==0{return Ok((false,false,false,false,0,false))}
     Ok((true,tile.s_header&0x20!=0,tile.s_header&0x40!=0,tile.s_header&0x400!=0,((tile.s_header&0x7000)>>12)as i32,grid.platforms.get(tile.tile_type as usize).copied().unwrap_or(0)!=0))
 }
+// P27 golf (BallCollision / GolfHelper): one cell, or None outside the grid or for a null `Main.tile` entry.
+#[derive(Clone,Copy,Debug,Default)]
+pub(crate) struct GolfCell{pub(crate) active:bool,pub(crate) nactive:bool,pub(crate) tile_type:u16,pub(crate) slope:u8,pub(crate) half:bool,pub(crate) frame_y:i16,pub(crate) liquid:u8,pub(crate) liquid_type:u8,pub(crate) solid:bool,pub(crate) solid_top:bool}
+pub(crate) fn projectile_golf_cell(x:i32,y:i32)->Result<Option<GolfCell>,i32>{
+    let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
+    if x<0||y<0||x as usize>=grid.width||y as usize>=grid.height{return Ok(None)}
+    let tile=grid.records[x as usize*grid.height+y as usize];if tile.present==0{return Ok(None)}let t=tile.tile_type as usize;
+    Ok(Some(GolfCell{active:tile.s_header&0x20!=0,nactive:tile.s_header&0x60==0x20,tile_type:tile.tile_type,slope:((tile.s_header&0x7000)>>12)as u8,half:tile.s_header&0x400!=0,frame_y:tile.frame_y,
+        liquid:tile.liquid,liquid_type:(tile.b_header>>5)&3,solid:grid.solid.get(t).copied().unwrap_or(0)!=0,solid_top:grid.solid_top.get(t).copied().unwrap_or(0)!=0}))
+}
 // Collision.IsWorldPointSolid(point, treatPlatformsAsNonSolid) on the native grid.
 pub(crate) fn projectile_world_point_solid(x:f32,y:f32,platforms_open:bool,max_tiles_x:i32,max_tiles_y:i32)->Result<bool,i32>{
     let lock=grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(BAD_ARGUMENT)};
