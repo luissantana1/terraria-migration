@@ -374,3 +374,12 @@ byte-identical (`summary same=26 differ=0 notNative=0 managedChangedNothing=0`).
 `GrantArmorBenefits`. The family-1 phase equips them in nine sets, and only the last set's 5001 calls arrive. The cause is not
 established. It is a census coverage question, not a port result, and the per-type fixture above is the evidence that covers the
 switch types.
+
+**Harness control (one, approved; cited for the whole harness, not per phase).** The native 5001 `move_speed` step was
+perturbed by +0.01 (0.25 to 0.26). Rebuilt; the fixture reported `type=5001 recordEqual=no firstDiffByte=2135` and
+`summary same=25 differ=1`. So the comparator can fail, and it failed on the type it should. The source was restored from a
+saved copy (`cmp` identical, zero markers), the release library rebuilt, and the fixture rerun: `summary same=26 differ=0`.
+This control covers the instrument. It is not a control on each port branch.
+
+**Phase 1 status: complete** (routing counts reconciled within one arm; per-type differential 26 of 26 on one input; harness
+control passed; the two prologue defects recorded; the census switch-coverage limitation recorded and not debugged).
