@@ -22,15 +22,16 @@ pub fn admits(entry: i32) -> bool {
 
 /// Routing family of an armor item type: 1 = native (phase 1), 0 = managed. Rust answers; C# asks and counts only.
 pub fn armor_family(item_type: i32) -> i32 {
-    if SWITCH_TYPES.contains(&item_type) || item_type == 5001 { 1 } else { 0 }
+    if SWITCH_TYPES.contains(&item_type) || item_type == 5001 || PHASE2_TYPES.contains(&item_type) { 1 } else { 0 }
 }
 
-/// Family-1 types in order: the 25 switch cases, then 5001. Index = position here.
-pub const FAMILY1_TYPES: usize = 26;
+/// Family-1 types in order: the 25 switch cases, then 5001 (index 25), then the phase 2 groups. Index = position here.
+pub const FAMILY1_TYPES: usize = 26 + PHASE2_TYPES.len();
 
 fn family1_index(item_type: i32) -> Option<usize> {
     if item_type == 5001 { return Some(25); }
-    SWITCH_TYPES.iter().position(|&c| c == item_type)
+    if let Some(i) = SWITCH_TYPES.iter().position(|&c| c == item_type) { return Some(i); }
+    PHASE2_TYPES.iter().position(|&c| c == item_type).map(|i| 26 + i)
 }
 
 /// Native completions per family-1 type (ABI 34 apparatus, counting only: read by the census, nothing else reads it).
@@ -38,8 +39,10 @@ static NATIVE_BY_TYPE: [std::sync::atomic::AtomicU64; FAMILY1_TYPES] = [const { 
 
 /// Family-1 type at `index` (0..26), or 0 out of range. Lets the census list the families without a C# copy of the list.
 pub fn family1_type(index: i32) -> i32 {
-    if index == 25 { return 5001; }
-    usize::try_from(index).ok().and_then(|i| SWITCH_TYPES.get(i).copied()).unwrap_or(0)
+    let Ok(i) = usize::try_from(index) else { return 0 };
+    if i < 25 { return SWITCH_TYPES[i]; }
+    if i == 25 { return 5001; }
+    PHASE2_TYPES.get(i - 26).copied().unwrap_or(0)
 }
 
 /// Native completions of family-1 type `item_type` (0 for any other type).
@@ -103,8 +106,17 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
             }
             // 13225-13342: the switch, applied to the same record in source order. 5001 is not a switch case (its branch is
             // the 13214 test above), so the switch runs only for the 25 case types.
-            if ty != 5001 && !apply_switch(r, ty) {
-                return Err(PLAYER_ERR_NOT_ADMITTED);
+            if SWITCH_TYPES.contains(&ty) {
+                if !apply_switch(r, ty) {
+                    return Err(PLAYER_ERR_NOT_ADMITTED);
+                }
+            }
+            // 13343-14050: the phase 2 groups, in source order, for their types (5100 is managed and never reaches here).
+            if PHASE2_TYPES.contains(&ty) {
+                let tenth = ctx.input.has(PLAYER_WORLD_TENTH_ANNIVERSARY);
+                if !apply_phase2(r, ty, tenth) {
+                    return Err(PLAYER_ERR_NOT_ADMITTED);
+                }
             }
             count_native(ty);
             finish(state, done())
@@ -237,6 +249,716 @@ pub fn apply_switch(r: &mut PlayerRecord, item_type: i32) -> bool {
     }
     true
 }
+
+pub const PHASE2_TYPES: [i32; 159] = [100, 101, 102, 123, 124, 125, 151, 152, 153, 228, 229, 230, 231, 232, 233, 238, 256, 257, 258, 268, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 400, 401, 402, 403, 404, 410, 411, 551, 552, 553, 558, 559, 684, 685, 686, 792, 793, 794, 956, 957, 958, 959, 960, 961, 962, 1001, 1002, 1003, 1004, 1005, 1158, 1159, 1160, 1161, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214, 1215, 1216, 1217, 1218, 1219, 1282, 1283, 1284, 1285, 1286, 1287, 1316, 1317, 1318, 1504, 1505, 1546, 1547, 1548, 1549, 1550, 1832, 1833, 1834, 2189, 2199, 2200, 2201, 2202, 2275, 2277, 2279, 2361, 2362, 2363, 2367, 2368, 2369, 2370, 2371, 2372, 2757, 2758, 2759, 2760, 2761, 2762, 2763, 2764, 2765, 3109, 3212, 3266, 3267, 3268, 3374, 3375, 3376, 3381, 3382, 3383, 3770, 3776, 3777, 3778, 4008, 4256, 4404, 4873, 4896, 4897, 4898, 4899, 4900, 4901, 4982, 4983, 4984, 5068, 5524, 5589, 5590, 5591, 5592, 5593];
+// generated from pristine Player.cs 13343-14050 (phase 2). Groups in source order; a type may match several groups.
+pub fn apply_phase2(r: &mut PlayerRecord, ty: i32, tenth: bool) -> bool {
+    let mut matched = false;
+    if ty == 268 {
+        matched = true;
+        r.acc_diving_helm = 1;
+    }
+    if ty == 238 {
+        matched = true;
+        r.magic_damage += 0.05f32;
+        if tenth {
+        r.max_minions += 1;
+        }
+    }
+    if ty == 3770 {
+        matched = true;
+        r.slow_fall = 1;
+    }
+    if ty == 4404 {
+        matched = true;
+        r.can_float_in_water = 1;
+    }
+    if ty == 3776 {
+        matched = true;
+        r.magic_damage += 0.15f32;
+        r.minion_damage += 0.15f32;
+    }
+    if ty == 3777 {
+        matched = true;
+        r.stat_mana_max2 += 40;
+        r.minion_damage += 0.1f32;
+        r.max_minions += 1;
+    }
+    if ty == 3778 {
+        matched = true;
+        r.stat_mana_max2 += 40;
+        r.magic_damage += 0.1f32;
+        r.max_minions += 1;
+    }
+    if ty == 3212 {
+        matched = true;
+        let num: i32 = 5;
+        r.armor_penetration += num;
+    }
+    if ty == 2277 {
+        matched = true;
+        r.magic_damage += 0.05f32;
+        r.melee_damage += 0.05f32;
+        r.ranged_damage += 0.05f32;
+        r.minion_damage += 0.05f32;
+        r.magic_crit += 5;
+        r.ranged_crit += 5;
+        r.melee_crit += 5;
+        r.melee_speed += 0.1f32;
+        r.move_speed += 0.1f32;
+    }
+    if ty == 2279 {
+        matched = true;
+        r.magic_damage += 0.06f32;
+        r.magic_crit += 6;
+        r.mana_cost -= 0.1f32;
+    }
+    if ty == 3109 || ty == 4008 {
+        matched = true;
+        r.night_vision = 1;
+    }
+    if ty == 256 || ty == 257 || ty == 258 {
+        matched = true;
+        r.ranged_crit += 3;
+        r.melee_crit += 3;
+        r.magic_crit += 3;
+    }
+    if ty == 3374 {
+        matched = true;
+        r.ranged_crit += 4;
+    }
+    if ty == 3375 {
+        matched = true;
+        r.ranged_damage += 0.05f32;
+    }
+    if ty == 3376 {
+        matched = true;
+        r.ranged_crit += 4;
+    }
+    if ty == 151 || ty == 959 || ty == 152 || ty == 153 {
+        matched = true;
+        r.ranged_damage += 0.05f32;
+    }
+    if ty == 2275 {
+        matched = true;
+        r.magic_damage += 0.06f32;
+        r.magic_crit += 6;
+    }
+    if ty == 123 || ty == 124 || ty == 125 {
+        matched = true;
+        r.magic_damage += 0.09f32;
+    }
+    if ty == 228 || ty == 960 {
+        matched = true;
+        r.stat_mana_max2 += 40;
+        r.magic_crit += 6;
+    }
+    if ty == 229 || ty == 961 {
+        matched = true;
+        r.stat_mana_max2 += 20;
+        r.magic_damage += 0.06f32;
+    }
+    if ty == 230 || ty == 962 {
+        matched = true;
+        r.stat_mana_max2 += 20;
+        r.magic_crit += 6;
+    }
+    if ty == 100 || ty == 101 || ty == 102 {
+        matched = true;
+        r.magic_crit += 5;
+        r.melee_crit += 5;
+        r.ranged_crit += 5;
+    }
+    if ty == 956 || ty == 957 || ty == 958 {
+        matched = true;
+        r.magic_crit += 5;
+        r.melee_crit += 5;
+        r.ranged_crit += 5;
+    }
+    if ty == 792 || ty == 793 || ty == 794 {
+        matched = true;
+        r.melee_damage += 0.03f32;
+        r.ranged_damage += 0.03f32;
+        r.magic_damage += 0.03f32;
+        r.minion_damage += 0.03f32;
+    }
+    if ty == 231 {
+        matched = true;
+        r.melee_crit += 7;
+    }
+    if ty == 232 {
+        matched = true;
+        r.melee_damage += 0.07f32;
+    }
+    if ty == 233 {
+        matched = true;
+        r.melee_speed += 0.07f32;
+    }
+    if ty == 371 {
+        matched = true;
+        r.magic_crit += 9;
+        r.magic_damage += 0.1f32;
+        r.stat_mana_max2 += 40;
+    }
+    if ty == 372 {
+        matched = true;
+        r.move_speed += 0.1f32;
+        r.melee_damage += 0.15f32;
+    }
+    if ty == 373 {
+        matched = true;
+        r.ranged_damage += 0.1f32;
+        r.ranged_crit += 10;
+    }
+    if ty == 374 {
+        matched = true;
+        r.magic_crit += 5;
+        r.melee_crit += 5;
+        r.ranged_crit += 5;
+    }
+    if ty == 375 {
+        matched = true;
+        r.ranged_damage += 0.03f32;
+        r.melee_damage += 0.03f32;
+        r.magic_damage += 0.03f32;
+        r.minion_damage += 0.03f32;
+        r.move_speed += 0.1f32;
+    }
+    if ty == 376 {
+        matched = true;
+        r.magic_damage += 0.15f32;
+        r.stat_mana_max2 += 60;
+    }
+    if ty == 377 {
+        matched = true;
+        r.melee_crit += 8;
+        r.melee_damage += 0.1f32;
+    }
+    if ty == 378 {
+        matched = true;
+        r.ranged_damage += 0.12f32;
+        r.ranged_crit += 7;
+    }
+    if ty == 379 {
+        matched = true;
+        r.ranged_damage += 0.07f32;
+        r.melee_damage += 0.07f32;
+        r.magic_damage += 0.07f32;
+        r.minion_damage += 0.07f32;
+    }
+    if ty == 380 {
+        matched = true;
+        r.magic_crit += 10;
+        r.melee_crit += 10;
+        r.ranged_crit += 10;
+    }
+    if ty == 2367 || ty == 2368 || ty == 2369 || ty == 5591 || ty == 5592 || ty == 5593 {
+        matched = true;
+        r.fishing_skill += 5;
+    }
+    if ty == 400 {
+        matched = true;
+        r.magic_damage += 0.12f32;
+        r.magic_crit += 12;
+        r.stat_mana_max2 += 80;
+    }
+    if ty == 401 {
+        matched = true;
+        r.melee_crit += 7;
+        r.melee_damage += 0.14f32;
+    }
+    if ty == 402 {
+        matched = true;
+        r.ranged_damage += 0.14f32;
+        r.ranged_crit += 10;
+    }
+    if ty == 403 {
+        matched = true;
+        r.ranged_damage += 0.08f32;
+        r.melee_damage += 0.08f32;
+        r.magic_damage += 0.08f32;
+        r.minion_damage += 0.08f32;
+    }
+    if ty == 404 {
+        matched = true;
+        r.magic_crit += 7;
+        r.melee_crit += 7;
+        r.ranged_crit += 7;
+        r.move_speed += 0.05f32;
+    }
+    if ty == 1205 {
+        matched = true;
+        r.melee_damage += 0.12f32;
+        r.melee_speed += 0.12f32;
+    }
+    if ty == 1206 {
+        matched = true;
+        r.ranged_damage += 0.09f32;
+        r.ranged_crit += 9;
+    }
+    if ty == 1207 {
+        matched = true;
+        r.magic_damage += 0.09f32;
+        r.magic_crit += 9;
+        r.stat_mana_max2 += 60;
+    }
+    if ty == 1208 {
+        matched = true;
+        r.melee_damage += 0.03f32;
+        r.ranged_damage += 0.03f32;
+        r.magic_damage += 0.03f32;
+        r.minion_damage += 0.03f32;
+        r.magic_crit += 2;
+        r.melee_crit += 2;
+        r.ranged_crit += 2;
+    }
+    if ty == 1209 {
+        matched = true;
+        r.melee_damage += 0.02f32;
+        r.ranged_damage += 0.02f32;
+        r.magic_damage += 0.02f32;
+        r.minion_damage += 0.02f32;
+        r.magic_crit += 1;
+        r.melee_crit += 1;
+        r.ranged_crit += 1;
+    }
+    if ty == 1210 {
+        matched = true;
+        r.melee_damage += 0.11f32;
+        r.melee_speed += 0.11f32;
+        r.move_speed += 0.07f32;
+    }
+    if ty == 1211 {
+        matched = true;
+        r.ranged_crit += 15;
+        r.move_speed += 0.08f32;
+    }
+    if ty == 1212 {
+        matched = true;
+        r.magic_crit += 18;
+        r.stat_mana_max2 += 80;
+    }
+    if ty == 1213 {
+        matched = true;
+        r.magic_crit += 6;
+        r.melee_crit += 6;
+        r.ranged_crit += 6;
+    }
+    if ty == 1214 {
+        matched = true;
+        r.move_speed += 0.11f32;
+        r.melee_damage += 0.08f32;
+        r.ranged_damage += 0.08f32;
+        r.magic_damage += 0.08f32;
+        r.minion_damage += 0.08f32;
+    }
+    if ty == 1215 {
+        matched = true;
+        r.melee_damage += 0.09f32;
+        r.melee_crit += 9;
+        r.melee_speed += 0.09f32;
+    }
+    if ty == 1216 {
+        matched = true;
+        r.ranged_damage += 0.16f32;
+        r.ranged_crit += 7;
+    }
+    if ty == 1217 {
+        matched = true;
+        r.magic_damage += 0.16f32;
+        r.magic_crit += 7;
+        r.stat_mana_max2 += 100;
+    }
+    if ty == 1218 {
+        matched = true;
+        r.melee_damage += 0.04f32;
+        r.ranged_damage += 0.04f32;
+        r.magic_damage += 0.04f32;
+        r.minion_damage += 0.04f32;
+        r.magic_crit += 3;
+        r.melee_crit += 3;
+        r.ranged_crit += 3;
+    }
+    if ty == 1219 {
+        matched = true;
+        r.melee_damage += 0.03f32;
+        r.ranged_damage += 0.03f32;
+        r.magic_damage += 0.03f32;
+        r.minion_damage += 0.03f32;
+        r.magic_crit += 3;
+        r.melee_crit += 3;
+        r.ranged_crit += 3;
+        r.move_speed += 0.06f32;
+    }
+    if ty == 558 || ty == 4898 {
+        matched = true;
+        r.magic_damage += 0.12f32;
+        r.magic_crit += 12;
+        r.stat_mana_max2 += 100;
+    }
+    if ty == 559 || ty == 4896 {
+        matched = true;
+        r.melee_crit += 10;
+        r.melee_damage += 0.1f32;
+        r.melee_speed += 0.1f32;
+    }
+    if ty == 553 || ty == 4897 {
+        matched = true;
+        r.ranged_damage += 0.15f32;
+        r.ranged_crit += 8;
+    }
+    if ty == 4873 || ty == 4899 {
+        matched = true;
+        r.minion_damage += 0.1f32;
+        r.max_minions += 1;
+    }
+    if ty == 551 || ty == 4900 {
+        matched = true;
+        r.magic_crit += 7;
+        r.melee_crit += 7;
+        r.ranged_crit += 7;
+    }
+    if ty == 552 || ty == 4901 {
+        matched = true;
+        r.ranged_damage += 0.07f32;
+        r.melee_damage += 0.07f32;
+        r.magic_damage += 0.07f32;
+        r.minion_damage += 0.07f32;
+        r.move_speed += 0.08f32;
+    }
+    if ty == 4982 {
+        matched = true;
+        r.ranged_crit += 5;
+        r.melee_crit += 5;
+        r.magic_crit += 5;
+        r.mana_cost -= 0.1f32;
+    }
+    if ty == 4983 {
+        matched = true;
+        r.ranged_damage += 0.05f32;
+        r.melee_damage += 0.05f32;
+        r.magic_damage += 0.05f32;
+        r.minion_damage += 0.05f32;
+        r.huntress_ammo_cost90 = 1;
+    }
+    if ty == 4984 {
+        matched = true;
+        r.melee_speed += 0.1f32;
+        r.move_speed += 0.2f32;
+    }
+    if ty == 1001 {
+        matched = true;
+        r.melee_damage += 0.16f32;
+        r.melee_crit += 6;
+    }
+    if ty == 1002 {
+        matched = true;
+        r.ranged_damage += 0.16f32;
+        r.chloro_ammo_cost80 = 1;
+    }
+    if ty == 1003 {
+        matched = true;
+        r.magic_damage += 0.16f32;
+        r.stat_mana_max2 += 80;
+        r.mana_cost -= 0.17f32;
+    }
+    if ty == 5524 {
+        matched = true;
+        r.minion_damage += 0.16f32;
+        r.max_minions += 1;
+    }
+    if ty == 1004 {
+        matched = true;
+        r.melee_damage += 0.05f32;
+        r.magic_damage += 0.05f32;
+        r.ranged_damage += 0.05f32;
+        r.minion_damage += 0.05f32;
+        r.magic_crit += 7;
+        r.melee_crit += 7;
+        r.ranged_crit += 7;
+    }
+    if ty == 1005 {
+        matched = true;
+        r.magic_crit += 8;
+        r.melee_crit += 8;
+        r.ranged_crit += 8;
+        r.move_speed += 0.05f32;
+    }
+    if ty == 2189 {
+        matched = true;
+        r.stat_mana_max2 += 60;
+        r.mana_cost -= 0.13f32;
+        r.magic_damage += 0.1f32;
+        r.magic_crit += 10;
+    }
+    if ty == 1504 {
+        matched = true;
+        r.magic_damage += 0.07f32;
+        r.magic_crit += 7;
+    }
+    if ty == 1505 {
+        matched = true;
+        r.magic_damage += 0.08f32;
+        r.move_speed += 0.08f32;
+    }
+    if ty == 1546 {
+        matched = true;
+        r.ranged_crit += 5;
+        r.arrow_damage *= 1.12f32;
+    }
+    if ty == 1547 {
+        matched = true;
+        r.ranged_crit += 5;
+        r.bullet_damage *= 1.12f32;
+    }
+    if ty == 1548 {
+        matched = true;
+        r.ranged_crit += 5;
+        r.rocket_damage *= 1.12f32;
+    }
+    if ty == 1549 {
+        matched = true;
+        r.ranged_crit += 13;
+        r.ranged_damage += 0.13f32;
+        r.ammo_cost80 = 1;
+    }
+    if ty == 1550 {
+        matched = true;
+        r.ranged_crit += 7;
+        r.move_speed += 0.12f32;
+    }
+    if ty == 1282 {
+        matched = true;
+        r.stat_mana_max2 += 20;
+        r.mana_cost -= 0.05f32;
+    }
+    if ty == 1283 {
+        matched = true;
+        r.stat_mana_max2 += 40;
+        r.mana_cost -= 0.07f32;
+    }
+    if ty == 1284 {
+        matched = true;
+        r.stat_mana_max2 += 40;
+        r.mana_cost -= 0.09f32;
+    }
+    if ty == 1285 {
+        matched = true;
+        r.stat_mana_max2 += 60;
+        r.mana_cost -= 0.11f32;
+    }
+    if ty == 1286 || ty == 4256 {
+        matched = true;
+        r.stat_mana_max2 += 60;
+        r.mana_cost -= 0.13f32;
+    }
+    if ty == 1287 {
+        matched = true;
+        r.stat_mana_max2 += 80;
+        r.mana_cost -= 0.15f32;
+    }
+    if ty == 1316 || ty == 1317 || ty == 1318 {
+        matched = true;
+        r.aggro += 250;
+    }
+    if ty == 1316 {
+        matched = true;
+        r.melee_damage += 0.06f32;
+    }
+    if ty == 1317 {
+        matched = true;
+        r.melee_damage += 0.08f32;
+        r.melee_crit += 8;
+    }
+    if ty == 1318 {
+        matched = true;
+        r.melee_crit += 4;
+    }
+    if ty == 2199 || ty == 2202 {
+        matched = true;
+        r.aggro += 250;
+    }
+    if ty == 2201 {
+        matched = true;
+        r.aggro += 400;
+    }
+    if ty == 2199 {
+        matched = true;
+        r.melee_damage += 0.06f32;
+    }
+    if ty == 2200 {
+        matched = true;
+        r.melee_damage += 0.08f32;
+        r.melee_crit += 8;
+        r.melee_speed += 0.06f32;
+        r.move_speed += 0.06f32;
+    }
+    if ty == 2201 {
+        matched = true;
+        r.melee_damage += 0.05f32;
+        r.melee_crit += 5;
+    }
+    if ty == 2202 {
+        matched = true;
+        r.melee_speed += 0.06f32;
+        r.move_speed += 0.06f32;
+    }
+    if ty == 684 {
+        matched = true;
+        r.ranged_damage += 0.16f32;
+        r.melee_damage += 0.16f32;
+    }
+    if ty == 685 {
+        matched = true;
+        r.melee_crit += 11;
+        r.ranged_crit += 11;
+    }
+    if ty == 686 {
+        matched = true;
+        r.move_speed += 0.08f32;
+        r.melee_speed += 0.1f32;
+    }
+    if ty == 5068 {
+        matched = true;
+        r.max_minions += 1;
+        r.minion_damage += 0.05f32;
+    }
+    if ty == 2361 {
+        matched = true;
+        r.max_minions += 1;
+        r.minion_damage += 0.04f32;
+    }
+    if ty == 2362 {
+        matched = true;
+        r.max_minions += 1;
+        r.minion_damage += 0.04f32;
+    }
+    if ty == 2363 {
+        matched = true;
+        r.minion_damage += 0.05f32;
+    }
+    if ty == 3266 {
+        matched = true;
+        r.minion_damage += 0.08f32;
+    }
+    if ty == 3267 {
+        matched = true;
+        r.max_minions += 1;
+    }
+    if ty == 3268 {
+        matched = true;
+        r.minion_damage += 0.08f32;
+    }
+    if ty == 410 || ty == 411 || ty == 5589 || ty == 5590 {
+        matched = true;
+        r.pick_speed -= 0.1f32;
+    }
+    if (ty >= 1158 && ty <= 1161) {
+        matched = true;
+        r.max_minions += 1;
+    }
+    if ty == 1159 {
+        matched = true;
+        r.whip_range_multiplier += 0.1f32;
+    }
+    if (ty >= 1159 && ty <= 1161) {
+        matched = true;
+        r.minion_damage += 0.1f32;
+    }
+    if (ty >= 2370 && ty <= 2371) {
+        matched = true;
+        r.minion_damage += 0.05f32;
+        r.max_minions += 1;
+    }
+    if ty == 2372 {
+        matched = true;
+        r.minion_damage += 0.06f32;
+        r.max_minions += 1;
+    }
+    if ty == 3381 {
+        matched = true;
+        r.max_minions += 1;
+        r.max_turrets += 1;
+        r.minion_damage += 0.22f32;
+    }
+    if ty == 3382 || ty == 3383 {
+        matched = true;
+        r.max_minions += 2;
+        r.whip_range_multiplier += 0.15f32;
+        r.minion_damage += 0.22f32;
+    }
+    if ty == 2763 {
+        matched = true;
+        r.aggro += 300;
+        r.melee_crit += 26;
+        r.life_regen += 2;
+    }
+    if ty == 2764 {
+        matched = true;
+        r.aggro += 300;
+        r.melee_damage += 0.29f32;
+        r.life_regen += 2;
+    }
+    if ty == 2765 {
+        matched = true;
+        r.aggro += 300;
+        r.melee_speed += 0.15f32;
+        r.move_speed += 0.15f32;
+        r.life_regen += 2;
+    }
+    if ty == 2757 {
+        matched = true;
+        r.ranged_crit += 7;
+        r.ranged_damage += 0.16f32;
+    }
+    if ty == 2758 {
+        matched = true;
+        r.ammo_cost75 = 1;
+        r.ranged_crit += 12;
+        r.ranged_damage += 0.12f32;
+    }
+    if ty == 2759 {
+        matched = true;
+        r.ranged_crit += 8;
+        r.ranged_damage += 0.08f32;
+        r.move_speed += 0.1f32;
+    }
+    if ty == 2760 {
+        matched = true;
+        r.stat_mana_max2 += 60;
+        r.mana_cost -= 0.15f32;
+        r.magic_crit += 7;
+        r.magic_damage += 0.07f32;
+    }
+    if ty == 2761 {
+        matched = true;
+        r.magic_damage += 0.09f32;
+        r.magic_crit += 9;
+    }
+    if ty == 2762 {
+        matched = true;
+        r.move_speed += 0.1f32;
+        r.magic_damage += 0.1f32;
+    }
+    if ty == 1832 {
+        matched = true;
+        r.max_minions += 1;
+        r.minion_damage += 0.11f32;
+    }
+    if ty == 1833 {
+        matched = true;
+        r.max_minions += 2;
+        r.minion_damage += 0.11f32;
+    }
+    if ty == 1834 {
+        matched = true;
+        r.move_speed += 0.2f32;
+        r.max_minions += 1;
+        r.minion_damage += 0.11f32;
+    }
+    matched
+}
+
 
 #[cfg(test)]
 mod tests {

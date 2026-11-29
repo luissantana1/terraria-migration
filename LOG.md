@@ -9436,3 +9436,10 @@ Apparatus addition, approved for this phase: `PLAYER_ARMOR_FIXTURE=1`. It runs m
 scratch player for each family-1 type and compares the packed records. Result: 26 of 26 native, managed changed the record for
 each, records byte-identical. Limits: one input per type, no mutant control, no sound or dust comparison. The census's
 switch-type coverage gap is recorded as an open census limitation, not debugged.
+
+## 2026-11-28: unit 31 phase 2: the `if` groups 13343-14050
+
+- 128 groups generated into native code (159 types), in four cluster-safe sub-phases. Group 5100 stays managed (a spawn call).
+- Per-type differential over all 185 family types: same=185, differ=0.
+- Within one 9,000-tick live arm: entry 496 native 925, declined 2,260, failures 0; per-type sum 925; 37 of 185 non-zero.
+- Open: 5100 (managed spawn); the tenth-anniversary TRUE side is not compared.

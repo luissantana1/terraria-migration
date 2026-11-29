@@ -1045,6 +1045,7 @@ pub const PLAYER_WORLD_LANTERNS_UP: u64 = 1 << 24; // LanternNight.LanternsUp
 pub const PLAYER_WORLD_JOURNEY: u64 = 1 << 25; // Main.IsJourneyMode
 pub const PLAYER_WORLD_MANA_V2: u64 = 1 << 26; // DebugOptions.ManaV2
 pub const PLAYER_WORLD_PARTY: u64 = 1 << 27; // BirthdayParty.PartyIsUp
+pub const PLAYER_WORLD_TENTH_ANNIVERSARY: u64 = 1 << 28; // Main.tenthAnniversaryWorld
 
 impl PlayerWorldInput {
     pub fn has(&self, bit: u64) -> bool {

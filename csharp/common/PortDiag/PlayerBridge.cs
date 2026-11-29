@@ -612,6 +612,7 @@ internal static unsafe partial class PlayerBridge
 		if (Main.IsJourneyMode) w |= 1UL << 25;
 		if (Terraria.Testing.DebugOptions.ManaV2) w |= 1UL << 26;
 		if (BirthdayParty.PartyIsUp) w |= 1UL << 27;
+		if (Main.tenthAnniversaryWorld) w |= 1UL << 28; // PLAYER_WORLD_TENTH_ANNIVERSARY
 		input.WorldFlags = w;
 		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
 		input.DayRate = Main.dayRate;
