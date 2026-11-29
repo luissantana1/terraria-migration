@@ -9429,3 +9429,10 @@ question; C# keeps no type list. Approved by the plan owner. Documented in `plan
 - Final full 9,000-tick live run (`reports/run-server-579096.log`, build `d1638a00ebfe`): entry 496 native 25, managed 3,160
   declined, failures 0; per-type native sum 25; 25 of 26 families zero.
 - Phase 1 is not done: the 25 switch types are not reached by the census, and no value comparison has been made.
+
+## 2026-11-28: unit 31 phase 1: per-type differential, all 26 family-1 types agree on one input
+
+Apparatus addition, approved for this phase: `PLAYER_ARMOR_FIXTURE=1`. It runs managed and native `GrantArmorBenefits` on a
+scratch player for each family-1 type and compares the packed records. Result: 26 of 26 native, managed changed the record for
+each, records byte-identical. Limits: one input per type, no mutant control, no sound or dust comparison. The census's
+switch-type coverage gap is recorded as an open census limitation, not debugged.

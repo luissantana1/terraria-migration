@@ -200,6 +200,8 @@ internal static unsafe partial class PlayerBridge
 	private const int PlayerDeclined = -9; // PLAYER_ERR_DECLINED in player.rs
 	private static readonly long[] _declined = new long[PlayerEntry.Slots];
 	/// Per-family-1-type native completions and their sum, read from Rust (the list is Rust's; nothing here repeats it).
+	/// ABI 34 fixture accessors (counting and comparison only): the family-1 type at index i (0 at the end).
+	internal static int ArmorFamilyTypeAt(int index) => trs_player_armor_family_type(index);
 	internal static void ArmorFamilyCounts(out int types, out ulong sum, out int zeros, List<string> lines)
 	{
 		types = 0; sum = 0; zeros = 0;

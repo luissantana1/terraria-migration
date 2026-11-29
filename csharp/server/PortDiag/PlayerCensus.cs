@@ -577,6 +577,7 @@ internal static class PlayerCensus
 			if (!SyntheticPlayer.Wanted) throw new InvalidOperationException("PLAYER_CENSUS needs the synthetic player (SYNTH_PLAYER=0 is set)");
 			if (Main.myPlayer != 255) throw new InvalidOperationException("PLAYER_CENSUS: Main.myPlayer is " + Main.myPlayer + ", expected 255; the control injection assumes a remote player");
 			Build();
+			if (PortDiagEnv.Get("PLAYER_ARMOR_FIXTURE") == "1") PlayerArmorFixture.Run();
 			_phases = Schedule();
 			// PLAYER_CENSUS_ONLY=<phase name>: ITERATION ONLY. Keeps the named phase and nothing else; the phase then runs
 			// without the 41 phases before it, so its counts are not phase evidence. Unset, the schedule is untouched.

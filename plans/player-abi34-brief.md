@@ -348,3 +348,29 @@ Even 5001 has counts only. No value comparison against managed has been made for
 path produces the same effects. The census's armor-set phase is what reaches the switch's neighbours; the family-1 phase
 (`armor-family1`) equips the switch types in nine sets, but only the last set's 5001 calls reach `GrantArmorBenefits`. Why the
 earlier sets' items do not reach the call is not established. It is a census coverage question and is open.
+
+## Unit 31 phase 1: per-type differential (the phase's evidence)
+
+**Apparatus addition (approved for this phase): `PLAYER_ARMOR_FIXTURE=1`** (`csharp/server/PortDiag/PlayerArmorFixture.cs`).
+It runs once, at census build time, before any tick, on a scratch player. For each family-1 type it equips the item in
+armor slot 0, runs the managed body (`GrantArmorBenefitsCSharp`, by reflection, so the wrapper is bypassed), restores the
+record, runs the wrapper (native when Rust takes the call), and compares the packed records byte for byte. It also records
+whether the managed run changed the record at all, so an equal pair cannot be vacuous. It does not touch the synthetic
+player or any tick. Counting and comparison only.
+
+**Result, 2026-11-28, build `6ec6cf4e2001` (short live arm, 60 ticks; `reports/run-server-*`, fixture lines in the log):**
+all 26 family-1 types: native ran once, the managed run changed the record, and the native and managed records are
+byte-identical (`summary same=26 differ=0 notNative=0 managedChangedNothing=0`).
+
+**Limits of this evidence, stated so nobody reads more into it:**
+- One input per type: a default scratch player, one item in armor slot 0, no other equipment, no buffs, no RNG. The effects
+  are additive on the record, so one input shows agreement on that input, not on all inputs.
+- The comparison's power to fail has not been demonstrated (no mutant control, by the approved scope). A mutated native
+  constant has not been shown to produce a difference.
+- The fixture does not compare anything the record does not hold: sound, dust and item-table side effects are not compared.
+- The census counts (above) remain the routing check. They are not the correctness evidence.
+
+**Open census limitation (recorded, not being debugged):** in the full census the 25 switch types never reach
+`GrantArmorBenefits`. The family-1 phase equips them in nine sets, and only the last set's 5001 calls arrive. The cause is not
+established. It is a census coverage question, not a port result, and the per-type fixture above is the evidence that covers the
+switch types.
