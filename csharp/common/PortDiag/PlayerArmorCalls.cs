@@ -5,14 +5,17 @@ using System;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.Audio;
 using Terraria.DataStructures;
+using Terraria.ID;
 
 namespace Terraria.PortDiag;
 
 internal static unsafe partial class PlayerBridge
 {
 	internal const int ArmorCallDoBootsFlowers = 590, ArmorCallDoBootsFlames = 591, ArmorCallSetStoolStats = 592,
-		ArmorCallLightAlongMount = 593, ArmorCallSetItemReference = 594, ArmorCallSpawnHallucination = 595;
+		ArmorCallLightAlongMount = 593, ArmorCallSetItemReference = 594, ArmorCallSpawnHallucination = 595,
+		ArmorCallAddLight = 596, ArmorCallPlaySound = 597;
 
 	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucination", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -28,6 +31,7 @@ internal static unsafe partial class PlayerBridge
 			case 4: p.starCloakItem_snakeCloakOverrideItem = value; break;
 			case 5: p.honeyCombItem = value; break;
 			case 6: p.boneGloveItem = value; break;
+			case 7: p.brainOfConfusionItem = value; break;
 			default: throw new ArgumentOutOfRangeException(nameof(field), field, "unknown item-reference field");
 		}
 		return value;
@@ -74,6 +78,20 @@ internal static unsafe partial class PlayerBridge
 				if (item == null || _spawnHallucination == null) return false;
 				_spawnHallucination.Invoke(p, new object[] { item });
 				InvalidateContext();
+				return true;
+			}
+			case ArmorCallAddLight:
+				// Lighting.AddLight(int i, int j, float r, float g, float b): a1 = tile x, a2 = tile y, floats = r, g, b.
+				Lighting.AddLight(a1, a2, c.Floats[0], c.Floats[1], c.Floats[2]);
+				return true;
+			case ArmorCallPlaySound:
+				// SoundEngine.PlaySound(SoundID.X, position): a1 = the sound id this unit uses (166, 60); floats = x, y.
+				// Any other id declines, so a new sound is added here on purpose, not by accident.
+			{
+				var at = new Vector2(c.Floats[0], c.Floats[1]);
+				if (a1 == 166) SoundEngine.PlaySound(SoundID.Item166, at);
+				else if (a1 == 60) SoundEngine.PlaySound(SoundID.Item60, at);
+				else return false;
 				return true;
 			}
 			default:

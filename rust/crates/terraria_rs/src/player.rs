@@ -979,7 +979,11 @@ pub const PLAYER_CALL_LIGHT_ALONG_MOUNT: i32 = 593;
 /// 4 snakeCloak override, 5 honeyCombItem, 6 boneGloveItem); a2 = the item row, or -1 for the pristine `= null`.
 pub const PLAYER_CALL_SET_ITEM_REFERENCE: i32 = 594;
 /// SpawnHallucination(Item item): a1 = the item row. Private in managed code; reached by reflection (segment, pristine 14585).
-pub const PLAYER_CALL_SPAWN_HALLUCINATION: i32 = 595; // ApplyWilsonBeard(Item)
+pub const PLAYER_CALL_SPAWN_HALLUCINATION: i32 = 595;
+/// Lighting.AddLight(tile x, tile y, r, g, b): ints a1 = x, a2 = y; floats = r, g, b. Segment B presentation (pristine 15341+).
+pub const PLAYER_CALL_ADD_LIGHT: i32 = 596;
+/// SoundEngine.PlaySound(sound, position): a1 = sound id (166 or 60, the only ones the armor segments use); floats = x, y.
+pub const PLAYER_CALL_PLAY_SOUND: i32 = 597; // ApplyWilsonBeard(Item)
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
