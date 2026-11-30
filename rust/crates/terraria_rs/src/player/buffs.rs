@@ -9,8 +9,9 @@
 //! * segment A (unit 25, phases 0..=999): 9942-10687, the prologue (phase 0, [`SEGMENT_A`]), the loop head
 //!   ([`LOOP_HEAD`], the `continue` test and the `buffTime[j]--`) and the chain branches up to `buffType[j] == 134`;
 //! * segment B (unit 26, phases 1000..=1999): 10688-11393, the branches from `buffType[j] == 135` to `== 27 || 101 || 102`;
-//! * segment C (unit 27, phases 2000..=2999): 11394-12155, the branches from `buffType[j] == 40` to the end of the chain,
-//!   and the epilogue after the loop ([`AFTER_LOOP`], 12080-12155).
+//! * segment C (unit 27, phases 2000..=2999): 11394-12131, the branches from `buffType[j] == 40` to the end of the chain
+//!   (12131 closes the chain), and the epilogue after the loop ([`AFTER_LOOP`], 12133-12154, once per call; 12132 closes
+//!   the `for`, verified by brace matching).
 //!
 //! `j` lives in `state.locals[`[`BUFF_J`]`]`. A segment whose branches do not match `buffType[j]` hands over to the next
 //! segment's chain start with [`segment_next`] (`SEGMENT_B` / `SEGMENT_C`; C's last `else if` falls through to
@@ -41,7 +42,8 @@ pub const LOOP_HEAD: u16 = 1;
 pub const SEGMENT_B: u16 = 1000;
 /// Segment C: the chain from `else if (buffType[j] == 40)` (11394) for the same `j`.
 pub const SEGMENT_C: u16 = 2000;
-/// Segment C: after the loop (`UpdateHungerBuffs();` 12080 to the end).
+/// Segment C: the epilogue after the loop (`UpdateHungerBuffs();` 12133 to 12154: the luck sync and the lava opacity
+/// clamps), then the entry is done. Runs once per `UpdateBuffs` call, not once per buff.
 pub const AFTER_LOOP: u16 = 2900;
 
 /// `state.locals` slot of the loop index `j`.

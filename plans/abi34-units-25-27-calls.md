@@ -9,10 +9,10 @@ Nothing is ported here; this file is the input to the port.
 - Segment A (unit 25): 9942-10687. Loop head, the `buffType[j] == 1` branch and the MountType chain up to `== 134`. Line 10687 closes that branch.
 - Segment B (unit 26): 10688-11393. `else if (buffType[j] == 135)` at 10688; line 11393 closes the last branch of B.
 - Segment C (unit 27): 11394-12131. `else if (buffType[j] == 40)` at 11394; the chain closes at 12131 (after `== 79`).
-- Per-iteration tail (inside the loop, after the chain): 12132-12153 (`UpdateHungerBuffs()`, the luck sync, the lava vision and opacity clamps).
-- 12154 closes the `for`; 12155 closes the method. **No code runs after the loop.**
+- Post-loop epilogue (after the loop, once per UpdateBuffs call): 12133-12154 (`UpdateHungerBuffs()`, the luck sync, the lava vision and opacity clamps). 12132 closes the `for`.
+- 12155 closes the method. The epilogue is the only code after the loop.
 
-Correction: `player/buffs.rs` (module doc, lines 1-20) says segment C ends with an "epilogue after the loop" at 12080-12155. That is wrong. The chain runs to 12131, and 12132-12153 is per-iteration code inside the loop. `AFTER_LOOP` (2900) has no body to port. The plan's split (C = 11394-12155) is clean if the tail is read as per-iteration.
+Correction (this version supersedes the earlier one). Brace matching (depth profile from 9942) puts the loop body's closing brace at 12132. The tail 12133-12154 is at method-body depth: it is the post-loop epilogue, run once per call, not per buff. The earlier per-iteration reading was wrong, and so was the boundary the earlier `buffs.rs` note gave (12080-12155). The design in `buffs.rs` is right: a matched branch ends with `next_buff`, and the loop end runs the epilogue at `AFTER_LOOP` (2900).
 
 ## Statement counts (regex count over the verified ranges; approximate)
 
@@ -21,7 +21,7 @@ Correction: `player/buffs.rs` (module doc, lines 1-20) says segment C ends with 
 | A 9942-10687 | 192 | 150 | 4 | 0 | 34 | 40 |
 | B 10688-11393 | 102 | 145 | 0 | 2 (11360, 11373) | 86 | 93 |
 | C 11394-12131 | 252 | 137 | 4 | 1 (11415) | 38 | (in B/C/tail total 70) |
-| C tail 12132-12153 | 6 | 5 | 0 | 0 | 1 | (in the 70) |
+| C epilogue 12133-12154 (after the loop) | 6 | 5 | 0 | 0 | 1 | (in the 70) |
 
 The 40/93/70 site counts are per call, from a line-numbered scan of method calls: 203 sites in total.
 The `switch` statements are nested inside branches (not in the chain), so the chain itself is an if/else-if chain.
