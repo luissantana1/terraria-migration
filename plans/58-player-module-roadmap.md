@@ -19,7 +19,7 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 | 34 special CALLs 590-601 | `f74ec21`, `197a46d`, `ea9bfdb`, `6652a51`, `e45ef91` | DoBootsEffect x2, SetStats, case 5107 light, item refs 0-7, SpawnHallucination, AddLight, PlaySound (166, 60), ammoCyclingMode, local AddBuff (599), GetCurMusic (600), GetMaxMusic (601) |
 | 34 item table repack | `5313442` | native item table repacked after each executed CALL; census 60 s, failures 0 (build 6f4ad5700e53) |
 | 34 units 32, 33 | ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`) | all of segments A and B and ApplyWilsonBeard native, CALL or NOT_ADMITTED. Smoke: 1064 unit tests, both builds clean. ADMITTED false. Not run live; per-type differential and admission need approval |
-| 34 units 25, 26, 27 (buff chain) | stubs; plan `plans/abi34-units-25-27-plan.md` | not started; entry 400 needs all three; segment C (pristine 11394-12155) not yet read |
+| 34 units 25, 26, 27 (buff chain, entry 400) | ported (`0942111`, `e3bfbef`, `6af48b1`); plan `plans/abi34-units-25-27-plan.md`, CALL inventory `plans/abi34-units-25-27-calls.md` | segments A/B/C and the post-loop epilogue ported; CALLs 602-612; 8 stops remain (10055, 10299, 10363, 10405, 10784, 11064, 11745, 11871). Not admitted; entry 400 stays unadmitted until the stops are gone. 1,078 unit tests |
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
 **ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides

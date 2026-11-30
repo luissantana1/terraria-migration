@@ -445,3 +445,11 @@ native `currentItem`.
 - Index 105 (CanBeRecorded) declines with NOT_ADMITTED. Pristine throws there; the managed re-run throws the same way. The decline is counted as a failure. Owner decision pending.
 - Rule that is not yet enforced in code: a unit may decline only before its first side-effecting CALL, because a managed re-run after a partial native run repeats the CALL's effect.
 - Not verified live: local flower path (590), spawn (595), light (593), music branch (item 576). Needs admission.
+
+## Status after units 25-27 (smoke pass)
+
+- Units 25, 26, 27 ported (`0942111`, `e3bfbef`, `6af48b1`). None is admitted. Entry 400 is admitted only when all three are, so it stays unadmitted. 1,078 unit tests pass, server and host build clean.
+- Boundary correction: the loop body ends at 12132. The post-loop epilogue (12133-12154) runs once per UpdateBuffs call, at AFTER_LOOP, not per iteration.
+- CALLs 602-612 added (NewProjectile, other-player AddBuff, NPC AddBuff and FindBuffIndex, SendPlayerHurt, UpdateStarvingState, UpdateHungerBuffs, UpdateStormTigerStatus, UpdateAbigailStatus, SolidTile3, TorchGodsFlavor). 603-606 and 611 are used only by stopped branches.
+- Eight stops remain (10055, 10299, 10363, 10405, 10784, 11064, 11745, 11871). Each returns before its own branch's first CALL. Earlier iterations of the loop may already have made CALLs, so the decline rule is not met across iterations. That is why entry 400 stays unadmitted.
+- Not verified live: no census, fixture or live run covers units 25-27.
