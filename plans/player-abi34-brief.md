@@ -414,3 +414,24 @@ per-type differential, and a zero count here means the census did not reach them
 **Limits (kept verbatim from the phase 1 bar):** one input per type; no mutant control beyond the harness control already
 passed; no sound, dust or item-table comparison; census counts are the routing check only; the tenth-anniversary TRUE side is
 not compared; 5100 is managed.
+
+## Blocker fixes for units 32 and 33 (armor special CALLs 590-595)
+
+These are port plumbing, not new validation. The native code emits them where the managed statement is; the C# executor
+(`csharp/common/PortDiag/PlayerArmorCalls.cs`, dispatched from `PlayerCalls.cs` above the reflected range) runs the managed
+statement on the real Player object with the pristine arguments:
+- **590** `DoBootsEffect(DoBootsEffect_PlaceFlowersOnTile)`: unit 31, 3017/3993 branch (pristine 13206-13213). Native must
+  test local-player status itself before issuing it.
+- **591** `DoBootsEffect(DoBootsEffect_PlaceFlamesOnTile)`: segment B, pristine 15289.
+- **592** `portableStoolInfo.SetStats(26, 26, 26)`: segment A, pristine 14651.
+- **593** case 5107 light sequence: `MountedCenter.ToTileCoordinates`, `DelegateMethods.v3_1`, two `PlotTileLine` calls with
+  `CastLightOpen` (pristine 14664-14667). The `hasMagiluminescence` write stays native.
+- **594** item-reference write, for `starCloakItem` and its overrides, `honeyCombItem` and `boneGloveItem`. Args: field index
+  and item row, or -1 for null. The native record holds no Item reference. The managed field is set directly, and managed
+  readers (outside segments A and B) see it unchanged.
+- **595** `SpawnHallucination(Item)` (private in managed code, reached by reflection, pristine 14585). Arg: item row.
+
+**Not verified:** the executors compile and the Rust tests pass, but nothing yet emits these CALLs, so they have not run.
+Two things to check when the first unit uses them: that the record the executor reads (for 593, `Center`, `velocity`, `Left`
+and `Right`) reflects native writes made earlier in the same call, and that the item row passed in is the same object as the
+native `currentItem`.

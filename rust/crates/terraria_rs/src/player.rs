@@ -964,7 +964,22 @@ pub const PLAYER_CALL_APPLY_WILSON_BEARD: i32 = 579;
 /// ABI 34 unit 31 prologue: `RefreshInfoAccsFromItemType(type)` (reflected CALL, GrantArmorBenefits 13204).
 pub const PLAYER_CALL_REFRESH_INFO_ACCS_FROM_ITEM_TYPE: i32 = 580;
 /// ABI 34 unit 31 prologue: `RefreshMechanicalAccsFromItemType(type)` (reflected CALL, GrantArmorBenefits 13205).
-pub const PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE: i32 = 581; // ApplyWilsonBeard(Item)
+pub const PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE: i32 = 581;
+/// ABI 34 armor special CALLs (C# PlayerArmorCalls.cs). Each runs one managed statement with no native-side state.
+/// DoBootsEffect(DoBootsEffect_PlaceFlowersOnTile): unit 31, pristine 13206-13213 (local player only; Rust tests the owner).
+pub const PLAYER_CALL_DO_BOOTS_FLOWERS: i32 = 590;
+/// DoBootsEffect(DoBootsEffect_PlaceFlamesOnTile): segment B, pristine 15289.
+pub const PLAYER_CALL_DO_BOOTS_FLAMES: i32 = 591;
+/// portableStoolInfo.SetStats(26, 26, 26): segment A, pristine 14651 (cases 4341, 5126).
+pub const PLAYER_CALL_SET_STOOL_STATS: i32 = 592;
+/// Case 5107 light sequence: MountedCenter.ToTileCoordinates, DelegateMethods.v3_1, two PlotTileLine(CastLightOpen) calls.
+/// Segment A, pristine 14664-14667. The hasMagiluminescence write stays native.
+pub const PLAYER_CALL_LIGHT_ALONG_MOUNT: i32 = 593;
+/// Item-reference write: a1 = field (0 starCloakItem, 1 starCloak manaCloak override, 2 starVeil override, 3 beeCloak override,
+/// 4 snakeCloak override, 5 honeyCombItem, 6 boneGloveItem); a2 = the item row, or -1 for the pristine `= null`.
+pub const PLAYER_CALL_SET_ITEM_REFERENCE: i32 = 594;
+/// SpawnHallucination(Item item): a1 = the item row. Private in managed code; reached by reflection (segment, pristine 14585).
+pub const PLAYER_CALL_SPAWN_HALLUCINATION: i32 = 595; // ApplyWilsonBeard(Item)
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
