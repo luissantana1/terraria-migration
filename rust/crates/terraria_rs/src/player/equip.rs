@@ -56,6 +56,21 @@ pub fn hide_visible_accessory(state: &PlayerState, k: i32) -> bool {
     (0..32).contains(&k) && state.facts.hide_visible_accessory & (1u32 << k) != 0
 }
 
+/// `Main.rand.Next(max)` on the record's generator (the managed draw order is kept by the caller's order of calls).
+pub fn draw(rng: &mut UnifiedRandom, max: i32) -> Result<i32, i32> {
+    rng.next_max(max).map_err(|_| PLAYER_ERR_BAD_STATE)
+}
+
+/// `currentItem`'s record, read at each use: a CALL (SetDefaults) may change the item between two statements.
+pub fn cur_item(ctx: &PlayerContext, row: i32) -> Result<ItemRecord, i32> {
+    ctx.item_record(row).ok_or(PLAYER_ERR_TABLE)
+}
+
+/// `Main.player[index]` from the context (the other players), or an error when the index is not in the table.
+pub fn player_at<'a>(ctx: &PlayerContext<'a>, index: i32) -> Result<&'a NpcPlayer, i32> {
+    ctx.player(index).ok_or(PLAYER_ERR_TABLE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
