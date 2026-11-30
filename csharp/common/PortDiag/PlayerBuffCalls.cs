@@ -25,8 +25,14 @@ internal static unsafe partial class PlayerBridge
 		BuffCallSolidTile3 = 611, BuffCallTorchGodsFlavor = 612,
 		// Getters (defaults in pristine: see player.rs PLAYER_CALL_GET_WOF_NPC_INDEX).
 		BuffCallGetWofNpcIndex = 613, BuffCallGetUnderworldLayer = 614, BuffCallGetTalkNpc = 615,
-		BuffCallGetDebugManaV2 = 616, BuffCallGetDebugManaPotionDelay = 617;
+		BuffCallGetDebugManaV2 = 616, BuffCallGetDebugManaPotionDelay = 617,
+		// Stop replacements (ABI 34 units 25-27): setter, object-field getters, and the Kill / Hurt / projectile setters.
+		BuffCallSetTalkNpc = 618, BuffCallNpcState = 619, BuffCallNpcCenter = 620, BuffCallNpcBuffImmune = 621,
+		BuffCallPlayerState = 622, BuffCallPlayerCenter = 623, BuffCallPlayerBuffImmune = 624, BuffCallProjectileState = 625,
+		BuffCallProjectileKill = 626, BuffCallPlayerHurt = 627, BuffCallPlayerFindBuffIndex = 628,
+		BuffCallSetProjectileOriginalDamage = 629;
 
+	private static readonly PropertyInfo _talkNpcProperty = typeof(Player).GetProperty("talkNPC", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffUpdateStormTiger = typeof(Player).GetMethod("UpdateStormTigerStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffUpdateAbigail = typeof(Player).GetMethod("UpdateAbigailStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffTorchGodsFlavor = typeof(Player).GetMethod("TorchGodsFlavor", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -40,10 +46,25 @@ internal static unsafe partial class PlayerBridge
 				// Projectile.NewProjectile(GetProjectileSource_Buff(j), x, y, speedX, speedY, type, damage, knockBack, owner):
 				// a1 = source kind (0: buff, the only kind this executor makes), a2 = buff index j, a3 = type,
 				// c.Ints[4] = damage, c.Ints[5] = owner; floats = x, y, speedX, speedY, knockBack.
-				if (a1 != 0) return false;
-				Projectile.NewProjectile(p.GetProjectileSource_Buff(a2), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], a3, c.Ints[4], c.Floats[4], c.Ints[5]);
-				InvalidateContext();
-				return true;
+				if (a1 == 0)
+				{
+					Projectile.NewProjectile(p.GetProjectileSource_Buff(a2), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], a3, c.Ints[4], c.Floats[4], c.Ints[5]);
+					InvalidateContext();
+					return true;
+				}
+				if (a1 == 1)
+				{
+					// The item-sourced shape (pristine 10799): Projectile.NewProjectile(GetProjectileSource_Item(item), Top,
+					// Vector2.Zero, item.shoot, item.damage, item.knockBack, whoAmI). a2 = the item row; floats = Top.X, Top.Y, 0, 0;
+					// c.Ints[5] = owner. The item's shoot, damage and knockBack are read from the item object here, as pristine does.
+					Item item = ItemAtRow(p, a2, _depth - 1);
+					if (item == null) return false;
+					int index = Projectile.NewProjectile(p.GetProjectileSource_Item(item), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], item.shoot, item.damage, item.knockBack, c.Ints[5]);
+					result->Ints[0] = index;
+					InvalidateContext();
+					return true;
+				}
+				return false;
 			case BuffCallOtherPlayerAddBuff:
 				// Main.player[index].AddBuff(type, time): another player object (pristine 10339), not this player.
 				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return false;
@@ -109,6 +130,76 @@ internal static unsafe partial class PlayerBridge
 			case BuffCallGetDebugManaPotionDelay:
 				// DebugOptions.ManaPotionDelay (Testing/DebugOptions.cs 28, default false): result ints[0] = 0 or 1.
 				result->Ints[0] = DebugOptions.ManaPotionDelay ? 1 : 0;
+				return true;
+			case BuffCallSetTalkNpc:
+				// talkNPC = a1 (Player.cs 4002: a property with a private setter; reached by reflection).
+				_talkNpcProperty.SetValue(p, a1);
+				InvalidateContext();
+				return true;
+			case BuffCallNpcState:
+				// Main.npc[a1]: ints 0 active, 1 friendly, 2 dontTakeDamage, 3 damage, 4 type (0 when out of range).
+				if (a1 < 0 || a1 >= Main.maxNPCs || Main.npc[a1] == null) return true;
+				result->Ints[0] = Main.npc[a1].active ? 1 : 0;
+				result->Ints[1] = Main.npc[a1].friendly ? 1 : 0;
+				result->Ints[2] = Main.npc[a1].dontTakeDamage ? 1 : 0;
+				result->Ints[3] = Main.npc[a1].damage;
+				result->Ints[4] = Main.npc[a1].type;
+				return true;
+			case BuffCallNpcCenter:
+				// Main.npc[a1].Center: floats 0 X, 1 Y (0 when out of range).
+				if (a1 < 0 || a1 >= Main.maxNPCs || Main.npc[a1] == null) return true;
+				result->Floats[0] = Main.npc[a1].Center.X;
+				result->Floats[1] = Main.npc[a1].Center.Y;
+				return true;
+			case BuffCallNpcBuffImmune:
+				// Main.npc[a1].buffImmune[a2] -> ints 0 (0 when out of range).
+				if (a1 < 0 || a1 >= Main.maxNPCs || Main.npc[a1] == null || a2 < 0 || a2 >= Main.npc[a1].buffImmune.Length) return true;
+				result->Ints[0] = Main.npc[a1].buffImmune[a2] ? 1 : 0;
+				return true;
+			case BuffCallPlayerState:
+				// Main.player[a1]: ints 0 active, 1 dead, 2 hostile, 3 team (0 when out of range).
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return true;
+				result->Ints[0] = Main.player[a1].active ? 1 : 0;
+				result->Ints[1] = Main.player[a1].dead ? 1 : 0;
+				result->Ints[2] = Main.player[a1].hostile ? 1 : 0;
+				result->Ints[3] = Main.player[a1].team;
+				return true;
+			case BuffCallPlayerCenter:
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return true;
+				result->Floats[0] = Main.player[a1].Center.X;
+				result->Floats[1] = Main.player[a1].Center.Y;
+				return true;
+			case BuffCallPlayerBuffImmune:
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null || a2 < 0 || a2 >= Main.player[a1].buffImmune.Length) return true;
+				result->Ints[0] = Main.player[a1].buffImmune[a2] ? 1 : 0;
+				return true;
+			case BuffCallProjectileState:
+				// Main.projectile[a1]: ints 0 active, 1 owner, 2 type (0 when out of range).
+				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return true;
+				result->Ints[0] = Main.projectile[a1].active ? 1 : 0;
+				result->Ints[1] = Main.projectile[a1].owner;
+				result->Ints[2] = Main.projectile[a1].type;
+				return true;
+			case BuffCallProjectileKill:
+				// Main.projectile[a1].Kill() (Projectile.cs 71771, no arguments).
+				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
+				Main.projectile[a1].Kill();
+				return true;
+			case BuffCallPlayerHurt:
+				// Main.player[a1].Hurt(PlayerDeathReason.ByOther(16), damage, 0, pvp: true) (pristine 10344).
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return false;
+				Main.player[a1].Hurt(PlayerDeathReason.ByOther(16), a2, 0, pvp: true);
+				InvalidateContext();
+				return true;
+			case BuffCallPlayerFindBuffIndex:
+				// Main.player[a1].FindBuffIndex(type) -> ints 0.
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return true;
+				result->Ints[0] = Main.player[a1].FindBuffIndex(a2);
+				return true;
+			case BuffCallSetProjectileOriginalDamage:
+				// Main.projectile[a1].originalDamage = a2 (pristine 10800).
+				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
+				Main.projectile[a1].originalDamage = a2;
 				return true;
 			default:
 				return false;

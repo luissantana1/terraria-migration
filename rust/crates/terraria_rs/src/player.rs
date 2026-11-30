@@ -1025,6 +1025,30 @@ pub const PLAYER_CALL_GET_UNDERWORLD_LAYER: i32 = 614;
 pub const PLAYER_CALL_GET_TALK_NPC: i32 = 615;
 pub const PLAYER_CALL_GET_DEBUG_MANA_V2: i32 = 616;
 pub const PLAYER_CALL_GET_DEBUG_MANA_POTION_DELAY: i32 = 617;
+/// Setter (ABI 34 unit 25 stop 10363): talkNPC = ints[1] (a private setter, reflected). No result.
+pub const PLAYER_CALL_SET_TALK_NPC: i32 = 618;
+/// Main.npc[ints[1]] fields (ints 0 active, 1 friendly, 2 dontTakeDamage, 3 damage, 4 type; 0 out of range).
+pub const PLAYER_CALL_NPC_STATE: i32 = 619;
+/// Main.npc[ints[1]].Center: floats[0] = X, floats[1] = Y.
+pub const PLAYER_CALL_NPC_CENTER: i32 = 620;
+/// Main.npc[ints[1]].buffImmune[ints[2]]: ints[0] = 0/1.
+pub const PLAYER_CALL_NPC_BUFF_IMMUNE: i32 = 621;
+/// Main.player[ints[1]] fields (ints 0 active, 1 dead, 2 hostile, 3 team).
+pub const PLAYER_CALL_PLAYER_STATE: i32 = 622;
+/// Main.player[ints[1]].Center: floats[0] = X, floats[1] = Y.
+pub const PLAYER_CALL_PLAYER_CENTER: i32 = 623;
+/// Main.player[ints[1]].buffImmune[ints[2]]: ints[0] = 0/1.
+pub const PLAYER_CALL_PLAYER_BUFF_IMMUNE: i32 = 624;
+/// Main.projectile[ints[1]] fields (ints 0 active, 1 owner, 2 type).
+pub const PLAYER_CALL_PROJECTILE_STATE: i32 = 625;
+/// Main.projectile[ints[1]].Kill().
+pub const PLAYER_CALL_PROJECTILE_KILL: i32 = 626;
+/// Main.player[ints[1]].Hurt(PlayerDeathReason.ByOther(16), ints[2], 0, pvp: true).
+pub const PLAYER_CALL_PLAYER_HURT: i32 = 627;
+/// Main.player[ints[1]].FindBuffIndex(ints[2]): ints[0].
+pub const PLAYER_CALL_PLAYER_FIND_BUFF_INDEX: i32 = 628;
+/// Main.projectile[ints[1]].originalDamage = ints[2].
+pub const PLAYER_CALL_SET_PROJECTILE_ORIGINAL_DAMAGE: i32 = 629;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
