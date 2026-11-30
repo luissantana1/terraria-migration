@@ -516,10 +516,8 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 r.mana_flower = 1;
             }
             if ((cur_item(ctx, row)?.wing_slot as i32) > 0) {
-                if hide && r.velocity_y != 0.0 && mount_active {  // pristine Player.cs 15710: MountID.Sets table
-                    return Err(PLAYER_ERR_NOT_ADMITTED); // STOP: MountID.Sets is not in the port
-                }
-                if (!(hide) || ((r.velocity_y != 0f32) && (!(mount_active) || false))) {
+                // pristine 15710: `MountID.Sets.DoesNotOverrideWings` = {57, 58, 59, 60} (ID/MountID.cs:19).
+                if (!(hide) || ((r.velocity_y != 0f32) && (!(mount_active) || matches!(mount_type, 57..=60)))) {
                     r.wings = (cur_item(ctx, row)?.wing_slot as i32);
                 }
                 r.wings_logic = (cur_item(ctx, row)?.wing_slot as i32);
@@ -650,13 +648,29 @@ mod tests {
     }
 
     #[test]
-    fn mount_predicate_declines_when_hidden_falling_on_an_active_mount() {
+    fn mount_predicate_keeps_wings_for_a_mount_that_does_not_override_them() {
+        // Hidden, falling, on mount 57 (DoesNotOverrideWings): the wings statement runs.
         let mut state = state_for(SEGMENT_B);
-        state.facts.hide_visible_accessory = 1; // slot 0 hidden
+        state.facts.hide_visible_accessory = 1;
         state.facts.mount_flags = PLAYER_MOUNT_ACTIVE;
+        state.facts.mount_type = 57;
         state.record.velocity_y = 1.0;
         let (c, _) = run(1, 1, &mut state);
-        assert_eq!(c.unwrap_err(), PLAYER_ERR_NOT_ADMITTED);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        assert_ne!({ state.record.wings }, 0);
+    }
+
+    #[test]
+    fn mount_predicate_drops_wings_for_a_mount_that_overrides_them() {
+        // Hidden, falling, on mount 0 (not in the table): the wings statement is skipped.
+        let mut state = state_for(SEGMENT_B);
+        state.facts.hide_visible_accessory = 1;
+        state.facts.mount_flags = PLAYER_MOUNT_ACTIVE;
+        state.facts.mount_type = 0;
+        state.record.velocity_y = 1.0;
+        let (c, _) = run(1, 1, &mut state);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        assert_eq!({ state.record.wings }, 0);
     }
 
     #[test]
