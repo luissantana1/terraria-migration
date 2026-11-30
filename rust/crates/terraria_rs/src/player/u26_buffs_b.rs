@@ -613,7 +613,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 1107 => {
                 let r = &mut state.record;
                 if !((buff_type_checked(r, state.locals[0])? == 37)) { p = 1112; continue; }
-                return Err(PLAYER_ERR_NOT_ADMITTED); // STOP pristine 11064: Main.wofNPCIndex
+                return Err(PLAYER_ERR_NOT_ADMITTED); // STOP pristine 11064: Main.npc
                 p = 1113; continue;
                 }
                 1112 => {
