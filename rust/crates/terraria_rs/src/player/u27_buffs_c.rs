@@ -77,8 +77,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((draw(rng, 1200)? == 0)) { p = 2007; continue; }
                 let mut l_num17: i32 = draw(rng, 6)?;
                 state.locals_f[0] = (((rng.next_range(60, 100).map_err(|_| PLAYER_ERR_BAD_STATE)?) as f32) * 0.01f32);
-                state.locals[2] = l_num17;
-                if !((state.locals[2] == 0)) { p = 2008; continue; }
+                state.locals[4] = l_num17;
+                if !((state.locals[4] == 0)) { p = 2008; continue; }
                 let t12: i32 = 22;
                 let t13: i32 = ((((60f32 * state.locals_f[0]) * 3f32)) as i32);
                 let t14: i32 = 0;
@@ -91,7 +91,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2008 => {
                 let r = &mut state.record;
-                if !((state.locals[2] == 1)) { p = 2010; continue; }
+                if !((state.locals[4] == 1)) { p = 2010; continue; }
                 let t16: i32 = 23;
                 let t17: i32 = ((((60f32 * state.locals_f[0]) * 0.75f32)) as i32);
                 let t18: i32 = 0;
@@ -104,7 +104,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2010 => {
                 let r = &mut state.record;
-                if !((state.locals[2] == 2)) { p = 2012; continue; }
+                if !((state.locals[4] == 2)) { p = 2012; continue; }
                 let t20: i32 = 31;
                 let t21: i32 = ((((60f32 * state.locals_f[0]) * 1.5f32)) as i32);
                 let t22: i32 = 0;
@@ -117,7 +117,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2012 => {
                 let r = &mut state.record;
-                if !((state.locals[2] == 3)) { p = 2014; continue; }
+                if !((state.locals[4] == 3)) { p = 2014; continue; }
                 let t24: i32 = 32;
                 let t25: i32 = ((((60f32 * state.locals_f[0]) * 3.5f32)) as i32);
                 let t26: i32 = 0;
@@ -130,7 +130,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2014 => {
                 let r = &mut state.record;
-                if !((state.locals[2] == 4)) { p = 2016; continue; }
+                if !((state.locals[4] == 4)) { p = 2016; continue; }
                 let t28: i32 = 33;
                 let t29: i32 = ((((60f32 * state.locals_f[0]) * 5f32)) as i32);
                 let t30: i32 = 0;
@@ -143,7 +143,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2016 => {
                 let r = &mut state.record;
-                if !((state.locals[2] == 5)) { p = 2018; continue; }
+                if !((state.locals[4] == 5)) { p = 2018; continue; }
                 let t32: i32 = 35;
                 let t33: i32 = ((((60f32 * state.locals_f[0]) * 1f32)) as i32);
                 let t34: i32 = 0;
@@ -1078,76 +1078,186 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 2153 => {
                 let r = &mut state.record;
                 if !((buff_type_checked(r, state.locals[0])? == 353)) { p = 2155; continue; }
-                return Err(PLAYER_ERR_NOT_ADMITTED); // STOP pristine 11871: Main.UnderworldLayer
+                r.shimmering = 1;
+                r.frozen = 1;
+                r.fall_start = (((r.position_y / 16f32)) as i32);
+                if !((ctx.input.my_player != r.who_am_i)) { p = 2157; continue; }
+                return next_buff(state);
+                }
+                2158 => {
+                let r = &mut state.record;
+                p = 2157; continue;
+                }
+                2157 => {
+                let r = &mut state.record;
+                let t302 = OutWriter::call(PLAYER_CALL_GET_UNDERWORLD_LAYER).build()?;
+                return yield_at(state, 2159, t302);
+                }
+                2159 => {
+                let r = &mut state.record;
+                let gh = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+                let mut l___getter_main_underworld_layer: i32 = gh.ints[0];
+                if !(((r.position_y / 16f32) > ((l___getter_main_underworld_layer) as f32))) { p = 2160; continue; }
+                if !((ctx.input.my_player == r.who_am_i)) { p = 2161; continue; }
+                let t303: i32 = state.locals[0];
+                let t304 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t303).build()?;
+                return yield_at(state, 2162, t304);
+                }
+                2162 => {
+                let r = &mut state.record;
+                p = 2161; continue;
+                }
+                2161 => {
+                let r = &mut state.record;
+                return next_buff(state);
+                }
+                2163 => {
+                let r = &mut state.record;
+                p = 2160; continue;
+                }
+                2160 => {
+                let r = &mut state.record;
+                if !((r.shimmer_wet != 0)) { p = 2164; continue; }
+                set_buff_time(r, state.locals[0], 60)?;
+                return next_buff(state);
+                }
+                2165 => {
+                let r = &mut state.record;
+                p = 2164; continue;
+                }
+                2164 => {
+                let r = &mut state.record;
+                state.locals[5] = (false) as i32;
+                state.locals[2] = (((r.position_x / 16f32)) as i32);
+                p = 2166; continue;
+                }
+                2166 => {
+                let r = &mut state.record;
+                if !((((state.locals[2]) as f32) <= ((r.position_x + ((r.width) as f32)) / 16f32))) { p = 2167; continue; }
+                state.locals[3] = (((r.position_y / 16f32)) as i32);
+                p = 2169; continue;
+                }
+                2169 => {
+                let r = &mut state.record;
+                if !((((state.locals[3]) as f32) <= ((r.position_y + ((r.height) as f32)) / 16f32))) { p = 2170; continue; }
+                let t305: i32 = state.locals[2];
+                let t306: i32 = state.locals[3];
+                let t307 = OutWriter::call(PLAYER_CALL_SOLID_TILE3).int(t305).int(t306).build()?;
+                return yield_at(state, 2173, t307);
+                }
+                2173 => {
+                let r = &mut state.record;
+                let sh = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+                if !(sh.bool_value != 0) { p = 2172; continue; }
+                state.locals[5] = (true) as i32;
+                p = 2172; continue;
+                }
+                2172 => {
+                let r = &mut state.record;
+                p = 2171; continue;
+                }
+                2171 => {
+                let r = &mut state.record;
+                state.locals[3] += 1;
+                p = 2169; continue;
+                }
+                2170 => {
+                let r = &mut state.record;
+                p = 2168; continue;
+                }
+                2168 => {
+                let r = &mut state.record;
+                state.locals[2] += 1;
+                p = 2166; continue;
+                }
+                2167 => {
+                let r = &mut state.record;
+                if !((state.locals[5] != 0)) { p = 2174; continue; }
+                set_buff_time(r, state.locals[0], 6)?;
+                p = 2175; continue;
+                }
+                2174 => {
+                let r = &mut state.record;
+                let t308: i32 = state.locals[0];
+                let t309 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t308).build()?;
+                return yield_at(state, 2176, t309);
+                }
+                2176 => {
+                let r = &mut state.record;
+                p = 2175; continue;
+                }
+                2175 => {
+                let r = &mut state.record;
+                return next_buff(state);
                 p = 2156; continue;
                 }
                 2155 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 163)) { p = 2157; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 163)) { p = 2177; continue; }
                 r.headcovered = 1;
                 r.bleed = 1;
                 return next_buff(state);
-                p = 2158; continue;
+                p = 2178; continue;
                 }
-                2157 => {
+                2177 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 164)) { p = 2159; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 164)) { p = 2179; continue; }
                 r.vortex_debuff = 1;
                 return next_buff(state);
-                p = 2160; continue;
+                p = 2180; continue;
                 }
-                2159 => {
+                2179 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 194)) { p = 2161; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 194)) { p = 2181; continue; }
                 r.wind_pushed = 1;
                 return next_buff(state);
-                p = 2162; continue;
+                p = 2182; continue;
                 }
-                2161 => {
+                2181 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 195)) { p = 2163; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 195)) { p = 2183; continue; }
                 r.withered_armor = 1;
                 return next_buff(state);
-                p = 2164; continue;
+                p = 2184; continue;
                 }
-                2163 => {
+                2183 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 205)) { p = 2165; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 205)) { p = 2185; continue; }
                 r.ballista_panic = 1;
                 return next_buff(state);
-                p = 2166; continue;
+                p = 2186; continue;
                 }
-                2165 => {
+                2185 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 196)) { p = 2167; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 196)) { p = 2187; continue; }
                 r.withered_weapon = 1;
                 return next_buff(state);
-                p = 2168; continue;
+                p = 2188; continue;
                 }
-                2167 => {
+                2187 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 197)) { p = 2169; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 197)) { p = 2189; continue; }
                 r.slow_ogre_spit = 1;
                 return next_buff(state);
-                p = 2170; continue;
+                p = 2190; continue;
                 }
-                2169 => {
+                2189 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 198)) { p = 2171; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 198)) { p = 2191; continue; }
                 r.parry_damage_buff = 1;
                 return next_buff(state);
-                p = 2172; continue;
+                p = 2192; continue;
                 }
-                2171 => {
+                2191 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 145)) { p = 2173; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 145)) { p = 2193; continue; }
                 r.moon_leech = 1;
                 return next_buff(state);
-                p = 2174; continue;
+                p = 2194; continue;
                 }
-                2173 => {
+                2193 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 149)) { p = 2175; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 149)) { p = 2195; continue; }
                 r.webbed = 1;
                 if (r.velocity_y != 0f32) {
                     r.velocity_x = 0f32;
@@ -1162,35 +1272,35 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 r.dash = 0;
                 r.dash_type = 0;
                 r.no_knockback = 1;
-                let t302 = OutWriter::call(PLAYER_CALL_REMOVE_ALL_GRAPPLING_HOOKS).build()?;
-                return yield_at(state, 2177, t302);
+                let t310 = OutWriter::call(PLAYER_CALL_REMOVE_ALL_GRAPPLING_HOOKS).build()?;
+                return yield_at(state, 2197, t310);
                 }
-                2177 => {
+                2197 => {
                 let r = &mut state.record;
                 return next_buff(state);
-                p = 2176; continue;
+                p = 2196; continue;
                 }
-                2175 => {
+                2195 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 43)) { p = 2178; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 43)) { p = 2198; continue; }
                 r.defended_by_paladin = 1;
                 return next_buff(state);
-                p = 2179; continue;
+                p = 2199; continue;
                 }
-                2178 => {
+                2198 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 29)) { p = 2180; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 29)) { p = 2200; continue; }
                 r.magic_crit += 2;
                 r.magic_damage += 0.05f32;
                 r.stat_mana_max2 += 20;
                 r.mana_cost -= 0.02f32;
                 return next_buff(state);
-                p = 2181; continue;
+                p = 2201; continue;
                 }
-                2180 => {
+                2200 => {
                 let r = &mut state.record;
-                if !((buff_type_checked(r, state.locals[0])? == 28)) { p = 2182; continue; }
-                if !(((!(ctx.input.has(PLAYER_WORLD_DAY_TIME)) && (r.wolf_acc != 0)) && !((r.merman != 0)))) { p = 2184; continue; }
+                if !((buff_type_checked(r, state.locals[0])? == 28)) { p = 2202; continue; }
+                if !(((!(ctx.input.has(PLAYER_WORLD_DAY_TIME)) && (r.wolf_acc != 0)) && !((r.merman != 0)))) { p = 2204; continue; }
                 r.life_regen += 1;
                 r.were_wolf = 1;
                 r.melee_crit += 2;
@@ -1198,25 +1308,25 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 r.melee_speed += 0.051f32;
                 r.stat_defense += 3;
                 r.move_speed += 0.05f32;
-                p = 2185; continue;
+                p = 2205; continue;
                 }
-                2184 => {
+                2204 => {
                 let r = &mut state.record;
-                let t303: i32 = state.locals[0];
-                let t304 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t303).build()?;
-                return yield_at(state, 2186, t304);
+                let t311: i32 = state.locals[0];
+                let t312 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t311).build()?;
+                return yield_at(state, 2206, t312);
                 }
-                2186 => {
+                2206 => {
                 let r = &mut state.record;
                 state.locals[0] -= 1;
-                p = 2185; continue;
+                p = 2205; continue;
                 }
-                2185 => {
+                2205 => {
                 let r = &mut state.record;
                 return next_buff(state);
-                p = 2183; continue;
+                p = 2203; continue;
                 }
-                2182 => {
+                2202 => {
                 let r = &mut state.record;
                 if (buff_type_checked(r, state.locals[0])? == 33) {
                     r.melee_damage -= 0.051f32;
@@ -1368,57 +1478,57 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                         }
                     }
                 }
-                p = 2183; continue;
+                p = 2203; continue;
                 }
-                2183 => {
+                2203 => {
                 let r = &mut state.record;
-                p = 2181; continue;
+                p = 2201; continue;
                 }
-                2181 => {
+                2201 => {
                 let r = &mut state.record;
-                p = 2179; continue;
+                p = 2199; continue;
                 }
-                2179 => {
+                2199 => {
                 let r = &mut state.record;
-                p = 2176; continue;
+                p = 2196; continue;
                 }
-                2176 => {
+                2196 => {
                 let r = &mut state.record;
-                p = 2174; continue;
+                p = 2194; continue;
                 }
-                2174 => {
+                2194 => {
                 let r = &mut state.record;
-                p = 2172; continue;
+                p = 2192; continue;
                 }
-                2172 => {
+                2192 => {
                 let r = &mut state.record;
-                p = 2170; continue;
+                p = 2190; continue;
                 }
-                2170 => {
+                2190 => {
                 let r = &mut state.record;
-                p = 2168; continue;
+                p = 2188; continue;
                 }
-                2168 => {
+                2188 => {
                 let r = &mut state.record;
-                p = 2166; continue;
+                p = 2186; continue;
                 }
-                2166 => {
+                2186 => {
                 let r = &mut state.record;
-                p = 2164; continue;
+                p = 2184; continue;
                 }
-                2164 => {
+                2184 => {
                 let r = &mut state.record;
-                p = 2162; continue;
+                p = 2182; continue;
                 }
-                2162 => {
+                2182 => {
                 let r = &mut state.record;
-                p = 2160; continue;
+                p = 2180; continue;
                 }
-                2160 => {
+                2180 => {
                 let r = &mut state.record;
-                p = 2158; continue;
+                p = 2178; continue;
                 }
-                2158 => {
+                2178 => {
                 let r = &mut state.record;
                 p = 2156; continue;
                 }
@@ -1730,5 +1840,70 @@ mod tests {
         let (c, calls) = run(&mut state);
         assert_eq!(c.unwrap_err(), PLAYER_ERR_NOT_ADMITTED);
         assert!(calls.is_empty());
+    }
+
+    fn answer_int(v: i32) -> PlayerHostResult {
+        let mut h = PlayerHostResult::default();
+        h.ints[0] = v;
+        h
+    }
+
+    fn answer_bool(v: bool) -> PlayerHostResult {
+        PlayerHostResult { int_value: v as i32, bool_value: v as u8, ..PlayerHostResult::default() }
+    }
+
+    /// Like `drive`, but the host answers each CALL with `answer(id)` (the id of the CALL it resumes).
+    fn drive_with(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRandom, answer: &dyn Fn(i32) -> PlayerHostResult) -> (Result<PlayerCommand, i32>, Vec<(i32, i32, i32)>) {
+        let mut calls = Vec::new();
+        let mut last = 0;
+        for _ in 0..512 {
+            let host = answer(last);
+            match buffs_segment(state, Some(&host), ctx, rng) {
+                Ok(c) if { c.kind } == CALL_KIND => {
+                    last = { c.ints }[0];
+                    calls.push(({ c.ints }[0], { c.ints }[1], { c.ints }[2]));
+                }
+                other => return (other, calls),
+            }
+        }
+        panic!("segment did not leave within 512 steps");
+    }
+
+    fn run_with(state: &mut PlayerState, answer: &dyn Fn(i32) -> PlayerHostResult) -> (Result<PlayerCommand, i32>, Vec<(i32, i32, i32)>) {
+        let (ps, ns, pr) = tables_empty();
+        let input = PlayerWorldInput::default();
+        let cells: Vec<std::cell::Cell<PlayerItemRow>> = Vec::new();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
+        let mut rng = UnifiedRandom::new(1);
+        drive_with(state, &ctx, &mut rng, answer)
+    }
+
+    #[test]
+    fn buff353_reads_underworld_layer_then_deletes_the_buff_below_it() {
+        // Pristine 11880-11886: position.Y / 16 > Main.UnderworldLayer: DelBuff(j), then continue.
+        let mut state = fresh(SEGMENT_C);
+        buffs::set_buff_type(&mut state.record, 0, 353).unwrap();
+        buffs::set_buff_time(&mut state.record, 0, 5).unwrap();
+        state.record.position_y = 3200.0; // 200 tiles down
+        let (_, calls) = run_with(&mut state, &|id| if id == PLAYER_CALL_GET_UNDERWORLD_LAYER { answer_int(100) } else { PlayerHostResult::default() });
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_GET_UNDERWORLD_LAYER, PLAYER_CALL_DEL_BUFF]);
+        assert_eq!(calls[1].1, 0);
+    }
+
+    #[test]
+    fn buff353_keeps_the_buff_when_the_tile_below_is_solid() {
+        // Above the underworld line: the tile loop asks WorldGen.SolidTile3(0, 50) (CALL 611); true keeps the buff (6).
+        let mut state = fresh(SEGMENT_C);
+        buffs::set_buff_type(&mut state.record, 0, 353).unwrap();
+        buffs::set_buff_time(&mut state.record, 0, 5).unwrap();
+        state.record.position_y = 800.0; // 50 tiles down
+        let (_, calls) = run_with(&mut state, &|id| match id {
+            PLAYER_CALL_GET_UNDERWORLD_LAYER => answer_int(100),
+            PLAYER_CALL_SOLID_TILE3 => answer_bool(true),
+            _ => PlayerHostResult::default(),
+        });
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_GET_UNDERWORLD_LAYER, PLAYER_CALL_SOLID_TILE3]);
+        assert_eq!((calls[1].1, calls[1].2), (0, 50));
+        assert_eq!(buffs::buff_time_checked(&state.record, 0).unwrap(), 6);
     }
 }
