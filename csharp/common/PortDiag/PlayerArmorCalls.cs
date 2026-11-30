@@ -6,6 +6,7 @@ using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
+using Terraria.GameContent.Items;
 using Terraria.DataStructures;
 using Terraria.ID;
 
@@ -15,7 +16,7 @@ internal static unsafe partial class PlayerBridge
 {
 	internal const int ArmorCallDoBootsFlowers = 590, ArmorCallDoBootsFlames = 591, ArmorCallSetStoolStats = 592,
 		ArmorCallLightAlongMount = 593, ArmorCallSetItemReference = 594, ArmorCallSpawnHallucination = 595,
-		ArmorCallAddLight = 596, ArmorCallPlaySound = 597;
+		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598;
 
 	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucination", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -94,6 +95,12 @@ internal static unsafe partial class PlayerBridge
 				else return false;
 				return true;
 			}
+			case ArmorCallAmmoCyclingMode:
+				// ammoCyclingMode = (PlayerAmmoCyclingMode)a1: 0 None, 1 AmmoSlots, 2 FullInventory, 3 Random (pristine GameContent/Items).
+				// Written only, never read by native code in the ported range, so it stays out of the record.
+				if (a1 < 0 || a1 > 3) return false;
+				p.ammoCyclingMode = (PlayerAmmoCyclingMode)a1;
+				return true;
 			default:
 				return false;
 		}

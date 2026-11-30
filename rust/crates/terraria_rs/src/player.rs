@@ -983,7 +983,9 @@ pub const PLAYER_CALL_SPAWN_HALLUCINATION: i32 = 595;
 /// Lighting.AddLight(tile x, tile y, r, g, b): ints a1 = x, a2 = y; floats = r, g, b. Segment B presentation (pristine 15341+).
 pub const PLAYER_CALL_ADD_LIGHT: i32 = 596;
 /// SoundEngine.PlaySound(sound, position): a1 = sound id (166 or 60, the only ones the armor segments use); floats = x, y.
-pub const PLAYER_CALL_PLAY_SOUND: i32 = 597; // ApplyWilsonBeard(Item)
+pub const PLAYER_CALL_PLAY_SOUND: i32 = 597;
+/// ammoCyclingMode = a1 (0 None, 1 AmmoSlots, 2 FullInventory, 3 Random). Written only in the ported range (segment A, 14634-14646).
+pub const PLAYER_CALL_SET_AMMO_CYCLING_MODE: i32 = 598; // ApplyWilsonBeard(Item)
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
