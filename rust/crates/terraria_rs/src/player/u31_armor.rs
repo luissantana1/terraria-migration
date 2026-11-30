@@ -22,16 +22,21 @@ pub fn admits(entry: i32) -> bool {
 
 /// Routing family of an armor item type: 1 = native (phase 1), 0 = managed. Rust answers; C# asks and counts only.
 pub fn armor_family(item_type: i32) -> i32 {
-    if SWITCH_TYPES.contains(&item_type) || item_type == 5001 || PHASE2_TYPES.contains(&item_type) { 1 } else { 0 }
+    if SWITCH_TYPES.contains(&item_type) || item_type == 5001 || PHASE2_TYPES.contains(&item_type) || EXTRA_TYPES.contains(&item_type) { 1 } else { 0 }
 }
 
-/// Family-1 types in order: the 25 switch cases, then 5001 (index 25), then the phase 2 groups. Index = position here.
-pub const FAMILY1_TYPES: usize = 26 + PHASE2_TYPES.len();
+/// Family-1 types in order: the 25 switch cases, then 5001 (index 25), then the phase 2 groups, then the extra types
+/// (5100 spawn, 3017 and 3993 flower boots). Index = position here.
+pub const SPAWN_HALLUCINATION_TYPE: i32 = 5100;
+pub const FLOWER_TYPES: [i32; 2] = [3017, 3993];
+pub const EXTRA_TYPES: [i32; 3] = [5100, 3017, 3993];
+pub const FAMILY1_TYPES: usize = 26 + PHASE2_TYPES.len() + EXTRA_TYPES.len();
 
 fn family1_index(item_type: i32) -> Option<usize> {
     if item_type == 5001 { return Some(25); }
     if let Some(i) = SWITCH_TYPES.iter().position(|&c| c == item_type) { return Some(i); }
-    PHASE2_TYPES.iter().position(|&c| c == item_type).map(|i| 26 + i)
+    if let Some(i) = PHASE2_TYPES.iter().position(|&c| c == item_type) { return Some(26 + i); }
+    EXTRA_TYPES.iter().position(|&c| c == item_type).map(|i| 26 + PHASE2_TYPES.len() + i)
 }
 
 /// Native completions per family-1 type (ABI 34 apparatus, counting only: read by the census, nothing else reads it).
@@ -42,7 +47,9 @@ pub fn family1_type(index: i32) -> i32 {
     let Ok(i) = usize::try_from(index) else { return 0 };
     if i < 25 { return SWITCH_TYPES[i]; }
     if i == 25 { return 5001; }
-    PHASE2_TYPES.get(i - 26).copied().unwrap_or(0)
+    let p2 = i - 26;
+    if p2 < PHASE2_TYPES.len() { return PHASE2_TYPES[p2]; }
+    EXTRA_TYPES.get(p2 - PHASE2_TYPES.len()).copied().unwrap_or(0)
 }
 
 /// Native completions of family-1 type `item_type` (0 for any other type).
@@ -67,61 +74,83 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
 
 /// `GrantArmorBenefits(Item armorPiece)`, phase 1 families only. Phases: 0 start, 1 after CALL 484, 2 after CALL 485.
 fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    match state.phase {
-        0 => {
-            // `Item armorPiece` arrives as an armor row in ints[0] (player.rs API table, entry 496).
-            let row = state.args.ints[0];
-            // A row with no item is not native's to decide: decline, and let the managed body run it.
-            let Some(item) = ctx.item(row) else { return Err(PLAYER_ERR_DECLINED) };
-            let ty = item.record.type_;
-            if armor_family(ty) != 1 {
-                return Err(PLAYER_ERR_DECLINED);
+    loop {
+        match state.phase {
+            0 => {
+                // `Item armorPiece` arrives as an armor row in ints[0] (player.rs API table, entry 496).
+                let row = state.args.ints[0];
+                // A row with no item is not native's to decide: decline, and let the managed body run it.
+                let Some(item) = ctx.item(row) else { return Err(PLAYER_ERR_DECLINED) };
+                let ty = item.record.type_;
+                if armor_family(ty) != 1 {
+                    return Err(PLAYER_ERR_DECLINED);
+                }
+                state.scratch[0] = row;
+                state.scratch[1] = ty;
+                // `int type = armorPiece.type;` then `RefreshInfoAccsFromItemType(type);` (13203-13204).
+                return yield_at(state, 1, OutWriter::call(PLAYER_CALL_REFRESH_INFO_ACCS_FROM_ITEM_TYPE).int(ty).build()?);
             }
-            state.scratch[0] = row;
-            state.scratch[1] = ty;
-            // `int type = armorPiece.type;` then `RefreshInfoAccsFromItemType(type);` (13203-13204).
-            yield_at(state, 1, OutWriter::call(PLAYER_CALL_REFRESH_INFO_ACCS_FROM_ITEM_TYPE).int(ty).build()?)
-        }
-        1 => {
-            // `RefreshMechanicalAccsFromItemType(type);` (13205).
-            let ty = state.scratch[1];
-            yield_at(state, 2, OutWriter::call(PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE).int(ty).build()?)
-        }
-        2 => {
-            let row = state.scratch[0];
-            let ty = state.scratch[1];
-            let item = ctx.item(row).ok_or(PLAYER_ERR_TABLE)?;
-            let r = &mut state.record;
-            // 13214-13218: `if (armorPiece.type == 5001) { moveSpeed += 0.25f; moonLordLegs = true; }`
-            if ty == 5001 {
-                r.move_speed += 0.25f32;
-                r.moon_lord_legs = 1;
+            1 => {
+                // `RefreshMechanicalAccsFromItemType(type);` (13205).
+                let ty = state.scratch[1];
+                return yield_at(state, 2, OutWriter::call(PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE).int(ty).build()?);
             }
-            // 13219-13220: unconditional.
-            r.stat_defense += item.record.defense;
-            r.life_regen += item.record.life_regen;
-            // 13221-13224: `if (armorPiece.shieldSlot > 0) hasRaisableShield = true;`
-            if item.record.shield_slot > 0 {
-                r.has_raisable_shield = 1;
-            }
-            // 13225-13342: the switch, applied to the same record in source order. 5001 is not a switch case (its branch is
-            // the 13214 test above), so the switch runs only for the 25 case types.
-            if SWITCH_TYPES.contains(&ty) {
-                if !apply_switch(r, ty) {
-                    return Err(PLAYER_ERR_NOT_ADMITTED);
+            2 => {
+                // 13206-13213: `if (type == 3017 || type == 3993) { flowerBoots = true; if (whoAmI == Main.myPlayer) DoBootsEffect(flowers); }`
+                let ty = state.scratch[1];
+                state.phase = 3;
+                if FLOWER_TYPES.contains(&ty) {
+                    state.record.flower_boots = 1;
+                    if state.record.who_am_i == ctx.input.my_player {
+                        return yield_at(state, 3, OutWriter::call(PLAYER_CALL_DO_BOOTS_FLOWERS).build()?);
+                    }
                 }
             }
-            // 13343-14050: the phase 2 groups, in source order, for their types (5100 is managed and never reaches here).
-            if PHASE2_TYPES.contains(&ty) {
-                let tenth = ctx.input.has(PLAYER_WORLD_TENTH_ANNIVERSARY);
-                if !apply_phase2(r, ty, tenth) {
+            3 => {
+                let row = state.scratch[0];
+                let ty = state.scratch[1];
+                let item = ctx.item(row).ok_or(PLAYER_ERR_TABLE)?;
+                let r = &mut state.record;
+                // 13214-13218: `if (armorPiece.type == 5001) { moveSpeed += 0.25f; moonLordLegs = true; }`
+                if ty == 5001 {
+                    r.move_speed += 0.25f32;
+                    r.moon_lord_legs = 1;
+                }
+                // 13219-13220: unconditional.
+                r.stat_defense += item.record.defense;
+                r.life_regen += item.record.life_regen;
+                // 13221-13224: `if (armorPiece.shieldSlot > 0) hasRaisableShield = true;`
+                if item.record.shield_slot > 0 {
+                    r.has_raisable_shield = 1;
+                }
+                // 13225-13342: the switch. 5001 is not a switch case, so the switch runs only for the 25 case types.
+                if SWITCH_TYPES.contains(&ty) && !apply_switch(r, ty) {
                     return Err(PLAYER_ERR_NOT_ADMITTED);
                 }
+                // 13343-14050: the phase 2 groups, in source order.
+                if PHASE2_TYPES.contains(&ty) {
+                    let tenth = ctx.input.has(PLAYER_WORLD_TENTH_ANNIVERSARY);
+                    if !apply_phase2(r, ty, tenth) {
+                        return Err(PLAYER_ERR_NOT_ADMITTED);
+                    }
+                }
+                // Group 5100 (13343-13346): `SpawnHallucination(armorPiece);`, a managed call that takes the item.
+                if ty == SPAWN_HALLUCINATION_TYPE {
+                    state.phase = 4;
+                    return yield_at(state, 4, OutWriter::call(PLAYER_CALL_SPAWN_HALLUCINATION).int(row).build()?);
+                }
+                state.phase = 5;
             }
-            count_native(ty);
-            finish(state, done())
+            4 => {
+                // Back from SpawnHallucination; nothing else in its group.
+                state.phase = 5;
+            }
+            5 => {
+                count_native(state.scratch[1]);
+                return finish(state, done());
+            }
+            _ => return Err(PLAYER_ERR_NOT_ADMITTED),
         }
-        _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
 
@@ -970,9 +999,10 @@ mod tests {
         assert_eq!(armor_family(5001), 1);
         assert_eq!(armor_family(5007), 1);
         assert_eq!(armor_family(3882), 1);
-        // 3017 and 3993 are the DoBootsEffect branch: not native yet.
-        assert_eq!(armor_family(3017), 0);
-        assert_eq!(armor_family(3993), 0);
+        // 3017 and 3993 (flower boots, CALL 590) and 5100 (spawn, CALL 595) are native.
+        assert_eq!(armor_family(3017), 1);
+        assert_eq!(armor_family(3993), 1);
+        assert_eq!(armor_family(5100), 1);
         assert_eq!(armor_family(1), 0);
     }
 
