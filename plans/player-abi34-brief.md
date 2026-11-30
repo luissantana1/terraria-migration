@@ -23,14 +23,14 @@ entries it has ported, and the dispatch arm for an admitted entry calls the port
 | u36_regen | partly ported | 1: ApplyManaRegenerationDelay |
 | u25, u26, u27, u31, u32, u33 | stubs | none; every arm returns `PLAYER_ERR_NOT_ADMITTED` |
 
-Twenty-one entries are admitted across the six partly ported units. The dispatch arms for them number more than that
+Twenty entries are admitted across the six partly ported units (entry 566 is un-admitted; see below). The dispatch arms for them number more than that
 because a few arms are continuation plumbing inside ported functions, not entry arms.
 
 ## What the census establishes, and what it does not
 
 `PLAYER_CENSUS=1 PLAYER_LIVE=1`, 7,000 ticks, all 40 phases (build `fd6726d7c8a7`, `reports/run-server-547716.log`):
 
-- **13 of the 21 admitted entries are called natively** and the bridge records no failure for them: AddBuff (118),
+- **13 of the admitted entries (then 21, 566 now un-admitted) are called natively** and the bridge records no failure for them: AddBuff (118),
   DelBuff (1), ClearBuff (6968), FindBuffIndex (6943), UpdateProjectileCaches (6999), ResetProjectileCaches (6999),
   UpdateImmunity (6968), AdjustRemainingPotionSickness (2), UpdatePermanentBoosters (6968), IsItemSlotUnlockedAndUsable
   (338104), CapAttackSpeeds (6968), RollLuck (2539), ApplyManaRegenerationDelay (125).
@@ -137,7 +137,7 @@ Build `cfe8540b98c6` for both arms (`[run-config]` lines in `reports/run-server-
   so the live arm is not deterministic at this length.
 
 What the match establishes: one live run of this build agrees with managed on the whole state, for 8,000 ticks, without the
-rng column. It is a whole-state claim. It does not attribute correctness to any of the 21 entries. Because the rng column
+rng column. It is a whole-state claim. It does not attribute correctness to any of the entries. Because the rng column
 is removed, the comparison is blind to the draw-count difference in the 3353-7320 window, which is measured above and is
 not explained.
 

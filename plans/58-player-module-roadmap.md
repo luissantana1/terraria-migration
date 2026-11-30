@@ -12,10 +12,13 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 | 32 Update + movement | done (`94baf68`) | 12 units native; 18-phase census hashes the same live and managed (`ea99d2dfc05db8b3`) |
 | 33 ItemCheck | done (`1ec744c`, `d824d10`) | ItemRecord, 12 units native; 34-phase census 193,625 native calls, 0 failures; live state hash = managed (`4a8af3cc`, rng column excluded) when the flake does not strike |
 
-| 34 scaffolding | committed `07e46f0` | 12 units; 6 partly ported with per-entry admission (21 entries), 6 stubs; no unit admitted as a whole; item table rows 61-100; ABI 34 census phases present |
-| 34 census (step 2.1) | run `fd6726d7c8a7` | 7,000 ticks, 40/40 phases, 13 of 21 admitted entries called natively, 0 recorded failures; 8 unreached (CountBuffs, the three set-band entries, the four bad-luck entries). Untested, not verified |
+| 34 scaffolding | committed `07e46f0` | 12 units; 6 partly ported with per-entry admission (20 entries after entry 566 was un-admitted), 6 stubs; no unit admitted as a whole; item table rows 61-100; ABI 34 census phases present |
+| 34 census (step 2.1) | run `fd6726d7c8a7` | 7,000 ticks, 40/40 phases, 13 of the admitted entries called natively, 0 recorded failures; 8 unreached (CountBuffs, the three set-band entries, the four bad-luck entries; entry 566 is no longer admitted). Untested, not verified |
 | 34 brief (step 2.4) | written `plans/player-abi34-brief.md` | shared brief for units 25-36 |
-| 34 unit ports (step 3) | not started | stubs 25, 26, 27, 31, 32, 33 need ports; eight unreached entries need census coverage or a recorded reason |
+| 34 unit 31 (`GrantArmorBenefits`, entry 496) | phases 1-2 and the 3017/3993/5100 calls committed (`262d3c7`, `b16fdf3`, earlier `ffe1786`/`9befc5a`) | native for 188 types, 5100 via CALL 595, 3017/3993 via CALL 590 when local; per-type differential 188 of 188 on one input (the local flower path is not exercised); routing counts within one arm: 0 failures. Entry admission still per entry |
+| 34 special CALLs 590-595 | committed `f74ec21` | DoBootsEffect x2, SetStats, the case 5107 light sequence, item-reference writes, SpawnHallucination; built and used by unit 31 (590, 595) |
+| 34 units 32, 33 | stubs, blocked on nothing in the CALL table any more | not started; needs their own per-type differential approval |
+| 34 units 25, 26, 27 (buff chain) | stubs | not started; entry 400 needs all three |
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
 **ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides
