@@ -847,6 +847,9 @@ internal static unsafe partial class PlayerBridge
 				*host = default;
 				if (!Execute(p, ref command, host)) return StatusUnsupported;
 				executed++;
+				// A CALL may change managed items (ItemSetDefaults, ApplyMusicBox, ...). Dirty rows were flushed above, so the managed
+				// items are now the truth; repack the table so later reads in this pump see the CALL's effect.
+				if (items != null) PackItems(p, depth, items, _itemCounts[depth]);
 				// Update_ReadInput moves the mouse and the screen the body reads next (tile target): refresh the world input.
 				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) state->Input = BuildInput();
 				// A command that changed other entities invalidated the context: repack the player, NPC and projectile rows
