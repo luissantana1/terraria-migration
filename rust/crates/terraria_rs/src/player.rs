@@ -992,6 +992,30 @@ pub const PLAYER_CALL_ADD_BUFF_LOCAL_PLAYER: i32 = 599;
 pub const PLAYER_CALL_GET_CUR_MUSIC: i32 = 600;
 /// `Main.maxMusic` (Main.cs 461, 105): ints[0] = the music count. A getter only.
 pub const PLAYER_CALL_GET_MAX_MUSIC: i32 = 601;
+/// ABI 34 buff chain CALLs 602..612 (plans/abi34-units-25-27-calls.md; executors in csharp/common/PortDiag/PlayerBuffCalls.cs).
+/// Projectile.NewProjectile for the buff-sourced spawns: ints a1 = source kind (0 buff), a2 = buff index, a3 = type, damage,
+/// owner; floats = x, y, speedX, speedY, knockBack.
+pub const PLAYER_CALL_NEW_PROJECTILE: i32 = 602;
+/// Main.player[index].AddBuff(type, time): ints a1 = player index, a2 = type, a3 = time.
+pub const PLAYER_CALL_OTHER_PLAYER_ADD_BUFF: i32 = 603;
+/// Main.npc[index].AddBuff(type, time): ints a1 = NPC index, a2 = type, a3 = time.
+pub const PLAYER_CALL_NPC_ADD_BUFF: i32 = 604;
+/// Main.npc[index].FindBuffIndex(type) -> int: ints a1 = NPC index, a2 = type; ret IntValue.
+pub const PLAYER_CALL_NPC_FIND_BUFF_INDEX: i32 = 605;
+/// NetMessage.SendPlayerHurt(index, ByOther(16), damage, 0, critical false, pvp true, General): ints a1 = index, a2 = damage.
+pub const PLAYER_CALL_SEND_PLAYER_HURT: i32 = 606;
+/// UpdateStarvingState(withEmote): ints a1 = withEmote (0/1).
+pub const PLAYER_CALL_UPDATE_STARVING_STATE: i32 = 607;
+/// UpdateHungerBuffs(). No arguments.
+pub const PLAYER_CALL_UPDATE_HUNGER_BUFFS: i32 = 608;
+/// UpdateStormTigerStatus() (private). No arguments.
+pub const PLAYER_CALL_UPDATE_STORM_TIGER_STATUS: i32 = 609;
+/// UpdateAbigailStatus() (private). No arguments.
+pub const PLAYER_CALL_UPDATE_ABIGAIL_STATUS: i32 = 610;
+/// WorldGen.SolidTile3(i, j) -> bool: ints a1 = i, a2 = j; ret BoolValue.
+pub const PLAYER_CALL_SOLID_TILE3: i32 = 611;
+/// TorchGodsFlavor() (private). No arguments.
+pub const PLAYER_CALL_TORCH_GODS_FLAVOR: i32 = 612;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

@@ -1,0 +1,93 @@
+// ABI 34 buff chain CALLs 602..612 (plans/abi34-units-25-27-calls.md). Each runs one managed statement of UpdateBuffs on
+// the real objects, with the arguments of the pristine call. Dispatched from PlayerCalls.cs ExecuteCall.
+// Managed bodies read before writing these (Player.cs / NPC.cs / Projectile.cs / NetMessage.cs / WorldGen.cs):
+//  - NewProjectile (Projectile.cs 10865 overload): the 9-argument pristine calls use the defaults for ai0..ai2.
+//  - GetProjectileSource_Buff (Player.cs 9856): only constructs EntitySource_Buff(this, buffType[j], j); built here from j.
+//  - UpdateStarvingState(bool) (12240), UpdateHungerBuffs() (12186), UpdateAbigailStatus() (12362, private),
+//    UpdateStormTigerStatus() (12383, private), TorchGodsFlavor() (40589, private): called unchanged on this player.
+//  - NPC.AddBuff(type, time, quiet=false) and NPC.FindBuffIndex(type) (NPC.cs 91184, 91200): on Main.npc[index].
+//  - NetMessage.SendPlayerHurt (NetMessage.cs 2640): reason is PlayerDeathReason.ByOther(16) at every pristine site.
+//  - WorldGen.SolidTile3(i, j) (WorldGen.cs 71241): a read; the bool result goes back in BoolValue.
+using System;
+using System.Reflection;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+
+namespace Terraria.PortDiag;
+
+internal static unsafe partial class PlayerBridge
+{
+	internal const int BuffCallNewProjectile = 602, BuffCallOtherPlayerAddBuff = 603, BuffCallNpcAddBuff = 604,
+		BuffCallNpcFindBuffIndex = 605, BuffCallSendPlayerHurt = 606, BuffCallUpdateStarvingState = 607,
+		BuffCallUpdateHungerBuffs = 608, BuffCallUpdateStormTigerStatus = 609, BuffCallUpdateAbigailStatus = 610,
+		BuffCallSolidTile3 = 611, BuffCallTorchGodsFlavor = 612;
+
+	private static readonly MethodInfo _buffUpdateStormTiger = typeof(Player).GetMethod("UpdateStormTigerStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _buffUpdateAbigail = typeof(Player).GetMethod("UpdateAbigailStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _buffTorchGodsFlavor = typeof(Player).GetMethod("TorchGodsFlavor", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+	private static bool ExecuteBuffSpecialCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
+	{
+		int a1 = c.Ints[1], a2 = c.Ints[2], a3 = c.Ints[3];
+		switch (id)
+		{
+			case BuffCallNewProjectile:
+				// Projectile.NewProjectile(GetProjectileSource_Buff(j), x, y, speedX, speedY, type, damage, knockBack, owner):
+				// a1 = source kind (0: buff, the only kind this executor makes), a2 = buff index j, a3 = type,
+				// c.Ints[4] = damage, c.Ints[5] = owner; floats = x, y, speedX, speedY, knockBack.
+				if (a1 != 0) return false;
+				Projectile.NewProjectile(p.GetProjectileSource_Buff(a2), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], a3, c.Ints[4], c.Floats[4], c.Ints[5]);
+				InvalidateContext();
+				return true;
+			case BuffCallOtherPlayerAddBuff:
+				// Main.player[index].AddBuff(type, time): another player object (pristine 10339), not this player.
+				if (a1 < 0 || a1 >= Main.player.Length || Main.player[a1] == null) return false;
+				Main.player[a1].AddBuff(a2, a3);
+				InvalidateContext();
+				return true;
+			case BuffCallNpcAddBuff:
+				// Main.npc[index].AddBuff(type, time) (pristine 10318).
+				if (a1 < 0 || a1 >= Main.maxNPCs || Main.npc[a1] == null) return false;
+				Main.npc[a1].AddBuff(a2, a3);
+				NpcBridge.InvalidateContext(); InvalidateContext();
+				return true;
+			case BuffCallNpcFindBuffIndex:
+				// Main.npc[index].FindBuffIndex(type) -> int (pristine 10316).
+				if (a1 < 0 || a1 >= Main.maxNPCs || Main.npc[a1] == null) return false;
+				result->IntValue = Main.npc[a1].FindBuffIndex(a2);
+				return true;
+			case BuffCallSendPlayerHurt:
+				// NetMessage.SendPlayerHurt(index, PlayerDeathReason.ByOther(16), damage, 0, critical: false, pvp: true, General) (pristine 10347).
+				NetMessage.SendPlayerHurt(a1, PlayerDeathReason.ByOther(16), a2, 0, false, true, ImmunityCooldownID.General);
+				return true;
+			case BuffCallUpdateStarvingState:
+				// UpdateStarvingState(withEmote) (pristine 9950, withEmote: true).
+				p.UpdateStarvingState(a1 != 0);
+				InvalidateContext();
+				return true;
+			case BuffCallUpdateHungerBuffs:
+				p.UpdateHungerBuffs();
+				InvalidateContext();
+				return true;
+			case BuffCallUpdateStormTigerStatus:
+				_buffUpdateStormTiger.Invoke(p, null);
+				InvalidateContext();
+				return true;
+			case BuffCallUpdateAbigailStatus:
+				_buffUpdateAbigail.Invoke(p, null);
+				InvalidateContext();
+				return true;
+			case BuffCallSolidTile3:
+				// WorldGen.SolidTile3(i, j) -> bool (a read).
+				SetBool(result, WorldGen.SolidTile3(a1, a2));
+				return true;
+			case BuffCallTorchGodsFlavor:
+				_buffTorchGodsFlavor.Invoke(p, null);
+				InvalidateContext();
+				return true;
+			default:
+				return false;
+		}
+	}
+}
