@@ -435,3 +435,13 @@ statement on the real Player object with the pristine arguments:
 Two things to check when the first unit uses them: that the record the executor reads (for 593, `Center`, `velocity`, `Left`
 and `Right`) reflects native writes made earlier in the same call, and that the item row passed in is the same object as the
 native `currentItem`.
+
+
+## Status after units 32 and 33 (smoke pass)
+
+- Units 32 and 33 are ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`). Both are NOT admitted. Smoke: 1,064 unit tests pass, server and host build clean.
+- CALLs 596-601 added: AddLight, PlaySound (166 or 60 only), ammoCyclingMode (written only, no record field), local AddBuff (599, targets Main.player[myPlayer]), GetCurMusic (600), GetMaxMusic (601).
+- Item rows: the native item table is repacked after each executed CALL (`5313442`). Before this, reads after an ItemSetDefaults saw stale rows. Census 60 s at build 6f4ad5700e53: failures 0.
+- Index 105 (CanBeRecorded) declines with NOT_ADMITTED. Pristine throws there; the managed re-run throws the same way. The decline is counted as a failure. Owner decision pending.
+- Rule that is not yet enforced in code: a unit may decline only before its first side-effecting CALL, because a managed re-run after a partial native run repeats the CALL's effect.
+- Not verified live: local flower path (590), spawn (595), light (593), music branch (item 576). Needs admission.

@@ -16,9 +16,10 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 | 34 census (step 2.1) | run `fd6726d7c8a7` | 7,000 ticks, 40/40 phases, 13 of the admitted entries called natively, 0 recorded failures; 8 unreached (CountBuffs, the three set-band entries, the four bad-luck entries; entry 566 is no longer admitted). Untested, not verified |
 | 34 brief (step 2.4) | written `plans/player-abi34-brief.md` | shared brief for units 25-36 |
 | 34 unit 31 (`GrantArmorBenefits`, entry 496) | phases 1-2 and the 3017/3993/5100 calls committed (`262d3c7`, `b16fdf3`, earlier `ffe1786`/`9befc5a`) | native for 188 types, 5100 via CALL 595, 3017/3993 via CALL 590 when local; per-type differential 188 of 188 on one input (the local flower path is not exercised); routing counts within one arm: 0 failures. Entry admission still per entry |
-| 34 special CALLs 590-595 | committed `f74ec21` | DoBootsEffect x2, SetStats, the case 5107 light sequence, item-reference writes, SpawnHallucination; built and used by unit 31 (590, 595) |
-| 34 units 32, 33 | stubs, blocked on nothing in the CALL table any more | not started; needs their own per-type differential approval |
-| 34 units 25, 26, 27 (buff chain) | stubs | not started; entry 400 needs all three |
+| 34 special CALLs 590-601 | `f74ec21`, `197a46d`, `ea9bfdb`, `6652a51`, `e45ef91` | DoBootsEffect x2, SetStats, case 5107 light, item refs 0-7, SpawnHallucination, AddLight, PlaySound (166, 60), ammoCyclingMode, local AddBuff (599), GetCurMusic (600), GetMaxMusic (601) |
+| 34 item table repack | `5313442` | native item table repacked after each executed CALL; census 60 s, failures 0 (build 6f4ad5700e53) |
+| 34 units 32, 33 | ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`) | all of segments A and B and ApplyWilsonBeard native, CALL or NOT_ADMITTED. Smoke: 1064 unit tests, both builds clean. ADMITTED false. Not run live; per-type differential and admission need approval |
+| 34 units 25, 26, 27 (buff chain) | stubs; plan `plans/abi34-units-25-27-plan.md` | not started; entry 400 needs all three; segment C (pristine 11394-12155) not yet read |
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
 **ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides
