@@ -16,7 +16,7 @@ internal static unsafe partial class PlayerBridge
 {
 	internal const int ArmorCallDoBootsFlowers = 590, ArmorCallDoBootsFlames = 591, ArmorCallSetStoolStats = 592,
 		ArmorCallLightAlongMount = 593, ArmorCallSetItemReference = 594, ArmorCallSpawnHallucination = 595,
-		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598;
+		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598, ArmorCallAddBuffLocalPlayer = 599;
 
 	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucination", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -95,6 +95,11 @@ internal static unsafe partial class PlayerBridge
 				else return false;
 				return true;
 			}
+			case ArmorCallAddBuffLocalPlayer:
+				// Main.player[Main.myPlayer].AddBuff(a1, a2): pristine 15377-15390 (paladin shield). The local player, not this player.
+				Main.player[Main.myPlayer].AddBuff(a1, a2);
+				InvalidateContext();
+				return true;
 			case ArmorCallAmmoCyclingMode:
 				// ammoCyclingMode = (PlayerAmmoCyclingMode)a1: 0 None, 1 AmmoSlots, 2 FullInventory, 3 Random (pristine GameContent/Items).
 				// Written only, never read by native code in the ported range, so it stays out of the record.

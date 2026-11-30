@@ -151,7 +151,7 @@ internal static unsafe partial class PlayerBridge
 			return true;
 		}
 		// ABI 33: entry CALLs (1000 + entry), reflected CALLs (512..) and the item specials (147..157), PlayerItems.cs.
-		if (id >= PlayerBridge.ArmorCallDoBootsFlowers && id <= PlayerBridge.ArmorCallAmmoCyclingMode) return ExecuteArmorSpecialCall(p, id, ref c, result);
+		if (id >= PlayerBridge.ArmorCallDoBootsFlowers && id <= PlayerBridge.ArmorCallAddBuffLocalPlayer) return ExecuteArmorSpecialCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

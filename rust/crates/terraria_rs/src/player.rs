@@ -985,7 +985,9 @@ pub const PLAYER_CALL_ADD_LIGHT: i32 = 596;
 /// SoundEngine.PlaySound(sound, position): a1 = sound id (166 or 60, the only ones the armor segments use); floats = x, y.
 pub const PLAYER_CALL_PLAY_SOUND: i32 = 597;
 /// ammoCyclingMode = a1 (0 None, 1 AmmoSlots, 2 FullInventory, 3 Random). Written only in the ported range (segment A, 14634-14646).
-pub const PLAYER_CALL_SET_AMMO_CYCLING_MODE: i32 = 598; // ApplyWilsonBeard(Item)
+pub const PLAYER_CALL_SET_AMMO_CYCLING_MODE: i32 = 598; // ammoCyclingMode = (PlayerAmmoCyclingMode)a1 (segment B 'Main.player' cases)
+/// `Main.player[Main.myPlayer].AddBuff(a1, a2)`: the local player's buff (pristine 15377-15390), not this player (CALL 93).
+pub const PLAYER_CALL_ADD_BUFF_LOCAL_PLAYER: i32 = 599;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
