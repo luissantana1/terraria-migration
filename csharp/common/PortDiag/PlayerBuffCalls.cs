@@ -13,6 +13,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Testing;
 
 namespace Terraria.PortDiag;
 
@@ -21,7 +22,10 @@ internal static unsafe partial class PlayerBridge
 	internal const int BuffCallNewProjectile = 602, BuffCallOtherPlayerAddBuff = 603, BuffCallNpcAddBuff = 604,
 		BuffCallNpcFindBuffIndex = 605, BuffCallSendPlayerHurt = 606, BuffCallUpdateStarvingState = 607,
 		BuffCallUpdateHungerBuffs = 608, BuffCallUpdateStormTigerStatus = 609, BuffCallUpdateAbigailStatus = 610,
-		BuffCallSolidTile3 = 611, BuffCallTorchGodsFlavor = 612;
+		BuffCallSolidTile3 = 611, BuffCallTorchGodsFlavor = 612,
+		// Getters (defaults in pristine: see player.rs PLAYER_CALL_GET_WOF_NPC_INDEX).
+		BuffCallGetWofNpcIndex = 613, BuffCallGetUnderworldLayer = 614, BuffCallGetTalkNpc = 615,
+		BuffCallGetDebugManaV2 = 616, BuffCallGetDebugManaPotionDelay = 617;
 
 	private static readonly MethodInfo _buffUpdateStormTiger = typeof(Player).GetMethod("UpdateStormTigerStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffUpdateAbigail = typeof(Player).GetMethod("UpdateAbigailStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -85,6 +89,26 @@ internal static unsafe partial class PlayerBridge
 			case BuffCallTorchGodsFlavor:
 				_buffTorchGodsFlavor.Invoke(p, null);
 				InvalidateContext();
+				return true;
+			case BuffCallGetWofNpcIndex:
+				// Main.wofNPCIndex (Main.cs 832, default -1): result ints[0].
+				result->Ints[0] = Main.wofNPCIndex;
+				return true;
+			case BuffCallGetUnderworldLayer:
+				// Main.UnderworldLayer (Main.cs 2886, maxTilesY - 200): result ints[0].
+				result->Ints[0] = Main.UnderworldLayer;
+				return true;
+			case BuffCallGetTalkNpc:
+				// talkNPC (Player.cs 4002, a property with a private setter; default 0): result ints[0].
+				result->Ints[0] = p.talkNPC;
+				return true;
+			case BuffCallGetDebugManaV2:
+				// DebugOptions.ManaV2 (Testing/DebugOptions.cs 26, default true): result ints[0] = 0 or 1.
+				result->Ints[0] = DebugOptions.ManaV2 ? 1 : 0;
+				return true;
+			case BuffCallGetDebugManaPotionDelay:
+				// DebugOptions.ManaPotionDelay (Testing/DebugOptions.cs 28, default false): result ints[0] = 0 or 1.
+				result->Ints[0] = DebugOptions.ManaPotionDelay ? 1 : 0;
 				return true;
 			default:
 				return false;

@@ -1016,6 +1016,15 @@ pub const PLAYER_CALL_UPDATE_ABIGAIL_STATUS: i32 = 610;
 pub const PLAYER_CALL_SOLID_TILE3: i32 = 611;
 /// TorchGodsFlavor() (private). No arguments.
 pub const PLAYER_CALL_TORCH_GODS_FLAVOR: i32 = 612;
+/// Getters (ABI 34 units 25-27 stops; executors in csharp/common/PortDiag/PlayerBuffCalls.cs). Each returns its value in
+/// ints[0]; no arguments. Defaults in pristine: wofNPCIndex = -1 (Main.cs 832); UnderworldLayer = maxTilesY - 200 (Main.cs
+/// 2886, a computed property); talkNPC = 0 (no initializer, Player.cs 4002); DebugOptions.ManaV2 = true; ManaPotionDelay = false
+/// (Testing/DebugOptions.cs 26, 28).
+pub const PLAYER_CALL_GET_WOF_NPC_INDEX: i32 = 613;
+pub const PLAYER_CALL_GET_UNDERWORLD_LAYER: i32 = 614;
+pub const PLAYER_CALL_GET_TALK_NPC: i32 = 615;
+pub const PLAYER_CALL_GET_DEBUG_MANA_V2: i32 = 616;
+pub const PLAYER_CALL_GET_DEBUG_MANA_POTION_DELAY: i32 = 617;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
