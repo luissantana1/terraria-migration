@@ -1,15 +1,25 @@
 //! ABI 34 unit 33 `equip_func_b`: segment B of `ApplyEquipFunctional` (entry 512), pristine Player.cs 15280-16091, and
 //! `ApplyWilsonBeard` (16093-16107), which segment B calls and which is inlined at its call site here.
 //!
-//! Ported as a phase machine (generated from the pristine statements, then reviewed). Stops (see the STOP comments):
-//! the `Main.curMusic` branch for item 576 (pristine 15723), and the `MountID.Sets` table predicate on the wings
-//! statement (pristine 15710), reached only when the hide flag, a vertical velocity and an active mount hold together.
+//! Ported as a phase machine (generated from the pristine statements, then reviewed). The `MountID.Sets` predicate is
+//! ported inline (05e4505). The `Main.curMusic` branch for item 576 (pristine 15723-16083) is ported at arms 1500-1730,
+//! with its curMusic and maxMusic read through CALLs 600 and 601. One decline remains: CanBeRecorded index 105.
 //! The unit is NOT admitted: unit-level and per-entry admission both stay false, and no census or per-type differential
 //! has been run for it. Locals that cross a CALL live in `state.locals[16..]` (see `equip::B_LOCALS`).
 //!
 //! Brief: plans/player-abi34-brief.md. Shared chain and helpers: `player/equip.rs`.
 use super::*;
 use super::equip::{cur_item, draw, hide_visible_accessory, player_at, SEGMENT_B};
+
+/// `MusicID.Sets.CanBeRecorded[music]` (pristine ID/MusicID.cs 9): `Factory.CreateBoolSet(true, 0, 28, 45, 102)`, the
+/// factory's default `true` with the four listed ids set to `false` (ID/SetFactory.cs 97-109), over a buffer of 105 entries
+/// (ID/MusicID.cs 7). `None` for an index outside the buffer, where the pristine array access throws.
+pub fn can_be_recorded(music: i32) -> Option<bool> {
+    if !(0..105).contains(&music) {
+        return None;
+    }
+    Some(!matches!(music, 0 | 28 | 45 | 102))
+}
 
 /// Unit-level admission stays false. Not admitted: the census and the per-type differential for this unit are not
 /// approved, so nothing here is claimed to work or to agree with the managed path.
@@ -555,8 +565,8 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
             }
             1029 => {
             let r = &mut state.record;
-            if cur_item(ctx, row)?.type_ == 576 {  // pristine Player.cs 15723: Main.curMusic branch
-                return Err(PLAYER_ERR_NOT_ADMITTED); // STOP: Main.curMusic is not a player input here
+            if cur_item(ctx, row)?.type_ == 576 {  // pristine Player.cs 15723-16083: the Main.curMusic branch (item 576)
+                p = 1500; continue;
             }
             p = 1030; continue;
             }
@@ -577,6 +587,1292 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 r.water_walk = 0;
             }
             return finish(state, done());
+            }
+            1500 => {
+            // 15723: `type == 576 && Main.rand.Next(540) == 0 && ...`: the draw is first; a miss skips the branch.
+            if draw(rng, 540)? != 0 { p = 1030; continue; }
+            let t60 = OutWriter::call(PLAYER_CALL_GET_CUR_MUSIC).build()?;
+            return yield_at(state, 1501, t60);
+            }
+            1501 => {
+            let h = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+            state.locals[17] = h.ints[0]; // Main.curMusic (persisted: read once, not changed by the branch's CALLs)
+            if !(state.locals[17] > 0) { p = 1030; continue; }
+            let t61 = OutWriter::call(PLAYER_CALL_GET_MAX_MUSIC).build()?;
+            return yield_at(state, 1502, t61);
+            }
+            1502 => {
+            let h = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+            state.locals[18] = h.ints[0]; // Main.maxMusic
+            if !(state.locals[17] <= state.locals[18]) { p = 1030; continue; }
+            // MusicID.Sets.CanBeRecorded[curMusic]. Index 105 is outside the 105-entry buffer: the pristine array access throws
+            // there, so the port declines instead (see can_be_recorded).
+            match can_be_recorded(state.locals[17]) {
+                Some(true) => {}
+                Some(false) => { p = 1030; continue; }
+                None => return Err(PLAYER_ERR_NOT_ADMITTED),
+            }
+            p = 1503; continue;
+            }
+            1503 => {
+            let r = &mut state.record;
+            let t1: i32 = 166;
+            let t2: f32 = r.center().0;
+            let t3: f32 = r.center().1;
+            let t4 = OutWriter::call(PLAYER_CALL_PLAY_SOUND).int(t1).float(t2).float(t3).build()?;
+            return yield_at(state, 1504, t4);
+            }
+            1504 => {
+            let r = &mut state.record;
+            let mut l_num7: i32 = (-1);
+            if (state.locals[17] == 1) {
+                l_num7 = 0;
+            }
+            if (state.locals[17] == 2) {
+                l_num7 = 1;
+            }
+            if (state.locals[17] == 3) {
+                l_num7 = 2;
+            }
+            if (state.locals[17] == 4) {
+                l_num7 = 4;
+            }
+            if (state.locals[17] == 5) {
+                l_num7 = 5;
+            }
+            if (state.locals[17] == 6) {
+                l_num7 = 3;
+            }
+            if (state.locals[17] == 7) {
+                l_num7 = 6;
+            }
+            if (state.locals[17] == 8) {
+                l_num7 = 7;
+            }
+            if (state.locals[17] == 9) {
+                l_num7 = 9;
+            }
+            if (state.locals[17] == 10) {
+                l_num7 = 8;
+            }
+            if (state.locals[17] == 11) {
+                l_num7 = 11;
+            }
+            if (state.locals[17] == 12) {
+                l_num7 = 10;
+            }
+            if (state.locals[17] == 13) {
+                l_num7 = 12;
+            }
+            if !((l_num7 > (-1))) { p = 1505; continue; }
+            let t5: i32 = row;
+            let t6: i32 = (l_num7 + 562);
+            let t7 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t5).int(t6).build()?;
+            return yield_at(state, 1507, t7);
+            }
+            1507 => {
+            let r = &mut state.record;
+            p = 1506; continue;
+            }
+            1505 => {
+            let r = &mut state.record;
+            if !(((state.locals[17] > 13) && (state.locals[17] <= 27))) { p = 1508; continue; }
+            let t8: i32 = row;
+            let t9: i32 = ((1596 + state.locals[17]) - 14);
+            let t10 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t8).int(t9).build()?;
+            return yield_at(state, 1509, t10);
+            }
+            1509 => {
+            let r = &mut state.record;
+            p = 1508; continue;
+            }
+            1508 => {
+            let r = &mut state.record;
+            p = 1506; continue;
+            }
+            1506 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 28)) { p = 1510; continue; }
+            let t11: i32 = row;
+            let t12: i32 = 1963;
+            let t13 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t11).int(t12).build()?;
+            return yield_at(state, 1512, t13);
+            }
+            1512 => {
+            let r = &mut state.record;
+            p = 1511; continue;
+            }
+            1510 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 29)) { p = 1513; continue; }
+            let t14: i32 = row;
+            let t15: i32 = 1610;
+            let t16 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t14).int(t15).build()?;
+            return yield_at(state, 1515, t16);
+            }
+            1515 => {
+            let r = &mut state.record;
+            p = 1514; continue;
+            }
+            1513 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 30)) { p = 1516; continue; }
+            let t17: i32 = row;
+            let t18: i32 = 1963;
+            let t19 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t17).int(t18).build()?;
+            return yield_at(state, 1518, t19);
+            }
+            1518 => {
+            let r = &mut state.record;
+            p = 1517; continue;
+            }
+            1516 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 31)) { p = 1519; continue; }
+            let t20: i32 = row;
+            let t21: i32 = 1964;
+            let t22 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t20).int(t21).build()?;
+            return yield_at(state, 1521, t22);
+            }
+            1521 => {
+            let r = &mut state.record;
+            p = 1520; continue;
+            }
+            1519 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 32)) { p = 1522; continue; }
+            let t23: i32 = row;
+            let t24: i32 = 1965;
+            let t25 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t23).int(t24).build()?;
+            return yield_at(state, 1524, t25);
+            }
+            1524 => {
+            let r = &mut state.record;
+            p = 1523; continue;
+            }
+            1522 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 33)) { p = 1525; continue; }
+            let t26: i32 = row;
+            let t27: i32 = 2742;
+            let t28 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t26).int(t27).build()?;
+            return yield_at(state, 1527, t28);
+            }
+            1527 => {
+            let r = &mut state.record;
+            p = 1526; continue;
+            }
+            1525 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 34)) { p = 1528; continue; }
+            let t29: i32 = row;
+            let t30: i32 = 3370;
+            let t31 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t29).int(t30).build()?;
+            return yield_at(state, 1530, t31);
+            }
+            1530 => {
+            let r = &mut state.record;
+            p = 1529; continue;
+            }
+            1528 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 35)) { p = 1531; continue; }
+            let t32: i32 = row;
+            let t33: i32 = 3236;
+            let t34 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t32).int(t33).build()?;
+            return yield_at(state, 1533, t34);
+            }
+            1533 => {
+            let r = &mut state.record;
+            p = 1532; continue;
+            }
+            1531 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 36)) { p = 1534; continue; }
+            let t35: i32 = row;
+            let t36: i32 = 3237;
+            let t37 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t35).int(t36).build()?;
+            return yield_at(state, 1536, t37);
+            }
+            1536 => {
+            let r = &mut state.record;
+            p = 1535; continue;
+            }
+            1534 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 37)) { p = 1537; continue; }
+            let t38: i32 = row;
+            let t39: i32 = 3235;
+            let t40 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t38).int(t39).build()?;
+            return yield_at(state, 1539, t40);
+            }
+            1539 => {
+            let r = &mut state.record;
+            p = 1538; continue;
+            }
+            1537 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 38)) { p = 1540; continue; }
+            let t41: i32 = row;
+            let t42: i32 = 3044;
+            let t43 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t41).int(t42).build()?;
+            return yield_at(state, 1542, t43);
+            }
+            1542 => {
+            let r = &mut state.record;
+            p = 1541; continue;
+            }
+            1540 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 39)) { p = 1543; continue; }
+            let t44: i32 = row;
+            let t45: i32 = 3371;
+            let t46 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t44).int(t45).build()?;
+            return yield_at(state, 1545, t46);
+            }
+            1545 => {
+            let r = &mut state.record;
+            p = 1544; continue;
+            }
+            1543 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 40)) { p = 1546; continue; }
+            let t47: i32 = row;
+            let t48: i32 = 3796;
+            let t49 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t47).int(t48).build()?;
+            return yield_at(state, 1548, t49);
+            }
+            1548 => {
+            let r = &mut state.record;
+            p = 1547; continue;
+            }
+            1546 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 41)) { p = 1549; continue; }
+            let t50: i32 = row;
+            let t51: i32 = 3869;
+            let t52 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t50).int(t51).build()?;
+            return yield_at(state, 1551, t52);
+            }
+            1551 => {
+            let r = &mut state.record;
+            p = 1550; continue;
+            }
+            1549 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 42)) { p = 1552; continue; }
+            let t53: i32 = row;
+            let t54: i32 = 4079;
+            let t55 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t53).int(t54).build()?;
+            return yield_at(state, 1554, t55);
+            }
+            1554 => {
+            let r = &mut state.record;
+            p = 1553; continue;
+            }
+            1552 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 43)) { p = 1555; continue; }
+            let t56: i32 = row;
+            let t57: i32 = 4077;
+            let t58 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t56).int(t57).build()?;
+            return yield_at(state, 1557, t58);
+            }
+            1557 => {
+            let r = &mut state.record;
+            p = 1556; continue;
+            }
+            1555 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 44)) { p = 1558; continue; }
+            let t59: i32 = row;
+            let t60: i32 = 4082;
+            let t61 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t59).int(t60).build()?;
+            return yield_at(state, 1560, t61);
+            }
+            1560 => {
+            let r = &mut state.record;
+            p = 1559; continue;
+            }
+            1558 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 46)) { p = 1561; continue; }
+            let t62: i32 = row;
+            let t63: i32 = 4080;
+            let t64 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t62).int(t63).build()?;
+            return yield_at(state, 1563, t64);
+            }
+            1563 => {
+            let r = &mut state.record;
+            p = 1562; continue;
+            }
+            1561 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 47)) { p = 1564; continue; }
+            let t65: i32 = row;
+            let t66: i32 = 4081;
+            let t67 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t65).int(t66).build()?;
+            return yield_at(state, 1566, t67);
+            }
+            1566 => {
+            let r = &mut state.record;
+            p = 1565; continue;
+            }
+            1564 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 48)) { p = 1567; continue; }
+            let t68: i32 = row;
+            let t69: i32 = 4078;
+            let t70 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t68).int(t69).build()?;
+            return yield_at(state, 1569, t70);
+            }
+            1569 => {
+            let r = &mut state.record;
+            p = 1568; continue;
+            }
+            1567 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 49)) { p = 1570; continue; }
+            let t71: i32 = row;
+            let t72: i32 = 4237;
+            let t73 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t71).int(t72).build()?;
+            return yield_at(state, 1572, t73);
+            }
+            1572 => {
+            let r = &mut state.record;
+            p = 1571; continue;
+            }
+            1570 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 51)) { p = 1573; continue; }
+            let t74: i32 = row;
+            let t75: i32 = 4356;
+            let t76 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t74).int(t75).build()?;
+            return yield_at(state, 1575, t76);
+            }
+            1575 => {
+            let r = &mut state.record;
+            p = 1574; continue;
+            }
+            1573 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 52)) { p = 1576; continue; }
+            let t77: i32 = row;
+            let t78: i32 = 4357;
+            let t79 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t77).int(t78).build()?;
+            return yield_at(state, 1578, t79);
+            }
+            1578 => {
+            let r = &mut state.record;
+            p = 1577; continue;
+            }
+            1576 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 53)) { p = 1579; continue; }
+            let t80: i32 = row;
+            let t81: i32 = 4358;
+            let t82 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t80).int(t81).build()?;
+            return yield_at(state, 1581, t82);
+            }
+            1581 => {
+            let r = &mut state.record;
+            p = 1580; continue;
+            }
+            1579 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 54)) { p = 1582; continue; }
+            let t83: i32 = row;
+            let t84: i32 = 4421;
+            let t85 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t83).int(t84).build()?;
+            return yield_at(state, 1584, t85);
+            }
+            1584 => {
+            let r = &mut state.record;
+            p = 1583; continue;
+            }
+            1582 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 55)) { p = 1585; continue; }
+            let t86: i32 = row;
+            let t87: i32 = 4606;
+            let t88 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t86).int(t87).build()?;
+            return yield_at(state, 1587, t88);
+            }
+            1587 => {
+            let r = &mut state.record;
+            p = 1586; continue;
+            }
+            1585 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 56)) { p = 1588; continue; }
+            let t89: i32 = row;
+            let t90: i32 = 4979;
+            let t91 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t89).int(t90).build()?;
+            return yield_at(state, 1590, t91);
+            }
+            1590 => {
+            let r = &mut state.record;
+            p = 1589; continue;
+            }
+            1588 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 57)) { p = 1591; continue; }
+            let t92: i32 = row;
+            let t93: i32 = 4985;
+            let t94 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t92).int(t93).build()?;
+            return yield_at(state, 1593, t94);
+            }
+            1593 => {
+            let r = &mut state.record;
+            p = 1592; continue;
+            }
+            1591 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 58)) { p = 1594; continue; }
+            let t95: i32 = row;
+            let t96: i32 = 4990;
+            let t97 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t95).int(t96).build()?;
+            return yield_at(state, 1596, t97);
+            }
+            1596 => {
+            let r = &mut state.record;
+            p = 1595; continue;
+            }
+            1594 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 59)) { p = 1597; continue; }
+            let t98: i32 = row;
+            let t99: i32 = 4991;
+            let t100 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t98).int(t99).build()?;
+            return yield_at(state, 1599, t100);
+            }
+            1599 => {
+            let r = &mut state.record;
+            p = 1598; continue;
+            }
+            1597 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 60)) { p = 1600; continue; }
+            let t101: i32 = row;
+            let t102: i32 = 4992;
+            let t103 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t101).int(t102).build()?;
+            return yield_at(state, 1602, t103);
+            }
+            1602 => {
+            let r = &mut state.record;
+            p = 1601; continue;
+            }
+            1600 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 61)) { p = 1603; continue; }
+            let t104: i32 = row;
+            let t105: i32 = 5006;
+            let t106 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t104).int(t105).build()?;
+            return yield_at(state, 1605, t106);
+            }
+            1605 => {
+            let r = &mut state.record;
+            p = 1604; continue;
+            }
+            1603 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 62)) { p = 1606; continue; }
+            let t107: i32 = row;
+            let t108: i32 = 5014;
+            let t109 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t107).int(t108).build()?;
+            return yield_at(state, 1608, t109);
+            }
+            1608 => {
+            let r = &mut state.record;
+            p = 1607; continue;
+            }
+            1606 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 63)) { p = 1609; continue; }
+            let t110: i32 = row;
+            let t111: i32 = 5015;
+            let t112 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t110).int(t111).build()?;
+            return yield_at(state, 1611, t112);
+            }
+            1611 => {
+            let r = &mut state.record;
+            p = 1610; continue;
+            }
+            1609 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 64)) { p = 1612; continue; }
+            let t113: i32 = row;
+            let t114: i32 = 5016;
+            let t115 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t113).int(t114).build()?;
+            return yield_at(state, 1614, t115);
+            }
+            1614 => {
+            let r = &mut state.record;
+            p = 1613; continue;
+            }
+            1612 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 65)) { p = 1615; continue; }
+            let t116: i32 = row;
+            let t117: i32 = 5017;
+            let t118 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t116).int(t117).build()?;
+            return yield_at(state, 1617, t118);
+            }
+            1617 => {
+            let r = &mut state.record;
+            p = 1616; continue;
+            }
+            1615 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 66)) { p = 1618; continue; }
+            let t119: i32 = row;
+            let t120: i32 = 5018;
+            let t121 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t119).int(t120).build()?;
+            return yield_at(state, 1620, t121);
+            }
+            1620 => {
+            let r = &mut state.record;
+            p = 1619; continue;
+            }
+            1618 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 67)) { p = 1621; continue; }
+            let t122: i32 = row;
+            let t123: i32 = 5019;
+            let t124 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t122).int(t123).build()?;
+            return yield_at(state, 1623, t124);
+            }
+            1623 => {
+            let r = &mut state.record;
+            p = 1622; continue;
+            }
+            1621 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 68)) { p = 1624; continue; }
+            let t125: i32 = row;
+            let t126: i32 = 5020;
+            let t127 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t125).int(t126).build()?;
+            return yield_at(state, 1626, t127);
+            }
+            1626 => {
+            let r = &mut state.record;
+            p = 1625; continue;
+            }
+            1624 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 69)) { p = 1627; continue; }
+            let t128: i32 = row;
+            let t129: i32 = 5021;
+            let t130 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t128).int(t129).build()?;
+            return yield_at(state, 1629, t130);
+            }
+            1629 => {
+            let r = &mut state.record;
+            p = 1628; continue;
+            }
+            1627 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 70)) { p = 1630; continue; }
+            let t131: i32 = row;
+            let t132: i32 = 5022;
+            let t133 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t131).int(t132).build()?;
+            return yield_at(state, 1632, t133);
+            }
+            1632 => {
+            let r = &mut state.record;
+            p = 1631; continue;
+            }
+            1630 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 71)) { p = 1633; continue; }
+            let t134: i32 = row;
+            let t135: i32 = 5023;
+            let t136 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t134).int(t135).build()?;
+            return yield_at(state, 1635, t136);
+            }
+            1635 => {
+            let r = &mut state.record;
+            p = 1634; continue;
+            }
+            1633 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 72)) { p = 1636; continue; }
+            let t137: i32 = row;
+            let t138: i32 = 5024;
+            let t139 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t137).int(t138).build()?;
+            return yield_at(state, 1638, t139);
+            }
+            1638 => {
+            let r = &mut state.record;
+            p = 1637; continue;
+            }
+            1636 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 73)) { p = 1639; continue; }
+            let t140: i32 = row;
+            let t141: i32 = 5025;
+            let t142 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t140).int(t141).build()?;
+            return yield_at(state, 1641, t142);
+            }
+            1641 => {
+            let r = &mut state.record;
+            p = 1640; continue;
+            }
+            1639 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 74)) { p = 1642; continue; }
+            let t143: i32 = row;
+            let t144: i32 = 5026;
+            let t145 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t143).int(t144).build()?;
+            return yield_at(state, 1644, t145);
+            }
+            1644 => {
+            let r = &mut state.record;
+            p = 1643; continue;
+            }
+            1642 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 75)) { p = 1645; continue; }
+            let t146: i32 = row;
+            let t147: i32 = 5027;
+            let t148 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t146).int(t147).build()?;
+            return yield_at(state, 1647, t148);
+            }
+            1647 => {
+            let r = &mut state.record;
+            p = 1646; continue;
+            }
+            1645 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 76)) { p = 1648; continue; }
+            let t149: i32 = row;
+            let t150: i32 = 5028;
+            let t151 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t149).int(t150).build()?;
+            return yield_at(state, 1650, t151);
+            }
+            1650 => {
+            let r = &mut state.record;
+            p = 1649; continue;
+            }
+            1648 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 77)) { p = 1651; continue; }
+            let t152: i32 = row;
+            let t153: i32 = 5029;
+            let t154 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t152).int(t153).build()?;
+            return yield_at(state, 1653, t154);
+            }
+            1653 => {
+            let r = &mut state.record;
+            p = 1652; continue;
+            }
+            1651 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 78)) { p = 1654; continue; }
+            let t155: i32 = row;
+            let t156: i32 = 5030;
+            let t157 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t155).int(t156).build()?;
+            return yield_at(state, 1656, t157);
+            }
+            1656 => {
+            let r = &mut state.record;
+            p = 1655; continue;
+            }
+            1654 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 79)) { p = 1657; continue; }
+            let t158: i32 = row;
+            let t159: i32 = 5031;
+            let t160 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t158).int(t159).build()?;
+            return yield_at(state, 1659, t160);
+            }
+            1659 => {
+            let r = &mut state.record;
+            p = 1658; continue;
+            }
+            1657 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 80)) { p = 1660; continue; }
+            let t161: i32 = row;
+            let t162: i32 = 5032;
+            let t163 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t161).int(t162).build()?;
+            return yield_at(state, 1662, t163);
+            }
+            1662 => {
+            let r = &mut state.record;
+            p = 1661; continue;
+            }
+            1660 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 81)) { p = 1663; continue; }
+            let t164: i32 = row;
+            let t165: i32 = 5033;
+            let t166 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t164).int(t165).build()?;
+            return yield_at(state, 1665, t166);
+            }
+            1665 => {
+            let r = &mut state.record;
+            p = 1664; continue;
+            }
+            1663 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 82)) { p = 1666; continue; }
+            let t167: i32 = row;
+            let t168: i32 = 5034;
+            let t169 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t167).int(t168).build()?;
+            return yield_at(state, 1668, t169);
+            }
+            1668 => {
+            let r = &mut state.record;
+            p = 1667; continue;
+            }
+            1666 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 83)) { p = 1669; continue; }
+            let t170: i32 = row;
+            let t171: i32 = 5035;
+            let t172 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t170).int(t171).build()?;
+            return yield_at(state, 1671, t172);
+            }
+            1671 => {
+            let r = &mut state.record;
+            p = 1670; continue;
+            }
+            1669 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 84)) { p = 1672; continue; }
+            let t173: i32 = row;
+            let t174: i32 = 5036;
+            let t175 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t173).int(t174).build()?;
+            return yield_at(state, 1674, t175);
+            }
+            1674 => {
+            let r = &mut state.record;
+            p = 1673; continue;
+            }
+            1672 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 85)) { p = 1675; continue; }
+            let t176: i32 = row;
+            let t177: i32 = 5037;
+            let t178 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t176).int(t177).build()?;
+            return yield_at(state, 1677, t178);
+            }
+            1677 => {
+            let r = &mut state.record;
+            p = 1676; continue;
+            }
+            1675 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 86)) { p = 1678; continue; }
+            let t179: i32 = row;
+            let t180: i32 = 5038;
+            let t181 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t179).int(t180).build()?;
+            return yield_at(state, 1680, t181);
+            }
+            1680 => {
+            let r = &mut state.record;
+            p = 1679; continue;
+            }
+            1678 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 87)) { p = 1681; continue; }
+            let t182: i32 = row;
+            let t183: i32 = 5039;
+            let t184 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t182).int(t183).build()?;
+            return yield_at(state, 1683, t184);
+            }
+            1683 => {
+            let r = &mut state.record;
+            p = 1682; continue;
+            }
+            1681 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 88)) { p = 1684; continue; }
+            let t185: i32 = row;
+            let t186: i32 = 5040;
+            let t187 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t185).int(t186).build()?;
+            return yield_at(state, 1686, t187);
+            }
+            1686 => {
+            let r = &mut state.record;
+            p = 1685; continue;
+            }
+            1684 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 89)) { p = 1687; continue; }
+            let t188: i32 = row;
+            let t189: i32 = 5044;
+            let t190 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t188).int(t189).build()?;
+            return yield_at(state, 1689, t190);
+            }
+            1689 => {
+            let r = &mut state.record;
+            p = 1688; continue;
+            }
+            1687 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 90)) { p = 1690; continue; }
+            let t191: i32 = row;
+            let t192: i32 = 5112;
+            let t193 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t191).int(t192).build()?;
+            return yield_at(state, 1692, t193);
+            }
+            1692 => {
+            let r = &mut state.record;
+            p = 1691; continue;
+            }
+            1690 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 91)) { p = 1693; continue; }
+            let t194: i32 = row;
+            let t195: i32 = 5362;
+            let t196 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t194).int(t195).build()?;
+            return yield_at(state, 1695, t196);
+            }
+            1695 => {
+            let r = &mut state.record;
+            p = 1694; continue;
+            }
+            1693 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 92)) { p = 1696; continue; }
+            let t197: i32 = row;
+            let t198: i32 = 5582;
+            let t199 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t197).int(t198).build()?;
+            return yield_at(state, 1698, t199);
+            }
+            1698 => {
+            let r = &mut state.record;
+            p = 1697; continue;
+            }
+            1696 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 93)) { p = 1699; continue; }
+            let t200: i32 = row;
+            let t201: i32 = 5578;
+            let t202 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t200).int(t201).build()?;
+            return yield_at(state, 1701, t202);
+            }
+            1701 => {
+            let r = &mut state.record;
+            p = 1700; continue;
+            }
+            1699 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 94)) { p = 1702; continue; }
+            let t203: i32 = row;
+            let t204: i32 = 5580;
+            let t205 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t203).int(t204).build()?;
+            return yield_at(state, 1704, t205);
+            }
+            1704 => {
+            let r = &mut state.record;
+            p = 1703; continue;
+            }
+            1702 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 95)) { p = 1705; continue; }
+            let t206: i32 = row;
+            let t207: i32 = 5579;
+            let t208 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t206).int(t207).build()?;
+            return yield_at(state, 1707, t208);
+            }
+            1707 => {
+            let r = &mut state.record;
+            p = 1706; continue;
+            }
+            1705 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 96)) { p = 1708; continue; }
+            let t209: i32 = row;
+            let t210: i32 = 5538;
+            let t211 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t209).int(t210).build()?;
+            return yield_at(state, 1710, t211);
+            }
+            1710 => {
+            let r = &mut state.record;
+            p = 1709; continue;
+            }
+            1708 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 97)) { p = 1711; continue; }
+            let t212: i32 = row;
+            let t213: i32 = 5539;
+            let t214 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t212).int(t213).build()?;
+            return yield_at(state, 1713, t214);
+            }
+            1713 => {
+            let r = &mut state.record;
+            p = 1712; continue;
+            }
+            1711 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 98)) { p = 1714; continue; }
+            let t215: i32 = row;
+            let t216: i32 = 5581;
+            let t217 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t215).int(t216).build()?;
+            return yield_at(state, 1716, t217);
+            }
+            1716 => {
+            let r = &mut state.record;
+            p = 1715; continue;
+            }
+            1714 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 99)) { p = 1717; continue; }
+            let t218: i32 = row;
+            let t219: i32 = 5637;
+            let t220 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t218).int(t219).build()?;
+            return yield_at(state, 1719, t220);
+            }
+            1719 => {
+            let r = &mut state.record;
+            p = 1718; continue;
+            }
+            1717 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 100)) { p = 1720; continue; }
+            let t221: i32 = row;
+            let t222: i32 = 5639;
+            let t223 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t221).int(t222).build()?;
+            return yield_at(state, 1722, t223);
+            }
+            1722 => {
+            let r = &mut state.record;
+            p = 1721; continue;
+            }
+            1720 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 101)) { p = 1723; continue; }
+            let t224: i32 = row;
+            let t225: i32 = 5638;
+            let t226 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t224).int(t225).build()?;
+            return yield_at(state, 1725, t226);
+            }
+            1725 => {
+            let r = &mut state.record;
+            p = 1724; continue;
+            }
+            1723 => {
+            let r = &mut state.record;
+            if !((state.locals[17] == 104)) { p = 1726; continue; }
+            let t227: i32 = row;
+            let t228: i32 = 6144;
+            let t229 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t227).int(t228).build()?;
+            return yield_at(state, 1728, t229);
+            }
+            1728 => {
+            let r = &mut state.record;
+            p = 1727; continue;
+            }
+            1726 => {
+            let r = &mut state.record;
+            if !(((state.locals[17] == 102) || (state.locals[17] == 103))) { p = 1729; continue; }
+            let t230: i32 = row;
+            let t231: i32 = 6145;
+            let t232 = OutWriter::call(PLAYER_CALL_ITEM_SET_DEFAULTS).item(t230).int(t231).build()?;
+            return yield_at(state, 1730, t232);
+            }
+            1730 => {
+            let r = &mut state.record;
+            p = 1729; continue;
+            }
+            1729 => {
+            let r = &mut state.record;
+            p = 1727; continue;
+            }
+            1727 => {
+            let r = &mut state.record;
+            p = 1724; continue;
+            }
+            1724 => {
+            let r = &mut state.record;
+            p = 1721; continue;
+            }
+            1721 => {
+            let r = &mut state.record;
+            p = 1718; continue;
+            }
+            1718 => {
+            let r = &mut state.record;
+            p = 1715; continue;
+            }
+            1715 => {
+            let r = &mut state.record;
+            p = 1712; continue;
+            }
+            1712 => {
+            let r = &mut state.record;
+            p = 1709; continue;
+            }
+            1709 => {
+            let r = &mut state.record;
+            p = 1706; continue;
+            }
+            1706 => {
+            let r = &mut state.record;
+            p = 1703; continue;
+            }
+            1703 => {
+            let r = &mut state.record;
+            p = 1700; continue;
+            }
+            1700 => {
+            let r = &mut state.record;
+            p = 1697; continue;
+            }
+            1697 => {
+            let r = &mut state.record;
+            p = 1694; continue;
+            }
+            1694 => {
+            let r = &mut state.record;
+            p = 1691; continue;
+            }
+            1691 => {
+            let r = &mut state.record;
+            p = 1688; continue;
+            }
+            1688 => {
+            let r = &mut state.record;
+            p = 1685; continue;
+            }
+            1685 => {
+            let r = &mut state.record;
+            p = 1682; continue;
+            }
+            1682 => {
+            let r = &mut state.record;
+            p = 1679; continue;
+            }
+            1679 => {
+            let r = &mut state.record;
+            p = 1676; continue;
+            }
+            1676 => {
+            let r = &mut state.record;
+            p = 1673; continue;
+            }
+            1673 => {
+            let r = &mut state.record;
+            p = 1670; continue;
+            }
+            1670 => {
+            let r = &mut state.record;
+            p = 1667; continue;
+            }
+            1667 => {
+            let r = &mut state.record;
+            p = 1664; continue;
+            }
+            1664 => {
+            let r = &mut state.record;
+            p = 1661; continue;
+            }
+            1661 => {
+            let r = &mut state.record;
+            p = 1658; continue;
+            }
+            1658 => {
+            let r = &mut state.record;
+            p = 1655; continue;
+            }
+            1655 => {
+            let r = &mut state.record;
+            p = 1652; continue;
+            }
+            1652 => {
+            let r = &mut state.record;
+            p = 1649; continue;
+            }
+            1649 => {
+            let r = &mut state.record;
+            p = 1646; continue;
+            }
+            1646 => {
+            let r = &mut state.record;
+            p = 1643; continue;
+            }
+            1643 => {
+            let r = &mut state.record;
+            p = 1640; continue;
+            }
+            1640 => {
+            let r = &mut state.record;
+            p = 1637; continue;
+            }
+            1637 => {
+            let r = &mut state.record;
+            p = 1634; continue;
+            }
+            1634 => {
+            let r = &mut state.record;
+            p = 1631; continue;
+            }
+            1631 => {
+            let r = &mut state.record;
+            p = 1628; continue;
+            }
+            1628 => {
+            let r = &mut state.record;
+            p = 1625; continue;
+            }
+            1625 => {
+            let r = &mut state.record;
+            p = 1622; continue;
+            }
+            1622 => {
+            let r = &mut state.record;
+            p = 1619; continue;
+            }
+            1619 => {
+            let r = &mut state.record;
+            p = 1616; continue;
+            }
+            1616 => {
+            let r = &mut state.record;
+            p = 1613; continue;
+            }
+            1613 => {
+            let r = &mut state.record;
+            p = 1610; continue;
+            }
+            1610 => {
+            let r = &mut state.record;
+            p = 1607; continue;
+            }
+            1607 => {
+            let r = &mut state.record;
+            p = 1604; continue;
+            }
+            1604 => {
+            let r = &mut state.record;
+            p = 1601; continue;
+            }
+            1601 => {
+            let r = &mut state.record;
+            p = 1598; continue;
+            }
+            1598 => {
+            let r = &mut state.record;
+            p = 1595; continue;
+            }
+            1595 => {
+            let r = &mut state.record;
+            p = 1592; continue;
+            }
+            1592 => {
+            let r = &mut state.record;
+            p = 1589; continue;
+            }
+            1589 => {
+            let r = &mut state.record;
+            p = 1586; continue;
+            }
+            1586 => {
+            let r = &mut state.record;
+            p = 1583; continue;
+            }
+            1583 => {
+            let r = &mut state.record;
+            p = 1580; continue;
+            }
+            1580 => {
+            let r = &mut state.record;
+            p = 1577; continue;
+            }
+            1577 => {
+            let r = &mut state.record;
+            p = 1574; continue;
+            }
+            1574 => {
+            let r = &mut state.record;
+            p = 1571; continue;
+            }
+            1571 => {
+            let r = &mut state.record;
+            p = 1568; continue;
+            }
+            1568 => {
+            let r = &mut state.record;
+            p = 1565; continue;
+            }
+            1565 => {
+            let r = &mut state.record;
+            p = 1562; continue;
+            }
+            1562 => {
+            let r = &mut state.record;
+            p = 1559; continue;
+            }
+            1559 => {
+            let r = &mut state.record;
+            p = 1556; continue;
+            }
+            1556 => {
+            let r = &mut state.record;
+            p = 1553; continue;
+            }
+            1553 => {
+            let r = &mut state.record;
+            p = 1550; continue;
+            }
+            1550 => {
+            let r = &mut state.record;
+            p = 1547; continue;
+            }
+            1547 => {
+            let r = &mut state.record;
+            p = 1544; continue;
+            }
+            1544 => {
+            let r = &mut state.record;
+            p = 1541; continue;
+            }
+            1541 => {
+            let r = &mut state.record;
+            p = 1538; continue;
+            }
+            1538 => {
+            let r = &mut state.record;
+            p = 1535; continue;
+            }
+            1535 => {
+            let r = &mut state.record;
+            p = 1532; continue;
+            }
+            1532 => {
+            let r = &mut state.record;
+            p = 1529; continue;
+            }
+            1529 => {
+            let r = &mut state.record;
+            p = 1526; continue;
+            }
+            1526 => {
+            let r = &mut state.record;
+            p = 1523; continue;
+            }
+            1523 => {
+            let r = &mut state.record;
+            p = 1520; continue;
+            }
+            1520 => {
+            let r = &mut state.record;
+            p = 1517; continue;
+            }
+            1517 => {
+            let r = &mut state.record;
+            p = 1514; continue;
+            }
+            1514 => {
+            let r = &mut state.record;
+            p = 1511; continue;
+            }
+            1511 => {
+            let r = &mut state.record;
+            p = 1030; continue;
             }
             _ => return Err(PLAYER_ERR_BAD_STATE),
         }
@@ -631,11 +1927,118 @@ mod tests {
         drive(state, &ctx, &mut rng)
     }
 
+    /// Runs the segment for item 576, answering the getter CALLs 600 (curMusic) and 601 (maxMusic) with the given values.
+    /// Returns the outcome and every CALL as (id, ints[1], ints[2]).
+    fn drive_music(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRandom, cur: i32, max: i32) -> (Result<PlayerCommand, i32>, Vec<(i32, i32, i32)>) {
+        let mut calls = Vec::new();
+        let mut last = 0;
+        for _ in 0..512 {
+            let mut host = PlayerHostResult::default();
+            host.ints[0] = match last {
+                PLAYER_CALL_GET_CUR_MUSIC => cur,
+                PLAYER_CALL_GET_MAX_MUSIC => max,
+                _ => 0,
+            };
+            match equip_segment(state, Some(&host), ctx, rng) {
+                Ok(c) if { c.kind } == CALL_KIND => {
+                    last = { c.ints }[0];
+                    calls.push(({ c.ints }[0], { c.ints }[1], { c.ints }[2]));
+                }
+                other => return (other, calls),
+            }
+        }
+        panic!("segment did not finish within 512 steps");
+    }
+
+    /// A seed whose first `Main.rand.Next(540)` is `want_zero` (true: a hit, false: a miss).
+    fn seed_for_draw(want_zero: bool) -> i32 {
+        (1..100_000)
+            .find(|&s| (UnifiedRandom::new(s).next_max(540) == Ok(0)) == want_zero)
+            .expect("a seed with that first draw")
+    }
+
     #[test]
-    fn music_branch_declines_for_576_on_the_local_player() {
+    fn item_576_draw_miss_skips_the_music_branch() {
+        let cells = items(576, -1, 0);
+        let (ps, ns, pr) = tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
         let mut state = state_for(SEGMENT_B);
-        let (c, _) = run(576, -1, &mut state);
+        let mut rng = UnifiedRandom::new(seed_for_draw(false));
+        let (c, calls) = drive_music(&mut state, &ctx, &mut rng, 1, 105);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        // No getter is read after a miss; only the ApplyMusicBox call follows.
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_APPLY_MUSIC_BOX]);
+    }
+
+    #[test]
+    fn item_576_curmusic_out_of_range_skips_the_music_branch() {
+        let cells = items(576, -1, 0);
+        let (ps, ns, pr) = tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
+        // curMusic = 0 fails `> 0`: no maxMusic read, no sound, no SetDefaults.
+        let mut state = state_for(SEGMENT_B);
+        let mut rng = UnifiedRandom::new(seed_for_draw(true));
+        let (c, calls) = drive_music(&mut state, &ctx, &mut rng, 0, 105);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_GET_CUR_MUSIC, PLAYER_CALL_APPLY_MUSIC_BOX]);
+        // curMusic above maxMusic fails `<= maxMusic`: both getters are read, then the branch is skipped.
+        let mut state = state_for(SEGMENT_B);
+        let mut rng = UnifiedRandom::new(seed_for_draw(true));
+        let (c, calls) = drive_music(&mut state, &ctx, &mut rng, 50, 49);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        assert_eq!(
+            calls.iter().map(|x| x.0).collect::<Vec<_>>(),
+            vec![PLAYER_CALL_GET_CUR_MUSIC, PLAYER_CALL_GET_MAX_MUSIC, PLAYER_CALL_APPLY_MUSIC_BOX]
+        );
+    }
+
+    #[test]
+    fn item_576_mapped_music_id_sets_the_item_through_setdefaults() {
+        let cells = items(576, -1, 0);
+        let (ps, ns, pr) = tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
+        let mut state = state_for(SEGMENT_B);
+        let mut rng = UnifiedRandom::new(seed_for_draw(true));
+        // curMusic 1: `num7 = 0` (pristine 15746), so SetDefaults(0 + 562) on the item row 0.
+        let (c, calls) = drive_music(&mut state, &ctx, &mut rng, 1, 105);
+        assert_eq!({ c.unwrap().kind }, { done().kind });
+        assert_eq!(
+            calls,
+            vec![
+                (PLAYER_CALL_GET_CUR_MUSIC, 0, 0),
+                (PLAYER_CALL_GET_MAX_MUSIC, 0, 0),
+                (PLAYER_CALL_PLAY_SOUND, 166, 0),
+                (PLAYER_CALL_ITEM_SET_DEFAULTS, 0, 562),
+                (PLAYER_CALL_APPLY_MUSIC_BOX, 0, 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn item_576_index_105_is_declined_not_guessed() {
+        let cells = items(576, -1, 0);
+        let (ps, ns, pr) = tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
+        let mut state = state_for(SEGMENT_B);
+        let mut rng = UnifiedRandom::new(seed_for_draw(true));
+        let (c, _) = drive_music(&mut state, &ctx, &mut rng, 105, 105);
         assert_eq!(c.unwrap_err(), PLAYER_ERR_NOT_ADMITTED);
+    }
+
+    #[test]
+    fn can_be_recorded_is_true_except_the_four_listed_ids() {
+        assert_eq!(can_be_recorded(0), Some(false));
+        assert_eq!(can_be_recorded(1), Some(true));
+        assert_eq!(can_be_recorded(28), Some(false));
+        assert_eq!(can_be_recorded(45), Some(false));
+        assert_eq!(can_be_recorded(102), Some(false));
+        assert_eq!(can_be_recorded(104), Some(true));
+        assert_eq!(can_be_recorded(105), None);
+        assert_eq!(can_be_recorded(-1), None);
     }
 
     #[test]

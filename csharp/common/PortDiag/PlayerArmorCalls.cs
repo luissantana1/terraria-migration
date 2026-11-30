@@ -16,7 +16,8 @@ internal static unsafe partial class PlayerBridge
 {
 	internal const int ArmorCallDoBootsFlowers = 590, ArmorCallDoBootsFlames = 591, ArmorCallSetStoolStats = 592,
 		ArmorCallLightAlongMount = 593, ArmorCallSetItemReference = 594, ArmorCallSpawnHallucination = 595,
-		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598, ArmorCallAddBuffLocalPlayer = 599;
+		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598, ArmorCallAddBuffLocalPlayer = 599,
+		ArmorCallGetCurMusic = 600, ArmorCallGetMaxMusic = 601;
 
 	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucination", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -95,6 +96,14 @@ internal static unsafe partial class PlayerBridge
 				else return false;
 				return true;
 			}
+			case ArmorCallGetCurMusic:
+				// Main.curMusic (getter, no write): the result is ints[0], as for GetWingStats.
+				result->Ints[0] = Main.curMusic;
+				return true;
+			case ArmorCallGetMaxMusic:
+				// Main.maxMusic (getter, no write).
+				result->Ints[0] = Main.maxMusic;
+				return true;
 			case ArmorCallAddBuffLocalPlayer:
 				// Main.player[Main.myPlayer].AddBuff(a1, a2): pristine 15377-15390 (paladin shield). The local player, not this player.
 				Main.player[Main.myPlayer].AddBuff(a1, a2);
