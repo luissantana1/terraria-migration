@@ -1,0 +1,93 @@
+using System.Reflection;
+using Microsoft.Xna.Framework;
+using ReLogic.Utilities;
+using Terraria;
+using Terraria.Audio;
+using Terraria.DataStructures;
+using Terraria.Enums;
+using Terraria.GameContent;
+using Terraria.ID;
+using Terraria.Net;
+
+namespace Terraria.PortDiag;
+
+// ABI 35 unit 40 (teleport) CALLs 819..825 (plans/58, plans/player-abi35-brief.md). The native bodies are in
+// rust/crates/terraria_rs/src/player/u40_teleport.rs. Each CALL runs one managed statement of Teleport or Shellphone_Spawn on
+// the real Player, in pristine order. Reflection reaches the private members of Player.
+internal static class TeleportCall
+{
+	internal const int TpFunky = 819, TpEffectEntry = 820, TpPressure = 821, TpSounds = 822, TpCamera = 823, TpEffectExit = 824, TeleportNet = 825;
+}
+
+internal static unsafe partial class PlayerBridge
+{
+	internal const int TeleportCallFirst = 819, TeleportCallLast = 825;
+
+	private static readonly MethodInfo _biomesFadeTp = typeof(Player).GetMethod("UpdateBiomesIfMovedEnoughForBlackFade", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+	private static bool ExecuteTeleportCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
+	{
+		int a1 = c.Ints[1], a2 = c.Ints[2];
+		Vector2 f01 = new Vector2(c.Floats[0], c.Floats[1]);
+		switch (id)
+		{
+			case TeleportCall.TpFunky:
+				p._funkytownAchievementCheckCooldown = 100;
+				return true;
+			case TeleportCall.TpEffectEntry:
+				// Main.TeleportEffect(getRect(), Style, extraInfo2, num, TeleportationSide.Entry, newPos) (pristine 37800).
+				Main.TeleportEffect(p.getRect(), a1, a2, c.Floats[0], TeleportationSide.Entry, new Vector2(c.Floats[1], c.Floats[2]));
+				InvalidateContext();
+				return true;
+			case TeleportCall.TpPressure:
+				PressurePlateHelper.UpdatePlayerPosition(p);
+				InvalidateContext();
+				return true;
+			case TeleportCall.TpSounds:
+				SoundEngine.PlaySound(SoundID.Item6, new Vector2(c.Floats[0], c.Floats[1]));
+				SoundEngine.PlaySound(SoundID.Item6, new Vector2(c.Floats[2], c.Floats[3]));
+				return true;
+			case TeleportCall.TpCamera:
+			{
+				// if (whoAmI == Main.myPlayer) { StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay); biomes; if (num > 0.1f || Style != 0) {...} }
+				if (Main.myPlayer != p.whoAmI) return true;
+				Vector2 vector = new Vector2(c.Floats[0], c.Floats[1]);
+				float num = c.Floats[2];
+				Main.StartCameraTransitionForPlayerTeleport(vector, 0.1f, a1);
+				_biomesFadeTp.Invoke(p, new object[] { vector });
+				if (num > 0.1f || a2 != 0)
+				{
+					if (Main.mapTime < 5)
+					{
+						Main.mapTime = 5;
+					}
+					Main.maxQ = true;
+					Main.renderNow = true;
+				}
+				InvalidateContext();
+				return true;
+			}
+			case TeleportCall.TpEffectExit:
+				Main.TeleportEffect(p.getRect(), a1, a2, c.Floats[0], TeleportationSide.Exit, new Vector2(c.Floats[1], c.Floats[2]));
+				InvalidateContext();
+				return true;
+			case TeleportCall.TeleportNet:
+				// if (Main.netMode == 2): RemoteClient.CheckSection(whoAmI, position); SendData(65, ..., newPos.X, newPos.Y, style[, 1]).
+				if (Main.netMode == 2)
+				{
+					RemoteClient.CheckSection(p.whoAmI, p.position);
+					if (a2 == 0)
+					{
+						NetMessage.SendData(65, -1, -1, null, 0, p.whoAmI, c.Floats[0], c.Floats[1], a1);
+					}
+					else
+					{
+						NetMessage.SendData(65, -1, -1, null, 0, p.whoAmI, c.Floats[0], c.Floats[1], a1, 1);
+					}
+				}
+				return true;
+			default:
+				return false;
+		}
+	}
+}

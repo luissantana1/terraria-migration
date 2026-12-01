@@ -1345,6 +1345,14 @@ pub const PLAYER_CALL_SPAWN_CHECK_OBSTRUCTED: i32 = 815; // V: Main.NewText(Lang
 pub const PLAYER_CALL_SPAWN_CHECK_ROOM: i32 = 816; // B: i1 x, i2 y: WorldGen.StartRoomCheck(x, y); ints[1] = roomCheckFailureReason (the room check's own message is 817)
 pub const PLAYER_CALL_SPAWN_CHECK_ROOM_MESSAGE: i32 = 817; // V: i1 roomCheckFailureReason: the bed message (empty text: none)
 pub const PLAYER_CALL_SPAWN_CLEAR_LIQUID: i32 = 818; // V: i1 x, i2 y: lava(false), liquid = 0, WorldGen.SquareTileFrame(x, y) when the tile has liquid
+// ABI 35 unit 40 (teleport): CALLs 819..=825 (Teleport and Shellphone_Spawn), executed by PlayerTeleportCalls.cs.
+pub const PLAYER_CALL_TP_FUNKY: i32 = 819; // V: _funkytownAchievementCheckCooldown = 100 (Teleport)
+pub const PLAYER_CALL_TP_EFFECT_ENTRY: i32 = 820; // V: i1 style, i2 extraInfo2; f0 num, f1,f2 newPos: Main.TeleportEffect(getRect(), style, extra2, num, Entry, newPos)
+pub const PLAYER_CALL_TP_PRESSURE: i32 = 821; // V: PressurePlateHelper.UpdatePlayerPosition(this)
+pub const PLAYER_CALL_TP_SOUNDS: i32 = 822; // V: f0,f1 vector, f2,f3 newPos: SoundEngine.PlaySound(Item6, vector) and (Item6, newPos) (style 8)
+pub const PLAYER_CALL_TP_CAMERA: i32 = 823; // V: owner: i1 delay, i2 style; f0,f1 vector, f2 num: the camera transition, biome fade, map time and maxQ/renderNow
+pub const PLAYER_CALL_TP_EFFECT_EXIT: i32 = 824; // V: i1 style, i2 extraInfo2; f0 num, f1,f2 vector: Main.TeleportEffect(getRect(), style, extra2, num, Exit, vector)
+pub const PLAYER_CALL_TELEPORT_NET: i32 = 825; // V: i1 style, i2 failed; f0,f1 newPos: netMode 2: CheckSection and SendData(65, ...)
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

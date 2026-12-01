@@ -211,7 +211,7 @@ fn set_position_at_team_spawn(state: &mut PlayerState, host: Option<&PlayerHostR
 const CHECK_FIRST: u16 = 40;
 const CHECK_LAST: u16 = 43;
 /// The force clear phases (Spawn_ForceClearArea): 60..=63 (the tile loop, its KillTile, its liquid CALL).
-const FORCE_CLEAR_FIRST: u16 = 60;
+pub(super) const FORCE_CLEAR_FIRST: u16 = 60;
 const FORCE_CLEAR_LAST: u16 = 63;
 
 /// One tile of the grid as CheckSpawn and Spawn_ForceClearArea read it: `Main.tile[x, y]` (None for a null entry).
@@ -320,7 +320,7 @@ fn check_spawn_drive(state: &mut PlayerState, host: Option<&PlayerHostResult>, i
 // ---- Spawn_ForceClearArea (static helper, pristine 38273-38294), native loop ----------------------------------------
 
 /// Starts the force clear of the 3 x 3 area above the floor (x -1..=+1, y -3..-1), resuming at `resume`.
-fn force_clear_begin(state: &mut PlayerState, floor_x: i32, floor_y: i32, resume: u16) {
+pub(super) fn force_clear_begin(state: &mut PlayerState, floor_x: i32, floor_y: i32, resume: u16) {
     state.locals[12] = floor_x;
     state.locals[13] = floor_y;
     state.locals[14] = floor_x - 1;
@@ -330,7 +330,7 @@ fn force_clear_begin(state: &mut PlayerState, floor_x: i32, floor_y: i32, resume
 }
 
 /// Runs the force clear until it yields (a KillTile, a liquid CALL) or finishes (the phase is then `resume`, returns None).
-fn force_clear_drive(state: &mut PlayerState, input: &PlayerWorldInput) -> Result<Option<PlayerCommand>, i32> {
+pub(super) fn force_clear_drive(state: &mut PlayerState, input: &PlayerWorldInput) -> Result<Option<PlayerCommand>, i32> {
     let (fx, fy) = (state.locals[12], state.locals[13]);
     loop {
         match state.phase {

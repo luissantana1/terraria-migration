@@ -714,6 +714,7 @@ internal static class PlayerCensus
 		ReachCall(p, "ChangeSpawn", new object[] { _ax + 15, _floor });
 		ReachCall(p, "RemoveSpawn", new object[0]);
 		ReachCall(p, "Teleport", new object[] { p.Center, 0, 0 });
+		if (r == 10) ReachCall(p, "Shellphone_Spawn", new object[0]); // ABI 35 unit 40: its teleport to the spawn tile (CALL 792 and Teleport)
 		if (npc != null)
 		{
 			ReachCall(p, "StatusFromNPC", new object[] { npc });
