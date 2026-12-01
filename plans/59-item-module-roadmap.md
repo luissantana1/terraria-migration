@@ -94,6 +94,24 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
   extracted), so they need a generated set table first. `Prefix` and `TryGetPrefixStatMultipliersForItem` (372 lines) need
   the stat multipliers as data. Value and rarity (`sellPrice`/`buyPrice`) are the other half of I36-005; they feed step 2b.
 
+### Step 2b status (2026-12-01, quiet mode)
+
+- Generator v2 (`tools/gen-item-defaults.py`): typed expressions (C# int and float arithmetic, comparisons, `&&`/`||`/`!`,
+  casts, `.ToInt()`), record fields, `type`, locals, `ItemID`/`TileID`/`AmmoID`/`ProjectileID`/`ItemRarityColor` constants
+  (8,168 names from pristine), the readonly price fields (`shadowOrbPrice`, ...), `sellPrice`/`buyPrice`, compound
+  assignment and `++`, chained assignment, `UseSound = SoundID.X` kept by name, and inlining of Item's helper methods
+  (`DefaultToPlaceableTile`, `SetShopValues`, `SetWeaponValues`, ...) with defaults, named arguments and overloads.
+- Raw statements: 4,156 -> 92. Remaining: 50 `SetDefaultsN(N)` calls with a non-`type` argument (need a nested
+  `SetDefaults`), about 30 `ItemVariants` checks (D8, the user decides), 10 `Color` assignments and 4 `Main.player[...]`
+  colours (presentation), `Main.infectedSeed`, one `goto case`.
+- Interpreter (`item/defaults.rs`): `Val` (I, F, B), `Expr` with C# int rules (wrapping, truncating division,
+  DivideByZero), `Set` with the assignment conversion, `Sound`/`SoundNone` as outputs, strict and literal runs.
+- Coverage (measured by `strict_coverage_over_all_item_types`, types 1..=6195): strict accepts 5,443; refuses 752 with
+  Raw. Food is not known to the table, so food types are counted as accepted here; the true count is lower by the number
+  of food types, which is measured when `ItemID.Sets.IsFood` is ported.
+- Tests: 17 item tests pass (stacking 9, defaults 8) plus the coverage measurement.
+- Not done: the SetDefaults post-steps, `ResetStats`, the food branch (step 2, next).
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

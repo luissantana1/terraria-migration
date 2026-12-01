@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
-"""Generate the item defaults table (plans/59-item-module-roadmap.md, D3, I36-001).
+"""Generate the item defaults table (plans/59-item-module-roadmap.md, D3, I36-001, step 2b).
 
-Pristine `Item.SetDefaults(type)` runs `SetDefaults1..5` (one switch per id range, plus `if`/`switch` blocks that
-add more cases), then a list of type-specific post-steps. This script reads the pristine source (plain file reads;
-no game run, no oracle) and turns the statements of the five `SetDefaultsN` methods into a small op tree:
+Pristine `Item.SetDefaults(type)` runs one of `SetDefaults1..5` (chosen by id range, after the food check), then a list
+of type-specific post-steps. This script reads the pristine source (plain file reads: no game run, no oracle) and turns
+the statements of the five `SetDefaultsN` methods into an op tree that the Rust interpreter (`item::defaults`) runs:
 
-  Set(field, literal)     `field = <int | float | bool literal>;` on a field of ItemRecord
-  Helper(name, args)      a `DefaultTo*` / `SetWeaponValues` / `SetShopValues` / `SetFoodDefaults` call with literal args
-  Raw(id)                 any other statement, or a whole `if` / `switch` the table cannot express yet (text kept)
-  Switch(cases, default)  `switch (type)`: case labels (ints) and their op lists
-  If(cond, then, else)    `if (type == N)` / `if (type >= A && type <= B)` (and `else`): cond is Eq or Range
-  Return                  `return;` (ends the SetDefaultsN call, as in C#)
+  Set(field, expr)          `field = expr;` / `field op= expr;` / `field++;` on an `ItemRecord` field
+  Sound(id, style) / None   `UseSound = SoundID.X;` / `UseSound = null;` (a reference field, kept out of the record)
+  Switch(cases, default)    `switch (type)` with int labels
+  If(cond, then, else)      `if (expr) { .. } else { .. }`
+  Return                    `return;` at the top level of a SetDefaultsN call
+  Raw(id)                   anything else: the statement's text is kept and the strict interpreter refuses it
 
-The op lists keep source order. Anything the table cannot express is Raw, so the Rust side can refuse it
-(never silently skip it). Re-running on unchanged input is a fixed point.
+Expressions (`Expr`) cover C# int/float arithmetic, comparisons, `&&`/`||`/`!`, casts to the integer and float types,
+`type`, record fields, literal and named ID constants (`ItemID`, `TileID`, `AmmoID`, `ItemRarityColor`, `ProjectileID`),
+the pure functions `sellPrice` / `buyPrice`, and the readonly price fields of Item (`shadowOrbPrice`, ...).
+
+Helper methods of Item (`DefaultToPlaceableTile`, `SetShopValues`, ...) are inlined at generation time, with their
+parameters bound to the call's argument expressions (defaults and named arguments respected, overloads chosen by arity
+and by a cast on the first argument). A helper body that contains `return;`, or a call whose argument is not `type`
+for the `SetDefaultsN` family, stays Raw.
 
 Outputs (committed; the decompiled source is not):
-  rust/crates/terraria_rs/src/item/defaults_table.rs   GENERATED: ITEM_DEFAULT_OPS, RAW_TEXT, HELPER_NAMES, set_item_field
-  (the coverage counts are printed; -v lists every Raw statement)
+  rust/crates/terraria_rs/src/item/defaults_table.rs   GENERATED: ITEM_DEFAULT_OPS, RAW_TEXT, read/set_item_field
 
-Usage: tools/gen-item-defaults.py [--check] [-v]   (--check: exit 1 if the output would change)
+Usage: tools/gen-item-defaults.py [--check] [-v]   (--check: exit 1 if the output would change; -v lists Raw statements)
 """
 import os
 import re
@@ -32,156 +37,508 @@ RECORD_RS = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item_rec
 OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item", "defaults_table.rs")
 
 SET_METHODS = ["SetDefaults1", "SetDefaults2", "SetDefaults3", "SetDefaults4", "SetDefaults5"]
-HELPER_RE = re.compile(r"^(DefaultTo\w+|SetWeaponValues|SetShopValues|SetFoodDefaults|SetDefaults[1-5])$")
-INT_RE = re.compile(r"^-?\d+$")
-FLOAT_RE = re.compile(r"^-?(\d+\.\d*|\.\d+|\d+)f?$")
+CAST_TYPES = {"ushort", "sbyte", "byte", "short", "int", "float", "double", "long", "uint", "ulong"}
+CONST_CLASSES = ["ItemID", "TileID", "AmmoID", "ProjectileID", "ItemRarityColor"]
+INLINE_DEPTH_MAX = 4
+CALL_FNS = {"sellPrice": "Sell", "buyPrice": "Buy"}
 
+
+class Unsupported(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- source tables
 
 def load_record_fields():
-    """C# name -> (rust name, rust type) from the generated ItemRecord doc comments."""
+    """C# name -> (rust name, rust type, C# type), and the ordered rust field names."""
     text = open(RECORD_RS, encoding="utf-8").read()
     fields = {}
     pat = re.compile(r"/// `(\w+) \((\w+)\)`\n\s*pub (\w+): ([\w\d]+),")
     for m in pat.finditer(text):
         fields[m.group(1)] = (m.group(3), m.group(4), m.group(2))
-    return fields
+    order = [m.group(1) for m in re.finditer(r"pub (\w+): ([\w\d]+),", text)]
+    return fields, order
 
 
-def find_method(lines, name):
-    """Return (start, end) line indexes (exclusive end) of the body of `private void name(int type)`."""
-    head = re.compile(r"^\t(private|public|internal) void " + name + r"\(int type\)\s*$")
-    for i, l in enumerate(lines):
-        if head.match(l):
+def load_constants():
+    """'Class.Name' -> int (ID classes and ItemRarityColor), and the SoundID names (a sound is kept by name)."""
+    consts = {}
+    dups = 0
+    for cls in ["ItemID", "TileID", "AmmoID", "ProjectileID"]:
+        path = os.path.join(PRISTINE, "ID", cls + ".cs")
+        if not os.path.exists(path):
+            continue
+        pat = re.compile(r"^\tpublic (?:static )?(?:const |static readonly )?(?:int|ushort|short|byte|sbyte) (\w+) = (-?\d+);")
+        for line in open(path, encoding="utf-8"):
+            m = pat.match(line.rstrip("\n"))
+            if m:
+                key = cls + "." + m.group(1)
+                if key in consts and consts[key] != int(m.group(2)):
+                    dups += 1
+                consts[key] = int(m.group(2))
+    enum_path = os.path.join(PRISTINE, "Enums", "ItemRarityColor.cs")
+    value = -1
+    inside = False
+    for line in open(enum_path, encoding="utf-8"):
+        if line.startswith("public enum ItemRarityColor"):
+            inside = True
+            continue
+        if not inside:
+            continue
+        m = re.match(r"^\t(\w+)(?: = (-?\d+))?,", line)
+        if m:
+            value = int(m.group(2)) if m.group(2) is not None else value + 1
+            consts["ItemRarityColor." + m.group(1)] = value
+        if line.startswith("}"):
+            break
+    sounds = {}
+    sp = os.path.join(PRISTINE, "ID", "SoundID.cs")
+    pat = re.compile(r"^\tpublic static readonly LegacySoundStyle (\w+) = ")
+    for line in open(sp, encoding="utf-8"):
+        m = pat.match(line)
+        if m:
+            sounds["SoundID." + m.group(1)] = None
+    return consts, sounds, dups
+
+
+def load_item_methods(lines):
+    """Methods of Item at one-tab indentation: name -> list of overloads (params, body start, body end)."""
+    methods = {}
+    sig = re.compile(r"^\t(?:public|private|internal) (?:static )?void (\w+)\((.*)\)\s*$")
+    i = 0
+    while i < len(lines):
+        m = sig.match(lines[i])
+        if m:
+            params = []
+            ptext = m.group(2).strip()
+            if ptext:
+                for p in split_top(ptext):
+                    p = p.strip()
+                    default = None
+                    if "=" in p:
+                        p, d = p.split("=", 1)
+                        default = d.strip()
+                    parts = p.split()
+                    params.append((parts[0], parts[1], default))
             j = i + 1
             while lines[j].strip() != "{":
                 j += 1
-            depth = 0
-            for k in range(j, len(lines)):
-                depth += lines[k].count("{") - lines[k].count("}")
-                if depth == 0:
-                    return j + 1, k
+            end = block_close(lines, j)
+            methods.setdefault(m.group(1), []).append({"params": params, "body": (j + 1, end)})
+            i = end + 1
+            continue
+        i += 1
+    return methods
+
+
+def split_top(text):
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return out
+
+
+def block_close(lines, i):
+    """Index of the line that closes the first '{' block at or after line i."""
+    depth = 0
+    opened = False
+    for k in range(i, len(lines)):
+        depth += lines[k].count("{") - lines[k].count("}")
+        if lines[k].count("{"):
+            opened = True
+        if opened and depth == 0:
+            return k
+    raise SystemExit(f"unbalanced block at line {i + 1}")
+
+
+def find_method(lines, name):
+    """Body (start, end) of the single `name(int type)` overload."""
+    for ov in load_item_methods(lines).get(name, []):
+        if [p[1] for p in ov["params"]] == ["type"]:
+            return ov["body"]
     raise SystemExit(f"method {name} not found")
 
 
-class Parser:
-    def __init__(self, lines, fields):
+# ---------------------------------------------------------------- expressions
+
+TOKEN = re.compile(r"\s*(\d+\.\d+f?|\d+f|\d+|[A-Za-z_]\w*|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\*=|/=|[-+*/%<>!()\[\],.:?={}])")
+
+
+def tokenize(text):
+    pos = 0
+    toks = []
+    text = text.rstrip()
+    while pos < len(text):
+        m = TOKEN.match(text, pos)
+        if not m:
+            raise Unsupported("token")
+        toks.append(m.group(1))
+        pos = m.end()
+    return toks
+
+
+class ExprParser:
+    """Pratt-free recursive descent over C# expression tokens. Produces an AST of tuples."""
+
+    BIN = [("||",), ("&&",), ("==", "!="), ("<", ">", "<=", ">="), ("+", "-"), ("*", "/", "%")]
+
+    def __init__(self, toks):
+        self.t = toks
+        self.i = 0
+
+    def peek(self):
+        return self.t[self.i] if self.i < len(self.t) else None
+
+    def take(self, want=None):
+        tok = self.peek()
+        if tok is None or (want is not None and tok != want):
+            raise Unsupported("expected " + str(want))
+        self.i += 1
+        return tok
+
+    def parse(self):
+        e = self.binary(0)
+        if self.peek() is not None:
+            raise Unsupported("trailing")
+        return e
+
+    def binary(self, level):
+        if level == len(self.BIN):
+            return self.unary()
+        left = self.binary(level + 1)
+        while self.peek() in self.BIN[level]:
+            op = self.take()
+            right = self.binary(level + 1)
+            left = ("bin", op, left, right)
+        return left
+
+    def unary(self):
+        tok = self.peek()
+        if tok == "-":
+            self.take()
+            return ("un", "neg", self.unary())
+        if tok == "!":
+            self.take()
+            return ("un", "not", self.unary())
+        if tok == "(" and self.i + 2 < len(self.t) and self.t[self.i + 1] in CAST_TYPES and self.t[self.i + 2] == ")":
+            self.take("(")
+            ty = self.take()
+            self.take(")")
+            return ("cast", ty, self.unary())
+        return self.primary()
+
+    def primary(self):
+        tok = self.take()
+        if tok == "(":
+            e = self.binary(0)
+            self.take(")")
+            if self.peek() == "." and self.i + 1 < len(self.t) and self.t[self.i + 1] == "ToInt":
+                self.take(".")
+                self.take("ToInt")
+                self.take("(")
+                self.take(")")
+                return ("cast", "int", e)
+            return e
+        if re.match(r"^\d", tok):
+            if tok.endswith("f"):
+                return ("float", float(tok[:-1]))
+            if "." in tok:
+                return ("float", float(tok))
+            return ("int", int(tok))
+        if tok in ("true", "false"):
+            return ("bool", tok == "true")
+        if tok == "null":
+            return ("null",)
+        if re.match(r"^[A-Za-z_]", tok):
+            name = tok
+            if self.peek() == "(":
+                self.take("(")
+                args = []
+                named = []
+                if self.peek() != ")":
+                    while True:
+                        if self.i + 1 < len(self.t) and self.t[self.i + 1] == ":" and self.peek() not in ("?",):
+                            pname = self.take()
+                            self.take(":")
+                            named.append((pname, self.binary(0)))
+                        else:
+                            if named:
+                                raise Unsupported("positional after named")
+                            args.append(self.binary(0))
+                        if self.peek() == ",":
+                            self.take(",")
+                            continue
+                        break
+                self.take(")")
+                return ("call", name, args, named)
+            while self.peek() == ".":
+                self.take(".")
+                name = name + "." + self.take()
+            return ("id", name)
+        raise Unsupported("primary " + tok)
+
+
+def parse_expr(text):
+    return ExprParser(tokenize(text)).parse()
+
+
+# ---------------------------------------------------------------- generator
+
+class Gen:
+    def __init__(self, lines, fields, order, consts, sounds, methods, alias_text):
         self.lines = lines
         self.fields = fields
-        self.raw = []  # raw texts
-        self.stats = {"set": 0, "helper": 0, "raw": 0, "switch": 0, "if": 0, "return": 0, "raw_if": 0,
-                      "raw_block": 0}
+        self.order = order
+        self.index = {rs: i for i, rs in enumerate(order)}
+        self.consts = consts
+        self.sounds = sounds
+        self.methods = methods
+        self.alias_text = alias_text
+        self.raw = []
+        self.depth = 0
+        self.stats = {"set": 0, "raw": 0, "switch": 0, "if": 0, "inlined": 0, "return": 0, "sound": 0}
+
+    # --- expression lowering: AST + env -> Expr tuple (raises Unsupported)
+    def lower(self, ast, env):
+        k = ast[0]
+        if k == "int":
+            return ("I", ast[1])
+        if k == "float":
+            return ("F", ast[1])
+        if k == "bool":
+            return ("B", ast[1])
+        if k == "id":
+            name = ast[1]
+            if name in env:
+                return env[name]
+            if name == "type":
+                return ("Type",)
+            if name in self.fields and name not in ("type",):
+                rs, rt, ct = self.fields[name]
+                return ("Field", self.index[rs])
+            if name in self.consts:
+                return ("I", self.consts[name]) if "." in name else ("I", self.consts[name])
+            if name in self.alias_text:
+                return self.lower(parse_expr(self.alias_text[name]), {})
+            raise Unsupported("id " + name)
+        if k == "bin":
+            op = ast[1]
+            a = self.lower(ast[2], env)
+            b = self.lower(ast[3], env)
+            return ("Bin", op, a, b)
+        if k == "un":
+            return ("Un", ast[1], self.lower(ast[2], env))
+        if k == "cast":
+            if ast[1] not in CAST_TYPES:
+                raise Unsupported("cast")
+            return ("Cast", ast[1], self.lower(ast[2], env))
+        if k == "call":
+            name, args, named = ast[1], ast[2], ast[3]
+            if name in CALL_FNS:
+                if named:
+                    raise Unsupported("named")
+                if len(args) > 4:
+                    raise Unsupported("arity")
+                lowered = [self.lower(a, env) for a in args]
+                while len(lowered) < 4:
+                    lowered.append(("I", 0))
+                return ("Call", CALL_FNS[name], lowered)
+            raise Unsupported("call " + name)
+        raise Unsupported("expr " + k)
+
+    def member_const(self, ast, env):
+        """A `Class.Name` constant as Expr, or None."""
+        return None
+
+    # --- statements
+    def text_of(self, i, j):
+        return " ".join(l.strip() for l in self.lines[i:j + 1])
 
     def raw_op(self, text):
         self.raw.append(" ".join(text.split()))
         self.stats["raw"] += 1
         return ("Raw", len(self.raw) - 1)
 
-    def block_end(self, i, end):
-        """Index of the line that closes the first '{' block at or after line i (depth returns to 0)."""
-        depth = 0
-        opened = False
-        for k in range(i, end):
-            d = self.lines[k].count("{") - self.lines[k].count("}")
-            if self.lines[k].count("{"):
-                opened = True
-            depth += d
-            if opened and depth == 0:
-                return k
-        raise SystemExit(f"unbalanced block at line {i + 1}")
-
-    def literal(self, expr, cs_type):
-        """A Lit tuple for a literal expression assigned to a field of cs_type, or None."""
-        e = expr.strip()
-        if e in ("true", "false"):
-            return ("I", 1 if e == "true" else 0) if cs_type == "bool" else None
-        if INT_RE.match(e):
-            v = int(e)
-            if cs_type in ("float", "double"):
-                return ("F", float(v))
-            if cs_type in ("int", "short", "byte", "ushort", "uint", "sbyte"):
-                return ("I", v)
-            return None
-        if FLOAT_RE.match(e) and (e.endswith("f") or "." in e) and cs_type == "float":
-            return ("F", float(e.rstrip("f")))
-        return None
-
-    def statement(self, i, end):
-        """Parse the statement starting at line i. Return (ops, next_index)."""
-        s = self.lines[i].strip()
-        if s == "" :
-            return [], i + 1
-        if s == "break;":
-            return [], i + 1
-        if s == "return;":
-            self.stats["return"] += 1
-            return [("Return",)], i + 1
-        if s.startswith("switch (") :
-            return self.switch(i, end)
-        if s.startswith("if ("):
-            return self.if_chain(i, end)
-        if s == "{":
-            close = self.block_end(i, end)
-            return self.statements(i + 1, close), close + 1
-        if re.match(r"^(for|foreach|while|do|using|lock|try|else)\b", s):
-            close = self.block_end(i, end)
-            self.stats["raw_block"] += 1
-            return [self.raw_op(" ".join(l.strip() for l in self.lines[i:close + 1]))], close + 1
-        j = i
-        text = s
-        while not text.endswith(";") and j + 1 < end:
-            j += 1
-            text += " " + self.lines[j].strip()
-        m = re.match(r"^(\w+) = (.+);$", text)
-        if m and m.group(1) in self.fields:
-            rs_name, rs_type, cs_type = self.fields[m.group(1)]
-            lit = self.literal(m.group(2), cs_type)
-            if lit is not None:
-                self.stats["set"] += 1
-                return [("Set", m.group(1), rs_name, lit)], j + 1
-        m = re.match(r"^(\w+)\((.*)\);$", text)
-        if m and HELPER_RE.match(m.group(1)):
-            args = [a.strip() for a in m.group(2).split(",")] if m.group(2).strip() else []
-            lits = []
-            ok = True
-            for a in args:
-                if INT_RE.match(a):
-                    lits.append(("I", int(a)))
-                elif FLOAT_RE.match(a) and (a.endswith("f") or "." in a):
-                    lits.append(("F", float(a.rstrip("f"))))
-                elif a in ("true", "false"):
-                    lits.append(("I", 1 if a == "true" else 0))
-                else:
-                    ok = False
-                    break
-            if ok:
-                self.stats["helper"] += 1
-                return [("Helper", m.group(1), lits)], j + 1
-        return [self.raw_op(text)], j + 1
-
-    def statements(self, i, end):
+    def statements(self, i, end, env):
         ops = []
         while i < end:
-            got, i = self.statement(i, end)
+            got, i = self.statement(i, end, env)
             ops.extend(got)
         return ops
 
-    def switch(self, i, end):
+    def simple_span(self, i, end):
+        j = i
+        text = self.lines[i].strip()
+        while not text.endswith(";") and j + 1 < end:
+            j += 1
+            text += " " + self.lines[j].strip()
+        return text, j
+
+    def statement(self, i, end, env):
+        s = self.lines[i].strip()
+        if s in ("", "break;"):
+            return [], i + 1
+        if s == "return;":
+            if self.depth > 0:
+                return [self.raw_op(s)], i + 1
+            self.stats["return"] += 1
+            return [("Return",)], i + 1
+        if s.startswith("switch (type)"):
+            return self.switch(i, end, env)
+        if s.startswith("if ("):
+            return self.if_chain(i, end, env)
+        if s == "{":
+            close = block_close(self.lines, i)
+            return self.statements(i + 1, close, env), close + 1
+        if re.match(r"^(for|foreach|while|do|using|lock|try|switch|else)\b", s):
+            close = block_close(self.lines, i)
+            return [self.raw_op(self.text_of(i, close))], close + 1
+        text, j = self.simple_span(i, end)
+        try:
+            return self.simple(text, env), j + 1
+        except Unsupported:
+            return [self.raw_op(text)], j + 1
+
+    def simple(self, text, env):
+        """One statement that ends in ';' on one line (after joining). Returns ops or raises Unsupported."""
+        t = text.rstrip(";").strip()
+        m = re.match(r"^int (\w+) = (.+)$", t) or re.match(r"^bool (\w+) = (.+)$", t)
+        if m:
+            env[m.group(1)] = self.lower(parse_expr(m.group(2)), env)
+            return []
+        m = re.match(r"^UseSound = (SoundID\.\w+|null)$", t)
+        if m:
+            self.stats["sound"] += 1
+            if m.group(1) == "null":
+                return [("SoundNone",)]
+            if m.group(1) not in self.sounds:
+                raise Unsupported("sound")
+            return [("Sound", m.group(1))]
+        m = re.match(r"^(\w+) = \((\w+) = (.+)\)$", t)
+        if m and m.group(2) in self.fields and m.group(1) in self.fields:
+            inner = self.simple(f"{m.group(2)} = {m.group(3)};", env)
+            rs_inner = self.index[self.fields[m.group(2)][0]]
+            rs_outer = self.index[self.fields[m.group(1)][0]]
+            self.stats["set"] += 1
+            return inner + [("Set", rs_outer, ("Field", rs_inner))]
+        m = re.match(r"^(this\.)?(\w+)\s*(\+=|-=|\*=|/=|=)\s*(.+)$", t)
+        if m and not t.endswith("++"):
+            target = m.group(2)
+            if m.group(1) is None and target in env:
+                raise Unsupported("local assignment")
+            if target == "type" and m.group(1):
+                target_field = "type"
+            else:
+                target_field = target
+            if target_field not in self.fields:
+                raise Unsupported("target " + target_field)
+            rs = self.fields[target_field][0]
+            value = self.lower(parse_expr(m.group(4)), env)
+            if m.group(3) != "=":
+                op = m.group(3)[0]
+                value = ("Bin", op, ("Field", self.index[rs]), value)
+            self.stats["set"] += 1
+            return [("Set", self.index[rs], value)]
+        m = re.match(r"^(\w+)(\+\+|--)$", t)
+        if m:
+            name = m.group(1)
+            if name not in self.fields:
+                raise Unsupported("target")
+            rs = self.fields[name][0]
+            op = "+" if m.group(2) == "++" else "-"
+            self.stats["set"] += 1
+            return [("Set", self.index[rs], ("Bin", op, ("Field", self.index[rs]), ("I", 1)))]
+        m = re.match(r"^(\w+)\((.*)\)$", t)
+        if m:
+            return self.call_statement(m.group(1), t, env)
+        raise Unsupported("statement")
+
+    def call_statement(self, name, text, env):
+        ast = parse_expr(text)
+        if ast[0] != "call":
+            raise Unsupported("call")
+        _, _, args, named = ast
+        if self.depth >= INLINE_DEPTH_MAX:
+            raise Unsupported("depth")
+        overloads = self.methods.get(name)
+        if not overloads:
+            raise Unsupported("no method " + name)
+        if name.startswith("SetDefaults") and name in SET_METHODS + ["SetDefaults"]:
+            if not (len(args) == 1 and args[0] == ("id", "type")):
+                raise Unsupported("set defaults with a non-type argument")
+        ov = self.choose(overloads, args, named)
+        bound = {}
+        params = ov["params"]
+        values = [None] * len(params)
+        for k, a in enumerate(args):
+            values[k] = a
+        for pname, a in named:
+            idx = [p[1] for p in params].index(pname)
+            values[idx] = a
+        for k, (ty, pname, default) in enumerate(params):
+            if values[k] is None:
+                if default is None:
+                    raise Unsupported("missing argument")
+                values[k] = parse_expr(default)
+            lowered = self.lower(values[k], env)
+            if ty in CAST_TYPES and ty != "double":
+                lowered = ("Cast", ty, lowered)
+            bound[pname] = lowered
+        self.stats["inlined"] += 1
+        self.depth += 1
+        try:
+            start, close = ov["body"]
+            ops = self.statements(start, close, bound)
+        finally:
+            self.depth -= 1
+        return ops
+
+    def choose(self, overloads, args, named):
+        n = len(args) + len(named)
+        cands = []
+        for ov in overloads:
+            params = ov["params"]
+            required = sum(1 for p in params if p[2] is None)
+            if required <= n <= len(params):
+                cands.append(ov)
+        if not cands:
+            raise Unsupported("arity")
+        if len(cands) == 1:
+            return cands[0]
+        first = args[0] if args else None
+        if first is not None and first[0] == "cast":
+            for ov in cands:
+                if ov["params"] and ov["params"][0][0] == first[1]:
+                    return ov
+        for ov in cands:
+            if ov["params"] and ov["params"][0][0] == "int":
+                return ov
+        raise Unsupported("overload")
+
+    def switch(self, i, end, env):
         b = i + 1
         while self.lines[b].strip() != "{":
             b += 1
-        close = self.block_end(b, end)
-        # case labels sit at the switch's own indentation (exactly two tabs inside the method)
+        close = block_close(self.lines, b)
         positions = []
         for k in range(b + 1, close):
             m = re.match(r"^\t\t(case (-?\d+)|default):$", self.lines[k])
             if m:
                 positions.append((k, int(m.group(2)) if m.group(2) else "default"))
-        cases = []
-        default = []
-        pending = []
+        cases, default, pending = [], [], []
         for idx, (k, lab) in enumerate(positions):
             nxt = positions[idx + 1][0] if idx + 1 < len(positions) else close
-            body = self.statements(k + 1, nxt)
+            body = self.statements(k + 1, nxt, env)
             has_body = any(self.lines[x].strip() for x in range(k + 1, nxt))
             if not has_body and idx + 1 < len(positions):
                 pending.append(lab)
@@ -195,47 +552,66 @@ class Parser:
         self.stats["switch"] += 1
         return [("Switch", cases, default)], close + 1
 
-    def cond(self, text):
-        t = text.strip().rstrip("{").strip()
-        m = re.match(r"^if \(type == (-?\d+)\)$", t)
+    def if_chain(self, i, end, env):
+        head = self.lines[i].strip()
+        close = block_close(self.lines, i)
+        m = re.match(r"^if \((.*)\)\s*\{?$", head)
+        cond = None
         if m:
-            return ("Eq", int(m.group(1)), None)
-        m = re.match(r"^if \(type >= (-?\d+) && type <= (-?\d+)\)$", t)
-        if m:
-            return ("Range", int(m.group(1)), int(m.group(2)))
-        return None
-
-    def if_chain(self, i, end):
-        """`if (c) {A} else {B}` or `if (c) {A} else if (...) {...}`. Non-type conditions stay raw (whole chain)."""
-        c = self.cond(self.lines[i])
-        close = self.block_end(i, end)
-        k = close
-        # an else on the line after the closing brace, followed by its block or by another if
-        if c is None:
+            try:
+                cond = self.lower(parse_expr(m.group(1)), env)
+            except Unsupported:
+                cond = None
+        if cond is None:
+            k = close
             while k + 1 < end and self.lines[k + 1].strip().startswith("else"):
-                k = self.block_end(k + 1, end)
-            self.stats["raw_if"] += 1
-            return [self.raw_op(" ".join(l.strip() for l in self.lines[i:k + 1]))], k + 1
-        then_ops = self.statements(i + 2, close)  # line i+1 is the '{' of the then-block
+                k = block_close(self.lines, k + 1) if self.lines[k + 1].strip() != "else" else block_close(self.lines, k + 2)
+            return [self.raw_op(self.text_of(i, k))], k + 1
+        then_ops = self.statements(i + 2, close, env)
         self.stats["if"] += 1
-        else_ops = []
+        k = close
         if k + 1 < end and self.lines[k + 1].strip().startswith("else"):
-            head = self.lines[k + 1].strip()
-            if head.startswith("else if"):
-                nested, nk = self.if_chain(k + 1, end)
-                return [("If", c, then_ops, nested)], nk
-            open_line = k + 2 if head == "else" else k + 1
-            close2 = self.block_end(open_line, end)
-            else_ops = self.statements(open_line + 1, close2)
-            return [("If", c, then_ops, else_ops)], close2 + 1
-        return [("If", c, then_ops, else_ops)], k + 1
+            head2 = self.lines[k + 1].strip()
+            if head2.startswith("else if"):
+                nested, nk = self.if_chain(k + 1, end, env)
+                return [("If", cond, then_ops, nested)], nk
+            open_line = k + 2 if head2 == "else" else k + 1
+            close2 = block_close(self.lines, open_line)
+            else_ops = self.statements(open_line + 1, close2, env)
+            return [("If", cond, then_ops, else_ops)], close2 + 1
+        return [("If", cond, then_ops, [])], k + 1
 
 
-def rust_lit(lit):
-    kind, v = lit
-    if kind == "I":
-        return f"Lit::I({v})"
-    return f"Lit::F({repr(float(v))}f32)"
+# ---------------------------------------------------------------- rendering
+
+BIN_RUST = {"+": "Add", "-": "Sub", "*": "Mul", "/": "Div", "%": "Rem", "==": "Eq", "!=": "Ne", "<": "Lt",
+            ">": "Gt", "<=": "Le", ">=": "Ge", "&&": "And", "||": "Or"}
+CAST_RUST = {"ushort": "Ushort", "sbyte": "Sbyte", "byte": "Byte", "short": "Short", "int": "Int", "float": "Float",
+             "double": "Double", "long": "Long", "uint": "Uint", "ulong": "Ulong"}
+
+
+def rust_expr(e):
+    k = e[0]
+    if k == "I":
+        return f"Expr::I({e[1]})"
+    if k == "F":
+        return f"Expr::F({repr(float(e[1]))}f32)"
+    if k == "B":
+        return f"Expr::B({'true' if e[1] else 'false'})"
+    if k == "Type":
+        return "Expr::Type"
+    if k == "Field":
+        return f"Expr::Field({e[1]})"
+    if k == "Bin":
+        return f"Expr::Bin(BinOp::{BIN_RUST[e[1]]}, &{rust_expr(e[2])}, &{rust_expr(e[3])})"
+    if k == "Un":
+        return f"Expr::Un(UnOp::{'Neg' if e[1] == 'neg' else 'Not'}, &{rust_expr(e[2])})"
+    if k == "Cast":
+        return f"Expr::Cast(CastTy::{CAST_RUST[e[1]]}, &{rust_expr(e[2])})"
+    if k == "Call":
+        args = ", ".join(rust_expr(a) for a in e[2])
+        return f"Expr::Call(CallFn::{e[1]}, &[{args}])"
+    raise SystemExit("unknown expr " + k)
 
 
 def render_ops(ops, indent):
@@ -244,11 +620,11 @@ def render_ops(ops, indent):
     for op in ops:
         kind = op[0]
         if kind == "Set":
-            out.append(f"{pad}DefaultOp::Set {{ field: {FIELD_INDEX[op[2]]}, lit: {rust_lit(op[3])} }},")
-        elif kind == "Helper":
-            name = op[1]
-            args = ", ".join(rust_lit(a) for a in op[2])
-            out.append(f"{pad}DefaultOp::Helper {{ kind: {HELPER_INDEX[name]}, args: &[{args}] }},")
+            out.append(f"{pad}DefaultOp::Set {{ field: {op[1]}, expr: &{rust_expr(op[2])} }},")
+        elif kind == "Sound":
+            out.append(f"{pad}DefaultOp::Sound {{ name: \"{op[1]}\" }},")
+        elif kind == "SoundNone":
+            out.append(f"{pad}DefaultOp::SoundNone,")
         elif kind == "Raw":
             out.append(f"{pad}DefaultOp::Raw({op[1]}),")
         elif kind == "Return":
@@ -266,13 +642,8 @@ def render_ops(ops, indent):
             out.append(f"{pad}    ],")
             out.append(f"{pad}}},")
         elif kind == "If":
-            c = op[1]
-            if c[0] == "Eq":
-                cond = f"Cond::Eq({c[1]})"
-            else:
-                cond = f"Cond::Range({c[1]}, {c[2]})"
             out.append(f"{pad}DefaultOp::If {{")
-            out.append(f"{pad}    cond: {cond},")
+            out.append(f"{pad}    cond: &{rust_expr(op[1])},")
             out.append(f"{pad}    then: &[")
             out.extend(render_ops(op[2], indent + 2))
             out.append(f"{pad}    ],")
@@ -283,70 +654,21 @@ def render_ops(ops, indent):
     return out
 
 
-FIELD_INDEX = {}
-HELPER_INDEX = {}
-
-
-def main():
-    check = "--check" in sys.argv
-    verbose = "-v" in sys.argv
-    lines = open(ITEM_CS, encoding="utf-8").read().split("\n")
-    fields = load_record_fields()
-    # Record fields in declaration order (the Rust field index is the position in the generated struct).
-    rec_text = open(RECORD_RS, encoding="utf-8").read()
-    order = re.findall(r"pub (\w+): ([\w\d]+),", rec_text)
-    rust_order = [name for name, _ in order]
-    for idx, rs in enumerate(rust_order):
-        FIELD_INDEX[rs] = idx
-    for cs, (rs, _, _) in fields.items():
-        FIELD_INDEX[cs] = FIELD_INDEX.get(rs, FIELD_INDEX.get(cs))
-    p = Parser(lines, fields)
-    per_type = {}
-    # Each SetDefaultsN body: top-level statements at the method's own indentation (2 tabs inside the method).
-    all_ops = []
-    for name in SET_METHODS:
-        s, e = find_method(lines, name)
-        all_ops.append((name, p.statements(s, e)))
-    # Helpers seen in the output (kind indexes assigned in order of first use).
-    seen = []
-
-    def collect(ops):
-        for op in ops:
-            if op[0] == "Helper" and op[1] not in seen:
-                seen.append(op[1])
-            elif op[0] == "Switch":
-                for _, b in op[1]:
-                    collect(b)
-                collect(op[2])
-            elif op[0] == "If":
-                collect(op[2])
-                collect(op[3])
-    for _, ops in all_ops:
-        collect(ops)
-    for idx, nm in enumerate(seen):
-        HELPER_INDEX[nm] = idx
-
+def render_table(rust_order, fields_by_rs, raw, all_ops):
     body = []
-    body.append("//! GENERATED by tools/gen-item-defaults.py from pristine Item.cs (plans/59 D3, I36-001). Do not edit.")
+    body.append("//! GENERATED by tools/gen-item-defaults.py from pristine Item.cs (plans/59 D3, I36-001, step 2b). Do not edit.")
     body.append("//!")
-    body.append("//! `ITEM_DEFAULT_OPS[i]` is the op list of `SetDefaults1..5` for the method's source order, one entry per")
-    body.append("//! method. The interpreter is `item::defaults`.")
+    body.append("//! `ITEM_DEFAULT_OPS[i]` is the op list of the i-th `SetDefaultsN` method. The interpreter is `item::defaults`.")
     body.append("")
     body.append("#![allow(clippy::all)]")
     body.append("")
-    body.append("use super::defaults::{Cond, DefaultOp, Lit};")
-    body.append("use super::defaults::RecordField;")
+    body.append("use super::defaults::{BinOp, CastTy, CallFn, DefaultOp, Expr, UnOp, Val};")
     body.append("use crate::item_record::ItemRecord;")
     body.append("")
     body.append("pub const SET_DEFAULTS_METHODS: usize = %d;" % len(SET_METHODS))
     body.append("")
-    body.append("pub static HELPER_NAMES: &[&str] = &[")
-    for nm in seen:
-        body.append(f'    "{nm}",')
-    body.append("];")
-    body.append("")
     body.append("pub static RAW_TEXT: &[&str] = &[")
-    for t in p.raw:
+    for t in raw:
         body.append("    " + repr(t).replace("'", '"') + ",")
     body.append("];")
     body.append("")
@@ -358,27 +680,70 @@ def main():
         body.append("    ],")
     body.append("];")
     body.append("")
-    body.append("/// Writes one literal field of the record (the `Set` op). Fields are in the order of `ItemRecord`.")
-    body.append("pub fn set_item_field(rec: &mut ItemRecord, field: RecordField, lit: Lit) {")
+    body.append("/// Reads one record field as a value (the `Expr::Field` operand).")
+    body.append("pub fn read_item_field(rec: &ItemRecord, field: u8) -> Val {")
     body.append("    match field {")
     for idx, rs in enumerate(rust_order):
-        rtype = dict(order)[rs]
-        if rtype == "f32":
-            val = "lit.as_f32()"
+        rtype = fields_by_rs[rs][1]
+        ctype = fields_by_rs[rs][2]
+        if ctype == "bool":
+            val = f"Val::B(rec.{rs} != 0)"
+        elif rtype == "f32":
+            val = f"Val::F(rec.{rs})"
         else:
-            val = f"lit.as_i64() as {rtype}"
-        body.append(f"        {idx} => rec.{rs} = {val},")
-    body.append("        _ => unreachable!(),")
+            val = f"Val::I(rec.{rs} as i32)"
+        body.append(f"        {idx} => {val},")
+    body.append("        _ => Val::I(0),")
     body.append("    }")
     body.append("}")
-    text = "\n".join(body) + "\n"
+    body.append("")
+    body.append("/// Writes one record field from a value (the `Set` op), converting as the C# assignment does.")
+    body.append("pub fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {")
+    body.append("    match field {")
+    for idx, rs in enumerate(rust_order):
+        rtype = fields_by_rs[rs][1]
+        ctype = fields_by_rs[rs][2]
+        if ctype == "bool":
+            val_code = "val.as_bool() as u8"
+        elif rtype == "f32":
+            val_code = "val.as_f32()"
+        else:
+            val_code = f"val.as_i32() as {rtype}"
+        body.append(f"        {idx} => rec.{rs} = {val_code},")
+    body.append("        _ => {}")
+    body.append("    }")
+    body.append("}")
+    return "\n".join(body) + "\n"
 
-    stats = p.stats
-    print(f"statements: set={stats['set']} helper={stats['helper']} raw={stats['raw']} "
-          f"switch={stats['switch']} if={stats['if']} raw_if={stats['raw_if']} return={stats['return']}")
-    print(f"helpers: {len(seen)} names, raw texts: {len(p.raw)}")
+
+def main():
+    check = "--check" in sys.argv
+    verbose = "-v" in sys.argv
+    lines = open(ITEM_CS, encoding="utf-8").read().split("\n")
+    fields, order = load_record_fields()
+    consts, sounds, dups = load_constants()
+    if dups:
+        print(f"warning: {dups} duplicate constant names with different values", file=sys.stderr)
+    methods = load_item_methods(lines)
+    alias_pat = re.compile(r"^\t(?:private|public|internal) (?:static )?readonly int (\w+) = (.+);$")
+    alias_text = {}
+    for line in lines[:400]:
+        m = alias_pat.match(line)
+        if m:
+            alias_text[m.group(1)] = m.group(2)
+    gen = Gen(lines, fields, order, consts, sounds, methods, alias_text)
+    all_ops = []
+    for name in SET_METHODS:
+        s, e = find_method(lines, name)
+        all_ops.append((name, gen.statements(s, e, {})))
+    fields_by_rs = {rs: (cs, rt, ct) for cs, (rs, rt, ct) in fields.items()}
+    text = render_table(order, fields_by_rs, gen.raw, all_ops)
+    st = gen.stats
+    print(f"stats: set={st['set']} sound={st['sound']} inlined={st['inlined']} switch={st['switch']} "
+          f"if={st['if']} return={st['return']} raw={st['raw']}")
+    print(f"constants: {len(consts)} names, sounds: {len(sounds)}, aliases: {len(alias_text)}")
     if verbose:
-        for t in p.raw:
+        for t in gen.raw:
             print("RAW:", t[:160])
     if check:
         current = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
