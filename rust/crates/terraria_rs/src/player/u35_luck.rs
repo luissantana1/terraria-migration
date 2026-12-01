@@ -19,6 +19,7 @@
 //! side is `csharp/common/PortDiag/PlayerUnit35Luck.cs` (`PresentationUnit35` / `ServiceUnit35`).
 
 use super::*;
+use super::buffs::add_buff;
 
 /// Every entry of the unit is ported.
 pub const ADMITTED: bool = false;
@@ -352,26 +353,156 @@ fn add_coin_luck(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
     finish(state, done())
 }
 
-/// `UpdateSunScorch()` (pristine 28868): the owner only; the body is CALL 654 (the sizzle, buffs and achievement are managed).
-fn update_sun_scorch(state: &mut PlayerState, _host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+/// Zone bit positions of the biome read (CALL 661, C# PlayerBiomeCalls.cs), in the order of `UpdateBiomes`'s assignments.
+pub const BIOME_BIT_GNOME: u32 = 33;
+pub const BIOME_BIT_SEED: u32 = 34;
+pub const BIOME_BIT_GLOWSHROOM: u32 = 14;
+pub const BIOME_BIT_GRAVEYARD: u32 = 16;
+
+/// `UpdateBiomes()` (pristine 16804). Phases: 0 the scene read (CALL 661: the zone bits lo/hi in ints[0..2], the town NPC
+/// count ints[2], the wall of the center tile ints[3], `InWorld(point, 1)` ints[4] and wall>0 behind ints[5], Main.UnderworldLayer
+/// floats[0]); 1 the native part and the achievement list (scratch[0] = count, scratch[1] = next index, scratch[2..=5] events);
+/// 2 the zone write (CALL 662); 3 each achievement event (CALL 663), in order, then DONE.
+fn update_biomes(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
     match state.phase {
-        0 => {
-            if state.record.who_am_i != state.input.my_player {
+        0 => yield_at(state, 1, call(PLAYER_CALL_BIOME_SCENE_READ)),
+        1 => {
+            let h = host.ok_or(PLAYER_ERR_BAD_HOST)?;
+            let bits = (h.ints[0] as u32 as u64) | ((h.ints[1] as u32 as u64) << 32);
+            let bit = |b: u32| (bits >> b) & 1 != 0;
+            let in_world = h.ints[4] != 0;
+            let wall = h.ints[5];
+            let r = &mut state.record;
+            r.town_np_cs = h.ints[2];
+            r.behind_back_wall = (h.ints[6] != 0) as u8;
+            if r.has_garden_gnome_nearby != bit(BIOME_BIT_GNOME) as u8 {
+                r.luck_needs_sync = 1;
+                r.has_garden_gnome_nearby = bit(BIOME_BIT_GNOME) as u8;
+            }
+            let mut events: Vec<i32> = Vec::new();
+            if r.dead == 0 {
+                if in_world {
+                    match wall {
+                        86 => events.push(12),
+                        62 => events.push(13),
+                        _ => {}
+                    }
+                }
+                if r.funkytown_achievement_check_cooldown > 0 {
+                    r.funkytown_achievement_check_cooldown -= 1;
+                }
+                if bit(BIOME_BIT_SEED) {
+                    events.push(26);
+                }
+                let py = r.position_y / 16f32;
+                let cooldown0 = r.funkytown_achievement_check_cooldown == 0;
+                if py > h.floats[0] {
+                    events.push(14);
+                } else if cooldown0 && (py as f64) < state.input.world_surface && bit(BIOME_BIT_GLOWSHROOM) {
+                    events.push(15);
+                } else if cooldown0 && bit(BIOME_BIT_GRAVEYARD) {
+                    events.push(18);
+                }
+            } else {
+                r.funkytown_achievement_check_cooldown = 100;
+            }
+            state.scratch[0] = events.len() as i32;
+            state.scratch[1] = 0;
+            for (k, e) in events.iter().enumerate().take(4) {
+                state.scratch[2 + k] = *e;
+            }
+            state.scratch[6] = (bits >> 32) as i32;
+            return yield_at(state, 3, OutWriter::call(PLAYER_CALL_BIOME_ZONE_WRITE).int(bits as u32 as i32).int(state.scratch[6]).build()?);
+        }
+        3 => {
+            let idx = state.scratch[1];
+            if idx >= state.scratch[0] {
                 return finish(state, done());
             }
-            yield_at(state, 1, call(PLAYER_CALL_UPDATE_SUN_SCORCH_BODY))
+            let ev = state.scratch[2 + idx as usize];
+            state.scratch[1] = idx + 1;
+            return yield_at(state, 3, OutWriter::call(PLAYER_CALL_ACHIEVEMENT_SPECIAL_EVENT).int(ev).build()?);
         }
-        1 => finish(state, done()),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
 
-/// `UpdateBiomes()` (pristine 16804): the zone flags from SceneMetrics (not packed) and the tile reads; the body is CALL 653.
-fn update_biomes(state: &mut PlayerState, _host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
-    match state.phase {
-        0 => yield_at(state, 1, call(PLAYER_CALL_UPDATE_BIOMES_BODY)),
-        1 => finish(state, done()),
-        _ => Err(PLAYER_ERR_BAD_STATE),
+/// `UpdateSunScorch()` (pristine 28868). Phases: 0 owner check, the exposure (CALL 667); 1 `UpdateSunScorchValues` native
+/// and the sizzle (CALL 664, lerp as a float); 2 the burning test and the frame (CALL 665); 3 the immunity clear and the
+/// on-fire particle (CALL 666); 4..=6 the three `AddBuff`s (native, `from_net_pvp` false); 7 `mount.TryDismount` (CALL 160);
+/// 8 the wings and boots reset, DONE.
+fn update_sun_scorch(state: &mut PlayerState, _host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+    loop {
+        match state.phase {
+            0 => {
+                if state.record.who_am_i != state.input.my_player {
+                    return finish(state, done());
+                }
+                return yield_at(state, 1, call(PLAYER_CALL_VAMPIRE_SUNLIGHT_EXPOSURE));
+            }
+            1 => {
+                let r = &mut state.record;
+                let num = r.sun_scorch_counter;
+                state.scratch[0] = num;
+                let mut dec = 6;
+                if r.dead != 0 {
+                    r.vampire_burning_in_sunlight = 0;
+                    dec = 2;
+                }
+                let delta = if r.vampire_burning_in_sunlight != 0 { 1 } else { -dec };
+                r.sun_scorch_counter = (r.sun_scorch_counter + delta).clamp(0, 300);
+                let v = r.sun_scorch_counter as f32;
+                let lerp = if v <= 0f32 {
+                    0f32
+                } else if v >= 120f32 {
+                    1f32
+                } else {
+                    (v - 0f32) / (120f32 - 0f32)
+                };
+                return yield_at(state, 2, OutWriter::call(PLAYER_CALL_SUN_SCORCH_SIZZLE).float(lerp).build()?);
+            }
+            2 => {
+                if state.record.vampire_burning_in_sunlight == 0 || state.record.sun_scorch_counter < 120 {
+                    return finish(state, done());
+                }
+                if state.scratch[0] < 120 {
+                    return yield_at(state, 3, OutWriter::call(PLAYER_CALL_SUN_SCORCH_FRAME).int(state.scratch[0]).build()?);
+                }
+                state.phase = 3;
+            }
+            3 => {
+                state.record.buff_immune = [0u32; 13];
+                if state.record.on_fire == 0 {
+                    return yield_at(state, 4, call(PLAYER_CALL_VAMPIRE_ON_FIRE_PARTICLE));
+                }
+                state.phase = 4;
+            }
+            4 | 5 | 6 => {
+                let t = match state.phase {
+                    4 => 24,
+                    5 => 23,
+                    _ => 32,
+                };
+                let next = state.phase + 1;
+                let input = state.input;
+                if let Some(c) = add_buff(&mut state.record, &input, t, 3, false)? {
+                    return yield_at(state, next, c);
+                }
+                state.phase = next;
+            }
+            7 => {
+                if state.facts.mount_active() {
+                    return yield_at(state, 8, call(PLAYER_CALL_MOUNT_TRY_DISMOUNT));
+                }
+                state.phase = 8;
+            }
+            8 => {
+                state.record.wings_logic = 0;
+                state.record.rocket_boots = 0;
+                return finish(state, done());
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
     }
 }
 
@@ -434,5 +565,18 @@ mod tests {
         // A non-owner finishes at once.
         let (_, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_LUCK_FACTORS, PlayerCommand::default(), PlayerRecord { who_am_i: 1, ..PlayerRecord::default() }, PlayerFacts::default(), PlayerWorldInput { my_player: 0, ..PlayerWorldInput::default() });
         assert_eq!({ c.kind } as i32, PLAYER_CMD_DONE as i32);
+    }
+
+    #[test]
+    fn biome_and_sun_scorch_entry_phases() {
+        // UpdateBiomes first reads the scene (CALL 661).
+        let (status, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_BIOMES, PlayerCommand::default(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default());
+        assert_eq!((status, { c.ints }[0]), (0, PLAYER_CALL_BIOME_SCENE_READ));
+        // UpdateSunScorch for a player that is not mine is done at once.
+        let (_, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_SUN_SCORCH, PlayerCommand::default(), PlayerRecord { who_am_i: 1, ..PlayerRecord::default() }, PlayerFacts::default(), PlayerWorldInput { my_player: 0, ..PlayerWorldInput::default() });
+        assert_eq!({ c.kind } as i32, PLAYER_CMD_DONE as i32);
+        // For mine, the exposure is CALL 667 first.
+        let (_, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_SUN_SCORCH, PlayerCommand::default(), PlayerRecord { who_am_i: 0, ..PlayerRecord::default() }, PlayerFacts::default(), PlayerWorldInput { my_player: 0, ..PlayerWorldInput::default() });
+        assert_eq!({ c.ints }[0], PLAYER_CALL_VAMPIRE_SUNLIGHT_EXPOSURE);
     }
 }

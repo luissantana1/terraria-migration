@@ -9,11 +9,9 @@ namespace Terraria.PortDiag;
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int LuckCallTryRecalculatingTorchLuck = 652, LuckCallUpdateBiomesBody = 653, LuckCallUpdateSunScorchBody = 654, LuckCallSendLuckSync = 655;
+	internal const int LuckCallTryRecalculatingTorchLuck = 652, LuckCallSendLuckSync = 655; // 653 and 654 retired (I6b)
 
 	private static readonly MethodInfo _tryRecalculatingTorchLuck = typeof(Player).GetMethod("TryRecalculatingTorchLuck", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-	private static readonly MethodInfo _updateBiomesCs = typeof(Player).GetMethod("UpdateBiomesCSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-	private static readonly MethodInfo _updateSunScorchCs = typeof(Player).GetMethod("UpdateSunScorchCSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
 	private static bool ExecuteLuckCall(Player p, int id)
 	{
@@ -21,14 +19,6 @@ internal static unsafe partial class PlayerBridge
 		{
 			case LuckCallTryRecalculatingTorchLuck:
 				_tryRecalculatingTorchLuck.Invoke(p, null);
-				InvalidateContext();
-				return true;
-			case LuckCallUpdateBiomesBody:
-				_updateBiomesCs.Invoke(p, null);
-				InvalidateContext();
-				return true;
-			case LuckCallUpdateSunScorchBody:
-				_updateSunScorchCs.Invoke(p, null);
 				InvalidateContext();
 				return true;
 			case LuckCallSendLuckSync:

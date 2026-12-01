@@ -1114,12 +1114,23 @@ pub const PLAYER_CALL_SNAPPING_STONE_RECHARGE: i32 = 650;
 pub const PLAYER_CALL_MAX_TURRETS_BODY: i32 = 651;
 /// ABI 34 gate I6 (unit 35 `luck`): `TryRecalculatingTorchLuck()` (pristine 17845, a tile scan; managed).
 pub const PLAYER_CALL_TRY_RECALCULATING_TORCH_LUCK: i32 = 652;
-/// `UpdateBiomes()` body (pristine 16804, managed; the SceneMetrics zone flags are not packed).
-pub const PLAYER_CALL_UPDATE_BIOMES_BODY: i32 = 653;
-/// `UpdateSunScorch()` body (pristine 28868, managed; the sizzle sound, buffs and achievement).
-pub const PLAYER_CALL_UPDATE_SUN_SCORCH_BODY: i32 = 654;
 /// `NetMessage.SendData(134, -1, -1, null, whoAmI)` (pristine 29299; the luck sync message).
 pub const PLAYER_CALL_SEND_LUCK_SYNC: i32 = 655;
+/// ABI 34 gate I6b (unit 35 `UpdateBiomes` / `UpdateSunScorch`, native bodies; managed statements only).
+/// CALL 661: the scene read (zone bits lo/hi, town NPC count, wall, InWorld, behind wall, UnderworldLayer).
+pub const PLAYER_CALL_BIOME_SCENE_READ: i32 = 661;
+/// CALL 662: the zone flags written from the bits (`ZoneX = SceneMetrics.ZoneX`, a Player field not in the record): a1 lo, a2 hi.
+pub const PLAYER_CALL_BIOME_ZONE_WRITE: i32 = 662;
+/// CALL 663: `AchievementsHelper.HandleSpecialEvent(this, a1)`.
+pub const PLAYER_CALL_ACHIEVEMENT_SPECIAL_EVENT: i32 = 663;
+/// CALL 664: the sun scorch sizzle loop sound (`UpdateSunScorchValues`, pristine 28831-28846): f0 = the lerp value.
+pub const PLAYER_CALL_SUN_SCORCH_SIZZLE: i32 = 664;
+/// CALL 665: the frame and achievement of `UpdateSunScorch` (pristine 28890-28903): a1 = the counter before the update.
+pub const PLAYER_CALL_SUN_SCORCH_FRAME: i32 = 665;
+/// CALL 666: the vampire on-fire particle (pristine 28883-28888).
+pub const PLAYER_CALL_VAMPIRE_ON_FIRE_PARTICLE: i32 = 666;
+/// CALL 667: `VampireSeedSunlightExposure()` (pristine 28915-28962, managed).
+pub const PLAYER_CALL_VAMPIRE_SUNLIGHT_EXPOSURE: i32 = 667;
 /// ABI 34 gate I5b (set effects): `Player.ApplySetBonus_Solar`'s dust burst (pristine 16499-16509, a loop of 16 dust with the
 /// armor shader).
 pub const PLAYER_CALL_SOLAR_DUST_BURST: i32 = 657;

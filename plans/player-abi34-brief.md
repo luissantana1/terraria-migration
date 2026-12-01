@@ -655,3 +655,32 @@ native `currentItem`.
 - Not counted by the census: per-effect CALL counts (657..660) are not in the entry table. Effects not seen in the phase
   (Vortex, Bee, Chlorophyte, Forbidden, ObsidianOutlaw, Beetle orbs, and the rest of the table) are not exercised live; their
   unit tests cover the arithmetic only. Set effects not reached live are listed here as a gap for the census (I8).
+
+## Integration gate step I6b (2026-11-30): `UpdateBiomes` (570) and `UpdateSunScorch` (569) bodies native
+
+- CALLs 653 and 654 (the managed whole bodies) are retired. Both entries run their logic natively; what remains managed is
+  listed below.
+- **UpdateBiomes** (`u35_luck.rs`, phases 0..=3): CALL 661 reads the scene (`SceneMetrics` zone flags as 35 bits in two
+  ints, the town NPC count, the wall of the center tile and `InWorld(point, 1)`, the behind-wall test, Main.UnderworldLayer as
+  a float). The record writes (town NPCs, behind-wall, the garden gnome sync, the funkytown cooldown, the dead reset) and the
+  achievement list (events 12/13 by wall, 26 seed world, 14 underworld, 15 glowshroom surface, 18 graveyard, with the
+  cooldown and the surface test from `worldSurface`) are native. CALL 662 writes the zone flags (`ZoneX` are Player
+  `BitsByte` fields, not in the record). CALL 663 runs each `AchievementsHelper.HandleSpecialEvent` in order.
+- **UpdateSunScorch** (phases 0..=8): the owner check and `VampireSeedSunlightExposure` (CALL 667, managed; the body keeps its
+  particles and dust). `UpdateSunScorchValues` is native (counter clamp, `dead` and the 6/2 decrement, the 0..120 lerp); the
+  looping sizzle sound is CALL 664 (managed, the handle is a private `SlotId` read by reflection). The frame and the
+  achievement 33 are CALL 665 (`PlayerFrame` with the head/body/legs save and restore; the native code tests `num < 120`).
+  The on-fire particle is CALL 666. `buffImmune` clear (`[0u32; 13]`, the whole array: `Array.Clear(buffImmune, 0,
+  BuffID.Count)` assumed to cover the full array), the three `AddBuff`s are native (`add_buff`, a net command yields), and
+  `mount.TryDismount` is the existing CALL 160.
+- New CALLs (`csharp/common/PortDiag/PlayerBiomeCalls.cs`, dispatched from `PlayerCalls.cs`): 661..667 as above. CALL 655
+  stays the luck sync (I6).
+- Tests: 1 new in `u35_luck.rs` (the phase entries: the scene read first, the non-owner's sun scorch done, the owner's
+  exposure CALL 667). 1,106 unit tests in total.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-260697.log`):
+  42/42, failures 0, declined none; unit 35 native 16,335 / managed 0. Entry 569 native 6,968. 600-tick default
+  (`reports/run-server-260989.log`) and `PLAYER_LIVE=1` (`reports/run-server-261087.log`) arms equal `oracle/mybase.txt`.
+- Not reached by an entry count: 570 `UpdateBiomes` (the census does not call it; I8). Its achievement and zone branches are
+  unit-tested only through the phase entry.
+- Managed statements that remain (CALLs, listed for the I9 audit): 661 scene read (getter), 662 zone write, 663 achievement
+  events, 664 sizzle, 665 frame, 666 on-fire particle, 667 sunlight exposure (managed body of `VampireSeedSunlightExposure`).
