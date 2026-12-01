@@ -16,12 +16,12 @@ namespace Terraria.PortDiag;
 // the real Player, in pristine order. Reflection reaches the private members of Player.
 internal static class TeleportCall
 {
-	internal const int TpFunky = 819, TpEffectEntry = 820, TpPressure = 821, TpSounds = 822, TpCamera = 823, TpEffectExit = 824, TeleportNet = 825;
+	internal const int TpFunky = 819, TpEffectEntry = 820, TpPressure = 821, TpSounds = 822, TpCamera = 823, TpEffectExit = 824, TeleportNet = 825, TeleWorldFlags = 826;
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int TeleportCallFirst = 819, TeleportCallLast = 825;
+	internal const int TeleportCallFirst = 819, TeleportCallLast = 826;
 
 	private static readonly MethodInfo _biomesFadeTp = typeof(Player).GetMethod("UpdateBiomesIfMovedEnoughForBlackFade", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -86,6 +86,17 @@ internal static unsafe partial class PlayerBridge
 					}
 				}
 				return true;
+			case TeleportCall.TeleWorldFlags:
+			{
+				// The world flags of the teleport search (teleport_search.rs WorldFlags).
+				int bits = 0;
+				if (NPC.downedPlantBoss) bits |= 1;
+				if (NPC.downedBoss3) bits |= 2;
+				if (Main.dualDungeonsSeed) bits |= 4;
+				if (WorldGen.Skyblock.lowTiles) bits |= 8;
+				result->Ints[0] = bits;
+				return true;
+			}
 			default:
 				return false;
 		}

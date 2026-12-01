@@ -647,7 +647,7 @@ pub extern "C" fn trs_can_tile_hurt(
     })
 }
 
-fn hurt_tiles(
+pub(crate) fn hurt_tiles(
     g: &Grid,
     px: f32,
     py: f32,

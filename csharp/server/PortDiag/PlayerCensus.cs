@@ -714,7 +714,10 @@ internal static class PlayerCensus
 		ReachCall(p, "ChangeSpawn", new object[] { _ax + 15, _floor });
 		ReachCall(p, "RemoveSpawn", new object[0]);
 		ReachCall(p, "Teleport", new object[] { p.Center, 0, 0 });
-		if (r == 10) ReachCall(p, "Shellphone_Spawn", new object[0]); // ABI 35 unit 40: its teleport to the spawn tile (CALL 792 and Teleport)
+		if (r == 10) ReachCall(p, "Shellphone_Spawn", new object[0]);
+		if (r == 12) ReachCall(p, "MagicConch", new object[0]); // ABI 35 unit 40b: the conch searches (teleport_search.rs)
+		if (r == 14) ReachCall(p, "DemonConch", new object[0]);
+		if (r == 16) ReachCall(p, "TeleportationPotion", new object[0]); // ABI 35 unit 40: its teleport to the spawn tile (CALL 792 and Teleport)
 		if (npc != null)
 		{
 			ReachCall(p, "StatusFromNPC", new object[] { npc });

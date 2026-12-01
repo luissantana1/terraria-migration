@@ -1353,6 +1353,9 @@ pub const PLAYER_CALL_TP_SOUNDS: i32 = 822; // V: f0,f1 vector, f2,f3 newPos: So
 pub const PLAYER_CALL_TP_CAMERA: i32 = 823; // V: owner: i1 delay, i2 style; f0,f1 vector, f2 num: the camera transition, biome fade, map time and maxQ/renderNow
 pub const PLAYER_CALL_TP_EFFECT_EXIT: i32 = 824; // V: i1 style, i2 extraInfo2; f0 num, f1,f2 vector: Main.TeleportEffect(getRect(), style, extra2, num, Exit, vector)
 pub const PLAYER_CALL_TELEPORT_NET: i32 = 825; // V: i1 style, i2 failed; f0,f1 newPos: netMode 2: CheckSection and SendData(65, ...)
+// The teleport search's world flags (teleport_search.rs WorldFlags): bit 0 NPC.downedPlantBoss, 1 NPC.downedBoss3, 2
+// Main.dualDungeonsSeed, 3 WorldGen.Skyblock.lowTiles. Executed by PlayerTeleportCalls.cs.
+pub const PLAYER_CALL_TELE_WORLD_FLAGS: i32 = 826; // getter: ints[0] the flag bits
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
@@ -2336,6 +2339,7 @@ mod u37_hurt;
 mod u38_dodge_dead_ghost;
 mod u39_spawn;
 mod u40_teleport;
+mod teleport_search;
 mod u41_status;
 mod u42_onhit_contact;
 

@@ -859,7 +859,7 @@ const WG_SOLID_TILE_ALLOW_TOP_SLOPE: i32 = 7;
 const WG_SOLID_TILE_ALLOW_LEFT_SLOPE: i32 = 8;
 const WG_SOLID_TILE_ALLOW_RIGHT_SLOPE: i32 = 9;
 
-fn worldgen_solid_tile(
+pub(crate) fn worldgen_solid_tile(
     grid: &Grid,
     predicate: i32,
     x: i32,
@@ -2355,7 +2355,7 @@ fn strict_overlap(
     px + width as f32 > tx && px < tx + tw && py + height as f32 > ty && py < ty + th
 }
 
-fn wet_collision(
+pub(crate) fn wet_collision(
     grid: &Grid,
     position_x: f32,
     position_y: f32,
@@ -2432,7 +2432,7 @@ fn wet_collision(
     Ok((false, false, false))
 }
 
-fn lava_collision(
+pub(crate) fn lava_collision(
     grid: &Grid,
     position_x: f32,
     position_y: f32,
@@ -5459,7 +5459,7 @@ pub extern "C" fn trs_liquid_quick_settle_at(
     })
 }
 
-fn solid_collision(
+pub(crate) fn solid_collision(
     grid: &Grid,
     position_x: f32,
     position_y: f32,

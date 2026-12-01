@@ -1,9 +1,6 @@
-//! ABI 35 unit 40 `teleport`: `Teleport` (640) and `Shellphone_Spawn` (642) are **ported** (native record and control flow, the
-//! managed statements as CALLs 819..=825). `MagicConch` (641), `DemonConch` (643) and `TeleportationPotion` (644) are NOT
-//! ported: their bodies use `Utils.CheckForGoodTeleportationSpot` (pristine Utils.cs 518-649 and its helpers) and
-//! `TeleportHelpers.RequestMagicConchTeleportPosition` (GameContent/TeleportHelpers.cs 49-239 and its helpers). Those are not
-//! Player methods of the split; plan 58 decision 1 keeps only the room-check, impending-doom and eye statics managed, so they
-//! need a native port of their own (a sub-unit). Until then the three entries stay un-admitted and run managed.
+//! ABI 35 unit 40 `teleport`: `Teleport` (640), `Shellphone_Spawn` (642), `MagicConch` (641), `DemonConch` (643) and
+//! `TeleportationPotion` (644) are **ported** (native record and control flow; the search utilities of teleport_search.rs; the
+//! managed statements as CALLs 819..=826). The world flags of the search come from the getter CALL 826.
 //!
 //! Pristine: Teleport 37772-37854 (try/catch: an exception in a CALL is a native failure, and the managed body runs with its
 //! own catch), Shellphone_Spawn 56955-56972.
@@ -20,14 +17,16 @@ pub const ADMITTED: bool = true;
 
 /// Per-entry admission.
 pub fn admits(entry: i32) -> bool {
-    ADMITTED && matches!(entry, PLAYER_ENTRY_TELEPORT | PLAYER_ENTRY_SHELLPHONE_SPAWN)
+    ADMITTED && matches!(entry, PLAYER_ENTRY_TELEPORT | PLAYER_ENTRY_SHELLPHONE_SPAWN | PLAYER_ENTRY_MAGIC_CONCH | PLAYER_ENTRY_DEMON_CONCH | PLAYER_ENTRY_TELEPORTATION_POTION)
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
-    let _ = rng;
     match state.args.kind as i32 {
         PLAYER_ENTRY_TELEPORT => teleport(state, host, ctx),
         PLAYER_ENTRY_SHELLPHONE_SPAWN => shellphone_spawn(state, host, ctx),
+        PLAYER_ENTRY_MAGIC_CONCH => conch_entry(state, host, ctx, rng, ConchKind::Magic),
+        PLAYER_ENTRY_DEMON_CONCH => conch_entry(state, host, ctx, rng, ConchKind::Demon),
+        PLAYER_ENTRY_TELEPORTATION_POTION => conch_entry(state, host, ctx, rng, ConchKind::Potion),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
@@ -257,11 +256,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unit_40_admits_teleport_and_shellphone_only() {
-        assert!(admits(PLAYER_ENTRY_TELEPORT) && admits(PLAYER_ENTRY_SHELLPHONE_SPAWN));
-        for entry in [PLAYER_ENTRY_MAGIC_CONCH, PLAYER_ENTRY_DEMON_CONCH, PLAYER_ENTRY_TELEPORTATION_POTION] {
-            assert!(!admits(entry), "entry {entry} waits for the teleport spot utilities");
+    fn unit_40_admits_its_five_entries() {
+        for entry in [PLAYER_ENTRY_TELEPORT, PLAYER_ENTRY_SHELLPHONE_SPAWN, PLAYER_ENTRY_MAGIC_CONCH, PLAYER_ENTRY_DEMON_CONCH, PLAYER_ENTRY_TELEPORTATION_POTION] {
+            assert!(admits(entry), "entry {entry} is ported");
         }
+        assert!(!admits(PLAYER_ENTRY_STATUS_FROM_NPC), "unit 41 is not this unit");
     }
 
     #[test]
@@ -269,4 +268,200 @@ mod tests {
         assert_eq!(PLAYER_CALL_TP_FUNKY, 819);
         assert_eq!(PLAYER_CALL_TELEPORT_NET, 825);
     }
+}
+
+// ---- MagicConch (641), DemonConch (643), TeleportationPotion (644) ----------------------------------------------------
+
+/// Which item: the magic conch (style 5), the demon conch (style 7) and the teleportation potion (style 2).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ConchKind {
+    Magic,
+    Demon,
+    Potion,
+}
+
+impl ConchKind {
+    fn style(self) -> i32 {
+        match self {
+            ConchKind::Magic => 5,
+            ConchKind::Demon => 7,
+            ConchKind::Potion => 2,
+        }
+    }
+}
+
+/// `Main.tile` access for the search: the grid lock held for the call.
+fn with_grid<R>(f: impl FnOnce(&crate::tile_grid::Grid) -> Result<R, i32>) -> Result<R, i32> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(PLAYER_ERR_GRID) };
+    f(g)
+}
+
+fn conch_player(r: &PlayerRecord) -> teleport_search::ConchPlayer {
+    teleport_search::ConchPlayer {
+        width: r.width,
+        height: r.height,
+        vel_x: r.velocity_x,
+        vel_y: r.velocity_y,
+        grav_dir: r.grav_dir,
+        fire_walk: r.fire_walk != 0,
+    }
+}
+
+/// The spot settings of the demon conch and the potion (their `RandomTeleportationAttemptSettings`).
+fn spot_settings(r: &PlayerRecord, input: &PlayerWorldInput, kind: ConchKind) -> teleport_search::SpotSettings {
+    let base = teleport_search::SpotSettings {
+        size_w: r.width,
+        size_h: r.height,
+        vel_x: r.velocity_x,
+        vel_y: r.velocity_y,
+        grav: r.grav_dir,
+        attempts: 1000,
+        max_fall: 100,
+        ..Default::default()
+    };
+    let _ = input;
+    match kind {
+        ConchKind::Demon => teleport_search::SpotSettings {
+            avoid_walls: true,
+            avoid_lava: true,
+            avoid_any_liquid: true,
+            avoid_hurt_tiles: true,
+            most_solid_floor: true,
+            allow_solid_top_floor: true,
+            ..base
+        },
+        _ => teleport_search::SpotSettings { avoid_lava: true, avoid_hurt_tiles: true, ..base },
+    }
+}
+
+/// The phase map (the three conch-like entries): 0 CALL 826 (world flags); 1 the search(es) and the Teleport entry (640, style
+/// 5, 7 or 2); 2 velocity and the netcode (CALL 825 when netMode 2); 3 DONE. Locals: locals[0] found (1/0), locals_f[0..=1] the
+/// teleport target (the landing spot or the current position).
+fn conch_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom, kind: ConchKind) -> Result<PlayerCommand, i32> {
+    match state.phase {
+        0 => {
+            state.phase = 1;
+            yield_at(state, 1, call(PLAYER_CALL_TELE_WORLD_FLAGS))
+        }
+        1 => {
+            let flags = teleport_search::WorldFlags::from_bits(ans(host)?.ints[0]);
+            let input = ctx.input;
+            let r = state.record.clone();
+            let (found, tx, ty) = with_grid(|g| match kind {
+                ConchKind::Magic => magic_conch_search(g, input, flags, &r),
+                ConchKind::Demon => demon_conch_search(g, input, flags, rng, &r),
+                ConchKind::Potion => potion_search(g, input, flags, rng, &r),
+            })?;
+            state.locals[0] = found as i32;
+            if found {
+                state.locals_f[0] = tx;
+                state.locals_f[1] = ty;
+            } else {
+                // Teleport(position, style): the current position is the target.
+                state.locals_f[0] = state.record.position_x;
+                state.locals_f[1] = state.record.position_y;
+            }
+            state.phase = 2;
+            let mut c = entry_call(PLAYER_ENTRY_TELEPORT, &[kind.style(), 0], &[state.locals_f[0], state.locals_f[1]]);
+            c.ints[2] = 0;
+            yield_at(state, 2, c)
+        }
+        2 => {
+            let found = state.locals[0] != 0;
+            // Found: velocity = 0 for every kind. Not found: the magic and demon conches set (0, 0.001), the potion 0.
+            let (vx, vy) = if !found && kind != ConchKind::Potion { (0f32, 0.001f32) } else { (0f32, 0f32) };
+            state.record.velocity_x = vx;
+            state.record.velocity_y = vy;
+            state.phase = 3;
+            if ctx.input.net_mode == 2 {
+                let failed = if found { 0 } else { 1 };
+                return yield_at(state, 3, call_with(PLAYER_CALL_TELEPORT_NET, &[kind.style(), failed], &[state.locals_f[0], state.locals_f[1]]));
+            }
+            finish(state, done())
+        }
+        3 => finish(state, done()),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+/// MagicConch (pristine 56889-56953): the landing point on the side away from the centre (or the other side), else the position.
+fn magic_conch_search(g: &crate::tile_grid::Grid, input: &PlayerWorldInput, flags: teleport_search::WorldFlags, r: &PlayerRecord) -> Result<(bool, f32, f32), i32> {
+    let flag = (r.position_x / 16f32) < ((input.max_tiles_x / 2) as f32);
+    let num4 = if flag { 1 } else { -1 };
+    let player = conch_player(r);
+    let mut landing = teleport_search::request_magic_conch(g, input, flags, player, -num4, flag)?;
+    if landing.is_none() {
+        landing = teleport_search::request_magic_conch(g, input, flags, player, num4, !flag)?;
+    }
+    match landing {
+        Some((lx, ly)) => {
+            // landingPoint.ToWorldCoordinates(8f, 16f) - new Vector2(width / 2, height)
+            let x = (lx as f32) * 16f32 + 8f32 - ((r.width / 2) as f32);
+            let y = (ly as f32) * 16f32 + 16f32 - (r.height as f32);
+            Ok((true, x, y))
+        }
+        None => Ok((false, 0f32, 0f32)),
+    }
+}
+
+/// DemonConch (pristine 56974-57054): the search in six boxes (and two more on a coin toss), then the teleport.
+fn demon_conch_search(g: &crate::tile_grid::Grid, input: &PlayerWorldInput, flags: teleport_search::WorldFlags, rng: &mut UnifiedRandom, r: &PlayerRecord) -> Result<(bool, f32, f32), i32> {
+    let s = spot_settings(r, input, ConchKind::Demon);
+    let mut num = input.max_tiles_x / 2;
+    let num2 = 100;
+    let num3 = num2 / 2;
+    let start_y = (input.max_tiles_y - 200) + 20;
+    let range_y = 80;
+    let mut st = BoxSearch { can: false, v: (0f32, 0f32) };
+    box_search(&mut st, g, input, flags, rng, &s, num - num3, num2, start_y, range_y)?;
+    if !st.can {
+        box_search(&mut st, g, input, flags, rng, &s, num - num2, num3, start_y, range_y)?;
+    }
+    if !st.can {
+        box_search(&mut st, g, input, flags, rng, &s, num + num3, num3, start_y, range_y)?;
+    }
+    if !st.can {
+        let flag = rng.next_range(0, 2).map_err(|_| PLAYER_ERR_RNG)? == 0;
+        num = if flag { num2 * 3 } else { input.max_tiles_x - num2 * 3 };
+        box_search(&mut st, g, input, flags, rng, &s, num - num3, num3, start_y, range_y)?;
+        if !st.can {
+            box_search(&mut st, g, input, flags, rng, &s, num - num2, num3, start_y, range_y)?;
+        }
+        if !st.can {
+            box_search(&mut st, g, input, flags, rng, &s, num + num3, num3, start_y, range_y)?;
+        }
+        if !st.can {
+            num = if flag { input.max_tiles_x - num2 * 3 } else { num2 * 3 };
+            box_search(&mut st, g, input, flags, rng, &s, num - num3, num3, start_y, range_y)?;
+            if !st.can {
+                box_search(&mut st, g, input, flags, rng, &s, num - num2, num3, start_y, range_y)?;
+            }
+            if !st.can {
+                box_search(&mut st, g, input, flags, rng, &s, num + num3, num3, start_y, range_y)?;
+            }
+        }
+    }
+    Ok((st.can, st.v.0, st.v.1))
+}
+
+/// The demon conch's running `canSpawn` and the last vector of its box searches.
+struct BoxSearch {
+    can: bool,
+    v: (f32, f32),
+}
+
+/// One `CheckForGoodTeleportationSpot(ref canSpawn, ...)` of the demon conch's sequence: the flag and the vector are kept.
+fn box_search(st: &mut BoxSearch, g: &crate::tile_grid::Grid, input: &PlayerWorldInput, flags: teleport_search::WorldFlags, rng: &mut UnifiedRandom, s: &teleport_search::SpotSettings, start_x: i32, range_x: i32, start_y: i32, range_y: i32) -> Result<(), i32> {
+    let (c, x, y) = teleport_search::check_for_good_spot(g, input, flags, rng, s, st.can, start_x, range_x, start_y, range_y)?;
+    st.can = c;
+    st.v = (x, y);
+    Ok(())
+}
+
+/// TeleportationPotion (pristine 57056-57095): one search over the world's width and the underworld.
+fn potion_search(g: &crate::tile_grid::Grid, input: &PlayerWorldInput, flags: teleport_search::WorldFlags, rng: &mut UnifiedRandom, r: &PlayerRecord) -> Result<(bool, f32, f32), i32> {
+    let s = spot_settings(r, input, ConchKind::Potion);
+    let (can, x, y) = teleport_search::check_for_good_spot(g, input, flags, rng, &s, false, 100, input.max_tiles_x - 200, 100, input.max_tiles_y - 200)?;
+    Ok((can, x, y))
 }
