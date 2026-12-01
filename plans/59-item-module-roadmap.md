@@ -14,7 +14,7 @@ is at the end of this file ("Pending live checks").
 |---|---|---|
 | 1. This roadmap | done (this commit) | docs only |
 | 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
-| 3. Prefixes, value/rarity, stack/merge | planned | pure functions with unit tests |
+| 3. Prefixes, value/rarity, stack/merge (I36-005) | stacking done (`item/stacking.rs`, commit below); prefixes and value/rarity not started | cargo test 1175 passed |
 | 4. Recipe table and availability | planned | generator `tools/gen-recipes.py`; unit tests |
 | 5. Drop-rule database as data | planned | pending decision D7 |
 | 6. Native entries, Rust side, not routed | planned | no C# hook until quiet mode lifts |
@@ -83,6 +83,16 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
 - Not done in step 2: the post-steps of `SetDefaults` (dye from `GameShaders`, bait rarity, `projHook` use time, drill
   scaling, food hold style, the 1803-1807 recursion, `RebuildTooltip`, deprecated types), `ResetStats`, and I36-002
   (the `ItemRecord` extension slot, pending, quiet mode).
+
+### I36-005 status (2026-12-01, quiet mode)
+
+- Done in `item/stacking.rs`, pure over explicit inputs: `IsAir`, `PaintOrCoating`, `IsConsideredSameItemAsType` (every
+  group of pristine's switch), `CanStack`, `Utils.Clamp`, `TryAddStack` (the air slot takes `SetDefaults`' max stack as
+  an input), `OnlyNeedOneInInventory`, `CanBeEquipped`, `CanPassivelyStackInWorld`. 9 tests.
+- Not done: the prefix family. `CanRollPrefix`, `GetRollablePrefixes`, `RollAPrefix`, `BestPrefixValue` read the
+  `PrefixLegacy.ItemSets` membership flags and `PrefixLegacy.Prefixes` arrays (pristine `PrefixLegacy.cs`, not yet
+  extracted), so they need a generated set table first. `Prefix` and `TryGetPrefixStatMultipliersForItem` (372 lines) need
+  the stat multipliers as data. Value and rarity (`sellPrice`/`buyPrice`) are the other half of I36-005; they feed step 2b.
 
 ## Decisions
 
