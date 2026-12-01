@@ -245,6 +245,7 @@ public static class Oracle
 		ProjectileDemo.Tick();
 		ProjectilePlaytest.Tick();
 		NpcPlaytest.Tick();
+		PlayerPlaytest.Tick();
 		int mirrorX = Math.Max(0, _rectX), mirrorY = Math.Max(0, _rectY);
 		int mirrorW = Math.Max(0, Math.Min(Main.maxTilesX, _rectX + _rectW) - mirrorX);
 		int mirrorH = Math.Max(0, Math.Min(Main.maxTilesY, _rectY + _rectH) - mirrorY);
@@ -396,6 +397,7 @@ public static class Oracle
 			return;
 		}
 		ProjectilePlaytest.Input();
+		PlayerPlaytest.Input();
 		if (_inputMode == -1)
 		{
 			InitInput();
