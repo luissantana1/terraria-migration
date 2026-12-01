@@ -4,7 +4,8 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 
 ## Status at the end of 2026-11-28 (work paused by the user)
 
-**Committed and pushed** (last commit `d824d10`):
+**Pushed** up to `d824d10` (ABI 33). Every ABI 34 row below is committed locally only: on 2026-11-30 `master` is 41 commits
+ahead of `origin/master` at `6cd518c`. Nothing after `d824d10` is pushed.
 
 | ABI | State | Evidence |
 |---|---|---|
@@ -12,14 +13,14 @@ Started 2026-11-28 at the user's request ("Start Player module"), after the NPC 
 | 32 Update + movement | done (`94baf68`) | 12 units native; 18-phase census hashes the same live and managed (`ea99d2dfc05db8b3`) |
 | 33 ItemCheck | done (`1ec744c`, `d824d10`) | ItemRecord, 12 units native; 34-phase census 193,625 native calls, 0 failures; live state hash = managed (`4a8af3cc`, rng column excluded) when the flake does not strike |
 
-| 34 scaffolding | committed `07e46f0` | 12 units; 6 partly ported with per-entry admission (20 entries after entry 566 was un-admitted), 6 stubs; no unit admitted as a whole; item table rows 61-100; ABI 34 census phases present |
+| 34 scaffolding | committed `07e46f0` | 12 units; 6 partly ported with per-entry admission (20 entries after entry 566 was un-admitted), 6 stubs at the time (25-27, 31-33; all six since ported, rows below); no unit admitted as a whole; item table rows 61-100; ABI 34 census phases present |
 | 34 census (step 2.1) | run `fd6726d7c8a7` | 7,000 ticks, 40/40 phases, 13 of the admitted entries called natively, 0 recorded failures; 8 unreached (CountBuffs, the three set-band entries, the four bad-luck entries; entry 566 is no longer admitted). Untested, not verified |
 | 34 brief (step 2.4) | written `plans/player-abi34-brief.md` | shared brief for units 25-36 |
 | 34 unit 31 (`GrantArmorBenefits`, entry 496) | phases 1-2 and the 3017/3993/5100 calls committed (`262d3c7`, `b16fdf3`, earlier `ffe1786`/`9befc5a`) | native for 188 types, 5100 via CALL 595, 3017/3993 via CALL 590 when local; per-type differential 188 of 188 on one input (the local flower path is not exercised); routing counts within one arm: 0 failures. Entry admission still per entry |
 | 34 special CALLs 590-601 | `f74ec21`, `197a46d`, `ea9bfdb`, `6652a51`, `e45ef91` | DoBootsEffect x2, SetStats, case 5107 light, item refs 0-7, SpawnHallucination, AddLight, PlaySound (166, 60), ammoCyclingMode, local AddBuff (599), GetCurMusic (600), GetMaxMusic (601) |
 | 34 item table repack | `5313442` | native item table repacked after each executed CALL; census 60 s, failures 0 (build 6f4ad5700e53) |
 | 34 units 32, 33 | ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`) | all of segments A and B and ApplyWilsonBeard native, CALL or NOT_ADMITTED. Smoke: 1064 unit tests, both builds clean. ADMITTED false. Not run live; per-type differential and admission need approval |
-| 34 units 25, 26, 27 (buff chain, entry 400) | ported (`0942111`, `e3bfbef`, `6af48b1`); plan `plans/abi34-units-25-27-plan.md`, CALL inventory `plans/abi34-units-25-27-calls.md` | segments A/B/C and the post-loop epilogue ported; CALLs 602-612; 8 stops remain (10055, 10299, 10363, 10405, 10784, 11064, 11745, 11871). Not admitted; entry 400 stays unadmitted until the stops are gone. 1,078 unit tests |
+| 34 units 25, 26, 27 (buff chain, entry 400) | ported (`0942111`, `e3bfbef`, `6af48b1`); stops replaced (`2056d25`, `84e2610`, `037ca61`, `a37719a`, `7c474ba`, `6cd518c`); plan `plans/abi34-units-25-27-plan.md`, CALL inventory `plans/abi34-units-25-27-calls.md` | segments A/B/C and the post-loop epilogue ported; CALLs 602-629; **no stops remain** (the only `NOT_ADMITTED` arm per unit is the default arm for an unknown entry). Smoke at `6cd518c`: 1,087 unit tests, server and host build clean. ADMITTED false in all three, so entry 400 is not admitted. Not run live |
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
 **ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides
@@ -29,8 +30,9 @@ reported (admitted arms and not admitted):
   `u34_sets`, `u35_luck`, `u36_regen`. Each admits some entries through `admits(entry)` and dispatches them to real
   ported functions. Twenty-one distinct entries are admitted across these six. The dispatch arms for them number more
   than that (not yet reconciled).
-- **Stubs, nothing admitted:** `u25_buffs_a`, `u26_buffs_b`, `u27_buffs_c`, `u31_armor`, `u32_equip_func_a`,
-  `u33_equip_func_b`. Their arms all return `PLAYER_ERR_NOT_ADMITTED`.
+- **Stubs, nothing admitted (at `07e46f0`):** `u25_buffs_a`, `u26_buffs_b`, `u27_buffs_c`, `u31_armor`, `u32_equip_func_a`,
+  `u33_equip_func_b`. All six have since been ported (see the ABI 34 rows above and `plans/player-abi34-brief.md`).
+  Of them only unit 31 has an admitted entry (496); 25-27 and 32-33 are not admitted.
 - **No unit is admitted as a whole** (`ADMITTED` is false in all twelve).
 - **None of the admitted entries has been exercised by census or smoke.** An admitted entry with a zero call count
   shows nothing.

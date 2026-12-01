@@ -21,7 +21,7 @@ entries it has ported, and the dispatch arm for an admitted entry calls the port
 | u34_sets | partly ported | 4: UpdateSnakeBand, UpdateAmmoCycler, UpdateSentryBackpack, CapAttackSpeeds |
 | u35_luck | partly ported | 5: RollLuck, RollBadLuck, RollOnlyBadLuck, RollBadLuckExtreme, RollOnlyBadLuckExtreme |
 | u36_regen | partly ported | 1: ApplyManaRegenerationDelay |
-| u25, u26, u27, u31, u32, u33 | stubs | none; every arm returns `PLAYER_ERR_NOT_ADMITTED` |
+| u25, u26, u27, u31, u32, u33 | stubs at 2026-11-28; since ported (see the status sections at the end) | 2026-11-30: u31 admits 496; the others none |
 
 Twenty entries are admitted across the six partly ported units (entry 566 is un-admitted; see below). The dispatch arms for them number more than that
 because a few arms are continuation plumbing inside ported functions, not entry arms.
@@ -450,6 +450,21 @@ native `currentItem`.
 
 - Units 25, 26, 27 ported (`0942111`, `e3bfbef`, `6af48b1`). None is admitted. Entry 400 is admitted only when all three are, so it stays unadmitted. 1,078 unit tests pass, server and host build clean.
 - Boundary correction: the loop body ends at 12132. The post-loop epilogue (12133-12154) runs once per UpdateBuffs call, at AFTER_LOOP, not per iteration.
-- CALLs 602-612 added (NewProjectile, other-player AddBuff, NPC AddBuff and FindBuffIndex, SendPlayerHurt, UpdateStarvingState, UpdateHungerBuffs, UpdateStormTigerStatus, UpdateAbigailStatus, SolidTile3, TorchGodsFlavor). 603-606 and 611 are used only by stopped branches.
-- Eight stops remain (10055, 10299, 10363, 10405, 10784, 11064, 11745, 11871). Each returns before its own branch's first CALL. Earlier iterations of the loop may already have made CALLs, so the decline rule is not met across iterations. That is why entry 400 stays unadmitted.
+- CALLs 602-612 added (NewProjectile, other-player AddBuff, NPC AddBuff and FindBuffIndex, SendPlayerHurt, UpdateStarvingState, UpdateHungerBuffs, UpdateStormTigerStatus, UpdateAbigailStatus, SolidTile3, TorchGodsFlavor).
+- At this point eight stops remained (10055, 10299, 10363, 10405, 10784, 11064, 11745, 11871). All were replaced afterwards; see the next section.
 - Not verified live: no census, fixture or live run covers units 25-27.
+
+## Status at `6cd518c` (2026-11-30): units 25-27 have no stops
+
+- The eight stops were replaced by ported code and CALLs: `2056d25` (getters 613-617; buff 7 and buff 94), `84e2610` (11064 reason corrected), `037ca61` (buff 353, UnderworldLayer getter, 11871), `a37719a` (talkNPC setter 618, Inferno buff 116, CALLs 619-629), `7c474ba` (buff 37 at 11064, buff 216 at 10784), `6cd518c` (buff 60 at 11745).
+- CALLs 613-629 (executors in `csharp/common/PortDiag/PlayerBuffCalls.cs`, constants and argument docs in `player.rs`): getters 613 wofNPCIndex, 614 UnderworldLayer, 615 talkNPC, 616 DebugOptions.ManaV2, 617 ManaPotionDelay; 618 talkNPC setter (reflected); 619 NPC state, 620 NPC Center, 621 NPC buffImmune; 622 player state, 623 player Center, 624 player buffImmune; 625 projectile state, 626 projectile Kill; 627 player Hurt (ByOther(16), pvp); 628 player FindBuffIndex; 629 projectile originalDamage. 603-606 and 611 are now emitted by ported branches.
+- The only `NOT_ADMITTED` left in each of units 25-27 is the default arm for an entry the unit does not own.
+- Smoke at `6cd518c`: `cargo test -p terraria_rs` 1,087 passed, 0 failed; server and host csc exit 0, 0 errors.
+- Kept as is: the Inferno branch reads NPC state per conjunct (pure reads; same result as pristine). Hoisting them would need a rule that `CanNPCBeHit` never changes NPC state.
+- `ADMITTED` is false in units 25, 26, 27, 32, 33. Entry 400 needs 25-27, entry 512 needs 32-33. Not run live; no census, fixture or per-type differential covers them.
+
+### Open owner decisions (ABI 34)
+
+1. **Admission** of entries 400 and 512, with a live census run and a differential.
+2. **Decline rule across iterations.** On a decline (`-9`) the bridge returns without any restore; on a failure it restores the record, items, statics and RNG. Neither undoes a CALL that already ran, so a decline or stop after a side-effecting CALL in the same entry makes the managed re-run repeat it. With the 25-27 stops gone, the remaining source in these entries is unit 33's index-105 decline (and the default arms, unreachable for routed entries). Options: count "declined after a CALL" per entry and census (no contract change), or fail loudly instead of re-running managed (contract change).
+3. **Index 105 in unit 33**: keep the decline or model the pristine exception.

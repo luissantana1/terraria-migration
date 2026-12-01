@@ -1,6 +1,6 @@
 # ABI 34 units 25, 26, 27: buff chain (`UpdateBuffs`, entry 400)
 
-Status: plan, not started. Written 2026-11-30 after the units 32/33 smoke pass.
+Status: **done (smoke only)** at `6cd518c`, 2026-11-30: units 25-27 ported, no stops, not admitted. Result in `plans/player-abi34-brief.md`, section "Status at `6cd518c`". Written 2026-11-30 after the units 32/33 smoke pass.
 
 ## Scope
 

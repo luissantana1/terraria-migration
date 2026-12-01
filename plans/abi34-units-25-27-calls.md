@@ -1,7 +1,7 @@
 # ABI 34 units 25-27: verified boundaries, statement counts, CALL inventory
 
 Written 2026-11-30 for `plans/abi34-units-25-27-plan.md` steps 1-2. Source: pristine `Player.cs`, `UpdateBuffs` 9942-12155.
-Nothing is ported here; this file is the input to the port.
+Nothing is ported here; this file is the input to the port. **Outcome (`6cd518c`):** every callee below is native or a CALL; the new ids are 602-612, plus 613-629 for the reads and writes that replaced the stops (list in `plans/player-abi34-brief.md`). The `GetProjectileSource_*` sources are built by the 602 executor (kind 0 general, kind 1 item-sourced); `TorchGodsFlavor` is CALL 612.
 
 ## Boundaries (verified by reading the lines)
 
