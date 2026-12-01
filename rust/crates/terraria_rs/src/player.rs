@@ -1107,6 +1107,14 @@ pub const PLAYER_CALL_TIMER_CRIT_EFFECTS: i32 = 649;
 pub const PLAYER_CALL_SNAPPING_STONE_RECHARGE: i32 = 650;
 /// The turret removal loop of `UpdateMaxTurrets` after the owner check (pristine 53794-53822).
 pub const PLAYER_CALL_MAX_TURRETS_BODY: i32 = 651;
+/// ABI 34 gate I6 (unit 35 `luck`): `TryRecalculatingTorchLuck()` (pristine 17845, a tile scan; managed).
+pub const PLAYER_CALL_TRY_RECALCULATING_TORCH_LUCK: i32 = 652;
+/// `UpdateBiomes()` body (pristine 16804, managed; the SceneMetrics zone flags are not packed).
+pub const PLAYER_CALL_UPDATE_BIOMES_BODY: i32 = 653;
+/// `UpdateSunScorch()` body (pristine 28868, managed; the sizzle sound, buffs and achievement).
+pub const PLAYER_CALL_UPDATE_SUN_SCORCH_BODY: i32 = 654;
+/// `NetMessage.SendData(134, -1, -1, null, whoAmI)` (pristine 29299; the luck sync message).
+pub const PLAYER_CALL_SEND_LUCK_SYNC: i32 = 655;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

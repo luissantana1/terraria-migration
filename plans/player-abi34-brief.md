@@ -597,3 +597,26 @@ native `currentItem`.
   as run-to-run nondeterminism, not attributed to I5. Needs a look in the oracle harness (flagged to the main session).
 - Not reached by the census (I8): 545 (needs `accTimerCrit`), 546 (needs a snapping stone or pyroclast cooldown), 550
   (needs a harpy charm cooldown or the charm equipped).
+
+## Integration gate step I6 (2026-11-30): unit 35 `luck` (entries 560, 561, 562, 568, 569, 570) native
+
+- Ported: `UpdateLuck` (560, phases 0..=5: the factors, the recalculation, the luck sync), `UpdateLuckFactors` (561),
+  `RecalculateLuck` (562), `AddCoinLuck` (568) native. The ladybug timer, coin decay (`Math.Pow(0.9999, dayRate)`), the coin
+  tiers, `GetLadyBugLuck`, the broken-mirror timer and the luck sum are native; the lanterns flag is the world input.
+- `TryRecalculatingTorchLuck` (tile scan) is CALL 652. The sync message `NetMessage.SendData(134, -1, -1, null, whoAmI)` is
+  CALL 655.
+- `UpdateSunScorch` (569) is native for its owner check; the body (sizzle sound, buffs, frame and achievement) is CALL 654,
+  which runs the managed `UpdateSunScorchCSharp`. `UpdateBiomes` (570) is CALL 653 (managed `UpdateBiomesCSharp`): its
+  body copies SceneMetrics zone flags and reads tiles, and those flags are not packed into the record or the input. Both are
+  managed bodies run as one CALL each, not native statements; listed for step I5b-style follow-up if the owner wants them.
+- Unit 35 `ADMITTED` stays false: admitting the unit would admit 566 (`RollBadLuckExtreme`, no caller in pristine). The per-entry
+  `admits` list covers 563, 564, 565, 567 (the ported rolls) and 560, 561, 562, 568, 569, 570. 566 is not admitted.
+- New CALLs (`csharp/common/PortDiag/PlayerLuckCalls.cs`, dispatched from `PlayerCalls.cs`): 652..655 as above.
+- Tests: 1 new in `u35_luck.rs` covering the recalculation arithmetic, the coin tiers, the ladybug timer, AddCoinLuck near and
+  far, and the owner's torch CALL. 1,103 unit tests in total.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-246720.log`):
+  42/42, failures 0, declined none; unit 35 native 15,744 / managed 0. Entry 560 native 6,968, 569 native 6,968.
+  600-tick default (`reports/run-server-247070.log`) and `PLAYER_LIVE=1` (`reports/run-server-247161.log`) arms equal
+  `oracle/mybase.txt`.
+- Not reached by an entry count (I8): 561 and 562 (inlined in UpdateLuck), 568 (no coin pickup in the scripted phases),
+  570 (UpdateBiomes is not called in the census path). 566 is not admitted (no caller).
