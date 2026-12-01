@@ -325,6 +325,8 @@ use crate::npc::{fna_div, NpcCommand, NpcPeer, NpcPlayer, NpcRng, NPC_SLOTS, PLA
 use crate::unified_random::UnifiedRandom;
 
 pub mod record;
+/// ABI 34 gate I9 decision 1: the torch luck and the torch god's event (native, unit 35).
+pub mod torch;
 /// ABI 34 gate I5b: the set-bonus table (generated from the pristine `ArmorSetBonuses.Initialize`).
 pub mod set_table;
 /// ABI 34 gate I5b: the plain set-bonus effects (generated from the pristine `ArmorSetBonuses.Benefits`).
@@ -1114,7 +1116,7 @@ pub const PLAYER_CALL_TIMER_CRIT_EFFECTS: i32 = 649;
 pub const PLAYER_CALL_SNAPPING_STONE_RECHARGE: i32 = 650;
 /// The turret removal loop of `UpdateMaxTurrets` after the owner check (pristine 53794-53822).
 pub const PLAYER_CALL_MAX_TURRETS_BODY: i32 = 651;
-/// ABI 34 gate I6 (unit 35 `luck`): `TryRecalculatingTorchLuck()` (pristine 17845, a tile scan; managed).
+/// Retired (ABI 34 gate I9 decision 1): the torch part of the luck chain is native (player/torch.rs).
 pub const PLAYER_CALL_TRY_RECALCULATING_TORCH_LUCK: i32 = 652;
 /// `NetMessage.SendData(134, -1, -1, null, whoAmI)` (pristine 29299; the luck sync message).
 pub const PLAYER_CALL_SEND_LUCK_SYNC: i32 = 655;

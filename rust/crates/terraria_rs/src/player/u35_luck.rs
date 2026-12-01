@@ -48,8 +48,8 @@ pub fn admits(entry: i32) -> bool {
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     let _ = (&host, &ctx, &rng);
     match state.args.kind as i32 {
-        PLAYER_ENTRY_UPDATE_LUCK => update_luck(state, host, ctx),
-        PLAYER_ENTRY_UPDATE_LUCK_FACTORS => update_luck_factors(state, host),
+        PLAYER_ENTRY_UPDATE_LUCK => update_luck(state, host, ctx, rng),
+        PLAYER_ENTRY_UPDATE_LUCK_FACTORS => update_luck_factors(state, host, ctx, rng),
         PLAYER_ENTRY_RECALCULATE_LUCK => recalculate_luck_entry(state),
         PLAYER_ENTRY_ROLL_LUCK => roll_luck(state, host, ctx, rng),
         PLAYER_ENTRY_ROLL_BAD_LUCK => roll_bad_luck(state, host, ctx, rng),
@@ -170,15 +170,24 @@ fn roll_only_bad_luck_extreme(state: &mut PlayerState, _host: Option<&PlayerHost
 // (CALL 655, owner, UpdateLuck only), finished.
 
 /// The luck math shared by 560 / 561: phases 0..=2 as above; `full` = the UpdateLuck tail (recalculate and sync).
-fn luck_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, full: bool) -> Result<PlayerCommand, i32> {
+fn luck_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom, full: bool) -> Result<PlayerCommand, i32> {
     loop {
+        let ph0 = state.phase;
+        if (100..400).contains(&ph0) {
+            match super::torch::torch_step(state, host, ctx, rng)? {
+                Some(c) => return Ok(c),
+                None => continue,
+            }
+        }
         match state.phase {
             0 => {
                 ladybug_luck_time(&mut state.record, state.input.day_rate);
                 coin_luck_decay(&mut state.record, state.input.day_rate);
                 if state.record.who_am_i == state.input.my_player {
+                    // TryRecalculatingTorchLuck (native, the torch part; it returns to phase 1).
                     state.scratch_f[0] = state.record.torch_luck;
-                    return yield_at(state, 1, call(PLAYER_CALL_TRY_RECALCULATING_TORCH_LUCK));
+                    super::torch::begin(state, 1);
+                    continue;
                 }
                 state.phase = 2;
             }
@@ -217,13 +226,13 @@ fn luck_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, full: bo
 }
 
 /// `UpdateLuck()` (pristine 29295).
-fn update_luck(state: &mut PlayerState, host: Option<&PlayerHostResult>, _ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
-    luck_chain(state, host, true)
+fn update_luck(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    luck_chain(state, host, ctx, rng, true)
 }
 
 /// `UpdateLuckFactors()` (pristine 29375).
-fn update_luck_factors(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
-    luck_chain(state, host, false)
+fn update_luck_factors(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    luck_chain(state, host, ctx, rng, false)
 }
 
 /// `RecalculateLuck()` (pristine 29391).
@@ -561,7 +570,8 @@ mod tests {
         assert_eq!({ state.record.coin_luck }, 0.0);
         // The owner's UpdateLuckFactors asks the torch recalculation (CALL 652) first.
         let (status, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_LUCK_FACTORS, PlayerCommand::default(), PlayerRecord { who_am_i: 0, ..PlayerRecord::default() }, PlayerFacts::default(), PlayerWorldInput { my_player: 0, ..PlayerWorldInput::default() });
-        assert_eq!((status, { c.ints }[0]), (0, PLAYER_CALL_TRY_RECALCULATING_TORCH_LUCK));
+        // ABI 34 gate I9 decision 1: the torch part is native; with no torch at the scan row the chain finishes at once.
+        assert_eq!((status, { c.kind } as i32), (0, PLAYER_CMD_DONE as i32));
         // A non-owner finishes at once.
         let (_, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_LUCK_FACTORS, PlayerCommand::default(), PlayerRecord { who_am_i: 1, ..PlayerRecord::default() }, PlayerFacts::default(), PlayerWorldInput { my_player: 0, ..PlayerWorldInput::default() });
         assert_eq!({ c.kind } as i32, PLAYER_CMD_DONE as i32);

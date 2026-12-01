@@ -160,10 +160,12 @@ internal static unsafe partial class PlayerBridge
 		// ABI 34 gate I5: the set CALLs 648..651 (PlayerSetCalls.cs).
 		// ABI 34 gate I7: the regen CALLs 668..673 (PlayerRegenCalls.cs).
 		if (id >= PlayerBridge.RegenCallSceneRead && id <= PlayerBridge.RegenCallManaStarBurst) return ExecuteRegenCall(p, id, ref c, result);
+		// ABI 34 gate I9 decision 1: the torch CALLs 694..701 (PlayerTorchCalls.cs).
+		if (id >= PlayerBridge.TorchCallZoneRead && id <= PlayerBridge.TorchCallRequestItem) return ExecuteTorchCall(p, id, ref c, result);
 		// ABI 34 gate I6b: the biome and sun scorch CALLs 661..667 (PlayerBiomeCalls.cs).
 		if (id >= PlayerBridge.BiomeCallSceneRead && id <= PlayerBridge.BiomeCallVampireSunlightExposure) return ExecuteBiomeCall(p, id, ref c, result);
 		// ABI 34 gate I6: the luck CALLs 652..655 (PlayerLuckCalls.cs).
-		if (id >= PlayerBridge.LuckCallTryRecalculatingTorchLuck && id <= PlayerBridge.LuckCallSendLuckSync) return ExecuteLuckCall(p, id);
+		if (id == PlayerBridge.LuckCallSendLuckSync) return ExecuteLuckCall(p, id);
 		if (id >= PlayerBridge.SetCallTimerCritEffects && id <= PlayerBridge.SetCallMaxTurretsBody) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= PlayerBridge.SetCallSolarDustBurst && id <= PlayerBridge.SetCallBeeAchievement) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= PlayerBridge.HarpyCallFindTargetLos && id <= PlayerBridge.HarpyCallApplyHarpyCharm) return ExecuteSetCall(p, id, ref c, result);

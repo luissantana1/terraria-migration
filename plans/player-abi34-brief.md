@@ -791,3 +791,25 @@ native `currentItem`.
 and the torch-luck block), 612 (the tile search of TorchGodsFlavor; its spawn stays a CALL), 640 (the other-player team loop),
 and 627 (PlayerHurt, an ABI 35 dependency; it becomes a nested native entry when Hurt is ported). 566 stays the one documented
 exception to unit 35's admission (no pristine caller).
+
+## ABI 34 gate I9 decision 1 (2026-11-30): TryRecalculatingTorchLuck and the torch god's event native
+
+- Ported: `rust/crates/terraria_rs/src/player/torch.rs` (new): `TryRecalculatingTorchLuck` (one row of the nearby-torch scan
+  per tick), `UpdateTorchLuck_ConsumeCountersAndCalculate` (the zone-dependent luck, the happy-fun trigger), `TorchAttack`
+  (the 20-tick timer, the candidate pick through `Main.rand`, the unlit list, the timer at -180), `RelightTorches` and
+  `EndOngoingTorchGodEvent`. All counters, the record writes (`nearby_torch` bitset, `torch_luck`, the unlit arrays,
+  `next_torch_luck_check_center`) and the arithmetic are native. The luck chain (unit 35 `UpdateLuckFactors`, phase 0)
+  runs it natively and returns to its phase 1 (the sync check). CALL 652 is retired.
+- Tile reads and zone reads are getters, and the writes are CALLs: 694 (the zone bits and `WorldGen.oceanDepths`), 695 (one
+  row of torch tiles: count, frame-group bits, dry coral, null flag), 696 (the 201 x 201 candidate scan, at most 400, kept in
+  the managed static list `_torchPosX/Y` as in pristine), 697 (candidate k, if still an unlit torch), 698 (the fire: frame
+  + 66, the tile square, the projectile), 699 (relight one torch), 700 (the happy-fun netcode message), 701 (the torch god's
+  item request). The C# executors are `csharp/common/PortDiag/PlayerTorchCalls.cs`.
+- Order kept: the row's counts are applied before a null tile returns (pristine). `Utils.Clamp` is the two-sided test
+  (no panic when max < min).
+- Tests: 2 new in `torch.rs` (the null tile returns to the chain after counting; the clamp). 1,110 unit tests.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-322180.log`):
+  43/43, failures 0, declined none. The happy-fun branch (100+ nearby torches) is not reached by the scripted phases; its
+  arithmetic is covered by the unit test only (open for the census owner). 600-tick `PLAYER_LIVE=1` arm equal
+  (`reports/run-server-322565.log`). The default arm diverged at tick 495 in one run (`reports/run-server-322481.log`) and
+  equalled `oracle/mybase.txt` on rerun (`reports/run-server-322685.log`): the known harness flake (plans/player-validation-notes.md).
