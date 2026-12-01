@@ -445,6 +445,8 @@ internal static unsafe partial class PlayerBridge
 		{ 565, ("RollOnlyBadLuck", 1) }, { 566, ("RollBadLuckExtreme", 1) }, { 567, ("RollOnlyBadLuckExtreme", 1) }, { 568, ("AddCoinLuck", 2) },
 		{ 569, ("UpdateSunScorch", 0) }, { 570, ("UpdateBiomes", 0) },
 		{ 576, ("UpdateLifeRegen", 0) }, { 577, ("UpdateManaRegen", 0) }, { 578, ("ApplyManaRegenerationDelay", 0) }, { 579, ("HurtLifeRegen", 1) },
+		// ABI 32 unit 11 UpdateNetOffset(bool fallThrough, bool ignorePlats): entry CALL from Ghost (ABI 35 unit 38).
+		{ 199, ("UpdateNetOffset", 2) },
 		// ABI 35 (player.rs "ABI 35" table; units 37..42). No ABI 35 entry takes an Item: no rows.
 		{ 592, ("Hurt", 8) }, { 593, ("KillMe", 4) }, { 594, ("KillMeForGood", 0) }, { 595, ("KillMe_DustExplosion", 2) },
 		{ 608, ("ShadowDodge", 0) }, { 609, ("BrainOfConfusionDodge", 0) }, { 610, ("NinjaDodge", 0) }, { 611, ("UpdateDead", 0) }, { 612, ("Ghost", 0) },

@@ -1301,6 +1301,23 @@ pub const PLAYER_CALL_KILL_ME_PRACTICE: i32 = 764; // V: i1 reason: the practice
 pub const PLAYER_CALL_KILL_ME_FOR_GOOD_CHECK: i32 = 765; // B: !Main.ActivePlayerFileData.ServerSideCharacter
 pub const PLAYER_CALL_KILL_ME_FOR_GOOD_DELETE: i32 = 766; // V: the file deletes and Main.ActivePlayerFileData = new PlayerFileData()
 pub const PLAYER_CALL_KILL_DUST_EXPLOSION: i32 = 767; // V: i1 hitDirection: the 100-dust loop of KillMe_DustExplosion
+// ABI 35 unit 38 (dodge_dead_ghost): CALLs 769..=783, executed by PlayerDodgeCalls.cs. The dodges' NET_SEND carries its
+// message value in f0; the spectating and the input blocks read the managed Player and the statics.
+pub const PLAYER_CALL_DODGE_NET_SEND: i32 = 769; // V: NetMessage.SendData(62, -1, -1, null, whoAmI, f0) (the dodges, owner)
+pub const PLAYER_CALL_DODGE_NINJA_EFFECTS: i32 = 770; // V: NinjaDodge's dust and gore (pristine 38479-38508)
+pub const PLAYER_CALL_DEAD_CLEAR: i32 = 771; // V: shimmerUnstuckHelper.Clear(); ownedLargeGems = 0
+pub const PLAYER_CALL_DEAD_OWNER_CHAT: i32 = 772; // V: owner: Main.npcChatText = "", Main.editSign = false, Main.npcChatCornerItem = 0
+pub const PLAYER_CALL_DEAD_SET_TALK_NPC: i32 = 773; // V: SetTalkNPC(-1)
+pub const PLAYER_CALL_DEAD_MOUSE_INVENTORY: i32 = 774; // V: if Main.mouseItem.type > 0: Main.playerInventory = true
+pub const PLAYER_CALL_DEAD_INPUT: i32 = 775; // B: the owner's input block of UpdateDead (copy triggers, options, death spectate controls); true when it ran
+pub const PLAYER_CALL_DEAD_SUN_SCORCH_SOUND: i32 = 776; // V: the sizzle sound of UpdateSunScorchValues; f0 the lerp value
+pub const PLAYER_CALL_GHOST_INPUT: i32 = 777; // V: Ghost's owner input block (copy triggers, TrySyncingInput, options)
+pub const PLAYER_CALL_SURVIVE_HARDCORE: i32 = 778; // B: Main.surviveHardcoreDeath
+pub const PLAYER_CALL_SPECTATE_CAN: i32 = 779; // B: CanSpectate(i1)
+pub const PLAYER_CALL_SPECTATE_NEXT: i32 = 780; // V: SpectateNextClosestPlayer()
+pub const PLAYER_CALL_SPECTATE_CHECK_SECTION: i32 = 781; // V: RemoteClient.CheckSection(whoAmI, Main.player[i1].position)
+pub const PLAYER_CALL_SPECTATE_NET: i32 = 782; // V: NetMessage.SendData(150, -1, -1, null, whoAmI, i1)
+pub const PLAYER_CALL_DEAD_TILE_ANCHOR_CLEAR: i32 = 783; // V: tileEntityAnchor.Clear()
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

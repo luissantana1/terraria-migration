@@ -38,3 +38,9 @@ Census exception (documented, unit-tested): KillMeForGood (594) is not reached b
 Follow-up (2026-12-01, before unit 38): the damage taken (727 retired) is native (`trs_calc_damage_players_take` with the world's master and expert flags; the PvP variant `calc_damage_players_take_in_pvp` in lib.rs). GetRespawnTime (756 retired) is native (`get_respawn_time`); its boss and other-player scans are one getter CALL (768). The immunity sets (721 retired) are a native table (pristine ID/ImmunityCooldownID.cs: General and BossNoCheese in Counter and TeamDamageShare; Retaliate adds PaladinsShield; ImmuneTimerOnlyLimitsEffects is PaladinsShield). Census after the follow-up: 48/48, failures 0, ready=1, 37-hurt 332+2 (KillMe 2) native 0 managed 0, 600-tick arms equal mybase (live native 56933).
 600-tick arms: default and PLAYER_LIVE both equal to oracle/mybase.txt (live native 58413, managed 12, failures 0).
 - Phase C (the ports, one unit at a time) and phase D (the gate and `trs_player_update_all`) follow.
+
+## C: unit 38 dodge_dead_ghost (done 2026-12-01)
+
+Ported and admitted: `ShadowDodge` 608, `BrainOfConfusionDodge` 609, `NinjaDodge` 610, `UpdateDead` 611 (with its helper UpdateSunScorchValues, native counter, sizzle sound in CALL 776), `Ghost` 612, `SetOrRequestSpectating` 613. CALLs 769..783 (player.rs `PLAYER_CALL_DODGE_*` / `DEAD_*` / `GHOST_*` / `SPECTATE_*` / `SURVIVE_HARDCORE`; executors in `csharp/common/PortDiag/PlayerDodgeCalls.cs`). Existing CALLs reused: 551 SetImmuneTimeForAllTypes, 65 ResetEffects, 104 ResetVisibleAccessories; entry CALLs 1000+624 (Spawn), 1000+199 (UpdateNetOffset: row added to PlayerItems.cs).
+Census 7,000 ticks: 48/48, failures 0, ready=1, unit 38 native 879 managed 0.
+600-tick arms: default and PLAYER_LIVE equal oracle/mybase.txt (live native 56825, managed 0, failures 0).
