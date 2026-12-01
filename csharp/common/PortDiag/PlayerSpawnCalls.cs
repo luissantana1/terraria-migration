@@ -13,6 +13,7 @@ using Terraria.GameContent.Drawing;
 using Terraria.ID;
 using Terraria.IO;
 using Terraria.Localization;
+using Terraria.Enums;
 using Terraria.Net;
 using Terraria.Utilities;
 using Terraria.Graphics.Shaders;
@@ -28,14 +29,12 @@ internal static class SpawnCall
 	internal const int SpawnPre = 784;
 	internal const int SpawnOwnerCamera = 785;
 	internal const int SpawnFind = 786;
-	internal const int SpawnCheck = 787;
 	internal const int SpawnNet12 = 788;
 	internal const int SpawnResets = 789;
 	internal const int SpawnUnbreakableScan = 790;
 	internal const int SpawnSpectatePos = 791;
 	internal const int SpawnWorldTile = 792;
 	internal const int SpawnTeamTile = 793;
-	internal const int SpawnForceClear = 794;
 	internal const int SpawnFallReset = 795;
 	internal const int SpawnShadows = 796;
 	internal const int SpawnNpcChatCorner = 797;
@@ -46,11 +45,15 @@ internal static class SpawnCall
 	internal const int SpawnPlayerConnect = 802;
 	internal const int SpawnRemoveList = 803;
 	internal const int SpawnChangeList = 804;
+	internal const int SpawnCheckObstructed = 815;
+	internal const int SpawnCheckRoom = 816;
+	internal const int SpawnCheckRoomMessage = 817;
+	internal const int SpawnClearLiquid = 818;
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int SpawnCallFirst = 784, SpawnCallLast = 804;
+	internal const int SpawnCallFirst = 784, SpawnCallLast = 818;
 
 	private static readonly MethodInfo _adjustRespawn = typeof(Player).GetMethod("AdjustRespawnTimerForWorldJoining", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _spawnGetWorld = typeof(Player).GetMethod("Spawn_GetPositionAtWorldSpawn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -99,6 +102,9 @@ internal static unsafe partial class PlayerBridge
 						Main.mapTime = 5;
 					}
 					Main.instantBGTransitionCounter = 10;
+					// Main.maxQ = true is pristine's last owner statement before the spawn (after CheckSpawn); nothing reads it in
+					// between, so it is set here (CALL 787 retired).
+					Main.maxQ = true;
 				}
 				return true;
 			case SpawnCall.SpawnFind:
@@ -123,19 +129,7 @@ internal static unsafe partial class PlayerBridge
 				result->IntValue = result->Ints[0];
 				return true;
 			}
-			case SpawnCall.SpawnCheck:
-			{
-				// if (!CheckSpawn(SpawnX, SpawnY)) ...: the static room check (messages included); owner: Main.maxQ = true.
-				bool ok = Player.CheckSpawn(a1, a2);
-				if (Main.myPlayer == p.whoAmI)
-				{
-					Main.maxQ = true;
-				}
-				SetBool(result, ok);
-				InvalidateContext();
-				return true;
-			}
-			case SpawnCall.SpawnNet12:
+						case SpawnCall.SpawnNet12:
 				if (Main.netMode == 1 && Main.myPlayer == p.whoAmI)
 				{
 					NetMessage.SendData(12, -1, -1, null, Main.myPlayer, a1);
@@ -192,8 +186,44 @@ internal static unsafe partial class PlayerBridge
 				}
 				return true;
 			}
-			case SpawnCall.SpawnForceClear:
-				SpawnForceClearArea(a1, a2);
+						case SpawnCall.SpawnCheckObstructed:
+				// Main.NewText(Language.GetTextValue("Game.BedObstructed"), ChatColors.ServerMessage) (CheckSpawn, pristine 55344-55346).
+				Main.NewText(Language.GetTextValue("Game.BedObstructed"), ChatColors.ServerMessage);
+				return true;
+			case SpawnCall.SpawnCheckRoom:
+			{
+				// WorldGen.StartRoomCheck(x, y) (pristine 55358): the bool, and roomCheckFailureReason in ints[1].
+				bool ok = WorldGen.StartRoomCheck(a1, a2);
+				result->Ints[1] = (int)WorldGen.roomCheckFailureReason;
+				SetBool(result, ok);
+				return true;
+			}
+			case SpawnCall.SpawnCheckRoomMessage:
+			{
+				// The bed message of the room check failure (pristine 55359-55375); an empty text says nothing.
+				string text = (TownNPCRoomCheckFailureReason)a1 switch
+				{
+					TownNPCRoomCheckFailureReason.TooCloseToWorldEdge => "Game.BedTooCloseToWorldEdge",
+					TownNPCRoomCheckFailureReason.RoomIsTooBig => "Game.BedRoomIsTooBig",
+					TownNPCRoomCheckFailureReason.RoomIsTooSmall => "Game.BedRoomIsTooSmall",
+					TownNPCRoomCheckFailureReason.HoleInWallIsTooBig => "Game.BedRoomHasHolesInWall",
+					TownNPCRoomCheckFailureReason.TooManyUnsafeWalls => "Game.BedRoomHasUnsafeWalls",
+					_ => "Game.BedRoomIsNotValid",
+				};
+				if (!string.IsNullOrEmpty(text))
+				{
+					Main.NewText(Language.GetTextValue(text), ChatColors.ServerMessage);
+				}
+				return true;
+			}
+			case SpawnCall.SpawnClearLiquid:
+				// if (Main.tile[x, y].liquid > 0) { lava(false); liquid = 0; SquareTileFrame(x, y) } (Spawn_ForceClearArea 38281-38290).
+				if (Main.tile[a1, a2].liquid > 0)
+				{
+					Main.tile[a1, a2].lava(lava: false);
+					Main.tile[a1, a2].liquid = 0;
+					WorldGen.SquareTileFrame(a1, a2);
+				}
 				InvalidateContext();
 				return true;
 			case SpawnCall.SpawnFallReset:
@@ -332,29 +362,5 @@ internal static unsafe partial class PlayerBridge
 		p.spI[0] = Main.worldID;
 		p.spX[0] = x;
 		p.spY[0] = y;
-	}
-
-	/// Spawn_ForceClearArea (pristine 38273-38294): the solid tiles above the floor are killed and the liquids cleared.
-	private static void SpawnForceClearArea(int floorX, int floorY)
-	{
-		for (int i = floorX - 1; i < floorX + 2; i++)
-		{
-			for (int j = floorY - 3; j < floorY; j++)
-			{
-				if (WorldGen.InWorld(i, j) && Main.tile[i, j] != null)
-				{
-					if (Main.tile[i, j].nactive() && Main.tileSolid[Main.tile[i, j].type] && !Main.tileSolidTop[Main.tile[i, j].type])
-					{
-						WorldGen.KillTile(i, j);
-					}
-					if (Main.tile[i, j].liquid > 0)
-					{
-						Main.tile[i, j].lava(lava: false);
-						Main.tile[i, j].liquid = 0;
-						WorldGen.SquareTileFrame(i, j);
-					}
-				}
-			}
-		}
 	}
 }

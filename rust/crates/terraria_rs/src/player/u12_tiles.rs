@@ -190,7 +190,7 @@ fn solid_tile_allow_bottom_slope(x: i32, y: i32) -> Result<bool, i32> {
 }
 
 /// `WorldGen.InWorld(x, y, fluff)`.
-fn in_world(input: &PlayerWorldInput, x: i32, y: i32, fluff: i32) -> bool {
+pub(super) fn in_world(input: &PlayerWorldInput, x: i32, y: i32, fluff: i32) -> bool {
     !(x < fluff || x >= input.max_tiles_x - fluff || y < fluff || y >= input.max_tiles_y - fluff)
 }
 
@@ -268,7 +268,7 @@ fn net_send(msg: i32, number: i32, number2: f32, number3: f32) -> PlayerCommand 
 }
 
 /// `WorldGen.KillTile(x, y)` (fail, effectOnly, noItem false).
-fn kill_tile(x: i32, y: i32) -> PlayerCommand {
+pub(super) fn kill_tile(x: i32, y: i32) -> PlayerCommand {
     let mut c = PlayerCommand::new(PLAYER_CMD_TILE_OP);
     c.ints[0] = 0;
     c.ints[1] = x;

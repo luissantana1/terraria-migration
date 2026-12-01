@@ -15,6 +15,7 @@
 //! Locals (Spawn): locals[0] flag (dead when spawning into the world), locals[1] flag2 (active before), locals[2..=3] floorX and
 //! floorY, locals[4] team found, locals_f[0..=1] the spectating camera position.
 
+use super::u12_tiles::{in_world, kill_tile};
 use super::*;
 
 /// Admitted: every entry of the unit is ported (the seven hooked entries).
@@ -29,13 +30,13 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     let _ = rng;
     match state.args.kind as i32 {
         PLAYER_ENTRY_SPAWN => spawn(state, host, ctx),
-        PLAYER_ENTRY_SPAWN_SET_POSITION_AT_WORLD_SPAWN => set_position_at_world_spawn(state, host),
+        PLAYER_ENTRY_SPAWN_SET_POSITION_AT_WORLD_SPAWN => set_position_at_world_spawn(state, host, ctx.input),
         PLAYER_ENTRY_SPAWN_SET_POSITION => {
             let [floor_x, floor_y, ..] = { state.args.ints };
             set_position(&mut state.record, floor_x, floor_y);
             finish(state, done())
         }
-        PLAYER_ENTRY_SPAWN_SET_POSITION_AT_TEAM_SPAWN => set_position_at_team_spawn(state, host),
+        PLAYER_ENTRY_SPAWN_SET_POSITION_AT_TEAM_SPAWN => set_position_at_team_spawn(state, host, ctx.input),
         PLAYER_ENTRY_FIND_SPAWN => find_spawn(state, host),
         PLAYER_ENTRY_REMOVE_SPAWN => remove_spawn(state, host),
         PLAYER_ENTRY_CHANGE_SPAWN => change_spawn(state, host),
@@ -145,20 +146,21 @@ fn change_spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Res
 
 /// The floor and the two flags of a spawn tile resolution (CALL 792 world, 793 team): `flag` the managed `ref` helper's answer and
 /// `valid` `Spawn_IsAreaValidSpawn` (only read when `flag`).
-fn place_from_tile(state: &mut PlayerState, floor_x: i32, floor_y: i32, flag: bool, valid: bool) -> Result<PlayerCommand, i32> {
+fn place_from_tile(state: &mut PlayerState, input: &PlayerWorldInput, floor_x: i32, floor_y: i32, flag: bool, valid: bool) -> Result<PlayerCommand, i32> {
     set_position(&mut state.record, floor_x, floor_y);
     if flag && !valid {
-        // Spawn_ForceClearArea(floorX, floorY): the world writes are a CALL (794).
-        state.locals[2] = floor_x;
-        state.locals[3] = floor_y;
-        state.phase = 9;
-        return yield_at(state, 9, call_ints(PLAYER_CALL_SPAWN_FORCE_CLEAR, &[floor_x, floor_y]));
+        // Spawn_ForceClearArea(floorX, floorY), then the entry finishes (phase 9).
+        force_clear_begin(state, floor_x, floor_y, 9);
+        return match force_clear_drive(state, input)? {
+            Some(c) => Ok(c),
+            None => finish(state, done()),
+        };
     }
     finish(state, done())
 }
 
 /// `Spawn_SetPositionAtWorldSpawn()` (pristine 38165): floor = Main.spawnTile, the managed resolution (CALL 792).
-fn set_position_at_world_spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+fn set_position_at_world_spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, input: &PlayerWorldInput) -> Result<PlayerCommand, i32> {
     match state.phase {
         0 => {
             state.phase = 1;
@@ -167,15 +169,19 @@ fn set_position_at_world_spawn(state: &mut PlayerState, host: Option<&PlayerHost
         1 => {
             let h = ans(host)?;
             let (fx, fy, flag, valid) = (h.ints[0], h.ints[1], h.ints[2] != 0, h.ints[3] != 0);
-            place_from_tile(state, fx, fy, flag, valid)
+            place_from_tile(state, input, fx, fy, flag, valid)
         }
+        FORCE_CLEAR_FIRST..=FORCE_CLEAR_LAST => match force_clear_drive(state, input)? {
+            Some(c) => Ok(c),
+            None => finish(state, done()),
+        },
         9 => finish(state, done()),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
 
 /// `Spawn_SetPositionAtTeamSpawn(context)` (pristine 38352): nothing unless the team seed is on and the team has a spawn point.
-fn set_position_at_team_spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+fn set_position_at_team_spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, input: &PlayerWorldInput) -> Result<PlayerCommand, i32> {
     match state.phase {
         0 => {
             state.phase = 1;
@@ -187,10 +193,191 @@ fn set_position_at_team_spawn(state: &mut PlayerState, host: Option<&PlayerHostR
                 return finish(state, done());
             }
             let (fx, fy, flag, valid) = (h.ints[1], h.ints[2], h.ints[3] != 0, h.ints[4] != 0);
-            place_from_tile(state, fx, fy, flag, valid)
+            place_from_tile(state, input, fx, fy, flag, valid)
         }
+        FORCE_CLEAR_FIRST..=FORCE_CLEAR_LAST => match force_clear_drive(state, input)? {
+            Some(c) => Ok(c),
+            None => finish(state, done()),
+        },
         9 => finish(state, done()),
         _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+// ---- CheckSpawn (static helper, pristine 55321-55378), native ----------------------------------------------------
+
+/// The phases of CheckSpawn (Spawn's owner branch): CHECK_FIRST is the native tile checks; CHECK_FIRST + 1 the obstructed
+/// message (CALL 815, result false); + 2 the room check (CALL 816, then + 3); + 3 the room message (CALL 817, result false).
+const CHECK_FIRST: u16 = 40;
+const CHECK_LAST: u16 = 43;
+/// The force clear phases (Spawn_ForceClearArea): 60..=63 (the tile loop, its KillTile, its liquid CALL).
+const FORCE_CLEAR_FIRST: u16 = 60;
+const FORCE_CLEAR_LAST: u16 = 63;
+
+/// One tile of the grid as CheckSpawn and Spawn_ForceClearArea read it: `Main.tile[x, y]` (None for a null entry).
+#[derive(Clone, Copy)]
+struct TileRead {
+    active: bool,
+    nactive: bool,
+    tile_type: i32,
+    liquid: u8,
+}
+
+/// `Main.tile[x, y]` from the native grid, `Main.tileSolid[type]` (with the override of CheckSpawn: type 379 is solid
+/// while CheckSpawn runs) and `Main.tileSolidTop[type]`.
+fn tile_read(x: i32, y: i32) -> Result<Option<TileRead>, i32> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(PLAYER_ERR_GRID) };
+    if x < 0 || y < 0 || x as usize >= g.width || y as usize >= g.height {
+        return Err(PLAYER_ERR_GRID);
+    }
+    let t = g.records[x as usize * g.height + y as usize];
+    if t.present == 0 {
+        return Ok(None);
+    }
+    let s = t.s_header;
+    Ok(Some(TileRead { active: s & 0x20 != 0, nactive: s & 0x60 == 0x20, tile_type: t.tile_type as i32, liquid: t.liquid }))
+}
+
+/// `Main.tileSolid[type]` and `Main.tileSolidTop[type]` from the grid's tables.
+fn tile_solid(ty: i32, check_override_379: bool) -> Result<(bool, bool), i32> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(PLAYER_ERR_GRID) };
+    let solid = (check_override_379 && ty == 379) || *g.solid.get(ty as usize).ok_or(PLAYER_ERR_BAD_STATE)? != 0;
+    let top = *g.solid_top.get(ty as usize).ok_or(PLAYER_ERR_BAD_STATE)? != 0;
+    Ok((solid, top))
+}
+
+/// The outcome of CheckSpawn's native part: false at once, false after the obstructed message, or the room check to run.
+enum CheckEval {
+    Fail,
+    Obstructed,
+    Room,
+}
+
+/// `CheckSpawn_Internal(x, y)` up to the room check (pristine 55330-55355), with `tileSolid[379]` set as CheckSpawn does.
+/// Pristine's bound `y > Main.maxTilesX - 10` is kept as written.
+fn check_spawn_eval(input: &PlayerWorldInput, x: i32, y: i32) -> Result<CheckEval, i32> {
+    if x < 10 || x > input.max_tiles_x - 10 || y < 10 || y > input.max_tiles_x - 10 {
+        return Ok(CheckEval::Fail);
+    }
+    let Some(above) = tile_read(x, y - 1)? else { return Ok(CheckEval::Fail) };
+    if !above.active || above.tile_type != 79 {
+        return Ok(CheckEval::Fail);
+    }
+    for i in (x - 1)..=(x + 1) {
+        for j in (y - 3)..y {
+            let Some(t) = tile_read(i, j)? else { return Ok(CheckEval::Fail) };
+            let (solid, top) = tile_solid(t.tile_type, true)?;
+            if t.nactive && solid && !top {
+                return Ok(CheckEval::Obstructed);
+            }
+        }
+    }
+    Ok(CheckEval::Room)
+}
+
+/// CheckSpawn for Spawn's owner branch: `locals[8..=9]` the spawn point, `locals[10]` the result (1 valid). The native checks
+/// run here; the messages and the room check are CALLs (815, 816, 817). Returns the command to yield, or None when the check
+/// is over (the phase is then 6, Spawn's continuation).
+fn check_spawn_drive(state: &mut PlayerState, host: Option<&PlayerHostResult>, input: &PlayerWorldInput) -> Result<Option<PlayerCommand>, i32> {
+    let (x, y) = (state.locals[8], state.locals[9]);
+    match state.phase {
+        CHECK_FIRST => match check_spawn_eval(input, x, y)? {
+            CheckEval::Fail => {
+                state.locals[10] = 0;
+                state.phase = 6;
+                Ok(None)
+            }
+            CheckEval::Obstructed => {
+                state.locals[10] = 0;
+                state.phase = 6;
+                Ok(Some(yield_at(state, 6, call_ints(PLAYER_CALL_SPAWN_CHECK_OBSTRUCTED, &[]))?))
+            }
+            CheckEval::Room => {
+                state.phase = CHECK_FIRST + 2;
+                Ok(Some(yield_at(state, CHECK_FIRST + 3, call_ints(PLAYER_CALL_SPAWN_CHECK_ROOM, &[x, y - 1]))?))
+            }
+        },
+        // The room check answered: ints[0] StartRoomCheck, ints[1] roomCheckFailureReason.
+        43 => {
+            let h = ans(host)?;
+            if h.int_value != 0 {
+                state.locals[10] = 1;
+                state.phase = 6;
+                Ok(None)
+            } else {
+                state.locals[10] = 0;
+                let reason = h.ints[1];
+                state.phase = 6;
+                Ok(Some(yield_at(state, 6, call_ints(PLAYER_CALL_SPAWN_CHECK_ROOM_MESSAGE, &[reason]))?))
+            }
+        }
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+// ---- Spawn_ForceClearArea (static helper, pristine 38273-38294), native loop ----------------------------------------
+
+/// Starts the force clear of the 3 x 3 area above the floor (x -1..=+1, y -3..-1), resuming at `resume`.
+fn force_clear_begin(state: &mut PlayerState, floor_x: i32, floor_y: i32, resume: u16) {
+    state.locals[12] = floor_x;
+    state.locals[13] = floor_y;
+    state.locals[14] = floor_x - 1;
+    state.locals[15] = floor_y - 3;
+    state.locals[16] = resume as i32;
+    state.phase = FORCE_CLEAR_FIRST;
+}
+
+/// Runs the force clear until it yields (a KillTile, a liquid CALL) or finishes (the phase is then `resume`, returns None).
+fn force_clear_drive(state: &mut PlayerState, input: &PlayerWorldInput) -> Result<Option<PlayerCommand>, i32> {
+    let (fx, fy) = (state.locals[12], state.locals[13]);
+    loop {
+        match state.phase {
+            FORCE_CLEAR_FIRST => {
+                // for (i = fx - 1; i < fx + 2; i++) for (j = fy - 3; j < fy; j++)
+                if state.locals[14] >= fx + 2 {
+                    state.phase = state.locals[16] as u16;
+                    return Ok(None);
+                }
+                if state.locals[15] >= fy {
+                    state.locals[14] += 1;
+                    state.locals[15] = fy - 3;
+                    continue;
+                }
+                state.phase = FORCE_CLEAR_FIRST + 1;
+            }
+            61 => {
+                // if (InWorld && tile != null && nactive && tileSolid && !tileSolidTop): WorldGen.KillTile (a tile command)
+                let (i, j) = (state.locals[14], state.locals[15]);
+                state.phase = FORCE_CLEAR_FIRST + 2;
+                if in_world(input, i, j, 0) {
+                    if let Some(t) = tile_read(i, j)? {
+                        let (solid, top) = tile_solid(t.tile_type, false)?;
+                        if t.nactive && solid && !top {
+                            return Ok(Some(yield_at(state, FORCE_CLEAR_FIRST + 2, kill_tile(i, j))?));
+                        }
+                    }
+                }
+            }
+            62 => {
+                // if (liquid > 0): lava(false), liquid = 0, SquareTileFrame (one CALL)
+                let (i, j) = (state.locals[14], state.locals[15]);
+                state.phase = FORCE_CLEAR_FIRST + 3;
+                if in_world(input, i, j, 0) {
+                    if let Some(t) = tile_read(i, j)? {
+                        if t.liquid > 0 {
+                            return Ok(Some(yield_at(state, FORCE_CLEAR_FIRST + 3, call_ints(PLAYER_CALL_SPAWN_CLEAR_LIQUID, &[i, j]))?));
+                        }
+                    }
+                }
+            }
+            63 => {
+                state.locals[15] += 1;
+                state.phase = FORCE_CLEAR_FIRST;
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
     }
 }
 
@@ -241,21 +428,27 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 }
             }
             5 => {
+                // if (owner) { FindSpawn(); if (!CheckSpawn(SpawnX, SpawnY)) SpawnX = SpawnY = -1; }
                 if owner_now {
-                    apply_find(&mut state.record, ans(host)?);
-                    // if (!CheckSpawn(SpawnX, SpawnY)) SpawnX = SpawnY = -1; (CALL 787 also sets Main.maxQ)
-                    let (x, y) = (state.record.spawn_x, state.record.spawn_y);
-                    state.phase = 6;
-                    return yield_at(state, 6, call_ints(PLAYER_CALL_SPAWN_CHECK, &[x, y]));
+                    state.locals[8] = state.record.spawn_x;
+                    state.locals[9] = state.record.spawn_y;
+                    state.phase = CHECK_FIRST;
+                } else {
+                    state.phase = 7;
                 }
-                state.phase = 7;
+            }
+            CHECK_FIRST..=CHECK_LAST => {
+                // CheckSpawn's steps (check_spawn_drive); a false answer clears the spawn point (phase 6).
+                if let Some(c) = check_spawn_drive(state, host, ctx.input)? {
+                    return Ok(c);
+                }
             }
             6 => {
-                if ans(host)?.int_value == 0 {
+                // SpawnX = SpawnY = -1 when the check failed; then the owner's net message (netMode 1).
+                if state.locals[10] == 0 {
                     state.record.spawn_x = -1;
                     state.record.spawn_y = -1;
                 }
-                // if (Main.netMode == 1 && whoAmI == Main.myPlayer) SendData(12, ..., (byte)context)
                 state.phase = 7;
                 if owner_now && state.input.net_mode == 1 {
                     return yield_at(state, 7, call_ints(PLAYER_CALL_SPAWN_NET_12, &[context]));
@@ -336,8 +529,10 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                     set_position(&mut state.record, fx, fy);
                     state.phase = 15;
                     if flag && !valid {
-                        state.phase = 13;
-                        return yield_at(state, 13, call_ints(PLAYER_CALL_SPAWN_FORCE_CLEAR, &[fx, fy]));
+                        force_clear_begin(state, fx, fy, 15);
+                        if let Some(c) = force_clear_drive(state, ctx.input)? {
+                            return Ok(c);
+                        }
                     }
                 } else {
                     state.phase = 15;
@@ -349,11 +544,19 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 set_position(&mut state.record, fx, fy);
                 state.phase = 15;
                 if flag && !valid {
-                    state.phase = 13;
-                    return yield_at(state, 13, call_ints(PLAYER_CALL_SPAWN_FORCE_CLEAR, &[fx, fy]));
+                    force_clear_begin(state, fx, fy, 15);
+                    if let Some(c) = force_clear_drive(state, ctx.input)? {
+                        return Ok(c);
+                    }
                 }
             }
             13 => state.phase = 15,
+            FORCE_CLEAR_FIRST..=FORCE_CLEAR_LAST => {
+                // The force clear of a team or world spawn (resumes at phase 15).
+                if let Some(c) = force_clear_drive(state, ctx.input)? {
+                    return Ok(c);
+                }
+            }
             15 => {
                 let r = &mut state.record;
                 r.wet = 0;
