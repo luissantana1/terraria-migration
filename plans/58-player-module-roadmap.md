@@ -387,6 +387,39 @@ Same shape as the ABI 34 gate. Status at the end of the phase D run (2026-12-01)
 |---|---|---|
 | D1 | Every ABI 35 entry admitted: `ADMITTED = true` in units 37-42 | **done**: 37, 38, 39, 40, 41, 42 all `ADMITTED = true`. Entry 594 (KillMeForGood) and the static spawn helpers 628-630 (no entry; CALLs inline) are the documented exceptions |
 | D2 | Census reaches every entry (native > 0), failures 0, declined none, managed 0 | **done** (7,000 ticks, `reports/run-server-455429.log`): 48/48, failures 0, declined none, managed 0. Native: 592 332, 593 2, 595 82, 608-613 (80 to 883), 624-627, 631-633, 640-644, 656-658 (80), 672 240, 673-676 80..160, 677 2,673. 594 unreached (it deletes the save file; the native hardcore path reaches it only on a survived-false hardcore death) |
-| D3 | Audit of units 37..42 (CALLs that run whole Player bodies managed) and ports | **done** (`ead5f4b`; list in the ABI 35 brief, section "D: audit"). Open: CALL 750 EndOngoingTorchGodEvent (a torch sub-machine phase, not an entry; left managed, documented) |
-| D4 | `trs_player_update_all` (plan-54 one-call walk) behind `PLAYER_UPDATE_ALL=1` | **not done.** A native command-loop export with per-player snapshot and commit needs new command kinds and a C# driver (the plan-54 design); it was not built in this run. The default and `PLAYER_LIVE=1` arms are the per-player bridge and both equal `oracle/mybase.txt` (600 ticks, `reports/`: default `scratchpad/abi35c/default600c.txt`, live `scratchpad/abi35c/live600c.txt`) |
+| D3 | Audit of units 37..42 (CALLs that run whole Player bodies managed) and ports | **done** (`ead5f4b`, and CALL 750 EndOngoingTorchGodEvent ported in `a284181`: the torch machine's relight, KillMe routes into it; census 48/48, failures 0, managed 0; the torch-god path is not reached by the census). List in the ABI 35 brief, section "D: audit" |
+| D4 | `trs_player_update_all` (plan-54 one-call walk) behind `PLAYER_UPDATE_ALL=1` | **open, not closed.** Built (the "ABI 35 phase D4" section below), but the switch-on walk writes past its own memory on its first call (a canary after the walk header). The walk then aborts to the per-player bridge (logged once), so the switch-on arm equals `oracle/mybase.txt` without exercising the walk. The writer is not located. Default and `PLAYER_LIVE=1` arms equal mybase |
 | D5 | Automated client play test for ABI 32-35 | **remaining** (out of the player module's scope for this run, per the brief) |
+
+The gate does not close: D4 is open (the walk is not validated), and D5 stays open by scope.
+
+### ABI 35 phase D4: `trs_player_update_all` (the plan-54 walk for the player)
+
+Built on the plan-54 projectile precedent (`trs_projectile_update_all`, `ProjectileBridge.RunUpdateAll`).
+
+- **Native walk.** `trs_player_update_all(walk, result|null, active[255], input, players, npcs, projectiles, command)` and
+  `trs_player_update_all_layout(size)` (rust/crates/terraria_rs/src/player/update_all.rs). The walk owns the slot order
+  (0..=254) and the inactive skip. The host memory is `PlayerWalkHeader` (slot, phase, failed_slot, 12 bytes) followed by the
+  entry's `PlayerState` at offset 12, so the host reads the entry state where `trs_player_update_start` writes it.
+- **Per active slot.** The walk emits SNAPSHOT (490, ints[0] = slot): the host packs that player's record, facts, statics and
+  RNG (RunNative's pack) and answers with the result. The walk then starts entry 16 (`Update(i)`, ints[0] = slot) through
+  the same `advance` and resume code as the per-entry pump. Every entry command is returned unchanged and answered as
+  before. When the entry is DONE the walk emits COMMIT (491, ints[0] = slot): the host applies the state (record, statics,
+  RNG, from the walk memory), counts the segments and the player (`num`, `num2`, pristine's loop), and answers with null.
+  DONE (492) ends the walk.
+- **Failure.** A failed slot (a native error, an executor that could not run, or an exception in an executor) returns a
+  status and sets `failed_slot`; the walk moves on to the next slot. The host restores the slot from its snapshot
+  (`Apply`, statics, RNG, `trs_player_native_failed`, the once-per-entry log) and runs the managed `UpdateCSharp(i)` inside
+  the pristine try (`catch { if (!ignoreErrors) throw; }`). The per-player failure contract is unchanged.
+- **Command kinds.** 490..492 (new, in the NPC command struct; the pump uses 0..=23 and the CALL ids are not commands).
+- **Hook.** One rewriter mode, `player-update-all` (tools/rewriter/Rewriter.cs, a copy of the NPC guard): Main.UpdateWorld_Players's
+  slot loop becomes `if (!PlayerBridge.UpdateAll(ref num, ref num2)) { <the loop, unchanged> }`. The pre-loop statements
+  (CheckBossIndexes, the anchor clears) and the post-loop statements (the flags, the section checks, the creative god mode)
+  run unchanged in both arms. C# driver: csharp/common/PortDiag/PlayerUpdateAll.cs.
+- **Switch.** `PLAYER_UPDATE_ALL=1` with `PLAYER_LIVE=1`. Default off: the hook returns false and the loop runs as before.
+- **Not changed:** the record layout and its generator, the per-call pump contract (start, resume, the host result),
+  the bridge's failure and restore contract, the rewriter beyond the one new mode.
+
+**D4 status (2026-12-01, after the bisect).** The walk is not validated. What is done: the native walk and its exports (`trs_player_update_all`, `trs_player_update_all_layout`), the C# driver `PlayerBridge.UpdateAll` (`PlayerUpdateAll.cs`), the rewriter mode `player-update-all` applied to the `server/` and `host/` trees (one edit in `Main.UpdateWorld_Players`, fixed point), the layout check (once, logged; a mismatch turns the walk off), a canary after the walk memory, and the fallback. Bugs found and fixed on the way: the layout check required an exact size (the header has tail padding; the state offset is what matters, now checked in Rust and C#); the managed fallback ran one depth too deep (fixed: it runs at the pristine loop's depth).
+What is not solved: with `PLAYER_UPDATE_ALL=1 PLAYER_LIVE=1` the walk's memory canary changes on the first walk call (12 bytes past the walk header: `0xFF` then zeros), and an unbounded write elsewhere then aborts the server in glibc malloc in a later tick (core: `malloc(): corrupted top size`). The walk export is exercised by Rust tests that show no write past the header with the same arguments (`the_export_stays_inside_its_walk_memory`, `a_snapshot_starts_entry_16_natively_without_faulting`), so the writer is on the C# side between the allocation and the first call, or in memory the canary does not cover. Bisects: skipping the entry's first command, skipping its state preamble, and failing every slot at the snapshot each led to: failing at the snapshot is clean (150 ticks), starting an entry is not.
+The walk never runs its entries in a validated state: the switch-on arm of `oracle/mybase.txt` equality is the fallback path, not the walk. Next step for the owner: find the writer (run the walk with an instrumented canary after each C# statement between `WalkMemory` and the begin call; check the `Buffer` and `_buffers` allocations and the `PlayerState` pointer arithmetic), then rerun the census and the 600-tick arm.

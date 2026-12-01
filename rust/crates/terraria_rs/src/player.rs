@@ -2337,6 +2337,7 @@ pub fn ints_to_f64(lo: i32, hi: i32) -> f64 {
 // list. Units 1..=5 are the five segments of `Update` (one managed method): entry 16 is admitted only when all five are.
 
 pub mod body;
+pub mod update_all;
 mod u1_body_a;
 mod u2_body_b;
 mod u3_body_c;
