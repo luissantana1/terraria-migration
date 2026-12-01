@@ -570,3 +570,30 @@ native `currentItem`.
   (inlined; its CALL 640 runs only in netMode 1, the census is a server), 488 `CanUseStressBall` and 489
   `SpawnHallucination` (no stress ball and no hallucination source in the scripted phases). The inlined paths run
   natively on every UpdateEquips, so they are exercised; only the entry counters are zero.
+
+## Integration gate step I5 (2026-11-30): unit 34 `sets` (entries 544, 545, 546, 550, 551) native
+
+- Ported and admitted: unit 34 `ADMITTED = true`. `UpdateArmorSets` (544) is a phase machine: the set bonus effect
+  (`ArmorSetBonuses.GetCompleteSet(..)?.Effect(this)`, a managed delegate) is CALL 648; the native `Always_*` methods
+  (the beetle orbs with their `Main.rand` draws, solar counter, stardust and chlorophyte buff removal, vortex stealth)
+  follow; `ApplyArmorSoundAndDustChanges` is the existing reflected CALL 560.
+- `Update_TimerCrit` (545) and `Update_SnappingStone` (546) do the arithmetic natively; the full-charge effects (sound and
+  dust burst, CALL 649), and the recharge sound and particle (CALL 650, kind 1/2/3) are managed statements.
+- `Update_HarpyCharm` (550): the cooldown is native; `HarpyCharmEffect` is the existing reflected CALL 566 (its body is
+  not ported natively in this step).
+- `UpdateMaxTurrets` (551): the owner check is native; the turret removal loop is CALL 651.
+- New CALLs (`csharp/common/PortDiag/PlayerSetCalls.cs`, dispatched from `PlayerCalls.cs`): 648..651 as above.
+- Honest scope note: the set bonus effects themselves (`ArmorSetBonuses.cs` `Effect` bodies and the pristine
+  `ApplySetBonus_*` methods they call) run as CALL 648, not as native code. Plain field writes inside them are not ported
+  natively in this step. The beetle, solar, stardust, chlorophyte, vortex and timer/snapping/turret arithmetic is native.
+- Tests: 3 new in `u34_sets.rs` (armor sets start with CALL 648; timer crit recharge and full charge; snapping stone kind;
+  harpy cooldown and CALL 566; turret owner check). 1,102 unit tests in total.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-241734.log`):
+  42/42 phases, failures 0, declined none; unit 34 native 13,938, managed 0, failures 0; entry 544 native 6,968, entry 551
+  native 2. 600-tick `PLAYER_LIVE=1` arm equal `oracle/mybase.txt` (`reports/run-server-242179.log`).
+- 600-tick default arm: three runs of the same tree; two equal `oracle/mybase.txt` (`reports/run-server-242307.log` and
+  `reports/run-server-242411.log`), one (`reports/run-server-242097.log`) first differed at tick 565 (line 566) and did not reproduce. The default
+  arm never executes the native pump or the new executors (`PlayerBridge.Wants` is false), so the divergence is recorded
+  as run-to-run nondeterminism, not attributed to I5. Needs a look in the oracle harness (flagged to the main session).
+- Not reached by the census (I8): 545 (needs `accTimerCrit`), 546 (needs a snapping stone or pyroclast cooldown), 550
+  (needs a harpy charm cooldown or the charm equipped).

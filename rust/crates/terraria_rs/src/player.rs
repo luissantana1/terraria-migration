@@ -1097,6 +1097,16 @@ pub const PLAYER_CALL_SCENE_HAS_CLOCK: i32 = 645;
 pub const PLAYER_CALL_SPAWN_HALLUCINATION_BODY: i32 = 646;
 /// `ItemID.Sets.IsAKite[type]` (int type -> bool, pristine 12938).
 pub const PLAYER_CALL_IS_A_KITE: i32 = 647;
+/// ABI 34 gate I5 (unit 34 `sets`): `ArmorSetBonuses.GetCompleteSet(new ArmorSetBonus.QueryContext(this))?.Effect(this)`
+/// (pristine 16419), a delegate that runs managed code.
+pub const PLAYER_CALL_SET_BONUS_EFFECT: i32 = 648;
+/// The full-charge effects of `Update_TimerCrit` (pristine 28546-28566): the sound and the dust burst.
+pub const PLAYER_CALL_TIMER_CRIT_EFFECTS: i32 = 649;
+/// The recharge sound and particle of `Update_SnappingStone` (pristine 28616-28633): a1 = 1 snapping stone, 2 pyroclast,
+/// 3 armlet of ruin.
+pub const PLAYER_CALL_SNAPPING_STONE_RECHARGE: i32 = 650;
+/// The turret removal loop of `UpdateMaxTurrets` after the owner check (pristine 53794-53822).
+pub const PLAYER_CALL_MAX_TURRETS_BODY: i32 = 651;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

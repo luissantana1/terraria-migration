@@ -157,6 +157,8 @@ internal static unsafe partial class PlayerBridge
 		if (id >= PlayerBridge.ResetCallFarPlacementEnabled && id <= PlayerBridge.ResetCallMountCheckBuff) return ExecuteResetCall(p, id, ref c, result);
 		// ABI 34 gate I4: the equips CALLs 640..647 (PlayerEquipCalls.cs).
 		if (id >= PlayerBridge.EquipCallTeamInfoAccs && id <= PlayerBridge.EquipCallIsAKite) return ExecuteEquipCall(p, id, ref c, result, _depth - 1);
+		// ABI 34 gate I5: the set CALLs 648..651 (PlayerSetCalls.cs).
+		if (id >= PlayerBridge.SetCallBonusEffect && id <= PlayerBridge.SetCallMaxTurretsBody) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)
