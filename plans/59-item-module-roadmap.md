@@ -382,11 +382,16 @@ Measured in pristine `Recipe.cs` (read only):
   null; the caller must treat them as absent). The sellback helper's count (`Main.shopSellbackHelper.Remove`) is an input.
   Tests: 3.
 - SetupShop (step 2, done): `tools/gen-shop.py` (pristine Chest.cs, read only; `--check` is a fixed point) emits
-  `item/shop_table.rs`: the body as op trees with typed atoms (70 `ShopAtom` reads of the player, the world, the NPCs and the
+  `item/shop_table.rs`: the body as op trees with typed atoms (69 `ShopAtom` reads of the player, the world, the NPCs and the
   bestiary report; 8 `ShopCall`s, two of them native: the inventory reads and `MainPlayerHasItem`). `item/shop.rs` runs it
-  with C# typing (int and long as i64 with the 64-bit limit noted, bool, float f32, double f64, assignment conversion).
+  with C# typing: every value carries its type (bool; int as i32 with unchecked wrapping; long as i64; float as f32;
+  double as f64), binary operators promote as C# does, assignments and atoms take C# implicit conversions, `(int)` of a
+  long wraps. The kind of each atom and call is the one pristine declares (`atom_kind`, `call_kind`, found by
+  `tools/gen-shop.py` from the declarations in the pristine tree; an ambiguous member is a generator error). No 64-bit
+  limit remains.
   Stock rows: `Stock` is `SetDefaults` (resets the two fields outside the record, as ResetStats does), `CustomPrice` and
-  `SpecialCurrency` are side vectors, `isAShopItem` is the record's flag. Tests: 5.
+  `SpecialCurrency` are side vectors, `isAShopItem` is the record's flag. Tests: 10 (the typing ones: an int sum wraps and
+  a long sum does not, `int.MinValue / -1` overflows, f32 keeps its width, the declared kinds).
   The inputs the production bridge must provide: every `ShopAtom` and `ShopCall` variant (listed in the generated file),
   the travel shop item (`Main.travelShop[j]`), and `CustomCurrencyID.DefenderMedals` (a runtime id).
 - Previously listed (now step 2 above): `SetupShop(type)` (Chest.cs 1354-3546, about 2,190 lines, 649 `SetDefaults`). Its grammar: `array[num].
@@ -527,6 +532,8 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
   per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
+- Shop typing (ABI 41): the production bridge returns every `ShopAtom` and `ShopCall` in its declared kind (`atom_kind`,
+  `call_kind`); a kind mismatch is `ShopError::Kind`. Check on the C# side that the values match managed for each shop type.
 - Shops (ABI 41): `SetupShop` for every shop type against managed (the stock rows, the custom prices, the currency, the
   `isAShopItem` flags), with the flags and bosses in both states; the coin total path (`num2`) with a full coin stack.
 - Shimmer (ABI 38 addendum): `GetShimmered` for coin, transform, slime rainbow, slime rain, NPC release and the decraft

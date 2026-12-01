@@ -1,67 +1,60 @@
 //! `Chest.SetupShop(type)` (plans/59 ABI 41): the shop stock, run from the generated table (`shop_table.rs`, from
-//! `tools/gen-shop.py`). Values are typed the way C# types them (int and long as i64 here, bool as 0/1, float as f32,
-//! double as f64), with C#'s promotion and assignment conversion. The player's inventory is read natively; the world,
-//! the NPCs, the bestiary and the travel shop are `ShopEnv` inputs.
+//! `tools/gen-shop.py`). Every value carries its C# type: `bool`, `int` (32-bit, unchecked: `+ - *` wrap), `long`
+//! (64-bit, unchecked), `float` (f32) and `double` (f64). Binary operators use C#'s numeric promotion, assignments and
+//! atoms use C#'s implicit conversions, and `(int)` / `(long)` casts are the unchecked conversions (an int cast of a
+//! long wraps; a float cast of an out-of-range value saturates, as .NET 9 and later do).
 //!
-//! Limit: int arithmetic is done in 64 bits. The shop's int values are far from 2^31 (the coin total is a `long` by
-//! design), so no wrap-around is reached; a value past that range would need the typed int path that this port does not
-//! carry.
+//! The player's inventory is read natively; the world, the NPCs and the bestiary are `ShopEnv` inputs. Each input
+//! returns its pristine declared kind (`atom_kind` / `call_kind`); a widening to the declared kind is accepted, any
+//! other mismatch is `ShopError::Kind`.
 
 use super::defaults::{apply_defaults, DefaultsEnv, DefaultsError};
 use super::inventory::has_item;
-use super::shop_table::{SBin, SCase, SCast, SExpr, SLocalTy, SStmt, ShopAtom, ShopCall, SETUP_SHOP, SHOP_LOCAL_SLOTS};
+use super::shop_table::{
+    atom_kind, call_kind, SBin, SCase, SExpr, SKind, SStmt, ShopAtom, ShopCall, SETUP_SHOP, SHOP_LOCAL_KINDS, SHOP_LOCAL_SLOTS,
+};
 use super::value::buy_price;
 use crate::item_record::ItemRecord;
 
 /// A typed value of the shop body.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SVal {
-    /// `int`, `long` and `bool` (0 or 1).
-    I(i64),
-    /// `float`.
-    F(f32),
-    /// `double`.
-    D(f64),
+    Bool(bool),
+    I32(i32),
+    I64(i64),
+    F32(f32),
+    F64(f64),
 }
 
 impl SVal {
-    fn truthy(self) -> bool {
+    /// The C# type of the value.
+    pub fn kind(self) -> SKind {
         match self {
-            SVal::I(v) => v != 0,
-            SVal::F(v) => v != 0.0,
-            SVal::D(v) => v != 0.0,
+            SVal::Bool(_) => SKind::Bool,
+            SVal::I32(_) => SKind::Int,
+            SVal::I64(_) => SKind::Long,
+            SVal::F32(_) => SKind::Float,
+            SVal::F64(_) => SKind::Double,
         }
     }
-    fn as_i64(self) -> i64 {
-        match self {
-            SVal::I(v) => v,
-            SVal::F(v) => v as i64,
-            SVal::D(v) => v as i64,
-        }
-    }
-    fn as_f32(self) -> f32 {
-        match self {
-            SVal::I(v) => v as f32,
-            SVal::F(v) => v,
-            SVal::D(v) => v as f32,
-        }
-    }
-    fn as_f64(self) -> f64 {
-        match self {
-            SVal::I(v) => v as f64,
-            SVal::F(v) => v as f64,
-            SVal::D(v) => v,
+
+    /// The value of a default-initialised local of `kind` (`bool` false, numbers zero).
+    fn zero(kind: SKind) -> SVal {
+        match kind {
+            SKind::Bool => SVal::Bool(false),
+            SKind::Int => SVal::I32(0),
+            SKind::Long => SVal::I64(0),
+            SKind::Float => SVal::F32(0.0),
+            SKind::Double => SVal::F64(0.0),
         }
     }
 }
 
 /// The inputs the shop reads besides the inventory.
 pub trait ShopEnv: DefaultsEnv {
-    /// A world, player, NPC or bestiary read (`ShopAtom`), typed by its kind (`F` for the float atoms, `D` for the
-    /// double ones, `I` for the rest).
+    /// A world, player, NPC or bestiary read (`ShopAtom`), of the kind `atom_kind` gives.
     fn atom(&self, atom: ShopAtom) -> SVal;
-    /// An environment call (`ShopCall`), with its int arguments. Returns `I` (bool or int) or `I` for the travel shop's
-    /// item type.
+    /// An environment call (`ShopCall`) with its int arguments, returning the kind `call_kind` gives.
     fn call(&self, call: ShopCall, args: &[i64]) -> SVal;
 }
 
@@ -89,16 +82,14 @@ impl ShopSlots {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ShopError {
     Defaults(DefaultsError),
-    /// A slot index past the shop's `maxItems` (pristine's IndexOutOfRange).
+    /// A slot index past the shop's `maxItems` (pristine's IndexOutOfRange), or an inventory index past its end.
     Index(i64, usize),
-    /// Integer division or remainder by zero.
+    /// Integer division or remainder by zero (DivideByZeroException).
     DivideByZero,
-    /// A float remainder (not in the table).
-    FloatRem,
-    /// A call's result of the wrong kind.
+    /// `int.MinValue / -1` or `% -1` (OverflowException in C#).
+    Overflow,
+    /// A value of the wrong type for its use (a C# compile error in pristine, so a generator or input bug).
     Kind,
-    /// A local read before the body declared it.
-    Local(u8),
 }
 
 impl From<DefaultsError> for ShopError {
@@ -115,13 +106,170 @@ enum Ctrl {
     Return,
 }
 
-fn convert(v: SVal, ty: SLocalTy) -> SVal {
-    match ty {
-        SLocalTy::Int => SVal::I(v.as_i64() as i32 as i64),
-        SLocalTy::Long => SVal::I(v.as_i64()),
-        SLocalTy::Bool => SVal::I(v.truthy() as i64),
-        SLocalTy::Float => SVal::F(v.as_f32()),
-        SLocalTy::Double => SVal::D(v.as_f64()),
+/// C# implicit conversion to `to`: the identity, or a widening (int to long, float or double; long to float or
+/// double; float to double). Anything else is `ShopError::Kind`.
+pub fn implicit(v: SVal, to: SKind) -> Result<SVal, ShopError> {
+    use SVal::*;
+    Ok(match (v, to) {
+        (Bool(b), SKind::Bool) => Bool(b),
+        (I32(x), SKind::Int) => I32(x),
+        (I32(x), SKind::Long) => I64(x as i64),
+        (I32(x), SKind::Float) => F32(x as f32),
+        (I32(x), SKind::Double) => F64(x as f64),
+        (I64(x), SKind::Long) => I64(x),
+        (I64(x), SKind::Float) => F32(x as f32),
+        (I64(x), SKind::Double) => F64(x as f64),
+        (F32(x), SKind::Float) => F32(x),
+        (F32(x), SKind::Double) => F64(x as f64),
+        (F64(x), SKind::Double) => F64(x),
+        _ => return Err(ShopError::Kind),
+    })
+}
+
+/// A C# explicit numeric cast. An int cast of a long wraps; float to integer saturates (NaN gives 0).
+pub fn cast(v: SVal, to: SKind) -> Result<SVal, ShopError> {
+    use SVal::*;
+    if v.kind() == SKind::Bool || to == SKind::Bool {
+        return Err(ShopError::Kind);
+    }
+    Ok(match to {
+        SKind::Int => I32(match v {
+            I32(x) => x,
+            I64(x) => x as i32,
+            F32(x) => x as i32,
+            F64(x) => x as i32,
+            Bool(_) => return Err(ShopError::Kind),
+        }),
+        SKind::Long => I64(match v {
+            I32(x) => x as i64,
+            I64(x) => x,
+            F32(x) => x as i64,
+            F64(x) => x as i64,
+            Bool(_) => return Err(ShopError::Kind),
+        }),
+        SKind::Float => F32(match v {
+            I32(x) => x as f32,
+            I64(x) => x as f32,
+            F32(x) => x,
+            F64(x) => x as f32,
+            Bool(_) => return Err(ShopError::Kind),
+        }),
+        SKind::Double => F64(match v {
+            I32(x) => x as f64,
+            I64(x) => x as f64,
+            F32(x) => x as f64,
+            F64(x) => x,
+            Bool(_) => return Err(ShopError::Kind),
+        }),
+        SKind::Bool => return Err(ShopError::Kind),
+    })
+}
+
+/// The C# type of `x op y` for numeric operands: double, then float, then long, then int.
+fn promoted(x: SVal, y: SVal) -> SKind {
+    let (a, b) = (x.kind(), y.kind());
+    if a == SKind::Double || b == SKind::Double {
+        SKind::Double
+    } else if a == SKind::Float || b == SKind::Float {
+        SKind::Float
+    } else if a == SKind::Long || b == SKind::Long {
+        SKind::Long
+    } else {
+        SKind::Int
+    }
+}
+
+macro_rules! float_bin {
+    ($op:expr, $a:expr, $b:expr, $wrap:path) => {{
+        let (a, b) = ($a, $b);
+        match $op {
+            SBin::Add => $wrap(a + b),
+            SBin::Sub => $wrap(a - b),
+            SBin::Mul => $wrap(a * b),
+            SBin::Div => $wrap(a / b),
+            SBin::Rem => $wrap(a % b),
+            SBin::Eq => SVal::Bool(a == b),
+            SBin::Ne => SVal::Bool(a != b),
+            SBin::Lt => SVal::Bool(a < b),
+            SBin::Le => SVal::Bool(a <= b),
+            SBin::Gt => SVal::Bool(a > b),
+            SBin::Ge => SVal::Bool(a >= b),
+            SBin::BitAnd | SBin::BitOr => return Err(ShopError::Kind),
+        }
+    }};
+}
+
+macro_rules! int_bin {
+    ($op:expr, $a:expr, $b:expr, $wrap:path, $min:expr) => {{
+        let (a, b) = ($a, $b);
+        match $op {
+            SBin::Add => $wrap(a.wrapping_add(b)),
+            SBin::Sub => $wrap(a.wrapping_sub(b)),
+            SBin::Mul => $wrap(a.wrapping_mul(b)),
+            SBin::Div | SBin::Rem => {
+                if b == 0 {
+                    return Err(ShopError::DivideByZero);
+                }
+                if b == -1 && a == $min {
+                    return Err(ShopError::Overflow);
+                }
+                if matches!($op, SBin::Div) {
+                    $wrap(a / b)
+                } else {
+                    $wrap(a % b)
+                }
+            }
+            SBin::Eq => SVal::Bool(a == b),
+            SBin::Ne => SVal::Bool(a != b),
+            SBin::Lt => SVal::Bool(a < b),
+            SBin::Le => SVal::Bool(a <= b),
+            SBin::Gt => SVal::Bool(a > b),
+            SBin::Ge => SVal::Bool(a >= b),
+            SBin::BitAnd => $wrap(a & b),
+            SBin::BitOr => $wrap(a | b),
+        }
+    }};
+}
+
+/// A C# binary operator over typed values. `bool` takes only the logical and comparison operators; numbers promote.
+pub fn bin(op: SBin, x: SVal, y: SVal) -> Result<SVal, ShopError> {
+    use SVal::*;
+    if let (Bool(a), Bool(b)) = (x, y) {
+        return Ok(match op {
+            SBin::BitAnd => Bool(a & b),
+            SBin::BitOr => Bool(a | b),
+            SBin::Eq => Bool(a == b),
+            SBin::Ne => Bool(a != b),
+            _ => return Err(ShopError::Kind),
+        });
+    }
+    if x.kind() == SKind::Bool || y.kind() == SKind::Bool {
+        return Err(ShopError::Kind);
+    }
+    let k = promoted(x, y);
+    let (x, y) = (implicit(x, k)?, implicit(y, k)?);
+    Ok(match (x, y) {
+        (F64(a), F64(b)) => float_bin!(op, a, b, F64),
+        (F32(a), F32(b)) => float_bin!(op, a, b, F32),
+        (I64(a), I64(b)) => int_bin!(op, a, b, I64, i64::MIN),
+        (I32(a), I32(b)) => int_bin!(op, a, b, I32, i32::MIN),
+        _ => return Err(ShopError::Kind),
+    })
+}
+
+/// The C# `int` value of a call argument or an index (`int` or `long`).
+fn as_i64(v: SVal) -> Result<i64, ShopError> {
+    match v {
+        SVal::I32(x) => Ok(x as i64),
+        SVal::I64(x) => Ok(x),
+        _ => Err(ShopError::Kind),
+    }
+}
+
+fn truthy(v: SVal) -> Result<bool, ShopError> {
+    match v {
+        SVal::Bool(b) => Ok(b),
+        _ => Err(ShopError::Kind),
     }
 }
 
@@ -134,7 +282,7 @@ struct Run<'a, E: ShopEnv> {
 
 impl<'a, E: ShopEnv> Run<'a, E> {
     fn index(&self, v: SVal) -> Result<usize, ShopError> {
-        let i = v.as_i64();
+        let i = as_i64(v)?;
         if i < 0 || i as usize >= self.slots.items.len() {
             return Err(ShopError::Index(i, self.slots.items.len()));
         }
@@ -143,78 +291,72 @@ impl<'a, E: ShopEnv> Run<'a, E> {
 
     fn eval(&mut self, e: &SExpr) -> Result<SVal, ShopError> {
         Ok(match *e {
-            SExpr::I(v) => SVal::I(v),
-            SExpr::F(v) => SVal::F(v),
-            SExpr::D(v) => SVal::D(v),
+            SExpr::I32(v) => SVal::I32(v),
+            SExpr::I64(v) => SVal::I64(v),
+            SExpr::B(v) => SVal::Bool(v),
+            SExpr::F32(v) => SVal::F32(v),
+            SExpr::F64(v) => SVal::F64(v),
             SExpr::L(s) => self.locals[s as usize],
             SExpr::PostInc(s) => {
                 let old = self.locals[s as usize];
-                self.locals[s as usize] = match old {
-                    SVal::I(v) => SVal::I(v.wrapping_add(1)),
-                    SVal::F(v) => SVal::F(v + 1.0),
-                    SVal::D(v) => SVal::D(v + 1.0),
-                };
+                let new = bin(SBin::Add, old, SVal::I32(1))?;
+                self.locals[s as usize] = implicit(new, old.kind())?;
                 old
             }
-            SExpr::Atom(ShopAtom::MaxItems) => SVal::I(self.slots.items.len() as i64),
-            SExpr::Atom(a) => self.env.atom(a),
-            SExpr::FAtom(a) => SVal::F(self.env.atom(a).as_f32()),
-            SExpr::DAtom(a) => SVal::D(self.env.atom(a).as_f64()),
+            SExpr::Atom(a) => implicit(self.env.atom(a), atom_kind(a))?,
             SExpr::Call(c, args) => {
                 let mut vals = Vec::with_capacity(args.len());
                 for a in args {
-                    vals.push(self.eval(a)?.as_i64());
+                    vals.push(as_i64(self.eval(a)?)?);
                 }
-                match c {
+                let v = match c {
                     ShopCall::InventoryOfStack => {
-                        let k = vals[0] as usize;
-                        SVal::I(self.inventory.get(k).ok_or(ShopError::Index(vals[0], self.inventory.len()))?.stack as i64)
+                        let k = vals[0];
+                        let item = self.inventory_item(k)?;
+                        SVal::I32(item.stack)
                     }
                     ShopCall::InventoryOfType => {
-                        let k = vals[0] as usize;
-                        SVal::I(self.inventory.get(k).ok_or(ShopError::Index(vals[0], self.inventory.len()))?.type_ as i64)
+                        let k = vals[0];
+                        let item = self.inventory_item(k)?;
+                        SVal::I32(item.type_)
                     }
-                    ShopCall::MainPlayerHasItem => SVal::I(has_item(self.inventory, vals[0] as i32) as i64),
+                    ShopCall::MainPlayerHasItem => SVal::Bool(has_item(self.inventory, vals[0] as i32)),
                     other => self.env.call(other, &vals),
-                }
+                };
+                implicit(v, call_kind(c))?
             }
             SExpr::BuyPrice(args) => {
                 let mut vals = [0i32; 4];
                 for (k, a) in args.iter().enumerate() {
-                    vals[k] = self.eval(a)?.as_i64() as i32;
+                    vals[k] = match implicit(self.eval(a)?, SKind::Int)? {
+                        SVal::I32(x) => x,
+                        _ => return Err(ShopError::Kind),
+                    };
                 }
-                SVal::I(buy_price(vals[0], vals[1], vals[2], vals[3]) as i64)
+                SVal::I32(buy_price(vals[0], vals[1], vals[2], vals[3]))
             }
-            SExpr::Not(x) => SVal::I((!self.eval(x)?.truthy()) as i64),
+            SExpr::Not(x) => SVal::Bool(!truthy(self.eval(x)?)?),
             SExpr::Cast(kind, x) => {
                 let v = self.eval(x)?;
-                match kind {
-                    SCast::Long => SVal::I(v.as_i64()),
-                    SCast::Int => SVal::I(v.as_i64() as i32 as i64),
-                    SCast::Float => SVal::F(v.as_f32()),
-                    SCast::Double => SVal::D(v.as_f64()),
-                }
+                cast(v, kind)?
             }
             SExpr::AndAlso(a, b) => {
-                if !self.eval(a)?.truthy() {
-                    SVal::I(0)
+                if !truthy(self.eval(a)?)? {
+                    SVal::Bool(false)
                 } else {
-                    SVal::I(self.eval(b)?.truthy() as i64)
+                    SVal::Bool(truthy(self.eval(b)?)?)
                 }
             }
             SExpr::OrElse(a, b) => {
-                if self.eval(a)?.truthy() {
-                    SVal::I(1)
+                if truthy(self.eval(a)?)? {
+                    SVal::Bool(true)
                 } else {
-                    SVal::I(self.eval(b)?.truthy() as i64)
+                    SVal::Bool(truthy(self.eval(b)?)?)
                 }
             }
-            SExpr::Cond(c, a, b) => {
-                if self.eval(c)?.truthy() {
-                    self.eval(a)?
-                } else {
-                    self.eval(b)?
-                }
+            SExpr::Cond(kind, c, a, b) => {
+                let v = if truthy(self.eval(c)?)? { self.eval(a)? } else { self.eval(b)? };
+                implicit(v, kind)?
             }
             SExpr::Bin(op, a, b) => {
                 let x = self.eval(a)?;
@@ -222,6 +364,13 @@ impl<'a, E: ShopEnv> Run<'a, E> {
                 bin(op, x, y)?
             }
         })
+    }
+
+    fn inventory_item(&self, k: i64) -> Result<&ItemRecord, ShopError> {
+        if k < 0 {
+            return Err(ShopError::Index(k, self.inventory.len()));
+        }
+        self.inventory.get(k as usize).ok_or(ShopError::Index(k, self.inventory.len()))
     }
 
     fn run(&mut self, stmts: &[SStmt]) -> Result<Ctrl, ShopError> {
@@ -234,18 +383,25 @@ impl<'a, E: ShopEnv> Run<'a, E> {
         Ok(Ctrl::Normal)
     }
 
+    fn int_value(&mut self, e: &SExpr) -> Result<i32, ShopError> {
+        match implicit(self.eval(e)?, SKind::Int)? {
+            SVal::I32(x) => Ok(x),
+            _ => Err(ShopError::Kind),
+        }
+    }
+
     fn exec(&mut self, s: &SStmt) -> Result<Ctrl, ShopError> {
         match *s {
-            SStmt::Set(slot, ty, e) => {
+            SStmt::Set(slot, kind, e) => {
                 let v = self.eval(e)?;
-                self.locals[slot as usize] = convert(v, ty);
+                self.locals[slot as usize] = implicit(v, kind)?;
             }
             SStmt::Block(body) => return self.run(body),
             SStmt::If(c, then, otherwise) => {
-                return if self.eval(c)?.truthy() { self.run(then) } else { self.run(otherwise) };
+                return if truthy(self.eval(c)?)? { self.run(then) } else { self.run(otherwise) };
             }
             SStmt::While(c, body) => loop {
-                if !self.eval(c)?.truthy() {
+                if !truthy(self.eval(c)?)? {
                     break;
                 }
                 match self.run(body)? {
@@ -257,7 +413,7 @@ impl<'a, E: ShopEnv> Run<'a, E> {
             SStmt::For(init, cond, step, body) => {
                 self.run(init)?;
                 loop {
-                    if !self.eval(cond)?.truthy() {
+                    if !truthy(self.eval(cond)?)? {
                         break;
                     }
                     match self.run(body)? {
@@ -269,7 +425,7 @@ impl<'a, E: ShopEnv> Run<'a, E> {
                 }
             }
             SStmt::Switch(subject, cases, default) => {
-                let v = self.eval(subject)?.as_i64();
+                let v = as_i64(self.eval(subject)?)?;
                 let hit: Option<&SCase> = cases.iter().find(|c| c.labels.contains(&v));
                 let body: &[SStmt] = match hit {
                     Some(c) => c.body,
@@ -293,7 +449,7 @@ impl<'a, E: ShopEnv> Run<'a, E> {
             SStmt::Stock(idx, item) => {
                 let i = self.eval(idx)?;
                 let i = self.index(i)?;
-                let t = self.eval(item)?.as_i64() as i32;
+                let t = self.int_value(item)?;
                 let mut rec = ItemRecord::new_item();
                 apply_defaults(&mut rec, t, self.env)?;
                 self.slots.items[i] = rec;
@@ -304,19 +460,19 @@ impl<'a, E: ShopEnv> Run<'a, E> {
             SStmt::CustomPrice(idx, value) => {
                 let i = self.eval(idx)?;
                 let i = self.index(i)?;
-                let v = self.eval(value)?.as_i64() as i32;
+                let v = self.int_value(value)?;
                 self.slots.custom_price[i] = Some(v);
             }
             SStmt::SpecialCurrency(idx, value) => {
                 let i = self.eval(idx)?;
                 let i = self.index(i)?;
-                let v = self.eval(value)?.as_i64() as i32;
+                let v = self.int_value(value)?;
                 self.slots.special_currency[i] = v;
             }
             SStmt::IsAShopItem(idx, value) => {
                 let i = self.eval(idx)?;
                 let i = self.index(i)?;
-                let v = self.eval(value)?.truthy();
+                let v = truthy(self.eval(value)?)?;
                 self.slots.items[i].is_a_shop_item = v as u8;
             }
         }
@@ -324,81 +480,12 @@ impl<'a, E: ShopEnv> Run<'a, E> {
     }
 }
 
-/// C# binary operators over typed values: the wider type wins (double, then float, then int).
-fn bin(op: SBin, x: SVal, y: SVal) -> Result<SVal, ShopError> {
-    let is_d = matches!(x, SVal::D(_)) || matches!(y, SVal::D(_));
-    let is_f = matches!(x, SVal::F(_)) || matches!(y, SVal::F(_));
-    if is_d {
-        let (a, b) = (x.as_f64(), y.as_f64());
-        return Ok(match op {
-            SBin::Add => SVal::D(a + b),
-            SBin::Sub => SVal::D(a - b),
-            SBin::Mul => SVal::D(a * b),
-            SBin::Div => SVal::D(a / b),
-            SBin::Rem => SVal::D(a % b),
-            SBin::Eq => SVal::I((a == b) as i64),
-            SBin::Ne => SVal::I((a != b) as i64),
-            SBin::Lt => SVal::I((a < b) as i64),
-            SBin::Le => SVal::I((a <= b) as i64),
-            SBin::Gt => SVal::I((a > b) as i64),
-            SBin::Ge => SVal::I((a >= b) as i64),
-            SBin::BitAnd | SBin::BitOr => return Err(ShopError::Kind),
-        });
-    }
-    if is_f {
-        let (a, b) = (x.as_f32(), y.as_f32());
-        return Ok(match op {
-            SBin::Add => SVal::F(a + b),
-            SBin::Sub => SVal::F(a - b),
-            SBin::Mul => SVal::F(a * b),
-            SBin::Div => SVal::F(a / b),
-            SBin::Rem => return Err(ShopError::FloatRem),
-            SBin::Eq => SVal::I((a == b) as i64),
-            SBin::Ne => SVal::I((a != b) as i64),
-            SBin::Lt => SVal::I((a < b) as i64),
-            SBin::Le => SVal::I((a <= b) as i64),
-            SBin::Gt => SVal::I((a > b) as i64),
-            SBin::Ge => SVal::I((a >= b) as i64),
-            SBin::BitAnd | SBin::BitOr => return Err(ShopError::Kind),
-        });
-    }
-    let (a, b) = (x.as_i64(), y.as_i64());
-    Ok(SVal::I(match op {
-        SBin::Add => a.wrapping_add(b),
-        SBin::Sub => a.wrapping_sub(b),
-        SBin::Mul => a.wrapping_mul(b),
-        SBin::Div => {
-            if b == 0 {
-                return Err(ShopError::DivideByZero);
-            }
-            a.wrapping_div(b)
-        }
-        SBin::Rem => {
-            if b == 0 {
-                return Err(ShopError::DivideByZero);
-            }
-            a.wrapping_rem(b)
-        }
-        SBin::Eq => (a == b) as i64,
-        SBin::Ne => (a != b) as i64,
-        SBin::Lt => (a < b) as i64,
-        SBin::Le => (a <= b) as i64,
-        SBin::Gt => (a > b) as i64,
-        SBin::Ge => (a >= b) as i64,
-        SBin::BitAnd => a & b,
-        SBin::BitOr => a | b,
-    }))
-}
-
 /// `Chest.SetupShop(type)` over a fresh shop of `max_items` slots, with the player's inventory and the environment.
-pub fn setup_shop<E: ShopEnv>(env: &E, inventory: &[ItemRecord], shop_type: i64, max_items: usize) -> Result<ShopSlots, ShopError> {
-    let mut run = Run {
-        env,
-        inventory,
-        slots: ShopSlots::new(max_items),
-        locals: vec![SVal::I(0); SHOP_LOCAL_SLOTS],
-    };
-    run.locals[0] = SVal::I(shop_type);
+pub fn setup_shop<E: ShopEnv>(env: &E, inventory: &[ItemRecord], shop_type: i32, max_items: usize) -> Result<ShopSlots, ShopError> {
+    let mut locals: Vec<SVal> = SHOP_LOCAL_KINDS.iter().map(|&k| SVal::zero(k)).collect();
+    debug_assert_eq!(locals.len(), SHOP_LOCAL_SLOTS);
+    locals[0] = SVal::I32(shop_type);
+    let mut run = Run { env, inventory, slots: ShopSlots::new(max_items), locals };
     run.run(SETUP_SHOP)?;
     Ok(run.slots)
 }
@@ -406,12 +493,11 @@ pub fn setup_shop<E: ShopEnv>(env: &E, inventory: &[ItemRecord], shop_type: i64,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item::defaults::apply_defaults;
     use crate::item::stacking::ItemLookups;
 
     #[derive(Default)]
     struct Fake {
-        hard_mode: i64,
+        hard_mode: i32,
     }
 
     impl DefaultsEnv for Fake {
@@ -441,16 +527,28 @@ mod tests {
         }
     }
 
+    /// Zero (or the fake's value) in the declared kind of each read.
+    fn typed(kind: SKind, v: i64) -> SVal {
+        match kind {
+            SKind::Bool => SVal::Bool(v != 0),
+            SKind::Int => SVal::I32(v as i32),
+            SKind::Long => SVal::I64(v),
+            SKind::Float => SVal::F32(v as f32),
+            SKind::Double => SVal::F64(v as f64),
+        }
+    }
+
     impl ShopEnv for Fake {
         fn atom(&self, atom: ShopAtom) -> SVal {
-            match atom {
-                ShopAtom::MainHardMode => SVal::I(self.hard_mode),
-                ShopAtom::CustomCurrencyIdDefenderMedals => SVal::I(42),
-                _ => SVal::I(0),
-            }
+            let v = match atom {
+                ShopAtom::MainHardMode => self.hard_mode as i64,
+                ShopAtom::CustomCurrencyIdDefenderMedals => 42,
+                _ => 0,
+            };
+            typed(atom_kind(atom), v)
         }
-        fn call(&self, _call: ShopCall, _args: &[i64]) -> SVal {
-            SVal::I(0)
+        fn call(&self, call: ShopCall, _args: &[i64]) -> SVal {
+            typed(call_kind(call), 0)
         }
     }
 
@@ -461,6 +559,25 @@ mod tests {
 
     fn types(slots: &ShopSlots) -> Vec<i32> {
         slots.items.iter().map(|r| r.type_).take_while(|&t| t != 0).collect()
+    }
+
+    fn leak<T>(x: T) -> &'static T {
+        Box::leak(Box::new(x))
+    }
+
+    fn leak_slice<T>(v: Vec<T>) -> &'static [T] {
+        Box::leak(v.into_boxed_slice())
+    }
+
+    fn run_stmts(env: &Fake, inventory: &[ItemRecord], locals: Vec<SVal>, stmts: &'static [SStmt]) -> Result<Vec<SVal>, ShopError> {
+        let mut run = Run { env, inventory, slots: ShopSlots::new(0), locals };
+        run.run(stmts)?;
+        Ok(run.locals)
+    }
+
+    fn eval_in(env: &Fake, e: SExpr) -> Result<SVal, ShopError> {
+        let mut run = Run { env, inventory: &[], slots: ShopSlots::new(0), locals: vec![] };
+        run.eval(leak(e))
     }
 
     #[test]
@@ -506,5 +623,78 @@ mod tests {
         // A shop run sees the same inventory through `MainPlayerHasItem` (native) and the coin loop.
         let env = Fake::default();
         assert!(setup_shop(&env, &inv, 1, 40).is_ok());
+    }
+
+    #[test]
+    fn the_declared_kinds_are_the_pristine_ones() {
+        // Chest.cs reads: `Main.hardMode` is a bool, `Main.rockLayer` and `Main.worldSurface` are doubles,
+        // `Main.maxTilesX` an int, `bestiaryProgressReport.CompletionPercent` a float, `Main.time` a double.
+        assert_eq!(atom_kind(ShopAtom::MainHardMode), SKind::Bool);
+        assert_eq!(atom_kind(ShopAtom::MainRockLayer), SKind::Double);
+        assert_eq!(atom_kind(ShopAtom::MainWorldSurface), SKind::Double);
+        assert_eq!(atom_kind(ShopAtom::MainMaxTilesX), SKind::Int);
+        assert_eq!(atom_kind(ShopAtom::BestiaryReportCompletionPercent), SKind::Float);
+        assert_eq!(atom_kind(ShopAtom::MainTime), SKind::Double);
+        assert_eq!(call_kind(ShopCall::InventoryOfStack), SKind::Int);
+        assert_eq!(call_kind(ShopCall::MainPlayerHasItem), SKind::Bool);
+    }
+
+    #[test]
+    fn an_int_expression_wraps_as_csharp_does() {
+        let env = Fake::default();
+        // int.MaxValue + 1 is int.MinValue in unchecked C#.
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Add, leak(SExpr::I32(i32::MAX)), leak(SExpr::I32(1)))), Ok(SVal::I32(i32::MIN)));
+        // 65536 * 65536 is 0 in int, and 2^32 in long.
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Mul, leak(SExpr::I32(65536)), leak(SExpr::I32(65536)))), Ok(SVal::I32(0)));
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Mul, leak(SExpr::I64(65536)), leak(SExpr::I32(65536)))), Ok(SVal::I64(1 << 32)));
+        // The int wraps before a widening: (long)(int.MaxValue + 1) is -2147483648.
+        let sum = SExpr::Bin(SBin::Add, leak(SExpr::I32(i32::MAX)), leak(SExpr::I32(1)));
+        assert_eq!(eval_in(&env, SExpr::Cast(SKind::Long, leak(sum))), Ok(SVal::I64(i32::MIN as i64)));
+        // A long cast back to int keeps the low 32 bits.
+        assert_eq!(eval_in(&env, SExpr::Cast(SKind::Int, leak(SExpr::I64(0x1_0000_0001)))), Ok(SVal::I32(1)));
+        // int.MinValue / -1 overflows in C#.
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Div, leak(SExpr::I32(i32::MIN)), leak(SExpr::I32(-1)))), Err(ShopError::Overflow));
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Div, leak(SExpr::I32(7)), leak(SExpr::I32(0)))), Err(ShopError::DivideByZero));
+    }
+
+    #[test]
+    fn a_float_expression_keeps_its_width() {
+        let env = Fake::default();
+        // f32 arithmetic rounds in f32: 0.1f + 0.2f is the f32 sum, not the f64 one.
+        let f = eval_in(&env, SExpr::Bin(SBin::Add, leak(SExpr::F32(0.1)), leak(SExpr::F32(0.2)))).unwrap();
+        assert_eq!(f, SVal::F32(0.1f32 + 0.2f32));
+        // A float with a double operand is a double.
+        let d = eval_in(&env, SExpr::Bin(SBin::Add, leak(SExpr::F32(0.1)), leak(SExpr::F64(0.2)))).unwrap();
+        assert_eq!(d, SVal::F64(0.1f32 as f64 + 0.2));
+        // int and float promote to float.
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Div, leak(SExpr::I32(1)), leak(SExpr::F32(4.0)))), Ok(SVal::F32(0.25)));
+    }
+
+    #[test]
+    fn the_coin_total_is_a_long_sum_and_an_int_sum_wraps() {
+        let env = Fake::default();
+        let mut inv = empty_inventory();
+        inv[0].stack = 2_000_000_000;
+        inv[1].stack = 2_000_000_000;
+        // long num2 = 0; num2 += inventory[0].stack; num2 += inventory[1].stack;
+        let stmts = leak_slice(vec![
+            SStmt::Set(1, SKind::Long, leak(SExpr::I64(0))),
+            SStmt::Set(1, SKind::Long, leak(SExpr::Bin(SBin::Add, leak(SExpr::L(1)), leak(SExpr::Call(ShopCall::InventoryOfStack, leak_slice(vec![SExpr::I32(0)])))))),
+            SStmt::Set(1, SKind::Long, leak(SExpr::Bin(SBin::Add, leak(SExpr::L(1)), leak(SExpr::Call(ShopCall::InventoryOfStack, leak_slice(vec![SExpr::I32(1)])))))),
+            // int total = inventory[0].stack + inventory[1].stack; (wraps)
+            SStmt::Set(2, SKind::Int, leak(SExpr::Bin(SBin::Add, leak(SExpr::Call(ShopCall::InventoryOfStack, leak_slice(vec![SExpr::I32(0)]))), leak(SExpr::Call(ShopCall::InventoryOfStack, leak_slice(vec![SExpr::I32(1)])))))),
+        ]);
+        let locals = run_stmts(&env, &inv, vec![SVal::I32(0), SVal::I64(0), SVal::I32(0)], stmts).unwrap();
+        assert_eq!(locals[1], SVal::I64(4_000_000_000));
+        assert_eq!(locals[2], SVal::I32(-294_967_296));
+    }
+
+    #[test]
+    fn a_long_local_takes_an_int_by_widening_and_rejects_a_bool() {
+        let env = Fake::default();
+        assert_eq!(implicit(SVal::I32(5), SKind::Long), Ok(SVal::I64(5)));
+        assert_eq!(implicit(SVal::I64(5), SKind::Int), Err(ShopError::Kind), "no implicit narrowing");
+        assert_eq!(implicit(SVal::Bool(true), SKind::Int), Err(ShopError::Kind));
+        assert_eq!(eval_in(&env, SExpr::Bin(SBin::Add, leak(SExpr::B(true)), leak(SExpr::I32(1)))), Err(ShopError::Kind));
     }
 }

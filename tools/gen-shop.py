@@ -34,7 +34,7 @@ class Unsupported(Exception):
 TOKEN_RE = re.compile(
     r"\s*(?:"
     r"(\d+\.\d+f?|\d+f)"  # float
-    r"|(\d+)[Ll]?"  # int or long
+    r"|(\d+[Ll]?)"  # int or long (an L suffix, or a value past int's range, is a long)
     r"|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)"  # dotted identifier
     r"|(=>|==|!=|<=|>=|&&|\|\||<<|>>|\+=|-=|\*=|/=|\|=|&=|\+\+|--|[-+*/%<>=!&|^?:;,(){}\[\].])"
     r")"
@@ -59,7 +59,10 @@ def tokenize(text):
         if m.group(1):
             out.append(("float", m.group(1)))  # 'f' suffix: float; without: double
         elif m.group(2):
-            out.append(("int", int(m.group(2))))
+            raw = m.group(2)
+            v = int(raw.rstrip("Ll"))
+            is_long = raw[-1] in "Ll" or v > 2147483647
+            out.append(("long" if is_long else "int", v))
         elif m.group(3):
             out.append(("id", m.group(3)))
         else:
@@ -70,6 +73,11 @@ def tokenize(text):
 # Paths that name a player, the local player, the world or the NPC state: their members become ShopAtom variants.
 PLAYER_PREFIXES = ("Main.player[Main.myPlayer].", "Main.LocalPlayer.", "localPlayer.")
 ALIASES = {"localPlayer": "Main.LocalPlayer"}
+
+
+def call_name(path):
+    """`NPC.AnyNPCs` -> `NPCAnyNPCs`; `BestiaryGirl_IsFairyTorchAvailable` -> `BestiaryGirlIsFairyTorchAvailable`."""
+    return "".join(x[:1].upper() + x[1:] for x in re.split(r"[._]+", path) if x)
 
 
 def atom_name(path):
@@ -89,8 +97,8 @@ class Parser:
         self.i = 0
         self.consts = consts
         self.locals = {}
-        self.atoms = {}  # name -> "int" | "float"
-        self.calls = {}  # name -> arity
+        self.atoms = {}  # name -> kind ("Bool", "Int", "Long", "Float", "Double")
+        self.calls = {}  # name -> (arity, kind)
         self.report_names = set()
         self.local_types = {}  # slot -> "int" | "long" | "bool" | "float" | "double"
 
@@ -107,6 +115,11 @@ class Parser:
             raise Unsupported(f"expected {want!r} got {tok[1]!r} at token {self.i}")
         self.i += 1
         return tok[1]
+
+    def record_call(self, name, arity, kind):
+        if name in self.calls and self.calls[name] != (arity, kind):
+            raise Unsupported(f"call {name} with two shapes")
+        self.calls[name] = (arity, kind)
 
     def slot(self, name):
         if name not in self.locals:
@@ -189,7 +202,8 @@ class Parser:
             if self.val() == "=":
                 self.take("=")
                 return ("set", s, self.expr(), v)
-            return ("set", s, ("int", 0) if v in ("int", "long", "bool") else ("float", "0f"), v)
+            zero = {"int": ("int", 0), "long": ("long", 0), "bool": ("bool", False), "float": ("float", "0f"), "double": ("float", "0")}[v]
+            return ("set", s, zero, v)
         if v in ("Player", "Item") and self.peek(1)[1] in ("localPlayer", "array", "[") :
             # `Player localPlayer = Main.LocalPlayer;` and `Item[] array = item;`: aliases, no statement.
             if v == "Item":
@@ -218,6 +232,10 @@ class Parser:
         if v == "_":
             self.take("_")
             self.take("=")
+            if self.val() == "Main.LocalPlayer.currentShoppingSettings" and self.val(1) == ";":
+                # a discard of a struct field read (a null check of the local player): no effect, no atom
+                self.take()
+                return None
             e = self.expr()
             if e[0] != "atom":
                 raise Unsupported("discard of a non-atom")
@@ -367,9 +385,11 @@ class Parser:
         if v == "!":
             self.take("!")
             return ("not", self.unary())
-        if v == "-" and self.peek(1)[0] == "int":
+        if v == "-" and self.peek(1)[0] in ("int", "long"):
             self.take("-")
-            return ("int", -self.take_int())
+            kind, value = self.peek()
+            self.take()
+            return (kind, -value)
         if v == "(" and self.peek(1)[1] in ("long", "int", "float", "double") and self.peek(2)[1] == ")":
             self.take("(")
             kind = self.take()
@@ -378,21 +398,14 @@ class Parser:
             return ("cast", kind, e)
         return self.postfix()
 
-    def take_int(self):
-        kind, v = self.peek()
-        if kind != "int":
-            raise Unsupported("expected an integer literal")
-        self.take()
-        return v
-
     def postfix(self):
         return self.primary()
 
     def primary(self):
         kind, v = self.peek()
-        if kind == "int":
+        if kind in ("int", "long"):
             self.take()
-            return ("int", v)
+            return (kind, v)
         if kind == "float":
             self.take()
             return ("float", v)  # 'f' suffix: float; without: double
@@ -403,7 +416,7 @@ class Parser:
             return e
         if v in ("true", "false"):
             self.take()
-            return ("int", 1 if v == "true" else 0)
+            return ("bool", v == "true")
         if kind == "id":
             if v == "item" or v == "array":
                 raise Unsupported("item array read")
@@ -415,8 +428,8 @@ class Parser:
                 return ("local", self.locals[v])
             if v == "maxItems":
                 self.take()
-                self.atoms["MaxItems"] = "int"
-                return ("atom", "MaxItems", "int")
+                self.atoms["MaxItems"] = KIND_OVERRIDES["MaxItems"]
+                return ("atom", "MaxItems", KIND_OVERRIDES["MaxItems"])
             if self.peek(1)[1] == "(" and v != "SetupShop":
                 # a call: a dotted name followed by arguments
                 self.take()
@@ -429,8 +442,9 @@ class Parser:
                         self.take("(")
                         self.take(")")
                         for axis in ("X", "Y"):
-                            self.atoms[f"LocalPlayerCenterTileCoordinates{axis}"] = "int"
-                            args.append(("atom", f"LocalPlayerCenterTileCoordinates{axis}", "int"))
+                            name = f"LocalPlayerCenterTileCoordinates{axis}"
+                            self.atoms[name] = KIND_OVERRIDES[name]
+                            args.append(("atom", name, KIND_OVERRIDES[name]))
                     else:
                         args.append(self.expr())
                     if self.val() == ",":
@@ -438,14 +452,15 @@ class Parser:
                 self.take(")")
                 if v == "Item.buyPrice":
                     return ("buyprice", args)
-                name = atom_name(v) if "." in v else v
-                self.calls[name] = len(args)
-                return ("call", name, args)
+                name = call_name(v)
+                kind = call_kind(name, v if "." in v else None)
+                self.record_call(name, len(args), kind)
+                return ("call", name, args, kind)
             if v == "CustomCurrencyID.DefenderMedals":
                 # `public static int DefenderMedals`, assigned when the currency registers: a runtime input, not a constant.
                 self.take()
-                self.atoms["CustomCurrencyIdDefenderMedals"] = "int"
-                return ("atom", "CustomCurrencyIdDefenderMedals", "int")
+                self.atoms["CustomCurrencyIdDefenderMedals"] = KIND_OVERRIDES["CustomCurrencyIdDefenderMedals"]
+                return ("atom", "CustomCurrencyIdDefenderMedals", KIND_OVERRIDES["CustomCurrencyIdDefenderMedals"])
             if v.startswith("CustomCurrencyID.") or v.startswith("ItemID.") or v.startswith("NPCID.") or v.startswith("TileID."):
                 self.take()
                 return ("int", self.const_value(v))
@@ -455,10 +470,11 @@ class Parser:
             head = path.split(".", 1)[0]
             if "." in path and head in self.report_names:
                 field = path.split(".", 1)[1]
-                name = "BestiaryReport" + field[:1].upper() + field[1:]
-                ty = "float" if field == "CompletionPercent" else "int"
-                self.atoms[name] = ty
-                return ("atom", name, ty)
+                if field != "CompletionPercent":
+                    raise Unsupported(f"BestiaryUnlockProgressReport.{field}: only CompletionPercent is typed")
+                name = "BestiaryReportCompletionPercent"
+                self.atoms[name] = KIND_OVERRIDES[name]
+                return ("atom", name, KIND_OVERRIDES[name])
             if path in ALIASES:
                 path = ALIASES[path]
             # indexed inventory reads: `Main.player[Main.myPlayer].inventory[k].stack`
@@ -469,29 +485,122 @@ class Parser:
                 self.take(".")
                 field = self.take()
                 name = f"InventoryOf{field[:1].upper() + field[1:]}"
-                self.calls[name] = 1
-                return ("call", name, [k])
+                self.record_call(name, 1, CALL_OVERRIDES[name])
+                return ("call", name, [k], CALL_OVERRIDES[name])
             if path.endswith("travelShop") and self.val() == "[":
                 self.take("[")
                 k = self.expr()
                 self.take("]")
-                self.calls["TravelShopItem"] = 1
-                return ("call", "TravelShopItem", [k])
+                self.record_call("TravelShopItem", 1, CALL_OVERRIDES["TravelShopItem"])
+                return ("call", "TravelShopItem", [k], CALL_OVERRIDES["TravelShopItem"])
             if self.val() == "(" :
                 raise Unsupported(f"call form {path}")
             name = atom_name(path)
-            ty = "int"
-            if path in DOUBLE_PATHS:
-                ty = "double"
-            elif path.endswith("CompletionPercent") or path.endswith(".Y") or path.endswith(".X"):
-                ty = "float"
+            ty = atom_kind(name, path)
             self.atoms[name] = ty
             return ("atom", name, ty)
         raise Unsupported(f"unexpected token {v!r}")
 
 
-# Pristine fields of type double (compared with `(double)` casts or double literals).
-DOUBLE_PATHS = {"Main.rockLayer", "Main.worldSurface"}
+#
+# Typing. Every value carries its C# type (int, long, bool, float, double). Atoms and calls take the type that pristine
+# declares for the member (a field or property `TYPE NAME` or a method `TYPE NAME(`), looked up in a declaration index
+# over the whole pristine tree, preferring the file of the owning class (`Main.x` in Main.cs, `Main.player.x` in
+# Player.cs). A member whose type is not unique is a generator error, and goes in the overrides below.
+
+C_TO_KIND = {"bool": "Bool", "int": "Int", "long": "Long", "float": "Float", "double": "Double"}
+
+FIELD_DECL_RE = re.compile(r"\b(bool|int|long|float|double|short|ushort|Vector2|Point16)\s+([A-Za-z_]\w*)\s*(?=[=;{,]|$|//)")
+METHOD_DECL_RE = re.compile(r"\b(bool|int|long|float|double)\s+([A-Za-z_]\w*)\s*\(")
+
+
+def decl_index():
+    fields, methods = {}, {}
+    for dp, _dirs, files in os.walk(PRISTINE):
+        for f in files:
+            if not f.endswith(".cs"):
+                continue
+            base = f
+            with open(os.path.join(dp, f), encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    for m in FIELD_DECL_RE.finditer(line):
+                        fields.setdefault(m.group(2), set()).add((m.group(1), base))
+                    for m in METHOD_DECL_RE.finditer(line):
+                        methods.setdefault(m.group(2), set()).add((m.group(1), base))
+    return fields, methods
+
+
+_DECLS = None
+
+
+def decls():
+    global _DECLS
+    if _DECLS is None:
+        _DECLS = decl_index()
+    return _DECLS
+
+
+# Members whose type the index cannot give (a Point16 field, the report's float, a runtime currency id, an int
+# property on a struct): the type and the reason.
+KIND_OVERRIDES = {
+    "CustomCurrencyIdDefenderMedals": "Int",  # `public static int DefenderMedals`, a runtime id
+    "BestiaryReportCompletionPercent": "Float",  # BestiaryUnlockProgressReport.CompletionPercent (float)
+    "LocalPlayerCenterTileCoordinatesX": "Int",  # Point16.X (short), promoted to int in the shop's compares
+    "LocalPlayerCenterTileCoordinatesY": "Int",
+    "MaxItems": "Int",  # `public int maxItems` (the chest's field)
+}
+CALL_OVERRIDES = {
+    "InventoryOfStack": "Int",  # `Item.stack`, an int field of the inventory record
+    "InventoryOfType": "Int",  # `Item.type`
+    "MainPlayerHasItem": "Bool",  # Player.HasItem (bool), the local inventory read
+    "BestiaryGirlIsFairyTorchAvailable": "Bool",  # Chest.cs 3547, a private static bool (native in shop.rs)
+    "TravelShopItem": "Int",  # `Main.travelShop[k]`, an int array element
+}
+
+
+def owner_file(path):
+    """The pristine file of the owner of a dotted path: `Main.x` is Main.cs, the player paths are Player.cs."""
+    parts = path.split(".")
+    if path.startswith(("Main.player.", "Main.LocalPlayer.", "LocalPlayer.")):
+        return "Player.cs"
+    if parts[0] == "Main" and len(parts) >= 2:
+        return "Main.cs"
+    if len(parts) >= 2:
+        return parts[0] + ".cs"
+    return None
+
+
+def kind_of_member(name, hint, table):
+    cands = table.get(name, set())
+    if hint is not None:
+        narrowed = {c for c in cands if c[1] == hint}
+        if narrowed:
+            cands = narrowed
+    kinds = {C_TO_KIND.get(t) for t, _ in cands}
+    if len(kinds) != 1 or None in kinds:
+        raise Unsupported(f"the C# type of {name} is {sorted(t for t, _ in cands)} in {sorted(f for _, f in cands)[:4]}; add an override")
+    return kinds.pop()
+
+
+def atom_kind(name, path):
+    """The kind of a read of `path` (its last member `name`)."""
+    if name in KIND_OVERRIDES:
+        return KIND_OVERRIDES[name]
+    segs = path.split(".")
+    if segs[-1] in ("X", "Y") and ("position" in segs or "Center" in segs):
+        return "Float"  # Vector2 members (position, Center): float in pristine
+    return kind_of_member(segs[-1], owner_file(path), decls()[0])
+
+
+def call_kind(name, raw):
+    """The kind a call returns: `name` is the generated name, `raw` the pristine path (None when it has no owner)."""
+    if name in CALL_OVERRIDES:
+        return CALL_OVERRIDES[name]
+    if raw is None:
+        raise Unsupported(f"call {name} has no owner; add an override")
+    return kind_of_member(raw.split(".")[-1], owner_file(raw), decls()[1])
+
+
 
 
 def terminates(stmts):
@@ -512,17 +621,23 @@ def method_text(lines, header):
     return "\n".join(lines[start + 2 : end])
 
 
+LOCAL_KIND_NAMES = {"int": "Int", "long": "Long", "bool": "Bool", "float": "Float", "double": "Double"}
+
+
 def build():
     lines = open(CHEST_CS, encoding="utf-8").read().split("\n")
     consts, _sounds, _dups = _gid.load_constants()
     text = method_text(lines, "public void SetupShop(int type)")
     p = Parser(tokenize(text), consts)
     p.locals["type"] = 0
+    p.local_types[0] = "int"
     stmts = []
     while p.i < len(p.t):
         s = p.stmt()
         if s is not None:
             stmts.append(s)
+    LOCAL_KINDS.clear()
+    LOCAL_KINDS.update({slot: LOCAL_KIND_NAMES[ty] for slot, ty in p.local_types.items()})
     return stmts, p
 
 
@@ -541,23 +656,72 @@ def rfloat(text):
     return text
 
 
+LOCAL_KINDS = {}  # slot -> kind, set by build()
+CAST_KINDS = {"long": "Long", "int": "Int", "float": "Float", "double": "Double"}
+
+
+def promote(a, b):
+    """C# binary numeric promotion over kinds: double, then float, then long, then int (equal kinds stay)."""
+    if a == b:
+        return a
+    if "Double" in (a, b):
+        return "Double"
+    if "Float" in (a, b):
+        return "Float"
+    if "Long" in (a, b):
+        return "Long"
+    raise Unsupported(f"no promotion between {a} and {b}")
+
+
+def skind(e):
+    """The C# type of an expression node, from the nodes alone (the interpreter checks the same kinds at run time)."""
+    k = e[0]
+    if k == "int":
+        return "Int"
+    if k == "long":
+        return "Long"
+    if k == "bool":
+        return "Bool"
+    if k == "float":
+        return "Float" if e[1].endswith("f") else "Double"
+    if k in ("local", "postinc"):
+        return LOCAL_KINDS[e[1]]
+    if k == "atom":
+        return e[2]
+    if k == "call":
+        return e[3]
+    if k == "buyprice":
+        return "Int"
+    if k in ("not", "logic"):
+        return "Bool"
+    if k == "cast":
+        return CAST_KINDS[e[1]]
+    if k == "bin":
+        if e[1] in ("==", "!=", "<", "<=", ">", ">="):
+            return "Bool"
+        return promote(skind(e[2]), skind(e[3]))
+    if k == "cond":
+        return promote(skind(e[2]), skind(e[3]))
+    raise Unsupported(f"kind of {k}")
+
+
 def rexpr(e):
     k = e[0]
     if k == "int":
-        return f"SExpr::I({e[1]})"
+        return f"SExpr::I32({e[1]})"
+    if k == "long":
+        return f"SExpr::I64({e[1]}i64)"
+    if k == "bool":
+        return f"SExpr::B({'true' if e[1] else 'false'})"
     if k == "float":
         if e[1].endswith("f"):
-            return f"SExpr::F({rfloat(e[1])})"
-        return f"SExpr::D({e[1]})"
+            return f"SExpr::F32({rfloat(e[1])})"
+        return f"SExpr::F64({e[1]})"
     if k == "local":
         return f"SExpr::L({e[1]})"
     if k == "postinc":
         return f"SExpr::PostInc({e[1]})"
     if k == "atom":
-        if e[2] == "float":
-            return f"SExpr::FAtom(ShopAtom::{e[1]})"
-        if e[2] == "double":
-            return f"SExpr::DAtom(ShopAtom::{e[1]})"
         return f"SExpr::Atom(ShopAtom::{e[1]})"
     if k == "call":
         args = ", ".join(rexpr(a) for a in e[2])
@@ -568,7 +732,7 @@ def rexpr(e):
     if k == "not":
         return f"SExpr::Not(&{rexpr(e[1])})"
     if k == "cast":
-        return f"SExpr::Cast(SCast::{ {'long': 'Long', 'int': 'Int', 'float': 'Float', 'double': 'Double'}[e[1]] }, &{rexpr(e[2])})"
+        return f"SExpr::Cast(SKind::{CAST_KINDS[e[1]]}, &{rexpr(e[2])})"
     if k == "bin":
         if e[1] not in BIN_RUST:
             raise Unsupported(f"operator {e[1]}")
@@ -577,7 +741,8 @@ def rexpr(e):
         name = "AndAlso" if e[1] == "&&" else "OrElse"
         return f"SExpr::{name}(&{rexpr(e[2])}, &{rexpr(e[3])})"
     if k == "cond":
-        return f"SExpr::Cond(&{rexpr(e[1])}, &{rexpr(e[2])}, &{rexpr(e[3])})"
+        # the branch value is converted to the conditional's type (C#), known statically here
+        return f"SExpr::Cond(SKind::{skind(e)}, &{rexpr(e[1])}, &{rexpr(e[2])}, &{rexpr(e[3])})"
     raise Unsupported(f"expr {k}")
 
 
@@ -588,7 +753,7 @@ def rstmts(stmts, ind):
         k = s[0]
         if k == "set":
             ty = {"int": "Int", "long": "Long", "bool": "Bool", "float": "Float", "double": "Double"}[s[3]]
-            out.append(f"{pad}SStmt::Set({s[1]}, SLocalTy::{ty}, &{rexpr(s[2])}),")
+            out.append(f"{pad}SStmt::Set({s[1]}, SKind::{ty}, &{rexpr(s[2])}),")
         elif k == "block":
             out.append(f"{pad}SStmt::Block(&[")
             out += rstmts(s[1], ind + 4)
@@ -642,17 +807,23 @@ def rstmts(stmts, ind):
 
 def render(stmts, p):
     atoms = sorted(p.atoms.items())
-    calls = sorted(p.calls.items())
+    calls = sorted((n, a, k) for n, (a, k) in p.calls.items())
     lines = [
         "//! GENERATED by tools/gen-shop.py from pristine Chest.cs (`SetupShop(type)`, plans/59 ABI 41). Do not edit.",
         "//!",
         "//! The shop builder as op trees over `shop.rs`'s interpreter. Every read of the player, the world, the NPCs and",
-        "//! the bestiary is a `ShopAtom` (int, bool or float) or a `ShopCall`, implemented by the environment.",
+        "//! the bestiary is a `ShopAtom` or a `ShopCall`, implemented by the environment with the kind given by",
+        "//! `atom_kind` / `call_kind` (the C# type pristine declares).",
         "",
-        "#![allow(clippy::all)]",
+        "#![allow(clippy::all, non_camel_case_types)]",
         "",
-        "/// A read of the world, the player or the NPC state. The value's type is by kind: int and bool (0/1), float (f32)",
-        "/// and double (f64), as the table's `Atom`, `FAtom` and `DAtom` nodes read them.",
+        "/// A C# type of the shop body: bool, int (32-bit), long (64-bit), float (f32) or double (f64).",
+        "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
+        "pub enum SKind {",
+        "    Bool, Int, Long, Float, Double,",
+        "}",
+        "",
+        "/// A read of the world, the player or the NPC state.",
         "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
         "pub enum ShopAtom {",
     ]
@@ -660,53 +831,60 @@ def render(stmts, p):
     lines += [
         "}",
         "",
-        "/// A call with int arguments, implemented by the environment.",
+        "/// The kind of a read (its pristine declaration).",
+        "pub fn atom_kind(a: ShopAtom) -> SKind {",
+        "    match a {",
+    ]
+    lines += [f"        ShopAtom::{n} => SKind::{k}," for n, k in atoms]
+    lines += [
+        "    }",
+        "}",
+        "",
+        "/// A call with int arguments, implemented by the environment (or natively, where the shop runs it).",
         "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
         "pub enum ShopCall {",
     ]
-    lines += [f"    {n}, // {a} argument(s)" for n, a in calls]
+    lines += [f"    {n}, // {a} argument(s)" for n, a, _ in calls]
     lines += [
         "}",
         "",
-        "/// Int arithmetic: 64-bit (the coin total is a `long`); `Div` and `Rem` truncate and refuse zero.",
+        "/// The kind a call returns (its pristine declaration).",
+        "pub fn call_kind(c: ShopCall) -> SKind {",
+        "    match c {",
+    ]
+    lines += [f"        ShopCall::{n} => SKind::{k}," for n, _, k in calls]
+    lines += [
+        "    }",
+        "}",
+        "",
+        "/// Binary operators. Arithmetic and comparisons follow C#'s promotion; `Div` and `Rem` refuse zero.",
         "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
         "pub enum SBin {",
         "    Add, Sub, Mul, Div, Rem, Eq, Ne, Lt, Le, Gt, Ge, BitAnd, BitOr,",
         "}",
         "",
-        "/// A cast to `long` or `int` (both 64-bit here, as the values fit), `float` (f32) or `double` (f64).",
-        "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
-        "pub enum SCast {",
-        "    Long, Int, Float, Double,",
-        "}",
-        "",
-        "/// An expression. Int-valued expressions are i64; `F` and `FAtom` are f32; `D` and `DAtom` are f64 (C# `double`).",
+        "/// An expression with its C# type (the literal's kind, the atom's or call's kind, the promoted kind of a binary",
+        "/// operation). `SExpr::Cast` takes the kind it converts to, `SExpr::Cond` the kind of its result.",
         "#[derive(Clone, Copy, Debug)]",
         "pub enum SExpr {",
-        "    I(i64),",
-        "    F(f32),",
+        "    I32(i32),",
+        "    I64(i64),",
+        "    B(bool),",
+        "    F32(f32),",
+        "    F64(f64),",
         "    L(u8),",
         "    /// `local++` as a value: the old value, the local incremented.",
         "    PostInc(u8),",
         "    Atom(ShopAtom),",
-        "    FAtom(ShopAtom),",
-        "    D(f64),",
-        "    DAtom(ShopAtom),",
         "    Call(ShopCall, &'static [SExpr]),",
-        "    /// `Item.buyPrice(platinum, gold, silver, copper)`.",
+        "    /// `Item.buyPrice(platinum, gold, silver, copper)`: four ints, an int result.",
         "    BuyPrice(&'static [SExpr]),",
         "    Not(&'static SExpr),",
-        "    Cast(SCast, &'static SExpr),",
+        "    Cast(SKind, &'static SExpr),",
         "    Bin(SBin, &'static SExpr, &'static SExpr),",
         "    AndAlso(&'static SExpr, &'static SExpr),",
         "    OrElse(&'static SExpr, &'static SExpr),",
-        "    Cond(&'static SExpr, &'static SExpr, &'static SExpr),",
-        "}",
-        "",
-        "/// A local's declared type: assignments convert to it (C# assignment conversion).",
-        "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
-        "pub enum SLocalTy {",
-        "    Int, Long, Bool, Float, Double,",
+        "    Cond(SKind, &'static SExpr, &'static SExpr, &'static SExpr),",
         "}",
         "",
         "/// A case of a switch (no fallthrough).",
@@ -720,7 +898,8 @@ def render(stmts, p):
         "/// `CustomPrice` and `SpecialCurrency` are the two fields outside the record.",
         "#[derive(Clone, Copy, Debug)]",
         "pub enum SStmt {",
-        "    Set(u8, SLocalTy, &'static SExpr),",
+        "    /// A local of the given kind is assigned (C# implicit conversion to that kind).",
+        "    Set(u8, SKind, &'static SExpr),",
         "    Block(&'static [SStmt]),",
         "    If(&'static SExpr, &'static [SStmt], &'static [SStmt]),",
         "    While(&'static SExpr, &'static [SStmt]),",
@@ -743,8 +922,13 @@ def render(stmts, p):
     lines += rstmts(stmts, 4)
     lines.append("];")
     lines.append("")
-    lines.append(f"/// Local slots the shop body uses.")
+    lines.append("/// Local slots the shop body uses.")
     lines.append(f"pub const SHOP_LOCAL_SLOTS: usize = {max(len(p.locals), 1)};")
+    lines.append("")
+    lines.append("/// The kind of each local slot (`SHOP_LOCAL_KINDS[slot]`), as declared.")
+    lines.append("pub const SHOP_LOCAL_KINDS: &[SKind] = &[")
+    lines += [f"    SKind::{LOCAL_KIND_NAMES[p.local_types.get(i, 'int')]}," for i in range(max(len(p.locals), 1))]
+    lines.append("];")
     lines.append("")
     return "\n".join(lines)
 
