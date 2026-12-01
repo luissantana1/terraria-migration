@@ -620,3 +620,38 @@ native `currentItem`.
   `oracle/mybase.txt`.
 - Not reached by an entry count (I8): 561 and 562 (inlined in UpdateLuck), 568 (no coin pickup in the scripted phases),
   570 (UpdateBiomes is not called in the census path). 566 is not admitted (no caller).
+
+## Integration gate step I5b (2026-11-30): the set-bonus effects native (GetCompleteSet and the 64 `Benefits`)
+
+- Replaces the I5 design that ran every effect as CALL 648. CALL 648 is no longer used; its id is reserved.
+- **Lookup** (`player/u34_sets.rs`, `complete_set_for`): the set table `SET_ENTRIES` (`player/set_table.rs`, 170 entries in
+  `ArmorSetBonuses.All` order: benefit, head, body, legs) and the three-pass `SetsContaining` rule (candidates of an item are
+  the Legs list if it is a Legs key, else the Body list, else the Head list). The head item is tried first, then the body.
+  The effective armor rows 61..=63 give the types (0 for air).
+- **Effects.** 51 of the 64 are plain field writes (`player/set_effects.rs`): flags, `+=`/`-=`/`*=` of the record fields,
+  `buffImmune` bits. 13 run in `run_set_effect` (u34_sets.rs): Vortex (flag), Bee (minion damage; the achievement is CALL 660),
+  Nebula (counter, flag), Molten (fire walk; the bit 24 test), ObsidianOutlaw (whip use time), the three Chlorophyte effects
+  (`AddBuff(60, 5)` native through `add_buff`), Solar (counter, the 170/171 buff removal and the `AddBuff` native; the 16-dust
+  burst is CALL 657; then the shield arithmetic native with `ToRotationVector2` as `cos`/`sin` on the f64 of the f32 angle,
+  matching `(float)Math.Cos`), Stardust (the 187 buff native; the projectile is CALL 658), Forbidden (flag; the lock and the
+  light are CALL 659), BeetleDefense and BeetleDamage (the orb counters, the `DelBuff` loops and the `AddBuff` natively).
+- **Phases.** `update_armor_sets`: 0 lookup (scratch[4] = benefit or -1), 10..=13 the effect steps (step n = phase 10 + n;
+  a net-send command from `add_buff` (client only) yields and resumes at the next step), 20 the `Always_*` methods, 21 CALL 560.
+- **Managed statements that stay CALLs** (the rule: sounds, dust, projectile spawns, achievements, shaders): 657 the solar
+  dust burst, 658 the stardust projectile (`GetProjectileSource_SetBonus(7)`, damage 30, knockback 10, `originalDamage` 30),
+  659 `UpdateForbiddenSetLock` and `Lighting.AddLight`, 660 `AchievementsHelper.HandleSpecialEvent(player, 3)`. Each is one
+  statement (or the pair named), executed on the real objects by `PlayerSetCalls.cs`.
+- **Generated code.** `player/set_table.rs` and `player/set_effects.rs` were generated from the pristine text by a script
+  kept outside the repo (scratch), then edited by hand for the packed-field borrow (`buff_immune` is copy-modified). The
+  generator is not committed; the two files are the source of truth from here on.
+- Tests: 2 new in `u34_sets.rs` (the lookup against the pristine order for Shroomite and Solar, incomplete sets, and the
+  effect steps for Solar, Stardust and BeetleDamage). The old "UpdateArmorSets yields CALL 648" test now checks CALL 560 for
+  the no-set case. 1,105 unit tests in total.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-253679.log`):
+  42/42 phases, failures 0, declined none; unit 34 native 13,938 / managed 0. The census phase `armor-sets` shows 14 set
+  names applied (BeetleDamage, Frost, Jungle, MetalTier1, Molten, Nebula, Necro, ShadowScale, Solar, Spooky, Stardust, Titanium,
+  Turtle, Wood; native path under `PLAYER_LIVE=1`). 600-tick default (`reports/run-server-253994.log`) and `PLAYER_LIVE=1`
+  (`reports/run-server-254074.log`) arms equal `oracle/mybase.txt`.
+- Not counted by the census: per-effect CALL counts (657..660) are not in the entry table. Effects not seen in the phase
+  (Vortex, Bee, Chlorophyte, Forbidden, ObsidianOutlaw, Beetle orbs, and the rest of the table) are not exercised live; their
+  unit tests cover the arithmetic only. Set effects not reached live are listed here as a gap for the census (I8).

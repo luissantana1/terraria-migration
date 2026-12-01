@@ -17,7 +17,9 @@
 //! side is `csharp/common/PortDiag/PlayerUnit34Sets.cs` (`PresentationUnit34` / `ServiceUnit34`).
 
 use super::*;
-use super::buffs::{clear_buff, del_buff, find_buff_index};
+use super::buffs::{add_buff, buff_type_checked, clear_buff, del_buff, find_buff_index};
+use super::set_bit;
+use super::set_effects;
 
 /// Every entry of the unit is ported.
 pub const ADMITTED: bool = true;
@@ -119,33 +121,375 @@ fn cap_attack_speeds(state: &mut PlayerState, _host: Option<&PlayerHostResult>, 
 // and 650; the harpy charm body is the existing reflected CALL 566, the armor sound and dust is 560, and the turret
 // removal loop is CALL 651.
 
-/// `UpdateArmorSets(int i)` (pristine 16417). Phases: 0 the set effect (CALL 648), 1 the native `Always_*` methods (the
-/// beetle orbs draw from `Main.rand`), 2 `ApplyArmorSoundAndDustChanges` (CALL 560), 3 DONE.
-fn update_armor_sets(state: &mut PlayerState, _host: Option<&PlayerHostResult>, _ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
-    match state.phase {
-        0 => yield_at(state, 1, call(PLAYER_CALL_SET_BONUS_EFFECT)),
-        1 => {
-            always_beetle(&mut state.record, rng)?;
-            let r = &mut state.record;
-            if r.set_solar == 0 {
-                r.solar_counter = 0;
+/// `UpdateArmorSets(int i)` (pristine 16417): the complete set's effect (native, the effect steps below), then the `Always_*`
+/// methods, then `ApplyArmorSoundAndDustChanges` (CALL 560). Phases: 0 the set lookup (scratch[4] = the benefit index, -1 for
+/// none), 10..=13 the effect's steps (phase = 10 + step), 20 the `Always_*` methods, 21 CALL 560 returned, 22 DONE.
+fn update_armor_sets(state: &mut PlayerState, _host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    loop {
+        match state.phase {
+            0 => {
+                state.scratch[4] = complete_set_benefit(state, ctx)?;
+                state.phase = 10;
             }
-            if r.set_stardust == 0 {
-                let idx = find_buff_index(r, 187)?;
-                if idx != -1 {
-                    del_buff(r, idx)?;
+            10..=13 => {
+                let b = state.scratch[4];
+                if b < 0 {
+                    state.phase = 20;
+                    continue;
+                }
+                match run_set_effect(state, ctx, b as usize, state.phase - 10)? {
+                    SetStep::Done => state.phase = 20,
+                    SetStep::Next(n) => state.phase = 10 + n,
+                    SetStep::Yield(c, n) => return yield_at(state, 10 + n, c),
                 }
             }
-            if r.set_chlorophyte == 0 {
-                clear_buff(r, 60)?;
+            20 => {
+                always_beetle(&mut state.record, rng)?;
+                let r = &mut state.record;
+                if r.set_solar == 0 {
+                    r.solar_counter = 0;
+                }
+                if r.set_stardust == 0 {
+                    let idx = find_buff_index(r, 187)?;
+                    if idx != -1 {
+                        del_buff(r, idx)?;
+                    }
+                }
+                if r.set_chlorophyte == 0 {
+                    clear_buff(r, 60)?;
+                }
+                if r.set_vortex == 0 {
+                    r.vortex_stealth_active = 0;
+                }
+                return yield_at(state, 21, call(PLAYER_CALL_APPLY_ARMOR_SOUND_AND_DUST));
             }
-            if r.set_vortex == 0 {
-                r.vortex_stealth_active = 0;
-            }
-            yield_at(state, 2, call(PLAYER_CALL_APPLY_ARMOR_SOUND_AND_DUST))
+            21 => return finish(state, done()),
+            _ => return Err(PLAYER_ERR_BAD_STATE),
         }
-        2 => finish(state, done()),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// ABI 34 gate I5b (plans/58): `ArmorSetBonuses.GetCompleteSet` and the set effects, native.
+//
+// The lookup. `SetsContaining[k]` is built by three passes over `All` (grouped by Head, then Body, then Legs); each pass
+// overwrites the entries of its keys. So the candidates of an item type are: the entries with Legs == item when item is a
+// Legs key, else with Body == item when it is a Body key, else with Head == item when it is a Head key, else none. The
+// first candidate (table order) whose needed parts all match is the complete set; the head item is tried first.
+
+/// `SetsContaining[item]` (see above) as indices into [`SET_ENTRIES`].
+fn set_candidates(item: i32) -> Vec<usize> {
+    use super::set_table::SET_ENTRIES;
+    if item == 0 {
+        return Vec::new();
+    }
+    let pick = |part: fn(&(u8, i32, i32, i32)) -> i32| -> Vec<usize> { SET_ENTRIES.iter().enumerate().filter(|(_, e)| part(e) == item).map(|(i, _)| i).collect() };
+    let legs = pick(|e| e.3);
+    if !legs.is_empty() {
+        return legs;
+    }
+    let body = pick(|e| e.2);
+    if !body.is_empty() {
+        return body;
+    }
+    pick(|e| e.1)
+}
+
+/// `GetCompleteSet(new QueryContext(this))` (pristine ArmorSetBonuses.cs): the benefit index of the first complete set, -1
+/// for none. The head and body items are the effective armor rows 0 and 1 (`GetEffectiveArmor`).
+fn complete_set_benefit(state: &PlayerState, ctx: &PlayerContext) -> Result<i32, i32> {
+    let _ = state;
+    Ok(complete_set_for(rec_or_air_type(ctx, PLAYER_ITEM_ROW_ARMOR), rec_or_air_type(ctx, PLAYER_ITEM_ROW_ARMOR + 1), rec_or_air_type(ctx, PLAYER_ITEM_ROW_ARMOR + 2)))
+}
+
+/// The lookup of [`complete_set_benefit`] on the three armor types.
+pub fn complete_set_for(head: i32, body: i32, legs: i32) -> i32 {
+    use super::set_table::SET_ENTRIES;
+    for item in [head, body] {
+        for i in set_candidates(item) {
+            let (b, h, bo, l) = SET_ENTRIES[i];
+            let mut needed = 0;
+            let mut found = 0;
+            for (want, have) in [(h, head), (bo, body), (l, legs)] {
+                if want != 0 {
+                    needed += 1;
+                    if want == have {
+                        found += 1;
+                    }
+                }
+            }
+            if needed == found {
+                return b as i32;
+            }
+        }
+    }
+    -1
+}
+
+/// The `type` of the effective armor row `row` (0 for air or an empty row, like `TryGetType`).
+fn rec_or_air_type(ctx: &PlayerContext, row: i32) -> i32 {
+    ctx.item(row).map(|v| v.record.type_).unwrap_or(0)
+}
+
+/// One step of a set effect: done, continue at a step natively, or yield a command and resume at a step.
+enum SetStep {
+    Done,
+    Next(u16),
+    Yield(PlayerCommand, u16),
+}
+
+/// `AddBuff(t, time)` on this player (native), as a step result: a net command yields, else the caller continues.
+fn set_buff(state: &mut PlayerState, t: i32, time: i32, next: u16) -> Result<SetStep, i32> {
+    let input = state.input;
+    match add_buff(&mut state.record, &input, t, time, false)? {
+        Some(c) => Ok(SetStep::Yield(c, next)),
+        None => Ok(SetStep::Next(next)),
+    }
+}
+
+/// The steps of benefit `b` (an index into `ARMOR_SET_BENEFITS`). Plain effects are one step (set_effects.rs); the managed
+/// statements are CALLs at the step after them (no rule of the pristine order is changed).
+fn run_set_effect(state: &mut PlayerState, ctx: &PlayerContext, b: usize, step: u16) -> Result<SetStep, i32> {
+    let name = *ARMOR_SET_BENEFITS.get(b).ok_or(PLAYER_ERR_BAD_STATE)?;
+    if step == 0 && super::set_effects::plain_effect(&mut state.record, b) {
+        return Ok(SetStep::Done);
+    }
+    match (name, step) {
+        ("Vortex", 0) => {
+            state.record.set_vortex = 1;
+            Ok(SetStep::Done)
+        }
+        ("Bee", 0) => {
+            state.record.minion_damage += 0.1f32;
+            let sel = state.facts.selected_item;
+            let (item, _) = rec_at_or_air(ctx, sel);
+            if state.record.item_animation > 0 && item.type_ == 1121 {
+                return Ok(SetStep::Yield(call(PLAYER_CALL_BEE_ACHIEVEMENT), 1));
+            }
+            Ok(SetStep::Done)
+        }
+        ("Nebula", 0) => {
+            let r = &mut state.record;
+            if r.nebula_cd > 0 {
+                r.nebula_cd -= 1;
+            }
+            r.set_nebula = 1;
+            Ok(SetStep::Done)
+        }
+        ("Molten", 0) => {
+            let r = &mut state.record;
+            r.melee_damage += 0.1f32;
+            r.fire_walk = 1;
+            if r.vampire_burning_in_sunlight == 0 {
+                { let mut w = r.buff_immune; set_bit(&mut w, 24, true); r.buff_immune = w; }
+            }
+            Ok(SetStep::Done)
+        }
+        ("ObsidianOutlaw", 0) => {
+            let r = &mut state.record;
+            r.minion_damage += 0.15f32;
+            r.whip_range_multiplier += 0.3f32;
+            let num = 1.15f32;
+            let num2 = 1f32 / num;
+            r.whip_use_time_multiplier *= num2;
+            Ok(SetStep::Done)
+        }
+        ("ChlorophyteMelee", 0) | ("ChlorophyteSummon", 0) | ("Chlorophyte", 0) => set_buff(state, 60, 5, 1),
+        ("ChlorophyteMelee", 1) => {
+            state.record.set_chlorophyte = 1;
+            state.record.endurance += 0.05f32;
+            Ok(SetStep::Done)
+        }
+        ("ChlorophyteSummon", 1) => {
+            state.record.set_chlorophyte = 1;
+            state.record.max_minions += 2;
+            Ok(SetStep::Done)
+        }
+        ("Chlorophyte", 1) => {
+            state.record.set_chlorophyte = 1;
+            Ok(SetStep::Done)
+        }
+        ("Forbidden", 0) => {
+            state.record.set_forbidden = 1;
+            Ok(SetStep::Yield(call(PLAYER_CALL_FORBIDDEN_LOCK_LIGHT), 1))
+        }
+        ("Forbidden", 1) => Ok(SetStep::Done),
+        ("Stardust", 0) => {
+            state.record.set_stardust = 1;
+            if state.record.who_am_i != state.input.my_player {
+                return Ok(SetStep::Done);
+            }
+            if find_buff_index(&state.record, 187)? == -1 {
+                return set_buff(state, 187, 3600, 1);
+            }
+            Ok(SetStep::Next(1))
+        }
+        ("Stardust", 1) => {
+            if state.record.owned_projectile_counts[623] < 1 {
+                return Ok(SetStep::Yield(call(PLAYER_CALL_STARDUST_PROJECTILE), 2));
+            }
+            Ok(SetStep::Done)
+        }
+        ("Stardust", 2) => Ok(SetStep::Done),
+        ("Solar", 0) => {
+            {
+                let r = &mut state.record;
+                r.endurance += 0.12f32;
+                r.set_solar = 1;
+                r.solar_counter += 1;
+            }
+            let num = 180;
+            let shields = state.record.solar_shields;
+            if state.record.solar_counter >= num {
+                if shields > 0 && shields < 3 {
+                    for i in 0..PLAYER_BUFF_SLOTS as i32 {
+                        let t = buff_type_checked(&state.record, i)?;
+                        if (170..=171).contains(&t) {
+                            del_buff(&mut state.record, i)?;
+                        }
+                    }
+                }
+                if shields < 3 {
+                    return set_buff(state, 170 + shields, 5, 1);
+                }
+                state.record.solar_counter = num;
+            }
+            Ok(SetStep::Next(3))
+        }
+        ("Solar", 1) => Ok(SetStep::Yield(call(PLAYER_CALL_SOLAR_DUST_BURST), 2)),
+        ("Solar", 2) => {
+            state.record.solar_counter = 0;
+            Ok(SetStep::Next(3))
+        }
+        ("Solar", 3) => {
+            solar_shields(state);
+            Ok(SetStep::Done)
+        }
+        ("BeetleDefense", 0) => {
+            let r = &mut state.record;
+            r.beetle_defense = 1;
+            r.beetle_counter += 1f32;
+            let num = 180;
+            if !(r.beetle_counter >= num as f32) {
+                return Ok(SetStep::Done);
+            }
+            let orbs = r.beetle_orbs;
+            if orbs > 0 && orbs < 3 {
+                for i in 0..PLAYER_BUFF_SLOTS as i32 {
+                    let t = buff_type_checked(&state.record, i)?;
+                    if (95..=96).contains(&t) {
+                        del_buff(&mut state.record, i)?;
+                    }
+                }
+            }
+            if orbs < 3 {
+                return set_buff(state, 95 + orbs, 5, 1);
+            }
+            state.record.beetle_counter = num as f32;
+            Ok(SetStep::Done)
+        }
+        ("BeetleDefense", 1) => {
+            state.record.beetle_counter = 0f32;
+            Ok(SetStep::Done)
+        }
+        ("BeetleDamage", 0) => {
+            let r = &mut state.record;
+            r.beetle_offense = 1;
+            r.beetle_counter -= 3f32;
+            r.beetle_counter -= (r.beetle_countdown / 20) as f32;
+            r.beetle_countdown += 1;
+            if r.beetle_counter < 0f32 {
+                r.beetle_counter = 0f32;
+            }
+            let top = (400 + 1200 + 3600 + 1200) as f32;
+            if r.beetle_counter > top {
+                r.beetle_counter = top;
+            }
+            let num = if r.beetle_counter > (400 + 1200 + 3600) as f32 {
+                3
+            } else if r.beetle_counter > (400 + 1200) as f32 {
+                2
+            } else if r.beetle_counter > 400f32 {
+                1
+            } else {
+                0
+            };
+            state.scratch[6] = num;
+            if num > 0 {
+                return set_buff(state, 97 + num, 5, 1);
+            }
+            Ok(SetStep::Next(1))
+        }
+        ("BeetleDamage", 1) => {
+            let num = state.scratch[6];
+            let r = &mut state.record;
+            let orbs = r.beetle_orbs;
+            if num < orbs {
+                r.beetle_countdown = 0;
+            } else if num > orbs {
+                r.beetle_counter += 200f32;
+            }
+            if num == orbs || orbs <= 0 {
+                return Ok(SetStep::Done);
+            }
+            for i in 0..PLAYER_BUFF_SLOTS as i32 {
+                let t = buff_type_checked(&state.record, i)?;
+                if (98..=100).contains(&t) && t != 97 + num {
+                    del_buff(&mut state.record, i)?;
+                }
+            }
+            Ok(SetStep::Done)
+        }
         _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+/// `rec_at` for an item row that may be missing (air): the record only.
+fn rec_at_or_air(ctx: &PlayerContext, row: i32) -> (ItemRecord, u64) {
+    match ctx.item(row) {
+        Some(v) => (v.record, v.sets),
+        None => (ItemRecord::default(), 0),
+    }
+}
+
+/// `ApplySetBonus_Solar` after the counter (pristine 16520-16552): the shield positions and velocities, the dash flags.
+fn solar_shields(state: &mut PlayerState) {
+    let facts = state.facts;
+    let r = &mut state.record;
+    let shields = r.solar_shields.clamp(0, 3);
+    for k in shields as usize..3 {
+        r.solar_shield_pos_x[k] = 0f32;
+        r.solar_shield_pos_y[k] = 0f32;
+    }
+    for l in 0..shields as usize {
+        r.solar_shield_pos_x[l] += r.solar_shield_vel_x[l];
+        r.solar_shield_pos_y[l] += r.solar_shield_vel_y[l];
+        let a = r.misc_counter as f32 / 100f32 * (std::f32::consts::PI * 2f32) + l as f32 * (std::f32::consts::PI * 2f32 / shields as f32);
+        let (cx, cy) = ((a as f64).cos() as f32, (a as f64).sin() as f32);
+        let mut vx = cx * 6f32;
+        let vy = cy * 6f32;
+        vx = (r.direction * 20) as f32;
+        if facts.mount_active() {
+            if facts.mount_type == 52 {
+                vx = (r.direction * 50) as f32;
+            }
+            if facts.mount_type == 54 {
+                vx = (r.direction * 54) as f32;
+            }
+            if facts.mount_type == 56 || facts.mount_type == 61 {
+                vx = (r.direction * 40) as f32;
+            }
+        }
+        r.solar_shield_vel_x[l] = (vx - r.solar_shield_pos_x[l]) * 0.2f32;
+        r.solar_shield_vel_y[l] = (vy - r.solar_shield_pos_y[l]) * 0.2f32;
+    }
+    if r.dash_delay >= 0 {
+        r.solar_dashing = 0;
+        r.solar_dash_consumed_flare = 0;
+    }
+    let flag = r.solar_dashing != 0 && r.dash_delay < 0;
+    if shields > 0 || flag {
+        r.dash_type = 3;
     }
 }
 
@@ -350,9 +694,54 @@ mod tests {
     }
 
     #[test]
-    fn armor_sets_start_with_the_effect_call() {
+    fn armor_sets_without_a_set_go_to_the_sound_call() {
         let (status, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_ARMOR_SETS, PlayerCommand::default(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default());
         assert_eq!(status, 0);
-        assert_eq!({ c.ints }[0], PLAYER_CALL_SET_BONUS_EFFECT);
+        // No complete set (no armor rows): no effect, the Always_* methods, then ApplyArmorSoundAndDustChanges (CALL 560).
+        assert_eq!({ c.ints }[0], PLAYER_CALL_APPLY_ARMOR_SOUND_AND_DUST);
+    }
+
+    #[test]
+    fn set_lookup_matches_the_pristine_order() {
+        let shroomite = ARMOR_SET_BENEFITS.iter().position(|&n| n == "Shroomite").unwrap() as i32;
+        let solar = ARMOR_SET_BENEFITS.iter().position(|&n| n == "Solar").unwrap() as i32;
+        assert_eq!(complete_set_for(1548, 1549, 1550), shroomite);
+        assert_eq!(complete_set_for(1546, 1549, 1550), shroomite);
+        assert_eq!(complete_set_for(1548, 0, 0), -1, "one piece is not a set");
+        assert_eq!(complete_set_for(0, 0, 0), -1);
+        assert_eq!(complete_set_for(2763, 2764, 2765), solar);
+    }
+
+    #[test]
+    fn set_effects_steps() {
+        let mut st = PlayerState::default();
+        // Solar with no counter: counter 1, no burst, the shield pass runs (step 3 done).
+        st.record.solar_counter = 0;
+        assert!(matches!(run_set_effect(&mut st, &empty_ctx(&PlayerWorldInput::default()), solar_index(), 0).unwrap(), SetStep::Next(3)));
+        assert!(matches!(run_set_effect(&mut st, &empty_ctx(&PlayerWorldInput::default()), solar_index(), 3).unwrap(), SetStep::Done));
+        assert_eq!(st.record.set_solar, 1);
+        assert!((st.record.endurance - 0.12).abs() < 1e-6);
+        // Stardust for a player that is not mine: flag only.
+        st.record.who_am_i = 1;
+        st.input.my_player = 0;
+        assert!(matches!(run_set_effect(&mut st, &empty_ctx(&PlayerWorldInput::default()), name_index("Stardust"), 0).unwrap(), SetStep::Done));
+        assert_eq!(st.record.set_stardust, 1);
+        // Beetle damage with no counter: the countdown ticks, no buff.
+        let mut st = PlayerState::default();
+        assert!(matches!(run_set_effect(&mut st, &empty_ctx(&PlayerWorldInput::default()), name_index("BeetleDamage"), 0).unwrap(), SetStep::Next(1)));
+        assert!(matches!(run_set_effect(&mut st, &empty_ctx(&PlayerWorldInput::default()), name_index("BeetleDamage"), 1).unwrap(), SetStep::Done));
+        assert_eq!(({ st.record.beetle_countdown }, { st.record.beetle_offense }), (1, 1));
+    }
+
+    fn empty_ctx(input: &PlayerWorldInput) -> PlayerContext<'_> {
+        PlayerContext { input, players: &[], npcs: &[], projectiles: &[], items: &[] }
+    }
+
+    fn name_index(n: &str) -> usize {
+        ARMOR_SET_BENEFITS.iter().position(|&x| x == n).unwrap()
+    }
+
+    fn solar_index() -> usize {
+        name_index("Solar")
     }
 }

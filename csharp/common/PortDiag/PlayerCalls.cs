@@ -160,7 +160,8 @@ internal static unsafe partial class PlayerBridge
 		// ABI 34 gate I5: the set CALLs 648..651 (PlayerSetCalls.cs).
 		// ABI 34 gate I6: the luck CALLs 652..655 (PlayerLuckCalls.cs).
 		if (id >= PlayerBridge.LuckCallTryRecalculatingTorchLuck && id <= PlayerBridge.LuckCallSendLuckSync) return ExecuteLuckCall(p, id);
-		if (id >= PlayerBridge.SetCallBonusEffect && id <= PlayerBridge.SetCallMaxTurretsBody) return ExecuteSetCall(p, id, ref c, result);
+		if (id >= PlayerBridge.SetCallTimerCritEffects && id <= PlayerBridge.SetCallMaxTurretsBody) return ExecuteSetCall(p, id, ref c, result);
+		if (id >= PlayerBridge.SetCallSolarDustBurst && id <= PlayerBridge.SetCallBeeAchievement) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

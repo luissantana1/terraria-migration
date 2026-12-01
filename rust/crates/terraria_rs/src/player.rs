@@ -325,6 +325,10 @@ use crate::npc::{fna_div, NpcCommand, NpcPeer, NpcPlayer, NpcRng, NPC_SLOTS, PLA
 use crate::unified_random::UnifiedRandom;
 
 pub mod record;
+/// ABI 34 gate I5b: the set-bonus table (generated from the pristine `ArmorSetBonuses.Initialize`).
+pub mod set_table;
+/// ABI 34 gate I5b: the plain set-bonus effects (generated from the pristine `ArmorSetBonuses.Benefits`).
+pub mod set_effects;
 pub use crate::item_record::{ItemRecord, ITEM_RECORD_FIELDS, ITEM_RECORD_SIZE};
 pub use record::{PlayerRecord, PLAYER_RECORD_FIELDS, PLAYER_RECORD_SIZE};
 
@@ -1099,6 +1103,7 @@ pub const PLAYER_CALL_SPAWN_HALLUCINATION_BODY: i32 = 646;
 pub const PLAYER_CALL_IS_A_KITE: i32 = 647;
 /// ABI 34 gate I5 (unit 34 `sets`): `ArmorSetBonuses.GetCompleteSet(new ArmorSetBonus.QueryContext(this))?.Effect(this)`
 /// (pristine 16419), a delegate that runs managed code.
+/// Unused since ABI 34 gate I5b (the effects are native; kept so the id is not reused).
 pub const PLAYER_CALL_SET_BONUS_EFFECT: i32 = 648;
 /// The full-charge effects of `Update_TimerCrit` (pristine 28546-28566): the sound and the dust burst.
 pub const PLAYER_CALL_TIMER_CRIT_EFFECTS: i32 = 649;
@@ -1115,6 +1120,17 @@ pub const PLAYER_CALL_UPDATE_BIOMES_BODY: i32 = 653;
 pub const PLAYER_CALL_UPDATE_SUN_SCORCH_BODY: i32 = 654;
 /// `NetMessage.SendData(134, -1, -1, null, whoAmI)` (pristine 29299; the luck sync message).
 pub const PLAYER_CALL_SEND_LUCK_SYNC: i32 = 655;
+/// ABI 34 gate I5b (set effects): `Player.ApplySetBonus_Solar`'s dust burst (pristine 16499-16509, a loop of 16 dust with the
+/// armor shader).
+pub const PLAYER_CALL_SOLAR_DUST_BURST: i32 = 657;
+/// `ApplySetBonus_Stardust` projectile (pristine 16460-16467): NewProjectile(source SetBonus 7, Center, 623, 30, 10) and
+/// `originalDamage = 30`.
+pub const PLAYER_CALL_STARDUST_PROJECTILE: i32 = 658;
+/// `UpdateForbiddenSetLock()` and `Lighting.AddLight(Center, 0.8, 0.7, 0.2)` (pristine Forbidden, 16427 region of
+/// ArmorSetBonuses.cs).
+pub const PLAYER_CALL_FORBIDDEN_LOCK_LIGHT: i32 = 659;
+/// `AchievementsHelper.HandleSpecialEvent(this, 3)` (the bee set's special event, pristine ArmorSetBonuses.cs Bee).
+pub const PLAYER_CALL_BEE_ACHIEVEMENT: i32 = 660;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

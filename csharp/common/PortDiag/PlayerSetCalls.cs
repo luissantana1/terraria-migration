@@ -1,4 +1,4 @@
-// ABI 34 integration gate I5 (unit 34 `sets`) CALLs 648..651 (plans/58, the gate). Each runs one managed statement of
+// ABI 34 integration gate I5 / I5b (unit 34 `sets`) CALLs 649..651 and 657..660 (648 is unused since I5b) (plans/58, the gate). Each runs one managed statement of
 // UpdateArmorSets, Update_TimerCrit, Update_SnappingStone or UpdateMaxTurrets on the real objects. Dispatched from
 // PlayerCalls.cs ExecuteCall, before the reflected range.
 using Microsoft.Xna.Framework;
@@ -6,24 +6,55 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.DataStructures;
 using Terraria.GameContent;
+using Terraria.GameContent.Achievements;
 using Terraria.GameContent.Drawing;
+using Terraria.Graphics.Shaders;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int SetCallBonusEffect = 648, SetCallTimerCritEffects = 649, SetCallSnappingStoneRecharge = 650, SetCallMaxTurretsBody = 651;
+	internal const int SetCallTimerCritEffects = 649, SetCallSnappingStoneRecharge = 650, SetCallMaxTurretsBody = 651,
+		SetCallSolarDustBurst = 657, SetCallStardustProjectile = 658, SetCallForbiddenLockLight = 659, SetCallBeeAchievement = 660;
 
 	private static bool ExecuteSetCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
 		int a1 = c.Ints[1];
 		switch (id)
 		{
-			case SetCallBonusEffect:
-				// ArmorSetBonuses.GetCompleteSet(new ArmorSetBonus.QueryContext(this))?.Effect(this) (pristine 16419).
-				ArmorSetBonuses.GetCompleteSet(new ArmorSetBonus.QueryContext(p))?.Effect(p);
+			case SetCallSolarDustBurst:
+			{
+				// ApplySetBonus_Solar, the dust burst (pristine 16499-16509): 16 dust with the armor shader.
+				for (int k = 0; k < 16; k++)
+				{
+					Dust obj = Main.dust[Dust.NewDust(p.position, p.width, p.height, 6, 0f, 0f, 100)];
+					obj.noGravity = true;
+					obj.scale = 1.7f;
+					obj.fadeIn = 0.5f;
+					obj.velocity *= 5f;
+					obj.shader = GameShaders.Armor.GetSecondaryShader(p.ArmorSetDye(), p);
+				}
 				InvalidateContext();
+				return true;
+			}
+			case SetCallStardustProjectile:
+			{
+				// ApplySetBonus_Stardust (pristine 16460-16467): the set's insanity-free projectile, 30 damage, 10 knockback.
+				int num3 = Projectile.NewProjectile(p.GetProjectileSource_SetBonus(7), p.Center.X, p.Center.Y, 0f, -1f, 623, 30, 10, Main.myPlayer);
+				Main.projectile[num3].originalDamage = 30;
+				InvalidateContext();
+				return true;
+			}
+			case SetCallForbiddenLockLight:
+				// ApplySetBonus_Forbidden: UpdateForbiddenSetLock() and Lighting.AddLight(Center, 0.8, 0.7, 0.2) (ArmorSetBonuses.cs Forbidden).
+				p.UpdateForbiddenSetLock();
+				Lighting.AddLight(p.Center, 0.8f, 0.7f, 0.2f);
+				InvalidateContext();
+				return true;
+			case SetCallBeeAchievement:
+				// AchievementsHelper.HandleSpecialEvent(player, 3) (ArmorSetBonuses.cs Bee).
+				AchievementsHelper.HandleSpecialEvent(p, 3);
 				return true;
 			case SetCallTimerCritEffects:
 			{
