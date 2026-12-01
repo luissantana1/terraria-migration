@@ -10,6 +10,7 @@ pub mod id_sets;
 pub mod inventory;
 pub mod loot;
 pub mod loot_table;
+pub mod player_items;
 pub mod prefix;
 pub mod prefix_table;
 pub mod recipe;

@@ -325,6 +325,23 @@ Measured in pristine `Recipe.cs` (read only):
   same seed gives the same bag, overflow goes to the world request, a zero stack does nothing, `for` with continue and
   break, switch with break and default, the divide and list errors, the set lookup. Full suite: cargo test 1255 passed.
 
+### ABI 39 unit 51 part 2 status (player item ops, Rust side, 2026-12-01, quiet mode)
+
+- `item/player_items.rs`: `quick_mana_item` (QuickMana_GetItemToUse, potion delay and the void bag), `quick_grapple_item`
+  (QuickGrapple_GetItemToUse, `Main.projHook` as an input), `quick_mount_item` (QuickMount_GetItemToUse, the cart set as an
+  input), `item_at`, `consume_quick_item` (the `stack--` / `TurnToAir` step, `can_consume` as an input), `heal` (the
+  `Heal` arithmetic; `HealEffect` runs only for the local player, returned as a flag), and `drop_items` (DropItems and
+  TryDroppingSingleItem: the trash slot, gems only, the reward items 3506/3507/3509, two velocity draws per dropped stack,
+  the loadouts as a hook, the final `SetDefaults` plus `Prefix(-1)` per reward slot).
+- Not ported (reason): the bodies `QuickMana`, `QuickGrapple`, `QuickMount` run `ItemCheck_TryStartUse`, the mount
+  dismount, the sound, the potion delay and the heal through the Player module; those stay with the Player's CALLs, and
+  the native pieces above are what the Player's entries call. `CanConsumeConsumableItem` is a Player method (input).
+  `MountID.Sets.Cart` is not in the generated sets yet (input). `EquipmentLoadout.TryDroppingItems` is a hook.
+- Pending in this unit: `QuickBuff` (5760, about 280 lines) and the `QuickMount` body (6039, about 130 lines), and
+  `Item.NewItem` for the dropped stacks (managed service, the spawn is a hook).
+- Tests: 9 new (player_items): the mana selection and potion delay, the grapple and mount selections (carts skipped),
+  heal, consumption, gems-only drop, full drop with reward resets. Full suite: see the commit message.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
