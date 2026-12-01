@@ -24,7 +24,7 @@
 use super::*;
 
 /// Every entry of the unit is ported.
-pub const ADMITTED: bool = false;
+pub const ADMITTED: bool = true;
 
 /// Per-entry admission (a finished entry may be admitted before the whole unit).
 pub fn admits(entry: i32) -> bool {

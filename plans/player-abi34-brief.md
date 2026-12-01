@@ -744,3 +744,45 @@ native `currentItem`.
   no-charm DONE. Release build clean; server and host `csc exit=0 errors=0`.
 - 600-tick default (`reports/run-server-302743.log`) and `PLAYER_LIVE=1` (`reports/run-server-302835.log`) arms equal
   `oracle/mybase.txt`.
+
+## ABI 34 integration gate: final (I9, 2026-11-30): admission, audit, and the open items
+
+**Status: the gate is NOT closed.** Five whole-body or logic-bearing managed CALLs remain in units 25-36 (open items below).
+
+- **Admission.** `ADMITTED = true` in units 25, 26, 27, 28, 29, 30, 31, 32, 33, 34 and 36. Unit 35 stays `ADMITTED = false`
+  because admitting it would admit 566 (`RollBadLuckExtreme`, no caller in pristine); its per-entry `admits` list covers
+  563, 564, 565, 567 and 560, 561, 562, 568, 569, 570.
+- **Entries.** Every admitted ABI 34 entry has a native census count > 0 (census 43/43, `entry-reach` phase; see I8). 566 is the
+  only un-admitted entry and stays so.
+- **Audit.** The question: which CALLs in units 25-36 run a whole Player method body (or a logic block) in managed code, rather
+  than a side effect (sound, dust, netcode, spawn, a managed object's own state)? Result:
+
+  | CALL | What runs managed | Result |
+  |---|---|---|
+  | 93 `AddBuff`, 94 `DelBuff` (units 25, 26, 27, 32) | whole body | **ported**: `add_buff` / `del_buff` (native, buffs.rs); a net command still yields |
+  | 580, 581 (unit 31) | `RefreshInfoAccs` / `RefreshMechanical` | **ported**: unit 30's native helpers |
+  | 595 (unit 31) | `SpawnHallucination` | **ported**: nested native entry 489 (CALL 1489) |
+  | 607-610 (units 25-27) | `UpdateStarvingState`, `UpdateHungerBuffs`, `UpdateStormTigerStatus`, `UpdateAbigailStatus` | **ported**: nested native entries 455, 453, 461, 460 |
+  | 574 `UpdateForbiddenSetLock` (unit 34, via the Forbidden effect) | whole body (projectile scan) | **ported**: native over the projectile rows; CALL 659 is now the light only |
+  | 566 `HarpyCharmEffect` (unit 34) | whole body | **ported**: native loop; CALLs 675 (`FindTargetWithLineOfSight`) and 676 (`ApplyHarpyCharm`) |
+  | 641 bank4 loop (unit 30) | the loop called managed copies of 484/485 | **ported**: getters 677 (count) and 641 (type, void-bag flag); the refresh helpers are native |
+  | 565 `FindItem` (unit 26) | whole body (inventory scan) | **OPEN**: the buff entries carry no item table (`player_item_rows(400) = 0`); needs item rows for the buff entries |
+  | 652 `TryRecalculatingTorchLuck` (unit 35) | whole body (tile scan, `TorchAttack`, `UpdateTorchLuck_ConsumeCountersAndCalculate`, about 250 lines) | **OPEN**: tile reads and the torch-god logic are managed; a native port needs per-tile getters and the torch-god block |
+  | 612 `TorchGodsFlavor` (unit 26) | whole body (tile search, then a projectile spawn) | **OPEN (partly)**: the spawn is a side effect and stays managed; the tile search is logic and is not ported |
+  | 627 `PlayerHurt` (unit 25) | whole body (`Hurt`) | **OPEN, deferred to ABI 35**: the Hurt unit (ABI 35, unit 37) ports it |
+  | 640 team-player loop (unit 30) | managed loop over other players' fields | **OPEN**: needs the other players' records; not in the packed rows |
+  | 646 `SpawnHallucination` body | candidate search and projectile spawn | kept: spawn (side effect) |
+  | 651 `UpdateMaxTurrets` body | projectile kill loop | kept: kills other entities (side effect) |
+  | 530, 568, 569, 633 | projectile kills and spawns (`RemoveAllGrapplingHooks`, `SporeSac`, `VolatileGelatin`, NewProjectile) | kept: spawn or kill (side effect) |
+  | 560, 561, 562, 571, 572, 573, 576, 590, 591, 593, 596, 597, 649, 650, 655, 657-660, 664-667, 669-673 | sounds, dust, particles, combat text, achievements, netcode | kept: side effects by rule |
+  | 599, 603, 604, 605, 606, 135, 136, 160, 180, 639, 642, 153, 637, 618 | other entities (other players, NPCs, mounts, items, stool, talk NPC) | kept: not this player's state |
+  | 592, 594, 598, 638 | object or field writes the record does not hold (stool, item reference, ammo cycling mode, minecart settings) | kept: not packed |
+  | 611, 613-617, 620-626, 628, 629, 634, 614, 600, 601, 645, 647, 644, 668 | getters and setters of world or object state | kept: reads and writes outside the record (the getter pattern) |
+  | 630 `ThrowPristine` | the resume arm for a pristine throw | kept by rule |
+
+- **Open items for the owner.** 565 and 652 are logic bodies that need data the packed rows do not carry (inventory items for
+  the buff entries; world tiles for the torch luck). 612's tile search and 640's other-player loop need the same kind of data.
+  627 is ABI 35 work. The gate closes when these are ported or the owner accepts the managed bodies with a stated reason.
+- **Evidence (this step).** Census 7,000 ticks (`reports/run-server-306811.log`): 43/43 phases, failures 0, declined none,
+  native 698,228, managed 0. 600-tick default (`reports/run-server-307136.log`) and `PLAYER_LIVE=1` (`reports/run-server-307219.log`)
+  arms equal `oracle/mybase.txt`.

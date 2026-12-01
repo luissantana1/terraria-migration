@@ -352,12 +352,35 @@ fn update_equips(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: 
                 state.phase = 3;
             }
             5 => {
+                // The bank4 loop (pristine 13000-13008) when the flag is set: the count (CALL 677), then each item's type and
+                // whether it works in the void bag (CALL 641); the refresh helpers run natively (ABI 34 gate I9 audit).
                 if state.scratch[1] != 0 {
-                    return yield_at(state, 6, call(PLAYER_CALL_BANK4_REFRESH));
+                    return yield_at(state, 27, call(PLAYER_CALL_BANK4_COUNT));
                 }
                 state.phase = 7;
             }
             6 => state.phase = 7,
+            27 => {
+                state.scratch[3] = host.map(|h| h.int_value).unwrap_or(0);
+                state.scratch[4] = 0;
+                state.phase = 28;
+            }
+            28 => {
+                if state.scratch[4] >= state.scratch[3] {
+                    state.phase = 7;
+                    continue;
+                }
+                return yield_at(state, 29, OutWriter::call(PLAYER_CALL_BANK4_ITEM).int(state.scratch[4]).build()?);
+            }
+            29 => {
+                if host.map(|h| h.bool_value != 0).unwrap_or(false) {
+                    let ty = host.map(|h| h.int_value).unwrap_or(0);
+                    refresh_info_accs(&mut state.record, ty);
+                    refresh_mechanical_accs(&mut state.record, ty);
+                }
+                state.scratch[4] += 1;
+                state.phase = 28;
+            }
             7 => {
                 let r = &mut state.record;
                 r.equipped_any_wall_speed_acc = 0;

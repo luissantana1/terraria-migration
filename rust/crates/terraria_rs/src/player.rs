@@ -1086,8 +1086,10 @@ pub const PLAYER_CALL_MINECART_SETTINGS_DEFAULT: i32 = 638;
 pub const PLAYER_CALL_MOUNT_CHECK_BUFF: i32 = 639;
 /// ABI 34 gate I4 (unit 30 `equips`, plans/58): the team-player loop of `RefreshInfoAccsFromTeamPlayers` (pristine 12741).
 pub const PLAYER_CALL_TEAM_INFO_ACCS: i32 = 640;
-/// The bank4 loop of `UpdateEquips` (pristine 13000-13008, `flag` set): RefreshInfoAccs / Mechanical per bank4 item.
-pub const PLAYER_CALL_BANK4_REFRESH: i32 = 641;
+/// The bank4 item at a1 (pristine 13000-13008): int_value = its type, bool_value = the item is a void-bag item (or out of range).
+pub const PLAYER_CALL_BANK4_ITEM: i32 = 641;
+/// `bank4.maxItems` (int_value; ABI 34 gate I9 audit).
+pub const PLAYER_CALL_BANK4_COUNT: i32 = 677;
 /// `mount.UpdateAfterEquips(this)` (pristine 13196), the last statement of `UpdateEquips`.
 pub const PLAYER_CALL_MOUNT_UPDATE_AFTER_EQUIPS: i32 = 642;
 /// `dpsEnd = DateTime.Now` (pristine 13160).
