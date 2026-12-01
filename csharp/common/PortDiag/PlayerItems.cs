@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
+using Terraria.GameContent;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
@@ -49,6 +50,10 @@ internal unsafe struct PlayerArgs
 	internal void P(Point v) { I(v.X); I(v.Y); }
 	internal void R(Rectangle v) { I(v.X); I(v.Y); I(v.Width); I(v.Height); }
 	internal void Npc(NPC n) { I(n == null ? -1 : n.whoAmI); }
+	/// ABI 35: an object argument (PlayerDeathReason, Entity, string) as a handle (PlayerBridge.PushArgObject).
+	internal void Obj(object o) { I(PlayerBridge.PushArgObject(o)); }
+	/// ABI 35: a PlayerNPCHitSource as its item type, projectile type and handle of its string.
+	internal void Hit(PlayerNPCHitSource h) { I(h.ItemType); I(h.ProjType); Obj(h.Other); }
 	internal void Proj(Projectile j) { I(j == null ? -1 : j.whoAmI); }
 
 	/// An Item argument: its inventory slot when it is one of p's inventory objects, else a loose row (59, 60).
@@ -255,7 +260,10 @@ internal static unsafe partial class PlayerBridge
 	/// Run an item entry natively with the packed arguments; true when it finished (the outputs are in a.Done).
 	internal static bool RunEntry(Player p, int entry, ref PlayerArgs a)
 	{
-		if (a.Overflow || a.MaxRowPlus1 > ItemRowCount(entry) || !RunNative(p, entry, ref a.Command, out NativeNpcCommand done, a.Loose0, a.Loose1))
+		NativeNpcCommand done = default;
+		bool ran = !a.Overflow && a.MaxRowPlus1 <= ItemRowCount(entry) && RunNative(p, entry, ref a.Command, out done, a.Loose0, a.Loose1);
+		if (_depth == 0) _argObjects.Clear();
+		if (!ran)
 		{
 			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
 			return false;
@@ -264,6 +272,12 @@ internal static unsafe partial class PlayerBridge
 		_native[entry]++;
 		return true;
 	}
+
+	// ABI 35: object arguments travel as handles. PlayerArgs.Obj pushes the object here and packs its index (-1: null); the
+	// list is emptied when the outermost RunEntry returns (a nested entry reads the handles of its caller's run).
+	private static readonly List<object> _argObjects = new List<object>();
+	internal static int PushArgObject(object o) { if (o == null) return -1; _argObjects.Add(o); return _argObjects.Count - 1; }
+	internal static object ArgObjectAt(int h) => h >= 0 && h < _argObjects.Count ? _argObjects[h] : null;
 
 	/// ItemCheckWrapped(int i): the ABI 32 int hook, bracketed by the census scope.
 	internal static void RunItemCheckWrapped(Player p, int entry, int i, Action<int> managed)
@@ -431,6 +445,17 @@ internal static unsafe partial class PlayerBridge
 		{ 565, ("RollOnlyBadLuck", 1) }, { 566, ("RollBadLuckExtreme", 1) }, { 567, ("RollOnlyBadLuckExtreme", 1) }, { 568, ("AddCoinLuck", 2) },
 		{ 569, ("UpdateSunScorch", 0) }, { 570, ("UpdateBiomes", 0) },
 		{ 576, ("UpdateLifeRegen", 0) }, { 577, ("UpdateManaRegen", 0) }, { 578, ("ApplyManaRegenerationDelay", 0) }, { 579, ("HurtLifeRegen", 1) },
+		// ABI 35 (player.rs "ABI 35" table; units 37..42). No ABI 35 entry takes an Item: no rows.
+		{ 592, ("Hurt", 8) }, { 593, ("KillMe", 4) }, { 594, ("KillMeForGood", 0) }, { 595, ("KillMe_DustExplosion", 2) },
+		{ 608, ("ShadowDodge", 0) }, { 609, ("BrainOfConfusionDodge", 0) }, { 610, ("NinjaDodge", 0) }, { 611, ("UpdateDead", 0) }, { 612, ("Ghost", 0) },
+		{ 613, ("SetOrRequestSpectating", 1) },
+		{ 624, ("Spawn", 1) }, { 625, ("Spawn_SetPositionAtWorldSpawn", 0) }, { 626, ("Spawn_SetPosition", 2) }, { 627, ("Spawn_SetPositionAtTeamSpawn", 1) },
+		{ 631, ("FindSpawn", 0) }, { 632, ("RemoveSpawn", 0) },
+		{ 633, ("ChangeSpawn", 2) },
+		{ 640, ("Teleport", 3) }, { 641, ("MagicConch", 0) }, { 642, ("Shellphone_Spawn", 0) }, { 643, ("DemonConch", 0) }, { 644, ("TeleportationPotion", 0) },
+		{ 656, ("StatusFromNPC", 1) }, { 657, ("StatusToNPC", 2) }, { 658, ("StatusToPlayerPvP", 2) },
+		{ 672, ("OnHit", 3) }, { 673, ("CollideWithNPCs", 6) }, { 674, ("ApplyDamageToNPC", 8) }, { 675, ("ApplyDamageToNPC", 6) },
+		{ 676, ("GiveImmuneTimeForCollisionAttack", 1) }, { 677, ("CanNPCBeHitByPlayerOrPlayerProjectile", 2) },
 	};
 
 	private static readonly Dictionary<int, (string Name, int Params)> ReflectedCalls = new Dictionary<int, (string, int)>
@@ -525,9 +550,15 @@ internal static unsafe partial class PlayerBridge
 		return types;
 	}
 
+	/// ABI 35: entries whose bool parameters travel as one int (the rewriter's PackBools; bit k = the k-th bool parameter).
+	private static readonly HashSet<string> PackedBoolMethods = new HashSet<string> { "Hurt/8" };
+
+	private static bool PacksBools(MethodInfo m) => PackedBoolMethods.Contains(m.Name + "/" + m.GetParameters().Length);
+
 	private static void CheckRule(MethodInfo m, List<string> problems)
 	{
 		int ints = 0, floats = 0, outInts = 0, outFloats = 0;
+		bool packed = PacksBools(m), boolSlot = false;
 		void Count(Type t, ref int i, ref int f, string where)
 		{
 			int si = SlotInts(t), sf = SlotFloats(t);
@@ -538,6 +569,7 @@ internal static unsafe partial class PlayerBridge
 		foreach (ParameterInfo p in m.GetParameters())
 		{
 			Type t = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
+			if (packed && t == typeof(bool) && !p.IsOut && !p.ParameterType.IsByRef) { if (!boolSlot) { ints += 1; boolSlot = true; } continue; }
 			if (!p.IsOut) Count(t, ref ints, ref floats, p.Name);
 			if (p.ParameterType.IsByRef) Count(t, ref outInts, ref outFloats, p.Name);
 		}
@@ -549,6 +581,8 @@ internal static unsafe partial class PlayerBridge
 	{
 		if (t == typeof(int) || t == typeof(short) || t == typeof(byte) || t == typeof(sbyte) || t == typeof(ushort) || t == typeof(bool) || t.IsEnum) return 1;
 		if (t == typeof(Item) || t == typeof(NPC) || t == typeof(Projectile) || t == typeof(Player.ItemCheckContext)) return 1;
+		if (t == typeof(PlayerDeathReason) || t == typeof(Entity) || t == typeof(string)) return 1; // ABI 35: handles
+		if (t == typeof(PlayerNPCHitSource)) return 3; // ABI 35: item type, projectile type, handle of Other
 		if (t == typeof(double) || t == typeof(Point)) return 2;
 		if (t == typeof(Rectangle)) return 4;
 		if (t == typeof(float) || t == typeof(Vector2)) return 0;
@@ -568,10 +602,18 @@ internal static unsafe partial class PlayerBridge
 		ParameterInfo[] ps = m.GetParameters();
 		object[] values = new object[ps.Length];
 		int ni = 1, nf = 0;
+		bool packed = PacksBools(m), bitsRead = false;
+		int bits = 0, bitIndex = 0;
 		for (int k = 0; k < ps.Length; k++)
 		{
 			Type t = ps[k].ParameterType.IsByRef ? ps[k].ParameterType.GetElementType() : ps[k].ParameterType;
 			if (ps[k].IsOut) { values[k] = t.IsValueType ? Activator.CreateInstance(t) : null; continue; }
+			if (packed && t == typeof(bool) && !ps[k].ParameterType.IsByRef)
+			{
+				if (!bitsRead) { bits = c.Ints[ni++]; bitsRead = true; }
+				values[k] = ((bits >> bitIndex++) & 1) != 0;
+				continue;
+			}
 			if (!ReadValue(p, t, ref c, ref ni, ref nf, depth, out values[k])) return false;
 		}
 		object ret = m.Invoke(p, values);
@@ -602,6 +644,7 @@ internal static unsafe partial class PlayerBridge
 		if (t == typeof(Rectangle)) { value = new Rectangle(c.Ints[ni], c.Ints[ni + 1], c.Ints[ni + 2], c.Ints[ni + 3]); ni += 4; return true; }
 		if (t == typeof(Point)) { value = new Point(c.Ints[ni], c.Ints[ni + 1]); ni += 2; return true; }
 		if (t == typeof(double)) { value = BitConverter.Int64BitsToDouble((long)(((ulong)(uint)c.Ints[ni + 1] << 32) | (uint)c.Ints[ni])); ni += 2; return true; }
+		if (t == typeof(PlayerNPCHitSource)) { value = new PlayerNPCHitSource(c.Ints[ni], c.Ints[ni + 1], ArgObjectAt(c.Ints[ni + 2]) as string); ni += 3; return true; }
 		int v = c.Ints[ni++];
 		if (t == typeof(bool)) value = v != 0;
 		else if (t == typeof(int)) value = v;
@@ -614,6 +657,7 @@ internal static unsafe partial class PlayerBridge
 		else if (t == typeof(NPC)) value = v >= 0 && v < Main.maxNPCs ? Main.npc[v] : null;
 		else if (t == typeof(Projectile)) value = v >= 0 && v < Main.maxProjectiles ? Main.projectile[v] : null;
 		else if (t == typeof(Player.ItemCheckContext)) value = new Player.ItemCheckContext { SkipItemConsumption = v != 0 };
+		else if (t == typeof(PlayerDeathReason) || t == typeof(Entity) || t == typeof(string)) value = ArgObjectAt(v);
 		else return false;
 		return true;
 	}

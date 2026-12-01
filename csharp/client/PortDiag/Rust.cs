@@ -24,7 +24,7 @@ public static class Rust
 	/// The ABI the C# side expects. Must match `trs_abi_version()`. Bump both together whenever an
 	/// exported signature changes, so a stale .so beside a fresh host fails loudly instead of
 	/// corrupting state quietly.
-	private const int ExpectedAbi = 34;
+	private const int ExpectedAbi = 35;
 
 	private static int _state = -1;
 

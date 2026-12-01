@@ -1785,6 +1785,8 @@ internal static class Program
 	private sealed class PlayerItemHook
 	{
 		internal string Name, Entry; internal int Params;
+		/// ABI 35: the bool parameters travel as one int (bit k = the k-th bool parameter), one slot in the 7-slot rule.
+		internal bool PackBools;
 		internal PlayerItemHook(string name, int parameters, string entry) { Name = name; Params = parameters; Entry = entry; }
 		internal string Marker() => "global::Terraria.PortDiag.PlayerBridge.RunEntry(this, global::Terraria.PortDiag.PlayerEntry." + Entry + ",";
 	}
@@ -1962,6 +1964,39 @@ internal static class Program
 		new PlayerItemHook("UpdateManaRegen", 0, "UpdateManaRegen"),
 		new PlayerItemHook("ApplyManaRegenerationDelay", 0, "ApplyManaRegenerationDelay"),
 		new PlayerItemHook("HurtLifeRegen", 1, "HurtLifeRegen"),
+		// ABI 35 (units 37..42). The static spawn helpers (Spawn_ForceClearArea, CheckSpawn, CheckSpawn_Internal) have no
+		// hook yet: a static method has no player for the pump (decided with unit 39).
+		new PlayerItemHook("Hurt", 8, "Hurt") { PackBools = true },
+		new PlayerItemHook("KillMe", 4, "KillMe"),
+		new PlayerItemHook("KillMeForGood", 0, "KillMeForGood"),
+		new PlayerItemHook("KillMe_DustExplosion", 2, "KillMeDustExplosion"),
+		new PlayerItemHook("ShadowDodge", 0, "ShadowDodge"),
+		new PlayerItemHook("BrainOfConfusionDodge", 0, "BrainOfConfusionDodge"),
+		new PlayerItemHook("NinjaDodge", 0, "NinjaDodge"),
+		new PlayerItemHook("UpdateDead", 0, "UpdateDead"),
+		new PlayerItemHook("Ghost", 0, "Ghost"),
+		new PlayerItemHook("SetOrRequestSpectating", 1, "SetOrRequestSpectating"),
+		new PlayerItemHook("Spawn", 1, "Spawn"),
+		new PlayerItemHook("Spawn_SetPositionAtWorldSpawn", 0, "SpawnSetPositionAtWorldSpawn"),
+		new PlayerItemHook("Spawn_SetPosition", 2, "SpawnSetPosition"),
+		new PlayerItemHook("Spawn_SetPositionAtTeamSpawn", 1, "SpawnSetPositionAtTeamSpawn"),
+		new PlayerItemHook("FindSpawn", 0, "FindSpawn"),
+		new PlayerItemHook("RemoveSpawn", 0, "RemoveSpawn"),
+		new PlayerItemHook("ChangeSpawn", 2, "ChangeSpawn"),
+		new PlayerItemHook("Teleport", 3, "Teleport"),
+		new PlayerItemHook("MagicConch", 0, "MagicConch"),
+		new PlayerItemHook("Shellphone_Spawn", 0, "ShellphoneSpawn"),
+		new PlayerItemHook("DemonConch", 0, "DemonConch"),
+		new PlayerItemHook("TeleportationPotion", 0, "TeleportationPotion"),
+		new PlayerItemHook("StatusFromNPC", 1, "StatusFromNpc"),
+		new PlayerItemHook("StatusToNPC", 2, "StatusToNpc"),
+		new PlayerItemHook("StatusToPlayerPvP", 2, "StatusToPlayerPvP"),
+		new PlayerItemHook("OnHit", 3, "OnHit"),
+		new PlayerItemHook("CollideWithNPCs", 6, "CollideWithNpcs"),
+		new PlayerItemHook("ApplyDamageToNPC", 8, "ApplyDamageToNpcByIdentifier"),
+		new PlayerItemHook("ApplyDamageToNPC", 6, "ApplyDamageToNpc"),
+		new PlayerItemHook("GiveImmuneTimeForCollisionAttack", 1, "GiveImmuneTimeForCollisionAttack"),
+		new PlayerItemHook("CanNPCBeHitByPlayerOrPlayerProjectile", 2, "CanNpcBeHitByPlayerOrPlayerProjectile"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.
@@ -1974,6 +2009,10 @@ internal static class Program
 		{ "NPC", ("{1}.Npc({0});", null) }, { "Projectile", ("{1}.Proj({0});", null) },
 		{ "ItemCheckContext", ("{1}.B({0}.SkipItemConsumption);", null) },
 		{ "CompositeArmStretchAmount", ("{1}.I((int){0});", "(CompositeArmStretchAmount){1}.OutI()") },
+		// ABI 35: object arguments travel as handles (PlayerArgs.Obj, one int); the struct PlayerNPCHitSource as its parts.
+		{ "PlayerDeathReason", ("{1}.Obj({0});", null) }, { "Entity", ("{1}.Obj({0});", null) }, { "string", ("{1}.Obj({0});", null) },
+		{ "PlayerNPCHitSource", ("{1}.Hit({0});", null) },
+		{ "PlayerSpawnContext", ("{1}.I((int){0});", "(PlayerSpawnContext){1}.OutI()") },
 	};
 
 	private static string PlayerItemWrapperBody(MethodDeclarationSyntax m, PlayerItemHook h, out string error)
@@ -1987,12 +2026,21 @@ internal static class Program
 		string retType = m.ReturnType.ToString().Trim();
 		bool returns = retType != "void";
 		if (returns && (!PlayerArgRule.TryGetValue(retType, out var rr) || rr.Out == null)) { error = "return type " + retType; return null; }
+		// PackBools: the plain bool parameters, in order; one int (bit k = the k-th) at the place of the first.
+		var boolNames = h.PackBools ? m.ParameterList.Parameters.Where(q => q.Type.ToString().Trim() == "bool" && q.Modifiers.Count == 0).Select(q => q.Identifier.ValueText).ToList() : new List<string>();
+		string boolsPacked = boolNames.Count == 0 ? null : a + ".I(" + string.Join(" | ", boolNames.Select((n, k) => "((" + n + " ? 1 : 0) << " + k + ")")) + ");";
 		foreach (var prm in m.ParameterList.Parameters)
 		{
 			string name = prm.Identifier.ValueText, type = prm.Type.ToString().Trim();
 			bool isRef = prm.Modifiers.Any(t => t.IsKind(SyntaxKind.RefKeyword)), isOut = prm.Modifiers.Any(t => t.IsKind(SyntaxKind.OutKeyword));
 			if (prm.Modifiers.Any(t => !t.IsKind(SyntaxKind.RefKeyword) && !t.IsKind(SyntaxKind.OutKeyword))) { error = "parameter " + name + " modifier"; return null; }
 			if (!PlayerArgRule.TryGetValue(type, out var rule)) { error = "parameter " + name + " type " + type; return null; }
+			if (boolNames.Count > 0 && type == "bool" && !isOut && !isRef)
+			{
+				if (name == boolNames[0]) pack.Add(boolsPacked);
+				call.Add(name);
+				continue;
+			}
 			if (!isOut) pack.Add(string.Format(rule.In, name, a));
 			if (isRef || isOut)
 			{

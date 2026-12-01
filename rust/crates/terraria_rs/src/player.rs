@@ -316,6 +316,49 @@
 //! | 578 | 36 regen | `ApplyManaRegenerationDelay()` 19515 (**ported**) | - | - |
 //! | 579 | 36 regen | `HurtLifeRegen(int dmg)` 19507 | dmg i0 | - |
 //!
+//! # ABI 35: hurt, death, respawn, teleport, status, contact (units 37..=42, entries 592..=687)
+//!
+//! Porter brief: plans/player-abi35-brief.md (the split, pristine line ranges). Entries are the methods of the split and
+//! the three helpers of `CollideWithNPCs` (`ApplyDamageToNPC` in both overloads, `GiveImmuneTimeForCollisionAttack`,
+//! `CanNPCBeHitByPlayerOrPlayerProjectile`). No ABI 35 entry takes an `Item`: none gets item rows.
+//!
+//! | id  | unit | managed method (Player), pristine line | inputs (args) | outputs (DONE) |
+//! |-----|------|-----------------------------------------|---------------|----------------|
+//! | 592 | 37 hurt | `Hurt(PlayerDeathReason, int, int, bool pvp, bool quiet, bool crit, int cooldownCounter, bool dodgeable) -> double` 38556 | reason (handle) i0, Damage i1, hitDirection i2, bits i3 (bit0 pvp, bit1 quiet, bit2 crit, bit3 dodgeable: the bool parameters packed in one int), cooldownCounter i4 | ret DONE f0 (double, two ints) |
+//! | 593 | 37 hurt | `KillMe(PlayerDeathReason, double dmg, int hitDirection, bool pvp)` 39193 | reason (object), dmg (double), hitDirection i1, pvp i2 | - |
+//! | 594 | 37 hurt | `KillMeForGood()` 39175 | - | - |
+//! | 595 | 37 hurt | `KillMe_DustExplosion(PlayerDeathReason, int hitDirection)` 39416 | reason (object), hitDirection i1 | - |
+//! | 608 | 38 dodge_dead_ghost | `ShadowDodge()` 38382 | - | - |
+//! | 609 | 38 dodge_dead_ghost | `BrainOfConfusionDodge()` 38405 | - | - |
+//! | 610 | 38 dodge_dead_ghost | `NinjaDodge()` 38478 | - | - |
+//! | 611 | 38 dodge_dead_ghost | `UpdateDead()` 17035 | - | - |
+//! | 612 | 38 dodge_dead_ghost | `Ghost()` 6714 | - | - |
+//! | 613 | 38 dodge_dead_ghost | `SetOrRequestSpectating(int target)` 17344 | target i0 | - |
+//! | 624 | 39 spawn | `Spawn(PlayerSpawnContext)` 37893 | context (enum) i0 | - |
+//! | 625 | 39 spawn | `Spawn_SetPositionAtWorldSpawn()` 38165 | - | - |
+//! | 626 | 39 spawn | `Spawn_SetPosition(int floorX, int floorY)` 38346 | floorX i0, floorY i1 | - |
+//! | 627 | 39 spawn | `Spawn_SetPositionAtTeamSpawn(PlayerSpawnContext)` 38352 | context (enum) i0 | - |
+//! | 628 | 39 spawn | `Spawn_ForceClearArea(int floorX, int floorY)` (static) 38273 | floorX i0, floorY i1 | - |
+//! | 629 | 39 spawn | `CheckSpawn(int x, int y) -> bool` (static) 55321 | x i0, y i1 | ret i0 |
+//! | 630 | 39 spawn | `CheckSpawn_Internal(int x, int y) -> bool` (static) 55330 | x i0, y i1 | ret i0 |
+//! | 631 | 39 spawn | `FindSpawn()` 55380 | - | - |
+//! | 632 | 39 spawn | `RemoveSpawn()` 55399 | - | - |
+//! | 633 | 39 spawn | `ChangeSpawn(int x, int y)` 55423 | x i0, y i1 | - |
+//! | 640 | 40 teleport | `Teleport(Vector2 newPos, int Style, int extraInfo)` 37772 | newPos f0,f1, Style i0, extraInfo i1 | - |
+//! | 641 | 40 teleport | `MagicConch()` 56889 | - | - |
+//! | 642 | 40 teleport | `Shellphone_Spawn()` 56955 | - | - |
+//! | 643 | 40 teleport | `DemonConch()` 56974 | - | - |
+//! | 644 | 40 teleport | `TeleportationPotion()` 57056 | - | - |
+//! | 656 | 41 status | `StatusFromNPC(NPC npc)` 22513 | npc i0 (NPC index or none) | - |
+//! | 657 | 41 status | `StatusToNPC(int type, int i)` 6500 | type i0, i i1 | - |
+//! | 658 | 41 status | `StatusToPlayerPvP(int type, int i)` 6618 | type i0, i i1 | - |
+//! | 672 | 42 onhit_contact | `OnHit(float x, float y, Entity victim)` 6912 | x f0, y f1, victim (Entity) i0 | - |
+//! | 673 | 42 onhit_contact | `CollideWithNPCs(Rectangle myRect, float Damage, float Knockback, int NPCImmuneTime, int PlayerImmuneTime, int sourceItemId) -> int` 20534 | myRect (4 ints), Damage f0, Knockback f1, NPCImmuneTime i4, PlayerImmuneTime i5, sourceItemId i6 | ret i0 |
+//! | 674 | 42 onhit_contact | `ApplyDamageToNPC(NPC, int, float, int, bool, string, int, int)` 20590 (helper) | npc i0, damage i1, knockback f0, direction i2, crit i3, sourceIdentifier (string), sourceItemId i4, sourceProjectileId i5 | - |
+//! | 675 | 42 onhit_contact | `ApplyDamageToNPC(NPC, int, float, int, bool, PlayerNPCHitSource)` 20595 (helper) | npc i0, damage i1, knockback f0, direction i2, crit i3, hitSource (object) | - |
+//! | 676 | 42 onhit_contact | `GiveImmuneTimeForCollisionAttack(int time)` 20652 (helper) | time i0 | - |
+//! | 677 | 42 onhit_contact | `CanNPCBeHitByPlayerOrPlayerProjectile(NPC npc, Projectile projectile) -> bool` 20671 (helper) | npc i0, projectile i1 | ret i0 |
+//!
 //! # Ids
 //!
 //! Presentation and service ids: `player_unit_id(N, n)` = 200000 + N * 1000 + n, n in 0..=999, one block per unit;
@@ -476,7 +519,13 @@ pub const PLAYER_UNIT_EQUIP_FUNC_B: i32 = 33;
 pub const PLAYER_UNIT_SETS: i32 = 34;
 pub const PLAYER_UNIT_LUCK: i32 = 35;
 pub const PLAYER_UNIT_REGEN: i32 = 36;
-pub const PLAYER_UNIT_COUNT: i32 = 37;
+pub const PLAYER_UNIT_HURT: i32 = 37;
+pub const PLAYER_UNIT_DODGE_DEAD_GHOST: i32 = 38;
+pub const PLAYER_UNIT_SPAWN: i32 = 39;
+pub const PLAYER_UNIT_TELEPORT: i32 = 40;
+pub const PLAYER_UNIT_STATUS: i32 = 41;
+pub const PLAYER_UNIT_ONHIT_CONTACT: i32 = 42;
+pub const PLAYER_UNIT_COUNT: i32 = 43;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -693,9 +742,46 @@ pub const PLAYER_ENTRY_UPDATE_LIFE_REGEN: i32 = 576; // UpdateLifeRegen
 pub const PLAYER_ENTRY_UPDATE_MANA_REGEN: i32 = 577; // UpdateManaRegen
 pub const PLAYER_ENTRY_APPLY_MANA_REGENERATION_DELAY: i32 = 578; // ApplyManaRegenerationDelay
 pub const PLAYER_ENTRY_HURT_LIFE_REGEN: i32 = 579; // HurtLifeRegen
+// ABI 35 (units 37..=42, entries 592..=687; section "ABI 35" of the module comment). Helpers of CollideWithNPCs are entries.
+pub const PLAYER_ENTRY_HURT: i32 = 592; // Hurt(PlayerDeathReason, int, int, bool, bool, bool, int, bool) -> double
+pub const PLAYER_ENTRY_KILL_ME: i32 = 593; // KillMe(PlayerDeathReason, double, int, bool)
+pub const PLAYER_ENTRY_KILL_ME_FOR_GOOD: i32 = 594; // KillMeForGood()
+pub const PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION: i32 = 595; // KillMe_DustExplosion(PlayerDeathReason, int)
+pub const PLAYER_ENTRY_SHADOW_DODGE: i32 = 608; // ShadowDodge()
+pub const PLAYER_ENTRY_BRAIN_OF_CONFUSION_DODGE: i32 = 609; // BrainOfConfusionDodge()
+pub const PLAYER_ENTRY_NINJA_DODGE: i32 = 610; // NinjaDodge()
+pub const PLAYER_ENTRY_UPDATE_DEAD: i32 = 611; // UpdateDead()
+pub const PLAYER_ENTRY_GHOST: i32 = 612; // Ghost()
+pub const PLAYER_ENTRY_SET_OR_REQUEST_SPECTATING: i32 = 613; // SetOrRequestSpectating(int)
+pub const PLAYER_ENTRY_SPAWN: i32 = 624; // Spawn(PlayerSpawnContext)
+pub const PLAYER_ENTRY_SPAWN_SET_POSITION_AT_WORLD_SPAWN: i32 = 625; // Spawn_SetPositionAtWorldSpawn()
+pub const PLAYER_ENTRY_SPAWN_SET_POSITION: i32 = 626; // Spawn_SetPosition(int, int)
+pub const PLAYER_ENTRY_SPAWN_SET_POSITION_AT_TEAM_SPAWN: i32 = 627; // Spawn_SetPositionAtTeamSpawn(PlayerSpawnContext)
+pub const PLAYER_ENTRY_SPAWN_FORCE_CLEAR_AREA: i32 = 628; // Spawn_ForceClearArea(int, int) (static)
+pub const PLAYER_ENTRY_CHECK_SPAWN: i32 = 629; // CheckSpawn(int, int) (static) -> bool
+pub const PLAYER_ENTRY_CHECK_SPAWN_INTERNAL: i32 = 630; // CheckSpawn_Internal(int, int) (static) -> bool
+pub const PLAYER_ENTRY_FIND_SPAWN: i32 = 631; // FindSpawn()
+pub const PLAYER_ENTRY_REMOVE_SPAWN: i32 = 632; // RemoveSpawn()
+pub const PLAYER_ENTRY_CHANGE_SPAWN: i32 = 633; // ChangeSpawn(int, int)
+pub const PLAYER_ENTRY_TELEPORT: i32 = 640; // Teleport(Vector2, int, int)
+pub const PLAYER_ENTRY_MAGIC_CONCH: i32 = 641; // MagicConch()
+pub const PLAYER_ENTRY_SHELLPHONE_SPAWN: i32 = 642; // Shellphone_Spawn()
+pub const PLAYER_ENTRY_DEMON_CONCH: i32 = 643; // DemonConch()
+pub const PLAYER_ENTRY_TELEPORTATION_POTION: i32 = 644; // TeleportationPotion()
+pub const PLAYER_ENTRY_STATUS_FROM_NPC: i32 = 656; // StatusFromNPC(NPC)
+pub const PLAYER_ENTRY_STATUS_TO_NPC: i32 = 657; // StatusToNPC(int, int)
+pub const PLAYER_ENTRY_STATUS_TO_PLAYER_PVP: i32 = 658; // StatusToPlayerPvP(int, int)
+pub const PLAYER_ENTRY_ON_HIT: i32 = 672; // OnHit(float, float, Entity)
+pub const PLAYER_ENTRY_COLLIDE_WITH_NPCS: i32 = 673; // CollideWithNPCs(Rectangle, float, float, int, int, int) -> int
+pub const PLAYER_ENTRY_APPLY_DAMAGE_TO_NPC_BY_IDENTIFIER: i32 = 674; // ApplyDamageToNPC(NPC, int, float, int, bool, string, int, int)
+pub const PLAYER_ENTRY_APPLY_DAMAGE_TO_NPC: i32 = 675; // ApplyDamageToNPC(NPC, int, float, int, bool, PlayerNPCHitSource)
+pub const PLAYER_ENTRY_GIVE_IMMUNE_TIME_FOR_COLLISION_ATTACK: i32 = 676; // GiveImmuneTimeForCollisionAttack(int)
+pub const PLAYER_ENTRY_CAN_NPC_BE_HIT_BY_PLAYER_OR_PROJECTILE: i32 = 677; // CanNPCBeHitByPlayerOrPlayerProjectile(NPC, Projectile) -> bool
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
+/// The first ABI 35 entry: no ABI 35 entry takes an `Item` argument, so none gets item rows ([`player_item_rows`]).
+pub const PLAYER_ENTRY_FIRST_ABI35: i32 = 592;
 pub const PLAYER_ENTRY_SLOTS: i32 = PLAYER_UNIT_COUNT * 16;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1552,7 +1638,7 @@ pub const fn armor_row(slot: i32) -> i32 {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry < PLAYER_ENTRY_FIRST_ITEM || entry >= PLAYER_ENTRY_SLOTS {
+    if entry < PLAYER_ENTRY_FIRST_ITEM || entry >= PLAYER_ENTRY_FIRST_ABI35 {
         0
     } else if entry < PLAYER_ENTRY_FIRST_ABI34 {
         PLAYER_ITEM_ROWS_ABI33
@@ -2147,6 +2233,12 @@ mod u33_equip_func_b;
 mod u34_sets;
 mod u35_luck;
 mod u36_regen;
+mod u37_hurt;
+mod u38_dodge_dead_ghost;
+mod u39_spawn;
+mod u40_teleport;
+mod u41_status;
+mod u42_onhit_contact;
 
 /// Whether the native pump runs an entry in production. The self-test entry is never routed.
 pub fn player_admitted(entry: i32) -> bool {
@@ -2192,6 +2284,12 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_SETS => u34_sets::admits(entry),
         PLAYER_UNIT_LUCK => u35_luck::admits(entry),
         PLAYER_UNIT_REGEN => u36_regen::admits(entry),
+        PLAYER_UNIT_HURT => u37_hurt::admits(entry),
+        PLAYER_UNIT_DODGE_DEAD_GHOST => u38_dodge_dead_ghost::admits(entry),
+        PLAYER_UNIT_SPAWN => u39_spawn::admits(entry),
+        PLAYER_UNIT_TELEPORT => u40_teleport::admits(entry),
+        PLAYER_UNIT_STATUS => u41_status::admits(entry),
+        PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         _ => false,
     }
 }
@@ -2253,6 +2351,12 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_SETS => u34_sets::advance(state, host, ctx, rng),
         PLAYER_UNIT_LUCK => u35_luck::advance(state, host, ctx, rng),
         PLAYER_UNIT_REGEN => u36_regen::advance(state, host, ctx, rng),
+        PLAYER_UNIT_HURT => u37_hurt::advance(state, host, ctx, rng),
+        PLAYER_UNIT_DODGE_DEAD_GHOST => u38_dodge_dead_ghost::advance(state, host, ctx, rng),
+        PLAYER_UNIT_SPAWN => u39_spawn::advance(state, host, ctx, rng),
+        PLAYER_UNIT_TELEPORT => u40_teleport::advance(state, host, ctx, rng),
+        PLAYER_UNIT_STATUS => u41_status::advance(state, host, ctx, rng),
+        PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
@@ -2703,7 +2807,7 @@ pub(crate) mod tests {
         }
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 592);
+        assert_eq!(PLAYER_ENTRY_SLOTS, 688);
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");

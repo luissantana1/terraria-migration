@@ -26,5 +26,6 @@ Each unit is a file `rust/crates/terraria_rs/src/player/u37_hurt.rs` .. `u42_onh
 ## Status
 
 - B1 (this commit): the split above. Nothing is ported yet.
-- B2 (ids, stubs), B3 (ABI 35), B4 (rewriter), B5 (census phases), B6 (checks, commit): not started.
+- B2 (ids 592..677, stubs, C# rows and partials), B3 (ABI 35), B4 (31 rewriter hooks; the static spawn helpers 628..630 are not hooked, decided at unit 39), B5 (census phases: teleport items, NPC contact, entry-reach extended), B6 (checks: test 1113, census 48/48 phases, failures 0, native 0, both 600-tick arms match mybase): done in the scaffolding commit.
+- Census gaps left for the gate: 594 KillMeForGood, 628..630 static helpers, 641..644 conch/shellphone/teleport-potion item uses (not reached by the item phases).
 - Phase C (the ports, one unit at a time) and phase D (the gate and `trs_player_update_all`) follow.

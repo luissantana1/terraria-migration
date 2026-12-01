@@ -171,8 +171,15 @@ internal static class PlayerEntry
 	internal const int UpdateArmorSets = 544, UpdateTimerCrit = 545, UpdateSnappingStone = 546, UpdateSnakeBand = 547, UpdateAmmoCycler = 548, UpdateSentryBackpack = 549, UpdateHarpyCharm = 550, UpdateMaxTurrets = 551, CapAttackSpeeds = 552; // unit 34 sets
 	internal const int UpdateLuck = 560, UpdateLuckFactors = 561, RecalculateLuck = 562, RollLuck = 563, RollBadLuck = 564, RollOnlyBadLuck = 565, RollBadLuckExtreme = 566, RollOnlyBadLuckExtreme = 567, AddCoinLuck = 568, UpdateSunScorch = 569, UpdateBiomes = 570; // unit 35 luck
 	internal const int UpdateLifeRegen = 576, UpdateManaRegen = 577, ApplyManaRegenerationDelay = 578, HurtLifeRegen = 579; // unit 36 regen
+	// ABI 35 (plans/player-abi35-brief.md): unit 37 hurt, 38 dodge_dead_ghost, 39 spawn, 40 teleport, 41 status, 42 onhit_contact.
+	internal const int Hurt = 592, KillMe = 593, KillMeForGood = 594, KillMeDustExplosion = 595; // unit 37 hurt
+	internal const int ShadowDodge = 608, BrainOfConfusionDodge = 609, NinjaDodge = 610, UpdateDead = 611, Ghost = 612, SetOrRequestSpectating = 613; // unit 38 dodge_dead_ghost
+	internal const int Spawn = 624, SpawnSetPositionAtWorldSpawn = 625, SpawnSetPosition = 626, SpawnSetPositionAtTeamSpawn = 627, SpawnForceClearArea = 628, CheckSpawn = 629, CheckSpawnInternal = 630, FindSpawn = 631, RemoveSpawn = 632, ChangeSpawn = 633; // unit 39 spawn
+	internal const int Teleport = 640, MagicConch = 641, ShellphoneSpawn = 642, DemonConch = 643, TeleportationPotion = 644; // unit 40 teleport
+	internal const int StatusFromNpc = 656, StatusToNpc = 657, StatusToPlayerPvP = 658; // unit 41 status
+	internal const int OnHit = 672, CollideWithNpcs = 673, ApplyDamageToNpcByIdentifier = 674, ApplyDamageToNpc = 675, GiveImmuneTimeForCollisionAttack = 676, CanNpcBeHitByPlayerOrPlayerProjectile = 677; // unit 42 onhit_contact
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 592; // 37 units * 16
+	internal const int Slots = 688; // 43 units * 16
 }
 
 internal static unsafe partial class PlayerBridge
@@ -348,7 +355,8 @@ internal static unsafe partial class PlayerBridge
 
 	private static readonly string[] UnitNames = { "shared", "body1-5", "unused2", "unused3", "unused4", "unused5", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles",
 		"use", "gate", "styles", "melee", "shootA", "shootB", "shootC", "mining", "placeTiles", "placeMisc", "tools", "owner",
-		"buffsA", "buffsB", "buffsC", "buffOps", "reset", "equips", "armor", "equipFuncA", "equipFuncB", "sets", "luck", "regen" };
+		"buffsA", "buffsB", "buffsC", "buffOps", "reset", "equips", "armor", "equipFuncA", "equipFuncB", "sets", "luck", "regen",
+		"hurt", "dodgeDeadGhost", "spawn", "teleport", "status", "onhitContact" };
 	internal static int UnitCount => UnitNames.Length;
 
 	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
@@ -1005,6 +1013,12 @@ internal static unsafe partial class PlayerBridge
 	static partial void PresentationUnit34(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit35(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit36(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit37(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit38(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit39(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit40(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit41(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit42(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void ServiceUnit1(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit2(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit3(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
@@ -1041,6 +1055,12 @@ internal static unsafe partial class PlayerBridge
 	static partial void ServiceUnit34(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit35(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit36(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit37(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit38(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit39(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit40(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit41(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit42(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 
 	private static void PresentationUnits(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -1082,6 +1102,12 @@ internal static unsafe partial class PlayerBridge
 			case 34: PresentationUnit34(p, ref c, ref handled); break;
 			case 35: PresentationUnit35(p, ref c, ref handled); break;
 			case 36: PresentationUnit36(p, ref c, ref handled); break;
+			case 37: PresentationUnit37(p, ref c, ref handled); break;
+			case 38: PresentationUnit38(p, ref c, ref handled); break;
+			case 39: PresentationUnit39(p, ref c, ref handled); break;
+			case 40: PresentationUnit40(p, ref c, ref handled); break;
+			case 41: PresentationUnit41(p, ref c, ref handled); break;
+			case 42: PresentationUnit42(p, ref c, ref handled); break;
 		}
 	}
 
@@ -1125,6 +1151,12 @@ internal static unsafe partial class PlayerBridge
 			case 34: ServiceUnit34(p, ref c, result, ref handled); break;
 			case 35: ServiceUnit35(p, ref c, result, ref handled); break;
 			case 36: ServiceUnit36(p, ref c, result, ref handled); break;
+			case 37: ServiceUnit37(p, ref c, result, ref handled); break;
+			case 38: ServiceUnit38(p, ref c, result, ref handled); break;
+			case 39: ServiceUnit39(p, ref c, result, ref handled); break;
+			case 40: ServiceUnit40(p, ref c, result, ref handled); break;
+			case 41: ServiceUnit41(p, ref c, result, ref handled); break;
+			case 42: ServiceUnit42(p, ref c, result, ref handled); break;
 		}
 	}
 }

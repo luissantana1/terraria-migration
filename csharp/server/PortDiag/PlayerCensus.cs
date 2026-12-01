@@ -51,6 +51,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
+using Terraria.GameContent;
 using Terraria.Graphics;
 using Terraria.ID;
 
@@ -232,6 +233,18 @@ internal static class PlayerCensus
 			// ABI 34 unit 31 family 1 (GrantArmorBenefits switch and 5001): the phase wears the family-1 types, nine sets of
 			// three (pristine Player.cs 13201-13342). Appended last, so the earlier phases keep their tick offsets.
 			EP("armor-family1", 9 * SetTicks, p => { }, (p, r) => { if (r % SetTicks == 0) WearSet(p, Family1Sets[r / SetTicks]); }),
+			// ABI 35 (units 37..42; see the header). The teleport items (Teleport through TeleportationPotion, Shellphone_Spawn), each
+			// an item phase on the owner scope, the NPC contact and dodge accessories against a sturdy Blue Slime (Update_NPCCollision
+			// calls Hurt on the player, the black belt and the Brain of Confusion dodge in Hurt), then the entry-reach phase below.
+			IP("magic-conch", 80, p => Give(p, ItemID.MagicConch), _ax + 17, fx - 1, Pulse(40, 50)),
+			IP("demon-conch", 80, p => Give(p, ItemID.DemonConch), _ax + 17, fx - 1, Pulse(40, 50)),
+			IP("shellphone", 80, p => Give(p, ItemID.ShellphoneSpawn), _ax + 17, fx - 1, Pulse(40, 50)),
+			IP("teleport-potion", 80, p => Give(p, ItemID.TeleportationPotion), _ax + 17, fx - 1, Pulse(40, 50)),
+			EP("npc-contact", 120, p => { Wear(p, 3, ItemID.BlackBelt, ItemID.BrainOfConfusion); SpawnTarget(_ax + 15, fx); }, (p, r) =>
+			{
+				p.controlRight = r >= 20 && r < 60;
+				if (r == 110 && _target >= 0) { Main.npc[_target].active = false; _target = -1; }
+			}),
 			// ABI 34 gate I8, appended last. The entries below are called only from native code in the scripted phases, so their
 			// wrappers never run in a census and their entry counters stay 0. This phase calls each wrapper once per tick through
 			// reflection on the synthetic player (the wrapper runs the native pump when PLAYER_LIVE=1). Its side effects are on
@@ -663,7 +676,12 @@ internal static class PlayerCensus
 
 	private static void EntryReach(Player p, int r)
 	{
-		if (r == 0) Console.WriteLine("[PLAYER-CENSUS] entry-reach: calling the unreached wrappers once per tick");
+		if (r == 0)
+		{
+			Console.WriteLine("[PLAYER-CENSUS] entry-reach: calling the unreached wrappers once per tick");
+			SpawnTarget(_ax + 18, _floor); // the target for the NPC entries (ABI 35), killed at the end
+		}
+		NPC npc = _target >= 0 ? Main.npc[_target] : null;
 		foreach (string name in ReachNoArgs) ReachCall(p, name, new object[0]);
 		ReachCall(p, "UpdateStarvingState", new object[] { false });
 		ReachCall(p, "AddCoinLuck", new object[] { p.Center, 1 });
@@ -676,15 +694,52 @@ internal static class PlayerCensus
 		ReachCall(p, "RollOnlyBadLuck", new object[] { 25 });
 		ReachCall(p, "RollOnlyBadLuckExtreme", new object[] { 25 });
 		ReachCall(p, "HurtLifeRegen", new object[] { 0 });
-		if (r == 79) p.coinLuck = 0f;
+		// ABI 35 (units 37..42): the dodges, the hurt and death family, the spawn points, the teleports and the NPC contact
+		// helpers. A reflection call with valid arguments; an NPC entry runs against the target above.
+		ReachCall(p, "ShadowDodge", new object[0]);
+		ReachCall(p, "BrainOfConfusionDodge", new object[0]);
+		ReachCall(p, "NinjaDodge", new object[0]);
+		ReachCall(p, "SetOrRequestSpectating", new object[] { -1 });
+		ReachCall(p, "Hurt", new object[] { PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 1, 0, false, false, false, -1, true });
+		ReachCall(p, "Hurt", new object[] { PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 1, 0, true, false, false, -1, true });
+		ReachCall(p, "KillMe_DustExplosion", new object[] { PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 0 });
+		if (r == 3) ReachCall(p, "UpdateDead", new object[0]);
+		if (r == 4) ReachCall(p, "Ghost", new object[0]);
+		if (r == 5) ReachCall(p, "KillMe", new object[] { PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 9999.0, 0, false });
+		if (r == 6) ReachCall(p, "Spawn", new object[] { PlayerSpawnContext.ReviveFromDeath });
+		if (r == 7) ReachCall(p, "Spawn_SetPositionAtTeamSpawn", new object[] { PlayerSpawnContext.ReviveFromDeath });
+		if (r == 8) ReachCall(p, "Spawn_SetPositionAtWorldSpawn", new object[0]);
+		ReachCall(p, "Spawn_SetPosition", new object[] { _ax + 15, _floor });
+		ReachCall(p, "FindSpawn", new object[0]);
+		ReachCall(p, "ChangeSpawn", new object[] { _ax + 15, _floor });
+		ReachCall(p, "RemoveSpawn", new object[0]);
+		ReachCall(p, "Teleport", new object[] { p.Center, 0, 0 });
+		if (npc != null)
+		{
+			ReachCall(p, "StatusFromNPC", new object[] { npc });
+			ReachCall(p, "StatusToNPC", new object[] { BuffID.Poisoned, _target });
+			ReachCall(p, "StatusToPlayerPvP", new object[] { BuffID.Poisoned, p.whoAmI });
+			ReachCall(p, "OnHit", new object[] { p.Center.X, p.Center.Y, npc });
+			ReachCall(p, "CollideWithNPCs", new object[] { new Rectangle((int)p.position.X, (int)p.position.Y, p.width, p.height), 10f, 1f, 10, 10, 0 });
+			ReachCall(p, "ApplyDamageToNPC", new object[] { npc, 10, 1f, 1, false, "PLAYER_CENSUS", 0, 0 });
+			ReachCall(p, "ApplyDamageToNPC", new object[] { npc, 10, 1f, 1, false, PlayerNPCHitSource.FromOther("PLAYER_CENSUS") });
+			ReachCall(p, "GiveImmuneTimeForCollisionAttack", new object[] { 0 });
+			ReachCall(p, "CanNPCBeHitByPlayerOrPlayerProjectile", new object[] { npc, null });
+		}
+		if (r == 79)
+		{
+			p.coinLuck = 0f;
+			if (npc != null) { Main.npc[_target].active = false; _target = -1; }
+		}
 	}
 
 	private static void ReachCall(Player p, string name, object[] args)
 	{
-		MethodInfo m = typeof(Player).GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-		if (m == null) { Console.WriteLine("[PLAYER-CENSUS] entry-reach: no method " + name); return; }
-		int want = m.GetParameters().Length;
-		if (want != args.Length) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + ": " + want + " parameters, not called"); return; }
+		// By name and parameter count: the overloads of ApplyDamageToNPC (8 and 6 parameters) are both reached.
+		MethodInfo m = null;
+		foreach (MethodInfo c in typeof(Player).GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+			if (c.Name == name && c.GetParameters().Length == args.Length) { m = c; break; }
+		if (m == null) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + ": no method with " + args.Length + " parameters, not called"); return; }
 		try { m.Invoke(p, args); }
 		catch (TargetInvocationException e) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + " threw " + e.InnerException); }
 		catch (Exception e) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + " failed: " + e.GetType().Name); }
