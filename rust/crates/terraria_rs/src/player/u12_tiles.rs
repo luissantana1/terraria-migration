@@ -286,7 +286,7 @@ fn add_buff(buff: i32, time: i32) -> PlayerCommand {
 }
 
 /// CALL 146 `KillMe(PlayerDeathReason.ByOther(reason), 10.0, 0)`.
-fn kill_me(reason: i32) -> PlayerCommand {
+pub(super) fn kill_me(reason: i32) -> PlayerCommand {
     let mut c = call(PLAYER_CALL_KILL_ME_BY_OTHER);
     let (lo, hi) = f64_to_ints(10.0);
     c.ints[1] = reason;

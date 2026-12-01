@@ -684,3 +684,32 @@ native `currentItem`.
   unit-tested only through the phase entry.
 - Managed statements that remain (CALLs, listed for the I9 audit): 661 scene read (getter), 662 zone write, 663 achievement
   events, 664 sizzle, 665 frame, 666 on-fire particle, 667 sunlight exposure (managed body of `VampireSeedSunlightExposure`).
+
+## Integration gate step I7 (2026-11-30): unit 36 `regen` (entries 576, 577, 578, 579) native
+
+- Ported and admitted: unit 36 `ADMITTED = true`. `UpdateLifeRegen` (576) is a phase machine (phases 0..=26 and the hurt
+  sub-machine 40..=43): the debuffs (poison, venom, chlorophyte spore, fire, frost burn, burns, suffocation, electrified,
+  tongued), honey, nebula, the flag (shiny stone), the regeneration time, starving, soul drain, hearty meal, campfire and heart
+  lantern, the regeneration number with the rounding (`Math.Round` ties to even), the 120-count loop, the burn and suffocation
+  loop (600 steps), the starving loop and the normal damage loop (the reasons 7, 12, 8, 18, 22, 9, 10, 23 as in pristine).
+  `UpdateManaRegen` (577) is native too (the nebula mana, the delay, the mana regeneration with ManaV2). `ApplyManaRegenerationDelay`
+  (578) is unchanged. `HurtLifeRegen` (579) is the same hurt sub-machine as a standalone entry.
+- Scene reads: CALL 668 (bits: `Main.vampireSeed`, `HasCampfire`, `HasHeartLantern`, `ZoneDesert`, `ZoneSnow`,
+  `DebugOptions.DrawManaEstimates`, sitting on a toilet). The local-player conditions are native.
+- Managed statements (CALLs): 669 `DamageTracker.AddDamage(_debuffsDamageTrackerSource, dmg)` (the tracker is a Player field),
+  670 `CombatText.NewText` plus `SetOrRequestSpectating(-1)`, 671 the flag dust, 672 the crimson dust (ten dust), 673 the mana
+  star sound and dust. The existing CALLs are reused: 570 `TryToPoop`, 146 `KillMe` (the `kill_me` helper of unit 12, now
+  `pub(super)`).
+- Not a CALL: the debug mana estimate block (pristine 19583-19627). It only computes locals and discards `f.ToString("F2")`,
+  so it has no state effect. `DebugOptions.DrawManaEstimates` is true by default in pristine, so the block runs there every
+  tick; it is skipped here on that evidence, not on a flag. The bit 5 of CALL 668 is kept for a later check.
+- Helpers made `pub(super)` for the unit: `standing_still` (unit 30) and `kill_me` (unit 12). No record or bridge change.
+- Tests: 3 new in `u36_regen.rs` (the entry starts at CALL 668; HurtLifeRegen starts at CALL 669 with the damage; the poison
+  and dripping pair). 1,108 unit tests in total.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-268743.log`):
+  42/42 phases, failures 0, declined none; unit 36 native 14,061 / managed 0. Entry 576 native 6,968, 577 native 6,968, 578
+  native 125. 600-tick default (`reports/run-server-269077.log`) and `PLAYER_LIVE=1` (`reports/run-server-269179.log`) arms equal
+  `oracle/mybase.txt`.
+- Not reached by an entry count: 579 `HurtLifeRegen` (its hurt runs inline inside 576; the standalone entry is unit-tested
+  only; I8). The census does not reach the burn, suffocation, starving or normal damage loops with a kill; the loops are
+  unit-test covered only through the entry start.

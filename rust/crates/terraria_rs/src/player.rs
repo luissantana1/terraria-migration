@@ -1131,6 +1131,19 @@ pub const PLAYER_CALL_SUN_SCORCH_FRAME: i32 = 665;
 pub const PLAYER_CALL_VAMPIRE_ON_FIRE_PARTICLE: i32 = 666;
 /// CALL 667: `VampireSeedSunlightExposure()` (pristine 28915-28962, managed).
 pub const PLAYER_CALL_VAMPIRE_SUNLIGHT_EXPOSURE: i32 = 667;
+/// ABI 34 gate I7 (unit 36 `regen`, native bodies; managed statements only). CALL 668: the scene read (zone desert and snow, vampire
+/// seed, campfire, heart lantern, the mana estimate flag, the sitting toilet) as bits in ints[0].
+pub const PLAYER_CALL_REGEN_SCENE_READ: i32 = 668;
+/// CALL 669: `DamageTracker.AddDamage(_debuffsDamageTrackerSource, dmg)` (HurtLifeRegen, pristine 19509); a1 = dmg.
+pub const PLAYER_CALL_HURT_LIFE_REGEN_TRACKER: i32 = 669;
+/// CALL 670: `CombatText.NewText(hitbox, LifeRegen, dmg, dot)` then `SetOrRequestSpectating(-1)` (HurtLifeRegen, pristine 19511-19512).
+pub const PLAYER_CALL_HURT_LIFE_REGEN_TEXT: i32 = 670;
+/// CALL 671: the flag (shiny stone) dust of the life regeneration (pristine 19428-19441).
+pub const PLAYER_CALL_REGEN_FLAG_DUST: i32 = 671;
+/// CALL 672: the crimson regeneration dust, ten dust (pristine 19419-19437).
+pub const PLAYER_CALL_CRIMSON_REGEN_DUST: i32 = 672;
+/// CALL 673: the mana star sound and five dust (pristine 19657-19666).
+pub const PLAYER_CALL_MANA_STAR_BURST: i32 = 673;
 /// ABI 34 gate I5b (set effects): `Player.ApplySetBonus_Solar`'s dust burst (pristine 16499-16509, a loop of 16 dust with the
 /// armor shader).
 pub const PLAYER_CALL_SOLAR_DUST_BURST: i32 = 657;

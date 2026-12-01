@@ -132,7 +132,7 @@ fn can_grant_benefits(slot: i32, item: &ItemRecord) -> bool {
 }
 
 /// `IsConsideredStandingStill` (pristine 3307): both velocity components below 0.05 in magnitude.
-fn standing_still(r: &PlayerRecord) -> bool {
+pub(super) fn standing_still(r: &PlayerRecord) -> bool {
     (r.velocity_x.abs() as f64) < 0.05 && (r.velocity_y.abs() as f64) < 0.05
 }
 
