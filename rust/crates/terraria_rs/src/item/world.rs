@@ -10,11 +10,10 @@
 //! slot holds an air placeholder) and puts it back afterwards; every loop skips `who_am_i`, as pristine does for
 //! `whoAmI == i`. The slice length is pristine's `Main.item.Length` (400 slots), not a content count.
 
-use super::id_sets::{
-    CAN_PASSIVELY_STACK_IN_WORLD_OVERRIDE, IS_LAVA_IMMUNE_REGARDLESS_OF_RARITY, ITEM_NO_GRAVITY,
-    ONLY_NEED_ONE_IN_INVENTORY_OVERRIDE, RECOVERABLE_IMPORTANT_ITEM,
+use super::id_sets::{IS_LAVA_IMMUNE_REGARDLESS_OF_RARITY, ITEM_NO_GRAVITY, RECOVERABLE_IMPORTANT_ITEM};
+use super::stacking::{
+    can_passively_stack_in_world_record, can_stack, is_air, only_need_one_in_record, ItemLookups,
 };
-use super::stacking::{can_be_equipped, can_passively_stack_in_world, can_stack, is_air, only_need_one_in_inventory};
 use super::world_owner::{find_owner, PlayerPickupView};
 use crate::item_record::ItemRecord;
 
@@ -272,51 +271,20 @@ impl WorldItem {
         env.effect(Effect::Net(NetMessage::SyncItem { who: self.who_am_i }));
     }
 
-    /// `Item.OnlyNeedOneInInventory` for the item's own type, with `Main.projHook`, `vanityPet` and `lightPet` as the
-    /// env's lookups (the `CanBeEquipped` input).
+    /// `Item.OnlyNeedOneInInventory` for the item's own type.
     pub fn only_need_one_in_inventory<E: WorldEnv>(&self, env: &E) -> bool {
-        let t = self.inner.type_;
-        let over = ONLY_NEED_ONE_IN_INVENTORY_OVERRIDE.get(t);
-        let shoot = self.inner.shoot;
-        let buff = self.inner.buff_type;
-        let equippable = can_be_equipped(
-            self.inner.head_slot,
-            self.inner.body_slot,
-            self.inner.leg_slot,
-            self.inner.accessory != 0,
-            shoot > 0 && env.proj_hook(shoot),
-            self.inner.mount_type,
-            buff,
-            buff > 0 && env.vanity_pet(buff),
-            buff > 0 && env.light_pet(buff),
-        );
-        only_need_one_in_inventory(over, self.inner.consumable != 0, self.inner.use_style, equippable)
+        only_need_one_in_record(&self.inner, env)
     }
 
     /// `Item.CanPassivelyStackInWorld`.
     pub fn can_passively_stack_in_world<E: WorldEnv>(&self, env: &E) -> bool {
-        let i = &self.inner;
-        let over = CAN_PASSIVELY_STACK_IN_WORLD_OVERRIDE.get(i.type_);
-        let only_one = if i.max_stack == 1 { false } else { self.only_need_one_in_inventory(env) };
-        can_passively_stack_in_world(
-            i.max_stack,
-            over,
-            only_one,
-            i.create_tile,
-            i.create_wall,
-            i.ammo,
-            i.not_ammo != 0,
-            i.consumable != 0,
-            i.dye,
-            super::stacking::paint_or_coating(i.paint, i.paint_coating),
-            i.material != 0,
-        )
+        can_passively_stack_in_world_record(&self.inner, env)
     }
 }
 
 /// The environment the world item physics reads and writes. Each method names one pristine read or one CALL-shaped
 /// hook; the production implementation bridges to the tile grid, the managed services and the RNG.
-pub trait WorldEnv {
+pub trait WorldEnv: ItemLookups {
     // Session state.
     /// `Main.netMode`.
     fn net_mode(&self) -> i32;
@@ -381,12 +349,6 @@ pub trait WorldEnv {
     fn slope_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32, gravity: f32) -> [f32; 4];
 
     // Item and player lookups.
-    /// `Main.projHook[id]`.
-    fn proj_hook(&self, id: i32) -> bool;
-    /// `Main.vanityPet[buff]`.
-    fn vanity_pet(&self, buff: i32) -> bool;
-    /// `Main.lightPet[buff]`.
-    fn light_pet(&self, buff: i32) -> bool;
     /// `Item.CanShimmer()` (`GetShimmerEquivalentType`, the transform lock and the transform table, not ported yet).
     fn can_shimmer(&self, record: &ItemRecord) -> bool;
     /// `Item.SetDefaults(type)` on the record (the defaults table, the `SetDefaults` CALL until it is native).
@@ -955,6 +917,18 @@ mod tests {
         }
     }
 
+    impl ItemLookups for FakeEnv {
+        fn proj_hook(&self, _id: i32) -> bool {
+            false
+        }
+        fn vanity_pet(&self, _buff: i32) -> bool {
+            false
+        }
+        fn light_pet(&self, _buff: i32) -> bool {
+            false
+        }
+    }
+
     impl WorldEnv for FakeEnv {
         fn net_mode(&self) -> i32 {
             self.net
@@ -1043,15 +1017,6 @@ mod tests {
                 vy = 0.0;
             }
             [x, y, v.x, vy]
-        }
-        fn proj_hook(&self, _id: i32) -> bool {
-            false
-        }
-        fn vanity_pet(&self, _buff: i32) -> bool {
-            false
-        }
-        fn light_pet(&self, _buff: i32) -> bool {
-            false
         }
         fn can_shimmer(&self, _record: &ItemRecord) -> bool {
             self.can_shimmer

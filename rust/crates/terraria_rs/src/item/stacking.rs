@@ -329,3 +329,54 @@ mod tests {
         assert_eq!(clamp_i32(2, 0, 3), 2);
     }
 }
+
+/// The `Main.projHook`, `Main.vanityPet` and `Main.lightPet` lookups that `CanBeEquipped` reads (explicit inputs).
+pub trait ItemLookups {
+    /// `Main.projHook[id]`.
+    fn proj_hook(&self, id: i32) -> bool;
+    /// `Main.vanityPet[buff]`.
+    fn vanity_pet(&self, buff: i32) -> bool;
+    /// `Main.lightPet[buff]`.
+    fn light_pet(&self, buff: i32) -> bool;
+}
+
+/// `Item.OnlyNeedOneInInventory()` for a record.
+pub fn only_need_one_in_record<L: ItemLookups + ?Sized>(rec: &crate::item_record::ItemRecord, lookups: &L) -> bool {
+    use super::id_sets::ONLY_NEED_ONE_IN_INVENTORY_OVERRIDE;
+    let t = rec.type_;
+    let over = ONLY_NEED_ONE_IN_INVENTORY_OVERRIDE.get(t);
+    let shoot = rec.shoot;
+    let buff = rec.buff_type;
+    let equippable = can_be_equipped(
+        rec.head_slot,
+        rec.body_slot,
+        rec.leg_slot,
+        rec.accessory != 0,
+        shoot > 0 && lookups.proj_hook(shoot),
+        rec.mount_type,
+        buff,
+        buff > 0 && lookups.vanity_pet(buff),
+        buff > 0 && lookups.light_pet(buff),
+    );
+    only_need_one_in_inventory(over, rec.consumable != 0, rec.use_style, equippable)
+}
+
+/// `Item.CanPassivelyStackInWorld()` for a record.
+pub fn can_passively_stack_in_world_record<L: ItemLookups + ?Sized>(rec: &crate::item_record::ItemRecord, lookups: &L) -> bool {
+    use super::id_sets::CAN_PASSIVELY_STACK_IN_WORLD_OVERRIDE;
+    let over = CAN_PASSIVELY_STACK_IN_WORLD_OVERRIDE.get(rec.type_);
+    let only_one = if rec.max_stack == 1 { false } else { only_need_one_in_record(rec, lookups) };
+    can_passively_stack_in_world(
+        rec.max_stack,
+        over,
+        only_one,
+        rec.create_tile,
+        rec.create_wall,
+        rec.ammo,
+        rec.not_ammo != 0,
+        rec.consumable != 0,
+        rec.dye,
+        paint_or_coating(rec.paint, rec.paint_coating),
+        rec.material != 0,
+    )
+}

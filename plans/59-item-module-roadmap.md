@@ -278,6 +278,28 @@ Measured in pristine `Recipe.cs` (read only):
   presentation and CALL bodies); the world item pump (`ItemCalls.cs`), the rewriter hook on `WorldItem.UpdateItem`, and a
   per-tick compare of the native world item against managed for one scripted drop.
 
+### ABI 39 status (unit 51 part 1, inventory core, Rust side, 2026-12-01, quiet mode)
+
+- `item/inventory.rs`: `GetItem` (the full order: unique check, ammo, occupied slots with the coin range -4..50, the
+  first-ten pass for a usable item, empty slots ascending for a favourite and descending otherwise, the void vault),
+  `FillAmmo`, `FillIntoOccupiedSlot`, `FillEmptyInventorySlot`, the void-bag variants, `DoCoins`, `CanItemSlotAcceptPickup`,
+  `CanGoIntoAmmoOnPickup`, `ItemSpace` (and the void check), `FitsAmmoSlot`, `CanFillEmptyAmmoSlot`, `CanVoidVaultAccept`,
+  `HasItem` (both forms), `FindItem` (int, list, bool table, collection), `CountItem`, `ConsumeItem` (forward and reverse,
+  void bag), and the `GetItemSettings` presets. Side effects are `InventoryEnv` calls in pristine's order (sound, popup,
+  logger, achievements, the axe message, the post-action); the player's `Main.myPlayer` and void-bag flags are inputs.
+- `stacking.rs`: `ItemLookups` (`Main.projHook`, `vanityPet`, `lightPet`), `only_need_one_in_record` and
+  `can_passively_stack_in_world_record` over a record (the `WorldItem` methods call them).
+- Pristine quirks kept, and noted at the call: `FindItem(type, collection)` pairs `inventory[i].stack` with
+  `collection[i].type` (it loops the collection's length); `DoCoins(i)` in the void empty path runs on the player's
+  `inventory` with the bank index; `FillAmmo`'s empty-slot sound is not behind `NoSound`; `CountItem`'s default
+  `stopCountingAt = 0` returns after the first stack.
+- Not ported in this part: `DropItems`, `QuickMana`, `QuickBuff`, `QuickMount`, `QuickGrapple`, `Heal` (35460), the
+  `PickupItem`-side callers, and unit 52 (loot: `OpenBossBag`, `OpenFishingCrate`, angler and dye rewards, which read the
+  drop database, D7). `ItemSpace` takes `ItemLookups` for the favourite check.
+- Tests: 9 new (inventory): the ammo predicates, a feather into its slot, the first-ten and descending passes (a
+  computed plain type), the coin merge (copper to silver), consume (forward and reverse), counting and finding (the
+  search range, the quirk), item space, the void vault. Full suite: cargo test 1247 passed.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
@@ -406,6 +428,9 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
   per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
+- Inventory core (ABI 39, unit 51): `GetItem` order and the pickup popups/logs against managed for a scripted pickup into
+  each slot class (occupied, empty, favourite, ammo, coin merge, void vault); `ItemSpace` against `CanTakeItem` for the
+  same inventories.
 - Item census phases and the 7,000-tick census for each item ABI (gates 3).
 - Replace `ITEM_ID_COUNT = 6196` in `player/u14_gate.rs` and `npc/ai_001.rs` with the registry count (rule 1).
 - Rewriter hooks on `Item.SetDefaults` and the item units (rewriter apply, pending).
