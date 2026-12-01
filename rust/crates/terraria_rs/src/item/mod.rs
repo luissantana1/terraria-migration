@@ -10,6 +10,7 @@ pub mod id_sets;
 pub mod prefix;
 pub mod prefix_table;
 pub mod recipe;
+pub mod recipe_avail;
 pub mod recipe_table;
 pub mod stacking;
 pub mod value;
