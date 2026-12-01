@@ -518,8 +518,9 @@ mod tests {
                 }
             }
         }
-        // 28 measured: the variant-eligible ids (D8) and the Raw colour statements of the defaults table.
-        assert_eq!(refused.len(), 28, "refused item types: {:?}", refused);
+        // 16 measured: the variant-eligible ids (D8) and the one Raw statement left (`Main.infectedSeed`). The colour
+        // statements are presentation no-ops now (gen-item-defaults.py), so they no longer refuse.
+        assert_eq!(refused.len(), 16, "refused item types: {:?}", refused);
     }
 
     #[test]

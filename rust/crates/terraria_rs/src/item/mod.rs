@@ -8,6 +8,8 @@ pub mod defaults;
 pub mod defaults_table;
 pub mod id_sets;
 pub mod inventory;
+pub mod loot;
+pub mod loot_table;
 pub mod prefix;
 pub mod prefix_table;
 pub mod recipe;

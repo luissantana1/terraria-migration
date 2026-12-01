@@ -780,6 +780,10 @@ class Gen:
             rs_outer = self.index[self.fields[m.group(1)][0]]
             self.stats["set"] += 1
             return inner + [("Set", rs_outer, ("Field", rs_inner))]
+        m = re.match(r"^color = (new Color\(.*\)|Main\.player\[Main\.myPlayer\]\.\w+)$", t)
+        if m and "color" not in self.fields and "color" not in env:
+            # the draw colour is presentation: the record holds no colour, so the assignment has no effect on it
+            return [("Presentation", "color")]
         m = re.match(r"^(\w+) = (null|default)$", t)
         if m and m.group(1) not in self.fields and m.group(1) not in env:
             # a reference, nullable or presentation field the record does not hold (BestiaryNotes, shopCustomPrice,

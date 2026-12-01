@@ -300,6 +300,31 @@ Measured in pristine `Recipe.cs` (read only):
   computed plain type), the coin merge (copper to silver), consume (forward and reverse), counting and finding (the
   search range, the quirk), item space, the void vault. Full suite: cargo test 1247 passed.
 
+### ABI 39 unit 52 status (loot, Rust side, 2026-12-01, quiet mode)
+
+- Pristine check (coordinator's correction): `OpenBossBag`, `OpenFishingCrate` and `TryGettingDevArmor` read no drop
+  database and no drop rule; they are switches of `Main.rand` draws and `QuickSpawnItem` calls. So unit 52 does not
+  depend on D7.
+- `tools/gen-loot.py` (pristine `Player.cs`, read only, emits `item/loot_table.rs`, `--check` is a fixed point): the three
+  bodies as op trees. The boss bag stops before the NPC coin tail, which is native. Parsed constructs: if/else, while,
+  for, switch with case groups and trailing blocks, switch expressions, `&`/`&&` (both kept: the crate's `&` draws even
+  when false), `Utils.SelectRandom`, the `List<int>` local with `RemoveAt`, flags, `HasItem`, `ItemID.Sets` lookups. Any
+  unknown construct, and any float, is an error.
+- `item/loot.rs`: the interpreter over the caller's RNG and inventory (`LootEnv`: `InventoryEnv` plus the flags,
+  `npc_value` for the coin tail, `request_new_item` for the overflow). `QuickSpawnItem` is native: `SetDefaults`, the
+  random prefix roll (`Item.Prefix(-1)` through `prefix_item`), `GetItem` with `PickupItemFromWorld`, and the overflow
+  request. The coin tail (copper to platinum split, the float scaling) is hand-written in pristine's order.
+- Defaults change: `color = new Color(...)` and `color = Main.player[...].X` are presentation no-ops now (the record holds
+  no colour). Raw statements went from 19 to 1 (`Main.infectedSeed`); the recipe test's pinned refused count is 16.
+- Open for the user (D8): two spawn ids are variant-eligible, 157 (remix world branch of 3330) and 2623 (the other
+  branch). Their `SetDefaults` is refused (`DefaultsError::Variant`), so a bag that rolls them returns an error until D8 is
+  decided.
+- Not ported in this unit: the quick selection (`QuickMana`, `QuickBuff`, `QuickMount`, `QuickGrapple`), `DropItems`,
+  `Heal`, and the angler and dye rewards (checked: they are in the crate body and the boss bag, not separate methods).
+- Tests: 7 new (loot): coin tail range over four seeds (the total is within the scaled bounds of the base value), the
+  same seed gives the same bag, overflow goes to the world request, a zero stack does nothing, `for` with continue and
+  break, switch with break and default, the divide and list errors, the set lookup. Full suite: cargo test 1255 passed.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
@@ -428,6 +453,8 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
   per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
+- Loot bags (ABI 39, unit 52): OpenBossBag, OpenFishingCrate and TryGettingDevArmor against managed, scripted per bag
+  type (every case): the draw sequence and the spawned list in order, with the same seed; the coin tail value.
 - Inventory core (ABI 39, unit 51): `GetItem` order and the pickup popups/logs against managed for a scripted pickup into
   each slot class (occupied, empty, favourite, ammo, coin merge, void vault); `ItemSpace` against `CanTakeItem` for the
   same inventories.
