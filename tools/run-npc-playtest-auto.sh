@@ -31,8 +31,8 @@ mkdir -p "$OUT" "$CACHE"
 hash_tree(){ if [ -d "$1" ]; then (cd "$1" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum); fi; }
 hash_tree "$SOURCE" > "$OUT/source-before.sha256"; hash_tree "$REAL" > "$OUT/real-before.sha256"
 
-if pgrep -f 'Terraria\.bin\.x86_64|TerrariaServer' >/dev/null; then
-  { echo "Terraria/TerrariaServer is already running; close it first:"; pgrep -af 'Terraria\.bin\.x86_64|TerrariaServer'; } | tee "$OUT/guard-failure.txt" >&2; exit 2
+if pgrep -f '(^|/)Terraria\.bin\.x86_64( |$)|(^|/)TerrariaServer( |$)' >/dev/null; then
+  { echo "Terraria/TerrariaServer is already running; close it first:"; pgrep -af '(^|/)Terraria\.bin\.x86_64( |$)|(^|/)TerrariaServer( |$)'; } | tee "$OUT/guard-failure.txt" >&2; exit 2
 fi
 
 BUILD="skipped"
@@ -72,7 +72,7 @@ rm -f "$OUT/oracle.txt"
 
 # A crashed client can leave a zenity error dialog (or the binary itself) behind: stop those by PID.
 LEFT=""
-for pid in $(pgrep -f 'Terraria\.bin\.x86_64' ; pgrep -x zenity); do
+for pid in $(pgrep -f '(^|/)Terraria\.bin\.x86_64( |$)' ; pgrep -x zenity); do
   age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' '); [ -n "$age" ] || continue
   if [ "$age" -le "$((WALL + 30))" ]; then LEFT="$LEFT $pid($(ps -o comm= -p "$pid"))"; kill "$pid" 2>/dev/null; fi
 done

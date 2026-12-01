@@ -43,10 +43,10 @@ internal static unsafe partial class PlayerBridge
 {
 	internal const int DodgeCallFirst = 769, DodgeCallLast = 783;
 
-	private static readonly MethodInfo _tryOpeningOptions = typeof(Player).GetMethod("TryOpeningInGameOptionsBasedOnInput", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly MethodInfo _handleSpectating = typeof(Player).GetMethod("HandleSpectatingControls", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly MethodInfo _trySyncingInput = typeof(Player).GetMethod("TrySyncingInput", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly MethodInfo _spectateNext = typeof(Player).GetMethod("SpectateNextClosestPlayer", BindingFlags.Instance | BindingFlags.NonPublic);
+	private static readonly MethodInfo _tryOpeningOptions = typeof(Player).GetMethod("TryOpeningInGameOptionsBasedOnInput", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _handleSpectating = typeof(Player).GetMethod("HandleSpectatingControls", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _trySyncingInput = typeof(Player).GetMethod("TrySyncingInput", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _spectateNext = typeof(Player).GetMethod("SpectateNextClosestPlayer", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
 	private static bool ExecuteDodgeCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{

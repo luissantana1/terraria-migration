@@ -104,6 +104,9 @@ public static class PlayerPlaytest
 		Me.Spawn(PlayerSpawnContext.SpawningIntoWorld);
 		BuildArena();OutfitPlayer();
 		Main.OnPostDraw+=Draw;
+		string[] unresolved=PlayerBridge.ReflectionCheck();
+		Console.WriteLine("[PLAYER] reflection check: "+PlayerBridge.ReflectedPlayerNames.Length+" Player member names, unresolved "+(unresolved.Length==0?"none":string.Join(",",unresolved)));
+		if(unresolved.Length>0)Error("reflection check: unresolved Player members "+string.Join(",",unresolved));
 		_n0=PlayerBridge.PlaytestEntryNative();_runF=PlayerBridge.PlaytestEntryFailures();_runT=PlayerBridge.PlaytestEntryThrown();
 		DefinePhases();
 		string only=PortDiagEnv.Get("PLAYER_PLAYTEST_ONLY");

@@ -519,7 +519,7 @@ internal static unsafe partial class PlayerBridge
 			{
 				MethodInfo m = ReflectedMethod(CallEntryBase + kv.Key);
 				entries++;
-				if (typeof(Player).GetMethod(kv.Value.Name + "CSharp", BindingFlags.Instance | BindingFlags.NonPublic, null, ParameterTypes(m), null) == null) problems.Add(kv.Value.Name + " not wrapped");
+				if (typeof(Player).GetMethod(kv.Value.Name + "CSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, ParameterTypes(m), null) == null) problems.Add(kv.Value.Name + " not wrapped");
 				CheckRule(m, problems);
 			}
 			catch (Exception e) { problems.Add(kv.Value.Name + ": " + e.GetType().Name); }

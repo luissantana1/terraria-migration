@@ -79,12 +79,12 @@ internal static unsafe partial class PlayerBridge
 {
 	internal const int HurtCallFirst = 720, HurtCallLast = 768;
 
-	private static readonly MethodInfo _allowShimmerDodge = typeof(Player).GetMethod("AllowShimmerDodge", BindingFlags.Static | BindingFlags.NonPublic);
-	private static readonly MethodInfo _playDeathSound = typeof(Player).GetMethod("PlayDeathSound", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly MethodInfo _endTorchGod = typeof(Player).GetMethod("EndOngoingTorchGodEvent", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly MethodInfo _respawnTime = typeof(Player).GetMethod("GetRespawnTime", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly FieldInfo _deadmansFrames = typeof(Player).GetField("_framesLeftEligibleForDeadmansChestDeathAchievement", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly FieldInfo _minionRespawner = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Static | BindingFlags.NonPublic); // pristine: private static (Player.cs 2993)
+	private static readonly MethodInfo _allowShimmerDodge = typeof(Player).GetMethod("AllowShimmerDodge", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _playDeathSound = typeof(Player).GetMethod("PlayDeathSound", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _endTorchGod = typeof(Player).GetMethod("EndOngoingTorchGodEvent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _respawnTime = typeof(Player).GetMethod("GetRespawnTime", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly FieldInfo _deadmansFrames = typeof(Player).GetField("_framesLeftEligibleForDeadmansChestDeathAchievement", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly FieldInfo _minionRespawner = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public); // pristine: private static (Player.cs 2993)
 
 	/// The NetworkText of KillMe's death message, from KILL_ME_DEATH_TEXT to KILL_ME_TOMBSTONE of the same death.
 	private static NetworkText _deathTextStash;

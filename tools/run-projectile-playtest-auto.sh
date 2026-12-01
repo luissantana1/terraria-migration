@@ -24,7 +24,7 @@ mkdir -p "$OUT" "$CACHE"
 hash_tree(){ if [ -d "$1" ]; then (cd "$1" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum); fi; }
 hash_tree "$SOURCE" > "$OUT/source-before.sha256"; hash_tree "$REAL" > "$OUT/real-before.sha256"
 
-if pgrep -f 'Terraria\.bin\.x86_64' >/dev/null; then echo "Terraria is already running; close it first." | tee "$OUT/guard-failure.txt" >&2; exit 2; fi
+if pgrep -f '(^|/)Terraria\.bin\.x86_64( |$)' >/dev/null; then echo "Terraria is already running; close it first." | tee "$OUT/guard-failure.txt" >&2; exit 2; fi
 
 BUILD="skipped"
 if [ "${PLAYTEST_SKIP_BUILD:-0}" != 1 ]; then
