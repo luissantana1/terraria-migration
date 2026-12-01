@@ -122,6 +122,7 @@ class State:
         self.current = Recipe()
         self.recipes = []
         self.tile_counts = {}  # tile -> [equivalent] (TileCountsAs)
+        self.tile_pairs = []  # (tile, equivalent) in AddTileCountsAs call order
         self.tile_used = {}  # tile -> bool (TileUsedInRecipes)
         self.post = []
         self.counts = {"stmt": 0, "addrecipe": 0, "loop": 0, "inline": 0, "if": 0}
@@ -622,7 +623,9 @@ class Runner:
             if len(args) != 2:
                 raise Unknown("AddTileCountsAs arity")
             tile = st.value_int(parse(args[0]), env)
-            st.tile_counts.setdefault(tile, []).append(st.value_int(parse(args[1]), env))
+            equivalent = st.value_int(parse(args[1]), env)
+            st.tile_counts.setdefault(tile, []).append(equivalent)
+            st.tile_pairs.append((tile, equivalent))
             return
         if name == "AddRecipe":
             if args_text.strip():
@@ -795,9 +798,8 @@ def render(st):
     body.append("")
     body.append("/// `TileCountsAs` pairs (`AddTileCountsAs(tile, equivalent)`), in pristine order.")
     body.append("pub static TILE_COUNTS_AS: &[(i32, i32)] = &[")
-    for tile in sorted(st.tile_counts):
-        for eq in st.tile_counts[tile]:
-            body.append(f"    ({tile}, {eq}),")
+    for tile, eq in st.tile_pairs:
+        body.append(f"    ({tile}, {eq}),")
     body.append("];")
     body.append("")
     body.append("/// `TileUsedInRecipes` after `UpdateInheritedTilesUsedInRecipes`: the tiles some recipe uses, directly or by")

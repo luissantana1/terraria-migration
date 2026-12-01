@@ -15,7 +15,7 @@ is at the end of this file ("Pending live checks").
 | 1. This roadmap | done (this commit) | docs only |
 | 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
 | 3. Prefixes, value/rarity, stack/merge (I36-005) | stacking done (`item/stacking.rs`, commit below); prefixes and value/rarity not started | cargo test 1175 passed |
-| 4. Recipe table and availability | planned | generator `tools/gen-recipes.py`; unit tests |
+| 4. Recipe table and availability | table done (step 5a, 5b below); availability not started | `tools/gen-recipes.py`; `item/recipe_table.rs`; `item/recipe.rs` tests (cargo test 1200 passed) |
 | 5. Drop-rule database as data | planned | pending decision D7 |
 | 6. Native entries, Rust side, not routed | planned | no C# hook until quiet mode lifts |
 
@@ -207,6 +207,26 @@ Measured in pristine `Recipe.cs` (read only):
   remaining unknown count printed; (b) `recipe_table.rs` once (a) runs with zero unknowns, with tests against
   `Recipe.cs` lines (first recipe: createItem 8 x3, requiredItem 23 x1 and 9 with the Wood group); (c) availability and
   `FindDecraftAmount`.
+
+### Step 5 status (recipes, 2026-12-01, quiet mode)
+
+- 5a `tools/gen-recipes.py`: simulates `SetupRecipeGroups`, `SetupRecipes` (the seven loops, `AddRecipe` in loop bodies,
+  the furniture helpers and `AddCritterStatueRecipe` inlined with bound parameters, `SetupTileInheritance`) over pristine
+  `Recipe.cs`, with the expression parser of `gen-item-defaults.py` loaded by importlib. Unknown statements are errors:
+  0 unknown over 19,085 statements. `--check` is a fixed point.
+- 5b `item/recipe_table.rs` (generated): 34 groups (the registration index is `RegisteredId`), 3,292 `AddRecipe` rows in
+  pristine order, 9 tile-inheritance pairs, 37 tiles used, `TileID.Sets.Platforms`. Row count check by hand: 2,475 static
+  `AddRecipe` lines, +130 loop iterations, +266 one-off helper rows, +399 for the standard furniture helper (19 rows x 21
+  calls), +22 critter statues = 3,292. No row has an air result or an air ingredient.
+- Deviation from the design notes: the reverse recipes (`CreateReverseWallRecipes`, `CreateReversePlatformRecipes`) are not
+  in the table. They read `createTile`/`createWall` of the items, which only the Rust interpreter computes, so they are
+  added at run time by `item::recipe` (step 5c), in pristine's order. The derived sets (`UpdateWhichItemsAre*`, quick
+  lookups, `ShimmerTransforms.RecipeSets`) are step 5c too.
+- Tests (`item/recipe.rs`): counts, registry order, the first recipe, the Wood and Fruit groups, the loop rows (3665..3704
+  and the 2D literal), the critter placeholder, the furniture override station, shimmer and flags, row well-formedness,
+  platform tiles and inheritance, and every row item under `SetDefaults` (28 item types refused by the strict interpreter:
+  the variant-eligible ids (D8) and the Raw colour statements; pinned).
+- Pending (quiet mode): nothing new; these are pure table and test checks.
 
 ## Decisions
 
