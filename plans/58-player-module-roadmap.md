@@ -370,6 +370,8 @@ default and `PLAYER_LIVE=1` arms equal to `oracle/mybase.txt`.
 
 ### ABI 35: hurt, death, respawn; one-call update; play test
 
+The split and the line ranges (phase B1, 2026-11-30): plans/player-abi35-brief.md, "B1: the split". Units 37 hurt, 38 dodge_dead_ghost, 39 spawn, 40 teleport, 41 status, 42 onhit_contact. ABI 35 depends on unit 25's `Hurt` callers (CALL 627 becomes a nested native entry when Hurt is native, gate I9 decision 5).
+
 `Hurt`, `KillMe`, dodges, `UpdateDead`, `Spawn` and the spawn-position search, ghost/spectating, `StatusFromNPC` /
 `StatusToNPC` / PvP, `OnHit`, the player-side NPC collision attacks (starts after the ABI 34 integration gate); then `trs_player_update_all` (the plan-54 walk
 over `Main.UpdateWorld_Players`: snapshot, entry 16, commit per player) and the automated client play test covering
