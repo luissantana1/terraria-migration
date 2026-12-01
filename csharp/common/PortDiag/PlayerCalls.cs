@@ -153,6 +153,8 @@ internal static unsafe partial class PlayerBridge
 		// ABI 33: entry CALLs (1000 + entry), reflected CALLs (512..) and the item specials (147..157), PlayerItems.cs.
 		if (id >= PlayerBridge.ArmorCallDoBootsFlowers && id <= PlayerBridge.ArmorCallGetMaxMusic) return ExecuteArmorSpecialCall(p, id, ref c, result);
 		if (id >= PlayerBridge.BuffCallNewProjectile && id <= PlayerBridge.BuffCallSetProjectileLocalAi0) return ExecuteBuffSpecialCall(p, id, ref c, result);
+		// ABI 34 gate I3: the reset CALLs 635..639 (PlayerResetCalls.cs), before the reflected range.
+		if (id >= PlayerBridge.ResetCallFarPlacementEnabled && id <= PlayerBridge.ResetCallMountCheckBuff) return ExecuteResetCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

@@ -505,3 +505,29 @@ native `currentItem`.
 - Evidence: 1,090 unit tests; server and host 0 errors; census 7,000 ticks (build `7026b9899e99`): 42/42 phases,
   failures 0, declined none, 453 native 6,968. 600-tick default and `PLAYER_LIVE=1` arms equal `oracle/mybase.txt`.
 - Not reached by the census: 454, 455, 460, 461 (I8 adds phases for them).
+
+## Integration gate step I3 (2026-11-30): unit 29 `ResetEffects` (entry 464) native
+
+- Ported and admitted: 464 `ResetEffects` (unit 29 `ADMITTED = true`, both of its entries native; 465 unchanged). The
+  whole method is a phase machine (`player/u29_reset.rs`): phase 0 the head (rapid attack, extra accessory slots, the
+  shimmer rise and the sound test), phase 1 the shimmer decay and the fields to `honeyCombItem`, then one phase per CALL,
+  phase 11 `ResizeHitbox` (unit 12, native) and the local-player block, phases 12-14 the range check, the minecart
+  settings and the mount buff check. Every other statement is a record write, generated from the pristine text and
+  checked field by field (465 `r.` writes; the control flow is written out by hand).
+- New CALLs (executors in `csharp/common/PortDiag/PlayerResetCalls.cs`, dispatched from `PlayerCalls.cs` before the
+  reflected range): 635 `CreativePowerManager...FarPlacementRangePower` check (bool, asked only in Journey for the local
+  non-doll player), 636 `SoundEngine.PlaySound(type, x, y, style)` (int-position overload, the shimmer sound 19 at 3),
+  637 `portableStoolInfo.Reset()`, 638 `MinecartSettings = Minecart.Customization.Default`, 639 `mount.CheckMountBuff(this)`
+  (invalidates the context). The reference nulls (`honeyCombItem`, the star cloak and its four overrides,
+  `brainOfConfusionItem`, `boneGloveItem`) reuse CALL 594 with the field index (no executor change); `ammoCyclingMode =
+  None` reuses CALL 598.
+- No record layout, ABI, bridge contract or rewriter change. `tile_range_x/y` are statics (`PlayerStatics`), written
+  back before each command as the others are.
+- Tests: 7 in `u29_reset.rs` (the plain call order with 12 CALLs; the shimmer sound and the clamp; extra slots by expert
+  or menu; Journey doubling true and false; the doll and other-player skips; the no-aggro and projectile-cache clears;
+  a bad resume is `PLAYER_ERR_BAD_STATE`).
+- Evidence: 1,096 unit tests; release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (build
+  `a1605240200d`, `reports/run-server-219653.log`): 42/42 phases, failures 0, declined none, 464 native 6,968 (managed 0,
+  failures 0); no `native entry ... failed` line. 600-tick default and `PLAYER_LIVE=1` arms equal `oracle/mybase.txt`.
+- Not checked live: the Journey range check (635) and the display-doll skip. The unit tests cover both branches; the
+  census was not inspected for them.

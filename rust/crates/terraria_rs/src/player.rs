@@ -277,7 +277,7 @@
 //! | 459 | 28 buff_ops | `AdjustRemainingPotionSickness()` 29189 (**ported**) | - | - |
 //! | 460 | 28 buff_ops | `UpdateAbigailStatus()` 12362 (**ported**) | - | - |
 //! | 461 | 28 buff_ops | `UpdateStormTigerStatus()` 12383 (**ported**) | - | - |
-//! | 464 | 29 reset | `ResetEffects()` 18389 | - | - |
+//! | 464 | 29 reset | `ResetEffects()` 18389 (**ported**) | - | - |
 //! | 465 | 29 reset | `UpdatePermanentBoosters()` 12946 (**ported**) | - | - |
 //! | 480 | 30 equips | `UpdateEquips(int i)` 12987 | i i0 | - |
 //! | 481 | 30 equips | `GrantPrefixBenefits(Item item)` 14052 | item i0 | - |
@@ -1067,6 +1067,19 @@ pub const PLAYER_CALL_PLAY_HUNGRY_SOUND: i32 = 632;
 pub const PLAYER_CALL_NEW_PROJECTILE_FROM_SOURCE: i32 = 633;
 /// `Main.projectile[ints[1]].localAI[0] = floats[0]` (UpdateStormTigerStatus, the 60f).
 pub const PLAYER_CALL_SET_PROJECTILE_LOCAL_AI0: i32 = 634;
+/// ABI 34 integration gate I3 (unit 29 `reset`, `ResetEffects`), new CALL ids (executors in csharp/common/PortDiag/PlayerResetCalls.cs).
+/// `Player.FarPlacementRangePower` check for the local player (pristine 18933-18934): `GetIsUnlocked() && IsEnabledForPlayer(
+/// whoAmI)` -> bool_value. Asked only in Journey (`Main.IsJourneyMode`) for the local, non-doll player.
+pub const PLAYER_CALL_FAR_PLACEMENT_ENABLED: i32 = 635;
+/// `SoundEngine.PlaySound(ints[1] = type, ints[2] = x, ints[3] = y, ints[4] = style)`: the int-position overload
+/// (pristine 18420, `PlaySound(19, (int)position.X, (int)position.Y, 3)`).
+pub const PLAYER_CALL_PLAY_SOUND_TILE: i32 = 636;
+/// `portableStoolInfo.Reset()` (pristine 18897; a struct field of the player, reset in place).
+pub const PLAYER_CALL_PORTABLE_STOOL_RESET: i32 = 637;
+/// `MinecartSettings = Minecart.Customization.Default` (pristine 18943; a struct field).
+pub const PLAYER_CALL_MINECART_SETTINGS_DEFAULT: i32 = 638;
+/// `mount.CheckMountBuff(this)` (pristine 18946), the last statement of ResetEffects.
+pub const PLAYER_CALL_MOUNT_CHECK_BUFF: i32 = 639;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
