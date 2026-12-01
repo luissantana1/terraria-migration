@@ -235,7 +235,14 @@ Measured in pristine `Recipe.cs` (read only):
   platform is ItemID.WoodPlatform = 94 (createTile 19, a platform tile); its reverse (Wood from WoodPlatform,
   notDecraftable) is in the book right after its source, and a test pins it.
 - Pending (quiet mode): nothing new; these are pure table and test checks.
-  5c part 2 (availability over explicit inputs) and part 3 (FindDecraftAmount) are next.
+- 5c, part 2 (`item/recipe_avail.rs`): CollectItems and group fake counts, HowManyTimesCanRecipeBeCrafted, the craftable
+  test, PlayerMeetsEnvironmentConditions (every missing condition, pristine order), UpdateRecipeList over the book, the
+  recipe chest list and owned counts. The guide item, pending crafting requests and the crafting UI stay with the caller.
+- 5c, part 3 (`item/recipe_shimmer.rs`): GetShimmerEquivalentType, GetDecraftingRecipeIndex, the decraft lock,
+  FindDecraftAmount, IsItemDecraftableAndIsDecraftUnlocked, SortDecraftingEntries. The shimmer-equivalent data is the
+  generated `id_sets` (no second table). Not ported: the forward transforms (`GetTransformToItem`, lunar bricks by moon
+  phase), which need the world's moon phase and tile 139 placeStyles.
+- Step 5 total: 5a, 5b, 5c parts 1-3 done. Tests: cargo test 1221 passed. Pending live checks (quiet mode): none.
 
 ## Decisions
 
