@@ -473,8 +473,17 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 return yield_at(state, 8, call_ints(PLAYER_CALL_SPAWN_RESETS, &[]));
             }
             8 => {
+                // DoUnbreakableWallScan() (native, shared with unit 40): the world flags (getter 826) first.
+                state.phase = 70;
+                return yield_at(state, 70, call_ints(PLAYER_CALL_TELE_WORLD_FLAGS, &[]));
+            }
+            70 => {
+                let flags = ans(host)?.int_value;
+                let input = state.input;
                 state.phase = 9;
-                return yield_at(state, 9, call_ints(PLAYER_CALL_SPAWN_UNBREAKABLE_SCAN, &[]));
+                if super::u40_teleport::unbreakable_wall_scan(&mut state.record, &input, flags)? {
+                    return yield_at(state, 9, call(PLAYER_CALL_UNBREAKABLE_BROADCAST));
+                }
             }
             9 => {
                 // if (!flag) { statLife, breath, spawnMax; immune = true; dead = false; deadTime = 0; immuneTime = 0 }
@@ -564,13 +573,17 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 r.lava_wet = 0;
                 r.net_offset_x = 0f32;
                 r.net_offset_y = 0f32;
+                // ResetFallDamage() (native, pristine 38071): fallStart = (int)(position.Y / 16f), fallStart2 = fallStart.
+                r.fall_start = (r.position_y / 16f32) as i32;
+                r.fall_start2 = r.fall_start;
                 state.phase = 16;
-                return yield_at(state, 16, call_ints(PLAYER_CALL_SPAWN_FALL_RESET, &[]));
             }
             16 => {
                 let r = &mut state.record;
                 r.velocity_x = 0f32;
                 r.velocity_y = 0f32;
+                // ResetAdvancedShadows() (native); CALL 796 is the UpdateSocialShadow x3 that follows it.
+                r.available_advanced_shadows_count = 0;
                 state.phase = 17;
                 return yield_at(state, 17, call_ints(PLAYER_CALL_SPAWN_SHADOWS, &[]));
             }
@@ -619,7 +632,16 @@ fn spawn(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 }
                 state.phase = 22;
                 if owner_now && context == 0 && state.record.difficulty == 3 {
-                    return yield_at(state, 22, call_ints(PLAYER_CALL_SPAWN_AUTO_FINCH, &[]));
+                    // AutoFinchStaff (pristine 37883): the finch staff's buff type (getter 843), then AddBuff(type, 3600) natively.
+                    state.phase = 21;
+                    return yield_at(state, 21, call_ints(PLAYER_CALL_SPAWN_FINCH_BUFF, &[]));
+                }
+            }
+            21 => {
+                let t = ans(host)?.int_value;
+                state.phase = 22;
+                if t >= 0 && super::buffs::add_buff(&mut state.record, ctx.input, t, 3600, false)?.is_some() {
+                    return Err(PLAYER_ERR_BAD_STATE);
                 }
             }
             22 => {

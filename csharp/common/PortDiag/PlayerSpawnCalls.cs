@@ -231,7 +231,7 @@ internal static unsafe partial class PlayerBridge
 				InvalidateContext();
 				return true;
 			case SpawnCall.SpawnShadows:
-				p.ResetAdvancedShadows();
+				// UpdateSocialShadow x3 (ResetAdvancedShadows is native, before this CALL).
 				for (int i = 0; i < 3; i++)
 				{
 					p.UpdateSocialShadow();

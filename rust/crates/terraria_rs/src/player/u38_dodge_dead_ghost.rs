@@ -49,11 +49,11 @@ fn ans(host: Option<&PlayerHostResult>) -> Result<&PlayerHostResult, i32> {
     host.ok_or(PLAYER_ERR_BAD_STATE)
 }
 
-/// `SetImmuneTimeForAllTypes(longInvince ? 120 : 80)` (CALL 551, reflected).
-fn immune_time_for_all_types(state: &PlayerState) -> PlayerCommand {
-    let mut c = call(PLAYER_CALL_SET_IMMUNE_TIME_FOR_ALL_TYPES);
-    c.ints[1] = if state.record.long_invince != 0 { 120 } else { 80 };
-    c
+use super::u37_hurt::set_immune_time_for_all_types;
+
+/// The argument of `SetImmuneTimeForAllTypes(longInvince ? 120 : 80)` (the dodges).
+fn immune_time_arg(state: &PlayerState) -> i32 {
+    if state.record.long_invince != 0 { 120 } else { 80 }
 }
 
 /// A CALL with its arguments from ints[1..] and floats[0..].
@@ -103,8 +103,11 @@ fn shadow_dodge(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &
     let _ = (host, ctx);
     match state.phase {
         0 => {
+            // SetImmuneTimeForAllTypes is native (audit, ABI 35 phase D): the record write, then phase 1.
+            let t = immune_time_arg(state);
+            set_immune_time_for_all_types(&mut state.record, t);
             state.phase = 1;
-            { let c = immune_time_for_all_types(state); yield_at(state, 1, c) }
+            shadow_dodge(state, host, ctx)
         }
         1 => {
             if !owner(state) {
@@ -131,8 +134,11 @@ fn brain_of_confusion_dodge(state: &mut PlayerState, host: Option<&PlayerHostRes
     let _ = host;
     match state.phase {
         0 => {
+            // SetImmuneTimeForAllTypes is native (audit, ABI 35 phase D): the record write, then phase 1.
+            let t = immune_time_arg(state);
+            set_immune_time_for_all_types(&mut state.record, t);
             state.phase = 1;
-            { let c = immune_time_for_all_types(state); yield_at(state, 1, c) }
+            brain_of_confusion_dodge(state, host, ctx)
         }
         1 => {
             state.record.brain_of_confusion_dodge_animation_counter = 300;
@@ -163,8 +169,11 @@ fn ninja_dodge(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
     let _ = (host, ctx);
     match state.phase {
         0 => {
+            // SetImmuneTimeForAllTypes is native (audit, ABI 35 phase D): the record write, then phase 1.
+            let t = immune_time_arg(state);
+            set_immune_time_for_all_types(&mut state.record, t);
             state.phase = 1;
-            { let c = immune_time_for_all_types(state); yield_at(state, 1, c) }
+            ninja_dodge(state, host, ctx)
         }
         1 => call_at(state, 2, PLAYER_CALL_DODGE_NINJA_EFFECTS, &[]),
         2 => {
@@ -518,8 +527,9 @@ fn set_or_request_spectating(state: &mut PlayerState, host: Option<&PlayerHostRe
             }
             1 => {
                 if ans(host)?.int_value == 0 {
-                    state.phase = 2;
-                    return yield_at(state, 2, call(PLAYER_CALL_SPECTATE_NEXT));
+                    // SpectateNextClosestPlayer(): the closest spectatable player (getter 842), then SetOrRequestSpectating (entry 613).
+                    state.phase = 5;
+                    return yield_at(state, 5, call(PLAYER_CALL_SPECTATE_CLOSEST));
                 }
                 if state.record.spectating >= 0 {
                     state.phase = 3;
@@ -534,6 +544,12 @@ fn set_or_request_spectating(state: &mut PlayerState, host: Option<&PlayerHostRe
                 return yield_at(state, 4, call_args(PLAYER_CALL_SPECTATE_NET, &[state.locals[0]], &[]));
             }
             4 => return finish(state, done()),
+            5 => {
+                // SetOrRequestSpectating(closest) (pristine 17344): the nested native entry; then SpectateNext returns.
+                let target = ans(host)?.int_value;
+                state.phase = 2;
+                return yield_at(state, 2, call_args(PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_SET_OR_REQUEST_SPECTATING, &[target], &[]));
+            }
             _ => return Err(PLAYER_ERR_BAD_STATE),
         }
     }
@@ -649,11 +665,9 @@ mod tests {
     fn the_immune_time_is_120_with_longinvince_else_80() {
         let mut state = PlayerState::default();
         state.record.long_invince = 1;
-        let c = immune_time_for_all_types(&state);
-        assert_eq!({ c.ints[1] }, 120);
+        assert_eq!(immune_time_arg(&state), 120);
         state.record.long_invince = 0;
-        let c = immune_time_for_all_types(&state);
-        assert_eq!({ c.ints[1] }, 80);
+        assert_eq!(immune_time_arg(&state), 80);
     }
 
     #[test]

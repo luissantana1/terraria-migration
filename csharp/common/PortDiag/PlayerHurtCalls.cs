@@ -122,7 +122,8 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			}
 						case HurtCall.HurtMysticSashDodge:
-				p.DoMysticSashDodge();
+				// DoMysticSashDodge after SetImmuneTimeForAllTypes (native): the dust and the gore, then the netcode message.
+				SashDodgeEffects(p);
 				InvalidateContext();
 				return true;
 			case HurtCall.HurtBrainHeld:
@@ -673,6 +674,68 @@ internal static unsafe partial class PlayerBridge
 			Main.dust[num7].velocity *= num2;
 			Main.dust[num7].scale *= num3;
 			Main.dust[num7].fadeIn *= num4;
+		}
+	}
+
+	/// Pristine DoMysticSashDodge (Player.cs 38416-38478) without its first statement (SetImmuneTimeForAllTypes, native).
+	private static void SashDodgeEffects(Player p)
+	{
+		for (int i = 0; i < 50; i++)
+		{
+			Dust dust = Dust.NewDustDirect(p.position, p.width, p.height, 267, 0f, 0f, 255, default, (float)Main.rand.Next(10, 26) * 0.1f);
+			dust.noLight = true;
+			dust.noGravity = true;
+			dust.velocity *= 2.5f;
+			dust.velocity.Y -= 0.5f;
+			dust.velocity.Y--;
+			dust.fadeIn = 0.7f + 1.3f * Main.rand.NextFloat();
+			dust.scale = 0.7f + 1.3f * Main.rand.NextFloat();
+			dust.color = Color.Lerp(new Color(90, 0, 255), new Color(40, 0, 255), Main.rand.NextFloat());
+			dust.alpha = 200;
+			dust.position.Y += 5f;
+			Dust dust2 = Dust.CloneDust(dust);
+			dust2.noLight = true;
+			dust2.noGravity = true;
+			dust2.scale *= 0.35f;
+			dust2.fadeIn *= 0.35f;
+			dust2.color = Color.White;
+		}
+		int minValue = 11;
+		int maxValue = 14;
+		int alpha = 100;
+		int num = Gore.NewGore(new Vector2(p.position.X + (float)(p.width / 2) - 24f, p.position.Y + (float)(p.height / 2) - 24f), default, Main.rand.Next(minValue, maxValue));
+		Main.gore[num].scale = 1.5f;
+		Main.gore[num].velocity.X = (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity.Y = (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity *= 0.4f;
+		Main.gore[num].alpha = alpha;
+		num = Gore.NewGore(new Vector2(p.position.X + (float)(p.width / 2) - 24f, p.position.Y + (float)(p.height / 2) - 24f), default, Main.rand.Next(minValue, maxValue));
+		Main.gore[num].scale = 1.5f;
+		Main.gore[num].velocity.X = 1.5f + (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity.Y = 1.5f + (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity *= 0.4f;
+		Main.gore[num].alpha = alpha;
+		num = Gore.NewGore(new Vector2(p.position.X + (float)(p.width / 2) - 24f, p.position.Y + (float)(p.height / 2) - 24f), default, Main.rand.Next(minValue, maxValue));
+		Main.gore[num].scale = 1.5f;
+		Main.gore[num].velocity.X = -1.5f - (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity.Y = 1.5f + (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity *= 0.4f;
+		Main.gore[num].alpha = alpha;
+		num = Gore.NewGore(new Vector2(p.position.X + (float)(p.width / 2) - 24f, p.position.Y + (float)(p.height / 2) - 24f), default, Main.rand.Next(minValue, maxValue));
+		Main.gore[num].scale = 1.5f;
+		Main.gore[num].velocity.X = 1.5f + (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity.Y = -1.5f - (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity *= 0.4f;
+		Main.gore[num].alpha = alpha;
+		num = Gore.NewGore(new Vector2(p.position.X + (float)(p.width / 2) - 24f, p.position.Y + (float)(p.height / 2) - 24f), default, Main.rand.Next(minValue, maxValue));
+		Main.gore[num].scale = 1.5f;
+		Main.gore[num].velocity.X = -1.5f - (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity.Y = -1.5f - (float)Main.rand.Next(-50, 51) * 0.01f;
+		Main.gore[num].velocity *= 0.4f;
+		Main.gore[num].alpha = alpha;
+		if (p.whoAmI == Main.myPlayer)
+		{
+			NetMessage.SendData(62, -1, -1, null, p.whoAmI, 5f);
 		}
 	}
 }

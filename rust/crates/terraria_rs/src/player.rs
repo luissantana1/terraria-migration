@@ -1257,7 +1257,7 @@ pub const PLAYER_CALL_BEE_ACHIEVEMENT: i32 = 660;
 
 // ABI 35 unit 37 (hurt, KillMe, KillMeForGood, KillMe_DustExplosion): CALLs 720..=767, executed by PlayerHurtCalls.cs.
 pub const PLAYER_CALL_HURT_ALLOW_SHIMMER_DODGE: i32 = 720; // B: AllowShimmerDodge(reason i1, cooldownCounter i2, dodgeable i3)
-pub const PLAYER_CALL_HURT_MYSTIC_SASH_DODGE: i32 = 722; // V: DoMysticSashDodge()
+pub const PLAYER_CALL_HURT_MYSTIC_SASH_DODGE: i32 = 722; // V: DoMysticSashDodge's dust and gore (its immune time is native)
 pub const PLAYER_CALL_HURT_BRAIN_HELD: i32 = 723; // B: brainOfConfusionItem != null && !IsAir
 pub const PLAYER_CALL_HURT_NOTIFY_DAMAGE: i32 = 724; // V: Main.NotifyOfEvent(GameNotificationType.Damage) (owner)
 pub const PLAYER_CALL_HURT_FOOTBALL: i32 = 725; // V: hasFootball loop (inventory 4743 projectiles); i1 hitDirection
@@ -1331,7 +1331,7 @@ pub const PLAYER_CALL_SPAWN_SPECTATE_POS: i32 = 791; // getter: ints[0] Main.tea
 pub const PLAYER_CALL_SPAWN_WORLD_TILE: i32 = 792; // getter: Main.spawnTile resolution: ints[0..=3] floorX, floorY, flag (Spawn_GetPositionAtWorldSpawn), valid (Spawn_IsAreaValidSpawn when flag)
 pub const PLAYER_CALL_SPAWN_TEAM_TILE: i32 = 793; // getter: team spawn point: ints[0] found, ints[1..=4] floorX, floorY, flag, valid
 pub const PLAYER_CALL_SPAWN_FALL_RESET: i32 = 795; // V: ResetFallDamage()
-pub const PLAYER_CALL_SPAWN_SHADOWS: i32 = 796; // V: ResetAdvancedShadows(); UpdateSocialShadow() x3
+pub const PLAYER_CALL_SPAWN_SHADOWS: i32 = 796; // V: UpdateSocialShadow() x3 (ResetAdvancedShadows is native)
 pub const PLAYER_CALL_SPAWN_NPC_CHAT_CORNER: i32 = 797; // V: owner: Main.npcChatCornerItem = 0
 pub const PLAYER_CALL_SPAWN_CAMERA_TRANSITION: i32 = 798; // V(ctx), f0,f1 pos: owner: StartCameraTransitionForPlayerTeleport, UpdateBiomesIfMovedEnoughForBlackFade, Netplay (netMode 1, SpawningIntoWorld)
 pub const PLAYER_CALL_SPAWN_AUTO_FINCH: i32 = 799; // V: owner: AutoFinchStaff()
@@ -1350,7 +1350,7 @@ pub const PLAYER_CALL_TP_FUNKY: i32 = 819; // V: _funkytownAchievementCheckCoold
 pub const PLAYER_CALL_TP_EFFECT_ENTRY: i32 = 820; // V: i1 style, i2 extraInfo2; f0 num, f1,f2 newPos: Main.TeleportEffect(getRect(), style, extra2, num, Entry, newPos)
 pub const PLAYER_CALL_TP_PRESSURE: i32 = 821; // V: PressurePlateHelper.UpdatePlayerPosition(this)
 pub const PLAYER_CALL_TP_SOUNDS: i32 = 822; // V: f0,f1 vector, f2,f3 newPos: SoundEngine.PlaySound(Item6, vector) and (Item6, newPos) (style 8)
-pub const PLAYER_CALL_TP_CAMERA: i32 = 823; // V: owner: i1 delay, i2 style; f0,f1 vector, f2 num: the camera transition, biome fade, map time and maxQ/renderNow
+pub const PLAYER_CALL_TP_CAMERA: i32 = 823; // V: owner: i1 delay; f0,f1 vector: StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay)
 pub const PLAYER_CALL_TP_EFFECT_EXIT: i32 = 824; // V: i1 style, i2 extraInfo2; f0 num, f1,f2 vector: Main.TeleportEffect(getRect(), style, extra2, num, Exit, vector)
 pub const PLAYER_CALL_TELEPORT_NET: i32 = 825; // V: i1 style, i2 failed; f0,f1 newPos: netMode 2: CheckSection and SendData(65, ...)
 // The teleport search's world flags (teleport_search.rs WorldFlags): bit 0 NPC.downedPlantBoss, 1 NPC.downedBoss3, 2
@@ -1388,6 +1388,21 @@ pub const PLAYER_CALL_ONHIT_ADD_DPS: i32 = 837;
 pub const PLAYER_CALL_ONHIT_PROJECTILE_INFO: i32 = 838;
 /// V: Main.npc[i1].immune[whoAmI] = i2.
 pub const PLAYER_CALL_ONHIT_SET_NPC_IMMUNE: i32 = 839;
+// ABI 35 phase D audit (whole-body CALLs split or ported; see plans/player-abi35-brief.md "D: audit").
+/// getter: ints[0] `ClosestSpectatablePlayerTo(SpectatingCameraPosition)` (-1 none): the read of the other players (SpectateNext).
+pub const PLAYER_CALL_SPECTATE_CLOSEST: i32 = 842;
+/// getter: ints[0] the buff type of `inventory[FindItem(4281)]` (AutoFinchStaff's `AddBuff(item.buffType, 3600)`), -1 when none.
+pub const PLAYER_CALL_SPAWN_FINCH_BUFF: i32 = 843;
+/// V: `Main.NewText`-free progression event: AchievementsHelper.NotifyProgressionEvent(35) (HardcoreDeathPenalty, survived).
+pub const PLAYER_CALL_HARDCORE_NOTIFY: i32 = 844;
+/// getter: floats[0] `Main.BlackFadeDist` (the teleport's biome fade distance).
+pub const PLAYER_CALL_TP_BLACK_FADE_DIST: i32 = 845;
+/// V: `UpdateSceneMetrics()` (the scene scan of the biome fade; the managed SceneMetrics object is not in the record).
+pub const PLAYER_CALL_TP_SCENE_METRICS: i32 = 846;
+/// V: owner: `if (Main.mapTime < 5) Main.mapTime = 5; Main.maxQ = true; Main.renderNow = true;` (Teleport, num > 0.1 || style != 0).
+pub const PLAYER_CALL_TP_MAP_MAXQ: i32 = 847;
+/// V: owner, a server: `UnbreakableWallScan.NetModule.BroadcastChange(this)` (the scan's state changed).
+pub const PLAYER_CALL_UNBREAKABLE_BROADCAST: i32 = 848;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

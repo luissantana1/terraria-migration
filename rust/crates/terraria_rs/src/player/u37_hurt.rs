@@ -126,6 +126,38 @@ fn done_double(v: f64) -> PlayerCommand {
     c
 }
 
+/// `SetImmuneTimeForAllTypes(time)` (pristine 38372): the immune flag and time, and every hurt cooldown (native; ABI 35 phase D).
+pub(crate) fn set_immune_time_for_all_types(r: &mut PlayerRecord, time: i32) {
+    r.immune = 1;
+    r.immune_time = time;
+    let mut cooldowns = r.hurt_cooldowns;
+    for c in cooldowns.iter_mut() {
+        *c = time;
+    }
+    r.hurt_cooldowns = cooldowns;
+}
+
+/// `Player.ConsumeSolarFlare()` (pristine 57557), native: the shield count, the solar buffs (DelBuff), the owner's AddBuff of the
+/// next shield (the owner never forwards a buff, so the add returns no net message), the counter. Returns the result.
+pub(crate) fn consume_solar_flare(r: &mut PlayerRecord, input: &PlayerWorldInput) -> Result<bool, i32> {
+    if r.set_solar == 0 || r.solar_shields <= 0 {
+        return Ok(false);
+    }
+    r.solar_shields -= 1;
+    for i in 0..PLAYER_BUFF_SLOTS as i32 {
+        if (170..=172).contains(&r.buff_type_at(i)) {
+            buffs::del_buff(r, i)?;
+        }
+    }
+    if r.solar_shields > 0 && r.who_am_i == input.my_player {
+        if buffs::add_buff(r, input, 170 + r.solar_shields - 1, 5, false)?.is_some() {
+            return Err(PLAYER_ERR_BAD_STATE);
+        }
+    }
+    r.solar_counter = 0;
+    Ok(true)
+}
+
 /// `AddBuff(type, time)` (fromNetPvP false): yields the NET_SEND when it forwards, else continues; `resume` is the phase after.
 fn add_buff_at(state: &mut PlayerState, ctx: &PlayerContext, t: i32, time: i32, resume: u16) -> Result<Option<PlayerCommand>, i32> {
     match buffs::add_buff(&mut state.record, ctx.input, t, time, false)? {
@@ -194,6 +226,9 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                 }
                 state.phase = 9;
                 if state.record.mystic_sash_dodge != 0 && draw(rng, 10)? == 0 {
+                    // DoMysticSashDodge: SetImmuneTimeForAllTypes is native; CALL 722 runs the dust and gore only.
+                    let t = if state.record.long_invince != 0 { 120 } else { 80 };
+                    set_immune_time_for_all_types(&mut state.record, t);
                     return call_at(state, 8, PLAYER_CALL_HURT_MYSTIC_SASH_DODGE, &[]);
                 }
             }
@@ -288,14 +323,17 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                 let num2 = (((1f32 - state.record.endurance) as f64) * f64_local(state, 1)) as i32 as f64;
                 set_f64_local(state, 1, num2);
                 state.phase = 25;
+                // ConsumeSolarFlare (native) runs only when the counter is set (pristine: the `&&` short-circuits).
+                state.locals[12] = 0;
                 if state.locals[3] & SET_COUNTER != 0 {
-                    return call_at(state, 25, PLAYER_CALL_HURT_SOLAR_CONSUME, &[]);
+                    let input = state.input;
+                    state.locals[12] = consume_solar_flare(&mut state.record, &input)? as i32;
                 }
             }
             25 => {
                 // if (Counter[cd] && ConsumeSolarFlare()) { num2 = (int)((double)(1f - 0.2f) * num2); if (owner) burst }
                 state.phase = 27;
-                if ans(host)?.int_value != 0 {
+                if state.locals[12] != 0 {
                     let num2 = (((1f32 - 0.2f32) as f64) * f64_local(state, 1)) as i32 as f64;
                     set_f64_local(state, 1, num2);
                     if owner(state) {
@@ -557,7 +595,27 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 state.phase = 12;
                 return call_at(state, 12, PLAYER_CALL_KILL_ME_DROP_ITEMS, &[(state.record.difficulty == 0 || state.record.difficulty == 3) as i32]);
             }
-            12 => return call_at(state, 13, PLAYER_CALL_KILL_ME_HARDCORE, &[]),
+            12 => {
+                // HardcoreDeathPenalty (owner, difficulty 2; native): Main.surviveHardcoreDeath is the one world read.
+                state.phase = 120;
+                if owner(state) && state.record.difficulty == 2 {
+                    return call_at(state, 120, PLAYER_CALL_SURVIVE_HARDCORE, &[]);
+                }
+                state.phase = 13;
+            }
+            120 => {
+                let survive = ans(host)?.int_value != 0;
+                state.phase = 13;
+                if survive {
+                    let life = (state.record.stat_life_max - 60).max(0);
+                    state.record.stat_life_max = life;
+                    if life > 0 {
+                        return call_at(state, 13, PLAYER_CALL_HARDCORE_NOTIFY, &[]);
+                    }
+                }
+                // KillMeForGood() (entry 594, native).
+                return call_at(state, 13, PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_KILL_ME_FOR_GOOD, &[]);
+            }
             13 => return call_at(state, 14, PLAYER_CALL_KILL_ME_DEATH_SOUND, &[]),
             14 => return call_at(state, 15, PLAYER_CALL_KILL_ME_TENTH_ANNIVERSARY, &[]),
             15 => {
@@ -646,6 +704,27 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn immune_time_for_all_types_sets_the_flag_time_and_every_cooldown() {
+        let mut r = PlayerRecord::default();
+        set_immune_time_for_all_types(&mut r, 80);
+        assert_eq!(r.immune, 1);
+        let t = r.immune_time;
+        assert_eq!(t, 80);
+        let cd = r.hurt_cooldowns;
+        assert!(cd.iter().all(|&c| c == 80));
+    }
+
+    #[test]
+    fn solar_flare_without_shields_is_not_consumed() {
+        let mut r = PlayerRecord::default();
+        let input = PlayerWorldInput::default();
+        assert_eq!(consume_solar_flare(&mut r, &input), Ok(false));
+        r.set_solar = 1;
+        r.solar_shields = 0;
+        assert_eq!(consume_solar_flare(&mut r, &input), Ok(false));
+    }
 
     #[test]
     fn unit_37_admits_its_four_entries_only() {

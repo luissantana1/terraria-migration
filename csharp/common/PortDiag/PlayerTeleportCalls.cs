@@ -49,21 +49,11 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			case TeleportCall.TpCamera:
 			{
-				// if (whoAmI == Main.myPlayer) { StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay); biomes; if (num > 0.1f || Style != 0) {...} }
+				// if (whoAmI == Main.myPlayer) StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay) (pristine 37800-37850).
+				// The biome fade (UpdateBiomesIfMovedEnoughForBlackFade) and the map part are CALLs 845..847 (native order).
 				if (Main.myPlayer != p.whoAmI) return true;
 				Vector2 vector = new Vector2(c.Floats[0], c.Floats[1]);
-				float num = c.Floats[2];
 				Main.StartCameraTransitionForPlayerTeleport(vector, 0.1f, a1);
-				_biomesFadeTp.Invoke(p, new object[] { vector });
-				if (num > 0.1f || a2 != 0)
-				{
-					if (Main.mapTime < 5)
-					{
-						Main.mapTime = 5;
-					}
-					Main.maxQ = true;
-					Main.renderNow = true;
-				}
 				InvalidateContext();
 				return true;
 			}

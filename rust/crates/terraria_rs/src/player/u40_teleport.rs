@@ -56,6 +56,37 @@ fn entry_call(entry: i32, ints: &[i32], floats: &[f32]) -> PlayerCommand {
     call_with(PLAYER_CALL_ENTRY_BASE + entry, ints, floats)
 }
 
+/// `Player.DoUnbreakableWallScan(force: false)` (pristine 28848), native: the cooldown and last position are record fields, the
+/// scan is `teleport_search::inside_unbreakable_walls` over the held grid. `flags` is the teleport world flags (CALL 826: bit 2
+/// is Main.dualDungeonsSeed). Returns true when the owner's broadcast (CALL 848) is due: the state changed on a server.
+pub(crate) fn unbreakable_wall_scan(r: &mut PlayerRecord, input: &PlayerWorldInput, flags: i32) -> Result<bool, i32> {
+    let dual = flags & 4 != 0;
+    if !dual || input.net_mode == 1 {
+        return Ok(false);
+    }
+    let (cx, cy) = (r.position_x + r.width as f32 / 2f32, r.position_y + r.height as f32 / 2f32);
+    let dist = vlen_tp(cx - r.unbreakable_wall_scan_last_position_x, cy - r.unbreakable_wall_scan_last_position_y);
+    // `force || --_unbreakableWallScanCooldown <= 0 || !(distance < 256)`: the decrement runs (force is false).
+    r.unbreakable_wall_scan_cooldown -= 1;
+    let due = r.unbreakable_wall_scan_cooldown <= 0 || !(dist < 256f32);
+    if !due {
+        return Ok(false);
+    }
+    let flag = r.inside_unbreakable_walls != 0;
+    let (tx, ty) = ((cx / 16f32) as i32, (cy / 16f32) as i32);
+    let inside = with_grid(|g| teleport_search::inside_unbreakable_walls(g, input, tx, ty))?;
+    r.inside_unbreakable_walls = inside as u8;
+    r.unbreakable_wall_scan_cooldown = 20;
+    r.unbreakable_wall_scan_last_position_x = cx;
+    r.unbreakable_wall_scan_last_position_y = cy;
+    Ok(inside != flag && input.net_mode == 2)
+}
+
+/// `Vector2.Length` of (dx, dy) (FNA arithmetic, as `vlen` in u42).
+fn vlen_tp(dx: f32, dy: f32) -> f32 {
+    ((dx * dx + dy * dy) as f64).sqrt() as f32
+}
+
 // ---- Teleport (640) -----------------------------------------------------------------------------------------------
 
 // Phase map: 0 the funkytown cooldown (CALL 819); 1 the immunity timer and RemoveAllGrapplingHooks (CALL 530, style != 10);
@@ -130,8 +161,17 @@ fn teleport(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
                 return yield_at(state, 7, call_with(PLAYER_CALL_SET_OR_REQUEST_SPECTATING, &[-1], &[]));
             }
             7 => {
+                // DoUnbreakableWallScan() (native): the world flags (getter 826) first.
+                state.phase = 70;
+                return yield_at(state, 70, call_with(PLAYER_CALL_TELE_WORLD_FLAGS, &[], &[]));
+            }
+            70 => {
+                let flags = ans(host)?.int_value;
+                let input = state.input;
                 state.phase = 8;
-                return yield_at(state, 8, call_with(PLAYER_CALL_SPAWN_UNBREAKABLE_SCAN, &[], &[]));
+                if unbreakable_wall_scan(&mut state.record, &input, flags)? {
+                    return yield_at(state, 8, call(PLAYER_CALL_UNBREAKABLE_BROADCAST));
+                }
             }
             8 => {
                 state.phase = 9;
@@ -145,12 +185,43 @@ fn teleport(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
                 state.phase = 10;
             }
             10 => {
-                // if (owner) { delay; StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay); biomes; if (num > 0.1 || style != 0) {...} }
-                state.phase = 11;
+                // if (owner) { delay; StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay); UpdateBiomesIfMovedEnoughForBlackFade(
+                // vector); if (num > 0.1 || style != 0) {...} } (the camera is CALL 823; the biome fade and the map part are phases 16..20)
                 if owner(state) {
                     let delay = if style == 1 { 10 } else { 0 };
-                    let (vx, vy, num) = (state.locals_f[1], state.locals_f[2], state.locals_f[0]);
-                    return yield_at(state, 11, call_with(PLAYER_CALL_TP_CAMERA, &[delay, style], &[vx, vy, num]));
+                    let (vx, vy) = (state.locals_f[1], state.locals_f[2]);
+                    state.phase = 16;
+                    return yield_at(state, 16, call_with(PLAYER_CALL_TP_CAMERA, &[delay, style], &[vx, vy]));
+                }
+                state.phase = 11;
+            }
+            16 => {
+                // Main.BlackFadeDist (getter 845): the distance from the old position (vector) to the position.
+                state.phase = 17;
+                return yield_at(state, 17, call(PLAYER_CALL_TP_BLACK_FADE_DIST));
+            }
+            17 => {
+                // UpdateBiomesIfMovedEnoughForBlackFade(vector): Vector2.Distance(oldPos, position) > BlackFadeDist.
+                let fade = ans(host)?.floats[0];
+                let (ox, oy) = (state.locals_f[1], state.locals_f[2]);
+                let (dx, dy) = (ox - state.record.position_x, oy - state.record.position_y);
+                state.phase = 20;
+                if vlen_tp(dx, dy) > fade {
+                    state.phase = 18;
+                    return yield_at(state, 18, call(PLAYER_CALL_TP_SCENE_METRICS));
+                }
+            }
+            18 => {
+                // UpdateBiomes() (entry 570, native) after UpdateSceneMetrics.
+                state.phase = 19;
+                return yield_at(state, 19, call_with(PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_UPDATE_BIOMES, &[], &[]));
+            }
+            19 => state.phase = 20,
+            20 => {
+                // if (num > 0.1 || style != 0) { mapTime >= 5; maxQ; renderNow } (owner).
+                state.phase = 11;
+                if state.locals_f[0] > 0.1f32 || style != 0 {
+                    return yield_at(state, 11, call(PLAYER_CALL_TP_MAP_MAXQ));
                 }
             }
             11 => {
@@ -168,6 +239,8 @@ fn teleport(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
                 return yield_at(state, 13, call_with(PLAYER_CALL_TP_PRESSURE, &[], &[]));
             }
             13 => {
+                // ResetAdvancedShadows() (native); CALL 796 is the UpdateSocialShadow x3 that follows it.
+                state.record.available_advanced_shadows_count = 0;
                 state.phase = 14;
                 return yield_at(state, 14, call_with(PLAYER_CALL_SPAWN_SHADOWS, &[], &[]));
             }

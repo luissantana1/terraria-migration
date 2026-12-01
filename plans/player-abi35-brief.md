@@ -94,3 +94,32 @@ Documented deviations: `OnKillNPC(ref attempt, null)` (called by ApplyDamageToNP
 Census 7,000 ticks (`reports/run-server-444255.log`): 48/48, failures 0, declined none, managed 0 (all units); unit 42 native 3,313 / managed 0 (672: 240, 673: 80, 674: 80, 675: 160, 676: 80, 677: 2,673). Units 37..41 unchanged (416, 883, 324, 88, 240).
 600-tick arms: default equal `oracle/mybase.txt` (`scratchpad/abi35c/default600b.txt`); `PLAYER_LIVE=1` equal (native 57062, managed 0, failures 0).
 Tests: cargo test 1151 passed (6 new in u42_onhit_contact). Build: release ok; build-server and build-host csc exit=0 errors=0.
+
+## D: audit of units 37..42 (the I9 audit of ABI 34, for ABI 35; 2026-12-01)
+
+Question (plan 58 gate D2): which CALLs emitted by units 37..42 run a whole Player method body managed, rather than a side effect (sound, dust, combat text, emote, achievement, netcode, spawn/kill, other-entity read or write, unpacked state)?
+
+Ported natively in this step (the whole body is now native, the CALL keeps only what must stay managed):
+| CALL | was | now |
+|---|---|---|
+| 551 SetImmuneTimeForAllTypes (units 38 dodges) | whole body | native `set_immune_time_for_all_types` (unit 37); the CALL is no longer emitted |
+| 722 DoMysticSashDodge (unit 37) | whole body | immune time native; CALL 722 runs the dust and gore only (`SashDodgeEffects`) |
+| 728 ConsumeSolarFlare (unit 37) | whole body (DelBuff, AddBuff) | native `consume_solar_flare` (buffs::del_buff, buffs::add_buff; the owner never forwards, so no yield) |
+| 753 HardcoreDeathPenalty (unit 37) | whole body | native: CALL 778 (surviveHardcoreDeath) → statLifeMax native → CALL 844 (the achievement, only when it survives with life > 0) or entry 594 (KillMeForGood, native) |
+| 780 SpectateNextClosestPlayer (unit 38) | whole body | CALL 842 (getter: ClosestSpectatablePlayerTo(SpectatingCameraPosition)) then entry 613 (SetOrRequestSpectating, native) |
+| 795 ResetFallDamage (unit 39, 40 via Spawn) | whole body | native (fallStart, fallStart2) |
+| 796 ResetAdvancedShadows (units 39, 40) | whole body | native reset; CALL 796 is now only the UpdateSocialShadow x3 |
+| 799 AutoFinchStaff (unit 39) | whole body | CALL 843 (getter: buffType of FindItem(4281)), then native AddBuff(type, 3600) |
+| 790 DoUnbreakableWallScan (units 39, 40) | whole body | native `unbreakable_wall_scan` (record cooldown and last position, the native scan over the held grid); the world flags come from getter 826 (bit 2 = dualDungeonsSeed); CALL 848 is the net broadcast (BroadcastChange) when the state changed on a server |
+| 823 StartCameraTransition + UpdateBiomesIfMovedEnoughForBlackFade + map part (unit 40) | whole body | CALL 823 is the camera only; the fade distance is getter 845 (Main.BlackFadeDist); the scene scan is CALL 846 (UpdateSceneMetrics, managed SceneMetrics object); UpdateBiomes is entry 570 (native); the map part is CALL 847 |
+
+Kept as CALLs, with the reason (side effect or managed state, not a logic body of the record):
+- Side effects and netcode: 738 PlayHurtSound, 739 blink, 740 hit dust, 743/801 minion respawner, 744/745/747/746 achievements and death notification, 749 DropCoins/coin counts (the getter 749 reads the inventory), 751, 752 DropItems, 754 death sound, 755 tenth-anniversary effects, 758 death text broadcast, 759 DropCoins, 760 SendPlayerDeath, 762 DropTombstone, 763 WorldGen.saveToonWhilePlaying, 764 practice report, 766 save-file delete, 781/782 spectate netcode, 788 SendData, 798 camera and netcode, 800 world entry block, 802 PlayerConnect, 815-818 messages and WorldGen (room check, liquid frame, per plan 58 decision 1), 819/820/821/822/824/825 teleport effects, sounds and netcode, 722 (the dust/gore of the sash), 725/726/729/731/733-737 projectile kills and spawns, retaliate block (NPC buff writes, projectile spawns, item reads), 530 RemoveAllGrapplingHooks (projectile kills), 782, 796 (UpdateSocialShadow: presentation arrays not in the record).
+- Managed-object state (the same class as 771): 771 DEAD_CLEAR (shimmerUnstuckHelper.Clear, ownedLargeGems), 783 tileEntityAnchor.Clear, 789 rabbitOrderFrame.Reset and DamageTracker.Reset, 742 StopVanityActions (petting, sitting and sleeping objects: their own methods), 804/786/803 the spawn list (managed statics), 773 SetTalkNPC (managed shopping and bestiary state), 772/774/776/777/775 owner chat and input blocks, 797 npcChatCornerItem.
+- Getters (reads of other entities or of world state): 720 AllowShimmerDodge (NPC and projectile sets), 779 CanSpectate, 730 paladin search, 768 respawn scan, 778 surviveHardcoreDeath, 757 ChildSafety, 791-793 spawn positions, and the spawn list reads listed in player.rs.
+
+OPEN (not ported; documented exceptions for the owner):
+1. CALL 750 `EndOngoingTorchGodEvent` (unit 37, owner): a whole Player method. Its native equivalent is a phase of the torch state machine (torch.rs, RelightTorches at P_RELIGHT), not an entry, so KillMe cannot call it without routing into the torch sub-machine. Left managed; the census reaches it only when the torch god event is ongoing at death (not in the census).
+2. Not ported: `trs_player_update_all` (plan 58 "ABI 35", the one-call walk with a snapshot, entry 16 and commit per player). This step does not build it (see the report); the default and PLAYER_LIVE arms are the per-player bridge.
+
+Census 7,000 ticks after this step (`reports/run-server-455429.log`): 48/48, failures 0, declined none, managed 0 for all units; units 37..42 native 416, 883, 324, 88, 240, 3,313 (unchanged).
