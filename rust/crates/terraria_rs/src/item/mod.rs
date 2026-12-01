@@ -22,6 +22,8 @@ pub mod recipe_table;
 pub mod shop;
 pub mod shop_table;
 pub mod stacking;
+pub mod travel_shop;
+pub mod travel_shop_table;
 pub mod value;
 pub mod world;
 pub mod world_owner;

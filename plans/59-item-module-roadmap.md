@@ -400,8 +400,17 @@ Measured in pristine `Recipe.cs` (read only):
   `bestiaryProgressReport.CompletionPercent` and on positions, a 64-bit coin total over the inventory, `while` loops with a
   counter, and `Item.buyPrice(...)`. The generator to write: `tools/gen-shop.py` with typed atoms (int, long, float) and an
   input enum for each player, world and NPC read; same rules as gen-loot (any unknown construct is an error).
-- Not started: `SetupTravelShop` and its three helpers (about 700 lines, rarity draws over `Main.rand` and the luck of the
-  player with the highest luck). `BestiaryGirl_IsFairyTorchAvailable` and `DidDiscoverBestiaryEntry` (small, to read).
+- SetupTravelShop (step 2, done, Rust side, quiet mode): `tools/gen-travel-shop.py` (pristine Chest.cs, read only; `--check`
+  is a fixed point) emits `item/travel_shop_table.rs`: `SetupTravelShop_GetItem` (66 `RollLuck` draws) and
+  `_GetPainting` (31) as statement trees (`if`, `it = N`, `it = N + Main.rand.Next(M)`, `return`), conditions as `And`/`Or`/
+  `Not` with C#'s short-circuit order, the world flags as a `TravelWorld` (each checked to be a pristine bool), and
+  `_AddToShop`'s extra rows and 3637 switch as data. `item/travel_shop.rs` is native: the main body, `CanAddItemToShop`,
+  `AdjustSlotRarities` (six ifs, hand-ported), `AddToShop`'s steps, `Luck.RollLuck` over a `TravelRng` (Main.rand, the same
+  draws as `spawn_kit::roll_luck`). Inputs: `TravelRng`, `luck` (the luck of `Player.GetPlayerWithHighestLuck()`), the
+  `TravelWorld`, and the `shop` slice (`Main.travelShop`, `TRAVEL_SHOP_MAX_SLOTS` = 40, Main.cs 1854). Not native: nothing
+  in the travel shop body. Tests: 15 (the draw traces of the tables against the counts of pristine, the return and gate
+  rules, the 3637 rule, `AdjustSlotRarities`, luck biasing, one fixed-seed stock pinned as this port's run).
+- `BestiaryGirl_IsFairyTorchAvailable` and `DidDiscoverBestiaryEntry`: see step 3 below.
 - Tests: chest 3 new; the full suite is in the commit message.
 
 ## Decisions
@@ -534,6 +543,9 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
 - Shop typing (ABI 41): the production bridge returns every `ShopAtom` and `ShopCall` in its declared kind (`atom_kind`,
   `call_kind`); a kind mismatch is `ShopError::Kind`. Check on the C# side that the values match managed for each shop type.
+- Travel shop (ABI 41, step 2): `SetupTravelShop` against managed for the same seed: the stock in order, for each state
+  of the world flags (hard mode, the mech bosses, expert mode, the peddler's satchel, the tenth anniversary world, get-good
+  world) and for a few luck values, with the draw count per call equal to managed's.
 - Shops (ABI 41): `SetupShop` for every shop type against managed (the stock rows, the custom prices, the currency, the
   `isAShopItem` flags), with the flags and bosses in both states; the coin total path (`num2`) with a full coin stack.
 - Shimmer (ABI 38 addendum): `GetShimmered` for coin, transform, slime rainbow, slime rain, NPC release and the decraft
