@@ -59,12 +59,13 @@ internal static unsafe partial class PlayerBridge
 		{
 			int size = 0;
 			int status = trs_player_update_all_layout(&size);
-			if (status != 0 || size <= WalkStateOffset)
+			if (status != 0 || size < WalkStateOffset + sizeof(NativePlayerState))
 			{
 				Console.WriteLine("[PLAYER] update-all: walk layout check failed (status " + status + ", size " + size + "); the walk is off, the per-player bridge runs");
 				return false;
 			}
 			Console.WriteLine("[PLAYER] update-all: walk layout ok (size " + size + ", state at " + WalkStateOffset + ")");
+			_walkSize = size;
 			return true;
 		}
 		catch (Exception e)
@@ -78,11 +79,12 @@ internal static unsafe partial class PlayerBridge
 	{
 		if (_walkMemory[depth] == IntPtr.Zero)
 		{
-			int size = 0;
+			// The walk header plus the entry state (trs_player_update_all_layout, read by CheckWalkLayout before any walk),
+			// then a 256-byte canary the walk must never write.
+			int size = _walkSize;
 			IntPtr memory = Marshal.AllocHGlobal(size + 256);
 			new Span<byte>((void*)memory, size + 256).Clear();
 			new Span<byte>((byte*)memory + size, 256).Fill(0xAB);
-			_walkSize = size;
 			_walkMemory[depth] = memory;
 		}
 		return (byte*)_walkMemory[depth];
