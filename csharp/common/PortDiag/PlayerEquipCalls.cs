@@ -14,7 +14,7 @@ namespace Terraria.PortDiag;
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int EquipCallTeamInfoAccs = 640, EquipCallBank4Item = 641, EquipCallMountUpdateAfterEquips = 642,
+	internal const int EquipCallTeamPlayerInfo = 704, EquipCallBank4Item = 641, EquipCallMountUpdateAfterEquips = 642,
 		EquipCallDpsEndNow = 643, EquipCallTileIsTorch = 644, EquipCallSceneHasClock = 645,
 		EquipCallSpawnHallucinationBody = 646, EquipCallIsAKite = 647, EquipCallBank4Count = 677;
 
@@ -24,33 +24,31 @@ internal static unsafe partial class PlayerBridge
 		int a1 = c.Ints[1];
 		switch (id)
 		{
-			case EquipCallTeamInfoAccs:
+			case EquipCallTeamPlayerInfo:
 			{
-				// RefreshInfoAccsFromTeamPlayers (pristine 12741-12814), the loop after the native netMode / myPlayer check.
-				for (int i = 0; i < 255; i++)
-				{
-					if (i == p.whoAmI || !Main.player[i].active || Main.player[i].dead || Main.player[i].team != p.team || Main.player[i].team == 0)
-						continue;
-					int num = 800;
-					if ((Main.player[i].Center - p.Center).Length() < (float)num)
-					{
-						if (Main.player[i].accWatch > p.accWatch) p.accWatch = Main.player[i].accWatch;
-						if (Main.player[i].accCompass > p.accCompass) p.accCompass = Main.player[i].accCompass;
-						if (Main.player[i].accDepthMeter > p.accDepthMeter) p.accDepthMeter = Main.player[i].accDepthMeter;
-						if (Main.player[i].accFishFinder) p.accFishFinder = true;
-						if (Main.player[i].accWeatherRadio) p.accWeatherRadio = true;
-						if (Main.player[i].accThirdEye) p.accThirdEye = true;
-						if (Main.player[i].accJarOfSouls) p.accJarOfSouls = true;
-						if (Main.player[i].accCalendar) p.accCalendar = true;
-						if (Main.player[i].accStopwatch) p.accStopwatch = true;
-						if (Main.player[i].accOreFinder) p.accOreFinder = true;
-						if (Main.player[i].accCritterGuide) p.accCritterGuide = true;
-						if (Main.player[i].accDreamCatcher) p.accDreamCatcher = true;
-						if (Main.player[i].hasLuck_LuckyHorseshoe) p.hasLuck_LuckyHorseshoe = true;
-						if (Main.player[i].hasLuck_LuckyCoin) p.hasLuck_LuckyCoin = true;
-					}
-				}
-				InvalidateContext();
+				// The teammate answer for player a1 (pristine 12741-12814): the candidate test, the accessory values and the centre.
+				Player o = Main.player[a1];
+				bool candidate = a1 != p.whoAmI && o.active && !o.dead && o.team == p.team && o.team != 0;
+				result->IntValue = candidate ? 1 : 0;
+				if (!candidate) return true;
+				result->Ints[0] = o.accWatch;
+				result->Ints[1] = o.accCompass;
+				result->Ints[2] = o.accDepthMeter;
+				int f = 0;
+				if (o.accFishFinder) f |= 1 << 0;
+				if (o.accWeatherRadio) f |= 1 << 1;
+				if (o.accThirdEye) f |= 1 << 2;
+				if (o.accJarOfSouls) f |= 1 << 3;
+				if (o.accCalendar) f |= 1 << 4;
+				if (o.accStopwatch) f |= 1 << 5;
+				if (o.accOreFinder) f |= 1 << 6;
+				if (o.accCritterGuide) f |= 1 << 7;
+				if (o.accDreamCatcher) f |= 1 << 8;
+				if (o.hasLuck_LuckyHorseshoe) f |= 1 << 9;
+				if (o.hasLuck_LuckyCoin) f |= 1 << 10;
+				result->Ints[3] = f;
+				result->Floats[0] = o.Center.X;
+				result->Floats[1] = o.Center.Y;
 				return true;
 			}
 			case EquipCallBank4Item:

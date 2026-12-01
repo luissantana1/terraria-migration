@@ -74,7 +74,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
             finish(state, done())
         }
         PLAYER_ENTRY_REFRESH_AUTO_KITING => refresh_auto_kiting_entry(state, host),
-        PLAYER_ENTRY_REFRESH_INFO_ACCS_FROM_TEAM => refresh_info_accs_from_team(state),
+        PLAYER_ENTRY_REFRESH_INFO_ACCS_FROM_TEAM => refresh_info_accs_from_team(state, host),
         PLAYER_ENTRY_CAN_USE_STRESS_BALL => can_use_stress_ball(state, ctx),
         PLAYER_ENTRY_SPAWN_HALLUCINATION => spawn_hallucination(state, host, rng),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
@@ -527,11 +527,20 @@ fn update_equips(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: 
                 state.phase = 18;
             }
             18 => {
+                // RefreshInfoAccsFromTeamPlayers (pristine 12741), native loop over the team (ABI 34 gate I9 decision 3).
                 let input = state.input;
                 if input.net_mode == 1 && state.record.who_am_i == input.my_player {
-                    return yield_at(state, 19, call(PLAYER_CALL_TEAM_INFO_ACCS));
+                    state.scratch[5] = 0;
+                    state.scratch[6] = 19;
+                    state.phase = 30;
+                    continue;
                 }
                 state.phase = 19;
+            }
+            30 | 31 => {
+                if let Some(c) = team_loop(state, host)? {
+                    return Ok(c);
+                }
             }
             19 => {
                 let input = state.input;
@@ -703,16 +712,79 @@ fn is_item_slot_unlocked(state: &mut PlayerState) -> Result<PlayerCommand, i32> 
 }
 
 /// `RefreshInfoAccsFromTeamPlayers()` (pristine 12741): the loop over the team is CALL 640 (local client, multiplayer only).
-fn refresh_info_accs_from_team(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
-    match state.phase {
-        0 => {
-            let input = state.input;
-            if input.net_mode == 1 && state.record.who_am_i == input.my_player {
-                return yield_at(state, 1, call(PLAYER_CALL_TEAM_INFO_ACCS));
+fn refresh_info_accs_from_team(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+    loop {
+        match state.phase {
+            0 => {
+                let input = state.input;
+                if input.net_mode == 1 && state.record.who_am_i == input.my_player {
+                    state.scratch[5] = 0;
+                    state.scratch[6] = 1;
+                    state.phase = 30;
+                    continue;
+                }
+                return finish(state, done());
             }
-            finish(state, done())
+            1 => return finish(state, done()),
+            30 | 31 => {
+                if let Some(c) = team_loop(state, host)? {
+                    return Ok(c);
+                }
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
         }
-        1 => finish(state, done()),
+    }
+}
+
+/// The team loop of `RefreshInfoAccsFromTeamPlayers` (pristine 12741-12814): for each other player (CALL 704 answers whether it
+/// is a teammate, its accessory values and its centre), within 800 units, the maxima and the flags. Phases 30 (ask player
+/// scratch[5]) and 31 (apply); at the end the phase is scratch[6]. Returns `Some(cmd)` to yield.
+fn team_loop(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<Option<PlayerCommand>, i32> {
+    match state.phase {
+        30 => {
+            let i = state.scratch[5];
+            if i >= 255 {
+                state.phase = state.scratch[6] as u16;
+                return Ok(None);
+            }
+            state.phase = 31;
+            Ok(Some(OutWriter::call(PLAYER_CALL_TEAM_PLAYER_INFO).int(i).build()?))
+        }
+        31 => {
+            let h = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+            if h.int_value != 0 {
+                let (ox, oy) = (h.floats[0], h.floats[1]);
+                let (mx, my) = state.record.center();
+                let (dx, dy) = (ox - mx, oy - my);
+                if (dx * dx + dy * dy).sqrt() < 800f32 {
+                    let r = &mut state.record;
+                    if h.ints[1] > r.acc_compass {
+                        r.acc_compass = h.ints[1];
+                    }
+                    if h.ints[2] > r.acc_depth_meter {
+                        r.acc_depth_meter = h.ints[2];
+                    }
+                    let f = h.ints[3] as u32;
+                    if h.ints[0] > r.acc_watch {
+                        r.acc_watch = h.ints[0];
+                    }
+                    if (f >> 0) & 1 != 0 { r.acc_fish_finder = 1; }
+                    if (f >> 1) & 1 != 0 { r.acc_weather_radio = 1; }
+                    if (f >> 2) & 1 != 0 { r.acc_third_eye = 1; }
+                    if (f >> 3) & 1 != 0 { r.acc_jar_of_souls = 1; }
+                    if (f >> 4) & 1 != 0 { r.acc_calendar = 1; }
+                    if (f >> 5) & 1 != 0 { r.acc_stopwatch = 1; }
+                    if (f >> 6) & 1 != 0 { r.acc_ore_finder = 1; }
+                    if (f >> 7) & 1 != 0 { r.acc_critter_guide = 1; }
+                    if (f >> 8) & 1 != 0 { r.acc_dream_catcher = 1; }
+                    if (f >> 9) & 1 != 0 { r.has_luck_lucky_horseshoe = 1; }
+                    if (f >> 10) & 1 != 0 { r.has_luck_lucky_coin = 1; }
+                }
+            }
+            state.scratch[5] += 1;
+            state.phase = 30;
+            Ok(None)
+        }
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
@@ -855,5 +927,27 @@ mod tests {
         assert_eq!(status, 0);
         assert_eq!({ c.ints }[0], PLAYER_CALL_SPAWN_HALLUCINATION_BODY);
         assert!((20..101).contains(&{ state.record.insanity_shadow_cooldown }));
+    }
+}
+
+#[cfg(test)]
+mod team_tests {
+    use super::*;
+
+    #[test]
+    fn a_teammate_in_range_raises_the_maxima_and_a_far_one_does_not() {
+        let mut state = PlayerState::default();
+        state.phase = 31;
+        state.scratch[5] = 3;
+        state.scratch[6] = 19;
+        let host = PlayerHostResult { int_value: 1, ints: [2, 1, 4, 0b1, 0, 0, 0, 0], floats: [100.0, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ..PlayerHostResult::default() };
+        assert!(team_loop(&mut state, Some(&host)).unwrap().is_none());
+        assert_eq!((state.phase, state.scratch[5]), (30, 4));
+        assert_eq!({ state.record.acc_watch }, 2);
+        assert_eq!({ state.record.acc_fish_finder }, 1);
+        let far = PlayerHostResult { int_value: 1, ints: [9, 9, 9, 0, 0, 0, 0, 0], floats: [5000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ..PlayerHostResult::default() };
+        state.phase = 31;
+        assert!(team_loop(&mut state, Some(&far)).unwrap().is_none());
+        assert_eq!({ state.record.acc_watch }, 2);
     }
 }

@@ -1142,6 +1142,10 @@ pub const PLAYER_CALL_REGEN_SCENE_READ: i32 = 668;
 pub const PLAYER_CALL_PROJECTILE_FIND_TARGET_LOS: i32 = 675;
 /// ABI 34 gate I9 audit: `Main.projectile[a1].ApplyHarpyCharm(a2 npc, a3 item)` (managed projectile mutation).
 pub const PLAYER_CALL_PROJECTILE_APPLY_HARPY_CHARM: i32 = 676;
+/// ABI 34 gate I9 decision 3: the teammate answer for player a1 (team loop of RefreshInfoAccsFromTeamPlayers): int_value = 1 when
+/// it is a teammate (active, not dead, team == mine and not 0, not me), ints[0..=3] its accWatch, accCompass, accDepthMeter and the
+/// bits of its flags (see `u30_equips.rs`), floats[0..=1] its centre.
+pub const PLAYER_CALL_TEAM_PLAYER_INFO: i32 = 704;
 /// CALL 669: `DamageTracker.AddDamage(_debuffsDamageTrackerSource, dmg)` (HurtLifeRegen, pristine 19509); a1 = dmg.
 pub const PLAYER_CALL_HURT_LIFE_REGEN_TRACKER: i32 = 669;
 /// CALL 670: `CombatText.NewText(hitbox, LifeRegen, dmg, dot)` then `SetOrRequestSpectating(-1)` (HurtLifeRegen, pristine 19511-19512).

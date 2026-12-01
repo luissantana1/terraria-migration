@@ -828,3 +828,26 @@ exception to unit 35's admission (no pristine caller).
   43/43, failures 0, declined none. The flavor branch (buff 376, owner, the 1-in-10 draw) is not reached by the scripted
   phases; its arithmetic is unit-tested only. 600-tick default (`reports/run-server-332486.log`) and `PLAYER_LIVE=1`
   (`reports/run-server-332576.log`) arms equal `oracle/mybase.txt`.
+
+## ABI 34 gate I9 decision 3 (2026-11-30): RefreshInfoAccsFromTeamPlayers (the team loop) native
+
+- The team loop (unit 30, `u30_equips.rs` `team_loop`) is native in UpdateEquips (phase 18) and in entry 487. It runs only for
+  a client (`netMode == 1` and `whoAmI == myPlayer`); the native check is the pristine one.
+- The packed `NpcPlayer` rows do not carry the accessory flags, so each other player is read through CALL 704 (the teammate
+  answer: candidate test, accWatch, accCompass, accDepthMeter, the flag bits, the centre). The distance test (< 800), the
+  maxima and the flags are native. CALL 640 is retired.
+- Tests: 1 new in `u30_equips.rs` (`team_tests`: a teammate in range raises the values; a far one does not). The unit 30
+  tests from HEAD are unchanged. 1,113 unit tests.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-341822.log`):
+  43/43, failures 0, declined none. The census is a server, so the team loop is not reached live (`netMode` 2); the unit test
+  covers its arithmetic. 600-tick default (`reports/run-server-342118.log`) and `PLAYER_LIVE=1` (`reports/run-server-342205.log`)
+  arms equal `oracle/mybase.txt`.
+
+## ABI 34 gate I9: closed (2026-11-30), with the documented exceptions
+
+- Decisions 1-4 are done (the torch luck, TorchGodsFlavor, the team loop, FindItem). Decision 5: 627 `PlayerHurt` is an ABI 35
+  dependency (the Hurt unit); when Hurt is native it becomes a nested native entry from unit 25. Decision 6: 566
+  (`RollBadLuckExtreme`, no pristine caller) keeps unit 35 `ADMITTED = false`; its per-entry admits cover every other entry.
+- Remaining managed CALLs in units 25-36 are the side effects and the other-object calls listed in the audit table above, each
+  with its reason; none is a whole Player body that the pristine code runs for its logic.
+- Gate evidence in the census: 43/43 phases, failures 0, declined none; each admitted entry has a native census count (I8).
