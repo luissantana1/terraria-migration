@@ -163,6 +163,38 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
   step 5); `OnPurchase` clears `shopCustomPrice`, a field the record does not hold (the caller's state).
 - Tests: 1189 passed in the full suite.
 
+### Step 5 design notes (recipes, 2026-12-01, not started in code)
+
+Measured in pristine `Recipe.cs` (read only):
+
+- The builder: `currentRecipe` (static) gets `createItem.SetDefaults(id)` + `.stack`, `requiredItem[i].SetDefaults(id)` +
+  `.stack`, `requiredTile = N` (or `SetCraftingStation(N)`), `RequireGroup(RecipeGroups.X)` (appends the group's
+  `RegisteredId` to `acceptedGroups`), `SetIngredients(id, stack, ...)` (pairs; a single id means stack 1), boolean flags
+  (`needWater`, `needHoney`, `needLava`, `needGraveyardBiome`, `needSnowBiome`, `needTorchGodsFavor`, `needMechdusa`,
+  `notDecraftable`, `crimson`, `corruption`), and `AddCustomShimmerResult(type, stack)`. `AddRecipe()` appends
+  (`alchemy` if `requiredTile == 13`; `TileUsedInRecipes[tile] = true`).
+- Counts in `SetupRecipes` (604-15160): 2,475 `AddRecipe()`, 2,455 `createItem.SetDefaults`, 3,738 `requiredItem[i].SetDefaults`,
+  1,820 `requiredTile =`, 627 `SetIngredients`, 608 `SetCraftingStation`, 297 `RequireGroup`, 22 `AddCritterStatueRecipe`,
+  about 30 furniture helper calls, and 7 loops over id ranges (`for (int i = 3665; i <= 3704; i++)` and similar, one over a
+  local array `array.GetLength(0)`, one `foreach` over groups). `SetupRecipeGroups` (497-535) registers 37 groups in order;
+  `RegisteredId` is the registration index, which the table must keep.
+- `SetupRecipes` ends with the post-processing methods (`CreateReverseWallRecipes`, `CreateReversePlatformRecipes`,
+  `CreateRequiredItemQuickLookups`, `UpdateWhichItemsAreMaterials`, `UpdateWhichItemsAreCrafted`,
+  `UpdateInheritedTilesUsedInRecipes`, `UpdateMaterialFieldForAllRecipes`, `SetupTileInheritance`,
+  `ShimmerTransforms.UpdateRecipeSets`). Reverse recipes are added rows, so they belong in the generated table too.
+- Generator plan (`tools/gen-recipes.py`): a Python simulator of the builder API over the parsed statements (locals as
+  Python values, the `for` loops over literal ranges, helper methods inlined with bound parameters, the post-processing
+  methods simulated the same way). Any statement the simulator does not know is an error, not a Raw row: recipes are
+  either exact or not generated. The output: `item/recipe_table.rs` (`RECIPES: &[RecipeRow]` with result, ingredients,
+  groups as group ids, station, flags, shimmer results), plus the group names and ids.
+- Items in a row are `(type, stack)`; the full `Item` is `SetDefaults(type)` through the defaults table, so no item state is
+  copied into the table.
+- Availability (`UpdateRecipeList`, `HowManyTimesCanRecipeBeCrafted`, `CollectItemsFromChests`,
+  `PlayerMeetsEnvironmentConditions`, `FindDecraftAmount` which needs `ShimmerTransforms`): pure functions over explicit
+  inventory counts and environment flags, after the table.
+- Pending: `SetupTileInheritance` (called first by `SetupRecipes`), and the `ShimmerTransforms` registry that
+  `FindDecraftAmount` reads.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
