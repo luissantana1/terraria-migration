@@ -342,6 +342,17 @@ Measured in pristine `Recipe.cs` (read only):
 - Tests: 9 new (player_items): the mana selection and potion delay, the grapple and mount selections (carts skipped),
   heal, consumption, gems-only drop, full drop with reward resets. Full suite: see the commit message.
 
+### ABI 38 addendum: GetShimmered native (2026-12-01, quiet mode)
+
+- `item/world_shimmer.rs`: `get_shimmered` (WorldItem.cs 1719-1882) is native over the item and the recipe book (the
+  decraft index, the decraft amount, the group's decraft item by defaults value, the alchemy draws, the spawn list with
+  `SpawnShimmered` effects, the trailing shimmer state). The hooks (`ShimmerEnv`) are: the transform table
+  (`GetTransformToItem`, moon phase), the NPC shimmer table and spawn room, `ReleaseNPC`, `NewNPC` (slime rainbow),
+  `Player.AddCoinLuck`, the slime rain and rainbow flags, the coin and unlock network messages, the real-estate
+  achievement and `NotifyProgressionEvent(27)`. Those bodies belong to the NPC, Player and network modules.
+- Not ported: `VoodooDollLavaDeath` (NPC strikes and town NPC choice: the coordinator asked for it, next).
+- Tests: 3 new (coin, transform, rainbow once unlocked).
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

@@ -133,6 +133,8 @@ pub enum Presentation {
     DespawnDd2 { count: i32 },
     /// `TryGrantingMakeAWishSet`: the heroic set's particle sound at the item's centre.
     HeroicSetSound { x: f32, y: f32 },
+    /// `WorldItem.ShimmerEffect(Center)`: the shimmer burst at a position.
+    ShimmerEffect { x: f32, y: f32 },
 }
 
 /// Everything the physics does besides the item's own fields.
@@ -846,16 +848,22 @@ fn move_in_world<E: WorldEnv>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::item::defaults::{apply_defaults, DefaultsEnv};
+    use crate::item::recipe::RecipeBook;
     use crate::item::world_owner::NewItemOwnership;
     use crate::item::id_sets::{ITEM_NO_GRAVITY, RECOVERABLE_IMPORTANT_ITEM};
     use crate::unified_random::UnifiedRandom;
 
     /// A world with no walls, a floor at `floor` (tile units times 16 is not used: plain world units), and
     /// configurable liquids. Records every effect.
-    struct FakeEnv {
+    pub(crate) struct FakeEnv {
+        pub(crate) recipe: RecipeBook,
+        pub(crate) transform_to_item: i32,
+        pub(crate) slime_rain: bool,
+        pub(crate) rainbow_unlocked: bool,
+        pub(crate) coin_luck: Vec<i32>,
         net: i32,
         my: i32,
         expert: bool,
@@ -870,14 +878,19 @@ mod tests {
         local_spawn: (i32, i32),
         world_spawn: (i32, i32),
         rng: UnifiedRandom,
-        effects: Vec<Effect>,
+        pub(crate) effects: Vec<Effect>,
         players: Vec<PlayerPickupView>,
         get_shimmered_calls: i32,
     }
 
     impl FakeEnv {
-        fn new(net: i32) -> Self {
+        pub(crate) fn new(net: i32) -> Self {
             FakeEnv {
+                recipe: RecipeBook::build().unwrap(),
+                transform_to_item: 0,
+                slime_rain: false,
+                rainbow_unlocked: false,
+                coin_luck: Vec::new(),
                 net,
                 my: 0,
                 expert: false,
@@ -897,7 +910,7 @@ mod tests {
                 get_shimmered_calls: 0,
             }
         }
-        fn has(&self, want: Effect) -> bool {
+        pub(crate) fn has(&self, want: Effect) -> bool {
             self.effects.contains(&want)
         }
     }
