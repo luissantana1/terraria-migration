@@ -4,104 +4,3378 @@
 
 #![allow(clippy::all)]
 
-use super::defaults::{BinOp, CastTy, CallFn, DefaultOp, Expr, UnOp, Val};
+use super::defaults::{BinOp, CallFn, CastTy, DefaultOp, Expr, UnOp, Val};
 use crate::item_record::ItemRecord;
 
 pub const SET_DEFAULTS_METHODS: usize = 5;
+/// The number of local-variable slots the op trees use (declarations of inlined helper bodies).
+pub const LOCAL_SLOTS: usize = 3;
 
 pub static RAW_TEXT: &[&str] = &[
     "color = new Color(160, 145, 130, 110);",
     "color = new Color(0, 80, 255, 100);",
     "color = new Color(150, 150, 150, 0);",
     "if (Main.infectedSeed) { shootSpeed *= 2.2f; }",
-    "if (Variant == ItemVariants.StrongerVariant) { rare = 6; value = 500000; damage = 85; useAnimation = 12; useTime = 12; }",
-    "if (Variant == ItemVariants.StrongerVariant) { value = sellPrice(0, 5); rare = 8; damage = 90; useAnimation = 10; useTime = 5; }",
-    "if (Variant == ItemVariants.RebalancedVariant) { damage = (int)((double)damage * 0.9); useTime = (int)((double)useTime * 1.1); }",
     "color = Main.player[Main.myPlayer].shirtColor;",
     "color = Main.player[Main.myPlayer].pantsColor;",
     "color = Main.player[Main.myPlayer].hairColor;",
     "color = new Color(255, 255, 255, 0);",
     "color = new Color(255, 255, 255, 0);",
     "color = new Color(123, 167, 163, 255);",
-    "if (Variant == ItemVariants.WeakerVariant) { value = 5000; rare = 1; damage = 14; useAnimation = 15; useTime = 15; mana = 5; autoReuse = false; }",
-    "if (Variant != ItemVariants.DisabledBossSummonVariant) { useStyle = 4; consumable = true; useAnimation = 45; useTime = 45; material = false; }",
-    "if (Variant != ItemVariants.DisabledBossSummonVariant) { useStyle = 4; consumable = true; useAnimation = 45; useTime = 45; material = false; }",
-    "if (Variant != ItemVariants.DisabledBossSummonVariant) { useStyle = 4; consumable = true; useAnimation = 45; useTime = 45; material = false; }",
-    "if (Variant == ItemVariants.WeakerVariant) { value = hellPrice; rare = 3; damage = 77; mana = 9; }",
-    "if (Variant == ItemVariants.WeakerVariant) { value = 100000; rare = 1; damage = 8; useAnimation = 17; useTime = 17; }",
     "color = new Color(255, 255, 255, 0);",
-    "if (Variant == ItemVariants.WeakerVariant) { rare = 4; value = sellPrice(0, 3, 50); damage = 18; useAnimation = 25; useTime = 25; knockBack = 5f; autoReuse = false; }",
-    "if (Variant == ItemVariants.StrongerVariant) { value = sellPrice(0, 5); rare = 5; damage = 22; useAnimation = 6; useTime = 6; }",
-    "if (Variant == ItemVariants.StrongerVariant) { rare = 4; value = sellPrice(0, 3, 50); damage = 60; useAnimation = 15; useTime = 15; autoReuse = true; }",
     "color = new Color(255, 255, 255, 0);",
-    "if (Variant == ItemVariants.StrongerVariant) { value = sellPrice(0, 5); rare = 4; damage = 40; useAnimation = 10; useTime = 10; mana = 6; shootSpeed = 12f; autoReuse = true; }",
     "color = new Color(255, 255, 255, 0);",
-    "goto case 3262;",
-    "SetDefaults3(2772);",
-    "SetDefaults3(2773);",
-    "SetDefaults3(2774);",
-    "SetDefaults3(2775);",
-    "SetDefaults3(2776);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(1);",
-    "SetDefaults1(4);",
-    "SetDefaults1(6);",
-    "SetDefaults1(7);",
-    "SetDefaults1(10);",
-    "SetDefaults1(99);",
-    "SetDefaults1(4);",
-    "SetDefaults1(4);",
-    "SetDefaults1(4);",
-    "if (Variant == ItemVariants.RebalancedVariant) { damage = (int)((double)damage * 0.9); useTime = (int)((double)useTime * 1.1); }",
     "color = new Color(255, 255, 255, 0);",
     "color = Main.player[Main.myPlayer].hairColor;",
-    "if (Variant == ItemVariants.StrongerVariant) { value = sellPrice(0, 5, 5); rare = 4; damage = 42; useAnimation = 10; useTime = 10; mana = 6; shootSpeed = 12f; autoReuse = true; }",
     "color = Main.player[Main.myPlayer].skinColor;",
-    "if (Variant == ItemVariants.WeakerVariant) { defense = 1; }",
-    "if (Variant == ItemVariants.WeakerVariant) { defense = 1; }",
-    "if (Variant == ItemVariants.WeakerVariant) { defense = 1; }",
-    "if (Variant == ItemVariants.WeakerVariant) { damage = 6; useAnimation = 29; useTime = 29; }",
-    "if (Variant == ItemVariants.WeakerVariant) { damage = 4; hammer = 35; }",
-    "if (Variant == ItemVariants.WeakerVariant) { damage = 8; useAnimation = 23; useTime = 23; }",
     "color = Main.player[Main.myPlayer].skinColor;",
-    "if (Variant == ItemVariants.EnabledVariant) { useStyle = 4; consumable = true; useAnimation = 45; useTime = 45; }",
-    "if (Variant == ItemVariants.WeakerVariant) { damage = 9; }",
-    "if (Variant == ItemVariants.WeakerVariant) { damage = 12; }",
+];
+
+/// The top-level `SetDefaults(int Type, ItemVariant variant)` body: `ResetStats`, the id-range dispatch (SubCall),
+/// the post-steps. Run for `SetDefaults(type)`.
+pub static ITEM_DEFAULTS_TOP: &[DefaultOp] = &[
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Lt, &Expr::Type, &Expr::I(0)),
+            then: &[
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Lt, &Expr::Cast(CastTy::Int, &Expr::Type), &Expr::I(0)),
+                    then: &[
+                        DefaultOp::Switch {
+                            cases: &[
+                            ],
+                            default: &[
+                            ],
+                        },
+                    ],
+                    otherwise: &[
+                        DefaultOp::Recurse(&Expr::Cast(CastTy::Int, &Expr::Type)),
+                    ],
+                },
+                DefaultOp::Return,
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::Set { field: 47, expr: &Expr::F(0.0f32) },
+        DefaultOp::Set { field: 7, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 8, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::ClearRef("BestiaryNotes"),
+        DefaultOp::Set { field: 101, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 104, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 92, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 89, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::ClearRef("shopCustomPrice"),
+        DefaultOp::Set { field: 14, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 15, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 13, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 2, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 10, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 11, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 16, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 12, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 9, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 17, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 18, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 5, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 70, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 96, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 93, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 95, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 94, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 4, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 3, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 102, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 97, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 98, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 99, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 100, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 35, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 85, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 84, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 86, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 87, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 82, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 83, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 81, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 75, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 23, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 73, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 77, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 76, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 72, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 68, expr: &Expr::F(0.0f32) },
+        DefaultOp::Set { field: 44, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 69, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 71, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 42, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 24, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 30, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 39, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 50, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 51, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 49, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 40, expr: &Expr::B(false) },
+        DefaultOp::ClearRef("color"),
+        DefaultOp::Set { field: 45, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 41, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 91, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 33, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 34, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 36, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 48, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 31, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 38, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 21, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 37, expr: &Expr::F(0.0f32) },
+        DefaultOp::Set { field: 28, expr: &Expr::I(9999) },
+        DefaultOp::Set { field: 29, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 66, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 46, expr: &Expr::F(1.0f32) },
+        DefaultOp::Set { field: 67, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 27, expr: &Expr::I(1) },
+        DefaultOp::ClearRef("ToolTip"),
+        DefaultOp::ClearRef("_nameOverride"),
+        DefaultOp::Set { field: 32, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 22, expr: &Expr::I(0) },
+        DefaultOp::SoundNone,
+        DefaultOp::Set { field: 26, expr: &Expr::I(100) },
+        DefaultOp::Set { field: 25, expr: &Expr::I(100) },
+        DefaultOp::Set { field: 78, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 43, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 79, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 52, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 53, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 54, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 55, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 56, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 57, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 58, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 59, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 60, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 61, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 62, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 63, expr: &Expr::Un(UnOp::Neg, &Expr::I(1)) },
+        DefaultOp::Set { field: 64, expr: &Expr::I(0) },
+        DefaultOp::Set { field: 88, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 20, expr: &Expr::B(false) },
+        DefaultOp::Set { field: 90, expr: &Expr::B(false) },
+        DefaultOp::ClearRef("Variant"),
+        DefaultOp::Set { field: 19, expr: &Expr::Cast(CastTy::Int, &Expr::Type) },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Ge, &Expr::Field(19), &Expr::Count),
+            then: &[
+                DefaultOp::Set { field: 19, expr: &Expr::I(0) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::Variant,
+        DefaultOp::Variant,
+        DefaultOp::Set { field: 82, expr: &Expr::SetBool(&crate::item::id_sets::IS_A_MATERIAL, &Expr::Field(19)) },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(0)),
+            then: &[
+                DefaultOp::Set { field: 27, expr: &Expr::I(0) },
+            ],
+            otherwise: &[
+                DefaultOp::If {
+                    cond: &Expr::SetBool(&crate::item::id_sets::IS_FOOD, &Expr::Field(19)),
+                    then: &[
+                        DefaultOp::Switch {
+                            cases: &[
+                                (4022, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(172800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(50), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (1919, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(14400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(25), Expr::I(0)])) },
+                                ]),
+                                (1920, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(14400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(25), Expr::I(0)])) },
+                                ]),
+                                (4011, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (3532, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(86400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (1911, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(14400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)])) },
+                                ]),
+                                (4013, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(86400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4615, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(4), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4027, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4025, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(43200)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4029, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4036, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4037, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4015, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(207)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (2426, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(75), Expr::I(0)])) },
+                                ]),
+                                (2427, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(25), Expr::I(0)])) },
+                                ]),
+                                (4034, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(50400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)])) },
+                                ]),
+                                (357, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4012, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4016, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(50400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4017, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (5042, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4018, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4288, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4019, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4020, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(50400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4021, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4023, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (3195, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(50400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4026, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(50400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4028, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(57600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4032, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4035, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(64800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(50), Expr::I(0)])) },
+                                ]),
+                                (4403, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (2267, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(55), Expr::I(0)])) },
+                                ]),
+                                (4623, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (2268, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(75), Expr::I(0)])) },
+                                ]),
+                                (4297, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (5092, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)])) },
+                                ]),
+                                (5093, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(206)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(21600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4009, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4614, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4014, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4024, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4030, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(90000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(50), Expr::I(0)])) },
+                                ]),
+                                (1787, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)])) },
+                                ]),
+                                (4031, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (969, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(12)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(12)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(2), Expr::I(0)])) },
+                                    DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                ]),
+                                (2425, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(28800)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(25), Expr::I(0)])) },
+                                ]),
+                                (4282, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4283, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4617, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(54000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4284, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4285, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4621, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4286, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4287, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4289, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4624, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(54000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4625, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(90000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4290, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4291, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4616, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4292, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (967, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(12)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(12)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(3600)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(0)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(1), Expr::I(0)])) },
+                                    DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                ]),
+                                (4293, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4618, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4619, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4294, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4295, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4296, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4622, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4411, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4620, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (5009, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(0), Expr::I(20)])) },
+                                ]),
+                                (5041, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(72000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (4033, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)])) },
+                                ]),
+                                (5275, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(7200)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(0)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(1), Expr::I(25)])) },
+                                ]),
+                                (5277, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (5278, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (5537, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(false),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(18000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(15), Expr::I(0)])) },
+                                ]),
+                                (5645, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(26)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(36000)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Sound { name: "SoundID.Item2" },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
+                                ]),
+                                (2266, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(25)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(14400)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)])) },
+                                ]),
+                                (353, &[
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Sound { name: "SoundID.Item3" },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Sound { name: "SoundID.Item2" },
+                                        ],
+                                    },
+                                    DefaultOp::If {
+                                        cond: &Expr::B(true),
+                                        then: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                        ],
+                                        otherwise: &[
+                                            DefaultOp::Set { field: 22, expr: &Expr::I(2) },
+                                        ],
+                                    },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 84, expr: &Expr::Cast(CastTy::Int, &Expr::I(25)) },
+                                    DefaultOp::Set { field: 85, expr: &Expr::Cast(CastTy::Int, &Expr::I(7200)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(0)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::I(100)) },
+                                    DefaultOp::Set { field: 21, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 69, expr: &Expr::I(353) },
+                                    DefaultOp::Set { field: 70, expr: &Expr::B(true) },
+                                ]),
+                                (1912, &[
+                                    DefaultOp::Sound { name: "SoundID.Item3" },
+                                    DefaultOp::Set { field: 22, expr: &Expr::I(9) },
+                                    DefaultOp::Set { field: 43, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::I(17)) },
+                                    DefaultOp::Set { field: 25, expr: &Expr::Field(26) },
+                                    DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 0, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 1, expr: &Expr::Cast(CastTy::Int, &Expr::I(22)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                                    DefaultOp::Set { field: 40, expr: &Expr::B(true) },
+                                    DefaultOp::Set { field: 38, expr: &Expr::Cast(CastTy::Int, &Expr::I(80)) },
+                                    DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
+                                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::I(40)) },
+                                ]),
+                            ],
+                            default: &[
+                            ],
+                        },
+                        DefaultOp::SetLocal { slot: 1, ty: CastTy::Float, expr: &Expr::F(0.0f32) },
+                        DefaultOp::If {
+                            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(84), &Expr::I(207)),
+                            then: &[
+                                DefaultOp::SetLocal { slot: 1, ty: CastTy::Float, expr: &Expr::Bin(BinOp::Add, &Expr::Local(1), &Expr::F(12.0f32)) },
+                            ],
+                            otherwise: &[
+                                DefaultOp::SetLocal { slot: 1, ty: CastTy::Float, expr: &Expr::Cond(&Expr::Bin(BinOp::Ne, &Expr::Field(84), &Expr::I(206)), &Expr::Bin(BinOp::Add, &Expr::Local(1), &Expr::F(3.0f32)), &Expr::Bin(BinOp::Add, &Expr::Local(1), &Expr::F(8.0f32))) },
+                            ],
+                        },
+                        DefaultOp::SetLocal { slot: 1, ty: CastTy::Float, expr: &Expr::Bin(BinOp::Add, &Expr::Local(1), &Expr::Cast(CastTy::Float, &Expr::Bin(BinOp::Div, &Expr::Field(85), &Expr::I(14400)))) },
+                        DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Div, &Expr::Local(1), &Expr::F(4.0f32))) },
+                    ],
+                    otherwise: &[
+                        DefaultOp::If {
+                            cond: &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(1000)),
+                            then: &[
+                                DefaultOp::SubCall { method: 0, arg: &Expr::Field(19) },
+                            ],
+                            otherwise: &[
+                                DefaultOp::If {
+                                    cond: &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(2001)),
+                                    then: &[
+                                        DefaultOp::SubCall { method: 1, arg: &Expr::Field(19) },
+                                    ],
+                                    otherwise: &[
+                                        DefaultOp::If {
+                                            cond: &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(3000)),
+                                            then: &[
+                                                DefaultOp::SubCall { method: 2, arg: &Expr::Field(19) },
+                                            ],
+                                            otherwise: &[
+                                                DefaultOp::If {
+                                                    cond: &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(3989)),
+                                                    then: &[
+                                                        DefaultOp::SubCall { method: 3, arg: &Expr::Field(19) },
+                                                    ],
+                                                    otherwise: &[
+                                                        DefaultOp::SubCall { method: 4, arg: &Expr::Field(19) },
+                                                    ],
+                                                },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        DefaultOp::Set { field: 9, expr: &Expr::Cast(CastTy::Byte, &Expr::DyeArmor(&Expr::Field(19))) },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Ne, &Expr::Field(16), &Expr::I(0)),
+            then: &[
+                DefaultOp::Set { field: 16, expr: &Expr::DyeHair(&Expr::Field(19)) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2015)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2016)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2017)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(5212)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(5300)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(5311)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(5312)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(5313)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2019)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2018)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(3563)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(261)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2205)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(12), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2123)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2122)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(7), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2003)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2156)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(15), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2157)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(15), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2121)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1992)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(3), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2004)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2002)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2740)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(2), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2006)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(3191)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(3192)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(2), Expr::I(50)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(3193)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(3194)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2007)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2673)),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(10), Expr::I(0), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Gt, &Expr::Field(11), &Expr::I(0)),
+            then: &[
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Ge, &Expr::Field(11), &Expr::I(50)),
+                    then: &[
+                        DefaultOp::Set { field: 66, expr: &Expr::I(3) },
+                    ],
+                    otherwise: &[
+                        DefaultOp::If {
+                            cond: &Expr::Bin(BinOp::Ge, &Expr::Field(11), &Expr::I(30)),
+                            then: &[
+                                DefaultOp::Set { field: 66, expr: &Expr::I(2) },
+                            ],
+                            otherwise: &[
+                                DefaultOp::If {
+                                    cond: &Expr::Bin(BinOp::Ge, &Expr::Field(11), &Expr::I(15)),
+                                    then: &[
+                                        DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                                    ],
+                                    otherwise: &[
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::And, &Expr::Bin(BinOp::Ge, &Expr::Field(19), &Expr::I(1994)), &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(2001))),
+            then: &[
+                DefaultOp::SetLocal { slot: 2, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Field(19), &Expr::I(1994)) },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(0)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(5), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(4)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(10), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(6)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(15), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(3)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(20), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(7)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(30), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(2)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(40), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(1)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(75), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Eq, &Expr::Local(2), &Expr::I(5)),
+                    then: &[
+                        DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)]) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2663)), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1720))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2137))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2155))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2151))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1704))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2143))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1710))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2238))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2133))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2147))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(2405))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1716))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1705))),
+            then: &[
+                DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(2), Expr::I(0), Expr::I(0)]) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::ProjHook(&Expr::Field(67)),
+            then: &[
+                DefaultOp::Set { field: 22, expr: &Expr::I(0) },
+                DefaultOp::Set { field: 26, expr: &Expr::I(0) },
+                DefaultOp::Set { field: 25, expr: &Expr::I(0) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Or, &Expr::SetBool(&crate::item::id_sets::IS_DRILL, &Expr::Field(19)), &Expr::SetBool(&crate::item::id_sets::IS_CHAINSAW, &Expr::Field(19))), &Expr::Bin(BinOp::Eq, &Expr::Field(19), &Expr::I(1262))),
+            then: &[
+                DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(26)), &Expr::D(0.6))) },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Lt, &Expr::Field(26), &Expr::I(1)),
+                    then: &[
+                        DefaultOp::Set { field: 26, expr: &Expr::I(1) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::Set { field: 25, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(25)), &Expr::D(0.6))) },
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Lt, &Expr::Field(25), &Expr::I(1)),
+                    then: &[
+                        DefaultOp::Set { field: 25, expr: &Expr::I(1) },
+                    ],
+                    otherwise: &[
+                    ],
+                },
+                DefaultOp::Set { field: 32, expr: &Expr::Bin(BinOp::Sub, &Expr::Field(32), &Expr::I(1)) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::SetBool(&crate::item::id_sets::IS_FOOD, &Expr::Field(19)),
+            then: &[
+                DefaultOp::Set { field: 21, expr: &Expr::I(1) },
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::And, &Expr::Bin(BinOp::Ge, &Expr::Field(19), &Expr::I(1803)), &Expr::Bin(BinOp::Le, &Expr::Field(19), &Expr::I(1807))),
+            then: &[
+                DefaultOp::Recurse(&Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1533), &Expr::Field(19)), &Expr::I(1803))),
+            ],
+            otherwise: &[
+            ],
+        },
+        DefaultOp::Presentation("RebuildTooltip"),
+        DefaultOp::If {
+            cond: &Expr::Bin(BinOp::And, &Expr::Bin(BinOp::And, &Expr::Bin(BinOp::Gt, &Expr::Field(19), &Expr::I(0)), &Expr::Bin(BinOp::Lt, &Expr::Field(19), &Expr::Count)), &Expr::SetBool(&crate::item::id_sets::DEPRECATED, &Expr::Field(19))),
+            then: &[
+                DefaultOp::If {
+                    cond: &Expr::Bin(BinOp::Or, &Expr::Bin(BinOp::Ne, &Expr::Field(19), &Expr::I(0)), &Expr::Bin(BinOp::Ne, &Expr::Field(27), &Expr::I(0))),
+                    then: &[
+                        DefaultOp::Recurse(&Expr::I(0)),
+                    ],
+                    otherwise: &[
+                    ],
+                },
+            ],
+            otherwise: &[
+            ],
+        },
 ];
 
 pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
@@ -1449,7 +4723,18 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 37, expr: &Expr::F(5.5f32) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(2), Expr::I(50), Expr::I(0)]) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
-                    DefaultOp::Raw(4),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 66, expr: &Expr::I(6) },
+                            DefaultOp::Set { field: 78, expr: &Expr::I(500000) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(85) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(12) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(12) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (113, &[
                     DefaultOp::Set { field: 75, expr: &Expr::I(14) },
@@ -1999,7 +5284,18 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(75), Expr::I(0)]) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
-                    DefaultOp::Raw(5),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(8) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(90) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(10) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(5) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (158, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
@@ -2548,7 +5844,15 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::I(500000) },
                     DefaultOp::Set { field: 66, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
-                    DefaultOp::Raw(6),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(36)), &Expr::D(0.9))) },
+                            DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(26)), &Expr::D(1.1))) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (198, &[
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
@@ -3293,7 +6597,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Raw(7),
+                    DefaultOp::Raw(4),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
                 (270, &[
@@ -3301,7 +6605,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Raw(8),
+                    DefaultOp::Raw(5),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
                 (271, &[
@@ -3309,7 +6613,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Raw(9),
+                    DefaultOp::Raw(6),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
                 (272, &[
@@ -3473,7 +6777,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                 ]),
                 (282, &[
-                    DefaultOp::Raw(10),
+                    DefaultOp::Raw(7),
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(50) },
@@ -3521,7 +6825,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                 ]),
                 (286, &[
-                    DefaultOp::Raw(11),
+                    DefaultOp::Raw(8),
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(53) },
@@ -3931,7 +7235,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(16) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(200) },
-                    DefaultOp::Raw(12),
+                    DefaultOp::Raw(9),
                 ]),
                 (320, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(16) },
@@ -6319,7 +9623,20 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 37, expr: &Expr::F(3.75f32) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 66, expr: &Expr::I(4) },
-                    DefaultOp::Raw(13),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::I(5000) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(14) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(15) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(15) },
+                            DefaultOp::Set { field: 75, expr: &Expr::I(5) },
+                            DefaultOp::Set { field: 42, expr: &Expr::B(false) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (518, &[
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
@@ -6624,7 +9941,18 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 (544, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
-                    DefaultOp::Raw(14),
+                    DefaultOp::If {
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        then: &[
+                            DefaultOp::Set { field: 22, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 82, expr: &Expr::B(false) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Set { field: 66, expr: &Expr::I(3) },
                 ]),
                 (545, &[
@@ -6749,13 +10077,35 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 (556, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
-                    DefaultOp::Raw(15),
+                    DefaultOp::If {
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        then: &[
+                            DefaultOp::Set { field: 22, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 82, expr: &Expr::B(false) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Set { field: 66, expr: &Expr::I(3) },
                 ]),
                 (557, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
-                    DefaultOp::Raw(16),
+                    DefaultOp::If {
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        then: &[
+                            DefaultOp::Set { field: 22, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 82, expr: &Expr::B(false) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Set { field: 66, expr: &Expr::I(3) },
                 ]),
                 (560, &[
@@ -8355,7 +11705,17 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 37, expr: &Expr::F(6.66f32) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(500000) },
-                    DefaultOp::Raw(17),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(2), Expr::I(50), Expr::I(0)]) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(3) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(77) },
+                            DefaultOp::Set { field: 75, expr: &Expr::I(9) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (684, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
@@ -8794,7 +12154,18 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
-                    DefaultOp::Raw(18),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::I(100000) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(1) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(8) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(17) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(17) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (726, &[
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
@@ -9951,7 +13322,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 58, expr: &Expr::I(10) },
                 ]),
                 (823, &[
-                    DefaultOp::Raw(19),
+                    DefaultOp::Raw(10),
                     DefaultOp::Set { field: 44, expr: &Expr::I(255) },
                     DefaultOp::Set { field: 0, expr: &Expr::I(24) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(8) },
@@ -15519,7 +18890,20 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(3), Expr::I(50), Expr::I(0)]) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
-                    DefaultOp::Raw(20),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 66, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(3), Expr::I(50), Expr::I(0)]) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(18) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(25) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(25) },
+                            DefaultOp::Set { field: 37, expr: &Expr::F(5.0f32) },
+                            DefaultOp::Set { field: 42, expr: &Expr::B(false) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Return,
                 ]),
                 (1315, &[
@@ -15577,7 +18961,18 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 71, expr: &Expr::I(949) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(166) },
-                    DefaultOp::Raw(21),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(5) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(22) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(6) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(6) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Return,
                 ]),
                 (1320, &[
@@ -15660,7 +19055,19 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 76, expr: &Expr::B(true) },
-                    DefaultOp::Raw(22),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 66, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(3), Expr::I(50), Expr::I(0)]) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(60) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(15) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(15) },
+                            DefaultOp::Set { field: 42, expr: &Expr::B(true) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Return,
                 ]),
                 (1326, &[
@@ -23464,8 +26871,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23473,7 +26881,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23481,7 +26889,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23489,7 +26897,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23497,7 +26905,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23505,7 +26913,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23513,7 +26921,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23521,7 +26929,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23542,8 +26950,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23551,7 +26960,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23559,7 +26968,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23567,7 +26976,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23575,7 +26984,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23583,7 +26992,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23591,7 +27000,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23599,7 +27008,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23620,8 +27029,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23629,7 +27039,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23637,7 +27047,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23645,7 +27055,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23653,7 +27063,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23661,7 +27071,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23669,7 +27079,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23677,7 +27087,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23698,8 +27108,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23707,7 +27118,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23715,7 +27126,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23723,7 +27134,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23731,7 +27142,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23739,7 +27150,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23747,7 +27158,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23755,7 +27166,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23776,8 +27187,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23785,7 +27197,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23793,7 +27205,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23801,7 +27213,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23809,7 +27221,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23817,7 +27229,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23825,7 +27237,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23833,7 +27245,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23854,8 +27266,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23863,7 +27276,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23871,7 +27284,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23879,7 +27292,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23887,7 +27300,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23895,7 +27308,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23903,7 +27316,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23911,7 +27324,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -23932,8 +27345,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -23941,7 +27355,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -23949,7 +27363,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -23957,7 +27371,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -23965,7 +27379,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -23973,7 +27387,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -23981,7 +27395,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -23989,7 +27403,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -24010,8 +27424,9 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 12, expr: &Expr::Cast(CastTy::Short, &Expr::I(356)) },
                     DefaultOp::Set { field: 33, expr: &Expr::I(724) },
                     DefaultOp::Set { field: 35, expr: &Expr::Bin(BinOp::Sub, &Expr::Bin(BinOp::Add, &Expr::I(1), &Expr::Type), &Expr::I(1994)) },
+                    DefaultOp::SetLocal { slot: 0, ty: CastTy::Int, expr: &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)) },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(0)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(0)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(5) },
                         ],
@@ -24019,7 +27434,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(4)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(4)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(10) },
                         ],
@@ -24027,7 +27442,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(6)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(6)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(15) },
                         ],
@@ -24035,7 +27450,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(3)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(3)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(20) },
                         ],
@@ -24043,7 +27458,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(7)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(7)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(25) },
                         ],
@@ -24051,7 +27466,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(2)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(2)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(30) },
                         ],
@@ -24059,7 +27474,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(1)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(1)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(35) },
                         ],
@@ -24067,7 +27482,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                         ],
                     },
                     DefaultOp::If {
-                        cond: &Expr::Bin(BinOp::Eq, &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(1994)), &Expr::I(5)),
+                        cond: &Expr::Bin(BinOp::Eq, &Expr::Local(0), &Expr::I(5)),
                         then: &[
                             DefaultOp::Set { field: 11, expr: &Expr::I(50) },
                         ],
@@ -25859,7 +29274,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 ]),
                 (3002, &[
                     DefaultOp::Set { field: 44, expr: &Expr::I(0) },
-                    DefaultOp::Raw(23),
+                    DefaultOp::Raw(11),
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
@@ -26860,7 +30275,21 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 93, expr: &Expr::I(10) },
-                    DefaultOp::Raw(24),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(40) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(10) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(10) },
+                            DefaultOp::Set { field: 75, expr: &Expr::I(6) },
+                            DefaultOp::Set { field: 68, expr: &Expr::F(12.0f32) },
+                            DefaultOp::Set { field: 42, expr: &Expr::B(true) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Return,
                 ]),
                 (3070, &[
@@ -27379,7 +30808,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3112, &[
-                    DefaultOp::Raw(25),
+                    DefaultOp::Raw(12),
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(515) },
@@ -29979,7 +33408,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     otherwise: &[
                     ],
                 },
-                DefaultOp::Raw(26),
+                DefaultOp::Goto(3262),
             ],
         },
         DefaultOp::Switch {
@@ -32692,7 +36121,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 48, expr: &Expr::I(12) },
                     DefaultOp::Set { field: 51, expr: &Expr::I(130) },
                     DefaultOp::Set { field: 66, expr: &Expr::I(10) },
-                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(7), Expr::I(0), Expr::I(0)])), &Expr::F(1.5f32))) },
+                    DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(7), Expr::I(0), Expr::I(0)])), &Expr::D(1.5))) },
                     DefaultOp::Return,
                 ]),
                 (3384, &[
@@ -32856,33 +36285,33 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3462, &[
-                    DefaultOp::Raw(27),
+                    DefaultOp::SubCall { method: 2, arg: &Expr::I(2772) },
                     DefaultOp::Set { field: 19, expr: &Expr::I(3462) },
                     DefaultOp::Set { field: 45, expr: &Expr::I(174) },
                     DefaultOp::Return,
                 ]),
                 (3463, &[
-                    DefaultOp::Raw(28),
+                    DefaultOp::SubCall { method: 2, arg: &Expr::I(2773) },
                     DefaultOp::Set { field: 19, expr: &Expr::I(3463) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(610) },
                     DefaultOp::Set { field: 45, expr: &Expr::I(175) },
                     DefaultOp::Return,
                 ]),
                 (3464, &[
-                    DefaultOp::Raw(29),
+                    DefaultOp::SubCall { method: 2, arg: &Expr::I(2774) },
                     DefaultOp::Set { field: 19, expr: &Expr::I(3464) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(609) },
                     DefaultOp::Set { field: 45, expr: &Expr::I(176) },
                     DefaultOp::Return,
                 ]),
                 (3465, &[
-                    DefaultOp::Raw(30),
+                    DefaultOp::SubCall { method: 2, arg: &Expr::I(2775) },
                     DefaultOp::Set { field: 19, expr: &Expr::I(3465) },
                     DefaultOp::Set { field: 45, expr: &Expr::I(177) },
                     DefaultOp::Return,
                 ]),
                 (3466, &[
-                    DefaultOp::Raw(31),
+                    DefaultOp::SubCall { method: 2, arg: &Expr::I(2776) },
                     DefaultOp::Set { field: 19, expr: &Expr::I(3466) },
                     DefaultOp::Set { field: 45, expr: &Expr::I(178) },
                     DefaultOp::Return,
@@ -33180,7 +36609,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
         DefaultOp::Switch {
             cases: &[
                 (3521, &[
-                    DefaultOp::Raw(32),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(17) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(55) },
@@ -33191,7 +36620,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3520, &[
-                    DefaultOp::Raw(33),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(18) },
@@ -33202,7 +36631,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3519, &[
-                    DefaultOp::Raw(34),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(12) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(11) },
@@ -33214,7 +36643,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3517, &[
-                    DefaultOp::Raw(35),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(28) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(23) },
@@ -33225,7 +36654,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3518, &[
-                    DefaultOp::Raw(36),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(11) },
@@ -33236,7 +36665,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3516, &[
-                    DefaultOp::Raw(37),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(26) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(26) },
@@ -33245,7 +36674,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3515, &[
-                    DefaultOp::Raw(38),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(11) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(45) },
@@ -33256,7 +36685,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3514, &[
-                    DefaultOp::Raw(39),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 36, expr: &Expr::I(14) },
@@ -33266,7 +36695,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3513, &[
-                    DefaultOp::Raw(40),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(9) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(12) },
@@ -33278,7 +36707,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3511, &[
-                    DefaultOp::Raw(41),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(29) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(19) },
@@ -33289,7 +36718,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3512, &[
-                    DefaultOp::Raw(42),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(10) },
@@ -33300,7 +36729,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3510, &[
-                    DefaultOp::Raw(43),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(27) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(27) },
@@ -33309,7 +36738,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3509, &[
-                    DefaultOp::Raw(44),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(15) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(35) },
@@ -33321,7 +36750,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3508, &[
-                    DefaultOp::Raw(45),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(21) },
                     DefaultOp::Set { field: 36, expr: &Expr::I(9) },
@@ -33330,7 +36759,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3507, &[
-                    DefaultOp::Raw(46),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(5) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(13) },
@@ -33342,7 +36771,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3505, &[
-                    DefaultOp::Raw(47),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(33) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(23) },
@@ -33354,7 +36783,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3506, &[
-                    DefaultOp::Raw(48),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(21) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(7) },
@@ -33366,7 +36795,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3504, &[
-                    DefaultOp::Raw(49),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(29) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(29) },
@@ -33375,7 +36804,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3503, &[
-                    DefaultOp::Raw(50),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(14) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(35) },
@@ -33386,7 +36815,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3502, &[
-                    DefaultOp::Raw(51),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 36, expr: &Expr::I(10) },
@@ -33395,7 +36824,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3501, &[
-                    DefaultOp::Raw(52),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(7) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(12) },
@@ -33407,7 +36836,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3499, &[
-                    DefaultOp::Raw(53),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(31) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(21) },
@@ -33418,7 +36847,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3500, &[
-                    DefaultOp::Raw(54),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(8) },
@@ -33429,7 +36858,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3498, &[
-                    DefaultOp::Raw(55),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(28) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(28) },
@@ -33438,7 +36867,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3497, &[
-                    DefaultOp::Raw(56),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(12) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(43) },
@@ -33449,7 +36878,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3496, &[
-                    DefaultOp::Raw(57),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 36, expr: &Expr::I(13) },
@@ -33459,7 +36888,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3495, &[
-                    DefaultOp::Raw(58),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(9) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(12) },
@@ -33471,7 +36900,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3493, &[
-                    DefaultOp::Raw(59),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(29) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(19) },
@@ -33482,7 +36911,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3494, &[
-                    DefaultOp::Raw(60),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(19) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(10) },
@@ -33493,7 +36922,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3492, &[
-                    DefaultOp::Raw(61),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(27) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(27) },
@@ -33502,7 +36931,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3491, &[
-                    DefaultOp::Raw(62),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(19) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(50) },
@@ -33513,7 +36942,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3490, &[
-                    DefaultOp::Raw(63),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(19) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(19) },
@@ -33524,7 +36953,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3489, &[
-                    DefaultOp::Raw(64),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(10) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(11) },
@@ -33536,7 +36965,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3487, &[
-                    DefaultOp::Raw(65),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(28) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(25) },
@@ -33547,7 +36976,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3488, &[
-                    DefaultOp::Raw(66),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(11) },
@@ -33558,7 +36987,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3486, &[
-                    DefaultOp::Raw(67),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(26) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(26) },
@@ -33567,7 +36996,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3485, &[
-                    DefaultOp::Raw(68),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(1) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(15) },
                     DefaultOp::Set { field: 29, expr: &Expr::I(59) },
@@ -33578,7 +37007,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3484, &[
-                    DefaultOp::Raw(69),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(17) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(17) },
@@ -33589,7 +37018,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3483, &[
-                    DefaultOp::Raw(70),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(6) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 36, expr: &Expr::I(13) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(10) },
@@ -33601,7 +37030,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3481, &[
-                    DefaultOp::Raw(71),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(7) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(27) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(21) },
@@ -33612,7 +37041,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3482, &[
-                    DefaultOp::Raw(72),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(10) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 26, expr: &Expr::I(17) },
                     DefaultOp::Set { field: 30, expr: &Expr::I(12) },
@@ -33623,7 +37052,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3480, &[
-                    DefaultOp::Raw(73),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(99) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(25) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(25) },
@@ -33943,7 +37372,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3352, &[
-                    DefaultOp::Raw(74),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 25, expr: &Expr::I(13) },
@@ -33959,7 +37388,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3351, &[
-                    DefaultOp::Raw(75),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(15) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(15) },
@@ -33972,7 +37401,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3349, &[
-                    DefaultOp::Raw(76),
+                    DefaultOp::SubCall { method: 0, arg: &Expr::I(4) },
                     DefaultOp::Set { field: 19, expr: &Expr::Type },
                     DefaultOp::Set { field: 25, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 26, expr: &Expr::I(18) },
@@ -40257,7 +43686,15 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 36, expr: &Expr::Cast(CastTy::Int, &Expr::I(60)) },
                     DefaultOp::Set { field: 37, expr: &Expr::Cast(CastTy::Float, &Expr::F(5.0f32)) },
                     DefaultOp::Set { field: 93, expr: &Expr::Cast(CastTy::Int, &Expr::I(0)) },
-                    DefaultOp::Raw(77),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(36)), &Expr::D(0.9))) },
+                            DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(26)), &Expr::D(1.1))) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (4063, &[
                     DefaultOp::Set { field: 33, expr: &Expr::Cast(CastTy::Ushort, &Expr::Cast(CastTy::Ushort, &Expr::I(486))) },
@@ -49533,7 +52970,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Buy, &[Expr::I(0), Expr::I(3), Expr::I(0), Expr::I(0)]) },
                 ]),
                 (4776, &[
-                    DefaultOp::Raw(78),
+                    DefaultOp::Raw(13),
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(870) },
@@ -53822,7 +57259,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Raw(79),
+                    DefaultOp::Raw(14),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
@@ -53832,7 +57269,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Raw(79),
+                    DefaultOp::Raw(14),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
@@ -53842,7 +57279,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Raw(79),
+                    DefaultOp::Raw(14),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                 ]),
@@ -54196,7 +57633,21 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 75, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 93, expr: &Expr::I(10) },
-                    DefaultOp::Raw(80),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(5), Expr::I(0)]) },
+                            DefaultOp::Set { field: 66, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 36, expr: &Expr::I(42) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(10) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(10) },
+                            DefaultOp::Set { field: 75, expr: &Expr::I(6) },
+                            DefaultOp::Set { field: 68, expr: &Expr::F(12.0f32) },
+                            DefaultOp::Set { field: 42, expr: &Expr::B(true) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5211, &[
                     DefaultOp::Sound { name: "SoundID.Item3" },
@@ -54256,7 +57707,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(274) },
-                    DefaultOp::Raw(81),
+                    DefaultOp::Raw(15),
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)]) },
@@ -57961,21 +61412,42 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 48, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(278) },
-                    DefaultOp::Raw(82),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 48, expr: &Expr::I(1) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5280, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 48, expr: &Expr::I(3) },
                     DefaultOp::Set { field: 50, expr: &Expr::I(246) },
-                    DefaultOp::Raw(83),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 48, expr: &Expr::I(1) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5281, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 48, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 51, expr: &Expr::I(234) },
-                    DefaultOp::Raw(84),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 48, expr: &Expr::I(1) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5282, &[
                     DefaultOp::Set { field: 22, expr: &Expr::I(5) },
@@ -57991,7 +61463,16 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(100) },
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
-                    DefaultOp::Raw(85),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::I(6) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(29) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(29) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5283, &[
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
@@ -58008,7 +61489,15 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Sound { name: "SoundID.Item1" },
                     DefaultOp::Set { field: 78, expr: &Expr::I(50) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
-                    DefaultOp::Raw(86),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 31, expr: &Expr::I(35) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5284, &[
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
@@ -58023,7 +61512,16 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 46, expr: &Expr::F(1.0f32) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(0), Expr::I(20)]) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
-                    DefaultOp::Raw(87),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::I(8) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(23) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(23) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5285, &[
                     DefaultOp::Set { field: 42, expr: &Expr::B(false) },
@@ -58311,7 +61809,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(277) },
-                    DefaultOp::Raw(88),
+                    DefaultOp::Raw(16),
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)]) },
@@ -58696,7 +62194,17 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 (5334, &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
-                    DefaultOp::Raw(89),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 22, expr: &Expr::I(4) },
+                            DefaultOp::Set { field: 41, expr: &Expr::B(true) },
+                            DefaultOp::Set { field: 25, expr: &Expr::I(45) },
+                            DefaultOp::Set { field: 26, expr: &Expr::I(45) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                     DefaultOp::Set { field: 66, expr: &Expr::I(3) },
                 ]),
                 (5335, &[
@@ -63244,7 +66752,14 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 76, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
-                    DefaultOp::Raw(90),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::I(9) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5688, &[
                     DefaultOp::Set { field: 42, expr: &Expr::B(false) },
@@ -63263,7 +66778,14 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 68, expr: &Expr::Cast(CastTy::Float, &Expr::F(4.0f32)) },
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(0), Expr::I(50)])) },
-                    DefaultOp::Raw(91),
+                    DefaultOp::If {
+                        cond: &Expr::VariantIs,
+                        then: &[
+                            DefaultOp::Set { field: 36, expr: &Expr::I(12) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (5689, &[
                     DefaultOp::Set { field: 33, expr: &Expr::Cast(CastTy::Ushort, &Expr::Cast(CastTy::Ushort, &Expr::I(90))) },

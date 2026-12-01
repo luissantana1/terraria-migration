@@ -112,6 +112,31 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
 - Tests: 17 item tests pass (stacking 9, defaults 8) plus the coverage measurement.
 - Not done: the SetDefaults post-steps, `ResetStats`, the food branch (step 2, next).
 
+### Step 2 (post-steps, ResetStats, food) status (2026-12-01, quiet mode)
+
+- The generator now emits the whole `SetDefaults(int Type, ItemVariant variant)` body as `ITEM_DEFAULTS_TOP`: the
+  `ResetStats` body inlined, the id-range dispatch (`SubCall` into the five `SetDefaultsN` tables, which end at their own
+  `return;`), the food branch (`ItemID.Sets.IsFood`, `SetFoodDefaults` inlined), the post-steps, `TurnToAir` and the
+  1803-1807 recursion (`Recurse`, depth limit 4).
+- `item/id_sets.rs` (generated): the 103 `ItemID.Sets` bool and int sets that have literal members, as default plus
+  sorted entries with binary-search lookup (no content-count sizing), and `VARIANT_TYPES`, the 25 ids that
+  `ItemVariants` registers. One set (`KillsToBanner`) is skipped: its default is the constant `DefaultKillsForBannerNeeded`.
+- Environment inputs (`DefaultsEnv`): the item count (`ItemID.Count`), `Main.projHook[id]`, and the two `GameShaders` dye
+  lookups. Tests use a fixed environment (count 6196, no hooks, no dye); the engine supplies the real one later.
+- Variants (D8, user decision): `Variant` checks and the variant prelude are not evaluated. A type with no `AddVariant`
+  has no variant, so they are exact for it; a variant-eligible type is refused (`DefaultsError::Variant`).
+- Locals: `float num`, `int`, `double`, `bool` declarations and their mutation are slots in the run (`SetLocal`,
+  `Expr::Local`), converted to the declared type on store. `goto case N` resolves in its switch; `c ? a : b` is an
+  expression; `(double)` arithmetic is f64 (`Val::D`), so `(int)((double)x * 0.6)` truncates a double product.
+- Presentation and reference resets (`color = default`, `BestiaryNotes = null`, `shopCustomPrice = null`) are no-op
+  `ClearRef` ops: the record holds neither. `RebuildTooltip()` is a `Presentation` no-op.
+- Coverage (`strict_coverage_over_all_item_types`, types 1..=6195, food included): strict accepts 6,151; 25 variant-eligible
+  refused; 19 refused as Raw: 18 presentation colours (`color = new Color(...)`, `color = Main.player[...]`, documented
+  Raw) and 1 `Main.infectedSeed` (a world flag, not yet an input).
+- Tests: 21 item tests pass, including food (1919), the 1803 recursion (leaves type 1533), the `ResetStats` baseline and a
+  post-step (2015). Full suite: 1180 passed.
+- Not done: the `KillsToBanner` default constant; Item's other `SetDefaults` callers (the record's `type` change).
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

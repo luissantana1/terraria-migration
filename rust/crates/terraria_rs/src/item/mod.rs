@@ -6,4 +6,5 @@
 
 pub mod defaults;
 pub mod defaults_table;
+pub mod id_sets;
 pub mod stacking;
