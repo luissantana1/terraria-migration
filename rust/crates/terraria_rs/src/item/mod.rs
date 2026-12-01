@@ -10,3 +10,4 @@ pub mod id_sets;
 pub mod prefix;
 pub mod prefix_table;
 pub mod stacking;
+pub mod value;

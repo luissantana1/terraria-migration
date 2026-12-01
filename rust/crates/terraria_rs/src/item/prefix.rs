@@ -233,24 +233,7 @@ pub fn prefix_item(
     rec.crit += crt;
     rec.bonus_tag_damage += tagdmg;
     rec.armor_penetration += arpen;
-    let n2 = num2 as f64;
-    if n2 >= 1.2 {
-        rec.rare += 2;
-    } else if n2 >= 1.05 {
-        rec.rare += 1;
-    } else if n2 <= 0.8 {
-        rec.rare -= 2;
-    } else if n2 <= 0.95 {
-        rec.rare -= 1;
-    }
-    if rec.rare > -11 {
-        if rec.rare < -1 {
-            rec.rare = -1;
-        }
-        if rec.rare > 11 {
-            rec.rare = 11;
-        }
-    }
+    rec.rare = super::value::prefix_rarity(rec.rare, num2);
     num2 *= num2;
     rec.value = (rec.value as f32 * num2) as i32;
     rec.prefix = rolled as u8;

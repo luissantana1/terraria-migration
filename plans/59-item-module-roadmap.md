@@ -153,6 +153,16 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
 - Not done: the `-1`/`-2` best-value path is ported but only the `want == 5` path is tested; `Item.Prefix(int)` with
   `prefixWeWant == -3` (the no-op) is covered.
 
+### Step 4 status (value and rarity, 2026-12-01, quiet mode)
+
+- `item/value.rs`: `buy_price` and `sell_price` (the table's `CallFn`s now call them), `store_value` (`GetStoreValue`; the
+  nullable `shopCustomPrice` is an input), and `prefix_rarity` (the rarity step of `Item.Prefix` and its clamp; `prefix_item`
+  uses it). The rarity and value tests pin the float-versus-double comparisons (`1.05f` and `0.8f` are not on the double
+  literals, so pristine takes the lower step).
+- Not ported: `GetPopupRarityColor`, `GetPhaseColor` (presentation, managed); `FindDecraftAmount` (needs the recipe list,
+  step 5); `OnPurchase` clears `shopCustomPrice`, a field the record does not hold (the caller's state).
+- Tests: 1189 passed in the full suite.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

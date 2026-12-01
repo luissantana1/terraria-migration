@@ -306,13 +306,9 @@ fn eval<E: DefaultsEnv>(e: &Expr, t: i32, rec: &ItemRecord, cx: &Ctx<E>) -> Resu
                 };
             }
             let [platinum, gold, silver, copper] = v;
-            let base = copper
-                .wrapping_add(silver.wrapping_mul(100))
-                .wrapping_add(gold.wrapping_mul(100).wrapping_mul(100))
-                .wrapping_add(platinum.wrapping_mul(100).wrapping_mul(100).wrapping_mul(100));
             Val::I(match f {
-                CallFn::Buy => base,
-                CallFn::Sell => base.wrapping_mul(5),
+                CallFn::Buy => super::value::buy_price(platinum, gold, silver, copper),
+                CallFn::Sell => super::value::sell_price(platinum, gold, silver, copper),
             })
         }
         Expr::Bin(op, a, b) => {
