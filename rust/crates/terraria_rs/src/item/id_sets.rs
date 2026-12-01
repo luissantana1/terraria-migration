@@ -230,5 +230,33 @@ pub static YOYO: IdSet = IdSet { default: 0, entries: &[(3262, 1), (3278, 1), (3
 /// `ItemID.Sets.gunProj` (bool set).
 pub static GUN_PROJ: IdSet = IdSet { default: 0, entries: &[(3475, 1), (3540, 1), (3854, 1), (3930, 1)] };
 
+/// One `bool?` override table (`ItemID.Sets.*Override`): an entry is `Some(value)`, a missing id is `None`.
+pub struct OverrideSet {
+    pub entries: &'static [(i32, u8)],
+}
+
+impl OverrideSet {
+    /// `Set[id]` as a `bool?`: `Some(value)` when an entry names the id.
+    pub fn get(&self, id: i32) -> Option<bool> {
+        match self.entries.binary_search_by_key(&id, |e| e.0) {
+            Ok(k) => Some(self.entries[k].1 != 0),
+            Err(_) => None,
+        }
+    }
+}
+
+/// `ItemID.Sets.CanBeQuickusedOnGamepad` (bool? override).
+pub static CAN_BE_QUICKUSED_ON_GAMEPAD: OverrideSet = OverrideSet { entries: &[(29, 1), (50, 1), (109, 1), (1291, 1), (2350, 1), (2351, 1), (3124, 1), (3199, 1), (4263, 1), (4819, 1), (4870, 1), (5358, 1), (5359, 1), (5360, 1), (5361, 1)] };
+/// `ItemID.Sets.CanPassivelyStackInWorldOverride` (bool? override).
+pub static CAN_PASSIVELY_STACK_IN_WORLD_OVERRIDE: OverrideSet = OverrideSet { entries: &[(71, 0), (72, 0), (73, 0), (74, 0), (75, 0), (205, 1), (206, 1), (207, 1), (530, 1), (1128, 1), (3817, 1)] };
+/// `ItemID.Sets.ForceConsumption` (bool? override).
+pub static FORCE_CONSUMPTION: OverrideSet = OverrideSet { entries: &[(2350, 0), (2351, 0), (2756, 0), (4343, 1), (4344, 1), (4870, 0)] };
+/// `ItemID.Sets.ForcesBreaksSleeping` (bool? override).
+pub static FORCES_BREAKS_SLEEPING: OverrideSet = OverrideSet { entries: &[(1991, 1), (3183, 1), (4821, 1)] };
+/// `ItemID.Sets.NetUseSoundSync` (bool? override).
+pub static NET_USE_SOUND_SYNC: OverrideSet = OverrideSet { entries: &[] };
+/// `ItemID.Sets.OnlyNeedOneInInventoryOverride` (bool? override).
+pub static ONLY_NEED_ONE_IN_INVENTORY_OVERRIDE: OverrideSet = OverrideSet { entries: &[(205, 0), (206, 0), (207, 0), (267, 0), (329, 1), (849, 0), (856, 1), (1128, 0), (1299, 1), (1522, 1), (1523, 1), (1524, 1), (1525, 1), (1526, 1), (1527, 1), (3103, 1), (3104, 1), (3643, 1), (4346, 1), (4767, 1), (5309, 1), (5323, 1), (5391, 1), (5453, 1), (5454, 1), (5455, 1), (6190, 1), (6195, 1)] };
+
 /// Item ids that `ItemVariants` registers (a variant can be selected only for these; the rest have none).
 pub static VARIANT_TYPES: IdSet = IdSet { default: 0, entries: &[(112, 1), (157, 1), (197, 1), (517, 1), (544, 1), (556, 1), (557, 1), (683, 1), (725, 1), (1314, 1), (1319, 1), (1325, 1), (2623, 1), (3069, 1), (4060, 1), (5147, 1), (5279, 1), (5280, 1), (5281, 1), (5282, 1), (5283, 1), (5284, 1), (5334, 1), (5687, 1), (5688, 1)] };

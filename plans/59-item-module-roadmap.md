@@ -244,6 +244,40 @@ Measured in pristine `Recipe.cs` (read only):
   phase), which need the world's moon phase and tile 139 placeStyles.
 - Step 5 total: 5a, 5b, 5c parts 1-3 done. Tests: cargo test 1221 passed. Pending live checks (quiet mode): none.
 
+### ABI 38 status (units 49-50, Rust side, 2026-12-01, quiet mode)
+
+- `tools/gen-item-defaults.py` now also emits the `ItemID.Sets` `bool?` overrides (six tables: `CanPassivelyStackInWorldOverride`,
+  `OnlyNeedOneInInventoryOverride`, `CanBeQuickusedOnGamepad`, `ForceConsumption`, `ForcesBreaksSleeping`, `NetUseSoundSync`)
+  as `OverrideSet` in `item/id_sets.rs`. `--check` is a fixed point.
+- `item/world.rs` (unit 49): `WorldItem` (the `ItemRecord` plus the `Entity` fields the physics reads), `WorldEnv` (every
+  pristine read from outside the item, and every CALL-shaped hook), and `update_item` over them: the slot lock, the
+  liquid flags and gravity, `UpdateShimmer`, `TryFillBucket`, `TryCombiningIntoNearbyItems`, `MoveInWorld` (no-gravity,
+  shimmer neighbours, wet timers, tile and slope collision through `WorldEnv`), `CheckInWorld`, `CheckLavaDeath`,
+  `DespawnIfMeetingConditions`, `TryGrantingMakeAWishSet`, and the timers. Presentation sites are `Effect::Presentation`
+  entries (their dust and gore bodies, and the `Main.rand` draws inside them, stay managed).
+- `item/world_owner.rs` (unit 50): `find_owner`, `reserve_for`, `apply_spawn_ownership`, `Rect` (XNA `Inflate`,
+  `Intersects`), `item_hitbox`. `PlayerPickupView` is the per-player input (`ItemSpace`/`CanPullItem` come in until ABI 39
+  ports them).
+- Not ported (listed, with the reason): `UpdateItem_VisualEffects` (presentation, managed body via `visual_effects`);
+  `GetPickedUpByMonsters_Special` and `_Money` (NPC pickup, managed via `monster_pickups_*`); `GetShimmered` (164 lines, a
+  world item body, still managed via `get_shimmered`: the next port in unit 50); `VoodooDollLavaDeath` (NPC strikes, managed
+  via `voodoo_lava_death`); `ShimmerTransforms` (`CanShimmer` is an env input: the transform lock and `GetTransformToItem`
+  need the moon phase); `Collision.ApplyConveyorBeltMovementToVelocity` (env input, collision module); the wet, lava, slope
+  and tile collisions (env, mapped to `tile_grid.rs` in the production bridge).
+- Choices: `Invariant.Assert` failures are returned as `WorldError` (the caller decides; pristine asserts and returns for
+  most of them). `Main.item` is the slice `others` with the item taken out (the slot holds air); the loop bound is the slice
+  length (400 in pristine, the slot count, not a content count). `NPC.sWidth` (1920) and the grab ranges
+  (`Item.manaGrabRange` 300, `lifeGrabRange` 250, `coinGrabRange` 350, `treasureGrabRange` 150) are pristine constants.
+- Tests: 17 new (world 15, owner 2), covering gravity and its cap, the no-gravity decay and snap, the float-to-double
+  comparison, the wet timer and gravity (read before the move), combining (a feather), the fairy despawn, lava removal,
+  the client freeze, the slot lock, the timers, out-of-world removal and the recoverable return, shimmer neighbours,
+  and the spawn grab delay. Full suite: cargo test 1238 passed.
+- Step notes: the fake world in the tests is a plain box (no walls, a floor), so the collision path is tested through the
+  env contract only; the real collision is checked by the census (pending).
+- Pending (C#, after quiet mode): `WorldEnv` production bridge (tile grid, `Main.rand` stream, `Main.item`, the managed
+  presentation and CALL bodies); the world item pump (`ItemCalls.cs`), the rewriter hook on `WorldItem.UpdateItem`, and a
+  per-tick compare of the native world item against managed for one scripted drop.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
@@ -367,6 +401,11 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
   (the Player module's own gate, unchanged by this module).
 - ItemRecord layout check and round trip after the extension slot (I36-002).
 - Defaults sweep over all types (I36-006), recipes sweep (I37), prefixes, value, stacks (ABI 36-37 gates).
+- `bool?` override tables (`ItemID.Sets.*Override`, generated in ABI 38): sweep against pristine, every entry and every
+  absent id (`OverrideSet::get`), with the C# dump of the Sets.
+- World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
+  per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
+- Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
 - Item census phases and the 7,000-tick census for each item ABI (gates 3).
 - Replace `ITEM_ID_COUNT = 6196` in `player/u14_gate.rs` and `npc/ai_001.rs` with the registry count (rule 1).
 - Rewriter hooks on `Item.SetDefaults` and the item units (rewriter apply, pending).
