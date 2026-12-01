@@ -137,6 +137,22 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
   post-step (2015). Full suite: 1180 passed.
 - Not done: the `KillsToBanner` default constant; Item's other `SetDefaults` callers (the record's `type` change).
 
+### Step 3 status (prefixes, 2026-12-01, quiet mode)
+
+- `item/prefix_table.rs` (generated from pristine `GameContent/Prefixes/PrefixLegacy.cs` and `ID/PrefixID.cs`): the 7
+  `PrefixLegacy.ItemSets` groups and the `PrefixID` reduced-chance set as sorted entries (no content-count sizing), the 8
+  `PrefixLegacy.Prefixes` lists, and the 78 rows of `TryGetPrefixStatMultipliersForItem`'s switch (defaults applied, the
+  case's assignments in order).
+- `item/prefix.rs`: `rollable_prefixes` (the group order of `GetRollablePrefixes`), `is_a_prefixable_accessory`,
+  `can_have_prefixes`, `can_roll_prefix`, `roll_a_prefix` (one `Next(length)` draw), `try_get_prefix_stat_multipliers`
+  (the switch rows, then the value product in pristine's f32 order, the four tier factors, and the `Math.Round` refusals
+  with ties-to-even), `best_prefix_value`, and `prefix_item` (`Item.Prefix(want, out top)`) over an `ItemRecord`, with the
+  RNG passed in (the caller picks `WorldGen.genRand` or `Main.rand`).
+- Tests: 27 item tests pass (prefix: group order, list literals, membership, the row checks, the full prefix application
+  with rounding, the roll draw). Full suite: 1186 passed.
+- Not done: the `-1`/`-2` best-value path is ported but only the `want == 5` path is tested; `Item.Prefix(int)` with
+  `prefixWeWant == -3` (the no-op) is covered.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

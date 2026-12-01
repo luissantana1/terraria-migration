@@ -36,6 +36,9 @@ ITEM_CS = os.path.join(PRISTINE, "Item.cs")
 RECORD_RS = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item_record.rs")
 OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item", "defaults_table.rs")
 SETS_OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item", "id_sets.rs")
+PREFIX_OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "item", "prefix_table.rs")
+PREFIX_SRC = os.path.join(PRISTINE, "GameContent", "Prefixes", "PrefixLegacy.cs")
+PREFIX_ID_SRC = os.path.join(PRISTINE, "ID", "PrefixID.cs")
 
 SET_METHODS = ["SetDefaults1", "SetDefaults2", "SetDefaults3", "SetDefaults4", "SetDefaults5"]
 CAST_TYPES = {"ushort", "sbyte", "byte", "short", "int", "float", "double", "long", "uint", "ulong"}
@@ -221,6 +224,176 @@ def load_id_sets(consts):
         entries = sorted((k, v) for k, v in last.items() if v != default)
         out[name] = (kind, default, entries)
     return out, skipped
+
+
+def load_prefix_tables(consts):
+    """PrefixLegacy.ItemSets (bool sets, like ItemID.Sets) and PrefixLegacy.Prefixes (int arrays, literal lists)."""
+    lines = open(PREFIX_SRC, encoding="utf-8").read().split("\n")
+    sets = {}
+    arrays = {}
+    skipped = []
+    i = 0
+    while i < len(lines):
+        l = lines[i]
+        if l.startswith("\t\tpublic static int[] ") and "= new int[" in l:
+            m = re.match(r"^\t\tpublic static int\[\] (\w+) = new int\[(\d+)\]", l)
+            name, n = m.group(1), int(m.group(2))
+            j = i
+            text = l
+            while "};" not in lines[j]:
+                j += 1
+                text += " " + lines[j].strip()
+            body = text[text.index("{") + 1:text.rindex("}")]
+            vals = [int(x) for x in re.findall(r"-?\d+", body)]
+            if len(vals) != n:
+                raise SystemExit(f"{name}: {len(vals)} values for new int[{n}]")
+            arrays[name] = vals
+            i = j + 1
+            continue
+        if l.startswith("\t\tpublic static bool[] "):
+            text = l.strip()
+            j = i
+            while not text.endswith(";"):
+                j += 1
+                text += " " + lines[j].strip()
+            m = re.match(r"^public static bool\[\] (\w+) = Factory\.CreateBoolSet\((.*)\);$", text)
+            if m:
+                args = [a.strip() for a in split_top(m.group(2))] if m.group(2).strip() else []
+                default = 0
+                if args and args[0] in ("true", "false"):
+                    default = 1 if args[0] == "true" else 0
+                    args = args[1:]
+                vals = [int(a) for a in args if re.match(r"^-?\d+$", a)]
+                if len(vals) != len(args):
+                    skipped.append(m.group(1))
+                else:
+                    last = {}
+                    for v in vals:
+                        last[v] = 1 - default
+                    sets[m.group(1)] = ("bool", default, sorted((k, v) for k, v in last.items() if v != default))
+            i = j + 1
+            continue
+        i += 1
+    # PrefixID.Sets (ID/PrefixID.cs): bool sets, named PREFIX_SET_ID_*
+    for line in open(PREFIX_ID_SRC, encoding="utf-8"):
+        m = re.match(r"^\t\tpublic static bool\[\] (\w+) = Factory\.CreateBoolSet\((.*)\);$", line.rstrip("\n"))
+        if m:
+            vals = [int(a.strip()) for a in m.group(2).split(",")] if m.group(2).strip() else []
+            sets["ID_" + m.group(1)] = ("bool", 0, sorted({v: 1 for v in vals}.items()))
+    return sets, arrays, skipped
+
+
+MULT_FIELDS = ["dmg", "kb", "spd", "size", "shtspd", "mcst", "crt", "tagdmg", "arpen"]
+MULT_DEFAULTS = {"dmg": "1f", "kb": "1f", "spd": "1f", "size": "1f", "shtspd": "1f", "mcst": "1f", "crt": "0",
+                 "tagdmg": "0", "arpen": "0"}
+
+
+def load_prefix_multipliers(lines):
+    """Item.TryGetPrefixStatMultipliersForItem: the rows of its switch (defaults, then the case's assignments)."""
+    head = next(i for i, l in enumerate(lines) if "public bool TryGetPrefixStatMultipliersForItem(" in l)
+    sw = next(i for i in range(head, head + 20) if lines[i].strip() == "switch (rolledPrefix)")
+    open_brace = sw + 1
+    close = block_close(lines, open_brace)
+    rows = {}
+    labels = []
+    body = []
+    k = open_brace + 1
+    pending_labels = []
+    cur_body = None
+
+    def finish(labs, stmts):
+        row = dict(MULT_DEFAULTS)
+        for st in stmts:
+            m = re.match(r"^(\w+) = (-?\d+(?:\.\d+)?f?);$", st)
+            if not m:
+                raise SystemExit(f"unexpected prefix statement: {st}")
+            if m.group(1) not in MULT_FIELDS:
+                raise SystemExit(f"unexpected prefix field: {m.group(1)}")
+            row[m.group(1)] = m.group(2)
+        for lab in labs:
+            rows[lab] = row
+
+    stmts = []
+    while k < close:
+        st = lines[k].strip()
+        m = re.match(r"^case (-?\d+):$", st)
+        if m:
+            if stmts or (pending_labels and cur_body is not None):
+                finish(pending_labels, stmts)
+                pending_labels = []
+                stmts = []
+            pending_labels.append(int(m.group(1)))
+            cur_body = True
+        elif st == "break;":
+            finish(pending_labels, stmts)
+            pending_labels = []
+            stmts = []
+            cur_body = None
+        elif st in ("{", "}", ""):
+            pass
+        else:
+            stmts.append(st)
+        k += 1
+    if pending_labels or stmts:
+        raise SystemExit("prefix switch ends without break")
+    return rows
+
+
+def render_prefix_multipliers(rows):
+    body = []
+    body.append("/// One prefix's stat multipliers as `TryGetPrefixStatMultipliersForItem` leaves them after its switch.")
+    body.append("#[derive(Clone, Copy, Debug, PartialEq)]")
+    body.append("pub struct PrefixMult {")
+    body.append("    pub dmg: f32,")
+    body.append("    pub kb: f32,")
+    body.append("    pub spd: f32,")
+    body.append("    pub size: f32,")
+    body.append("    pub shtspd: f32,")
+    body.append("    pub mcst: f32,")
+    body.append("    pub crt: i32,")
+    body.append("    pub tagdmg: i32,")
+    body.append("    pub arpen: i32,")
+    body.append("}")
+    body.append("")
+    body.append("/// Rows for the prefixes whose switch case changes a multiplier, sorted by prefix id (defaults elsewhere).")
+    body.append("pub static PREFIX_MULT_ROWS: &[(i32, PrefixMult)] = &[")
+    for k in sorted(rows):
+        r = rows[k]
+        def f(x):
+            v = x.rstrip("f")
+            if "." not in v:
+                v += ".0"
+            return v + "f32"
+        body.append(f"    ({k}, PrefixMult {{ dmg: {f(r['dmg'])}, kb: {f(r['kb'])}, spd: {f(r['spd'])}, size: {f(r['size'])}, "
+                    f"shtspd: {f(r['shtspd'])}, mcst: {f(r['mcst'])}, crt: {r['crt']}, tagdmg: {r['tagdmg']}, arpen: {r['arpen']} }}),")
+    body.append("];")
+    return body
+
+
+def render_prefix_table(sets, arrays, mult_rows=None):
+    body = []
+    body.append("//! GENERATED by tools/gen-item-defaults.py from pristine GameContent/Prefixes/PrefixLegacy.cs (plans/59 I36-005).")
+    body.append("//! Do not edit.")
+    body.append("")
+    body.append("#![allow(clippy::all)]")
+    body.append("")
+    body.append("use crate::item::id_sets::IdSet;")
+    body.append("")
+    body.append("/// `PrefixLegacy.ItemSets` bool sets (membership of an item type in a prefix group).")
+    for name in sorted(sets):
+        kind, default, entries = sets[name]
+        ents = ", ".join(f"({k}, {v})" for k, v in entries)
+        const = ("PREFIX_ID_SET_" + rust_set_name(name[3:])) if name.startswith("ID_") else ("PREFIX_SET_" + rust_set_name(name))
+        body.append(f"pub static {const}: IdSet = IdSet {{ default: {default}, entries: &[{ents}] }};")
+    body.append("")
+    body.append("/// `PrefixLegacy.Prefixes` lists: the prefixes an item of each group can roll, in pristine order.")
+    for name in sorted(arrays):
+        vals = ", ".join(str(v) for v in arrays[name])
+        body.append(f"pub static {rust_set_name(name)}: &[i32] = &[{vals}];")
+    if mult_rows is not None:
+        body.append("")
+        body.extend(render_prefix_multipliers(mult_rows))
+    return "\n".join(body) + "\n"
 
 
 def load_variant_types():
@@ -994,6 +1167,9 @@ def main():
     fields_by_rs = {rs: (cs, rt, ct) for cs, (rs, rt, ct) in fields.items()}
     text = render_table(order, fields_by_rs, gen.raw, all_ops, top_ops)
     sets_text = render_id_sets(id_sets, variant_ids)
+    prefix_sets, prefix_arrays, prefix_skipped = load_prefix_tables(consts)
+    prefix_mult = load_prefix_multipliers(lines)
+    prefix_text = render_prefix_table(prefix_sets, prefix_arrays, prefix_mult)
     st = gen.stats
     print(f"stats: set={st['set']} sound={st['sound']} inlined={st['inlined']} switch={st['switch']} "
           f"if={st['if']} return={st['return']} raw={st['raw']}")
@@ -1003,7 +1179,7 @@ def main():
             print("RAW:", t[:160])
     if check:
         ok = True
-        for path, want in ((OUT, text), (SETS_OUT, sets_text)):
+        for path, want in ((OUT, text), (SETS_OUT, sets_text), (PREFIX_OUT, prefix_text)):
             current = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
             if current != want:
                 print(f"{path} would change", file=sys.stderr)
@@ -1013,7 +1189,9 @@ def main():
         print("item defaults table and id sets are current")
         return
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    for path, want in ((OUT, text), (SETS_OUT, sets_text)):
+    print(f"prefix tables: {len(prefix_sets)} sets (skipped {prefix_skipped}), {len(prefix_arrays)} arrays, "
+          f"{len(prefix_mult)} multiplier rows")
+    for path, want in ((OUT, text), (SETS_OUT, sets_text), (PREFIX_OUT, prefix_text)):
         with open(path, "w", encoding="utf-8") as f:
             f.write(want)
         print("wrote", path)
