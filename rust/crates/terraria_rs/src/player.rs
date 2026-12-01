@@ -268,15 +268,15 @@
 //! | 450 | 28 buff_ops | `ClearBuff(int type)` 5464 (**ported**) | type i0 | - |
 //! | 451 | 28 buff_ops | `FindBuffIndex(int type) -> int` 5239 (**ported**) | type i0 | ret i0 |
 //! | 452 | 28 buff_ops | `CountBuffs() -> int` 5475 (**ported**) | - | ret i0 |
-//! | 453 | 28 buff_ops | `UpdateHungerBuffs()` 12186 | - | - |
-//! | 454 | 28 buff_ops | `TryToResetHungerToNeutral()` 12169 | - | - |
-//! | 455 | 28 buff_ops | `UpdateStarvingState(bool withEmote)` 12240 | withEmote i0 | - |
+//! | 453 | 28 buff_ops | `UpdateHungerBuffs()` 12186 (**ported**) | - | - |
+//! | 454 | 28 buff_ops | `TryToResetHungerToNeutral()` 12169 (**ported**) | - | - |
+//! | 455 | 28 buff_ops | `UpdateStarvingState(bool withEmote)` 12240 (**ported**) | withEmote i0 | - |
 //! | 456 | 28 buff_ops | `UpdateProjectileCaches(int i)` 12272 (**ported**) | i i0 | - |
 //! | 457 | 28 buff_ops | `ResetProjectileCaches()` 12305 (**ported**) | - | - |
 //! | 458 | 28 buff_ops | `UpdateImmunity()` 18970 (**ported**) | - | - |
 //! | 459 | 28 buff_ops | `AdjustRemainingPotionSickness()` 29189 (**ported**) | - | - |
-//! | 460 | 28 buff_ops | `UpdateAbigailStatus()` 12362 | - | - |
-//! | 461 | 28 buff_ops | `UpdateStormTigerStatus()` 12383 | - | - |
+//! | 460 | 28 buff_ops | `UpdateAbigailStatus()` 12362 (**ported**) | - | - |
+//! | 461 | 28 buff_ops | `UpdateStormTigerStatus()` 12383 (**ported**) | - | - |
 //! | 464 | 29 reset | `ResetEffects()` 18389 | - | - |
 //! | 465 | 29 reset | `UpdatePermanentBoosters()` 12946 (**ported**) | - | - |
 //! | 480 | 30 equips | `UpdateEquips(int i)` 12987 | i i0 | - |
@@ -1056,6 +1056,17 @@ pub const PLAYER_CALL_SET_PROJECTILE_ORIGINAL_DAMAGE: i32 = 629;
 pub const PLAYER_CALL_THROW_PRISTINE: i32 = 630;
 pub const PLAYER_THROW_INDEX_OUT_OF_RANGE: i32 = 0;
 pub const PLAYER_THROW_NULL_REFERENCE: i32 = 1;
+/// ABI 34 integration gate I2 (unit 28 `buff_ops`), new CALL ids (executors in csharp/common/PortDiag/PlayerBuffCalls.cs).
+/// `EmoteBubble.MakeLocalPlayerEmote(ints[1])` (local player emote; pristine 12206, 12225, 146, 147, 148).
+pub const PLAYER_CALL_EMOTE_LOCAL_PLAYER: i32 = 631;
+/// `SoundEngine.PlaySound(SoundID.Hungry)` (pristine 12226); no arguments.
+pub const PLAYER_CALL_PLAY_HUNGRY_SOUND: i32 = 632;
+/// `Projectile.NewProjectile(Main.projectile[ints[1]].GetProjectileSource_FromThis(), floats[0..2] = position, floats[2..4] =
+/// velocity, ints[2] = type, ints[3] = damage, floats[4] = knockBack, ints[4] = owner, floats[5..7] = ai0, ai1)`; int_value =
+/// the new index. Used by UpdateAbigailStatus and UpdateStormTigerStatus (pristine 12362-12423) spawns.
+pub const PLAYER_CALL_NEW_PROJECTILE_FROM_SOURCE: i32 = 633;
+/// `Main.projectile[ints[1]].localAI[0] = floats[0]` (UpdateStormTigerStatus, the 60f).
+pub const PLAYER_CALL_SET_PROJECTILE_LOCAL_AI0: i32 = 634;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

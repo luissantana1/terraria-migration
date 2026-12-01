@@ -491,3 +491,17 @@ native `currentItem`.
   and host csc 0 errors.
 - Not covered: CALL 630 has not fired in a run (no census input reaches curMusic 105 or a null armor piece); its path
   is covered by unit 33's test `item_576_index_105_throws_like_pristine` only.
+
+## Integration gate step I2 (2026-11-30): unit 28 remainder
+
+- Ported and admitted: 453 `UpdateHungerBuffs`, 454 `TryToResetHungerToNeutral` (UpdateHungerBuffs through its entry
+  CALL), 455 `UpdateStarvingState`, 460 `UpdateAbigailStatus`, 461 `UpdateStormTigerStatus` (with
+  `FindNewestAI_164Minion` and `GetDesiredStormTigerMinionRank` inline). AddBuff is the native `buffs::add_buff`.
+- New CALLs: 631 `EmoteBubble.MakeLocalPlayerEmote`, 632 `SoundEngine.PlaySound(SoundID.Hungry)`, 633
+  `Projectile.NewProjectile(Main.projectile[i].GetProjectileSource_FromThis(), ...)` (returns the index), 634
+  `Main.projectile[i].localAI[0] = v`. When `FindNewestAI_164Minion` finds nothing, pristine dereferences null: CALL 630
+  (NullReferenceException).
+- CALL 626 (projectile Kill) now invalidates the context, so the kill loops read the following rows live.
+- Evidence: 1,090 unit tests; server and host 0 errors; census 7,000 ticks (build `7026b9899e99`): 42/42 phases,
+  failures 0, declined none, 453 native 6,968. 600-tick default and `PLAYER_LIVE=1` arms equal `oracle/mybase.txt`.
+- Not reached by the census: 454, 455, 460, 461 (I8 adds phases for them).

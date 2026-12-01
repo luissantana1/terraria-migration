@@ -357,7 +357,7 @@ default and `PLAYER_LIVE=1` arms equal to `oracle/mybase.txt`.
 | Step | Scope | State |
 |---|---|---|
 | I1 | Entries 400 `UpdateBuffs`, 496 `GrantArmorBenefits`, 512 `ApplyEquipFunctional`: admit units 25-27, 31-33, remove the declines | **done** (row "34 integration gate, step I1" above) |
-| I2 | Unit 28 `buff_ops` remainder: 453 `UpdateHungerBuffs`, 454 `TryToResetHungerToNeutral`, 455 `UpdateStarvingState`, 460 `UpdateAbigailStatus`, 461 `UpdateStormTigerStatus` (CALLs 607-610 become native calls) | not started |
+| I2 | Unit 28 `buff_ops` remainder: 453 `UpdateHungerBuffs`, 454 `TryToResetHungerToNeutral`, 455 `UpdateStarvingState`, 460 `UpdateAbigailStatus`, 461 `UpdateStormTigerStatus` (CALLs 607-610 become native calls) | **done** 2026-11-30: all five admitted; new CALLs 631 local emote, 632 Hungry sound, 633 NewProjectile from a projectile's source, 634 projectile localAI[0]; a missing source minion throws NullReferenceException (CALL 630). Census 7,000 ticks (build `7026b9899e99`, `reports/run-server-213080.log`): 42/42, failures 0, declined none, 453 native 6,968; 454, 455, 460, 461 unreached (step I8). 600-tick arms = `mybase`. 1,090 tests |
 | I3 | Unit 29 `reset`: 464 `ResetEffects` | not started |
 | I4 | Unit 30 `equips`: 480 `UpdateEquips`, 481 `GrantPrefixBenefits`, 482 `ApplyEquipVanity`, 484-487 the Refresh helpers, 488 `CanUseStressBall`, 489 `SpawnHallucination` (CALLs 580, 581, 595 become native calls) | not started |
 | I5 | Unit 34 `sets`: 544 `UpdateArmorSets` (+ `ArmorSetBonuses.cs`), 545 `Update_TimerCrit`, 546 `Update_SnappingStone`, 550 `Update_HarpyCharm`, 551 `UpdateMaxTurrets` | not started |

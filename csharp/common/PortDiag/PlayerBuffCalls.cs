@@ -11,7 +11,9 @@
 using System;
 using System.Reflection;
 using Terraria;
+using Terraria.Audio;
 using Terraria.DataStructures;
+using Terraria.GameContent.UI;
 using Terraria.ID;
 using Terraria.Testing;
 
@@ -32,7 +34,11 @@ internal static unsafe partial class PlayerBridge
 		BuffCallProjectileKill = 626, BuffCallPlayerHurt = 627, BuffCallPlayerFindBuffIndex = 628,
 		BuffCallSetProjectileOriginalDamage = 629,
 		// Throws the pristine exception at this point (ints 1: 0 IndexOutOfRange, 1 NullReference); never returns.
-		BuffCallThrowPristine = 630;
+		BuffCallThrowPristine = 630,
+		// ABI 34 integration gate I2 (unit 28 statuses): the local emote, the Hungry sound, the projectile spawn from a
+		// projectile's source (its int result is the new index) and its localAI[0] write.
+		BuffCallEmoteLocalPlayer = 631, BuffCallPlayHungrySound = 632, BuffCallNewProjectileFromSource = 633,
+		BuffCallSetProjectileLocalAi0 = 634;
 
 	private static readonly PropertyInfo _talkNpcProperty = typeof(Player).GetProperty("talkNPC", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffUpdateStormTiger = typeof(Player).GetMethod("UpdateStormTigerStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -186,6 +192,8 @@ internal static unsafe partial class PlayerBridge
 				// Main.projectile[a1].Kill() (Projectile.cs 71771, no arguments).
 				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
 				Main.projectile[a1].Kill();
+				// Kill can change other projectiles (spawns, owner effects): native loops read the next rows live.
+				InvalidateContext();
 				return true;
 			case BuffCallPlayerHurt:
 				// Main.player[a1].Hurt(PlayerDeathReason.ByOther(16), damage, 0, pvp: true) (pristine 10344).
@@ -202,6 +210,26 @@ internal static unsafe partial class PlayerBridge
 				// Main.projectile[a1].originalDamage = a2 (pristine 10800).
 				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
 				Main.projectile[a1].originalDamage = a2;
+				return true;
+			case BuffCallEmoteLocalPlayer:
+				// EmoteBubble.MakeLocalPlayerEmote(a1) (EmoteBubble.cs 279; pristine 12206, 12225, 146-148 by the caller).
+				EmoteBubble.MakeLocalPlayerEmote(a1);
+				return true;
+			case BuffCallPlayHungrySound:
+				// SoundEngine.PlaySound(SoundID.Hungry) (pristine 12226; the position-less overload).
+				SoundEngine.PlaySound(SoundID.Hungry);
+				return true;
+			case BuffCallNewProjectileFromSource:
+				// Projectile.NewProjectile(Main.projectile[a1].GetProjectileSource_FromThis(), floats 0..1 position, 2..3 velocity,
+				// a2 type, a3 damage, float 4 knockBack, a4 owner, floats 5..6 ai0, ai1) -> result IntValue = the new index.
+				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
+				result->IntValue = Projectile.NewProjectile(Main.projectile[a1].GetProjectileSource_FromThis(), c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], a2, a3, c.Floats[4], c.Ints[4], c.Floats[5], c.Floats[6]);
+				InvalidateContext();
+				return true;
+			case BuffCallSetProjectileLocalAi0:
+				// Main.projectile[a1].localAI[0] = float 0.
+				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
+				Main.projectile[a1].localAI[0] = c.Floats[0];
 				return true;
 			case BuffCallThrowPristine:
 				// The pristine statement throws here (unit 33 CanBeRecorded[105], unit 31 null armorPiece). The pump applied the
