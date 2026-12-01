@@ -545,12 +545,20 @@ fn kill_me_for_good(state: &mut PlayerState, host: Option<&PlayerHostResult>) ->
 // Locals: locals[10] coinsOwned low, [11] high.
 
 fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
-    let _ = ctx;
     let a = state.args.ints;
     let (reason, dmg_lo, dmg_hi, hit_dir, pvp) = (a[0], a[1], a[2], a[3], a[4] != 0);
     let dmg = ints_to_f64(dmg_lo, dmg_hi);
     let (dmg_lo_word, dmg_hi_word) = (dmg_lo, dmg_hi);
     loop {
+        // The torch part (phases 100..400: the torch god's end, RelightTorches) runs in the torch machine; it returns to
+        // extra[7] when it leaves its range.
+        let ph = state.phase;
+        if (100..400).contains(&ph) {
+            match super::torch::torch_step(state, host, ctx, rng)? {
+                Some(c) => return Ok(c),
+                None => continue,
+            }
+        }
         match state.phase {
             0 => {
                 if state.record.creative_god_mode != 0 || state.record.dead != 0 {
@@ -588,7 +596,15 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 let h = ans(host)?;
                 state.locals[10] = h.ints[0];
                 state.locals[11] = h.ints[1];
-                return call_at(state, 10, PLAYER_CALL_KILL_ME_TORCH_GOD, &[]);
+                // EndOngoingTorchGodEvent (owner; pristine 17832, native): `if (happyFunTorchTime) { RelightTorches(); happy off;
+                // SendData(4) for a client }`. The torch machine runs phase P_RELIGHT and returns through its 112 arm (the same
+                // arm the torch luck uses), to extra[7] = 10.
+                state.phase = 10;
+                if owner(state) && state.record.happy_fun_torch_time != 0 {
+                    state.extra[6] = 112;
+                    state.extra[7] = 10;
+                    state.phase = super::torch::P_RELIGHT;
+                }
             }
             10 => return call_at(state, 11, PLAYER_CALL_KILL_ME_MAP_FULLSCREEN, &[]),
             11 => {
@@ -597,13 +613,13 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
             }
             12 => {
                 // HardcoreDeathPenalty (owner, difficulty 2; native): Main.surviveHardcoreDeath is the one world read.
-                state.phase = 120;
+                state.phase = 90;
                 if owner(state) && state.record.difficulty == 2 {
-                    return call_at(state, 120, PLAYER_CALL_SURVIVE_HARDCORE, &[]);
+                    return call_at(state, 90, PLAYER_CALL_SURVIVE_HARDCORE, &[]);
                 }
                 state.phase = 13;
             }
-            120 => {
+            90 => {
                 let survive = ans(host)?.int_value != 0;
                 state.phase = 13;
                 if survive {
