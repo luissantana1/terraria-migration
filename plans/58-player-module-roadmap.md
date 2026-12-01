@@ -378,3 +378,15 @@ Phase B (scaffolding, 2026-11-30): units 37..42 stubbed and routed (ids 592..677
 `StatusToNPC` / PvP, `OnHit`, the player-side NPC collision attacks (starts after the ABI 34 integration gate); then `trs_player_update_all` (the plan-54 walk
 over `Main.UpdateWorld_Players`: snapshot, entry 16, commit per player) and the automated client play test covering
 the four ABIs.
+
+### ABI 35 integration gate (before the play test)
+
+Same shape as the ABI 34 gate. Status at the end of the phase D run (2026-12-01).
+
+| Step | Scope | State |
+|---|---|---|
+| D1 | Every ABI 35 entry admitted: `ADMITTED = true` in units 37-42 | **done**: 37, 38, 39, 40, 41, 42 all `ADMITTED = true`. Entry 594 (KillMeForGood) and the static spawn helpers 628-630 (no entry; CALLs inline) are the documented exceptions |
+| D2 | Census reaches every entry (native > 0), failures 0, declined none, managed 0 | **done** (7,000 ticks, `reports/run-server-455429.log`): 48/48, failures 0, declined none, managed 0. Native: 592 332, 593 2, 595 82, 608-613 (80 to 883), 624-627, 631-633, 640-644, 656-658 (80), 672 240, 673-676 80..160, 677 2,673. 594 unreached (it deletes the save file; the native hardcore path reaches it only on a survived-false hardcore death) |
+| D3 | Audit of units 37..42 (CALLs that run whole Player bodies managed) and ports | **done** (`ead5f4b`; list in the ABI 35 brief, section "D: audit"). Open: CALL 750 EndOngoingTorchGodEvent (a torch sub-machine phase, not an entry; left managed, documented) |
+| D4 | `trs_player_update_all` (plan-54 one-call walk) behind `PLAYER_UPDATE_ALL=1` | **not done.** A native command-loop export with per-player snapshot and commit needs new command kinds and a C# driver (the plan-54 design); it was not built in this run. The default and `PLAYER_LIVE=1` arms are the per-player bridge and both equal `oracle/mybase.txt` (600 ticks, `reports/`: default `scratchpad/abi35c/default600c.txt`, live `scratchpad/abi35c/live600c.txt`) |
+| D5 | Automated client play test for ABI 32-35 | **remaining** (out of the player module's scope for this run, per the brief) |
