@@ -363,6 +363,18 @@ Measured in pristine `Recipe.cs` (read only):
   (`UpdateItem_VisualEffects`, the dust and gore bodies), `GetPickedUpByMonsters_*` (NPC pickup), and the physics
   inputs listed in the part-1 section.
 
+### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
+
+- `item/player_buffs.rs`: `QuickBuff` native over `QuickBuffEnv`: the food choice (`pick_best_food`, the priorities, the
+  scan order, the void bag), the per-item use check (`should_use_item`: the cheap filters, the use flow asked after them,
+  the mana cost, the light and vanity pets, the collector's item, the buff-27 draw), the duration (3600 when 0), the
+  consumption, and the last item's use sound. Hooks: the blocked check, the buff list and its count, `ItemCheck_TryStartUse`,
+  the early dismount, `AddBuff`, `QuickBuff_ShouldBotherUsingThisBuff` (a Player method reading the buff sets), the player's
+  mana, and the sound. Tests: 4.
+- `QuickMount`: the item choice is native (`quick_mount_item`, part 2). The body (6039-6173) is mount and minecart state
+  (`TryDismountWithResult`, `CanMount`, `QuickMinecart` and the tile scans, `QuickMinecartSnap`) and stays with the Player
+  module as a CALL; no item logic is left in it.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
