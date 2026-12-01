@@ -225,6 +225,9 @@ pub struct Skipped {
 enum Mode {
     Strict,
     Literal,
+    /// Literal, and the variant tests read as "no variant" (`Variant == X` is false, `Variant = variant` is a no-op). Only
+    /// for the tile fields, which no variant-guarded block writes (checked over all 25 blocks; see `item::recipe`).
+    Tiles,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -274,7 +277,7 @@ fn eval<E: DefaultsEnv>(e: &Expr, t: i32, rec: &ItemRecord, cx: &Ctx<E>) -> Resu
         Expr::SetBool(set, a) => Val::B(set.get(eval(a, t, rec, cx)?.as_i32()) != 0),
         Expr::SetInt(set, a) => Val::I(set.get(eval(a, t, rec, cx)?.as_i32())),
         Expr::VariantIs => {
-            if variant_eligible(t) {
+            if cx.mode != Mode::Tiles && variant_eligible(t) {
                 return Err(DefaultsError::Variant(t));
             }
             Val::B(false)
@@ -422,7 +425,7 @@ fn run<E: DefaultsEnv>(
             DefaultOp::SoundNone => cx.out.sound = Some(None),
             DefaultOp::Raw(id) => match cx.mode {
                 Mode::Strict => return Err(DefaultsError::Raw(id)),
-                Mode::Literal => cx.skipped.raw += 1,
+                Mode::Literal | Mode::Tiles => cx.skipped.raw += 1,
             },
             DefaultOp::Return => return Ok(Flow::Return),
             DefaultOp::Goto(label) => return Ok(Flow::Goto(label)),
@@ -464,7 +467,7 @@ fn run<E: DefaultsEnv>(
                 run(ITEM_DEFAULTS_TOP, at, rec, cx, depth + 1)?;
             }
             DefaultOp::Variant => {
-                if variant_eligible(t) {
+                if cx.mode != Mode::Tiles && variant_eligible(t) {
                     return Err(DefaultsError::Variant(t));
                 }
             }
@@ -480,6 +483,14 @@ pub fn apply_defaults<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> 
     let mut cx = new_ctx(env, Mode::Strict);
     run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
     Ok(cx.out)
+}
+
+/// The tile fields only (`createTile`, `createWall`): as `apply_defaults_literal`, and variant-eligible types are not
+/// refused (their variant blocks write no tile field). Used by `item::recipe` for the reverse rules.
+pub fn apply_defaults_tiles<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> Result<(), DefaultsError> {
+    let mut cx = new_ctx(env, Mode::Tiles);
+    run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
+    Ok(())
 }
 
 /// Literal run for tests and coverage: as `apply_defaults`, but Raw statements are skipped and counted.

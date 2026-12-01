@@ -176,7 +176,7 @@ Measured in pristine `Recipe.cs` (read only):
 - Counts in `SetupRecipes` (604-15160): 2,475 `AddRecipe()`, 2,455 `createItem.SetDefaults`, 3,738 `requiredItem[i].SetDefaults`,
   1,820 `requiredTile =`, 627 `SetIngredients`, 608 `SetCraftingStation`, 297 `RequireGroup`, 22 `AddCritterStatueRecipe`,
   about 30 furniture helper calls, and 7 loops over id ranges (`for (int i = 3665; i <= 3704; i++)` and similar, one over a
-  local array `array.GetLength(0)`, one `foreach` over groups). `SetupRecipeGroups` (497-535) registers 37 groups in order;
+  local array `array.GetLength(0)`, one `foreach` over groups). `SetupRecipeGroups` (497-535) registers 34 groups in order;
   `RegisteredId` is the registration index, which the table must keep.
 - `SetupRecipes` ends with the post-processing methods (`CreateReverseWallRecipes`, `CreateReversePlatformRecipes`,
   `CreateRequiredItemQuickLookups`, `UpdateWhichItemsAreMaterials`, `UpdateWhichItemsAreCrafted`,
@@ -226,7 +226,14 @@ Measured in pristine `Recipe.cs` (read only):
   and the 2D literal), the critter placeholder, the furniture override station, shimmer and flags, row well-formedness,
   platform tiles and inheritance, and every row item under `SetDefaults` (28 item types refused by the strict interpreter:
   the variant-eligible ids (D8) and the Raw colour statements; pinned).
+- 5c, part 1 (`item/recipe.rs`, run time): the reverse recipes (239 rows: `CreateReverseWallRecipes` then
+  `CreateReversePlatformRecipes`, inserted after their source), the quick lookups (group keys 1000000 + RegisteredId), the
+  derived sets (materials, crafted maps, PostSkeletron/PostGolem). `item_tiles` reads createTile/createWall with a
+  tiles-only defaults run (`defaults::apply_defaults_tiles`): Raw colour statements and the 25 variant tests are skipped,
+  which is sound only because no variant-guarded block writes a tile field (a scan of the 25 blocks). The strict run
+  still refuses variant types. Item 19's createTile is 239 (not a platform tile), so wooden platform has no reverse.
 - Pending (quiet mode): nothing new; these are pure table and test checks.
+  5c part 2 (availability over explicit inputs) and part 3 (FindDecraftAmount) are next.
 
 ## Decisions
 
