@@ -1080,6 +1080,23 @@ pub const PLAYER_CALL_PORTABLE_STOOL_RESET: i32 = 637;
 pub const PLAYER_CALL_MINECART_SETTINGS_DEFAULT: i32 = 638;
 /// `mount.CheckMountBuff(this)` (pristine 18946), the last statement of ResetEffects.
 pub const PLAYER_CALL_MOUNT_CHECK_BUFF: i32 = 639;
+/// ABI 34 gate I4 (unit 30 `equips`, plans/58): the team-player loop of `RefreshInfoAccsFromTeamPlayers` (pristine 12741).
+pub const PLAYER_CALL_TEAM_INFO_ACCS: i32 = 640;
+/// The bank4 loop of `UpdateEquips` (pristine 13000-13008, `flag` set): RefreshInfoAccs / Mechanical per bank4 item.
+pub const PLAYER_CALL_BANK4_REFRESH: i32 = 641;
+/// `mount.UpdateAfterEquips(this)` (pristine 13196), the last statement of `UpdateEquips`.
+pub const PLAYER_CALL_MOUNT_UPDATE_AFTER_EQUIPS: i32 = 642;
+/// `dpsEnd = DateTime.Now` (pristine 13160).
+pub const PLAYER_CALL_DPS_END_NOW: i32 = 643;
+/// `TileID.Sets.Torches[tile]` (int tile -> bool, pristine 13154-13156).
+pub const PLAYER_CALL_TILE_IS_TORCH: i32 = 644;
+/// `SceneMetrics.HasClock` (B0 -> bool, pristine 13118).
+pub const PLAYER_CALL_SCENE_HAS_CLOCK: i32 = 645;
+/// `SpawnHallucination` after the cooldown draw (pristine 14160-14175): the candidate search, the random pick and the
+/// insanity-shadow projectile. Argument: the item row.
+pub const PLAYER_CALL_SPAWN_HALLUCINATION_BODY: i32 = 646;
+/// `ItemID.Sets.IsAKite[type]` (int type -> bool, pristine 12938).
+pub const PLAYER_CALL_IS_A_KITE: i32 = 647;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

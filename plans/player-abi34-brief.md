@@ -531,3 +531,42 @@ native `currentItem`.
   failures 0); no `native entry ... failed` line. 600-tick default and `PLAYER_LIVE=1` arms equal `oracle/mybase.txt`.
 - Not checked live: the Journey range check (635) and the display-doll skip. The unit tests cover both branches; the
   census was not inspected for them.
+
+## Integration gate step I4 (2026-11-30): unit 30 `equips` (entries 480-489) native
+
+- Ported and admitted: all ten entries of unit 30 (`player/u30_equips.rs`, `ADMITTED = true`). `UpdateEquips` (480) is a
+  phase machine (phases 0..=26; loop indices in `scratch`): the inventory loop, the armor loop (GrantArmorBenefits, entry
+  496, as a nested CALL), the ApplyEquipFunctional loop (512, nested), the additive accessory block, the ApplyEquipVanity
+  loop (482, nested), the flipper, clock, torch, tile-range and luck blocks, the DPS timer, the eyebrella rain, the rocket
+  boots and `mount.UpdateAfterEquips`. The Refresh helpers, `GrantPrefixBenefits` and the stress-ball test are native
+  functions; `IsItemSlotUnlockedAndUsable` is shared by the loops.
+- `ApplyEquipVanity` (482) is a phase machine (phases 0..=6): ApplyShader (562), the boots flames (591, its guard is
+  inside the managed body), ApplyMusicBox (561), UpdateBootVisualEffects (571), UpdateFishingBobber (572), the voice
+  override and the glass slipper (573), all existing CALLs.
+- `SpawnHallucination` (489): the cooldown clamp and its `Main.rand.Next(20, 101)` draw are native; the candidate search,
+  the random pick and the insanity-shadow projectile are CALL 646 (`csharp/common/PortDiag/PlayerEquipCalls.cs`).
+- New CALLs (`PlayerEquipCalls.cs`, dispatched from `PlayerCalls.cs` before the reflected range): 640 the team-player
+  loop (RefreshInfoAccsFromTeamPlayers; the native check is `netMode == 1 && whoAmI == myPlayer`), 641 the bank4 loop
+  (calls the managed `RefreshInfoAccsFromItemTypeCSharp` / `RefreshMechanicalAccsFromItemTypeCSharp` by reflection, so no
+  nested pump), 642 `mount.UpdateAfterEquips(this)`, 643 `dpsEnd = DateTime.Now`, 644 `TileID.Sets.Torches[tile]`, 645
+  `SceneMetrics.HasClock`, 646 the post-cooldown SpawnHallucination body, 647 `ItemID.Sets.IsAKite[type]` (entry 486 only;
+  UpdateEquips reads the row's `PLAYER_ITEM_SET_IS_A_KITE` bit instead).
+- CALL 595 (`ArmorCallSpawnHallucination`, used by unit 31) now invokes the managed body `SpawnHallucinationCSharp`
+  instead of the wrapper: the wrapper would re-enter the native entry 489, which calls 646 and never 595, but a
+  reflected call of the wrapper is a second pump for the same entry. Same semantics as the pristine call (the managed
+  body includes the cooldown).
+- Rows: UpdateEquips and the other entries read the inventory rows 0..=58 strictly (a missing row is `PLAYER_ERR_TABLE`)
+  and the effective armor rows 61..=80 leniently (a row that maps no item reads as air). Unit 30 keeps the 101-row table.
+- Shared change: `should_float_in_water` (unit 11) is `pub(super)`. No `PlayerRecord`, bridge or pump change.
+- Tests: 5 new in `u30_equips.rs` (the slot test kept; the Refresh helpers and the kite rule; the prefix bonuses; the stress
+  ball standing test; the hallucination cooldown and its CALL 646).
+- Evidence: 1,100 unit tests; release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks
+  (`reports/run-server-231345.log`): 42/42 phases, failures 0, declined none, unit 30 native 285,090 / managed 0 / failures
+  0; entry 480 native 6,968, 482 native 34,840, 483 native 236,912, 484 and 485 native 3,185 (reached through managed CALL
+  581 and the bank4 path), 496 and 512 native (nested). 600-tick default (`reports/run-server-231714.log`) and `PLAYER_LIVE=1`
+  (`reports/run-server-231806.log`) arms byte-identical to `oracle/mybase.txt`.
+- Not reached by the census (I8 adds phases): 481 `GrantPrefixBenefits` (UpdateEquips inlines it, so the entry itself is
+  not called), 486 `RefreshAutoKitingFromItemTypeAndSlot` (inlined in UpdateEquips), 487 `RefreshInfoAccsFromTeamPlayers`
+  (inlined; its CALL 640 runs only in netMode 1, the census is a server), 488 `CanUseStressBall` and 489
+  `SpawnHallucination` (no stress ball and no hallucination source in the scripted phases). The inlined paths run
+  natively on every UpdateEquips, so they are exercised; only the entry counters are zero.

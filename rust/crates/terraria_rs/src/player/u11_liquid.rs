@@ -337,7 +337,7 @@ pub fn wet_collision_move(r: &mut PlayerRecord, statics: &mut PlayerStatics, inp
 }
 
 /// `ShouldFloatInWater` (pristine 3856).
-fn should_float_in_water(r: &PlayerRecord, f: &PlayerFacts) -> bool {
+pub(super) fn should_float_in_water(r: &PlayerRecord, f: &PlayerFacts) -> bool {
     if r.can_float_in_water != 0 && r.control_down == 0 {
         if f.mount_active() {
             return f.mount_type == 37;

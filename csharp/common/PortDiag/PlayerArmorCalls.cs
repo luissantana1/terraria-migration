@@ -19,7 +19,7 @@ internal static unsafe partial class PlayerBridge
 		ArmorCallAddLight = 596, ArmorCallPlaySound = 597, ArmorCallAmmoCyclingMode = 598, ArmorCallAddBuffLocalPlayer = 599,
 		ArmorCallGetCurMusic = 600, ArmorCallGetMaxMusic = 601;
 
-	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucination", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly MethodInfo _spawnHallucination = typeof(Player).GetMethod("SpawnHallucinationCSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public); // the managed body (no re-entry into the native wrapper)
 
 	/// Item-reference fields written by the armor segments (pristine Player.cs 14566-15698). Index = the call's a1.
 	private static Item ItemReferenceField(Player p, int field, int index, Item value)
