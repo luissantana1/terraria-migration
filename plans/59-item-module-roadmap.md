@@ -1,0 +1,204 @@
+# Item and Recipe module: roadmap (module 7 of PORT_PLAN §5)
+
+Started 2026-12-01 after the Player module's ABI 35 gate (D1-D4). Template: `plans/58-player-module-roadmap.md`. Tier B
+(PORT_PLAN §5: "Inventory and crafting. Sweeps plus play-testing").
+
+**Quiet mode (2026-12-01).** The user is play-testing the Player module on this machine. Until the main session lifts
+it, no oracle run, no server or host build, no rewriter apply, no game launch. Work in this module is Rust-only and
+test-only (`cargo test`), and each commit is marked "live checks pending (quiet mode)". The list of deferred live checks
+is at the end of this file ("Pending live checks").
+
+## Status
+
+| Step | State | Evidence |
+|---|---|---|
+| 1. This roadmap | done (this commit) | docs only |
+| 2. Item defaults table from pristine `SetDefaults` | next | generator `tools/gen-item-defaults.py` (reads pristine source only; no oracle run) |
+| 3. Prefixes, value/rarity, stack/merge | planned | pure functions with unit tests |
+| 4. Recipe table and availability | planned | generator `tools/gen-recipes.py`; unit tests |
+| 5. Drop-rule database as data | planned | pending decision D7 |
+| 6. Native entries, Rust side, not routed | planned | no C# hook until quiet mode lifts |
+
+## Size
+
+Measured 2026-12-01 with a brace-matching scan of the one-tab-deep members (the same method as plan 58), on the
+pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Each member is counted once.
+
+**`Item.cs`: 49,971 lines**, 112 members in 49,420 lines; 551 lines are fields, static tables and blank lines.
+
+| Bucket | Lines | Pristine ranges | Kind |
+|---|---|---|---|
+| `SetDefaults1` .. `SetDefaults5` (the five type switches, 5,112 `case` labels) | 46,335 | 1388-12930, 12932-21379, 21381-27650, 27660-35443, 35463-47752 | data (see below) |
+| Defaults dispatcher and helpers: `SetDefaults` 264, `netDefaults` 157, `ResetStats` 108, `SetFoodDefaults` 363, about 40 `DefaultTo*` helpers, `SetShopValues`, `SetWeaponValues`, `MakeUsableWithChlorophyteExtractinator` | ~1,312 | 47647-48662 (helpers), 48673-48936 (dispatcher), 48954-49061 (`ResetStats`), 1212-1368 (`netDefaults`) | code: one dispatch point per helper |
+| Prefixes, rarity and popup colour: `Prefix` 115, `TryGetPrefixStatMultipliersForItem` 372, `GetRollablePrefixes` 37, `RollAPrefix`, `CanRollPrefix`, `BestPrefixValue`, `GetPopupRarityColor` 56 | 982 | 505-619, 653-708, 710-1081, 1083-1158 | code, pure except colour (presentation) |
+| Stacking, merging, ammo, equip: `TryAddStack` 30, `CanPassivelyStackInWorld` 21, `CanStack`, `IsConsideredSameItemAsType` 84, `FitsAmmoSlot`, `CanFillEmptyAmmoSlot`, `CanBeEquipped` 16, `GetFlexibleTileWand` 36 | 369 | 1160-1175, 47852-47935, 49554-49605, 49517-49552 and others | code, pure |
+| Spawning and caches: `NewItem` 119, `DropCache` 21, `MechSpawn` 31, `PickAnItemSlotToSpawnItemOn` 62, caches | 272 | 457-477, 49666-49784 | code, services (world item spawn) |
+| Serialize, net state, refresh, store, purchase: `Serialize`, `DeserializeFrom`, `IsNetStateDifferent`, `GetStoreValue`, `OnPurchase`, `Refresh`, `RebuildTooltip` callers | 94 | 49868-49970 | code and netcode (stays managed for netcode) |
+| Presentation: `GetAlpha` 173, `GetColor` 40, `GetPhaseColor(Direct)` 116, `GetDrawHitbox` 38, `GetHoverName` 9 | ~380 | 49063-49353, 49355-49394, 49607-49644, 439-447 | presentation, managed |
+| Other members | 56 | | |
+
+**`Recipe.cs`: 16,846 lines**, 79 members in 16,650 lines.
+
+| Bucket | Lines | Pristine ranges | Kind |
+|---|---|---|---|
+| `SetupRecipes` (2,764 `AddRecipe()` blocks, 6,544 `SetDefaults` calls, 627 `SetIngredients`, 608 `SetCraftingStation`, 297 `RequireGroup`) | 14,557 | 604-15160 | data |
+| Furniture set helpers (`AddLesionFurniture` ... `AddFallenStarFurniture`, fourteen methods) | ~1,327 | 15 members, same form as `SetupRecipes` | data |
+| Availability and crafting: `UpdateRecipeList`, `UpdateWhichItemsAreCrafted`, `UpdateWhichItemsAreMaterials`, `HowManyTimesCanRecipeBeCrafted`, `CollectItemsFromChests`, `PlayerMeetsEnvironmentConditions`, `GetIngredientCraftingDiscount`, `TryRefocusingRecipe`, quick lookups | ~430 | | code, pure over the inventory |
+| Groups, reverse recipes, shimmer results, tile inheritance: `SetupRecipeGroups` 37, `CreateReversePlatformRecipes` 23, `CreateReverseWallRecipes` 23, `AddCustomShimmerResult` 12, `SetupTileInheritance` 13 | ~140 | | data and code |
+| Text and UI: `ToString` 24, `ProcessGroupsForText` 18, `CollectGuideRecipes` | ~70 | | presentation, managed |
+
+**Related files.** `WorldItem.cs` 1,897 lines (1,754 in members) is the world item (`WorldItem : Entity`): `UpdateItem` 116,
+`MoveInWorld` 302, `UpdateShimmer` 92, `GetShimmered` 164, `FindOwner` 89, `GetPickedUpByMonsters_Money` 90, `DespawnIfMeetingConditions`
+41, `VoodooDollLavaDeath` 56, `TryCombiningIntoNearbyItems` 30, `ApplySpawnOwnership` 33 (physics and ownership: simulation);
+`UpdateItem_VisualEffects` 461 (dust, sound, presentation: managed). `ItemDropRules/` 4,464 lines (`ItemDropDatabase` 1,209).
+`Chest.cs` 3,675 (chest contents, `SetupShop` switch). `GameContent/Items/` 856 (`ItemVariants`, `ItemVariant`, conditions).
+`ID/ItemID.cs` 14,721 (6,196 item IDs, `ItemID.Sets`). The Player module's loot CALLs: `OpenFishingCrate` 1,285,
+`OpenBossBag` 702 (`Player.cs` 7206 and 8052), and `DropItems` (CALL 752) and the `GetItem` inventory-58 write (CALL 761).
+
+**Data versus simulation versus presentation (the split this module follows).**
+
+- Data (tables, port as data, §10 rule 2): the 5,112 defaults cases, the 2,764 recipes and 14 furniture helpers, the
+  drop rules, the variant table, the set of `ItemID.Sets`. About 62,000 lines, most of the module by size.
+- Simulation (ported as native code): prefix rolls and multipliers, value and rarity, stacking and merging, ammo rules,
+  recipe availability, world item physics and ownership, loot-bag and crate rolls, buy/sell arithmetic.
+- Presentation and services (managed, §10 "UI, drawing, audio"): tooltips, `RebuildTooltip`, colours, dust and sounds,
+  `UpdateItem_VisualEffects`, `Chest` and shop UI, `ItemSlot`, `Main.DrawInventory`, `GameShaders` dye registry lookups
+  (read as a service until the registry exists), netcode sends (plan 58 decision 2).
+
+## Decisions
+
+Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
+written so that none of them depends on an unanswered decision (the table does not change if D1 changes).
+
+- **D1 (proposal) What tier B means here.** Two kinds of check, both by arithmetic equality with pristine, never by
+  hashes alone. (a) Sweeps over pure functions and tables: every item type's defaults record, every recipe, every
+  prefix × item sweep, value and rarity over the sell-price inputs, stack and merge over a grid of counts. (b) The census
+  for entries: each admitted entry is reached by a scripted phase and runs native with failures 0 and managed 0, as in
+  the Player module. Play-testing (the user's) stays the gate for feel and for the item use flow.
+- **D2 (proposal) `ItemRecord` is the Item record.** The native item state is the 258-byte `ItemRecord` (generated,
+  `item_record.rs`, 105 fields) with the ABI 33 item table rows. Module 7 adds one change first: an extension slot
+  (§10 rule 5, `ext: u32`, an index into per-mod side storage), generated by `tools/gen-item-record.py`. That is a layout
+  change, so it is a pending step (quiet mode) and bumps the ABI. Reference-typed fields (`ToolTip`, `Variant`,
+  `UseSound`) stay out of the record, as before; the variant is an ID into the variant table (D3).
+- **D3 (proposal) `SetDefaults` becomes data plus one dispatch point.** Pristine's `SetDefaults(type)` picks one of five
+  switches by range, runs it, then runs a list of type-specific steps (`sellPrice` for 40-odd types, bait rarity, the
+  `Main.projHook[shoot]` use-time rule, drill and chainsaw scaling, food hold style, `TurnToAir` for deprecated types,
+  `RebuildTooltip`). Plan:
+  - `tools/gen-item-defaults.py` parses the pristine source (no game run, unlike `tools/projectile-defaults.sh`, which
+    needs an oracle; the generator here is pure file reading, so it runs in quiet mode). It emits
+    `rust/crates/terraria_rs/src/item/defaults_table.rs`: for each type, the literal field assignments of its case, and
+    for each `DefaultTo*` call and `SetShopValues` / `SetWeaponValues` / `SetFoodDefaults`, a named helper entry
+    (one dispatch point, `item_defaults_helper(kind, ..)`). Statements that are not literal (the `sellPrice` calls, the
+    `GameShaders` dye lookup) become named post-steps with their source order kept.
+  - Expected size: 2,251 cases are assignment-only and ~1,300 end in an early `return;` (a rough scan of the case bodies;
+    the generator will report exact counts). The table is sparse (per type: a list of (field index, value)), so it does
+    not hold 6,196 full records.
+  - No compile-time count: the table length comes from the registry (rule 1). `ITEM_ID_COUNT = 6196` is hard-coded
+    today in `player/u14_gate.rs` and `npc/ai_001.rs`; those two are pending steps (quiet mode) and move to the table
+    length when it exists.
+- **D4 (proposal) Recipes are data.** `SetupRecipes` and the furniture helpers become a generated table
+  (`tools/gen-recipes.py`, `rust/crates/terraria_rs/src/item/recipe_table.rs`): result (type, stack), ingredients
+  (type, stack, group), stations, environment conditions as named predicates (the two `Condition` uses in `Recipe.cs`,
+  `PlayerMeetsEnvironmentConditions`), and the order of `AddRecipe` calls (the order is observable: it sets the recipe
+  list order). Mods add, edit or remove rows after vanilla's are registered (§10 layer 1).
+- **D5 (proposal) How the Player's item CALLs become native entries.** The Player module left item work as CALLs:
+  `GetItem` (inventory write, CALL 761), `DropItems` (CALL 752), `OpenBossBag` / `OpenFishingCrate` (loot), quick
+  heal/mana/buff/mount (`QuickMana` 552, `QuickMount` 143, `QuickGrapple` 142), `ConsumeItem` 532, `CountItem` 528,
+  `FindItem` 565, `Heal` 541. Each becomes a native entry once its item body is native. A CALL stays only when it is a real
+  side effect (sound, netcode, dust, `Main.npcChatText`) or an unpacked read of a managed-only value. The Player's
+  entries keep calling the item entries by their entry ids (CALL 1000 + entry, as the player does today). Each switch
+  from CALL to native is its own step, with its own census reach in the item module's gates.
+- **D6 (proposal) Separate item pump, units numbered on.** The item entries run with no player (`SetDefaults` runs from
+  `NewItem`, chests, recipes, shops, world items), so they cannot ride the player pump's per-player contexts. Plan:
+  - Units number on from the player's last unit: **43 and up**. This keeps `player_unit_id(N, n) = 200000 + N * 1000 + n`
+    unique across modules (the presentation and service ids are unit-indexed).
+  - Entries and CALLs get their own item spaces (the player's entry space ends at 687 and its CALL space at 848). The
+    item pump (`trs_item_update_start/resume/route`, state over `ItemState`) reuses the NPC command kinds the player pump
+    reuses, and has its own CALL table in `ItemCalls.cs` (pending, C#).
+  - Alternative, rejected for now: continue the player's entry space at 688. It keeps one pump, but puts a no-player
+    entry into a per-player context, and the defaults table would run once per player.
+  - Units: 43 `item_defaults_data` (generated table), 44 `item_defaults_helpers` (dispatcher, `netDefaults`, `ResetStats`,
+    food and `DefaultTo*`, `SetShopValues`, `SetWeaponValues`), 45 `item_prefix`, 46 `item_stack_value` (stacking,
+    ammo, equip rules, `NewItem` and caches), 47 `recipe_table` (generated), 48 `recipe_availability`, 49 `world_item_physics`
+    (`UpdateItem`, `MoveInWorld`, shimmer, despawn, voodoo, combine), 50 `world_item_owner` (`FindOwner`, pickups by
+    monsters, `ApplySpawnOwnership`), 51 `inventory_ops` (Player's ~980 lines, step 5), 52 `loot` (`OpenBossBag`,
+    `OpenFishingCrate`, angler and dye rewards), 53 `drop_rules` (the drop database as data, D7), 54 `chest_shop` (later).
+  - Entry ids: 0-based in the item space, `ITEM_ENTRY_*` in `item.rs`, each unit 16 entries, as the player's units.
+- **D7 (proposal, the user decides) The drop database.** Plan 58 kept `ItemDropDatabase` managed, like `NPCLoot`.
+  §10 says drops are "already rule-based; port as data, mods add/remove rules". Proposal: port the rule graph as data
+  (unit 53) in a later ABI, after the loot units run natively; until then the loot units call the managed `NPCLoot`
+  service through a CALL. The user decides whether drops move now or after play-testing.
+- **D8 (proposal, the user decides) Variants.** `ItemVariants` (`GameContent/Items/`, 856 lines with `ItemVariant` and
+  `ItemVariantCondition`) chooses a variant at `SetDefaults` time. Proposal: a variant table as data, in the defaults
+  table's generator output, and the `Variant` reference stays out of the record (D2).
+
+## ABIs and rows
+
+ABIs continue the numbering: the player ended at ABI 35. Item ABIs start at 36. The rows are the plan; each unit gets its
+own brief section when it starts, as the Player module did.
+
+| ABI | Units | Scope | Pristine lines (measured) |
+|---|---|---|---|
+| 36 | 43, 44, 45, 46 | defaults table and dispatcher, prefixes, stacking, ammo, `NewItem` | 46,335 + 1,312 + 982 + 369 + 272 |
+| 37 | 47, 48 | recipe table (generated) and availability | 14,557 + 1,327 + ~140 + ~430 |
+| 38 | 49, 50 | world item physics and ownership | 1,754 minus `UpdateItem_VisualEffects` 461 (~1,290) |
+| 39 | 51, 52 | Player inventory ops (plan 58 rows) and loot | ~980 + 2,987 |
+| 40 | 53 | drop rules as data (D7, user decision) | 4,464 |
+| 41 | 54 | chests and shops (`Chest.cs`) | 3,675 |
+
+Presentation (`UpdateItem_VisualEffects`, tooltips, `GameInterface` item slots, dye lookups) stays managed throughout.
+
+### ABI 36 rows (planned)
+
+| ID | Step | Status |
+|---|---|---|
+| I36-001 | `tools/gen-item-defaults.py`: parse pristine `SetDefaults1..5`, the dispatcher, `netDefaults`, `ResetStats`, helpers; emit `item/defaults_table.rs`; `--check` mode (fixed point) | planned |
+| I36-002 | `ItemRecord` extension slot (D2): generator change, record regenerated, layout check (pending, C#) | pending (quiet mode) |
+| I36-003 | Native `item_defaults` dispatch: `SetDefaults(type)` on an `ItemRecord` for each table row, post-steps in source order | planned |
+| I36-004 | Unit tests: a fixed list of types with values read from pristine (e.g. type 1, type 974 with its stack, the sell-price types, the deprecated types) | planned |
+| I36-005 | Prefixes (unit 45) and stacking (unit 46): pure functions, unit tests against pristine values | planned |
+| I36-006 | Pending (C#): the item pump, `ItemCalls.cs`, rewriter hooks on `Item.SetDefaults`, the defaults sweep (dump all types, compare with the table) | pending (quiet mode) |
+
+## Gates (per ABI; the same rules as plan 58 and the ABI 34/35 gates)
+
+1. Every admitted entry: no `ITEM_ERR_DECLINED` and no `NOT_ADMITTED` stop; pristine throws go through a CALL that throws
+   the same exception after the native state is applied (the CALL 630 rule).
+2. CALLs only for real side effects or unpacked reads; no CALL that runs a whole Item or Recipe body managed (the audit,
+   as the brief's section "D: audit").
+3. Census (7,000 ticks, the server oracle, once quiet mode lifts): native > 0 for every admitted entry, failures 0,
+   declined none, managed 0. A census phase reaches each item entry (pickup, use, buy, sell, chest, recipe, world item
+   spawn, loot bag).
+4. 600-tick arms (default and `ITEM_LIVE=1`) equal `oracle/mybase.txt`.
+5. Tier B sweeps (D1):
+   - defaults: every type's `ItemRecord` after `SetDefaults` equals pristine's (a C# dump over all 6,196 types, the
+     field-by-field compare, pending);
+   - recipes: every recipe's result, ingredients, stations, conditions and order equal pristine's (2,764 rows);
+   - prefixes: every prefix on every rollable item, at several seeds, equal in roll, multiplier and value;
+   - value and rarity: the sell-price inputs over a grid, equal to `sellPrice`;
+   - stacks: merge counts over a grid of stack sizes and max stacks, equal to `TryAddStack`.
+   The Rust unit tests check the same rules on fixed values taken from pristine; the full sweeps need the C# harness
+   (pending).
+
+## Pending live checks (quiet mode)
+
+Each is run in one batch when the main session lifts quiet mode. Each commit made in quiet mode lists the checks it adds.
+
+- Build the server and host (`tools/build-server.sh`, `tools/build-host.sh`) after each C# change; both with 0 errors.
+- Player smoke: `tools/run-oracle-server.sh` 600-tick arms, default and `PLAYER_LIVE=1`, equal `oracle/mybase.txt`
+  (the Player module's own gate, unchanged by this module).
+- ItemRecord layout check and round trip after the extension slot (I36-002).
+- Defaults sweep over all types (I36-006), recipes sweep (I37), prefixes, value, stacks (ABI 36-37 gates).
+- Item census phases and the 7,000-tick census for each item ABI (gates 3).
+- Replace `ITEM_ID_COUNT = 6196` in `player/u14_gate.rs` and `npc/ai_001.rs` with the registry count (rule 1).
+- Rewriter hooks on `Item.SetDefaults` and the item units (rewriter apply, pending).
+- The play test for the item flow (use, buy, sell, chest, loot bag), for the user.
+
+## Rules
+
+- Same porting rules as the player: whole methods, source order, native record writes, CALLs only for real side
+  effects, same arithmetic (f32, `(int)` truncation), same `Main.rand` draw order.
+- Port now, validate later (memory): smoke checks only until the user asks for parity. The tier B sweeps in the gates
+  are part of this module's gates (PORT_PLAN §5 names sweeps for module 7); they are arithmetic checks on pure functions
+  and tables, not parity runs against the managed game.
+- Never edit the decompiled source; the generators read `terraria-reference/decompiled-pristine/Terraria` and write only
+  files in the repo.
