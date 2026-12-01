@@ -14,10 +14,10 @@ is at the end of this file ("Pending live checks").
 |---|---|---|
 | 1. This roadmap | done (this commit) | docs only |
 | 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
-| 3. Prefixes, value/rarity, stack/merge (I36-005) | stacking done (`item/stacking.rs`, commit below); prefixes and value/rarity not started | cargo test 1175 passed |
-| 4. Recipe table and availability | table done (step 5a, 5b below); availability not started | `tools/gen-recipes.py`; `item/recipe_table.rs`; `item/recipe.rs` tests (cargo test 1200 passed) |
+| 3. Prefixes, value/rarity, stack/merge (I36-005) | done (`item/prefix.rs`, `item/value.rs`, `item/stacking.rs`) | see the step 3 and step 4 sections |
+| 4. Recipe table and availability | done: table (5a, 5b), reverse recipes and quick lookups (5c-1), availability (5c-2), shimmer (5c-3) | `tools/gen-recipes.py`; `item/recipe_table.rs`; `item/recipe*.rs` |
 | 5. Drop-rule database as data | planned | pending decision D7 |
-| 6. Native entries, Rust side, not routed | planned | no C# hook until quiet mode lifts |
+| 6. Native entries, Rust side, not routed | ABIs 36-41 Rust side done (quiet mode); the integration is pending (C#), see "Rust side: status and integration checklist" | no C# hook until quiet mode lifts |
 
 ## Size
 
@@ -419,6 +419,115 @@ Measured in pristine `Recipe.cs` (read only):
   fairy torch through this (`ShopEnv: BestiaryEnv`; `ShopCall::BestiaryGirlIsFairyTorchAvailable` is native, not an env
   call). Not native: the registry lookup only. Tests: 5 in `bestiary`, 1 in `shop` (type 23's 4776 row follows the bestiary).
 - Tests: chest 3 new; the full suite is in the commit message.
+
+## Rust side: status and integration checklist (2026-12-01, quiet mode)
+
+Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this
+module is marked "live checks pending (quiet mode)"; the pending checks are at the end of this file.
+
+### ABI status (Rust side)
+
+| ABI | Units | Rust side (files in `rust/crates/terraria_rs/src/item/`) | Left for the integration |
+|---|---|---|---|
+| 36 | 43-46 | `defaults_table.rs` (generated) and `defaults.rs` (dispatch, post-steps); `prefix.rs` and `prefix_table.rs`; `value.rs` (buy, sell, store value, rarity); `stacking.rs` (merge, ammo, equip, passive stacking) | I36-002 ext slot (C#), I36-006 sweeps and the item pump; `NewItem` and the spawn caches (below) |
+| 37 | 47, 48 | `recipe_table.rs` (generated, 3,292 rows), `recipe.rs` (reverse recipes, quick lookups, derived sets), `recipe_avail.rs` (availability, craftable, environment conditions, chest counts), `recipe_shimmer.rs` (equivalents, decraft) | sweeps (recipes); the crafting UI and guide item stay managed |
+| 38 | 49, 50 | `world.rs` (physics, `UpdateItem`, `MoveInWorld`, combining, despawn, voodoo return), `world_owner.rs` (`FindOwner`, reservations, spawn ownership), `world_shimmer.rs` (`GetShimmered`), `world_voodoo.rs` (`VoodooDollLavaDeath`) | `WorldEnv` and `ShimmerEnv` bridges; the world item pump; a per-tick compare |
+| 39 | 51, 52 | `inventory.rs` (`GetItem` and the slot rules, `FillAmmo`, `DoCoins`, `ItemSpace`, `HasItem`, `FindItem`, `CountItem`, `ConsumeItem`); `player_items.rs` (quick selections, `Heal`, `DropItems`); `player_buffs.rs` (`QuickBuff`); `loot.rs` and `loot_table.rs` (generated, `OpenBossBag`, `OpenFishingCrate`, `TryGettingDevArmor`, `QuickSpawnItem`) | the bridges below; the Player's CALLs switch to these entries; D8 for ids 157 and 2623 |
+| 40 | 53 | nothing (D7, the drop database as data, is the user's decision) | D7; until then the loot units call the managed `NPCLoot` through a CALL |
+| 41 | 54 | `chest.rs` (`IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, `AddItemToShop`); `shop.rs` and `shop_table.rs` (generated, `SetupShop`, typed); `travel_shop.rs` and `travel_shop_table.rs` (generated, `SetupTravelShop`); `bestiary.rs` (fairy torch, `DidDiscoverBestiaryEntry`) | the bridges; the chest world operations (below) |
+
+### Not native, and why
+
+The list is complete for the bodies of units 43-54. The presentation buckets of `Item.cs` (the size table at the top) stay
+managed by the rules of PLATFORM_ARCHITECTURE §10 (UI, drawing, audio).
+
+- Spawning and caches (`Item.NewItem` 119 lines, `DropCache`, `MechSpawn`, `PickAnItemSlotToSpawnItemOn`): the world item
+  spawn service. It needs the item pump and the NPC and world spawn hooks (`DropEnv::spawn_world_item`). `DropItems` and
+  the shimmer spawn lists call it through that hook.
+- Presentation: `GetAlpha`, `GetColor`, `GetPhaseColor(Direct)`, `GetDrawHitbox`, `GetHoverName`, `RebuildTooltip`,
+  `GetPopupRarityColor`, `UpdateItem_VisualEffects` (dust, sound, presentation), `ToString` and `ProcessGroupsForText`,
+  `CollectGuideRecipes`, the crafting and guide UI. The colour fields are not in the record (`Raw` colour statements are
+  no-ops in the defaults table).
+- Netcode: `Serialize`, `DeserializeFrom`, `IsNetStateDifferent` (plan 58, decision 2: netcode stays managed until its
+  module); the chest and shop network messages.
+- D7 (drop database, `ItemDropRules/`, 4,464 lines): not ported. `NPCLoot` is a managed service, called through a CALL.
+- D8 (variants, `GameContent/Items/`): not ported. The defaults table refuses the variant-eligible types (28 refused in the
+  recipe test, pinned), and the loot bags refuse the two variant spawns (157, 2623): a bag that rolls one returns an error.
+- Forward shimmer transforms (`GetTransformToItem`, lunar bricks by moon phase, tile 139 placeStyles): an env input
+  (`ShimmerEnv::transform_to_item`). `CanShimmer`'s transform lock is an input for the same reason.
+- NPC pickup: `GetPickedUpByMonsters_Special` and `_Money` (`WorldEnv::monster_pickups_*`), NPC strikes
+  (`NpcStrikeEnv`), and the collisions (tile, slope, lava, wet, conveyor: `WorldEnv`, mapped to `tile_grid.rs` by the
+  bridge).
+- Player module bodies: `QuickMana`, `QuickGrapple` and `QuickMount` run `ItemCheck_TryStartUse`, the dismount, the sound
+  and the potion delay through the Player module (CALLs; the item choices are native). `QuickMount`'s body (Player.cs
+  6039-6173: mount and minecart state, the tile scans) stays with the Player module. `Heal`'s `HealEffect` runs for the local
+  player only and is returned as a flag. `CanConsumeConsumableItem` is a Player method (input).
+- Chest world operations (`Chest.cs`): `CreateChest`, `DestroyChest`, `DestroyChestDirect`, `FindChest`, `FindEmptyChest`,
+  `NearOtherChests`, `AfterPlacement_Hook`, `Lock`, `Unlock`, `CanDestroyChest`, `IsLocked`, the chest registry
+  (`_chestsByCoords`, `_chestInUse`, the particle pool, `Clear`, `Assign`, `CreateWorldChest`, `RemoveChest`,
+  `UsingChest`, `IsPlayerInChest`, `GetCurrentlyOpenChests`): tile and world placement, owned by the world module.
+  `VisualizeChestTransfer` (and the coin batch), `AskForChestToEatItem`: presentation. `Initialize` and
+  `AddGameplaySnapshotComponents`: engine services.
+- Inputs, not ported: `Item.AddItemToShop`'s sellback count (`Main.shopSellbackHelper.Remove`), `Main.travelShop` (the
+  shop slice is the input), the bestiary registry lookup (`BestiaryEnv::unlock_state`), the world's moon phase and flags
+  (`ShopAtom`), the player's luck (`TravelRng` and the `luck` argument).
+- Choices with a pristine constant kept: `TRAVEL_SHOP_MAX_SLOTS` = 40 (Main.cs 1854, readonly); `Item.manaGrabRange` 300,
+  `lifeGrabRange` 250, `coinGrabRange` 350, `treasureGrabRange` 150 and `NPC.sWidth` 1920 (world).
+
+### Env traits and bridges (each one a production bridge, C# side)
+
+A bridge answers every method from the managed state. A value it cannot give is an error (no default), so a missing
+entry is a failure, not a zero. The traits (method counts in brackets):
+
+- `DefaultsEnv` (4): item count (the registry's count, rule 1), `proj_hook`, `dye_armor`, `dye_hair` (GameShaders).
+- `ItemLookups` (3): `Main.projHook`, the vanity and light pet tables.
+- `InventoryEnv` (9, plus `DefaultsEnv` and `ItemLookups`): sound, pickup and void popups, logger, pickup notification,
+  the axe message, `Main.myPlayer`, the void bag flags and the void vault.
+- `LootEnv` (3, plus `InventoryEnv`): flags, `npc_value` (the coin tail), `request_new_item` (the overflow).
+- `DropEnv` (5): net mode, `spawn_world_item`, the loadouts hook, position, size.
+- `QuickBuffEnv` (16): blocked, buff list and count, `try_start_use`, early dismount, `add_buff`, the buff bother check,
+  mana, the mana cost and regeneration delay, local player, Collector's Edition, void bag, use sound.
+- `WorldEnv` (39, plus `ItemLookups` and `NpcStrikeEnv`): net mode, my player, expert mode, the update count, day, remix,
+  world surface, rain, spawn, `Main.rand` (the physics stream), tile reads, collisions, `can_shimmer`, `set_defaults`,
+  the closest player, `effect` (the presentation and CALL bodies), pickups by monsters, `get_shimmered`, visual effects,
+  the player pickup, the hopper and pending transfers.
+- `ShimmerEnv` (18, plus `WorldEnv` and `DefaultsEnv`): the recipe book, crimson, transform, slime rain and rainbow,
+  NPC shimmer and spawn room, `release_npc`, `new_npc`, achievements, coin luck, network messages, progression events.
+- `NpcStrikeEnv` (9): the NPC view, kill credit, strikes, `spawn_wof`.
+- `ShopEnv` (2, plus `DefaultsEnv` and `BestiaryEnv`): `atom` (69 `ShopAtom`s, each in the kind `atom_kind` gives) and
+  `call` (4 `ShopCall`s: `LocalPlayerHasItemInAnyInventory`, `NPCAnyNPCs`, `TeleportPylonsSystemDoesPositionHaveEnoughNPCs`,
+  `TravelShopItem`). The other four calls are native: `InventoryOfStack`, `InventoryOfType`, `MainPlayerHasItem`, and
+  `BestiaryGirlIsFairyTorchAvailable`.
+- `BestiaryEnv` (1): `unlock_state` (`Main.BestiaryDB`; a missing entry is `BestiaryError::NoEntry`).
+- `TravelRng` (3): `Main.rand` (`next_max`, `next_range`, `next_float`); `TravelWorld` (the flags of `travel_shop_table.rs`,
+  generated) and the `luck` argument (the highest-luck player's luck) are the other inputs; `shop` is `Main.travelShop`.
+
+### Ready-to-run integration checklist (C#, after quiet mode lifts)
+
+1. Bridges: one per env trait above, in C# next to the managed state, with the production values (not test fakes).
+2. Item pump (D6): `trs_item_update_start`, `trs_item_update_resume`, `trs_item_update_route`, over `ItemState`; units
+   43-54 numbered on from the player's 42; the item entry ids (`ITEM_ENTRY_*`, a new `item.rs`, 16 per unit); the NPC command
+   kinds the player pump reuses.
+3. `ItemCalls.cs`: the item CALL table (the CALLs listed above, the ones that stay managed: sound, netcode, dust, the
+   NPC body calls), in its own CALL space.
+4. Rewriter hooks (apply later): `Item.SetDefaults` (and `netDefaults`), `WorldItem.UpdateItem`, `Chest.SetupShop`,
+   `Chest.SetupTravelShop`, the loot bodies (`OpenBossBag`, `OpenFishingCrate`, `TryGettingDevArmor`), `Item.NewItem`,
+   `Recipe.SetupRecipes` and the furniture helpers. Each hook routes to its entry; none runs a managed body twice.
+5. ABI bump, one commit: the `ItemRecord` extension slot (I36-002: `ext: u32` as the last field, `tools/gen-item-record.py`,
+   the generated `item_record.rs` regenerated), the layout check (`trs_item_record_layout`), the round trip, and the ABI
+   number. Every item row added in ABIs 36-41 is in the bump.
+6. Real item count: replace `ITEM_ID_COUNT = 6196` in `player/u14_gate.rs` and `npc/ai_001.rs` with the registry count
+   (rule 1). `BUFF_ID_COUNT = 401` (`player/u2_body_b.rs`) is the buff module's and is not changed here.
+7. Sweeps (C# dump, the Tier B gates of this file): defaults (all 6,196 types), recipes (the 3,292 rows, their order), prefixes
+   (every prefix on every rollable item, several seeds), value and rarity over a grid, stacks over a grid, the `bool?`
+   overrides (every entry and every absent id), shops (every shop type, both flag states, the coin tail with a full coin
+   stack), the travel shop (seeds and each world-flag state), the bestiary flags, and every loot bag type.
+8. Census phases (7,000 ticks, the server oracle): pickup, use, buy, sell, chest, recipe, world item spawn and loot bag,
+   shimmer, quick selections, the travel shop and the fairy torch. Each admitted entry: native > 0, failures 0, declined
+   none, managed 0.
+9. Gates (per ABI, the list above): the 600-tick arms (default and `ITEM_LIVE=1`) equal `oracle/mybase.txt`; the
+   sweeps; the census; no CALL that runs a whole Item or Recipe body managed.
+10. The play test for the item flow (use, buy, sell, chest, loot bag, the travel shop): the user's, after the above.
 
 ## Decisions
 
