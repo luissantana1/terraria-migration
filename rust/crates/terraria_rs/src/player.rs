@@ -1318,6 +1318,30 @@ pub const PLAYER_CALL_SPECTATE_NEXT: i32 = 780; // V: SpectateNextClosestPlayer(
 pub const PLAYER_CALL_SPECTATE_CHECK_SECTION: i32 = 781; // V: RemoteClient.CheckSection(whoAmI, Main.player[i1].position)
 pub const PLAYER_CALL_SPECTATE_NET: i32 = 782; // V: NetMessage.SendData(150, -1, -1, null, whoAmI, i1)
 pub const PLAYER_CALL_DEAD_TILE_ANCHOR_CLEAR: i32 = 783; // V: tileEntityAnchor.Clear()
+// ABI 35 unit 39 (spawn): CALLs 784..=804, executed by PlayerSpawnCalls.cs. The spawn list (spN, spI, spX, spY) is managed
+// statics and is read or changed only by 786, 803 and 804. CheckSpawn (787) and the force clear (794) are the static helpers'
+// managed statements (the room check and its messages; the world writes), CALLs inline from the instance ports.
+pub const PLAYER_CALL_SPAWN_PRE: i32 = 784; // V(ctx): the bestiary and the dead check (SpawningIntoWorld), creativeInterface, the funkytown cooldown
+pub const PLAYER_CALL_SPAWN_OWNER_CAMERA: i32 = 785; // V: owner: cameraX/Y = 0, mapTime >= 5, instantBGTransitionCounter = 10, Main.maxQ-free camera part
+pub const PLAYER_CALL_SPAWN_FIND: i32 = 786; // getter: ints[0] 1 found (ints[1..=2] the spawn), 2 empty slot (-1,-1), 0 unchanged (FindSpawn's lookup)
+pub const PLAYER_CALL_SPAWN_CHECK: i32 = 787; // B(x, y): CheckSpawn(x, y) (static room check, its messages); owner: Main.maxQ = true
+pub const PLAYER_CALL_SPAWN_NET_12: i32 = 788; // V(ctx): NetMessage.SendData(12, -1, -1, null, Main.myPlayer, ctx)
+pub const PLAYER_CALL_SPAWN_RESETS: i32 = 789; // V: rabbitOrderFrame.Reset(); DamageTracker.Reset()
+pub const PLAYER_CALL_SPAWN_UNBREAKABLE_SCAN: i32 = 790; // V: DoUnbreakableWallScan()
+pub const PLAYER_CALL_SPAWN_SPECTATE_POS: i32 = 791; // getter: ints[0] Main.teamBasedSpawnsSeed; floats[0..=1] SpectatingCameraPosition
+pub const PLAYER_CALL_SPAWN_WORLD_TILE: i32 = 792; // getter: Main.spawnTile resolution: ints[0..=3] floorX, floorY, flag (Spawn_GetPositionAtWorldSpawn), valid (Spawn_IsAreaValidSpawn when flag)
+pub const PLAYER_CALL_SPAWN_TEAM_TILE: i32 = 793; // getter: team spawn point: ints[0] found, ints[1..=4] floorX, floorY, flag, valid
+pub const PLAYER_CALL_SPAWN_FORCE_CLEAR: i32 = 794; // V i1 floorX, i2 floorY: Spawn_ForceClearArea (world tile writes)
+pub const PLAYER_CALL_SPAWN_FALL_RESET: i32 = 795; // V: ResetFallDamage()
+pub const PLAYER_CALL_SPAWN_SHADOWS: i32 = 796; // V: ResetAdvancedShadows(); UpdateSocialShadow() x3
+pub const PLAYER_CALL_SPAWN_NPC_CHAT_CORNER: i32 = 797; // V: owner: Main.npcChatCornerItem = 0
+pub const PLAYER_CALL_SPAWN_CAMERA_TRANSITION: i32 = 798; // V(ctx), f0,f1 pos: owner: StartCameraTransitionForPlayerTeleport, UpdateBiomesIfMovedEnoughForBlackFade, Netplay (netMode 1, SpawningIntoWorld)
+pub const PLAYER_CALL_SPAWN_AUTO_FINCH: i32 = 799; // V: owner: AutoFinchStaff()
+pub const PLAYER_CALL_SPAWN_INTO_WORLD: i32 = 800; // V: owner, SpawningIntoWorld: the world entry block (release, refresh, play time, golf, samples, Hooks.EnterWorld)
+pub const PLAYER_CALL_SPAWN_MINIONS_RESTORE: i32 = 801; // V: owner: _localMinionRespawner.RestoreMinionsFor(this)
+pub const PLAYER_CALL_SPAWN_PLAYER_CONNECT: i32 = 802; // V: Hooks.PlayerConnect(whoAmI)
+pub const PLAYER_CALL_SPAWN_REMOVE_LIST: i32 = 803; // V: RemoveSpawn's list removal (the world's entry)
+pub const PLAYER_CALL_SPAWN_CHANGE_LIST: i32 = 804; // V i1 x, i2 y: ChangeSpawn's list update (the world's entry moves to the front)
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

@@ -44,3 +44,12 @@ Follow-up (2026-12-01, before unit 38): the damage taken (727 retired) is native
 Ported and admitted: `ShadowDodge` 608, `BrainOfConfusionDodge` 609, `NinjaDodge` 610, `UpdateDead` 611 (with its helper UpdateSunScorchValues, native counter, sizzle sound in CALL 776), `Ghost` 612, `SetOrRequestSpectating` 613. CALLs 769..783 (player.rs `PLAYER_CALL_DODGE_*` / `DEAD_*` / `GHOST_*` / `SPECTATE_*` / `SURVIVE_HARDCORE`; executors in `csharp/common/PortDiag/PlayerDodgeCalls.cs`). Existing CALLs reused: 551 SetImmuneTimeForAllTypes, 65 ResetEffects, 104 ResetVisibleAccessories; entry CALLs 1000+624 (Spawn), 1000+199 (UpdateNetOffset: row added to PlayerItems.cs).
 Census 7,000 ticks: 48/48, failures 0, ready=1, unit 38 native 879 managed 0.
 600-tick arms: default and PLAYER_LIVE equal oracle/mybase.txt (live native 56825, managed 0, failures 0).
+
+## C: unit 39 spawn (done 2026-12-01)
+
+Ported and admitted: `Spawn` 624, `Spawn_SetPositionAtWorldSpawn` 625, `Spawn_SetPosition` 626, `Spawn_SetPositionAtTeamSpawn` 627, `FindSpawn` 631, `RemoveSpawn` 632, `ChangeSpawn` 633. CALLs 784..804 (player.rs `PLAYER_CALL_SPAWN_*`; executors in `csharp/common/PortDiag/PlayerSpawnCalls.cs`). Reused CALLs: 742 StopVanityActions, 746 KillMe_NOTIFY_DEATH (owner Main.NotifyOfEvent(SpawnOrDeath)), 773 DEAD_SET_TALK_NPC.
+Deviations from the brief (decided here, for the audit):
+- The static helpers `Spawn_ForceClearArea` (38273), `CheckSpawn` (55321) and `CheckSpawn_Internal` (55330) have no entry and no hook. They are CALLs inline (794 is the tile writes; 787 is CheckSpawn with its messages and WorldGen.StartRoomCheck, and sets Main.maxQ). Their bodies are not native, because the world writes and the room check are managed (the coordinator's native-helper design holds for the arithmetic only). Entries 628..630 are not admitted.
+- The spawn list (spN, spI, spX, spY) is per-player instance state on Player (`public string[] spN`), not statics. The list accesses (786, 803, 804) pass the player.
+- `Spawn_GetPositionAtWorldSpawn` / `Spawn_GetPositionAtSpawn` / `Spawn_IsAreaValidSpawn` are read in 792 and 793 (managed helpers with ref parameters).
+Census 7,000 ticks: 48/48, failures 0, ready=1, unit 39 native 324 managed 0 (Spawn 2, Spawn_SetPositionAtWorldSpawn 1, team 1, SetPosition 80, FindSpawn 80, RemoveSpawn 80, ChangeSpawn 80). 600-tick arms equal mybase (live native 56930, managed 0, failures 0).
