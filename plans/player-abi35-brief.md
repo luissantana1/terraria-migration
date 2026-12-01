@@ -78,3 +78,10 @@ The three entries that were blocked are native and admitted: `MagicConch` 641, `
 - Census reach: entry-reach phase at ticks 12 (MagicConch), 14 (DemonConch), 16 (TeleportationPotion) and 10 (Shellphone_Spawn). Census 7,000 ticks: 48/48, failures 0, ready=1, 40-teleport 88/0/0 (Teleport 84, MagicConch 1, Shellphone 1, DemonConch 1, Potion 1).
 - Tests: teleport_search (9 + 1 fixed-layout tests: flags and tile decoding, null and out-of-grid tiles, solid-or-sloped rules, all-air and all-solid worlds, seed determinism, the unbreakable-wall box, the solid-top path, the magic conch's walk off an all-air world (pristine throws)). cargo test 1140 passed.
 - 600-tick arms equal mybase (live native 58774, managed 0, failures 0).
+
+## C: unit 41 status (done 2026-12-01)
+
+Ported and admitted: `StatusFromNPC` 656, `StatusToNPC` 657, `StatusToPlayerPvP` 658 (player/u41_status.rs). Each method makes its `Main.rand` draws in pristine order in a plan (the AddBuff calls as pairs in `locals`), then drives the pairs: this player's AddBuff is `buffs::add_buff` (a net message yields), the other objects' AddBuff are the existing CALL 604 (`Main.npc[i]`) and CALL 603 (`Main.player[i]`). No new CALL id. The plan is capped at 16 pairs (a native failure above that, which runs the managed body). `SelectRandom(0, 148, 30)` is `choices[Next(3)]`; `SlimeCanContainItems` is the set {1, 59, 147, 184, 537}. The item-drop block of StatusFromNPC returns before the later rules, as in pristine.
+Census 7,000 ticks (`reports/run-server-438502.log`): 48/48, failures 0, declined none, ready=1; unit 41 native 240 / managed 0 (656: 80, 657: 80, 658: 80). Units 37..40 unchanged (416, 883, 324, 88; managed 0).
+600-tick arms: default equal `oracle/mybase.txt` (`reports/run-server-439516.log`); `PLAYER_LIVE=1` equal (`reports/run-server-439975.log`, native 58273, managed 0, failures 0).
+Tests: cargo test 1145 passed (5 new in u41_status).
