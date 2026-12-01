@@ -169,6 +169,8 @@ internal static unsafe partial class PlayerBridge
 		if (id >= PlayerBridge.SetCallTimerCritEffects && id <= PlayerBridge.SetCallMaxTurretsBody) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= PlayerBridge.SetCallSolarDustBurst && id <= PlayerBridge.SetCallBeeAchievement) return ExecuteSetCall(p, id, ref c, result);
 		if (id >= PlayerBridge.HarpyCallFindTargetLos && id <= PlayerBridge.HarpyCallApplyHarpyCharm) return ExecuteSetCall(p, id, ref c, result);
+		// ABI 35 unit 37 (PlayerHurtCalls.cs): hurt, KillMe, KillMeForGood, KillMe_DustExplosion CALLs 720..767.
+		if (id >= PlayerBridge.HurtCallFirst && id <= PlayerBridge.HurtCallLast) return ExecuteHurtCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

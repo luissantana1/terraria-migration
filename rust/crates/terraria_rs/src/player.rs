@@ -324,10 +324,10 @@
 //!
 //! | id  | unit | managed method (Player), pristine line | inputs (args) | outputs (DONE) |
 //! |-----|------|-----------------------------------------|---------------|----------------|
-//! | 592 | 37 hurt | `Hurt(PlayerDeathReason, int, int, bool pvp, bool quiet, bool crit, int cooldownCounter, bool dodgeable) -> double` 38556 | reason (handle) i0, Damage i1, hitDirection i2, bits i3 (bit0 pvp, bit1 quiet, bit2 crit, bit3 dodgeable: the bool parameters packed in one int), cooldownCounter i4 | ret DONE f0 (double, two ints) |
-//! | 593 | 37 hurt | `KillMe(PlayerDeathReason, double dmg, int hitDirection, bool pvp)` 39193 | reason (object), dmg (double), hitDirection i1, pvp i2 | - |
-//! | 594 | 37 hurt | `KillMeForGood()` 39175 | - | - |
-//! | 595 | 37 hurt | `KillMe_DustExplosion(PlayerDeathReason, int hitDirection)` 39416 | reason (object), hitDirection i1 | - |
+//! | 592 | 37 hurt | `Hurt(PlayerDeathReason, int, int, bool pvp, bool quiet, bool crit, int cooldownCounter, bool dodgeable) -> double` 38556 | reason (handle) i0, Damage i1, hitDirection i2, bits i3 (bit0 pvp, bit1 quiet, bit2 crit, bit3 dodgeable: the bool parameters packed in one int), cooldownCounter i4 | ret DONE f0 (double, two ints) | (**ported**)
+//! | 593 | 37 hurt | `KillMe(PlayerDeathReason, double dmg, int hitDirection, bool pvp)` 39193 | reason (object), dmg (double), hitDirection i1, pvp i2 | - | (**ported**)
+//! | 594 | 37 hurt | `KillMeForGood()` 39175 | - | - | (**ported**)
+//! | 595 | 37 hurt | `KillMe_DustExplosion(PlayerDeathReason, int hitDirection)` 39416 | reason (object), hitDirection i1 | - | (**ported**)
 //! | 608 | 38 dodge_dead_ghost | `ShadowDodge()` 38382 | - | - |
 //! | 609 | 38 dodge_dead_ghost | `BrainOfConfusionDodge()` 38405 | - | - |
 //! | 610 | 38 dodge_dead_ghost | `NinjaDodge()` 38478 | - | - |
@@ -1254,6 +1254,56 @@ pub const PLAYER_CALL_FORBIDDEN_LOCK_LIGHT: i32 = 659;
 /// `AchievementsHelper.HandleSpecialEvent(this, 3)` (the bee set's special event, pristine ArmorSetBonuses.cs Bee).
 pub const PLAYER_CALL_BEE_ACHIEVEMENT: i32 = 660;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
+
+// ABI 35 unit 37 (hurt, KillMe, KillMeForGood, KillMe_DustExplosion): CALLs 720..=767, executed by PlayerHurtCalls.cs.
+pub const PLAYER_CALL_HURT_ALLOW_SHIMMER_DODGE: i32 = 720; // B: AllowShimmerDodge(reason i1, cooldownCounter i2, dodgeable i3)
+pub const PLAYER_CALL_HURT_SET_BITS: i32 = 721; // V: cooldown i1; ints[0] bits (0 ImmuneTimerOnly, 1 Counter, 2 TeamDamageShare, 3 Retaliate), ints[1] 1 when the cooldown is valid
+pub const PLAYER_CALL_HURT_MYSTIC_SASH_DODGE: i32 = 722; // V: DoMysticSashDodge()
+pub const PLAYER_CALL_HURT_BRAIN_HELD: i32 = 723; // B: brainOfConfusionItem != null && !IsAir
+pub const PLAYER_CALL_HURT_NOTIFY_DAMAGE: i32 = 724; // V: Main.NotifyOfEvent(GameNotificationType.Damage) (owner)
+pub const PLAYER_CALL_HURT_FOOTBALL: i32 = 725; // V: hasFootball loop (inventory 4743 projectiles); i1 hitDirection
+pub const PLAYER_CALL_HURT_SPECIAL_PROJECTILES: i32 = 726; // V: selected item types 4788..4790 kill the owned projectiles 877..879
+pub const PLAYER_CALL_HURT_CALC_TAKE: i32 = 727; // D: Main.CalculateDamagePlayersTake(i1 damage, statDefense)
+pub const PLAYER_CALL_HURT_SOLAR_CONSUME: i32 = 728; // B: ConsumeSolarFlare()
+pub const PLAYER_CALL_HURT_SOLAR_BURST: i32 = 729; // V: the owner's solar flare burst; i1 reason handle
+pub const PLAYER_CALL_HURT_PALADIN_SEARCH: i32 = 730; // paladin's shield search: ints[0] nearest player (-1 none), ints[1] local hit flag, floats[0] distance
+pub const PLAYER_CALL_HURT_PALADIN_LOCAL_HIT: i32 = 731; // V: Main.LocalPlayer.Hurt(ByOther(20), i1 damage, 0, false, false, false, PaladinsShield, dodgeable false)
+pub const PLAYER_CALL_HURT_PALADIN_PARTICLE: i32 = 732; // V: ParticleOrchestrator PaladinsShieldHit; i1 player index
+pub const PLAYER_CALL_HURT_NET_BLOCK: i32 = 733; // V: netcode block (netMode 1, owner, !quiet); i1 reason, i2 damage, i3 hitDirection, i4 crit, i5 pvp, i6 cooldownCounter
+pub const PLAYER_CALL_HURT_COMBAT_TEXT: i32 = 734; // V: CombatText.NewText(rect, color, i1 damage, i2 crit)
+pub const PLAYER_CALL_HURT_DAMAGE_TRACKER: i32 = 735; // V: DamageTracker.AddDamage(i1 reason, i2 amount)
+pub const PLAYER_CALL_HURT_DISMOUNT_CHECK: i32 = 736; // V: the dismount for a projectile source in DismountsPlayersOnHit; i1 reason
+pub const PLAYER_CALL_HURT_RETALIATE: i32 = 737; // V: the retaliate block (brain of confusion, star cloak, honeycomb); i1,i2 num2 (double)
+pub const PLAYER_CALL_HURT_PLAY_SOUND: i32 = 738; // V: PlayHurtSound()
+pub const PLAYER_CALL_HURT_BLINK: i32 = 739; // V: eyeHelper.BlinkBecausePlayerGotHurt()
+pub const PLAYER_CALL_HURT_HIT_DUST: i32 = 740; // V: the hurt dust loop (living branch); i1,i2 num24 (double)
+pub const PLAYER_CALL_HURT_PVP_TAKE: i32 = 741; // D: Main.CalculateDamagePlayersTakeInPVP(i1 damage, statDefense)
+pub const PLAYER_CALL_HURT_STOP_VANITY: i32 = 742; // V: StopVanityActions(true)
+pub const PLAYER_CALL_KILL_ME_COLLECT_MINIONS: i32 = 743; // V: owner: _localMinionRespawner.CollectMinionsFor(this)
+pub const PLAYER_CALL_KILL_ME_TRAP_ACHIEVEMENT: i32 = 744; // V: trapDebuffSource: AchievementsHelper.HandleSpecialEvent(this, 4)
+pub const PLAYER_CALL_KILL_ME_DEADMANS_ACHIEVEMENT: i32 = 745; // V: owner and the Deadman's chest frames: HandleSpecialEvent(this, 23)
+pub const PLAYER_CALL_KILL_ME_NOTIFY_DEATH: i32 = 746; // V: owner: Main.NotifyOfEvent(SpawnOrDeath)
+pub const PLAYER_CALL_KILL_ME_GRAVESTONE: i32 = 747; // V: i1 reason: a non-owner's gravestone progression event
+pub const PLAYER_CALL_KILL_ME_DEATH_POSITION: i32 = 748; // V: lastDeathPostion = Center; lastDeathTime = DateTime.Now
+pub const PLAYER_CALL_KILL_ME_COINS: i32 = 749; // V: coinsOwned = Utils.CoinsCount(inventory) (ints[0..=1], low/high); owner: lostCoins, lostCoinString
+pub const PLAYER_CALL_KILL_ME_TORCH_GOD: i32 = 750; // V: owner: EndOngoingTorchGodEvent()
+pub const PLAYER_CALL_KILL_ME_MAP_FULLSCREEN: i32 = 751; // V: owner: Main.mapFullscreen = false
+pub const PLAYER_CALL_KILL_ME_DROP_ITEMS: i32 = 752; // V: i1 gemsOnly: DropItems(gemsOnly)
+pub const PLAYER_CALL_KILL_ME_HARDCORE: i32 = 753; // V: owner and difficulty 2: HardcoreDeathPenalty()
+pub const PLAYER_CALL_KILL_ME_DEATH_SOUND: i32 = 754; // V: PlayDeathSound()
+pub const PLAYER_CALL_KILL_ME_TENTH_ANNIVERSARY: i32 = 755; // V: Main.tenthAnniversaryWorld dust and gore loops
+pub const PLAYER_CALL_KILL_ME_RESPAWN_TIME: i32 = 756; // I: GetRespawnTime(i1 pvp)
+pub const PLAYER_CALL_KILL_ME_CHILD_SAFETY: i32 = 757; // B: ChildSafety.Disabled
+pub const PLAYER_CALL_KILL_ME_DEATH_TEXT: i32 = 758; // V: i1 reason: deathText = GetDeathText(name); ChatHelper.BroadcastChatMessage (the text is kept for KILL_ME_TOMBSTONE)
+pub const PLAYER_CALL_KILL_ME_PVP_COINS: i32 = 759; // V: i1 pvp: lostCoins (0 for pvp, else DropCoins()) and lostCoinString
+pub const PLAYER_CALL_KILL_ME_NET_DEATH: i32 = 760; // V: netMode 1 and owner: NetMessage.SendPlayerDeath; i1 pvp, i2 dmg (int), i3 hitDirection, i4 reason
+pub const PLAYER_CALL_KILL_ME_INVENTORY_58: i32 = 761; // V: inventory[58] GetItem and mouseItem (owner)
+pub const PLAYER_CALL_KILL_ME_TOMBSTONE: i32 = 762; // V: i1,i2 coinsOwned (long), i3 hitDirection: DropTombstone(coinsOwned, deathText, hitDirection)
+pub const PLAYER_CALL_KILL_ME_SAVE_TOON: i32 = 763; // V: owner: WorldGen.saveToonWhilePlaying (exceptions swallowed)
+pub const PLAYER_CALL_KILL_ME_PRACTICE: i32 = 764; // V: i1 reason: the practice-mode damage report
+pub const PLAYER_CALL_KILL_ME_FOR_GOOD_CHECK: i32 = 765; // B: !Main.ActivePlayerFileData.ServerSideCharacter
+pub const PLAYER_CALL_KILL_ME_FOR_GOOD_DELETE: i32 = 766; // V: the file deletes and Main.ActivePlayerFileData = new PlayerFileData()
+pub const PLAYER_CALL_KILL_DUST_EXPLOSION: i32 = 767; // V: i1 hitDirection: the 100-dust loop of KillMe_DustExplosion
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

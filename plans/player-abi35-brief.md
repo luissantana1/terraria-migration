@@ -27,5 +27,11 @@ Each unit is a file `rust/crates/terraria_rs/src/player/u37_hurt.rs` .. `u42_onh
 
 - B1 (this commit): the split above. Nothing is ported yet.
 - B2 (ids 592..677, stubs, C# rows and partials), B3 (ABI 35), B4 (31 rewriter hooks; the static spawn helpers 628..630 are not hooked, decided at unit 39), B5 (census phases: teleport items, NPC contact, entry-reach extended), B6 (checks: test 1113, census 48/48 phases, failures 0, native 0, both 600-tick arms match mybase): done in the scaffolding commit.
-- Census gaps left for the gate: 594 KillMeForGood, 628..630 static helpers, 641..644 conch/shellphone/teleport-potion item uses (not reached by the item phases).
+- Census gaps left for the gate: 594 KillMeForGood (not reached: it deletes the character's save file when it is not a server-side character, so no census reach; a gate reach needs ServerSideCharacter or a file-free path), 641..644 conch/shellphone/teleport-potion item uses (not reached by the item phases). The static spawn helpers 628..630 are dropped from the gap list: they are native helpers of unit 39 (called inline from the instance ports, no hook), decided by the coordinator.
+
+## C: unit 37 hurt (done 2026-12-01)
+
+Ported and admitted: `Hurt` 592 (player/u37_hurt.rs `hurt`), `KillMe` 593, `KillMeForGood` 594, `KillMe_DustExplosion` 595. CALLs 720..767 (player.rs `PLAYER_CALL_HURT_*` / `PLAYER_CALL_KILL_*`, executors in `csharp/common/PortDiag/PlayerHurtCalls.cs`, dispatched from PlayerCalls.cs). The phase maps are in the u37 file. Managed Player methods that the bodies call are CALLs of side effects (StopVanityActions, PlayHurtSound, DropItems, DropTombstone, ...), not ported here; the ABI 35 audit (gate D) lists them as exceptions. `Hurt`'s bools pack into one int (bit order in player.rs). CALL 627 calls the `Hurt` wrapper, which runs native as a nested entry.
+Census 7,000 ticks: 48/48 phases, failures 0, ready=1, unit 37 native 416 (Hurt 332, KillMe 2, KillMe_DustExplosion 82), managed 0 for 37. The phase outcomes match the run without native Hurt; RollLuck's native count moved (3264 -> 2004, managed 0 in both, chest loot callers): not traced.
+600-tick arms: default and PLAYER_LIVE both equal to oracle/mybase.txt (live native 58413, managed 12, failures 0).
 - Phase C (the ports, one unit at a time) and phase D (the gate and `trs_player_update_all`) follow.
