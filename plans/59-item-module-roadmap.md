@@ -194,6 +194,19 @@ Measured in pristine `Recipe.cs` (read only):
   inventory counts and environment flags, after the table.
 - Pending: `SetupTileInheritance` (called first by `SetupRecipes`), and the `ShimmerTransforms` registry that
   `FindDecraftAmount` reads.
+- Shapes found after the first notes, that the simulator must add: (1) a local two-dimensional literal array
+  (`int[,] array = { {a, b}, ... }`, iterated by `for (int j = 0; j < array.GetLength(0); j++)` with `array[j, 0]`);
+  (2) `ItemID.Sets.TextureCopyLoad[i]` as an argument (an `ItemID.Sets` int lookup, which `id_sets` may already
+  emit: check before writing a second table); (3) `AddRecipe()` inside loop bodies (rows are appended in loop order);
+  (4) a loop over `n` in `0..8` that uses `2178 + n` and `1994 + n` (arithmetic on the loop variable, the same
+  evaluator as the defaults generator); (5) `foreach (RecipeGroup value in RecipeGroup.recipeGroups.Values)` at the
+  end, which only sorts (no rows, so the simulator can skip it with a named no-op, not silently).
+- The simulator should reuse the expression parser of `tools/gen-item-defaults.py` (load it with importlib from its
+  path; both are in `tools/`), so the two generators cannot disagree on C# arithmetic.
+- Commit plan: (a) `gen-recipes.py` with the simulator and `--check`, failing on any unknown statement, with the
+  remaining unknown count printed; (b) `recipe_table.rs` once (a) runs with zero unknowns, with tests against
+  `Recipe.cs` lines (first recipe: createItem 8 x3, requiredItem 23 x1 and 9 with the Wood group); (c) availability and
+  `FindDecraftAmount`.
 
 ## Decisions
 
