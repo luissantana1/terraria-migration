@@ -7,6 +7,7 @@
 pub mod defaults;
 pub mod defaults_table;
 pub mod id_sets;
+pub mod bestiary;
 pub mod chest;
 pub mod inventory;
 pub mod loot;

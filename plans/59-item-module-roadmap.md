@@ -410,7 +410,14 @@ Measured in pristine `Recipe.cs` (read only):
   `TravelWorld`, and the `shop` slice (`Main.travelShop`, `TRAVEL_SHOP_MAX_SLOTS` = 40, Main.cs 1854). Not native: nothing
   in the travel shop body. Tests: 15 (the draw traces of the tables against the counts of pristine, the return and gate
   rules, the 3637 rule, `AdjustSlotRarities`, luck biasing, one fixed-seed stock pinned as this port's run).
-- `BestiaryGirl_IsFairyTorchAvailable` and `DidDiscoverBestiaryEntry`: see step 3 below.
+- Bestiary helpers (step 3, done, Rust side, quiet mode): `item/bestiary.rs`. `BestiaryGirl_IsFairyTorchAvailable` (Chest.cs
+  3547-3562, logic over the unlock states) is native: 585, 584, 583 in that order, the first undiscovered entry ends the
+  check. `DidDiscoverBestiaryEntry` (3564-3567) is split: the managed registry lookup
+  (`Main.BestiaryDB.FindEntryByNPCID(id).UIInfoProvider.GetEntryUICollectionInfo().UnlockState`) is the env input
+  `BestiaryEnv::unlock_state` (a missing entry is `BestiaryError::NoEntry`, the C# NullReferenceException), and the
+  comparison `UnlockState > NotKnownAtAll` is native (`BestiaryUnlockState` in the enum's order). The shop reads the
+  fairy torch through this (`ShopEnv: BestiaryEnv`; `ShopCall::BestiaryGirlIsFairyTorchAvailable` is native, not an env
+  call). Not native: the registry lookup only. Tests: 5 in `bestiary`, 1 in `shop` (type 23's 4776 row follows the bestiary).
 - Tests: chest 3 new; the full suite is in the commit message.
 
 ## Decisions
@@ -541,6 +548,8 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
   per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
+- Bestiary (ABI 41, step 3): the production bridge implements `BestiaryEnv::unlock_state` from `Main.BestiaryDB` (a missing
+  entry is an error, not a default) and the fairy torch row of shop type 23 follows the registry in managed and in native.
 - Shop typing (ABI 41): the production bridge returns every `ShopAtom` and `ShopCall` in its declared kind (`atom_kind`,
   `call_kind`); a kind mismatch is `ShopError::Kind`. Check on the C# side that the values match managed for each shop type.
 - Travel shop (ABI 41, step 2): `SetupTravelShop` against managed for the same seed: the stock in order, for each state

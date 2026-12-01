@@ -8,6 +8,7 @@
 //! returns its pristine declared kind (`atom_kind` / `call_kind`); a widening to the declared kind is accepted, any
 //! other mismatch is `ShopError::Kind`.
 
+use super::bestiary::{bestiary_girl_is_fairy_torch_available, BestiaryEnv, BestiaryError};
 use super::defaults::{apply_defaults, DefaultsEnv, DefaultsError};
 use super::inventory::has_item;
 use super::shop_table::{
@@ -50,11 +51,12 @@ impl SVal {
     }
 }
 
-/// The inputs the shop reads besides the inventory.
-pub trait ShopEnv: DefaultsEnv {
-    /// A world, player, NPC or bestiary read (`ShopAtom`), of the kind `atom_kind` gives.
+/// The inputs the shop reads besides the inventory. The bestiary is one of them (`BestiaryEnv`, the managed registry).
+pub trait ShopEnv: DefaultsEnv + BestiaryEnv {
+    /// A world, player or NPC read (`ShopAtom`), of the kind `atom_kind` gives.
     fn atom(&self, atom: ShopAtom) -> SVal;
-    /// An environment call (`ShopCall`) with its int arguments, returning the kind `call_kind` gives.
+    /// An environment call (`ShopCall`) with its int arguments, returning the kind `call_kind` gives. The bestiary's
+    /// `BestiaryGirl_IsFairyTorchAvailable` is native (see `bestiary.rs`) and is not sent here.
     fn call(&self, call: ShopCall, args: &[i64]) -> SVal;
 }
 
@@ -86,6 +88,8 @@ pub enum ShopError {
     Index(i64, usize),
     /// Integer division or remainder by zero (DivideByZeroException).
     DivideByZero,
+    /// A bestiary read failed (`BestiaryGirl_IsFairyTorchAvailable` reads an entry the registry does not have).
+    Bestiary(BestiaryError),
     /// `int.MinValue / -1` or `% -1` (OverflowException in C#).
     Overflow,
     /// A value of the wrong type for its use (a C# compile error in pristine, so a generator or input bug).
@@ -321,6 +325,9 @@ impl<'a, E: ShopEnv> Run<'a, E> {
                         SVal::I32(item.type_)
                     }
                     ShopCall::MainPlayerHasItem => SVal::Bool(has_item(self.inventory, vals[0] as i32)),
+                    ShopCall::BestiaryGirlIsFairyTorchAvailable => {
+                        SVal::Bool(bestiary_girl_is_fairy_torch_available(self.env).map_err(ShopError::Bestiary)?)
+                    }
                     other => self.env.call(other, &vals),
                 };
                 implicit(v, call_kind(c))?
@@ -493,11 +500,13 @@ pub fn setup_shop<E: ShopEnv>(env: &E, inventory: &[ItemRecord], shop_type: i32,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item::bestiary::BestiaryUnlockState;
     use crate::item::stacking::ItemLookups;
 
     #[derive(Default)]
     struct Fake {
         hard_mode: i32,
+        bestiary_discovered: bool,
     }
 
     impl DefaultsEnv for Fake {
@@ -535,6 +544,13 @@ mod tests {
             SKind::Long => SVal::I64(v),
             SKind::Float => SVal::F32(v as f32),
             SKind::Double => SVal::F64(v as f64),
+        }
+    }
+
+    impl BestiaryEnv for Fake {
+        fn unlock_state(&self, _npc_id: i32) -> Result<BestiaryUnlockState, BestiaryError> {
+            // Every entry is discovered, or none is (the fairy torch needs 583, 584 and 585).
+            Ok(if self.bestiary_discovered { BestiaryUnlockState::CanShowStats } else { BestiaryUnlockState::NotKnownAtAll })
         }
     }
 
@@ -593,7 +609,7 @@ mod tests {
 
     #[test]
     fn hard_mode_adds_its_rows() {
-        let env = Fake { hard_mode: 1 };
+        let env = Fake { hard_mode: 1, ..Fake::default() };
         let slots = setup_shop(&env, &empty_inventory(), 1, 40).unwrap();
         assert!(types(&slots).contains(&188));
     }
@@ -612,6 +628,17 @@ mod tests {
     fn a_shop_too_small_for_its_rows_is_an_index_error() {
         let env = Fake::default();
         assert!(matches!(setup_shop(&env, &empty_inventory(), 1, 2), Err(ShopError::Index(_, 2))));
+    }
+
+    #[test]
+    fn the_fairy_torch_row_of_shop_23_follows_the_bestiary() {
+        // Chest.cs case 23: `if (BestiaryGirl_IsFairyTorchAvailable()) array[num++].SetDefaults(4776);` then 4767.
+        let all = Fake { bestiary_discovered: true, ..Fake::default() };
+        assert!(types(&setup_shop(&all, &empty_inventory(), 23, 40).unwrap()).contains(&4776));
+        let none = Fake::default();
+        let t = types(&setup_shop(&none, &empty_inventory(), 23, 40).unwrap());
+        assert!(!t.contains(&4776));
+        assert!(t.contains(&4767));
     }
 
     #[test]
