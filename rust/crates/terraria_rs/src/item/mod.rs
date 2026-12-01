@@ -22,3 +22,4 @@ pub mod value;
 pub mod world;
 pub mod world_owner;
 pub mod world_shimmer;
+pub mod world_voodoo;

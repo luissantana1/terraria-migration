@@ -353,6 +353,16 @@ Measured in pristine `Recipe.cs` (read only):
 - Not ported: `VoodooDollLavaDeath` (NPC strikes and town NPC choice: the coordinator asked for it, next).
 - Tests: 3 new (coin, transform, rainbow once unlocked).
 
+### ABI 38 addendum 2: VoodooDollLavaDeath native (2026-12-01, quiet mode)
+
+- `item/world_voodoo.rs`: `voodoo_doll_lava_death` (WorldItem.cs 706-761) over `NpcStrikeEnv` (the NPC view, the strikes,
+  the bestiary credit, `SpawnWOF`). It is a `WorldEnv` supertrait now; the lava path calls it natively. The client branch
+  calls `find_owner(force)` (unit 50). Tests: 4 (bunny strike and WoF, the town strikes for the rest of the stack, one town
+  NPC for a stack of two, no bunny).
+- GetShimmered and VoodooDollLavaDeath are both native; the remaining CALLs in the world item are the presentation bodies
+  (`UpdateItem_VisualEffects`, the dust and gore bodies), `GetPickedUpByMonsters_*` (NPC pickup), and the physics
+  inputs listed in the part-1 section.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are

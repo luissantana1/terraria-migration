@@ -286,7 +286,7 @@ impl WorldItem {
 
 /// The environment the world item physics reads and writes. Each method names one pristine read or one CALL-shaped
 /// hook; the production implementation bridges to the tile grid, the managed services and the RNG.
-pub trait WorldEnv: ItemLookups {
+pub trait WorldEnv: ItemLookups + super::world_voodoo::NpcStrikeEnv {
     // Session state.
     /// `Main.netMode`.
     fn net_mode(&self) -> i32;
@@ -369,8 +369,6 @@ pub trait WorldEnv: ItemLookups {
     fn monster_pickups_money(&mut self, item: &mut WorldItem);
     /// `WorldItem.GetShimmered` (managed body; the item may change).
     fn get_shimmered(&mut self, item: &mut WorldItem);
-    /// `WorldItem.VoodooDollLavaDeath` (managed body: NPC strikes and bestiary credit).
-    fn voodoo_lava_death(&mut self, item: &mut WorldItem);
     /// `WorldItem.UpdateItem_VisualEffects` (managed body: dust, sound, light; it may draw `Main.rand`).
     fn visual_effects(&mut self, item: &WorldItem);
     /// `Main.player[i]` as `FindOwner` reads it for `item` (see `PlayerPickupView`).
@@ -453,7 +451,7 @@ pub fn update_item<E: WorldEnv>(
             try_granting_make_a_wish_set(env, me);
         }
         if me.lava_wet {
-            check_lava_death(env, me);
+            check_lava_death(env, me)?;
         }
         check_in_world(env, me);
         despawn_if_meeting_conditions(env, me);
@@ -626,18 +624,18 @@ fn try_granting_make_a_wish_set<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
 }
 
 /// `WorldItem.CheckLavaDeath`: lava removes a common-rarity item (voodoo dolls have their own body).
-fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> Result<(), WorldError> {
     if me.player_reserved_for != env.my_player() || me.is_air() {
-        return;
+        return Ok(());
     }
     if me.inner.type_ == 267 {
-        env.voodoo_lava_death(me);
-        return;
+        return super::world_voodoo::voodoo_doll_lava_death(env, me);
     }
     let rare = me.inner.rare;
     if (rare == 0 || rare == -1) && IS_LAVA_IMMUNE_REGARDLESS_OF_RARITY.get(me.inner.type_) == 0 {
         me.turn_to_air_and_sync(env);
     }
+    Ok(())
 }
 
 /// `WorldItem.DespawnIfMeetingConditions`.
@@ -864,6 +862,8 @@ pub(crate) mod tests {
         pub(crate) slime_rain: bool,
         pub(crate) rainbow_unlocked: bool,
         pub(crate) coin_luck: Vec<i32>,
+        pub(crate) npcs: Vec<FakeNpc>,
+        pub(crate) wof: Vec<(f32, f32)>,
         net: i32,
         my: i32,
         expert: bool,
@@ -891,6 +891,8 @@ pub(crate) mod tests {
                 slime_rain: false,
                 rainbow_unlocked: false,
                 coin_luck: Vec::new(),
+                npcs: Vec::new(),
+                wof: Vec::new(),
                 net,
                 my: 0,
                 expert: false,
@@ -912,6 +914,47 @@ pub(crate) mod tests {
         }
         pub(crate) fn has(&self, want: Effect) -> bool {
             self.effects.contains(&want)
+        }
+    }
+
+    /// One NPC of the voodoo tests.
+    #[derive(Clone, Copy, Debug, Default)]
+    pub(crate) struct FakeNpc {
+        pub(crate) active: bool,
+        pub(crate) npc_type: i32,
+        pub(crate) direction: i32,
+        pub(crate) town: bool,
+        pub(crate) struck: bool,
+        pub(crate) hit_direction: i32,
+    }
+
+    impl super::super::world_voodoo::NpcStrikeEnv for FakeEnv {
+        fn max_npcs(&self) -> i32 {
+            self.npcs.len() as i32
+        }
+        fn npc_active(&self, index: i32) -> bool {
+            self.npcs[index as usize].active
+        }
+        fn npc_type(&self, index: i32) -> i32 {
+            self.npcs[index as usize].npc_type
+        }
+        fn npc_direction(&self, index: i32) -> i32 {
+            self.npcs[index as usize].direction
+        }
+        fn npc_is_town_like(&self, index: i32) -> bool {
+            self.npcs[index as usize].town
+        }
+        fn npc_valid_for_kill_credit(&self, _index: i32) -> bool {
+            false
+        }
+        fn register_kill(&mut self, _index: i32) {}
+        fn strike_npc_no_interaction(&mut self, index: i32, _damage: i32, _knockback: f32, hit_direction: i32) {
+            let n = &mut self.npcs[index as usize];
+            n.struck = true;
+            n.hit_direction = hit_direction;
+        }
+        fn spawn_wof(&mut self, x: f32, y: f32) {
+            self.wof.push((x, y));
         }
     }
 
@@ -1051,7 +1094,6 @@ pub(crate) mod tests {
         fn get_shimmered(&mut self, _item: &mut WorldItem) {
             self.get_shimmered_calls += 1;
         }
-        fn voodoo_lava_death(&mut self, _item: &mut WorldItem) {}
         fn visual_effects(&mut self, _item: &WorldItem) {}
         fn player_pickup(&self, player: i32, _item: &WorldItem) -> PlayerPickupView {
             self.players[player as usize]

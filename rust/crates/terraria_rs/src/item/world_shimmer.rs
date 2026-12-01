@@ -30,9 +30,8 @@ pub trait ShimmerEnv: WorldEnv + DefaultsEnv {
     fn unlock_slime_rainbow(&mut self);
     /// `NPCID.Sets.ShimmerTransformToNPC[npc]`.
     fn shimmer_transform_to_npc(&self, npc: i32) -> i32;
-    /// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot(stack, maxNPCs)`; `Main.maxNPCs`.
+    /// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot(stack, maxNPCs)` (`maxNPCs` is `NpcStrikeEnv::max_npcs`).
     fn npc_spawn_room(&self, stack: i32, max_npcs: i32) -> i32;
-    fn max_npcs(&self) -> i32;
     /// `NPC.ReleaseNPC(x, y, type, style, owner)`: the NPC index, or -1.
     fn release_npc(&mut self, x: i32, y: i32, npc_type: i32, style: i32, owner: i32) -> i32;
     /// `Main.npc[index].shimmerTransparency = 1f`.
@@ -134,7 +133,7 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
         }
     } else if make_npc > 0 {
         let mut num3 = 50;
-        let max_npcs = env.max_npcs();
+        let max_npcs = <E as super::world_voodoo::NpcStrikeEnv>::max_npcs(env);
         let mut num4 = env.npc_spawn_room(me.inner.stack, max_npcs);
         while num3 > 0 && num4 > 0 && me.inner.stack > 0 {
             num3 -= 1;
@@ -258,9 +257,6 @@ mod tests {
         }
         fn npc_spawn_room(&self, stack: i32, _max_npcs: i32) -> i32 {
             stack
-        }
-        fn max_npcs(&self) -> i32 {
-            200
         }
         fn release_npc(&mut self, _x: i32, _y: i32, _npc_type: i32, _style: i32, _owner: i32) -> i32 {
             0
