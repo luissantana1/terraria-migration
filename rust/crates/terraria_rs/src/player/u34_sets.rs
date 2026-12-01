@@ -50,7 +50,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         PLAYER_ENTRY_UPDATE_SNAKE_BAND => update_snake_band(state, host, ctx, rng),
         PLAYER_ENTRY_UPDATE_AMMO_CYCLER => update_ammo_cycler(state, host, ctx, rng),
         PLAYER_ENTRY_UPDATE_SENTRY_BACKPACK => update_sentry_backpack(state, host, ctx, rng),
-        PLAYER_ENTRY_UPDATE_HARPY_CHARM => update_harpy_charm(state, host),
+        PLAYER_ENTRY_UPDATE_HARPY_CHARM => update_harpy_charm(state, host, ctx),
         PLAYER_ENTRY_UPDATE_MAX_TURRETS => update_max_turrets(state, host),
         PLAYER_ENTRY_CAP_ATTACK_SPEEDS => cap_attack_speeds(state, host, ctx, rng),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
@@ -311,6 +311,11 @@ fn run_set_effect(state: &mut PlayerState, ctx: &PlayerContext, b: usize, step: 
         }
         ("Forbidden", 0) => {
             state.record.set_forbidden = 1;
+            // UpdateForbiddenSetLock (pristine 57604), native: more than one of this player's type-656 projectiles.
+            let who = state.record.who_am_i;
+            let count = ctx.projectiles.iter().filter(|p| p.active != 0 && p.projectile_type == 656 && p.owner == who).count();
+            state.record.set_forbidden_cooldown_locked = (count > 1) as u8;
+            // Lighting.AddLight(Center, 0.8, 0.7, 0.2) stays managed (CALL 659).
             Ok(SetStep::Yield(call(PLAYER_CALL_FORBIDDEN_LOCK_LIGHT), 1))
         }
         ("Forbidden", 1) => Ok(SetStep::Done),
@@ -616,18 +621,86 @@ fn update_snapping_stone(state: &mut PlayerState, _host: Option<&PlayerHostResul
     }
 }
 
-/// `Update_HarpyCharm()` (pristine 28662): the cooldown here, `HarpyCharmEffect()` (reflected CALL 566) otherwise.
-fn update_harpy_charm(state: &mut PlayerState, _host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
-    match state.phase {
-        0 => {
-            if state.record.acc_harpy_charm_cooldown > 0 {
-                state.record.acc_harpy_charm_cooldown -= 1;
+/// `Update_HarpyCharm()` (pristine 28662) and `HarpyCharmEffect()` (pristine 28675), native (ABI 34 gate I9 audit; the
+/// reflected CALL 566 is no longer used). Phases: 0 the cooldown; 1 the candidate loop over the projectile rows (scratch[0] =
+/// the slot, scratch_f[0] = the best distance, scratch[1] = the best slot, scratch[2] = the best NPC); 2 after
+/// FindTargetWithLineOfSight (CALL 675, answer int_value); 3 the choice, ApplyHarpyCharm (CALL 676); 4 the cooldown reset.
+fn update_harpy_charm(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    loop {
+        match state.phase {
+            0 => {
+                if state.record.acc_harpy_charm_cooldown > 0 {
+                    state.record.acc_harpy_charm_cooldown -= 1;
+                    return finish(state, done());
+                }
+                if state.record.acc_harpy_charm == 0 {
+                    return finish(state, done());
+                }
+                state.scratch[0] = 0;
+                state.scratch[1] = -1;
+                state.scratch[2] = -1;
+                state.scratch_f[0] = f32::MAX;
+                state.phase = 1;
+            }
+            1 => {
+                let i = state.scratch[0];
+                if i >= 1000 {
+                    state.phase = 3;
+                    continue;
+                }
+                let r = state.record;
+                let peer = ctx.projectile(i).ok_or(PLAYER_ERR_TABLE)?;
+                // pristine 28690: active, arrow, owner, aiStyle 1 and not HarpyCharmed (bit 0 of ai[2]).
+                let harpy_charmed = peer.ai[2].to_bits() & 1 != 0;
+                if peer.active == 0 || peer.flags & PLAYER_PROJ_ARROW == 0 || peer.owner != r.who_am_i || peer.ai_style != 1 || harpy_charmed {
+                    state.scratch[0] = i + 1;
+                    continue;
+                }
+                let (cx, cy) = peer.center();
+                let (px, py) = r.center();
+                let (dx, dy) = (cx - px, cy - py);
+                let dist = (dx * dx + dy * dy).sqrt();
+                let num = 400f32;
+                let num2 = 1200f32;
+                if !(dist < num) && !(dist >= state.scratch_f[0]) && !(dist > num2) {
+                    state.extra[12] = dist.to_bits() as i32;
+                    return yield_at(state, 2, OutWriter::call(PLAYER_CALL_PROJECTILE_FIND_TARGET_LOS).int(i).int(1600).build()?);
+                }
+                state.scratch[0] = i + 1;
+            }
+            2 => {
+                let i = state.scratch[0];
+                let ans = host.map(|h| h.int_value).unwrap_or(-1);
+                if ans >= 0 {
+                    state.scratch_f[0] = f32::from_bits(state.extra[12] as u32);
+                    state.scratch[1] = i;
+                    state.scratch[2] = ans;
+                }
+                state.scratch[0] = i + 1;
+                state.phase = 1;
+            }
+            3 => {
+                let r = state.record;
+                if state.scratch[1] < 0 {
+                    state.phase = 4;
+                    continue;
+                }
+                let item_id = if r.has_phoenix_quiver != 0 {
+                    6181
+                } else if r.acc_seraph_necklace != 0 {
+                    6180
+                } else {
+                    6166
+                };
+                return yield_at(state, 4, OutWriter::call(PLAYER_CALL_PROJECTILE_APPLY_HARPY_CHARM).int(state.scratch[1]).int(state.scratch[2]).int(item_id).build()?);
+            }
+            4 => {
+                // pristine 28727: accHarpyCharmCooldown = num4 (90, or 72 with the seraph necklace).
+                state.record.acc_harpy_charm_cooldown = if state.record.acc_seraph_necklace != 0 { (90f32 * 0.8f32) as i32 } else { 90 };
                 return finish(state, done());
             }
-            yield_at(state, 1, call(PLAYER_CALL_HARPY_CHARM_EFFECT))
+            _ => return Err(PLAYER_ERR_BAD_STATE),
         }
-        1 => finish(state, done()),
-        _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
 
@@ -685,8 +758,9 @@ mod tests {
         let r = PlayerRecord { acc_harpy_charm_cooldown: 3, ..PlayerRecord::default() };
         let (_, c, rec) = run(PLAYER_ENTRY_UPDATE_HARPY_CHARM, r, input);
         assert_eq!(({ c.kind } as i32, { rec.acc_harpy_charm_cooldown }), (PLAYER_CMD_DONE as i32, 2));
+        // Without the charm (acc_harpy_charm 0) HarpyCharmEffect returns at once (native, ABI 34 gate I9 audit).
         let (_, c, _) = run(PLAYER_ENTRY_UPDATE_HARPY_CHARM, PlayerRecord::default(), input);
-        assert_eq!({ c.ints }[0], PLAYER_CALL_HARPY_CHARM_EFFECT);
+        assert_eq!({ c.kind } as i32, PLAYER_CMD_DONE as i32);
         let (_, c, _) = run(PLAYER_ENTRY_UPDATE_MAX_TURRETS, PlayerRecord { who_am_i: 1, ..PlayerRecord::default() }, PlayerWorldInput { my_player: 0, ..input });
         assert_eq!({ c.kind } as i32, PLAYER_CMD_DONE as i32);
         let (_, c, _) = run(PLAYER_ENTRY_UPDATE_MAX_TURRETS, PlayerRecord { who_am_i: 1, ..PlayerRecord::default() }, PlayerWorldInput { my_player: 1, ..input });

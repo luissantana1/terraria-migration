@@ -713,3 +713,34 @@ native `currentItem`.
 - Not reached by an entry count: 579 `HurtLifeRegen` (its hurt runs inline inside 576; the standalone entry is unit-tested
   only; I8). The census does not reach the burn, suffocation, starving or normal damage loops with a kill; the loops are
   unit-test covered only through the entry start.
+
+## Integration gate step I8 (2026-11-30): census reach for every admitted ABI 34 entry
+
+- Problem. Many admitted entries are called only from native code (inline in their caller's phase machine), so their
+  wrapper never runs in the scripted phases and the entry counter stays 0. The unreached set after I7 was: 450, 451, 452,
+  454, 455, 460, 461, 481, 486, 487, 488, 489, 545, 546, 547, 548, 549, 550, 561, 562, 564, 565, 567, 568, 570, 579 (566 stays
+  un-admitted: no caller in pristine).
+- Fix. A census phase `entry-reach` (80 ticks, appended last in `PlayerCensus.cs`, so the earlier phases keep their tick
+  offsets). Each tick it calls each unreached wrapper once through reflection on the synthetic player (the wrapper runs the
+  native pump under `PLAYER_LIVE=1`): the no-argument methods, `UpdateStarvingState(false)`, `AddCoinLuck(center, 1)` (coin
+  luck reset on the last tick), `ClearBuff(0)`, `FindBuffIndex(0)`, `GrantPrefixBenefits(inventory[0])`,
+  `RefreshAutoKitingFromItemTypeAndSlot(0, 0)`, `SpawnHallucination(inventory[0])`, `RollBadLuck(25)`, `RollOnlyBadLuck(25)`,
+  `RollOnlyBadLuckExtreme(25)` (567), `HurtLifeRegen(0)`. A parameter-count mismatch is logged, not called; any exception is
+  logged (never silent).
+- Ticks. The census schedule is 43 phases; the run needed no tick change (7,000 ticks cover it).
+- The phase makes no change that a later phase sees: it is last.
+- Census 7,000 ticks (`reports/run-server-302352.log`): 43/43 phases, failures 0, declined none; the reach entries 450 to
+  579 each show 80 native calls (the reach phase), managed 0. The first attempt (`run-server-269945.log`) crashed at
+  `entry-reach` with `TargetParameterCountException` (a method with one parameter called with none); the reflection
+  parameter check fixed it. A second attempt (`run-server-301438.log`) logged the one-parameter `UpdateStarvingState`
+  (now called with `false`).
+- Entry 566 (RollBadLuckExtreme) stays un-admitted; unit 35 `ADMITTED` stays false for the same reason (see I6).
+- Also in this step (found by the I9 audit, listed there): the native paths that replaced whole-body CALLs in units 25-32
+  (AddBuff 93, DelBuff 94 in units 25-27 and 32), unit 31's refresh calls (580, 581 now native) and its SpawnHallucination
+  (595 now the nested native entry 489), the buff status entries (607-610 now nested native entries 453, 455, 460, 461),
+  the forbidden lock (native; CALL 659 is the light), and HarpyCharmEffect (native; CALLs 675 FindTargetWithLineOfSight and 676
+  ApplyHarpyCharm). The projectile peer gained an arrow flag (bit 3, `PLAYER_PROJ_ARROW`, packed in `PackProjectile`).
+- Tests: 1,108 unit tests; five buff tests now assert the state change instead of the removed CALL; the harpy test asserts the
+  no-charm DONE. Release build clean; server and host `csc exit=0 errors=0`.
+- 600-tick default (`reports/run-server-302743.log`) and `PLAYER_LIVE=1` (`reports/run-server-302835.log`) arms equal
+  `oracle/mybase.txt`.

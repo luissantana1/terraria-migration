@@ -16,7 +16,8 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class PlayerBridge
 {
 	internal const int SetCallTimerCritEffects = 649, SetCallSnappingStoneRecharge = 650, SetCallMaxTurretsBody = 651,
-		SetCallSolarDustBurst = 657, SetCallStardustProjectile = 658, SetCallForbiddenLockLight = 659, SetCallBeeAchievement = 660;
+		SetCallSolarDustBurst = 657, SetCallStardustProjectile = 658, SetCallForbiddenLockLight = 659, SetCallBeeAchievement = 660,
+		HarpyCallFindTargetLos = 675, HarpyCallApplyHarpyCharm = 676;
 
 	private static bool ExecuteSetCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
@@ -47,9 +48,17 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			}
 			case SetCallForbiddenLockLight:
-				// ApplySetBonus_Forbidden: UpdateForbiddenSetLock() and Lighting.AddLight(Center, 0.8, 0.7, 0.2) (ArmorSetBonuses.cs Forbidden).
-				p.UpdateForbiddenSetLock();
+				// Lighting.AddLight(Center, 0.8, 0.7, 0.2) (ArmorSetBonuses.cs Forbidden). The lock is native since the I9 audit.
 				Lighting.AddLight(p.Center, 0.8f, 0.7f, 0.2f);
+				InvalidateContext();
+				return true;
+			case HarpyCallFindTargetLos:
+				// Main.projectile[a1].FindTargetWithLineOfSight(a2) (pristine 28699, HarpyCharmEffect).
+				result->IntValue = Main.projectile[a1].FindTargetWithLineOfSight(c.Ints[2]);
+				return true;
+			case HarpyCallApplyHarpyCharm:
+				// Main.projectile[a1].ApplyHarpyCharm(a2, (short)a3) (pristine 28736).
+				Main.projectile[a1].ApplyHarpyCharm(c.Ints[2], (short)c.Ints[3]);
 				InvalidateContext();
 				return true;
 			case SetCallBeeAchievement:

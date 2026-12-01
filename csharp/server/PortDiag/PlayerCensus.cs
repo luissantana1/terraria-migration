@@ -232,6 +232,11 @@ internal static class PlayerCensus
 			// ABI 34 unit 31 family 1 (GrantArmorBenefits switch and 5001): the phase wears the family-1 types, nine sets of
 			// three (pristine Player.cs 13201-13342). Appended last, so the earlier phases keep their tick offsets.
 			EP("armor-family1", 9 * SetTicks, p => { }, (p, r) => { if (r % SetTicks == 0) WearSet(p, Family1Sets[r / SetTicks]); }),
+			// ABI 34 gate I8, appended last. The entries below are called only from native code in the scripted phases, so their
+			// wrappers never run in a census and their entry counters stay 0. This phase calls each wrapper once per tick through
+			// reflection on the synthetic player (the wrapper runs the native pump when PLAYER_LIVE=1). Its side effects are on
+			// the last phase, so the other phases are unaffected; coin luck and life are restored at its end.
+			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
 		};
 	}
 
@@ -645,6 +650,44 @@ internal static class PlayerCensus
 		if (p.controlDown && p.velocity.Y > 0f) ph.Seen.Add("dropDown");
 		ObserveItems(ph, p);
 		ObserveEquipment(ph, p);
+	}
+
+	// ---- entry reach (ABI 34 gate I8) -------------------------------------------------------------------------------
+
+	private static readonly string[] ReachNoArgs =
+	{
+		"UpdateLuckFactors", "RecalculateLuck", "UpdateBiomes", "Update_TimerCrit", "Update_SnappingStone", "Update_HarpyCharm",
+		"Update_SnakeBand", "Update_AmmoCycler", "Update_SentryBackpack", "TryToResetHungerToNeutral",
+		"UpdateAbigailStatus", "UpdateStormTigerStatus", "RefreshInfoAccsFromTeamPlayers", "CanUseStressBall", "CountBuffs",
+	};
+
+	private static void EntryReach(Player p, int r)
+	{
+		if (r == 0) Console.WriteLine("[PLAYER-CENSUS] entry-reach: calling the unreached wrappers once per tick");
+		foreach (string name in ReachNoArgs) ReachCall(p, name, new object[0]);
+		ReachCall(p, "UpdateStarvingState", new object[] { false });
+		ReachCall(p, "AddCoinLuck", new object[] { p.Center, 1 });
+		ReachCall(p, "ClearBuff", new object[] { 0 });
+		ReachCall(p, "FindBuffIndex", new object[] { 0 });
+		ReachCall(p, "GrantPrefixBenefits", new object[] { p.inventory[0] });
+		ReachCall(p, "RefreshAutoKitingFromItemTypeAndSlot", new object[] { 0, 0 });
+		ReachCall(p, "SpawnHallucination", new object[] { p.inventory[0] });
+		ReachCall(p, "RollBadLuck", new object[] { 25 });
+		ReachCall(p, "RollOnlyBadLuck", new object[] { 25 });
+		ReachCall(p, "RollOnlyBadLuckExtreme", new object[] { 25 });
+		ReachCall(p, "HurtLifeRegen", new object[] { 0 });
+		if (r == 79) p.coinLuck = 0f;
+	}
+
+	private static void ReachCall(Player p, string name, object[] args)
+	{
+		MethodInfo m = typeof(Player).GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		if (m == null) { Console.WriteLine("[PLAYER-CENSUS] entry-reach: no method " + name); return; }
+		int want = m.GetParameters().Length;
+		if (want != args.Length) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + ": " + want + " parameters, not called"); return; }
+		try { m.Invoke(p, args); }
+		catch (TargetInvocationException e) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + " threw " + e.InnerException); }
+		catch (Exception e) { Console.WriteLine("[PLAYER-CENSUS] entry-reach " + name + " failed: " + e.GetType().Name); }
 	}
 
 	// ---- report ------------------------------------------------------------------------------------------------

@@ -86,12 +86,17 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
                 state.scratch[0] = row;
                 state.scratch[1] = ty;
                 // `int type = armorPiece.type;` then `RefreshInfoAccsFromItemType(type);` (13203-13204).
-                return yield_at(state, 1, OutWriter::call(PLAYER_CALL_REFRESH_INFO_ACCS_FROM_ITEM_TYPE).int(ty).build()?);
+                // Native (ABI 34 gate I7 audit): unit 30's Refresh helpers, no CALL 580.
+                super::u30_equips::refresh_info_accs(&mut state.record, ty);
+                state.phase = 1;
+                continue;
             }
             1 => {
-                // `RefreshMechanicalAccsFromItemType(type);` (13205).
+                // `RefreshMechanicalAccsFromItemType(type);` (13205), native (no CALL 581).
                 let ty = state.scratch[1];
-                return yield_at(state, 2, OutWriter::call(PLAYER_CALL_REFRESH_MECHANICAL_ACCS_FROM_ITEM_TYPE).int(ty).build()?);
+                super::u30_equips::refresh_mechanical_accs(&mut state.record, ty);
+                state.phase = 2;
+                continue;
             }
             2 => {
                 // 13206-13213: `if (type == 3017 || type == 3993) { flowerBoots = true; if (whoAmI == Main.myPlayer) DoBootsEffect(flowers); }`
@@ -135,7 +140,8 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
                 // Group 5100 (13343-13346): `SpawnHallucination(armorPiece);`, a managed call that takes the item.
                 if ty == SPAWN_HALLUCINATION_TYPE {
                     state.phase = 4;
-                    return yield_at(state, 4, OutWriter::call(PLAYER_CALL_SPAWN_HALLUCINATION).int(row).build()?);
+                    // The entry SpawnHallucination (489, native since I4): a nested native entry call (no CALL 595).
+                    return yield_at(state, 4, OutWriter::call_entry(PLAYER_ENTRY_SPAWN_HALLUCINATION).item(row).build()?);
                 }
                 state.phase = 5;
             }

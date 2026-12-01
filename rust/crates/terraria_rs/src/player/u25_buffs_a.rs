@@ -14,6 +14,7 @@
 
 use super::*;
 use super::equip::{cur_item, draw};
+use super::buffs::{add_buff, del_buff};
 use super::buffs::{buff_immune_checked, buff_info, buff_time_checked, buff_type_checked, nebula_buffs, next_buff, segment_next, set_buff_time, set_buff_type, spawn_pet_if_needed_and_set_time, AFTER_LOOP, BUFF_TIME_LEFT_DOES_NOT_DECREASE, SEGMENT_B, SEGMENT_C};
 
 /// Admitted: every statement of this segment is native or a CALL (integration gate, plan 58).
@@ -44,8 +45,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t1: i32 = 151;
                 let t2: i32 = 2;
                 let t3: i32 = 0;
-                let t4 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t1).int(t2).int(t3).build()?;
-                return yield_at(state, 601, t4);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t1, t2, t3 != 0)? } { return yield_at(state, 601, c); }
+                p = 601; continue;
                 }
                 601 => {
                 let r = &mut state.record;
@@ -55,7 +56,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let r = &mut state.record;
                 if !(ctx.input.has(PLAYER_WORLD_DONT_STARVE)) { p = 602; continue; }
                 let t5: i32 = 1;
-                let t6 = OutWriter::call(PLAYER_CALL_UPDATE_STARVING_STATE).int(t5).build()?;
+                let t6 = OutWriter::call_entry(PLAYER_ENTRY_UPDATE_STARVING_STATE).int(t5).build()?;
                 return yield_at(state, 603, t6);
                 }
                 603 => {
@@ -1044,8 +1045,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(((r.beetle_orbs > 0) && (r.beetle_orbs != state.locals[25]))) { p = 207; continue; }
                 if !((r.beetle_orbs > state.locals[25])) { p = 208; continue; }
                 let t74: i32 = state.locals[0];
-                let t75 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t74).build()?;
-                return yield_at(state, 210, t75);
+                del_buff(&mut state.record, t74)?;
+                p = 210; continue;
                 }
                 210 => {
                 let r = &mut state.record;
@@ -1062,8 +1063,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((state.locals[18] < PLAYER_BUFF_SLOTS as i32)) { p = 212; continue; }
                 if !(((buff_type_checked(r, state.locals[18])? >= 95) && (buff_type_checked(r, state.locals[18])? <= ((95 + state.locals[25]) - 1)))) { p = 214; continue; }
                 let t76: i32 = state.locals[18];
-                let t77 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t76).build()?;
-                return yield_at(state, 215, t77);
+                del_buff(&mut state.record, t76)?;
+                p = 215; continue;
                 }
                 215 => {
                 let r = &mut state.record;
@@ -1093,8 +1094,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(!((r.beetle_defense != 0))) { p = 216; continue; }
                 r.beetle_orbs = 0;
                 let t78: i32 = state.locals[0];
-                let t79 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t78).build()?;
-                return yield_at(state, 218, t79);
+                del_buff(&mut state.record, t78)?;
+                p = 218; continue;
                 }
                 218 => {
                 let r = &mut state.record;
@@ -1119,8 +1120,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(((r.solar_shields > 0) && (r.solar_shields != state.locals[26]))) { p = 221; continue; }
                 if !((r.solar_shields > state.locals[26])) { p = 222; continue; }
                 let t80: i32 = state.locals[0];
-                let t81 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t80).build()?;
-                return yield_at(state, 224, t81);
+                del_buff(&mut state.record, t80)?;
+                p = 224; continue;
                 }
                 224 => {
                 let r = &mut state.record;
@@ -1137,8 +1138,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((state.locals[19] < PLAYER_BUFF_SLOTS as i32)) { p = 226; continue; }
                 if !(((buff_type_checked(r, state.locals[19])? >= 170) && (buff_type_checked(r, state.locals[19])? <= ((170 + state.locals[26]) - 1)))) { p = 228; continue; }
                 let t82: i32 = state.locals[19];
-                let t83 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t82).build()?;
-                return yield_at(state, 229, t83);
+                del_buff(&mut state.record, t82)?;
+                p = 229; continue;
                 }
                 229 => {
                 let r = &mut state.record;
@@ -1168,8 +1169,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(!((r.set_solar != 0))) { p = 230; continue; }
                 r.solar_shields = 0;
                 let t84: i32 = state.locals[0];
-                let t85 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t84).build()?;
-                return yield_at(state, 231, t85);
+                del_buff(&mut state.record, t84)?;
+                p = 231; continue;
                 }
                 231 => {
                 let r = &mut state.record;
@@ -1188,8 +1189,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(((r.beetle_orbs > 0) && (r.beetle_orbs != state.locals[27]))) { p = 234; continue; }
                 if !((r.beetle_orbs > state.locals[27])) { p = 235; continue; }
                 let t86: i32 = state.locals[0];
-                let t87 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t86).build()?;
-                return yield_at(state, 237, t87);
+                del_buff(&mut state.record, t86)?;
+                p = 237; continue;
                 }
                 237 => {
                 let r = &mut state.record;
@@ -1206,8 +1207,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((state.locals[20] < PLAYER_BUFF_SLOTS as i32)) { p = 239; continue; }
                 if !(((buff_type_checked(r, state.locals[20])? >= 98) && (buff_type_checked(r, state.locals[20])? <= ((98 + state.locals[27]) - 1)))) { p = 241; continue; }
                 let t88: i32 = state.locals[20];
-                let t89 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t88).build()?;
-                return yield_at(state, 242, t89);
+                del_buff(&mut state.record, t88)?;
+                p = 242; continue;
                 }
                 242 => {
                 let r = &mut state.record;
@@ -1239,8 +1240,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(!((r.beetle_offense != 0))) { p = 243; continue; }
                 r.beetle_orbs = 0;
                 let t90: i32 = state.locals[0];
-                let t91 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t90).build()?;
-                return yield_at(state, 245, t91);
+                del_buff(&mut state.record, t90)?;
+                p = 245; continue;
                 }
                 245 => {
                 let r = &mut state.record;
@@ -1316,8 +1317,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 254 => {
                 let r = &mut state.record;
                 let t98: i32 = state.locals[0];
-                let t99 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t98).build()?;
-                return yield_at(state, 257, t99);
+                del_buff(&mut state.record, t98)?;
+                p = 257; continue;
                 }
                 257 => {
                 let r = &mut state.record;
@@ -1352,8 +1353,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let r = &mut state.record;
                 if !(!((r.pygmy != 0))) { p = 263; continue; }
                 let t100: i32 = state.locals[0];
-                let t101 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t100).build()?;
-                return yield_at(state, 265, t101);
+                del_buff(&mut state.record, t100)?;
+                p = 265; continue;
                 }
                 265 => {
                 let r = &mut state.record;
@@ -1378,8 +1379,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.raven != 0))) { p = 268; continue; }
                 let t102: i32 = state.locals[0];
-                let t103 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t102).build()?;
-                return yield_at(state, 270, t103);
+                del_buff(&mut state.record, t102)?;
+                p = 270; continue;
                 }
                 270 => {
                 let r = &mut state.record;
@@ -1404,8 +1405,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.slime != 0))) { p = 273; continue; }
                 let t104: i32 = state.locals[0];
-                let t105 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t104).build()?;
-                return yield_at(state, 275, t105);
+                del_buff(&mut state.record, t104)?;
+                p = 275; continue;
                 }
                 275 => {
                 let r = &mut state.record;
@@ -1430,8 +1431,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.hornet_minion != 0))) { p = 278; continue; }
                 let t106: i32 = state.locals[0];
-                let t107 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t106).build()?;
-                return yield_at(state, 280, t107);
+                del_buff(&mut state.record, t106)?;
+                p = 280; continue;
                 }
                 280 => {
                 let r = &mut state.record;
@@ -1456,8 +1457,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.imp_minion != 0))) { p = 283; continue; }
                 let t108: i32 = state.locals[0];
-                let t109 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t108).build()?;
-                return yield_at(state, 285, t109);
+                del_buff(&mut state.record, t108)?;
+                p = 285; continue;
                 }
                 285 => {
                 let r = &mut state.record;
@@ -1482,8 +1483,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.spider_minion != 0))) { p = 288; continue; }
                 let t110: i32 = state.locals[0];
-                let t111 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t110).build()?;
-                return yield_at(state, 290, t111);
+                del_buff(&mut state.record, t110)?;
+                p = 290; continue;
                 }
                 290 => {
                 let r = &mut state.record;
@@ -1508,8 +1509,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 if !(!((r.twins_minion != 0))) { p = 293; continue; }
                 let t112: i32 = state.locals[0];
-                let t113 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t112).build()?;
-                return yield_at(state, 295, t113);
+                del_buff(&mut state.record, t112)?;
+                p = 295; continue;
                 }
                 295 => {
                 let r = &mut state.record;
@@ -1966,7 +1967,9 @@ mod tests {
         state.record.soul_drain = 1;
         state.record.who_am_i = 0;
         let (_, calls) = run(&mut state);
-        assert_eq!(calls.first().copied(), Some((PLAYER_CALL_ADD_BUFF, 151, 2)));
+        // ABI 34 gate I9 audit: AddBuff is native (no CALL 93); the buff is on the player.
+        assert!(calls.iter().all(|c| c.0 != PLAYER_CALL_ADD_BUFF));
+        assert!(crate::player::buffs::find_buff_index(&state.record, 151).unwrap() >= 0);
     }
 
     #[test]

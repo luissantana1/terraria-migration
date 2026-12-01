@@ -1134,6 +1134,10 @@ pub const PLAYER_CALL_VAMPIRE_SUNLIGHT_EXPOSURE: i32 = 667;
 /// ABI 34 gate I7 (unit 36 `regen`, native bodies; managed statements only). CALL 668: the scene read (zone desert and snow, vampire
 /// seed, campfire, heart lantern, the mana estimate flag, the sitting toilet) as bits in ints[0].
 pub const PLAYER_CALL_REGEN_SCENE_READ: i32 = 668;
+/// ABI 34 gate I9 audit: `Main.projectile[a1].FindTargetWithLineOfSight(a2)` (int answer, managed projectile query).
+pub const PLAYER_CALL_PROJECTILE_FIND_TARGET_LOS: i32 = 675;
+/// ABI 34 gate I9 audit: `Main.projectile[a1].ApplyHarpyCharm(a2 npc, a3 item)` (managed projectile mutation).
+pub const PLAYER_CALL_PROJECTILE_APPLY_HARPY_CHARM: i32 = 676;
 /// CALL 669: `DamageTracker.AddDamage(_debuffsDamageTrackerSource, dmg)` (HurtLifeRegen, pristine 19509); a1 = dmg.
 pub const PLAYER_CALL_HURT_LIFE_REGEN_TRACKER: i32 = 669;
 /// CALL 670: `CombatText.NewText(hitbox, LifeRegen, dmg, dot)` then `SetOrRequestSpectating(-1)` (HurtLifeRegen, pristine 19511-19512).
@@ -1499,6 +1503,7 @@ pub struct PlayerProjectilePeer {
 pub const PLAYER_PROJ_WIPABLE_TURRET: u8 = 1 << 0; // Projectile.WipableTurret
 pub const PLAYER_PROJ_MINION: u8 = 1 << 1;
 pub const PLAYER_PROJ_SENTRY: u8 = 1 << 2;
+pub const PLAYER_PROJ_ARROW: u8 = 1 << 3; // Projectile.arrow (ABI 34 gate I9 audit: HarpyCharmEffect)
 
 impl PlayerProjectilePeer {
     pub fn flag(&self, bit: u8) -> bool {

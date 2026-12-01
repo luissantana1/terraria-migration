@@ -572,7 +572,7 @@ internal static unsafe partial class PlayerBridge
 		for (int k = 0; k < 3; k++) { r.Ai[k] = k < j.ai.Length ? j.ai[k] : 0f; r.LocalAi[k] = k < j.localAI.Length ? j.localAI[k] : 0f; }
 		r.TimeLeft = j.timeLeft; r.Damage = j.damage;
 		r.OriginalDamage = j.originalDamage; r.KnockBack = j.knockBack;
-		r.Flags = (byte)((j.WipableTurret ? 1 : 0) | (j.minion ? 2 : 0) | (j.sentry ? 4 : 0));
+		r.Flags = (byte)((j.WipableTurret ? 1 : 0) | (j.minion ? 2 : 0) | (j.sentry ? 4 : 0) | (j.arrow ? 8 : 0));
 	}
 
 	private static NativePlayerWorldInput BuildInput()

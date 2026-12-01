@@ -7,6 +7,7 @@
 //!
 //! Brief: plans/player-abi34-brief.md. Shared chain and helpers: `player/equip.rs`.
 use super::*;
+use super::buffs::{add_buff, del_buff};
 use super::equip::{cur_item, draw, hide_visible_accessory, SEGMENT_B};
 
 /// Admitted: every statement of segment A is native or a CALL (integration gate, plan 58).

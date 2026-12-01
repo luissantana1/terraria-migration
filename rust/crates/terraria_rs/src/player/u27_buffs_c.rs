@@ -14,6 +14,7 @@
 
 use super::*;
 use super::equip::{cur_item, draw};
+use super::buffs::{add_buff, del_buff};
 use super::buffs::{buff_immune_checked, buff_info, buff_time_checked, buff_type_checked, nebula_buffs, next_buff, segment_next, set_buff_time, set_buff_type, spawn_pet_if_needed_and_set_time, AFTER_LOOP, BUFF_TIME_LEFT_DOES_NOT_DECREASE, SEGMENT_B, SEGMENT_C};
 
 /// Admitted: every statement of this segment is native or a CALL (integration gate, plan 58).
@@ -82,8 +83,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t12: i32 = 22;
                 let t13: i32 = ((((60f32 * state.locals_f[0]) * 3f32)) as i32);
                 let t14: i32 = 0;
-                let t15 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t12).int(t13).int(t14).build()?;
-                return yield_at(state, 2009, t15);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t12, t13, t14 != 0)? } { return yield_at(state, 2009, c); }
+                p = 2009; continue;
                 }
                 2009 => {
                 let r = &mut state.record;
@@ -95,8 +96,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t16: i32 = 23;
                 let t17: i32 = ((((60f32 * state.locals_f[0]) * 0.75f32)) as i32);
                 let t18: i32 = 0;
-                let t19 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t16).int(t17).int(t18).build()?;
-                return yield_at(state, 2011, t19);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t16, t17, t18 != 0)? } { return yield_at(state, 2011, c); }
+                p = 2011; continue;
                 }
                 2011 => {
                 let r = &mut state.record;
@@ -108,8 +109,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t20: i32 = 31;
                 let t21: i32 = ((((60f32 * state.locals_f[0]) * 1.5f32)) as i32);
                 let t22: i32 = 0;
-                let t23 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t20).int(t21).int(t22).build()?;
-                return yield_at(state, 2013, t23);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t20, t21, t22 != 0)? } { return yield_at(state, 2013, c); }
+                p = 2013; continue;
                 }
                 2013 => {
                 let r = &mut state.record;
@@ -121,8 +122,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t24: i32 = 32;
                 let t25: i32 = ((((60f32 * state.locals_f[0]) * 3.5f32)) as i32);
                 let t26: i32 = 0;
-                let t27 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t24).int(t25).int(t26).build()?;
-                return yield_at(state, 2015, t27);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t24, t25, t26 != 0)? } { return yield_at(state, 2015, c); }
+                p = 2015; continue;
                 }
                 2015 => {
                 let r = &mut state.record;
@@ -134,8 +135,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t28: i32 = 33;
                 let t29: i32 = ((((60f32 * state.locals_f[0]) * 5f32)) as i32);
                 let t30: i32 = 0;
-                let t31 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t28).int(t29).int(t30).build()?;
-                return yield_at(state, 2017, t31);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t28, t29, t30 != 0)? } { return yield_at(state, 2017, c); }
+                p = 2017; continue;
                 }
                 2017 => {
                 let r = &mut state.record;
@@ -147,8 +148,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 let t32: i32 = 35;
                 let t33: i32 = ((((60f32 * state.locals_f[0]) * 1f32)) as i32);
                 let t34: i32 = 0;
-                let t35 = OutWriter::call(PLAYER_CALL_ADD_BUFF).int(t32).int(t33).int(t34).build()?;
-                return yield_at(state, 2019, t35);
+                if let Some(c) = { let inp = state.input; add_buff(&mut state.record, &inp, t32, t33, t34 != 0)? } { return yield_at(state, 2019, c); }
+                p = 2019; continue;
                 }
                 2019 => {
                 let r = &mut state.record;
@@ -1064,8 +1065,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((buff_type_checked(r, state.locals[0])? == 103)) { p = 2143; continue; }
                 if !((r.lava_wet != 0)) { p = 2145; continue; }
                 let t315: i32 = state.locals[0];
-                let t316 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t315).build()?;
-                return yield_at(state, 2146, t316);
+                del_buff(&mut state.record, t315)?;
+                p = 2146; continue;
                 }
                 2146 => {
                 let r = &mut state.record;
@@ -1165,8 +1166,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !(((r.position_y / 16f32) > ((state.locals[5]) as f32))) { p = 2169; continue; }
                 if !((ctx.input.my_player == r.who_am_i)) { p = 2170; continue; }
                 let t318: i32 = state.locals[0];
-                let t319 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t318).build()?;
-                return yield_at(state, 2171, t319);
+                del_buff(&mut state.record, t318)?;
+                p = 2171; continue;
                 }
                 2171 => {
                 let r = &mut state.record;
@@ -1244,8 +1245,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 2183 => {
                 let r = &mut state.record;
                 let t323: i32 = state.locals[0];
-                let t324 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t323).build()?;
-                return yield_at(state, 2185, t324);
+                del_buff(&mut state.record, t323)?;
+                p = 2185; continue;
                 }
                 2185 => {
                 let r = &mut state.record;
@@ -1378,8 +1379,8 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 2213 => {
                 let r = &mut state.record;
                 let t326: i32 = state.locals[0];
-                let t327 = OutWriter::call(PLAYER_CALL_DEL_BUFF).int(t326).build()?;
-                return yield_at(state, 2215, t327);
+                del_buff(&mut state.record, t326)?;
+                p = 2215; continue;
                 }
                 2215 => {
                 let r = &mut state.record;
@@ -1779,7 +1780,7 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 }
                 2900 => {
                 let r = &mut state.record;
-                let t1 = OutWriter::call(PLAYER_CALL_UPDATE_HUNGER_BUFFS).build()?;
+                let t1 = OutWriter::call_entry(PLAYER_ENTRY_UPDATE_HUNGER_BUFFS).build()?;
                 return yield_at(state, 2951, t1);
                 }
                 2951 => {
@@ -1854,7 +1855,8 @@ mod tests {
         // Pristine 12133: UpdateHungerBuffs() runs once after the loop (AFTER_LOOP), then the entry is done.
         let mut state = fresh(buffs::AFTER_LOOP);
         let (c, calls) = run(&mut state);
-        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_UPDATE_HUNGER_BUFFS]);
+        // The hunger update is the native entry 453 (a nested call, CALL 1453).
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_UPDATE_HUNGER_BUFFS]);
         assert_eq!({ c.unwrap().kind }, { done().kind });
     }
 
@@ -1941,8 +1943,8 @@ mod tests {
         buffs::set_buff_time(&mut state.record, 0, 5).unwrap();
         state.record.position_y = 3200.0; // 200 tiles down
         let (_, calls) = run_with(&mut state, &|id| if id == PLAYER_CALL_GET_UNDERWORLD_LAYER { answer_int(100) } else { PlayerHostResult::default() });
-        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_GET_UNDERWORLD_LAYER, PLAYER_CALL_DEL_BUFF]);
-        assert_eq!(calls[1].1, 0);
+        assert_eq!(calls.iter().map(|x| x.0).collect::<Vec<_>>(), vec![PLAYER_CALL_GET_UNDERWORLD_LAYER]);
+        assert_ne!(crate::player::buffs::buff_type_checked(&state.record, 0).unwrap(), 353);
     }
 
     #[test]
