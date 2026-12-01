@@ -2645,6 +2645,12 @@ fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
     let mut rng = state.rng.to_rng().map_err(|_| PLAYER_ERR_RNG)?;
     let result = dispatch(state, host, ctx, &mut rng);
     state.rng = PlayerRng::from_rng(&rng);
+    // `waiting` follows the returned command, as `yield_at` / `finish` set it. A path that returns a command without them
+    // (the owner-only torch machine did) would otherwise leave waiting at 0, which is DONE, and the next resume would
+    // refuse the state (found by the client play test: UpdateLuck / UpdateLuckFactors, BAD_STATE after one command).
+    if let Ok(c) = &result {
+        state.waiting = c.kind;
+    }
     result
 }
 

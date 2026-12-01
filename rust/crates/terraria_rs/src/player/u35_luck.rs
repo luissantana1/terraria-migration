@@ -519,6 +519,26 @@ fn update_sun_scorch(state: &mut PlayerState, _host: Option<&PlayerHostResult>) 
 mod tests {
     use super::*;
 
+    /// The owner's UpdateLuck yields the torch row scan from the torch machine; the state must be resumable (regression:
+    /// the client play test of 2026-12-01 failed entries 560/561 with BAD_STATE after one command, because the torch
+    /// machine returned its command without setting `waiting`, and waiting 0 is DONE).
+    #[test]
+    fn the_owners_luck_chain_resumes_after_the_torch_scan() {
+        let record = PlayerRecord { who_am_i: 0, next_torch_luck_check_center_y: 1600.0 * 16.0, ..PlayerRecord::default() };
+        let input = PlayerWorldInput { my_player: 0, world_surface: 0.0, max_tiles_x: 4200, max_tiles_y: 2400, ..PlayerWorldInput::default() };
+        let (status, mut state, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_LUCK, PlayerCommand::default(), record, PlayerFacts::default(), input);
+        assert_eq!(status, 0);
+        assert_eq!({ c.kind }, PLAYER_CMD_CALL, "the owner's chain yields the torch row scan");
+        assert_eq!({ state.waiting }, { c.kind }, "waiting follows the yielded command");
+        let (ps, ns, js) = crate::player::tests::tables_empty();
+        // A null tile in the row: the torch part returns to the chain, which then runs to its end.
+        let host = PlayerHostResult { rng: state.rng, bool_value: 1, ..PlayerHostResult::default() };
+        let mut out = PlayerCommand::default();
+        let prev = *state;
+        let status = trs_player_update_resume(&prev, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, js.as_ptr(), 1000, std::ptr::null_mut(), 0, &mut *state, &mut out);
+        assert_eq!(status, 0, "the resume is accepted");
+    }
+
     #[test]
     fn rolls_follow_the_managed_draw_order() {
         // Reference: the same formulas on a second stream (Luck.cs draws NextFloat, then Next(a, b), then Next(m)).

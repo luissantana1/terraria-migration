@@ -84,7 +84,7 @@ internal static unsafe partial class PlayerBridge
 	private static readonly MethodInfo _endTorchGod = typeof(Player).GetMethod("EndOngoingTorchGodEvent", BindingFlags.Instance | BindingFlags.NonPublic);
 	private static readonly MethodInfo _respawnTime = typeof(Player).GetMethod("GetRespawnTime", BindingFlags.Instance | BindingFlags.NonPublic);
 	private static readonly FieldInfo _deadmansFrames = typeof(Player).GetField("_framesLeftEligibleForDeadmansChestDeathAchievement", BindingFlags.Instance | BindingFlags.NonPublic);
-	private static readonly FieldInfo _minionRespawner = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Instance | BindingFlags.NonPublic);
+	private static readonly FieldInfo _minionRespawner = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Static | BindingFlags.NonPublic); // pristine: private static (Player.cs 2993)
 
 	/// The NetworkText of KillMe's death message, from KILL_ME_DEATH_TEXT to KILL_ME_TOMBSTONE of the same death.
 	private static NetworkText _deathTextStash;
@@ -449,7 +449,7 @@ internal static unsafe partial class PlayerBridge
 		{
 			case HurtCall.KillMeCollectMinions:
 				// _localMinionRespawner.CollectMinionsFor(this) (owner).
-				object respawner = _minionRespawner.GetValue(p);
+				object respawner = _minionRespawner.GetValue(null);
 				respawner.GetType().GetMethod("CollectMinionsFor").Invoke(respawner, new object[] { p });
 				InvalidateContext();
 				return true;

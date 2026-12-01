@@ -58,12 +58,11 @@ internal static unsafe partial class PlayerBridge
 	private static readonly MethodInfo _adjustRespawn = typeof(Player).GetMethod("AdjustRespawnTimerForWorldJoining", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _spawnGetWorld = typeof(Player).GetMethod("Spawn_GetPositionAtWorldSpawn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _spawnGetAt = typeof(Player).GetMethod("Spawn_GetPositionAtSpawn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-	private static readonly MethodInfo _spawnIsValid = typeof(Player).GetMethod("Spawn_IsAreaValidSpawn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _unbreakableScan = typeof(Player).GetMethod("DoUnbreakableWallScan", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _biomesFade = typeof(Player).GetMethod("UpdateBiomesIfMovedEnoughForBlackFade", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _processRefunds = typeof(Player).GetMethod("ProcessPendingRefunds", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _autoFinch = typeof(Player).GetMethod("AutoFinchStaff", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-	private static readonly FieldInfo _minionRespawnerField = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+	private static readonly FieldInfo _minionRespawnerField = typeof(Player).GetField("_localMinionRespawner", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public); // pristine: private static (Player.cs 2993)
 
 	private static bool ExecuteSpawnCall(Player p, int id, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
@@ -158,7 +157,7 @@ internal static unsafe partial class PlayerBridge
 				bool flag = (bool)_spawnGetWorld.Invoke(p, args);
 				floorX = (int)args[0];
 				floorY = (int)args[1];
-				bool valid = !flag || (bool)_spawnIsValid.Invoke(p, new object[] { floorX, floorY });
+				bool valid = !flag || Player.Spawn_IsAreaValidSpawn(floorX, floorY) /* public static (pristine 38296), generatingSpawn = false */;
 				result->Ints[0] = floorX;
 				result->Ints[1] = floorY;
 				result->Ints[2] = flag ? 1 : 0;
@@ -177,7 +176,7 @@ internal static unsafe partial class PlayerBridge
 					bool flag = (bool)_spawnGetAt.Invoke(p, args);
 					int floorX = (int)args[2];
 					int floorY = (int)args[3];
-					bool valid = !flag || (bool)_spawnIsValid.Invoke(p, new object[] { floorX, floorY });
+					bool valid = !flag || Player.Spawn_IsAreaValidSpawn(floorX, floorY) /* public static (pristine 38296), generatingSpawn = false */;
 					result->Ints[0] = 1;
 					result->Ints[1] = floorX;
 					result->Ints[2] = floorY;
@@ -284,7 +283,7 @@ internal static unsafe partial class PlayerBridge
 			case SpawnCall.SpawnMinionsRestore:
 				if (Main.myPlayer == p.whoAmI)
 				{
-					object respawner = _minionRespawnerField.GetValue(p);
+					object respawner = _minionRespawnerField.GetValue(null);
 					respawner.GetType().GetMethod("RestoreMinionsFor").Invoke(respawner, new object[] { p });
 					InvalidateContext();
 				}
