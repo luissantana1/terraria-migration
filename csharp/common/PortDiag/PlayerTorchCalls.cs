@@ -1,4 +1,4 @@
-// ABI 34 gate I9 decision 1 and 2 (unit 35 `luck` torch part, unit 26 TorchGodsFlavor is not here): CALLs 694..701. The native
+// ABI 34 gate I9 decisions 1 and 2 (unit 35 `luck` torch part, unit 26 TorchGodsFlavor): CALLs 694..703. The native
 // logic is rust/crates/terraria_rs/src/player/torch.rs; these CALLs read the world tiles and the zone flags, and run the tile
 // writes, the projectile, the netcode and the item request. Dispatched from PlayerCalls.cs.
 using System;
@@ -16,7 +16,8 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class PlayerBridge
 {
 	internal const int TorchCallZoneRead = 694, TorchCallRowScan = 695, TorchCallAttackScan = 696, TorchCallCandidate = 697,
-		TorchCallAttackFire = 698, TorchCallRelight = 699, TorchCallHappySend = 700, TorchCallRequestItem = 701;
+		TorchCallAttackFire = 698, TorchCallRelight = 699, TorchCallHappySend = 700, TorchCallRequestItem = 701,
+		TorchCallFlavorProbe = 702, TorchCallFlavorSpawn = 703;
 
 	// pristine Player._torchAttackPosX / Y (static, int[400]): the candidates of the last scan.
 	private static readonly int[] _torchPosX = new int[400];
@@ -142,6 +143,23 @@ internal static unsafe partial class PlayerBridge
 			case TorchCallHappySend:
 				// NetMessage.SendData(4, -1, -1, null, whoAmI) (pristine 17922, 18024, 18195).
 				NetMessage.SendData(4, -1, -1, null, p.whoAmI);
+				return true;
+			case TorchCallFlavorProbe:
+			{
+				// TorchGodsFlavor's tile test (pristine 40600-40612): a torch of the type, the dungeon wall match, and a biome torch
+				// frame group other than the style. int_value = the frame group + 1, or 0.
+				Tile tile = Main.tile[a1, a2];
+				if (tile != null && tile.active() && tile.type == c.Ints[3] && !(p.ZoneDungeon ^ Main.wallDungeon[tile.wall]))
+				{
+					int num6 = tile.frameY / 22;
+					if (TorchID.Sets.IsABiomeTorch[num6] && num6 != c.Ints[4])
+						result->IntValue = num6 + 1;
+				}
+				return true;
+			}
+			case TorchCallFlavorSpawn:
+				// Projectile.NewProjectile(GetProjectileSource_Misc(10), vector2, vector3, 1084, 0, 0f, whoAmI, style, num4, num5) (pristine 40624).
+				Projectile.NewProjectile(p.GetProjectileSource_Misc(10), new Vector2(c.Floats[0], c.Floats[1]), new Vector2(c.Floats[2], c.Floats[3]), 1084, 0, 0f, p.whoAmI, c.Ints[1], c.Ints[2], c.Ints[3]);
 				return true;
 			case TorchCallRequestItem:
 				// Item.RequestNewItem(TorchGod, Center, 5043, 1, 0, ReserveForLocalPlayer) (pristine 18000-18002).

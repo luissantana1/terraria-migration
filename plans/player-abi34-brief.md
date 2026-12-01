@@ -813,3 +813,18 @@ exception to unit 35's admission (no pristine caller).
   arithmetic is covered by the unit test only (open for the census owner). 600-tick `PLAYER_LIVE=1` arm equal
   (`reports/run-server-322565.log`). The default arm diverged at tick 495 in one run (`reports/run-server-322481.log`) and
   equalled `oracle/mybase.txt` on rerun (`reports/run-server-322685.log`): the known harness flake (plans/player-validation-notes.md).
+
+## ABI 34 gate I9 decision 2 (2026-11-30): TorchGodsFlavor native (the tile search and the draws)
+
+- `TorchGodsFlavor` (unit 26, buff 376 path, pristine 40589-40630) is native: `torch.rs` `flavor_step` (phases 2000..=2006,
+  returning to the buffs segment's phase 1133 through `extra[9]`). The owner check and the 1-in-10 draw, the flavor
+  projectile check over the projectile rows, the scan box, the 1000 random tile draws (two per tile, `Main.rand`), the
+  in-world test, the vectors (`Vector2.Normalize` as FNA's reciprocal, the two `Next(400, 401)` draws) are native.
+- `BiomeTorchPlaceStyle(ref type, ref style, true)` is the native entry 338, called nested (CALL 1338).
+- Managed statements: CALL 702 (the tile probe: the torch type, the dungeon wall test, the biome torch frame group other than
+  the style; answer frame group + 1, or 0) and CALL 703 (the projectile spawn). The old reflected CALL 612 is no longer emitted.
+- Tests: 2 new in `torch.rs` (`flavor_step` returns at once for a player that is not mine; `normalize`). 1,112 unit tests.
+- Evidence: release build clean; server and host `csc exit=0 errors=0`. Census 7,000 ticks (`reports/run-server-332174.log`):
+  43/43, failures 0, declined none. The flavor branch (buff 376, owner, the 1-in-10 draw) is not reached by the scripted
+  phases; its arithmetic is unit-tested only. 600-tick default (`reports/run-server-332486.log`) and `PLAYER_LIVE=1`
+  (`reports/run-server-332576.log`) arms equal `oracle/mybase.txt`.

@@ -161,7 +161,7 @@ internal static unsafe partial class PlayerBridge
 		// ABI 34 gate I7: the regen CALLs 668..673 (PlayerRegenCalls.cs).
 		if (id >= PlayerBridge.RegenCallSceneRead && id <= PlayerBridge.RegenCallManaStarBurst) return ExecuteRegenCall(p, id, ref c, result);
 		// ABI 34 gate I9 decision 1: the torch CALLs 694..701 (PlayerTorchCalls.cs).
-		if (id >= PlayerBridge.TorchCallZoneRead && id <= PlayerBridge.TorchCallRequestItem) return ExecuteTorchCall(p, id, ref c, result);
+		if (id >= PlayerBridge.TorchCallZoneRead && id <= PlayerBridge.TorchCallFlavorSpawn) return ExecuteTorchCall(p, id, ref c, result);
 		// ABI 34 gate I6b: the biome and sun scorch CALLs 661..667 (PlayerBiomeCalls.cs).
 		if (id >= PlayerBridge.BiomeCallSceneRead && id <= PlayerBridge.BiomeCallVampireSunlightExposure) return ExecuteBiomeCall(p, id, ref c, result);
 		// ABI 34 gate I6: the luck CALLs 652..655 (PlayerLuckCalls.cs).

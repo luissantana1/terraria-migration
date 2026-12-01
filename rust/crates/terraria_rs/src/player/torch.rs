@@ -44,6 +44,14 @@ pub const CALL_TORCH_HAPPY_SEND: i32 = 700;
 pub const CALL_TORCH_REQUEST_ITEM: i32 = 701;
 
 const MAX_TORCH_ATTACKS: i32 = 200;
+
+/// ABI 34 gate I9 decision 2 (unit 26 `TorchGodsFlavor`, pristine 40589): the tile probe (CALL 702: x, y, type, style; int_value = 0 when
+/// the tile is not a matching biome torch, else its frame group + 1) and the spawn of the torch god's projectile (CALL 703).
+pub const CALL_FLAVOR_PROBE: i32 = 702;
+pub const CALL_FLAVOR_SPAWN: i32 = 703;
+/// The flavor sub-machine's phases (2000..=2006); it returns to `extra[9]` (the buffs segment's phase).
+pub const P_FLAVOR: u16 = 2000;
+
 const TORCH_TILE: i32 = 4;
 const TORCH_GOD_PROJECTILE_ITEM: i32 = 5043;
 
@@ -425,5 +433,144 @@ mod tests {
     #[test]
     fn clamp_matches_utils_clamp() {
         assert_eq!((clamp_pristine(5, 10, 20), clamp_pristine(25, 10, 20), clamp_pristine(15, 10, 20), clamp_pristine(3, 10, -10)), (10, 20, 15, 10));
+    }
+}
+
+/// `TorchGodsFlavor()` (pristine 40589), native except the tile probe and the projectile spawn (CALLs 702, 703). Phases:
+/// 2000 the owner and the 1-in-10 draw; 2001 the existing flavor projectile check (peer rows); 2002 `BiomeTorchPlaceStyle`
+/// (nested entry 338); 2003 the scan box; 2004 one random tile (two draws), in world; 2005 the probe's answer; 2006 the spawn.
+/// Locals: extra[1] j, extra[2] style, extra[3..=6] the box (min x, max x, min y, max y), extra[7]/[8] the tile, extra[10] type,
+/// scratch_f[0..=3] the two velocity vectors. Returns to `extra[9]`.
+pub fn flavor_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<Option<PlayerCommand>, i32> {
+    loop {
+        let ph = state.phase;
+        match ph {
+            2000 => {
+                if state.record.who_am_i != state.input.my_player || rng.next_max(10).map_err(|_| PLAYER_ERR_RNG)? != 0 {
+                    state.phase = state.extra[9] as u16;
+                    return Ok(None);
+                }
+                state.phase = 2001;
+            }
+            2001 => {
+                let who = state.record.who_am_i;
+                let exists = ctx.projectiles.iter().take(1000).any(|p| p.active != 0 && p.projectile_type == 1084 && p.owner == who);
+                if exists {
+                    state.phase = state.extra[9] as u16;
+                    return Ok(None);
+                }
+                state.phase = 2002;
+            }
+            2002 => {
+                state.phase = 2003;
+                return Ok(Some(OutWriter::call_entry(PLAYER_ENTRY_BIOME_TORCH_PLACE_STYLE).int(4).int(0).bool(true).build()?));
+            }
+            2003 => {
+                let h = host.ok_or(PLAYER_ERR_BAD_STATE)?;
+                state.extra[10] = h.ints[0];
+                state.extra[2] = h.ints[1];
+                // Center, the screen box (NPC.sWidth 1920, sHeight 1200) in tiles.
+                let (cx, cy) = state.record.center();
+                let half_w = (1920 / 2) as f32;
+                let half_h = (1200 / 2) as f32;
+                state.extra[3] = ((cx - half_w) as i32) / 16;
+                state.extra[4] = ((cx + half_w) as i32) / 16;
+                state.extra[5] = ((cy - half_h) as i32) / 16;
+                state.extra[6] = ((cy + half_h) as i32) / 16;
+                state.extra[1] = 0;
+                state.phase = 2004;
+            }
+            2004 => {
+                if state.extra[1] >= 1000 {
+                    state.phase = state.extra[9] as u16;
+                    return Ok(None);
+                }
+                state.extra[1] += 1;
+                let x = rng.next_range(state.extra[3], state.extra[4] + 1).map_err(|_| PLAYER_ERR_RNG)?;
+                let y = rng.next_range(state.extra[5], state.extra[6] + 1).map_err(|_| PLAYER_ERR_RNG)?;
+                let max_x = state.input.max_tiles_x;
+                let max_y = state.input.max_tiles_y;
+                if !(x >= 0 && y >= 0 && x < max_x && y < max_y) {
+                    continue;
+                }
+                state.extra[7] = x;
+                state.extra[8] = y;
+                state.phase = 2005;
+                return Ok(Some(OutWriter::call(CALL_FLAVOR_PROBE).int(x).int(y).int(state.extra[10]).int(state.extra[2]).build()?));
+            }
+            2005 => {
+                let answer = host.ok_or(PLAYER_ERR_BAD_STATE)?.int_value;
+                if answer == 0 {
+                    state.phase = 2004;
+                    continue;
+                }
+                let (x, y) = (state.extra[7], state.extra[8]);
+                // Vector2 vector = new Vector2(num4 - Center.X / 16f, num5 - Center.Y / 16f); normalized * 1500.
+                let (cx, cy) = state.record.center();
+                let v = (x as f32 - cx / 16f32, y as f32 - cy / 16f32);
+                let (nx, ny) = normalize(v.0, v.1);
+                let v = (nx * 1500f32, ny * 1500f32);
+                // vector2 = Center - vector; X and Y each get Main.rand.Next(400, 401) (two draws, always 400).
+                let mut v2 = (cx - v.0, cy - v.1);
+                v2.0 += rng.next_range(400, 401).map_err(|_| PLAYER_ERR_RNG)? as f32;
+                v2.1 += rng.next_range(400, 401).map_err(|_| PLAYER_ERR_RNG)? as f32;
+                // vector3 = (num4 * 16 + 8 - vector2.X, num5 * 16 + 8 - vector2.Y), normalized * 16.
+                let v3 = normalize((x * 16 + 8) as f32 - v2.0, (y * 16 + 8) as f32 - v2.1);
+                let v3 = (v3.0 * 16f32, v3.1 * 16f32);
+                state.scratch_f[0] = v2.0;
+                state.scratch_f[1] = v2.1;
+                state.scratch_f[2] = v3.0;
+                state.scratch_f[3] = v3.1;
+                state.phase = 2006;
+                let c = OutWriter::call(CALL_FLAVOR_SPAWN)
+                    .int(state.extra[2])
+                    .int(x)
+                    .int(y)
+                    .float(v2.0)
+                    .float(v2.1)
+                    .float(v3.0)
+                    .float(v3.1)
+                    .build()?;
+                return Ok(Some(c));
+            }
+            2006 => {
+                state.phase = state.extra[9] as u16;
+                return Ok(None);
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
+    }
+}
+
+/// `Vector2.Normalize` (FNA: the reciprocal of the length).
+fn normalize(x: f32, y: f32) -> (f32, f32) {
+    let inverse = 1.0f32 / (((x * x + y * y) as f64).sqrt() as f32);
+    (x * inverse, y * inverse)
+
+}
+
+#[cfg(test)]
+mod flavor_tests {
+    use super::*;
+
+    #[test]
+    fn the_flavor_of_a_player_that_is_not_mine_returns_at_once() {
+        let mut state = PlayerState::default();
+        state.phase = P_FLAVOR;
+        state.extra[9] = 1133;
+        state.record.who_am_i = 1;
+        state.input.my_player = 0;
+        let input = PlayerWorldInput::default();
+        let empty: [std::cell::Cell<PlayerItemRow>; 0] = [];
+        let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &empty };
+        let mut rng = UnifiedRandom::new(1);
+        assert!(flavor_step(&mut state, None, &ctx, &mut rng).unwrap().is_none());
+        assert_eq!({ state.phase }, 1133);
+    }
+
+    #[test]
+    fn normalize_has_unit_length() {
+        let (x, y) = normalize(3.0, 4.0);
+        assert!((x - 0.6).abs() < 1e-6 && (y - 0.8).abs() < 1e-6);
     }
 }

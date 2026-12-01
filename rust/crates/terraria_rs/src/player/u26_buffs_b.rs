@@ -738,8 +738,17 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 1129 => {
                 let r = &mut state.record;
                 if !(((buff_type_checked(r, state.locals[0])? == 376) && (r.who_am_i == ctx.input.my_player))) { p = 1131; continue; }
-                let t67 = OutWriter::call(PLAYER_CALL_TORCH_GODS_FLAVOR).build()?;
-                return yield_at(state, 1133, t67);
+                // TorchGodsFlavor (native sub-machine, ABI 34 gate I9 decision 2); it returns to the phase 1133.
+                state.extra[9] = 1133;
+                state.phase = super::torch::P_FLAVOR;
+                p = super::torch::P_FLAVOR;
+                continue;
+                }
+                2000..=2006 => {
+                match super::torch::flavor_step(state, host, ctx, rng)? {
+                    Some(c) => return Ok(c),
+                    None => { p = state.extra[9] as u16; continue; }
+                }
                 }
                 1133 => {
                 let r = &mut state.record;
