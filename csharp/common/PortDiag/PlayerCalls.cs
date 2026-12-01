@@ -177,6 +177,8 @@ internal static unsafe partial class PlayerBridge
 		if (id >= PlayerBridge.SpawnCallFirst && id <= PlayerBridge.SpawnCallLast) return ExecuteSpawnCall(p, id, ref c, result);
 		// ABI 35 unit 40 (PlayerTeleportCalls.cs): Teleport and Shellphone_Spawn CALLs 819..825.
 		if (id >= PlayerBridge.TeleportCallFirst && id <= PlayerBridge.TeleportCallLast) return ExecuteTeleportCall(p, id, ref c, result);
+		// ABI 35 unit 42 (PlayerOnHitCalls.cs): OnHit, CollideWithNPCs and ApplyDamageToNPC CALLs 827..839.
+		if (id >= PlayerBridge.OnHitCallFirst && id <= PlayerBridge.OnHitCallLast) return ExecuteOnHitCall(p, id, ref c, result);
 		if (id >= CallReflectedFirst) return ExecuteReflectedCall(p, ref c, result);
 		if (id >= PlayerCall.CutTilesForItem && id <= PlayerCall.IsNotSameAsLastVisualized) return ExecuteItemSpecialCall(p, id, ref c, result);
 		switch (id)

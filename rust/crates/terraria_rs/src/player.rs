@@ -1356,6 +1356,38 @@ pub const PLAYER_CALL_TELEPORT_NET: i32 = 825; // V: i1 style, i2 failed; f0,f1 
 // The teleport search's world flags (teleport_search.rs WorldFlags): bit 0 NPC.downedPlantBoss, 1 NPC.downedBoss3, 2
 // Main.dualDungeonsSeed, 3 WorldGen.Skyblock.lowTiles. Executed by PlayerTeleportCalls.cs.
 pub const PLAYER_CALL_TELE_WORLD_FLAGS: i32 = 826; // getter: ints[0] the flag bits
+// ABI 35 unit 42 (onhit_contact): CALLs 827..839, executed by PlayerOnHitCalls.cs. Getters return in the DONE ints / floats
+// (the NPC-side values are read live, as pristine does); the handles are the entry's Entity arguments (PlayerArgs.Obj).
+/// getter, i1 victim handle: ints[0] kind (0 NPC, 1 Player, -1 none), ints[1] whoAmI, ints[2] NPC type, ints[3] bit0
+/// SpawnedFromStatue, bit1 CanBeChasedBy(this); floats[0..=1] Center, floats[2..=3] velocity.
+pub const PLAYER_CALL_ONHIT_VICTIM: i32 = 827;
+/// V: i1 NPC index: Main.BigBossProgressBar.TryTracking(i1).
+pub const PLAYER_CALL_ONHIT_BOSS_TRACK: i32 = 828;
+/// result IntValue = the new projectile index. i1 source kind (0 OnHit: i2 victim handle, i3 source id; 1 SetBonus: i3 id;
+/// 2 InheritSource: i2 projectile index), i4 type, i5 damage, i6 owner; floats 0..=1 position, 2..=3 velocity, 4 knockback,
+/// 5 ai0, 6 ai1.
+pub const PLAYER_CALL_ONHIT_SPAWN: i32 = 829;
+/// V: i1 projectile index, f0: Main.projectile[i1].localAI[1] = f0.
+pub const PLAYER_CALL_ONHIT_SET_LOCAL_AI1: i32 = 830;
+/// result IntValue = the handle of i1 kind (0 NPC, 1 Player) index i2 (-1 when none).
+pub const PLAYER_CALL_ONHIT_PUSH_HANDLE: i32 = 831;
+/// result IntValue = 1 when Main.npc[i1].noTileCollide.
+pub const PLAYER_CALL_ONHIT_NO_TILE_COLLIDE: i32 = 832;
+/// getter: ints[0..=6] bit i set when Main.npc[i].immune[whoAmI] != 0 (200 NPCs in 7 words).
+pub const PLAYER_CALL_ONHIT_IMMUNE_MASK: i32 = 833;
+/// getter, i1 NPC index: ints[0] defense, ints[1] bits (1 ichor, 2 brokenArmor, 4 betsysCurse), ints[2] the banner type
+/// (`BannerSystem.NPCtoBanner(BannerID())`), floats[0] the banner's DamageDealt sample (0 when no banner), floats[1..=2] Center.
+pub const PLAYER_CALL_ONHIT_NPC_INFO: i32 = 834;
+/// V: NPCDamageTracker.SetSourceForNextHit(Main.npc[i1], new PlayerNPCHitSource(i2, i3, handle i4)).
+pub const PLAYER_CALL_ONHIT_HIT_SOURCE: i32 = 835;
+/// result IntValue = Main.npc[i1].StrikeNPC(i2 damage, f0 knockBack, i3 hitDirection, i4 crit, fromNet false, owner i5).
+pub const PLAYER_CALL_ONHIT_STRIKE: i32 = 836;
+/// V: i1 damage: addDPS(i1) (DateTime state, not in the record).
+pub const PLAYER_CALL_ONHIT_ADD_DPS: i32 = 837;
+/// getter, i1 projectile index: ints[0] trap, ints[1] minion, ints[2] sentry, ints[3] MinionShot[type] || SentryShot[type].
+pub const PLAYER_CALL_ONHIT_PROJECTILE_INFO: i32 = 838;
+/// V: Main.npc[i1].immune[whoAmI] = i2.
+pub const PLAYER_CALL_ONHIT_SET_NPC_IMMUNE: i32 = 839;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
