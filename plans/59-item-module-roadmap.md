@@ -527,6 +527,12 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 - World item physics (ABI 38): the census phases (drop, shimmer, wet, lava, despawn, recoverable return, combine), and a
   per-tick compare of the native world item against the managed one for a scripted drop in the 600-tick arms.
 - Native `FindOwner` against managed for a scripted drop with two players (the reservation messages).
+- Shops (ABI 41): `SetupShop` for every shop type against managed (the stock rows, the custom prices, the currency, the
+  `isAShopItem` flags), with the flags and bosses in both states; the coin total path (`num2`) with a full coin stack.
+- Shimmer (ABI 38 addendum): `GetShimmered` for coin, transform, slime rainbow, slime rain, NPC release and the decraft
+  spawn list, against managed; `VoodooDollLavaDeath` with a bunny and with town NPCs.
+- Quick selections (ABI 39 unit 51): `QuickMana`, `QuickGrapple`, `QuickBuff` item choices against managed for a scripted
+  inventory (potion delay, void bag, the buff-27 draw).
 - Loot bags (ABI 39, unit 52): OpenBossBag, OpenFishingCrate and TryGettingDevArmor against managed, scripted per bag
   type (every case): the draw sequence and the spawned list in order, with the same seed; the coin tail value.
 - Inventory core (ABI 39, unit 51): `GetItem` order and the pickup popups/logs against managed for a scripted pickup into
