@@ -18,6 +18,7 @@ pub mod collision_remaining;
 /// their output through a pointer instead of returning the value directly.
 pub mod layout;
 pub mod ffi_slice;
+pub mod item;
 pub mod item_record;
 pub mod liquid;
 pub mod liquid_bridge;

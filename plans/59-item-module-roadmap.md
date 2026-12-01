@@ -13,7 +13,7 @@ is at the end of this file ("Pending live checks").
 | Step | State | Evidence |
 |---|---|---|
 | 1. This roadmap | done (this commit) | docs only |
-| 2. Item defaults table from pristine `SetDefaults` | next | generator `tools/gen-item-defaults.py` (reads pristine source only; no oracle run) |
+| 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
 | 3. Prefixes, value/rarity, stack/merge | planned | pure functions with unit tests |
 | 4. Recipe table and availability | planned | generator `tools/gen-recipes.py`; unit tests |
 | 5. Drop-rule database as data | planned | pending decision D7 |
@@ -64,6 +64,25 @@ pristine tree (`terraria-reference/decompiled-pristine/Terraria`, read only). Ea
 - Presentation and services (managed, §10 "UI, drawing, audio"): tooltips, `RebuildTooltip`, colours, dust and sounds,
   `UpdateItem_VisualEffects`, `Chest` and shop UI, `ItemSlot`, `Main.DrawInventory`, `GameShaders` dye registry lookups
   (read as a service until the registry exists), netcode sends (plan 58 decision 2).
+
+### Step 2 status (2026-12-01, quiet mode)
+
+- Generator: `tools/gen-item-defaults.py` (pristine source only, no oracle). It parses `SetDefaults1..5` with their nested
+  `switch`/`if` blocks into an op tree: `Set` (literal field assignments), `Helper` (literal-argument `DefaultTo*` and
+  `SetWeaponValues`/`SetShopValues`/`SetFoodDefaults` calls), `Switch`, `If` (`type == N` and `type >= A && type <= B`),
+  `Return`, and `Raw` (text kept, refused by the strict interpreter).
+- Counts: 25,812 Set ops, 540 Helper ops, 4,156 Raw statements, 90 switches, 76 expressible ifs, 38 raw ifs, 1,370 returns.
+  Raw breakdown: 1,603 `sellPrice`/`buyPrice` values, 624 `ItemRarityColor.*`, 590 `SoundID.*`, 884 `DefaultToPlaceableTile`
+  with non-literal (tile/ammo ID) arguments, 762 `SetShopValues` with a computed rarity or price, 18 `Variant` checks, and
+  about 1,300 other expressions (`AmmoID.*`, `Color`, `shadowOrbPrice`, `this.type = type`).
+- Next for the table (step 2b): resolve enum and ID constants (`ItemRarityColor`, `SoundID`, `AmmoID`, `TileID`) from
+  pristine as literals, and port `sellPrice`/`buyPrice` as native `Expr` ops. Until then strict runs refuse those types.
+- Interpreter: `item::defaults` picks the one `SetDefaultsN` by id range (as pristine does), refuses food types
+  (`ItemID.Sets.IsFood` is not in the table yet), and refuses Raw/Helper ops in strict mode. Tests check the literal fields
+  of types 1, 2 and 1367 against pristine.
+- Not done in step 2: the post-steps of `SetDefaults` (dye from `GameShaders`, bait rarity, `projHook` use time, drill
+  scaling, food hold style, the 1803-1807 recursion, `RebuildTooltip`, deprecated types), `ResetStats`, and I36-002
+  (the `ItemRecord` extension slot, pending, quiet mode).
 
 ## Decisions
 
