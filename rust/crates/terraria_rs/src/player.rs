@@ -1257,13 +1257,11 @@ pub const PLAYER_CALL_BEE_ACHIEVEMENT: i32 = 660;
 
 // ABI 35 unit 37 (hurt, KillMe, KillMeForGood, KillMe_DustExplosion): CALLs 720..=767, executed by PlayerHurtCalls.cs.
 pub const PLAYER_CALL_HURT_ALLOW_SHIMMER_DODGE: i32 = 720; // B: AllowShimmerDodge(reason i1, cooldownCounter i2, dodgeable i3)
-pub const PLAYER_CALL_HURT_SET_BITS: i32 = 721; // V: cooldown i1; ints[0] bits (0 ImmuneTimerOnly, 1 Counter, 2 TeamDamageShare, 3 Retaliate), ints[1] 1 when the cooldown is valid
 pub const PLAYER_CALL_HURT_MYSTIC_SASH_DODGE: i32 = 722; // V: DoMysticSashDodge()
 pub const PLAYER_CALL_HURT_BRAIN_HELD: i32 = 723; // B: brainOfConfusionItem != null && !IsAir
 pub const PLAYER_CALL_HURT_NOTIFY_DAMAGE: i32 = 724; // V: Main.NotifyOfEvent(GameNotificationType.Damage) (owner)
 pub const PLAYER_CALL_HURT_FOOTBALL: i32 = 725; // V: hasFootball loop (inventory 4743 projectiles); i1 hitDirection
 pub const PLAYER_CALL_HURT_SPECIAL_PROJECTILES: i32 = 726; // V: selected item types 4788..4790 kill the owned projectiles 877..879
-pub const PLAYER_CALL_HURT_CALC_TAKE: i32 = 727; // D: Main.CalculateDamagePlayersTake(i1 damage, statDefense)
 pub const PLAYER_CALL_HURT_SOLAR_CONSUME: i32 = 728; // B: ConsumeSolarFlare()
 pub const PLAYER_CALL_HURT_SOLAR_BURST: i32 = 729; // V: the owner's solar flare burst; i1 reason handle
 pub const PLAYER_CALL_HURT_PALADIN_SEARCH: i32 = 730; // paladin's shield search: ints[0] nearest player (-1 none), ints[1] local hit flag, floats[0] distance
@@ -1277,7 +1275,6 @@ pub const PLAYER_CALL_HURT_RETALIATE: i32 = 737; // V: the retaliate block (brai
 pub const PLAYER_CALL_HURT_PLAY_SOUND: i32 = 738; // V: PlayHurtSound()
 pub const PLAYER_CALL_HURT_BLINK: i32 = 739; // V: eyeHelper.BlinkBecausePlayerGotHurt()
 pub const PLAYER_CALL_HURT_HIT_DUST: i32 = 740; // V: the hurt dust loop (living branch); i1,i2 num24 (double)
-pub const PLAYER_CALL_HURT_PVP_TAKE: i32 = 741; // D: Main.CalculateDamagePlayersTakeInPVP(i1 damage, statDefense)
 pub const PLAYER_CALL_HURT_STOP_VANITY: i32 = 742; // V: StopVanityActions(true)
 pub const PLAYER_CALL_KILL_ME_COLLECT_MINIONS: i32 = 743; // V: owner: _localMinionRespawner.CollectMinionsFor(this)
 pub const PLAYER_CALL_KILL_ME_TRAP_ACHIEVEMENT: i32 = 744; // V: trapDebuffSource: AchievementsHelper.HandleSpecialEvent(this, 4)
@@ -1292,7 +1289,7 @@ pub const PLAYER_CALL_KILL_ME_DROP_ITEMS: i32 = 752; // V: i1 gemsOnly: DropItem
 pub const PLAYER_CALL_KILL_ME_HARDCORE: i32 = 753; // V: owner and difficulty 2: HardcoreDeathPenalty()
 pub const PLAYER_CALL_KILL_ME_DEATH_SOUND: i32 = 754; // V: PlayDeathSound()
 pub const PLAYER_CALL_KILL_ME_TENTH_ANNIVERSARY: i32 = 755; // V: Main.tenthAnniversaryWorld dust and gore loops
-pub const PLAYER_CALL_KILL_ME_RESPAWN_TIME: i32 = 756; // I: GetRespawnTime(i1 pvp)
+pub const PLAYER_CALL_KILL_ME_RESPAWN_SCAN: i32 = 768; // ints[0] AnyBossHindersRespawnTime(), ints[1] an active other player (GetRespawnTime, pristine 39448)
 pub const PLAYER_CALL_KILL_ME_CHILD_SAFETY: i32 = 757; // B: ChildSafety.Disabled
 pub const PLAYER_CALL_KILL_ME_DEATH_TEXT: i32 = 758; // V: i1 reason: deathText = GetDeathText(name); ChatHelper.BroadcastChatMessage (the text is kept for KILL_ME_TOMBSTONE)
 pub const PLAYER_CALL_KILL_ME_PVP_COINS: i32 = 759; // V: i1 pvp: lostCoins (0 for pvp, else DropCoins()) and lostCoinString

@@ -29,13 +29,11 @@ namespace Terraria.PortDiag;
 internal static class HurtCall
 {
 	internal const int HurtAllowShimmerDodge = 720;
-	internal const int HurtSetBits = 721;
 	internal const int HurtMysticSashDodge = 722;
 	internal const int HurtBrainHeld = 723;
 	internal const int HurtNotifyDamage = 724;
 	internal const int HurtFootball = 725;
 	internal const int HurtSpecialProjectiles = 726;
-	internal const int HurtCalcTake = 727;
 	internal const int HurtSolarConsume = 728;
 	internal const int HurtSolarBurst = 729;
 	internal const int HurtPaladinSearch = 730;
@@ -49,7 +47,6 @@ internal static class HurtCall
 	internal const int HurtPlaySound = 738;
 	internal const int HurtBlink = 739;
 	internal const int HurtHitDust = 740;
-	internal const int HurtPvpTake = 741;
 	internal const int HurtStopVanity = 742;
 	internal const int KillMeCollectMinions = 743;
 	internal const int KillMeTrapAchievement = 744;
@@ -64,7 +61,7 @@ internal static class HurtCall
 	internal const int KillMeHardcore = 753;
 	internal const int KillMeDeathSound = 754;
 	internal const int KillMeTenthAnniversary = 755;
-	internal const int KillMeRespawnTime = 756;
+	internal const int KillMeRespawnScan = 768;
 	internal const int KillMeChildSafety = 757;
 	internal const int KillMeDeathText = 758;
 	internal const int KillMePvpCoins = 759;
@@ -80,7 +77,7 @@ internal static class HurtCall
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int HurtCallFirst = 720, HurtCallLast = 767;
+	internal const int HurtCallFirst = 720, HurtCallLast = 768;
 
 	private static readonly MethodInfo _allowShimmerDodge = typeof(Player).GetMethod("AllowShimmerDodge", BindingFlags.Static | BindingFlags.NonPublic);
 	private static readonly MethodInfo _playDeathSound = typeof(Player).GetMethod("PlayDeathSound", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -124,23 +121,7 @@ internal static unsafe partial class PlayerBridge
 				SetBool(result, v);
 				return true;
 			}
-			case HurtCall.HurtSetBits:
-			{
-				// ImmunityCooldownID.Sets for the cooldown: bit 0 ImmuneTimerOnlyLimitsEffects, 1 Counter, 2 TeamDamageShare, 3 Retaliate.
-				bool valid = a1 == ImmunityCooldownID.General || (a1 >= 0 && a1 <= 5);
-				int bits = 0;
-				if (valid)
-				{
-					if (ImmunityCooldownID.Sets.ImmuneTimerOnlyLimitsEffects[a1]) bits |= 1;
-					if (ImmunityCooldownID.Sets.Counter[a1]) bits |= 2;
-					if (ImmunityCooldownID.Sets.TeamDamageShare[a1]) bits |= 4;
-					if (ImmunityCooldownID.Sets.Retaliate[a1]) bits |= 8;
-				}
-				result->Ints[0] = bits;
-				result->Ints[1] = valid ? 1 : 0;
-				return true;
-			}
-			case HurtCall.HurtMysticSashDodge:
+						case HurtCall.HurtMysticSashDodge:
 				p.DoMysticSashDodge();
 				InvalidateContext();
 				return true;
@@ -181,10 +162,7 @@ internal static unsafe partial class PlayerBridge
 				}
 				return true;
 			}
-			case HurtCall.HurtCalcTake:
-				SetDouble(result, Main.CalculateDamagePlayersTake(a1, p.statDefense));
-				return true;
-			case HurtCall.HurtSolarConsume:
+						case HurtCall.HurtSolarConsume:
 				SetBool(result, p.ConsumeSolarFlare());
 				InvalidateContext();
 				return true;
@@ -293,10 +271,7 @@ internal static unsafe partial class PlayerBridge
 				HurtDust(p, DoubleArg(a1, a2), a3);
 				InvalidateContext();
 				return true;
-			case HurtCall.HurtPvpTake:
-				SetDouble(result, Main.CalculateDamagePlayersTakeInPVP(a1, p.statDefense));
-				return true;
-			case HurtCall.HurtStopVanity:
+						case HurtCall.HurtStopVanity:
 				p.StopVanityActions(true);
 				InvalidateContext();
 				return true;
@@ -530,9 +505,28 @@ internal static unsafe partial class PlayerBridge
 				TenthAnniversaryDeath(p);
 				InvalidateContext();
 				return true;
-			case HurtCall.KillMeRespawnTime:
-				SetInt(result, (int)_respawnTime.Invoke(p, new object[] { a1 != 0 }));
+			case HurtCall.KillMeRespawnScan:
+			{
+				// GetRespawnTime's scans (pristine 39483-39494 and 39470-39480): ints[0] AnyBossHindersRespawnTime(), ints[1] an
+				// active player other than this one (the getGoodWorld branch).
+				bool boss = false;
+				for (int i = 0; i < Main.maxNPCs && !boss; i++)
+				{
+					NPC nPC = Main.npc[i];
+					if (nPC.active && nPC.type != 395 && (nPC.boss || nPC.type == 13 || nPC.type == 14 || nPC.type == 15) && (Math.Abs(p.Center.X - nPC.Center.X) + Math.Abs(p.Center.Y - nPC.Center.Y) < 4000f || nPC.interactedWithPlayerLocally))
+					{
+						boss = true;
+					}
+				}
+				bool other = false;
+				for (int i = 0; i < 255 && !other; i++)
+				{
+					if (i != p.whoAmI && Main.player[i].active) other = true;
+				}
+				result->Ints[0] = boss ? 1 : 0;
+				result->Ints[1] = other ? 1 : 0;
 				return true;
+			}
 			case HurtCall.KillMeChildSafety:
 				SetBool(result, ChildSafety.Disabled);
 				return true;

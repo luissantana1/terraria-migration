@@ -74,6 +74,15 @@ pub extern "C" fn trs_calc_damage_npcs_take(damage: i32, defense: i32) -> f64 {
     num
 }
 
+/// `Main.CalculateDamagePlayersTakeInPVP(Damage, Defense)` (pristine Main.cs 67649): `Damage - Defense * 0.5`, floored at 1.
+pub fn calc_damage_players_take_in_pvp(damage: i32, defense: i32) -> f64 {
+    let mut num = f64::from(damage) - f64::from(defense) * 0.5;
+    if num < 1.0 {
+        num = 1.0;
+    }
+    num
+}
+
 /// `Main.CalculateDamagePlayersTake` (server/Terraria/Main.cs:67671).
 ///
 /// Three branches, checked in this order: master, then expert, then the default. Master is checked

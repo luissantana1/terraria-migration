@@ -5,7 +5,7 @@
 //!
 //! Each statement is native (record reads and writes, the draws with the same `Main.rand` order) or a CALL: a managed statement
 //! (or a statement group: a dust loop, a projectile spawn, a file delete) run by `csharp/common/PortDiag/PlayerHurtCalls.cs` on
-//! the real Player. The CALL ids are 720..=767 (player.rs). Managed Player methods the bodies call (StopVanityActions,
+//! the real Player. The CALL ids are 720..=768 (player.rs; 721, 727, 741 and 756 are retired). Managed Player methods the bodies call (StopVanityActions,
 //! PlayHurtSound, DropItems, ...) are CALLs of side effects, as in earlier units; a method of this unit (KillMe_DustExplosion,
 //! KillMe) is a CALL to its entry (1000 + entry), so it runs native when admitted.
 //!
@@ -20,6 +20,8 @@
 use super::super::player::PLAYER_CALL_ENTRY_BASE;
 use super::buffs;
 use super::equip::draw;
+use crate::trs_calc_damage_players_take;
+use crate::calc_damage_players_take_in_pvp;
 use super::*;
 
 /// Admitted: every entry of the unit is ported (Hurt, KillMe, KillMeForGood, KillMe_DustExplosion).
@@ -76,6 +78,29 @@ fn owner(state: &PlayerState) -> bool {
 /// `ImmunityCooldownID` index check: the cooldown is General (-1) or one of the six counters.
 fn cooldown_valid(cd: i32) -> bool {
     (GENERAL..=5).contains(&cd)
+}
+
+/// `ImmunityCooldownID.Sets` for a cooldown (pristine ID/ImmunityCooldownID.cs): bit 0 ImmuneTimerOnlyLimitsEffects (PaladinsShield),
+/// 1 Counter (General, BossNoCheese), 2 TeamDamageShare (General, BossNoCheese), 3 Retaliate (General, BossNoCheese, PaladinsShield).
+/// None when the cooldown is not General or one of the six counters (the pristine index throws).
+pub fn immunity_sets(cd: i32) -> Option<i32> {
+    match cd {
+        GENERAL | 1 => Some(SET_COUNTER | SET_TEAM_SHARE | SET_RETALIATE),
+        5 => Some(SET_IMMUNE_ONLY_LIMITS | SET_RETALIATE),
+        0 | 2 | 3 | 4 => Some(0),
+        _ => None,
+    }
+}
+
+/// `Main.CalculateDamagePlayersTake(damage, statDefense)` difficulty: 2 master, 1 expert, else 0 (the world input flags).
+fn take_difficulty(input: &PlayerWorldInput) -> i32 {
+    if input.has(PLAYER_WORLD_MASTER) {
+        2
+    } else if input.has(PLAYER_WORLD_EXPERT) {
+        1
+    } else {
+        0
+    }
 }
 
 /// A CALL with the given id and arguments from ints[1..].
@@ -146,13 +171,10 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                 state.phase = 3;
             }
             3 => return call_at(state, 4, PLAYER_CALL_SET_OR_REQUEST_SPECTATING, &[-1]),
-            4 => return call_at(state, 5, PLAYER_CALL_HURT_SET_BITS, &[cd]),
-            5 => {
-                let h = ans(host)?;
-                if h.ints[1] == 0 || !cooldown_valid(cd) {
+            4 => {
+                let Some(sets) = immunity_sets(cd) else {
                     return call_at(state, 6, PLAYER_CALL_THROW_PRISTINE, &[]);
-                }
-                let sets = h.ints[0];
+                };
                 let flag = if cd == GENERAL { state.record.immune == 0 } else { state.record.hurt_cooldowns[cd as usize] <= 0 };
                 let flag2 = state.record.who_am_i != state.input.my_player && !pvp;
                 state.locals[3] = sets;
@@ -217,10 +239,11 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                 // stealth = 1f; int num = Damage; num2 = Main.CalculateDamagePlayersTake(num, statDefense);
                 state.record.stealth = 1f32;
                 state.locals[0] = damage;
-                return call_at(state, 19, PLAYER_CALL_HURT_CALC_TAKE, &[damage]);
+                let take = trs_calc_damage_players_take(damage, state.record.stat_defense, take_difficulty(ctx.input));
+                set_f64_local(state, 1, take);
+                state.phase = 19;
             }
             19 => {
-                set_f64_local(state, 1, ints_to_f64(ans(host)?.ints[0], ans(host)?.ints[1]));
                 if crit {
                     state.locals[0] = state.locals[0].wrapping_mul(2);
                 }
@@ -428,13 +451,10 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
             48 => state.phase = 50,
             50 => {
                 // if (pvp) num2 = Main.CalculateDamagePlayersTakeInPVP(num, statDefense);
-                state.phase = 54;
                 if pvp {
-                    return call_at(state, 52, PLAYER_CALL_HURT_PVP_TAKE, &[state.locals[0]]);
+                    let take = calc_damage_players_take_in_pvp(state.locals[0], state.record.stat_defense);
+                    set_f64_local(state, 1, take);
                 }
-            }
-            52 => {
-                set_f64_local(state, 1, ints_to_f64(ans(host)?.ints[0], ans(host)?.ints[1]));
                 state.phase = 54;
             }
             54 => {
@@ -573,9 +593,23 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 state.record.dead = 1;
                 return call_at(state, 21, PLAYER_CALL_SET_OR_REQUEST_SPECTATING, &[-1]);
             }
-            21 => return call_at(state, 22, PLAYER_CALL_KILL_ME_RESPAWN_TIME, &[pvp as i32]),
+            21 => {
+                // The boss and other-player scans are read by one CALL (the world and the NPC and player tables, not in the
+                // context); only when the GetRespawnTime branch reads them (netMode != 0 and not pvp).
+                if respawn_scan_needed(ctx.input, pvp) {
+                    return call_at(state, 22, PLAYER_CALL_KILL_ME_RESPAWN_SCAN, &[]);
+                }
+                state.phase = 22;
+            }
             22 => {
-                state.record.respawn_timer = ans(host)?.int_value;
+                // respawnTimer = GetRespawnTime(pvp); immuneAlpha = 0; (ChildSafety below)
+                let (boss, other) = if respawn_scan_needed(ctx.input, pvp) {
+                    let h = ans(host)?;
+                    (h.ints[0] != 0, h.ints[1] != 0)
+                } else {
+                    (false, false)
+                };
+                state.record.respawn_timer = get_respawn_time(ctx.input, pvp, boss, other);
                 state.record.immune_alpha = 0;
                 state.phase = 23;
                 return call_at(state, 23, PLAYER_CALL_KILL_ME_CHILD_SAFETY, &[]);
@@ -636,8 +670,66 @@ mod tests {
     }
 
     #[test]
+    fn immunity_sets_match_the_pristine_id_file() {
+        // ImmunityCooldownID.Sets: bit 0 ImmuneTimerOnly (5), 1 Counter (-1, 1), 2 TeamDamageShare (-1, 1), 3 Retaliate (-1, 1, 5).
+        assert_eq!(immunity_sets(GENERAL), Some(14));
+        assert_eq!(immunity_sets(1), Some(14));
+        assert_eq!(immunity_sets(5), Some(9));
+        assert_eq!(immunity_sets(0), Some(0));
+        assert_eq!(immunity_sets(6), None);
+    }
+
+    #[test]
+    fn respawn_time_is_600_with_a_boss_600_more_and_expert_scaling() {
+        let mut input = PlayerWorldInput::default();
+        assert_eq!(get_respawn_time(&input, false, false, false), 600);
+        input.net_mode = 2;
+        assert_eq!(get_respawn_time(&input, false, true, false), 1200);
+        assert_eq!(get_respawn_time(&input, true, true, false), 600, "a pvp death ignores the boss");
+        input.world_flags = PLAYER_WORLD_EXPERT;
+        assert_eq!(get_respawn_time(&input, false, false, false), 900);
+    }
+
+    #[test]
+    fn pvp_damage_takes_half_the_defense_and_floors_at_one() {
+        assert_eq!(calc_damage_players_take_in_pvp(12, 4), 10.0);
+        assert_eq!(calc_damage_players_take_in_pvp(3, 20), 1.0);
+    }
+
+    #[test]
+    fn kill_me_for_good_is_an_exception_to_the_census() {
+        // Documented in plans/player-abi35-brief.md: it deletes the character's save file, so no census phase reaches it.
+        assert!(admits(PLAYER_ENTRY_KILL_ME_FOR_GOOD));
+    }
+
+    #[test]
     fn cooldowns_are_general_or_one_of_six() {
         assert!(cooldown_valid(GENERAL) && cooldown_valid(5));
         assert!(!cooldown_valid(-2) && !cooldown_valid(6));
     }
+}
+
+/// `GetRespawnTime(pvp)` (pristine 39448-39481): the boss hinders the respawn only off pvp in a network game; `boss` is
+/// AnyBossHindersRespawnTime, `other` the active other player the getter-world branch doubles for.
+pub fn get_respawn_time(input: &PlayerWorldInput, pvp: bool, boss: bool, other: bool) -> i32 {
+    let mut num: i32 = 600;
+    let mut flag = false;
+    if input.net_mode != 0 && !pvp {
+        flag = boss;
+    }
+    if flag {
+        num += 600;
+    }
+    if input.has(PLAYER_WORLD_EXPERT) {
+        num = ((num as f64) * 1.5) as i32;
+    }
+    if flag && input.has(PLAYER_WORLD_GET_GOOD) && input.net_mode != 0 && other {
+        num *= 2;
+    }
+    num
+}
+
+/// Whether `GetRespawnTime` reads the scans (the branch that needs `netMode != 0` and not pvp).
+pub fn respawn_scan_needed(input: &PlayerWorldInput, pvp: bool) -> bool {
+    input.net_mode != 0 && !pvp
 }
