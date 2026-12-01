@@ -375,6 +375,22 @@ Measured in pristine `Recipe.cs` (read only):
   (`TryDismountWithResult`, `CanMount`, `QuickMinecart` and the tile scans, `QuickMinecartSnap`) and stays with the Player
   module as a CALL; no item logic is left in it.
 
+### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
+
+- `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
+  `AddItemToShop`. `Resize` names the slots that are `null` in pristine when `_itemsGotSet` is false (the Vec cannot hold
+  null; the caller must treat them as absent). The sellback helper's count (`Main.shopSellbackHelper.Remove`) is an input.
+  Tests: 3.
+- Not started: `SetupShop(type)` (Chest.cs 1354-3546, about 2,190 lines, 649 `SetDefaults`). Its grammar: `array[num].
+  SetDefaults(id); num++` stock rows, `shopCustomPrice` and `shopSpecialCurrency` (not in the record: the shop row carries
+  them), `if` and `else if` on flags (`Main.hardMode`, the moon phase, the bosses, zones, `HasItem`), float compares on
+  `bestiaryProgressReport.CompletionPercent` and on positions, a 64-bit coin total over the inventory, `while` loops with a
+  counter, and `Item.buyPrice(...)`. The generator to write: `tools/gen-shop.py` with typed atoms (int, long, float) and an
+  input enum for each player, world and NPC read; same rules as gen-loot (any unknown construct is an error).
+- Not started: `SetupTravelShop` and its three helpers (about 700 lines, rarity draws over `Main.rand` and the luck of the
+  player with the highest luck). `BestiaryGirl_IsFairyTorchAvailable` and `DidDiscoverBestiaryEntry` (small, to read).
+- Tests: chest 3 new; the full suite is in the commit message.
+
 ## Decisions
 
 Proposals, marked as such. Decisions 1-4 are needed before step 2 is merged; 5-7 can wait. Step 2 and later steps are
