@@ -381,7 +381,15 @@ Measured in pristine `Recipe.cs` (read only):
   `AddItemToShop`. `Resize` names the slots that are `null` in pristine when `_itemsGotSet` is false (the Vec cannot hold
   null; the caller must treat them as absent). The sellback helper's count (`Main.shopSellbackHelper.Remove`) is an input.
   Tests: 3.
-- Not started: `SetupShop(type)` (Chest.cs 1354-3546, about 2,190 lines, 649 `SetDefaults`). Its grammar: `array[num].
+- SetupShop (step 2, done): `tools/gen-shop.py` (pristine Chest.cs, read only; `--check` is a fixed point) emits
+  `item/shop_table.rs`: the body as op trees with typed atoms (70 `ShopAtom` reads of the player, the world, the NPCs and the
+  bestiary report; 8 `ShopCall`s, two of them native: the inventory reads and `MainPlayerHasItem`). `item/shop.rs` runs it
+  with C# typing (int and long as i64 with the 64-bit limit noted, bool, float f32, double f64, assignment conversion).
+  Stock rows: `Stock` is `SetDefaults` (resets the two fields outside the record, as ResetStats does), `CustomPrice` and
+  `SpecialCurrency` are side vectors, `isAShopItem` is the record's flag. Tests: 5.
+  The inputs the production bridge must provide: every `ShopAtom` and `ShopCall` variant (listed in the generated file),
+  the travel shop item (`Main.travelShop[j]`), and `CustomCurrencyID.DefenderMedals` (a runtime id).
+- Previously listed (now step 2 above): `SetupShop(type)` (Chest.cs 1354-3546, about 2,190 lines, 649 `SetDefaults`). Its grammar: `array[num].
   SetDefaults(id); num++` stock rows, `shopCustomPrice` and `shopSpecialCurrency` (not in the record: the shop row carries
   them), `if` and `else if` on flags (`Main.hardMode`, the moon phase, the bosses, zones, `HasItem`), float compares on
   `bestiaryProgressReport.CompletionPercent` and on positions, a 64-bit coin total over the inventory, `while` loops with a

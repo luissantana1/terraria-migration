@@ -19,6 +19,8 @@ pub mod recipe;
 pub mod recipe_avail;
 pub mod recipe_shimmer;
 pub mod recipe_table;
+pub mod shop;
+pub mod shop_table;
 pub mod stacking;
 pub mod value;
 pub mod world;
