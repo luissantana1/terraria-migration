@@ -262,7 +262,7 @@
 //!
 //! | id  | unit | managed method (Player), pristine line | inputs (args) | outputs (DONE) |
 //! |-----|------|-----------------------------------------|---------------|----------------|
-//! | 400 | 25..=27 buffs | `UpdateBuffs(int i)` 9942 (segments A/B/C) | i i0 | - |
+//! | 400 | 25..=27 buffs | `UpdateBuffs(int i)` 9942 (segments A/B/C) (**ported**) | i i0 | - |
 //! | 448 | 28 buff_ops | `AddBuff(int type, int time, bool fromNetPvP=false)` 5255 (**ported**) | type i0, time i1, fromNetPvP i2 | - |
 //! | 449 | 28 buff_ops | `DelBuff(int b)` 5443 (**ported**) | b i0 | - |
 //! | 450 | 28 buff_ops | `ClearBuff(int type)` 5464 (**ported**) | type i0 | - |
@@ -289,8 +289,8 @@
 //! | 487 | 30 equips | `RefreshInfoAccsFromTeamPlayers()` 12741 | - | - |
 //! | 488 | 30 equips | `CanUseStressBall() -> bool` 14447 | - | ret i0 |
 //! | 489 | 30 equips | `SpawnHallucination(Item item)` 14148 | item i0 | - |
-//! | 496 | 31 armor | `GrantArmorBenefits(Item armorPiece)` 13201 | armorPiece i0 | - |
-//! | 512 | 32..=33 equip_func | `ApplyEquipFunctional(int itemSlot, Item currentItem)` 14473 (segments A/B) | itemSlot i0, currentItem i1 | - |
+//! | 496 | 31 armor | `GrantArmorBenefits(Item armorPiece)` 13201 (**ported**) | armorPiece i0 | - |
+//! | 512 | 32..=33 equip_func | `ApplyEquipFunctional(int itemSlot, Item currentItem)` 14473 (segments A/B) (**ported**) | itemSlot i0, currentItem i1 | - |
 //! | 544 | 34 sets | `UpdateArmorSets(int i)` 16417 | i i0 | - |
 //! | 545 | 34 sets | `Update_TimerCrit()` 28535 | - | - |
 //! | 546 | 34 sets | `Update_SnappingStone()` 28611 | - | - |
@@ -1049,6 +1049,13 @@ pub const PLAYER_CALL_PLAYER_HURT: i32 = 627;
 pub const PLAYER_CALL_PLAYER_FIND_BUFF_INDEX: i32 = 628;
 /// Main.projectile[ints[1]].originalDamage = ints[2].
 pub const PLAYER_CALL_SET_PROJECTILE_ORIGINAL_DAMAGE: i32 = 629;
+/// Throws the exception the pristine statement throws at this point (ints[1]: 0 IndexOutOfRangeException, 1
+/// NullReferenceException). The host has applied the record, items, statics and RNG before every command, so the managed
+/// state is the pristine state at the throw; the bridge lets the exception leave the entry with no restore and no managed
+/// re-run. Never resumes.
+pub const PLAYER_CALL_THROW_PRISTINE: i32 = 630;
+pub const PLAYER_THROW_INDEX_OUT_OF_RANGE: i32 = 0;
+pub const PLAYER_THROW_NULL_REFERENCE: i32 = 1;
 /// CALL ids from here on call an entry: `PLAYER_CALL_ENTRY_BASE + entry` (ABI 33 rule, module comment).
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).

@@ -30,7 +30,9 @@ internal static unsafe partial class PlayerBridge
 		BuffCallSetTalkNpc = 618, BuffCallNpcState = 619, BuffCallNpcCenter = 620, BuffCallNpcBuffImmune = 621,
 		BuffCallPlayerState = 622, BuffCallPlayerCenter = 623, BuffCallPlayerBuffImmune = 624, BuffCallProjectileState = 625,
 		BuffCallProjectileKill = 626, BuffCallPlayerHurt = 627, BuffCallPlayerFindBuffIndex = 628,
-		BuffCallSetProjectileOriginalDamage = 629;
+		BuffCallSetProjectileOriginalDamage = 629,
+		// Throws the pristine exception at this point (ints 1: 0 IndexOutOfRange, 1 NullReference); never returns.
+		BuffCallThrowPristine = 630;
 
 	private static readonly PropertyInfo _talkNpcProperty = typeof(Player).GetProperty("talkNPC", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo _buffUpdateStormTiger = typeof(Player).GetMethod("UpdateStormTigerStatus", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -201,8 +203,20 @@ internal static unsafe partial class PlayerBridge
 				if (a1 < 0 || a1 >= Main.projectile.Length || Main.projectile[a1] == null) return false;
 				Main.projectile[a1].originalDamage = a2;
 				return true;
+			case BuffCallThrowPristine:
+				// The pristine statement throws here (unit 33 CanBeRecorded[105], unit 31 null armorPiece). The pump applied the
+				// native state before this command, so the managed state is pristine's at the throw; RunNative lets it leave.
+				throw new PlayerPristineThrow(a1 == 1 ? new NullReferenceException() : new IndexOutOfRangeException());
 			default:
 				return false;
 		}
 	}
+}
+
+/// Carries an exception the pristine code throws at the point native code reached (CALL 630) out of the pump, past the
+/// failure path: RunNative does not restore and does not re-run managed; the outermost native frame throws `Pristine`.
+internal sealed class PlayerPristineThrow : Exception
+{
+	internal readonly Exception Pristine;
+	internal PlayerPristineThrow(Exception pristine) : base(pristine.Message) { Pristine = pristine; }
 }

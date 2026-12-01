@@ -1,18 +1,16 @@
 //! ABI 34 unit 32 `equip_func_a`: segment A of `ApplyEquipFunctional` (entry 512), pristine Player.cs 14473-15279.
 //!
 //! Ported as a phase machine (generated from the pristine statements, then reviewed): record writes are native, every
-//! managed statement is a CALL (see `csharp/common/PortDiag/PlayerArmorCalls.cs` for 590-599, and `PlayerItems.cs`), and
-//! the statements that cannot be expressed stop the entry with `PLAYER_ERR_NOT_ADMITTED`. The unit is NOT admitted: the
-//! unit-level and per-entry admission both stay false, and no census or per-type differential has been run for it.
+//! managed statement is a CALL (see `csharp/common/PortDiag/PlayerArmorCalls.cs` for 590-599, and `PlayerItems.cs`).
+//! No stop remains. Admitted (entry 512 runs native when units 32 and 33 both are).
 //! Locals that cross a CALL live in `state.locals[4..]` (see `equip::A_LOCALS`).
 //!
 //! Brief: plans/player-abi34-brief.md. Shared chain and helpers: `player/equip.rs`.
 use super::*;
 use super::equip::{cur_item, draw, hide_visible_accessory, SEGMENT_B};
 
-/// Unit-level admission stays false. Not admitted: the census and the per-type differential for this unit are not
-/// approved, so nothing here is claimed to work or to agree with the managed path.
-pub const ADMITTED: bool = false;
+/// Admitted: every statement of segment A is native or a CALL (integration gate, plan 58).
+pub const ADMITTED: bool = true;
 
 /// Per-entry admission (the unit is one segment of the chained entry 512; see `equip::equip_chain`).
 pub fn admits(entry: i32) -> bool {

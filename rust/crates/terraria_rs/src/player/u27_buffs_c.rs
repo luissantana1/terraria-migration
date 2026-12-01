@@ -1,4 +1,4 @@
-//! ABI 34 unit 27 `buffs_c`. Ported (generated from the pristine statements, then reviewed; not admitted).
+//! ABI 34 unit 27 `buffs_c`. Ported (generated from the pristine statements, then reviewed; admitted).
 //!
 //! Brief: plans/player-abi34-brief.md. Entries (player.rs, arguments and outputs in its "ABI 34" table):
 //! * none of its own: this unit is a segment of a chained entry (below).
@@ -16,8 +16,8 @@ use super::*;
 use super::equip::{cur_item, draw};
 use super::buffs::{buff_immune_checked, buff_info, buff_time_checked, buff_type_checked, nebula_buffs, next_buff, segment_next, set_buff_time, set_buff_type, spawn_pet_if_needed_and_set_time, AFTER_LOOP, BUFF_TIME_LEFT_DOES_NOT_DECREASE, SEGMENT_B, SEGMENT_C};
 
-/// Unit-level admission stays false. Not admitted: no census or per-type differential has been run for this unit.
-pub const ADMITTED: bool = false;
+/// Admitted: every statement of this segment is native or a CALL (integration gate, plan 58).
+pub const ADMITTED: bool = true;
 
 /// Per-entry admission (the unit is one segment of the chained entry 400; see `buffs::buffs_chain`).
 pub fn admits(entry: i32) -> bool {

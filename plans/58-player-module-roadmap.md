@@ -16,11 +16,12 @@ ahead of `origin/master` at `6cd518c`. Nothing after `d824d10` is pushed.
 | 34 scaffolding | committed `07e46f0` | 12 units; 6 partly ported with per-entry admission (20 entries after entry 566 was un-admitted), 6 stubs at the time (25-27, 31-33; all six since ported, rows below); no unit admitted as a whole; item table rows 61-100; ABI 34 census phases present |
 | 34 census (step 2.1) | run `fd6726d7c8a7` | 7,000 ticks, 40/40 phases, 13 of the admitted entries called natively, 0 recorded failures; 8 unreached (CountBuffs, the three set-band entries, the four bad-luck entries; entry 566 is no longer admitted). Untested, not verified |
 | 34 brief (step 2.4) | written `plans/player-abi34-brief.md` | shared brief for units 25-36 |
-| 34 unit 31 (`GrantArmorBenefits`, entry 496) | phases 1-2 and the 3017/3993/5100 calls committed (`262d3c7`, `b16fdf3`, earlier `ffe1786`/`9befc5a`) | native for 188 types, 5100 via CALL 595, 3017/3993 via CALL 590 when local; per-type differential 188 of 188 on one input (the local flower path is not exercised); routing counts within one arm: 0 failures. Entry admission still per entry |
+| 34 unit 31 (`GrantArmorBenefits`, entry 496) | phases 1-2 and the 3017/3993/5100 calls committed (`262d3c7`, `b16fdf3`, earlier `ffe1786`/`9befc5a`) | native for 188 types, 5100 via CALL 595, 3017/3993 via CALL 590 when local; per-type differential 188 of 188 on one input (the local flower path is not exercised); routing counts within one arm: 0 failures. Since step I1 every type runs native (no per-type decline) |
 | 34 special CALLs 590-601 | `f74ec21`, `197a46d`, `ea9bfdb`, `6652a51`, `e45ef91` | DoBootsEffect x2, SetStats, case 5107 light, item refs 0-7, SpawnHallucination, AddLight, PlaySound (166, 60), ammoCyclingMode, local AddBuff (599), GetCurMusic (600), GetMaxMusic (601) |
 | 34 item table repack | `5313442` | native item table repacked after each executed CALL; census 60 s, failures 0 (build 6f4ad5700e53) |
-| 34 units 32, 33 | ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`) | all of segments A and B and ApplyWilsonBeard native, CALL or NOT_ADMITTED. Smoke: 1064 unit tests, both builds clean. ADMITTED false. Not run live; per-type differential and admission need approval |
-| 34 units 25, 26, 27 (buff chain, entry 400) | ported (`0942111`, `e3bfbef`, `6af48b1`); stops replaced (`2056d25`, `84e2610`, `037ca61`, `a37719a`, `7c474ba`, `6cd518c`); plan `plans/abi34-units-25-27-plan.md`, CALL inventory `plans/abi34-units-25-27-calls.md` | segments A/B/C and the post-loop epilogue ported; CALLs 602-629; **no stops remain** (the only `NOT_ADMITTED` arm per unit is the default arm for an unknown entry). Smoke at `6cd518c`: 1,087 unit tests, server and host build clean. ADMITTED false in all three, so entry 400 is not admitted. Not run live |
+| 34 units 32, 33 | ported (`84fa564`, `6652a51`, `05e4505`, `e45ef91`) | all of segments A and B and ApplyWilsonBeard native or CALL. Smoke: 1064 unit tests, both builds clean. Admitted at step I1 (row above) |
+| 34 integration gate, step I1 (entries 400, 496, 512) | done 2026-11-30 (this commit) | units 25-27, 31, 32, 33 `ADMITTED = true`; no decline left (unit 31 runs every armor type; CanBeRecorded[105] and a null armorPiece throw the pristine exception through CALL 630). Live census 7,000 ticks (build `37f9493a872b`, `reports/run-server-203718.log`): 42/42 phases, failures 0, declined none; 400 native 6,968, 496 native 3,185, 512 native 34,840. 600-tick default and `PLAYER_LIVE=1` arms both byte-identical to `oracle/mybase.txt`. 1,087 unit tests |
+| 34 units 25, 26, 27 (buff chain, entry 400) | ported (`0942111`, `e3bfbef`, `6af48b1`); stops replaced (`2056d25`, `84e2610`, `037ca61`, `a37719a`, `7c474ba`, `6cd518c`); plan `plans/abi34-units-25-27-plan.md`, CALL inventory `plans/abi34-units-25-27-calls.md` | segments A/B/C and the post-loop epilogue ported; CALLs 602-629; **no stops remain** (the only `NOT_ADMITTED` arm per unit is the default arm for an unknown entry). Smoke at `6cd518c`: 1,087 unit tests, server and host build clean. Admitted at step I1 (row above) |
 Default, `PLAYER_LIVE=1`, `NPC_LIVE=1` and `RUST_LIVE=1` all hash `mybase`; 1,035 Rust tests.
 
 **ABI 34 scaffolding: committed locally as `07e46f0` (not pushed), 2026-11-28.** Per-unit state, both sides
@@ -345,9 +346,29 @@ every unit native").
 `Effect` delegates are a CALL until ported), luck and torch luck, `UpdateLifeRegen`, `UpdateManaRegen`. Census
 phases: every buff type, every accessory and armor set in batches.
 
+### ABI 34 integration gate (before ABI 35)
+
+Added 2026-11-30 at the user's request: a ported entry is not finished until Rust handles it in the running game. No
+other ABI starts until every step below is done. Rules: no decline (`PLAYER_ERR_DECLINED`) and no `NOT_ADMITTED` stop
+in an admitted entry; where pristine throws, native code throws the same exception through CALL 630 after the host has
+applied the native state; each step ends with a 7,000-tick live census (failures 0, declined none) and the 600-tick
+default and `PLAYER_LIVE=1` arms equal to `oracle/mybase.txt`.
+
+| Step | Scope | State |
+|---|---|---|
+| I1 | Entries 400 `UpdateBuffs`, 496 `GrantArmorBenefits`, 512 `ApplyEquipFunctional`: admit units 25-27, 31-33, remove the declines | **done** (row "34 integration gate, step I1" above) |
+| I2 | Unit 28 `buff_ops` remainder: 453 `UpdateHungerBuffs`, 454 `TryToResetHungerToNeutral`, 455 `UpdateStarvingState`, 460 `UpdateAbigailStatus`, 461 `UpdateStormTigerStatus` (CALLs 607-610 become native calls) | not started |
+| I3 | Unit 29 `reset`: 464 `ResetEffects` | not started |
+| I4 | Unit 30 `equips`: 480 `UpdateEquips`, 481 `GrantPrefixBenefits`, 482 `ApplyEquipVanity`, 484-487 the Refresh helpers, 488 `CanUseStressBall`, 489 `SpawnHallucination` (CALLs 580, 581, 595 become native calls) | not started |
+| I5 | Unit 34 `sets`: 544 `UpdateArmorSets` (+ `ArmorSetBonuses.cs`), 545 `Update_TimerCrit`, 546 `Update_SnappingStone`, 550 `Update_HarpyCharm`, 551 `UpdateMaxTurrets` | not started |
+| I6 | Unit 35 `luck`: 560-562 `UpdateLuck` / factors / recalc, 568 `AddCoinLuck`, 569 `UpdateSunScorch`, 570 `UpdateBiomes` | not started |
+| I7 | Unit 36 `regen`: 576 `UpdateLifeRegen`, 577 `UpdateManaRegen`, 579 `HurtLifeRegen` | not started |
+| I8 | Census reach: phases for the unreached ABI 34 entries (452 `CountBuffs`, 547-549 set bands, 564-567 bad luck, 488, 489, 545, 546, 550, 568, 570) so each admitted entry has a non-zero native count; entry 566 stays un-admitted (no caller in pristine) unless the owner decides otherwise | not started |
+| I9 | Unit-level `ADMITTED = true` for units 28-36; brief and this table closed | not started |
+
 ### ABI 35: hurt, death, respawn; one-call update; play test
 
 `Hurt`, `KillMe`, dodges, `UpdateDead`, `Spawn` and the spawn-position search, ghost/spectating, `StatusFromNPC` /
-`StatusToNPC` / PvP, `OnHit`, the player-side NPC collision attacks; then `trs_player_update_all` (the plan-54 walk
+`StatusToNPC` / PvP, `OnHit`, the player-side NPC collision attacks (starts after the ABI 34 integration gate); then `trs_player_update_all` (the plan-54 walk
 over `Main.UpdateWorld_Players`: snapshot, entry 16, commit per player) and the automated client play test covering
 the four ABIs.

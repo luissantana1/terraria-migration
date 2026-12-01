@@ -199,6 +199,9 @@ internal static unsafe partial class PlayerBridge
 	// PlayerDeclined, the managed body ran). A decline is not a failure: nothing was mutated and nothing is rolled back.
 	private const int PlayerDeclined = -9; // PLAYER_ERR_DECLINED in player.rs
 	private static readonly long[] _declined = new long[PlayerEntry.Slots];
+	// CALL 630: entries that threw the pristine exception natively (counted; the exception left the entry).
+	private static readonly long[] _thrown = new long[PlayerEntry.Slots];
+	private static readonly HashSet<int> _thrownEntries = new HashSet<int>();
 	/// Per-family-1-type native completions and their sum, read from Rust (the list is Rust's; nothing here repeats it).
 	/// ABI 34 fixture accessors (counting and comparison only): the family-1 type at index i (0 at the end).
 	internal static int ArmorFamilyTypeAt(int index) => trs_player_armor_family_type(index);
@@ -758,6 +761,14 @@ internal static unsafe partial class PlayerBridge
 		bool body = entry == PlayerEntry.Update;
 		if (body) { _bodySegmentsSeen = 0; _bodyLastPhase = -1; }
 		try { status = RunPump(p, entry, ref args, out done, out kind, out executed); }
+		catch (PlayerPristineThrow t)
+		{
+			// CALL 630: the pristine method throws here. No restore, no managed re-run; nested pumps pass it outward.
+			_thrown[entry]++;
+			if (_thrownEntries.Add(entry)) Console.WriteLine("[PLAYER] native entry " + entry + " threw like pristine (player " + p.whoAmI + "): " + t.Pristine.GetType().Name + " (logged once per entry)");
+			if (_depth > 0) throw;
+			throw t.Pristine;
+		}
 		catch (Exception e) { status = -100; error = e; }
 		if (body)
 		{

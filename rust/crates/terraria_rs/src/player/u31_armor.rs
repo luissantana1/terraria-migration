@@ -1,26 +1,25 @@
-//! ABI 34 unit 31 `armor`. **Partly ported** (per-family routing, plan 58 / plans/player-abi34-brief.md "Unit 31").
+//! ABI 34 unit 31 `armor`. **Ported** (plan 58 / plans/player-abi34-brief.md "Unit 31").
 //!
-//! Entry 496 `GrantArmorBenefits(Item armorPiece)` (pristine Player.cs 13201-14050). Routing is per call: the bridge asks
-//! [`armor_family`] for the item type and runs the native path only for family 1. Every other type keeps the managed body.
+//! Entry 496 `GrantArmorBenefits(Item armorPiece)` (pristine Player.cs 13201-14050), native for every item type. The method
+//! branches only on `armorPiece.type` (besides the unconditional defense, lifeRegen and shield lines), so a type with no
+//! group of its own runs the prologue and matches nothing, as in pristine.
 //!
-//! Phase 1 (this family): the prologue's unconditional work (13203-13205 helper CALLs 484 and 485; 13219-13220
-//! `statDefense`/`lifeRegen`; 13221 shield test), the 5001 test (13214-13218), and the 25-case switch (13225-13342).
-//! NOT yet ported, and so NOT native: the 3017/3993 branch (13206-13213), which calls `DoBootsEffect` under a local-player
-//! test. Items 3017 and 3993 therefore stay in family 0 until that CALL exists.
-//!
-//! Source (pristine Player.cs 13201-14050): the remaining `if` groups 13343-14050 are not ported.
+//! Phases: the prologue (13203-13205 helper CALLs 580 and 581), the 3017/3993 flower boots (13206-13213, CALL 590 when
+//! local), 13214-13224 (5001, `statDefense`/`lifeRegen`, shield), the 25-case switch (13225-13342), the `if` groups
+//! (13343-14050) and 5100's `SpawnHallucination` (CALL 595). A null `armorPiece` throws NullReferenceException at
+//! `armorPiece.type` in pristine, and through CALL 630 here.
 
 use super::*;
 
-/// Unit-level admission stays false: the unit is partly ported.
-pub const ADMITTED: bool = false;
+/// Admitted: the whole method is native or a CALL (integration gate, plan 58).
+pub const ADMITTED: bool = true;
 
-/// Entry 496 is admitted at entry level, so the bridge routes its calls here. Per-type routing is inside [`armor_family`].
 pub fn admits(entry: i32) -> bool {
     ADMITTED || entry == PLAYER_ENTRY_GRANT_ARMOR_BENEFITS
 }
 
-/// Routing family of an armor item type: 1 = native (phase 1), 0 = managed. Rust answers; C# asks and counts only.
+/// 1 for an item type with a group of its own in `GrantArmorBenefits` (counted per type by the census), else 0. Counting
+/// only: every type runs native.
 pub fn armor_family(item_type: i32) -> i32 {
     if SWITCH_TYPES.contains(&item_type) || item_type == 5001 || PHASE2_TYPES.contains(&item_type) || EXTRA_TYPES.contains(&item_type) { 1 } else { 0 }
 }
@@ -79,12 +78,11 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
             0 => {
                 // `Item armorPiece` arrives as an armor row in ints[0] (player.rs API table, entry 496).
                 let row = state.args.ints[0];
-                // A row with no item is not native's to decide: decline, and let the managed body run it.
-                let Some(item) = ctx.item(row) else { return Err(PLAYER_ERR_DECLINED) };
+                // A null `armorPiece` (row -1): pristine throws at `armorPiece.type`, before any side effect.
+                let Some(item) = ctx.item(row) else {
+                    return yield_at(state, 9, OutWriter::call(PLAYER_CALL_THROW_PRISTINE).int(PLAYER_THROW_NULL_REFERENCE).build()?);
+                };
                 let ty = item.record.type_;
-                if armor_family(ty) != 1 {
-                    return Err(PLAYER_ERR_DECLINED);
-                }
                 state.scratch[0] = row;
                 state.scratch[1] = ty;
                 // `int type = armorPiece.type;` then `RefreshInfoAccsFromItemType(type);` (13203-13204).
@@ -149,6 +147,8 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
                 count_native(state.scratch[1]);
                 return finish(state, done());
             }
+            // After CALL 630 the host throws; nothing resumes here.
+            9 => return Err(PLAYER_ERR_BAD_STATE),
             _ => return Err(PLAYER_ERR_NOT_ADMITTED),
         }
     }

@@ -468,3 +468,26 @@ native `currentItem`.
 1. **Admission** of entries 400 and 512, with a live census run and a differential.
 2. **Decline rule across iterations.** On a decline (`-9`) the bridge returns without any restore; on a failure it restores the record, items, statics and RNG. Neither undoes a CALL that already ran, so a decline or stop after a side-effecting CALL in the same entry makes the managed re-run repeat it. With the 25-27 stops gone, the remaining source in these entries is unit 33's index-105 decline (and the default arms, unreachable for routed entries). Options: count "declined after a CALL" per entry and census (no contract change), or fail loudly instead of re-running managed (contract change).
 3. **Index 105 in unit 33**: keep the decline or model the pristine exception.
+
+## Integration gate step I1 (2026-11-30): entries 400, 496, 512 admitted, no declines
+
+- Units 25, 26, 27, 31, 32, 33: `ADMITTED = true`. Entry 400 (`UpdateBuffs`), 496 (`GrantArmorBenefits`) and 512
+  (`ApplyEquipFunctional`) run native in the live game. The gate and its remaining steps (I2-I9) are in plan 58,
+  "ABI 34 integration gate".
+- Unit 31 runs every armor type. `GrantArmorBenefits` branches only on `armorPiece.type` (plus the unconditional
+  defense, lifeRegen and shield lines), so a type with no group matches nothing, as in pristine. `armor_family` is now
+  counting only.
+- CALL 630 `THROW_PRISTINE` replaces the two remaining hand-backs. Unit 33: `MusicID.Sets.CanBeRecorded[105]`
+  (pristine `curMusic <= maxMusic` with `maxMusic = 105` reaches index 105 of a 105-entry buffer) throws
+  IndexOutOfRangeException. Unit 31: a null `armorPiece` throws NullReferenceException. The pump writes the record,
+  items, statics and RNG back before every command, so the managed state at the throw is pristine's. `RunNative`
+  catches `PlayerPristineThrow`, does not restore, does not re-run managed, rethrows it while nested and throws the
+  pristine exception at the outermost native frame. Counted per entry (`_thrown`), logged once.
+- Decline rule: with no declines and no stops in admitted entries, a hand-back after a CALL can only come from a real
+  failure (a bug). The failure path still restores and re-runs managed, and the census counts it; the gate requires 0.
+- Evidence: live census 7,000 ticks, build `37f9493a872b` (`reports/run-server-203718.log`): 42/42 phases,
+  failures 0, declined none, no throw logged; native 400: 6,968, 496: 3,185 (was 925 native + 2,260 declined), 512:
+  34,840. 600-tick arms, default and `PLAYER_LIVE=1`, byte-identical to `oracle/mybase.txt`. 1,087 unit tests; server
+  and host csc 0 errors.
+- Not covered: CALL 630 has not fired in a run (no census input reaches curMusic 105 or a null armor piece); its path
+  is covered by unit 33's test `item_576_index_105_throws_like_pristine` only.

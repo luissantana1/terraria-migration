@@ -3,9 +3,10 @@
 //!
 //! Ported as a phase machine (generated from the pristine statements, then reviewed). The `MountID.Sets` predicate is
 //! ported inline (05e4505). The `Main.curMusic` branch for item 576 (pristine 15723-16083) is ported at arms 1500-1730,
-//! with its curMusic and maxMusic read through CALLs 600 and 601. One decline remains: CanBeRecorded index 105.
-//! The unit is NOT admitted: unit-level and per-entry admission both stay false, and no census or per-type differential
-//! has been run for it. Locals that cross a CALL live in `state.locals[16..]` (see `equip::B_LOCALS`).
+//! with its curMusic and maxMusic read through CALLs 600 and 601. CanBeRecorded index 105 (pristine throws, since
+//! `curMusic <= maxMusic` admits 105 over a 105-entry buffer) throws the same exception through CALL 630.
+//! Admitted (entry 512 runs native when units 32 and 33 both are). Locals that cross a CALL live in `state.locals[16..]`
+//! (see `equip::B_LOCALS`).
 //!
 //! Brief: plans/player-abi34-brief.md. Shared chain and helpers: `player/equip.rs`.
 use super::*;
@@ -21,9 +22,8 @@ pub fn can_be_recorded(music: i32) -> Option<bool> {
     Some(!matches!(music, 0 | 28 | 45 | 102))
 }
 
-/// Unit-level admission stays false. Not admitted: the census and the per-type differential for this unit are not
-/// approved, so nothing here is claimed to work or to agree with the managed path.
-pub const ADMITTED: bool = false;
+/// Admitted: every statement of segment B is native or a CALL (integration gate, plan 58).
+pub const ADMITTED: bool = true;
 
 /// Per-entry admission (the unit is one segment of the chained entry 512; see `equip::equip_chain`).
 pub fn admits(entry: i32) -> bool {
@@ -606,14 +606,19 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
             state.locals[18] = h.ints[0]; // Main.maxMusic
             if !(state.locals[17] <= state.locals[18]) { p = 1030; continue; }
             // MusicID.Sets.CanBeRecorded[curMusic]. Index 105 is outside the 105-entry buffer: the pristine array access throws
-            // there, so the port declines instead (see can_be_recorded).
+            // IndexOutOfRangeException there, and so does CALL 630 (see can_be_recorded).
             match can_be_recorded(state.locals[17]) {
                 Some(true) => {}
                 Some(false) => { p = 1030; continue; }
-                None => return Err(PLAYER_ERR_NOT_ADMITTED),
+                None => {
+                    let t = OutWriter::call(PLAYER_CALL_THROW_PRISTINE).int(PLAYER_THROW_INDEX_OUT_OF_RANGE).build()?;
+                    return yield_at(state, 1990, t);
+                }
             }
             p = 1503; continue;
             }
+            // After CALL 630 the host throws; nothing resumes here.
+            1990 => return Err(PLAYER_ERR_BAD_STATE),
             1503 => {
             let r = &mut state.record;
             let t1: i32 = 166;
@@ -2018,15 +2023,17 @@ mod tests {
     }
 
     #[test]
-    fn item_576_index_105_is_declined_not_guessed() {
+    fn item_576_index_105_throws_like_pristine() {
         let cells = items(576, -1, 0);
         let (ps, ns, pr) = tables_empty();
         let input = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &pr, items: &cells };
         let mut state = state_for(SEGMENT_B);
         let mut rng = UnifiedRandom::new(seed_for_draw(true));
-        let (c, _) = drive_music(&mut state, &ctx, &mut rng, 105, 105);
-        assert_eq!(c.unwrap_err(), PLAYER_ERR_NOT_ADMITTED);
+        let (c, calls) = drive_music(&mut state, &ctx, &mut rng, 105, 105);
+        // The last CALL is the throw; the driver resumes once more, and that resume is an error (the host never does).
+        assert_eq!(calls.last(), Some(&(PLAYER_CALL_THROW_PRISTINE, PLAYER_THROW_INDEX_OUT_OF_RANGE, 0)));
+        assert_eq!(c.unwrap_err(), PLAYER_ERR_BAD_STATE);
     }
 
     #[test]
