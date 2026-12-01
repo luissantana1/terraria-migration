@@ -334,6 +334,35 @@ mod tests {
     }
 
     #[test]
+    fn wood_platform_gets_a_reverse_right_after_it() {
+        // Recipe.cs: createItem 94 (WoodPlatform, createTile 19, a platform tile) stack 2, requiredItem[0] 9 x1.
+        // CreateReversePlatformRecipes adds Wood from WoodPlatform (notDecraftable), right after it.
+        assert_eq!(item_tiles(94).unwrap().create_tile, 19);
+        let book = RecipeBook::build().unwrap();
+        let src = RECIPE_ROWS
+            .iter()
+            .position(|r| r.result == (94, 2) && r.ingredients == [(9, 1)])
+            .expect("wood platform recipe");
+        let i = book
+            .entries
+            .iter()
+            .position(|e| e.result == (94, 2) && e.ingredients == vec![(9, 1)])
+            .expect("wood platform in the book");
+        assert_eq!(
+            book.entries[i + 1],
+            RecipeEntry {
+                result: (9, 1),
+                ingredients: vec![(94, 2)],
+                groups: vec![],
+                station: book.entries[i].station,
+                flags: RECIPE_NOT_DECRAFTABLE
+                    | if book.entries[i].station == 13 { RECIPE_ALCHEMY } else { 0 },
+                shimmer: vec![],
+            }
+        );
+    }
+
+    #[test]
     fn quick_lookups_use_group_keys_for_group_members() {
         let book = RecipeBook::build().unwrap();
         // The first recipe: 23 x1, and 9 x1 accepted through the Wood group (RegisteredId 25).

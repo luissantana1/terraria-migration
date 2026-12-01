@@ -231,7 +231,9 @@ Measured in pristine `Recipe.cs` (read only):
   derived sets (materials, crafted maps, PostSkeletron/PostGolem). `item_tiles` reads createTile/createWall with a
   tiles-only defaults run (`defaults::apply_defaults_tiles`): Raw colour statements and the 25 variant tests are skipped,
   which is sound only because no variant-guarded block writes a tile field (a scan of the 25 blocks). The strict run
-  still refuses variant types. Item 19's createTile is 239 (not a platform tile), so wooden platform has no reverse.
+  still refuses variant types. Correction: item 19 is GoldBar (createTile 239, MetalBars, not a platform). The wooden
+  platform is ItemID.WoodPlatform = 94 (createTile 19, a platform tile); its reverse (Wood from WoodPlatform,
+  notDecraftable) is in the book right after its source, and a test pins it.
 - Pending (quiet mode): nothing new; these are pure table and test checks.
   5c part 2 (availability over explicit inputs) and part 3 (FindDecraftAmount) are next.
 
