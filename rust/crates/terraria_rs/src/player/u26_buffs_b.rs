@@ -208,13 +208,12 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if !((r.who_am_i == ctx.input.my_player)) { p = 1035; continue; }
                 if !((r.num_minions < r.max_minions)) { p = 1036; continue; }
                 let t13: i32 = 4281;
-                let t14 = OutWriter::call(PLAYER_CALL_FIND_ITEM).int(t13).build()?;
-                return yield_at(state, 1037, t14);
+                // FindItem(4281) (pristine 56763), native over the inventory rows (ABI 34 gate I9 decision 4).
+                state.locals[8] = find_item(ctx, t13)?;
+                p = 1037; continue;
                 }
                 1037 => {
                 let r = &mut state.record;
-                let fh = host.ok_or(PLAYER_ERR_BAD_STATE)?;
-                state.locals[8] = fh.int_value;
                 if !((state.locals[8] != (-1))) { p = 1038; continue; }
                 let t15: i32 = 1;
                 let t16: i32 = state.locals[8];
@@ -2129,20 +2128,26 @@ mod tests {
         state.record.num_minions = 0;
         buffs::set_buff_type(&mut state.record, 0, 216).unwrap();
         buffs::set_buff_time(&mut state.record, 0, 5).unwrap();
-        let mut row = PlayerItemRow::default();
-        row.present = 1;
-        row.record = ItemRecord::new_item();
-        row.record.damage = 17;
-        let cells = vec![std::cell::Cell::new(row)];
+        // The inventory rows 0..=58 (FindItem reads 0..58): row 0 holds the item type 4281 with a stack, the rest are air.
+        let mut cells = Vec::new();
+        for k in 0..101 {
+            let mut row = PlayerItemRow::default();
+            row.present = 1;
+            row.record = ItemRecord::new_item();
+            if k == 0 {
+                row.record.type_ = 4281;
+                row.record.stack = 1;
+                row.record.damage = 17;
+            }
+            cells.push(std::cell::Cell::new(row));
+        }
         let (_, calls) = run_ans(&mut state, &cells, &|id, _| match id {
-            PLAYER_CALL_FIND_ITEM => PlayerHostResult { int_value: 0, ..PlayerHostResult::default() },
             PLAYER_CALL_NEW_PROJECTILE => host(&[7]),
             _ => PlayerHostResult::default(),
         });
         assert_eq!(
             calls,
             vec![
-                (PLAYER_CALL_FIND_ITEM, 4281, 0),
                 (PLAYER_CALL_NEW_PROJECTILE, 1, 0),
                 (PLAYER_CALL_SET_PROJECTILE_ORIGINAL_DAMAGE, 7, 17),
             ]
@@ -2150,4 +2155,16 @@ mod tests {
         assert_eq!(buffs::buff_time_checked(&state.record, 0).unwrap(), 18000);
         assert_eq!({ state.record.baby_bird }, 1);
     }
+}
+
+/// `FindItem(int type)` (pristine 56763): the first of the 58 inventory rows whose type is `type` and whose stack is positive,
+/// else -1. Native over the item table of the entry (entry 400 has the 101 rows).
+pub fn find_item(ctx: &PlayerContext, t: i32) -> Result<i32, i32> {
+    for i in 0..58 {
+        let (rec, _) = (ctx.item(i).ok_or(PLAYER_ERR_TABLE)?.record, 0u64);
+        if t == rec.type_ && rec.stack > 0 {
+            return Ok(i);
+        }
+    }
+    Ok(-1)
 }

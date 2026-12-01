@@ -766,7 +766,7 @@ native `currentItem`.
   | 574 `UpdateForbiddenSetLock` (unit 34, via the Forbidden effect) | whole body (projectile scan) | **ported**: native over the projectile rows; CALL 659 is now the light only |
   | 566 `HarpyCharmEffect` (unit 34) | whole body | **ported**: native loop; CALLs 675 (`FindTargetWithLineOfSight`) and 676 (`ApplyHarpyCharm`) |
   | 641 bank4 loop (unit 30) | the loop called managed copies of 484/485 | **ported**: getters 677 (count) and 641 (type, void-bag flag); the refresh helpers are native |
-  | 565 `FindItem` (unit 26) | whole body (inventory scan) | **OPEN**: the buff entries carry no item table (`player_item_rows(400) = 0`); needs item rows for the buff entries |
+  | 565 `FindItem` (unit 26) | whole body (inventory scan) | **ported** (gate I9 decision 4): native over the item rows 0..=57 (entry 400 already has the 101-row table; the earlier note that it had none was wrong) |
   | 652 `TryRecalculatingTorchLuck` (unit 35) | whole body (tile scan, `TorchAttack`, `UpdateTorchLuck_ConsumeCountersAndCalculate`, about 250 lines) | **OPEN**: tile reads and the torch-god logic are managed; a native port needs per-tile getters and the torch-god block |
   | 612 `TorchGodsFlavor` (unit 26) | whole body (tile search, then a projectile spawn) | **OPEN (partly)**: the spawn is a side effect and stays managed; the tile search is logic and is not ported |
   | 627 `PlayerHurt` (unit 25) | whole body (`Hurt`) | **OPEN, deferred to ABI 35**: the Hurt unit (ABI 35, unit 37) ports it |
@@ -786,3 +786,8 @@ native `currentItem`.
 - **Evidence (this step).** Census 7,000 ticks (`reports/run-server-306811.log`): 43/43 phases, failures 0, declined none,
   native 698,228, managed 0. 600-tick default (`reports/run-server-307136.log`) and `PLAYER_LIVE=1` (`reports/run-server-307219.log`)
   arms equal `oracle/mybase.txt`.
+
+**Decisions after I9 (2026-11-30).** 565 ported natively (above). Still open: 652 (TryRecalculatingTorchLuck with TorchAttack
+and the torch-luck block), 612 (the tile search of TorchGodsFlavor; its spawn stays a CALL), 640 (the other-player team loop),
+and 627 (PlayerHurt, an ABI 35 dependency; it becomes a nested native entry when Hurt is ported). 566 stays the one documented
+exception to unit 35's admission (no pristine caller).
