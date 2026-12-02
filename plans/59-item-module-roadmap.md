@@ -457,6 +457,21 @@ Measured in pristine `Recipe.cs` (read only):
   `ItemCalls.cs`, the item count replacement in `player/u14_gate.rs` and `npc/ai_001.rs`, the prefix, value and stack
   sweeps, and the census phases.
 
+### ABI 36 step 1c: colour writes native, item count from the registry (2026-12-02, live, commit a7765ab)
+
+- The 18 colour-writing types run native. `ColorValue` is an output of the run (default, literal `new Color(r,g,b,a)`,
+  or a local-player colour `hairColor`/`pantsColor`/`shirtColor`/`skinColor` that the bridge reads as a managed input).
+  The C# bridge sets `item.color` after applying the record, in both the live and the sweep routes.
+- `ITEM_ID_COUNT` is generated from `ItemID.Count` (pristine); the bridge refuses a registry count that differs (ERR_ENV_RANGE).
+  `player/u14_gate.rs` and `npc/ai_001.rs` use the generated constant.
+- Gate evidence (build of `a7765ab`, Kingdom_of_Hoodlums, 600 ticks): default arm = `oracle/mybase.txt` (md5 `3c845d60...`);
+  shadow arm `ITEM_DEFAULTS_SHADOW=1`: 51,862 calls, 0 mismatches, 0 refused; live arm `ITEM_DEFAULTS_LIVE=1 PLAYER_LIVE=1`:
+  57,934 native, **0 managed**, 0 errors, = `mybase`; defaults sweep 6,195 types, 0 errors, 0 mismatches (both in the live arm).
+  cargo test 1320 passed; release build; `tools/build-server.sh` and `tools/build-host.sh` csc errors=0.
+- Still open for ABI 36 (step 2): the prefix, value and stack sweeps need exports (only `trs_item_set_defaults` is exported
+  today; `item/prefix.rs`, `value.rs`, `stacking.rs` have no FFI yet); the census phases; the 7,000-tick census; the Player
+  play test with the item path live; per-update timing; the ABI 36 gate table.
+
 ### Generator audit (step 0, 2026-12-01)
 
 - The same bug class (nested switch dropped, `break` in a case body) checked in the three other generators:
