@@ -59,7 +59,6 @@ impl CallEnv<'_> {
         match usize::try_from(id).ok().and_then(|i| table.get(i)) {
             Some(v) => *v,
             None => {
-                eprintln!("DEBUG out of range: id {id} len {}", table.len());
                 self.out_of_range.set(true);
                 T::default()
             }
@@ -278,11 +277,15 @@ mod tests {
     }
 
     #[test]
-    fn debug_3873() {
+    fn type_3873_does_not_read_a_projectile_hook_past_the_table() {
+        // Regression (the break fix in gen-item-defaults.py): `shoot = 541 + type - 3278` ran for 3873 and set shoot to
+        // 1136, one past ProjectileID.Count, so the projHook lookup of the default run failed. Main.projHook has
+        // ProjectileID.Count entries.
         let mut t = tables();
         t.proj_hook = vec![0; 1136];
         let mut r = ItemRecord::default();
-        println!("RESULT {:?}", set_defaults_in(&t, &mut r, 3873, None, 0, false));
+        assert!(set_defaults_in(&t, &mut r, 3873, None, 0, false).is_ok());
+        assert_eq!({ r.shoot }, 0);
     }
 
     #[test]
