@@ -450,62 +450,106 @@ internal static unsafe class DropBridge
 		var npc = new NPC();
 		npc.SetDefaults(netId);
 		npc.position = new Vector2(2000f, 1500f);
+		float value0 = npc.value;
 		var info = new DropAttemptInfo { npc = npc, player = pl, IsInSimulation = false, IsExpertMode = Main.expertMode, IsMasterMode = Main.masterMode };
 
-		// Managed, on empty item slots (the spawn is then the first free slot in order, and no stacking touches the world's items).
-		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new WorldItem();
-		Array.Clear(Main.timeItemSlotCannotBeReusedFor, 0, Main.timeItemSlotCannotBeReusedFor.Length);
+		// Managed, on empty item slots. The end state is compared, not the spawns: a local-per-client spawn ends as an
+		// inactive slot locked by MakeInstanced (TurnToAir zeroes the item on a server), so only its slot state shows.
+		ClearSlots();
 		Main.rand = new UnifiedRandom(seed);
 		info.rng = Main.rand;
 		bool managedThrew = false;
 		try { Main.ItemDropSolver.TryDropping(info); }
 		catch (Exception) { managedThrew = true; }
-		var spawned = new List<(int slot, int type, int stack, int prefix)>();
-		var merged = new SortedDictionary<int, int>();
-		for (int i = 0; i < Main.item.Length; i++)
-		{
-			if (ReferenceEquals(Main.item[i], savedItems[i])) continue;
-			if (i == 400 || Main.item[i] == null || !Main.item[i].active) continue;
-			spawned.Add((i, Main.item[i].type, Main.item[i].stack, Main.item[i].prefix));
-		}
-		for (int t = 0; t < savedCache.Length; t++)
-		{
-			int delta = Item.cachedItemSpawnsByType[t] - savedCache[t];
-			if (delta != 0 && savedCache[t] != -1) merged[t] = delta;
-		}
+		var managedSlots = SlotStates();
+		var managedMerged = MergeDeltas(savedCache);
+		float managedValue = npc.value;
 		NativeNpcRng managedRng = NpcBridge.ReadRng();
-		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = savedItems[i];
-		Array.Copy(savedTime, Main.timeItemSlotCannotBeReusedFor, savedTime.Length);
-		Array.Copy(savedCache, Item.cachedItemSpawnsByType, savedCache.Length);
+		RestoreWorldSlots(savedItems, savedTime, savedCache);
 
-		// Native, from the same state.
+		// Native, from the same state, applied through the live path: the RNG is written as Run does, then ApplyEffects
+		// (NewItem, MakeInstanced or ModifyItemDropFromNPC, the cache merges, the value).
+		ClearSlots();
+		npc.value = value0;
 		Main.rand = new UnifiedRandom(seed);
 		NativeNpcRng rng = NpcBridge.ReadRng();
-		int count = 0, fault = 0, code;
-		fixed (NativeDropEffectRow* rows = _rows) code = Resolve(info, &rng, rows, &count, &fault);
-
-		var nativeSpawns = new List<(int type, int stack)>();
-		var nativeMerged = new SortedDictionary<int, int>();
-		for (int k = 0; k < Math.Max(count, 0); k++)
+		int count = 0, fault = 0, code = CodeOk;
+		string applyThrew = null;
+		long savedSpawns = _spawns, savedMerges = _merges;
+		fixed (NativeDropEffectRow* rows = _rows)
 		{
-			var r = _rows[k];
-			if (r.Kind == EffectSpawn) nativeSpawns.Add((r.Item, r.Stack));
-			else if (r.Kind == EffectMerged) nativeMerged[r.Item] = nativeMerged.TryGetValue(r.Item, out int m) ? m + r.Stack : r.Stack;
+			code = Resolve(info, &rng, rows, &count, &fault);
+			if (code == CodeOk)
+			{
+				NpcBridge.WriteRng(ref rng);
+				try { ApplyEffects(info, rows, count); }
+				catch (Exception e) { applyThrew = e.GetType().Name + ": " + e.Message; }
+			}
 		}
-		var managedSpawns = spawned.Select(s => (s.type, s.stack)).ToList();
+		_spawns = savedSpawns;
+		_merges = savedMerges;
+		var nativeSlots = SlotStates();
+		var nativeMerged = MergeDeltas(savedCache);
+		float nativeValue = npc.value;
+		NativeNpcRng nativeRng = NpcBridge.ReadRng();
+		RestoreWorldSlots(savedItems, savedTime, savedCache);
+
 		bool nativeOk = code == CodeOk;
 		string verdict = null;
 		if (managedThrew || !nativeOk)
 		{
 			if (managedThrew != !nativeOk) verdict = "fault mismatch (managed threw " + managedThrew + ", native code " + code + " fault " + fault + ")";
 		}
-		else if (!managedSpawns.SequenceEqual(nativeSpawns)) verdict = "spawn list";
-		else if (!merged.SequenceEqual(nativeMerged)) verdict = "merge list";
-		else if (!SameRngState(managedRng, rng)) verdict = "rng position";
+		else if (applyThrew != null) verdict = "apply threw " + applyThrew;
+		else if (!managedSlots.SequenceEqual(nativeSlots)) verdict = "slot state";
+		else if (!managedMerged.SequenceEqual(nativeMerged)) verdict = "merge list";
+		else if (managedValue != nativeValue) verdict = "npc value (managed " + managedValue + ", native " + nativeValue + ")";
+		else if (!SameRngState(managedRng, nativeRng)) verdict = "rng position";
 		if (verdict == null) return null;
 		return "net " + netId + " seed " + seed + " combo " + combo + " difficulty " + diff + ": " + verdict
-			+ "\n  managed spawns " + Show(managedSpawns) + " prefixes " + string.Join(",", spawned.Select(x => x.prefix)) + " merges " + ShowMap(merged)
-			+ "\n  native  spawns " + Show(nativeSpawns) + " merges " + ShowMap(nativeMerged);
+			+ "\n  managed slots " + string.Join(" ; ", managedSlots) + " merges " + ShowMap(managedMerged) + " value " + managedValue
+			+ "\n  native  slots " + string.Join(" ; ", nativeSlots) + " merges " + ShowMap(nativeMerged) + " value " + nativeValue;
+	}
+
+	/// Every world item slot to empty (a fresh WorldItem each) and the instanced locks cleared.
+	private static void ClearSlots()
+	{
+		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new WorldItem();
+		Array.Clear(Main.timeItemSlotCannotBeReusedFor, 0, Main.timeItemSlotCannotBeReusedFor.Length);
+	}
+
+	/// The non-empty slots (slot 400 excluded): active, type, stack, prefix, the instanced lock, position.
+	private static List<string> SlotStates()
+	{
+		var list = new List<string>();
+		for (int i = 0; i < Main.item.Length; i++)
+		{
+			if (i == 400) continue;
+			WorldItem it = Main.item[i];
+			int locked = Main.timeItemSlotCannotBeReusedFor[i];
+			if (it == null || (!it.active && it.type == 0 && it.stack == 0 && locked == 0)) continue;
+			list.Add(i + ":" + it.active + "/" + it.type + "/" + it.stack + "/" + it.prefix + "/" + locked + "/" + it.position.X + "," + it.position.Y);
+		}
+		return list;
+	}
+
+	/// The cache deltas by type (the managed merges), from the state the case started with.
+	private static SortedDictionary<int, int> MergeDeltas(int[] savedCache)
+	{
+		var merged = new SortedDictionary<int, int>();
+		for (int t = 0; t < savedCache.Length; t++)
+		{
+			int delta = Item.cachedItemSpawnsByType[t] - savedCache[t];
+			if (delta != 0 && savedCache[t] != -1) merged[t] = delta;
+		}
+		return merged;
+	}
+
+	private static void RestoreWorldSlots(WorldItem[] savedItems, int[] savedTime, int[] savedCache)
+	{
+		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = savedItems[i];
+		Array.Copy(savedTime, Main.timeItemSlotCannotBeReusedFor, savedTime.Length);
+		Array.Copy(savedCache, Item.cachedItemSpawnsByType, savedCache.Length);
 	}
 
 	private static bool SameRngState(NativeNpcRng a, NativeNpcRng b)
@@ -513,7 +557,6 @@ internal static unsafe class DropBridge
 		return ItemBridge.SameRng(&a, &b);
 	}
 
-	private static string Show(List<(int type, int stack)> list) => "[" + string.Join(" ", list.Select(s => s.type + "x" + s.stack)) + "]";
 	private static string ShowMap(SortedDictionary<int, int> m) => "{" + string.Join(" ", m.Select(kv => kv.Key + "+" + kv.Value)) + "}";
 
 	private static void SetZones(Player pl, int combo)
