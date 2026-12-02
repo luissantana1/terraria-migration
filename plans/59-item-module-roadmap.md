@@ -714,8 +714,31 @@ ABI 38 closed. Next: ABI 39.
   oracle/mybase.txt. One PLAYER_TIMING=1 run gave df4b1dd077f8 (not reproduced: two reruns of the timing and live arms gave
   3c845d60b2ea; cause not found). PLAYER_TIMING output is printed only by the client play test, so no per-update bridge
   time was measured in this session.
-- Next (ABI 39 part 4): CALL 752 as a resumable DropItems machine (spawn and loadout CALLs in pristine order); then the
-  pickup side effects of 761; then QuickBuff and QuickMount bodies native, Heal/QuickMana, loot bag switches, CanPullItem service 7.
+- Part 4 (done, see below). Next: QuickBuff and QuickMount bodies native, Heal/QuickMana, loot bag switches, CanPullItem service 7.
+
+### ABI 39 part 4 status (DropItems machine, pickup effects, CALL space, Rust + C#, 2026-12-02, quiet mode)
+
+- CALL space (D6, step 0, commit 04fa5af): `ITEM_CALL_BASE` moved 849 -> 2000 (849/850 were the player's KillMe CALLs).
+  Test `player_and_item_call_ids_do_not_overlap` (item/pump.rs) scans the `PLAYER_CALL_*` literals of player.rs.
+- DropItems (CALL 752 no longer yielded; commit 73603de): `drop_step` in `player/u37_hurt.rs`, phases 400..=499 of KillMe
+  (entered from phase 11, returns to 12 through `extra[11]`). Native: the slot logic, the two velocity draws per stack
+  (`Next(-20,21)`, `Next(-20,1)`), the reward resets (on a trial rng; CALL 854 when a native lookup faults). Ordered CALLs:
+  851 `trashItem.TurnToAir()`, 852 `Item.NewItem` per stack (args x, y, w, h, type, stack, prefix; velocity in floats 0, 1),
+  853 `Loadouts[i].TryDroppingItems` (one per loadout), 854 managed reward reset (fallback), 855 managed TurnToAir of one row
+  (fallback). The host repacks `Main.rand` after each CALL, so the draws stay in pristine order. Tests: 4 (sequence, velocities
+  against a parallel stream, final rows, gemsOnly, netMode 1).
+- Pickup (761 no longer reached for a pickup; commit aac54fa): `NativeDefaults::recording` (item/world_native.rs) records
+  PlaySound, GetItemLogger.Add, PopupText, NotifyItemPickup and LucyAxe in GetItem's order; `inventory_58_native` returns
+  them with the row writes; kill_me phase 26 yields them as CALLs 856 (sound), 857 (logger, void or inventory), 858 (popup),
+  859 (notify), 860 (Lucy axe). Popup and notify take their item from loose row 59 (set before the CALL). The rows are written
+  after the effects, the mouse slot (58) last, then CALL 850 for the owner. A lookup with no native copy still declines to 761.
+  Tests: 2 (order: sound, log, notify for a pickup into an empty inventory; coins take sound 38).
+- Gate (2026-12-02, build de034bdccedf, 7000 ticks, Kingdom_of_Hoodlums, the full live arms, ORACLE_WAIT_CAP=900; log
+  reports/run-server-280049.log, out scratchpad gate-7000.txt): player native 709519, managed 0, failures 0, declined none;
+  item native 2879967, managed 0, failures 0, declined 0; Hurt 592 332, KillMe 593 2, KillMeDustExplosion 595 82 (all native,
+  0 managed). World md5 36be1e8e. 600-tick default md5 3c845d60b2ea, PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW arm 3c845d60b2ea
+  = oracle/mybase.txt (one run each; the one-off md5 did not show).
+- Next (ABI 39 part 5): QuickBuff and QuickMount bodies native, Heal/QuickMana, loot bag switches, CanPullItem service 7.
 
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
