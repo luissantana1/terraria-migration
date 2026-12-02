@@ -2404,7 +2404,7 @@ mod u31_armor;
 mod u32_equip_func_a;
 mod u33_equip_func_b;
 mod u34_sets;
-mod u35_luck;
+pub(crate) mod u35_luck;
 mod u36_regen;
 mod u37_hurt;
 mod u38_dodge_dead_ghost;
