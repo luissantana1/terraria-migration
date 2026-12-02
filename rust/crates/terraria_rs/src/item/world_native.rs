@@ -31,8 +31,8 @@ use crate::unified_random::UnifiedRandom;
 
 /// The native tile grid is missing, or does not match the packed input's bounds.
 pub const ITEM_ERR_GRID: i32 = -9;
-/// `Main.rand` could not be drawn (a bad bound).
-pub const ITEM_ERR_RAND: i32 = -10;
+/// `Main.rand` could not be drawn (a bad bound). -11 is `ERR_RECIPE_BOOK`, so this is -12.
+pub const ITEM_ERR_RAND: i32 = -12;
 
 /// The managed bodies of the item physics: the calls the pump would otherwise make into managed code. Each one draws
 /// `Main.rand` from the stream it is given (the managed body does the same draws in pristine's order).

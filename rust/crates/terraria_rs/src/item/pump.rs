@@ -1153,7 +1153,33 @@ mod tests {
     use crate::item::world::tests::FakeEnv;
     use crate::item::world::{update_item, ITEM_TABLE_ROWS, NET_SERVER, NET_SINGLE};
     use crate::item::world_ffi::{ITEM_WORLD_DAY_TIME, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING};
-    use crate::item::world_native::{install_npc_view, install_player_view};
+    use crate::item::world_native::{install_npc_view, install_player_view, ITEM_ERR_GRID, ITEM_ERR_RAND};
+
+    #[test]
+    fn item_error_codes_are_distinct() {
+        use crate::item::recipe_export::ERR_RECIPE_BOOK;
+        let codes = [
+            ITEM_ERR_BAD_ARGUMENT,
+            ITEM_ERR_BAD_STATE,
+            ITEM_ERR_BAD_HOST,
+            ITEM_ERR_RNG,
+            ITEM_ERR_TABLE,
+            ITEM_ERR_PANIC,
+            ITEM_ERR_UNSUPPORTED,
+            ITEM_ERR_GRID,
+            ITEM_ERR_RAND,
+            ITEM_ERR_NPC_CAP,
+            ERR_RECIPE_BOOK,
+        ];
+        for (i, a) in codes.iter().enumerate() {
+            assert!(*a < 0, "error code {a} is not negative");
+            for b in &codes[i + 1..] {
+                assert_ne!(a, b, "item error codes collide at {a}");
+            }
+        }
+        assert_eq!(ITEM_ERR_RAND, -12);
+        assert_eq!(ITEM_ERR_NPC_CAP, -10);
+    }
 
     impl ItemStream for FakeEnv {
         fn export_rng(&self) -> NpcRng {
