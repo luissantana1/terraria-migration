@@ -8261,6 +8261,12 @@ fn default_template(projectile_type: i32) -> Option<ProjectileRecord> {
     })
 }
 
+/// `Projectile.SetDefaults(type).aiStyle` from the native defaults table (`Main.projHook` is `aiStyle == 7`, set at load
+/// for every type). `None` outside the table.
+pub(crate) fn default_ai_style(projectile_type: i32) -> Option<i32> {
+    default_template(projectile_type).map(|r| r.ai_style)
+}
+
 fn blank_projectile() -> Option<Slot> {
     // Header validation is shared with the first valid defaults record.
     default_template(0)?;

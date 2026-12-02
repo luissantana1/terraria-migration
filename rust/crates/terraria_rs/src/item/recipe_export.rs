@@ -35,7 +35,7 @@ pub struct RecipeOut {
 }
 
 /// The book, built on first use. Needs the registry count (`ERR_ENV_NOT_SET` before the bridge set it).
-fn book() -> Result<&'static RecipeBook, i32> {
+pub(crate) fn book() -> Result<&'static RecipeBook, i32> {
     if let Some(b) = BOOK.get() {
         return Ok(b);
     }

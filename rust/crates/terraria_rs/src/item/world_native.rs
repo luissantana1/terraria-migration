@@ -20,6 +20,7 @@ use super::world::{Effect, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
+use super::native_lookups;
 use super::stacking::ItemLookups;
 use crate::item_record::ItemRecord;
 use crate::npc::NpcRng;
@@ -44,9 +45,9 @@ pub trait ManagedBodies {
     }
 }
 
-/// The defaults table's registry inputs, native where this build has them: `ItemID.Count` (the registry) and the remix
-/// world flag (the packed input). Any other lookup (`Main.projHook`, `IsAMaterial`, `infectedSeed`, the dyes) has no native
-/// copy yet: it is recorded in `fault` and answered with a neutral value, so the run is refused.
+/// The defaults table's inputs, native where this build has them: `ItemID.Count` (the registry), the remix world flag
+/// (the packed input), `Main.projHook`, `IsAMaterial` and the dyes (`native_lookups`). `infectedSeed` and the other world
+/// conditions have no native copy yet: they are recorded in `fault` and answered with a neutral value, so the run is refused.
 struct NativeDefaults<'a> {
     remix: bool,
     fault: &'a Cell<i32>,
@@ -68,8 +69,8 @@ impl DefaultsEnv for NativeDefaults<'_> {
             Err(_) => self.lack(0),
         }
     }
-    fn proj_hook(&self, _id: i32) -> bool {
-        self.lack(false)
+    fn proj_hook(&self, id: i32) -> bool {
+        native_lookups::proj_hook(id)
     }
     fn variant_condition(&self, condition: u8) -> bool {
         if condition == CONDITION_REMIX_WORLD {
@@ -81,14 +82,17 @@ impl DefaultsEnv for NativeDefaults<'_> {
     fn infected_seed(&self) -> bool {
         self.lack(false)
     }
-    fn is_a_material(&self, _id: i32) -> bool {
-        self.lack(false)
+    fn is_a_material(&self, id: i32) -> bool {
+        match native_lookups::is_a_material(id) {
+            Ok(b) => b,
+            Err(_) => self.lack(false),
+        }
     }
-    fn dye_armor(&self, _id: i32) -> i32 {
-        self.lack(0)
+    fn dye_armor(&self, id: i32) -> i32 {
+        native_lookups::dye_armor(id)
     }
-    fn dye_hair(&self, _id: i32) -> i32 {
-        self.lack(0)
+    fn dye_hair(&self, id: i32) -> i32 {
+        native_lookups::dye_hair(id)
     }
 }
 
@@ -192,15 +196,15 @@ impl<M: ManagedBodies> ItemStream for NativeItemEnv<M> {
 }
 
 impl<M: ManagedBodies> ItemLookups for NativeItemEnv<M> {
-    // `Main.projHook`, `vanityPet`, `lightPet` are managed registry arrays: no native copy in the packed input.
-    fn proj_hook(&self, _id: i32) -> bool {
-        self.unanswered(false)
+    // `Main.projHook`, `vanityPet`, `lightPet`: native (`native_lookups`).
+    fn proj_hook(&self, id: i32) -> bool {
+        native_lookups::proj_hook(id)
     }
-    fn vanity_pet(&self, _buff: i32) -> bool {
-        self.unanswered(false)
+    fn vanity_pet(&self, buff: i32) -> bool {
+        native_lookups::vanity_pet(buff)
     }
-    fn light_pet(&self, _buff: i32) -> bool {
-        self.unanswered(false)
+    fn light_pet(&self, buff: i32) -> bool {
+        native_lookups::light_pet(buff)
     }
 }
 
@@ -343,13 +347,15 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
     }
     fn set_defaults(&mut self, record: &mut ItemRecord, item_type: i32) {
         // `Item.SetDefaults(type)` from the native defaults table. A `UseSound` assignment is a field write (no sound plays
-        // here); a tooltip rebuild, a colour, or any managed lookup (`NativeDefaults`) is refused, so the step commits nothing.
-        // Every run reads `IsAMaterial`, `projHook` and the dye lookups, which have no native copy yet: TurnToAir traps today.
+        // here) and a tooltip rebuild is presentation (see below); a colour, or a lookup with no native copy (`NativeDefaults`),
+        // is refused, so the step commits nothing.
         let fault = Cell::new(0);
         let env = NativeDefaults { remix: self.input.flags & ITEM_WORLD_REMIX != 0, fault: &fault };
         let out = apply_defaults(record, item_type, &env);
         match out {
-            Ok(o) if fault.get() == 0 && !o.rebuild_tooltip && matches!(o.color, ColorValue::Default) => {}
+            // `RebuildTooltip()` is accepted: the tooltip text is managed presentation state, not a field of the record that
+            // the physics reads (the host rebuilds it when the item is drawn).
+            Ok(o) if fault.get() == 0 && matches!(o.color, ColorValue::Default) => {}
             _ => self.trap(ITEM_ERR_UNSUPPORTED),
         }
     }
@@ -451,6 +457,8 @@ mod tests {
     /// Takes the test grid lock and installs `grid` (or none).
     fn install(g: Option<crate::tile_grid::Grid>) -> MutexGuard<'static, ()> {
         let guard = TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // The registry count the native lookups read (the recipe book needs it; tests take the vanilla count).
+        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
         *grid().lock().unwrap_or_else(|e| e.into_inner()) = g;
         guard
     }
@@ -649,21 +657,42 @@ mod tests {
     }
 
     #[test]
-    fn a_merge_that_empties_a_stack_is_refused_on_the_managed_defaults_lookups() {
-        // The merge turns slot 1 to air: `SetDefaults(0)` reads `IsAMaterial`, `projHook` and the dye lookups (managed
-        // until their native tables exist). The step is refused, the row is restored by the host, and nothing is committed.
+    fn a_merge_that_empties_a_stack_through_the_export_equals_the_direct_run() {
+        // The merge adds slot 1's stack to slot 0 and turns slot 1 to air: `SetDefaults(0)` with the lookups answered
+        // natively (`IsAMaterial`, `projHook`, the dyes). The export and the direct run agree row by row, tick by tick.
         let _g = install(Some(empty_grid(W, H)));
         let input = world_input();
         let at = Vec2::new(400.0, 480.0);
-        let mut rows = packed(&[(0, drop_item(2, at, 1)), (1, drop_item(2, at, 1))]);
-        let before = rows.clone();
-        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(9));
-        let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
-        assert_eq!(status, ITEM_ERR_UNSUPPORTED);
-        assert!(yields.is_empty());
-        // A refused start puts the item back in its row; the merge's table write to row 1 is the host's to restore.
-        assert_eq!(as_items(&rows)[0], as_items(&before)[0]);
-        assert_eq!(as_items(&rows)[2..], as_items(&before)[2..]);
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(9));
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = drop_item(2, at, 1);
+        table[1] = drop_item(2, at, 1);
+        let mut rows = packed(&[(0, table[0]), (1, table[1])]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        for tick in 0..3 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, _, _) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+        }
+        // The merge happened: slot 0 holds both stacks and slot 1 is air.
+        assert_eq!({ table[0].inner.stack }, 2);
+        assert_eq!({ table[1].inner.type_ }, 0);
+    }
+
+    #[test]
+    fn turn_to_air_runs_natively_and_leaves_the_air_type() {
+        let _g = install(Some(empty_grid(W, H)));
+        let mut direct = NativeItemEnv::new(world_input(), DrawingBodies);
+        let mut rec = drop_item(2, Vec2::new(400.0, 480.0), 1).inner;
+        direct.set_defaults(&mut rec, 0);
+        assert!(direct.fault().is_none());
+        assert_eq!({ rec.type_ }, 0);
     }
 
     #[test]

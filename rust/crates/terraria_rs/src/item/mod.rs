@@ -10,6 +10,8 @@ pub mod defaults_table;
 pub mod exports;
 pub mod registry;
 pub mod id_sets;
+pub mod lookup_table;
+pub mod native_lookups;
 pub mod bestiary;
 pub mod chest;
 pub mod inventory;

@@ -363,6 +363,24 @@ Measured in pristine `Recipe.cs` (read only):
   (`UpdateItem_VisualEffects`, the dust and gore bodies), `GetPickedUpByMonsters_*` (NPC pickup), and the physics
   inputs listed in the part-1 section.
 
+### ABI 38 step 2b: native defaults and item lookups (2026-12-02)
+
+- `tools/gen-item-lookups.py` (`--check` passes) generates `item/lookup_table.rs`: `DYE_ARMOR` and `DYE_HAIR` (the bind
+  ordinal of each item, from the call order of `Initializers/DyeInitializer.cs`, with `LoadBasicColorDye` expanded),
+  `VANITY_PET` and `LIGHT_PET` (the `Main.cs` fills). Sparse sorted `IdSet`s, binary search, nothing sized by a count.
+  Source is `pristine/Terraria` (its `Main.cs` is shifted by 12 lines from the reference copy; the pet lines are the same).
+- `item/native_lookups.rs`: `IsAMaterial` from the recipe book's material set (`RecipeBook::materials`, groups included),
+  `projHook` from the native projectile defaults table (`default_ai_style(t) == 7`, a new `projectile.rs` accessor),
+  the dyes and pets from the generated tables.
+- `NativeDefaults` answers those natively; `NativeItemEnv` answers `ItemLookups` natively. `infectedSeed` and the other
+  world conditions stay refused. `RebuildTooltip` no longer refuses a run: the tooltip is managed presentation state
+  that no physics read depends on (the host rebuilds it when drawn).
+- Tests: the refusal test is now `a_merge_that_empties_a_stack_through_the_export_equals_the_direct_run` (3 ticks, rows,
+  stream and fault equal the direct run, slot 1 is air); `turn_to_air_runs_natively_and_leaves_the_air_type`;
+  4 spot checks in `native_lookups` (dye ordinals 1/2/49 and hair 1/12, pets 40/19, hook 13, materials 9/23).
+- Full `cargo test -p terraria_rs`: 1361 passed.
+- Next (ABI 38 step 2c): the despawn phases with the SyncItem net yield, then the shimmer and voodoo phases.
+
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 
 - `item/player_buffs.rs`: `QuickBuff` native over `QuickBuffEnv`: the food choice (`pick_best_food`, the priorities, the
