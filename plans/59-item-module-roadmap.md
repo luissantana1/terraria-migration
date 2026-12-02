@@ -548,6 +548,38 @@ Measured in pristine `Recipe.cs` (read only):
 - Open: the C# CALL path is unused (no item CALL is yielded); the `shimmer_time_step` client FindOwner and the spawn
   ownership stay managed (as step 3.5 says).
 
+### ABI 38 step 5: live hook on WorldItem.UpdateItem and FindOwner (2026-12-02; gate OPEN, one native failure cause)
+
+- Done (commit 6d0928b, plus the diagnostics commit after it): rewriter mode `item-live` (tools/rewriter/Rewriter.cs; applied
+  to the untracked server/ tree, a fixed point after one apply): the UpdateItem hook after `whoAmI = i;` (pump under
+  ITEM_LIVE; a failed or declined call runs the managed body, counted); a FindOwner method hook (every caller routes:
+  Main 66053/66100/66105, MessageBuffer 2247/2254, and the managed calls inside UpdateItem); InvalidateTick (a flag: the
+  table is repacked once, on the next pump call) at TurnToAirAndSync, Item.NewItem (both overloads), MessageBuffer.GetData
+  and Player.PickupItem. ITEM_LIVE needs TILE_GRID_SHADOW=1 (else `[ITEM] ITEM_LIVE=1 needs TILE_GRID_SHADOW=1`, ready=0).
+  ITEM_LIVE turns on the self-check; the self-check's managed copy runs managed. GET_SHIMMERED repacks the table after the
+  service. `csharp/common/PortDiag/ItemCensus.cs`: ITEM_CENSUS=1 or PLAYER_CENSUS=1 counts native/managed/failures by phase
+  (drop, shimmer, wet, lava, despawn = types 75/4143/3822, recoverable, owner); ITEM_TIMING=1 reports ms per tick.
+- Gate run (7000 ticks, Kingdom_of_Hoodlums, `reports/run-server-216505.log`, the brief's flags): ready=1, self-check ok,
+  item update native 2880474, managed 15, failures 15, declined 0; owner native 33289, managed 0; phases: drop 2719541
+  native / 15 failed, wet 2, lava 4326, despawn 14991, recoverable 108325, shimmer 0 (the sandbox world is dry: no water,
+  so the wet and shimmer paths are reached by tests, not the census). Player census unchanged (PLAYER_CENSUS).
+- The 15 failures: `status -8 at command 0` on slot 0, a stacking weapon (type 2) in open sky, one per tick while it
+  absorbs neighbours. Cause: `try_combining_into_nearby_items` (rust item/world.rs) calls `sync_item` directly, which is
+  `env.effect(Net(SyncItem))`; the pump's Guard traps every direct effect, so any combine with netMode != single fails the
+  whole start. The failure restores the row and RNG and the item runs managed (correct, but counted).
+- Fix still to do (Rust, then rerun the gate): (1) yield the combine's SyncItem sends as NET_SEND commands in pristine
+  order (`me`, then `other`, after each combine), without changing ItemState's size (the layout check is 808 bytes); (2) in
+  ItemCalls, before any NET_SEND, flush the dirty rows and write the state's item into Main.item[slot] (SendData 21 reads
+  Main.item[who], which is the pre-run item until DONE; the same latent gap exists for TurnToAir then SyncItem).
+- 600-tick arms: default (no ITEM_LIVE) 3c845d60b2ea; PLAYER_LIVE=1 ITEM_LIVE=1 TILE_GRID_SHADOW=1 3c845d60b2ea; both equal
+  oracle/mybase.txt (md5 3c845d60b2ea). `[run-config]` does not print ITEM_LIVE; the arm is shown by the `[ITEM]` lines.
+- ITEM_TIMING: implemented, not yet measured in a gate run.
+
+ABI 38 gate status (step 5): G1 pending (census failures 15, all one cause above); G2 pass (no CALL carries an item body);
+G3 open (item native > 0 and managed 0 needs the combine fix); G4 pass (600-tick arms = mybase); G5 not in scope here (the
+item sweeps from step 4 unchanged); G6 pass (the registry and the table sizes are unchanged).
+Next: the combine fix above, rerun the 7000-tick gate (failures 0, managed 0), ITEM_TIMING, then ABI 39.
+
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 
 - `item/player_buffs.rs`: `QuickBuff` native over `QuickBuffEnv`: the food choice (`pick_best_food`, the priorities, the

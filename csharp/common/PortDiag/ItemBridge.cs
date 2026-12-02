@@ -501,6 +501,20 @@ internal static unsafe class ItemBridge
 		return true;
 	}
 
+	/// A one-line description of a pre-run item for a failure report (the item, its box, and the tile under its centre).
+	private static string Describe(WorldItem w)
+	{
+		if (w == null) return "(null)";
+		int tx = (int)((w.position.X + w.width / 2f) / 16f), ty = (int)((w.position.Y + w.height / 2f) / 16f);
+		string tile = tx >= 0 && ty >= 0 && tx < Main.maxTilesX && ty < Main.maxTilesY && Main.tile[tx, ty] != null
+			? "tile(" + tx + "," + ty + ")=type " + Main.tile[tx, ty].type + " active " + Main.tile[tx, ty].active() + " liquid " + Main.tile[tx, ty].liquid + " slope " + Main.tile[tx, ty].slope()
+			: "tile out of range";
+		return "[item type=" + w.inner.type + " stack=" + w.inner.stack + " pos=" + w.position.X + "," + w.position.Y + " vel=" + w.velocity.X + "," + w.velocity.Y
+			+ " size=" + w.width + "x" + w.height + " wet=" + w.wet + " lava=" + w.lavaWet + " honey=" + w.honeyWet + " shimmerWet=" + w.shimmerWet
+			+ " shimmered=" + w.shimmered + " reserved=" + w.playerIndexTheItemIsReservedFor + " spawned=" + w.timeSinceItemSpawned + " instanced=" + w.instanced
+			+ " grabbed=" + w.beingGrabbed + " onConveyor=" + w.onConveyor + " " + tile + "]";
+	}
+
 	/// Main.item[r] takes the table row (a null slot gets a new item).
 	private static void ApplyRow(int r, NativeItemWorld* row)
 	{
@@ -595,11 +609,13 @@ internal static unsafe class ItemBridge
 			why = e.GetType().Name + ": " + e.Message;
 		}
 		// Failure: the item's row and Main.rand go back to the copies taken at the start; the table is repacked next time.
+		// (Main.item[slot] is still the pre-run item here: the native run writes managed only at DONE.)
+		string state = Describe(Main.item[slot]);
 		ApplyRow(slot, _before);
 		NpcBridge.WriteRng(ref rng0);
 		_tick = -1;
 		_failures++;
-		Console.WriteLine("[ITEM] native entry " + entry + " failed (slot " + slot + "): " + why + " (failures=" + _failures + ")");
+		Console.WriteLine("[ITEM] native entry " + entry + " failed (slot " + slot + "): " + why + " (failures=" + _failures + ") " + state);
 		return false;
 	}
 }
