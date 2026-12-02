@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
@@ -98,7 +99,19 @@ internal static unsafe class ItemBridge
 	private static bool _busy;
 	private static long _tick = -1;
 	private static long _failures;
-	private static readonly bool _selfCheckRequested = PortDiagEnv.Get("ITEM_PUMP_SELFCHECK") == "1";
+	// ABI 38 step 5: ITEM_LIVE=1 routes WorldItem.UpdateItem and FindOwner through the pump (rewriter mode item-live). It
+	// needs the native tile grid (TILE_GRID_SHADOW=1): without it Ready refuses and the items stay managed. It also turns on
+	// the self-check, so the live route never runs unchecked.
+	private static readonly bool LiveEnv = PortDiagEnv.Get("ITEM_LIVE") == "1";
+	private static readonly bool _selfCheckRequested = PortDiagEnv.Get("ITEM_PUMP_SELFCHECK") == "1" || LiveEnv;
+	// Managed code changed Main.item outside the pump (NewItem, pickups, net receive, a managed fallback): the next pump call
+	// repacks the table. The per-tick views (input, NPCs, players, pending transfers) are kept until the tick changes.
+	private static bool _tableStale;
+
+	/// True when the item hooks may route through the pump: ITEM_LIVE=1 and not inside the self-check (whose managed copy
+	/// must run managed).
+	internal static bool Live => LiveEnv && !_checking;
+	internal static bool Checking => _checking;
 
 	private static NativeItemWorld* _table;
 	private static NativeItemWorld* _before;
@@ -142,6 +155,11 @@ internal static unsafe class ItemBridge
 		_ready = 0;
 		try
 		{
+			if (LiveEnv && !PortDiagEnv.TileGridShadow)
+			{
+				Console.WriteLine("[ITEM] ITEM_LIVE=1 needs TILE_GRID_SHADOW=1 (the native tile grid is absent); the items stay managed");
+				return false;
+			}
 			int* sizes = stackalloc int[8];
 			int n = trs_item_layout(sizes, 8);
 			bool same = n == 8;
@@ -273,18 +291,27 @@ internal static unsafe class ItemBridge
 	// ---------------------------------------------------------------------------------------------------------------
 	// Per-tick packing: once per tick (keyed on Main.GameUpdateCount), or whenever the table was invalidated.
 
-	/// Forces the next item entry to repack everything (a caller that changed items outside the pump).
-	internal static void InvalidateTick() => _tick = -1;
+	/// Managed code changed Main.item outside the pump: the next pump call repacks the table (cheap: a flag; the table is
+	/// packed once per flag, not once per call).
+	internal static void InvalidateTick() => _tableStale = true;
 
 	private static void TickPack()
 	{
-		if (_tick == Main.GameUpdateCount) return;
-		PackInput();
-		PackNpcs();
-		PackPlayers();
+		if (_tick != Main.GameUpdateCount)
+		{
+			PackInput();
+			PackNpcs();
+			PackPlayers();
+			PackPending();
+			PackTable(-1);
+			_tick = Main.GameUpdateCount;
+			_tableStale = false;
+			return;
+		}
+		if (!_tableStale) return;
 		PackPending();
 		PackTable(-1);
-		_tick = Main.GameUpdateCount;
+		_tableStale = false;
 	}
 
 	private static void PackInput()
@@ -501,11 +528,28 @@ internal static unsafe class ItemBridge
 	/// False when the item did not run natively: nothing of the item was committed (its row and RNG are restored).
 	internal static bool RunEntry(int entry, int slot, int arg)
 	{
-		if (!(_checking || Ready())) return false;
-		if (_busy || slot < 0 || slot >= TableRows || Main.item[slot] == null) return false;
+		if (!(_checking || Ready())) { ItemCensus.Declined(); return false; }
+		if (_busy || slot < 0 || slot >= TableRows || Main.item[slot] == null) { ItemCensus.Declined(); return false; }
 		_busy = true;
-		try { return RunEntryBody(entry, slot, arg); }
+		try
+		{
+			bool owner = entry == EntryFindOwner;
+			int phase = ItemCensus.PhaseOf(owner, Main.item[slot]);
+			long t0 = ItemCensus.Timing ? Stopwatch.GetTimestamp() : 0;
+			bool ok = RunEntryBody(entry, slot, arg);
+			ItemCensus.Ran(phase, ok, (ulong)Main.GameUpdateCount, t0);
+			return ok;
+		}
 		finally { _busy = false; }
+	}
+
+	/// The FindOwner hook (WorldItem.FindOwner): routes `self` through the owner entry when it is the table's item. True
+	/// when the pump ran it (DONE); false leaves the managed body to run.
+	internal static bool RunOwner(WorldItem self, bool force)
+	{
+		int slot = self.whoAmI;
+		if (slot < 0 || slot >= TableRows || !ReferenceEquals(Main.item[slot], self)) return false;
+		return RunEntry(EntryFindOwner, slot, force ? 1 : 0);
 	}
 
 	private static bool RunEntryBody(int entry, int slot, int arg)

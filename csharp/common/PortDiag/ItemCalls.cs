@@ -302,7 +302,11 @@ internal static unsafe class ItemCalls
 				{
 					case ServiceSpecial: Invoke(SpecialMethod, "GetPickedUpByMonsters_Special", me); break;
 					case ServiceMoney: Invoke(MoneyMethod, "GetPickedUpByMonsters_Money", me); break;
-					case ServiceGetShimmered: me.GetShimmered(); break;
+					case ServiceGetShimmered:
+						me.GetShimmered();
+						// The items it created in managed code are in the table for the rest of this run.
+						ItemBridge.RepackTableExcept(slot, state);
+						break;
 					default: Invoke(VisualMethod, "UpdateItem_VisualEffects", me); break;
 				}
 				ItemBridge.PackRow(me, ref host->Item);

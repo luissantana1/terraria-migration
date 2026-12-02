@@ -124,6 +124,7 @@ public static class Oracle
 			WorldItemSnapshot.Report();
 			Rust.ReportShadow();
 			PlayerCensus.Report();
+			ItemCensus.Report();
 			Close();
 			Environment.Exit(0);
 		}
