@@ -2480,6 +2480,22 @@ pub fn builtin_registrations() -> &'static [(i32, u32, RuleId)] {
     ]
 }
 
+/// Type rules a variant net id does not get (its copy was removed): (variant net id, rule), in call order.
+pub fn builtin_excluded() -> &'static [(i32, RuleId)] {
+    &[
+        (-6, 281),
+        (-7, 281),
+        (-8, 281),
+        (-9, 281),
+        (-4, 281),
+        (-6, 287),
+        (-7, 287),
+        (-8, 287),
+        (-9, 287),
+        (-4, 287),
+    ]
+}
+
 /// `SlimeBodyItemDropRule.GetDropInfo`: the (minimum, maximum) stack for an item the slime holds.
 pub fn slime_drop_range(item: i32) -> (i32, i32) {
     match item {

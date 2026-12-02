@@ -524,6 +524,7 @@ class Interp:
         self.toks = model.toks
         self.globals = []  # (type, node)
         self.by_type_seq = []  # (type, node) in call order
+        self.excluded = []  # (variant net id, node): a type rule removed from a variant's copy (RemoveFromMultipleNPCs)
         self.sites_executed = set()
         self.calls_seen = []
         self.depth = 0
@@ -934,10 +935,15 @@ class Interp:
                     v = self.eval(x, env)
                     targets.extend((ty, node) for ty in (v if isinstance(v, list) else [v]))
             for ty, n in targets:
+                hit = False
                 for k, (t2, n2) in enumerate(self.by_type_seq):
                     if t2 == ty and n2 is n:
                         del self.by_type_seq[k]
+                        hit = True
                         break
+                # A variant's copy of a type rule (pristine copies at RegisterToNPC) is removed from the variant's list.
+                if not hit and ty < 0:
+                    self.excluded.append((ty, n))
             return node
         if name == "RegisterToGlobal":
             node = self.eval(args[0][1], env)
@@ -1179,6 +1185,11 @@ def render(interp, model):
         if not isinstance(target, int) or target == 0:
             raise Unsupported(f"registration to net id {target!r}")
         regs.append((target, seq, em.index(node)))
+    excl = []
+    for ty, n in interp.excluded:
+        if not isinstance(n, Node):
+            raise Unsupported("exclusion of a non-rule")
+        excl.append((ty, em.index(n)))
     globals_idx = []
     for n in interp.globals:
         if not isinstance(n, Node):
@@ -1218,6 +1229,14 @@ def render(interp, model):
     lines.append("    &[")
     for target, seq, idx in regs:
         lines.append(f"        ({target}, {seq}, {idx}),")
+    lines.append("    ]")
+    lines.append("}")
+    lines.append("")
+    lines.append("/// Type rules a variant net id does not get (its copy was removed): (variant net id, rule), in call order.")
+    lines.append("pub fn builtin_excluded() -> &'static [(i32, RuleId)] {")
+    lines.append("    &[")
+    for ty, idx in excl:
+        lines.append(f"        ({ty}, {idx}),")
     lines.append("    ]")
     lines.append("}")
     lines.append("")

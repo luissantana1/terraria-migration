@@ -366,6 +366,8 @@ pub struct DropDatabase {
     by_type: Vec<(i32, u32, RuleId)>,
     /// Registrations made directly to negative (variant) net ids, in sequence order.
     by_net_id: Vec<(i32, u32, RuleId)>,
+    /// (variant net id, rule): a type rule the variant's copy does not have (`RemoveFromMultipleNPCs` on the variant).
+    excluded: Vec<(i32, RuleId)>,
     next_seq: u32,
 }
 
@@ -377,6 +379,7 @@ impl DropDatabase {
         for (target, _seq, id) in super::drop_table::builtin_registrations() {
             db.register(*target, *id);
         }
+        db.excluded = super::drop_table::builtin_excluded().to_vec();
         db
     }
 
@@ -448,7 +451,12 @@ impl DropDatabase {
             .iter()
             .filter(|(t, _, _)| *t == net_id)
             .map(|(_, seq, r)| (*seq, *r))
-            .chain(self.by_type.iter().filter(|(t, _, _)| t == ty).map(|(_, seq, r)| (*seq, *r)))
+            .chain(
+                self.by_type
+                    .iter()
+                    .filter(|(t, _, r)| t == ty && !self.excluded.contains(&(net_id, *r)))
+                    .map(|(_, seq, r)| (*seq, *r)),
+            )
             .collect();
         merged.sort_by_key(|(seq, _)| *seq);
         out.extend(dedup(merged.into_iter().map(|(_, r)| r)));
