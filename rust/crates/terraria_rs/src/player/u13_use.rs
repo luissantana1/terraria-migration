@@ -171,7 +171,7 @@ fn is_my(state: &PlayerState) -> bool {
     state.input.my_player == state.record.who_am_i
 }
 
-fn query(mask: i32) -> PlayerCommand {
+pub(super) fn query(mask: i32) -> PlayerCommand {
     let mut c = service(U13_S_QUERY);
     c.ints[1] = mask;
     c

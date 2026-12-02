@@ -1,3 +1,4 @@
+using Terraria.Audio;
 using Terraria.GameContent.Golf;
 using Terraria.GameContent.UI;
 using Terraria.ID;
@@ -8,6 +9,7 @@ namespace Terraria.PortDiag;
 // rust/crates/terraria_rs/src/player/u14_gate.rs. Presentation and service ids 214000..=214999 only; check the id, run it,
 // set handled = true (an id nobody handles is a native failure: the entry is restored and runs managed).
 //
+//   214001 presentation  QuickMana: SoundEngine.PlaySound(item(i1).UseSound, position) (ABI 39 part 6a)
 //   214100 service  ItemCheck_CheckCanUse_Inner facts for item row i1 (all side-effect free): Ints[0] = bits
 //                   0 pending inventory actions (local player only), 1 WiresUI tool mode has a wire/actuator,
 //                   2 IsADD2Turret[shoot], 3 NPC.CanReleaseNPCs(whoAmI) (makeNPC > 0 only), 4 Main.runningCollectorsEdition,
@@ -21,10 +23,22 @@ namespace Terraria.PortDiag;
 //   214104 service  p.mount.CanMount(i1, p) -> BoolValue / IntValue
 internal static unsafe partial class PlayerBridge
 {
-	private const int U14GateFacts = 214100, U14WouldSpotOverlapWithSentry = 214101, U14CanKillTile = 214102, U14AmmoCyclingMode = 214103, U14CanMount = 214104;
+	private const int U14QuickManaSound = 214001, U14GateFacts = 214100, U14WouldSpotOverlapWithSentry = 214101, U14CanKillTile = 214102, U14AmmoCyclingMode = 214103, U14CanMount = 214104;
 
 	static partial void PresentationUnit14(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
+		switch (c.Ints[0])
+		{
+			case U14QuickManaSound:
+			{
+				// QuickMana (ABI 39 part 6a): SoundEngine.PlaySound(item.UseSound, position) (position, not Center).
+				Item item = ItemAtRow(p, c.Ints[1], _depth - 1);
+				if (item == null) return;
+				SoundEngine.PlaySound(item.UseSound, p.position);
+				handled = true;
+				return;
+			}
+		}
 	}
 
 	static partial void ServiceUnit14(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled)

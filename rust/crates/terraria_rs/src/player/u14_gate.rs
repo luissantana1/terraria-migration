@@ -31,11 +31,16 @@
 //!   `FindSentryRestingSpot` (phase 4); 4 SERVICE [`S_WOULD_SPOT_OVERLAP_WITH_SENTRY`];
 //!   5 the second turret check (CALL entry 274 again); 6 its solid-tile test; then the rest of `CheckCanUse_Inner`,
 //!   SERVICE [`S_CAN_KILL_TILE`] for the dirt rod; 7 its answer, SERVICE [`S_CAN_MOUNT`]; 8 its answer and the ammo.
-//!   224 only: 20 after CALL 552
-//!   `QuickMana` (ActuallyPayMana); 21 KillDirtBlock after CALL entry 333; 22 after TILE_OP KillTile; 23 after its
+//!   224 only: 20 is the continuation after `QuickMana` (ActuallyPayMana; the quick machine below, return kind
+//!   [`QM_RET_ITEM_USE`]); 21 KillDirtBlock after CALL entry 333; 22 after TILE_OP KillTile; 23 after its
 //!   NET_SEND 17; 24 after CALL entry 371 `ItemCheck_PullFishingBobbers`.
 //!   scratch: 0 row, 1 ignoreCursed, 2 flag, 3/4 screen target tile, 5 facts, 6 DD2 crystals / mana amount, 7 pay.
-//! * 226 `CheckMana`: 0 start; 1 after CALL 552 `QuickMana`. scratch: 6 amount after the mana cost, 7 pay.
+//! * 226 `CheckMana`: 0 start; a short mana goes to the quick machine ([`QM_RET_CHECK_MANA`]). scratch: 6 amount after
+//!   the mana cost, 7 pay.
+//! * `QuickMana` (pristine 5590), native since ABI 39 part 6a, phases 300..=310 of the calling entry (224 or 226;
+//!   `extra[0]` return kind, `extra[1]` the inventory row). Its inventory branch is native (the selection, the
+//!   nested entries 224 / 228 / 229, CALL 169 for the dismount, the sound presentation, CALL 538 and the consumption);
+//!   a void-bag branch (no inventory hit and `useVoidBag()`) falls back to the managed CALL 552 (`bank4` is not packed).
 //! * 228 `ApplyPotionDelay`: 0; 1 after CALL 93 `AddBuff(21, ..)`; 2 after CALL 531 `TryToResetHungerToNeutral`.
 //! * 229 `ApplyLifeAndOrMana`: 0; 1 after CALL 551 `SetImmuneTimeForAllTypes`; 2 after CALL 526 `HealEffect`; 3 after
 //!   CALL 93 `AddBuff(94, manaSickTime)`; 4 after CALL 527 `ManaEffect`. scratch: 0 heal life, 1 heal mana.
@@ -48,6 +53,8 @@
 
 use super::*;
 use crate::item::inventory::{consume_item, count_item, SEARCH_SLOTS};
+use crate::item::player_items::{quick_mana_item, ItemSlot};
+use super::u13_use::{query, Q_PENDING_INV};
 use crate::item::world_native::NativeDefaults;
 
 /// `ItemID.DD2EnergyCrystal` (the crystal the DD2 summons and turrets cost).
@@ -78,6 +85,9 @@ pub const S_AMMO_CYCLING_MODE: i32 = player_unit_id(14, 103);
 /// evaluates it, not in the fact bundle).
 pub const S_CAN_MOUNT: i32 = player_unit_id(14, 104);
 
+/// PRESENTATION: `SoundEngine.PlaySound(item(i1).UseSound, position)` (QuickMana; position, not Center).
+pub const P_QUICK_MANA_SOUND: i32 = player_unit_id(14, 1);
+
 pub const GATE_FACT_PENDING_INVENTORY_ACTIONS: i32 = 1 << 0; // whoAmI == myPlayer && Main.LocalPlayerHasPendingInventoryActions()
 pub const GATE_FACT_WIRE_TOOL_MODE: i32 = 1 << 1; // WiresUI.Settings.ToolMode & (Red|Green|Blue|Yellow|Actuator) != 0
 pub const GATE_FACT_DD2_TURRET: i32 = 1 << 2; // shoot > -1 && ProjectileID.Sets.IsADD2Turret[shoot]
@@ -94,6 +104,22 @@ pub const GATE_FACT_ZONE_SNOW: i32 = 1 << 12;
 pub const GATE_FACT_DOWNED_GOLEM: i32 = 1 << 13; // NPC.downedGolemBoss
 pub const GATE_FACT_ANY_DANGER: i32 = 1 << 14; // NPC.AnyDanger() (type 3601 only)
 pub const GATE_FACT_NEAR_CULTISTS: i32 = 1 << 15; // NPC.AnyoneNearCultists() (type 3601 only)
+pub const GATE_FACT_MOUNT_DISMOUNTS_ON_ITEM_USE: i32 = 1 << 16; // mount.Active && Mount.DismountsOnItemUse(mount.Type), native
+
+/// `Mount.DismountsOnItemUse(type)` (pristine 6646): `mounts[t].dismountsOnItemUse`, set in the mount table only for
+/// mounts 55, 56 and 61 (pristine Mount.cs 2376, 2434, 2498; every other block leaves it false).
+pub fn mount_dismounts_on_item_use(mount_type: i32) -> bool {
+    matches!(mount_type, 55 | 56 | 61)
+}
+
+/// [`GATE_FACT_MOUNT_DISMOUNTS_ON_ITEM_USE`] from the entry's mount snapshot (`mount.Active && DismountsOnItemUse`).
+fn mount_dismounts_fact(facts: &PlayerFacts) -> i32 {
+    if facts.mount_active() && mount_dismounts_on_item_use(facts.mount_type) {
+        GATE_FACT_MOUNT_DISMOUNTS_ON_ITEM_USE
+    } else {
+        0
+    }
+}
 
 /// `DebugOptions.ManaV2` (pristine initializer `true`, never assigned).
 pub const MANA_V2: bool = true;
@@ -101,9 +127,12 @@ pub const MANA_V2: bool = true;
 pub const MANA_POTION_DELAY: bool = false;
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    if state.phase >= QM_BASE && matches!(state.args.kind as i32, PLAYER_ENTRY_TRY_START_USE | PLAYER_ENTRY_CHECK_MANA) {
+        return quick_mana_step(state, host, ctx);
+    }
     match state.args.kind as i32 {
         PLAYER_ENTRY_TRY_START_USE | PLAYER_ENTRY_CAN_USE => gate(state, host, ctx),
-        PLAYER_ENTRY_CHECK_MANA => check_mana_entry(state, host),
+        PLAYER_ENTRY_CHECK_MANA => check_mana_entry(state, host, ctx),
         PLAYER_ENTRY_APPLY_MANA_REGEN_DELAY => apply_mana_regen_delay(state, host, ctx),
         PLAYER_ENTRY_APPLY_POTION_DELAY => apply_potion_delay(state, host, ctx, rng),
         PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA => apply_life_and_or_mana(state, host, ctx, rng),
@@ -278,7 +307,154 @@ fn check_mana_after_quick(r: &mut PlayerRecord, num: i32, pay: bool) -> bool {
     false
 }
 
-fn check_mana_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+// ---------------------------------------------------------------------------------------------------------------------
+// QuickMana (pristine 5590): a machine inside the calling entry (CheckMana 226, ItemCheck_TryStartUse 224).
+
+/// The first phase of the quick machine; the calling entry's own phases are all below it.
+const QM_BASE: u16 = 300;
+/// yielded: query(Q_PENDING_INV), then the potion checks and the inventory selection.
+const QM_QUERY: u16 = 300;
+/// yielded: CALL entry 224 `ItemCheck_TryStartUse(row, false)` on the inventory row.
+const QM_INV_TRY: u16 = 301;
+/// yielded: CALL 554 `useVoidBag()` (no inventory hit).
+const QM_VOID: u16 = 302;
+/// yielded: CALL 552 `QuickMana()` managed: the void-bag branch (documented fallback).
+const QM_FALLBACK: u16 = 303;
+/// yielded: CALL 169 `mount.TryEarlyDismount(this)`.
+const QM_MOUNT: u16 = 304;
+/// yielded: presentation [`P_QUICK_MANA_SOUND`].
+const QM_SOUND: u16 = 305;
+/// yielded: CALL entry 228 `ApplyPotionDelay(row)`.
+const QM_POTION: u16 = 306;
+/// yielded: CALL entry 229 `ApplyLifeAndOrMana(row)`.
+const QM_LIFE: u16 = 307;
+/// yielded: CALL 538 `CanConsumeConsumableItem(row)`.
+const QM_CONSUME: u16 = 308;
+/// yielded: CALL 152 `TurnToAir` of the row when its stack ran out.
+const QM_AIR: u16 = 309;
+
+/// `extra[0]`: the caller's continuation after `QuickMana()`.
+const QM_RET_CHECK_MANA: i32 = 1;
+const QM_RET_ITEM_USE: i32 = 2;
+/// `extra[1]`: the inventory row `QuickMana_GetItemToUse` picked.
+const QM_ROW: usize = 1;
+
+/// Starts `QuickMana()` for the caller `ret` (its scratch holds the continuation's values).
+fn quick_mana_begin(state: &mut PlayerState, ret: i32) -> Result<PlayerCommand, i32> {
+    state.extra[0] = ret;
+    state.extra[QM_ROW] = -1;
+    yield_at(state, QM_QUERY, query(Q_PENDING_INV))
+}
+
+fn quick_mana_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let h = host.ok_or(PLAYER_ERR_BAD_STATE);
+    match state.phase {
+        QM_QUERY => {
+            let pending = h?.int_value & Q_PENDING_INV != 0;
+            let r = &state.record;
+            let blocked = pending || r.cursed != 0 || r.frozen != 0 || r.webbed != 0 || r.stoned != 0 || r.dead != 0 || r.mana_potion_delay > 0;
+            if blocked {
+                return quick_mana_end(state, ctx);
+            }
+            let potion_delay = state.record.potion_delay;
+            let mut inventory = Vec::with_capacity(58);
+            for i in 0..58 {
+                inventory.push(item_rec(ctx, i)?);
+            }
+            match quick_mana_item(&inventory, &[], potion_delay, false) {
+                Some(ItemSlot::Inventory(i)) => {
+                    state.extra[QM_ROW] = i as i32;
+                    yield_at(state, QM_INV_TRY, OutWriter::call_entry(PLAYER_ENTRY_TRY_START_USE).item(i as i32).bool(false).build()?)
+                }
+                // No inventory candidate: the void bag (`bank4`) is the only other source, and it is not packed.
+                _ => yield_at(state, QM_VOID, OutWriter::call(PLAYER_CALL_USE_VOID_BAG).build()?),
+            }
+        }
+        QM_INV_TRY => {
+            if !ArgReader::outputs(h?).bool()? {
+                return quick_mana_end(state, ctx);
+            }
+            quick_mana_mount(state)
+        }
+        QM_VOID => {
+            if h?.bool_value == 0 {
+                return quick_mana_end(state, ctx);
+            }
+            yield_at(state, QM_FALLBACK, OutWriter::call(PLAYER_CALL_QUICK_MANA).build()?)
+        }
+        QM_FALLBACK => quick_mana_end(state, ctx),
+        QM_MOUNT => quick_mana_sound(state),
+        QM_SOUND => {
+            let row = state.extra[QM_ROW];
+            if item_rec(ctx, row)?.potion != 0 {
+                return yield_at(state, QM_POTION, OutWriter::call_entry(PLAYER_ENTRY_APPLY_POTION_DELAY).item(row).build()?);
+            }
+            quick_mana_life(state)
+        }
+        QM_POTION => quick_mana_life(state),
+        QM_LIFE => {
+            let row = state.extra[QM_ROW];
+            yield_at(state, QM_CONSUME, OutWriter::call(PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM).item(row).build()?)
+        }
+        QM_CONSUME => {
+            if h?.bool_value == 0 {
+                return quick_mana_end(state, ctx);
+            }
+            // `item.stack--; if (item.stack <= 0) item.TurnToAir();`
+            let row = state.extra[QM_ROW];
+            let mut rec = item_rec(ctx, row)?;
+            rec.stack -= 1;
+            let air = rec.stack <= 0;
+            set_item(state, ctx, row, rec)?;
+            if air {
+                return yield_at(state, QM_AIR, OutWriter::call(PLAYER_CALL_ITEM_TURN_TO_AIR).item(row).build()?);
+            }
+            quick_mana_end(state, ctx)
+        }
+        QM_AIR => quick_mana_end(state, ctx),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+/// `if (mount.Active && Mount.DismountsOnItemUse(mount.Type)) mount.TryEarlyDismount(this)`, then the sound.
+fn quick_mana_mount(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    if mount_dismounts_fact(&state.facts) != 0 {
+        return yield_at(state, QM_MOUNT, OutWriter::call(PLAYER_CALL_MOUNT_TRY_EARLY_DISMOUNT).build()?);
+    }
+    quick_mana_sound(state)
+}
+
+fn quick_mana_sound(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let row = state.extra[QM_ROW];
+    yield_at(state, QM_SOUND, presentation(P_QUICK_MANA_SOUND).with_int(1, row))
+}
+
+/// `ApplyLifeAndOrMana(item)`.
+fn quick_mana_life(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    let row = state.extra[QM_ROW];
+    yield_at(state, QM_LIFE, OutWriter::call_entry(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA).item(row).build()?)
+}
+
+/// The end of `QuickMana()`: the caller's continuation.
+fn quick_mana_end(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match state.extra[0] {
+        QM_RET_CHECK_MANA => {
+            let b = check_mana_after_quick(&mut state.record, state.scratch[6], state.scratch[7] != 0);
+            finish(state, OutWriter::done().bool(b).build()?)
+        }
+        QM_RET_ITEM_USE => {
+            // ItemCheck_ActuallyPayMana after QuickMana().
+            let paid = check_mana_after_quick(&mut state.record, state.scratch[6], state.scratch[7] != 0);
+            if !paid {
+                state.scratch[2] = 0;
+            }
+            kill_dirt_block(state, ctx)
+        }
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn check_mana_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
         (0, None) => {
             let mut a = ArgReader::args(state);
@@ -288,13 +464,9 @@ fn check_mana_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>) ->
                 Err(num) => {
                     state.scratch[6] = num;
                     state.scratch[7] = pay as i32;
-                    yield_at(state, 1, OutWriter::call(PLAYER_CALL_QUICK_MANA).build()?)
+                    quick_mana_begin(state, QM_RET_CHECK_MANA)
                 }
             }
-        }
-        (1, Some(_)) => {
-            let b = check_mana_after_quick(&mut state.record, state.scratch[6], state.scratch[7] != 0);
-            finish(state, OutWriter::done().bool(b).build()?)
         }
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
@@ -364,14 +536,6 @@ fn gate(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
         (8, Some(h)) => {
             let flag = h.bool_value != 0;
             gate_ammo(state, ctx, flag)
-        }
-        // TryStartUse only.
-        (20, Some(_)) => {
-            let paid = check_mana_after_quick(&mut state.record, state.scratch[6], state.scratch[7] != 0);
-            if !paid {
-                state.scratch[2] = 0;
-            }
-            kill_dirt_block(state, ctx)
         }
         (21, Some(h)) => {
             let mut o = ArgReader::outputs(h);
@@ -693,7 +857,7 @@ fn inner_done(state: &mut PlayerState, ctx: &PlayerContext, flag: bool) -> Resul
                 Err(num) => {
                     state.scratch[6] = num;
                     state.scratch[7] = !free as i32;
-                    return yield_at(state, 20, OutWriter::call(PLAYER_CALL_QUICK_MANA).build()?);
+                    return quick_mana_begin(state, QM_RET_ITEM_USE);
                 }
             }
         }
@@ -1376,6 +1540,7 @@ fn get_slow_magic_use_time(state: &mut PlayerState) -> Result<PlayerCommand, i32
 mod tests {
     use super::*;
     use crate::player::tests::{item_table, resume_items, run_item_entry};
+    use super::super::u13_use::U13_S_QUERY;
 
     #[test]
     fn weapon_stats_ammo_and_mana_delay() {
@@ -1424,14 +1589,6 @@ mod tests {
         // Not enough mana, no mana flower: ManaV2 empties the bar and slows magic use.
         let (_, state, c) = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
         assert_eq!(({ c.ints }[0], { state.record.stat_mana }, { state.record.slow_magic_use }), (1, 0, 1));
-        // Mana flower: QuickMana first.
-        let record = PlayerRecord { mana_flower: 1, ..record };
-        let (_, state, c) = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_CALL, PLAYER_CALL_QUICK_MANA));
-        let mut host = PlayerHostResult { record_changed: 1, ..PlayerHostResult::default() };
-        host.record = PlayerRecord { stat_mana: 60, ..state.record };
-        let (_, state, c) = resume_items(&state, host, &mut items);
-        assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }), (PLAYER_CMD_DONE, 1, 10));
     }
 
     #[test]
@@ -1665,5 +1822,113 @@ mod tests {
         }
         let required = { state.scratch[6] };
         assert_eq!(required, 10, "the DD2 branch ran (required crystals in scratch 6)");
+    }
+
+    /// Runs the entry to DONE, answering each yield as the pristine world would (`answer`); returns the trace of the
+    /// yielded commands (CALL ids, `PLAYER_CALL_ENTRY_BASE + entry` for nested entries, the service or presentation id)
+    /// and the final state and command.
+    fn quick_trace(
+        first: (i32, Box<PlayerState>, PlayerCommand),
+        items: &mut [PlayerItemRow],
+        answer: &dyn Fn(&PlayerCommand) -> PlayerHostResult,
+    ) -> (Vec<i32>, Box<PlayerState>, PlayerCommand) {
+        let (_, mut state, mut c) = first;
+        let mut trace = Vec::new();
+        for _ in 0..40 {
+            let kind = { c.kind };
+            if kind == PLAYER_CMD_DONE {
+                break;
+            }
+            trace.push({ c.ints }[0]);
+            let host = answer(&c);
+            let (_, s, n) = resume_items(&state, host, items);
+            state = s;
+            c = n;
+        }
+        (trace, state, c)
+    }
+
+    /// The pristine answers of the quick-mana trace: no pending inventory actions, TryStartUse true, `useVoidBag()` is
+    /// `void_bag`, `CanConsumeConsumableItem` true.
+    fn quick_answers(void_bag: u8) -> impl Fn(&PlayerCommand) -> PlayerHostResult {
+        move |c: &PlayerCommand| {
+            let mut h = PlayerHostResult::default();
+            let id = { c.ints }[0];
+            if { c.kind } == PLAYER_CMD_SERVICE && id == U13_S_QUERY {
+                h.int_value = 0;
+            } else if id == PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_TRY_START_USE {
+                h.ints[0] = 1;
+            } else if id == PLAYER_CALL_USE_VOID_BAG {
+                h.bool_value = void_bag;
+            } else if id == PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM {
+                h.bool_value = 1;
+            }
+            h
+        }
+    }
+
+    fn mana_flower_record() -> PlayerRecord {
+        PlayerRecord { stat_mana: 10, mana_cost: 1.0, mana_flower: 1, ..PlayerRecord::default() }
+    }
+
+    fn mana_potion_row(items: &mut [PlayerItemRow], row: usize) {
+        items[row].record.type_ = 110; // Mana Potion
+        items[row].record.stack = 3;
+        items[row].record.heal_mana = 100;
+        items[row].record.potion = 1;
+    }
+
+    #[test]
+    fn quick_mana_drinks_the_inventory_potion_natively() {
+        let mut items = item_table();
+        mana_potion_row(&mut items, 4);
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers(0));
+        let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
+        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
+        // The stack went 3 -> 2 (no TurnToAir) and the row is dirty; CheckMana then finished with the ManaV2 empty bar.
+        assert_eq!({ state.item_dirty } & (1 << 4), 1 << 4);
+        assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }, { state.record.slow_magic_use }), (PLAYER_CMD_DONE, 1, 0, 1));
+    }
+
+    #[test]
+    fn quick_mana_with_no_potion_and_no_void_bag_does_nothing() {
+        let mut items = item_table();
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, state, c) = quick_trace(first, &mut items, &quick_answers(0));
+        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_USE_VOID_BAG]);
+        assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }), (PLAYER_CMD_DONE, 1, 0));
+    }
+
+    #[test]
+    fn quick_mana_is_blocked_by_mana_sickness() {
+        let mut items = item_table();
+        mana_potion_row(&mut items, 4);
+        let record = PlayerRecord { mana_potion_delay: 300, ..mana_flower_record() };
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), record, PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers(0));
+        assert_eq!(trace, vec![U13_S_QUERY]);
+        assert_eq!({ c.kind }, PLAYER_CMD_DONE);
+    }
+
+    #[test]
+    fn quick_mana_dismounts_first_for_a_mount_that_dismounts_on_item_use() {
+        let mut items = item_table();
+        mana_potion_row(&mut items, 4);
+        let facts = PlayerFacts { mount_flags: PLAYER_MOUNT_ACTIVE, mount_type: 55, ..PlayerFacts::default() };
+        assert!(mount_dismounts_on_item_use(55) && !mount_dismounts_on_item_use(7));
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), facts, PlayerWorldInput::default(), &mut items);
+        let (trace, _, _) = quick_trace(first, &mut items, &quick_answers(0));
+        let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
+        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), PLAYER_CALL_MOUNT_TRY_EARLY_DISMOUNT, P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
+    }
+
+    #[test]
+    fn quick_mana_void_bag_hit_falls_back_to_the_managed_quick_mana() {
+        let mut items = item_table();
+        let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        let (trace, _, c) = quick_trace(first, &mut items, &quick_answers(1));
+        assert_eq!(trace, vec![U13_S_QUERY, PLAYER_CALL_USE_VOID_BAG, PLAYER_CALL_QUICK_MANA]);
+        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 1));
     }
 }
