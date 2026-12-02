@@ -123,6 +123,8 @@ internal static unsafe class DropBridge
 	// Main.Difficulty is read-only; the sweep sets its override (Main._gameModeDifficultyOverride) and restores it.
 	private static readonly FieldInfo DifficultyOverride = typeof(Main).GetField("_gameModeDifficultyOverride", BindingFlags.NonPublic | BindingFlags.Static);
 	private static bool _difficultyWarned;
+	private static readonly SortedDictionary<string, int> _sweepTags = new SortedDictionary<string, int>();
+	private static readonly HashSet<int> _sweepNetIds = new HashSet<int>();
 	private static readonly NativeDropEffectRow[] _rows = new NativeDropEffectRow[RowCap];
 
 	/// Called once at startup (from ItemBridge.StartupOnce): the layout check, and the sweep under DROPS_SWEEP=1.
@@ -416,6 +418,9 @@ internal static unsafe class DropBridge
 							if (bad != null)
 							{
 								_sweepMismatch++;
+								string tag = "combo " + combo + " diff " + diff + " " + bad.Split(':')[1].Split('\n')[0].Trim();
+								_sweepTags[tag] = _sweepTags.TryGetValue(tag, out int tc) ? tc + 1 : 1;
+								_sweepNetIds.Add(key);
 								if (printed++ < 10) Console.WriteLine("[DROPS] mismatch " + bad);
 							}
 						}
@@ -431,11 +436,14 @@ internal static unsafe class DropBridge
 			Array.Copy(savedCache, Item.cachedItemSpawnsByType, savedCache.Length);
 			_checking = false;
 		}
-		Console.WriteLine("[DROPS] sweep: cases " + _sweepCases + ", mismatches " + _sweepMismatch);
+		Console.WriteLine("[DROPS] sweep: cases " + _sweepCases + ", mismatches " + _sweepMismatch + ", net ids " + _sweepNetIds.Count);
+		foreach (var kv in _sweepTags.OrderBy(k => k.Key)) Console.WriteLine("[DROPS] sweep tag: " + kv.Key + " = " + kv.Value);
+		Console.WriteLine("[DROPS] sweep net ids: " + string.Join(" ", _sweepNetIds.OrderBy(k => k)));
 	}
 
 	private static string SweepCase(int netId, int seed, int combo, float diff, WorldItem[] savedItems, int[] savedCache)
 	{
+		var savedTime = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
 		var pl = new Player();
 		SetZones(pl, combo);
 		var npc = new NPC();
@@ -443,19 +451,21 @@ internal static unsafe class DropBridge
 		npc.position = new Vector2(2000f, 1500f);
 		var info = new DropAttemptInfo { npc = npc, player = pl, IsInSimulation = false, IsExpertMode = Main.expertMode, IsMasterMode = Main.masterMode };
 
-		// Managed.
+		// Managed, on empty item slots (the spawn is then the first free slot in order, and no stacking touches the world's items).
+		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new WorldItem();
+		Array.Clear(Main.timeItemSlotCannotBeReusedFor, 0, Main.timeItemSlotCannotBeReusedFor.Length);
 		Main.rand = new UnifiedRandom(seed);
 		info.rng = Main.rand;
 		bool managedThrew = false;
 		try { Main.ItemDropSolver.TryDropping(info); }
 		catch (Exception) { managedThrew = true; }
-		var spawned = new List<(int slot, int type, int stack)>();
+		var spawned = new List<(int slot, int type, int stack, int prefix)>();
 		var merged = new SortedDictionary<int, int>();
 		for (int i = 0; i < Main.item.Length; i++)
 		{
 			if (ReferenceEquals(Main.item[i], savedItems[i])) continue;
 			if (i == 400 || Main.item[i] == null || !Main.item[i].active) continue;
-			spawned.Add((i, Main.item[i].type, Main.item[i].stack));
+			spawned.Add((i, Main.item[i].type, Main.item[i].stack, Main.item[i].prefix));
 		}
 		for (int t = 0; t < savedCache.Length; t++)
 		{
@@ -464,6 +474,7 @@ internal static unsafe class DropBridge
 		}
 		NativeNpcRng managedRng = NpcBridge.ReadRng();
 		for (int i = 0; i < Main.item.Length; i++) Main.item[i] = savedItems[i];
+		Array.Copy(savedTime, Main.timeItemSlotCannotBeReusedFor, savedTime.Length);
 		Array.Copy(savedCache, Item.cachedItemSpawnsByType, savedCache.Length);
 
 		// Native, from the same state.
@@ -492,7 +503,7 @@ internal static unsafe class DropBridge
 		else if (!SameRngState(managedRng, rng)) verdict = "rng position";
 		if (verdict == null) return null;
 		return "net " + netId + " seed " + seed + " combo " + combo + " difficulty " + diff + ": " + verdict
-			+ "\n  managed spawns " + Show(managedSpawns) + " merges " + ShowMap(merged)
+			+ "\n  managed spawns " + Show(managedSpawns) + " prefixes " + string.Join(",", spawned.Select(x => x.prefix)) + " merges " + ShowMap(merged)
 			+ "\n  native  spawns " + Show(nativeSpawns) + " merges " + ShowMap(nativeMerged);
 	}
 
