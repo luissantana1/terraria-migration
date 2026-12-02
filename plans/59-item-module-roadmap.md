@@ -789,6 +789,37 @@ ABI 38 closed. Next: ABI 39.
 - Next (ABI 39 part 6b): loot bag method hooks (OpenBossBag, OpenFishingCrate, TryGettingDevArmor). QuickBuff and
   QuickMount stay managed until step 1 (user decision).
 
+### ABI 39 part 6b status (loot bag hooks, live, 2026-12-02, quiet mode)
+
+- Native run `trs_loot_run` (rust `item/loot_native.rs`): OpenBossBag, OpenFishingCrate, TryGettingDevArmor over the
+  caller's rows, Main.rand and the flags; ordered effects (sound, log, popup, notify, Lucy axe, overflow spawn). An overflow
+  spawn's own two velocity draws are simulated natively and checked against the managed `Item.RequestNewItem`. Coin-tail NPC
+  values come back as `NEED_NPC` and the caller reruns. Commits 4a9e978 (native run and tests), 26c90c3 (LootBridge and
+  rewriter mode `loot-live`), and the fix commit for the startup self-check and the 740-byte row.
+- Hook: rewriter mode `loot-live` puts `if (LootBridge.Live && LootBridge.Run(this, kind, arg)) return;` on
+  Player.OpenBossBag, OpenFishingCrate and TryGettingDevArmor (server tree). Gate flag `LOOT_LIVE=1` (in the run-config line).
+- Self-check (`LOOT_SELFCHECK=1`, at startup from ItemBridge.StartupOnce): 22 cases (7 boss bags, 3 crates, dev armor, two
+  seeds each), managed vs native on scratch players: items and Main.rand equal. Overflow is not exercised there (empty
+  scratch inventory).
+- Tests: 5 loot_native tests (coin-tail NPC retry, same seed same effects, unknown kind is a fault, overflow draws two values
+  unless cached, every bag/crate/dev armor across flag sets). `cargo test -p terraria_rs`: 1415 passed. Release build ok.
+  `tools/build-server.sh` and `tools/build-host.sh`: errors=0.
+- Gate G1-G6 (2026-12-02, build 7e4406b05f10, log reports/run-server-341657.log, 7000 ticks, Kingdom_of_Hoodlums, full live
+  arms with LOOT_LIVE=1 LOOT_SELFCHECK=1, ORACLE_WAIT_CAP=900):
+  - G1 self-check: `[LOOT] self-check ok: cases=22 failures=0`.
+  - G2 failures 0, managed 0, declined none (PLAYER and LOOT).
+  - G3 world md5 36be1e8e (expected).
+  - G4 600-tick arms, default and `PLAYER_LIVE=1 ITEM_LIVE=1 LOOT_LIVE=1 TILE_GRID_SHADOW=1`: both md5 3c845d60b2ea,
+    equal to oracle/mybase.txt (logs reports/run-server-346736.log, reports/run-server-348363.log).
+  - G5 layout check (Rust row 740 bytes, C# mirror Pack 4): ok.
+  - G6 native=0 in the census: the bag hook is not reached (UI/local-player path). Covered by the self-check and unit tests
+    and the item client play test.
+- Documented exceptions: QuickBuff and QuickMount stay managed until step 1 (user decision). QuickMana void-bag hit falls
+  back to CALL 552 (part 6a). CanPullItem is item service 7, an accepted read service. Overflow spawns in the live route are
+  not exercised by the census.
+- Open for the user (D8): variant ids 157 and 2623 refuse (fault, managed for that call).
+- ABI 39: closed on the gate above, with the exceptions listed.
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and

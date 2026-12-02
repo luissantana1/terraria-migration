@@ -38,7 +38,8 @@ internal unsafe struct NativeLootInput
 	internal byte* Cached;
 }
 
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
+// Pack 4: the Rust row is repr(C) with i32 fields, so its size rounds up to 4 (740 bytes).
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
 internal unsafe struct NativeLootEffectRow
 {
 	internal int Kind, A, B, C, D;
@@ -70,6 +71,14 @@ internal static unsafe class LootBridge
 
 	private static long _native, _managed, _failures, _needNpc, _overflows, _overflowMismatch, _selfCases, _selfBad;
 	private static NativeLootEffectRow[] _effects;
+
+	/// Called once at startup (from ItemBridge.StartupOnce): the layout check, and the self-check under LOOT_SELFCHECK=1
+	/// (it does not depend on a bag being opened: the census never reaches the hook).
+	internal static void StartupOnce()
+	{
+		if (!_layoutChecked) CheckLayout();
+		if (SelfCheckEnv && !_selfCheckDone && _layoutOk) RunSelfCheck();
+	}
 
 	/// The rewriter's guard: the native route is on for this call (LOOT_LIVE=1, not inside the self-check).
 	internal static bool Live => LiveEnv && !_checking;

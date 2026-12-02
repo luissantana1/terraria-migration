@@ -406,6 +406,20 @@ pub unsafe extern "C" fn trs_loot_run(
     LOOT_OK
 }
 
+/// The sizes of `LootInput` and `LootEffectRow` (the C# mirror checks them at its first call).
+///
+/// # Safety
+/// `input_size` and `row_size` are valid for one `i32` each.
+#[no_mangle]
+pub unsafe extern "C" fn trs_loot_layout(input_size: *mut i32, row_size: *mut i32) -> i32 {
+    if input_size.is_null() || row_size.is_null() {
+        return LOOT_NULL;
+    }
+    *input_size = std::mem::size_of::<LootInput>() as i32;
+    *row_size = std::mem::size_of::<LootEffectRow>() as i32;
+    LOOT_OK
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

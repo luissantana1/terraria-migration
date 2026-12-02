@@ -146,6 +146,7 @@ internal static unsafe class ItemBridge
 	/// (PLAYER_LIVE routes it), so the item check does not depend on the player module.
 	internal static void StartupOnce()
 	{
+		LootBridge.StartupOnce();
 		if (_startupDone) return;
 		_startupDone = true;
 		Ready();
