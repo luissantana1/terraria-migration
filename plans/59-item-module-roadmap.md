@@ -392,15 +392,25 @@ Measured in pristine `Recipe.cs` (read only):
 - Export host fix (test harness only): each command starts from the native stream the last step exported (a native
   draw made before a yield, such as the DD2 count, is in it).
 - Tests: 1365 passed for `cargo test -p terraria_rs`. New: despawn (pump, export), shimmer (pump x2, export).
-- Not done: VoodooDollLavaDeath phases (step 2c.3). Its strikes and spawns are NPC services (SERVICE ids for kill
-  credit, strike, SpawnWOF), and the NET_SEND SyncItem after TurnToAir is a plain yield. The town-NPC strike list is
-  the open part: it is the active town-like NPC indices (a set of up to maxNPCs), picked by `Main.rand.Next(count)` and
-  shrunk by removal, so it must cross yields. `ItemState.scratch` (8 i32) cannot hold it; this needs a state layout
-  change (ITEM_STATE_VERSION bump, `layout_is_pinned`) or a host-side list. Decide that first.
-- Also still trapped: the lava death's SyncItem (`check_lava_death` calls `turn_to_air_and_sync`), so a common lava item
-  through the pump is refused. It is the same NET_SEND yield as the despawn.
-- Next, in order: voodoo phases (above); then the closest_player/FindOwner reads, the NPC reads, the conveyor
-  neighbourhood, wall_allows_wind/surface_for_atmospherics; then ItemBridge.cs/ItemCalls.cs.
+- Done (step 2c.3, ITEM_STATE_VERSION 2): the lava death through the pump. A plain item's TurnToAir is native and its
+  SyncItem is a NET_SEND yield (PH_LAVA_SYNCED). A voodoo doll does the same (PH_VOODOO_SYNCED), then its loop: the
+  bunny scan (`voodoo_scan`) yields the kill credit (SERVICE 5, `ITEM_SERVICE_REGISTER_KILL`, when valid), the strike
+  (command `ITEM_CMD_STRIKE_NPC` = NPC kind 16, crit 0, knockback 10, damage 9999) and the wall of flesh
+  (SERVICE 6, `ITEM_SERVICE_SPAWN_WOF`, floats x, y). Then the town strikes: the candidates are a fixed bitset of
+  NPC slots (`ItemState.voodoo.candidates`, 7 u32 words = 224 slots; a host with more is refused with
+  `ITEM_ERR_NPC_CAP`), `Main.rand.Next(count)` picks the k-th remaining slot natively (`take_npc_nth`, the same order as
+  the direct list). The loop counters (cursor, num, bunny flag, target, direction, town) are in `VoodooLoop`.
+- Guard: the three NPC mutations (kill credit, strike, spawn) trap when called directly; the pump only yields them.
+- Native NPC reads: `NativeItemEnv` answers `npc_*` from a host-installed NPC view (`world_native::NPC_VIEW`, the same
+  pattern as the tile grid; none installed = unanswered). Effects are recorded in `NPC_EFFECTS` only when a view is
+  installed (tests). The FFI setter for the view is part of the NPC reads step.
+- `check_lava_death` and the pump share `world::lava_plain_dies`.
+- Tests: 1368 passed for `cargo test -p terraria_rs` (new: the candidate bitset order against the direct list; a plain
+  item dying in lava through the export; a voodoo doll in lava with town NPCs through the export equals the direct run
+  for rows, RNG, NPC effects and yields in order).
+- Next, in order: the closest_player/FindOwner reads (also the client's voodoo owner search, still trapped through
+  find_owner's reads), the NPC view FFI setter, the conveyor neighbourhood, wall_allows_wind/surface_for_atmospherics;
+  then ItemBridge.cs/ItemCalls.cs (the host dispatches STRIKE_NPC and SERVICE 5/6).
 
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 

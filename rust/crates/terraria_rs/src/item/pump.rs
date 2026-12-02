@@ -7,9 +7,11 @@
 //!
 //! The wet and lava transitions (`WetEnter` / `WetExit`) and the despawn presentations are PRESENTATION yields (step 2a,
 //! step 2c): the host runs the dust or sound, which draws `Main.rand`, and the movement resumes after it. The despawn's
-//! `TurnToAir` is native and its `SyncItem` is a NET_SEND yield. A managed-facing call that the phases do not split yet
-//! (a shimmer effect, the lava death's sync, a net message other than `SlotFreed` and `SyncItem`, `get_shimmered`) is
-//! trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`] and commits nothing (the state is a copy, and the
+//! and the lava death's `TurnToAir` are native and their `SyncItem` is a NET_SEND yield. The voodoo doll's loop (step
+//! 2c.3) yields its kill credit and its strike (`STRIKE_NPC`) and its spawn as services and commands, in pristine's order,
+//! and draws the town candidate with `Main.rand` natively. A managed-facing call that the phases do not split yet
+//! (a shimmer effect, a net message other than `SlotFreed` and `SyncItem`, `get_shimmered`, a client's voodoo owner
+//! search) is trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`] and commits nothing (the state is a copy, and the
 //! caller restores the table and `Main.rand` from its pre-tick copy). Those paths stay on the synchronous `update_item`
 //! until their phases exist. `SlotFreed` and `SyncItem` are NET_SEND yields: [`net_command_effect`] decodes them for the
 //! host; [`presentation_command_effect`] decodes a PRESENTATION.
@@ -22,7 +24,7 @@
 
 use super::stacking::ItemLookups;
 use super::world::{
-    ITEM_TABLE_ROWS, check_in_world, check_lava_death, move_in_world_after_wet, move_in_world_to_wet,
+    ITEM_TABLE_ROWS, check_in_world, lava_plain_dies, move_in_world_after_wet, move_in_world_to_wet,
     try_combining_into_nearby_items, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
     try_fill_bucket, try_granting_make_a_wish_set, Effect, ItemRowSet, ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
@@ -30,13 +32,13 @@ use super::world::{
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
 use super::world_native::{NativeItemEnv, NoManagedBodies};
-use super::world_owner::PlayerPickupView;
-use super::world_voodoo::NpcStrikeEnv;
+use super::world_owner::{find_owner, PlayerPickupView};
+use super::world_voodoo::{npc_bit_count, set_npc_bit, take_npc_nth, NpcStrikeEnv, VOODOO_NPC_SLOTS, VOODOO_NPC_WORDS};
 use crate::item_record::ItemRecord;
-use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_PRESENTATION, NPC_CMD_SERVICE, NPC_CMD_SOUND};
+use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_PRESENTATION, NPC_CMD_SERVICE, NPC_CMD_SOUND, NPC_CMD_STRIKE_NPC};
 
 /// The state layout version. Bump with any change to [`ItemState`] or [`ItemHostResult`].
-pub const ITEM_STATE_VERSION: u32 = 1;
+pub const ITEM_STATE_VERSION: u32 = 2;
 /// The most steps one item update may take (a guard against a host that resumes forever).
 pub const ITEM_MAX_STEPS: i32 = 64;
 
@@ -50,6 +52,8 @@ pub const ITEM_ERR_TABLE: i32 = -6;
 pub const ITEM_ERR_UNSUPPORTED: i32 = -8;
 /// A panic inside the step (the host restores the table from its pre-tick copy).
 pub const ITEM_ERR_PANIC: i32 = -7;
+/// The host has more NPC slots than the voodoo candidate set holds ([`VOODOO_NPC_SLOTS`]).
+pub const ITEM_ERR_NPC_CAP: i32 = -10;
 
 /// Command kinds: the NPC kinds the player pump reuses (`npc.rs`), so one host dispatcher serves both.
 pub const ITEM_CMD_DONE: u16 = NPC_CMD_DONE;
@@ -58,12 +62,19 @@ pub const ITEM_CMD_SOUND: u16 = NPC_CMD_SOUND;
 pub const ITEM_CMD_NET_SEND: u16 = NPC_CMD_NET_SEND;
 pub const ITEM_CMD_SERVICE: u16 = NPC_CMD_SERVICE;
 pub const ITEM_CMD_CALL: u16 = NPC_CMD_CALL;
+/// `NPC.StrikeNPCNoInteraction`: the voodoo doll's strike (`ints[0]` npc, `ints[1]` damage, `ints[2]` hit direction,
+/// `ints[3]` 1, `ints[4]` crit 0, `floats[0]` knockback).
+pub const ITEM_CMD_STRIKE_NPC: u16 = NPC_CMD_STRIKE_NPC;
 
 /// Service ids (`ints[0]` of an `ITEM_CMD_SERVICE`).
 pub const ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL: i32 = 1;
 pub const ITEM_SERVICE_MONSTER_PICKUPS_MONEY: i32 = 2;
 pub const ITEM_SERVICE_GET_SHIMMERED: i32 = 3;
 pub const ITEM_SERVICE_VISUAL_EFFECTS: i32 = 4;
+/// `Main.BestiaryTracker.Kills.RegisterKill(Main.npc[ints[1]])`.
+pub const ITEM_SERVICE_REGISTER_KILL: i32 = 5;
+/// `NPC.SpawnWOF(floats[0], floats[1])`.
+pub const ITEM_SERVICE_SPAWN_WOF: i32 = 6;
 
 /// Item units are numbered on from the player's 42 (D6): unit 43 starts at entry 43 * 16 = 688. The physics is unit 49
 /// (`world_item_physics`) and the owner is unit 50 (`world_item_owner`).
@@ -113,6 +124,16 @@ const PH_SHIMMER_SPARKLE_DONE: u16 = 9;
 const PH_SHIMMER_LIGHT_DONE: u16 = 10;
 /// `GetShimmered` ran (the item may have changed): the tail of HEAD (combining, then the special pickup and the body).
 const PH_SHIMMER_GET_DONE: u16 = 11;
+/// The lava death's SyncItem was sent (a plain item): the world check and the despawn follow.
+const PH_LAVA_SYNCED: u16 = 12;
+/// The voodoo doll's SyncItem was sent: the bunny scan follows.
+const PH_VOODOO_SYNCED: u16 = 13;
+/// The kill credit of a voodoo strike ran: the strike follows.
+const PH_VOODOO_KILL_DONE: u16 = 14;
+/// The voodoo strike ran: the bunny's spawn (or the next town strike) follows.
+const PH_VOODOO_STRUCK: u16 = 15;
+/// The bunny's `SpawnWOF` ran: the bunny scan continues.
+const PH_VOODOO_WOF_DONE: u16 = 16;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -194,6 +215,29 @@ pub struct ItemState {
     /// The rows written so far by this update (the item's own row, and the stacks it merged into). Cleared by the host
     /// after it writes them back at DONE.
     pub dirty: ItemRowSet,
+    /// The voodoo doll's loop (`WorldItem.VoodooDollLavaDeath`), the locals that cross its yields.
+    pub voodoo: VoodooLoop,
+}
+
+/// The voodoo loop's locals: the town candidate set, the bunny scan's cursor, the stack left to spend, whether a bunny was
+/// struck, and the strike in flight.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VoodooLoop {
+    /// One bit per NPC slot: the town candidates still to be struck (the direct run's `list`), in slot order.
+    pub candidates: [u32; VOODOO_NPC_WORDS],
+    /// The next NPC slot the bunny scan reads.
+    pub cursor: i32,
+    /// `num`: the stack left to spend.
+    pub num: i32,
+    /// `flag`: a bunny was struck (the town strikes follow only then).
+    pub bunny_struck: i32,
+    /// The NPC struck in flight.
+    pub target: i32,
+    /// The strike's hit direction, read before its kill credit.
+    pub direction: i32,
+    /// 1 for a town strike (no spawn follows it).
+    pub town: i32,
 }
 
 impl Default for ItemState {
@@ -210,6 +254,7 @@ impl Default for ItemState {
             rng: NpcRng::default(),
             item: WorldItemC::from_item(&WorldItem::default()),
             dirty: ItemRowSet::default(),
+            voodoo: VoodooLoop::default(),
         }
     }
 }
@@ -303,14 +348,15 @@ impl<'a, E: NpcStrikeEnv> NpcStrikeEnv for Guard<'a, E> {
     fn npc_valid_for_kill_credit(&self, index: i32) -> bool {
         self.env.npc_valid_for_kill_credit(index)
     }
-    fn register_kill(&mut self, index: i32) {
-        self.env.register_kill(index)
+    // The voodoo doll's strikes, kill credit and spawn are yields (`voodoo_*`): a direct call through the guard is trapped.
+    fn register_kill(&mut self, _index: i32) {
+        self.trap()
     }
-    fn strike_npc_no_interaction(&mut self, index: i32, damage: i32, knockback: f32, hit_direction: i32) {
-        self.env.strike_npc_no_interaction(index, damage, knockback, hit_direction)
+    fn strike_npc_no_interaction(&mut self, _index: i32, _damage: i32, _knockback: f32, _hit_direction: i32) {
+        self.trap()
     }
-    fn spawn_wof(&mut self, x: f32, y: f32) {
-        self.env.spawn_wof(x, y)
+    fn spawn_wof(&mut self, _x: f32, _y: f32) {
+        self.trap()
     }
 }
 
@@ -596,8 +642,8 @@ fn body<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState,
     body_after_wet(g, s, me, false)
 }
 
-/// After the wet transition: the rest of `MoveInWorld`, the make-a-wish set, the lava death, the world check and the
-/// despawn, then the presentation service. `entered` is set after a `WetEnter` presentation ran.
+/// After the wet transition: the rest of `MoveInWorld`, the make-a-wish set, the lava death, then the world check and
+/// the despawn (`world_tail`). `entered` is set after a `WetEnter` presentation ran.
 fn body_after_wet<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, entered: bool) -> Result<ItemCommand, i32> {
     let gravity = s.scratch_f[0];
     let mut wet_velocity = Vec2 { x: s.scratch_f[2], y: s.scratch_f[3] };
@@ -606,13 +652,128 @@ fn body_after_wet<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut Wor
         try_granting_make_a_wish_set(g, me);
     }
     if me.lava_wet {
-        check_lava_death(g, me).map_err(world_err)?;
+        return lava_begin(g, s, me);
     }
+    world_tail(g, s, me)
+}
+
+/// The world check and the despawn, then the presentation service (the end of the body).
+fn world_tail<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
     check_in_world(g, me);
     match despawn_plan(g, me) {
         Some(p) => yield_at(s, PH_DESPAWN_PRESENTED, presentation_command(p)),
         None => yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS)),
     }
+}
+
+/// `WorldItem.CheckLavaDeath` through the pump. A plain item dies natively and its SyncItem is a NET_SEND yield. A voodoo
+/// doll dies the same way, then its loop runs (`voodoo_scan`). A client's voodoo asks for its owner (`find_owner`, a
+/// direct call as before) and does not die here.
+fn lava_begin<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if me.player_reserved_for != g.my_player() || me.is_air() {
+        return world_tail(g, s, me);
+    }
+    if me.inner.type_ == 267 {
+        if g.net_mode() == NET_CLIENT {
+            find_owner(g, me, true).map_err(world_err)?;
+            return world_tail(g, s, me);
+        }
+        s.voodoo.num = me.inner.stack;
+        me.turn_to_air(g);
+        return yield_at(s, PH_VOODOO_SYNCED, net_send(Effect::Net(NetMessage::SyncItem { who: me.who_am_i })));
+    }
+    if lava_plain_dies(me) {
+        me.turn_to_air(g);
+        return yield_at(s, PH_LAVA_SYNCED, net_send(Effect::Net(NetMessage::SyncItem { who: me.who_am_i })));
+    }
+    world_tail(g, s, me)
+}
+
+/// One strike command: `NPC.StrikeNPCNoInteraction(damage, 10, hitDirection)`, the crit flag is off.
+fn strike_command(npc: i32, damage: i32, hit_direction: i32) -> ItemCommand {
+    let mut c = ItemCommand::new(ITEM_CMD_STRIKE_NPC);
+    c.ints[0] = npc;
+    c.ints[1] = damage;
+    c.ints[2] = hit_direction;
+    c.ints[3] = 1;
+    c.floats[0] = 10.0;
+    c
+}
+
+/// The voodoo loop's scan for the next bunny (`Main.npc[i].type == 22`, active, from the cursor on). A bunny strike
+/// starts; when none is left, the town strikes start (`voodoo_town_begin`).
+fn voodoo_scan<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if g.max_npcs() as usize > VOODOO_NPC_SLOTS {
+        return Err(ITEM_ERR_NPC_CAP);
+    }
+    while s.voodoo.cursor < g.max_npcs() {
+        let i = s.voodoo.cursor;
+        s.voodoo.cursor += 1;
+        if g.npc_active(i) && g.npc_type(i) == 22 {
+            return voodoo_strike_begin(g, s, i, false);
+        }
+    }
+    voodoo_town_begin(g, s, me)
+}
+
+/// A voodoo strike on NPC `i`: the hit direction is read first, then the kill credit (a service) when it is valid, then
+/// the strike.
+fn voodoo_strike_begin<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, i: i32, town: bool) -> Result<ItemCommand, i32> {
+    s.voodoo.target = i;
+    s.voodoo.town = town as i32;
+    s.voodoo.direction = g.npc_direction(i);
+    if g.npc_valid_for_kill_credit(i) {
+        let mut c = service(ITEM_SERVICE_REGISTER_KILL);
+        c.ints[1] = i;
+        return yield_at(s, PH_VOODOO_KILL_DONE, c);
+    }
+    voodoo_strike_yield(s)
+}
+
+fn voodoo_strike_yield(s: &mut ItemState) -> Result<ItemCommand, i32> {
+    let c = strike_command(s.voodoo.target, 9999, s.voodoo.direction);
+    yield_at(s, PH_VOODOO_STRUCK, c)
+}
+
+/// After the strike: one stack is spent. A bunny's strike spawns the wall of flesh at the doll; a town strike does not.
+fn voodoo_struck<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    s.voodoo.num -= 1;
+    if s.voodoo.town != 0 {
+        return voodoo_next_town(g, s, me);
+    }
+    s.voodoo.bunny_struck = 1;
+    let mut c = service(ITEM_SERVICE_SPAWN_WOF);
+    c.floats[0] = me.position.x;
+    c.floats[1] = me.position.y;
+    yield_at(s, PH_VOODOO_WOF_DONE, c)
+}
+
+/// The town candidates: every active town-like NPC, in slot order, while stack is left. Only after a bunny was struck.
+fn voodoo_town_begin<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if s.voodoo.bunny_struck == 0 {
+        return world_tail(g, s, me);
+    }
+    s.voodoo.candidates = [0; VOODOO_NPC_WORDS];
+    if s.voodoo.num > 0 {
+        for j in 0..g.max_npcs() {
+            if g.npc_active(j) && g.npc_is_town_like(j) {
+                set_npc_bit(&mut s.voodoo.candidates, j as usize);
+            }
+        }
+    }
+    voodoo_next_town(g, s, me)
+}
+
+/// The next town strike: `Main.rand.Next(count)` picks from the remaining candidates (a native draw), and the picked slot
+/// leaves the set. The loop ends when the stack or the candidates run out.
+fn voodoo_next_town<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    let count = npc_bit_count(&s.voodoo.candidates);
+    if s.voodoo.num > 0 && count > 0 {
+        let k = g.rand(count);
+        let npc = take_npc_nth(&mut s.voodoo.candidates, k).ok_or(ITEM_ERR_BAD_STATE)?;
+        return voodoo_strike_begin(g, s, npc as i32, true);
+    }
+    world_tail(g, s, me)
 }
 
 /// After the despawn presentation: `TurnToAirAndSync` (the air is native, the SyncItem is a NET_SEND yield).
@@ -670,6 +831,11 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_SHIMMER_SPARKLE_DONE => shimmer_light_yield(&mut s, &me),
         PH_SHIMMER_LIGHT_DONE => shimmer_rest(&mut g, &mut s, &mut me, items),
         PH_SHIMMER_GET_DONE => head_tail(&mut g, &mut s, &mut me, items),
+        PH_LAVA_SYNCED => world_tail(&mut g, &mut s, &mut me),
+        PH_VOODOO_SYNCED => voodoo_scan(&mut g, &mut s, &mut me),
+        PH_VOODOO_KILL_DONE => voodoo_strike_yield(&mut s),
+        PH_VOODOO_STRUCK => voodoo_struck(&mut g, &mut s, &mut me),
+        PH_VOODOO_WOF_DONE => voodoo_scan(&mut g, &mut s, &mut me),
         _ => Err(ITEM_ERR_BAD_STATE),
     };
     if let Some(code) = g.fault {

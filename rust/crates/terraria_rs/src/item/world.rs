@@ -657,11 +657,17 @@ pub(super) fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> 
     if me.inner.type_ == 267 {
         return super::world_voodoo::voodoo_doll_lava_death(env, me);
     }
-    let rare = me.inner.rare;
-    if (rare == 0 || rare == -1) && IS_LAVA_IMMUNE_REGARDLESS_OF_RARITY.get(me.inner.type_) == 0 {
+    if lava_plain_dies(me) {
         me.turn_to_air_and_sync(env);
     }
     Ok(())
+}
+
+/// The common-rarity lava rule of `CheckLavaDeath` (the voodoo doll is handled before it): the item dies in lava unless
+/// its rarity or its type is lava-immune. The pump reads the same rule.
+pub(super) fn lava_plain_dies(me: &WorldItem) -> bool {
+    let rare = me.inner.rare;
+    (rare == 0 || rare == -1) && IS_LAVA_IMMUNE_REGARDLESS_OF_RARITY.get(me.inner.type_) == 0
 }
 
 /// `WorldItem.DespawnIfMeetingConditions`: the presentation of the despawn that applies to `me`, or `None`. The three

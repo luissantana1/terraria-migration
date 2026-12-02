@@ -20,6 +20,7 @@ use super::world::{Effect, NetMessage, Presentation, Vec2, WorldEnv, WorldItem, 
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
+use std::sync::Mutex;
 use super::native_lookups;
 use super::stacking::ItemLookups;
 use crate::item_record::ItemRecord;
@@ -212,34 +213,102 @@ impl<M: ManagedBodies> ItemLookups for NativeItemEnv<M> {
     }
 }
 
+/// One NPC slot as the voodoo loop reads it (`Main.npc[i]`'s fields and the kill-credit check).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcRow {
+    pub active: bool,
+    pub npc_type: i32,
+    pub direction: i32,
+    pub town_like: bool,
+    pub kill_credit: bool,
+}
+
+/// An NPC effect the voodoo loop asks for, in the order the direct run makes them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NpcEffect {
+    Kill(i32),
+    Strike { index: i32, damage: i32, knockback: f32, hit_direction: i32 },
+    WallOfFlesh { x: f32, y: f32 },
+}
+
+/// The NPC view the native NPC reads answer from, one row per slot. Installed by the host with the tile grid; `None`
+/// leaves the reads unanswered (the step is refused).
+static NPC_VIEW: Mutex<Option<Vec<NpcRow>>> = Mutex::new(None);
+/// The NPC effects of a view-backed run, in order (the host applies them; the native run records them).
+static NPC_EFFECTS: Mutex<Vec<NpcEffect>> = Mutex::new(Vec::new());
+
+fn lock_or_recover<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn npc_view_len() -> Option<usize> {
+    lock_or_recover(&NPC_VIEW).as_ref().map(|v| v.len())
+}
+
+fn npc_view_row(index: i32) -> Option<NpcRow> {
+    let view = lock_or_recover(&NPC_VIEW);
+    view.as_ref()?.get(usize::try_from(index).ok()?).copied()
+}
+
+/// Records an NPC effect (a view-backed run only).
+pub fn push_npc_effect(e: NpcEffect) {
+    lock_or_recover(&NPC_EFFECTS).push(e);
+}
+
+/// Takes the recorded NPC effects.
+pub fn take_npc_effects() -> Vec<NpcEffect> {
+    std::mem::take(&mut *lock_or_recover(&NPC_EFFECTS))
+}
+
+impl<M: ManagedBodies> NativeItemEnv<M> {
+    /// The NPC row `index` (unanswered when no view is installed or the index is out of range).
+    fn npc(&self, index: i32) -> NpcRow {
+        match npc_view_row(index) {
+            Some(row) => row,
+            None => self.unanswered(NpcRow::default()),
+        }
+    }
+
+    /// An NPC effect: recorded when a view is installed, otherwise unsupported (the managed side makes it).
+    fn npc_effect(&mut self, e: NpcEffect) {
+        if npc_view_len().is_some() {
+            push_npc_effect(e);
+        } else {
+            self.trap(ITEM_ERR_UNSUPPORTED);
+        }
+    }
+}
+
 impl<M: ManagedBodies> NpcStrikeEnv for NativeItemEnv<M> {
-    // NPC state is managed until the NPC table is read natively for items (the voodoo phase, step 2).
     fn max_npcs(&self) -> i32 {
-        self.unanswered(0)
+        match npc_view_len() {
+            Some(n) => n as i32,
+            None => self.unanswered(0),
+        }
     }
-    fn npc_active(&self, _index: i32) -> bool {
-        self.unanswered(false)
+    fn npc_active(&self, index: i32) -> bool {
+        self.npc(index).active
     }
-    fn npc_type(&self, _index: i32) -> i32 {
-        self.unanswered(0)
+    fn npc_type(&self, index: i32) -> i32 {
+        self.npc(index).npc_type
     }
-    fn npc_direction(&self, _index: i32) -> i32 {
-        self.unanswered(0)
+    fn npc_direction(&self, index: i32) -> i32 {
+        self.npc(index).direction
     }
-    fn npc_is_town_like(&self, _index: i32) -> bool {
-        self.unanswered(false)
+    fn npc_is_town_like(&self, index: i32) -> bool {
+        self.npc(index).town_like
     }
-    fn npc_valid_for_kill_credit(&self, _index: i32) -> bool {
-        self.unanswered(false)
+    fn npc_valid_for_kill_credit(&self, index: i32) -> bool {
+        self.npc(index).kill_credit
     }
-    fn register_kill(&mut self, _index: i32) {
-        self.trap(ITEM_ERR_UNSUPPORTED);
+    fn register_kill(&mut self, index: i32) {
+        self.npc_effect(NpcEffect::Kill(index));
     }
-    fn strike_npc_no_interaction(&mut self, _index: i32, _damage: i32, _knockback: f32, _hit_direction: i32) {
-        self.trap(ITEM_ERR_UNSUPPORTED);
+    fn strike_npc_no_interaction(&mut self, index: i32, damage: i32, knockback: f32, hit_direction: i32) {
+        self.npc_effect(NpcEffect::Strike { index, damage, knockback, hit_direction });
     }
-    fn spawn_wof(&mut self, _x: f32, _y: f32) {
-        self.trap(ITEM_ERR_UNSUPPORTED);
+    fn spawn_wof(&mut self, x: f32, y: f32) {
+        self.npc_effect(NpcEffect::WallOfFlesh { x, y });
     }
 }
 
@@ -421,6 +490,7 @@ mod tests {
     use super::*;
     use crate::item::defaults::apply_defaults;
     use crate::item::pump::{
+        ITEM_CMD_STRIKE_NPC, ITEM_SERVICE_REGISTER_KILL, ITEM_SERVICE_SPAWN_WOF,
         presentation_command_effect, trs_item_update_resume, trs_item_update_route, trs_item_update_start, ItemCommand, ItemHostResult, ItemState,
         ITEM_CMD_DONE, ITEM_CMD_NET_SEND, ITEM_CMD_PRESENTATION,
         ITEM_CMD_SERVICE, ITEM_ENTRY_UPDATE_ITEM, ITEM_ERR_BAD_ARGUMENT, ITEM_ERR_BAD_STATE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL,
@@ -478,7 +548,14 @@ mod tests {
         // The registry count the native lookups read (the recipe book needs it; tests take the vanilla count).
         let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
         *grid().lock().unwrap_or_else(|e| e.into_inner()) = g;
+        install_npcs(None);
         guard
+    }
+
+    /// Installs the NPC view (or none) and clears the recorded NPC effects.
+    fn install_npcs(view: Option<Vec<NpcRow>>) {
+        *lock_or_recover(&NPC_VIEW) = view;
+        take_npc_effects();
     }
 
     fn world_input() -> ItemWorldInput {
@@ -534,6 +611,17 @@ mod tests {
             // it, such as a DD2 count, are in it).
             *rng = st.rng;
             let mut h = ItemHostResult { rng: *rng, ..ItemHostResult::default() };
+            if cmd.kind == ITEM_CMD_STRIKE_NPC {
+                // The host strikes the NPC (no draw in this harness); the effect is recorded in order.
+                yields.push((cmd.kind, cmd.ints[0]));
+                push_npc_effect(NpcEffect::Strike { index: cmd.ints[0], damage: cmd.ints[1], knockback: cmd.floats[0], hit_direction: cmd.ints[2] });
+            }
+            if cmd.kind == ITEM_CMD_SERVICE && cmd.ints[0] == ITEM_SERVICE_REGISTER_KILL {
+                push_npc_effect(NpcEffect::Kill(cmd.ints[1]));
+            }
+            if cmd.kind == ITEM_CMD_SERVICE && cmd.ints[0] == ITEM_SERVICE_SPAWN_WOF {
+                push_npc_effect(NpcEffect::WallOfFlesh { x: cmd.floats[0], y: cmd.floats[1] });
+            }
             if cmd.kind == ITEM_CMD_SERVICE {
                 yields.push((cmd.kind, cmd.ints[0]));
                 if cmd.ints[0] == ITEM_SERVICE_VISUAL_EFFECTS {
@@ -684,6 +772,82 @@ mod tests {
         let yields = export_equals_direct(liquid_grid(255, 1), Vec2::new(400.0, 480.0), 1, 5);
         assert_eq!(yields[0].len(), 3);
         assert_eq!(yields[0][1].0, ITEM_CMD_PRESENTATION);
+    }
+
+    #[test]
+    fn a_plain_item_dying_in_lava_through_the_export_equals_the_direct_run_and_syncs() {
+        // A common item (rare 0) in lava: the native TurnToAir, then the SyncItem as a NET_SEND yield, in the direct order.
+        let yields = export_equals_direct(liquid_grid(255, 1), Vec2::new(400.0, 480.0), 0, 5);
+        let sync = net_effect_kind(NetMessage::SyncItem { who: 0 });
+        assert!(yields[0].contains(&(ITEM_CMD_NET_SEND, sync)), "{:?}", yields[0]);
+        let at = yields[0].iter().position(|y| *y == (ITEM_CMD_NET_SEND, sync)).unwrap();
+        assert_eq!(yields[0][at + 1].0, ITEM_CMD_SERVICE);
+    }
+
+    /// The NPC view of the voodoo test: slot 3 a bunny (22), slots 10..=13 town NPCs (the third has no kill credit), slot 14
+    /// an active non-town NPC, slot 15 an inactive town NPC. The rest are inactive.
+    fn voodoo_view() -> Vec<NpcRow> {
+        let mut v = vec![NpcRow::default(); ITEM_TABLE_ROWS / 2];
+        v[3] = NpcRow { active: true, npc_type: 22, direction: -1, town_like: false, kill_credit: true };
+        for (k, i) in (10..=13).enumerate() {
+            v[i] = NpcRow { active: true, npc_type: 17 + k as i32, direction: 1, town_like: true, kill_credit: k != 2 };
+        }
+        v[14] = NpcRow { active: true, npc_type: 5, direction: 1, town_like: false, kill_credit: true };
+        v[15] = NpcRow { active: false, npc_type: 18, direction: 1, town_like: true, kill_credit: true };
+        v
+    }
+
+    #[test]
+    fn a_voodoo_doll_in_lava_with_town_npcs_through_the_export_equals_the_direct_run() {
+        // Stack 3 in lava: the SyncItem, the bunny's kill credit, strike and wall of flesh, then the two town strikes picked
+        // by `Main.rand` from the candidates in slot order. The rows, the stream, the NPC effects and the yields agree.
+        let _g = install(Some(liquid_grid(255, 1)));
+        let input = world_input();
+        let at = Vec2::new(400.0, 480.0);
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(21));
+        let mut doll = drop_item(267, at, 3);
+        doll.player_reserved_for = 0;
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = doll;
+        let mut rows = packed(&[(0, doll)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+
+        install_npcs(Some(voodoo_view()));
+        direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+        let direct_effects = take_npc_effects();
+        assert!(direct.fault().is_none());
+
+        install_npcs(Some(voodoo_view()));
+        let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+        assert_eq!(status, 0);
+        assert_eq!(as_items(&rows), table);
+        assert_eq!(NpcRng::from_rng(direct.rng()), rng);
+        assert_eq!(take_npc_effects(), direct_effects);
+
+        // The bunny first (kill credit, strike, wall of flesh), then the two town strikes; the third candidate is not struck.
+        // Each strike with kill credit is a kill then a strike: the bunny's three, then two town pairs.
+        assert_eq!(direct_effects.len(), 3 + 2 * 2, "{direct_effects:?}");
+        assert_eq!(direct_effects[0], NpcEffect::Kill(3));
+        assert!(matches!(direct_effects[1], NpcEffect::Strike { index: 3, damage: 9999, hit_direction: -1, .. }));
+        assert_eq!(direct_effects[2], NpcEffect::WallOfFlesh { x: 400.0, y: 480.0 });
+        let town: Vec<i32> = direct_effects[3..].iter().filter_map(|e| if let NpcEffect::Strike { index, .. } = e { Some(*index) } else { None }).collect();
+        assert_eq!(town.len(), 2);
+        assert!(town.iter().all(|i| (10..=13).contains(i) && *i != 14 && *i != 15), "{town:?}");
+
+        // The yields in order: the pickup, the wet entry, the SyncItem, then the voodoo commands, then the visual service.
+        let sync = net_effect_kind(NetMessage::SyncItem { who: 0 });
+        let kinds: Vec<(u16, i32)> = yields.clone();
+        assert_eq!(kinds[0], (ITEM_CMD_SERVICE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL));
+        assert_eq!(kinds[1].0, ITEM_CMD_PRESENTATION);
+        assert_eq!(kinds[2], (ITEM_CMD_NET_SEND, sync));
+        assert_eq!(kinds[3], (ITEM_CMD_SERVICE, ITEM_SERVICE_REGISTER_KILL));
+        assert_eq!(kinds[4], (ITEM_CMD_STRIKE_NPC, 3));
+        assert_eq!(kinds[5], (ITEM_CMD_SERVICE, ITEM_SERVICE_SPAWN_WOF));
+        assert_eq!(kinds.last(), Some(&(ITEM_CMD_SERVICE, ITEM_SERVICE_VISUAL_EFFECTS)));
+        assert_eq!(kinds.iter().filter(|k| k.0 == ITEM_CMD_STRIKE_NPC).count(), 3);
     }
 
     #[test]
