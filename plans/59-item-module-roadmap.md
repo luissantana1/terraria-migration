@@ -575,10 +575,36 @@ Measured in pristine `Recipe.cs` (read only):
   oracle/mybase.txt (md5 3c845d60b2ea). `[run-config]` does not print ITEM_LIVE; the arm is shown by the `[ITEM]` lines.
 - ITEM_TIMING: implemented, not yet measured in a gate run.
 
-ABI 38 gate status (step 5): G1 pending (census failures 15, all one cause above); G2 pass (no CALL carries an item body);
-G3 open (item native > 0 and managed 0 needs the combine fix); G4 pass (600-tick arms = mybase); G5 not in scope here (the
-item sweeps from step 4 unchanged); G6 pass (the registry and the table sizes are unchanged).
-Next: the combine fix above, rerun the 7000-tick gate (failures 0, managed 0), ITEM_TIMING, then ABI 39.
+#### Combine fix (step 5b, 2026-12-02): the 15 failures closed
+
+- `try_combining_into_nearby_items` is resumable (world.rs `combine_applies`, `combine_next_merge`). The pump yields the
+  combine's SyncItem sends in pristine order (`me`, then the merged row) at phases 23-24; the scan cursor and the merged
+  row's who live in `ItemState.scratch[0..2]`, so the state stays 808 bytes and ITEM_STATE_VERSION is unchanged.
+- C# (ItemBridge.cs, ItemCalls.cs): `FlushForSend` runs before every NET_SEND (dirty rows to managed, the state's item to
+  Main.item[slot]; covers SyncItem after a merge and after TurnToAir). FlushDirtyRows journals each row's managed state; a
+  failed run restores the journal in reverse (also covers the GET_SHIMMERED flush).
+- `tools/run-oracle-server.sh`: the run-config line records ITEM_LIVE, ITEM_DEFAULTS_LIVE, RECIPE_LIVE.
+- Tests: cargo test -p terraria_rs item 257 passed (multiplayer combine through the pump equals the direct run, sends in
+  order; single-player combine: no sends, equal). Release build ok; tools/build-server.sh errors=0.
+- 7000-tick gate (`reports/run-server-220585.log`, exit 0, world 36be1e8e): item census 2879967 native, managed 0,
+  failures 0, declined 0; owner native 32767, managed 0; phases drop 2726974, wet 2, lava 4326, despawn 14991,
+  recoverable 100907, shimmer 0 (dry sandbox). Player census 48/48 native 710276, managed 0, failures 0.
+  ITEM_TIMING 2.722 ms per tick (known cost; for the later speed work).
+- 600-tick arms: default and PLAYER_LIVE=1 ITEM_LIVE=1 TILE_GRID_SHADOW=1 both md5 3c845d60b2ea = oracle/mybase.txt.
+- World: Kingdom_of_Hoodlums.wld md5 still 36be1e8e; ref-sandbox-1 Worlds mtimes unchanged.
+
+ABI 38 gate table (step 5)
+
+| Gate | Requirement | Evidence | State |
+| --- | --- | --- | --- |
+| G1 | Admitted, no DECLINED or NOT_ADMITTED | 7000-tick: declined 0 (item and owner) | pass |
+| G2 | CALLs only for side effects; no CALL runs a whole Item body managed | no CALL carries an item body (step 5 check) | pass |
+| G3 | Census 7000 ticks: native > 0, failures 0, declined none, managed 0 | item native 2879967, managed 0, failures 0; player 710276/0/0 | pass (wet and shimmer: dry sandbox, covered by tests only) |
+| G4 | 600-tick arms equal oracle/mybase.txt | default and PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW: 3c845d60b2ea | pass |
+| G5 | Tier B sweeps (item sweeps from step 4) | unchanged | pass (not re-run here) |
+| G6 | Registry count and table sizes unchanged | ItemState 808 bytes, ITEM_STATE_VERSION unchanged | pass |
+
+ABI 38 closed. Next: ABI 39.
 
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 

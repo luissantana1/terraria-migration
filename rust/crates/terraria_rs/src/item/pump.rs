@@ -25,7 +25,7 @@
 use super::stacking::ItemLookups;
 use super::world::{
     ITEM_TABLE_ROWS, check_in_world, lava_plain_dies, move_in_world_after_wet, move_in_world_to_wet,
-    try_combining_into_nearby_items, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
+    combine_applies, combine_next_merge, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
     try_fill_bucket, try_granting_make_a_wish_set, Effect, ItemRowSet, ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
     WorldError, WorldItem, NET_CLIENT, NET_SERVER, NET_SINGLE, NO_PLAYER, NPC_SWIDTH,
@@ -149,6 +149,10 @@ const PH_OWNER_PULL: u16 = 19;
 const PH_OWNER_TO_SERVER_SENT: u16 = 20;
 const PH_OWNER_TO_PLAYER_SENT: u16 = 21;
 const PH_OWNER_RESERVE_SENT: u16 = 22;
+/// The combine's SyncItem of `me` was sent: the merged row's SyncItem follows (`scratch[1]`).
+const PH_COMBINE_ME_SENT: u16 = 23;
+/// The merged row's SyncItem was sent: the combine scan goes on.
+const PH_COMBINE_OTHER_SENT: u16 = 24;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -638,9 +642,40 @@ fn shimmer_rest<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut It
     head_tail(g, s, me, items)
 }
 
-/// The tail of HEAD after the shimmer: the combining, then the special pickup (or straight to the body).
+/// The tail of HEAD after the shimmer: the combining (its SyncItem sends are yields), then the special pickup.
 fn head_tail<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
-    s.dirty.union(&try_combining_into_nearby_items(g, me, items));
+    if combine_applies(g, me) {
+        s.scratch[0] = (me.who_am_i + 1).max(0);
+        return combine_scan(g, s, me, items);
+    }
+    after_combine(g, s, me, items)
+}
+
+/// The combine's scan. Each merge is written to the table, and its SyncItem sends are NET_SEND yields in pristine's order:
+/// `me`, then the merged row. A single-player merge sends nothing, so the scan goes on.
+fn combine_scan<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
+    loop {
+        let mut cursor = s.scratch[0];
+        let merged = combine_next_merge(g, me, items, &mut cursor, &mut s.dirty);
+        s.scratch[0] = cursor;
+        let Some(other_who) = merged else {
+            return after_combine(g, s, me, items);
+        };
+        if g.net_mode() != NET_SINGLE {
+            s.scratch[1] = other_who;
+            return yield_at(s, PH_COMBINE_ME_SENT, net_send(Effect::Net(NetMessage::SyncItem { who: me.who_am_i })));
+        }
+    }
+}
+
+/// The combine's merged row: its SyncItem is the second send of the merge.
+fn combine_other_sent(s: &mut ItemState) -> Result<ItemCommand, i32> {
+    let who = s.scratch[1];
+    yield_at(s, PH_COMBINE_OTHER_SENT, net_send(Effect::Net(NetMessage::SyncItem { who })))
+}
+
+/// After the combining: the special pickup (or straight to the body).
+fn after_combine<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     if me.enemy_grab_delay_time == 0 && me.player_reserved_for == g.my_player() {
         return yield_at(s, PH_SPECIAL_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL));
     }
@@ -982,6 +1017,8 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_SHIMMER_SPARKLE_DONE => shimmer_light_yield(&mut s, &me),
         PH_SHIMMER_LIGHT_DONE => shimmer_rest(&mut g, &mut s, &mut me, items),
         PH_SHIMMER_GET_DONE => head_tail(&mut g, &mut s, &mut me, items),
+        PH_COMBINE_ME_SENT => combine_other_sent(&mut s),
+        PH_COMBINE_OTHER_SENT => combine_scan(&mut g, &mut s, &mut me, items),
         PH_LAVA_SYNCED => world_tail(&mut g, &mut s, &mut me),
         PH_OWNER_SENT => world_tail(&mut g, &mut s, &mut me),
         PH_OWNER_BEGIN => owner_begin(&mut g, &mut s, &mut me),
@@ -1610,6 +1647,62 @@ mod tests {
         assert!(st.dirty.rows().all(|r| r == 0 || changed.contains(&r)));
         assert!(st.dirty.contains(1), "the merge into row 1 must be tracked");
         assert!(!st.dirty.contains(2));
+    }
+
+    /// A feather stack (8) in the server's world with three stacks to merge into, each in reach and reserved for the player.
+    fn combine_table(e: &mut FakeEnv) -> Vec<WorldItem> {
+        let mut me = drop_item(e, 8, Vec2::new(1000.0, 1000.0));
+        me.inner.stack = 10;
+        me.player_reserved_for = e.my_player();
+        me.who_am_i = 0;
+        let mut t = vec![me];
+        for k in 0..3 {
+            let mut b = drop_item(e, 8, Vec2::new(1005.0 + 4.0 * k as f32, 1000.0));
+            b.inner.stack = 5;
+            b.player_reserved_for = e.my_player();
+            b.who_am_i = k as i32 + 1;
+            t.push(b);
+        }
+        t.push(WorldItem::default());
+        t
+    }
+
+    #[test]
+    fn combine_in_multiplayer_through_the_pump_equals_the_direct_run_and_yields_its_sends_in_order() {
+        let mut ea = server_env();
+        let mut eb = server_env();
+        let mut ta = combine_table(&mut ea);
+        let mut tb = combine_table(&mut eb);
+        let mut lock = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut lock).unwrap();
+        let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.effects, eb.effects);
+        assert_eq!(ea.export_rng(), eb.export_rng());
+        let merged_stack = ta[0].inner.stack;
+        assert_eq!(merged_stack, 25);
+        assert!(ta[1..4].iter().all(|w| w.is_air()));
+        // Each merge sends `me`, then the merged row; the special pickup and the visual service come after them.
+        let sends: Vec<Effect> = yielded.iter().filter(|c| c.kind == ITEM_CMD_NET_SEND).filter_map(net_command_effect).collect();
+        let expect: Vec<Effect> = [0, 1, 0, 2, 0, 3].iter().map(|&w| Effect::Net(NetMessage::SyncItem { who: w })).collect();
+        assert_eq!(sends, expect);
+        let kinds: Vec<u16> = yielded.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds[..6], [ITEM_CMD_NET_SEND; 6]);
+        assert_eq!(services_of(&yielded), vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS]);
+    }
+
+    #[test]
+    fn combine_in_single_player_yields_no_sends_and_matches_the_direct_run() {
+        let mut ea = env();
+        let mut eb = env();
+        let mut ta = combine_table(&mut ea);
+        let mut tb = combine_table(&mut eb);
+        let mut lock = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut lock).unwrap();
+        let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.effects, eb.effects);
+        assert!(yielded.iter().all(|c| c.kind != ITEM_CMD_NET_SEND));
     }
 
     #[test]

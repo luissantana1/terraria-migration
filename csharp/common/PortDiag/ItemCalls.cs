@@ -39,7 +39,10 @@ internal static unsafe class ItemCalls
 			case NpcCommandKind.Sound:
 				SoundEngine.PlaySound(c->Ints[0], c->Ints[1], c->Ints[2], c->Ints[3], c->Floats[0], c->Floats[1]);
 				return true;
-			case NpcCommandKind.NetSend: return NetSend(c, out reason);
+			case NpcCommandKind.NetSend:
+				// The rows and the item reach Main.item before SendData reads them (ItemBridge.FlushForSend).
+				ItemBridge.FlushForSend(slot, state);
+				return NetSend(c, out reason);
 			case NpcCommandKind.Service: return Service(slot, c, host, state, out reason);
 			case NpcCommandKind.StrikeNpc: return Strike(c, out reason);
 			case NpcCommandKind.Call:

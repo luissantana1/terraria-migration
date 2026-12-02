@@ -792,19 +792,45 @@ impl ItemTable for Vec<WorldItem> {
 }
 
 /// `WorldItem.TryCombiningIntoNearbyItems`: merges same-kind stacks within 30 (Manhattan) units, reserved for the
-/// local player. Returns the rows it changed (`others[i]`), so a host writes back only those.
+/// local player. Returns the rows it changed (`others[i]`), so a host writes back only those. The SyncItem sends are the
+/// caller's: here `env.effect`, in pristine's order (`me`, then the merged row, after each merge).
 pub fn try_combining_into_nearby_items<E: WorldEnv, T: ItemTable + ?Sized>(env: &mut E, me: &mut WorldItem, others: &mut T) -> ItemRowSet {
     let mut touched = ItemRowSet::default();
-    if me.player_reserved_for != env.my_player()
-        || me.shimmer_time > 0.0
-        || !me.can_passively_stack_in_world(env)
-        || me.inner.stack >= me.inner.max_stack
-    {
+    if !combine_applies(env, me) {
         return touched;
     }
+    let mut cursor = (me.who_am_i + 1).max(0);
+    while let Some(other_who) = combine_next_merge(env, me, others, &mut cursor, &mut touched) {
+        if env.net_mode() != NET_SINGLE {
+            me.sync_item(env);
+            env.effect(Effect::Net(NetMessage::SyncItem { who: other_who }));
+        }
+    }
+    touched
+}
+
+/// The start guards of `TryCombiningIntoNearbyItems`, read once per combine (as pristine does).
+pub(super) fn combine_applies<E: WorldEnv>(env: &E, me: &WorldItem) -> bool {
+    !(me.player_reserved_for != env.my_player()
+        || me.shimmer_time > 0.0
+        || !me.can_passively_stack_in_world(env)
+        || me.inner.stack >= me.inner.max_stack)
+}
+
+/// The combine's scan from `*cursor` (the next row to read; never negative). The first row it merges into `me` is written
+/// back at once (`others[i]`, marked in `touched`), and its `who` (`other.whoAmI`) is returned for the SyncItem sends. `None`
+/// when the scan is over. The pump yields those sends between merges; the direct run sends them at once.
+pub(super) fn combine_next_merge<E: WorldEnv, T: ItemTable + ?Sized>(
+    env: &mut E,
+    me: &mut WorldItem,
+    others: &mut T,
+    cursor: &mut i32,
+    touched: &mut ItemRowSet,
+) -> Option<i32> {
     let num = 30;
-    let start = me.who_am_i + 1;
-    for i in start.max(0) as usize..others.rows() {
+    while *cursor < others.rows() as i32 {
+        let i = *cursor as usize;
+        *cursor += 1;
         if others.peek(i).air {
             continue;
         }
@@ -826,13 +852,11 @@ pub fn try_combining_into_nearby_items<E: WorldEnv, T: ItemTable + ?Sized>(env: 
             other.turn_to_air(env);
         }
         touched.mark(i);
-        if env.net_mode() != NET_SINGLE {
-            me.sync_item(env);
-            other.sync_item(env);
-        }
+        let who = other.who_am_i;
         others.set(i, other);
+        return Some(who);
     }
-    touched
+    None
 }
 
 /// `Vector2.Lerp(a, b, t)` as FNA computes it: `a + (b - a) * t`.

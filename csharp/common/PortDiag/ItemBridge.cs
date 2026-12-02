@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
@@ -107,6 +108,9 @@ internal static unsafe class ItemBridge
 	// Managed code changed Main.item outside the pump (NewItem, pickups, net receive, a managed fallback): the next pump call
 	// repacks the table. The per-tick views (input, NPCs, players, pending transfers) are kept until the tick changes.
 	private static bool _tableStale;
+	// ABI 38 step 5b: the managed rows the run wrote before a failure (a NET_SEND or GET_SHIMMERED flush), with their
+	// managed state before the flush. A failed run restores them in reverse; a DONE clears them.
+	private static readonly List<KeyValuePair<int, NativeItemWorld>> _journal = new List<KeyValuePair<int, NativeItemWorld>>();
 
 	/// True when the item hooks may route through the pump: ITEM_LIVE=1 and not inside the self-check (whose managed copy
 	/// must run managed).
@@ -522,16 +526,30 @@ internal static unsafe class ItemBridge
 		UnpackRow(Main.item[r], ref *row);
 	}
 
-	/// Writes the dirty rows of the state back to managed items, then clears the set.
+	/// Writes the dirty rows of the state back to managed items, then clears the set. Each row's managed state is journaled
+	/// first, so a failure after this flush can restore it.
 	internal static void FlushDirtyRows(byte* state)
 	{
 		ulong* dirty = (ulong*)(state + StateDirtyOffset);
 		for (int r = 0; r < TableRows; r++)
 		{
 			if ((dirty[r >> 6] & (1UL << (r & 63))) == 0) continue;
+			NativeItemWorld before = default;
+			PackRow(Main.item[r], ref before);
+			_journal.Add(new KeyValuePair<int, NativeItemWorld>(r, before));
 			ApplyRow(r, &_table[r]);
 		}
 		for (int w = 0; w < ItemRowSetBytes / 8; w++) dirty[w] = 0;
+	}
+
+	/// Before a NET_SEND (ItemCalls): the dirty rows go to managed, and the state's item goes to Main.item[slot]. The table
+	/// holds the item as air at its slot until DONE, while SendData reads Main.item (SyncItem after a combine's merge, or
+	/// after a TurnToAir).
+	internal static void FlushForSend(int slot, byte* state)
+	{
+		FlushDirtyRows(state);
+		if (Main.item[slot] == null) Main.item[slot] = new WorldItem();
+		UnpackRow(Main.item[slot], ref *(NativeItemWorld*)(state + StateItemOffset));
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -569,6 +587,7 @@ internal static unsafe class ItemBridge
 	private static bool RunEntryBody(int entry, int slot, int arg)
 	{
 		bool owner = entry == EntryFindOwner;
+		_journal.Clear();
 		TickPack();
 		PackRow(Main.item[slot], ref *_before);
 		NativeNpcRng rng0 = NpcBridge.ReadRng();
@@ -592,6 +611,7 @@ internal static unsafe class ItemBridge
 				{
 					NpcBridge.WriteRng(ref *(NativeNpcRng*)(_state + StateRngOffset));
 					FlushDirtyRows(_state);
+					_journal.Clear();
 					if (!owner) Main.timeItemSlotCannotBeReusedFor[slot] = *(int*)(_state + StateSlotLockOffset);
 					return true;
 				}
@@ -611,6 +631,12 @@ internal static unsafe class ItemBridge
 		// Failure: the item's row and Main.rand go back to the copies taken at the start; the table is repacked next time.
 		// (Main.item[slot] is still the pre-run item here: the native run writes managed only at DONE.)
 		string state = Describe(Main.item[slot]);
+		for (int k = _journal.Count - 1; k >= 0; k--)
+		{
+			NativeItemWorld row = _journal[k].Value;
+			ApplyRow(_journal[k].Key, &row);
+		}
+		_journal.Clear();
 		ApplyRow(slot, _before);
 		NpcBridge.WriteRng(ref rng0);
 		_tick = -1;
