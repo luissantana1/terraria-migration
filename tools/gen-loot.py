@@ -771,12 +771,37 @@ def build():
     return bodies
 
 
+def pristine_case_labels(path, signatures):
+    """Self-test (audit of plan 59, step 0): the `case` labels of the given methods in pristine source, counted with
+    nesting. A parsed table that drops a label fails the generator (see main)."""
+    lines = open(path, encoding="utf-8-sig").read().split("\n")
+    total = 0
+    for sig in signatures:
+        s = next(i for i, l in enumerate(lines) if re.search(sig, l))
+        e = next(i for i in range(s + 1, len(lines)) if lines[i] == "\t}")
+        total += sum(1 for l in lines[s:e] if re.match(r"\s*case -?\d+:", l))
+    return total
+
+
+def table_labels(text, kind):
+    """Labels in the rendered table (`SCase { labels: &[...] }` or `LCase { ... }`)."""
+    n = 0
+    for m in re.finditer(kind + r" \{ labels: &\[([^\]]*)\]", text):
+        n += len([x for x in m.group(1).split(",") if x.strip()])
+    return n
+
+
 def main():
     check = "--check" in sys.argv
     bodies = build()
     total = {k: len(v[0]) for k, v in bodies.items()}
     print("statements:", total)
     text = render(bodies)
+    want = pristine_case_labels(PLAYER_CS, ['void OpenBossBag\\(', 'void OpenFishingCrate\\(', 'void TryGettingDevArmor\\('])
+    have = table_labels(text, "LCase")
+    if have != want:
+        raise SystemExit(f"gen-loot: {have} case labels in the table, {want} in pristine (a label was dropped)")
+    print(f"case labels: {have} in the table, {want} in pristine")
     if check:
         cur = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         if cur != text:

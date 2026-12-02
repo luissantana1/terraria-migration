@@ -1321,7 +1321,33 @@ def main():
     gen.top = False
     LOCAL_SLOTS[0] = gen.slots
     fields_by_rs = {rs: (cs, rt, ct) for cs, (rs, rt, ct) in fields.items()}
+    # Self-test (plan 59, step 0): every `case N:` label value of the SetDefaults bodies (nested switches included) is a
+    # case of the table, and the table has at least one entry per pristine label. A fall-through group copies its body
+    # once per label, so the table can have more entries than pristine has labels; the value sets must be equal.
+    pristine_values, pristine_labels = set(), 0
+    for name in SET_METHODS:
+        s0, e0 = find_method(lines, name)
+        for l in lines[s0:e0]:
+            m = re.match(r"\s*case (-?\d+):", l)
+            if m:
+                pristine_values.add(int(m.group(1)))
+                pristine_labels += 1
+    top_s, top_e = top_overloads[0]["body"]
+    for l in lines[top_s:top_e]:
+        m = re.match(r"\s*case (-?\d+):", l)
+        if m:
+            pristine_values.add(int(m.group(1)))
+            pristine_labels += 1
     text = render_table(order, fields_by_rs, gen.raw, all_ops, top_ops)
+    table_values = {int(v) for v in re.findall(r"^\s+\((-?\d+), &\[", text, re.M)}
+    table_entries = len(re.findall(r"^\s+\((-?\d+), &\[", text, re.M))
+    all_values = {int(m.group(1)) for l in lines for m in [re.match(r"\s*case (-?\d+):", l)] if m}
+    # Every label of the SetDefaults scope is in the table; every table label is a case somewhere in Item.cs (the
+    # helpers inlined into the table have switches of their own).
+    if not (pristine_values <= table_values <= all_values) or table_entries < pristine_labels:
+        raise SystemExit(f"item defaults: labels dropped or invented (scope {len(pristine_values)}, table {len(table_values)}, "
+                         f"entries {table_entries} vs labels {pristine_labels})")
+    print(f"case labels: {len(table_values)} values, {table_entries} entries, {pristine_labels} pristine labels")
     overrides = load_override_sets(consts)
     sets_text = render_id_sets(id_sets, variant_ids, overrides)
     prefix_sets, prefix_arrays, prefix_skipped = load_prefix_tables(consts)
