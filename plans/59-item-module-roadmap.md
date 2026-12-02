@@ -904,8 +904,8 @@ the unit tests only. The crafting UI, the guide item and `ToString` stay managed
 Pump design (ABI 38):
 
 - Entry ids: unit 49 (`world_item_physics`) and unit 50 (`world_item_owner`) are item units 43+ (D6), so the item entries
-  start at `43 * 16 = 688`; the player's entries end at 687. Item CALLs own their id space from 849 (the player's CALL space
-  ends at 848). Both are numbered in `item/pump.rs`.
+  start at `43 * 16 = 688`; the player's entries end at 687. Item CALLs own their id space from 2000 (ABI 39 part 4: moved from 849, which clashed with the player's 849/850; the player's CALL space
+  ends at 999). Both are numbered in `item/pump.rs`.
 - Entry points: `trs_item_update_start(args, world, input, rng, items, item_count, state_out, command_out)`,
   `trs_item_update_resume(state, host, ...)`, `trs_item_update_route(entry)`. `ItemState` (repr C) holds `version`, `phase`,
   `waiting`, the RNG, the `WorldItemC` mirror, the slot lock and scratch, as `PlayerState` does. A command that is not
@@ -934,7 +934,7 @@ route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second r
 - Step 1, done (2026-12-02, `item/pump.rs`): `ItemState` (repr C: version, phase, waiting, entry, steps, slot lock,
   scratch, `scratch_f`, the native RNG, the `WorldItemC` mirror), `ItemHostResult`, `ItemCommand` (the NPC kinds 0, 11, 14,
   15, 19, 20), `start` / `resume` (generic over `WorldEnv + ItemStream`), `route_unit`, `layout_sizes`. Ids:
-  `item_entry(unit, n) = unit * 16`, `ITEM_ENTRY_UPDATE_ITEM` = 784 (unit 49), units 43-50 from 688, `ITEM_CALL_BASE` = 849.
+  `item_entry(unit, n) = unit * 16`, `ITEM_ENTRY_UPDATE_ITEM` = 784 (unit 49), units 43-50 from 688, `ITEM_CALL_BASE` = 2000 (was 849; moved in ABI 39 part 4).
   Services: monster pickups (special, money), get_shimmered (id reserved), visual effects. Error codes -1, -3, -4, -5, -6,
   -8 (`ITEM_ERR_UNSUPPORTED`), and the physics' `-200 - k`.
   - `update_item` is a phase machine: HEAD (slot lock, active, gravity, shimmer, combining) yields SERVICE special, then
@@ -1174,7 +1174,7 @@ written so that none of them depends on an unanswered decision (the table does n
   `NewItem`, chests, recipes, shops, world items), so they cannot ride the player pump's per-player contexts. Plan:
   - Units number on from the player's last unit: **43 and up**. This keeps `player_unit_id(N, n) = 200000 + N * 1000 + n`
     unique across modules (the presentation and service ids are unit-indexed).
-  - Entries and CALLs get their own item spaces (the player's entry space ends at 687 and its CALL space at 848). The
+  - Entries and CALLs get their own item spaces (the player's entry space ends at 687 and its CALL space at 999; item CALLs from 2000). The
     item pump (`trs_item_update_start/resume/route`, state over `ItemState`) reuses the NPC command kinds the player pump
     reuses, and has its own CALL table in `ItemCalls.cs` (pending, C#).
   - Alternative, rejected for now: continue the player's entry space at 688. It keeps one pump, but puts a no-player

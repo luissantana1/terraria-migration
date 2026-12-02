@@ -98,8 +98,9 @@ pub const ITEM_ENTRY_UPDATE_ITEM: i32 = item_entry(ITEM_UNIT_WORLD_PHYSICS, 0);
 /// `WorldItem.FindOwner(forceAssignToServer)`: unit 50, entry 0. `ints[0]` is the slot, `ints[1]` the force flag.
 pub const ITEM_ENTRY_FIND_OWNER: i32 = item_entry(ITEM_UNIT_WORLD_OWNER, 0);
 
-/// Item CALL ids own their space from 849 (the player's CALL space ends at 848).
-pub const ITEM_CALL_BASE: i32 = 849;
+/// Item CALL ids own their space from 2000 (plan 59 D6). The player's CALL ids are 1..=999 (its entry base is 1000)
+/// and grow from 851; `player_and_item_call_ids_do_not_overlap` pins the two spaces apart.
+pub const ITEM_CALL_BASE: i32 = 2000;
 
 /// The unit of an item entry, or `None` for an id that no item unit owns.
 pub fn route_unit(entry: i32) -> Option<i32> {
@@ -1888,6 +1889,32 @@ mod tests {
     }
 
     #[test]
+    fn player_and_item_call_ids_do_not_overlap() {
+        // Every `PLAYER_CALL_*` literal in player.rs (the entry base excepted) sits below the item CALL space.
+        let mut count = 0;
+        let mut max_player = 0;
+        for line in include_str!("../player.rs").lines() {
+            let t = line.trim_start();
+            let Some(rest) = t.strip_prefix("pub const PLAYER_CALL_") else { continue };
+            if rest.starts_with("ENTRY_BASE") {
+                continue;
+            }
+            let value: i32 = rest
+                .split('=')
+                .nth(1)
+                .and_then(|v| v.trim().trim_end_matches(';').split(|c: char| !c.is_ascii_digit()).next())
+                .and_then(|v| v.parse().ok())
+                .unwrap_or_else(|| panic!("no literal value in: {line}"));
+            count += 1;
+            max_player = max_player.max(value);
+            assert!(value < ITEM_CALL_BASE, "player CALL {line} overlaps the item CALL space at {ITEM_CALL_BASE}");
+        }
+        assert!(count > 400, "expected the player CALL table, found {count} constants");
+        assert!(max_player < 1000, "player CALL ids end below PLAYER_CALL_ENTRY_BASE (1000), max {max_player}");
+        assert!(ITEM_CALL_BASE >= 1000, "the item CALL space must not start inside the player's range");
+    }
+
+    #[test]
     fn entry_ids_units_and_routes() {
         assert_eq!(ITEM_UNIT_BASE * ITEM_ENTRY_SPAN, 688);
         assert_eq!(ITEM_ENTRY_UPDATE_ITEM, 784);
@@ -1896,7 +1923,7 @@ mod tests {
         assert_eq!(route_unit(800), Some(ITEM_UNIT_WORLD_OWNER));
         assert_eq!(route_unit(816), None, "unit 51 is not owned yet");
         assert_eq!(route_unit(849), None);
-        assert_eq!(ITEM_CALL_BASE, 849);
+        assert_eq!(ITEM_CALL_BASE, 2000);
         let mut e = env();
         let mut t = table(WorldItem::default());
         let mut st = ItemState::default();
