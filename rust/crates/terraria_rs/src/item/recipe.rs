@@ -22,6 +22,12 @@ impl DefaultsEnv for RecipeEnv {
     fn item_count(&self) -> i32 {
         6196
     }
+    fn variant_condition(&self, _condition: u8) -> bool {
+        false
+    }
+    fn infected_seed(&self) -> bool {
+        false
+    }
     fn proj_hook(&self, _id: i32) -> bool {
         false
     }
@@ -287,22 +293,38 @@ mod tests {
                 checked += 1;
             }
         }
-        assert!(checked > 0);
+        // No Raw statement is left in the table (D8 step 1 added the variant and `Main.infectedSeed` inputs).
+        assert_eq!(checked, 0);
     }
 
     #[test]
     fn variant_blocks_write_no_tile_field() {
         // Pristine Item.cs has 25 `if (Variant ...)` blocks. A scan of their full bodies found no createTile or createWall
-        // (done once against the pristine source, which is not in the repo). This test pins the count of variant types.
-        use super::super::defaults::{apply_defaults, DefaultsError};
-        let mut variant_types = 0;
+        // (done once against the pristine source, which is not in the repo). This test checks it over the table: for every
+        // variant-eligible type and every variant it has, the tile fields after SetDefaults with that variant equal those
+        // with no variant.
+        use super::super::defaults::{apply_defaults_with_variant, DefaultsError};
+        use super::super::variants::{has_variant, variants_of};
+        let mut checked = 0;
         for t in 1..6196 {
-            let mut rec = ItemRecord::default();
-            if let Err(DefaultsError::Variant(_)) = apply_defaults(&mut rec, t, &RecipeEnv) {
-                variant_types += 1;
+            for (v, _) in variants_of(t) {
+                let mut none = ItemRecord::default();
+                let mut with = ItemRecord::default();
+                let a = apply_defaults_with_variant(&mut none, t, &RecipeEnv, None);
+                let b = apply_defaults_with_variant(&mut with, t, &RecipeEnv, Some(*v));
+                match (a, b) {
+                    (Ok(_), Ok((_, got))) => {
+                        assert!(has_variant(t, *v));
+                        assert_eq!(got, *v, "type {t}");
+                        assert_eq!(({ none.create_tile }, { none.create_wall }), ({ with.create_tile }, { with.create_wall }), "type {t} variant {v}");
+                        checked += 1;
+                    }
+                    (Err(DefaultsError::Raw(_)), _) | (_, Err(DefaultsError::Raw(_))) => {}
+                    other => panic!("type {t}: {other:?}"),
+                }
             }
         }
-        assert_eq!(variant_types, 25);
+        assert_eq!(checked, 25 + 0, "variant pairs checked (25 eligible types, one variant each)");
     }
 
     #[test]
@@ -488,6 +510,12 @@ mod tests {
         fn item_count(&self) -> i32 {
             6196
         }
+        fn variant_condition(&self, _condition: u8) -> bool {
+            false
+        }
+        fn infected_seed(&self) -> bool {
+            false
+        }
         fn proj_hook(&self, _id: i32) -> bool {
             false
         }
@@ -511,16 +539,16 @@ mod tests {
                 let mut rec: crate::item_record::ItemRecord = unsafe { std::mem::zeroed() };
                 match apply_defaults(&mut rec, t, &Env) {
                     Ok(_) => assert_eq!({ rec.type_ }, t, "SetDefaults({t}) changed the type"),
-                    Err(DefaultsError::Variant(_)) | Err(DefaultsError::Raw(_)) => {
+                    Err(DefaultsError::Raw(_)) => {
                         refused.insert(t);
                     }
                     Err(other) => panic!("SetDefaults({t}): {other:?}"),
                 }
             }
         }
-        // 16 measured: the variant-eligible ids (D8) and the one Raw statement left (`Main.infectedSeed`). The colour
-        // statements are presentation no-ops now (gen-item-defaults.py), so they no longer refuse.
-        assert_eq!(refused.len(), 16, "refused item types: {:?}", refused);
+        // Zero measured: the variant-eligible ids run now (D8, the variant is chosen from the world; no row item is one of
+        // the types with the Raw statement, `Main.infectedSeed`, and the colour statements are no-ops in the table).
+        assert_eq!(refused.len(), 0, "refused item types: {:?}", refused);
     }
 
     #[test]

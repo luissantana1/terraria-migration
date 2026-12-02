@@ -962,6 +962,12 @@ pub(crate) mod tests {
         fn item_count(&self) -> i32 {
             6196
         }
+        fn variant_condition(&self, _condition: u8) -> bool {
+            false
+        }
+        fn infected_seed(&self) -> bool {
+            false
+        }
         fn proj_hook(&self, _id: i32) -> bool {
             false
         }

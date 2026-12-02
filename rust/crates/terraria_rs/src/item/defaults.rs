@@ -4,14 +4,15 @@
 //! `id_sets`.
 //!
 //! What the caller supplies (`DefaultsEnv`): the registry's item count (`ItemID.Count`), the projectile hook flags
-//! (`Main.projHook`) and the dye lookups (`GameShaders`). Variants are data, not input: an id with no `AddVariant`
-//! has no variant, so a variant-eligible type is refused (`DefaultsError::Variant`) until the variant system is
-//! ported (D8). Strict runs refuse Raw statements; literal runs skip them and count them, for tests and coverage.
+//! (`Main.projHook`), the dye lookups (`GameShaders`) and the world conditions of the variants (`variant_condition`,
+//! D8). The variant is chosen by `SetDefaults` (`item::variants`) and returned with the outputs; the record does not
+//! hold it. Strict runs refuse Raw statements; literal runs skip them and count them, for tests and coverage.
 
 use super::defaults_table::{
     read_item_field, set_item_field, ITEM_DEFAULTS_TOP, ITEM_DEFAULT_OPS, LOCAL_SLOTS, RAW_TEXT,
 };
-use super::id_sets::{IdSet, VARIANT_TYPES};
+use super::id_sets::IdSet;
+use super::variants::{has_variant, select_variant};
 use crate::item_record::ItemRecord;
 
 /// The maximum depth of nested `SetDefaults` calls (`TurnToAir` and the 1803-1807 recursion are depth 1).
@@ -135,9 +136,10 @@ pub enum Expr {
     SetInt(&'static IdSet, &'static Expr),
     /// `c ? a : b` (only the chosen branch is evaluated).
     Cond(&'static Expr, &'static Expr, &'static Expr),
-    /// `Variant == ItemVariants.<name>` for any variant name: false for an id that has no variant, a refusal for one
-    /// that may have a variant (D8).
-    VariantIs,
+    /// `Variant == ItemVariants.<name>`: the chosen variant's id is `id` (false when no variant is chosen).
+    VariantIs(u8),
+    /// `Main.infectedSeed` (from `DefaultsEnv`).
+    InfectedSeed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -161,7 +163,8 @@ pub enum DefaultOp {
     SubCall { method: u8, arg: &'static Expr },
     /// `SetDefaults(arg);`: the whole top-level body for `arg` (the reset included), as a nested call.
     Recurse(&'static Expr),
-    /// The `variant` prelude and `Variant = variant;`: refused for a variant-eligible type (D8).
+    /// The `variant` prelude and `Variant = variant;`: chooses the variant (the explicit argument if it is one of the
+    /// type's variants, else the first variant whose condition holds) and stores its id in the run (D8).
     Variant,
     /// `name = null;` for a reference or nullable field that the record does not hold.
     ClearRef(&'static str),
@@ -186,8 +189,6 @@ fn cast_val(ty: CastTy, v: Val) -> Val {
 pub enum DefaultsError {
     /// A statement the table does not express; `raw_text(id)` is its source.
     Raw(usize),
-    /// The type may have a variant (`ItemVariants.AddVariant`), and the variant system is not ported (D8).
-    Variant(i32),
     /// An integer division or remainder by zero (a C# DivideByZeroException).
     DivideByZero,
     /// An operand of the wrong kind. Not produced by the table.
@@ -202,6 +203,11 @@ pub trait DefaultsEnv {
     fn item_count(&self) -> i32;
     /// `Main.projHook[id]`.
     fn proj_hook(&self, id: i32) -> bool;
+    /// A world condition of the variant tables (`item::variant_table::CONDITION_*`): `Main.remixWorld`,
+    /// `Main.getGoodWorld`, `SpecialSeedFeatures.Mechdusa`, `Main.skyblockWorld`.
+    fn variant_condition(&self, condition: u8) -> bool;
+    /// `Main.infectedSeed` (the registry's seed flag).
+    fn infected_seed(&self) -> bool;
     /// `GameShaders.Armor.GetShaderIdFromItemId(id)`.
     fn dye_armor(&self, id: i32) -> i32;
     /// `GameShaders.Hair.GetShaderIdFromItemId(id)`.
@@ -225,9 +231,6 @@ pub struct Skipped {
 enum Mode {
     Strict,
     Literal,
-    /// Literal, and the variant tests read as "no variant" (`Variant == X` is false, `Variant = variant` is a no-op). Only
-    /// for the tile fields, which no variant-guarded block writes (checked over all 25 blocks; see `item::recipe`).
-    Tiles,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -243,10 +246,6 @@ pub fn raw_text(id: usize) -> &'static str {
     RAW_TEXT.get(id).copied().unwrap_or("?")
 }
 
-fn variant_eligible(t: i32) -> bool {
-    VARIANT_TYPES.get(t) != 0
-}
-
 struct Ctx<'a, E: DefaultsEnv> {
     env: &'a E,
     mode: Mode,
@@ -255,10 +254,23 @@ struct Ctx<'a, E: DefaultsEnv> {
     /// The local-variable slots. Slots are unique per declaration in the table; a nested call that re-enters a
     /// declaration overwrites it (the table never reads a local across such a call).
     locals: [Val; LOCAL_SLOTS],
+    /// The chosen variant id (0 is none): the item's `Variant` field, set by the `Variant` prelude.
+    variant: u8,
+    /// The explicit `variant` argument of the call being run (`None`: select by the world). A nested `SetDefaults`
+    /// call has none.
+    explicit_variant: Option<u8>,
 }
 
-fn new_ctx<'a, E: DefaultsEnv>(env: &'a E, mode: Mode) -> Ctx<'a, E> {
-    Ctx { env, mode, out: Outputs::default(), skipped: Skipped::default(), locals: [Val::I(0); LOCAL_SLOTS] }
+fn new_ctx<'a, E: DefaultsEnv>(env: &'a E, mode: Mode, explicit_variant: Option<u8>) -> Ctx<'a, E> {
+    Ctx {
+        env,
+        mode,
+        out: Outputs::default(),
+        skipped: Skipped::default(),
+        locals: [Val::I(0); LOCAL_SLOTS],
+        variant: 0,
+        explicit_variant,
+    }
 }
 
 fn eval<E: DefaultsEnv>(e: &Expr, t: i32, rec: &ItemRecord, cx: &Ctx<E>) -> Result<Val, DefaultsError> {
@@ -276,12 +288,8 @@ fn eval<E: DefaultsEnv>(e: &Expr, t: i32, rec: &ItemRecord, cx: &Ctx<E>) -> Resu
         Expr::DyeHair(a) => Val::I(cx.env.dye_hair(eval(a, t, rec, cx)?.as_i32())),
         Expr::SetBool(set, a) => Val::B(set.get(eval(a, t, rec, cx)?.as_i32()) != 0),
         Expr::SetInt(set, a) => Val::I(set.get(eval(a, t, rec, cx)?.as_i32())),
-        Expr::VariantIs => {
-            if cx.mode != Mode::Tiles && variant_eligible(t) {
-                return Err(DefaultsError::Variant(t));
-            }
-            Val::B(false)
-        }
+        Expr::VariantIs(id) => Val::B(cx.variant == id),
+        Expr::InfectedSeed => Val::B(cx.env.infected_seed()),
         Expr::Cond(c, a, b) => match eval(c, t, rec, cx)? {
             Val::B(true) => eval(a, t, rec, cx)?,
             Val::B(false) => eval(b, t, rec, cx)?,
@@ -425,7 +433,7 @@ fn run<E: DefaultsEnv>(
             DefaultOp::SoundNone => cx.out.sound = Some(None),
             DefaultOp::Raw(id) => match cx.mode {
                 Mode::Strict => return Err(DefaultsError::Raw(id)),
-                Mode::Literal | Mode::Tiles => cx.skipped.raw += 1,
+                Mode::Literal => cx.skipped.raw += 1,
             },
             DefaultOp::Return => return Ok(Flow::Return),
             DefaultOp::Goto(label) => return Ok(Flow::Goto(label)),
@@ -464,12 +472,22 @@ fn run<E: DefaultsEnv>(
                     return Err(DefaultsError::Depth);
                 }
                 let at = eval(arg, t, rec, cx)?.as_i32();
-                run(ITEM_DEFAULTS_TOP, at, rec, cx, depth + 1)?;
+                // A nested `SetDefaults(x)` has no variant argument: it selects by the world.
+                let outer = cx.explicit_variant.take();
+                let result = run(ITEM_DEFAULTS_TOP, at, rec, cx, depth + 1);
+                cx.explicit_variant = outer;
+                result?;
             }
             DefaultOp::Variant => {
-                if cx.mode != Mode::Tiles && variant_eligible(t) {
-                    return Err(DefaultsError::Variant(t));
-                }
+                cx.variant = match cx.explicit_variant {
+                    None => {
+                        let env = cx.env;
+                        select_variant(t, |c| env.variant_condition(c))
+                    }
+                    // `else if (!ItemVariants.HasVariant(Type, variant)) variant = null;`
+                    Some(v) if has_variant(t, v) => v,
+                    Some(_) => 0,
+                };
             }
             DefaultOp::ClearRef(_) | DefaultOp::Presentation(_) => {}
         }
@@ -478,17 +496,29 @@ fn run<E: DefaultsEnv>(
 }
 
 /// `Item.SetDefaults(type)` over `rec` (C# semantics: the reset, the dispatch and the post-steps). Strict: refuses Raw
-/// statements and variant-eligible types.
+/// statements. The variant is selected by the world (`SetDefaults(type)` with no variant argument).
 pub fn apply_defaults<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> Result<Outputs, DefaultsError> {
-    let mut cx = new_ctx(env, Mode::Strict);
-    run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
-    Ok(cx.out)
+    apply_defaults_with_variant(rec, t, env, None).map(|(out, _)| out)
 }
 
-/// The tile fields only (`createTile`, `createWall`): as `apply_defaults_literal`, and variant-eligible types are not
-/// refused (their variant blocks write no tile field). Used by `item::recipe` for the reverse rules.
+/// `Item.SetDefaults(type, variant)` (D8): `variant` is the explicit argument (`None`: select by the world). Returns the
+/// outputs and the chosen variant id (0 is none).
+pub fn apply_defaults_with_variant<E: DefaultsEnv>(
+    rec: &mut ItemRecord,
+    t: i32,
+    env: &E,
+    variant: Option<u8>,
+) -> Result<(Outputs, u8), DefaultsError> {
+    let mut cx = new_ctx(env, Mode::Strict, variant);
+    run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
+    Ok((cx.out, cx.variant))
+}
+
+/// The tile fields only (`createTile`, `createWall`): a literal run. Used by `item::recipe` for the reverse rules. The
+/// variant is selected from `env` as usual; no variant-guarded block writes a tile field (checked over all 25 blocks),
+/// so the recipe environment may answer the world conditions as it likes.
 pub fn apply_defaults_tiles<E: DefaultsEnv>(rec: &mut ItemRecord, t: i32, env: &E) -> Result<(), DefaultsError> {
-    let mut cx = new_ctx(env, Mode::Tiles);
+    let mut cx = new_ctx(env, Mode::Literal, None);
     run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
     Ok(())
 }
@@ -499,7 +529,7 @@ pub fn apply_defaults_literal<E: DefaultsEnv>(
     t: i32,
     env: &E,
 ) -> Result<(Outputs, Skipped), DefaultsError> {
-    let mut cx = new_ctx(env, Mode::Literal);
+    let mut cx = new_ctx(env, Mode::Literal, None);
     run(ITEM_DEFAULTS_TOP, t, rec, &mut cx, 0)?;
     Ok((cx.out, cx.skipped))
 }
@@ -515,6 +545,12 @@ mod tests {
             6196
         }
         fn proj_hook(&self, _id: i32) -> bool {
+            false
+        }
+        fn variant_condition(&self, _condition: u8) -> bool {
+            false
+        }
+        fn infected_seed(&self) -> bool {
             false
         }
         fn dye_armor(&self, _id: i32) -> i32 {
@@ -605,7 +641,7 @@ mod tests {
         static TWO: Expr = Expr::I(2);
         static GT5: Expr = Expr::Bin(BinOp::Gt, &Expr::Type, &Expr::I(5));
         let r = zeroed();
-        let cx = new_ctx(&TestEnv, Mode::Strict);
+        let cx = new_ctx(&TestEnv, Mode::Strict, None);
         let div = Expr::Bin(BinOp::Div, &SEVEN, &TWO);
         assert_eq!(eval(&div, 0, &r, &cx), Ok(Val::I(3)));
         let bad = Expr::Bin(BinOp::Div, &ONE, &Expr::I(0));
@@ -628,19 +664,67 @@ mod tests {
     fn sell_and_buy_prices() {
         static A: [Expr; 4] = [Expr::I(1), Expr::I(0), Expr::I(0), Expr::I(0)];
         let r = zeroed();
-        let cx = new_ctx(&TestEnv, Mode::Strict);
+        let cx = new_ctx(&TestEnv, Mode::Strict, None);
         assert_eq!(eval(&Expr::Call(CallFn::Buy, &A), 0, &r, &cx), Ok(Val::I(1_000_000)));
         assert_eq!(eval(&Expr::Call(CallFn::Sell, &A), 0, &r, &cx), Ok(Val::I(5_000_000)));
     }
 
+    /// A world with the given conditions (the variant tables' `CONDITION_*` ids).
+    struct WorldEnv(&'static [u8]);
+    impl DefaultsEnv for WorldEnv {
+        fn item_count(&self) -> i32 {
+            6196
+        }
+        fn proj_hook(&self, _id: i32) -> bool {
+            false
+        }
+        fn variant_condition(&self, condition: u8) -> bool {
+            self.0.contains(&condition)
+        }
+        fn infected_seed(&self) -> bool {
+            false
+        }
+        fn dye_armor(&self, _id: i32) -> i32 {
+            0
+        }
+        fn dye_hair(&self, _id: i32) -> i32 {
+            -1
+        }
+    }
+
     #[test]
-    fn variant_eligible_types_are_refused() {
-        // 112 is AddVariant(112, StrongerVariant, RemixWorld) in ItemVariants.cs; its variant depends on the world.
+    fn variants_are_selected_by_the_world_and_returned_as_ids() {
+        use super::super::variant_table::{CONDITION_REMIX_WORLD, VARIANT_STRONGER};
+        // 112 is AddVariant(112, StrongerVariant, RemixWorld): no variant outside Remix, Stronger inside it.
         let mut r = zeroed();
-        assert_eq!(apply_defaults(&mut r, 112, &TestEnv), Err(DefaultsError::Variant(112)));
-        // A type without AddVariant has no variant: it is not refused for that reason.
+        let (_, v) = apply_defaults_with_variant(&mut r, 112, &TestEnv, None).unwrap();
+        assert_eq!(v, 0);
         let mut r = zeroed();
-        assert!(!matches!(apply_defaults(&mut r, 1, &TestEnv), Err(DefaultsError::Variant(_))));
+        let (_, v) = apply_defaults_with_variant(&mut r, 112, &WorldEnv(&[CONDITION_REMIX_WORLD]), None).unwrap();
+        assert_eq!(v, VARIANT_STRONGER);
+        // An explicit variant the type does not have is dropped (`variant = null`).
+        let mut r = zeroed();
+        let (_, v) = apply_defaults_with_variant(&mut r, 112, &TestEnv, Some(VARIANT_STRONGER)).unwrap();
+        assert_eq!(v, VARIANT_STRONGER);
+        let (_, v) = apply_defaults_with_variant(&mut r, 1, &TestEnv, Some(VARIANT_STRONGER)).unwrap();
+        assert_eq!(v, 0);
+    }
+
+    #[test]
+    fn variant_blocks_change_the_record() {
+        // The Stronger variant of 112 is a stat block (Item.cs `if (Variant == ItemVariants.StrongerVariant)`); the
+        // record of the variant differs from the plain type only in the fields that block sets.
+        let mut plain = zeroed();
+        apply_defaults(&mut plain, 112, &TestEnv).unwrap();
+        let mut strong = zeroed();
+        let (_, v) = apply_defaults_with_variant(&mut strong, 112, &WorldEnv(&[1]), None).unwrap();
+        assert_eq!(v, 1);
+        assert_eq!({ plain.type_ }, { strong.type_ });
+        assert_ne!(
+            (plain.damage, plain.value, plain.rare),
+            (strong.damage, strong.value, strong.rare),
+            "the Stronger block must change a stat of 112"
+        );
     }
 
     #[test]
@@ -682,7 +766,7 @@ mod coverage_tests {
     /// environment supplies it). Reports accepted, Raw refusals and variant refusals.
     #[test]
     fn strict_coverage_over_all_item_types() {
-        let (mut accepted, mut raw, mut variant, mut other) = (0, 0, 0, 0);
+        let (mut accepted, mut raw, mut other) = (0, 0, 0);
         let mut first_raw = Vec::new();
         let mut by_kind: std::collections::BTreeMap<String, u32> = Default::default();
         let mut by_text: std::collections::BTreeMap<String, u32> = Default::default();
@@ -708,11 +792,10 @@ mod coverage_tests {
                         *by_text.entry(text.chars().take(90).collect::<String>()).or_default() += 1;
                     }
                 }
-                Err(DefaultsError::Variant(_)) => variant += 1,
                 Err(_) => other += 1,
             }
         }
-        println!("strict coverage: accepted {accepted}, refused Raw {raw}, variant {variant}, other {other} of 6195");
+        println!("strict coverage: accepted {accepted}, refused Raw {raw}, other {other} of 6195");
         println!("first raw: {first_raw:?}");
         println!("raw by kind (first refusal per type): {by_kind:?}");
         let mut top: Vec<_> = by_text.into_iter().collect();

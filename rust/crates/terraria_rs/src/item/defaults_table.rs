@@ -12,7 +12,6 @@ pub const SET_DEFAULTS_METHODS: usize = 5;
 pub const LOCAL_SLOTS: usize = 3;
 
 pub static RAW_TEXT: &[&str] = &[
-    "if (Main.infectedSeed) { shootSpeed *= 2.2f; }",
 ];
 
 /// The top-level `SetDefaults(int Type, ItemVariant variant)` body: `ResetStats`, the id-range dispatch (SubCall),
@@ -4169,7 +4168,14 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 26, expr: &Expr::I(15) },
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(75) },
-                    DefaultOp::Raw(0),
+                    DefaultOp::If {
+                        cond: &Expr::InfectedSeed,
+                        then: &[
+                            DefaultOp::Set { field: 68, expr: &Expr::Bin(BinOp::Mul, &Expr::Field(68), &Expr::F(2.2f32)) },
+                        ],
+                        otherwise: &[
+                        ],
+                    },
                 ]),
                 (67, &[
                     DefaultOp::Set { field: 36, expr: &Expr::I(0) },
@@ -4708,7 +4714,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(2), Expr::I(50), Expr::I(0)]) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 66, expr: &Expr::I(6) },
                             DefaultOp::Set { field: 78, expr: &Expr::I(500000) },
@@ -5269,7 +5275,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(75), Expr::I(0)]) },
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(8) },
@@ -5829,7 +5835,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(3),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(36)), &Expr::D(0.9))) },
                             DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(26)), &Expr::D(1.1))) },
@@ -9608,7 +9614,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 66, expr: &Expr::I(4) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::I(5000) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(1) },
@@ -9926,7 +9932,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::If {
-                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs(5)),
                         then: &[
                             DefaultOp::Set { field: 22, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 41, expr: &Expr::B(true) },
@@ -10062,7 +10068,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::If {
-                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs(5)),
                         then: &[
                             DefaultOp::Set { field: 22, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 41, expr: &Expr::B(true) },
@@ -10079,7 +10085,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::If {
-                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs),
+                        cond: &Expr::Un(UnOp::Not, &Expr::VariantIs(5)),
                         then: &[
                             DefaultOp::Set { field: 22, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 41, expr: &Expr::B(true) },
@@ -11690,7 +11696,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(500000) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(2), Expr::I(50), Expr::I(0)]) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(3) },
@@ -12139,7 +12145,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 42, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::I(100000) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(1) },
@@ -18875,7 +18881,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 66, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(3), Expr::I(50), Expr::I(0)]) },
@@ -18946,7 +18952,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 71, expr: &Expr::I(949) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(166) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(5) },
@@ -19040,7 +19046,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 77, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 76, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 66, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(3), Expr::I(50), Expr::I(0)]) },
@@ -30260,7 +30266,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 98, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 93, expr: &Expr::I(10) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(0), Expr::I(0)]) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(4) },
@@ -43671,7 +43677,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 37, expr: &Expr::Cast(CastTy::Float, &Expr::F(5.0f32)) },
                     DefaultOp::Set { field: 93, expr: &Expr::Cast(CastTy::Int, &Expr::I(0)) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(3),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(36)), &Expr::D(0.9))) },
                             DefaultOp::Set { field: 26, expr: &Expr::Cast(CastTy::Int, &Expr::Bin(BinOp::Mul, &Expr::Cast(CastTy::Double, &Expr::Field(26)), &Expr::D(1.1))) },
@@ -57618,7 +57624,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 75, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 93, expr: &Expr::I(10) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(1),
                         then: &[
                             DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(5), Expr::I(5), Expr::I(0)]) },
                             DefaultOp::Set { field: 66, expr: &Expr::I(4) },
@@ -61397,7 +61403,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 48, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(278) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 48, expr: &Expr::I(1) },
                         ],
@@ -61411,7 +61417,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 48, expr: &Expr::I(3) },
                     DefaultOp::Set { field: 50, expr: &Expr::I(246) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 48, expr: &Expr::I(1) },
                         ],
@@ -61425,7 +61431,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 48, expr: &Expr::I(2) },
                     DefaultOp::Set { field: 51, expr: &Expr::I(234) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 48, expr: &Expr::I(1) },
                         ],
@@ -61448,7 +61454,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::I(100) },
                     DefaultOp::Set { field: 99, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::I(6) },
                             DefaultOp::Set { field: 25, expr: &Expr::I(29) },
@@ -61474,7 +61480,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::I(50) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 31, expr: &Expr::I(35) },
@@ -61497,7 +61503,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(0), Expr::I(20)]) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::I(8) },
                             DefaultOp::Set { field: 25, expr: &Expr::I(23) },
@@ -62179,7 +62185,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(22) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(4),
                         then: &[
                             DefaultOp::Set { field: 22, expr: &Expr::I(4) },
                             DefaultOp::Set { field: 41, expr: &Expr::B(true) },
@@ -66737,7 +66743,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 76, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 97, expr: &Expr::B(true) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::I(9) },
                         ],
@@ -66763,7 +66769,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(0), Expr::I(50)])) },
                     DefaultOp::If {
-                        cond: &Expr::VariantIs,
+                        cond: &Expr::VariantIs(2),
                         then: &[
                             DefaultOp::Set { field: 36, expr: &Expr::I(12) },
                         ],

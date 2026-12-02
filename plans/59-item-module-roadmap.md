@@ -420,6 +420,19 @@ Measured in pristine `Recipe.cs` (read only):
   call). Not native: the registry lookup only. Tests: 5 in `bestiary`, 1 in `shop` (type 23's 4776 row follows the bestiary).
 - Tests: chest 3 new; the full suite is in the commit message.
 
+### D7 and D8 decided (2026-12-01, user)
+
+- D7 (drop database as data, ABI 40 unit 53): decided. Port now as generated data plus native evaluation.
+- D8 (variants as data, ABI 36 unit 43): decided. Step 1 done (Rust side): `tools/gen-item-defaults.py` emits
+  `item/variant_table.rs` (the 25 `AddVariant` rows, 5 variant ids, 4 condition ids, from pristine `ItemVariants.cs`);
+  `item/variants.rs` is the lookup and `SelectVariant`/`HasVariant` rule; `item/defaults.rs` evaluates `Variant ==`
+  against the chosen id, `DefaultsEnv::variant_condition` answers the four world conditions, and
+  `apply_defaults_with_variant` takes the explicit variant argument and returns the chosen id. The variant is not in the
+  record (the bridge maps the id to the managed `ItemVariant`). The `Main.infectedSeed` flag is now an input too
+  (`DefaultsEnv::infected_seed`), so the strict run has no Raw statement left: 6,195 of 6,195 types accepted.
+  cargo test 1312 passed. Live checks pending (C#): the bridge's `variant_condition` answers `Main.remixWorld`,
+  `Main.getGoodWorld`, `SpecialSeedFeatures.Mechdusa`, `Main.skyblockWorld`.
+
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
 Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this

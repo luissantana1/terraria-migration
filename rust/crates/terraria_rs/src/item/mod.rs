@@ -26,6 +26,8 @@ pub mod stacking;
 pub mod travel_shop;
 pub mod travel_shop_table;
 pub mod value;
+pub mod variant_table;
+pub mod variants;
 pub mod world;
 pub mod world_owner;
 pub mod world_shimmer;
