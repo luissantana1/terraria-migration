@@ -7,7 +7,7 @@ initializers, casts, the ternary, the chain methods), and emits
 rust/crates/terraria_rs/src/item/drop_table.rs: the rule arena, the global list, the per-type lists in registration
 order, and the slime drop-range table.
 
-Usage: gen-drop-rules.py [--check] [--coverage]
+Usage: gen-drop-rules.py [--check]
 
 --check  regenerates in memory and fails if the file on disk differs, or if the self-test finds an unknown site.
 Self-test: every registration call (Register*), rule constructor (ItemDropRule.X and new X), and chain method
