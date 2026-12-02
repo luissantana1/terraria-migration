@@ -28,17 +28,17 @@ use super::world::{
     try_combining_into_nearby_items, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
     try_fill_bucket, try_granting_make_a_wish_set, Effect, ItemRowSet, ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
-    WorldError, WorldItem, NET_CLIENT, NET_SERVER, NO_PLAYER,
+    WorldError, WorldItem, NET_CLIENT, NET_SERVER, NET_SINGLE, NO_PLAYER, NPC_SWIDTH,
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
 use super::world_native::{install_npc_view, install_pending_transfers, install_player_view, NativeItemEnv, NoManagedBodies, NpcRow, PlayerRow, NPC_VIEW_CAP, PENDING_TRANSFER_WORDS, PLAYER_VIEW_CAP};
-use super::world_owner::PlayerPickupView;
+use super::world_owner::{item_hitbox, pull_distance, PlayerGrabFlags, PlayerPickupView};
 use super::world_voodoo::{npc_bit_count, set_npc_bit, take_npc_nth, NpcStrikeEnv, VOODOO_NPC_SLOTS, VOODOO_NPC_WORDS};
 use crate::item_record::ItemRecord;
 use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_PRESENTATION, NPC_CMD_SERVICE, NPC_CMD_SOUND, NPC_CMD_STRIKE_NPC};
 
 /// The state layout version. Bump with any change to [`ItemState`] or [`ItemHostResult`].
-pub const ITEM_STATE_VERSION: u32 = 2;
+pub const ITEM_STATE_VERSION: u32 = 3;
 /// The most steps one item update may take (a guard against a host that resumes forever).
 pub const ITEM_MAX_STEPS: i32 = 64;
 
@@ -75,6 +75,10 @@ pub const ITEM_SERVICE_VISUAL_EFFECTS: i32 = 4;
 pub const ITEM_SERVICE_REGISTER_KILL: i32 = 5;
 /// `NPC.SpawnWOF(floats[0], floats[1])`.
 pub const ITEM_SERVICE_SPAWN_WOF: i32 = 6;
+/// `Player.CanPullItem(item, Player.ItemSpace(item))` for player `ints[1]` (a temporary read service: the inventory is
+/// managed until ABI 39's native `ItemSpace`). The host answers with `bool_value` (1 = pull). Asked only for the players
+/// that are active and not dead, in slot order, as pristine's `FindOwner` asks them.
+pub const ITEM_SERVICE_CAN_PULL_ITEM: i32 = 7;
 
 /// Item units are numbered on from the player's 42 (D6): unit 43 starts at entry 43 * 16 = 688. The physics is unit 49
 /// (`world_item_physics`) and the owner is unit 50 (`world_item_owner`).
@@ -91,6 +95,9 @@ pub const fn item_entry(unit: i32, n: i32) -> i32 {
 /// `WorldItem.UpdateItem(i)`: unit 49, entry 0.
 pub const ITEM_ENTRY_UPDATE_ITEM: i32 = item_entry(ITEM_UNIT_WORLD_PHYSICS, 0);
 
+/// `WorldItem.FindOwner(forceAssignToServer)`: unit 50, entry 0. `ints[0]` is the slot, `ints[1]` the force flag.
+pub const ITEM_ENTRY_FIND_OWNER: i32 = item_entry(ITEM_UNIT_WORLD_OWNER, 0);
+
 /// Item CALL ids own their space from 849 (the player's CALL space ends at 848).
 pub const ITEM_CALL_BASE: i32 = 849;
 
@@ -100,7 +107,7 @@ pub fn route_unit(entry: i32) -> Option<i32> {
         return None;
     }
     let unit = entry / ITEM_ENTRY_SPAN;
-    let known = matches!(unit, ITEM_UNIT_WORLD_PHYSICS);
+    let known = matches!(unit, ITEM_UNIT_WORLD_PHYSICS | ITEM_UNIT_WORLD_OWNER);
     known.then_some(unit)
 }
 
@@ -136,6 +143,12 @@ const PH_VOODOO_STRUCK: u16 = 15;
 const PH_VOODOO_WOF_DONE: u16 = 16;
 /// The client voodoo's owner is sent (`FindOwner(true)` on a client): the rest of the physics follows.
 const PH_OWNER_SENT: u16 = 17;
+/// `FindOwner` (the owner entry): the start, the scan's CanPullItem answer, and the three NET_SEND yields that end it.
+const PH_OWNER_BEGIN: u16 = 18;
+const PH_OWNER_PULL: u16 = 19;
+const PH_OWNER_TO_SERVER_SENT: u16 = 20;
+const PH_OWNER_TO_PLAYER_SENT: u16 = 21;
+const PH_OWNER_RESERVE_SENT: u16 = 22;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -219,6 +232,21 @@ pub struct ItemState {
     pub dirty: ItemRowSet,
     /// The voodoo doll's loop (`WorldItem.VoodooDollLavaDeath`), the locals that cross its yields.
     pub voodoo: VoodooLoop,
+    /// `FindOwner`'s scan, the locals that cross its CanPullItem yields.
+    pub owner: OwnerLoop,
+}
+
+/// `FindOwner`'s locals: the force flag, the reservation at the start (`num`), the scan's cursor, the best player so far
+/// (`num2`, 255 for none), the best distance (`num3`), and the answer of the CanPullItem service in flight.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OwnerLoop {
+    pub force: i32,
+    pub reserved: i32,
+    pub cursor: i32,
+    pub best: i32,
+    pub dist: f32,
+    pub answer: i32,
 }
 
 /// The voodoo loop's locals: the town candidate set, the bunny scan's cursor, the stack left to spend, whether a bunny was
@@ -257,6 +285,7 @@ impl Default for ItemState {
             item: WorldItemC::from_item(&WorldItem::default()),
             dirty: ItemRowSet::default(),
             voodoo: VoodooLoop::default(),
+            owner: OwnerLoop::default(),
         }
     }
 }
@@ -473,6 +502,11 @@ impl<'a, E: WorldEnv> WorldEnv for Guard<'a, E> {
     }
     fn player_pickup(&self, player: i32, item: &WorldItem) -> PlayerPickupView {
         self.env.player_pickup(player, item)
+    }
+    // The physics never asks for the pull check (the owner entry yields it as a SERVICE): a direct call is trapped.
+    fn can_pull_item(&mut self, _player: i32, _item: &WorldItem) -> bool {
+        self.trap();
+        false
     }
     fn player_active(&self, player: i32) -> bool {
         self.env.player_active(player)
@@ -785,6 +819,113 @@ fn voodoo_next_town<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut W
     world_tail(g, s, me)
 }
 
+/// The player slots `FindOwner` scans (`for (int i = 0; i < 255; i++)`): slot 255 is the no-player slot.
+const OWNER_SCAN_END: i32 = 255;
+
+/// `WorldItem.FindOwner(forceAssignToServer)` through the pump (the owner entry, unit 50). The decision and the scan are
+/// native; each active, living player's `CanPullItem` is a SERVICE yield (`PH_OWNER_PULL`), asked in slot order. The
+/// NET_SEND messages (`OwnerToServer`, `OwnerToPlayer`, `Reserve`) are yields too.
+fn owner_begin<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if g.net_mode() == NET_SINGLE {
+        return Err(world_err(WorldError::FindOwnerSinglePlayer));
+    }
+    let force = s.owner.force != 0;
+    if force {
+        me.time_to_keep_reservation = 0;
+    }
+    if me.instanced || me.time_to_keep_reservation > 0 {
+        return finish(s);
+    }
+    s.owner.reserved = me.player_reserved_for;
+    s.owner.best = NO_PLAYER;
+    s.owner.cursor = 0;
+    s.owner.dist = NPC_SWIDTH as f32;
+    if force || me.shimmer_time > 0.0 || (me.grab_delay_time > 0 && me.grab_delay_player == NO_PLAYER) || g.pending_transfer_involving(me) {
+        return owner_decide(g, s, me);
+    }
+    owner_scan(g, s, me)
+}
+
+/// The scan from the cursor: the next player that is active and not dead (and not the grab-delay player) is asked
+/// `CanPullItem`. When none is left, the hopper check and the decision follow.
+fn owner_scan<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    while s.owner.cursor < OWNER_SCAN_END {
+        let i = s.owner.cursor;
+        s.owner.cursor += 1;
+        if me.grab_delay_time > 0 && me.grab_delay_player == i {
+            continue;
+        }
+        let p = g.player_pickup(i, me);
+        if !p.active || p.dead {
+            continue;
+        }
+        let mut c = service(ITEM_SERVICE_CAN_PULL_ITEM);
+        c.ints[1] = i;
+        return yield_at(s, PH_OWNER_PULL, c);
+    }
+    owner_after_scan(g, s, me)
+}
+
+/// The CanPullItem answer of player `cursor - 1`: a pulling player is ranked by its distance, nearest first.
+fn owner_pulled<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    let i = s.owner.cursor - 1;
+    if s.owner.answer != 0 {
+        let p = g.player_pickup(i, me);
+        let num4 = pull_distance(&p, me);
+        if s.owner.dist > num4 {
+            s.owner.dist = num4;
+            s.owner.best = i;
+        }
+    }
+    owner_scan(g, s, me)
+}
+
+/// After the scan: the best player is dropped when its grab hitbox misses the item and a hopper is in range.
+fn owner_after_scan<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if s.owner.best != NO_PLAYER {
+        let p = g.player_pickup(s.owner.best, me);
+        let hitbox = p.hitbox.inflate(p.grab_range, p.grab_range);
+        if !hitbox.intersects(item_hitbox(me)) && g.hopper_in_range(me) {
+            s.owner.best = NO_PLAYER;
+        }
+    }
+    owner_decide(g, s, me)
+}
+
+/// The reservation: `OwnerToServer` on a client, `OwnerToPlayer` for a reserved active player, else `ReserveFor` (server).
+fn owner_decide<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    let num = s.owner.reserved;
+    let num2 = s.owner.best;
+    if num2 == num {
+        return finish(s);
+    }
+    if g.net_mode() == NET_CLIENT {
+        me.player_reserved_for = NO_PLAYER;
+        let owner = NetMessage::OwnerToServer { who: me.who_am_i, force_assign: s.owner.force != 0 };
+        return yield_at(s, PH_OWNER_TO_SERVER_SENT, net_send(Effect::Net(owner)));
+    }
+    if num != g.my_player() && g.player_active(num) {
+        me.player_reserved_for = num;
+        if me.time_since_reserved >= 0 {
+            me.time_since_reserved = -1;
+            let m = NetMessage::OwnerToPlayer { who: me.who_am_i, player: num };
+            return yield_at(s, PH_OWNER_TO_PLAYER_SENT, net_send(Effect::Net(m)));
+        }
+        return finish(s);
+    }
+    // `ReserveFor(num2, 15)`: server only, and an item reserved for an active player is not taken.
+    if g.net_mode() != NET_SERVER {
+        return Err(world_err(WorldError::ReserveOffServer));
+    }
+    if me.player_reserved_for != NO_PLAYER && g.player_active(me.player_reserved_for) {
+        return Err(world_err(WorldError::ReserveRejected));
+    }
+    me.player_reserved_for = num2;
+    me.time_since_reserved = 0;
+    let m = NetMessage::Reserve { who: me.who_am_i, time_to_keep: 15 };
+    yield_at(s, PH_OWNER_RESERVE_SENT, net_send(Effect::Net(m)))
+}
+
 /// After the despawn presentation: `TurnToAirAndSync` (the air is native, the SyncItem is a NET_SEND yield).
 fn despawn_sync<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
     me.turn_to_air(g);
@@ -820,6 +961,7 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
     let mut s = *st;
     if let Some(h) = host {
         s.rng = h.rng;
+        s.owner.answer = (h.bool_value != 0) as i32;
         if h.record_changed != 0 {
             s.item = h.item;
         }
@@ -842,6 +984,9 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_SHIMMER_GET_DONE => head_tail(&mut g, &mut s, &mut me, items),
         PH_LAVA_SYNCED => world_tail(&mut g, &mut s, &mut me),
         PH_OWNER_SENT => world_tail(&mut g, &mut s, &mut me),
+        PH_OWNER_BEGIN => owner_begin(&mut g, &mut s, &mut me),
+        PH_OWNER_PULL => owner_pulled(&mut g, &mut s, &mut me),
+        PH_OWNER_TO_SERVER_SENT | PH_OWNER_TO_PLAYER_SENT | PH_OWNER_RESERVE_SENT => finish(&mut s),
         PH_VOODOO_SYNCED => voodoo_scan(&mut g, &mut s, &mut me),
         PH_VOODOO_KILL_DONE => voodoo_strike_yield(&mut s),
         PH_VOODOO_STRUCK => voodoo_struck(&mut g, &mut s, &mut me),
@@ -882,20 +1027,45 @@ pub fn start<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
     rng: NpcRng,
     st_out: &mut ItemState,
 ) -> Result<ItemCommand, i32> {
-    if entry != ITEM_ENTRY_UPDATE_ITEM || i >= items.rows() {
+    if entry != ITEM_ENTRY_UPDATE_ITEM {
+        return Err(ITEM_ERR_BAD_ARGUMENT);
+    }
+    begin(env, entry, items, i, rng, st_out, PH_HEAD, |s| s.slot_lock = slot_lock)
+}
+
+/// Start `FindOwner` (`WorldItem.FindOwner(force)`) for slot `i`. The item is taken out and put back at DONE, as the
+/// physics entry does. Returns the first command (a CanPullItem service, a NET_SEND, or DONE).
+pub fn start_owner<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
+    env: &mut E,
+    items: &mut T,
+    i: usize,
+    force: bool,
+    rng: NpcRng,
+    st_out: &mut ItemState,
+) -> Result<ItemCommand, i32> {
+    begin(env, ITEM_ENTRY_FIND_OWNER, items, i, rng, st_out, PH_OWNER_BEGIN, |s| s.owner.force = force as i32)
+}
+
+/// The shared start: takes the item out, builds the state at `phase` (`init` sets the entry's locals), and runs the first
+/// step. On an error the item is put back and nothing is written to `st_out`.
+fn begin<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
+    env: &mut E,
+    entry: i32,
+    items: &mut T,
+    i: usize,
+    rng: NpcRng,
+    st_out: &mut ItemState,
+    phase: u16,
+    init: impl FnOnce(&mut ItemState),
+) -> Result<ItemCommand, i32> {
+    if i >= items.rows() {
         return Err(ITEM_ERR_BAD_ARGUMENT);
     }
     let mut me = items.get(i);
     items.set(i, WorldItem::default());
     me.who_am_i = i as i32;
-    let mut st = ItemState {
-        version: ITEM_STATE_VERSION,
-        entry,
-        slot_lock,
-        rng,
-        item: WorldItemC::from_item(&me),
-        ..ItemState::default()
-    };
+    let mut st = ItemState { version: ITEM_STATE_VERSION, entry, phase, rng, item: WorldItemC::from_item(&me), ..ItemState::default() };
+    init(&mut st);
     // The stream is imported in `step`; the item is restored from `st` only on success.
     match step(env, &mut st, None, items) {
         Ok(cmd) => {
@@ -917,8 +1087,11 @@ pub fn resume<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: 
     step(env, st, Some(host), items)
 }
 
-/// The version of the packed NPC and player views (`trs_item_set_npc_view`, `trs_item_set_player_view`).
+/// The version of the packed NPC view and the pending-transfer set (`trs_item_set_npc_view`,
+/// `trs_item_set_pending_transfers`).
 pub const ITEM_VIEW_VERSION: u32 = 1;
+/// The version of the packed player view (`trs_item_set_player_view`): 2 adds the grab flags (28-byte rows).
+pub const ITEM_PLAYER_VIEW_VERSION: u32 = 2;
 
 /// One NPC slot as the host packs it for `trs_item_set_npc_view` (12 bytes). The flags are 0 or 1.
 #[repr(C)]
@@ -932,14 +1105,20 @@ pub struct NpcRowC {
     pub direction: i32,
 }
 
-/// One player slot as the host packs it for `trs_item_set_player_view` (24 bytes). The flags are 0 or 1.
+/// One player slot as the host packs it for `trs_item_set_player_view` (28 bytes). The flags are 0 or 1. `gold_ring`,
+/// `mana_magnet`, `life_magnet` and `treasure_magnet` are the player's fields of the same names; `far_pickup` is
+/// `difficulty == 3 && CreativePowers.FarPlacementRangePower.IsEnabledForPlayer(whoAmI)` (the host folds the difficulty).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerRowC {
     pub active: u8,
     pub dead: u8,
     pub zone_desert: u8,
-    pub reserved: u8,
+    pub gold_ring: u8,
+    pub mana_magnet: u8,
+    pub life_magnet: u8,
+    pub treasure_magnet: u8,
+    pub far_pickup: u8,
     pub team: i32,
     pub x: f32,
     pub y: f32,
@@ -978,8 +1157,8 @@ pub extern "C" fn trs_item_layout(out: *mut i32, cap: i32) -> i32 {
 
 /// The checks every view setter makes: the version and the row size (`ITEM_ERR_BAD_HOST` when the host and this build
 /// disagree), then the count against the slot cap and a null `rows` with rows to read (`ITEM_ERR_BAD_ARGUMENT`).
-fn view_args(rows: *const u8, count: i32, row_size: i32, version: u32, want_size: usize, cap: usize) -> Result<usize, i32> {
-    if version != ITEM_VIEW_VERSION || row_size != want_size as i32 {
+fn view_args(rows: *const u8, count: i32, row_size: i32, version: u32, want_version: u32, want_size: usize, cap: usize) -> Result<usize, i32> {
+    if version != want_version || row_size != want_size as i32 {
         return Err(ITEM_ERR_BAD_HOST);
     }
     if count < 0 || count as usize > cap || (count > 0 && rows.is_null()) {
@@ -994,7 +1173,7 @@ fn view_args(rows: *const u8, count: i32, row_size: i32, version: u32, want_size
 #[no_mangle]
 pub extern "C" fn trs_item_set_npc_view(rows: *const NpcRowC, count: i32, row_size: i32, version: u32) -> i32 {
     guarded(|| {
-        let n = match view_args(rows.cast(), count, row_size, version, std::mem::size_of::<NpcRowC>(), NPC_VIEW_CAP) {
+        let n = match view_args(rows.cast(), count, row_size, version, ITEM_VIEW_VERSION, std::mem::size_of::<NpcRowC>(), NPC_VIEW_CAP) {
             Ok(n) => n,
             Err(e) => return e,
         };
@@ -1040,14 +1219,15 @@ pub extern "C" fn trs_item_set_pending_transfers(words: *const u32, count: i32, 
 #[no_mangle]
 pub extern "C" fn trs_item_set_player_view(rows: *const PlayerRowC, count: i32, row_size: i32, version: u32) -> i32 {
     guarded(|| {
-        let n = match view_args(rows.cast(), count, row_size, version, std::mem::size_of::<PlayerRowC>(), PLAYER_VIEW_CAP) {
+        let n = match view_args(rows.cast(), count, row_size, version, ITEM_PLAYER_VIEW_VERSION, std::mem::size_of::<PlayerRowC>(), PLAYER_VIEW_CAP) {
             Ok(n) => n,
             Err(e) => return e,
         };
         let mut view = Vec::with_capacity(n);
         for k in 0..n {
             let r = unsafe { std::ptr::read_unaligned(rows.add(k)) };
-            if r.active > 1 || r.dead > 1 || r.zone_desert > 1 {
+            let flags = [r.active, r.dead, r.zone_desert, r.gold_ring, r.mana_magnet, r.life_magnet, r.treasure_magnet, r.far_pickup];
+            if flags.iter().any(|f| *f > 1) {
                 return ITEM_ERR_BAD_ARGUMENT;
             }
             view.push(PlayerRow {
@@ -1058,6 +1238,13 @@ pub extern "C" fn trs_item_set_player_view(rows: *const PlayerRowC, count: i32, 
                 width: r.width,
                 height: r.height,
                 zone_desert: r.zone_desert != 0,
+                grab: PlayerGrabFlags {
+                    gold_ring: r.gold_ring != 0,
+                    mana_magnet: r.mana_magnet != 0,
+                    life_magnet: r.life_magnet != 0,
+                    treasure_magnet: r.treasure_magnet != 0,
+                    far_pickup: r.far_pickup != 0,
+                },
             });
         }
         match install_player_view(Some(view)) {
@@ -1097,6 +1284,36 @@ pub extern "C" fn trs_item_update_start(
     state_out: *mut ItemState,
     command_out: *mut ItemCommand,
 ) -> i32 {
+    start_export(args, input, rng, items, item_count, state_out, command_out, false)
+}
+
+/// `trs_item_find_owner_start(args, input, rng, items, count, state_out, command_out)`: starts `FindOwner` (the owner
+/// entry, [`ITEM_ENTRY_FIND_OWNER`]). `args.ints[0]` is the slot, `args.ints[1]` the force flag. The rest is as
+/// `trs_item_update_start`; the first command is a CanPullItem service, a NET_SEND, or DONE.
+#[no_mangle]
+pub extern "C" fn trs_item_find_owner_start(
+    args: *const ItemCommand,
+    input: *const ItemWorldInput,
+    rng: *const NpcRng,
+    items: *mut WorldItemC,
+    item_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+) -> i32 {
+    start_export(args, input, rng, items, item_count, state_out, command_out, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn start_export(
+    args: *const ItemCommand,
+    input: *const ItemWorldInput,
+    rng: *const NpcRng,
+    items: *mut WorldItemC,
+    item_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+    owner: bool,
+) -> i32 {
     if args.is_null() || input.is_null() || rng.is_null() || state_out.is_null() || command_out.is_null() {
         return ITEM_ERR_BAD_ARGUMENT;
     }
@@ -1113,7 +1330,15 @@ pub extern "C" fn trs_item_update_start(
         }
         let mut env = NativeItemEnv::new(input, NoManagedBodies);
         let mut state = ItemState::default();
-        match start(&mut env, args.kind as i32, &mut view, slot as usize, args.ints[1], rng, &mut state) {
+        let started = if owner {
+            if args.kind as i32 != ITEM_ENTRY_FIND_OWNER {
+                return ITEM_ERR_BAD_ARGUMENT;
+            }
+            start_owner(&mut env, &mut view, slot as usize, args.ints[1] != 0, rng, &mut state)
+        } else {
+            start(&mut env, args.kind as i32, &mut view, slot as usize, args.ints[1], rng, &mut state)
+        };
+        match started {
             Ok(command) => {
                 unsafe {
                     std::ptr::write_unaligned(state_out, state);
@@ -1166,6 +1391,12 @@ pub extern "C" fn trs_item_update_resume(
 #[no_mangle]
 pub extern "C" fn trs_item_update_route(entry: i32) -> i32 {
     (entry == ITEM_ENTRY_UPDATE_ITEM) as i32
+}
+
+/// `trs_item_find_owner_route(entry)`: 1 when this build runs `FindOwner` (the owner entry) natively, else 0.
+#[no_mangle]
+pub extern "C" fn trs_item_find_owner_route(entry: i32) -> i32 {
+    (entry == ITEM_ENTRY_FIND_OWNER) as i32
 }
 
 #[cfg(test)]
@@ -1569,7 +1800,8 @@ mod tests {
         assert_eq!(ITEM_ENTRY_UPDATE_ITEM, 784);
         assert_eq!(route_unit(784), Some(49));
         assert_eq!(route_unit(688), None);
-        assert_eq!(route_unit(800), None);
+        assert_eq!(route_unit(800), Some(ITEM_UNIT_WORLD_OWNER));
+        assert_eq!(route_unit(816), None, "unit 51 is not owned yet");
         assert_eq!(route_unit(849), None);
         assert_eq!(ITEM_CALL_BASE, 849);
         let mut e = env();
@@ -1587,7 +1819,7 @@ mod tests {
         assert_eq!(cmd, 68);
         assert_eq!(rows, 56);
         assert_eq!(input, 88);
-        assert_eq!((npc_row, player_row), (12, 24));
+        assert_eq!((npc_row, player_row), (12, 28));
         assert_eq!(state as usize, std::mem::size_of::<ItemState>());
         assert_eq!(host as usize, std::mem::size_of::<ItemHostResult>());
         assert_eq!(state % 4, 0);
@@ -1620,12 +1852,14 @@ mod tests {
         assert_eq!(std::mem::size_of::<NpcRowC>(), 12);
         assert_eq!(std::mem::offset_of!(NpcRowC, npc_type), 4);
         assert_eq!(std::mem::offset_of!(NpcRowC, direction), 8);
-        assert_eq!(std::mem::size_of::<PlayerRowC>(), 24);
-        assert_eq!(std::mem::offset_of!(PlayerRowC, team), 4);
-        assert_eq!(std::mem::offset_of!(PlayerRowC, x), 8);
-        assert_eq!(std::mem::offset_of!(PlayerRowC, y), 12);
-        assert_eq!(std::mem::offset_of!(PlayerRowC, width), 16);
-        assert_eq!(std::mem::offset_of!(PlayerRowC, height), 20);
+        // Eight flag bytes (active, dead, zone desert, the grab flags), then the team, the box.
+        assert_eq!(std::mem::size_of::<PlayerRowC>(), 28);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, far_pickup), 7);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, team), 8);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, x), 12);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, y), 16);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, width), 20);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, height), 24);
     }
 
     #[test]
@@ -1650,16 +1884,34 @@ mod tests {
 
         let player = [PlayerRowC { active: 1, team: 2, x: 10.0, y: 20.0, width: 20, height: 42, ..Default::default() }];
         let okp = |rows: *const PlayerRowC, count: i32, size: i32, version: u32| trs_item_set_player_view(rows, count, size, version);
-        assert_eq!(okp(player.as_ptr(), 1, 24, ITEM_VIEW_VERSION), 0);
-        assert_eq!(okp(player.as_ptr(), 1, 24, 0), ITEM_ERR_BAD_HOST);
-        assert_eq!(okp(player.as_ptr(), 1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_HOST);
-        assert_eq!(okp(std::ptr::null(), 1, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
-        assert_eq!(okp(player.as_ptr(), 256, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(okp(player.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), 0);
+        assert_eq!(okp(player.as_ptr(), 1, 28, ITEM_VIEW_VERSION), ITEM_ERR_BAD_HOST, "the NPC view's version is not the player's");
+        assert_eq!(okp(player.as_ptr(), 1, 24, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_HOST, "a 24-byte row from an old host");
+        assert_eq!(okp(player.as_ptr(), 1, 12, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_HOST);
+        assert_eq!(okp(std::ptr::null(), 1, 28, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(okp(player.as_ptr(), 256, 28, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
         let bad_dead = [PlayerRowC { dead: 3, ..Default::default() }];
-        assert_eq!(okp(bad_dead.as_ptr(), 1, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
-        assert_eq!(okp(std::ptr::null(), 0, 24, ITEM_VIEW_VERSION), 0);
+        assert_eq!(okp(bad_dead.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        let bad_far = [PlayerRowC { far_pickup: 2, ..Default::default() }];
+        assert_eq!(okp(bad_far.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(okp(std::ptr::null(), 0, 28, ITEM_PLAYER_VIEW_VERSION), 0);
         assert_eq!(install_player_view(None), Ok(()));
         assert_eq!(install_npc_view(None), Ok(()));
+    }
+
+    #[test]
+    fn player_row_grab_flags_pack_into_the_view() {
+        let _g = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let rows = [PlayerRowC { active: 1, gold_ring: 1, treasure_magnet: 1, x: 10.0, y: 20.0, width: 20, height: 42, ..Default::default() }];
+        assert_eq!(trs_item_set_player_view(rows.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), 0);
+        let mut coin = WorldItem::default();
+        coin.inner.type_ = 71;
+        let env = NativeItemEnv::new(ItemWorldInput::default(), NoManagedBodies);
+        // 42 + 350 (the gold ring for a coin) + 150 (the treasure magnet).
+        assert_eq!(env.player_pickup(0, &coin).grab_range, 542);
+        let bad = [PlayerRowC { active: 1, life_magnet: 2, ..Default::default() }];
+        assert_eq!(trs_item_set_player_view(bad.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        install_player_view(None).unwrap();
     }
 
     #[test]
@@ -1668,7 +1920,7 @@ mod tests {
         let _g = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // The player view row 0 is active; the npc row 0 is a town-like active kill-credit NPC of type 22.
         let players = [PlayerRowC { active: 1, x: 10.0, y: 20.0, width: 20, height: 42, ..Default::default() }];
-        assert_eq!(trs_item_set_player_view(players.as_ptr(), 1, 24, ITEM_VIEW_VERSION), 0);
+        assert_eq!(trs_item_set_player_view(players.as_ptr(), 1, 28, ITEM_PLAYER_VIEW_VERSION), 0);
         let npcs = [NpcRowC { active: 1, town_like: 1, kill_credit: 1, npc_type: 22, direction: -1, ..Default::default() }];
         assert_eq!(trs_item_set_npc_view(npcs.as_ptr(), 1, 12, ITEM_VIEW_VERSION), 0);
         let input = ItemWorldInput::default();

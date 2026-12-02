@@ -128,7 +128,6 @@ impl WorldItemC {
 pub struct PlayerPickupC {
     pub active: i32,
     pub dead: i32,
-    pub can_pull: i32,
     pub pos_x: f32,
     pub pos_y: f32,
     pub width: i32,
@@ -147,7 +146,6 @@ impl PlayerPickupC {
         PlayerPickupC {
             active: bi(v.active),
             dead: bi(v.dead),
-            can_pull: bi(v.can_pull),
             pos_x: v.position.x,
             pos_y: v.position.y,
             width: v.width,
@@ -166,7 +164,6 @@ impl PlayerPickupC {
         PlayerPickupView {
             active: b(self.active),
             dead: b(self.dead),
-            can_pull: b(self.can_pull),
             position: Vec2 { x: self.pos_x, y: self.pos_y },
             width: self.width,
             height: self.height,
@@ -395,7 +392,6 @@ mod tests {
         let v = PlayerPickupView {
             active: true,
             dead: false,
-            can_pull: true,
             position: Vec2 { x: 4.0, y: 5.0 },
             width: 20,
             height: 42,

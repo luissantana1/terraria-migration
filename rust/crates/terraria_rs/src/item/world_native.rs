@@ -19,7 +19,7 @@ use super::variant_table::CONDITION_REMIX_WORLD;
 use super::world::{Effect, NetMessage, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
 use super::id_sets::ITEMS_THAT_SHOULD_NOT_BE_IN_INVENTORY;
-use super::world_owner::{item_hitbox, PlayerPickupView};
+use super::world_owner::{item_grab_range, item_hitbox, PlayerGrabFlags, PlayerPickupView, Rect};
 use super::world_voodoo::NpcStrikeEnv;
 use std::sync::Mutex;
 use super::native_lookups;
@@ -234,7 +234,8 @@ pub enum NpcEffect {
     WallOfFlesh { x: f32, y: f32 },
 }
 
-/// One player slot as the item reads need it (`Main.player[i]`: active, dead, team, the box and `ZoneDesert`).
+/// One player slot as the item reads need it (`Main.player[i]`: active, dead, team, the box, `ZoneDesert`, and the grab
+/// flags of `GetItemGrabRange`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerRow {
     pub active: bool,
@@ -244,6 +245,22 @@ pub struct PlayerRow {
     pub width: i32,
     pub height: i32,
     pub zone_desert: bool,
+    pub grab: PlayerGrabFlags,
+}
+
+/// `PlayerPickupView` of a slot for `item`: the grab range is `GetItemGrabRange(item)`, the hitbox is `Player.Hitbox`.
+pub fn pickup_view(row: &PlayerRow, item: &WorldItem) -> PlayerPickupView {
+    PlayerPickupView {
+        active: row.active,
+        dead: row.dead,
+        position: row.position,
+        width: row.width,
+        height: row.height,
+        mana_magnet: row.grab.mana_magnet,
+        life_magnet: row.grab.life_magnet,
+        grab_range: item_grab_range(row.grab, item),
+        hitbox: Rect { x: row.position.x as i32, y: row.position.y as i32, w: row.width, h: row.height },
+    }
 }
 
 /// The vanilla player slot count (`Main.player`). A host installs at most this many rows.
@@ -293,9 +310,12 @@ pub fn install_player_view(view: Option<Vec<PlayerRow>>) -> Result<(), i32> {
     Ok(())
 }
 
+/// The slot `index` of the installed view. `None` when no view is installed (the read is unanswered). A slot past the
+/// installed rows is an empty slot (`Main.player`'s default: inactive), so the host packs the slots it has.
 fn player_view_row(index: i32) -> Option<PlayerRow> {
     let view = lock_or_recover(&PLAYER_VIEW);
-    view.as_ref()?.get(usize::try_from(index).ok()?).copied()
+    let rows = view.as_ref()?;
+    Some(usize::try_from(index).ok().and_then(|i| rows.get(i)).copied().unwrap_or_default())
 }
 
 /// `Player.FindClosest(position, width, height)` (pristine Player.cs 4934, the port in `projectile/targeting.rs`) over the
@@ -575,8 +595,15 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         let r = self.bodies.visual_effects(&mut self.rng, item);
         self.run_body(r);
     }
-    fn player_pickup(&self, _player: i32, _item: &WorldItem) -> PlayerPickupView {
-        self.unanswered(PlayerPickupView::default())
+    fn player_pickup(&self, player: i32, item: &WorldItem) -> PlayerPickupView {
+        match player_view_row(player) {
+            Some(r) => pickup_view(&r, item),
+            None => self.unanswered(PlayerPickupView::default()),
+        }
+    }
+    fn can_pull_item(&mut self, _player: i32, _item: &WorldItem) -> bool {
+        // The pump never calls this: it yields the CanPullItem SERVICE (`owner_scan`). A direct call here has no answer.
+        self.unanswered(false)
     }
     fn player_active(&self, player: i32) -> bool {
         match player_view_row(player) {
@@ -676,7 +703,7 @@ mod tests {
     }
 
     fn player_at(x: f32, y: f32, zone_desert: bool) -> PlayerRow {
-        PlayerRow { active: true, dead: false, team: 0, position: Vec2::new(x, y), width: 20, height: 42, zone_desert }
+        PlayerRow { active: true, dead: false, team: 0, position: Vec2::new(x, y), width: 20, height: 42, zone_desert, grab: PlayerGrabFlags::default() }
     }
 
     #[test]
@@ -1436,5 +1463,160 @@ mod tests {
         let env = NativeItemEnv::new(world_input(), DrawingBodies);
         assert!(!env.pending_transfer_involving(&item));
         assert_eq!(env.fault(), Some(ITEM_ERR_UNSUPPORTED));
+    }
+
+    use crate::item::pump::{net_command_effect, trs_item_find_owner_start, ITEM_ENTRY_FIND_OWNER, ITEM_SERVICE_CAN_PULL_ITEM};
+    use crate::item::world::{Effect, NetMessage, NET_CLIENT as CLIENT, NET_SERVER as SERVER};
+    use crate::item::world_owner::{find_owner, PlayerGrabFlags};
+
+    /// A drop of `t` at `at`, reserved for `reserved` (`WorldItem::new` reserves a single-player drop for player 0).
+    fn owned(item: WorldItem, reserved: i32) -> WorldItem {
+        WorldItem { player_reserved_for: reserved, ..item }
+    }
+
+    /// A player box at `(x, y)` (20 x 42) with the grab flags.
+    fn player_with(x: f32, y: f32, grab: PlayerGrabFlags) -> PlayerRow {
+        PlayerRow { grab, ..player_at(x, y, false) }
+    }
+
+    /// The export's FindOwner on slot `slot` of `rows`: the status, the players whose CanPullItem was asked (in order),
+    /// and the NET_SEND effects (in order). The host answers CanPullItem from `pulls` (false past its end).
+    fn export_owner(rows: &mut [WorldItemC], input: &ItemWorldInput, slot: i32, force: bool, pulls: &[bool]) -> (i32, Vec<i32>, Vec<Effect>) {
+        let mut args = ItemCommand::new(ITEM_ENTRY_FIND_OWNER as u16);
+        args.ints[0] = slot;
+        args.ints[1] = force as i32;
+        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(3));
+        let mut st = ItemState::default();
+        let mut cmd = ItemCommand::new(ITEM_CMD_DONE);
+        let mut asked = Vec::new();
+        let mut effects = Vec::new();
+        let status = trs_item_find_owner_start(&args, input, &rng, rows.as_mut_ptr(), rows.len() as i32, &mut st, &mut cmd);
+        if status != 0 {
+            return (status, asked, effects);
+        }
+        while cmd.kind != ITEM_CMD_DONE {
+            let mut h = ItemHostResult { rng, ..ItemHostResult::default() };
+            if cmd.kind == ITEM_CMD_SERVICE && cmd.ints[0] == ITEM_SERVICE_CAN_PULL_ITEM {
+                asked.push(cmd.ints[1]);
+                h.bool_value = pulls.get(cmd.ints[1] as usize).copied().unwrap_or(false) as u8;
+            } else if cmd.kind == ITEM_CMD_NET_SEND {
+                effects.push(net_command_effect(&cmd).expect("a net effect"));
+            } else {
+                panic!("FindOwner yielded command {} service {}", cmd.kind, cmd.ints[0]);
+            }
+            let mut next = ItemState::default();
+            let status = trs_item_update_resume(&st, &h, input, rows.as_mut_ptr(), rows.len() as i32, &mut next, &mut cmd);
+            if status != 0 {
+                return (status, asked, effects);
+            }
+            st = next;
+            rng = st.rng;
+        }
+        (0, asked, effects)
+    }
+
+    /// Runs FindOwner through the export and through the direct run (FakeEnv with the same players, pulls and hopper),
+    /// and asserts they agree: the CanPullItem calls (count and order), the net effects, and the item. Returns the
+    /// direct run's item and the effects.
+    fn assert_owner_agrees(net: i32, players: Vec<PlayerRow>, pulls: Vec<bool>, hopper: bool, tiles: crate::tile_grid::Grid, item: WorldItem, force: bool) -> (WorldItem, Vec<Effect>) {
+        let _g = install(Some(tiles));
+        install_player_view(Some(players.clone())).unwrap();
+        install_pending_transfers(Some([0u32; PENDING_TRANSFER_WORDS]));
+        let input = ItemWorldInput { net_mode: net, ..world_input() };
+        let mut rows = packed(&[(0, item.clone())]);
+        let (status, asked, effects) = export_owner(&mut rows, &input, 0, force, &pulls);
+        assert_eq!(status, 0);
+
+        let mut fake = FakeEnv::new(net);
+        fake.players = players;
+        fake.pulls = pulls;
+        fake.hopper = hopper;
+        let mut me = item;
+        me.who_am_i = 0;
+        find_owner(&mut fake, &mut me, force).expect("the direct FindOwner");
+        assert_eq!(asked, fake.pull_calls, "the CanPullItem calls, in order");
+        assert_eq!(effects, fake.effects, "the net effects, in order");
+        assert_eq!(as_items(&rows)[0], me, "the item");
+        (me, effects)
+    }
+
+    #[test]
+    fn find_owner_through_the_export_with_no_player_in_range() {
+        // The only player is 2600 px away (past the 1920 search width): it is still asked (active and alive), and nobody
+        // takes the item. The forced run asks nobody.
+        let item = owned(drop_item(2, Vec2::new(400.0, 480.0), 1), NO_PLAYER);
+        let far = vec![player_with(3000.0, 480.0, PlayerGrabFlags::default())];
+        let (me, effects) = assert_owner_agrees(SERVER, far.clone(), vec![true], false, empty_grid(W, H), item.clone(), false);
+        assert_eq!(me.player_reserved_for, NO_PLAYER);
+        assert!(effects.is_empty());
+        let (_, effects) = assert_owner_agrees(SERVER, far, vec![true], false, empty_grid(W, H), item, true);
+        assert!(effects.is_empty());
+    }
+
+    #[test]
+    fn find_owner_first_refuses_second_accepts_through_the_export() {
+        // Both players are in range and nearer than the search width; player 0 is nearer. Player 0 refusing hands the item
+        // to player 1 (ReserveFor on the server: one Reserve message). Both accepting gives it to the nearer player 0.
+        let players = vec![player_with(380.0, 470.0, PlayerGrabFlags::default()), player_with(420.0, 470.0, PlayerGrabFlags::default())];
+        let item = owned(drop_item(2, Vec2::new(400.0, 480.0), 1), NO_PLAYER);
+        let (me, effects) = assert_owner_agrees(SERVER, players.clone(), vec![false, true], false, empty_grid(W, H), item.clone(), false);
+        assert_eq!(me.player_reserved_for, 1);
+        assert_eq!(effects, vec![Effect::Net(NetMessage::Reserve { who: 0, time_to_keep: 15 })]);
+        let (me, _) = assert_owner_agrees(SERVER, players, vec![true, true], false, empty_grid(W, H), item, false);
+        assert_eq!(me.player_reserved_for, 0);
+    }
+
+    #[test]
+    fn find_owner_on_a_client_sends_the_owner_through_the_export() {
+        // A client that finds a pulling player sends the owner (OwnerToServer) and leaves the item unreserved.
+        let item = owned(drop_item(2, Vec2::new(400.0, 480.0), 1), NO_PLAYER);
+        let players = vec![player_with(380.0, 470.0, PlayerGrabFlags::default())];
+        let (me, effects) = assert_owner_agrees(CLIENT, players, vec![true], false, empty_grid(W, H), item, false);
+        assert_eq!(me.player_reserved_for, NO_PLAYER);
+        assert_eq!(effects, vec![Effect::Net(NetMessage::OwnerToServer { who: 0, force_assign: false })]);
+    }
+
+    #[test]
+    fn find_owner_gold_ring_range_keeps_a_coin_the_hopper_would_take() {
+        // A copper coin at (400, 480), a hopper beside it, and a player at (100, 400) 373 px away. Without the ring the
+        // player's grab hitbox (42 px) misses the coin and the hopper takes it; with the gold ring (+350 for a coin) the
+        // hitbox reaches it and the player keeps it.
+        let coin = owned(drop_item(71, Vec2::new(400.0, 480.0), 1), NO_PLAYER);
+        let hopper = || hopper_grid(25, 30, 21, 0x20, 0x80);
+        let ring = PlayerGrabFlags { gold_ring: true, ..Default::default() };
+        let (me, effects) = assert_owner_agrees(SERVER, vec![player_with(100.0, 400.0, ring)], vec![true], true, hopper(), coin.clone(), false);
+        assert_eq!(me.player_reserved_for, 0);
+        assert_eq!(effects, vec![Effect::Net(NetMessage::Reserve { who: 0, time_to_keep: 15 })]);
+        let (me, effects) = assert_owner_agrees(SERVER, vec![player_with(100.0, 400.0, PlayerGrabFlags::default())], vec![true], true, hopper(), coin, false);
+        assert_eq!(me.player_reserved_for, NO_PLAYER);
+        assert!(effects.is_empty());
+    }
+
+    #[test]
+    fn find_owner_treasure_magnet_range_keeps_an_item_the_hopper_would_take() {
+        // An item at (300, 480): the treasure magnet's +150 (range 192) reaches it from the player at (100, 400); the
+        // plain 42 px does not.
+        let item = owned(drop_item(1, Vec2::new(300.0, 480.0), 1), NO_PLAYER);
+        let hopper = || hopper_grid(23, 30, 21, 0x20, 0x80);
+        let magnet = PlayerGrabFlags { treasure_magnet: true, ..Default::default() };
+        let (me, _) = assert_owner_agrees(SERVER, vec![player_with(100.0, 400.0, magnet)], vec![true], true, hopper(), item.clone(), false);
+        assert_eq!(me.player_reserved_for, 0);
+        let (me, _) = assert_owner_agrees(SERVER, vec![player_with(100.0, 400.0, PlayerGrabFlags::default())], vec![true], true, hopper(), item, false);
+        assert_eq!(me.player_reserved_for, NO_PLAYER);
+    }
+
+    #[test]
+    fn view_slots_past_the_installed_rows_are_empty_and_the_grab_flags_read_through_the_view() {
+        let _g = install(None);
+        let ring = PlayerGrabFlags { gold_ring: true, ..Default::default() };
+        install_player_view(Some(vec![player_with(100.0, 400.0, ring)])).unwrap();
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        let coin = drop_item(71, Vec2::new(400.0, 480.0), 1);
+        assert_eq!(env.player_pickup(0, &coin).grab_range, 392);
+        assert_eq!(env.player_pickup(0, &drop_item(1, Vec2::new(400.0, 480.0), 1)).grab_range, 42);
+        assert!(!env.player_pickup(200, &coin).active, "a slot past the rows is empty");
+        assert!(!env.player_active(NO_PLAYER));
+        assert!(env.fault().is_none());
+        install_player_view(None).unwrap();
     }
 }

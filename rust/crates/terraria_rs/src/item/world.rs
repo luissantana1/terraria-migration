@@ -374,6 +374,9 @@ pub trait WorldEnv: ItemLookups + super::world_voodoo::NpcStrikeEnv {
     fn visual_effects(&mut self, item: &WorldItem);
     /// `Main.player[i]` as `FindOwner` reads it for `item` (see `PlayerPickupView`).
     fn player_pickup(&self, player: i32, item: &WorldItem) -> PlayerPickupView;
+    /// `Player.CanPullItem(item, Player.ItemSpace(item))`: the inventory check (a managed call until ABI 39's native
+    /// inventory). The pump yields it as a SERVICE; the direct run asks the env.
+    fn can_pull_item(&mut self, player: i32, item: &WorldItem) -> bool;
     /// `Main.player[i].active`.
     fn player_active(&self, player: i32) -> bool;
     /// `Wiring.IsHopperInRangeOf(item)` (ownership, read by `FindOwner`).
@@ -1010,6 +1013,7 @@ pub(crate) mod tests {
     use crate::item::defaults::{apply_defaults, DefaultsEnv};
     use crate::item::recipe::RecipeBook;
     use crate::item::world_owner::NewItemOwnership;
+    use crate::item::world_native::{pickup_view, PlayerRow};
     use crate::item::id_sets::{ITEM_NO_GRAVITY, RECOVERABLE_IMPORTANT_ITEM};
     use crate::unified_random::UnifiedRandom;
 
@@ -1040,7 +1044,13 @@ pub(crate) mod tests {
         pub(crate) effects: Vec<Effect>,
         pub(crate) visual_draws: bool,
         pub(crate) visual_calls: i32,
-        pub(crate) players: Vec<PlayerPickupView>,
+        /// The player slots (`Main.player`), empty past the end (the native view's rule).
+        pub(crate) players: Vec<PlayerRow>,
+        /// `CanPullItem` answers by player, and the players it was asked for, in order.
+        pub(crate) pulls: Vec<bool>,
+        pub(crate) pull_calls: Vec<i32>,
+        /// `Wiring.IsHopperInRangeOf` answer.
+        pub(crate) hopper: bool,
         pub(crate) get_shimmered_calls: i32,
     }
 
@@ -1072,6 +1082,9 @@ pub(crate) mod tests {
                 visual_calls: 0,
                 effects: Vec::new(),
                 players: Vec::new(),
+                pulls: Vec::new(),
+                pull_calls: Vec::new(),
+                hopper: false,
                 get_shimmered_calls: 0,
             }
         }
@@ -1272,14 +1285,18 @@ pub(crate) mod tests {
                 self.rng.next_max(10).unwrap();
             }
         }
-        fn player_pickup(&self, player: i32, _item: &WorldItem) -> PlayerPickupView {
-            self.players[player as usize]
+        fn player_pickup(&self, player: i32, item: &WorldItem) -> PlayerPickupView {
+            pickup_view(&self.players.get(player as usize).copied().unwrap_or_default(), item)
+        }
+        fn can_pull_item(&mut self, player: i32, _item: &WorldItem) -> bool {
+            self.pull_calls.push(player);
+            self.pulls.get(player as usize).copied().unwrap_or(false)
         }
         fn player_active(&self, player: i32) -> bool {
             self.players.get(player as usize).is_some_and(|p| p.active)
         }
         fn hopper_in_range(&self, _item: &WorldItem) -> bool {
-            false
+            self.hopper
         }
         fn pending_transfer_involving(&self, _item: &WorldItem) -> bool {
             false

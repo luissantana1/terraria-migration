@@ -34,15 +34,81 @@ pub fn item_hitbox(item: &WorldItem) -> Rect {
     Rect { x: item.position.x as i32, y: item.position.y as i32, w: item.width, h: item.height }
 }
 
-/// What `FindOwner` reads from one player, for one item.
+/// `Player.defaultItemGrabRange`.
+pub const DEFAULT_ITEM_GRAB_RANGE: i32 = 42;
+/// `Item.coinGrabRange`, `Item.treasureGrabRange`.
+pub const COIN_GRAB_RANGE: i32 = 350;
+pub const TREASURE_GRAB_RANGE: i32 = 150;
+
+/// The per-player flags `GetItemGrabRange` and `FindOwner` read (packed in `PlayerRowC`). `far_pickup` is
+/// `difficulty == 3 && CreativePowers.FarPlacementRangePower.IsEnabledForPlayer(whoAmI)`, folded by the host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlayerGrabFlags {
+    pub gold_ring: bool,
+    pub mana_magnet: bool,
+    pub life_magnet: bool,
+    pub treasure_magnet: bool,
+    pub far_pickup: bool,
+}
+
+/// `Player.GetItemGrabRange(item)` (pristine Player.cs 35478): the default range plus each term the flags and the item
+/// type add.
+pub fn item_grab_range(flags: PlayerGrabFlags, item: &WorldItem) -> i32 {
+    let t = item.inner.type_;
+    let mut num = DEFAULT_ITEM_GRAB_RANGE;
+    if flags.gold_ring && item.is_a_coin() {
+        num += COIN_GRAB_RANGE;
+    }
+    if flags.mana_magnet && matches!(t, 184 | 1735 | 1868) {
+        num += MANA_GRAB_RANGE;
+    }
+    if t == 4143 {
+        num += MANA_GRAB_RANGE;
+    }
+    if flags.life_magnet && matches!(t, 58 | 1734 | 1867) {
+        num += LIFE_GRAB_RANGE;
+    }
+    if flags.treasure_magnet {
+        num += TREASURE_GRAB_RANGE;
+    }
+    if t == 3822 {
+        num += 50;
+    }
+    if super::id_sets::NEBULA_PICKUP.get(t) == 1 {
+        num += 100;
+    }
+    if flags.far_pickup {
+        num += 240;
+    }
+    num
+}
+
+/// The distance `FindOwner` ranks a pulling player by (pristine WorldItem.cs 219-230): the centre-to-centre Manhattan
+/// distance, less the magnet's range for the items it pulls.
+pub fn pull_distance(p: &PlayerPickupView, item: &WorldItem) -> f32 {
+    let t = item.inner.type_;
+    let mut num4 = (p.position.x + (p.width / 2) as f32 - item.position.x - (item.width / 2) as f32).abs()
+        + (p.position.y + (p.height / 2) as f32 - item.position.y - item.height as f32).abs();
+    if p.mana_magnet && matches!(t, 184 | 1735 | 1868) {
+        num4 -= MANA_GRAB_RANGE as f32;
+    }
+    if p.life_magnet && matches!(t, 58 | 1734 | 1867) {
+        num4 -= LIFE_GRAB_RANGE as f32;
+    }
+    if t == 4143 {
+        num4 -= MANA_GRAB_RANGE as f32;
+    }
+    num4
+}
+
+/// What `FindOwner` reads from one player, for one item. The pull check (`CanPullItem`) is not here: it is a managed
+/// call ([`WorldEnv::can_pull_item`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerPickupView {
     /// `Main.player[i].active`.
     pub active: bool,
     /// `Main.player[i].dead`.
     pub dead: bool,
-    /// `Player.CanPullItem(item, ItemSpace(item))`.
-    pub can_pull: bool,
     /// `Player.position`.
     pub position: Vec2,
     /// `Player.width`, `Player.height`.
@@ -95,19 +161,9 @@ pub fn find_owner<E: WorldEnv>(env: &mut E, me: &mut WorldItem, force_assign_to_
             if !p.active || p.dead {
                 continue;
             }
-            if p.can_pull {
-                let mut num4 = (p.position.x + (p.width / 2) as f32 - me.position.x - (me.width / 2) as f32).abs()
-                    + (p.position.y + (p.height / 2) as f32 - me.position.y - me.height as f32).abs();
-                let t = me.inner.type_;
-                if p.mana_magnet && (t == 184 || t == 1735 || t == 1868) {
-                    num4 -= MANA_GRAB_RANGE as f32;
-                }
-                if p.life_magnet && (t == 58 || t == 1734 || t == 1867) {
-                    num4 -= LIFE_GRAB_RANGE as f32;
-                }
-                if t == 4143 {
-                    num4 -= MANA_GRAB_RANGE as f32;
-                }
+            // `ItemSpace(this)` then `CanPullItem`: the managed check, asked only for an active, living player.
+            if env.can_pull_item(i, me) {
+                let num4 = pull_distance(&p, me);
                 if num3 > num4 {
                     num3 = num4;
                     num2 = i;
@@ -209,5 +265,37 @@ mod tests {
         let mut it = WorldItem::default();
         it.position = Vec2::new(10.9, -0.5);
         assert_eq!(item_hitbox(&it), Rect { x: 10, y: 0, w: 16, h: 16 });
+    }
+
+    #[test]
+    fn grab_range_adds_the_terms_pristine_adds() {
+        let typed = |t: i32| {
+            let mut w = WorldItem::default();
+            w.inner.type_ = t;
+            w
+        };
+        let none = PlayerGrabFlags::default();
+        assert_eq!(item_grab_range(none, &typed(2)), 42);
+        // The gold ring is for coins only (71..74).
+        let ring = PlayerGrabFlags { gold_ring: true, ..none };
+        assert_eq!(item_grab_range(ring, &typed(71)), 392);
+        assert_eq!(item_grab_range(ring, &typed(2)), 42);
+        // The magnets are for their own items; 4143 always takes the mana range.
+        let mana = PlayerGrabFlags { mana_magnet: true, ..none };
+        assert_eq!(item_grab_range(mana, &typed(184)), 342);
+        assert_eq!(item_grab_range(none, &typed(4143)), 342);
+        let life = PlayerGrabFlags { life_magnet: true, ..none };
+        assert_eq!(item_grab_range(life, &typed(58)), 292);
+        assert_eq!(item_grab_range(life, &typed(184)), 42);
+        let treasure = PlayerGrabFlags { treasure_magnet: true, ..none };
+        assert_eq!(item_grab_range(treasure, &typed(2)), 192);
+        // The item terms: 3822 (+50), the nebula pickups (+100).
+        assert_eq!(item_grab_range(none, &typed(3822)), 92);
+        assert_eq!(item_grab_range(none, &typed(3453)), 142);
+        // The far placement power (+240) and everything at once.
+        let far = PlayerGrabFlags { far_pickup: true, ..none };
+        assert_eq!(item_grab_range(far, &typed(2)), 282);
+        let all = PlayerGrabFlags { gold_ring: true, treasure_magnet: true, far_pickup: true, ..none };
+        assert_eq!(item_grab_range(all, &typed(71)), 42 + 350 + 150 + 240);
     }
 }

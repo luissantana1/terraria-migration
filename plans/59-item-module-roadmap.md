@@ -434,7 +434,7 @@ Measured in pristine `Recipe.cs` (read only):
     `trs_item_set_pending_transfers(words, 13, version)` (400 rows, bit r); null words clears it.
   - Step 4 done (7e19491): `ITEM_ERR_RAND` is -12 (-10 stays `ITEM_ERR_NPC_CAP`; -11 is `ERR_RECIPE_BOOK`). Test
     `item_error_codes_are_distinct` covers every item error code.
-  - NOT done: `player_pickup` stays trapped, so FindOwner for a non-client is still not native. `CanPullItem` is
+  - (Superseded by step 3.5: FindOwner is native through the pump.) Was: `player_pickup` stays trapped, so FindOwner for a non-client is still not native. `CanPullItem` is
     `CanTakeItem && CanAcceptItemIntoInventory`; `CanTakeItem` is `Player.ItemSpace(item)`, which reads the 58 inventory
     slots and the 40 void-vault slots (`CanItemSlotAcceptPickup`, `CanGoIntoAmmoOnPickup`, `Item.CanStack`,
     `ItemSpaceForCofveve`, `HasItem`) and item flags (favorited, uniqueStack, ammo, IsAPickup). That needs a per-tick
@@ -446,6 +446,58 @@ Measured in pristine `Recipe.cs` (read only):
   dispatches STRIKE_NPC and SERVICE 5/6, packs the NPC and player views once per tick, packs ItemWorldInput (88 bytes),
   calls `trs_item_set_pending_transfers`, and checks the layout count 8); then the rewriter hook item-live on
   WorldItem.UpdateItem, census phases, timing, the ABI 38 gate.
+
+### ABI 38 step 3.5: FindOwner native through the pump (2026-12-02, Rust side; cargo test -p terraria_rs: 1389 passed, item:: 229)
+
+- Coordinator decision: `CanPullItem` (`CanTakeItem && CanAcceptItemIntoInventory`) is NOT a native view. It is a SERVICE
+  yield: `ITEM_SERVICE_CAN_PULL_ITEM` = 7, `Player.CanPullItem(item, Player.ItemSpace(item))` for player `ints[1]`, with the
+  item in `ItemState.item` (the row is air in the table during the pump). The host answers `bool_value`. It is asked only for
+  players that are active and not dead (and not the grab-delay player), in slot order, as pristine asks, so the call count
+  and order equal the direct run's. TEMPORARY read service: replaced by the native inventory (`inventory.rs` ItemSpace) in
+  ABI 39.
+- Owner entry: `ITEM_ENTRY_FIND_OWNER` = 800 (unit 50, entry 0; `route_unit` knows 50). `trs_item_find_owner_start(args
+  {kind 800, ints[0] slot, ints[1] force}, input, rng, items, 400, state_out, command_out)`; resumes through
+  `trs_item_update_resume`; `trs_item_find_owner_route(entry)`. All non-single net modes: the client sends OwnerToServer, the
+  server sends OwnerToPlayer or Reserve (NET_SEND yields).
+- Native: `GetItemGrabRange` (`world_owner::item_grab_range`) over the new player flags (coin, the mana, life and treasure
+  magnets, 3822, NebulaPickup, far placement) and the hopper check with the grab-range inflate. `pull_distance` is shared
+  by the direct and the pump paths.
+- Trap removed: `player_pickup` answers from the view. `PlayerPickupView.can_pull` is gone; `WorldEnv::can_pull_item` is the
+  direct run's ask (the pump yields the service instead, and its `can_pull_item` traps if reached).
+- A player slot past the installed rows reads as empty (`Main.player`'s default, inactive). Slot 255 (no player) is
+  therefore inactive without a row.
+- `ItemState` gains `owner: OwnerLoop` (24 bytes); `ITEM_STATE_VERSION` = 3. `PlayerRowC` is 28 bytes: eight flag bytes
+  (active, dead, zone_desert, gold_ring, mana_magnet, life_magnet, treasure_magnet, far_pickup), team i32 at 8, x f32 at 12,
+  y f32 at 16, width i32 at 20, height i32 at 24. `ITEM_PLAYER_VIEW_VERSION` = 2. The NPC view and the pending-transfer set
+  stay at `ITEM_VIEW_VERSION` = 1.
+- Layout (`trs_item_layout`, count 8): [68, 808, 668, 360, 88, 56, 12, 28] = ItemCommand, ItemState, ItemHostResult,
+  WorldItemC, ItemWorldInput, ItemRowSet, NpcRowC, PlayerRowC. The host checks the count and every size at load.
+- Tests: FindOwner through the export equals the direct run (`find_owner`, FakeEnv) on: no player in range, and the forced
+  run (nobody asked); the first player refuses and the second accepts, and both accept (the nearer one); a client's
+  OwnerToServer; the gold ring (a coin kept against the hopper); the treasure magnet (kept against the hopper). Plus the
+  grab-range terms (unit), the slot rule, and the flag packing through `trs_item_set_player_view`.
+- NOT in this step: `shimmer_time_step`'s client `FindOwner(true)` still calls the direct `find_owner` (its NET_SEND is
+  trapped in the physics pump, as before); `ApplySpawnOwnership`'s FindOwner stays direct (the spawn is managed).
+
+#### C# side (ItemBridge.cs / ItemCalls.cs; nothing in Rust changes for it)
+1. Dispatch the item commands: PRESENTATION (existing); NET_SEND (SlotFreed, SyncItem, and the FindOwner messages
+   OwnerToServer, OwnerToPlayer, Reserve); STRIKE_NPC; SERVICE 1 (monster pickups special), 2 (money), 3 (GetShimmered),
+   4 (visual effects), 5 (RegisterKill of `Main.npc[ints[1]]`), 6 (SpawnWOF at floats[0], floats[1]), 7 (CanPullItem:
+   `Main.player[ints[1]].CanPullItem(item, Player.ItemSpace(item))` with `item` = `ItemState.item`; answer `bool_value`).
+   Each answer carries the host's `Main.rand` in `rng`, as before.
+2. Route FindOwner through the owner entry: the managed `FindOwner` callers (Main.cs 66032, 66079, 66084; MessageBuffer 2241
+   and 2248; `ApplySpawnOwnership` if it is ever run managed) call `trs_item_find_owner_route` and then
+   `trs_item_find_owner_start`; resume with `trs_item_update_resume` until DONE; DONE writes the dirty rows back.
+3. Pack `ItemWorldInput` (88 bytes) once per tick (unchanged).
+4. Pack the NPC view (`trs_item_set_npc_view`, 12-byte rows, version 1) once per tick (unchanged).
+5. Pack the player view (`trs_item_set_player_view`, 28-byte rows, version 2) for slots 0..254: active, dead, zone desert,
+   gold ring, mana magnet, life magnet, treasure magnet, `far_pickup` = `difficulty == 3 &&
+   CreativePowers.FarPlacementRangePower.IsEnabledForPlayer(whoAmI)` (the host folds the difficulty), team, position, width,
+   height. Slots past the count are empty.
+6. Pack the pending-transfer set (`trs_item_set_pending_transfers`, 13 words, version 1): bit `r` when row `r` is the source
+   or the destination of an `EmergencyStacking.PendingTransfers` entry.
+7. Load check: `trs_item_layout(out, 8 or more)` must return 8 with sizes [68, 808, 668, 360, 88, 56, 12, 28]; refuse native
+   items on a mismatch.
 
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 
