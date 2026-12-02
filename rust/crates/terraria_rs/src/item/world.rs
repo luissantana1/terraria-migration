@@ -638,22 +638,29 @@ pub(super) fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> 
     Ok(())
 }
 
-/// `WorldItem.DespawnIfMeetingConditions`.
-pub(super) fn despawn_if_meeting_conditions<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+/// `WorldItem.DespawnIfMeetingConditions`: the presentation of the despawn that applies to `me`, or `None`. The three
+/// types are distinct, so at most one applies. The DD2 count is drawn here (pristine draws it before the dust). The
+/// caller runs the presentation, then `TurnToAirAndSync` (the pump yields each of those in pristine's order).
+pub(super) fn despawn_plan<E: WorldEnv>(env: &mut E, me: &WorldItem) -> Option<Presentation> {
     if me.player_reserved_for != env.my_player() {
-        return;
+        return None;
     }
     if me.inner.type_ == 75 && env.day_time() && !env.remix_world() && !me.shimmered && !me.being_grabbed {
-        env.effect(Effect::Presentation(Presentation::DespawnDayItem));
-        me.turn_to_air_and_sync(env);
+        return Some(Presentation::DespawnDayItem);
     }
     if me.inner.type_ == 4143 && me.time_since_item_spawned > 300 {
-        env.effect(Effect::Presentation(Presentation::DespawnFairyItem));
-        me.turn_to_air_and_sync(env);
+        return Some(Presentation::DespawnFairyItem);
     }
     if me.inner.type_ == 3822 && !env.dd2_ongoing() {
-        let num = env.rand_range(18, 24);
-        env.effect(Effect::Presentation(Presentation::DespawnDd2 { count: num }));
+        return Some(Presentation::DespawnDd2 { count: env.rand_range(18, 24) });
+    }
+    None
+}
+
+/// `WorldItem.DespawnIfMeetingConditions`.
+pub(super) fn despawn_if_meeting_conditions<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+    if let Some(p) = despawn_plan(env, me) {
+        env.effect(Effect::Presentation(p));
         me.turn_to_air_and_sync(env);
     }
 }

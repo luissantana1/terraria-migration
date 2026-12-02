@@ -16,7 +16,7 @@ use super::pump::{ItemStream, ITEM_ERR_UNSUPPORTED};
 use super::defaults::{apply_defaults, ColorValue, DefaultsEnv};
 use super::registry;
 use super::variant_table::CONDITION_REMIX_WORLD;
-use super::world::{Effect, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
+use super::world::{Effect, NetMessage, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
@@ -41,6 +41,10 @@ pub trait ManagedBodies {
     fn visual_effects(&mut self, rng: &mut UnifiedRandom, item: &WorldItem) -> Result<(), i32>;
     /// A presentation site (`WetEnter`, `WetExit`, ...): the managed dust or sound, which draws `Main.rand` inside it.
     fn presentation(&mut self, _rng: &mut UnifiedRandom, _p: &Presentation) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+    /// A net message the physics sends (`SyncItem`, `SlotFreed`, ...): the managed `NetMessage.SendData`.
+    fn net_send(&mut self, _m: &NetMessage) -> Result<(), i32> {
         Err(ITEM_ERR_UNSUPPORTED)
     }
 }
@@ -373,7 +377,12 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
                 let r = self.bodies.presentation(&mut self.rng, &p);
                 self.run_body(r);
             }
-            // Net messages other than SlotFreed and shimmered spawns are not yield points yet.
+            // The net send is the managed body (the pump yields SlotFreed and SyncItem as NET_SEND commands instead).
+            Effect::Net(m) => {
+                let r = self.bodies.net_send(&m);
+                self.run_body(r);
+            }
+            // Shimmered spawns are not yield points yet.
             _ => self.trap(ITEM_ERR_UNSUPPORTED),
         }
     }
@@ -413,7 +422,7 @@ mod tests {
     use crate::item::defaults::apply_defaults;
     use crate::item::pump::{
         presentation_command_effect, trs_item_update_resume, trs_item_update_route, trs_item_update_start, ItemCommand, ItemHostResult, ItemState,
-        ITEM_CMD_DONE, ITEM_CMD_PRESENTATION,
+        ITEM_CMD_DONE, ITEM_CMD_NET_SEND, ITEM_CMD_PRESENTATION,
         ITEM_CMD_SERVICE, ITEM_ENTRY_UPDATE_ITEM, ITEM_ERR_BAD_ARGUMENT, ITEM_ERR_BAD_STATE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL,
         ITEM_SERVICE_VISUAL_EFFECTS,
     };
@@ -446,9 +455,16 @@ mod tests {
         fn visual_effects(&mut self, rng: &mut UnifiedRandom, _item: &WorldItem) -> Result<(), i32> {
             rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND)
         }
+        fn net_send(&mut self, _m: &NetMessage) -> Result<(), i32> {
+            Ok(())
+        }
         fn presentation(&mut self, rng: &mut UnifiedRandom, p: &Presentation) -> Result<(), i32> {
             match p {
-                Presentation::WetEnter { .. } | Presentation::WetExit { .. } => rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND),
+                Presentation::WetEnter { .. }
+                | Presentation::WetExit { .. }
+                | Presentation::DespawnDayItem
+                | Presentation::DespawnFairyItem
+                | Presentation::DespawnDd2 { .. } => rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND),
                 _ => Err(ITEM_ERR_UNSUPPORTED),
             }
         }
@@ -512,6 +528,9 @@ mod tests {
             return (status, st, yields);
         }
         while cmd.kind != ITEM_CMD_DONE {
+            // The native stream after the last step is the host's stream at this command (the native draws made before
+            // it, such as a DD2 count, are in it).
+            *rng = st.rng;
             let mut h = ItemHostResult { rng: *rng, ..ItemHostResult::default() };
             if cmd.kind == ITEM_CMD_SERVICE {
                 yields.push((cmd.kind, cmd.ints[0]));
@@ -524,14 +543,17 @@ mod tests {
                 h.record_changed = 0;
             }
             if cmd.kind == ITEM_CMD_PRESENTATION {
-                // The host runs the presentation: a wet transition's dust draws `Main.rand` (as `DrawingBodies` does).
+                // The host runs the presentation with the same body the direct run uses (its dust draws `Main.rand`).
                 yields.push((cmd.kind, cmd.ints[0]));
                 let p = presentation_command_effect(&cmd).expect("a presentation command");
-                assert!(matches!(p, Presentation::WetEnter { .. } | Presentation::WetExit { .. }), "{p:?}");
                 let mut r = rng.to_rng().unwrap();
-                r.next_max(10).unwrap();
+                DrawingBodies.presentation(&mut r, &p).unwrap();
                 *rng = NpcRng::from_rng(&r);
                 h.rng = *rng;
+            }
+            if cmd.kind == ITEM_CMD_NET_SEND {
+                // The host sends the message (nothing to draw); the yield is recorded in order.
+                yields.push((cmd.kind, cmd.ints[0]));
             }
             let mut next = ItemState::default();
             let status = trs_item_update_resume(&st, &h, input, rows.as_mut_ptr(), rows.len() as i32, &mut next, &mut cmd);
@@ -540,6 +562,7 @@ mod tests {
             }
             st = next;
         }
+        *rng = st.rng;
         (0, st, yields)
     }
 
@@ -547,6 +570,11 @@ mod tests {
     fn export_tick(rows: &mut [WorldItemC], input: &ItemWorldInput, rng: &mut NpcRng, slot: i32, lock: i32) -> (i32, ItemState, Vec<i32>) {
         let (status, st, yields) = export_yields(rows, input, rng, slot, lock);
         (status, st, yields.into_iter().filter(|(k, _)| *k == ITEM_CMD_SERVICE).map(|(_, v)| v).collect())
+    }
+
+    /// The effect kind a NET_SEND command of `m` carries (`ints[0]`).
+    fn net_effect_kind(m: NetMessage) -> i32 {
+        crate::item::pump::net_send(Effect::Net(m)).ints[0]
     }
 
     /// The direct run of one tick on the same env (the synchronous physics, the item taken out and put back).
@@ -683,6 +711,40 @@ mod tests {
         // The merge happened: slot 0 holds both stacks and slot 1 is air.
         assert_eq!({ table[0].inner.stack }, 2);
         assert_eq!({ table[1].inner.type_ }, 0);
+    }
+
+    #[test]
+    fn a_despawning_item_through_the_export_equals_the_direct_run_and_yields_in_order() {
+        // The day item (75, the day flag is on in `world_input`), the fairy (4143, aged past 300 ticks) and the DD2 item
+        // (3822, its count drawn natively before the dust): the presentation, then the SyncItem, then the visual service.
+        for (t, age) in [(75, 0), (4143, 301), (3822, 0)] {
+            let _g = install(Some(empty_grid(W, H)));
+            let input = world_input();
+            let rng0 = NpcRng::from_rng(&UnifiedRandom::new(11));
+            let at = Vec2::new(400.0, 480.0);
+            let mut item = drop_item(t, at, 1);
+            item.player_reserved_for = 0;
+            item.time_since_item_spawned = age;
+            let mut direct = NativeItemEnv::new(input, DrawingBodies);
+            direct.import_rng(&rng0).unwrap();
+            let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+            table[0] = item;
+            let mut rows = packed(&[(0, item)]);
+            let mut rng = rng0;
+            let mut lock = 0;
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "type {t}");
+            assert!(direct.fault().is_none(), "type {t}");
+            assert!({ table[0].inner.type_ } == 0 && as_items(&rows)[0].is_air(), "type {t}");
+            assert_eq!(as_items(&rows), table, "type {t}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "type {t}");
+            let kinds: Vec<u16> = yields.iter().map(|(k, _)| *k).collect();
+            assert_eq!(kinds, vec![ITEM_CMD_SERVICE, ITEM_CMD_PRESENTATION, ITEM_CMD_NET_SEND, ITEM_CMD_SERVICE], "type {t}");
+            assert_eq!(yields[0].1, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, "type {t}");
+            assert_eq!(yields[2].1, net_effect_kind(NetMessage::SyncItem { who: 0 }), "type {t}");
+            assert_eq!(yields[3].1, ITEM_SERVICE_VISUAL_EFFECTS, "type {t}");
+        }
     }
 
     #[test]

@@ -5,13 +5,14 @@
 //! managed code, in pristine's order, so a `Main.rand` draw made by a managed body lands between the native draws that
 //! come before and after it (the native stream is exported before each command and imported after it).
 //!
-//! The wet and lava transitions (`WetEnter` / `WetExit`) are PRESENTATION yields (step 2a): the host runs the dust or sound,
-//! which draws `Main.rand`, and the movement resumes after it. A managed-facing call that the phases do not split yet (a
-//! shimmer, a despawn effect, a net message other than `SlotFreed`, `get_shimmered`) is trapped by [`Guard`]: the step fails
-//! with [`ITEM_ERR_UNSUPPORTED`] and commits nothing (the state is a copy, and the caller restores the table and `Main.rand`
-//! from its pre-tick copy). Those paths stay on the synchronous `update_item` until their phases exist. `SlotFreed` is a
-//! NET_SEND yield (step 1c): [`net_command_effect`] decodes it for the host; [`presentation_command_effect`] decodes a
-//! PRESENTATION.
+//! The wet and lava transitions (`WetEnter` / `WetExit`) and the despawn presentations are PRESENTATION yields (step 2a,
+//! step 2c): the host runs the dust or sound, which draws `Main.rand`, and the movement resumes after it. The despawn's
+//! `TurnToAir` is native and its `SyncItem` is a NET_SEND yield. A managed-facing call that the phases do not split yet
+//! (a shimmer effect, the lava death's sync, a net message other than `SlotFreed` and `SyncItem`, `get_shimmered`) is
+//! trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`] and commits nothing (the state is a copy, and the
+//! caller restores the table and `Main.rand` from its pre-tick copy). Those paths stay on the synchronous `update_item`
+//! until their phases exist. `SlotFreed` and `SyncItem` are NET_SEND yields: [`net_command_effect`] decodes them for the
+//! host; [`presentation_command_effect`] decodes a PRESENTATION.
 //!
 //! The rows a multi-command update writes (its own, and the stacks it merges into) are kept in [`ItemState::dirty`]; the
 //! host writes back only those rows.
@@ -21,8 +22,9 @@
 
 use super::stacking::ItemLookups;
 use super::world::{
-    ITEM_TABLE_ROWS, check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world_after_wet, move_in_world_to_wet,
-    try_combining_into_nearby_items, try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, ItemTable,
+    ITEM_TABLE_ROWS, check_in_world, check_lava_death, move_in_world_after_wet, move_in_world_to_wet,
+    try_combining_into_nearby_items, despawn_plan, try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet,
+    ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
     WorldError, WorldItem, NET_CLIENT, NET_SERVER,
 };
@@ -101,6 +103,10 @@ const PH_SLOT_FREED_DONE: u16 = 4;
 /// The `WetEnter` / `WetExit` presentation ran: the rest of the movement follows (`body_after_wet`).
 const PH_WET_ENTER_DONE: u16 = 5;
 const PH_WET_EXIT_DONE: u16 = 6;
+/// The despawn presentation ran: `TurnToAir` (native), then the SyncItem NET_SEND.
+const PH_DESPAWN_PRESENTED: u16 = 7;
+/// The SyncItem was sent: the visual service ends the physics.
+const PH_DESPAWN_SYNCED: u16 = 8;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -566,8 +572,16 @@ fn body_after_wet<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut Wor
         check_lava_death(g, me).map_err(world_err)?;
     }
     check_in_world(g, me);
-    despawn_if_meeting_conditions(g, me);
-    yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS))
+    match despawn_plan(g, me) {
+        Some(p) => yield_at(s, PH_DESPAWN_PRESENTED, presentation_command(p)),
+        None => yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS)),
+    }
+}
+
+/// After the despawn presentation: `TurnToAirAndSync` (the air is native, the SyncItem is a NET_SEND yield).
+fn despawn_sync<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    me.turn_to_air(g);
+    yield_at(s, PH_DESPAWN_SYNCED, net_send(Effect::Net(NetMessage::SyncItem { who: me.who_am_i })))
 }
 
 /// The tail counters, then DONE.
@@ -614,6 +628,8 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_SLOT_FREED_DONE => head_rest(&mut g, &mut s, &mut me, items),
         PH_WET_ENTER_DONE => body_after_wet(&mut g, &mut s, &mut me, true),
         PH_WET_EXIT_DONE => body_after_wet(&mut g, &mut s, &mut me, false),
+        PH_DESPAWN_PRESENTED => despawn_sync(&mut g, &mut s, &mut me),
+        PH_DESPAWN_SYNCED => yield_at(&mut s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS)),
         _ => Err(ITEM_ERR_BAD_STATE),
     };
     if let Some(code) = g.fault {
@@ -1066,6 +1082,37 @@ mod tests {
         run_pump(&mut eb, &mut tb, 0, 0).unwrap();
         assert_eq!(ta, tb);
         assert_eq!(ea.export_rng(), eb.export_rng());
+    }
+
+    #[test]
+    fn despawning_items_through_the_pump_equal_the_direct_run_and_yield_in_order() {
+        // The day item (75), the fairy (4143, aged past 300 ticks) and the DD2 item (3822, its count drawn before the dust).
+        for (t, age) in [(75, 0), (4143, 301), (3822, 0)] {
+            let mut ea = env();
+            let mut eb = env();
+            let mk = |e: &mut FakeEnv| {
+                let mut w = drop_item(e, t, Vec2::new(1000.0, 1000.0));
+                w.player_reserved_for = e.my_player();
+                w.time_since_item_spawned = age;
+                w
+            };
+            let mut ta = table(mk(&mut ea));
+            let mut tb = table(mk(&mut eb));
+            let mut la = 0;
+            run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+            let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+            assert!(ta[0].is_air() && tb[0].is_air(), "type {t}");
+            assert_eq!(ta, tb, "type {t}");
+            assert_eq!(ea.export_rng(), eb.export_rng(), "type {t}");
+            assert_eq!(ea.effects, eb.effects, "type {t}");
+            assert!(ea.effects.iter().any(|e| matches!(e, Effect::Net(NetMessage::SyncItem { who: 0 }))), "type {t}");
+            let kinds: Vec<u16> = yielded.iter().map(|c| c.kind).collect();
+            assert_eq!(kinds, vec![ITEM_CMD_SERVICE, ITEM_CMD_PRESENTATION, ITEM_CMD_NET_SEND, ITEM_CMD_SERVICE], "type {t}");
+            assert_eq!(services_of(&yielded), vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS], "type {t}");
+            let p = presentation_command_effect(&yielded[1]).unwrap();
+            assert!(matches!(p, Presentation::DespawnDayItem | Presentation::DespawnFairyItem | Presentation::DespawnDd2 { .. }));
+            assert_eq!(net_command_effect(&yielded[2]), Some(Effect::Net(NetMessage::SyncItem { who: 0 })), "type {t}");
+        }
     }
 
     #[test]
