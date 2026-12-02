@@ -219,12 +219,14 @@ pub struct ItemRecord {
     pub new_and_shiny: u8,
     /// `hasVanityEffects (bool)`
     pub has_vanity_effects: u8,
+    /// Extension slot (I36-002, plans/59 D2, §10 rule 5): an index into per-mod side storage; 0 is none.
+    pub ext: u32,
 }
 
 /// `size_of::<ItemRecord>()`; the C# side checks the same number through `trs_item_record_layout`.
-pub const ITEM_RECORD_SIZE: usize = 258;
+pub const ITEM_RECORD_SIZE: usize = 262;
 /// Number of managed fields the record mirrors.
-pub const ITEM_RECORD_FIELDS: usize = 105;
+pub const ITEM_RECORD_FIELDS: usize = 106;
 
 impl Default for ItemRecord {
     /// All zero (an air item has `type` 0 and `stack` 0). Every field is a plain number, so zero is valid.

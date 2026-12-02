@@ -81,8 +81,17 @@ internal static unsafe partial class ItemRecordBridge
 		for (int i = 0; i < sizeof(NativeItemRecord); i++)
 		{
 			if (x[i] == y[i]) continue;
-			foreach (var f in RecordLayout) if (i >= f.Offset && i < f.Offset + f.Size) return f.Name + " (byte " + (i - f.Offset) + ")";
-			return "byte " + i;
+			bool native = false, found = false;
+			foreach (var f in RecordLayout)
+			{
+				if (i < f.Offset || i >= f.Offset + f.Size) continue;
+				found = true;
+				// A native-only field (the I36-002 extension slot) has no managed field: it is not compared.
+				if (f.Kind == "native") { native = true; i = f.Offset + f.Size - 1; break; }
+				return f.Name + " (byte " + (i - f.Offset) + ")";
+			}
+			if (native) continue;
+			if (!found) return "byte " + i;
 		}
 		return null;
 	}

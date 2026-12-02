@@ -60,6 +60,12 @@ def snake(name):
     return s
 
 
+# I36-002 (plans/59 D2, §10 rule 5): the extension slot, the last field of the record. It is native-only: no managed
+# field mirrors it, so Pack and Apply leave it alone, and the self-check skips it (kind "native"). It indexes the
+# per-mod side storage; 0 means none.
+EXT_FIELD = dict(cs="ext", kind="native", rt="u32", ct="uint", size=4, src="uint", init=None, rs="ext")
+
+
 def collect():
     path = os.path.join(PRISTINE, "Item.cs")
     with open(path, encoding="utf-8-sig") as f:
@@ -90,7 +96,7 @@ def collect():
             k += 1
         used.add(name)
         f["rs"] = name
-    return fields, skipped
+    return fields + [EXT_FIELD], skipped
 
 
 # Initializers `new Item()` leaves in place (the constructor body is empty). Only literal numbers and the named
@@ -111,6 +117,8 @@ def initial(text, cs_type, name):
 
 
 def layout_kind(f):
+    if f["kind"] == "native":
+        return "native"
     if f["kind"] == "bool":
         return "bool"
     return {"f32": "f4", "f64": "f8"}.get(f["rt"], "int" + str(f["size"]))
@@ -125,7 +133,10 @@ def rust(fields):
            "#[repr(C, packed)]", "#[derive(Clone, Copy, Debug, PartialEq)]", "pub struct ItemRecord {"]
     total = 0
     for f in fields:
-        out.append("    /// `" + f["cs"] + " (" + f["src"] + ")`")
+        if f["kind"] == "native":
+            out.append("    /// Extension slot (I36-002, plans/59 D2, §10 rule 5): an index into per-mod side storage; 0 is none.")
+        else:
+            out.append("    /// `" + f["cs"] + " (" + f["src"] + ")`")
         out.append("    pub " + f["rs"] + ": " + f["rt"] + ",")
         total += f["size"]
     out += ["}", "",
@@ -201,6 +212,8 @@ def csharp(fields):
           "\tinternal static void Pack(Item item, ref NativeItemRecord r)", "\t{"]
     for f in fields:
         n = f["cs"]
+        if f["kind"] == "native":
+            continue
         if f["kind"] == "bool":
             o.append("\t\tr." + n + " = item." + n + " ? (byte)1 : (byte)0;")
         else:
@@ -208,6 +221,8 @@ def csharp(fields):
     o += ["\t}", "", "\tinternal static void Apply(Item item, ref NativeItemRecord r)", "\t{"]
     for f in fields:
         n = f["cs"]
+        if f["kind"] == "native":
+            continue
         if f["kind"] == "bool":
             o.append("\t\titem." + n + " = r." + n + " != 0;")
         else:
@@ -244,7 +259,8 @@ def main():
                     f.write(text)
     kinds = {}
     for f in fields:
-        kinds[f["src"]] = kinds.get(f["src"], 0) + 1
+        if f["kind"] != "native":
+            kinds[f["src"]] = kinds.get(f["src"], 0) + 1
     print("item record: %d fields (%s), %d bytes; %d declarations left out; %s" % (
         len(fields), ", ".join("%s %d" % kv for kv in sorted(kinds.items())), total, len(skipped),
         ("would change" if check else "written") if changed else "unchanged"))

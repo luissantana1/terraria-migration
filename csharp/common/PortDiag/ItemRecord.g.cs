@@ -114,11 +114,12 @@ internal unsafe struct NativeItemRecord
 	internal int reuseDelay;
 	internal byte newAndShiny;
 	internal byte hasVanityEffects;
+	internal uint ext;
 }
 
 internal static unsafe partial class ItemRecordBridge
 {
-	internal const int RecordFieldCount = 105;
+	internal const int RecordFieldCount = 106;
 
 	internal static void Pack(Item item, ref NativeItemRecord r)
 	{
@@ -358,6 +359,6 @@ internal static unsafe partial class ItemRecordBridge
 		("buffType", 213, 4, "int4"), ("buffTime", 217, 4, "int4"), ("mountType", 221, 4, "int4"), ("cartTrack", 225, 1, "bool"), ("uniqueStack", 226, 1, "bool"), ("shopSpecialCurrency", 227, 4, "int4"),
 		("shootsEveryUse", 231, 1, "bool"), ("chlorophyteExtractinatorConsumable", 232, 1, "bool"), ("DD2Summon", 233, 1, "bool"), ("crit", 234, 4, "int4"), ("armorPenetration", 238, 4, "int4"), ("bonusTagDamage", 242, 4, "int4"),
 		("prefix", 246, 1, "int1"), ("melee", 247, 1, "bool"), ("magic", 248, 1, "bool"), ("ranged", 249, 1, "bool"), ("summon", 250, 1, "bool"), ("sentry", 251, 1, "bool"),
-		("reuseDelay", 252, 4, "int4"), ("newAndShiny", 256, 1, "bool"), ("hasVanityEffects", 257, 1, "bool"),
+		("reuseDelay", 252, 4, "int4"), ("newAndShiny", 256, 1, "bool"), ("hasVanityEffects", 257, 1, "bool"), ("ext", 258, 4, "native"),
 	};
 }
