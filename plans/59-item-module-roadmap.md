@@ -554,6 +554,25 @@ headless census cannot reach it; it needs the client play test. The derived sets
 `ShimmerTransforms.RecipeSets`) are still computed managed over the populated rows; the Rust derived sets are checked by
 the unit tests only. The crafting UI, the guide item and `ToString` stay managed.
 
+## ABI 38 integration, part 1 (2026-12-02): the WorldEnv C-ABI route (Rust side)
+
+Design choice (deviates from D6 for world items): `WorldEnv` is synchronous by design (`world.rs`), so the production env is a
+C function table, `WorldEnvVtable` (`item/world_ffi.rs`), that the C# host fills from the managed state. One slot per method
+of `WorldEnv`, `ItemLookups` and `NpcStrikeEnv`; `WorldItemC`, `PlayerPickupC` and `EffectC` are the `repr(C)` mirrors.
+`trs_world_item_update(vt, items, count, i, slot_lock)` runs `update_item` over the whole `Main.item` mirror (the item at `i`
+taken out, as documented in `world.rs`) and writes the array and the lock back. The resumable pump (D6) is not needed for
+this body; the managed bodies it calls (`GetShimmered`, the pickups by monsters, `UpdateItem_VisualEffects`) stay managed
+through `monster_pickups_*`, `get_shimmered`, `visual_effects`. Decision needed from the user if the pump is wanted anyway.
+
+- Done: `world_ffi.rs` (vtable, adapter `VtableWorldEnv`, the export, the effect encoding with its inverse). Tests: 6
+  (effect round trip for all 16 variants, mirrors, error codes, the export against the direct physics for a falling and a
+  wet drop, bad-argument returns). cargo test item: 171 passed.
+- Not done (ABI 38 part 2 and later): the C# host side (`ItemWorldBridge.cs`: 60 slots over `Main.tile`, `Main.rand`,
+  `Main.npc`, `Main.player`, presentation); the `Main.item` pack and apply per tick; the rewriter hook on
+  `WorldItem.UpdateItem`; the census phases and the per-tick compare; the ShimmerEnv bridge; ItemCalls.cs for the
+  remaining CALLs. Performance note: the export converts the whole array per item per tick (400 slots); measure before the
+  census (the C# side should pass only active slots if this is slow).
+
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
 Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this
