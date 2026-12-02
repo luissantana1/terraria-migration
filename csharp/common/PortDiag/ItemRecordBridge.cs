@@ -76,6 +76,8 @@ internal static unsafe partial class ItemRecordBridge
 		if (ok) ItemValueSweep.RunIfRequested();
 		if (ok) ItemPrefixSweep.RunIfRequested();
 		if (ok) RecipeSweep.RunIfRequested();
+		// ABI 38 (plan 59 step 4): the item pump's layout check and, under ITEM_PUMP_SELFCHECK=1, its self-check.
+		if (ok) ItemBridge.Ready(); // its own result gates the item pump only, never the player's Ready
 		return ok;
 	}
 

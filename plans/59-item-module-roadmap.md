@@ -479,7 +479,7 @@ Measured in pristine `Recipe.cs` (read only):
 - NOT in this step: `shimmer_time_step`'s client `FindOwner(true)` still calls the direct `find_owner` (its NET_SEND is
   trapped in the physics pump, as before); `ApplySpawnOwnership`'s FindOwner stays direct (the spawn is managed).
 
-#### C# side (ItemBridge.cs / ItemCalls.cs; nothing in Rust changes for it)
+#### C# side (ItemBridge.cs / ItemCalls.cs; nothing in Rust changes for it) (DONE: step 4, see "ABI 38 step 4" below)
 1. Dispatch the item commands: PRESENTATION (existing); NET_SEND (SlotFreed, SyncItem, and the FindOwner messages
    OwnerToServer, OwnerToPlayer, Reserve); STRIKE_NPC; SERVICE 1 (monster pickups special), 2 (money), 3 (GetShimmered),
    4 (visual effects), 5 (RegisterKill of `Main.npc[ints[1]]`), 6 (SpawnWOF at floats[0], floats[1]), 7 (CanPullItem:
@@ -498,6 +498,55 @@ Measured in pristine `Recipe.cs` (read only):
    or the destination of an `EmergencyStacking.PendingTransfers` entry.
 7. Load check: `trs_item_layout(out, 8 or more)` must return 8 with sizes [68, 808, 668, 360, 88, 56, 12, 28]; refuse native
    items on a mismatch.
+
+### ABI 38 step 4: C# host side (2026-12-02; built, self-checked, NOT hooked live)
+
+- Done (step 4): `csharp/common/PortDiag/ItemBridge.cs` (P/Invoke, repr(C) mirrors `NativeItemWorld` 360, `NativeItemHostResult`
+  668, `NativeItemWorldInput` 88, `NativeItemNpcRow` 12, `NativeItemPlayerRow` 28; ItemState 808 held as a byte block with
+  the Rust offsets rng 84, item 312, dirty 672, owner 780; per-tick packing of the input, the NPC view, the player view
+  (grab flags, far pickup folded), the pending-transfer bitset (`EmergencyStacking.HasPendingTransferInvolving`) and the
+  400-row table; `RunEntry(entry, slot, arg)` = start, dispatch, resume, DONE with dirty-row write-back and the slot lock; a
+  failure restores the item's row and Main.rand and repacks the table next time) and
+  `csharp/common/PortDiag/ItemCalls.cs` (dispatch of every command the pump yields: PRESENTATION 10-18 copied from pristine
+  UpdateShimmer, MoveInWorld wet enter/exit, DespawnIfMeetingConditions, TryGrantingMakeAWishSet; NET_SEND 1-6 with the
+  pristine SendData arguments; SERVICE 1-7 (1, 2, 4 by reflection on the private WorldItem methods, 3 GetShimmered, 5
+  RegisterKill, 6 SpawnWOF, 7 CanPullItem); STRIKE_NPC; SOUND; CALL refused (the pump yields none yet)).
+- Load check: `trs_item_layout` count 8 with [68, 808, 668, 360, 88, 56, 12, 28]; refused (`[ITEM] layout mismatch`, the
+  item stays managed) on any mismatch. The ItemState offsets are not checked by the layout: the self-check checks them
+  (a wrong offset fails the row or the fall).
+- Self-check (`ITEM_PUMP_SELFCHECK=1`): a synthetic dirt block dropped at the sky column, the managed `UpdateItem` on one
+  copy and the pump on another, under the same Main.rand state; row, fall and Main.rand compared. Logs
+  `[ITEM] pump self-check ok|FAIL (...)`. Main.item[slot] and Main.rand are restored.
+- Trigger: `ItemBridge.StartupOnce()` from `Oracle.Tick` (first tick with a world), then `ItemBridge.Ready()`. Not from the
+  player's Ready: a default run never reaches it (PLAYER_LIVE routes it), so the item check would not run. The
+  `ItemRecordBridge.SelfCheck` chain also calls `Ready()`, but its result never gates the player.
+- PRECONDITION (found in the run): the native tile grid must be allocated, which needs `TILE_GRID_SHADOW=1` (the grid is
+  otherwise null and every grid read is ITEM_ERR_GRID, so the self-check logs FAIL with `native entry 784 failed ...
+  status -9`). The self-check runs with `ITEM_PUMP_SELFCHECK=1 TILE_GRID_SHADOW=1`. Ready is refused without it.
+- Runs (600 ticks, Kingdom_of_Hoodlums, serial): `ITEM_PUMP_SELFCHECK=1 TILE_GRID_SHADOW=1` gives
+  `[ITEM] pump self-check ok (native=True row=same rng=same fell=True y=640->640.1 slot=399)` and `[ITEM] ready=1`;
+  the same without TILE_GRID_SHADOW gives FAIL (ITEM_ERR_GRID). The plain default run gives `[ITEM] layout ok` and
+  `[ITEM] ready=1`. Output md5 = 3c845d60b2ea (oracle/mybase.txt) in all three.
+- Build: `tools/build-server.sh` errors=0; `cargo build --release -p terraria_rs` rebuilt the Rust library first (the old one
+  had no trs_item_* exports). The run-config build line: 3c41c3e807a4.
+- Not changed: Rust (nothing in the pump), PlayerBridge.cs, the player contract, the decompiled tree (no rewriter edits).
+  The services use reflection on the private WorldItem methods; a rewriter-made accessor is the alternative if step 5 needs
+  a faster path.
+
+#### Next: ABI 38 step 5 (not started): live hook on WorldItem.UpdateItem
+
+- Rewriter mode `item-live` (tools/rewriter, the mechanical edit to decompiled `WorldItem.UpdateItem(int)`): run
+  `ItemBridge.RunEntry(ITEM_ENTRY_UPDATE_ITEM, i, ...)` first; the managed body runs only when the native pump declines or
+  fails. Gate: `ITEM_LIVE=1` (or RUST_LIVE=1), like PLAYER_LIVE.
+- Route the managed `FindOwner` callers through the owner entry (`ItemBridge.RunEntry(ITEM_ENTRY_FIND_OWNER, slot, force)`):
+  Main.cs ~66032, 66079, 66084; MessageBuffer ~2241, 2248. `ApplySpawnOwnership`'s FindOwner stays direct (the spawn is managed).
+- Call `ItemBridge.InvalidateTick()` after any managed code that creates or changes items outside the pump, so the table is
+  repacked before the next item (the per-tick snapshot is only valid between such calls).
+- Census phases (the entry's yield points, as NpcCensus/PlayerCensus do), ITEM_TIMING (as PlayerTiming), and the gate:
+  the default arm must hash to oracle/mybase.txt with ITEM_LIVE unset, and the live arm must match the managed arm for
+  the census of rows, RNG and effects over the 600-tick run.
+- Open: the C# CALL path is unused (no item CALL is yielded); the `shimmer_time_step` client FindOwner and the spawn
+  ownership stay managed (as step 3.5 says).
 
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 

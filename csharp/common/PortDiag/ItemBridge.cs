@@ -1,0 +1,561 @@
+using System;
+using System.Runtime.InteropServices;
+using Microsoft.Xna.Framework;
+using Terraria.GameContent;
+using Terraria.GameContent.Creative;
+using Terraria.GameContent.Drawing;
+using Terraria.GameContent.Events;
+using Terraria.ID;
+using Terraria.Utilities;
+
+namespace Terraria.PortDiag;
+
+// Plan 59 ABI 38 step 4: the C# host side of the world item pump. Not hooked into WorldItem.UpdateItem yet (step 5).
+// The command dispatch is in ItemCalls.cs. This file holds the P/Invoke declarations, the repr(C) mirrors, the per-tick
+// packing (input, NPC view, player view, pending-transfer bitset, the Main.item table) and the pump loop for one item.
+//
+// Pump loop (one entry): start -> for every command: write the native stream into Main.rand, run the command (ItemCalls),
+// read Main.rand back into the host result, resume -> DONE: write Main.rand, apply the dirty rows and the slot lock.
+// A failure restores the item's row and Main.rand from the copies taken at the start; the table is repacked next time.
+//
+// ItemState (808 bytes, repr(C), align 8) is held as a byte block: the offsets below are the Rust field offsets (see
+// pump.rs `ItemState`): rng at 84 (228 bytes), item at 312 (360), dirty at 672 (ItemRowSet, 7 u64), owner at 780.
+internal struct NativeItemNpcRow
+{
+	public byte Active, TownLike, KillCredit, Reserved;
+	public int NpcType, Direction;
+}
+
+internal struct NativeItemPlayerRow
+{
+	public byte Active, Dead, ZoneDesert, GoldRing, ManaMagnet, LifeMagnet, TreasureMagnet, FarPickup;
+	public int Team;
+	public float X, Y;
+	public int Width, Height;
+}
+
+/// `WorldItemC`: the record and the Entity/WorldItem scalars of one `Main.item` row.
+internal unsafe struct NativeItemWorld
+{
+	public NativeItemRecord Inner;
+	public float PosX, PosY, VelX, VelY;
+	public int Width, Height, WhoAmI, Wet, WetCount, LavaWet, HoneyWet, ShimmerWet, BeingGrabbed, OnConveyor, Shimmered;
+	public float ShimmerTime;
+	public int Instanced, TimeSinceItemSpawned, PlayerReservedFor, TimeSinceReserved, TimeToKeepReservation;
+	public int GrabDelayPlayer, GrabDelayTime, EnemyGrabDelayTime;
+}
+
+/// `ItemHostResult` (668 bytes): the host's answer to one command.
+internal unsafe struct NativeItemHostResult
+{
+	public int Status;
+	public int IntValue;
+	public float FloatValue;
+	public byte BoolValue;
+	public byte RecordChanged;
+	public fixed byte Reserved[2];
+	public fixed int Ints[8];
+	public fixed float Floats[8];
+	public NativeItemWorld Item;
+	public NativeNpcRng Rng;
+}
+
+/// `ItemWorldInput` (88 bytes): the per-tick scalars of the item physics.
+internal unsafe struct NativeItemWorldInput
+{
+	public int NetMode, MyPlayer, MaxTilesX, MaxTilesY, GameUpdateCount, DayRate;
+	public int LocalSpawnX, LocalSpawnY, WorldSpawnX, WorldSpawnY;
+	public float MaxRaining;
+	public ulong Flags;
+	public fixed int Reserved[4];
+	public double WorldSurfaceY, RockLayer;
+}
+
+internal static unsafe class ItemBridge
+{
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_layout(int* sizes, int cap);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_set_npc_view(NativeItemNpcRow* rows, int count, int rowSize, uint version);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_set_player_view(NativeItemPlayerRow* rows, int count, int rowSize, uint version);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_set_pending_transfers(uint* words, int count, uint version);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_resume(byte* state, NativeItemHostResult* host, NativeItemWorldInput* input, NativeItemWorld* items, int count, byte* stateOut, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_route(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_route(int entry);
+
+	internal const int TableRows = 400, NpcRows = 200, PlayerRows = 255;
+	internal const int StateBytes = 808, StateRngOffset = 84, StateItemOffset = 312, StateSlotLockOffset = 16, StateDirtyOffset = 672, ItemRowSetBytes = 56;
+	internal const int EntryUpdateItem = 784, EntryFindOwner = 800; // item_entry(49, 0), item_entry(50, 0)
+	internal const uint ViewVersion = 1, PlayerViewVersion = 2;
+	private const int PendingWords = (TableRows + 31) / 32;
+	private const int MaxSteps = 256;
+	// Expected layout (trs_item_layout): ItemCommand, ItemState, ItemHostResult, WorldItemC, ItemWorldInput, ItemRowSet,
+	// NpcRowC, PlayerRowC.
+	private static readonly int[] ExpectedLayout = { 68, StateBytes, 668, 360, 88, ItemRowSetBytes, 12, 28 };
+
+	private static int _ready = -1; // -1 not checked, 0 refused, 1 ready
+	private static bool _checking;  // the self-check runs under the layout check (RunEntry is allowed then)
+	private static bool _busy;
+	private static long _tick = -1;
+	private static long _failures;
+	private static readonly bool _selfCheckRequested = PortDiagEnv.Get("ITEM_PUMP_SELFCHECK") == "1";
+
+	private static NativeItemWorld* _table;
+	private static NativeItemWorld* _before;
+	private static NativeItemWorldInput* _input;
+	private static NativeItemNpcRow* _npcs;
+	private static NativeItemPlayerRow* _players;
+	private static uint* _pending;
+	private static NativeNpcCommand* _args;
+	private static NativeNpcCommand* _command;
+	private static NativeItemHostResult* _host;
+	private static NativeNpcRng* _rng;
+	private static byte* _state;
+
+	/// The state block's item row (a copy of the pump's `ItemState.item`), as a managed item for the command dispatch.
+	internal static WorldItem StateItem(byte* state)
+	{
+		WorldItem w = new WorldItem();
+		UnpackRow(w, ref *(NativeItemWorld*)(state + StateItemOffset));
+		return w;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Load check and self-check.
+
+	private static bool _startupDone;
+
+	/// The oracle's first tick with a world (Oracle.Tick): Ready, once. A default run never reaches the player's Ready
+	/// (PLAYER_LIVE routes it), so the item check does not depend on the player module.
+	internal static void StartupOnce()
+	{
+		if (_startupDone) return;
+		_startupDone = true;
+		Ready();
+	}
+
+	/// True when the bridge may run entries: the layout matches and, under ITEM_PUMP_SELFCHECK=1, the self-check passed.
+	/// Prints one `[ITEM]` line each time it decides. Called from ItemRecordBridge.SelfCheck once that check passes.
+	internal static bool Ready()
+	{
+		if (_ready >= 0) return _ready == 1;
+		_ready = 0;
+		try
+		{
+			int* sizes = stackalloc int[8];
+			int n = trs_item_layout(sizes, 8);
+			bool same = n == 8;
+			for (int k = 0; same && k < 8; k++) same = sizes[k] == ExpectedLayout[k];
+			same &= sizeof(NativeNpcCommand) == ExpectedLayout[0] && sizeof(NativeItemWorld) == ExpectedLayout[3] && sizeof(NativeItemHostResult) == ExpectedLayout[2]
+				&& sizeof(NativeItemWorldInput) == ExpectedLayout[4] && sizeof(NativeItemNpcRow) == ExpectedLayout[6] && sizeof(NativeItemPlayerRow) == ExpectedLayout[7];
+			if (!same)
+			{
+				Console.WriteLine("[ITEM] layout mismatch: native n=" + n + " sizes=" + string.Join("/", sizes == null ? new int[0] : new[] { sizes[0], sizes[1], sizes[2], sizes[3], sizes[4], sizes[5], sizes[6], sizes[7] })
+					+ " managed=" + sizeof(NativeNpcCommand) + "/" + StateBytes + "/" + sizeof(NativeItemHostResult) + "/" + sizeof(NativeItemWorld) + "/" + sizeof(NativeItemWorldInput) + "/" + ItemRowSetBytes + "/" + sizeof(NativeItemNpcRow) + "/" + sizeof(NativeItemPlayerRow) + "; the item stays managed");
+				return false;
+			}
+			Allocate();
+			Console.WriteLine("[ITEM] layout ok: command=68 state=808 host=668 row=360 input=88 rowset=56 npc=12 player=28");
+			_checking = true;
+			bool ok;
+			try { ok = !_selfCheckRequested || SelfCheck(); }
+			finally { _checking = false; }
+			if (!ok) return false;
+			_ready = 1;
+			Console.WriteLine("[ITEM] ready=1 (update entry route " + trs_item_update_route(EntryUpdateItem) + ", owner route " + trs_item_find_owner_route(EntryFindOwner) + ")");
+			return true;
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[ITEM] startup failed, the item stays managed: " + e.GetType().Name + ": " + e.Message);
+			_ready = 0;
+			return false;
+		}
+	}
+
+	private static void Allocate()
+	{
+		if (_table != null) return;
+		_table = (NativeItemWorld*)Marshal.AllocHGlobal(sizeof(NativeItemWorld) * TableRows);
+		_before = (NativeItemWorld*)Marshal.AllocHGlobal(sizeof(NativeItemWorld));
+		_input = (NativeItemWorldInput*)Marshal.AllocHGlobal(sizeof(NativeItemWorldInput));
+		_npcs = (NativeItemNpcRow*)Marshal.AllocHGlobal(sizeof(NativeItemNpcRow) * NpcRows);
+		_players = (NativeItemPlayerRow*)Marshal.AllocHGlobal(sizeof(NativeItemPlayerRow) * PlayerRows);
+		_pending = (uint*)Marshal.AllocHGlobal(sizeof(uint) * PendingWords);
+		_args = (NativeNpcCommand*)Marshal.AllocHGlobal(sizeof(NativeNpcCommand));
+		_command = (NativeNpcCommand*)Marshal.AllocHGlobal(sizeof(NativeNpcCommand));
+		_host = (NativeItemHostResult*)Marshal.AllocHGlobal(sizeof(NativeItemHostResult));
+		_rng = (NativeNpcRng*)Marshal.AllocHGlobal(sizeof(NativeNpcRng));
+		_state = (byte*)Marshal.AllocHGlobal(StateBytes);
+	}
+
+	/// Checks one synthetic falling item: the managed `UpdateItem` on one copy, the pump on an identical copy. The row,
+	/// the fall and Main.rand must agree. Main.item[slot] and Main.rand are restored afterwards.
+	private static bool SelfCheck()
+	{
+		UnifiedRandom rand = Main.rand;
+		int[] saved = new int[56];
+		if (!UnifiedRandomBridge.ReadManagedState(rand, out uint savedInext, saved))
+		{
+			Console.WriteLine("[ITEM] pump self-check FAIL (Main.rand state unreadable)");
+			return false;
+		}
+		int slot = -1;
+		for (int k = TableRows - 1; k >= 0 && slot < 0; k--)
+			if (Main.item[k] == null || !Main.item[k].active) slot = k;
+		if (slot < 0)
+		{
+			Console.WriteLine("[ITEM] pump self-check FAIL (no free slot)");
+			return false;
+		}
+		WorldItem keep = Main.item[slot];
+		bool ok = false;
+		string detail = "";
+		UnifiedRandomBridge.BeginSuppressed();
+		try
+		{
+			WorldItem a = SyntheticDrop(slot), b = SyntheticDrop(slot);
+			float startY = a.position.Y;
+			UnifiedRandomBridge.WriteManagedState(rand, savedInext, saved);
+			Main.item[slot] = a;
+			a.UpdateItem(slot);
+			NativeItemWorld expect = default, got = default;
+			PackRow(a, ref expect);
+			NativeNpcRng expectRng = NpcBridge.ReadRng();
+
+			UnifiedRandomBridge.WriteManagedState(rand, savedInext, saved);
+			Main.item[slot] = b;
+			_tick = -1;
+			bool native = RunEntry(EntryUpdateItem, slot, 0);
+			PackRow(Main.item[slot], ref got);
+			NativeNpcRng gotRng = NpcBridge.ReadRng();
+			bool rowSame, rngSame;
+			unsafe
+			{
+				rowSame = SameRow(&expect, &got);
+				rngSame = SameRng(&expectRng, &gotRng);
+			}
+			bool fell = expect.PosY != startY;
+			ok = native && rowSame && rngSame && fell;
+			detail = "native=" + native + " row=" + (rowSame ? "same" : "differs") + " rng=" + (rngSame ? "same" : "differs") + " fell=" + fell
+				+ " y=" + startY + "->" + expect.PosY + " slot=" + slot;
+		}
+		catch (Exception e)
+		{
+			detail = e.GetType().Name + ": " + e.Message;
+		}
+		finally
+		{
+			Main.item[slot] = keep;
+			UnifiedRandomBridge.WriteManagedState(rand, savedInext, saved);
+			UnifiedRandomBridge.EndSuppressed();
+			_tick = -1;
+		}
+		Console.WriteLine(ok ? "[ITEM] pump self-check ok (" + detail + ")" : "[ITEM] pump self-check FAIL (" + detail + ")");
+		return ok;
+	}
+
+	private static WorldItem SyntheticDrop(int slot)
+	{
+		WorldItem w = new WorldItem();
+		w.inner.SetDefaults(ItemID.DirtBlock);
+		w.inner.stack = 1;
+		w.whoAmI = slot;
+		w.width = 16;
+		w.height = 16;
+		w.position = new Vector2(Main.maxTilesX * 8f, 40 * 16f);
+		w.velocity = Vector2.Zero;
+		w.playerIndexTheItemIsReservedFor = 255;
+		w.timeSinceItemSpawned = 0;
+		return w;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Per-tick packing: once per tick (keyed on Main.GameUpdateCount), or whenever the table was invalidated.
+
+	/// Forces the next item entry to repack everything (a caller that changed items outside the pump).
+	internal static void InvalidateTick() => _tick = -1;
+
+	private static void TickPack()
+	{
+		if (_tick == Main.GameUpdateCount) return;
+		PackInput();
+		PackNpcs();
+		PackPlayers();
+		PackPending();
+		PackTable(-1);
+		_tick = Main.GameUpdateCount;
+	}
+
+	private static void PackInput()
+	{
+		NativeItemWorldInput* i = _input;
+		*i = default;
+		i->NetMode = Main.netMode;
+		i->MyPlayer = Main.myPlayer;
+		i->MaxTilesX = Main.maxTilesX;
+		i->MaxTilesY = Main.maxTilesY;
+		i->GameUpdateCount = (int)Main.GameUpdateCount;
+		i->DayRate = Main.dayRate;
+		i->LocalSpawnX = Main.LocalPlayer.SpawnX;
+		i->LocalSpawnY = Main.LocalPlayer.SpawnY;
+		i->WorldSpawnX = Main.spawnTileX;
+		i->WorldSpawnY = Main.spawnTileY;
+		i->MaxRaining = Main.maxRaining;
+		ulong flags = 0;
+		if (Main.dayTime) flags |= 1UL << 0;   // ITEM_WORLD_DAY_TIME
+		if (Main.expertMode) flags |= 1UL << 1; // ITEM_WORLD_EXPERT
+		if (Main.remixWorld) flags |= 1UL << 2; // ITEM_WORLD_REMIX
+		if (Main.isThereAWorldSurface) flags |= 1UL << 3; // ITEM_WORLD_WORLD_SURFACE
+		if (Main.raining) flags |= 1UL << 4;    // ITEM_WORLD_RAINING
+		if (DD2Event.Ongoing) flags |= 1UL << 5; // ITEM_WORLD_DD2_ONGOING
+		i->Flags = flags;
+		i->WorldSurfaceY = Main.worldSurface;
+		i->RockLayer = Main.rockLayer;
+	}
+
+	private static void PackNpcs()
+	{
+		int count = Math.Min(Main.maxNPCs, NpcRows);
+		for (int n = 0; n < count; n++)
+		{
+			NPC npc = Main.npc[n];
+			NativeItemNpcRow r = default;
+			if (npc != null && npc.active)
+			{
+				r.Active = 1;
+				r.NpcType = npc.type;
+				r.Direction = npc.direction;
+				r.TownLike = npc.isLikeATownNPC ? (byte)1 : (byte)0;
+				r.KillCredit = npc.IsNPCValidForBestiaryKillCredit() ? (byte)1 : (byte)0;
+			}
+			_npcs[n] = r;
+		}
+		if (trs_item_set_npc_view(_npcs, count, sizeof(NativeItemNpcRow), ViewVersion) != 0)
+			throw new InvalidOperationException("trs_item_set_npc_view refused");
+	}
+
+	private static void PackPlayers()
+	{
+		for (int k = 0; k < PlayerRows; k++)
+		{
+			Player p = Main.player[k];
+			NativeItemPlayerRow r = default;
+			if (p != null)
+			{
+				r.Active = p.active ? (byte)1 : (byte)0;
+				r.Dead = p.dead ? (byte)1 : (byte)0;
+				r.ZoneDesert = p.ZoneDesert ? (byte)1 : (byte)0;
+				r.GoldRing = p.goldRing ? (byte)1 : (byte)0;
+				r.ManaMagnet = p.manaMagnet ? (byte)1 : (byte)0;
+				r.LifeMagnet = p.lifeMagnet ? (byte)1 : (byte)0;
+				r.TreasureMagnet = p.treasureMagnet ? (byte)1 : (byte)0;
+				bool far = p.difficulty == 3 && CreativePowerManager.Instance.GetPower<CreativePowers.FarPlacementRangePower>().IsEnabledForPlayer(k);
+				r.FarPickup = far ? (byte)1 : (byte)0;
+				r.Team = p.team;
+				r.X = p.position.X;
+				r.Y = p.position.Y;
+				r.Width = p.width;
+				r.Height = p.height;
+			}
+			_players[k] = r;
+		}
+		if (trs_item_set_player_view(_players, PlayerRows, sizeof(NativeItemPlayerRow), PlayerViewVersion) != 0)
+			throw new InvalidOperationException("trs_item_set_player_view refused");
+	}
+
+	private static void PackPending()
+	{
+		for (int w = 0; w < PendingWords; w++) _pending[w] = 0;
+		for (int r = 0; r < TableRows; r++)
+		{
+			WorldItem item = Main.item[r];
+			if (item != null && EmergencyStacking.HasPendingTransferInvolving(item)) _pending[r >> 5] |= 1u << (r & 31);
+		}
+		if (trs_item_set_pending_transfers(_pending, PendingWords, ViewVersion) != 0)
+			throw new InvalidOperationException("trs_item_set_pending_transfers refused");
+	}
+
+	/// Packs the table rows; `exceptSlot` (-1 for none) is left as the caller has it (the item in the pump is air there).
+	private static void PackTable(int exceptSlot)
+	{
+		for (int r = 0; r < TableRows; r++)
+		{
+			if (r == exceptSlot) continue;
+			PackRow(Main.item[r], ref *(_table + r));
+		}
+	}
+
+	/// The GET_SHIMMERED service: the dirty rows go to managed first, then every other row is repacked (the service may
+	/// create items in managed code).
+	internal static void RepackTableExcept(int exceptSlot, byte* state)
+	{
+		FlushDirtyRows(state);
+		PackTable(exceptSlot);
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Row conversion (Main.item[r] <-> WorldItemC).
+
+	internal static void PackRow(WorldItem w, ref NativeItemWorld r)
+	{
+		if (w == null) w = new WorldItem();
+		ItemRecordBridge.Pack(w.inner, ref r.Inner);
+		r.PosX = w.position.X;
+		r.PosY = w.position.Y;
+		r.VelX = w.velocity.X;
+		r.VelY = w.velocity.Y;
+		r.Width = w.width;
+		r.Height = w.height;
+		r.WhoAmI = w.whoAmI;
+		r.Wet = w.wet ? 1 : 0;
+		r.WetCount = w.wetCount;
+		r.LavaWet = w.lavaWet ? 1 : 0;
+		r.HoneyWet = w.honeyWet ? 1 : 0;
+		r.ShimmerWet = w.shimmerWet ? 1 : 0;
+		r.BeingGrabbed = w.beingGrabbed ? 1 : 0;
+		r.OnConveyor = w.onConveyor ? 1 : 0;
+		r.Shimmered = w.shimmered ? 1 : 0;
+		r.ShimmerTime = w.shimmerTime;
+		r.Instanced = w.instanced ? 1 : 0;
+		r.TimeSinceItemSpawned = w.timeSinceItemSpawned;
+		r.PlayerReservedFor = w.playerIndexTheItemIsReservedFor;
+		r.TimeSinceReserved = w.timeSinceTheItemHasBeenReservedForSomeone;
+		r.TimeToKeepReservation = w.timeToKeepReservation;
+		r.GrabDelayPlayer = w.grabDelayPlayer;
+		r.GrabDelayTime = w.grabDelayTime;
+		r.EnemyGrabDelayTime = w.enemyGrabDelayTime;
+	}
+
+	internal static void UnpackRow(WorldItem w, ref NativeItemWorld r)
+	{
+		ItemRecordBridge.Apply(w.inner, ref r.Inner);
+		w.position = new Vector2(r.PosX, r.PosY);
+		w.velocity = new Vector2(r.VelX, r.VelY);
+		w.width = r.Width;
+		w.height = r.Height;
+		w.whoAmI = r.WhoAmI;
+		w.wet = r.Wet != 0;
+		w.wetCount = (byte)r.WetCount;
+		w.lavaWet = r.LavaWet != 0;
+		w.honeyWet = r.HoneyWet != 0;
+		w.shimmerWet = r.ShimmerWet != 0;
+		w.beingGrabbed = r.BeingGrabbed != 0;
+		w.onConveyor = r.OnConveyor != 0;
+		w.shimmered = r.Shimmered != 0;
+		w.shimmerTime = r.ShimmerTime;
+		w.instanced = r.Instanced != 0;
+		w.timeSinceItemSpawned = r.TimeSinceItemSpawned;
+		w.playerIndexTheItemIsReservedFor = r.PlayerReservedFor;
+		w.timeSinceTheItemHasBeenReservedForSomeone = r.TimeSinceReserved;
+		w.timeToKeepReservation = r.TimeToKeepReservation;
+		w.grabDelayPlayer = r.GrabDelayPlayer;
+		w.grabDelayTime = r.GrabDelayTime;
+		w.enemyGrabDelayTime = r.EnemyGrabDelayTime;
+	}
+
+	internal static bool SameRow(NativeItemWorld* a, NativeItemWorld* b)
+	{
+		return ItemRecordBridge.FirstDifference(&a->Inner, &b->Inner) == null
+			&& a->PosX == b->PosX && a->PosY == b->PosY && a->VelX == b->VelX && a->VelY == b->VelY
+			&& a->Width == b->Width && a->Height == b->Height && a->WhoAmI == b->WhoAmI
+			&& a->Wet == b->Wet && a->WetCount == b->WetCount && a->LavaWet == b->LavaWet && a->HoneyWet == b->HoneyWet
+			&& a->ShimmerWet == b->ShimmerWet && a->BeingGrabbed == b->BeingGrabbed && a->OnConveyor == b->OnConveyor
+			&& a->Shimmered == b->Shimmered && a->ShimmerTime == b->ShimmerTime && a->Instanced == b->Instanced
+			&& a->TimeSinceItemSpawned == b->TimeSinceItemSpawned && a->PlayerReservedFor == b->PlayerReservedFor
+			&& a->TimeSinceReserved == b->TimeSinceReserved && a->TimeToKeepReservation == b->TimeToKeepReservation
+			&& a->GrabDelayPlayer == b->GrabDelayPlayer && a->GrabDelayTime == b->GrabDelayTime && a->EnemyGrabDelayTime == b->EnemyGrabDelayTime;
+	}
+
+	internal static bool SameRng(NativeNpcRng* a, NativeNpcRng* b)
+	{
+		if (a->Inext != b->Inext) return false;
+		for (int k = 0; k < 56; k++) if (a->SeedArray[k] != b->SeedArray[k]) return false;
+		return true;
+	}
+
+	/// Main.item[r] takes the table row (a null slot gets a new item).
+	private static void ApplyRow(int r, NativeItemWorld* row)
+	{
+		if (Main.item[r] == null) Main.item[r] = new WorldItem();
+		UnpackRow(Main.item[r], ref *row);
+	}
+
+	/// Writes the dirty rows of the state back to managed items, then clears the set.
+	internal static void FlushDirtyRows(byte* state)
+	{
+		ulong* dirty = (ulong*)(state + StateDirtyOffset);
+		for (int r = 0; r < TableRows; r++)
+		{
+			if ((dirty[r >> 6] & (1UL << (r & 63))) == 0) continue;
+			ApplyRow(r, &_table[r]);
+		}
+		for (int w = 0; w < ItemRowSetBytes / 8; w++) dirty[w] = 0;
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// The pump loop.
+
+	/// Routes `entry` (the item physics or FindOwner) for `slot` through the native pump. `arg` is FindOwner's force flag
+	/// (ignored for the physics). True when the pump finished (DONE) and its rows, slot lock and RNG are written back.
+	/// False when the item did not run natively: nothing of the item was committed (its row and RNG are restored).
+	internal static bool RunEntry(int entry, int slot, int arg)
+	{
+		if (!(_checking || Ready())) return false;
+		if (_busy || slot < 0 || slot >= TableRows || Main.item[slot] == null) return false;
+		_busy = true;
+		try { return RunEntryBody(entry, slot, arg); }
+		finally { _busy = false; }
+	}
+
+	private static bool RunEntryBody(int entry, int slot, int arg)
+	{
+		bool owner = entry == EntryFindOwner;
+		TickPack();
+		PackRow(Main.item[slot], ref *_before);
+		NativeNpcRng rng0 = NpcBridge.ReadRng();
+		*_args = default;
+		_args->Kind = (ushort)entry;
+		_args->Ints[0] = slot;
+		_args->Ints[1] = owner ? arg : Main.timeItemSlotCannotBeReusedFor[slot];
+		*_rng = rng0;
+		*_command = default;
+		string why = null;
+		int status;
+		try
+		{
+			status = owner
+				? trs_item_find_owner_start(_args, _input, _rng, _table, TableRows, _state, _command)
+				: trs_item_update_start(_args, _input, _rng, _table, TableRows, _state, _command);
+			int steps = 0;
+			while (status == 0)
+			{
+				if (_command->Kind == NpcCommandKind.Done)
+				{
+					NpcBridge.WriteRng(ref *(NativeNpcRng*)(_state + StateRngOffset));
+					FlushDirtyRows(_state);
+					if (!owner) Main.timeItemSlotCannotBeReusedFor[slot] = *(int*)(_state + StateSlotLockOffset);
+					return true;
+				}
+				if (++steps > MaxSteps) { why = "too many steps"; break; }
+				NpcBridge.WriteRng(ref *(NativeNpcRng*)(_state + StateRngOffset));
+				*_host = default;
+				if (!ItemCalls.Execute(slot, _command, _host, _state, out why)) break;
+				_host->Rng = NpcBridge.ReadRng();
+				status = trs_item_update_resume(_state, _host, _input, _table, TableRows, _state, _command);
+			}
+			why ??= "status " + status + " at command " + _command->Kind;
+		}
+		catch (Exception e)
+		{
+			why = e.GetType().Name + ": " + e.Message;
+		}
+		// Failure: the item's row and Main.rand go back to the copies taken at the start; the table is repacked next time.
+		ApplyRow(slot, _before);
+		NpcBridge.WriteRng(ref rng0);
+		_tick = -1;
+		_failures++;
+		Console.WriteLine("[ITEM] native entry " + entry + " failed (slot " + slot + "): " + why + " (failures=" + _failures + ")");
+		return false;
+	}
+}

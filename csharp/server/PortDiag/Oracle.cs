@@ -99,6 +99,8 @@ public static class Oracle
 				return;
 			}
 		}
+		// ABI 38 (plan 59 step 4): the item pump's readiness, once (its self-check under ITEM_PUMP_SELFCHECK=1).
+		ItemBridge.StartupOnce();
 		_tick++;
 		Activity();
 		int mirrorX = Math.Max(0, _rectX), mirrorY = Math.Max(0, _rectY);
