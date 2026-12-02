@@ -22,6 +22,7 @@ use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
 use std::sync::Mutex;
 use super::native_lookups;
+use super::lookup_table;
 use super::stacking::ItemLookups;
 use crate::item_record::ItemRecord;
 use crate::npc::NpcRng;
@@ -444,9 +445,11 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
         cell.is_some_and(|c| c.liquid > 0 && c.liquid_type == 3)
     }
-    fn wall_allows_wind(&self, _x: i32, _y: i32) -> bool {
-        // `WallID.Sets.AllowsWind` is a managed registry table: not in the packed input yet.
-        self.unanswered(false)
+    fn wall_allows_wind(&self, x: i32, y: i32) -> bool {
+        // `WallID.Sets.AllowsWind[Main.tile[x, y].wall]`: the generated set over the grid's wall. An absent cell reads
+        // as air (no wall), as the other item reads do; the caller has checked `in_world` first.
+        let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
+        cell.is_some_and(|c| lookup_table::WALL_ALLOWS_WIND.get(c.wall as i32) == 1)
     }
     fn surface_for_atmospherics(&self, _x: i32, _y: i32) -> bool {
         // `WorldGen.IsSurfaceForAtmospherics` reads the wall and the tile types: not native yet (the rain path only).
@@ -1294,6 +1297,26 @@ mod tests {
         assert!(!env.tile_shimmer(3, 3));
         assert!(env.in_world(20, 20, 20));
         assert!(!env.in_world(19, 20, 20));
+        assert!(env.fault().is_none());
+    }
+
+    #[test]
+    fn wall_allows_wind_reads_the_generated_set_over_the_grid_wall() {
+        // Spot checks against pristine ID/WallID.cs `Sets.AllowsWind`: 0 (none), 150, 317 are listed; 1 (stone) is not.
+        assert_eq!(lookup_table::WALL_ALLOWS_WIND.get(0), 1);
+        assert_eq!(lookup_table::WALL_ALLOWS_WIND.get(150), 1);
+        assert_eq!(lookup_table::WALL_ALLOWS_WIND.get(317), 1);
+        assert_eq!(lookup_table::WALL_ALLOWS_WIND.get(1), 0);
+        assert_eq!(lookup_table::WALL_ALLOWS_WIND.get(63), 0);
+        let mut g = empty_grid(W, H);
+        g.records[12 * H + 10] = TileRecord { present: 1, wall: 150, ..TileRecord::default() };
+        g.records[13 * H + 10] = TileRecord { present: 1, wall: 1, ..TileRecord::default() };
+        let _g = install(Some(g));
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        assert!(env.wall_allows_wind(12, 10));
+        assert!(!env.wall_allows_wind(13, 10));
+        // An empty tile has wall 0 (none), which is in the set.
+        assert!(env.wall_allows_wind(3, 3));
         assert!(env.fault().is_none());
     }
 }
