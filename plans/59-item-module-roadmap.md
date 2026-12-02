@@ -607,13 +607,24 @@ route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second r
     and ids pinned. cargo test -p terraria_rs: 1338 passed.
   - `world_ffi.rs`: the `WorldEnvVtable` export (`trs_world_item_update`) and its forwarders are retired. Kept: the mirror
     types, the effect codec and its round-trip tests, the error codes.
-- Not done (the next increments, in order):
-  (1b) The production env and the packed input. `start`/`resume` have no C export yet (`trs_item_update_start`,
-  `_resume`, `_route`, `_layout`): they need an `ItemWorldInput` (scalars plus the tile reads, which may reuse the player's
-  tile grid) and the packed table. The table is passed as a `&mut [WorldItem]` today, converted by the caller; it is not
-  yet kept packed across the tick with dirty rows, so the "packed once per tick" rule is open.
-  (1c) SlotFreed (`slot_lock` reaching 0) needs a NET_SEND yield; today it is `UNSUPPORTED`.
-  (2) `world_shimmer` and `world_voodoo` phases: the shimmer `rand(30)` and sparkle, `GetShimmered` (a SERVICE), the
+- Step 1b and 1c, partial (2026-12-02, `item/pump.rs`, `world.rs`, `world_ffi.rs`; cargo test -p terraria_rs: 1346 passed):
+  - 1c done: SlotFreed (`slot_lock` reaching 0) is a NET_SEND yield (`net_send` / `net_command_effect`: ints[0] the
+    `EFFECT_*` kind, ints[1..5] its ints, floats[0..3] its floats). The rest of HEAD runs after the host sends it
+    (`head_rest`, phase 4). Off-server the lock is still `SlotLockOffServer`.
+  - Dirty rows: `ItemRowSet` (7 words, 400 rows, `world.rs`). `try_combining_into_nearby_items` returns the rows it
+    merged into; `ItemState::dirty` collects them and the item's own row, marked at DONE. The host writes back only those
+    rows. Tests: a falling drop marks row 0; a merged stack marks its row; changed rows are a subset of the marked rows.
+  - `ItemWorldInput` (repr C, 72 bytes, `world_ffi.rs`): the per-tick scalars of `WorldEnv` (net mode, my player, max
+    tiles, game update count, day rate, both spawns, max raining, `ITEM_WORLD_*` flags). Tile reads are NOT packed: they are
+    per cell, and they come from the native tile grid, the one the player and NPC reads use.
+  - `trs_item_layout(out, cap)` exports the six sizes (ItemCommand 68, ItemState, ItemHostResult, WorldItemC,
+    ItemWorldInput 72, ItemRowSet 56); pinned in tests with a null and a short-buffer refusal.
+  - Not done in 1b: the production `WorldEnv` over the native tile grid (its tile reads, the scalars from
+    `ItemWorldInput`), and so `trs_item_update_start`, `_resume` and `_route`. No C export runs the physics yet: the
+    pump's tests drive it through `FakeEnv`. The table is still a `&mut [WorldItem]` converted by the caller, not kept
+    packed across the tick; the pump needs a row view (convert only the rows read) before the exports can keep it packed.
+    The `Guard` still traps every tile-independent managed effect that is not SlotFreed.
+  - Next (step 2): `world_shimmer` and `world_voodoo` phases: the shimmer `rand(30)` and sparkle, `GetShimmered` (a SERVICE), the
   spawn-shimmered effect, the voodoo rand and strikes. Then the wet and lava transitions in `move_in_world` (WetEnter and
   WetExit yields), which the falling path does not need.
   (3) The owner's `FindOwner` phases; (4) `ItemCalls.cs` and `ItemBridge.cs` (the packed input, the host result, the dirty

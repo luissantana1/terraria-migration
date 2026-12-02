@@ -258,6 +258,50 @@ pub fn effect_from_c(o: &EffectC) -> Option<Effect> {
     })
 }
 
+/// Per-tick session inputs of the world item physics (plans/59 ABI 38, 1b), packed once per tick and shared by every item
+/// entry of that tick. These are the scalar reads of [`super::world::WorldEnv`]; they change only between ticks.
+///
+/// Tile reads are not in this struct: they are per cell and per position, so they are answered from the native tile grid
+/// (the grid the player and NPC reads use), never copied per tick. `max_tiles_x`/`max_tiles_y` bound those reads.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemWorldInput {
+    /// `Main.netMode`.
+    pub net_mode: i32,
+    /// `Main.myPlayer`.
+    pub my_player: i32,
+    pub max_tiles_x: i32,
+    pub max_tiles_y: i32,
+    /// `Main.GameUpdateCount`.
+    pub game_update_count: i32,
+    /// `Main.dayRate`.
+    pub day_rate: i32,
+    /// `Main.LocalPlayer.SpawnX`, `SpawnY` (`WorldEnv::local_spawn`).
+    pub local_spawn_x: i32,
+    pub local_spawn_y: i32,
+    /// `Main.spawnTileX`, `spawnTileY` (`WorldEnv::world_spawn`).
+    pub world_spawn_x: i32,
+    pub world_spawn_y: i32,
+    /// `Main.maxRaining`.
+    pub max_raining: f32,
+    /// `ITEM_WORLD_*` bits.
+    pub flags: u64,
+    pub reserved: [i32; 4],
+}
+
+pub const ITEM_WORLD_DAY_TIME: u64 = 1 << 0; // Main.dayTime
+pub const ITEM_WORLD_EXPERT: u64 = 1 << 1; // Main.expertMode
+pub const ITEM_WORLD_REMIX: u64 = 1 << 2; // Main.remixWorld
+pub const ITEM_WORLD_WORLD_SURFACE: u64 = 1 << 3; // Main.isThereAWorldSurface
+pub const ITEM_WORLD_RAINING: u64 = 1 << 4; // Main.raining
+pub const ITEM_WORLD_DD2_ONGOING: u64 = 1 << 5; // DD2Event.Ongoing
+
+impl ItemWorldInput {
+    pub fn has(&self, bit: u64) -> bool {
+        self.flags & bit != 0
+    }
+}
+
 /// The `WorldError` code: `ERR_WORLD_BASE - k`, `k` the variant's position in the enum (`world.rs`).
 pub fn world_error_code(e: WorldError) -> i32 {
     ERR_WORLD_BASE

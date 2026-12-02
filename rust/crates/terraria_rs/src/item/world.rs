@@ -658,15 +658,52 @@ pub(super) fn despawn_if_meeting_conditions<E: WorldEnv>(env: &mut E, me: &mut W
     }
 }
 
+/// The table rows a native item update wrote (plans/59 ABI 38, 1b): one bit per `Main.item` slot. The host writes back
+/// only these rows; no row outside the set is converted or copied.
+pub const ITEM_TABLE_ROWS: usize = 400;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ItemRowSet {
+    pub bits: [u64; 7],
+}
+
+impl ItemRowSet {
+    /// Marks `row`. A row past [`ITEM_TABLE_ROWS`] is refused (`false`).
+    pub fn mark(&mut self, row: usize) -> bool {
+        if row >= ITEM_TABLE_ROWS {
+            return false;
+        }
+        self.bits[row / 64] |= 1u64 << (row % 64);
+        true
+    }
+
+    pub fn contains(&self, row: usize) -> bool {
+        row < ITEM_TABLE_ROWS && self.bits[row / 64] & (1u64 << (row % 64)) != 0
+    }
+
+    pub fn union(&mut self, other: &ItemRowSet) {
+        for (a, b) in self.bits.iter_mut().zip(other.bits) {
+            *a |= b;
+        }
+    }
+
+    /// The marked rows, ascending.
+    pub fn rows(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..ITEM_TABLE_ROWS).filter(move |&r| self.contains(r))
+    }
+}
+
 /// `WorldItem.TryCombiningIntoNearbyItems`: merges same-kind stacks within 30 (Manhattan) units, reserved for the
-/// local player.
-pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldItem, others: &mut [WorldItem]) {
+/// local player. Returns the rows it changed (`others[i]`), so a host writes back only those.
+pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldItem, others: &mut [WorldItem]) -> ItemRowSet {
+    let mut touched = ItemRowSet::default();
     if me.player_reserved_for != env.my_player()
         || me.shimmer_time > 0.0
         || !me.can_passively_stack_in_world(env)
         || me.inner.stack >= me.inner.max_stack
     {
-        return;
+        return touched;
     }
     let num = 30;
     let start = me.who_am_i + 1;
@@ -689,11 +726,13 @@ pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldI
         if other.inner.stack <= 0 {
             other.turn_to_air(env);
         }
+        touched.mark(i);
         if env.net_mode() != NET_SINGLE {
             me.sync_item(env);
             other.sync_item(env);
         }
     }
+    touched
 }
 
 /// `Vector2.Lerp(a, b, t)` as FNA computes it: `a + (b - a) * t`.

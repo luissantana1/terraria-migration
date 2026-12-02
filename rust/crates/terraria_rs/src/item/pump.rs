@@ -6,9 +6,13 @@
 //! come before and after it (the native stream is exported before each command and imported after it).
 //!
 //! A managed-facing call that the phases do not split yet (a wet or lava transition, a shimmer, a despawn effect, a net
-//! message, `get_shimmered`) is trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`] and commits nothing
-//! (the state is a copy, and the caller restores the table and `Main.rand` from its pre-tick copy). Those paths stay on
-//! the synchronous `update_item` until their phases exist (step 2).
+//! message other than `SlotFreed`, `get_shimmered`) is trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`]
+//! and commits nothing (the state is a copy, and the caller restores the table and `Main.rand` from its pre-tick copy).
+//! Those paths stay on the synchronous `update_item` until their phases exist (step 2). `SlotFreed` is a NET_SEND yield
+//! (step 1c): [`net_command_effect`] decodes it for the host.
+//!
+//! The rows a multi-command update writes (its own, and the stacks it merges into) are kept in [`ItemState::dirty`]; the
+//! host writes back only those rows.
 //!
 //! The item being updated is taken out of `items` (its slot is air) for the whole multi-command update, and put back when
 //! the entry is DONE. The table is the caller's (`Main.item`); the pump never repacks it.
@@ -16,10 +20,10 @@
 use super::stacking::ItemLookups;
 use super::world::{
     check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world, try_combining_into_nearby_items,
-    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, NetMessage, Vec2, WorldEnv, WorldError,
-    WorldItem, NET_CLIENT, NET_SERVER,
+    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, NetMessage, Vec2, WorldEnv,
+    WorldError, WorldItem, NET_CLIENT, NET_SERVER,
 };
-use super::world_ffi::{world_error_code, WorldItemC};
+use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemWorldInput, WorldItemC};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
 use crate::item_record::ItemRecord;
@@ -86,6 +90,8 @@ const PH_HEAD: u16 = 0;
 const PH_SPECIAL_DONE: u16 = 1;
 const PH_MONEY_DONE: u16 = 2;
 const PH_VISUAL_DONE: u16 = 3;
+/// `SlotFreed` sent: the rest of HEAD (active, gravity, shimmer, combining) follows.
+const PH_SLOT_FREED_DONE: u16 = 4;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -101,6 +107,28 @@ impl ItemCommand {
     pub fn new(kind: u16) -> Self {
         ItemCommand { kind, reserved: 0, ints: [0; 8], floats: [0.0; 8] }
     }
+}
+
+/// A NET_SEND command carrying one net effect: `ints[0]` the effect kind (`world_ffi::EFFECT_*`), `ints[1..5]` its ints,
+/// `floats[0..3]` its floats (the [`EffectC`] layout).
+pub fn net_send(e: Effect) -> ItemCommand {
+    let o = effect_to_c(e);
+    let mut c = ItemCommand::new(ITEM_CMD_NET_SEND);
+    c.ints[0] = o.kind;
+    c.ints[1..5].copy_from_slice(&o.i);
+    c.floats[..3].copy_from_slice(&o.f);
+    c
+}
+
+/// The effect of a NET_SEND command, or `None` for another kind or an effect kind this build does not know.
+pub fn net_command_effect(c: &ItemCommand) -> Option<Effect> {
+    if c.kind != ITEM_CMD_NET_SEND {
+        return None;
+    }
+    let mut o = EffectC { kind: c.ints[0], i: [0; 4], f: [0.0; 3] };
+    o.i.copy_from_slice(&c.ints[1..5]);
+    o.f.copy_from_slice(&c.floats[..3]);
+    effect_from_c(&o)
 }
 
 /// The resumable state of one item update. `rng` is the native stream after the last step (the host imports it before
@@ -120,6 +148,9 @@ pub struct ItemState {
     pub scratch_f: [f32; 8],
     pub rng: NpcRng,
     pub item: WorldItemC,
+    /// The rows written so far by this update (the item's own row, and the stacks it merged into). Cleared by the host
+    /// after it writes them back at DONE.
+    pub dirty: ItemRowSet,
 }
 
 impl Default for ItemState {
@@ -135,6 +166,7 @@ impl Default for ItemState {
             scratch_f: [0.0; 8],
             rng: NpcRng::default(),
             item: WorldItemC::from_item(&WorldItem::default()),
+            dirty: ItemRowSet::default(),
         }
     }
 }
@@ -395,10 +427,15 @@ fn head<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, it
         }
         s.slot_lock -= 1;
         if s.slot_lock == 0 {
-            // SlotFreed is a net message with no yield point yet.
-            return Err(ITEM_ERR_UNSUPPORTED);
+            // `NetMessage.SendData(SlotFreed)`: the rest of HEAD runs after the host sends it.
+            return yield_at(s, PH_SLOT_FREED_DONE, net_send(Effect::Net(NetMessage::SlotFreed { who: me.who_am_i })));
         }
     }
+    head_rest(g, s, me, items)
+}
+
+/// HEAD after the slot lock: the activity check, the fall state, the shimmer, and the combining.
+fn head_rest<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
     if !me.active() {
         return finish(s);
     }
@@ -441,7 +478,7 @@ fn head<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, it
         try_fill_bucket(g, me);
     }
     update_shimmer(g, me, &mut gravity).map_err(world_err)?;
-    try_combining_into_nearby_items(g, me, items);
+    s.dirty.union(&try_combining_into_nearby_items(g, me, items));
     stash(s, gravity, max_fall_speed, wet_velocity);
     if me.enemy_grab_delay_time == 0 && me.player_reserved_for == g.my_player() {
         return yield_at(s, PH_SPECIAL_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL));
@@ -525,6 +562,7 @@ fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<
         PH_SPECIAL_DONE => after_special(&mut g, &mut s, &mut me, items),
         PH_MONEY_DONE => body(&mut g, &mut s, &mut me, items),
         PH_VISUAL_DONE => counters(&mut s, &mut me),
+        PH_SLOT_FREED_DONE => head_rest(&mut g, &mut s, &mut me, items),
         _ => Err(ITEM_ERR_BAD_STATE),
     };
     if let Some(code) = g.fault {
@@ -540,6 +578,7 @@ fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<
             return Err(ITEM_ERR_TABLE);
         }
         items[slot] = me;
+        s.dirty.mark(slot);
     }
     *st = s;
     Ok(cmd)
@@ -592,13 +631,29 @@ pub fn resume<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: &
 }
 
 /// The `repr(C)` sizes the host checks at load (ABI 38 layout).
-pub fn layout_sizes() -> [u32; 4] {
+pub fn layout_sizes() -> [u32; 6] {
     [
         std::mem::size_of::<ItemCommand>() as u32,
         std::mem::size_of::<ItemState>() as u32,
         std::mem::size_of::<ItemHostResult>() as u32,
         std::mem::size_of::<WorldItemC>() as u32,
+        std::mem::size_of::<ItemWorldInput>() as u32,
+        std::mem::size_of::<ItemRowSet>() as u32,
     ]
+}
+
+/// `trs_item_layout(out, cap)`: writes [`layout_sizes`] to `out` (`cap` entries, at least 6) and returns the count
+/// written, or [`ITEM_ERR_BAD_ARGUMENT`] for a null `out` or a short `cap`. The host checks these at load.
+#[no_mangle]
+pub extern "C" fn trs_item_layout(out: *mut i32, cap: i32) -> i32 {
+    let sizes = layout_sizes();
+    if out.is_null() || cap < sizes.len() as i32 {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    for (k, size) in sizes.iter().enumerate() {
+        unsafe { *out.add(k) = *size as i32 };
+    }
+    sizes.len() as i32
 }
 
 #[cfg(test)]
@@ -606,7 +661,8 @@ mod tests {
     use super::*;
     use crate::item::defaults::apply_defaults;
     use crate::item::world::tests::FakeEnv;
-    use crate::item::world::{update_item, NET_SINGLE};
+    use crate::item::world::{update_item, ITEM_TABLE_ROWS, NET_SERVER, NET_SINGLE};
+    use crate::item::world_ffi::{ITEM_WORLD_DAY_TIME, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING};
 
     impl ItemStream for FakeEnv {
         fn export_rng(&self) -> NpcRng {
@@ -624,6 +680,12 @@ mod tests {
         e
     }
 
+    fn server_env() -> FakeEnv {
+        let mut e = FakeEnv::new(NET_SERVER);
+        e.visual_draws = true;
+        e
+    }
+
     fn drop_item(env: &mut FakeEnv, t: i32, at: Vec2) -> WorldItem {
         let mut rec = ItemRecord::new_item();
         apply_defaults(&mut rec, t, env).unwrap();
@@ -632,28 +694,41 @@ mod tests {
         w
     }
 
-    /// The host of the test: runs each command on the env (the same stream the physics draws) and resumes.
-    fn run_pump(env: &mut FakeEnv, items: &mut [WorldItem], i: usize, lock: i32) -> Result<(ItemState, Vec<i32>), i32> {
+    /// The host of the test: runs each command on the env (the same stream the physics draws) and resumes. A NET_SEND
+    /// is decoded and sent to the env's effect log, as the host sends it. Returns every command yielded, in order.
+    fn run_pump(env: &mut FakeEnv, items: &mut [WorldItem], i: usize, lock: i32) -> Result<(ItemState, Vec<ItemCommand>), i32> {
         let mut st = ItemState::default();
-        let mut services = Vec::new();
+        let mut yielded = Vec::new();
         let mut cmd = start(env, ITEM_ENTRY_UPDATE_ITEM, items, i, lock, NpcRng::from_rng(&env.rng), &mut st)?;
         while cmd.kind != ITEM_CMD_DONE {
-            if cmd.kind != ITEM_CMD_SERVICE {
-                return Err(ITEM_ERR_BAD_HOST);
-            }
-            let mut w = st.item.to_item();
-            match cmd.ints[0] {
-                ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL => env.monster_pickups_special(&mut w),
-                ITEM_SERVICE_MONSTER_PICKUPS_MONEY => env.monster_pickups_money(&mut w),
-                ITEM_SERVICE_VISUAL_EFFECTS => env.visual_effects(&w),
+            yielded.push(cmd);
+            let mut h = ItemHostResult::default();
+            match cmd.kind {
+                ITEM_CMD_NET_SEND => {
+                    let effect = net_command_effect(&cmd).ok_or(ITEM_ERR_BAD_HOST)?;
+                    env.effect(effect);
+                }
+                ITEM_CMD_SERVICE => {
+                    let mut w = st.item.to_item();
+                    match cmd.ints[0] {
+                        ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL => env.monster_pickups_special(&mut w),
+                        ITEM_SERVICE_MONSTER_PICKUPS_MONEY => env.monster_pickups_money(&mut w),
+                        ITEM_SERVICE_VISUAL_EFFECTS => env.visual_effects(&w),
+                        _ => return Err(ITEM_ERR_BAD_HOST),
+                    }
+                    h.item = WorldItemC::from_item(&w);
+                    h.record_changed = 1;
+                }
                 _ => return Err(ITEM_ERR_BAD_HOST),
             }
-            services.push(cmd.ints[0]);
-            let mut h = ItemHostResult { item: WorldItemC::from_item(&w), record_changed: 1, ..Default::default() };
             h.rng = NpcRng::from_rng(&env.rng);
             cmd = resume(env, &mut st, &h, items)?;
         }
-        Ok((st, services))
+        Ok((st, yielded))
+    }
+
+    fn services_of(yielded: &[ItemCommand]) -> Vec<i32> {
+        yielded.iter().filter(|c| c.kind == ITEM_CMD_SERVICE).map(|c| c.ints[0]).collect()
     }
 
     /// The same tick through the synchronous physics, the item taken out and put back.
@@ -679,12 +754,13 @@ mod tests {
         let mut la = 0;
         for tick in 0..6 {
             run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
-            let (_, services) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+            let (st, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
             // The falling drop: one service on the way (the visual effects, the reserved drop's special pickup first).
-            assert_eq!(services.last(), Some(&ITEM_SERVICE_VISUAL_EFFECTS), "tick {tick}");
+            assert_eq!(services_of(&yielded).last(), Some(&ITEM_SERVICE_VISUAL_EFFECTS), "tick {tick}");
             assert_eq!(ta, tb, "tick {tick}");
             assert_eq!(ea.export_rng(), eb.export_rng(), "tick {tick}");
             assert_eq!(ea.visual_calls, eb.visual_calls, "tick {tick}");
+            assert_eq!(st.dirty.rows().collect::<Vec<_>>(), vec![0], "tick {tick}");
         }
         assert!((ta[0].velocity.y - 0.6).abs() < 1e-4, "{}", ta[0].velocity.y);
         assert_eq!(eb.visual_calls, 6);
@@ -694,8 +770,83 @@ mod tests {
     fn falling_drop_yields_the_special_then_the_visual_service_in_order() {
         let mut e = env();
         let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
-        let (_, services) = run_pump(&mut e, &mut t, 0, 0).unwrap();
-        assert_eq!(services, vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS]);
+        let (_, yielded) = run_pump(&mut e, &mut t, 0, 0).unwrap();
+        assert_eq!(services_of(&yielded), vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS]);
+    }
+
+    #[test]
+    fn slot_freed_yields_a_net_send_first_and_then_the_rest_of_head() {
+        let mut e = server_env();
+        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
+        let (st, yielded) = run_pump(&mut e, &mut t, 0, 1).unwrap();
+        assert_eq!(yielded[0].kind, ITEM_CMD_NET_SEND);
+        assert_eq!(net_command_effect(&yielded[0]), Some(Effect::Net(NetMessage::SlotFreed { who: 0 })));
+        assert_eq!(st.slot_lock, 0);
+        // The lock freed, the drop still runs its whole tick: the special, then the visual service.
+        assert_eq!(services_of(&yielded), vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS]);
+        assert_eq!(e.effects.iter().filter(|x| matches!(x, Effect::Net(NetMessage::SlotFreed { .. }))).count(), 1);
+    }
+
+    #[test]
+    fn slot_freed_matches_the_direct_run_and_its_effect_log() {
+        let mut ea = server_env();
+        let mut eb = server_env();
+        let mut ta = table(drop_item(&mut ea, 2, Vec2::new(1000.0, 1000.0)));
+        let mut tb = table(drop_item(&mut eb, 2, Vec2::new(1000.0, 1000.0)));
+        let mut lock = 1;
+        run_direct(&mut ea, &mut ta, 0, &mut lock).unwrap();
+        run_pump(&mut eb, &mut tb, 0, 1).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.effects, eb.effects);
+        assert_eq!(ea.export_rng(), eb.export_rng());
+    }
+
+    #[test]
+    fn slot_lock_off_server_is_refused_and_commits_nothing() {
+        let mut e = env();
+        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
+        let before = t.clone();
+        assert_eq!(run_pump(&mut e, &mut t, 0, 1).map(|_| ()), Err(world_error_code(WorldError::SlotLockOffServer)));
+        assert_eq!(t[1], before[1]);
+    }
+
+    #[test]
+    fn net_command_decodes_only_net_sends_and_round_trips_the_effect() {
+        let e = Effect::Net(NetMessage::Reserve { who: 4, time_to_keep: 600 });
+        let c = net_send(e);
+        assert_eq!(c.kind, ITEM_CMD_NET_SEND);
+        assert_eq!(net_command_effect(&c), Some(e));
+        assert_eq!(net_command_effect(&service(ITEM_SERVICE_VISUAL_EFFECTS)), None);
+    }
+
+    #[test]
+    fn dirty_rows_are_the_rows_the_update_changed_including_a_merged_stack() {
+        let mut e = env();
+        let mut a = drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0));
+        let b = drop_item(&mut e, 2, Vec2::new(1005.0, 1000.0));
+        a.player_reserved_for = e.my_player();
+        let mut t = vec![a, b, WorldItem::default()];
+        t[1].player_reserved_for = e.my_player();
+        let before = t.clone();
+        let (st, _) = run_pump(&mut e, &mut t, 0, 0).unwrap();
+        let changed: Vec<usize> = (0..t.len()).filter(|&r| t[r] != before[r]).collect();
+        // Every changed row is marked, and the own row (0) is always marked at DONE; row 2 is untouched.
+        assert!(changed.iter().all(|&r| st.dirty.contains(r)), "changed {changed:?} dirty {:?}", st.dirty.rows().collect::<Vec<_>>());
+        assert!(st.dirty.rows().all(|r| r == 0 || changed.contains(&r)));
+        assert!(st.dirty.contains(1), "the merge into row 1 must be tracked");
+        assert!(!st.dirty.contains(2));
+    }
+
+    #[test]
+    fn row_set_marks_unions_and_refuses_rows_past_the_table() {
+        let mut a = ItemRowSet::default();
+        assert!(a.mark(0) && a.mark(63) && a.mark(64) && a.mark(ITEM_TABLE_ROWS - 1));
+        assert!(!a.mark(ITEM_TABLE_ROWS));
+        assert_eq!(a.rows().collect::<Vec<_>>(), vec![0, 63, 64, ITEM_TABLE_ROWS - 1]);
+        let mut b = ItemRowSet::default();
+        b.mark(5);
+        a.union(&b);
+        assert!(a.contains(5) && !a.contains(ITEM_TABLE_ROWS));
     }
 
     #[test]
@@ -774,10 +925,12 @@ mod tests {
 
     #[test]
     fn layout_is_pinned() {
-        // ItemCommand: u16 + u16 + 8 ints + 8 floats. WorldItemC is the record mirror; the sizes are pinned here and
-        // checked by the host at load.
-        let [cmd, state, host, mirror] = layout_sizes();
+        // ItemCommand: u16 + u16 + 8 ints + 8 floats. ItemRowSet: 7 words (400 rows). ItemWorldInput: 6 i32, 4 i32,
+        // one f32, the u64 flags at 48, 4 reserved i32. WorldItemC is the record mirror. The host checks these at load.
+        let [cmd, state, host, mirror, input, rows] = layout_sizes();
         assert_eq!(cmd, 68);
+        assert_eq!(rows, 56);
+        assert_eq!(input, 72);
         assert_eq!(state as usize, std::mem::size_of::<ItemState>());
         assert_eq!(host as usize, std::mem::size_of::<ItemHostResult>());
         assert_eq!(state % 4, 0);
@@ -787,5 +940,26 @@ mod tests {
         assert_eq!(std::mem::offset_of!(ItemState, phase), 4);
         assert_eq!(std::mem::offset_of!(ItemState, waiting), 6);
         assert_eq!(std::mem::offset_of!(ItemState, entry), 8);
+        assert_eq!(std::mem::offset_of!(ItemWorldInput, flags), 48);
+        assert_eq!(ITEM_TABLE_ROWS, 400);
+    }
+
+    #[test]
+    fn layout_export_writes_the_sizes_and_refuses_bad_arguments() {
+        let mut out = [0i32; 8];
+        assert_eq!(trs_item_layout(out.as_mut_ptr(), 8), 6);
+        let want = layout_sizes();
+        for k in 0..want.len() {
+            assert_eq!(out[k], want[k] as i32, "entry {k}");
+        }
+        assert_eq!(trs_item_layout(out.as_mut_ptr(), 5), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(trs_item_layout(std::ptr::null_mut(), 8), ITEM_ERR_BAD_ARGUMENT);
+    }
+
+    #[test]
+    fn item_world_input_flags_are_distinct_bits() {
+        let input = ItemWorldInput { flags: ITEM_WORLD_EXPERT | ITEM_WORLD_RAINING, ..Default::default() };
+        assert!(input.has(ITEM_WORLD_EXPERT) && input.has(ITEM_WORLD_RAINING));
+        assert!(!input.has(ITEM_WORLD_DAY_TIME));
     }
 }
