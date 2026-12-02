@@ -491,6 +491,38 @@ Measured in pristine `Recipe.cs` (read only):
   sweep 6195 / 0 errors / 0 mismatches, value sweeps 0 mismatches, `live=1 phases=48/48 nativeCalls=709196 managedCalls=0
   failures=0`, declined none, ready=1. The 600-tick arms against `oracle/mybase.txt` are not part of this step's evidence.
 
+### ABI 36 gate table and steps 2a-2e (2026-12-02, live)
+
+- 2a, 600-tick arms (Kingdom_of_Hoodlums, serial): default arm with `ITEM_DEFAULTS_LIVE=1` and the PLAYER_LIVE arm with
+  `ITEM_DEFAULTS_LIVE=1 PLAYER_LIVE=1`: both byte-identical to `oracle/mybase.txt` (md5 `3c845d60`). Default arm: 51,733 live
+  defaults calls, 0 managed, 0 errors. PLAYER_LIVE arm: 58,293 native player calls, 0 managed, 0 failures, ready=1, 51,739
+  defaults calls. No rerun needed (the default arm did not flake).
+- 2b, timing (`ITEM_TIMING=1`, commit 6574f6d): the live route (native run and apply) takes 304 ms over the 600-tick arm,
+  51,740 calls, 5.88 us per call. Most of the calls are start-up (ContentSamples), so this is the arm's average of about
+  0.5 ms per tick, not a per-update figure. The per-update share would need a tick-level timer; not done.
+- 2c, Item.Prefix (commit eebfd31): `trs_item_prefix` (the RNG state passed in and returned) and `ItemPrefixSweep`. Prefix
+  sweep: 1,263,780 cases over every type, the wants 0, -1..-4 and every explicit prefix, two RNG states; 178,972 applied;
+  0 errors, 0 mismatches (return, top-tier flag, record, RNG state). Rarity sweep: 161,408 cases (rare -12..13 on every 97th
+  type, every explicit prefix), 42,874 applied; 0 errors, 0 mismatches. The 600-tick arm with the sweep is byte-identical.
+- 2d, I36-002 (verification, no code change): `tools/gen-item-record.py --check` reports the record unchanged (106 fields,
+  262 bytes); `trs_item_record_layout` matches `sizeof(NativeItemRecord)` and the field count at start-up; the record
+  self-check (round trip and the per-field mapping) passes in every live run. `ext` is native-only, so Pack and Apply do not
+  carry it by design.
+- 2e, gate table (ABI 36):
+
+| Gate | Requirement | Evidence | State |
+|---|---|---|---|
+| G1 | Admitted, no `DECLINED` or `NOT_ADMITTED` | defaults hook: managed 0, errors 0, shadow refused 0 (2a); the prefix export is admitted for every want | pass |
+| G2 | CALLs only for side effects; no CALL that runs a whole Item body managed | `SetDefaults` and `prefix_item` run whole-method native; no CALL carries an Item body | pass (ABI 36 entries) |
+| G3 | Census 7000 ticks: native > 0, failures 0, declined none, managed 0 | step 1: player census native 709,196, managed 0, failures 0, declined none (`reports/run-server-42716.log`) | pass for the player entries; item census phases pending (ABI 37-39) |
+| G4 | 600-tick arms equal `oracle/mybase.txt` | 2a: default, PLAYER_LIVE, timed and prefix-sweep arms identical | pass |
+| G5 | Tier B sweeps | defaults 6195/0/0; price 2940, store 24, canStack 625, tryAddStack 480, prefix multipliers 14544: 0 mismatches; prefix 1,263,780 and rarity 161,408: 0 mismatches | pass for these; not yet: the explicit-variant path and the world variant conditions (the sandbox world has none), the stack grid beyond TryAddStack's 480 cases |
+| G6 | Registry count, no compile-time count in ABI 36 | `ITEM_ID_COUNT` replaced by the registry (step 1c); the prefix sweep reads `PrefixID.Count` and `ItemID.Count` at run time | pass |
+
+ABI 36 gate status: G1, G2 (ABI 36 entries), G4, G6 pass; G3 passes for the player entries and waits for the item phases;
+G5 passes for the listed sweeps, the variant path and the wider stack grid remain. The item phases and the bool? override
+tables are ABI 37-38 work. The gate is not closed in full until those rows are done.
+
 ### Generator audit (step 0, 2026-12-01)
 
 - The same bug class (nested switch dropped, `break` in a case body) checked in the three other generators:
@@ -699,12 +731,12 @@ Presentation (`UpdateItem_VisualEffects`, tooltips, `GameInterface` item slots, 
 
 | ID | Step | Status |
 |---|---|---|
-| I36-001 | `tools/gen-item-defaults.py`: parse pristine `SetDefaults1..5`, the dispatcher, `netDefaults`, `ResetStats`, helpers; emit `item/defaults_table.rs`; `--check` mode (fixed point) | planned |
-| I36-002 | `ItemRecord` extension slot (D2): generator change, record regenerated, layout check (pending, C#) | pending (quiet mode) |
-| I36-003 | Native `item_defaults` dispatch: `SetDefaults(type)` on an `ItemRecord` for each table row, post-steps in source order | planned |
-| I36-004 | Unit tests: a fixed list of types with values read from pristine (e.g. type 1, type 974 with its stack, the sell-price types, the deprecated types) | planned |
-| I36-005 | Prefixes (unit 45) and stacking (unit 46): pure functions, unit tests against pristine values | planned |
-| I36-006 | Pending (C#): the item pump, `ItemCalls.cs`, rewriter hooks on `Item.SetDefaults`, the defaults sweep (dump all types, compare with the table) | pending (quiet mode) |
+| I36-001 | `tools/gen-item-defaults.py`: parse pristine `SetDefaults1..5`, the dispatcher, `netDefaults`, `ResetStats`, helpers; emit `item/defaults_table.rs`; `--check` mode (fixed point) | done (step 2) |
+| I36-002 | `ItemRecord` extension slot (D2): generator change, record regenerated, layout check | done (ext is the last field, native-only; `gen-item-record.py --check` unchanged; layout and self-check ok, 106 fields, 262 bytes) |
+| I36-003 | Native `item_defaults` dispatch: `SetDefaults(type)` on an `ItemRecord` for each table row, post-steps in source order | done (live hook, 6195 types swept 0/0) |
+| I36-004 | Unit tests: a fixed list of types with values read from pristine (e.g. type 1, type 974 with its stack, the sell-price types, the deprecated types) | done (cargo test item: 190 passed) |
+| I36-005 | Prefixes (unit 45) and stacking (unit 46): pure functions, unit tests against pristine values | done (step 2c: prefix sweep and rarity grid; stacking sweep in step 1 and the value sweep) |
+| I36-006 | Pending (C#): the item pump, `ItemCalls.cs`, rewriter hooks on `Item.SetDefaults`, the defaults sweep (dump all types, compare with the table) | partly: the defaults sweep is done (6195 types, 0/0); the item pump, `ItemCalls.cs` and the rewriter hook are ABI 37-39 work |
 
 ## Gates (per ABI; the same rules as plan 58 and the ABI 34/35 gates)
 
