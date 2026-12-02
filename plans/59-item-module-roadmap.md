@@ -457,6 +457,18 @@ Measured in pristine `Recipe.cs` (read only):
   `ItemCalls.cs`, the item count replacement in `player/u14_gate.rs` and `npc/ai_001.rs`, the prefix, value and stack
   sweeps, and the census phases.
 
+### Generator audit (step 0, 2026-12-01)
+
+- The same bug class (nested switch dropped, `break` in a case body) checked in the three other generators:
+  - `gen-loot.py`, `gen-shop.py`: token-based parsers (`switch()` reads case labels from the token stream at any depth;
+    a body that does not end in a jump raises `Unsupported("case body falls through")`, so no label is dropped silently).
+    Their interpreters propagate `break` through `Ctrl::Break` and the switch consumes it.
+  - Counts against pristine (case labels, nested included): `Chest.cs` SetupShop 1354-3546: 39 labels, shop table 39.
+    `Player.cs` OpenBossBag (702 lines, 60 labels, 3 defaults), OpenFishingCrate (1285 lines, 189), TryGettingDevArmor
+    (142 lines, 21): 270 labels, loot table 270.
+  - `gen-travel-shop.py` checks its 3637 switch shape and raises on any other form (no switch-label parser).
+- Result: no change needed. The counts above are the audit, recorded here; they are not a regression test yet.
+
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
 Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this
