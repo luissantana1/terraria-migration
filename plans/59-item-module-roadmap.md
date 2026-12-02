@@ -742,7 +742,7 @@ ABI 38 closed. Next: ABI 39.
 
 ### ABI 39 part 5 status (Heal, Rust side, 2026-12-02, quiet mode)
 
-- Heal (CALL 541) native: commit 37a8c63. The batbat life leech in `u16_melee.rs` (process_hit_against_npc phase 113, melee_hit_pvp
+- Heal (CALL 541) native: commit 02db363. The batbat life leech in `u16_melee.rs` (process_hit_against_npc phase 113, melee_hit_pvp
   phase 6) runs `heal_life` (statLife += 1, capped at statLifeMax2) natively; HealEffect(1, true) is an ordered CALL 526 only for
   the local player. HealEffect reads no life, so the add-then-cap before the CALL matches pristine. CALL 541 is no longer yielded
   from Rust (its C# executor stays). Test: `heal_life_adds_then_caps_like_pristine_heal`.
