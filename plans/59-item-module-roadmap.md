@@ -764,6 +764,31 @@ ABI 38 closed. Next: ABI 39.
 - Next: QuickBuff and QuickMount need the radial section split out of managed Update (decision needed); QuickMana needs the
   void-bag packing decision; loot bag switches (OpenBossBag, OpenFishingCrate, TryGettingDevArmor) and CanPullItem service 7 remain.
 
+### ABI 39 part 6a status (QuickMana native, Rust side, 2026-12-02, quiet mode)
+
+- QuickMana (CALL 552) native for the inventory branch: commit ebc0fdf. The quick machine (`player/u14_gate.rs`,
+  phases 300..=309 of the calling entry) runs inside CheckMana (226) and ItemCheck_ActuallyPayMana (224 phase 20 is now
+  its continuation). Order as pristine: the precheck (pending inventory actions query, cursed, frozen/webbed/stoned,
+  dead, manaPotionDelay), the inventory selection (`quick_mana_item`), CALL entry 224 TryStartUse, the mount dismount
+  (CALL 169), sound presentation 214001 (`PlaySound(UseSound, position)`), CALL entry 228 for potions, CALL entry 229,
+  CALL 538, the stack decrement and CALL 152 TurnToAir when empty.
+- Void bag: no inventory candidate and CALL 554 `useVoidBag()` true falls back to the managed CALL 552 (documented
+  fallback, not a failure; `bank4` is not packed).
+- Gate fact `GATE_FACT_MOUNT_DISMOUNTS_ON_ITEM_USE` (1 << 16), computed natively from the mount snapshot:
+  `Mount.DismountsOnItemUse` is true for mounts 55, 56, 61 only (pristine Mount.cs 2376, 2434, 2498). No bridge
+  packing or PlayerRecord layout change.
+- Tests: 6 quick-mana tests against the pristine trace (inventory potion, none, mana sickness, dismounting mount, void-bag
+  fallback). `cargo test -p terraria_rs`: 1410 passed. Release build ok. `tools/build-server.sh`: errors=0 (a missing
+  `using Terraria.Audio;` in PlayerUnit14Gate.cs was fixed before the build passed).
+- Gate (2026-12-02, build 81574992b7b0, 7000 ticks, Kingdom_of_Hoodlums, full live arms, ORACLE_WAIT_CAP=900; log
+  reports/run-server-308610.log, out scratchpad gate-7000-part6a): player native 709678, managed 0, failures 0, declined
+  none; item native 2880363, managed 0, failures 0, declined 0; world md5 36be1e8e. CheckMana 226 and CALL 552 are not
+  reached in this run (the auto-use from ItemCheck did not occur), so the live path is covered by the unit tests only.
+- Arms: 600-tick default and PLAYER_LIVE=1 ITEM_LIVE=1 TILE_GRID_SHADOW=1 both md5 3c845d60b2ea, byte-identical to
+  oracle/mybase.txt.
+- Next (ABI 39 part 6b): loot bag method hooks (OpenBossBag, OpenFishingCrate, TryGettingDevArmor). QuickBuff and
+  QuickMount stay managed until step 1 (user decision).
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
