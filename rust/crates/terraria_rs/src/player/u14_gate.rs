@@ -26,8 +26,9 @@
 //!
 //! * 224 / 225 (`TryStartUse` / `CanUse`, one machine; 225 finishes after the inner check):
 //!   0 start: SERVICE [`S_GATE_FACTS`]; 1 facts (pending inventory actions), CALL entry 333
-//!   (`GetTargetTileWithReverseGravity`); 2 the checks up to the DD2 lock, CALL 528 `CountItem(3822, n)` when DD2 is
-//!   ongoing; 3 the turret checks, CALL entry 274 `FindSentryRestingSpot`; 4 SERVICE [`S_WOULD_SPOT_OVERLAP_WITH_SENTRY`];
+//!   (`GetTargetTileWithReverseGravity`); 2 the checks up to the DD2 lock, `CountItem(3822, n)` when DD2 is ongoing
+//!   (native since ABI 39, was CALL 528, which was phase 3); the turret checks then CALL entry 274
+//!   `FindSentryRestingSpot` (phase 4); 4 SERVICE [`S_WOULD_SPOT_OVERLAP_WITH_SENTRY`];
 //!   5 the second turret check (CALL entry 274 again); 6 its solid-tile test; then the rest of `CheckCanUse_Inner`,
 //!   SERVICE [`S_CAN_KILL_TILE`] for the dirt rod; 7 its answer, SERVICE [`S_CAN_MOUNT`]; 8 its answer and the ammo.
 //!   224 only: 20 after CALL 552
@@ -46,6 +47,10 @@
 //! both are constants here ([`MANA_V2`], [`MANA_POTION_DELAY`]).
 
 use super::*;
+use crate::item::inventory::{count_item, SEARCH_SLOTS};
+
+/// `ItemID.DD2EnergyCrystal` (the crystal the DD2 summons and turrets cost).
+const ITEM_DD2_ENERGY_CRYSTAL: i32 = 3822;
 
 /// Every entry of the unit is ported.
 pub const ADMITTED: bool = true;
@@ -319,12 +324,6 @@ fn gate(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
             state.scratch[4] = o.int()?;
             gate_checks_a(state, ctx)
         }
-        (3, Some(h)) => {
-            if h.int_value < state.scratch[6] {
-                state.scratch[2] = 0;
-            }
-            gate_turret_a(state, ctx)
-        }
         (4, Some(h)) => {
             let mut o = ArgReader::outputs(h);
             let (world_x, world_y) = (o.int()?, o.int()?);
@@ -438,7 +437,17 @@ fn required_dd2_crystals(t: i32) -> i32 {
     }
 }
 
-/// From the target tile to `CheckDD2CrystalPaymentLock` (CALL `CountItem` when DD2 is ongoing).
+/// `Player.CountItem(3822, stopCountingAt)` over the inventory rows (`Player.inventory[0..58]`, the slots the count
+/// reads). ABI 39: native; it was CALL 528. A row the table does not hold is an error, as for every item read here.
+fn count_dd2_crystals(ctx: &PlayerContext, stop_counting_at: i32) -> Result<i32, i32> {
+    let mut inventory = Vec::with_capacity(SEARCH_SLOTS);
+    for row in 0..SEARCH_SLOTS as i32 {
+        inventory.push(item_rec(ctx, row)?);
+    }
+    Ok(count_item(&inventory, ITEM_DD2_ENERGY_CRYSTAL, stop_counting_at))
+}
+
+/// From the target tile to `CheckDD2CrystalPaymentLock` (`CountItem` when DD2 is ongoing, native since ABI 39).
 fn gate_checks_a(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     let s = item_rec(ctx, state.scratch[0])?;
     let row = ctx.item(state.scratch[0]).ok_or(PLAYER_ERR_TABLE)?;
@@ -471,7 +480,10 @@ fn gate_checks_a(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerC
     if ctx.input.has(PLAYER_WORLD_DD2_ONGOING) {
         let required = required_dd2_crystals(s.type_);
         state.scratch[6] = required;
-        return yield_at(state, 3, OutWriter::call(PLAYER_CALL_COUNT_ITEM).int(3822).int(required).build()?);
+        if count_dd2_crystals(ctx, required)? < state.scratch[6] {
+            state.scratch[2] = 0;
+        }
+        return gate_turret_a(state, ctx);
     }
     gate_turret_a(state, ctx)
 }
@@ -1493,5 +1505,80 @@ mod tests {
         assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 1));
         let (_, state, c) = run_item_entry(PLAYER_ENTRY_TRY_APPLY_MANA_HEAT, OutWriter::done().float(0.1).float(20.0).build().unwrap(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
         assert_eq!(({ c.kind }, { c.ints }[1], { c.ints }[2], { state.record.latest_mana_potion_duration }), (PLAYER_CMD_CALL, 396, 1200, 1200.0));
+    }
+
+    /// The DD2 crystal count, native (ABI 39; it was CALL 528). The pristine `CountItem` loop is transcribed here as the
+    /// reference: stacks across slots, the ammo and coin slots (counted), the mouse slot (not counted), a full inventory,
+    /// a zero stack (not counted) and an empty one; each with the stop-at values the gate uses (0 and the crystal cost).
+    #[test]
+    fn dd2_crystal_count_is_native_and_equals_countitem() {
+        fn pristine_count(rows: &[PlayerItemRow], t: i32, stop: i32) -> i32 {
+            let mut num = 0;
+            for row in &rows[..58] {
+                if row.record.stack > 0 && row.record.type_ == t {
+                    num += row.record.stack;
+                    if num >= stop {
+                        return num;
+                    }
+                }
+            }
+            num
+        }
+        fn crystal(rows: &mut [PlayerItemRow], row: usize, stack: i32) {
+            rows[row].record.type_ = ITEM_DD2_ENERGY_CRYSTAL;
+            rows[row].record.stack = stack;
+        }
+        let mut scenarios = vec![item_table()];
+        let mut stacked = item_table();
+        crystal(&mut stacked, 3, 4);
+        crystal(&mut stacked, 10, 6);
+        crystal(&mut stacked, 57, 2);
+        scenarios.push(stacked);
+        let mut ammo_coin = item_table();
+        crystal(&mut ammo_coin, 54, 3);
+        crystal(&mut ammo_coin, 50, 5);
+        crystal(&mut ammo_coin, 58, 9);
+        scenarios.push(ammo_coin);
+        let mut full = item_table();
+        for row in 0..58 {
+            crystal(&mut full, row, 1);
+        }
+        scenarios.push(full);
+        let mut zero = item_table();
+        crystal(&mut zero, 0, 0);
+        scenarios.push(zero);
+        let input = PlayerWorldInput::default();
+        for mut rows in scenarios {
+            let snapshot = rows.clone();
+            let cells: &[std::cell::Cell<PlayerItemRow>] = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
+            let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: cells };
+            for stop in [0, 1, 10, 100] {
+                assert_eq!(count_dd2_crystals(&ctx, stop), Ok(pristine_count(&snapshot, ITEM_DD2_ENERGY_CRYSTAL, stop)), "stop {stop}");
+            }
+        }
+    }
+
+    /// The DD2 gate runs its count in the pump: no CountItem CALL is emitted for a DD2 item while DD2 is ongoing.
+    #[test]
+    fn dd2_gate_never_calls_countitem() {
+        let mut items = item_table();
+        items[2].record.type_ = 3818; // a DD2 sentry staff: 10 crystals to use
+        items[2].record.stack = 1;
+        items[5].record.type_ = ITEM_DD2_ENERGY_CRYSTAL;
+        items[5].record.stack = 4;
+        let mut input = PlayerWorldInput::default();
+        input.world_flags |= PLAYER_WORLD_DD2_ONGOING;
+        let args = OutWriter::done().item(2).bool(false).build().unwrap();
+        let (_, mut state, mut c) = run_item_entry(PLAYER_ENTRY_TRY_START_USE, args, PlayerRecord::default(), PlayerFacts::default(), input, &mut items);
+        let mut steps = 0;
+        while { c.kind } != PLAYER_CMD_DONE && steps < 200 {
+            assert!(!({ c.kind } == PLAYER_CMD_CALL && { c.ints }[0] == PLAYER_CALL_COUNT_ITEM), "CountItem is native (ABI 39)");
+            let (_, next, nc) = resume_items(&state, PlayerHostResult::default(), &mut items);
+            state = next;
+            c = nc;
+            steps += 1;
+        }
+        let required = { state.scratch[6] };
+        assert_eq!(required, 10, "the DD2 branch ran (required crystals in scratch 6)");
     }
 }

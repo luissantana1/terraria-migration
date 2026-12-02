@@ -618,6 +618,51 @@ ABI 38 closed. Next: ABI 39.
   (`TryDismountWithResult`, `CanMount`, `QuickMinecart` and the tile scans, `QuickMinecartSnap`) and stays with the Player
   module as a CALL; no item logic is left in it.
 
+### ABI 39 part 1 status (player inventory CALLs, Rust side, 2026-12-02, quiet mode)
+
+- Step 1, the list (player CALLs that are inventory operations, pristine `Player.cs` bodies, native entries checked):
+  - CALL 528 `CountItem(3822, n)`, DD2 gate (`u14_gate` 2): SWITCHED to native `count_item` over pump rows 0..58.
+  - CALL 532 `ConsumeItem(3822, true, false)`, `PayDD2CrystalsBeforeUse` (`u14_gate` 235): kept. Needs `SetDefaults(0)`
+    when the stack empties; the pump has no registry inputs for `SetDefaults` (`defaults_env::Inputs`: item count,
+    `projHook`, `IsAMaterial`, dye lookups, variant conditions, `infectedSeed`), so `ConsumeItem` cannot be native yet.
+  - CALL 761 `KillMeInventory58`, `GetItem(inventory[58], ReturnItemFromSlot)` then `Main.mouseItem = inventory[58]` for
+    the owner (`u37_hurt` 26): kept. `GetItem` takes `InventoryEnv` (a `DefaultsEnv` for the coin merge and `TurnToAir`,
+    the same registry blocker), and the owner's `mouseItem` write is managed.
+  - CALL 752 `KillMeDropItems` (`drop_items` exists in `player_items.rs`): kept. Same registry blocker (reward
+    `SetDefaults`), plus the `EquipmentLoadout.TryDroppingItems` hook.
+  - CALL 749 `KillMeCoins` (`Utils.CoinsCount(inventory)`, read only): kept as a CALL because the same CALL writes the
+    owner's `lostCoins` / `lostCoinString`. A native count would need that write split out first (not done).
+  - CALL 759 `KillMePvpCoins` (`DropCoins`, managed): kept.
+  - CALL 541 `Heal`, 552 `QuickMana`, 142 / 143 `QuickGrapple` / `QuickMount`, the `QuickBuff` body: kept (their bodies
+    run `ItemCheck_TryStartUse`, the dismount, mount and minecart state, and the sounds through the Player module; the
+    item choices are native, see parts 2 and 3).
+  - CALL 139 `HasItem` and 565 `FindItem`: no Rust call site (constants only). Nothing to switch.
+  - CALL 152 / 153 / 154 `TurnToAir`, `SetDefaults`, `InventoryNewItem`: item-level writes, blocked by the same
+    registry inputs (`SetDefaults`); kept.
+  - Service 7 `CanPullItem` (item pump, not the player pump): replacing it with native `ItemSpace` needs the player
+    inventory and bank view inside the item pump, which is the player-side contract change that the coordinator
+    decided against (ABI 38 step 3.5). STOP AND REPORT: not done here. The `ItemSpace` bound is `InventoryEnv` (wider
+    than it needs: `item_space` reads only `ItemLookups` and `void_vault_enabled`); narrowing it is possible, but the
+    pump still lacks `Main.projHook`, the vanity and light pet arrays, and the vault flag as inputs.
+- Registry blocker (the one thing that gates most of the list): a native `SetDefaults` in the player pump needs the
+  registry arrays that the item bridge passes per call (`defaults_env::Inputs`). Packing them into the player bridge is
+  a contract change (PlayerBridge), so it waits for a decision.
+- Switched: 528 (see the list). Tests: `dd2_crystal_count_is_native_and_equals_countitem` (the pristine `CountItem` loop
+  as the reference: stacks across slots, the ammo and coin slots counted, the mouse slot not, a full inventory, a zero
+  stack, stop-at 0, 1, 10, 100) and `dd2_gate_never_calls_countitem` (the pump runs the DD2 branch, scratch 6 = 10, and
+  emits no CALL 528). The CALL 528 C# executor stays (no Rust caller now).
+- Gate (2026-12-02, build 3616f8e21423): 7000-tick census (PLAYER_CENSUS, PLAYER_LIVE, ITEM_LIVE, ITEM_DEFAULTS_LIVE,
+  RECIPE_LIVE, TILE_GRID_SHADOW, Kingdom_of_Hoodlums): item native 2880344 / managed 0 / failures 0, declined 0; player
+  units all native, managed 0, failures 0 (per-unit lines in reports/run-server-238431.log), declined none; world md5 36be1e8e unchanged. 600-tick default
+  and PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW arms both md5 3c845d60b2ea = oracle/mybase.txt. Reached/unreached: the DD2
+  gate branch runs only with DD2 ongoing (the dry sandbox at the run's world state: its census lines do not isolate it;
+  covered by the unit test). Local-player pickup paths: unreached (myPlayer=255), left for the item client play test.
+  cargo test -p terraria_rs: 1393 passed. cargo build --release ok. tools/build-server.sh errors=0.
+- Next (ABI 39 part 2+): QuickBuff body (`player_buffs.rs` native over `QuickBuffEnv`; the Player's CALL stays until the
+  hooks are packed), the `QuickMount` body (mount state, stays with the Player), loot bags `OpenBossBag` /
+  `OpenFishingCrate` / `TryGettingDevArmor` (`loot.rs`, needs the `LootEnv` inputs packed), and the `CanPullItem`
+  decision (service 7 to native `ItemSpace`).
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
