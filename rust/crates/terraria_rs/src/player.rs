@@ -1407,6 +1407,12 @@ pub const PLAYER_CALL_UNBREAKABLE_BROADCAST: i32 = 848;
 // mouseItem = inventory[58] (pristine 39329-39332). Side effects only; the values are native.
 pub const PLAYER_CALL_KILL_ME_SET_LOST_COINS: i32 = 849; // V: i1,i2 coinsOwned (long, low/high): owner lostCoins and lostCoinString
 pub const PLAYER_CALL_KILL_ME_MOUSE_ITEM: i32 = 850; // V: owner: Main.mouseItem = inventory[58]
+// ABI 39 part 4 (CALL 752 DropItems as a phase machine, u37_hurt.rs `drop_step`): the managed side effects, in pristine order.
+pub const PLAYER_CALL_DROP_TRASH_TURN_TO_AIR: i32 = 851; // V: trashItem.TurnToAir()
+pub const PLAYER_CALL_DROP_SPAWN_ITEM: i32 = 852; // V: i1 x, i2 y, i3 width, i4 height, i5 type, i6 stack, i7 prefix; f0, f1 velocity: Item.NewItem(...)
+pub const PLAYER_CALL_DROP_LOADOUT: i32 = 853; // V: i1 loadout index: Loadouts[i].TryDroppingItems(this, GetItemSource_Death())
+pub const PLAYER_CALL_DROP_REWARD_ITEMS: i32 = 854; // V: inventory[0..=2] SetDefaults(3507, 3509, 3506) and Prefix(-1) (the managed fallback)
+pub const PLAYER_CALL_DROP_TURN_ROW_TO_AIR: i32 = 855; // V: i1 item row: TurnToAir() of that row's Item (the managed fallback)
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

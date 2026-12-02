@@ -562,6 +562,12 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 None => continue,
             }
         }
+        if (DROP_TRASH..DROP_TRASH + 100).contains(&ph) {
+            match drop_step(state, ctx, rng)? {
+                Some(c) => return Ok(c),
+                None => continue,
+            }
+        }
         match state.phase {
             0 => {
                 if state.record.creative_god_mode != 0 || state.record.dead != 0 {
@@ -617,8 +623,9 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
             }
             10 => return call_at(state, 11, PLAYER_CALL_KILL_ME_MAP_FULLSCREEN, &[]),
             11 => {
-                state.phase = 12;
-                return call_at(state, 12, PLAYER_CALL_KILL_ME_DROP_ITEMS, &[(state.record.difficulty == 0 || state.record.difficulty == 3) as i32]);
+                // DropItems(gemsOnly = difficulty 0 or 3) (pristine 39249): the drop machine (phases 400..=499) returns to 12.
+                state.extra[11] = 12;
+                state.phase = DROP_TRASH;
             }
             12 => {
                 // HardcoreDeathPenalty (owner, difficulty 2; native): Main.surviveHardcoreDeath is the one world read.
@@ -735,6 +742,192 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
             30 => {
                 let _ = dmg;
                 return finish(state, done());
+            }
+            _ => return Err(PLAYER_ERR_BAD_STATE),
+        }
+    }
+}
+
+// ---- DropItems as a phase machine (ABI 39 part 4, CALL 752 retired) -----------------------------------------------------
+
+/// The drop machine's phases (400..=499) and its locals: extra[8] the section (0 inventory, 1 armor, 2 dyes, 3 misc
+/// equips, 4 misc dyes), extra[9] the index in it (the loadouts' index in section 5), extra[10] the row of the spawn in
+/// flight, extra[11] the phase to return to, extra[13] the stack in flight.
+const DROP_TRASH: u16 = 400;
+const DROP_ITEM: u16 = 401;
+const DROP_AFTER_SPAWN: u16 = 402;
+const DROP_LOADOUT: u16 = 403;
+const DROP_REWARDS: u16 = 404;
+const DROP_REWARDS_MANAGED: u16 = 405;
+const DROP_REWARDS_DONE: u16 = 406;
+const DROP_SECTION_LOADOUTS: i32 = 5;
+const DROP_SECTION_REWARDS: i32 = 6;
+const DROP_SECTION_ROW: [i32; 5] = [0, PLAYER_ITEM_ROW_ARMOR, PLAYER_ITEM_ROW_DYE, PLAYER_ITEM_ROW_MISC_EQUIP, PLAYER_ITEM_ROW_MISC_DYE];
+const DROP_SECTION_LEN: [i32; 5] = [59, PLAYER_ARMOR_SLOTS, PLAYER_DYE_SLOTS, PLAYER_MISC_SLOTS, PLAYER_MISC_SLOTS];
+const DROP_LOADOUTS: i32 = 3;
+
+fn is_drop_gem(t: i32) -> bool {
+    (1522..=1527).contains(&t) || t == 3643
+}
+
+fn is_drop_reward(t: i32) -> bool {
+    t == 3506 || t == 3507 || t == 3509
+}
+
+/// `Item.TurnToAir()` of one row, native (the defaults of id 0 on the row's copy). Some(c) yields the managed fallback
+/// (CALL 855) with the resume phase `resume`; None is done natively.
+fn drop_turn_row(state: &mut PlayerState, ctx: &PlayerContext, row: i32, mut rec: ItemRecord, resume: u16) -> Result<Option<PlayerCommand>, i32> {
+    if rec.type_ == 0 && rec.stack == 0 {
+        return Ok(None);
+    }
+    let fault = std::cell::Cell::new(0);
+    let mut env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    if crate::item::defaults::apply_defaults(&mut rec, 0, &mut env).is_ok() && fault.get() == 0 {
+        set_item(state, ctx, row, rec)?;
+        return Ok(None);
+    }
+    yield_at(state, resume, call_with(PLAYER_CALL_DROP_TURN_ROW_TO_AIR, &[row])).map(Some)
+}
+
+/// After a stack has been dropped (`theItem.stack -= stack`): the slot becomes air at 0 or less, otherwise it is written.
+fn drop_finish_slot(state: &mut PlayerState, ctx: &PlayerContext, row: i32, mut rec: ItemRecord, resume: u16) -> Result<Option<PlayerCommand>, i32> {
+    if rec.stack <= 0 {
+        return drop_turn_row(state, ctx, row, rec, resume);
+    }
+    set_item(state, ctx, row, rec)?;
+    Ok(None)
+}
+
+/// `Player.DropItems(gemsOnly)` (pristine 55090-55147) in pristine order. The native part is the slot logic and the
+/// velocities (`Main.rand`); each `Item.NewItem` is CALL 852 with its velocity, the loadouts are CALL 853 (one per loadout,
+/// their own draws and spawns inside), the reward resets are native (CALL 854 when a lookup has no native copy). The rng
+/// is the native stream: the host repacks `Main.rand` after every CALL, so the draws stay in pristine order.
+/// Returns None when the machine is done (its phase is then `extra[11]`).
+fn drop_step(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<Option<PlayerCommand>, i32> {
+    let gems = matches!(state.record.difficulty, 0 | 3);
+    loop {
+        match state.phase {
+            DROP_TRASH => {
+                // trashItem.TurnToAir() (managed object), then the sections.
+                state.extra[8] = 0;
+                state.extra[9] = 0;
+                return yield_at(state, DROP_ITEM, call_with(PLAYER_CALL_DROP_TRASH_TURN_TO_AIR, &[])).map(Some);
+            }
+            DROP_ITEM => {
+                let s = state.extra[8];
+                let k = state.extra[9];
+                if gems && s >= 1 {
+                    // gemsOnly returns after the inventory.
+                    state.phase = state.extra[11] as u16;
+                    return Ok(None);
+                }
+                if s == DROP_SECTION_LOADOUTS {
+                    state.extra[9] = 0;
+                    state.phase = DROP_LOADOUT;
+                    continue;
+                }
+                if s == DROP_SECTION_REWARDS {
+                    state.phase = DROP_REWARDS;
+                    continue;
+                }
+                if k >= DROP_SECTION_LEN[s as usize] {
+                    state.extra[8] = s + 1;
+                    state.extra[9] = 0;
+                    continue;
+                }
+                let row = DROP_SECTION_ROW[s as usize] + k;
+                let rec = item_rec(ctx, row)?;
+                state.extra[9] = k + 1;
+                if s == 0 && gems && !is_drop_gem(rec.type_) {
+                    state.extra[9] = k + 1;
+                    continue;
+                }
+                if s == 0 && !gems && is_drop_reward(rec.type_) {
+                    // inventory[i].TurnToAir() for the three reward items (they are set again at the end).
+                    if let Some(c) = drop_turn_row(state, ctx, row, rec, DROP_ITEM)? {
+                        return Ok(Some(c));
+                    }
+                    continue;
+                }
+                // TryDroppingSingleItem(source, theItem): stack = theItem.stack.
+                let stack = rec.stack;
+                if stack > 0 && ctx.input.net_mode != 1 {
+                    // (float)Main.rand.Next(-20, 21) * 0.2f, then the y velocity: Next(-20, 1) * 0.2f.
+                    let vx = rng.next_range(-20, 21).map_err(|_| PLAYER_ERR_RNG)? as f32 * 0.2f32;
+                    let vy = rng.next_range(-20, 1).map_err(|_| PLAYER_ERR_RNG)? as f32 * 0.2f32;
+                    state.extra[10] = row;
+                    state.extra[13] = stack;
+                    let mut c = call_with(
+                        PLAYER_CALL_DROP_SPAWN_ITEM,
+                        &[
+                            state.record.position_x as i32,
+                            state.record.position_y as i32,
+                            state.record.width,
+                            state.record.height,
+                            rec.type_,
+                            stack,
+                            rec.prefix as i32,
+                        ],
+                    );
+                    c.floats[0] = vx;
+                    c.floats[1] = vy;
+                    return yield_at(state, DROP_AFTER_SPAWN, c).map(Some);
+                }
+                let mut rec = rec;
+                rec.stack -= stack;
+                if let Some(c) = drop_finish_slot(state, ctx, row, rec, DROP_ITEM)? {
+                    return Ok(Some(c));
+                }
+            }
+            DROP_AFTER_SPAWN => {
+                let row = state.extra[10];
+                let mut rec = item_rec(ctx, row)?;
+                rec.stack -= state.extra[13];
+                state.phase = DROP_ITEM;
+                if let Some(c) = drop_finish_slot(state, ctx, row, rec, DROP_ITEM)? {
+                    return Ok(Some(c));
+                }
+            }
+            DROP_LOADOUT => {
+                let i = state.extra[9];
+                if i >= DROP_LOADOUTS {
+                    state.extra[8] = DROP_SECTION_REWARDS;
+                    state.phase = DROP_REWARDS;
+                    continue;
+                }
+                state.extra[9] = i + 1;
+                return yield_at(state, DROP_LOADOUT, call_with(PLAYER_CALL_DROP_LOADOUT, &[i])).map(Some);
+            }
+            DROP_REWARDS => {
+                // inventory[0].SetDefaults(3507); Prefix(-1); inventory[1] 3509; inventory[2] 3506. Native on copies; the rng
+                // is drawn on a trial copy, so a fallback (CALL 854, all three) starts from the same stream.
+                let fault = std::cell::Cell::new(0);
+                let mut env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+                let mut trial = rng.clone();
+                let mut out = Vec::with_capacity(3);
+                let mut ok = true;
+                for (slot, t) in [(0i32, 3507), (1, 3509), (2, 3506)] {
+                    let mut rec = item_rec(ctx, slot)?;
+                    if crate::item::defaults::apply_defaults(&mut rec, t, &mut env).is_err() || crate::item::player_items::prefix_random(&mut rec, &mut trial).is_err() {
+                        ok = false;
+                        break;
+                    }
+                    out.push((slot, rec));
+                }
+                if !ok || fault.get() != 0 {
+                    state.phase = DROP_REWARDS_MANAGED;
+                    continue;
+                }
+                *rng = trial;
+                for (slot, rec) in out {
+                    set_item(state, ctx, slot, rec)?;
+                }
+                state.phase = DROP_REWARDS_DONE;
+            }
+            DROP_REWARDS_MANAGED => return yield_at(state, DROP_REWARDS_DONE, call_with(PLAYER_CALL_DROP_REWARD_ITEMS, &[])).map(Some),
+            DROP_REWARDS_DONE => {
+                state.phase = state.extra[11] as u16;
+                return Ok(None);
             }
             _ => return Err(PLAYER_ERR_BAD_STATE),
         }
@@ -959,5 +1152,142 @@ mod item_tests {
             assert_eq!(player_item_rows(entry), PLAYER_ITEM_ROWS, "entry {entry} packs the item table");
         }
         assert_eq!(player_item_rows(PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION + 1), 0, "the entry after the unit keeps no rows");
+    }
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn row(t: i32, stack: i32, prefix: u8) -> PlayerItemRow {
+        let mut rec = ItemRecord::new_item();
+        rec.type_ = t;
+        rec.stack = stack;
+        rec.prefix = prefix;
+        PlayerItemRow { record: rec, present: 1, ..PlayerItemRow::default() }
+    }
+
+    fn table(rows: &[(i32, PlayerItemRow)]) -> Vec<Cell<PlayerItemRow>> {
+        let mut v: Vec<PlayerItemRow> = (0..PLAYER_ITEM_ROWS as i32).map(|_| row(0, 0, 0)).collect();
+        for (r, x) in rows {
+            v[*r as usize] = *x;
+        }
+        v.into_iter().map(Cell::new).collect()
+    }
+
+    /// Drives the machine as the host does: each yielded CALL is answered with nothing changed (the managed side is not run).
+    fn drive(state: &mut PlayerState, cells: &[Cell<PlayerItemRow>], rng: &mut UnifiedRandom) -> Vec<PlayerCommand> {
+        let input = PlayerWorldInput::default();
+        let mut calls = Vec::new();
+        for _ in 0..1000 {
+            let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: cells };
+            match drop_step(state, &ctx, rng).unwrap() {
+                Some(c) => calls.push(c),
+                None => return calls,
+            }
+        }
+        panic!("the drop machine does not finish");
+    }
+
+    fn start(difficulty: u8) -> PlayerState {
+        let mut state = PlayerState::default();
+        state.record.difficulty = difficulty;
+        state.record.position_x = 100.5;
+        state.record.position_y = 200.0;
+        state.record.width = 20;
+        state.record.height = 42;
+        state.phase = DROP_TRASH;
+        state.extra[11] = 12;
+        state
+    }
+
+    #[test]
+    fn drop_items_spawns_each_stack_in_pristine_order_with_its_velocity() {
+        let cells = table(&[
+            (0, row(3507, 1, 0)),
+            (1, row(3509, 1, 0)),
+            (2, row(3506, 1, 0)),
+            (3, row(71, 5, 0)),
+            (4, row(2, 0, 0)),
+            (20, row(4, 1, 3)),
+            (61, row(10, 1, 0)),
+            (81, row(11, 1, 0)),
+            (91, row(12, 1, 0)),
+            (96, row(13, 1, 0)),
+        ]);
+        let mut state = start(1);
+        let mut rng = UnifiedRandom::new(7);
+        let calls = drive(&mut state, &cells, &mut rng);
+        let ids: Vec<i32> = calls.iter().map(|c| c.ints[0]).collect();
+        assert_eq!(&ids[..1], &[PLAYER_CALL_DROP_TRASH_TURN_TO_AIR]);
+        let spawns: Vec<&PlayerCommand> = calls.iter().filter(|c| c.ints[0] == PLAYER_CALL_DROP_SPAWN_ITEM).collect();
+        let want = [(71, 5, 0), (4, 1, 3), (10, 1, 0), (11, 1, 0), (12, 1, 0), (13, 1, 0)];
+        assert_eq!(spawns.len(), want.len());
+        // Reference stream: the same draws, two per spawn, in the same order.
+        let mut reference = UnifiedRandom::new(7);
+        for (c, (t, stack, prefix)) in spawns.iter().zip(want) {
+            assert_eq!(&({ c.ints })[1..8], &[100, 200, 20, 42, t, stack, prefix]);
+            let vx = reference.next_range(-20, 21).unwrap() as f32 * 0.2f32;
+            let vy = reference.next_range(-20, 1).unwrap() as f32 * 0.2f32;
+            assert_eq!((c.floats[0], c.floats[1]), (vx, vy), "velocity of spawn type {t}");
+        }
+        // The loadouts hook runs once per loadout, after the misc dyes and before the reward resets.
+        let loadouts: Vec<i32> = calls.iter().filter(|c| c.ints[0] == PLAYER_CALL_DROP_LOADOUT).map(|c| c.ints[1]).collect();
+        assert_eq!(loadouts, vec![0, 1, 2]);
+        let last_spawn = calls.iter().rposition(|c| c.ints[0] == PLAYER_CALL_DROP_SPAWN_ITEM).unwrap();
+        let first_loadout = calls.iter().position(|c| c.ints[0] == PLAYER_CALL_DROP_LOADOUT).unwrap();
+        assert!(last_spawn < first_loadout);
+        // Final rows: the dropped slots are air, the three reward slots hold their items again.
+        let rows: Vec<ItemRecord> = cells.iter().map(|c| c.get().record).collect();
+        assert_eq!(({ rows[0].type_ }, { rows[1].type_ }, { rows[2].type_ }), (3507, 3509, 3506));
+        assert_eq!({ rows[3].stack }, 0);
+        assert_eq!({ rows[3].type_ }, 0);
+        assert_eq!(({ rows[20].type_ }, { rows[20].stack }), (0, 0));
+        assert_eq!(({ rows[61].type_ }, { rows[91].type_ }, { rows[96].type_ }), (0, 0, 0));
+        assert_eq!({ state.phase }, 12, "the machine returns to KillMe phase 12");
+    }
+
+    #[test]
+    fn gems_only_drops_the_gems_and_stops_after_the_inventory() {
+        let cells = table(&[(0, row(3507, 1, 0)), (10, row(1522, 2, 0)), (11, row(1, 1, 0)), (61, row(10, 1, 0))]);
+        let mut state = start(0);
+        let mut rng = UnifiedRandom::new(3);
+        let calls = drive(&mut state, &cells, &mut rng);
+        let ids: Vec<i32> = calls.iter().map(|c| c.ints[0]).collect();
+        assert_eq!(ids, vec![PLAYER_CALL_DROP_TRASH_TURN_TO_AIR, PLAYER_CALL_DROP_SPAWN_ITEM]);
+        assert_eq!(&({ calls[1].ints })[1..8], &[100, 200, 20, 42, 1522, 2, 0]);
+        let rows: Vec<ItemRecord> = cells.iter().map(|c| c.get().record).collect();
+        assert_eq!(({ rows[10].type_ }, { rows[10].stack }), (0, 0));
+        assert_eq!(({ rows[11].type_ }, { rows[11].stack }), (1, 1), "a non-gem stays");
+        assert_eq!({ rows[0].type_ }, 3507, "the reward slots are not touched in gemsOnly");
+        assert_eq!(({ rows[61].type_ }, { rows[61].stack }), (10, 1), "no armor pass in gemsOnly");
+        assert_eq!({ state.phase }, 12);
+    }
+
+    #[test]
+    fn a_net_mode_1_client_spawns_nothing() {
+        let cells = table(&[(3, row(71, 5, 0))]);
+        let mut state = start(1);
+        let input = PlayerWorldInput { net_mode: 1, ..PlayerWorldInput::default() };
+        let mut rng = UnifiedRandom::new(9);
+        let mut calls = Vec::new();
+        loop {
+            let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cells };
+            match drop_step(&mut state, &ctx, &mut rng).unwrap() {
+                Some(c) => calls.push(c.ints[0]),
+                None => break,
+            }
+        }
+        assert!(!calls.contains(&PLAYER_CALL_DROP_SPAWN_ITEM));
+        assert_eq!({ cells[3].get().record.stack }, 0);
+    }
+
+    #[test]
+    fn the_drop_call_ids_are_the_block_851_to_855() {
+        assert_eq!(
+            [PLAYER_CALL_DROP_TRASH_TURN_TO_AIR, PLAYER_CALL_DROP_SPAWN_ITEM, PLAYER_CALL_DROP_LOADOUT, PLAYER_CALL_DROP_REWARD_ITEMS, PLAYER_CALL_DROP_TURN_ROW_TO_AIR],
+            [851, 852, 853, 854, 855]
+        );
     }
 }

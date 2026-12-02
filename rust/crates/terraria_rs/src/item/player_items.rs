@@ -121,7 +121,7 @@ pub fn heal(stat_life: i32, stat_life_max2: i32, amount: i32, is_local: bool) ->
 }
 
 /// `Item.Prefix(-1)` for a freshly defaulted item is rolled by the callers that need it (`QuickSpawnItem`, `DropItems`).
-fn prefix_random(rec: &mut ItemRecord, rng: &mut UnifiedRandom) -> Result<(), ()> {
+pub(crate) fn prefix_random(rec: &mut ItemRecord, rng: &mut UnifiedRandom) -> Result<(), ()> {
     let accessory = rec.accessory != 0;
     let vanity = rec.vanity != 0;
     prefix_item(rec, -1, rng, accessory, vanity).map(|_| ())

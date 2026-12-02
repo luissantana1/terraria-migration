@@ -74,6 +74,8 @@ internal static class HurtCall
 	internal const int KillMeForGoodCheck = 765;
 	internal const int KillMeForGoodDelete = 766;
 	internal const int KillDustExplosion = 767;
+	// ABI 39 part 4: DropItems as a phase machine (rust player/u37_hurt.rs drop_step); 752 is no longer yielded.
+	internal const int KillMeDropTrashTurnToAir = 851, KillMeDropSpawnItem = 852, KillMeDropLoadout = 853, KillMeDropRewardItems = 854, KillMeDropTurnRowToAir = 855;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -507,6 +509,37 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			case HurtCall.KillMeDropItems:
 				p.DropItems(a1 != 0);
+				InvalidateContext();
+				return true;
+			case HurtCall.KillMeDropTrashTurnToAir:
+				// trashItem.TurnToAir() (pristine 55094).
+				p.trashItem.TurnToAir();
+				InvalidateContext();
+				return true;
+			case HurtCall.KillMeDropSpawnItem:
+				// Item.NewItem of one dropped stack (pristine TryDroppingSingleItem 55159-55164): the velocity is f0, f1; the
+				// args are x, y, width, height, type, stack, prefix (ints[1..7]). The rng draws inside NewItem stay in order.
+				Item.NewItem(velocity: new Vector2(c.Floats[0], c.Floats[1]), source: p.GetItemSource_Death(), X: a1, Y: a2, Width: a3, Height: a4, type: a5, stack: c.Ints[6], noBroadcast: false, prefix: c.Ints[7]);
+				InvalidateContext();
+				return true;
+			case HurtCall.KillMeDropLoadout:
+				// loadouts[a1].TryDroppingItems(this, itemSource_Death) (pristine 55143-55147).
+				p.Loadouts[a1].TryDroppingItems(p, p.GetItemSource_Death());
+				InvalidateContext();
+				return true;
+			case HurtCall.KillMeDropRewardItems:
+				// The managed reward reset (pristine 55129-55137): SetDefaults(3507), Prefix(-1) for slots 0, 1 (3509) and 2 (3506).
+				p.inventory[0].SetDefaults(3507);
+				p.inventory[0].Prefix(-1);
+				p.inventory[1].SetDefaults(3509);
+				p.inventory[1].Prefix(-1);
+				p.inventory[2].SetDefaults(3506);
+				p.inventory[2].Prefix(-1);
+				InvalidateContext();
+				return true;
+			case HurtCall.KillMeDropTurnRowToAir:
+				// The managed TurnToAir of one item row (the native defaults had no copy): the row's Item object.
+				ItemAtRow(p, a1, 0).TurnToAir();
 				InvalidateContext();
 				return true;
 			case HurtCall.KillMeHardcore:
