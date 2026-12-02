@@ -19,8 +19,9 @@ pub const MAX_RECIPES: usize = 3700;
 struct RecipeEnv;
 
 impl DefaultsEnv for RecipeEnv {
+    /// The registry's count (mod-readiness rule 1). Unset, 0: every type is then out of range, so the build refuses.
     fn item_count(&self) -> i32 {
-        6196
+        super::registry::item_count().unwrap_or(0)
     }
     fn variant_condition(&self, _condition: u8) -> bool {
         false
@@ -207,6 +208,9 @@ pub struct RecipeBook {
 
 impl RecipeBook {
     pub fn build() -> Result<Self, RecipeError> {
+        // Tests run without the bridge: they take the vanilla count (the test-only constant, as in defaults_table).
+        #[cfg(test)]
+        let _ = super::registry::set_item_count(super::defaults_table::VANILLA_ITEM_COUNT);
         Self::build_from(RECIPE_ROWS, RECIPE_GROUPS)
     }
 

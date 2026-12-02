@@ -535,6 +535,25 @@ tables are ABI 37-38 work. The gate is not closed in full until those rows are d
   - `gen-travel-shop.py` checks its 3637 switch shape and raises on any other form (no switch-label parser).
 - Result: no change needed. The counts above are the audit, recorded here; they are not a regression test yet.
 
+## ABI 37 integration gate (2026-12-02, live)
+
+Recipes: the book (3,292 table rows plus 311 reverse recipes = 3,603) goes live through the native book, with the
+sweep against managed.
+
+| Step | Scope | State |
+|---|---|---|
+| 37.1 FFI | `item/recipe_export.rs`: `trs_recipe_count`, `trs_recipe_get` (row by index, `RecipeOut`); the book reads the registry count (`RecipeEnv` no longer hard-codes 6196; tests set the vanilla count) | done; cargo test 1325 passed |
+| 37.2 sweep | `csharp/common/PortDiag/RecipeSweep.cs` (from `ItemRecordBridge.SelfCheck`, `RECIPE_SWEEP=1`): every managed `Main.recipe[i]` against the native row: result, ingredients in order, accepted groups, station, the eleven flags, shimmer results | done: rows 3,603 (managed 3,603, native 3,603), mismatches 0 (`reports/run-server-115390.log`) |
+| 37.3 live populate | `RecipeBridge.cs` (`Populate`, `RECIPE_LIVE=1`); rewriter mode `recipe-live` (`SetupRecipes` jumps after `SetupTileInheritance();` to `RecipePost:`, so the reverse calls are skipped and the pristine post-steps run managed) | done: `[RECIPE] live: populated 3603 rows natively`, sweep 0 mismatches over the populated rows |
+| 37.4 600-tick arms | default with `RECIPE_LIVE=1 RECIPE_SWEEP=1`; `PLAYER_LIVE=1` with the same flags | both `3c845d60b2ea` = `oracle/mybase.txt` |
+| 37.5 census | `RECIPE_LIVE=1 RECIPE_SWEEP=1 PLAYER_CENSUS=1 PLAYER_LIVE=1 ORACLE_WAIT_CAP=900`, 7,000 ticks (`reports/run-server-116417.log`) | 48/48 phases, failures 0, managed 0, declined none, ready=1, self-checks ok (player record, item record, recipe sweep) |
+
+Not in this gate (open, ABI 37 part 2): the availability route (`Recipe.UpdateRecipeList`, `CollectedEnoughItemsToCraft`,
+`HowManyTimesCanRecipeBeCrafted`) runs only in the client's crafting UI (`Main.cs` 42602, `NewCraftingUI.cs` 591), so the
+headless census cannot reach it; it needs the client play test. The derived sets (quick lookups, materials, crafted maps,
+`ShimmerTransforms.RecipeSets`) are still computed managed over the populated rows; the Rust derived sets are checked by
+the unit tests only. The crafting UI, the guide item and `ToString` stay managed.
+
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
 Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this

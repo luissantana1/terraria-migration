@@ -21,6 +21,7 @@ pub mod prefix;
 pub mod prefix_table;
 pub mod recipe;
 pub mod recipe_avail;
+pub mod recipe_export;
 pub mod recipe_shimmer;
 pub mod recipe_table;
 pub mod shop;
