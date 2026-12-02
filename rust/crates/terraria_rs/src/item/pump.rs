@@ -28,11 +28,11 @@ use super::world::{
     try_combining_into_nearby_items, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
     try_fill_bucket, try_granting_make_a_wish_set, Effect, ItemRowSet, ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
-    WorldError, WorldItem, NET_CLIENT, NET_SERVER,
+    WorldError, WorldItem, NET_CLIENT, NET_SERVER, NO_PLAYER,
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
 use super::world_native::{NativeItemEnv, NoManagedBodies};
-use super::world_owner::{find_owner, PlayerPickupView};
+use super::world_owner::PlayerPickupView;
 use super::world_voodoo::{npc_bit_count, set_npc_bit, take_npc_nth, NpcStrikeEnv, VOODOO_NPC_SLOTS, VOODOO_NPC_WORDS};
 use crate::item_record::ItemRecord;
 use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_PRESENTATION, NPC_CMD_SERVICE, NPC_CMD_SOUND, NPC_CMD_STRIKE_NPC};
@@ -134,6 +134,8 @@ const PH_VOODOO_KILL_DONE: u16 = 14;
 const PH_VOODOO_STRUCK: u16 = 15;
 /// The bunny's `SpawnWOF` ran: the bunny scan continues.
 const PH_VOODOO_WOF_DONE: u16 = 16;
+/// The client voodoo's owner is sent (`FindOwner(true)` on a client): the rest of the physics follows.
+const PH_OWNER_SENT: u16 = 17;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -667,16 +669,23 @@ fn world_tail<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldIt
 }
 
 /// `WorldItem.CheckLavaDeath` through the pump. A plain item dies natively and its SyncItem is a NET_SEND yield. A voodoo
-/// doll dies the same way, then its loop runs (`voodoo_scan`). A client's voodoo asks for its owner (`find_owner`, a
-/// direct call as before) and does not die here.
+/// doll dies the same way, then its loop runs (`voodoo_scan`). A client's voodoo does not die here: it sends its owner
+/// (`FindOwner(true)` on a client, the NET_SEND yield `PH_OWNER_SENT`), then the tail.
 fn lava_begin<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
     if me.player_reserved_for != g.my_player() || me.is_air() {
         return world_tail(g, s, me);
     }
     if me.inner.type_ == 267 {
         if g.net_mode() == NET_CLIENT {
-            find_owner(g, me, true).map_err(world_err)?;
-            return world_tail(g, s, me);
+            // `FindOwner(true)` on a client: the grab reservation is dropped and the owner is sent. An instanced item, or
+            // one with no owner, is left as it is (pristine's early outs).
+            me.time_to_keep_reservation = 0;
+            if me.instanced || me.player_reserved_for == NO_PLAYER {
+                return world_tail(g, s, me);
+            }
+            me.player_reserved_for = NO_PLAYER;
+            let owner = NetMessage::OwnerToServer { who: me.who_am_i, force_assign: true };
+            return yield_at(s, PH_OWNER_SENT, net_send(Effect::Net(owner)));
         }
         s.voodoo.num = me.inner.stack;
         me.turn_to_air(g);
@@ -832,6 +841,7 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_SHIMMER_LIGHT_DONE => shimmer_rest(&mut g, &mut s, &mut me, items),
         PH_SHIMMER_GET_DONE => head_tail(&mut g, &mut s, &mut me, items),
         PH_LAVA_SYNCED => world_tail(&mut g, &mut s, &mut me),
+        PH_OWNER_SENT => world_tail(&mut g, &mut s, &mut me),
         PH_VOODOO_SYNCED => voodoo_scan(&mut g, &mut s, &mut me),
         PH_VOODOO_KILL_DONE => voodoo_strike_yield(&mut s),
         PH_VOODOO_STRUCK => voodoo_struck(&mut g, &mut s, &mut me),

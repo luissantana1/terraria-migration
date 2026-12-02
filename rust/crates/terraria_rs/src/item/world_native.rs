@@ -12,7 +12,7 @@
 
 use std::cell::Cell;
 
-use super::pump::{ItemStream, ITEM_ERR_UNSUPPORTED};
+use super::pump::{ItemStream, ITEM_ERR_BAD_ARGUMENT, ITEM_ERR_UNSUPPORTED};
 use super::defaults::{apply_defaults, ColorValue, DefaultsEnv};
 use super::registry;
 use super::variant_table::CONDITION_REMIX_WORLD;
@@ -231,9 +231,75 @@ pub enum NpcEffect {
     WallOfFlesh { x: f32, y: f32 },
 }
 
+/// One player slot as the item reads need it (`Main.player[i]`: active, dead, team, the box and `ZoneDesert`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerRow {
+    pub active: bool,
+    pub dead: bool,
+    pub team: i32,
+    pub position: Vec2,
+    pub width: i32,
+    pub height: i32,
+    pub zone_desert: bool,
+}
+
+/// The vanilla player slot count (`Main.player`). A host installs at most this many rows.
+pub const PLAYER_VIEW_CAP: usize = 255;
+/// The vanilla NPC slot count (`Main.npc`). A host installs at most this many rows.
+pub const NPC_VIEW_CAP: usize = 200;
+
 /// The NPC view the native NPC reads answer from, one row per slot. Installed by the host with the tile grid; `None`
 /// leaves the reads unanswered (the step is refused).
 static NPC_VIEW: Mutex<Option<Vec<NpcRow>>> = Mutex::new(None);
+/// The player view the native player reads answer from (`FindClosest`, `player_active`, `ZoneDesert`). Packed once per
+/// tick by the host; `None` leaves the reads unanswered.
+static PLAYER_VIEW: Mutex<Option<Vec<PlayerRow>>> = Mutex::new(None);
+
+/// Installs the NPC view (`None` leaves the reads unanswered). Refused above [`NPC_VIEW_CAP`] rows.
+pub fn install_npc_view(view: Option<Vec<NpcRow>>) -> Result<(), i32> {
+    if view.as_ref().is_some_and(|v| v.len() > NPC_VIEW_CAP) {
+        return Err(ITEM_ERR_BAD_ARGUMENT);
+    }
+    *lock_or_recover(&NPC_VIEW) = view;
+    Ok(())
+}
+
+/// Installs the player view (`None` leaves the reads unanswered). Refused above [`PLAYER_VIEW_CAP`] rows.
+pub fn install_player_view(view: Option<Vec<PlayerRow>>) -> Result<(), i32> {
+    if view.as_ref().is_some_and(|v| v.len() > PLAYER_VIEW_CAP) {
+        return Err(ITEM_ERR_BAD_ARGUMENT);
+    }
+    *lock_or_recover(&PLAYER_VIEW) = view;
+    Ok(())
+}
+
+fn player_view_row(index: i32) -> Option<PlayerRow> {
+    let view = lock_or_recover(&PLAYER_VIEW);
+    view.as_ref()?.get(usize::try_from(index).ok()?).copied()
+}
+
+/// `Player.FindClosest(position, width, height)` (pristine Player.cs 4934, the port in `projectile/targeting.rs`) over the
+/// view: the first active player is the default, then the nearest living active player by the Manhattan distance between
+/// the centres. Returns 0 when no player is active, as pristine does.
+pub fn closest_in_view(view: &[PlayerRow], position: Vec2, width: i32, height: i32) -> i32 {
+    let mut result = 0i32;
+    if let Some(i) = view.iter().position(|p| p.active) {
+        result = i as i32;
+    }
+    let mut best = -1.0f32;
+    let (cx, cy) = (position.x + (width / 2) as f32, position.y + (height / 2) as f32);
+    for (j, p) in view.iter().enumerate() {
+        if !p.active || p.dead {
+            continue;
+        }
+        let d = (p.position.x + (p.width / 2) as f32 - cx).abs() + (p.position.y + (p.height / 2) as f32 - cy).abs();
+        if best == -1.0 || d < best {
+            best = d;
+            result = j as i32;
+        }
+    }
+    result
+}
 /// The NPC effects of a view-backed run, in order (the host applies them; the native run records them).
 static NPC_EFFECTS: Mutex<Vec<NpcEffect>> = Mutex::new(Vec::new());
 
@@ -432,11 +498,18 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
             _ => self.trap(ITEM_ERR_UNSUPPORTED),
         }
     }
-    fn closest_player(&self, _position: Vec2, _width: i32, _height: i32) -> i32 {
-        self.unanswered(NO_PLAYER)
+    fn closest_player(&self, position: Vec2, width: i32, height: i32) -> i32 {
+        let answer = lock_or_recover(&PLAYER_VIEW).as_ref().map(|v| closest_in_view(v, position, width, height));
+        match answer {
+            Some(p) => p,
+            None => self.unanswered(NO_PLAYER),
+        }
     }
-    fn player_zone_desert(&self, _player: i32) -> bool {
-        self.unanswered(false)
+    fn player_zone_desert(&self, player: i32) -> bool {
+        match player_view_row(player) {
+            Some(r) => r.zone_desert,
+            None => self.unanswered(false),
+        }
     }
     fn effect(&mut self, effect: Effect) {
         match effect {
@@ -474,8 +547,11 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
     fn player_pickup(&self, _player: i32, _item: &WorldItem) -> PlayerPickupView {
         self.unanswered(PlayerPickupView::default())
     }
-    fn player_active(&self, _player: i32) -> bool {
-        self.unanswered(false)
+    fn player_active(&self, player: i32) -> bool {
+        match player_view_row(player) {
+            Some(r) => r.active,
+            None => self.unanswered(false),
+        }
     }
     fn hopper_in_range(&self, _item: &WorldItem) -> bool {
         self.unanswered(false)
@@ -497,7 +573,7 @@ mod tests {
         ITEM_SERVICE_VISUAL_EFFECTS,
     };
     use crate::item::world::tests::FakeEnv;
-    use crate::item::world::{update_item, WorldError, NET_SINGLE, ITEM_TABLE_ROWS};
+    use crate::item::world::{update_item, WorldError, NET_CLIENT, NET_SINGLE, ITEM_TABLE_ROWS};
     use crate::item::world_ffi::{WorldItemC, ITEM_WORLD_DAY_TIME, ITEM_WORLD_WORLD_SURFACE};
     use crate::item_record::ItemRecord;
     use crate::npc::NpcRng;
@@ -549,7 +625,89 @@ mod tests {
         let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
         *grid().lock().unwrap_or_else(|e| e.into_inner()) = g;
         install_npcs(None);
+        install_player_view(None).unwrap();
         guard
+    }
+
+    fn player_at(x: f32, y: f32, zone_desert: bool) -> PlayerRow {
+        PlayerRow { active: true, dead: false, team: 0, position: Vec2::new(x, y), width: 20, height: 42, zone_desert }
+    }
+
+    #[test]
+    fn closest_player_and_the_player_reads_answer_from_the_view() {
+        let _g = install(None);
+        let view = vec![
+            PlayerRow { active: false, ..player_at(400.0, 480.0, false) },
+            PlayerRow { dead: true, ..player_at(400.0, 480.0, false) },
+            player_at(100.0, 100.0, false),
+            player_at(410.0, 470.0, true),
+        ];
+        install_player_view(Some(view)).unwrap();
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        let at = Vec2::new(400.0, 480.0);
+        assert_eq!(env.closest_player(at, 16, 16), 3);
+        assert!(env.player_zone_desert(3) && !env.player_zone_desert(2));
+        assert!(env.player_active(2) && !env.player_active(0) && env.player_active(1));
+        assert!(env.fault().is_none());
+        // No active player: pristine's answer is 0.
+        install_player_view(Some(vec![PlayerRow::default(); 3])).unwrap();
+        assert_eq!(env.closest_player(at, 16, 16), 0);
+        // No view: unanswered, and the step would be refused.
+        install_player_view(None).unwrap();
+        assert_eq!(env.closest_player(at, 16, 16), NO_PLAYER);
+        assert_eq!(env.fault(), Some(ITEM_ERR_UNSUPPORTED));
+        // The cap is the vanilla slot count.
+        assert_eq!(install_player_view(Some(vec![PlayerRow::default(); PLAYER_VIEW_CAP + 1])), Err(ITEM_ERR_BAD_ARGUMENT));
+        assert_eq!(install_npc_view(Some(vec![NpcRow::default(); NPC_VIEW_CAP + 1])), Err(ITEM_ERR_BAD_ARGUMENT));
+    }
+
+    #[test]
+    fn a_grabbed_wet_stack_reads_the_player_view_through_the_export_and_equals_the_direct_run() {
+        // The heroic-set item (74) wet, a single stack reserved for the local player, grab delay running: the set check asks for the closest
+        // player (no desert here, so nothing spawns). The export equals the direct run with the view installed.
+        let _g = install(Some(liquid_grid(255, 0)));
+        install_player_view(Some(vec![player_at(398.0, 470.0, false)])).unwrap();
+        let input = world_input();
+        let at = Vec2::new(400.0, 480.0);
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(9));
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut item = drop_item(74, at, 1);
+        item.player_reserved_for = 0;
+        item.grab_delay_time = 30;
+        item.grab_delay_player = 0;
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = item;
+        let mut rows = packed(&[(0, item)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        for tick in 0..3 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, _, _) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+        }
+        let stack = table[0].inner.stack;
+        assert_eq!(stack, 1);
+    }
+
+    #[test]
+    fn a_grabbed_wet_stack_in_the_desert_still_needs_the_shimmered_spawn_and_is_refused() {
+        // The closest player is in the desert: the wish set's shimmered spawns are not yield points yet, so the run is refused.
+        let _g = install(Some(liquid_grid(255, 0)));
+        install_player_view(Some(vec![player_at(398.0, 470.0, true)])).unwrap();
+        let mut direct = NativeItemEnv::new(world_input(), DrawingBodies);
+        let mut item = drop_item(74, Vec2::new(400.0, 480.0), 1);
+        item.player_reserved_for = 0;
+        item.grab_delay_time = 30;
+        item.grab_delay_player = 0;
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = item;
+        let mut lock = 0;
+        direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+        assert_eq!(direct.fault(), Some(ITEM_ERR_UNSUPPORTED));
     }
 
     /// Installs the NPC view (or none) and clears the recorded NPC effects.
@@ -848,6 +1006,36 @@ mod tests {
         assert_eq!(kinds[5], (ITEM_CMD_SERVICE, ITEM_SERVICE_SPAWN_WOF));
         assert_eq!(kinds.last(), Some(&(ITEM_CMD_SERVICE, ITEM_SERVICE_VISUAL_EFFECTS)));
         assert_eq!(kinds.iter().filter(|k| k.0 == ITEM_CMD_STRIKE_NPC).count(), 3);
+    }
+
+    #[test]
+    fn a_client_voodoo_in_lava_sends_its_owner_through_the_export_and_equals_the_direct_run() {
+        // On a client the voodoo doll does not die: it sends its owner (`FindOwner(true)`), then the tail runs. The export
+        // yields that NET_SEND (no direct call) and agrees with the direct run for the rows, the stream and the yields.
+        let _g = install(Some(liquid_grid(255, 1)));
+        let mut input = world_input();
+        input.net_mode = NET_CLIENT;
+        let at = Vec2::new(400.0, 480.0);
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(4));
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut doll = drop_item(267, at, 3);
+        doll.player_reserved_for = 0;
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = doll;
+        let mut rows = packed(&[(0, doll)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+        assert!(direct.fault().is_none());
+        assert_eq!(table[0].player_reserved_for, NO_PLAYER);
+        let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+        assert_eq!(status, 0);
+        assert_eq!(as_items(&rows), table);
+        assert_eq!(NpcRng::from_rng(direct.rng()), rng);
+        let owner = net_effect_kind(NetMessage::OwnerToServer { who: 0, force_assign: true });
+        assert!(yields.contains(&(ITEM_CMD_NET_SEND, owner)), "{yields:?}");
+        assert!(take_npc_effects().is_empty());
     }
 
     #[test]
