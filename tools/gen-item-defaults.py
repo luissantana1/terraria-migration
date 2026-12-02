@@ -1356,7 +1356,7 @@ def main():
     count_m = re.search(r"public static readonly short Count = (\d+);", "\n".join(open(os.path.join(PRISTINE, "ID", "ItemID.cs"), encoding="utf-8").read().split("\n")[:14000]))
     if not count_m:
         raise SystemExit("ItemID.Count not found in ID/ItemID.cs")
-    text = text.rstrip("\n") + "\n\n/// `ItemID.Count` (pristine ID/ItemID.cs): the registry's item count, generated (plans/59 ABI 36).\npub const ITEM_ID_COUNT: i32 = %s;\n" % count_m.group(1)
+    text = text.rstrip("\n") + "\n\n/// The vanilla `ItemID.Count` (pristine ID/ItemID.cs), for tests only: the running count is the registry's (item/registry.rs).\n#[cfg(test)]\npub const VANILLA_ITEM_COUNT: i32 = %s;\n" % count_m.group(1)
     table_values = {int(v) for v in re.findall(r"^\s+\((-?\d+), &\[", text, re.M)}
     table_entries = len(re.findall(r"^\s+\((-?\d+), &\[", text, re.M))
     all_values = {int(m.group(1)) for l in lines for m in [re.match(r"\s*case (-?\d+):", l)] if m}

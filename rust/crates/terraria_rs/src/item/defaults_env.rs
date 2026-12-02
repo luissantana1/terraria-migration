@@ -192,6 +192,16 @@ fn color_part(c: ColorValue, k: usize) -> i32 {
     }
 }
 
+/// Sets the item registry's count (`ItemID.Count` of the running content). The C# bridge calls it once, when the
+/// Rust library comes up. Returns 0, or `ERR_ENV_RANGE` for a count that is not positive or disagrees with an earlier one.
+#[no_mangle]
+pub extern "C" fn trs_item_registry_set_count(count: i32) -> i32 {
+    crate::guard(|| match super::registry::set_item_count(count) {
+        Ok(()) => 0,
+        Err(e) => e,
+    })
+}
+
 /// What `trs_item_set_defaults` returns besides the record: the variant id, the sound kind and name (a UTF-8 slice of
 /// static data), and the presentation flags. `presentation` 1 means the caller runs the managed body instead.
 #[repr(C)]
@@ -241,8 +251,12 @@ pub extern "C" fn trs_item_set_defaults(
         if record.is_null() || out.is_null() || proj_hook.is_null() || is_a_material.is_null() {
             return ERR_NULL;
         }
-        // The registry's count must be the generated one (ItemID.Count in pristine): a registry that differs is an error.
-        if item_count != super::defaults_table::ITEM_ID_COUNT || proj_len < 0 || material_len != item_count {
+        // The count is the registry's (set once by `trs_item_registry_set_count`): a call that disagrees is an error.
+        match super::registry::item_count() {
+            Ok(n) if n == item_count => {}
+            _ => return ERR_ENV_RANGE,
+        }
+        if proj_len < 0 || material_len != item_count {
             return ERR_ENV_RANGE;
         }
         let variant = match variant_arg {
@@ -309,7 +323,7 @@ mod tests {
     }
 
     fn inputs<'a>(hook: &'a [u8], material: &'a [u8]) -> Inputs<'a> {
-        Inputs { item_count: 6196, proj_hook: hook, is_a_material: material, conditions: 0, infected_seed: false, dye_types: [0, -1], dye: [(0, -1), (0, -1)] }
+        Inputs { item_count: crate::item::defaults_table::VANILLA_ITEM_COUNT, proj_hook: hook, is_a_material: material, conditions: 0, infected_seed: false, dye_types: [0, -1], dye: [(0, -1), (0, -1)] }
     }
 
     #[test]
@@ -379,6 +393,7 @@ mod tests {
         let mut r = ItemRecord::default();
         let mut out = DefaultsOut { variant: 0, sound_kind: 0, sound_ptr: std::ptr::null(), sound_len: 0, color_kind: 0, color_r: 0, color_g: 0, color_b: 0, color_a: 0, rebuild_tooltip: 0, dye_request: 0 };
         let (hook, mat) = (vec![0u8; 1136], vec![0u8; 6196]);
+        assert_eq!(super::super::registry::set_item_count(6196), Ok(()));
         let call = |t: i32, v: i32, rec: *mut ItemRecord, o: *mut DefaultsOut, m: &[u8]| unsafe {
             trs_item_set_defaults(t, v, 0, 0, t, 0, -1, -1, 0, -1, 6196, hook.as_ptr(), 1136, m.as_ptr(), m.len() as i32, rec, o)
         };

@@ -24,12 +24,15 @@ public static class Rust
 	/// The ABI the C# side expects. Must match `trs_abi_version()`. Bump both together whenever an
 	/// exported signature changes, so a stale .so beside a fresh host fails loudly instead of
 	/// corrupting state quietly.
-	private const int ExpectedAbi = 36;
+	private const int ExpectedAbi = 37;
 
 	private static int _state = -1;
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
 	private static extern int trs_abi_version();
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_item_registry_set_count(int count);
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
 	private static extern int trs_add(int a, int b);
@@ -649,6 +652,12 @@ public static class Rust
 			if (got != 5)
 			{
 				Console.WriteLine("[RUST] smoke test failed: trs_add(2, 3) returned " + got + " -- staying on the C# path");
+				return false;
+			}
+			// The item registry's count is runtime data (mod-readiness rule 1): set once here, before any reader runs.
+			if (trs_item_registry_set_count(Terraria.ID.ItemID.Count) != 0)
+			{
+				Console.WriteLine("[RUST] item registry count rejected -- staying on the C# path");
 				return false;
 			}
 			_state = 1;

@@ -91,7 +91,6 @@ const PH_MOVE: u16 = 61;
 const PH_DONE: u16 = 99;
 
 const VOICE_CHANGE_ITEMS: [i32; 15] = [5507, 5502, 5485, 5484, 5506, 5503, 5534, 5499, 5500, 5505, 5501, 5504, 5508, 5509, 215];
-const ITEM_ID_COUNT: f32 = crate::item::defaults_table::ITEM_ID_COUNT as f32;
 
 fn slime_can_contain_items(t: i32) -> bool {
     matches!(t, 1 | 59 | 147 | 184 | 537)
@@ -126,10 +125,10 @@ enum Branch {
 }
 
 /// The `else if` chain of the item block (only reached with SlimeCanContainItems and ai[1] > 0).
-fn item_branch(r: &NpcRecord, input: &NpcAiInput) -> Option<Branch> {
+fn item_branch(r: &NpcRecord, input: &NpcAiInput) -> Result<Option<Branch>, i32> {
     let a = r.ai[1];
     let vy = r.velocity_y;
-    Some(if a == 539.0 && input.net_mode != 1 {
+    Ok(Some(if a == 539.0 && input.net_mode != 1 {
         Branch::Dart539
     } else if a == 364.0 || a == 1104.0 || a == 365.0 || a == 1105.0 || a == 366.0 || a == 1106.0 {
         Branch::Ore
@@ -175,11 +174,11 @@ fn item_branch(r: &NpcRecord, input: &NpcAiInput) -> Option<Branch> {
         Branch::Conveyor
     } else if a == 174.0 {
         Branch::Hell
-    } else if a > 0.0 && a < ITEM_ID_COUNT && VOICE_CHANGE_ITEMS.contains(&(a as i32)) && r.life_max == r.def_life_max {
+    } else if a > 0.0 && a < crate::item::registry::item_count().map_err(|_| NPC_ERR_BAD_STATE)? as f32 && VOICE_CHANGE_ITEMS.contains(&(a as i32)) && r.life_max == r.def_life_max {
         Branch::Voice
     } else {
-        return None;
-    })
+        return Ok(None);
+    }))
 }
 
 fn draw_max(rng: &mut UnifiedRandom, max: i32) -> Result<i32, i32> {
@@ -380,7 +379,7 @@ fn step(state: &mut NpcAiState, host: &mut Option<NpcHostResult>, ctx: &NpcConte
                 state.phase = PH_AFTER_ITEMS;
                 return Ok(None);
             }
-            match item_branch(r, &input) {
+            match item_branch(r, &input)? {
                 None => state.phase = PH_AFTER_ITEMS,
                 Some(Branch::Dart539) => {
                     // Main.noTrapsWorld is not an input: the host answers the odds (300 - 120 per world flag).
@@ -767,7 +766,7 @@ fn branch_body(state: &mut NpcAiState, ctx: &NpcContext, rng: &mut UnifiedRandom
     let input = state.input;
     state.waiting = NPC_CMD_DONE;
     state.phase = PH_AFTER_ITEMS;
-    let branch = item_branch(&state.record, &input).ok_or(NPC_ERR_BAD_STATE)?;
+    let branch = item_branch(&state.record, &input)?.ok_or(NPC_ERR_BAD_STATE)?;
     let r = &mut state.record;
     match branch {
         Branch::Dirt => {

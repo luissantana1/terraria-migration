@@ -99053,5 +99053,6 @@ pub fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {
     }
 }
 
-/// `ItemID.Count` (pristine ID/ItemID.cs): the registry's item count, generated (plans/59 ABI 36).
-pub const ITEM_ID_COUNT: i32 = 6196;
+/// The vanilla `ItemID.Count` (pristine ID/ItemID.cs), for tests only: the running count is the registry's (item/registry.rs).
+#[cfg(test)]
+pub const VANILLA_ITEM_COUNT: i32 = 6196;

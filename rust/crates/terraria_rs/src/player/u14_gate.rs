@@ -140,10 +140,10 @@ fn is_valid_dirt_rod_target(x: i32, y: i32) -> Result<bool, i32> {
     Ok(active && matches!(t, 0 | 2 | 23 | 109 | 199 | 477 | 492))
 }
 
-/// `AmmoID.Sets.IsArrow` / `IsBullet` / `IsSpecialist` (pristine AmmoID.cs; `ItemID.Count` = 6196 entries).
-const ITEM_ID_COUNT: i32 = crate::item::defaults_table::ITEM_ID_COUNT;
+/// `AmmoID.Sets.IsArrow` / `IsBullet` / `IsSpecialist` (pristine AmmoID.cs; the entries run to `ItemID.Count`, the registry's).
 fn ammo_set(set: &[i32], t: i32) -> Result<bool, i32> {
-    if !(0..ITEM_ID_COUNT).contains(&t) {
+    let count = crate::item::registry::item_count().map_err(|_| PLAYER_ERR_TABLE)?;
+    if !(0..count).contains(&t) {
         return Err(PLAYER_ERR_TABLE); // IndexOutOfRange in C#: the managed body throws the same way
     }
     Ok(set.contains(&t))
