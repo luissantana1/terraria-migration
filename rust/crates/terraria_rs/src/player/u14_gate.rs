@@ -141,7 +141,7 @@ fn is_valid_dirt_rod_target(x: i32, y: i32) -> Result<bool, i32> {
 }
 
 /// `AmmoID.Sets.IsArrow` / `IsBullet` / `IsSpecialist` (pristine AmmoID.cs; `ItemID.Count` = 6196 entries).
-const ITEM_ID_COUNT: i32 = 6196;
+const ITEM_ID_COUNT: i32 = crate::item::defaults_table::ITEM_ID_COUNT;
 fn ammo_set(set: &[i32], t: i32) -> Result<bool, i32> {
     if !(0..ITEM_ID_COUNT).contains(&t) {
         return Err(PLAYER_ERR_TABLE); // IndexOutOfRange in C#: the managed body throws the same way

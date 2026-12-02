@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Xna.Framework;
 using Terraria.Audio;
 using Terraria.GameContent.Items;
 using Terraria.Graphics.Shaders;
@@ -15,8 +16,8 @@ namespace Terraria.PortDiag;
 // the run reads is passed with the call: Main.projHook and ItemID.Sets.IsAMaterial as the managed bool arrays (pinned for
 // the call), the two dye lookups of the call's type, the variant conditions and Main.infectedSeed. The variant and the
 // sound are not in the record: the variant is an id (D8) mapped to the managed ItemVariant, the sound is a name mapped to
-// the SoundID object. The reference fields ResetStats clears are reset here. Presentation colour writes are not in the
-// record: a type that writes one runs the managed body (the native run reports it).
+// the SoundID object. The colour is a native output (the last write, or the reset), set from the run; the reference fields
+// ResetStats clears are reset here.
 internal static unsafe class ItemDefaultsBridge
 {
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_item_set_defaults(int itemType, int variantArg, uint conditions, int infectedSeed, int dyeType, int dyeArmor, int dyeHair, int dyeType2, int dyeArmor2, int dyeHair2, int itemCount, byte* projHook, int projLen, byte* isAMaterial, int materialLen, NativeItemRecord* record, DefaultsOut* result);
@@ -28,9 +29,17 @@ internal static unsafe class ItemDefaultsBridge
 		public int SoundKind;
 		public IntPtr SoundPtr;
 		public int SoundLen;
-		public int Presentation;
+		public int ColorKind;
+		public int ColorR, ColorG, ColorB, ColorA;
 		public int RebuildTooltip;
 		public int DyeRequest;
+	}
+
+	/// The native run's shadow state: the record and the colour it leaves.
+	internal sealed class ShadowState
+	{
+		public NativeItemRecord Rec;
+		public Color Color;
 	}
 
 	/// Returned by the native run when it read the dye of another type (the record's `type` changed in the switch): the
@@ -54,8 +63,8 @@ internal static unsafe class ItemDefaultsBridge
 	internal static bool Live => LiveOn;
 
 	/// The live route of `Item.SetDefaults(type, variant)`: applies the native run to `item` and returns true. Returns
-	/// false, leaving `item` untouched, for the managed body: a negative type, a presentation colour write, or a native
-	/// error (the first three are printed).
+	/// false, leaving `item` untouched, for the managed body: a negative type or a native error (the first three are
+	/// printed).
 	internal static bool TryLive(Item item, int type, ItemVariant variant)
 	{
 		if (!LiveOn || type < 0) return false;
@@ -66,18 +75,13 @@ internal static unsafe class ItemDefaultsBridge
 			if (_liveErrors <= 3) Console.WriteLine("[ITEM] live SetDefaults(" + type + ") native code " + code + "; managed body runs");
 			return false;
 		}
-		if (o.Presentation != 0)
-		{
-			_liveManaged++;
-			return false;
-		}
 		Apply(item, ref rec, o);
 		return true;
 	}
 
 	/// The shadow route: the native run on the item's state before the managed body (which the caller runs after this).
 	/// Null when shadow is off or the native run refuses.
-	internal static NativeItemRecord? ShadowBegin(Item item, int type, ItemVariant variant)
+	internal static ShadowState ShadowBegin(Item item, int type, ItemVariant variant)
 	{
 		if (!ShadowOn || type < 0) return null;
 		if (!RunNative(item, type, variant, out NativeItemRecord rec, out DefaultsOut o, out int code))
@@ -86,22 +90,39 @@ internal static unsafe class ItemDefaultsBridge
 			if (_shadowRefused <= 3) Console.WriteLine("[ITEM] shadow SetDefaults(" + type + ") native refused: code " + code);
 			return null;
 		}
-		return rec;
+		return new ShadowState { Rec = rec, Color = ColorOf(o) };
 	}
 
-	/// Compares the managed body's result with the native run from ShadowBegin (the record only).
-	internal static void ShadowCompare(Item managed, NativeItemRecord? native, int type)
+	/// Compares the managed body's result with the native run from ShadowBegin (the record and the colour).
+	internal static void ShadowCompare(Item managed, ShadowState native, int type)
 	{
 		if (native == null) return;
 		_shadowCalls++;
 		NativeItemRecord m = default;
 		ItemRecordBridge.Pack(managed, ref m);
-		NativeItemRecord n = native.Value;
+		NativeItemRecord n = native.Rec;
 		string diff = ItemRecordBridge.FirstDifference(&m, &n);
+		if (diff == null && managed.color != native.Color) diff = "color";
 		if (diff != null)
 		{
 			_shadowMismatches++;
 			if (_shadowMismatches <= 3) Console.WriteLine("[ITEM] shadow SetDefaults(" + type + ") differs at " + diff);
+		}
+	}
+
+	/// The colour the native run leaves (`color` is not in the record): the reset value, a literal, or a colour of the
+	/// local player (`Main.player[Main.myPlayer]`, read here: the run names the source).
+	internal static Color ColorOf(DefaultsOut o)
+	{
+		switch (o.ColorKind)
+		{
+			case 0: return default;
+			case 1: return new Color((byte)o.ColorR, (byte)o.ColorG, (byte)o.ColorB, (byte)o.ColorA);
+			case 2: return Main.player[Main.myPlayer].hairColor;
+			case 3: return Main.player[Main.myPlayer].pantsColor;
+			case 4: return Main.player[Main.myPlayer].shirtColor;
+			case 5: return Main.player[Main.myPlayer].skinColor;
+			default: throw new InvalidOperationException("unknown colour kind " + o.ColorKind);
 		}
 	}
 
@@ -112,7 +133,7 @@ internal static unsafe class ItemDefaultsBridge
 	}
 
 	/// `Item.SetDefaults(type, variant)` through the native run, for the sweep: applies to `item` and returns true, or
-	/// false with `code` set on a native error. A presentation write is not refused here (the sweep compares the record).
+	/// false with `code` set on a native error.
 	internal static bool SetDefaults(Item item, int type, ItemVariant variant, out int code)
 	{
 		if (!RunNative(item, type, variant, out NativeItemRecord rec, out DefaultsOut o, out code)) return false;
@@ -120,6 +141,7 @@ internal static unsafe class ItemDefaultsBridge
 		VariantSetter.Invoke(item, new object[] { VariantOf(o.Variant) });
 		if (o.SoundKind == SoundName) item.UseSound = SoundByName(Encoding.UTF8.GetString((byte*)o.SoundPtr, o.SoundLen));
 		else if (o.SoundKind == SoundNull) item.UseSound = null;
+		item.color = ColorOf(o);
 		return true;
 	}
 
@@ -170,7 +192,7 @@ internal static unsafe class ItemDefaultsBridge
 		VariantSetter.Invoke(item, new object[] { VariantOf(o.Variant) });
 		if (o.SoundKind == SoundName) item.UseSound = SoundByName(Encoding.UTF8.GetString((byte*)o.SoundPtr, o.SoundLen));
 		else if (o.SoundKind == SoundNull) item.UseSound = null;
-		item.color = default;
+		item.color = ColorOf(o);
 		item.ToolTip = null;
 		item.BestiaryNotes = null;
 		item.shopCustomPrice = null;

@@ -4,7 +4,7 @@
 
 #![allow(clippy::all)]
 
-use super::defaults::{BinOp, CallFn, CastTy, DefaultOp, Expr, UnOp, Val};
+use super::defaults::{BinOp, CallFn, CastTy, ColorSource, DefaultOp, Expr, UnOp, Val};
 use crate::item_record::ItemRecord;
 
 pub const SET_DEFAULTS_METHODS: usize = 5;
@@ -3925,7 +3925,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Break,
                 ]),
                 (22, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 160, g: 145, b: 130, a: 110 },
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(1500) },
@@ -3944,7 +3944,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 1, expr: &Expr::I(12) },
                     DefaultOp::Set { field: 44, expr: &Expr::I(175) },
                     DefaultOp::Set { field: 69, expr: &Expr::I(23) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 0, g: 80, b: 255, a: 100 },
                     DefaultOp::Set { field: 78, expr: &Expr::I(5) },
                     DefaultOp::Set { field: 41, expr: &Expr::B(true) },
                     DefaultOp::Break,
@@ -4482,7 +4482,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 (65, &[
                     DefaultOp::Set { field: 37, expr: &Expr::F(5.0f32) },
                     DefaultOp::Set { field: 44, expr: &Expr::I(100) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 150, g: 150, b: 150, a: 0 },
                     DefaultOp::Set { field: 36, expr: &Expr::I(25) },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 46, expr: &Expr::F(1.0f32) },
@@ -7132,7 +7132,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Shirt),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
                 ]),
@@ -7141,7 +7141,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Pants),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
                 ]),
@@ -7150,7 +7150,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(20) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(10000) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Hair),
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
                 ]),
@@ -7325,7 +7325,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Break,
                 ]),
                 (282, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(50) },
@@ -7377,7 +7377,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Break,
                 ]),
                 (286, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(53) },
@@ -7820,7 +7820,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(16) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(14) },
                     DefaultOp::Set { field: 78, expr: &Expr::I(200) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 123, g: 167, b: 163, a: 255 },
                     DefaultOp::Break,
                 ]),
                 (320, &[
@@ -14409,7 +14409,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Break,
                 ]),
                 (823, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 44, expr: &Expr::I(255) },
                     DefaultOp::Set { field: 0, expr: &Expr::I(24) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(8) },
@@ -46520,7 +46520,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                 ]),
                 (3002, &[
                     DefaultOp::Set { field: 44, expr: &Expr::I(0) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
@@ -48054,7 +48054,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Return,
                 ]),
                 (3112, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(515) },
@@ -75619,7 +75619,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Break,
                 ]),
                 (4776, &[
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::SetColor { r: 255, g: 255, b: 255, a: 0 },
                     DefaultOp::Set { field: 22, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 68, expr: &Expr::F(6.0f32) },
                     DefaultOp::Set { field: 67, expr: &Expr::I(870) },
@@ -80229,7 +80229,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Hair),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
@@ -80240,7 +80240,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Hair),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
@@ -80251,7 +80251,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 66, expr: &Expr::Cast(CastTy::Int, &Expr::I(1)) },
                     DefaultOp::Set { field: 78, expr: &Expr::Cast(CastTy::Int, &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(1), Expr::I(0), Expr::I(0)])) },
                     DefaultOp::Set { field: 63, expr: &Expr::Cast(CastTy::Sbyte, &Expr::Bin(BinOp::Add, &Expr::I(2), &Expr::Bin(BinOp::Sub, &Expr::Type, &Expr::I(5104)))) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Hair),
                     DefaultOp::Set { field: 24, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Break,
@@ -80710,7 +80710,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(274) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Skin),
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)]) },
@@ -85174,7 +85174,7 @@ pub static ITEM_DEFAULT_OPS: &[&[DefaultOp]] = &[
                     DefaultOp::Set { field: 0, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 1, expr: &Expr::I(18) },
                     DefaultOp::Set { field: 49, expr: &Expr::I(277) },
-                    DefaultOp::Presentation("color"),
+                    DefaultOp::ColorSource(ColorSource::Skin),
                     DefaultOp::Set { field: 66, expr: &Expr::I(1) },
                     DefaultOp::Set { field: 81, expr: &Expr::B(true) },
                     DefaultOp::Set { field: 78, expr: &Expr::Call(CallFn::Sell, &[Expr::I(0), Expr::I(0), Expr::I(50), Expr::I(0)]) },
@@ -99052,3 +99052,6 @@ pub fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {
         _ => {}
     }
 }
+
+/// `ItemID.Count` (pristine ID/ItemID.cs): the registry's item count, generated (plans/59 ABI 36).
+pub const ITEM_ID_COUNT: i32 = 6196;

@@ -47,6 +47,7 @@ internal static unsafe class ItemDefaultsSweep
 				string why = diff;
 				if (diff == null && managed.Variant != native.Variant) why = "variant";
 				if (diff == null && !ReferenceEquals(managed.UseSound, native.UseSound)) why = "sound";
+				if (diff == null && managed.color != native.color) why = "color";
 				if (why != null)
 				{
 					mismatches++;

@@ -91,7 +91,7 @@ const PH_MOVE: u16 = 61;
 const PH_DONE: u16 = 99;
 
 const VOICE_CHANGE_ITEMS: [i32; 15] = [5507, 5502, 5485, 5484, 5506, 5503, 5534, 5499, 5500, 5505, 5501, 5504, 5508, 5509, 215];
-const ITEM_ID_COUNT: f32 = 6196.0;
+const ITEM_ID_COUNT: f32 = crate::item::defaults_table::ITEM_ID_COUNT as f32;
 
 fn slime_can_contain_items(t: i32) -> bool {
     matches!(t, 1 | 59 | 147 | 184 | 537)

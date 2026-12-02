@@ -157,6 +157,10 @@ pub enum DefaultOp {
     Return,
     /// `break;`: ends the enclosing switch (the rest of its case body is skipped).
     Break,
+    /// `color = new Color(r, g, b, a);` (an output, see `ColorValue`).
+    SetColor { r: i32, g: i32, b: i32, a: i32 },
+    /// `color = Main.player[Main.myPlayer].<name>;` (an output, see `ColorValue`).
+    ColorSource(ColorSource),
     /// `goto case N;`: continues at the body of case N of the enclosing switch (which then ends).
     Goto(i32),
     Switch { cases: &'static [(i32, &'static [DefaultOp])], default: &'static [DefaultOp] },
@@ -174,6 +178,27 @@ pub enum DefaultOp {
     ClearRef(&'static str),
     /// A presentation call with no record effect (`RebuildTooltip`).
     Presentation(&'static str),
+}
+
+/// A colour of the local player that the run reads (`Main.player[Main.myPlayer].<name>`): the caller supplies it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColorSource {
+    Hair,
+    Pants,
+    Shirt,
+    Skin,
+}
+
+/// The `color` field after a run (the record holds no colour; this is the output): the last write, or the reset value.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ColorValue {
+    /// `default(Color)`: the reset, and no colour write.
+    #[default]
+    Default,
+    /// `new Color(r, g, b, a)`.
+    Literal(i32, i32, i32, i32),
+    /// `Main.player[Main.myPlayer]` hair, pants, shirt or skin colour.
+    Player(ColorSource),
 }
 
 /// Converts a value to a C# type by a cast (also the assignment conversion of the declared types).
@@ -225,9 +250,8 @@ pub trait DefaultsEnv {
 pub struct Outputs {
     /// The last `UseSound` assignment: `None` if none ran, `Some(None)` for `null`, `Some(Some(name))` for a sound.
     pub sound: Option<Option<&'static str>>,
-    /// A presentation write ran (`color = new Color(...)` or `color = Main.player[...]`): the colour is not in the record,
-    /// so a caller that needs it runs the managed body (plans/59, presentation stays managed).
-    pub presentation: bool,
+    /// The colour the run leaves (not in the record; the caller sets `Item.color` from it).
+    pub color: ColorValue,
     /// `RebuildTooltip()` ran (a managed presentation call; the native run only records that it ran).
     pub rebuild_tooltip: bool,
 }
@@ -504,11 +528,14 @@ fn run<E: DefaultsEnv>(
                     Some(_) => 0,
                 };
             }
-            DefaultOp::ClearRef(_) => {}
-            DefaultOp::Presentation(name) => match name {
-                "RebuildTooltip" => cx.out.rebuild_tooltip = true,
-                _ => cx.out.presentation = true,
-            },
+            DefaultOp::ClearRef(name) => {
+                if name == "color" {
+                    cx.out.color = ColorValue::Default;
+                }
+            }
+            DefaultOp::Presentation(_) => cx.out.rebuild_tooltip = true,
+            DefaultOp::SetColor { r, g, b, a } => cx.out.color = ColorValue::Literal(r, g, b, a),
+            DefaultOp::ColorSource(source) => cx.out.color = ColorValue::Player(source),
         }
     }
     Ok(Flow::Continue)
@@ -789,20 +816,21 @@ mod tests {
     }
 
     #[test]
-    fn presentation_types_are_flagged() {
-        // Types whose SetDefaults writes the colour (presentation, outside the record) report it, so the caller runs the
-        // managed body for them; every other type does not.
-        let mut flagged = Vec::new();
+    fn colour_outputs_cover_the_types_that_write_a_colour() {
+        // Types whose SetDefaults writes `color` (a native output since ABI 36): 18 of them, and the caller sets the
+        // colour from the output. Every other type leaves the colour at its reset value.
+        let mut written = Vec::new();
         for t in 1..6196 {
             let mut r = zeroed();
             let (out, _) = apply_defaults_with_variant(&mut r, t, &TestEnv, None).unwrap_or((Outputs::default(), 0));
-            if out.presentation {
-                flagged.push(t);
+            if out.color != ColorValue::Default {
+                written.push(t);
             }
         }
-        println!("presentation types: {} {:?}", flagged.len(), flagged);
-        assert!(!flagged.is_empty());
-        assert_eq!(flagged.len(), 18, "types whose SetDefaults writes the colour: {flagged:?}");
+        assert_eq!(written.len(), 18, "types whose SetDefaults writes the colour: {written:?}");
+        let mut r = zeroed();
+        let (out, _) = apply_defaults_with_variant(&mut r, 22, &TestEnv, None).unwrap_or((Outputs::default(), 0));
+        assert!(matches!(out.color, ColorValue::Literal(..) | ColorValue::Player(_)));
     }
 
     #[test]

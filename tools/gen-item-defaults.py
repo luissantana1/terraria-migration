@@ -864,10 +864,14 @@ class Gen:
             rs_outer = self.index[self.fields[m.group(1)][0]]
             self.stats["set"] += 1
             return inner + [("Set", rs_outer, ("Field", rs_inner))]
-        m = re.match(r"^color = (new Color\(.*\)|Main\.player\[Main\.myPlayer\]\.\w+)$", t)
+        m = re.match(r"^color = new Color\((\d+), (\d+), (\d+), (\d+)\)$", t)
         if m and "color" not in self.fields and "color" not in env:
-            # the draw colour is presentation: the record holds no colour, so the assignment has no effect on it
-            return [("Presentation", "color")]
+            # The draw colour is not in the record; it is a native output (ColorValue), set by the caller after the record.
+            return [("SetColor", tuple(int(g) for g in m.groups()))]
+        m = re.match(r"^color = Main\.player\[Main\.myPlayer\]\.(hairColor|pantsColor|shirtColor|skinColor)$", t)
+        if m and "color" not in self.fields and "color" not in env:
+            # A colour of the local player: the caller reads it (an unpacked managed read, a named input of the run).
+            return [("ColorSource", m.group(1))]
         m = re.match(r"^(\w+) = (null|default)$", t)
         if m and m.group(1) not in self.fields and m.group(1) not in env:
             # a reference, nullable or presentation field the record does not hold (BestiaryNotes, shopCustomPrice,
@@ -1048,6 +1052,10 @@ CAST_RUST = {"ushort": "Ushort", "sbyte": "Sbyte", "byte": "Byte", "short": "Sho
              "double": "Double", "long": "Long", "uint": "Uint", "ulong": "Ulong"}
 
 
+# `Main.player[Main.myPlayer].<name>` colours of the local player (the caller reads them; ColorSource in the table).
+COLOR_SOURCES = {"hairColor": "Hair", "pantsColor": "Pants", "shirtColor": "Shirt", "skinColor": "Skin"}
+
+
 def rust_expr(e):
     k = e[0]
     if k == "I":
@@ -1121,6 +1129,10 @@ def render_ops(ops, indent):
             out.append(f"{pad}DefaultOp::ClearRef(\"{op[1]}\"),")
         elif kind == "Presentation":
             out.append(f"{pad}DefaultOp::Presentation(\"{op[1]}\"),")
+        elif kind == "SetColor":
+            out.append(f"{pad}DefaultOp::SetColor {{ r: {op[1][0]}, g: {op[1][1]}, b: {op[1][2]}, a: {op[1][3]} }},")
+        elif kind == "ColorSource":
+            out.append(f"{pad}DefaultOp::ColorSource(ColorSource::{COLOR_SOURCES[op[1]]}),")
         elif kind == "Return":
             out.append(f"{pad}DefaultOp::Return,")
         elif kind == "Break":
@@ -1158,7 +1170,7 @@ def render_table(rust_order, fields_by_rs, raw, all_ops, top_ops):
     body.append("")
     body.append("#![allow(clippy::all)]")
     body.append("")
-    body.append("use super::defaults::{BinOp, CallFn, CastTy, DefaultOp, Expr, UnOp, Val};")
+    body.append("use super::defaults::{BinOp, CallFn, CastTy, ColorSource, DefaultOp, Expr, UnOp, Val};")
     body.append("use crate::item_record::ItemRecord;")
     body.append("")
     body.append("pub const SET_DEFAULTS_METHODS: usize = %d;" % len(SET_METHODS))
@@ -1339,6 +1351,12 @@ def main():
             pristine_values.add(int(m.group(1)))
             pristine_labels += 1
     text = render_table(order, fields_by_rs, gen.raw, all_ops, top_ops)
+    # The item count (ItemID.Count) as a generated constant: the registry's number, checked against the live registry by the
+    # bridge on every call (`trs_item_set_defaults` returns ERR_ENV_RANGE on a mismatch).
+    count_m = re.search(r"public static readonly short Count = (\d+);", "\n".join(open(os.path.join(PRISTINE, "ID", "ItemID.cs"), encoding="utf-8").read().split("\n")[:14000]))
+    if not count_m:
+        raise SystemExit("ItemID.Count not found in ID/ItemID.cs")
+    text = text.rstrip("\n") + "\n\n/// `ItemID.Count` (pristine ID/ItemID.cs): the registry's item count, generated (plans/59 ABI 36).\npub const ITEM_ID_COUNT: i32 = %s;\n" % count_m.group(1)
     table_values = {int(v) for v in re.findall(r"^\s+\((-?\d+), &\[", text, re.M)}
     table_entries = len(re.findall(r"^\s+\((-?\d+), &\[", text, re.M))
     all_values = {int(m.group(1)) for l in lines for m in [re.match(r"\s*case (-?\d+):", l)] if m}

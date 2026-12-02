@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use super::defaults::{apply_defaults_with_variant, DefaultsEnv, DefaultsError};
+use super::defaults::{apply_defaults_with_variant, ColorSource, ColorValue, DefaultsEnv, DefaultsError};
 use crate::item_record::ItemRecord;
 
 /// Return codes of the exports (0 is success).
@@ -112,7 +112,7 @@ pub struct DefaultsResult {
     pub variant: u8,
     pub sound_kind: i32,
     pub sound_name: &'static str,
-    pub presentation: bool,
+    pub color: ColorValue,
     pub rebuild_tooltip: bool,
 }
 
@@ -168,9 +168,28 @@ fn finish(
         variant,
         sound_kind,
         sound_name,
-        presentation: out.presentation,
+        color: out.color,
         rebuild_tooltip: out.rebuild_tooltip,
     })
+}
+
+/// The export's encoding of `ColorValue` (see `DefaultsOut::color_kind`).
+fn color_kind(c: ColorValue) -> i32 {
+    match c {
+        ColorValue::Default => 0,
+        ColorValue::Literal(..) => 1,
+        ColorValue::Player(ColorSource::Hair) => 2,
+        ColorValue::Player(ColorSource::Pants) => 3,
+        ColorValue::Player(ColorSource::Shirt) => 4,
+        ColorValue::Player(ColorSource::Skin) => 5,
+    }
+}
+
+fn color_part(c: ColorValue, k: usize) -> i32 {
+    match c {
+        ColorValue::Literal(r, g, b, a) => [r, g, b, a][k],
+        _ => 0,
+    }
 }
 
 /// What `trs_item_set_defaults` returns besides the record: the variant id, the sound kind and name (a UTF-8 slice of
@@ -182,7 +201,12 @@ pub struct DefaultsOut {
     pub sound_kind: i32,
     pub sound_ptr: *const u8,
     pub sound_len: i32,
-    pub presentation: i32,
+    /// The colour: 0 default, 1 literal (`color_r..color_a`), 2 hair, 3 pants, 4 shirt, 5 skin of the local player.
+    pub color_kind: i32,
+    pub color_r: i32,
+    pub color_g: i32,
+    pub color_b: i32,
+    pub color_a: i32,
     pub rebuild_tooltip: i32,
     /// With `ERR_DYE_REQUEST`: the type whose dye values the caller passes on the next try.
     pub dye_request: i32,
@@ -217,7 +241,8 @@ pub extern "C" fn trs_item_set_defaults(
         if record.is_null() || out.is_null() || proj_hook.is_null() || is_a_material.is_null() {
             return ERR_NULL;
         }
-        if item_count < 0 || proj_len < 0 || material_len != item_count {
+        // The registry's count must be the generated one (ItemID.Count in pristine): a registry that differs is an error.
+        if item_count != super::defaults_table::ITEM_ID_COUNT || proj_len < 0 || material_len != item_count {
             return ERR_ENV_RANGE;
         }
         let variant = match variant_arg {
@@ -258,7 +283,11 @@ pub extern "C" fn trs_item_set_defaults(
                         sound_kind: r.sound_kind,
                         sound_ptr: r.sound_name.as_ptr(),
                         sound_len: r.sound_name.len() as i32,
-                        presentation: r.presentation as i32,
+                        color_kind: color_kind(r.color),
+                        color_r: color_part(r.color, 0),
+                        color_g: color_part(r.color, 1),
+                        color_b: color_part(r.color, 2),
+                        color_a: color_part(r.color, 3),
                         rebuild_tooltip: r.rebuild_tooltip as i32,
                         dye_request: 0,
                     };
@@ -348,7 +377,7 @@ mod tests {
     #[test]
     fn exports_check_their_arguments() {
         let mut r = ItemRecord::default();
-        let mut out = DefaultsOut { variant: 0, sound_kind: 0, sound_ptr: std::ptr::null(), sound_len: 0, presentation: 0, rebuild_tooltip: 0, dye_request: 0 };
+        let mut out = DefaultsOut { variant: 0, sound_kind: 0, sound_ptr: std::ptr::null(), sound_len: 0, color_kind: 0, color_r: 0, color_g: 0, color_b: 0, color_a: 0, rebuild_tooltip: 0, dye_request: 0 };
         let (hook, mat) = (vec![0u8; 1136], vec![0u8; 6196]);
         let call = |t: i32, v: i32, rec: *mut ItemRecord, o: *mut DefaultsOut, m: &[u8]| unsafe {
             trs_item_set_defaults(t, v, 0, 0, t, 0, -1, -1, 0, -1, 6196, hook.as_ptr(), 1136, m.as_ptr(), m.len() as i32, rec, o)
