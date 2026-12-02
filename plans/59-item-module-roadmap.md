@@ -663,6 +663,37 @@ ABI 38 closed. Next: ABI 39.
   `OpenFishingCrate` / `TryGettingDevArmor` (`loot.rs`, needs the `LootEnv` inputs packed), and the `CanPullItem`
   decision (service 7 to native `ItemSpace`).
 
+### ABI 39 part 2 status (player inventory CALLs, Rust side, 2026-12-02, quiet mode)
+
+- Registry blocker: resolved for the item-row entries. `NativeDefaults` (`item/world_native.rs`) is `pub(crate)` with
+  `new(remix, fault)` and the `ItemLookups` and `InventoryEnv` impls (its presentation methods record a fault). The
+  remix flag is the player input's `PLAYER_WORLD_REMIX` (no packing change); the registry count is the C# bridge's
+  `trs_item_registry_set_count`, so the player pump has it in production.
+- DONE, CALL 532 `ConsumeItem(3822, true, false)` in `PayDD2CrystalsBeforeUse` (`u14_gate` 235): native `consume_item`
+  over rows 0..58, rows written back only when every lookup was answered. The managed CALL stays as the fallback (a
+  fault or an error), counted, no failure. Tests: `dd2_payment_is_native_and_equals_consumeitem` (the pristine
+  `ConsumeItem` loop with `SetDefaults(0)` as the reference; five inventories; remix on and off) and the updated
+  `summon_check_and_dd2_payment` (DONE, no CALL).
+- NOT SWITCHED, STOP AND REPORT (packing decision): CALL 749 `KillMeCoins`, 752 `KillMeDropItems`, 761
+  `KillMeInventory58`. The KillMe entries (593..595, and 749..768 are their CALLs) are ABI 35 (`PLAYER_ENTRY_FIRST_ABI35`
+  = 592), and `player_item_rows(entry)` gives them 0 item rows, so `ctx.items` is empty and `Player.inventory` is not in
+  the pump. A native count, `GetItem` or `DropItems` needs the rows (inventory 0..58, armor 61..80, dyes 81..90, misc
+  91..100) packed for those entries: a change to the per-entry row count that PlayerBridge packs. Not done here.
+  Options for the coordinator: (a) pack 101 rows for the ABI 35 hurt entries (a PlayerBridge contract change); (b)
+  keep the three CALLs until the KillMe body moves to an item-row entry. 752 also needs its item spawns (`NewItem`)
+  and the `EquipmentLoadout` hook queued as ordered CALLs: `item/player_items.rs` `drop_items` has the native logic
+  with a `DropEnv` (its `spawn_world_item` and `drop_loadouts` are not bridged yet; no caller in the crate).
+- Gate (2026-12-02, commit 85b02ea, 7000 ticks, Kingdom_of_Hoodlums, the full PLAYER_CENSUS / PLAYER_LIVE / ITEM_DEFAULTS_LIVE /
+  RECIPE_LIVE / ITEM_LIVE / TILE_GRID_SHADOW arms, ORACLE_WAIT_CAP=900; log reports/run-server-220585.log): player native
+  710276, managed 0, failures 0, declined none; item native 2879967, managed 0, failures 0, declined 0; KillMe 593 reached
+  (2 calls, native), KillMeDustExplosion 595 (82, native), Hurt 592 (332, native). PayDd2CrystalsBeforeUse 235 unreached
+  in this run (DD2 not ongoing); covered by the unit test. World md5 36be1e8e unchanged. 600-tick default and the
+  PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW arms: both md5 3c845d60b2ea = oracle/mybase.txt. cargo test -p terraria_rs: 1394
+  passed; cargo build --release ok; tools/build-server.sh errors=0.
+- Next (ABI 39 part 3+): QuickBuff and QuickMount bodies native (the item choices are native; the mount and buff
+  state stays with the Player), Heal and QuickMana bodies, the loot bag switches (`OpenBossBag`, `OpenFishingCrate`,
+  `TryGettingDevArmor` over `loot.rs`), and the 749/752/761 decision above.
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
