@@ -341,8 +341,9 @@ pub trait WorldEnv: ItemLookups + super::world_voodoo::NpcStrikeEnv {
     /// `Collision.WetCollision(position, width, height)` with the static `Collision.honey` and `Collision.shimmer`
     /// flags: `(wet, honey, shimmer)`.
     fn wet_collision(&self, position: Vec2, width: i32, height: i32) -> (bool, bool, bool);
-    /// `Collision.ApplyConveyorBeltMovementToVelocity(item, ref velocity)`: `true` when the item is on a conveyor.
-    fn conveyor_belt(&self, position: Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool;
+    /// `Collision.ApplyConveyorBeltMovementToVelocity(item, ref velocity)`: `true` when the item is on a conveyor. The belt
+    /// may move the item (its position is written back).
+    fn conveyor_belt(&self, position: &mut Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool;
     /// `Collision.TileCollision(position, velocity, width, height, fallThrough: false, fall2: false, gravDir: 1,
     /// ignoreDoors: false, ignoreAetheriumPlatforms: true)`.
     fn tile_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32) -> Vec2;
@@ -937,7 +938,7 @@ pub(super) fn move_in_world_to_wet<E: WorldEnv, T: ItemTable + ?Sized>(
         }
     }
 
-    me.on_conveyor = env.conveyor_belt(me.position, me.width, me.height, &mut me.velocity);
+    me.on_conveyor = env.conveyor_belt(&mut me.position, me.width, me.height, &mut me.velocity);
     let flag2 = env.lava_collision(me.position, me.width, me.height);
     if flag2 {
         me.lava_wet = true;
@@ -1229,7 +1230,7 @@ pub(crate) mod tests {
         fn wet_collision(&self, _p: Vec2, _w: i32, _h: i32) -> (bool, bool, bool) {
             self.wet
         }
-        fn conveyor_belt(&self, _p: Vec2, _w: i32, _h: i32, _v: &mut Vec2) -> bool {
+        fn conveyor_belt(&self, _p: &mut Vec2, _w: i32, _h: i32, _v: &mut Vec2) -> bool {
             false
         }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32) -> Vec2 {

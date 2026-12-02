@@ -435,7 +435,7 @@ impl<'a, E: WorldEnv> WorldEnv for Guard<'a, E> {
     fn wet_collision(&self, position: Vec2, width: i32, height: i32) -> (bool, bool, bool) {
         self.env.wet_collision(position, width, height)
     }
-    fn conveyor_belt(&self, position: Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool {
+    fn conveyor_belt(&self, position: &mut Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool {
         self.env.conveyor_belt(position, width, height, velocity)
     }
     fn tile_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32) -> Vec2 {

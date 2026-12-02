@@ -26,6 +26,7 @@ use super::stacking::ItemLookups;
 use crate::item_record::ItemRecord;
 use crate::npc::NpcRng;
 use crate::tile_grid;
+use crate::collision_remaining::{self, TrsEntityState};
 use crate::unified_random::UnifiedRandom;
 
 /// The native tile grid is missing, or does not match the packed input's bounds.
@@ -459,12 +460,16 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         let r = tile_grid::item_wet_collision(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y);
         self.read(r, (false, false, false))
     }
-    fn conveyor_belt(&self, position: Vec2, width: i32, height: i32, _velocity: &mut Vec2) -> bool {
-        // No conveyor under or beside the item: the velocity is unchanged and the item is not on one. A conveyor nearby
-        // needs `ApplyConveyorBeltMovementToVelocity`, which is not native for items yet.
-        match tile_grid::item_conveyor_near(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y) {
-            Ok(false) => false,
-            Ok(true) => self.unanswered(false),
+    fn conveyor_belt(&self, position: &mut Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool {
+        // `ApplyConveyorBeltMovementToVelocity` over the native grid: the belts under and beside the item (the contacts the
+        // grid's conveyor table names) move its position and velocity, and say whether it is on one.
+        let e = TrsEntityState { x: position.x, y: position.y, velocity_x: velocity.x, velocity_y: velocity.y, width, height, ..Default::default() };
+        match collision_remaining::item_apply_conveyor(e, self.input.max_tiles_x, self.input.max_tiles_y) {
+            Ok((out, on_belt)) => {
+                *position = Vec2 { x: out.x, y: out.y };
+                *velocity = Vec2 { x: out.velocity_x, y: out.velocity_y };
+                on_belt
+            }
             Err(_) => {
                 self.trap(ITEM_ERR_GRID);
                 false
@@ -1036,6 +1041,53 @@ mod tests {
         let owner = net_effect_kind(NetMessage::OwnerToServer { who: 0, force_assign: true });
         assert!(yields.contains(&(ITEM_CMD_NET_SEND, owner)), "{yields:?}");
         assert!(take_npc_effects().is_empty());
+    }
+
+    /// A grid with one conveyor (tile type 421, solid, moving right) at (25, 31): under the item at (400, 480).
+    fn belt_grid() -> crate::tile_grid::Grid {
+        let mut g = empty_grid(W, H);
+        // Every per-type table covers the belt's type (421).
+        g.solid = vec![0; 422];
+        g.solid_top = vec![0; 422];
+        g.platforms = vec![0; 422];
+        g.no_attach = vec![0; 422];
+        g.closed_doors = vec![0; 422];
+        g.wall_house = vec![0; 422];
+        g.ignored_by_npc_step_up = vec![0; 422];
+        g.conveyor_direction = vec![0; 422];
+        g.conveyor_direction[421] = 1;
+        g.solid[421] = 1;
+        g.records[25 * H + 31] = TileRecord { present: 1, tile_type: 421, s_header: 0x20, ..TileRecord::default() };
+        g
+    }
+
+    #[test]
+    fn an_item_on_a_belt_through_the_export_equals_the_direct_run_without_a_trap() {
+        // The belt is native now: the item on it is moved by the grid's rules, the export agrees with the direct run, and
+        // the step is not refused (it used to be, for any conveyor within a tile).
+        let _g = install(Some(belt_grid()));
+        let input = world_input();
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(13));
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        // Dropped above the belt: it falls onto it within the ticks below.
+        let item = drop_item(2, Vec2::new(400.0, 440.0), 1);
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = item;
+        let mut rows = packed(&[(0, item)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        let mut on_belt = false;
+        for tick in 0..40 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, _, _) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+            on_belt |= table[0].on_conveyor;
+        }
+        assert!(on_belt, "the item never lay on the belt");
     }
 
     #[test]

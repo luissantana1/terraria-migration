@@ -1533,6 +1533,16 @@ fn apply_conveyor(
     Ok((e, moved))
 }
 
+/// `Collision.ApplyConveyorBeltMovementToVelocity` for a world item: the entity after the belt (its position and velocity)
+/// and whether it is on a belt, over the native grid. The same rules as `trs_apply_conveyor`.
+pub(crate) fn item_apply_conveyor(e: TrsEntityState, max_x: i32, max_y: i32) -> Result<(TrsEntityState, bool), i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else {
+        return Err(BAD_ARGUMENT);
+    };
+    apply_conveyor(g, e, max_x, max_y)
+}
+
 #[no_mangle]
 pub extern "C" fn trs_apply_conveyor(
     input: TrsEntityState,

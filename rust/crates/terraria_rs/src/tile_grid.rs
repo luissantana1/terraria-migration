@@ -5819,33 +5819,6 @@ pub(crate) fn item_lava_collision(px: f32, py: f32, width: i32, height: i32, max
     lava_collision(grid, px, py, width, height, max_x, max_y)
 }
 
-/// Whether any present tile in the item's box, widened by one tile on each side, is a conveyor. Conservative: `false`
-/// means no conveyor can touch the item, so `ApplyConveyorBeltMovementToVelocity` changes nothing.
-pub(crate) fn item_conveyor_near(px: f32, py: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<bool, i32> {
-    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
-    let Some(g) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
-    if max_x <= 0 || max_y <= 0 || max_x as usize > g.width || max_y as usize > g.height {
-        return Err(BAD_ARGUMENT);
-    }
-    let x0 = ((px / 16.0) as i32 - 1).max(0);
-    let x1 = (((px + width as f32) / 16.0) as i32 + 1).min(max_x - 1);
-    let y0 = ((py / 16.0) as i32 - 1).max(0);
-    let y1 = (((py + height as f32) / 16.0) as i32 + 1).min(max_y - 1);
-    for x in x0..=x1 {
-        for y in y0..=y1 {
-            let tile = g.records[x as usize * g.height + y as usize];
-            if tile.present == 0 {
-                continue;
-            }
-            let dir = g.conveyor_direction.get(tile.tile_type as usize).ok_or(BAD_ARGUMENT)?;
-            if *dir != 0 {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
 /// Native reader for both integer-region `Collision.SolidTiles` overloads.
 #[no_mangle]
 pub extern "C" fn trs_solid_tiles(
