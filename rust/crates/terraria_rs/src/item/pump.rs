@@ -1,0 +1,791 @@
+//! The resumable world item pump (plans/59 ABI 38, part 1, step 1).
+//!
+//! `WorldItem.UpdateItem(i)` is split at its managed-facing calls: the two pickup services (`GetPickedUpByMonsters_Special`
+//! and `_Money`) and the presentation at the end (`UpdateItem_VisualEffects`). Each split is a command the host runs in
+//! managed code, in pristine's order, so a `Main.rand` draw made by a managed body lands between the native draws that
+//! come before and after it (the native stream is exported before each command and imported after it).
+//!
+//! A managed-facing call that the phases do not split yet (a wet or lava transition, a shimmer, a despawn effect, a net
+//! message, `get_shimmered`) is trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`] and commits nothing
+//! (the state is a copy, and the caller restores the table and `Main.rand` from its pre-tick copy). Those paths stay on
+//! the synchronous `update_item` until their phases exist (step 2).
+//!
+//! The item being updated is taken out of `items` (its slot is air) for the whole multi-command update, and put back when
+//! the entry is DONE. The table is the caller's (`Main.item`); the pump never repacks it.
+
+use super::stacking::ItemLookups;
+use super::world::{
+    check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world, try_combining_into_nearby_items,
+    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, NetMessage, Vec2, WorldEnv, WorldError,
+    WorldItem, NET_CLIENT, NET_SERVER,
+};
+use super::world_ffi::{world_error_code, WorldItemC};
+use super::world_owner::PlayerPickupView;
+use super::world_voodoo::NpcStrikeEnv;
+use crate::item_record::ItemRecord;
+use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_PRESENTATION, NPC_CMD_SERVICE, NPC_CMD_SOUND};
+
+/// The state layout version. Bump with any change to [`ItemState`] or [`ItemHostResult`].
+pub const ITEM_STATE_VERSION: u32 = 1;
+/// The most steps one item update may take (a guard against a host that resumes forever).
+pub const ITEM_MAX_STEPS: i32 = 64;
+
+/// Error codes (negative). The physics' own errors are [`world_error_code`] (`-200 - k`).
+pub const ITEM_ERR_BAD_ARGUMENT: i32 = -1;
+pub const ITEM_ERR_BAD_STATE: i32 = -3;
+pub const ITEM_ERR_BAD_HOST: i32 = -4;
+pub const ITEM_ERR_RNG: i32 = -5;
+pub const ITEM_ERR_TABLE: i32 = -6;
+/// A managed-facing call with no yield point yet (see the module doc). Nothing was committed.
+pub const ITEM_ERR_UNSUPPORTED: i32 = -8;
+
+/// Command kinds: the NPC kinds the player pump reuses (`npc.rs`), so one host dispatcher serves both.
+pub const ITEM_CMD_DONE: u16 = NPC_CMD_DONE;
+pub const ITEM_CMD_PRESENTATION: u16 = NPC_CMD_PRESENTATION;
+pub const ITEM_CMD_SOUND: u16 = NPC_CMD_SOUND;
+pub const ITEM_CMD_NET_SEND: u16 = NPC_CMD_NET_SEND;
+pub const ITEM_CMD_SERVICE: u16 = NPC_CMD_SERVICE;
+pub const ITEM_CMD_CALL: u16 = NPC_CMD_CALL;
+
+/// Service ids (`ints[0]` of an `ITEM_CMD_SERVICE`).
+pub const ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL: i32 = 1;
+pub const ITEM_SERVICE_MONSTER_PICKUPS_MONEY: i32 = 2;
+pub const ITEM_SERVICE_GET_SHIMMERED: i32 = 3;
+pub const ITEM_SERVICE_VISUAL_EFFECTS: i32 = 4;
+
+/// Item units are numbered on from the player's 42 (D6): unit 43 starts at entry 43 * 16 = 688. The physics is unit 49
+/// (`world_item_physics`) and the owner is unit 50 (`world_item_owner`).
+pub const ITEM_UNIT_BASE: i32 = 43;
+pub const ITEM_UNIT_WORLD_PHYSICS: i32 = 49;
+pub const ITEM_UNIT_WORLD_OWNER: i32 = 50;
+pub const ITEM_ENTRY_SPAN: i32 = 16;
+
+/// The entry id of unit `unit`, entry `n` (16 per unit).
+pub const fn item_entry(unit: i32, n: i32) -> i32 {
+    unit * ITEM_ENTRY_SPAN + n
+}
+
+/// `WorldItem.UpdateItem(i)`: unit 49, entry 0.
+pub const ITEM_ENTRY_UPDATE_ITEM: i32 = item_entry(ITEM_UNIT_WORLD_PHYSICS, 0);
+
+/// Item CALL ids own their space from 849 (the player's CALL space ends at 848).
+pub const ITEM_CALL_BASE: i32 = 849;
+
+/// The unit of an item entry, or `None` for an id that no item unit owns.
+pub fn route_unit(entry: i32) -> Option<i32> {
+    if entry < item_entry(ITEM_UNIT_BASE, 0) {
+        return None;
+    }
+    let unit = entry / ITEM_ENTRY_SPAN;
+    let known = matches!(unit, ITEM_UNIT_WORLD_PHYSICS);
+    known.then_some(unit)
+}
+
+// Phases of the physics entry. Each one is a point the pump yields or resumes at.
+const PH_HEAD: u16 = 0;
+const PH_SPECIAL_DONE: u16 = 1;
+const PH_MONEY_DONE: u16 = 2;
+const PH_VISUAL_DONE: u16 = 3;
+
+/// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemCommand {
+    pub kind: u16,
+    pub reserved: u16,
+    pub ints: [i32; 8],
+    pub floats: [f32; 8],
+}
+
+impl ItemCommand {
+    pub fn new(kind: u16) -> Self {
+        ItemCommand { kind, reserved: 0, ints: [0; 8], floats: [0.0; 8] }
+    }
+}
+
+/// The resumable state of one item update. `rng` is the native stream after the last step (the host imports it before
+/// each command and exports it back). `item` is the item being updated, in its mirror. `scratch_f` carries the locals
+/// that cross a yield: gravity, the fall cap and the wet velocity.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ItemState {
+    pub version: u32,
+    pub phase: u16,
+    pub waiting: u16,
+    pub entry: i32,
+    pub steps: i32,
+    /// `Main.timeItemSlotCannotBeReusedFor[i]`.
+    pub slot_lock: i32,
+    pub scratch: [i32; 8],
+    pub scratch_f: [f32; 8],
+    pub rng: NpcRng,
+    pub item: WorldItemC,
+}
+
+impl Default for ItemState {
+    fn default() -> Self {
+        ItemState {
+            version: 0,
+            phase: 0,
+            waiting: ITEM_CMD_DONE,
+            entry: 0,
+            steps: 0,
+            slot_lock: 0,
+            scratch: [0; 8],
+            scratch_f: [0.0; 8],
+            rng: NpcRng::default(),
+            item: WorldItemC::from_item(&WorldItem::default()),
+        }
+    }
+}
+
+/// The host's answer to a command: the native stream after the host's work (always), and the item after it (when the
+/// command changed it, `record_changed` = 1).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ItemHostResult {
+    pub status: i32,
+    pub int_value: i32,
+    pub float_value: f32,
+    pub bool_value: u8,
+    pub record_changed: u8,
+    pub reserved: [u8; 2],
+    pub ints: [i32; 8],
+    pub floats: [f32; 8],
+    pub item: WorldItemC,
+    pub rng: NpcRng,
+}
+
+impl Default for ItemHostResult {
+    fn default() -> Self {
+        ItemHostResult {
+            status: 0,
+            int_value: 0,
+            float_value: 0.0,
+            bool_value: 0,
+            record_changed: 0,
+            reserved: [0; 2],
+            ints: [0; 8],
+            floats: [0.0; 8],
+            item: WorldItemC::from_item(&WorldItem::default()),
+            rng: NpcRng::default(),
+        }
+    }
+}
+
+/// The stream the physics draws `Main.rand` from. The host's env owns it; the pump moves it in and out of the state.
+pub trait ItemStream {
+    fn export_rng(&self) -> NpcRng;
+    fn import_rng(&mut self, rng: &NpcRng) -> Result<(), i32>;
+}
+
+/// The env the physics sees during a step. Managed-facing calls are trapped (the step then fails); everything else
+/// delegates. A trapped call never reaches the host env.
+pub struct Guard<'a, E> {
+    env: &'a mut E,
+    fault: Option<i32>,
+}
+
+impl<'a, E> Guard<'a, E> {
+    fn trap(&mut self) {
+        self.fault.get_or_insert(ITEM_ERR_UNSUPPORTED);
+    }
+}
+
+impl<'a, E: ItemLookups> ItemLookups for Guard<'a, E> {
+    fn proj_hook(&self, id: i32) -> bool {
+        self.env.proj_hook(id)
+    }
+    fn vanity_pet(&self, buff: i32) -> bool {
+        self.env.vanity_pet(buff)
+    }
+    fn light_pet(&self, buff: i32) -> bool {
+        self.env.light_pet(buff)
+    }
+}
+
+impl<'a, E: NpcStrikeEnv> NpcStrikeEnv for Guard<'a, E> {
+    fn max_npcs(&self) -> i32 {
+        self.env.max_npcs()
+    }
+    fn npc_active(&self, index: i32) -> bool {
+        self.env.npc_active(index)
+    }
+    fn npc_type(&self, index: i32) -> i32 {
+        self.env.npc_type(index)
+    }
+    fn npc_direction(&self, index: i32) -> i32 {
+        self.env.npc_direction(index)
+    }
+    fn npc_is_town_like(&self, index: i32) -> bool {
+        self.env.npc_is_town_like(index)
+    }
+    fn npc_valid_for_kill_credit(&self, index: i32) -> bool {
+        self.env.npc_valid_for_kill_credit(index)
+    }
+    fn register_kill(&mut self, index: i32) {
+        self.env.register_kill(index)
+    }
+    fn strike_npc_no_interaction(&mut self, index: i32, damage: i32, knockback: f32, hit_direction: i32) {
+        self.env.strike_npc_no_interaction(index, damage, knockback, hit_direction)
+    }
+    fn spawn_wof(&mut self, x: f32, y: f32) {
+        self.env.spawn_wof(x, y)
+    }
+}
+
+impl<'a, E: WorldEnv> WorldEnv for Guard<'a, E> {
+    fn net_mode(&self) -> i32 {
+        self.env.net_mode()
+    }
+    fn my_player(&self) -> i32 {
+        self.env.my_player()
+    }
+    fn expert_mode(&self) -> bool {
+        self.env.expert_mode()
+    }
+    fn game_update_count(&self) -> i32 {
+        self.env.game_update_count()
+    }
+    fn day_time(&self) -> bool {
+        self.env.day_time()
+    }
+    fn remix_world(&self) -> bool {
+        self.env.remix_world()
+    }
+    fn world_surface(&self) -> bool {
+        self.env.world_surface()
+    }
+    fn raining(&self) -> bool {
+        self.env.raining()
+    }
+    fn max_raining(&self) -> f32 {
+        self.env.max_raining()
+    }
+    fn day_rate(&self) -> i32 {
+        self.env.day_rate()
+    }
+    fn dd2_ongoing(&self) -> bool {
+        self.env.dd2_ongoing()
+    }
+    fn local_spawn(&self) -> (i32, i32) {
+        self.env.local_spawn()
+    }
+    fn world_spawn(&self) -> (i32, i32) {
+        self.env.world_spawn()
+    }
+    fn rand(&mut self, max: i32) -> i32 {
+        self.env.rand(max)
+    }
+    fn rand_range(&mut self, min: i32, max: i32) -> i32 {
+        self.env.rand_range(min, max)
+    }
+    fn rand_float(&mut self) -> f32 {
+        self.env.rand_float()
+    }
+    fn in_world(&self, x: i32, y: i32, fluff: i32) -> bool {
+        self.env.in_world(x, y, fluff)
+    }
+    fn tile_loaded(&self, x: i32, y: i32) -> bool {
+        self.env.tile_loaded(x, y)
+    }
+    fn tile_liquid(&self, x: i32, y: i32) -> i32 {
+        self.env.tile_liquid(x, y)
+    }
+    fn tile_shimmer(&self, x: i32, y: i32) -> bool {
+        self.env.tile_shimmer(x, y)
+    }
+    fn wall_allows_wind(&self, x: i32, y: i32) -> bool {
+        self.env.wall_allows_wind(x, y)
+    }
+    fn surface_for_atmospherics(&self, x: i32, y: i32) -> bool {
+        self.env.surface_for_atmospherics(x, y)
+    }
+    fn lava_collision(&self, position: Vec2, width: i32, height: i32) -> bool {
+        self.env.lava_collision(position, width, height)
+    }
+    fn wet_collision(&self, position: Vec2, width: i32, height: i32) -> (bool, bool, bool) {
+        self.env.wet_collision(position, width, height)
+    }
+    fn conveyor_belt(&self, position: Vec2, width: i32, height: i32, velocity: &mut Vec2) -> bool {
+        self.env.conveyor_belt(position, width, height, velocity)
+    }
+    fn tile_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32) -> Vec2 {
+        self.env.tile_collision(position, velocity, width, height)
+    }
+    fn slope_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32, gravity: f32) -> [f32; 4] {
+        self.env.slope_collision(position, velocity, width, height, gravity)
+    }
+    fn can_shimmer(&self, record: &ItemRecord) -> bool {
+        self.env.can_shimmer(record)
+    }
+    fn set_defaults(&mut self, record: &mut ItemRecord, item_type: i32) {
+        self.env.set_defaults(record, item_type)
+    }
+    fn closest_player(&self, position: Vec2, width: i32, height: i32) -> i32 {
+        self.env.closest_player(position, width, height)
+    }
+    fn player_zone_desert(&self, player: i32) -> bool {
+        self.env.player_zone_desert(player)
+    }
+    fn effect(&mut self, _effect: Effect) {
+        self.trap()
+    }
+    fn monster_pickups_special(&mut self, _item: &mut WorldItem) {
+        self.trap()
+    }
+    fn monster_pickups_money(&mut self, _item: &mut WorldItem) {
+        self.trap()
+    }
+    fn get_shimmered(&mut self, _item: &mut WorldItem) {
+        self.trap()
+    }
+    fn visual_effects(&mut self, _item: &WorldItem) {
+        self.trap()
+    }
+    fn player_pickup(&self, player: i32, item: &WorldItem) -> PlayerPickupView {
+        self.env.player_pickup(player, item)
+    }
+    fn player_active(&self, player: i32) -> bool {
+        self.env.player_active(player)
+    }
+    fn hopper_in_range(&self, item: &WorldItem) -> bool {
+        self.env.hopper_in_range(item)
+    }
+    fn pending_transfer_involving(&self, item: &WorldItem) -> bool {
+        self.env.pending_transfer_involving(item)
+    }
+}
+
+fn yield_at(s: &mut ItemState, phase: u16, c: ItemCommand) -> Result<ItemCommand, i32> {
+    s.phase = phase;
+    s.waiting = c.kind;
+    Ok(c)
+}
+
+/// The locals that cross a yield (`scratch_f`): gravity, the fall cap and the wet velocity.
+fn stash(s: &mut ItemState, gravity: f32, max_fall_speed: f32, wet_velocity: Vec2) {
+    s.scratch_f[0] = gravity;
+    s.scratch_f[1] = max_fall_speed;
+    s.scratch_f[2] = wet_velocity.x;
+    s.scratch_f[3] = wet_velocity.y;
+}
+
+fn finish(s: &mut ItemState) -> Result<ItemCommand, i32> {
+    s.waiting = ITEM_CMD_DONE;
+    Ok(ItemCommand::new(ITEM_CMD_DONE))
+}
+
+fn service(id: i32) -> ItemCommand {
+    let mut c = ItemCommand::new(ITEM_CMD_SERVICE);
+    c.ints[0] = id;
+    c
+}
+
+fn world_err(e: WorldError) -> i32 {
+    world_error_code(e)
+}
+
+
+/// Phase HEAD: `UpdateItem` up to the pickups, then the being-grabbed branch.
+fn head<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+    if s.slot_lock > 0 {
+        if g.net_mode() != NET_SERVER {
+            return Err(world_err(WorldError::SlotLockOffServer));
+        }
+        s.slot_lock -= 1;
+        if s.slot_lock == 0 {
+            // SlotFreed is a net message with no yield point yet.
+            return Err(ITEM_ERR_UNSUPPORTED);
+        }
+    }
+    if !me.active() {
+        return finish(s);
+    }
+    if me.instanced && g.net_mode() == NET_SERVER {
+        me.turn_to_air(g);
+        return Err(world_err(WorldError::InstancedOnServer));
+    }
+
+    let mut gravity: f32 = 0.1;
+    let mut max_fall_speed: f32 = 7.0;
+    if g.net_mode() == NET_CLIENT {
+        let (tx, ty) = me.bottom().tile_coords();
+        if !g.tile_loaded(tx, ty) {
+            gravity = 0.0;
+            me.velocity = Vec2::ZERO;
+            if me.instanced && g.game_update_count() % 10 == 0 {
+                g.effect(Effect::Net(NetMessage::TileSectionRequest { x: tx / 200, y: ty / 150 }));
+            }
+        }
+    }
+    let mut wet_velocity = me.velocity.scale(0.5);
+    if me.shimmer_wet {
+        gravity = 0.065;
+        max_fall_speed = 4.0;
+        wet_velocity = me.velocity.scale(0.375);
+    } else if me.honey_wet {
+        gravity = 0.05;
+        max_fall_speed = 3.0;
+        wet_velocity = me.velocity.scale(0.25);
+    } else if me.wet {
+        gravity = 0.08;
+        max_fall_speed = 5.0;
+    }
+
+    if me.being_grabbed {
+        stash(s, gravity, max_fall_speed, wet_velocity);
+        return body(g, s, me, items);
+    }
+    if me.inner.type_ == 205 {
+        try_fill_bucket(g, me);
+    }
+    update_shimmer(g, me, &mut gravity).map_err(world_err)?;
+    try_combining_into_nearby_items(g, me, items);
+    stash(s, gravity, max_fall_speed, wet_velocity);
+    if me.enemy_grab_delay_time == 0 && me.player_reserved_for == g.my_player() {
+        return yield_at(s, PH_SPECIAL_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL));
+    }
+    after_special(g, s, me, items)
+}
+
+/// After `GetPickedUpByMonsters_Special`: the coin's money pickup in expert mode, then the body.
+fn after_special<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+    if g.expert_mode() && me.is_a_coin() {
+        return yield_at(s, PH_MONEY_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_MONEY));
+    }
+    body(g, s, me, items)
+}
+
+/// Movement, then the presentation service (`UpdateItem_VisualEffects`) that ends the physics.
+fn body<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+    let [gravity, max_fall_speed, wx, wy] = [s.scratch_f[0], s.scratch_f[1], s.scratch_f[2], s.scratch_f[3]];
+    let mut wet_velocity = Vec2 { x: wx, y: wy };
+    if !me.being_grabbed {
+        move_in_world(g, me, items, gravity, max_fall_speed, &mut wet_velocity);
+        if me.inner.type_ == 74 {
+            try_granting_make_a_wish_set(g, me);
+        }
+        if me.lava_wet {
+            check_lava_death(g, me).map_err(world_err)?;
+        }
+        check_in_world(g, me);
+        despawn_if_meeting_conditions(g, me);
+    } else {
+        me.wet = false;
+        me.wet_count = 0;
+        me.lava_wet = false;
+        me.honey_wet = false;
+        me.shimmer_wet = false;
+        me.being_grabbed = false;
+        me.on_conveyor = false;
+        me.apply_movement(wet_velocity);
+    }
+    yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS))
+}
+
+/// The tail counters, then DONE.
+fn counters(s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
+    if me.time_since_item_spawned < 2147483547 {
+        me.time_since_item_spawned += 1;
+    }
+    if me.grab_delay_time > 0 {
+        me.grab_delay_time -= 1;
+    }
+    if me.time_to_keep_reservation > 0 {
+        me.time_to_keep_reservation -= 1;
+    }
+    if me.enemy_grab_delay_time > 0 {
+        me.enemy_grab_delay_time -= 1;
+    }
+    finish(s)
+}
+
+/// One step: imports the host's answer (or the start's stream), runs the phase, and commits the state, the item and
+/// the stream only on success. On success a DONE step puts the item back in its slot.
+fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+    if st.version != ITEM_STATE_VERSION {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    if st.steps >= ITEM_MAX_STEPS {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    let mut s = *st;
+    if let Some(h) = host {
+        s.rng = h.rng;
+        if h.record_changed != 0 {
+            s.item = h.item;
+        }
+    }
+    env.import_rng(&s.rng).map_err(|_| ITEM_ERR_RNG)?;
+    let mut me = s.item.to_item();
+    let mut g = Guard { env, fault: None };
+    let phase = match s.phase {
+        PH_HEAD => head(&mut g, &mut s, &mut me, items),
+        PH_SPECIAL_DONE => after_special(&mut g, &mut s, &mut me, items),
+        PH_MONEY_DONE => body(&mut g, &mut s, &mut me, items),
+        PH_VISUAL_DONE => counters(&mut s, &mut me),
+        _ => Err(ITEM_ERR_BAD_STATE),
+    };
+    if let Some(code) = g.fault {
+        return Err(code);
+    }
+    let cmd = phase?;
+    s.rng = env.export_rng();
+    s.item = WorldItemC::from_item(&me);
+    s.steps += 1;
+    if s.waiting == ITEM_CMD_DONE {
+        let slot = me.who_am_i as usize;
+        if slot >= items.len() {
+            return Err(ITEM_ERR_TABLE);
+        }
+        items[slot] = me;
+    }
+    *st = s;
+    Ok(cmd)
+}
+
+/// Start the physics entry for slot `i`. The item is taken out of `items` (its slot is air until DONE). `slot_lock` is
+/// `Main.timeItemSlotCannotBeReusedFor[i]`, `rng` the stream the host exports before the call. Returns the first command,
+/// or DONE for an item that is not active.
+pub fn start<E: WorldEnv + ItemStream>(
+    env: &mut E,
+    entry: i32,
+    items: &mut [WorldItem],
+    i: usize,
+    slot_lock: i32,
+    rng: NpcRng,
+    st_out: &mut ItemState,
+) -> Result<ItemCommand, i32> {
+    if entry != ITEM_ENTRY_UPDATE_ITEM || i >= items.len() {
+        return Err(ITEM_ERR_BAD_ARGUMENT);
+    }
+    let mut me = std::mem::take(&mut items[i]);
+    me.who_am_i = i as i32;
+    let mut st = ItemState {
+        version: ITEM_STATE_VERSION,
+        entry,
+        slot_lock,
+        rng,
+        item: WorldItemC::from_item(&me),
+        ..ItemState::default()
+    };
+    // The stream is imported in `step`; the item is restored from `st` only on success.
+    match step(env, &mut st, None, items) {
+        Ok(cmd) => {
+            *st_out = st;
+            Ok(cmd)
+        }
+        Err(e) => {
+            items[i] = me;
+            Err(e)
+        }
+    }
+}
+
+/// Resume after the host ran the pending command. A resume at DONE is refused.
+pub fn resume<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: &ItemHostResult, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+    if st.waiting == ITEM_CMD_DONE {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    step(env, st, Some(host), items)
+}
+
+/// The `repr(C)` sizes the host checks at load (ABI 38 layout).
+pub fn layout_sizes() -> [u32; 4] {
+    [
+        std::mem::size_of::<ItemCommand>() as u32,
+        std::mem::size_of::<ItemState>() as u32,
+        std::mem::size_of::<ItemHostResult>() as u32,
+        std::mem::size_of::<WorldItemC>() as u32,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::item::defaults::apply_defaults;
+    use crate::item::world::tests::FakeEnv;
+    use crate::item::world::{update_item, NET_SINGLE};
+
+    impl ItemStream for FakeEnv {
+        fn export_rng(&self) -> NpcRng {
+            NpcRng::from_rng(&self.rng)
+        }
+        fn import_rng(&mut self, rng: &NpcRng) -> Result<(), i32> {
+            self.rng = rng.to_rng()?;
+            Ok(())
+        }
+    }
+
+    fn env() -> FakeEnv {
+        let mut e = FakeEnv::new(NET_SINGLE);
+        e.visual_draws = true;
+        e
+    }
+
+    fn drop_item(env: &mut FakeEnv, t: i32, at: Vec2) -> WorldItem {
+        let mut rec = ItemRecord::new_item();
+        apply_defaults(&mut rec, t, env).unwrap();
+        let mut w = WorldItem::new(rec, 0, NET_SINGLE);
+        w.position = at;
+        w
+    }
+
+    /// The host of the test: runs each command on the env (the same stream the physics draws) and resumes.
+    fn run_pump(env: &mut FakeEnv, items: &mut [WorldItem], i: usize, lock: i32) -> Result<(ItemState, Vec<i32>), i32> {
+        let mut st = ItemState::default();
+        let mut services = Vec::new();
+        let mut cmd = start(env, ITEM_ENTRY_UPDATE_ITEM, items, i, lock, NpcRng::from_rng(&env.rng), &mut st)?;
+        while cmd.kind != ITEM_CMD_DONE {
+            if cmd.kind != ITEM_CMD_SERVICE {
+                return Err(ITEM_ERR_BAD_HOST);
+            }
+            let mut w = st.item.to_item();
+            match cmd.ints[0] {
+                ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL => env.monster_pickups_special(&mut w),
+                ITEM_SERVICE_MONSTER_PICKUPS_MONEY => env.monster_pickups_money(&mut w),
+                ITEM_SERVICE_VISUAL_EFFECTS => env.visual_effects(&w),
+                _ => return Err(ITEM_ERR_BAD_HOST),
+            }
+            services.push(cmd.ints[0]);
+            let mut h = ItemHostResult { item: WorldItemC::from_item(&w), record_changed: 1, ..Default::default() };
+            h.rng = NpcRng::from_rng(&env.rng);
+            cmd = resume(env, &mut st, &h, items)?;
+        }
+        Ok((st, services))
+    }
+
+    /// The same tick through the synchronous physics, the item taken out and put back.
+    fn run_direct(env: &mut FakeEnv, items: &mut [WorldItem], i: usize, lock: &mut i32) -> Result<(), WorldError> {
+        let mut me = std::mem::take(&mut items[i]);
+        let r = update_item(env, &mut me, items, i as i32, lock);
+        items[i] = me;
+        r
+    }
+
+    fn table(me: WorldItem) -> Vec<WorldItem> {
+        let mut t = vec![WorldItem::default(); 2];
+        t[0] = me;
+        t
+    }
+
+    #[test]
+    fn falling_drop_through_the_pump_matches_the_direct_run_tick_by_tick() {
+        let mut ea = env();
+        let mut eb = env();
+        let mut ta = table(drop_item(&mut ea, 2, Vec2::new(1000.0, 1000.0)));
+        let mut tb = table(drop_item(&mut eb, 2, Vec2::new(1000.0, 1000.0)));
+        let mut la = 0;
+        for tick in 0..6 {
+            run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+            let (_, services) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+            // The falling drop: one service on the way (the visual effects, the reserved drop's special pickup first).
+            assert_eq!(services.last(), Some(&ITEM_SERVICE_VISUAL_EFFECTS), "tick {tick}");
+            assert_eq!(ta, tb, "tick {tick}");
+            assert_eq!(ea.export_rng(), eb.export_rng(), "tick {tick}");
+            assert_eq!(ea.visual_calls, eb.visual_calls, "tick {tick}");
+        }
+        assert!((ta[0].velocity.y - 0.6).abs() < 1e-4, "{}", ta[0].velocity.y);
+        assert_eq!(eb.visual_calls, 6);
+    }
+
+    #[test]
+    fn falling_drop_yields_the_special_then_the_visual_service_in_order() {
+        let mut e = env();
+        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
+        let (_, services) = run_pump(&mut e, &mut t, 0, 0).unwrap();
+        assert_eq!(services, vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS]);
+    }
+
+    #[test]
+    fn wet_drop_is_refused_and_commits_nothing() {
+        let mut e = env();
+        e.wet = (true, false, false);
+        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
+        let before = t.clone();
+        assert_eq!(run_pump(&mut e, &mut t, 0, 0).map(|_| ()), Err(ITEM_ERR_UNSUPPORTED));
+        // The item stays out of its slot (the caller restores from its own copy); the other slots are untouched.
+        assert_eq!(t[1], before[1]);
+    }
+
+    #[test]
+    fn lava_drop_matches_the_direct_run_when_no_managed_effect_is_needed() {
+        // A common item in lava is removed in single player with no managed effect (`lava_removes_a_common_item`), so the
+        // pump completes; it must end where the direct run does.
+        let mut ea = env();
+        let mut eb = env();
+        ea.lava = true;
+        eb.lava = true;
+        let mut ta = table(drop_item(&mut ea, 2, Vec2::new(1000.0, 1000.0)));
+        let mut tb = table(drop_item(&mut eb, 2, Vec2::new(1000.0, 1000.0)));
+        let mut la = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+        run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.export_rng(), eb.export_rng());
+    }
+
+    #[test]
+    fn shimmered_drop_is_refused() {
+        let mut e = env();
+        let mut me = drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0));
+        me.shimmered = true;
+        me.shimmer_time = 0.5;
+        let mut t = table(me);
+        assert_eq!(run_pump(&mut e, &mut t, 0, 0).map(|_| ()), Err(ITEM_ERR_UNSUPPORTED));
+    }
+
+    #[test]
+    fn resume_at_done_is_a_bad_state() {
+        let mut e = env();
+        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
+        let (mut st, _) = run_pump(&mut e, &mut t, 0, 0).unwrap();
+        assert_eq!(st.waiting, ITEM_CMD_DONE);
+        let h = ItemHostResult::default();
+        assert_eq!(resume(&mut e, &mut st, &h, &mut t).map(|_| ()), Err(ITEM_ERR_BAD_STATE));
+    }
+
+    #[test]
+    fn inactive_slot_is_done_at_start_and_restored() {
+        let mut e = env();
+        let mut t = table(WorldItem::default());
+        let mut st = ItemState::default();
+        let rng = NpcRng::from_rng(&e.rng);
+        let cmd = start(&mut e, ITEM_ENTRY_UPDATE_ITEM, &mut t, 0, 0, rng, &mut st).unwrap();
+        assert_eq!(cmd.kind, ITEM_CMD_DONE);
+        assert_eq!(e.visual_calls, 0);
+    }
+
+    #[test]
+    fn entry_ids_units_and_routes() {
+        assert_eq!(ITEM_UNIT_BASE * ITEM_ENTRY_SPAN, 688);
+        assert_eq!(ITEM_ENTRY_UPDATE_ITEM, 784);
+        assert_eq!(route_unit(784), Some(49));
+        assert_eq!(route_unit(688), None);
+        assert_eq!(route_unit(800), None);
+        assert_eq!(route_unit(849), None);
+        assert_eq!(ITEM_CALL_BASE, 849);
+        let mut e = env();
+        let mut t = table(WorldItem::default());
+        let mut st = ItemState::default();
+        assert_eq!(start(&mut e, 785, &mut t, 0, 0, NpcRng::default(), &mut st).map(|_| ()), Err(ITEM_ERR_BAD_ARGUMENT));
+    }
+
+    #[test]
+    fn layout_is_pinned() {
+        // ItemCommand: u16 + u16 + 8 ints + 8 floats. WorldItemC is the record mirror; the sizes are pinned here and
+        // checked by the host at load.
+        let [cmd, state, host, mirror] = layout_sizes();
+        assert_eq!(cmd, 68);
+        assert_eq!(state as usize, std::mem::size_of::<ItemState>());
+        assert_eq!(host as usize, std::mem::size_of::<ItemHostResult>());
+        assert_eq!(state % 4, 0);
+        assert_eq!(host % 4, 0);
+        assert_eq!(mirror % 4, 0);
+        assert_eq!(std::mem::offset_of!(ItemState, version), 0);
+        assert_eq!(std::mem::offset_of!(ItemState, phase), 4);
+        assert_eq!(std::mem::offset_of!(ItemState, waiting), 6);
+        assert_eq!(std::mem::offset_of!(ItemState, entry), 8);
+    }
+}

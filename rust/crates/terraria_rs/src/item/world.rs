@@ -483,7 +483,7 @@ pub fn update_item<E: WorldEnv>(
 }
 
 /// `WorldItem.UpdateShimmer(ref gravity)`.
-fn update_shimmer<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravity: &mut f32) -> Result<(), WorldError> {
+pub(super) fn update_shimmer<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravity: &mut f32) -> Result<(), WorldError> {
     if me.shimmered {
         if env.rand(30) == 0 {
             env.effect(Effect::Presentation(Presentation::ShimmerSparkle));
@@ -554,7 +554,7 @@ fn can_shimmer_at_position<E: WorldEnv>(env: &E, me: &WorldItem) -> bool {
 }
 
 /// `WorldItem.TryFillBucket`: rain fills the item's bucket type (206) with the same stack.
-fn try_fill_bucket<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+pub(super) fn try_fill_bucket<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
     if me.player_reserved_for != env.my_player()
         || !env.raining()
         || (!env.world_surface() && !env.remix_world())
@@ -582,7 +582,7 @@ fn try_fill_bucket<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
 
 /// `WorldItem.CheckInWorld`: an item outside the world (fluff 20) goes to the spawn if it is a recoverable important
 /// item, otherwise it is removed.
-fn check_in_world<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+pub(super) fn check_in_world<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
     let (tx, ty) = me.position.tile_coords();
     if env.in_world(tx, ty, 20) {
         return;
@@ -603,7 +603,7 @@ fn check_in_world<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
 }
 
 /// `WorldItem.TryGrantingMakeAWishSet`: the heroic set, when a wet single stack is grabbed in the desert.
-fn try_granting_make_a_wish_set<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+pub(super) fn try_granting_make_a_wish_set<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
     if me.player_reserved_for == env.my_player()
         && me.wet
         && me.inner.stack == 1
@@ -624,7 +624,7 @@ fn try_granting_make_a_wish_set<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
 }
 
 /// `WorldItem.CheckLavaDeath`: lava removes a common-rarity item (voodoo dolls have their own body).
-fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> Result<(), WorldError> {
+pub(super) fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> Result<(), WorldError> {
     if me.player_reserved_for != env.my_player() || me.is_air() {
         return Ok(());
     }
@@ -639,7 +639,7 @@ fn check_lava_death<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> Result<(), 
 }
 
 /// `WorldItem.DespawnIfMeetingConditions`.
-fn despawn_if_meeting_conditions<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
+pub(super) fn despawn_if_meeting_conditions<E: WorldEnv>(env: &mut E, me: &mut WorldItem) {
     if me.player_reserved_for != env.my_player() {
         return;
     }
@@ -702,7 +702,7 @@ pub fn lerp(a: Vec2, b: Vec2, t: f32) -> Vec2 {
 }
 
 /// `WorldItem.MoveInWorld(gravity, maxFallSpeed, ref wetVelocity)`.
-fn move_in_world<E: WorldEnv>(
+pub(super) fn move_in_world<E: WorldEnv>(
     env: &mut E,
     me: &mut WorldItem,
     others: &mut [WorldItem],
@@ -864,23 +864,25 @@ pub(crate) mod tests {
         pub(crate) coin_luck: Vec<i32>,
         pub(crate) npcs: Vec<FakeNpc>,
         pub(crate) wof: Vec<(f32, f32)>,
-        net: i32,
-        my: i32,
-        expert: bool,
-        updates: i32,
-        floor: f32,
-        tile_loaded: bool,
-        wet: (bool, bool, bool),
-        lava: bool,
-        liquid: i32,
-        shimmer_tile: bool,
-        can_shimmer: bool,
-        local_spawn: (i32, i32),
-        world_spawn: (i32, i32),
-        rng: UnifiedRandom,
+        pub(crate) net: i32,
+        pub(crate) my: i32,
+        pub(crate) expert: bool,
+        pub(crate) updates: i32,
+        pub(crate) floor: f32,
+        pub(crate) tile_loaded: bool,
+        pub(crate) wet: (bool, bool, bool),
+        pub(crate) lava: bool,
+        pub(crate) liquid: i32,
+        pub(crate) shimmer_tile: bool,
+        pub(crate) can_shimmer: bool,
+        pub(crate) local_spawn: (i32, i32),
+        pub(crate) world_spawn: (i32, i32),
+        pub(crate) rng: UnifiedRandom,
         pub(crate) effects: Vec<Effect>,
-        players: Vec<PlayerPickupView>,
-        get_shimmered_calls: i32,
+        pub(crate) visual_draws: bool,
+        pub(crate) visual_calls: i32,
+        pub(crate) players: Vec<PlayerPickupView>,
+        pub(crate) get_shimmered_calls: i32,
     }
 
     impl FakeEnv {
@@ -907,6 +909,8 @@ pub(crate) mod tests {
                 local_spawn: (50, 60),
                 world_spawn: (40, 40),
                 rng: UnifiedRandom::new(12345),
+                visual_draws: false,
+                visual_calls: 0,
                 effects: Vec::new(),
                 players: Vec::new(),
                 get_shimmered_calls: 0,
@@ -1103,7 +1107,12 @@ pub(crate) mod tests {
         fn get_shimmered(&mut self, _item: &mut WorldItem) {
             self.get_shimmered_calls += 1;
         }
-        fn visual_effects(&mut self, _item: &WorldItem) {}
+        fn visual_effects(&mut self, _item: &WorldItem) {
+            if self.visual_draws {
+                self.visual_calls += 1;
+                self.rng.next_max(10).unwrap();
+            }
+        }
         fn player_pickup(&self, player: i32, _item: &WorldItem) -> PlayerPickupView {
             self.players[player as usize]
         }

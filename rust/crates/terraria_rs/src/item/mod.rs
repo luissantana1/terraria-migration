@@ -33,6 +33,7 @@ pub mod value;
 pub mod variant_table;
 pub mod variants;
 pub mod world;
+pub mod pump;
 pub mod world_ffi;
 pub mod world_owner;
 pub mod world_shimmer;

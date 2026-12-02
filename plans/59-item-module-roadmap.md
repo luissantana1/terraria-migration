@@ -589,11 +589,36 @@ route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second r
 
 - Done before the rework: `world_ffi.rs` mirrors (`WorldItemC`, `PlayerPickupC`, `EffectC`) and the effect round-trip test
   (16 variants), reused by the pump. cargo test item: 171 passed at 76e93d5.
-- Not done (the next increments, in order): (1) `item/pump.rs` (`ItemState`, start, resume, route, layout, entry and CALL
-  ids) with the `update_item` phases; (2) `world_shimmer` and `world_voodoo` phases (their services yield); (3) the owner's
-  `FindOwner` phases; (4) `ItemCalls.cs` and `ItemBridge.cs` (the packed input, the host result, the dirty rows, the
-  `Main.rand` handoff); (5) the rewriter hook on `WorldItem.UpdateItem` (new mode `item-live`); (6) the census phases and
-  the per-tick compare; (7) timing (`ITEM_TIMING`) before the census.
+- Step 1, done (2026-12-02, `item/pump.rs`): `ItemState` (repr C: version, phase, waiting, entry, steps, slot lock,
+  scratch, `scratch_f`, the native RNG, the `WorldItemC` mirror), `ItemHostResult`, `ItemCommand` (the NPC kinds 0, 11, 14,
+  15, 19, 20), `start` / `resume` (generic over `WorldEnv + ItemStream`), `route_unit`, `layout_sizes`. Ids:
+  `item_entry(unit, n) = unit * 16`, `ITEM_ENTRY_UPDATE_ITEM` = 784 (unit 49), units 43-50 from 688, `ITEM_CALL_BASE` = 849.
+  Services: monster pickups (special, money), get_shimmered (id reserved), visual effects. Error codes -1, -3, -4, -5, -6,
+  -8 (`ITEM_ERR_UNSUPPORTED`), and the physics' `-200 - k`.
+  - `update_item` is a phase machine: HEAD (slot lock, active, gravity, shimmer, combining) yields SERVICE special, then
+    money (expert coins), then BODY (move, wish set, lava death, in-world, despawn) yields SERVICE visual, then the counters
+    and DONE. The physics segments are the same functions as `update_item` (now `pub(super)`).
+  - A managed-facing call the phases do not split (wet or lava transitions, shimmer, despawn effects, net messages,
+    `get_shimmered`, the tile section request) is trapped by `Guard`: the step fails with `ITEM_ERR_UNSUPPORTED` and
+    commits nothing. The table and `Main.rand` must then come from the caller's pre-tick copy.
+  - Tests: a falling drop through the pump equals the direct run tick by tick (table, RNG stream, visual draws, with the
+    visual service drawing `Main.rand` between physics steps); the lava drop with no managed effect equals the direct run;
+    wet and shimmered drops return `UNSUPPORTED`; resume at DONE is `BAD_STATE`; an inactive slot is DONE at start; layout
+    and ids pinned. cargo test -p terraria_rs: 1338 passed.
+  - `world_ffi.rs`: the `WorldEnvVtable` export (`trs_world_item_update`) and its forwarders are retired. Kept: the mirror
+    types, the effect codec and its round-trip tests, the error codes.
+- Not done (the next increments, in order):
+  (1b) The production env and the packed input. `start`/`resume` have no C export yet (`trs_item_update_start`,
+  `_resume`, `_route`, `_layout`): they need an `ItemWorldInput` (scalars plus the tile reads, which may reuse the player's
+  tile grid) and the packed table. The table is passed as a `&mut [WorldItem]` today, converted by the caller; it is not
+  yet kept packed across the tick with dirty rows, so the "packed once per tick" rule is open.
+  (1c) SlotFreed (`slot_lock` reaching 0) needs a NET_SEND yield; today it is `UNSUPPORTED`.
+  (2) `world_shimmer` and `world_voodoo` phases: the shimmer `rand(30)` and sparkle, `GetShimmered` (a SERVICE), the
+  spawn-shimmered effect, the voodoo rand and strikes. Then the wet and lava transitions in `move_in_world` (WetEnter and
+  WetExit yields), which the falling path does not need.
+  (3) The owner's `FindOwner` phases; (4) `ItemCalls.cs` and `ItemBridge.cs` (the packed input, the host result, the dirty
+  rows, the `Main.rand` handoff); (5) the rewriter hook on `WorldItem.UpdateItem` (new mode `item-live`); (6) the census
+  phases and the per-tick compare; (7) timing (`ITEM_TIMING`) before the census.
 
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
