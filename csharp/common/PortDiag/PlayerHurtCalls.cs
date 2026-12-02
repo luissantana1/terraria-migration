@@ -76,6 +76,8 @@ internal static class HurtCall
 	internal const int KillDustExplosion = 767;
 	// ABI 39 part 4: DropItems as a phase machine (rust player/u37_hurt.rs drop_step); 752 is no longer yielded.
 	internal const int KillMeDropTrashTurnToAir = 851, KillMeDropSpawnItem = 852, KillMeDropLoadout = 853, KillMeDropRewardItems = 854, KillMeDropTurnRowToAir = 855;
+	// ABI 39 part 4: the KillMe inventory[58] pickup's side effects (rust player/u37_hurt.rs pickup_effect_call); the item is loose row 59.
+	internal const int PickupSound = 856, PickupLog = 857, PickupPopup = 858, PickupNotify = 859, PickupLucyAxe = 860;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -536,6 +538,26 @@ internal static unsafe partial class PlayerBridge
 				p.inventory[2].SetDefaults(3506);
 				p.inventory[2].Prefix(-1);
 				InvalidateContext();
+				return true;
+			case HurtCall.PickupSound:
+				SoundEngine.PlaySound(a1);
+				return true;
+			case HurtCall.PickupLog:
+				// GetItemLogger.Add(inv, slot, context, count): inv is the void vault (bank4) or the inventory (pristine 39846, 39893).
+				Player.GetItemLogger.Add(a1 != 0 ? p.bank4.item : p.inventory, a2, a3, a4);
+				return true;
+			case HurtCall.PickupPopup:
+				// PopupText.NewText(RegularItemPickup or ItemPickupToVoidContainer, newItem, Center, count, noStack: false, longText).
+				PopupText.NewText(a3 != 0 ? PopupTextContext.ItemPickupToVoidContainer : PopupTextContext.RegularItemPickup, ItemAtRow(p, 59, 0), p.Center, a1, noStack: false, a2 != 0);
+				return true;
+			case HurtCall.PickupNotify:
+				// AchievementsHelper.NotifyItemPickup(this, returnItem[, count]) (pristine 39851, 39857).
+				if (a1 != 0) AchievementsHelper.NotifyItemPickup(p, ItemAtRow(p, 59, 0), a2);
+				else AchievementsHelper.NotifyItemPickup(p, ItemAtRow(p, 59, 0));
+				return true;
+			case HurtCall.PickupLucyAxe:
+				// LucyAxeMessage.Create(PickedUp, Top, (0, -7)) (pristine 39971).
+				LucyAxeMessage.Create(LucyAxeMessage.MessageSource.PickedUp, p.Top, new Vector2(0f, -7f));
 				return true;
 			case HurtCall.KillMeDropTurnRowToAir:
 				// The managed TurnToAir of one item row (the native defaults had no copy): the row's Item object.

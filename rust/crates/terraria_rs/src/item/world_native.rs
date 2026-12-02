@@ -60,12 +60,48 @@ pub trait ManagedBodies {
 pub(crate) struct NativeDefaults<'a> {
     remix: bool,
     fault: &'a Cell<i32>,
+    rec: Option<PickupRecorder<'a>>,
+}
+
+/// ABI 39 part 4: a pickup's presentation side effects, recorded in the order the native GetItem makes them (the owner's
+/// KillMe inventory[58] pickup yields them as ordered CALLs). `my_player` is `Main.myPlayer == whoAmI`, `use_void_bag` is
+/// `useVoidBag()`; both are read by the caller.
+pub(crate) struct PickupRecorder<'a> {
+    pub log: &'a std::cell::RefCell<Vec<PickupEffect>>,
+    pub my_player: bool,
+    pub use_void_bag: bool,
+}
+
+/// One presentation side effect of a pickup (`SoundEngine.PlaySound`, `GetItemLogger.Add`, `PopupText.NewText`,
+/// `AchievementsHelper.NotifyItemPickup`, `LucyAxeMessage.Create`). The item is the record the pickup passes to it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum PickupEffect {
+    Sound(i32),
+    Log { target: LogTarget, slot: usize, context: i32, count: i32 },
+    Popup { item: ItemRecord, count: i32, long_text: bool, void: bool },
+    Notify { item: ItemRecord, count: Option<i32> },
+    LucyAxe,
 }
 
 impl<'a> NativeDefaults<'a> {
     /// The native defaults env: `remix` is `Main.remixWorld`; the first lookup with no native copy sets `fault`.
     pub(crate) fn new(remix: bool, fault: &'a Cell<i32>) -> Self {
-        NativeDefaults { remix, fault }
+        NativeDefaults { remix, fault, rec: None }
+    }
+
+    /// The same env with the pickup side effects recorded (no fault for them).
+    pub(crate) fn recording(remix: bool, fault: &'a Cell<i32>, rec: PickupRecorder<'a>) -> Self {
+        NativeDefaults { remix, fault, rec: Some(rec) }
+    }
+
+    fn record(&self, e: PickupEffect) -> bool {
+        match &self.rec {
+            Some(r) => {
+                r.log.borrow_mut().push(e);
+                true
+            }
+            None => false,
+        }
     }
 
     fn lack<T>(&self, neutral: T) -> T {
@@ -93,29 +129,47 @@ impl ItemLookups for NativeDefaults<'_> {
 // player pump runs (the coin merge, `TurnToAir`, `ConsumeItem`, `DropItems`); a call to one of them records a fault, so a
 // step that would need it is refused and its caller keeps the managed path.
 impl InventoryEnv for NativeDefaults<'_> {
-    fn play_sound(&mut self, _id: i32) {
-        self.lack(())
+    fn play_sound(&mut self, id: i32) {
+        if !self.record(PickupEffect::Sound(id)) {
+            self.lack(())
+        }
     }
-    fn popup_pickup(&mut self, _item: &ItemRecord, _count: i32, _long_text: bool) {
-        self.lack(())
+    fn popup_pickup(&mut self, item: &ItemRecord, count: i32, long_text: bool) {
+        if !self.record(PickupEffect::Popup { item: *item, count, long_text, void: false }) {
+            self.lack(())
+        }
     }
-    fn popup_void(&mut self, _item: &ItemRecord, _count: i32, _long_text: bool) {
-        self.lack(())
+    fn popup_void(&mut self, item: &ItemRecord, count: i32, long_text: bool) {
+        if !self.record(PickupEffect::Popup { item: *item, count, long_text, void: true }) {
+            self.lack(())
+        }
     }
-    fn log_add(&mut self, _target: LogTarget, _slot: usize, _context: i32, _count: i32) {
-        self.lack(())
+    fn log_add(&mut self, target: LogTarget, slot: usize, context: i32, count: i32) {
+        if !self.record(PickupEffect::Log { target, slot, context, count }) {
+            self.lack(())
+        }
     }
-    fn notify_pickup(&mut self, _item: &ItemRecord, _count: Option<i32>) {
-        self.lack(())
+    fn notify_pickup(&mut self, item: &ItemRecord, count: Option<i32>) {
+        if !self.record(PickupEffect::Notify { item: *item, count }) {
+            self.lack(())
+        }
     }
     fn lucy_axe_message(&mut self) {
-        self.lack(())
+        if !self.record(PickupEffect::LucyAxe) {
+            self.lack(())
+        }
     }
     fn is_my_player(&self) -> bool {
-        self.lack(false)
+        match &self.rec {
+            Some(r) => r.my_player,
+            None => self.lack(false),
+        }
     }
     fn use_void_bag(&self) -> bool {
-        self.lack(false)
+        match &self.rec {
+            Some(r) => r.use_void_bag,
+            None => self.lack(false),
+        }
     }
     fn void_vault_enabled(&self) -> bool {
         self.lack(false)
@@ -592,7 +646,7 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         // here) and a tooltip rebuild is presentation (see below); a colour, or a lookup with no native copy (`NativeDefaults`),
         // is refused, so the step commits nothing.
         let fault = Cell::new(0);
-        let env = NativeDefaults { remix: self.input.flags & ITEM_WORLD_REMIX != 0, fault: &fault };
+        let env = NativeDefaults { remix: self.input.flags & ITEM_WORLD_REMIX != 0, fault: &fault, rec: None };
         let out = apply_defaults(record, item_type, &env);
         match out {
             // `RebuildTooltip()` is accepted: the tooltip text is managed presentation state, not a field of the record that

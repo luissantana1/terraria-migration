@@ -1413,6 +1413,13 @@ pub const PLAYER_CALL_DROP_SPAWN_ITEM: i32 = 852; // V: i1 x, i2 y, i3 width, i4
 pub const PLAYER_CALL_DROP_LOADOUT: i32 = 853; // V: i1 loadout index: Loadouts[i].TryDroppingItems(this, GetItemSource_Death())
 pub const PLAYER_CALL_DROP_REWARD_ITEMS: i32 = 854; // V: inventory[0..=2] SetDefaults(3507, 3509, 3506) and Prefix(-1) (the managed fallback)
 pub const PLAYER_CALL_DROP_TURN_ROW_TO_AIR: i32 = 855; // V: i1 item row: TurnToAir() of that row's Item (the managed fallback)
+// ABI 39 part 4 (KillMe inventory[58] pickup, u37_hurt.rs `pickup_effect_call`): the pickup's presentation side effects, in
+// the order the native GetItem makes them. The popup and notify items are the loose row 59 (set before the CALL).
+pub const PLAYER_CALL_PICKUP_SOUND: i32 = 856; // V: i1 sound id: SoundEngine.PlaySound(id)
+pub const PLAYER_CALL_PICKUP_LOG: i32 = 857; // V: i1 void (0 inventory, 1 void vault), i2 slot, i3 context, i4 count: GetItemLogger.Add
+pub const PLAYER_CALL_PICKUP_POPUP: i32 = 858; // V: i1 count, i2 long text, i3 void: PopupText.NewText(pickup, row 59, Center, count, false, long)
+pub const PLAYER_CALL_PICKUP_NOTIFY: i32 = 859; // V: i1 has count, i2 count: AchievementsHelper.NotifyItemPickup(player, row 59[, count])
+pub const PLAYER_CALL_PICKUP_LUCY_AXE: i32 = 860; // V: LucyAxeMessage.Create(PickedUp, Top, (0, -7))
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;

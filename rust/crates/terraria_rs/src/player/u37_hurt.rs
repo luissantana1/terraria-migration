@@ -23,7 +23,8 @@ use super::equip::draw;
 use crate::trs_calc_damage_players_take;
 use crate::calc_damage_players_take_in_pvp;
 use super::*;
-use crate::item::inventory::{get_item, GetItemSettings};
+use crate::item::inventory::{get_item, GetItemSettings, LogTarget};
+use crate::item::world_native::{PickupEffect, PickupRecorder};
 use super::u14_gate::item_rec;
 use crate::item::world_native::NativeDefaults;
 
@@ -721,14 +722,22 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                 }
             }
             26 => {
-                // `if (!inventory[58].IsAir) inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` (native; the
-                // managed CALL 761 runs it when the native defaults fault), then the owner's `Main.mouseItem = inventory[58]`.
-                match inventory_58_native(ctx)? {
-                    Some(changes) => {
+                // `if (!inventory[58].IsAir) inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` (native, ABI 39 part 4:
+                // the pickup's side effects are ordered CALLs 856..860, then the rows are written), then the owner's
+                // `Main.mouseItem = inventory[58]`. The effects are recomputed on each resume (the rows they read do not change).
+                let mine = owner(state);
+                match inventory_58_native(ctx, mine)? {
+                    Some((changes, effects)) => {
+                        let n = state.extra[12] as usize;
+                        if let Some(&e) = effects.get(n) {
+                            state.extra[12] = (n + 1) as i32;
+                            return pickup_effect_call(state, ctx, 26, e);
+                        }
                         for (r, rec) in changes {
                             set_item(state, ctx, r, rec)?;
                         }
-                        if owner(state) {
+                        state.extra[12] = 0;
+                        if mine {
                             return call_at(state, 27, PLAYER_CALL_KILL_ME_MOUSE_ITEM, &[]);
                         }
                         state.phase = 27;
@@ -934,6 +943,28 @@ fn drop_step(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRand
     }
 }
 
+/// One recorded pickup effect as its ordered CALL (resumes at `phase`). A popup or a notify takes its item from loose row 59.
+fn pickup_effect_call(state: &mut PlayerState, ctx: &PlayerContext, phase: u16, e: PickupEffect) -> Result<PlayerCommand, i32> {
+    match e {
+        PickupEffect::Sound(id) => call_at(state, phase, PLAYER_CALL_PICKUP_SOUND, &[id]),
+        PickupEffect::Log { target, slot, context, count } => {
+            call_at(state, phase, PLAYER_CALL_PICKUP_LOG, &[(target == LogTarget::Void) as i32, slot as i32, context, count])
+        }
+        PickupEffect::Popup { item, count, long_text, void } => {
+            set_item(state, ctx, PICKUP_LOOSE_ROW, item)?;
+            call_at(state, phase, PLAYER_CALL_PICKUP_POPUP, &[count, long_text as i32, void as i32])
+        }
+        PickupEffect::Notify { item, count } => {
+            set_item(state, ctx, PICKUP_LOOSE_ROW, item)?;
+            call_at(state, phase, PLAYER_CALL_PICKUP_NOTIFY, &[count.is_some() as i32, count.unwrap_or(0)])
+        }
+        PickupEffect::LucyAxe => call_at(state, phase, PLAYER_CALL_PICKUP_LUCY_AXE, &[]),
+    }
+}
+
+/// The loose item row of the running entry (rows 59 and 60 are its loose `Item` arguments).
+const PICKUP_LOOSE_ROW: i32 = 59;
+
 /// `Utils.CoinsCount(inventory)` over rows 0..=58 (pristine 55090): the coin items 71..74 at 1, 100, 10000 and 1000000.
 fn coins_owned(ctx: &PlayerContext) -> Result<i64, i32> {
     let mut sum: i64 = 0;
@@ -952,29 +983,32 @@ fn coins_owned(ctx: &PlayerContext) -> Result<i64, i32> {
 
 /// `inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` on a copy of rows 0..=58 (the void vault is not reachable
 /// with ReturnItemFromSlot). Returns the rows to write, or `None` when a defaults or presentation lookup had no native copy.
-fn inventory_58_native(ctx: &PlayerContext) -> Result<Option<Vec<(i32, ItemRecord)>>, i32> {
+fn inventory_58_native(ctx: &PlayerContext, my_player: bool) -> Result<Option<(Vec<(i32, ItemRecord)>, Vec<PickupEffect>)>, i32> {
     let mut before = Vec::with_capacity(PLAYER_INVENTORY_SLOTS as usize);
     for row in 0..PLAYER_INVENTORY_SLOTS {
         before.push(item_rec(ctx, row)?);
     }
     if before[58].type_ == 0 {
-        return Ok(Some(Vec::new()));
+        return Ok(Some((Vec::new(), Vec::new())));
     }
     let mut inventory = before.clone();
     let fault = std::cell::Cell::new(0);
-    let mut env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    // useVoidBag() (pristine 23354): a stack of type 4131 among rows 0..=57.
+    let use_void_bag = before[..58].iter().any(|r| r.stack > 0 && r.type_ == 4131);
+    let effects = std::cell::RefCell::new(Vec::new());
+    let mut env = NativeDefaults::recording(ctx.input.has(PLAYER_WORLD_REMIX), &fault, PickupRecorder { log: &effects, my_player, use_void_bag });
     let mut bank: Vec<ItemRecord> = Vec::new();
     let left = match get_item(&mut env, &mut inventory, &mut bank, before[58], GetItemSettings::RETURN_ITEM_FROM_SLOT) {
         Ok(left) => left,
         Err(_) => return Ok(None),
     };
     inventory[58] = left;
-    // A pickup places through the presentation side effects (sound, logger, pickup notice): any of them faults, and the
-    // step falls back to the managed CALL 761. So the native path is the empty mouse slot and the no-room case.
+    // Only a lookup with no native copy (the defaults, the void vault) declines to the managed CALL 761.
     if fault.get() != 0 {
         return Ok(None);
     }
-    Ok(Some((0..PLAYER_INVENTORY_SLOTS).filter(|&i| inventory[i as usize] != before[i as usize]).map(|i| (i, inventory[i as usize])).collect()))
+    let changes = (0..PLAYER_INVENTORY_SLOTS).filter(|&i| inventory[i as usize] != before[i as usize]).map(|i| (i, inventory[i as usize])).collect();
+    Ok(Some((changes, effects.into_inner())))
 }
 
 #[cfg(test)]
@@ -1124,13 +1158,14 @@ mod item_tests {
     fn inventory_58_with_room_moves_into_the_inventory_and_a_full_one_keeps_it() {
         crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT).unwrap();
         let input = PlayerWorldInput::default();
-        // Room: the copper coins in the mouse slot would take a pickup sound and a logger entry (presentation): the native
-        // step declines and the managed CALL 761 runs.
+        // Room: the copper coins in the mouse slot take a pickup sound and a logger entry; they are ordered CALLs (ABI 39 part 4),
+        // so the native step runs them (no managed CALL 761).
         let mut rows = item_table();
         rows[58].record.type_ = 71;
         rows[58].record.stack = 5;
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), None);
+        let (_, effects) = inventory_58_native(&ctx(cells, &input), false).unwrap().expect("native");
+        assert_eq!(effects.first(), Some(&PickupEffect::Sound(38)), "a coin plays sound 38");
         // Full: 58 inventory slots of the same non-stacking item and the mouse slot the same: nothing moves.
         let mut rows = item_table();
         for row in rows.iter_mut().take(59) {
@@ -1138,11 +1173,11 @@ mod item_tests {
             row.record.stack = 1;
         }
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), Some(Vec::new()));
+        assert_eq!(inventory_58_native(&ctx(cells, &input), false).unwrap(), Some((Vec::new(), Vec::new())));
         // Air: nothing to do.
         let mut rows = item_table();
         let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
-        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), Some(Vec::new()));
+        assert_eq!(inventory_58_native(&ctx(cells, &input), false).unwrap(), Some((Vec::new(), Vec::new())));
     }
 
     #[test]
@@ -1289,5 +1324,56 @@ mod drop_tests {
             [PLAYER_CALL_DROP_TRASH_TURN_TO_AIR, PLAYER_CALL_DROP_SPAWN_ITEM, PLAYER_CALL_DROP_LOADOUT, PLAYER_CALL_DROP_REWARD_ITEMS, PLAYER_CALL_DROP_TURN_ROW_TO_AIR],
             [851, 852, 853, 854, 855]
         );
+    }
+}
+
+#[cfg(test)]
+mod pickup_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn cells(rows: &[(i32, ItemRecord)]) -> Vec<Cell<PlayerItemRow>> {
+        let mut v: Vec<PlayerItemRow> = (0..PLAYER_ITEM_ROWS as i32).map(|_| PlayerItemRow { present: 1, ..PlayerItemRow::default() }).collect();
+        for (r, rec) in rows {
+            v[*r as usize].record = *rec;
+        }
+        v.into_iter().map(Cell::new).collect()
+    }
+
+    #[test]
+    fn a_pickup_into_an_empty_inventory_yields_its_sound_log_and_notify_in_order() {
+        let mut mouse = ItemRecord::new_item();
+        mouse.type_ = 5;
+        mouse.stack = 3;
+        let cs = cells(&[(58, mouse)]);
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cs };
+        let (changes, effects) = inventory_58_native(&ctx, true).unwrap().expect("the pickup is native");
+        let kinds: Vec<&str> = effects
+            .iter()
+            .map(|e| match e {
+                PickupEffect::Sound(_) => "sound",
+                PickupEffect::Log { .. } => "log",
+                PickupEffect::Popup { .. } => "popup",
+                PickupEffect::Notify { .. } => "notify",
+                PickupEffect::LucyAxe => "lucy",
+            })
+            .collect();
+        // ReturnItemFromSlot shows no popup for this pickup: PlaySound, GetItemLogger.Add, then AchievementsHelper.NotifyItemPickup.
+        assert_eq!(kinds, vec!["sound", "log", "notify"], "the native GetItem order");
+        assert!(matches!(effects[0], PickupEffect::Sound(7)));
+        assert!(matches!(effects[1], PickupEffect::Log { target: LogTarget::Inventory, count: 3, .. }));
+        // The placement is written (the same rows as the managed pickup): the stack is in a slot and the mouse slot is empty.
+        assert!(changes.iter().any(|(_, r)| r.type_ == 5 && r.stack == 3));
+        assert!(changes.iter().any(|(i, r)| *i == 58 && r.type_ == 0));
+    }
+
+    #[test]
+    fn a_mouse_slot_that_is_air_is_native_with_no_effects() {
+        let cs = cells(&[]);
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cs };
+        let (changes, effects) = inventory_58_native(&ctx, false).unwrap().expect("native");
+        assert!(changes.is_empty() && effects.is_empty());
     }
 }
