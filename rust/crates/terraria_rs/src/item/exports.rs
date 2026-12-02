@@ -3,9 +3,14 @@
 //! it reads, as scalars (no record pack per call). Return codes: 0 or 1 for a boolean, `ERR_NULL` for a null pointer.
 
 use super::defaults_env::ERR_NULL;
-use super::prefix::try_get_prefix_stat_multipliers;
+use super::prefix::{prefix_item, try_get_prefix_stat_multipliers};
 use super::stacking::{can_stack, try_add_stack, StackSlot};
 use super::value::{buy_price, prefix_rarity, sell_price, store_value};
+use crate::item_record::ItemRecord;
+use crate::unified_random::UnifiedRandom;
+
+/// The RNG state passed in is not a valid `UnifiedRandom` state, or the draw failed.
+pub const ERR_PREFIX_RNG: i32 = -10;
 
 /// `Item.buyPrice` (`sell == 0`) and `Item.sellPrice` (`sell == 1`) of `(platinum, gold, silver, copper)`.
 #[no_mangle]
@@ -134,4 +139,40 @@ mod tests {
             }
         }
     }
+}
+
+/// `Item.Prefix(want, out rolledPrefixIsTopTier)` on one record (plans/59 ABI 36, step 2c). The RNG is the caller's
+/// `Main.rand` state (`inext`, `seed`), passed in and returned in `out_inext`/`out_seed`. Returns 1 when the managed call
+/// returns true (the record is written), 0 when it returns false (the record is untouched); `top` gets the top-tier flag.
+#[no_mangle]
+pub extern "C" fn trs_item_prefix(want: i32, accessory: i32, vanity: i32, inext: u32, seed: *const i32, record: *mut ItemRecord, top: *mut i32, out_inext: *mut u32, out_seed: *mut i32) -> i32 {
+    crate::guard(|| {
+        if seed.is_null() || record.is_null() || top.is_null() || out_inext.is_null() || out_seed.is_null() {
+            return ERR_NULL;
+        }
+        let mut array = [0i32; 56];
+        unsafe { std::ptr::copy_nonoverlapping(seed, array.as_mut_ptr(), 56) };
+        let mut rng = match UnifiedRandom::from_state(inext, array) {
+            Ok(r) => r,
+            Err(()) => return ERR_PREFIX_RNG,
+        };
+        let rec = unsafe { &mut *record };
+        let outcome = prefix_item(rec, want, &mut rng, accessory != 0, vanity != 0);
+        let (oi, os) = rng.export_state();
+        unsafe {
+            *out_inext = oi;
+            std::ptr::copy_nonoverlapping(os.as_ptr(), out_seed, 56);
+        }
+        match outcome {
+            Ok(Some(is_top)) => {
+                unsafe { *top = is_top as i32 };
+                1
+            }
+            Ok(None) => {
+                unsafe { *top = 0 };
+                0
+            }
+            Err(()) => ERR_PREFIX_RNG,
+        }
+    })
 }

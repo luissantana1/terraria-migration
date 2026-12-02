@@ -74,6 +74,7 @@ internal static unsafe partial class ItemRecordBridge
 		_checked = ok ? 1 : 0;
 		if (ok) ItemDefaultsSweep.RunIfRequested();
 		if (ok) ItemValueSweep.RunIfRequested();
+		if (ok) ItemPrefixSweep.RunIfRequested();
 		return ok;
 	}
 
