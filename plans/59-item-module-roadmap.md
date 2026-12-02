@@ -408,9 +408,27 @@ Measured in pristine `Recipe.cs` (read only):
 - Tests: 1368 passed for `cargo test -p terraria_rs` (new: the candidate bitset order against the direct list; a plain
   item dying in lava through the export; a voodoo doll in lava with town NPCs through the export equals the direct run
   for rows, RNG, NPC effects and yields in order).
-- Next, in order: the closest_player/FindOwner reads (also the client's voodoo owner search, still trapped through
-  find_owner's reads), the NPC view FFI setter, the conveyor neighbourhood, wall_allows_wind/surface_for_atmospherics;
-  then ItemBridge.cs/ItemCalls.cs (the host dispatches STRIKE_NPC and SERVICE 5/6).
+- Done (step 3.1, 60f3552): `PLAYER_VIEW` (`world_native::install_player_view`, rows `PlayerRow`: active, dead, team, the
+  box, ZoneDesert; cap 255). `closest_player` is native (`closest_in_view`, the Player.FindClosest port in
+  `projectile/targeting.rs`), and so are `player_active` and `player_zone_desert`. The client voodoo's FindOwner(true) is
+  a NET_SEND yield (`PH_OWNER_SENT`, OwnerToServer), not a direct call. Still trapped: `player_pickup` (CanPullItem and
+  the per-item grab range), `hopper_in_range` and `pending_transfer_involving`, so FindOwner for a non-client is not native.
+- Done (step 3.2, 8df85af): `trs_item_set_npc_view` and `trs_item_set_player_view` (rows, count, row_size,
+  version = ITEM_VIEW_VERSION 1). A version or row size mismatch is ITEM_ERR_BAD_HOST; a null rows with rows to read, a
+  count over the cap (NPC 200, player 255), or a flag other than 0/1 is ITEM_ERR_BAD_ARGUMENT. Layout: `NpcRowC` 12 bytes,
+  `PlayerRowC` 24 bytes; `trs_item_layout` writes 8 sizes now (the host's load check must accept 8).
+- Done (step 3.3, fc5ab23): the conveyor is native (`collision_remaining::item_apply_conveyor`, the trs_apply_conveyor
+  rules over the grid). The belt may move the item, so `WorldEnv::conveyor_belt` takes the position by reference. The
+  item's rules are the ones the PortDiag bridge compares (`CompareApplyConveyor`); the C# source was not re-read here.
+  The "conveyor within a tile is unanswered" trap and `tile_grid::item_conveyor_near` are gone.
+- Remaining (step 3.4, not done): `wall_allows_wind` needs `WallID.Sets.AllowsWind` as a host-installed per-wall table
+  (not in ItemWorldInput; the projectile store is another module's state, so it is not reused), and
+  `surface_for_atmospherics` needs `WorldGen.IsSurfaceForAtmospherics`, which has no Rust port yet. Both stay trapped.
+- Known: `ITEM_ERR_RAND` (world_native) and `ITEM_ERR_NPC_CAP` (pump) are both -10. Pick one code before the host maps them.
+- Next: FindOwner's per-item reads (CanPullItem, grab range, hopper, pending transfer), step 3.4 above; then ItemBridge.cs /
+  ItemCalls.cs (the host dispatches STRIKE_NPC and SERVICE 5/6, packs the NPC and player views once per tick, packs
+  ItemWorldInput, and checks the layout count 8); then the rewriter hook item-live on WorldItem.UpdateItem, census
+  phases, timing, the ABI 38 gate.
 
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 
