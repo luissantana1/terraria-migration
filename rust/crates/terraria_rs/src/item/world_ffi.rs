@@ -8,7 +8,8 @@
 //! Effects: each `Effect` is encoded as an [`EffectC`] (kind, four ints, three floats). `effect_from_c` is the exact
 //! inverse; the tests check the round trip for every variant.
 
-use super::world::{Effect, NetMessage, Presentation, Vec2, WorldError, WorldItem};
+use super::stacking::is_air;
+use super::world::{Effect, ItemTable, NetMessage, Presentation, RowPeek, Vec2, WorldError, WorldItem};
 use super::world_owner::{PlayerPickupView, Rect};
 use crate::item_record::ItemRecord;
 
@@ -299,6 +300,35 @@ pub const ITEM_WORLD_DD2_ONGOING: u64 = 1 << 5; // DD2Event.Ongoing
 impl ItemWorldInput {
     pub fn has(&self, bit: u64) -> bool {
         self.flags & bit != 0
+    }
+}
+
+/// The host's packed item table (`Main.item` as `WorldItemC` rows) seen as the physics' [`ItemTable`]: a row is converted
+/// only when the physics reads it, and written in place when it writes. The host restores the rows from its pre-tick
+/// copy when a step fails, and writes back the dirty rows the state reports.
+pub struct ItemRowView<'a> {
+    rows: &'a mut [WorldItemC],
+}
+
+impl<'a> ItemRowView<'a> {
+    pub fn new(rows: &'a mut [WorldItemC]) -> Self {
+        ItemRowView { rows }
+    }
+}
+
+impl ItemTable for ItemRowView<'_> {
+    fn rows(&self) -> usize {
+        self.rows.len()
+    }
+    fn peek(&self, i: usize) -> RowPeek {
+        let r = &self.rows[i];
+        RowPeek { active: r.inner.type_ != 0, air: is_air(r.inner.type_, r.inner.stack), shimmered: b(r.shimmered) }
+    }
+    fn get(&self, i: usize) -> WorldItem {
+        self.rows[i].to_item()
+    }
+    fn set(&mut self, i: usize, item: WorldItem) {
+        self.rows[i].store(&item);
     }
 }
 

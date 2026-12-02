@@ -1,0 +1,616 @@
+//! The production [`WorldEnv`] of the world item pump (plans/59 ABI 38, step 1b).
+//!
+//! Tile reads come from the native tile grid (`tile_grid.rs`, the grid the player and NPC reads use), bounded by the
+//! packed [`ItemWorldInput`]. The scalars (net mode, my player, expert, day/rain/dd2 flags, spawns, `maxRaining`) are the
+//! same input. `Main.rand` is the native stream, which the pump imports and exports around every command.
+//!
+//! Nothing here calls back into managed code. A read that needs managed state (a player, an NPC, the item defaults, a
+//! shimmer transform, a net message) has no answer here: it records [`ITEM_ERR_UNSUPPORTED`] and returns a neutral value,
+//! and the step commits nothing (see `pump.rs`, `ItemStream::fault`). The managed bodies (`GetPickedUpByMonsters_*`,
+//! `GetShimmered`, `UpdateItem_VisualEffects`) are the [`ManagedBodies`] of the env: the production env has none
+//! ([`NoManagedBodies`]), because the pump yields them as services instead of calling them.
+
+use std::cell::Cell;
+
+use super::pump::{ItemStream, ITEM_ERR_UNSUPPORTED};
+use super::world::{Effect, Vec2, WorldEnv, WorldItem, NO_PLAYER};
+use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
+use super::world_owner::PlayerPickupView;
+use super::world_voodoo::NpcStrikeEnv;
+use super::stacking::ItemLookups;
+use crate::item_record::ItemRecord;
+use crate::npc::NpcRng;
+use crate::tile_grid;
+use crate::unified_random::UnifiedRandom;
+
+/// The native tile grid is missing, or does not match the packed input's bounds.
+pub const ITEM_ERR_GRID: i32 = -9;
+/// `Main.rand` could not be drawn (a bad bound).
+pub const ITEM_ERR_RAND: i32 = -10;
+
+/// The managed bodies of the item physics: the calls the pump would otherwise make into managed code. Each one draws
+/// `Main.rand` from the stream it is given (the managed body does the same draws in pristine's order).
+pub trait ManagedBodies {
+    fn monster_pickups_special(&mut self, rng: &mut UnifiedRandom, item: &mut WorldItem) -> Result<(), i32>;
+    fn monster_pickups_money(&mut self, rng: &mut UnifiedRandom, item: &mut WorldItem) -> Result<(), i32>;
+    fn get_shimmered(&mut self, rng: &mut UnifiedRandom, item: &mut WorldItem) -> Result<(), i32>;
+    fn visual_effects(&mut self, rng: &mut UnifiedRandom, item: &WorldItem) -> Result<(), i32>;
+}
+
+/// The production bodies: none. Every body is refused, so a physics path that reaches one never runs natively.
+pub struct NoManagedBodies;
+
+impl ManagedBodies for NoManagedBodies {
+    fn monster_pickups_special(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+    fn monster_pickups_money(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+    fn get_shimmered(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+    fn visual_effects(&mut self, _rng: &mut UnifiedRandom, _item: &WorldItem) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+}
+
+/// The env of one export call (or one direct run in a test): the packed scalars, the native stream, the managed bodies,
+/// and the first failure recorded during the step.
+pub struct NativeItemEnv<M: ManagedBodies> {
+    input: ItemWorldInput,
+    rng: UnifiedRandom,
+    bodies: M,
+    fault: Cell<i32>,
+}
+
+impl<M: ManagedBodies> NativeItemEnv<M> {
+    /// The stream is a placeholder until the first step imports the caller's.
+    pub fn new(input: ItemWorldInput, bodies: M) -> Self {
+        NativeItemEnv { input, rng: UnifiedRandom::new(0), bodies, fault: Cell::new(0) }
+    }
+
+    /// The stream as the env holds it now (the direct run's reference state in tests).
+    pub fn rng(&self) -> &UnifiedRandom {
+        &self.rng
+    }
+
+    fn trap(&self, code: i32) {
+        if self.fault.get() == 0 {
+            self.fault.set(code);
+        }
+    }
+
+    /// A tile answer, or the grid's failure recorded and `default` returned.
+    fn read<T>(&self, r: Result<T, i32>, default: T) -> T {
+        match r {
+            Ok(v) => v,
+            Err(_) => {
+                self.trap(ITEM_ERR_GRID);
+                default
+            }
+        }
+    }
+
+    /// A read with no native answer: recorded as unsupported.
+    fn unanswered<T>(&self, default: T) -> T {
+        self.trap(ITEM_ERR_UNSUPPORTED);
+        default
+    }
+
+    fn draw(&mut self, max: i32) -> i32 {
+        match self.rng.next_max(max) {
+            Ok(v) => v,
+            Err(()) => {
+                self.trap(ITEM_ERR_RAND);
+                0
+            }
+        }
+    }
+
+    /// `WorldGen.InWorld(x, y, fluff)` against the packed `Main.maxTilesX/Y`.
+    fn inside(&self, x: i32, y: i32, fluff: i32) -> bool {
+        !(x < fluff || x >= self.input.max_tiles_x - fluff || y < fluff || y >= self.input.max_tiles_y - fluff)
+    }
+
+    fn run_body(&mut self, r: Result<(), i32>) {
+        if let Err(code) = r {
+            self.trap(code);
+        }
+    }
+}
+
+impl<M: ManagedBodies> ItemStream for NativeItemEnv<M> {
+    fn export_rng(&self) -> NpcRng {
+        NpcRng::from_rng(&self.rng)
+    }
+    fn import_rng(&mut self, rng: &NpcRng) -> Result<(), i32> {
+        self.rng = rng.to_rng()?;
+        Ok(())
+    }
+    fn fault(&self) -> Option<i32> {
+        match self.fault.get() {
+            0 => None,
+            code => Some(code),
+        }
+    }
+}
+
+impl<M: ManagedBodies> ItemLookups for NativeItemEnv<M> {
+    // `Main.projHook`, `vanityPet`, `lightPet` are managed registry arrays: no native copy in the packed input.
+    fn proj_hook(&self, _id: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn vanity_pet(&self, _buff: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn light_pet(&self, _buff: i32) -> bool {
+        self.unanswered(false)
+    }
+}
+
+impl<M: ManagedBodies> NpcStrikeEnv for NativeItemEnv<M> {
+    // NPC state is managed until the NPC table is read natively for items (the voodoo phase, step 2).
+    fn max_npcs(&self) -> i32 {
+        self.unanswered(0)
+    }
+    fn npc_active(&self, _index: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn npc_type(&self, _index: i32) -> i32 {
+        self.unanswered(0)
+    }
+    fn npc_direction(&self, _index: i32) -> i32 {
+        self.unanswered(0)
+    }
+    fn npc_is_town_like(&self, _index: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn npc_valid_for_kill_credit(&self, _index: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn register_kill(&mut self, _index: i32) {
+        self.trap(ITEM_ERR_UNSUPPORTED);
+    }
+    fn strike_npc_no_interaction(&mut self, _index: i32, _damage: i32, _knockback: f32, _hit_direction: i32) {
+        self.trap(ITEM_ERR_UNSUPPORTED);
+    }
+    fn spawn_wof(&mut self, _x: f32, _y: f32) {
+        self.trap(ITEM_ERR_UNSUPPORTED);
+    }
+}
+
+impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
+    fn net_mode(&self) -> i32 {
+        self.input.net_mode
+    }
+    fn my_player(&self) -> i32 {
+        self.input.my_player
+    }
+    fn expert_mode(&self) -> bool {
+        self.input.has(ITEM_WORLD_EXPERT)
+    }
+    fn game_update_count(&self) -> i32 {
+        self.input.game_update_count
+    }
+    fn day_time(&self) -> bool {
+        self.input.has(ITEM_WORLD_DAY_TIME)
+    }
+    fn remix_world(&self) -> bool {
+        self.input.has(ITEM_WORLD_REMIX)
+    }
+    fn world_surface(&self) -> bool {
+        self.input.has(ITEM_WORLD_WORLD_SURFACE)
+    }
+    fn raining(&self) -> bool {
+        self.input.has(ITEM_WORLD_RAINING)
+    }
+    fn max_raining(&self) -> f32 {
+        self.input.max_raining
+    }
+    fn day_rate(&self) -> i32 {
+        self.input.day_rate
+    }
+    fn dd2_ongoing(&self) -> bool {
+        self.input.has(ITEM_WORLD_DD2_ONGOING)
+    }
+    fn local_spawn(&self) -> (i32, i32) {
+        (self.input.local_spawn_x, self.input.local_spawn_y)
+    }
+    fn world_spawn(&self) -> (i32, i32) {
+        (self.input.world_spawn_x, self.input.world_spawn_y)
+    }
+    fn rand(&mut self, max: i32) -> i32 {
+        self.draw(max)
+    }
+    fn rand_range(&mut self, min: i32, max: i32) -> i32 {
+        min + self.draw(max - min)
+    }
+    fn rand_float(&mut self) -> f32 {
+        self.rng.next_double() as f32
+    }
+    fn in_world(&self, x: i32, y: i32, fluff: i32) -> bool {
+        self.inside(x, y, fluff)
+    }
+    fn tile_loaded(&self, x: i32, y: i32) -> bool {
+        let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
+        cell.is_some()
+    }
+    fn tile_liquid(&self, x: i32, y: i32) -> i32 {
+        let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
+        cell.map_or(0, |c| c.liquid as i32)
+    }
+    fn tile_shimmer(&self, x: i32, y: i32) -> bool {
+        // `Tile.shimmer()`: a liquid tile whose liquid kind is shimmer (3), the kind the native wet collision reads.
+        let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
+        cell.is_some_and(|c| c.liquid > 0 && c.liquid_type == 3)
+    }
+    fn wall_allows_wind(&self, _x: i32, _y: i32) -> bool {
+        // `WallID.Sets.AllowsWind` is a managed registry table: not in the packed input yet.
+        self.unanswered(false)
+    }
+    fn surface_for_atmospherics(&self, _x: i32, _y: i32) -> bool {
+        // `WorldGen.IsSurfaceForAtmospherics` reads the wall and the tile types: not native yet (the rain path only).
+        self.unanswered(false)
+    }
+    fn lava_collision(&self, position: Vec2, width: i32, height: i32) -> bool {
+        let r = tile_grid::item_lava_collision(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y);
+        self.read(r, false)
+    }
+    fn wet_collision(&self, position: Vec2, width: i32, height: i32) -> (bool, bool, bool) {
+        let r = tile_grid::item_wet_collision(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y);
+        self.read(r, (false, false, false))
+    }
+    fn conveyor_belt(&self, position: Vec2, width: i32, height: i32, _velocity: &mut Vec2) -> bool {
+        // No conveyor under or beside the item: the velocity is unchanged and the item is not on one. A conveyor nearby
+        // needs `ApplyConveyorBeltMovementToVelocity`, which is not native for items yet.
+        match tile_grid::item_conveyor_near(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y) {
+            Ok(false) => false,
+            Ok(true) => self.unanswered(false),
+            Err(_) => {
+                self.trap(ITEM_ERR_GRID);
+                false
+            }
+        }
+    }
+    fn tile_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32) -> Vec2 {
+        let r = tile_grid::item_tile_collision(position.x, position.y, velocity.x, velocity.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y);
+        let (x, y) = self.read(r, (velocity.x, velocity.y));
+        Vec2 { x, y }
+    }
+    fn slope_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32, gravity: f32) -> [f32; 4] {
+        let r = tile_grid::item_slope_collision(position.x, position.y, velocity.x, velocity.y, width, height, gravity, self.input.max_tiles_x, self.input.max_tiles_y);
+        self.read(r, [position.x + velocity.x, position.y + velocity.y, velocity.x, velocity.y])
+    }
+    fn can_shimmer(&self, _record: &ItemRecord) -> bool {
+        // `Item.CanShimmer()` reads the transform tables (managed until the shimmer phase, step 2).
+        self.unanswered(false)
+    }
+    fn set_defaults(&mut self, _record: &mut ItemRecord, _item_type: i32) {
+        // `Item.SetDefaults` is the SetDefaults CALL (its registry inputs are managed): a yield in step 2.
+        self.trap(ITEM_ERR_UNSUPPORTED);
+    }
+    fn closest_player(&self, _position: Vec2, _width: i32, _height: i32) -> i32 {
+        self.unanswered(NO_PLAYER)
+    }
+    fn player_zone_desert(&self, _player: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn effect(&mut self, _effect: Effect) {
+        // Net messages other than SlotFreed, shimmered spawns and presentation are not yield points yet.
+        self.trap(ITEM_ERR_UNSUPPORTED);
+    }
+    fn monster_pickups_special(&mut self, item: &mut WorldItem) {
+        let r = self.bodies.monster_pickups_special(&mut self.rng, item);
+        self.run_body(r);
+    }
+    fn monster_pickups_money(&mut self, item: &mut WorldItem) {
+        let r = self.bodies.monster_pickups_money(&mut self.rng, item);
+        self.run_body(r);
+    }
+    fn get_shimmered(&mut self, item: &mut WorldItem) {
+        let r = self.bodies.get_shimmered(&mut self.rng, item);
+        self.run_body(r);
+    }
+    fn visual_effects(&mut self, item: &WorldItem) {
+        let r = self.bodies.visual_effects(&mut self.rng, item);
+        self.run_body(r);
+    }
+    fn player_pickup(&self, _player: i32, _item: &WorldItem) -> PlayerPickupView {
+        self.unanswered(PlayerPickupView::default())
+    }
+    fn player_active(&self, _player: i32) -> bool {
+        self.unanswered(false)
+    }
+    fn hopper_in_range(&self, _item: &WorldItem) -> bool {
+        self.unanswered(false)
+    }
+    fn pending_transfer_involving(&self, _item: &WorldItem) -> bool {
+        self.unanswered(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::item::defaults::apply_defaults;
+    use crate::item::pump::{
+        trs_item_update_resume, trs_item_update_route, trs_item_update_start, ItemCommand, ItemHostResult, ItemState, ITEM_CMD_DONE,
+        ITEM_CMD_SERVICE, ITEM_ENTRY_UPDATE_ITEM, ITEM_ERR_BAD_ARGUMENT, ITEM_ERR_BAD_STATE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL,
+        ITEM_SERVICE_VISUAL_EFFECTS,
+    };
+    use crate::item::world::tests::FakeEnv;
+    use crate::item::world::{update_item, WorldError, NET_SINGLE, ITEM_TABLE_ROWS};
+    use crate::item::world_ffi::{WorldItemC, ITEM_WORLD_DAY_TIME, ITEM_WORLD_WORLD_SURFACE};
+    use crate::item_record::ItemRecord;
+    use crate::npc::NpcRng;
+    use crate::tile_grid::{grid, tests::{empty_grid, TEST_GRID_LOCK}, TileRecord};
+    use crate::unified_random::UnifiedRandom;
+    use std::sync::MutexGuard;
+
+    /// The test grid: 64 columns, 100 rows (the liquid search stops 40 rows above the bottom, as pristine does).
+    const W: usize = 64;
+    const H: usize = 100;
+
+    /// The test's managed bodies: the visual service draws `Main.rand` as the FakeEnv does; the pickups change nothing.
+    struct DrawingBodies;
+
+    impl ManagedBodies for DrawingBodies {
+        fn monster_pickups_special(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+            Ok(())
+        }
+        fn monster_pickups_money(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+            Ok(())
+        }
+        fn get_shimmered(&mut self, _rng: &mut UnifiedRandom, _item: &mut WorldItem) -> Result<(), i32> {
+            Err(ITEM_ERR_UNSUPPORTED)
+        }
+        fn visual_effects(&mut self, rng: &mut UnifiedRandom, _item: &WorldItem) -> Result<(), i32> {
+            rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND)
+        }
+    }
+
+    /// Takes the test grid lock and installs `grid` (or none).
+    fn install(g: Option<crate::tile_grid::Grid>) -> MutexGuard<'static, ()> {
+        let guard = TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        *grid().lock().unwrap_or_else(|e| e.into_inner()) = g;
+        guard
+    }
+
+    fn world_input() -> ItemWorldInput {
+        ItemWorldInput {
+            net_mode: NET_SINGLE,
+            my_player: 0,
+            max_tiles_x: W as i32,
+            max_tiles_y: H as i32,
+            day_rate: 1,
+            flags: ITEM_WORLD_DAY_TIME | ITEM_WORLD_WORLD_SURFACE,
+            ..ItemWorldInput::default()
+        }
+    }
+
+    fn drop_item(t: i32, at: Vec2, stack: i32) -> WorldItem {
+        let mut fake = FakeEnv::new(NET_SINGLE);
+        let mut rec = ItemRecord::new_item();
+        apply_defaults(&mut rec, t, &mut fake).unwrap();
+        rec.stack = stack;
+        let mut w = WorldItem::new(rec, 0, NET_SINGLE);
+        w.position = at;
+        w
+    }
+
+    /// `Main.item` as 400 packed rows, with `items` placed at their slots.
+    fn packed(items: &[(usize, WorldItem)]) -> Vec<WorldItemC> {
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        for (slot, w) in items {
+            table[*slot] = *w;
+        }
+        table.iter().map(WorldItemC::from_item).collect()
+    }
+
+    fn as_items(rows: &[WorldItemC]) -> Vec<WorldItem> {
+        rows.iter().map(|r| r.to_item()).collect()
+    }
+
+    /// One tick of the export on `rows` for `slot`, with the host's managed side: a visual service draws `rng` (as the
+    /// direct body does), and the pickups change nothing. Returns the status, the final state and the services yielded.
+    fn export_tick(rows: &mut [WorldItemC], input: &ItemWorldInput, rng: &mut NpcRng, slot: i32, lock: i32) -> (i32, ItemState, Vec<i32>) {
+        let mut args = ItemCommand::new(ITEM_ENTRY_UPDATE_ITEM as u16);
+        args.ints[0] = slot;
+        args.ints[1] = lock;
+        let mut st = ItemState::default();
+        let mut cmd = ItemCommand::new(ITEM_CMD_DONE);
+        let mut services = Vec::new();
+        let status = trs_item_update_start(&args, input, rng, rows.as_mut_ptr(), rows.len() as i32, &mut st, &mut cmd);
+        if status != 0 {
+            return (status, st, services);
+        }
+        while cmd.kind != ITEM_CMD_DONE {
+            let mut h = ItemHostResult { rng: *rng, ..ItemHostResult::default() };
+            if cmd.kind == ITEM_CMD_SERVICE {
+                services.push(cmd.ints[0]);
+                if cmd.ints[0] == ITEM_SERVICE_VISUAL_EFFECTS {
+                    let mut r = rng.to_rng().unwrap();
+                    r.next_max(10).unwrap();
+                    *rng = NpcRng::from_rng(&r);
+                    h.rng = *rng;
+                }
+                h.record_changed = 0;
+            }
+            let mut next = ItemState::default();
+            let status = trs_item_update_resume(&st, &h, input, rows.as_mut_ptr(), rows.len() as i32, &mut next, &mut cmd);
+            if status != 0 {
+                return (status, st, services);
+            }
+            st = next;
+        }
+        (0, st, services)
+    }
+
+    /// The direct run of one tick on the same env (the synchronous physics, the item taken out and put back).
+    fn direct_tick(env: &mut NativeItemEnv<DrawingBodies>, table: &mut Vec<WorldItem>, lock: &mut i32) -> Result<(), WorldError> {
+        let mut me = std::mem::take(&mut table[0]);
+        let r = update_item(env, &mut me, table, 0, lock);
+        table[0] = me;
+        r
+    }
+
+    #[test]
+    fn export_round_trip_matches_the_direct_run_for_a_falling_drop() {
+        let _g = install(Some(empty_grid(W, H)));
+        let input = world_input();
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(7));
+        let at = Vec2::new(400.0, 480.0);
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = drop_item(2, at, 1);
+        let mut rows = packed(&[(0, drop_item(2, at, 1))]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        for tick in 0..6 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, st, services) = export_tick(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert_eq!(services, vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL, ITEM_SERVICE_VISUAL_EFFECTS], "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            assert_eq!(st.dirty.rows().collect::<Vec<_>>(), vec![0], "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+        }
+        assert!((table[0].velocity.y - 0.6).abs() < 1e-4, "{}", table[0].velocity.y);
+    }
+
+    #[test]
+    fn changed_rows_are_a_subset_of_the_dirty_rows_on_a_merge() {
+        let _g = install(Some(empty_grid(W, H)));
+        let input = world_input();
+        // Dirt's max stack is 9999: the merge moves 9998 of the second stack, which keeps 1 (an emptied row would need
+        // SetDefaults, a yield not yet native).
+        let mut rows = packed(&[(0, drop_item(2, Vec2::new(400.0, 480.0), 1)), (1, drop_item(2, Vec2::new(405.0, 480.0), 9999))]);
+        let before = rows.clone();
+        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(9));
+        let (status, st, _) = export_tick(&mut rows, &input, &mut rng, 0, 0);
+        assert_eq!(status, 0);
+        let changed: Vec<usize> = (0..ITEM_TABLE_ROWS).filter(|&r| rows[r].to_item() != before[r].to_item()).collect();
+        assert!(changed.contains(&1), "the merge changes row 1");
+        assert!(changed.iter().all(|&r| st.dirty.contains(r)), "changed {changed:?} dirty {:?}", st.dirty.rows().collect::<Vec<_>>());
+        assert!(st.dirty.contains(0) && st.dirty.contains(1));
+        assert!(!st.dirty.contains(2));
+    }
+
+    #[test]
+    fn a_wet_drop_is_refused_and_the_rows_are_left_for_the_host_to_restore() {
+        let mut g = empty_grid(W, H);
+        // Water (liquid kind 0) in the tiles the drop sits in.
+        for (x, y) in [(25, 30), (25, 31), (24, 30)] {
+            g.records[x * H + y] = TileRecord { present: 1, liquid: 255, ..TileRecord::default() };
+        }
+        let _g = install(Some(g));
+        let input = world_input();
+        let mut rows = packed(&[(0, drop_item(2, Vec2::new(400.0, 480.0), 1))]);
+        let before = rows.clone();
+        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(3));
+        let (status, _, _) = export_tick(&mut rows, &input, &mut rng, 0, 0);
+        assert_eq!(status, ITEM_ERR_UNSUPPORTED);
+        // The start took the item out of its row; the host restores the table from its pre-tick copy.
+        assert!(rows[0].to_item().is_air());
+        assert_eq!(as_items(&rows)[1..], as_items(&before)[1..]);
+    }
+
+    #[test]
+    fn a_missing_native_grid_is_refused_with_its_own_code() {
+        let _g = install(None);
+        let input = world_input();
+        let mut rows = packed(&[(0, drop_item(2, Vec2::new(400.0, 480.0), 1))]);
+        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(3));
+        let (status, _, services) = export_tick(&mut rows, &input, &mut rng, 0, 0);
+        assert_eq!(status, ITEM_ERR_GRID);
+        assert_eq!(services, vec![ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL]);
+    }
+
+    #[test]
+    fn route_admits_only_the_physics_entry() {
+        assert_eq!(trs_item_update_route(784), 1);
+        assert_eq!(trs_item_update_route(688), 0);
+        assert_eq!(trs_item_update_route(785), 0);
+        assert_eq!(trs_item_update_route(849), 0);
+        assert_eq!(trs_item_update_route(-1), 0);
+    }
+
+    #[test]
+    fn bad_arguments_are_refused_and_nothing_is_written() {
+        let _g = install(Some(empty_grid(W, H)));
+        let input = world_input();
+        let rng = NpcRng::from_rng(&UnifiedRandom::new(1));
+        let mut rows = packed(&[(0, drop_item(2, Vec2::new(400.0, 480.0), 1))]);
+        let mut args = ItemCommand::new(ITEM_ENTRY_UPDATE_ITEM as u16);
+        let mut st = ItemState::default();
+        let sentinel = st;
+        let mut cmd = ItemCommand::new(ITEM_CMD_DONE);
+        let (p, n) = (rows.as_mut_ptr(), rows.len() as i32);
+        let start = |a: *const ItemCommand, i: *const ItemWorldInput, r: *const NpcRng, p: *mut WorldItemC, n: i32, s: *mut ItemState, c: *mut ItemCommand| {
+            trs_item_update_start(a, i, r, p, n, s, c)
+        };
+        assert_eq!(start(std::ptr::null(), &input, &rng, p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, std::ptr::null(), &rng, p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, &input, std::ptr::null(), p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, &input, &rng, std::ptr::null_mut(), n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, &input, &rng, p, n - 1, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, &input, &rng, p, n, std::ptr::null_mut(), &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(start(&args, &input, &rng, p, n, &mut st, std::ptr::null_mut()), ITEM_ERR_BAD_ARGUMENT);
+        args.kind = 785;
+        assert_eq!(start(&args, &input, &rng, p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        args.kind = ITEM_ENTRY_UPDATE_ITEM as u16;
+        args.ints[0] = ITEM_TABLE_ROWS as i32;
+        assert_eq!(start(&args, &input, &rng, p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        args.ints[0] = -1;
+        assert_eq!(start(&args, &input, &rng, p, n, &mut st, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert!(st.version == sentinel.version && st.waiting == sentinel.waiting, "a refused start writes no state");
+
+        // Resume: null pointers, a DONE state, and a state of another version.
+        let mut host = ItemHostResult::default();
+        let mut next = ItemState::default();
+        let resume = |s: *const ItemState, h: *const ItemHostResult, i: *const ItemWorldInput, p: *mut WorldItemC, n: i32, o: *mut ItemState, c: *mut ItemCommand| {
+            trs_item_update_resume(s, h, i, p, n, o, c)
+        };
+        assert_eq!(resume(std::ptr::null(), &host, &input, p, n, &mut next, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(resume(&st, &host, &input, std::ptr::null_mut(), n, &mut next, &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(resume(&st, &host, &input, p, n, std::ptr::null_mut(), &mut cmd), ITEM_ERR_BAD_ARGUMENT);
+        // A default state is at DONE: a resume is refused.
+        assert_eq!(resume(&st, &host, &input, p, n, &mut next, &mut cmd), ITEM_ERR_BAD_STATE);
+        // A started state with a version the physics does not know is refused.
+        let mut started = ItemState::default();
+        let mut yielded = ItemCommand::new(ITEM_CMD_DONE);
+        let rng_copy = rng;
+        assert_eq!(start(&args_for_slot0(), &input, &rng_copy, p, n, &mut started, &mut yielded), 0);
+        assert_ne!(started.waiting, ITEM_CMD_DONE);
+        host.rng = rng_copy;
+        started.version = 0;
+        assert_eq!(resume(&started, &host, &input, p, n, &mut next, &mut cmd), ITEM_ERR_BAD_STATE);
+    }
+
+    fn args_for_slot0() -> ItemCommand {
+        let mut a = ItemCommand::new(ITEM_ENTRY_UPDATE_ITEM as u16);
+        a.ints[0] = 0;
+        a
+    }
+
+    #[test]
+    fn the_native_env_answers_its_tile_reads_from_the_grid() {
+        let mut g = empty_grid(W, H);
+        // `records[x * height + y]`: the tile at (12, 10).
+        g.records[12 * H + 10] = TileRecord { present: 1, liquid: 40, b_header: 3 << 5, ..TileRecord::default() };
+        let _g = install(Some(g));
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        assert!(env.tile_loaded(3, 3));
+        assert!(!env.tile_loaded(-1, 3));
+        assert!(!env.tile_loaded(W as i32, 3));
+        assert_eq!(env.tile_liquid(12, 10), 40);
+        assert!(env.tile_shimmer(12, 10));
+        assert!(!env.tile_shimmer(3, 3));
+        assert!(env.in_world(20, 20, 20));
+        assert!(!env.in_world(19, 20, 20));
+        assert!(env.fault().is_none());
+    }
+}

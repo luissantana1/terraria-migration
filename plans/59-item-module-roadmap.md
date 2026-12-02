@@ -619,11 +619,35 @@ route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second r
     per cell, and they come from the native tile grid, the one the player and NPC reads use.
   - `trs_item_layout(out, cap)` exports the six sizes (ItemCommand 68, ItemState, ItemHostResult, WorldItemC,
     ItemWorldInput 72, ItemRowSet 56); pinned in tests with a null and a short-buffer refusal.
-  - Not done in 1b: the production `WorldEnv` over the native tile grid (its tile reads, the scalars from
-    `ItemWorldInput`), and so `trs_item_update_start`, `_resume` and `_route`. No C export runs the physics yet: the
-    pump's tests drive it through `FakeEnv`. The table is still a `&mut [WorldItem]` converted by the caller, not kept
-    packed across the tick; the pump needs a row view (convert only the rows read) before the exports can keep it packed.
-    The `Guard` still traps every tile-independent managed effect that is not SlotFreed.
+  - Step 1b, done (2026-12-02, `item/world_native.rs`, `pump.rs`, `world.rs`, `world_ffi.rs`, `tile_grid.rs`; cargo test
+    -p terraria_rs: 1353 passed, item 193):
+    - `ItemTable` (world.rs): the physics reads rows with `peek` (a cheap probe), `get` (converts one row) and `set`. A
+      slice and a `Vec` are tables; `ItemRowView` (world_ffi.rs) is the packed one over the `WorldItemC` rows. Combining
+      and the shimmer scan convert only the active rows. `update_item`, the pump and the exports are generic over it.
+    - `NativeItemEnv<M: ManagedBodies>` (world_native.rs) is the production `WorldEnv`: tile reads from the native grid
+      (`tile_grid.rs` wrappers `item_tile_cell`, `item_tile_collision`, `item_slope_collision`, `item_wet_collision`,
+      `item_lava_collision`, `item_conveyor_near`), the scalars from `ItemWorldInput`, `Main.rand` as the native stream.
+      `tile_loaded` is "present"; `tile_shimmer` is liquid > 0 with liquid kind 3. `conveyor_belt` is native when no
+      conveyor is within one tile of the item (else it traps). `M` is the managed bodies; production uses `NoManagedBodies`.
+    - Anything with no native answer records a fault and the step commits nothing (`ItemStream::fault`, checked in
+      `step`): managed reads (`can_shimmer`, `set_defaults` (so `turn_to_air` traps: a combining merge that empties a
+      stack, despawn), `closest_player`, the player and hopper and pending-transfer reads, the NPC reads, the
+      `ItemLookups` registry arrays), `wall_allows_wind` and `surface_for_atmospherics` (rain only), `effect` (every net
+      message except SlotFreed, the shimmer and spawn effects), and a conveyor under the item. Missing or mismatched grid:
+      `ITEM_ERR_GRID` (-9). `ITEM_ERR_PANIC` (-7) is a caught panic.
+    - Exports: `trs_item_update_start(args, input, rng, items, item_count, state_out, command_out)` (args.kind the entry,
+      args.ints[0] the slot, args.ints[1] the slot lock; the `world` argument of the sketch above is the native grid and
+      needs no pointer), `trs_item_update_resume(state, host, input, items, item_count, state_out, command_out)`,
+      `trs_item_update_route(entry)` (1 for 784 only). `items` must be exactly 400 rows (`ITEM_TABLE_ROWS`). On an error
+      nothing is written to `state_out`/`command_out`; the host restores the rows and `Main.rand` from its pre-tick copy.
+      The physics takes its item out of its row for the whole update (the row is air until DONE, as in the pump).
+    - Tests: the export round trip (start, the SPECIAL and VISUAL services, resume, DONE, six ticks) equals the direct
+      `update_item` run on the same env (rows, the stream, the fault) for a falling drop on a 64 x 100 native grid; a
+      merge changes row 1 and the changed rows are a subset of the dirty rows; a wet drop is refused (-8); no grid is -9;
+      refusals (null pointers, a 399-row table, entry 785, slot -1 and 400, a DONE resume, a state of another version)
+      write nothing.
+    - Not in 1b: the item CALLs and the managed reads above (step 2 and after), so the production env traps them; the
+      host side (`ItemBridge.cs`) is not written.
   - Next (step 2): `world_shimmer` and `world_voodoo` phases: the shimmer `rand(30)` and sparkle, `GetShimmered` (a SERVICE), the
   spawn-shimmered effect, the voodoo rand and strikes. Then the wet and lava transitions in `move_in_world` (WetEnter and
   WetExit yields), which the falling path does not need.

@@ -19,11 +19,12 @@
 
 use super::stacking::ItemLookups;
 use super::world::{
-    check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world, try_combining_into_nearby_items,
-    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, NetMessage, Vec2, WorldEnv,
+    ITEM_TABLE_ROWS, check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world, try_combining_into_nearby_items,
+    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, ItemTable, NetMessage, Vec2, WorldEnv,
     WorldError, WorldItem, NET_CLIENT, NET_SERVER,
 };
-use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemWorldInput, WorldItemC};
+use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
+use super::world_native::{NativeItemEnv, NoManagedBodies};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
 use crate::item_record::ItemRecord;
@@ -42,6 +43,8 @@ pub const ITEM_ERR_RNG: i32 = -5;
 pub const ITEM_ERR_TABLE: i32 = -6;
 /// A managed-facing call with no yield point yet (see the module doc). Nothing was committed.
 pub const ITEM_ERR_UNSUPPORTED: i32 = -8;
+/// A panic inside the step (the host restores the table from its pre-tick copy).
+pub const ITEM_ERR_PANIC: i32 = -7;
 
 /// Command kinds: the NPC kinds the player pump reuses (`npc.rs`), so one host dispatcher serves both.
 pub const ITEM_CMD_DONE: u16 = NPC_CMD_DONE;
@@ -209,6 +212,11 @@ impl Default for ItemHostResult {
 pub trait ItemStream {
     fn export_rng(&self) -> NpcRng;
     fn import_rng(&mut self, rng: &NpcRng) -> Result<(), i32>;
+    /// A failure the env recorded during the step (a read it cannot answer): the step commits nothing. `None` for an env
+    /// that never fails.
+    fn fault(&self) -> Option<i32> {
+        None
+    }
 }
 
 /// The env the physics sees during a step. Managed-facing calls are trapped (the step then fails); everything else
@@ -420,7 +428,7 @@ fn world_err(e: WorldError) -> i32 {
 
 
 /// Phase HEAD: `UpdateItem` up to the pickups, then the being-grabbed branch.
-fn head<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+fn head<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     if s.slot_lock > 0 {
         if g.net_mode() != NET_SERVER {
             return Err(world_err(WorldError::SlotLockOffServer));
@@ -435,7 +443,7 @@ fn head<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, it
 }
 
 /// HEAD after the slot lock: the activity check, the fall state, the shimmer, and the combining.
-fn head_rest<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+fn head_rest<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     if !me.active() {
         return finish(s);
     }
@@ -487,7 +495,7 @@ fn head_rest<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldIte
 }
 
 /// After `GetPickedUpByMonsters_Special`: the coin's money pickup in expert mode, then the body.
-fn after_special<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+fn after_special<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     if g.expert_mode() && me.is_a_coin() {
         return yield_at(s, PH_MONEY_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_MONEY));
     }
@@ -495,7 +503,7 @@ fn after_special<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut Worl
 }
 
 /// Movement, then the presentation service (`UpdateItem_VisualEffects`) that ends the physics.
-fn body<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+fn body<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     let [gravity, max_fall_speed, wx, wy] = [s.scratch_f[0], s.scratch_f[1], s.scratch_f[2], s.scratch_f[3]];
     let mut wet_velocity = Vec2 { x: wx, y: wy };
     if !me.being_grabbed {
@@ -540,7 +548,7 @@ fn counters(s: &mut ItemState, me: &mut WorldItem) -> Result<ItemCommand, i32> {
 
 /// One step: imports the host's answer (or the start's stream), runs the phase, and commits the state, the item and
 /// the stream only on success. On success a DONE step puts the item back in its slot.
-fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T) -> Result<ItemCommand, i32> {
     if st.version != ITEM_STATE_VERSION {
         return Err(ITEM_ERR_BAD_STATE);
     }
@@ -568,16 +576,19 @@ fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<
     if let Some(code) = g.fault {
         return Err(code);
     }
+    if let Some(code) = env.fault() {
+        return Err(code);
+    }
     let cmd = phase?;
     s.rng = env.export_rng();
     s.item = WorldItemC::from_item(&me);
     s.steps += 1;
     if s.waiting == ITEM_CMD_DONE {
         let slot = me.who_am_i as usize;
-        if slot >= items.len() {
+        if slot >= items.rows() {
             return Err(ITEM_ERR_TABLE);
         }
-        items[slot] = me;
+        items.set(slot, me);
         s.dirty.mark(slot);
     }
     *st = s;
@@ -587,19 +598,20 @@ fn step<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: Option<
 /// Start the physics entry for slot `i`. The item is taken out of `items` (its slot is air until DONE). `slot_lock` is
 /// `Main.timeItemSlotCannotBeReusedFor[i]`, `rng` the stream the host exports before the call. Returns the first command,
 /// or DONE for an item that is not active.
-pub fn start<E: WorldEnv + ItemStream>(
+pub fn start<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
     env: &mut E,
     entry: i32,
-    items: &mut [WorldItem],
+    items: &mut T,
     i: usize,
     slot_lock: i32,
     rng: NpcRng,
     st_out: &mut ItemState,
 ) -> Result<ItemCommand, i32> {
-    if entry != ITEM_ENTRY_UPDATE_ITEM || i >= items.len() {
+    if entry != ITEM_ENTRY_UPDATE_ITEM || i >= items.rows() {
         return Err(ITEM_ERR_BAD_ARGUMENT);
     }
-    let mut me = std::mem::take(&mut items[i]);
+    let mut me = items.get(i);
+    items.set(i, WorldItem::default());
     me.who_am_i = i as i32;
     let mut st = ItemState {
         version: ITEM_STATE_VERSION,
@@ -616,14 +628,14 @@ pub fn start<E: WorldEnv + ItemStream>(
             Ok(cmd)
         }
         Err(e) => {
-            items[i] = me;
+            items.set(i, me);
             Err(e)
         }
     }
 }
 
 /// Resume after the host ran the pending command. A resume at DONE is refused.
-pub fn resume<E: WorldEnv + ItemStream>(env: &mut E, st: &mut ItemState, host: &ItemHostResult, items: &mut [WorldItem]) -> Result<ItemCommand, i32> {
+pub fn resume<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut ItemState, host: &ItemHostResult, items: &mut T) -> Result<ItemCommand, i32> {
     if st.waiting == ITEM_CMD_DONE {
         return Err(ITEM_ERR_BAD_STATE);
     }
@@ -654,6 +666,107 @@ pub extern "C" fn trs_item_layout(out: *mut i32, cap: i32) -> i32 {
         unsafe { *out.add(k) = *size as i32 };
     }
     sizes.len() as i32
+}
+
+/// Runs an export body, turning a panic into [`ITEM_ERR_PANIC`].
+fn guarded(f: impl FnOnce() -> i32) -> i32 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(ITEM_ERR_PANIC)
+}
+
+/// The host's packed table: exactly [`ITEM_TABLE_ROWS`] rows, or `None`.
+///
+/// # Safety
+/// `items` must be valid for `item_count` reads and writes for the duration of the returned view.
+unsafe fn packed_rows<'a>(items: *mut WorldItemC, item_count: i32) -> Option<ItemRowView<'a>> {
+    if items.is_null() || item_count != ITEM_TABLE_ROWS as i32 {
+        return None;
+    }
+    Some(ItemRowView::new(std::slice::from_raw_parts_mut(items, ITEM_TABLE_ROWS)))
+}
+
+/// Start the physics entry. `args.kind` is the entry id, `args.ints[0]` the slot, `args.ints[1]` its
+/// `timeItemSlotCannotBeReusedFor`. `rng` is `Main.rand`'s state, `input` the tick's packed scalars, `items` the packed
+/// `Main.item` (rows are read and written in place). On 0 the state and the first command are written; on an error
+/// nothing is written and the host restores the rows and `Main.rand` from its pre-tick copy.
+#[no_mangle]
+pub extern "C" fn trs_item_update_start(
+    args: *const ItemCommand,
+    input: *const ItemWorldInput,
+    rng: *const NpcRng,
+    items: *mut WorldItemC,
+    item_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+) -> i32 {
+    if args.is_null() || input.is_null() || rng.is_null() || state_out.is_null() || command_out.is_null() {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let args = unsafe { std::ptr::read_unaligned(args) };
+        let input = unsafe { std::ptr::read_unaligned(input) };
+        let rng = unsafe { std::ptr::read_unaligned(rng) };
+        let slot = args.ints[0];
+        if slot < 0 {
+            return ITEM_ERR_BAD_ARGUMENT;
+        }
+        let mut env = NativeItemEnv::new(input, NoManagedBodies);
+        let mut state = ItemState::default();
+        match start(&mut env, args.kind as i32, &mut view, slot as usize, args.ints[1], rng, &mut state) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// Resume after the host ran the pending command. The host result carries `Main.rand` (always) and the item (when
+/// `record_changed`); the packed rows are the table the physics continues on. A resume at DONE is `ITEM_ERR_BAD_STATE`.
+#[no_mangle]
+pub extern "C" fn trs_item_update_resume(
+    state: *const ItemState,
+    host: *const ItemHostResult,
+    input: *const ItemWorldInput,
+    items: *mut WorldItemC,
+    item_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+) -> i32 {
+    if state.is_null() || host.is_null() || input.is_null() || state_out.is_null() || command_out.is_null() {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let mut st = unsafe { std::ptr::read_unaligned(state) };
+        let host = unsafe { std::ptr::read_unaligned(host) };
+        let input = unsafe { std::ptr::read_unaligned(input) };
+        let mut env = NativeItemEnv::new(input, NoManagedBodies);
+        match resume(&mut env, &mut st, &host, &mut view) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, st);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// The entry route: 1 when this build runs the entry natively, else 0.
+#[no_mangle]
+pub extern "C" fn trs_item_update_route(entry: i32) -> i32 {
+    (entry == ITEM_ENTRY_UPDATE_ITEM) as i32
 }
 
 #[cfg(test)]

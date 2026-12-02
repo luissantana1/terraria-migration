@@ -383,10 +383,10 @@ pub trait WorldEnv: ItemLookups + super::world_voodoo::NpcStrikeEnv {
 
 /// `WorldItem.UpdateItem(i)`, physics only (plans/59 unit 49). `others` is `Main.item`, with the item at `i` taken out
 /// (see the module doc). `slot_lock` is `Main.timeItemSlotCannotBeReusedFor[i]`.
-pub fn update_item<E: WorldEnv>(
+pub fn update_item<E: WorldEnv, T: ItemTable + ?Sized>(
     env: &mut E,
     me: &mut WorldItem,
-    others: &mut [WorldItem],
+    others: &mut T,
     i: i32,
     slot_lock: &mut i32,
 ) -> Result<(), WorldError> {
@@ -694,9 +694,63 @@ impl ItemRowSet {
     }
 }
 
+/// What the physics reads of one row without converting it (see [`ItemTable::peek`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowPeek {
+    /// `Item.active` (`type != 0`).
+    pub active: bool,
+    /// `Item.IsAir` (`type == 0` or an empty stack).
+    pub air: bool,
+    pub shimmered: bool,
+}
+
+fn peek_item(w: &WorldItem) -> RowPeek {
+    RowPeek { active: w.active(), air: w.is_air(), shimmered: w.shimmered }
+}
+
+/// `Main.item` as the physics sees it. A row is converted only when it is read with [`ItemTable::get`] (a scan asks
+/// [`ItemTable::peek`] first), and written back with [`ItemTable::set`]. A slice is one table; the native row view
+/// (`world_ffi::ItemRowView`, over the packed `WorldItemC` rows) is the other.
+pub trait ItemTable {
+    fn rows(&self) -> usize;
+    fn peek(&self, i: usize) -> RowPeek;
+    fn get(&self, i: usize) -> WorldItem;
+    fn set(&mut self, i: usize, item: WorldItem);
+}
+
+impl ItemTable for [WorldItem] {
+    fn rows(&self) -> usize {
+        self.len()
+    }
+    fn peek(&self, i: usize) -> RowPeek {
+        peek_item(&self[i])
+    }
+    fn get(&self, i: usize) -> WorldItem {
+        self[i]
+    }
+    fn set(&mut self, i: usize, item: WorldItem) {
+        self[i] = item;
+    }
+}
+
+impl ItemTable for Vec<WorldItem> {
+    fn rows(&self) -> usize {
+        self.len()
+    }
+    fn peek(&self, i: usize) -> RowPeek {
+        self.as_slice().peek(i)
+    }
+    fn get(&self, i: usize) -> WorldItem {
+        self[i]
+    }
+    fn set(&mut self, i: usize, item: WorldItem) {
+        self[i] = item;
+    }
+}
+
 /// `WorldItem.TryCombiningIntoNearbyItems`: merges same-kind stacks within 30 (Manhattan) units, reserved for the
 /// local player. Returns the rows it changed (`others[i]`), so a host writes back only those.
-pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldItem, others: &mut [WorldItem]) -> ItemRowSet {
+pub fn try_combining_into_nearby_items<E: WorldEnv, T: ItemTable + ?Sized>(env: &mut E, me: &mut WorldItem, others: &mut T) -> ItemRowSet {
     let mut touched = ItemRowSet::default();
     if me.player_reserved_for != env.my_player()
         || me.shimmer_time > 0.0
@@ -707,10 +761,12 @@ pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldI
     }
     let num = 30;
     let start = me.who_am_i + 1;
-    for i in start.max(0) as usize..others.len() {
-        let other = &mut others[i];
-        if other.is_air()
-            || !can_stack(me.inner.type_, me.inner.prefix, other.inner.type_, other.inner.prefix)
+    for i in start.max(0) as usize..others.rows() {
+        if others.peek(i).air {
+            continue;
+        }
+        let mut other = others.get(i);
+        if !can_stack(me.inner.type_, me.inner.prefix, other.inner.type_, other.inner.prefix)
             || other.shimmered != me.shimmered
             || other.player_reserved_for != me.player_reserved_for
             || (me.position.x - other.position.x).abs() + (me.position.y - other.position.y).abs() > num as f32
@@ -731,6 +787,7 @@ pub fn try_combining_into_nearby_items<E: WorldEnv>(env: &mut E, me: &mut WorldI
             me.sync_item(env);
             other.sync_item(env);
         }
+        others.set(i, other);
     }
     touched
 }
@@ -741,10 +798,10 @@ pub fn lerp(a: Vec2, b: Vec2, t: f32) -> Vec2 {
 }
 
 /// `WorldItem.MoveInWorld(gravity, maxFallSpeed, ref wetVelocity)`.
-pub(super) fn move_in_world<E: WorldEnv>(
+pub(super) fn move_in_world<E: WorldEnv, T: ItemTable + ?Sized>(
     env: &mut E,
     me: &mut WorldItem,
-    others: &mut [WorldItem],
+    others: &mut T,
     gravity: f32,
     max_fall_speed: f32,
     wet_velocity: &mut Vec2,
@@ -762,8 +819,9 @@ pub(super) fn move_in_world<E: WorldEnv>(
         let mut flag = false;
         if me.shimmered && me.active() {
             let mut num = 50;
-            for i in 0..others.len() {
-                if me.who_am_i == i as i32 || !others[i].active() || !others[i].shimmered {
+            for i in 0..others.rows() {
+                let peek = others.peek(i);
+                if me.who_am_i == i as i32 || !peek.active || !peek.shimmered {
                     continue;
                 }
                 let old = num;
@@ -771,9 +829,10 @@ pub(super) fn move_in_world<E: WorldEnv>(
                 if old <= 0 {
                     break;
                 }
-                let mut num2 = ((me.width + others[i].width) / 2) as f32;
+                let mut other = others.get(i);
+                let mut num2 = ((me.width + other.width) / 2) as f32;
                 let c = me.center();
-                let oc = others[i].center();
+                let oc = other.center();
                 if !((c.x - oc.x).abs() <= num2) || !((c.y - oc.y).abs() <= num2) {
                     continue;
                 }
@@ -783,7 +842,6 @@ pub(super) fn move_in_world<E: WorldEnv>(
                 if num2 > 10.0 {
                     num2 = 10.0;
                 }
-                let other = &mut others[i];
                 if c.x < oc.x {
                     if me.velocity.x > -3.0 * num2 {
                         me.velocity.x -= 0.1 * num2;
@@ -806,6 +864,7 @@ pub(super) fn move_in_world<E: WorldEnv>(
                         other.velocity.x += 0.1 * num2;
                     }
                 }
+                others.set(i, other);
             }
         }
         me.velocity.y += gravity;

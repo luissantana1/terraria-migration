@@ -35,6 +35,7 @@ pub mod variants;
 pub mod world;
 pub mod pump;
 pub mod world_ffi;
+pub mod world_native;
 pub mod world_owner;
 pub mod world_shimmer;
 pub mod world_voodoo;

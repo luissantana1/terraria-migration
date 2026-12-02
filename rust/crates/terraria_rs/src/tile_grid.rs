@@ -5778,6 +5778,74 @@ pub(crate) fn npc_wet_collision(px:f32,py:f32,width:i32,height:i32,max_x:i32,max
     wet_collision(grid,px,py,width,height,max_x,max_y)
 }
 
+// Item module (plans/59 ABI 38, step 1b): the native reads of `WorldItem` physics. Every one checks the bounds the item
+// sees (`Main.maxTilesX/Y` from the packed input) and returns `Err` when the grid is not installed or does not match.
+
+/// One tile of the grid for an item read: `None` outside the world (`max_x`, `max_y`) or for an absent slot.
+pub(crate) fn item_tile_cell(x: i32, y: i32, max_x: i32, max_y: i32) -> Result<Option<SpawnCell>, i32> {
+    if x < 0 || y < 0 || x >= max_x || y >= max_y {
+        return Ok(None);
+    }
+    npc_spawn_cell(x, y)
+}
+
+/// `Collision.TileCollision(position, velocity, width, height, fallThrough: false, fall2: false, gravDir: 1,
+/// ignoreDoors: false, ignoreAetheriumPlatforms: true)` (hoik at its default): the new velocity.
+pub(crate) fn item_tile_collision(px: f32, py: f32, vx: f32, vy: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<(f32, f32), i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let (x, y, _, _) = tile_collision(grid, MOVEMENT_TILE, px, py, vx, vy, width, height, false, false, 1, false, true, true, max_x, max_y)?;
+    Ok((x, y))
+}
+
+/// `Collision.SlopeCollision(position, velocity, width, height, gravity, fall: false, ignoreAetheriumPlatforms: true)`:
+/// `(x, y, vx, vy)`.
+pub(crate) fn item_slope_collision(px: f32, py: f32, vx: f32, vy: f32, width: i32, height: i32, gravity: f32, max_x: i32, max_y: i32) -> Result<[f32; 4], i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let (out, ..) = slope_collision(grid, px, py, vx, vy, width, height, gravity, false, true, max_x, max_y)?;
+    Ok(out)
+}
+
+/// `Collision.WetCollision` as `(wet, honey, shimmer)` for an item.
+pub(crate) fn item_wet_collision(px: f32, py: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<(bool, bool, bool), i32> {
+    npc_wet_collision(px, py, width, height, max_x, max_y)
+}
+
+/// `Collision.LavaCollision` for an item.
+pub(crate) fn item_lava_collision(px: f32, py: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    lava_collision(grid, px, py, width, height, max_x, max_y)
+}
+
+/// Whether any present tile in the item's box, widened by one tile on each side, is a conveyor. Conservative: `false`
+/// means no conveyor can touch the item, so `ApplyConveyorBeltMovementToVelocity` changes nothing.
+pub(crate) fn item_conveyor_near(px: f32, py: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    if max_x <= 0 || max_y <= 0 || max_x as usize > g.width || max_y as usize > g.height {
+        return Err(BAD_ARGUMENT);
+    }
+    let x0 = ((px / 16.0) as i32 - 1).max(0);
+    let x1 = (((px + width as f32) / 16.0) as i32 + 1).min(max_x - 1);
+    let y0 = ((py / 16.0) as i32 - 1).max(0);
+    let y1 = (((py + height as f32) / 16.0) as i32 + 1).min(max_y - 1);
+    for x in x0..=x1 {
+        for y in y0..=y1 {
+            let tile = g.records[x as usize * g.height + y as usize];
+            if tile.present == 0 {
+                continue;
+            }
+            let dir = g.conveyor_direction.get(tile.tile_type as usize).ok_or(BAD_ARGUMENT)?;
+            if *dir != 0 {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Native reader for both integer-region `Collision.SolidTiles` overloads.
 #[no_mangle]
 pub extern "C" fn trs_solid_tiles(
@@ -5948,6 +6016,31 @@ pub extern "C" fn trs_tile_grid_hash_region(
 pub(crate) mod tests {
     use super::*;
     pub(crate) static TEST_GRID_LOCK: Mutex<()> = Mutex::new(());
+
+    /// A grid of `width` x `height` air tiles (present, no header bits), with one tile type of no solidity and no conveyor.
+    pub(crate) fn empty_grid(width: usize, height: usize) -> Grid {
+        Grid {
+            width,
+            height,
+            records: vec![TileRecord { present: 1, ..TileRecord::default() }; width * height],
+            solid: vec![0],
+            solid_top: vec![0],
+            platforms: vec![0],
+            no_attach: vec![0],
+            closed_doors: vec![0],
+            wall_house: vec![0],
+            conveyor_direction: vec![0],
+            ignored_by_npc_step_up: vec![0],
+            touch_damage_bleeding: vec![0],
+            suffocate: vec![0],
+            touch_damage_immediate: vec![0],
+            touch_damage_hot: vec![0],
+            platform_frame_width: 18,
+            alias_root: BTreeMap::new(),
+            alias_groups: BTreeMap::new(),
+            dirty: BTreeMap::new(),
+        }
+    }
 
     #[test]
     fn tile_layout_is_exactly_the_nine_decompiled_fields() {
