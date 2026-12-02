@@ -1070,7 +1070,10 @@ fn process_hit_against_npc(state: &mut PlayerState, host: Option<&PlayerHostResu
                 let r = &mut state.record;
                 if item(ctx, row)?.type_ == 5097 && r.batbat_can_heal != 0 && r.stat_life < r.stat_life_max2 && n.has(NB_HITTABLE_FOR_REWARDS) {
                     r.batbat_can_heal = 0;
-                    return yield_at(state, 114, OutWriter::call(PLAYER_CALL_HEAL).int(1).build()?);
+                    heal_life(r, 1);
+                    if ctx.input.my_player == r.who_am_i {
+                        return yield_at(state, 114, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(1).bool(true).build()?);
+                    }
                 }
                 state.phase = 114;
             }
@@ -1356,7 +1359,10 @@ fn melee_hit_pvp(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: 
                 let r = &mut state.record;
                 if item(ctx, row)?.type_ == 5097 && r.batbat_can_heal != 0 && r.stat_life < r.stat_life_max2 {
                     r.batbat_can_heal = 0;
-                    return yield_at(state, 7, OutWriter::call(PLAYER_CALL_HEAL).int(1).build()?);
+                    heal_life(r, 1);
+                    if ctx.input.my_player == r.who_am_i {
+                        return yield_at(state, 7, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(1).bool(true).build()?);
+                    }
                 }
                 state.phase = 7;
             }
@@ -1590,8 +1596,30 @@ fn has_npc_banner_buff(state: &mut PlayerState, host: Option<&PlayerHostResult>)
     }
 }
 
+/// `Player.Heal(amount)` (pristine 35460) without its HealEffect: `statLife += amount`, capped at `statLifeMax2`. HealEffect
+/// reads no life, so the caller yields CALL 526 for the local player after this (the same order as pristine).
+pub(crate) fn heal_life(r: &mut PlayerRecord, amount: i32) {
+    r.stat_life = r.stat_life.wrapping_add(amount);
+    if r.stat_life > r.stat_life_max2 {
+        r.stat_life = r.stat_life_max2;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn heal_life_adds_then_caps_like_pristine_heal() {
+        // Pristine Heal(1): statLife += 1, HealEffect (no life read), then the cap at statLifeMax2.
+        let mut r = PlayerRecord { stat_life: 99, stat_life_max2: 100, ..PlayerRecord::default() };
+        heal_life(&mut r, 1);
+        assert_eq!({ r.stat_life }, 100);
+        heal_life(&mut r, 1);
+        assert_eq!({ r.stat_life }, 100);
+        let mut r = PlayerRecord { stat_life: 40, stat_life_max2: 100, ..PlayerRecord::default() };
+        heal_life(&mut r, 1);
+        assert_eq!({ r.stat_life }, 41);
+    }
+
     use super::*;
     use crate::player::tests::{item_table, resume_items, run_item_entry};
 
