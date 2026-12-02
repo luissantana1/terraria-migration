@@ -1231,3 +1231,6 @@ fn pick(rng: &mut UnifiedRandom, options: &[i32]) -> Result<i32, DropError> {
     let i = next_max(rng, options.len() as i32)? as usize;
     Ok(options[i])
 }
+
+#[cfg(test)]
+mod tests;
