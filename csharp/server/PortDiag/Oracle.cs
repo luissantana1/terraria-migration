@@ -126,6 +126,7 @@ public static class Oracle
 			PlayerCensus.Report();
 			ItemCensus.Report();
 			LootBridge.Report();
+			DropBridge.Report();
 			Close();
 			Environment.Exit(0);
 		}
