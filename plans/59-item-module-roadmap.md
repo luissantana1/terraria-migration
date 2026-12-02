@@ -16,7 +16,7 @@ is at the end of this file ("Pending live checks").
 | 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
 | 3. Prefixes, value/rarity, stack/merge (I36-005) | done (`item/prefix.rs`, `item/value.rs`, `item/stacking.rs`) | see the step 3 and step 4 sections |
 | 4. Recipe table and availability | done: table (5a, 5b), reverse recipes and quick lookups (5c-1), availability (5c-2), shimmer (5c-3) | `tools/gen-recipes.py`; `item/recipe_table.rs`; `item/recipe*.rs` |
-| 5. Drop-rule database as data | ABI 40 part 1 done (model, generator, native resolver, tests); part 2a done (`trs_drop_resolve` export, commit 6d9b758); part 2b: bridge and drops-live committed, sweep 1478/27432 mismatches (prefix roll missing); gate open; ABI 40 open | D7 approved 2026-12-01 |
+| 5. Drop-rule database as data | ABI 40 part 1 done (model, generator, native resolver, tests); part 2a done (commit 6d9b758); part 2b done (dea0025, 6eaf64f); part 2c: prefix roll (27513ca) and variant removal exclusions (bd65e64) committed, tenth-anniversary test (db18cf7); sweep 456/27432 mismatches (600 ticks, log reports/run-server-418739.log): all remaining are expert/master boss-bag spawns (managed empty, native spawns); gate not run; ABI 40 open | D7 approved 2026-12-01 |
 | 6. Native entries, Rust side, not routed | ABIs 36-41 Rust side done (quiet mode); the integration is pending (C#), see "Rust side: status and integration checklist" | no C# hook until quiet mode lifts |
 
 ## Size
@@ -1394,3 +1394,5 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
   and tables, not parity runs against the managed game.
 - Never edit the decompiled source; the generators read `terraria-reference/decompiled-pristine/Terraria` and write only
   files in the repo.
+
+- ABI 40 part 2c (2026-12-02): fix 1 (27513ca): native spawns roll NewItem's Prefix(-1) before the velocity draws, `DropEffectC.prefix` carries it, the bridge passes it to NewItem; sweep 1478 -> 636. Fix 2 (bd65e64): generator records `RemoveFromMultipleNPCs` on variant net ids as exclusions (`builtin_excluded`), so Gel -9/-8/-7/-6/-4 lose the removed type copy; sweep 636 -> 456. Fix 3 (db18cf7): test of the tenth-anniversary 58 swap draw. Open: expert/master boss-bag spawns (e.g. net 4, 35, 50, 113 at difficulty 2 and 3, 54 per zone combo) where the managed run spawns nothing and native spawns the bag; the gate and run-config line are not done. ABI 40 is not closed.
