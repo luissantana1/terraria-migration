@@ -3,23 +3,23 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Terraria.Audio;
 using Terraria.GameContent.Items;
 using Terraria.Graphics.Shaders;
-using Terraria.Audio;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
 
-// ABI 36 (plans/59 step 1, D8 and I36-003): the production bridge for Item.SetDefaults. The managed item is packed into
-// the native record, the native run applies SetDefaults (rust item/defaults.rs), and the record is applied back. The
-// registry tables (the item count, Main.projHook, the two dye lookups for every item id) are pushed once; the world
-// conditions of the variants and Main.infectedSeed come in with each call. The variant and the sound are not in the
-// record: the variant is an id (D8) that this bridge maps to the managed ItemVariant, and the sound is a name that it
-// maps to the SoundID object. Presentation (color, ToolTip) is not in the record and stays with the managed call.
+// ABI 36 (plans/59 step 1, D8 and I36-003): the bridge for Item.SetDefaults. The managed item is packed into the native
+// record, the native run applies SetDefaults (rust item/defaults.rs), and the record is applied back. Every registry value
+// the run reads is passed with the call: Main.projHook and ItemID.Sets.IsAMaterial as the managed bool arrays (pinned for
+// the call), the two dye lookups of the call's type, the variant conditions and Main.infectedSeed. The variant and the
+// sound are not in the record: the variant is an id (D8) mapped to the managed ItemVariant, the sound is a name mapped to
+// the SoundID object. The reference fields ResetStats clears are reset here. Presentation colour writes are not in the
+// record: a type that writes one runs the managed body (the native run reports it).
 internal static unsafe class ItemDefaultsBridge
 {
-	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_item_env_set(int itemCount, byte* projHook, int projLen, int* dyeArmor, int* dyeHair, int dyeLen, byte* isAMaterial, int materialLen);
-	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_item_set_defaults(int itemType, int variantArg, uint conditions, int infectedSeed, NativeItemRecord* record, DefaultsOut* result);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_item_set_defaults(int itemType, int variantArg, uint conditions, int infectedSeed, int dyeType, int dyeArmor, int dyeHair, int dyeType2, int dyeArmor2, int dyeHair2, int itemCount, byte* projHook, int projLen, byte* isAMaterial, int materialLen, NativeItemRecord* record, DefaultsOut* result);
 
 	[StructLayout(LayoutKind.Sequential)]
 	internal struct DefaultsOut
@@ -28,45 +28,154 @@ internal static unsafe class ItemDefaultsBridge
 		public int SoundKind;
 		public IntPtr SoundPtr;
 		public int SoundLen;
+		public int Presentation;
+		public int RebuildTooltip;
+		public int DyeRequest;
 	}
+
+	/// Returned by the native run when it read the dye of another type (the record's `type` changed in the switch): the
+	/// bridge answers with that type's dye values and runs again.
+	private const int ErrDyeRequest = -9;
 
 	internal const int SoundNone = 0, SoundNull = 1, SoundName = 2;
 
-	private static bool _pushed;
+	private static readonly bool LiveOn = Environment.GetEnvironmentVariable("ITEM_DEFAULTS_LIVE") == "1";
+	private static readonly bool ShadowOn = Environment.GetEnvironmentVariable("ITEM_DEFAULTS_SHADOW") == "1";
 	private static readonly Dictionary<string, LegacySoundStyle> _sounds = new Dictionary<string, LegacySoundStyle>();
+	private static readonly MethodInfo VariantSetter = typeof(Item).GetProperty("Variant", BindingFlags.Public | BindingFlags.Instance).GetSetMethod(true);
+	private static int _liveCalls, _liveManaged, _liveErrors, _shadowCalls, _shadowMismatches, _shadowRefused;
 
-	/// Pushes the registry tables once. False if the native library rejects them (the caller stays managed).
-	internal static bool EnsureTables()
+	static ItemDefaultsBridge()
 	{
-		if (_pushed) return true;
-		int n = ItemID.Count;
-		bool[] hook = Main.projHook;
-		byte[] hookBytes = new byte[hook.Length];
-		for (int i = 0; i < hook.Length; i++) hookBytes[i] = hook[i] ? (byte)1 : (byte)0;
-		int[] armor = new int[n];
-		int[] hair = new int[n];
-		byte[] material = new byte[n];
-		for (int i = 0; i < n; i++)
+		if (LiveOn || ShadowOn) AppDomain.CurrentDomain.ProcessExit += (sender, e) => Console.WriteLine("[ITEM] defaults hook: " + Counters());
+	}
+
+	/// True when the hook routes SetDefaults through the native run (ITEM_DEFAULTS_LIVE=1).
+	internal static bool Live => LiveOn;
+
+	/// The live route of `Item.SetDefaults(type, variant)`: applies the native run to `item` and returns true. Returns
+	/// false, leaving `item` untouched, for the managed body: a negative type, a presentation colour write, or a native
+	/// error (the first three are printed).
+	internal static bool TryLive(Item item, int type, ItemVariant variant)
+	{
+		if (!LiveOn || type < 0) return false;
+		_liveCalls++;
+		if (!RunNative(item, type, variant, out NativeItemRecord rec, out DefaultsOut o, out int code))
 		{
-			armor[i] = GameShaders.Armor.GetShaderIdFromItemId(i);
-			hair[i] = GameShaders.Hair.GetShaderIdFromItemId(i);
-			material[i] = ItemID.Sets.IsAMaterial[i] ? (byte)1 : (byte)0;
-		}
-		int rc;
-		fixed (byte* h = hookBytes)
-		fixed (int* a = armor)
-		fixed (int* b = hair)
-		fixed (byte* m = material)
-		{
-			rc = trs_item_env_set(n, h, hookBytes.Length, a, b, n, m, n);
-		}
-		if (rc != 0)
-		{
-			Console.WriteLine("[ITEM] defaults tables rejected: code " + rc);
+			_liveErrors++;
+			if (_liveErrors <= 3) Console.WriteLine("[ITEM] live SetDefaults(" + type + ") native code " + code + "; managed body runs");
 			return false;
 		}
-		_pushed = true;
+		if (o.Presentation != 0)
+		{
+			_liveManaged++;
+			return false;
+		}
+		Apply(item, ref rec, o);
 		return true;
+	}
+
+	/// The shadow route: the native run on the item's state before the managed body (which the caller runs after this).
+	/// Null when shadow is off or the native run refuses.
+	internal static NativeItemRecord? ShadowBegin(Item item, int type, ItemVariant variant)
+	{
+		if (!ShadowOn || type < 0) return null;
+		if (!RunNative(item, type, variant, out NativeItemRecord rec, out DefaultsOut o, out int code))
+		{
+			_shadowRefused++;
+			if (_shadowRefused <= 3) Console.WriteLine("[ITEM] shadow SetDefaults(" + type + ") native refused: code " + code);
+			return null;
+		}
+		return rec;
+	}
+
+	/// Compares the managed body's result with the native run from ShadowBegin (the record only).
+	internal static void ShadowCompare(Item managed, NativeItemRecord? native, int type)
+	{
+		if (native == null) return;
+		_shadowCalls++;
+		NativeItemRecord m = default;
+		ItemRecordBridge.Pack(managed, ref m);
+		NativeItemRecord n = native.Value;
+		string diff = ItemRecordBridge.FirstDifference(&m, &n);
+		if (diff != null)
+		{
+			_shadowMismatches++;
+			if (_shadowMismatches <= 3) Console.WriteLine("[ITEM] shadow SetDefaults(" + type + ") differs at " + diff);
+		}
+	}
+
+	internal static string Counters()
+	{
+		return "live calls " + _liveCalls + ", managed " + _liveManaged + ", errors " + _liveErrors
+			+ "; shadow calls " + _shadowCalls + ", mismatches " + _shadowMismatches + ", refused " + _shadowRefused;
+	}
+
+	/// `Item.SetDefaults(type, variant)` through the native run, for the sweep: applies to `item` and returns true, or
+	/// false with `code` set on a native error. A presentation write is not refused here (the sweep compares the record).
+	internal static bool SetDefaults(Item item, int type, ItemVariant variant, out int code)
+	{
+		if (!RunNative(item, type, variant, out NativeItemRecord rec, out DefaultsOut o, out code)) return false;
+		ItemRecordBridge.Apply(item, ref rec);
+		VariantSetter.Invoke(item, new object[] { VariantOf(o.Variant) });
+		if (o.SoundKind == SoundName) item.UseSound = SoundByName(Encoding.UTF8.GetString((byte*)o.SoundPtr, o.SoundLen));
+		else if (o.SoundKind == SoundNull) item.UseSound = null;
+		return true;
+	}
+
+	/// The native run on `item`'s packed state, without writing it back. The registry arrays are pinned for the call.
+	private static bool RunNative(Item item, int type, ItemVariant variant, out NativeItemRecord rec, out DefaultsOut o, out int code)
+	{
+		code = 0;
+		rec = default;
+		o = default;
+		int variantArg = variant == null ? -1 : VariantId(variant);
+		if (variantArg == -2) { code = -8; return false; }
+		ItemRecordBridge.Pack(item, ref rec);
+		bool[] hook = Main.projHook;
+		bool[] material = ItemID.Sets.IsAMaterial;
+		// Locals are the addresses taken (out parameters may be fields, which the GC can move).
+		NativeItemRecord r = rec;
+		DefaultsOut d = default;
+		uint conditions = Conditions();
+		// Two dye slots: the call's own type, and the type a nested SetDefaults reads (the first run asks for it).
+		int dyeType = type, dyeType2 = -1;
+		int rc = 0;
+		for (int attempt = 0; attempt < 4; attempt++)
+		{
+			r = rec;
+			d = default;
+			fixed (bool* h = hook)
+			fixed (bool* m = material)
+			{
+				rc = trs_item_set_defaults(type, variantArg, conditions, Main.infectedSeed ? 1 : 0,
+					dyeType, GameShaders.Armor.GetShaderIdFromItemId(dyeType), GameShaders.Hair.GetShaderIdFromItemId(dyeType),
+					dyeType2, dyeType2 < 0 ? 0 : GameShaders.Armor.GetShaderIdFromItemId(dyeType2), dyeType2 < 0 ? 0 : GameShaders.Hair.GetShaderIdFromItemId(dyeType2),
+					ItemID.Count, (byte*)h, hook.Length, (byte*)m, material.Length, &r, &d);
+			}
+			if (rc != ErrDyeRequest) break;
+			dyeType2 = d.DyeRequest;
+		}
+		rec = r;
+		o = d;
+		if (rc != 0) { code = rc; return false; }
+		return true;
+	}
+
+	/// Writes the native outputs to `item`: the record, the variant, the sound, and the reference fields that ResetStats
+	/// clears (`color`, `ToolTip`, `BestiaryNotes`, `shopCustomPrice`, the name override); then RebuildTooltip, as the body does.
+	private static void Apply(Item item, ref NativeItemRecord rec, DefaultsOut o)
+	{
+		ItemRecordBridge.Apply(item, ref rec);
+		VariantSetter.Invoke(item, new object[] { VariantOf(o.Variant) });
+		if (o.SoundKind == SoundName) item.UseSound = SoundByName(Encoding.UTF8.GetString((byte*)o.SoundPtr, o.SoundLen));
+		else if (o.SoundKind == SoundNull) item.UseSound = null;
+		item.color = default;
+		item.ToolTip = null;
+		item.BestiaryNotes = null;
+		item.shopCustomPrice = null;
+		item.ClearNameOverride();
+		if (o.RebuildTooltip != 0) item.RebuildTooltip();
 	}
 
 	/// The variant id of a managed variant (D8: 1 Stronger, 2 Weaker, 3 Rebalanced, 4 Enabled, 5 DisabledBossSummon),
@@ -106,35 +215,6 @@ internal static unsafe class ItemDefaultsBridge
 		if (ItemVariants.SkyblockWorld.IsMet()) m |= 1u << 3;
 		return m;
 	}
-
-	/// `Item.SetDefaults(type, variant)` through the native run. `variant` null is the world's choice. False with `code`
-	/// set on a native error (the item is then unchanged).
-	internal static bool SetDefaults(Item item, int type, ItemVariant variant, out int code)
-	{
-		code = 0;
-		if (!EnsureTables()) { code = -2; return false; }
-		NativeItemRecord rec = default;
-		ItemRecordBridge.Pack(item, ref rec);
-		int variantArg = variant == null ? -1 : VariantId(variant);
-		if (variantArg == -2) { code = -8; return false; }
-		DefaultsOut o = default;
-		int rc = trs_item_set_defaults(type, variantArg, Conditions(), Main.infectedSeed ? 1 : 0, &rec, &o);
-		if (rc != 0) { code = rc; return false; }
-		ItemRecordBridge.Apply(item, ref rec);
-		VariantSetter.Invoke(item, new object[] { VariantOf(o.Variant) });
-		if (o.SoundKind == SoundName)
-		{
-			string name = Encoding.UTF8.GetString((byte*)o.SoundPtr, o.SoundLen);
-			item.UseSound = SoundByName(name);
-		}
-		else if (o.SoundKind == SoundNull)
-		{
-			item.UseSound = null;
-		}
-		return true;
-	}
-
-	private static readonly MethodInfo VariantSetter = typeof(Item).GetProperty("Variant", BindingFlags.Public | BindingFlags.Instance).GetSetMethod(true);
 
 	/// `SoundID.<field>` as the managed object (the name is the pristine statement's, e.g. "SoundID.Item1").
 	internal static LegacySoundStyle SoundByName(string name)

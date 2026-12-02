@@ -225,6 +225,11 @@ pub trait DefaultsEnv {
 pub struct Outputs {
     /// The last `UseSound` assignment: `None` if none ran, `Some(None)` for `null`, `Some(Some(name))` for a sound.
     pub sound: Option<Option<&'static str>>,
+    /// A presentation write ran (`color = new Color(...)` or `color = Main.player[...]`): the colour is not in the record,
+    /// so a caller that needs it runs the managed body (plans/59, presentation stays managed).
+    pub presentation: bool,
+    /// `RebuildTooltip()` ran (a managed presentation call; the native run only records that it ran).
+    pub rebuild_tooltip: bool,
 }
 
 /// Counts of what a literal run skipped.
@@ -499,7 +504,11 @@ fn run<E: DefaultsEnv>(
                     Some(_) => 0,
                 };
             }
-            DefaultOp::ClearRef(_) | DefaultOp::Presentation(_) => {}
+            DefaultOp::ClearRef(_) => {}
+            DefaultOp::Presentation(name) => match name {
+                "RebuildTooltip" => cx.out.rebuild_tooltip = true,
+                _ => cx.out.presentation = true,
+            },
         }
     }
     Ok(Flow::Continue)
@@ -777,6 +786,23 @@ mod tests {
         assert_eq!({ r.head_slot }, 157);
         assert_eq!({ r.rare }, 8);
         assert_eq!({ r.value }, 300_000);
+    }
+
+    #[test]
+    fn presentation_types_are_flagged() {
+        // Types whose SetDefaults writes the colour (presentation, outside the record) report it, so the caller runs the
+        // managed body for them; every other type does not.
+        let mut flagged = Vec::new();
+        for t in 1..6196 {
+            let mut r = zeroed();
+            let (out, _) = apply_defaults_with_variant(&mut r, t, &TestEnv, None).unwrap_or((Outputs::default(), 0));
+            if out.presentation {
+                flagged.push(t);
+            }
+        }
+        println!("presentation types: {} {:?}", flagged.len(), flagged);
+        assert!(!flagged.is_empty());
+        assert_eq!(flagged.len(), 18, "types whose SetDefaults writes the colour: {flagged:?}");
     }
 
     #[test]
