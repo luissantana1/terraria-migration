@@ -451,9 +451,14 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         let cell = self.read(tile_grid::item_tile_cell(x, y, self.input.max_tiles_x, self.input.max_tiles_y), None);
         cell.is_some_and(|c| lookup_table::WALL_ALLOWS_WIND.get(c.wall as i32) == 1)
     }
-    fn surface_for_atmospherics(&self, _x: i32, _y: i32) -> bool {
-        // `WorldGen.IsSurfaceForAtmospherics` reads the wall and the tile types: not native yet (the rain path only).
-        self.unanswered(false)
+    fn surface_for_atmospherics(&self, _x: i32, y: i32) -> bool {
+        // `WorldGen.IsSurfaceForAtmospherics(tileCoords)`: the remix rule (below the rock layer, above the bottom 350
+        // rows), else the rows at or above `Main.worldSurface`. Only the scalars are read; no tile.
+        let (sy, max_y) = (y as f64, self.input.max_tiles_y);
+        if self.input.has(ITEM_WORLD_REMIX) {
+            return sy > self.input.rock_layer && y < max_y - 350;
+        }
+        sy <= self.input.world_surface_y
     }
     fn lava_collision(&self, position: Vec2, width: i32, height: i32) -> bool {
         let r = tile_grid::item_lava_collision(position.x, position.y, width, height, self.input.max_tiles_x, self.input.max_tiles_y);
@@ -732,6 +737,8 @@ mod tests {
             max_tiles_y: H as i32,
             day_rate: 1,
             flags: ITEM_WORLD_DAY_TIME | ITEM_WORLD_WORLD_SURFACE,
+            world_surface_y: 0.0,
+            rock_layer: 0.0,
             ..ItemWorldInput::default()
         }
     }
@@ -1297,6 +1304,26 @@ mod tests {
         assert!(!env.tile_shimmer(3, 3));
         assert!(env.in_world(20, 20, 20));
         assert!(!env.in_world(19, 20, 20));
+        assert!(env.fault().is_none());
+    }
+
+    #[test]
+    fn surface_for_atmospherics_follows_pristine_worldgen() {
+        // Non-remix: `y <= Main.worldSurface`. Remix: `y > rockLayer && y < maxTilesY - 350`, else false.
+        let mut input = world_input();
+        input.world_surface_y = 120.5;
+        let env = NativeItemEnv::new(input, DrawingBodies);
+        assert!(env.surface_for_atmospherics(0, 120));
+        assert!(!env.surface_for_atmospherics(0, 121));
+        let mut remix = input;
+        remix.flags |= ITEM_WORLD_REMIX;
+        remix.rock_layer = 200.0;
+        remix.max_tiles_y = 1000;
+        let env = NativeItemEnv::new(remix, DrawingBodies);
+        assert!(!env.surface_for_atmospherics(0, 200));
+        assert!(env.surface_for_atmospherics(0, 201));
+        assert!(env.surface_for_atmospherics(0, 649));
+        assert!(!env.surface_for_atmospherics(0, 650));
         assert!(env.fault().is_none());
     }
 

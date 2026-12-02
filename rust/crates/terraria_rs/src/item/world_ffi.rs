@@ -288,6 +288,10 @@ pub struct ItemWorldInput {
     /// `ITEM_WORLD_*` bits.
     pub flags: u64,
     pub reserved: [i32; 4],
+    /// `Main.worldSurface` (a double in pristine): the surface row the atmospherics test reads (non-remix worlds).
+    pub world_surface_y: f64,
+    /// `Main.rockLayer` (a double): the remix atmospherics test's row (plans/59 ABI 38, step 3.4b).
+    pub rock_layer: f64,
 }
 
 pub const ITEM_WORLD_DAY_TIME: u64 = 1 << 0; // Main.dayTime

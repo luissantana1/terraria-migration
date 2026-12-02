@@ -1559,11 +1559,12 @@ mod tests {
     #[test]
     fn layout_is_pinned() {
         // ItemCommand: u16 + u16 + 8 ints + 8 floats. ItemRowSet: 7 words (400 rows). ItemWorldInput: 6 i32, 4 i32,
-        // one f32, the u64 flags at 48, 4 reserved i32. WorldItemC is the record mirror. The host checks these at load.
+        // one f32, the u64 flags at 48, 4 reserved i32, two f64 (the surface and rock rows) at 72 and 80. WorldItemC is
+        // the record mirror. The host checks these at load.
         let [cmd, state, host, mirror, input, rows, npc_row, player_row] = layout_sizes();
         assert_eq!(cmd, 68);
         assert_eq!(rows, 56);
-        assert_eq!(input, 72);
+        assert_eq!(input, 88);
         assert_eq!((npc_row, player_row), (12, 24));
         assert_eq!(state as usize, std::mem::size_of::<ItemState>());
         assert_eq!(host as usize, std::mem::size_of::<ItemHostResult>());
@@ -1575,6 +1576,8 @@ mod tests {
         assert_eq!(std::mem::offset_of!(ItemState, waiting), 6);
         assert_eq!(std::mem::offset_of!(ItemState, entry), 8);
         assert_eq!(std::mem::offset_of!(ItemWorldInput, flags), 48);
+        assert_eq!(std::mem::offset_of!(ItemWorldInput, world_surface_y), 72);
+        assert_eq!(std::mem::offset_of!(ItemWorldInput, rock_layer), 80);
         assert_eq!(ITEM_TABLE_ROWS, 400);
     }
 
