@@ -381,6 +381,27 @@ Measured in pristine `Recipe.cs` (read only):
 - Full `cargo test -p terraria_rs`: 1361 passed.
 - Next (ABI 38 step 2c): the despawn phases with the SyncItem net yield, then the shimmer and voodoo phases.
 
+### ABI 38 step 2c: despawn and shimmer through the pump (2026-12-02)
+
+- Done (commits cfbe459, 6476ea0). Despawn: `despawn_plan` (world.rs) makes the checks and draws the DD2 count; the pump
+  yields the presentation (PRESENTATION), then `TurnToAir` (native), then SyncItem (NET_SEND), then the visual service.
+  The direct `despawn_if_meeting_conditions` is the same plan plus its effects.
+- Done. Shimmer: `update_shimmer` (world.rs) splits into the sparkle draw, the light, the motion and the shimmer time.
+  The pump draws the sparkle natively, yields the sparkle and light as PRESENTATIONs, then the motion and time, then
+  GetShimmered as a SERVICE (id 3; the body stays managed, its ShimmerEnv hooks are not native), then the tail of HEAD.
+- Export host fix (test harness only): each command starts from the native stream the last step exported (a native
+  draw made before a yield, such as the DD2 count, is in it).
+- Tests: 1365 passed for `cargo test -p terraria_rs`. New: despawn (pump, export), shimmer (pump x2, export).
+- Not done: VoodooDollLavaDeath phases (step 2c.3). Its strikes and spawns are NPC services (SERVICE ids for kill
+  credit, strike, SpawnWOF), and the NET_SEND SyncItem after TurnToAir is a plain yield. The town-NPC strike list is
+  the open part: it is the active town-like NPC indices (a set of up to maxNPCs), picked by `Main.rand.Next(count)` and
+  shrunk by removal, so it must cross yields. `ItemState.scratch` (8 i32) cannot hold it; this needs a state layout
+  change (ITEM_STATE_VERSION bump, `layout_is_pinned`) or a host-side list. Decide that first.
+- Also still trapped: the lava death's SyncItem (`check_lava_death` calls `turn_to_air_and_sync`), so a common lava item
+  through the pump is refused. It is the same NET_SEND yield as the despawn.
+- Next, in order: voodoo phases (above); then the closest_player/FindOwner reads, the NPC reads, the conveyor
+  neighbourhood, wall_allows_wind/surface_for_atmospherics; then ItemBridge.cs/ItemCalls.cs.
+
 ### ABI 39 unit 51 part 3 status (QuickBuff, 2026-12-01, quiet mode)
 
 - `item/player_buffs.rs`: `QuickBuff` native over `QuickBuffEnv`: the food choice (`pick_best_food`, the priorities, the
