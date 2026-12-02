@@ -655,3 +655,23 @@ fn removed_type_rule_is_not_in_the_variant_list() {
     assert!(!with_type.contains(&rule));
     assert_eq!(net, -9);
 }
+
+#[test]
+fn tenth_anniversary_swap_draws_once_then_the_spawn_draws() {
+    // `NewItem` on type 58 in the tenth-anniversary world: `Main.rand.NextFromList(1734, 1867, 58)` is one `Next(3)`
+    // draw, before the cache check and before `Prefix(-1)` and the velocity draws.
+    let db = one_rule(999, Kind::Common { item: 58, denom: 1, numer: 1, min: 1, max: 1 });
+    let mut ctx = base_ctx(999);
+    ctx.world.flags = W_TENTH_ANNIVERSARY;
+    let mut r = rng(11);
+    let effects = resolve(&db, &ctx, &mut r);
+    let mut want = rng(11);
+    assert_eq!(want.next_max(1).unwrap(), 0, "the drop roll");
+    let _stack = want.next_range(1, 2).unwrap();
+    let idx = want.next_max(3).unwrap() as usize;
+    let ty = [1734, 1867, 58][idx];
+    let p = prefix_draw(&mut want, ty);
+    let v = velocity(&mut want);
+    assert_eq!(effects, vec![spawn_with(ty, 1, 108.0, 208.0, v, p)]);
+    assert_eq!(r.next_double(), want.next_double());
+}
