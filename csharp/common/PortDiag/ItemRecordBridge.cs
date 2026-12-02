@@ -73,6 +73,7 @@ internal static unsafe partial class ItemRecordBridge
 		Console.WriteLine("[ITEM] record self-check: " + RecordFieldCount + " fields, " + size + " bytes, round trip " + roundTrip + ", per-field mapping " + mapping + ", new Item() " + fresh + (haveRng ? "" : " (Main.rand not saved)"));
 		_checked = ok ? 1 : 0;
 		if (ok) ItemDefaultsSweep.RunIfRequested();
+		if (ok) ItemValueSweep.RunIfRequested();
 		return ok;
 	}
 
