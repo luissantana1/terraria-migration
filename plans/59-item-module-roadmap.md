@@ -694,6 +694,29 @@ ABI 38 closed. Next: ABI 39.
   state stays with the Player), Heal and QuickMana bodies, the loot bag switches (`OpenBossBag`, `OpenFishingCrate`,
   `TryGettingDevArmor` over `loot.rs`), and the 749/752/761 decision above.
 
+### ABI 39 part 3 status (KillMe inventory, Rust side, 2026-12-02, quiet mode)
+
+- Packing (decision of 2026-12-02): `player_item_rows` gives Hurt, KillMe, KillMeForGood and KillMe_DustExplosion (592..=595)
+  all 101 rows (`is_kill_me_item_entry`). The C# bridge reads the count from `trs_player_item_rows` (one source). Layout unchanged.
+- DONE, KillMe coins (CALL 749 retired from the native path): `coins_owned` over rows 0..=58 (`Utils.CoinsCount`); the owner's
+  lostCoins/lostCoinString write is the ordered side-effect CALL 849 (`KillMeSetLostCoins`). Tests: coin items and rows only.
+- DONE in part, KillMe inventory[58] (CALL 761): `inventory_58_native` (GetItem ReturnItemFromSlot) native when no presentation
+  side effect is needed (empty mouse slot, or no room); the owner's `Main.mouseItem` is ordered CALL 850. A pickup records
+  the sound, logger and notice lookups as faults, so it declines to the managed CALL 761 (a test pins this). Not done: the
+  pickup side effects (PlaySound 7/38, GetItemLogger.Add, the pickup notice) as ordered CALLs.
+- NOT DONE: CALL 752 `DropItems` (`drop_items` in item/player_items.rs). The NewItem spawns (rng in some item types) and the
+  `Loadouts` TryDroppingItems hook (its own rng draws and spawns) must run as ordered CALLs between native draws; that needs a
+  resumable phase machine, not the synchronous `drop_items` with the current `DropEnv`.
+- Gate (2026-12-02, build 52b7d3eca3ac, 7000 ticks, Kingdom_of_Hoodlums, the full live arms, ORACLE_WAIT_CAP=900; log
+  reports/run-server-265184.log, out scratchpad gate-7000.txt): player native 709227, managed 0, failures 0, declined none;
+  item native 2880344, managed 0, failures 0, declined 0; Hurt 592 332, KillMe 593 2, KillMeDustExplosion 595 82 (all native).
+  World md5 36be1e8e. 600-tick default md5 3c845d60b2ea and PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW arm 3c845d60b2ea =
+  oracle/mybase.txt. One PLAYER_TIMING=1 run gave df4b1dd077f8 (not reproduced: two reruns of the timing and live arms gave
+  3c845d60b2ea; cause not found). PLAYER_TIMING output is printed only by the client play test, so no per-update bridge
+  time was measured in this session.
+- Next (ABI 39 part 4): CALL 752 as a resumable DropItems machine (spawn and loadout CALLs in pristine order); then the
+  pickup side effects of 761; then QuickBuff and QuickMount bodies native, Heal/QuickMana, loot bag switches, CanPullItem service 7.
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
