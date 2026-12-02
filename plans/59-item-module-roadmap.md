@@ -865,6 +865,16 @@ ABI 38 closed. Next: ABI 39.
   call). Not native: the registry lookup only. Tests: 5 in `bestiary`, 1 in `shop` (type 23's 4776 row follows the bestiary).
 - Tests: chest 3 new; the full suite is in the commit message.
 - ABI 41 part 1 (2026-12-02, commit d13e1a1): `item/shop_native.rs` exports `trs_shop_setup` (packed `ShopInputC`: atoms by `ShopAtom` slot, bestiary bytes 585/584/583, full dye tables, NPC presence, town NPCs for the pylon check, `Main.travelShop`), `trs_travel_shop_setup` (Main.rand in/out, TsFlag bytes), `trs_chest_is_empty`, `trs_chest_fill_with_empty`. A packed lookup outside its array fails the run. Tests: 9 new, 37 in shop; full suite 1459 passed. Not yet: the C# packer (generate it from `tools/gen-shop.py`'s atom paths), ShopBridge, `shops-live` rewriter mode, the sweep, the gate. ABI 41 is not closed.
+- ABI 41 part 2 (2026-12-02, commits 6336058 packer, 5f524f7 ShopBridge, dc4c6a8 rewriter `shops-live`): `tools/gen-shop.py`
+  records each atom's C# read and emits `csharp/common/PortDiag/ShopPack.g.cs` (69 atoms in ShopAtom order, NPC and
+  inventory presence, town NPCs, bestiary bytes); `tools/gen-travel-shop.py` emits `TravelShopPack.g.cs` (20 flags in TsFlag
+  order). `ShopBridge.cs`: layout and atom-name check (`trs_shop_layout`, `trs_shop_atom_name`), `TrySetupShop`,
+  `TrySetupTravelShop`, `TryChestIsEmpty`, `TryFillWithEmpty`; failures run managed and are counted. The rewriter applied
+  four guards to the server tree (`reports/` build is current). Smoke: 600 ticks with SHOPS_LIVE=1 is clean (layout
+  self-check prints, world md5 36be1e8e), but no shop was built in 600 ticks, so no native shop has run yet.
+  Not done: step 4 (`SHOPS_SWEEP`: every shop type over the world and flag combos, and travel over seeds, managed against
+  native, items/stacks/prices/order and RNG position), the 7000-tick gate, the 600-tick md5 gates, and the G1-G6 table.
+  ABI 41 is not closed.
 
 ### D7 and D8 decided (2026-12-01, user)
 
