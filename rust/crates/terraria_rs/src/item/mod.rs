@@ -18,6 +18,7 @@ pub mod inventory;
 pub mod loot;
 pub mod loot_table;
 pub mod loot_native;
+pub mod drop_native;
 pub mod drop_rules;
 pub mod drop_table;
 pub mod player_buffs;
