@@ -211,6 +211,7 @@ public static class PlayerPlaytest
 	private static void StartPhase(Phase p)
 	{
 		_cur=new PhaseResult{Name=p.Name,Ticks=p.Ticks};_results.Add(_cur);
+		_phaseWall=DateTime.UtcNow;_phaseUpdates=Main.GameUpdateCount;
 		_n0=PlayerBridge.PlaytestEntryNative();_m0=PlayerBridge.PlaytestEntryManaged();_f0=PlayerBridge.PlaytestEntryFailures();_t0=PlayerBridge.PlaytestEntryThrown();
 		_xMin=float.MaxValue;_xMax=float.MinValue;_yMin=float.MaxValue;_yMax=float.MinValue;_ownedRef=0;_hits=0;_lost=0;_sawDead=false;
 		_lifeRef=Me.statLife;_cur.Seen.Clear();
@@ -230,7 +231,8 @@ public static class PlayerPlaytest
 			if(dn+dm+df+dt>0)r.Entries.Add(e+":"+dn+(dm>0?"/m"+dm:"")+(df>0?"/F"+df:"")+(dt>0?"/T"+dt:""));
 		}
 		string checks=string.Join(" ",r.Checks.Select(c=>(c.ok?"ok:":"no:")+c.name));
-		string line="PHASE "+p.Name+" ticks="+p.Ticks+" failures="+r.Failures+" thrown="+r.Thrown+" hits="+_hits+" lost="+_lost+" x="+(int)(_xMin==float.MaxValue?0:_xMin)+".."+(int)(_xMax==float.MinValue?0:_xMax)+" y="+(int)(_yMin==float.MaxValue?0:_yMin)+".."+(int)(_yMax==float.MinValue?0:_yMax)
+		double wallMs=(DateTime.UtcNow-_phaseWall).TotalMilliseconds;long upd=Main.GameUpdateCount-_phaseUpdates;
+		string line="PHASE "+p.Name+" ticks="+p.Ticks+" wallMs="+(int)wallMs+" updates="+upd+" ups="+(wallMs>0?(int)(upd*1000.0/wallMs):0)+" fps="+Main.frameRate+" failures="+r.Failures+" thrown="+r.Thrown+" hits="+_hits+" lost="+_lost+" x="+(int)(_xMin==float.MaxValue?0:_xMin)+".."+(int)(_xMax==float.MinValue?0:_xMax)+" y="+(int)(_yMin==float.MaxValue?0:_yMin)+".."+(int)(_yMax==float.MinValue?0:_yMax)
 			+" seen="+string.Join(",",r.Seen)+" entries="+(r.Entries.Count==0?"none":string.Join(",",r.Entries))+(checks.Length>0?" checks="+checks:"")+(r.Shot!=null?" shot="+r.Shot:"");
 		_trace.WriteLine(line);Console.WriteLine("[PLAYER-PLAYTEST] "+line);
 		_cur=null;
@@ -432,6 +434,7 @@ public static class PlayerPlaytest
 	}
 
 	private static int _torchesPlaced;
+	private static DateTime _phaseWall;private static long _phaseUpdates;
 
 	// --- screenshots ---------------------------------------------------------------------------------------------------
 
