@@ -35,6 +35,12 @@ hash_tree "$SOURCE" > "$OUT/source-before.sha256"; hash_tree "$REAL" > "$OUT/rea
 if pgrep -f '(^|/)Terraria\.bin\.x86_64( |$)|(^|/)TerrariaServer( |$)' >/dev/null; then
   { echo "Terraria/TerrariaServer is already running; close it first:"; pgrep -af '(^|/)Terraria\.bin\.x86_64( |$)|(^|/)TerrariaServer( |$)'; } | tee "$OUT/guard-failure.txt" >&2; exit 2
 fi
+# The client's AchievementManager calls SteamUser.GetSteamID() unconditionally, so a client started while Steam is not
+# running dies in Main.Initialize (crash log: "Steamworks is not initialized"). That is the cause of the 2026-12-02 08:15
+# failure (reports/player-playtest-auto-20261202-081501), not the item sweeps. Refuse to start without Steam.
+if ! pgrep -x steam >/dev/null; then
+  { echo "Steam is not running; the client needs it (Steamworks is initialized in Main.Initialize). Start Steam and rerun."; } | tee "$OUT/guard-failure.txt" >&2; exit 2
+fi
 
 BUILD="skipped"
 if [ "${PLAYTEST_SKIP_BUILD:-0}" != 1 ]; then

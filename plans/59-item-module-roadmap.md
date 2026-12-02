@@ -475,6 +475,22 @@ Measured in pristine `Recipe.cs` (read only):
   today; `item/prefix.rs`, `value.rs`, `stacking.rs` have no FFI yet); the census phases; the 7,000-tick census; the Player
   play test with the item path live; per-update timing; the ABI 36 gate table.
 
+### ABI 36 step 1d: the startup failure, sweeps live (2026-12-02, live)
+
+- Diagnosis of the 08:15 failure (`reports/player-playtest-auto-20261202-081501`): not the sweeps. Steam was not running at
+  launch; the client's `AchievementManager` calls `SteamUser.GetSteamID()` unconditionally, so `Main.Initialize` throws
+  "Steamworks is not initialized" (`runtime/client-crashlog.txt`, 12/2/2026 8:15:20 AM). The sweeps are off the startup path
+  until `PlayerBridge.Ready` (the self-check), and both pass on the client when Steam is up.
+- Fix: `tools/run-player-playtest-auto.sh` refuses to start when `pgrep -x steam` finds no Steam (exit 2, guard-failure.txt).
+- Evidence (Steam running): `ITEM_DEFAULTS_SWEEP=1` alone (`...095540-diagA`): types 6195, errors 0, mismatches 0, exit 0;
+  `ITEM_VALUE_SWEEP=1` alone (`...095627-diagB`): price, store, canStack, tryAddStack, prefix multipliers 0 mismatches, exit 0;
+  the automated play test with `ITEM_DEFAULTS_LIVE=1 ITEM_DEFAULTS_SWEEP=1 ITEM_VALUE_SWEEP=1` (`...095755-live-sweeps`): PASS, exit 0,
+  `[ITEM] defaults sweep: types 6195, errors 0, mismatches 0`, player native=1353206 managed=0 failures=0 ready=1.
+- Server census with the three flags and `PLAYER_CENSUS=1 PLAYER_LIVE=1 ORACLE_WAIT_CAP=900`, 7000 ticks (run-config
+  `build=22bfdf9a21ae ticks=7000 slot=serial`): layout ok, record and ItemRecord self-checks same, pump self-check ok, defaults
+  sweep 6195 / 0 errors / 0 mismatches, value sweeps 0 mismatches, `live=1 phases=48/48 nativeCalls=709196 managedCalls=0
+  failures=0`, declined none, ready=1. The 600-tick arms against `oracle/mybase.txt` are not part of this step's evidence.
+
 ### Generator audit (step 0, 2026-12-01)
 
 - The same bug class (nested switch dropped, `break` in a case body) checked in the three other generators:
