@@ -16,7 +16,7 @@ is at the end of this file ("Pending live checks").
 | 2. Item defaults table from pristine `SetDefaults` | done (this commit, I36-001, I36-003 partly; quiet mode) | `tools/gen-item-defaults.py --check` current; `item/defaults_table.rs` generated; `item/defaults.rs` interpreter; 7 item tests; cargo test 1166 passed |
 | 3. Prefixes, value/rarity, stack/merge (I36-005) | done (`item/prefix.rs`, `item/value.rs`, `item/stacking.rs`) | see the step 3 and step 4 sections |
 | 4. Recipe table and availability | done: table (5a, 5b), reverse recipes and quick lookups (5c-1), availability (5c-2), shimmer (5c-3) | `tools/gen-recipes.py`; `item/recipe_table.rs`; `item/recipe*.rs` |
-| 5. Drop-rule database as data | ABI 40 part 1 done (model, generator, native resolver, tests); part 2 open | D7 approved 2026-12-01 |
+| 5. Drop-rule database as data | ABI 40 part 1 done (model, generator, native resolver, tests); part 2a done (`trs_drop_resolve` export, commit 6d9b758); part 2b open (C# DropBridge, drops-live rewriter, sweep, gate G1-G6); ABI 40 open | D7 approved 2026-12-01 |
 | 6. Native entries, Rust side, not routed | ABIs 36-41 Rust side done (quiet mode); the integration is pending (C#), see "Rust side: status and integration checklist" | no C# hook until quiet mode lifts |
 
 ## Size
@@ -1152,6 +1152,8 @@ managed by the rules of PLATFORM_ARCHITECTURE §10 (UI, drawing, audio).
 - Netcode: `Serialize`, `DeserializeFrom`, `IsNetStateDifferent` (plan 58, decision 2: netcode stays managed until its
   module); the chest and shop network messages.
 - D7 (drop database, `ItemDropRules/`, 4,464 lines): ported as data in ABI 40 part 1 (`drop_rules.rs`, `drop_table.rs`). The C# hook is part 2. Until it lands, `NPCLoot` is the managed service, called through a CALL.
+  - ABI 40 part 2a (2026-12-02, commit 6d9b758): `item/drop_native.rs` exports `trs_drop_resolve` (packed `DropContextC`, pointer+length lists, `DropEffectC` rows, fault codes `FAULT_*`) and `trs_drop_layout`. Tests: 5 (export equals the direct resolve for RNG and effects across flags, net ids and seeds; null and size checks; cap leaves the RNG untouched; a named-NPC rule through the packed context). Release build ok.
+  - ABI 40 part 2b open: the C# `DropBridge.cs` (pack at the NPC drop point, ordered effects, ModifyItemDropFromNPC and NetMessage 88 as side effects), the `drops-live` rewriter mode, `DROPS_SWEEP`, and gate G1-G6. ABI 40 is not closed.
 - D8 (variants, `GameContent/Items/`): not ported. The defaults table refuses the variant-eligible types (28 refused in the
   recipe test, pinned), and the loot bags refuse the two variant spawns (157, 2623): a bag that rolls one returns an error.
 - Forward shimmer transforms (`GetTransformToItem`, lunar bricks by moon phase, tile 139 placeStyles): an env input
