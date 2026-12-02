@@ -55,6 +55,7 @@ internal static class HurtCall
 	internal const int KillMeGravestone = 747;
 	internal const int KillMeDeathPosition = 748;
 	internal const int KillMeCoins = 749;
+	internal const int KillMeSetLostCoins = 849, KillMeMouseItem = 850; // ABI 39 part 3 (native KillMe coins and inventory[58])
 	internal const int KillMeTorchGod = 750;
 	internal const int KillMeMapFullscreen = 751;
 	internal const int KillMeDropItems = 752;
@@ -474,6 +475,18 @@ internal static unsafe partial class PlayerBridge
 			case HurtCall.KillMeDeathPosition:
 				p.lastDeathPostion = p.Center;
 				p.lastDeathTime = DateTime.Now;
+				return true;
+			case HurtCall.KillMeSetLostCoins:
+				// The owner's side of CALL 749 (pristine 39215-39219): lostCoins and lostCoinString from the native coinsOwned.
+				if (Main.myPlayer == p.whoAmI)
+				{
+					p.lostCoins = (long)(uint)a1 | ((long)a2 << 32);
+					p.lostCoinString = Main.ValueToCoins(p.lostCoins);
+				}
+				return true;
+			case HurtCall.KillMeMouseItem:
+				// The owner's side of CALL 761 (pristine 39329-39332): Main.mouseItem = inventory[58] (native wrote the row).
+				if (Main.myPlayer == p.whoAmI) Main.mouseItem = p.inventory[58];
 				return true;
 			case HurtCall.KillMeCoins:
 			{

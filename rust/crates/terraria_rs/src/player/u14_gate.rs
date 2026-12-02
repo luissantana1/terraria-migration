@@ -127,7 +127,7 @@ fn my_player(state: &PlayerState, ctx: &PlayerContext) -> bool {
     state.record.who_am_i == ctx.input.my_player
 }
 
-fn item_rec(ctx: &PlayerContext, row: i32) -> Result<ItemRecord, i32> {
+pub(super) fn item_rec(ctx: &PlayerContext, row: i32) -> Result<ItemRecord, i32> {
     ctx.item_record(row).ok_or(PLAYER_ERR_TABLE)
 }
 

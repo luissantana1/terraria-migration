@@ -1403,6 +1403,10 @@ pub const PLAYER_CALL_TP_SCENE_METRICS: i32 = 846;
 pub const PLAYER_CALL_TP_MAP_MAXQ: i32 = 847;
 /// V: owner, a server: `UnbreakableWallScan.NetModule.BroadcastChange(this)` (the scan's state changed).
 pub const PLAYER_CALL_UNBREAKABLE_BROADCAST: i32 = 848;
+// ABI 39 part 3 (KillMe over the item table): the owner's lostCoins write (pristine 39220-39228) and the owner's
+// mouseItem = inventory[58] (pristine 39329-39332). Side effects only; the values are native.
+pub const PLAYER_CALL_KILL_ME_SET_LOST_COINS: i32 = 849; // V: i1,i2 coinsOwned (long, low/high): owner lostCoins and lostCoinString
+pub const PLAYER_CALL_KILL_ME_MOUSE_ITEM: i32 = 850; // V: owner: Main.mouseItem = inventory[58]
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
@@ -1783,11 +1787,17 @@ pub const fn armor_row(slot: i32) -> i32 {
     PLAYER_ITEM_ROW_ARMOR + slot
 }
 
+/// The ABI 35 hurt entries that take the item table (ABI 39 part 3): Hurt, KillMe, KillMeForGood and KillMe_DustExplosion
+/// read `inventory` (the coins, the inventory[58] GetItem, DropItems), so they get all 101 rows.
+pub const fn is_kill_me_item_entry(entry: i32) -> bool {
+    entry >= PLAYER_ENTRY_HURT && entry <= PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION
+}
+
 /// How many item-table rows the host packs for `entry` (the C# side asks `trs_player_item_rows` once per entry): none
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry < PLAYER_ENTRY_FIRST_ITEM || entry >= PLAYER_ENTRY_FIRST_ABI35 {
+    if entry < PLAYER_ENTRY_FIRST_ITEM || (entry >= PLAYER_ENTRY_FIRST_ABI35 && !is_kill_me_item_entry(entry)) {
         0
     } else if entry < PLAYER_ENTRY_FIRST_ABI34 {
         PLAYER_ITEM_ROWS_ABI33

@@ -23,6 +23,9 @@ use super::equip::draw;
 use crate::trs_calc_damage_players_take;
 use crate::calc_damage_players_take_in_pvp;
 use super::*;
+use crate::item::inventory::{get_item, GetItemSettings};
+use super::u14_gate::item_rec;
+use crate::item::world_native::NativeDefaults;
 
 /// Admitted: every entry of the unit is ported (Hurt, KillMe, KillMeForGood, KillMe_DustExplosion).
 pub const ADMITTED: bool = true;
@@ -590,12 +593,18 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
             }
             8 => {
                 state.record.show_last_death = 1;
-                return call_at(state, 9, PLAYER_CALL_KILL_ME_COINS, &[]);
+                // `coinsOwned = Utils.CoinsCount(inventory)` (native over rows 0..=58, pristine 39210); the owner's lostCoins
+                // write is an ordered side effect (CALL 849, pristine 39215-39219 and 39240-39246 for the owner only).
+                let coins = coins_owned(ctx)? as u64;
+                let (lo, hi) = (coins as u32 as i32, (coins >> 32) as u32 as i32);
+                state.locals[10] = lo;
+                state.locals[11] = hi;
+                if owner(state) {
+                    return call_at(state, 9, PLAYER_CALL_KILL_ME_SET_LOST_COINS, &[lo, hi]);
+                }
+                state.phase = 9;
             }
             9 => {
-                let h = ans(host)?;
-                state.locals[10] = h.ints[0];
-                state.locals[11] = h.ints[1];
                 // EndOngoingTorchGodEvent (owner; pristine 17832, native): `if (happyFunTorchTime) { RelightTorches(); happy off;
                 // SendData(4) for a client }`. The torch machine runs phase P_RELIGHT and returns through its 112 arm (the same
                 // arm the torch luck uses), to extra[7] = 10.
@@ -704,7 +713,22 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
                     return call_at(state, 26, PLAYER_CALL_KILL_ME_PVP_COINS, &[pvp as i32]);
                 }
             }
-            26 => return call_at(state, 27, PLAYER_CALL_KILL_ME_INVENTORY_58, &[]),
+            26 => {
+                // `if (!inventory[58].IsAir) inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` (native; the
+                // managed CALL 761 runs it when the native defaults fault), then the owner's `Main.mouseItem = inventory[58]`.
+                match inventory_58_native(ctx)? {
+                    Some(changes) => {
+                        for (r, rec) in changes {
+                            set_item(state, ctx, r, rec)?;
+                        }
+                        if owner(state) {
+                            return call_at(state, 27, PLAYER_CALL_KILL_ME_MOUSE_ITEM, &[]);
+                        }
+                        state.phase = 27;
+                    }
+                    None => return call_at(state, 27, PLAYER_CALL_KILL_ME_INVENTORY_58, &[]),
+                }
+            }
             27 => return call_at(state, 28, PLAYER_CALL_KILL_ME_TOMBSTONE, &[state.locals[10], state.locals[11], hit_dir]),
             28 => return call_at(state, 29, PLAYER_CALL_KILL_ME_SAVE_TOON, &[]),
             29 => return call_at(state, 30, PLAYER_CALL_KILL_ME_PRACTICE, &[reason]),
@@ -715,6 +739,49 @@ fn kill_me(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
             _ => return Err(PLAYER_ERR_BAD_STATE),
         }
     }
+}
+
+/// `Utils.CoinsCount(inventory)` over rows 0..=58 (pristine 55090): the coin items 71..74 at 1, 100, 10000 and 1000000.
+fn coins_owned(ctx: &PlayerContext) -> Result<i64, i32> {
+    let mut sum: i64 = 0;
+    for row in 0..PLAYER_INVENTORY_SLOTS {
+        let r = item_rec(ctx, row)?;
+        sum += match r.type_ {
+            71 => r.stack as i64,
+            72 => r.stack as i64 * 100,
+            73 => r.stack as i64 * 10000,
+            74 => r.stack as i64 * 1000000,
+            _ => 0,
+        };
+    }
+    Ok(sum)
+}
+
+/// `inventory[58] = GetItem(inventory[58], ReturnItemFromSlot)` on a copy of rows 0..=58 (the void vault is not reachable
+/// with ReturnItemFromSlot). Returns the rows to write, or `None` when a defaults or presentation lookup had no native copy.
+fn inventory_58_native(ctx: &PlayerContext) -> Result<Option<Vec<(i32, ItemRecord)>>, i32> {
+    let mut before = Vec::with_capacity(PLAYER_INVENTORY_SLOTS as usize);
+    for row in 0..PLAYER_INVENTORY_SLOTS {
+        before.push(item_rec(ctx, row)?);
+    }
+    if before[58].type_ == 0 {
+        return Ok(Some(Vec::new()));
+    }
+    let mut inventory = before.clone();
+    let fault = std::cell::Cell::new(0);
+    let mut env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    let mut bank: Vec<ItemRecord> = Vec::new();
+    let left = match get_item(&mut env, &mut inventory, &mut bank, before[58], GetItemSettings::RETURN_ITEM_FROM_SLOT) {
+        Ok(left) => left,
+        Err(_) => return Ok(None),
+    };
+    inventory[58] = left;
+    // A pickup places through the presentation side effects (sound, logger, pickup notice): any of them faults, and the
+    // step falls back to the managed CALL 761. So the native path is the empty mouse slot and the no-room case.
+    if fault.get() != 0 {
+        return Ok(None);
+    }
+    Ok(Some((0..PLAYER_INVENTORY_SLOTS).filter(|&i| inventory[i as usize] != before[i as usize]).map(|i| (i, inventory[i as usize])).collect()))
 }
 
 #[cfg(test)]
@@ -827,4 +894,70 @@ pub fn get_respawn_time(input: &PlayerWorldInput, pvp: bool, boss: bool, other: 
 /// Whether `GetRespawnTime` reads the scans (the branch that needs `netMode != 0` and not pvp).
 pub fn respawn_scan_needed(input: &PlayerWorldInput, pvp: bool) -> bool {
     input.net_mode != 0 && !pvp
+}
+
+#[cfg(test)]
+mod item_tests {
+    use super::*;
+    use crate::player::tests::item_table;
+
+    fn ctx<'a>(cells: &'a [std::cell::Cell<PlayerItemRow>], input: &'a PlayerWorldInput) -> PlayerContext<'a> {
+        PlayerContext { input, players: &[], npcs: &[], projectiles: &[], items: cells }
+    }
+
+    #[test]
+    fn coins_owned_counts_the_coin_items_of_rows_0_to_58_only() {
+        let mut rows = item_table();
+        rows[0].record.type_ = 71;
+        rows[0].record.stack = 12; // copper
+        rows[5].record.type_ = 72;
+        rows[5].record.stack = 3; // silver
+        rows[58].record.type_ = 74;
+        rows[58].record.stack = 2; // platinum in the mouse slot (inventory[58] is part of CoinsCount)
+        rows[9].record.type_ = 3507; // not a coin
+        rows[9].record.stack = 1;
+        rows[70].record.type_ = 73; // an armor-table row: not part of CoinsCount
+        rows[70].record.stack = 9;
+        let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
+        let input = PlayerWorldInput::default();
+        assert_eq!(coins_owned(&ctx(cells, &input)), Ok(12 + 300 + 2_000_000));
+        let empty = item_table();
+        let mut empty = empty;
+        let cells = std::cell::Cell::from_mut(&mut empty[..]).as_slice_of_cells();
+        assert_eq!(coins_owned(&ctx(cells, &input)), Ok(0));
+    }
+
+    #[test]
+    fn inventory_58_with_room_moves_into_the_inventory_and_a_full_one_keeps_it() {
+        crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT).unwrap();
+        let input = PlayerWorldInput::default();
+        // Room: the copper coins in the mouse slot would take a pickup sound and a logger entry (presentation): the native
+        // step declines and the managed CALL 761 runs.
+        let mut rows = item_table();
+        rows[58].record.type_ = 71;
+        rows[58].record.stack = 5;
+        let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
+        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), None);
+        // Full: 58 inventory slots of the same non-stacking item and the mouse slot the same: nothing moves.
+        let mut rows = item_table();
+        for row in rows.iter_mut().take(59) {
+            row.record.type_ = 1;
+            row.record.stack = 1;
+        }
+        let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
+        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), Some(Vec::new()));
+        // Air: nothing to do.
+        let mut rows = item_table();
+        let cells = std::cell::Cell::from_mut(&mut rows[..]).as_slice_of_cells();
+        assert_eq!(inventory_58_native(&ctx(cells, &input)).unwrap(), Some(Vec::new()));
+    }
+
+    #[test]
+    fn kill_me_packs_the_item_table_and_the_other_hurt_entries_do_not_change() {
+        use crate::player::{player_item_rows, PLAYER_ITEM_ROWS, PLAYER_ENTRY_HURT, PLAYER_ENTRY_KILL_ME, PLAYER_ENTRY_KILL_ME_FOR_GOOD, PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION};
+        for entry in [PLAYER_ENTRY_HURT, PLAYER_ENTRY_KILL_ME, PLAYER_ENTRY_KILL_ME_FOR_GOOD, PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION] {
+            assert_eq!(player_item_rows(entry), PLAYER_ITEM_ROWS, "entry {entry} packs the item table");
+        }
+        assert_eq!(player_item_rows(PLAYER_ENTRY_KILL_ME_DUST_EXPLOSION + 1), 0, "the entry after the unit keeps no rows");
+    }
 }
