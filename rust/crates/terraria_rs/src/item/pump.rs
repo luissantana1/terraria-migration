@@ -31,7 +31,7 @@ use super::world::{
     WorldError, WorldItem, NET_CLIENT, NET_SERVER, NO_PLAYER,
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
-use super::world_native::{NativeItemEnv, NoManagedBodies};
+use super::world_native::{install_npc_view, install_player_view, NativeItemEnv, NoManagedBodies, NpcRow, PlayerRow, NPC_VIEW_CAP, PLAYER_VIEW_CAP};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::{npc_bit_count, set_npc_bit, take_npc_nth, NpcStrikeEnv, VOODOO_NPC_SLOTS, VOODOO_NPC_WORDS};
 use crate::item_record::ItemRecord;
@@ -917,8 +917,39 @@ pub fn resume<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: 
     step(env, st, Some(host), items)
 }
 
-/// The `repr(C)` sizes the host checks at load (ABI 38 layout).
-pub fn layout_sizes() -> [u32; 6] {
+/// The version of the packed NPC and player views (`trs_item_set_npc_view`, `trs_item_set_player_view`).
+pub const ITEM_VIEW_VERSION: u32 = 1;
+
+/// One NPC slot as the host packs it for `trs_item_set_npc_view` (12 bytes). The flags are 0 or 1.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NpcRowC {
+    pub active: u8,
+    pub town_like: u8,
+    pub kill_credit: u8,
+    pub reserved: u8,
+    pub npc_type: i32,
+    pub direction: i32,
+}
+
+/// One player slot as the host packs it for `trs_item_set_player_view` (24 bytes). The flags are 0 or 1.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerRowC {
+    pub active: u8,
+    pub dead: u8,
+    pub zone_desert: u8,
+    pub reserved: u8,
+    pub team: i32,
+    pub x: f32,
+    pub y: f32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// The `repr(C)` sizes the host checks at load (ABI 38 layout): the commands, the state, the host result, the item row,
+/// the world input, the row set, then the NPC and player view rows.
+pub fn layout_sizes() -> [u32; 8] {
     [
         std::mem::size_of::<ItemCommand>() as u32,
         std::mem::size_of::<ItemState>() as u32,
@@ -926,10 +957,12 @@ pub fn layout_sizes() -> [u32; 6] {
         std::mem::size_of::<WorldItemC>() as u32,
         std::mem::size_of::<ItemWorldInput>() as u32,
         std::mem::size_of::<ItemRowSet>() as u32,
+        std::mem::size_of::<NpcRowC>() as u32,
+        std::mem::size_of::<PlayerRowC>() as u32,
     ]
 }
 
-/// `trs_item_layout(out, cap)`: writes [`layout_sizes`] to `out` (`cap` entries, at least 6) and returns the count
+/// `trs_item_layout(out, cap)`: writes [`layout_sizes`] to `out` (`cap` entries, at least 8) and returns the count
 /// written, or [`ITEM_ERR_BAD_ARGUMENT`] for a null `out` or a short `cap`. The host checks these at load.
 #[no_mangle]
 pub extern "C" fn trs_item_layout(out: *mut i32, cap: i32) -> i32 {
@@ -941,6 +974,75 @@ pub extern "C" fn trs_item_layout(out: *mut i32, cap: i32) -> i32 {
         unsafe { *out.add(k) = *size as i32 };
     }
     sizes.len() as i32
+}
+
+/// The checks every view setter makes: the version and the row size (`ITEM_ERR_BAD_HOST` when the host and this build
+/// disagree), then the count against the slot cap and a null `rows` with rows to read (`ITEM_ERR_BAD_ARGUMENT`).
+fn view_args(rows: *const u8, count: i32, row_size: i32, version: u32, want_size: usize, cap: usize) -> Result<usize, i32> {
+    if version != ITEM_VIEW_VERSION || row_size != want_size as i32 {
+        return Err(ITEM_ERR_BAD_HOST);
+    }
+    if count < 0 || count as usize > cap || (count > 0 && rows.is_null()) {
+        return Err(ITEM_ERR_BAD_ARGUMENT);
+    }
+    Ok(count as usize)
+}
+
+/// `trs_item_set_npc_view(rows, count, row_size, version)`: installs the NPC view the item reads answer from (the host
+/// packs it once per tick). `count` is at most the vanilla NPC slot count; `rows` may be null only when `count` is 0,
+/// which installs an empty view. Returns 0, or `ITEM_ERR_BAD_HOST` (version or row size), or `ITEM_ERR_BAD_ARGUMENT`.
+#[no_mangle]
+pub extern "C" fn trs_item_set_npc_view(rows: *const NpcRowC, count: i32, row_size: i32, version: u32) -> i32 {
+    guarded(|| {
+        let n = match view_args(rows.cast(), count, row_size, version, std::mem::size_of::<NpcRowC>(), NPC_VIEW_CAP) {
+            Ok(n) => n,
+            Err(e) => return e,
+        };
+        let mut view = Vec::with_capacity(n);
+        for k in 0..n {
+            let r = unsafe { std::ptr::read_unaligned(rows.add(k)) };
+            if r.active > 1 || r.town_like > 1 || r.kill_credit > 1 {
+                return ITEM_ERR_BAD_ARGUMENT;
+            }
+            view.push(NpcRow { active: r.active != 0, npc_type: r.npc_type, direction: r.direction, town_like: r.town_like != 0, kill_credit: r.kill_credit != 0 });
+        }
+        match install_npc_view(Some(view)) {
+            Ok(()) => 0,
+            Err(e) => e,
+        }
+    })
+}
+
+/// `trs_item_set_player_view(rows, count, row_size, version)`: installs the player view (the same rules as the NPC view,
+/// with the vanilla player slot count, 255).
+#[no_mangle]
+pub extern "C" fn trs_item_set_player_view(rows: *const PlayerRowC, count: i32, row_size: i32, version: u32) -> i32 {
+    guarded(|| {
+        let n = match view_args(rows.cast(), count, row_size, version, std::mem::size_of::<PlayerRowC>(), PLAYER_VIEW_CAP) {
+            Ok(n) => n,
+            Err(e) => return e,
+        };
+        let mut view = Vec::with_capacity(n);
+        for k in 0..n {
+            let r = unsafe { std::ptr::read_unaligned(rows.add(k)) };
+            if r.active > 1 || r.dead > 1 || r.zone_desert > 1 {
+                return ITEM_ERR_BAD_ARGUMENT;
+            }
+            view.push(PlayerRow {
+                active: r.active != 0,
+                dead: r.dead != 0,
+                team: r.team,
+                position: Vec2 { x: r.x, y: r.y },
+                width: r.width,
+                height: r.height,
+                zone_desert: r.zone_desert != 0,
+            });
+        }
+        match install_player_view(Some(view)) {
+            Ok(()) => 0,
+            Err(e) => e,
+        }
+    })
 }
 
 /// Runs an export body, turning a panic into [`ITEM_ERR_PANIC`].
@@ -1051,6 +1153,7 @@ mod tests {
     use crate::item::world::tests::FakeEnv;
     use crate::item::world::{update_item, ITEM_TABLE_ROWS, NET_SERVER, NET_SINGLE};
     use crate::item::world_ffi::{ITEM_WORLD_DAY_TIME, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING};
+    use crate::item::world_native::{install_npc_view, install_player_view};
 
     impl ItemStream for FakeEnv {
         fn export_rng(&self) -> NpcRng {
@@ -1431,10 +1534,11 @@ mod tests {
     fn layout_is_pinned() {
         // ItemCommand: u16 + u16 + 8 ints + 8 floats. ItemRowSet: 7 words (400 rows). ItemWorldInput: 6 i32, 4 i32,
         // one f32, the u64 flags at 48, 4 reserved i32. WorldItemC is the record mirror. The host checks these at load.
-        let [cmd, state, host, mirror, input, rows] = layout_sizes();
+        let [cmd, state, host, mirror, input, rows, npc_row, player_row] = layout_sizes();
         assert_eq!(cmd, 68);
         assert_eq!(rows, 56);
         assert_eq!(input, 72);
+        assert_eq!((npc_row, player_row), (12, 24));
         assert_eq!(state as usize, std::mem::size_of::<ItemState>());
         assert_eq!(host as usize, std::mem::size_of::<ItemHostResult>());
         assert_eq!(state % 4, 0);
@@ -1450,14 +1554,74 @@ mod tests {
 
     #[test]
     fn layout_export_writes_the_sizes_and_refuses_bad_arguments() {
-        let mut out = [0i32; 8];
-        assert_eq!(trs_item_layout(out.as_mut_ptr(), 8), 6);
+        let mut out = [0i32; 10];
+        assert_eq!(trs_item_layout(out.as_mut_ptr(), 10), 8);
         let want = layout_sizes();
         for k in 0..want.len() {
             assert_eq!(out[k], want[k] as i32, "entry {k}");
         }
-        assert_eq!(trs_item_layout(out.as_mut_ptr(), 5), ITEM_ERR_BAD_ARGUMENT);
-        assert_eq!(trs_item_layout(std::ptr::null_mut(), 8), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(trs_item_layout(out.as_mut_ptr(), 7), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(trs_item_layout(std::ptr::null_mut(), 10), ITEM_ERR_BAD_ARGUMENT);
+    }
+
+    #[test]
+    fn view_rows_are_pinned_and_packed() {
+        assert_eq!(std::mem::size_of::<NpcRowC>(), 12);
+        assert_eq!(std::mem::offset_of!(NpcRowC, npc_type), 4);
+        assert_eq!(std::mem::offset_of!(NpcRowC, direction), 8);
+        assert_eq!(std::mem::size_of::<PlayerRowC>(), 24);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, team), 4);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, x), 8);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, y), 12);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, width), 16);
+        assert_eq!(std::mem::offset_of!(PlayerRowC, height), 20);
+    }
+
+    #[test]
+    fn view_setters_check_version_size_count_and_flags() {
+        let npc = [NpcRowC { active: 1, npc_type: 22, direction: -1, ..Default::default() }];
+        let ok = |rows: *const NpcRowC, count: i32, size: i32, version: u32| trs_item_set_npc_view(rows, count, size, version);
+        assert_eq!(ok(npc.as_ptr(), 1, 12, ITEM_VIEW_VERSION), 0);
+        assert_eq!(ok(npc.as_ptr(), 1, 12, ITEM_VIEW_VERSION + 1), ITEM_ERR_BAD_HOST);
+        assert_eq!(ok(npc.as_ptr(), 1, 16, ITEM_VIEW_VERSION), ITEM_ERR_BAD_HOST);
+        assert_eq!(ok(std::ptr::null(), 1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(ok(npc.as_ptr(), -1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(ok(npc.as_ptr(), NPC_VIEW_CAP as i32 + 1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        let bad_flag = [NpcRowC { active: 2, ..Default::default() }];
+        assert_eq!(ok(bad_flag.as_ptr(), 1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        // An empty view needs no rows.
+        assert_eq!(ok(std::ptr::null(), 0, 12, ITEM_VIEW_VERSION), 0);
+
+        let player = [PlayerRowC { active: 1, team: 2, x: 10.0, y: 20.0, width: 20, height: 42, ..Default::default() }];
+        let okp = |rows: *const PlayerRowC, count: i32, size: i32, version: u32| trs_item_set_player_view(rows, count, size, version);
+        assert_eq!(okp(player.as_ptr(), 1, 24, ITEM_VIEW_VERSION), 0);
+        assert_eq!(okp(player.as_ptr(), 1, 24, 0), ITEM_ERR_BAD_HOST);
+        assert_eq!(okp(player.as_ptr(), 1, 12, ITEM_VIEW_VERSION), ITEM_ERR_BAD_HOST);
+        assert_eq!(okp(std::ptr::null(), 1, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(okp(player.as_ptr(), 256, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        let bad_dead = [PlayerRowC { dead: 3, ..Default::default() }];
+        assert_eq!(okp(bad_dead.as_ptr(), 1, 24, ITEM_VIEW_VERSION), ITEM_ERR_BAD_ARGUMENT);
+        assert_eq!(okp(std::ptr::null(), 0, 24, ITEM_VIEW_VERSION), 0);
+        assert_eq!(install_player_view(None), Ok(()));
+        assert_eq!(install_npc_view(None), Ok(()));
+    }
+
+    #[test]
+    fn view_setters_install_the_rows_the_native_reads_answer_from() {
+        // The views are process-wide: the grid lock serialises the tests that install them.
+        let _g = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // The player view row 0 is active; the npc row 0 is a town-like active kill-credit NPC of type 22.
+        let players = [PlayerRowC { active: 1, x: 10.0, y: 20.0, width: 20, height: 42, ..Default::default() }];
+        assert_eq!(trs_item_set_player_view(players.as_ptr(), 1, 24, ITEM_VIEW_VERSION), 0);
+        let npcs = [NpcRowC { active: 1, town_like: 1, kill_credit: 1, npc_type: 22, direction: -1, ..Default::default() }];
+        assert_eq!(trs_item_set_npc_view(npcs.as_ptr(), 1, 12, ITEM_VIEW_VERSION), 0);
+        let input = ItemWorldInput::default();
+        let env = NativeItemEnv::new(input, NoManagedBodies);
+        assert!(env.player_active(0));
+        assert_eq!(env.npc_type(0), 22);
+        assert!(env.fault().is_none());
+        install_player_view(None).unwrap();
+        install_npc_view(None).unwrap();
     }
 
     #[test]
