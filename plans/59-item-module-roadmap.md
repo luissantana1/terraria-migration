@@ -740,6 +740,30 @@ ABI 38 closed. Next: ABI 39.
   = oracle/mybase.txt (one run each; the one-off md5 did not show).
 - Next (ABI 39 part 5): QuickBuff and QuickMount bodies native, Heal/QuickMana, loot bag switches, CanPullItem service 7.
 
+### ABI 39 part 5 status (Heal, Rust side, 2026-12-02, quiet mode)
+
+- Heal (CALL 541) native: commit 37a8c63. The batbat life leech in `u16_melee.rs` (process_hit_against_npc phase 113, melee_hit_pvp
+  phase 6) runs `heal_life` (statLife += 1, capped at statLifeMax2) natively; HealEffect(1, true) is an ordered CALL 526 only for
+  the local player. HealEffect reads no life, so the add-then-cap before the CALL matches pristine. CALL 541 is no longer yielded
+  from Rust (its C# executor stays). Test: `heal_life_adds_then_caps_like_pristine_heal`.
+- QuickBuff and QuickMount: NOT wired to the pump. Their only callers are the radial quickbar in pristine `Player.Update`
+  (25030-25360, cases 0..3: QuickMount, QuickHeal, QuickBuff, QuickMana). Rust does not port that section (CALL 143 has no Rust
+  caller; the local UI service D_SERVICE_LOCAL_UI covers 27698-27740 only). `item/player_buffs.rs` `quick_buff` is native but has no
+  caller outside its tests. Porting the bodies needs the radial section split out of the managed Update first (a unit-split,
+  not a CALL-id change). Stopped here, not done.
+- QuickMana (CALL 552): the body needs the void-bag branch (`bank4`), which no entry packs (`player_item_rows` gives 101 inventory
+  rows, no bank). Also CheckMana (226) is unreached in the gate census. Not done; needs a decision on packing the void bag or a
+  CALL for that branch.
+- Gate (2026-12-02, build 7abb889107d8, 7000 ticks, Kingdom_of_Hoodlums, the full live arms, ORACLE_WAIT_CAP=900; log
+  reports/run-server-288150.log, out scratchpad gate-7000-part5.txt): player native 710314, managed 0, failures 0, declined none;
+  item native 2880344, managed 0, failures 0, declined 0; Hurt 592 332, KillMe 593 2, KillMeDustExplosion 595 82 (native, 0
+  managed). CheckMana 226 unreached; the batbat heal condition was not observed in this run (covered by the unit test).
+  World md5 36be1e8e. 600-tick default md5 3c845d60b2ea; PLAYER_LIVE+ITEM_LIVE+TILE_GRID_SHADOW arm 3c845d60b2ea = oracle/mybase.txt
+  (logs reports/run-server-291087.log and reports/run-server-291278.log). cargo test -p terraria_rs: 1405 passed; release build
+  ok; tools/build-server.sh errors=0.
+- Next: QuickBuff and QuickMount need the radial section split out of managed Update (decision needed); QuickMana needs the
+  void-bag packing decision; loot bag switches (OpenBossBag, OpenFishingCrate, TryGettingDevArmor) and CanPullItem service 7 remain.
+
 ### ABI 41 status (chests and shops, Rust side, 2026-12-01, quiet mode)
 
 - `item/chest.rs` (step 1, done): `IsEmpty`, `FillWithEmptyInstances`, `CloneWithSeparateItems`, `Resize`, and
