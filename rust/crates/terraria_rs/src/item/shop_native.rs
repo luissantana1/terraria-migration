@@ -16,7 +16,7 @@ use super::chest;
 use super::defaults::DefaultsEnv;
 use super::defaults_env::{ERR_ENV_RANGE, ERR_NULL};
 use super::shop::{setup_shop, SVal, ShopEnv};
-use super::shop_table::{atom_kind, SKind, ShopAtom, ShopCall};
+use super::shop_table::{atom_kind, SKind, ShopAtom, ShopCall, ATOM_NAMES};
 use super::travel_shop::{setup_travel_shop, TravelShopError, TRAVEL_SHOP_MAX_SLOTS};
 use super::travel_shop_table::{TravelWorld, TsFlag};
 use crate::item_record::ItemRecord;
@@ -444,6 +444,45 @@ pub unsafe extern "C" fn trs_chest_fill_with_empty(items: *mut ItemRecord, len: 
     }))
 }
 
+/// The sizes the bridge checks its mirrors against: `ShopInputC`, the item record and `TravelRngC`.
+///
+/// # Safety
+/// The out pointers are valid.
+#[no_mangle]
+pub unsafe extern "C" fn trs_shop_layout(input_size: *mut i32, record_size: *mut i32, rng_size: *mut i32) -> i32 {
+    if input_size.is_null() || record_size.is_null() || rng_size.is_null() {
+        return ERR_NULL;
+    }
+    *input_size = std::mem::size_of::<ShopInputC>() as i32;
+    *record_size = std::mem::size_of::<ItemRecord>() as i32;
+    *rng_size = std::mem::size_of::<TravelRngC>() as i32;
+    0
+}
+
+/// The number of atoms (the `ShopAtom` variants, the length of the packed atom array's used part).
+#[no_mangle]
+pub extern "C" fn trs_shop_atom_count() -> i32 {
+    ATOM_NAMES.len() as i32
+}
+
+/// Writes the name of atom `index` (enum order) into `buf` (at most `cap` bytes, not NUL-terminated) and returns its
+/// length, or `ERR_ENV_RANGE` for an index past the enum or a buffer too small.
+///
+/// # Safety
+/// `buf` is valid for `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn trs_shop_atom_name(index: i32, buf: *mut u8, cap: i32) -> i32 {
+    let name = match usize::try_from(index).ok().and_then(|i| ATOM_NAMES.get(i)) {
+        Some(n) => n.as_bytes(),
+        None => return ERR_ENV_RANGE,
+    };
+    if buf.is_null() || cap < 0 || (cap as usize) < name.len() {
+        return ERR_ENV_RANGE;
+    }
+    std::ptr::copy_nonoverlapping(name.as_ptr(), buf, name.len());
+    name.len() as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -460,6 +499,16 @@ mod tests {
     #[test]
     fn the_atom_slots_cover_every_atom() {
         assert!((ShopAtom::WorldGenSavedOreTiersSilver as usize) < ATOM_SLOTS);
+    }
+
+    #[test]
+    fn the_atom_names_are_exported_in_enum_order() {
+        assert_eq!(trs_shop_atom_count() as usize, ATOM_NAMES.len());
+        let mut buf = [0u8; 128];
+        let n = unsafe { trs_shop_atom_name(ShopAtom::MainHardMode as i32, buf.as_mut_ptr(), 128) };
+        assert_eq!(&buf[..n as usize], b"MainHardMode");
+        assert_eq!(unsafe { trs_shop_atom_name(ATOM_NAMES.len() as i32, buf.as_mut_ptr(), 128) }, ERR_ENV_RANGE);
+        assert_eq!(unsafe { trs_shop_atom_name(0, buf.as_mut_ptr(), 3) }, ERR_ENV_RANGE);
     }
 
     #[test]

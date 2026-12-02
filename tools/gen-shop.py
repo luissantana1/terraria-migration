@@ -91,6 +91,16 @@ def atom_name(path):
     return "".join(x[:1].upper() + x[1:] for x in parts if x)
 
 
+def cs_path(path):
+    """The C# text of a pristine read: the tokenizer folded `Main.player[Main.myPlayer].` to `Main.player.`, and
+    `localPlayer` (a local of SetupShop) is `Main.LocalPlayer`."""
+    if path.startswith("Main.player."):
+        return "Main.player[Main.myPlayer]." + path[len("Main.player."):]
+    if path.startswith("localPlayer."):
+        return "Main.LocalPlayer." + path[len("localPlayer."):]
+    return path
+
+
 class Parser:
     def __init__(self, toks, consts):
         self.t = toks
@@ -98,6 +108,7 @@ class Parser:
         self.consts = consts
         self.locals = {}
         self.atoms = {}  # name -> kind ("Bool", "Int", "Long", "Float", "Double")
+        self.atom_src = {}  # name -> the C# expression that reads it (ShopPack.g.cs evaluates it)
         self.calls = {}  # name -> (arity, kind)
         self.report_names = set()
         self.local_types = {}  # slot -> "int" | "long" | "bool" | "float" | "double"
@@ -429,6 +440,7 @@ class Parser:
             if v == "maxItems":
                 self.take()
                 self.atoms["MaxItems"] = KIND_OVERRIDES["MaxItems"]
+                self.atom_src["MaxItems"] = "maxItems"
                 return ("atom", "MaxItems", KIND_OVERRIDES["MaxItems"])
             if self.peek(1)[1] == "(" and v != "SetupShop":
                 # a call: a dotted name followed by arguments
@@ -444,6 +456,7 @@ class Parser:
                         for axis in ("X", "Y"):
                             name = f"LocalPlayerCenterTileCoordinates{axis}"
                             self.atoms[name] = KIND_OVERRIDES[name]
+                            self.atom_src[name] = f"((int)Main.LocalPlayer.Center.ToTileCoordinates16().{axis})"
                             args.append(("atom", name, KIND_OVERRIDES[name]))
                     else:
                         args.append(self.expr())
@@ -460,6 +473,7 @@ class Parser:
                 # `public static int DefenderMedals`, assigned when the currency registers: a runtime input, not a constant.
                 self.take()
                 self.atoms["CustomCurrencyIdDefenderMedals"] = KIND_OVERRIDES["CustomCurrencyIdDefenderMedals"]
+                self.atom_src["CustomCurrencyIdDefenderMedals"] = "CustomCurrencyID.DefenderMedals"
                 return ("atom", "CustomCurrencyIdDefenderMedals", KIND_OVERRIDES["CustomCurrencyIdDefenderMedals"])
             if v.startswith("CustomCurrencyID.") or v.startswith("ItemID.") or v.startswith("NPCID.") or v.startswith("TileID."):
                 self.take()
@@ -474,6 +488,7 @@ class Parser:
                     raise Unsupported(f"BestiaryUnlockProgressReport.{field}: only CompletionPercent is typed")
                 name = "BestiaryReportCompletionPercent"
                 self.atoms[name] = KIND_OVERRIDES[name]
+                self.atom_src[name] = "Main.GetBestiaryProgressReport().CompletionPercent"
                 return ("atom", name, KIND_OVERRIDES[name])
             if path in ALIASES:
                 path = ALIASES[path]
@@ -498,6 +513,7 @@ class Parser:
             name = atom_name(path)
             ty = atom_kind(name, path)
             self.atoms[name] = ty
+            self.atom_src[name] = cs_path(path)
             return ("atom", name, ty)
         raise Unsupported(f"unexpected token {v!r}")
 
@@ -953,11 +969,131 @@ def table_labels(text, kind):
     return n
 
 
+CS_OUT = os.path.join(ROOT, "csharp", "common", "PortDiag", "ShopPack.g.cs")
+
+CS_KIND_EXPR = {
+    "Bool": "(({e}) ? 1L : 0L)",
+    "Int": "(long)({e})",
+    "Long": "(long)({e})",
+    "Float": "(long)(uint)BitConverter.SingleToInt32Bits((float)({e}))",
+    "Double": "BitConverter.DoubleToInt64Bits((double)({e}))",
+}
+
+# The packers that are not atoms (NPC presence, inventory presence, town NPCs, bestiary, Main.travelShop). They are
+# fixed C# text here, so the generator's output is the whole ShopPack.g.cs.
+CS_PACKERS = """\
+	/// `NPC.AnyNPCs(t)` for every type t below `count` (the shop's NPC presence). One byte each.
+	internal static byte[] NpcActive(int count)
+	{
+		var r = new byte[count];
+		for (int t = 0; t < count; t++) r[t] = (byte)(NPC.AnyNPCs(t) ? 1 : 0);
+		return r;
+	}
+
+	/// `Main.LocalPlayer.HasItemInAnyInventory(t)` for every item id below `count`.
+	internal static byte[] AnyInventory(int count)
+	{
+		var r = new byte[count];
+		Player lp = Main.LocalPlayer;
+		for (int t = 0; t < count; t++) r[t] = (byte)(lp.HasItemInAnyInventory(t) ? 1 : 0);
+		return r;
+	}
+
+	/// The town NPCs of TeleportPylonsSystem.DoesPositionHaveEnoughNPCs: active, isLikeATownNPC and not homeless (the
+	/// rectangle and distance tests are the native side's). Cx and Cy are Center / 16f.
+	internal static NativeTownNpc[] TownNpcs()
+	{
+		var list = new List<NativeTownNpc>();
+		for (int i = 0; i < Main.maxNPCs; i++)
+		{
+			NPC n = Main.npc[i];
+			if (!n.active || !n.isLikeATownNPC || n.homeless) continue;
+			list.Add(new NativeTownNpc { HomeX = n.homeTileX, HomeY = n.homeTileY, Cx = n.Center.X / 16f, Cy = n.Center.Y / 16f });
+		}
+		return list.ToArray();
+	}
+
+	/// The Main.travelShop slots (TravelShopMaxSlots long).
+	internal static int[] Travel()
+	{
+		var r = new int[Main.travelShop.Length];
+		Array.Copy(Main.travelShop, r, r.Length);
+		return r;
+	}
+
+	/// The unlock states of BestiaryGirl_IsFairyTorchAvailable's entries (585, 584, 583): the enum's value, or 255 when
+	/// the registry has no entry for the id (the native side refuses that run).
+	internal static byte[] Bestiary()
+	{
+		int[] ids = { 585, 584, 583 };
+		var r = new byte[ids.Length];
+		for (int k = 0; k < ids.Length; k++)
+		{
+			var entry = Main.BestiaryDB.FindEntryByNPCID(ids[k]);
+			r[k] = entry == null ? (byte)255 : (byte)(int)entry.UIInfoProvider.GetEntryUICollectionInfo().UnlockState;
+		}
+		return r;
+	}
+"""
+
+
+def render_cs(p):
+    """ShopPack.g.cs: every atom evaluated from its pristine path, in ShopAtom order, and the fixed packers."""
+    atoms = sorted(p.atoms.items())
+    lines = [
+        "// GENERATED by tools/gen-shop.py from pristine Chest.cs (plans/59 ABI 41: SetupShop's reads). Do not edit.",
+        "// Each atom is read from the path pristine uses, in the enum order of rust item/shop_table.rs (ShopAtom); the",
+        "// startup check (ShopBridge) compares these names with trs_shop_atom_name.",
+        "using System;",
+        "using System.Collections.Generic;",
+        "using Microsoft.Xna.Framework;",
+        "using Terraria.DataStructures;",
+        "using Terraria.GameContent;",
+        "using Terraria.GameContent.Bestiary;",
+        "using Terraria.GameContent.Events;",
+        "using Terraria.ID;",
+        "",
+        "namespace Terraria.PortDiag;",
+        "",
+        "internal static class ShopPack",
+        "{",
+        "\t/// Atom names in ShopAtom order.",
+        "\tinternal static readonly string[] AtomNames = {",
+    ]
+    lines += [f'\t\t"{n}",' for n, _ in atoms]
+    lines += [
+        "\t};",
+        "",
+        "\t/// Reads every atom into dst[index] (index = ShopAtom position; bool 0/1, int and long as is, float and double",
+        "\t/// as their bits). `maxItems` is the chest's field.",
+        "\tinternal static void Atoms(int maxItems, long[] dst)",
+        "\t{",
+    ]
+    for i, (n, kind) in enumerate(atoms):
+        src = p.atom_src.get(n)
+        if src is None:
+            raise Unsupported(f"atom {n} has no C# source")
+        lines.append(f"\t\tdst[{i}] = " + CS_KIND_EXPR[kind].format(e=src) + ";")
+    lines += ["\t}", ""]
+    return "\n".join(lines) + "\n" + CS_PACKERS + "}\n"
+
+
+def render_names(p):
+    """The Rust table of atom names (the same order as the enum), for the startup check."""
+    atoms = sorted(p.atoms.items())
+    lines = ["", "/// The names of the atoms in enum order (checked against ShopPack.AtomNames at startup).",
+             f"pub const ATOM_NAMES: [&str; {len(atoms)}] = ["]
+    lines += [f'    "{n}",' for n, _ in atoms]
+    lines += ["];", ""]
+    return "\n".join(lines)
+
+
 def main():
     check = "--check" in sys.argv
     stmts, p = build()
     print(f"statements: {len(stmts)}; atoms: {len(p.atoms)}; calls: {len(p.calls)}; locals: {len(p.locals)}")
-    text = render(stmts, p)
+    text = render(stmts, p) + render_names(p)
+    cs_text = render_cs(p)
     want = pristine_case_labels(CHEST_CS, ['public void SetupShop\\(int type\\)'])
     have = table_labels(text, "SCase")
     if have != want:
@@ -965,14 +1101,17 @@ def main():
     print(f"case labels: {have} in the table, {want} in pristine")
     if check:
         cur = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
-        if cur != text:
-            print(f"{OUT} would change", file=sys.stderr)
+        cur_cs = open(CS_OUT, encoding="utf-8").read() if os.path.exists(CS_OUT) else ""
+        if cur != text or cur_cs != cs_text:
+            print(f"{OUT if cur != text else CS_OUT} would change", file=sys.stderr)
             sys.exit(1)
-        print("shop table is current")
+        print("shop table is current; ShopPack.g.cs is current")
         return
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(text)
-    print("wrote", OUT)
+    with open(CS_OUT, "w", encoding="utf-8") as f:
+        f.write(cs_text)
+    print("wrote", OUT, CS_OUT)
 
 
 if __name__ == "__main__":
