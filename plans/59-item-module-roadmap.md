@@ -554,24 +554,46 @@ headless census cannot reach it; it needs the client play test. The derived sets
 `ShimmerTransforms.RecipeSets`) are still computed managed over the populated rows; the Rust derived sets are checked by
 the unit tests only. The crafting UI, the guide item and `ToString` stay managed.
 
-## ABI 38 integration, part 1 (2026-12-02): the WorldEnv C-ABI route (Rust side)
+## ABI 38 integration, part 1 (2026-12-02): the Rust side (rework of 76e93d5 to the pump, D6)
 
-Design choice (deviates from D6 for world items): `WorldEnv` is synchronous by design (`world.rs`), so the production env is a
-C function table, `WorldEnvVtable` (`item/world_ffi.rs`), that the C# host fills from the managed state. One slot per method
-of `WorldEnv`, `ItemLookups` and `NpcStrikeEnv`; `WorldItemC`, `PlayerPickupC` and `EffectC` are the `repr(C)` mirrors.
-`trs_world_item_update(vt, items, count, i, slot_lock)` runs `update_item` over the whole `Main.item` mirror (the item at `i`
-taken out, as documented in `world.rs`) and writes the array and the lock back. The resumable pump (D6) is not needed for
-this body; the managed bodies it calls (`GetShimmered`, the pickups by monsters, `UpdateItem_VisualEffects`) stay managed
-through `monster_pickups_*`, `get_shimmered`, `visual_effects`. Decision needed from the user if the pump is wanted anyway.
+**Decision (user, 2026-12-02): D6 accepted for world items.** The synchronous `WorldEnv` C function-pointer table of
+76e93d5 (`WorldEnvVtable`) is replaced by the resumable item pump. The D6 design note ("deviates from D6") is withdrawn.
 
-- Done: `world_ffi.rs` (vtable, adapter `VtableWorldEnv`, the export, the effect encoding with its inverse). Tests: 6
-  (effect round trip for all 16 variants, mirrors, error codes, the export against the direct physics for a falling and a
-  wet drop, bad-argument returns). cargo test item: 171 passed.
-- Not done (ABI 38 part 2 and later): the C# host side (`ItemWorldBridge.cs`: 60 slots over `Main.tile`, `Main.rand`,
-  `Main.npc`, `Main.player`, presentation); the `Main.item` pack and apply per tick; the rewriter hook on
-  `WorldItem.UpdateItem`; the census phases and the per-tick compare; the ShimmerEnv bridge; ItemCalls.cs for the
-  remaining CALLs. Performance note: the export converts the whole array per item per tick (400 slots); measure before the
-  census (the C# side should pass only active slots if this is slow).
+Pump design (ABI 38):
+
+- Entry ids: unit 49 (`world_item_physics`) and unit 50 (`world_item_owner`) are item units 43+ (D6), so the item entries
+  start at `43 * 16 = 688`; the player's entries end at 687. Item CALLs own their id space from 849 (the player's CALL space
+  ends at 848). Both are numbered in `item/pump.rs`.
+- Entry points: `trs_item_update_start(args, world, input, rng, items, item_count, state_out, command_out)`,
+  `trs_item_update_resume(state, host, ...)`, `trs_item_update_route(entry)`. `ItemState` (repr C) holds `version`, `phase`,
+  `waiting`, the RNG, the `WorldItemC` mirror, the slot lock and scratch, as `PlayerState` does. A command that is not
+  DONE sets `waiting`; a resume with `waiting == DONE` is `BAD_STATE`.
+- Commands are `NpcCommand`-shaped and reuse the NPC kinds the player pump reuses: 0 DONE, 11 PRESENTATION (dust, sound
+  style, light: each one draws `Main.rand` in managed code, so the stream must interleave), 14 SOUND, 15 NET_SEND (`SyncItem`,
+  `SlotFreed`, `OwnerToServer`, `Reserve`), 19 SERVICE (`MonsterPickupsSpecial`, `MonsterPickupsMoney`, `GetShimmered`,
+  `VisualEffects`, the owner's player reads that need managed state), 20 CALL (the item CALLs in `ItemCalls.cs`: spawn
+  shimmered item, `WorldItem` set-defaults on a managed-only type, NPC strikes and kills of voodoo, `SpawnWof`, `ReleaseNpc`,
+  shimmer transforms). Yields are only at managed-facing effects and services; reads come from the packed input.
+- Pristine throws: an item CALL that must throw (`WorldItem` assertions) follows the CALL 630 rule: the host throws the
+  pristine exception after the native state is applied; no managed exception crosses the native boundary.
+- Packing: the item table (`Main.item`) is packed once per tick and shared by every item entry of that tick; each resume
+  repacks only what the last command changed (the host's dirty rows). The tile reads are answered from a packed
+  input struct (a new `ItemWorldInput`, to be designed at step 1; whether it reuses the player's tile grid is open).
+  No per-item repack of all 400 slots.
+- Phases: `update_item` is split at its yields. Phase numbers are per step (`0..=999` the body, `1000..` the shimmer and
+  owner segments, as `buffs_chain` does for `UpdateBuffs`). A sub-function with no managed-facing call stays synchronous.
+
+Status of this rework: the design is decided and recorded here. The `WorldEnv` trait and the synchronous physics stay as
+the tested reference (`item/world.rs`, `world_owner.rs`, `world_shimmer.rs`, `world_voodoo.rs`); the pump is the production
+route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second route.
+
+- Done before the rework: `world_ffi.rs` mirrors (`WorldItemC`, `PlayerPickupC`, `EffectC`) and the effect round-trip test
+  (16 variants), reused by the pump. cargo test item: 171 passed at 76e93d5.
+- Not done (the next increments, in order): (1) `item/pump.rs` (`ItemState`, start, resume, route, layout, entry and CALL
+  ids) with the `update_item` phases; (2) `world_shimmer` and `world_voodoo` phases (their services yield); (3) the owner's
+  `FindOwner` phases; (4) `ItemCalls.cs` and `ItemBridge.cs` (the packed input, the host result, the dirty rows, the
+  `Main.rand` handoff); (5) the rewriter hook on `WorldItem.UpdateItem` (new mode `item-live`); (6) the census phases and
+  the per-tick compare; (7) timing (`ITEM_TIMING`) before the census.
 
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
@@ -725,7 +747,7 @@ written so that none of them depends on an unanswered decision (the table does n
   side effect (sound, netcode, dust, `Main.npcChatText`) or an unpacked read of a managed-only value. The Player's
   entries keep calling the item entries by their entry ids (CALL 1000 + entry, as the player does today). Each switch
   from CALL to native is its own step, with its own census reach in the item module's gates.
-- **D6 (proposal) Separate item pump, units numbered on.** The item entries run with no player (`SetDefaults` runs from
+- **D6 (accepted by the user, 2026-12-02) Separate item pump, units numbered on.** The item entries run with no player (`SetDefaults` runs from
   `NewItem`, chests, recipes, shops, world items), so they cannot ride the player pump's per-player contexts. Plan:
   - Units number on from the player's last unit: **43 and up**. This keeps `player_unit_id(N, n) = 200000 + N * 1000 + n`
     unique across modules (the presentation and service ids are unit-indexed).
