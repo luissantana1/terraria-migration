@@ -31,6 +31,7 @@ pub mod recipe_export;
 pub mod recipe_shimmer;
 pub mod recipe_table;
 pub mod shop;
+pub mod shop_native;
 pub mod shop_table;
 pub mod stacking;
 pub mod travel_shop;
