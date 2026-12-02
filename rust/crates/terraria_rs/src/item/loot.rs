@@ -25,8 +25,9 @@ pub trait LootEnv: InventoryEnv {
     /// `new NPC().SetDefaults(npc_type).value`, the coin tail's base value (NPC defaults are read from the NPC module).
     fn npc_value(&self, npc_type: i32) -> f32;
     /// `Item.RequestNewItem(GetItemSource_InventoryOverflow(), Center, type, stack, prefix, ReserveForLocalPlayer)`:
-    /// what did not fit into the inventory is spawned in the world.
-    fn request_new_item(&mut self, item: &ItemRecord);
+    /// what did not fit into the inventory is spawned in the world. `rng` is the caller's stream: the spawn's own draws
+    /// come from it (`NewItem`'s velocity), in pristine order.
+    fn request_new_item(&mut self, item: &ItemRecord, rng: &mut UnifiedRandom) -> Result<(), LootError>;
 }
 
 /// A failure of the loot code (a C# exception in pristine, or a defaults statement the table does not express).
@@ -96,7 +97,7 @@ impl<'a, E: LootEnv> Loot<'a, E> {
         item.new_and_shiny = 1;
         let left = get_item(&mut *self.env, &mut *self.inventory, &mut *self.bank, item, GetItemSettings::PICKUP_ITEM_FROM_WORLD)?;
         if !super::stacking::is_air(left.type_, left.stack) {
-            self.env.request_new_item(&left);
+            self.env.request_new_item(&left, &mut *self.rng)?;
         }
         Ok(())
     }
@@ -427,8 +428,9 @@ mod tests {
         fn npc_value(&self, _npc_type: i32) -> f32 {
             self.npc_value
         }
-        fn request_new_item(&mut self, item: &ItemRecord) {
+        fn request_new_item(&mut self, item: &ItemRecord, _rng: &mut UnifiedRandom) -> Result<(), LootError> {
             self.requests.push(*item);
+            Ok(())
         }
     }
 

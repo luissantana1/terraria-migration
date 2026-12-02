@@ -17,6 +17,7 @@ pub mod chest;
 pub mod inventory;
 pub mod loot;
 pub mod loot_table;
+pub mod loot_native;
 pub mod player_buffs;
 pub mod player_items;
 pub mod prefix;
