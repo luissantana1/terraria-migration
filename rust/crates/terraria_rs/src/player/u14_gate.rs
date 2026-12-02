@@ -47,7 +47,8 @@
 //! both are constants here ([`MANA_V2`], [`MANA_POTION_DELAY`]).
 
 use super::*;
-use crate::item::inventory::{count_item, SEARCH_SLOTS};
+use crate::item::inventory::{consume_item, count_item, SEARCH_SLOTS};
+use crate::item::world_native::NativeDefaults;
 
 /// `ItemID.DD2EnergyCrystal` (the crystal the DD2 summons and turrets cost).
 const ITEM_DD2_ENERGY_CRYSTAL: i32 = 3822;
@@ -946,13 +947,23 @@ fn summon_item_check_entry(state: &mut PlayerState, ctx: &PlayerContext) -> Resu
     finish(state, OutWriter::done().bool(b).build()?)
 }
 
-/// `PayDD2CrystalsBeforeUse(Item item)` (pristine 42777).
+/// `PayDD2CrystalsBeforeUse(Item item)` (pristine 42777): `ConsumeItem(3822, reverseOrder: true)` per required crystal.
+/// ABI 39 part 2: native over the inventory rows (`consume_item`, the defaults env of the item module). The rows are
+/// changed on a copy and written back only when every lookup was answered; otherwise the step falls back to CALL 532
+/// (`ConsumeItem`, managed, one per crystal, as before).
 fn pay_dd2_crystals(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
         (0, None) => {
             let row = ArgReader::args(state).item()?;
+            let required = required_dd2_crystals(item_rec(ctx, row)?.type_);
+            if let Some(changes) = pay_dd2_crystals_native(ctx, required)? {
+                for (r, rec) in changes {
+                    set_item(state, ctx, r, rec)?;
+                }
+                return finish(state, done());
+            }
             state.scratch[0] = 0;
-            state.scratch[1] = required_dd2_crystals(item_rec(ctx, row)?.type_);
+            state.scratch[1] = required;
         }
         (1, Some(_)) => state.scratch[0] += 1,
         _ => return Err(PLAYER_ERR_BAD_STATE),
@@ -961,6 +972,28 @@ fn pay_dd2_crystals(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
         return yield_at(state, 1, OutWriter::call(PLAYER_CALL_CONSUME_ITEM).int(3822).bool(true).bool(false).build()?);
     }
     finish(state, done())
+}
+
+/// The native payment: `required` `ConsumeItem(3822, reverseOrder: true, includeVoidBag: false)` calls on the search rows
+/// (0..58). Returns the rows to write (`None` when a defaults lookup had no native copy: the caller falls back).
+fn pay_dd2_crystals_native(ctx: &PlayerContext, required: i32) -> Result<Option<Vec<(i32, ItemRecord)>>, i32> {
+    let mut before = Vec::with_capacity(SEARCH_SLOTS);
+    for row in 0..SEARCH_SLOTS as i32 {
+        before.push(item_rec(ctx, row)?);
+    }
+    let mut inventory = before.clone();
+    let fault = std::cell::Cell::new(0);
+    let mut env = NativeDefaults::new(ctx.input.has(PLAYER_WORLD_REMIX), &fault);
+    let mut bank: Vec<ItemRecord> = Vec::new();
+    for _ in 0..required {
+        if consume_item(&mut env, &mut inventory, &mut bank, ITEM_DD2_ENERGY_CRYSTAL, true, false).is_err() {
+            return Ok(None);
+        }
+    }
+    if fault.get() != 0 {
+        return Ok(None);
+    }
+    Ok(Some((0..SEARCH_SLOTS).filter(|&i| inventory[i] != before[i]).map(|i| (i as i32, inventory[i])).collect()))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1487,24 +1520,76 @@ mod tests {
     #[test]
     fn summon_check_and_dd2_payment() {
         let mut items = item_table();
-        items[2].record.type_ = 3818; // a DD2 sentry staff
-        let (_, state, c) = run_item_entry(PLAYER_ENTRY_PAY_DD2_CRYSTALS_BEFORE_USE, OutWriter::done().item(2).build().unwrap(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
-        assert_eq!(({ c.kind }, { c.ints }[0], { c.ints }[1], { c.ints }[2]), (PLAYER_CMD_CALL, PLAYER_CALL_CONSUME_ITEM, 3822, 1));
-        let mut state = state;
-        let mut calls = 1;
-        loop {
-            let (_, next, c) = resume_items(&state, PlayerHostResult::default(), &mut items);
-            if { c.kind } == PLAYER_CMD_DONE {
-                break;
-            }
-            calls += 1;
-            state = next;
-        }
-        assert_eq!(calls, 10);
+        items[2].record.type_ = 3818; // a DD2 sentry staff: 10 crystals (none in the inventory: nothing to take, no CALL)
+        let (_, _, c) = run_item_entry(PLAYER_ENTRY_PAY_DD2_CRYSTALS_BEFORE_USE, OutWriter::done().item(2).build().unwrap(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
+        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 0));
         let (_, _, c) = run_item_entry(PLAYER_ENTRY_SUMMON_ITEM_CHECK, OutWriter::done().item(2).build().unwrap(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
         assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_DONE, 1));
         let (_, state, c) = run_item_entry(PLAYER_ENTRY_TRY_APPLY_MANA_HEAT, OutWriter::done().float(0.1).float(20.0).build().unwrap(), PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
         assert_eq!(({ c.kind }, { c.ints }[1], { c.ints }[2], { state.record.latest_mana_potion_duration }), (PLAYER_CMD_CALL, 396, 1200, 1200.0));
+    }
+
+    /// The DD2 payment, native (ABI 39 part 2; it was CALL 532 per crystal). The pristine `ConsumeItem(3822, reverseOrder:
+    /// true)` loop is transcribed as the reference: each call takes one from the highest matching stack (slot 57 down),
+    /// and an emptied stack becomes air. Scenarios: stacks across slots, one stack emptied mid-payment, crystals only in the
+    /// ammo and coin slots, a short supply (fewer crystals than the cost: the payment takes what there is), and the remix
+    /// flag on and off. The payment is one entry run with no CALL.
+    #[test]
+    fn dd2_payment_is_native_and_equals_consumeitem() {
+        // `SetDefaults(0)` on an emptied stack: the defaults table for type 0 (the same table the native env reads).
+        fn pristine_consume(rows: &mut [ItemRecord], t: i32) {
+            let fault = std::cell::Cell::new(0);
+            let env = crate::item::world_native::NativeDefaults::new(false, &fault);
+            for i in (0..SEARCH_SLOTS).rev() {
+                if rows[i].stack > 0 && rows[i].type_ == t {
+                    rows[i].stack -= 1;
+                    if rows[i].stack <= 0 {
+                        rows[i] = ItemRecord::new_item();
+                        crate::item::defaults::apply_defaults(&mut rows[i], 0, &env).unwrap();
+                    }
+                    assert_eq!(fault.get(), 0);
+                    return;
+                }
+            }
+        }
+        fn crystals(stacks: &[(usize, i32)]) -> Vec<PlayerItemRow> {
+            let mut rows = item_table();
+            for &(row, stack) in stacks {
+                rows[row].record.type_ = ITEM_DD2_ENERGY_CRYSTAL;
+                rows[row].record.stack = stack;
+            }
+            rows[2].record.type_ = 3818; // a DD2 sentry staff: the cost is read from its type
+            rows[2].record.stack = 1;
+            rows
+        }
+        // The registry count is set by the C# bridge at startup; the test sets the vanilla count (the same value).
+        let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
+        let cost = required_dd2_crystals(3818);
+        let scenarios = [
+            crystals(&[(3, 4), (10, 6), (57, 2)]),
+            crystals(&[(3, 4), (10, 6), (57, 2), (30, 9), (40, 1)]),
+            crystals(&[(54, 3), (50, 5), (58, 9)]),
+            crystals(&[(0, 1), (20, 20)]),
+            crystals(&[(5, 2)]),
+        ];
+        for rows in scenarios {
+            for remix in [false, true] {
+                let mut expected: Vec<ItemRecord> = rows.iter().take(SEARCH_SLOTS).map(|r| r.record).collect();
+                for _ in 0..cost {
+                    pristine_consume(&mut expected, ITEM_DD2_ENERGY_CRYSTAL);
+                }
+                let mut input = PlayerWorldInput::default();
+                if remix {
+                    input.world_flags |= PLAYER_WORLD_REMIX;
+                }
+                let mut tab = rows.clone();
+                let args = OutWriter::done().item(2).build().unwrap();
+                let (_, _, c) = run_item_entry(PLAYER_ENTRY_PAY_DD2_CRYSTALS_BEFORE_USE, args, PlayerRecord::default(), PlayerFacts::default(), input, &mut tab);
+                assert_eq!({ c.kind }, PLAYER_CMD_DONE, "no CALL: the payment is native");
+                let got: Vec<ItemRecord> = tab.iter().take(SEARCH_SLOTS).map(|r| r.record).collect();
+                assert_eq!(got, expected, "remix {remix}");
+            }
+        }
     }
 
     /// The DD2 crystal count, native (ABI 39; it was CALL 528). The pristine `CountItem` loop is transcribed here as the

@@ -25,6 +25,7 @@ use std::sync::Mutex;
 use super::native_lookups;
 use super::lookup_table;
 use super::stacking::ItemLookups;
+use super::inventory::{InventoryEnv, LogTarget};
 use crate::item_record::ItemRecord;
 use crate::npc::NpcRng;
 use crate::tile_grid;
@@ -56,17 +57,68 @@ pub trait ManagedBodies {
 /// The defaults table's inputs, native where this build has them: `ItemID.Count` (the registry), the remix world flag
 /// (the packed input), `Main.projHook`, `IsAMaterial` and the dyes (`native_lookups`). `infectedSeed` and the other world
 /// conditions have no native copy yet: they are recorded in `fault` and answered with a neutral value, so the run is refused.
-struct NativeDefaults<'a> {
+pub(crate) struct NativeDefaults<'a> {
     remix: bool,
     fault: &'a Cell<i32>,
 }
 
-impl NativeDefaults<'_> {
+impl<'a> NativeDefaults<'a> {
+    /// The native defaults env: `remix` is `Main.remixWorld`; the first lookup with no native copy sets `fault`.
+    pub(crate) fn new(remix: bool, fault: &'a Cell<i32>) -> Self {
+        NativeDefaults { remix, fault }
+    }
+
     fn lack<T>(&self, neutral: T) -> T {
         if self.fault.get() == 0 {
             self.fault.set(ITEM_ERR_UNSUPPORTED);
         }
         neutral
+    }
+}
+
+// `Main.projHook`, `vanityPet`, `lightPet`: native (`native_lookups`), the same answers as the item pump's env.
+impl ItemLookups for NativeDefaults<'_> {
+    fn proj_hook(&self, id: i32) -> bool {
+        native_lookups::proj_hook(id)
+    }
+    fn vanity_pet(&self, buff: i32) -> bool {
+        native_lookups::vanity_pet(buff)
+    }
+    fn light_pet(&self, buff: i32) -> bool {
+        native_lookups::light_pet(buff)
+    }
+}
+
+// The inventory side effects (sounds, popups, logs, achievements) are not part of the native inventory core that the
+// player pump runs (the coin merge, `TurnToAir`, `ConsumeItem`, `DropItems`); a call to one of them records a fault, so a
+// step that would need it is refused and its caller keeps the managed path.
+impl InventoryEnv for NativeDefaults<'_> {
+    fn play_sound(&mut self, _id: i32) {
+        self.lack(())
+    }
+    fn popup_pickup(&mut self, _item: &ItemRecord, _count: i32, _long_text: bool) {
+        self.lack(())
+    }
+    fn popup_void(&mut self, _item: &ItemRecord, _count: i32, _long_text: bool) {
+        self.lack(())
+    }
+    fn log_add(&mut self, _target: LogTarget, _slot: usize, _context: i32, _count: i32) {
+        self.lack(())
+    }
+    fn notify_pickup(&mut self, _item: &ItemRecord, _count: Option<i32>) {
+        self.lack(())
+    }
+    fn lucy_axe_message(&mut self) {
+        self.lack(())
+    }
+    fn is_my_player(&self) -> bool {
+        self.lack(false)
+    }
+    fn use_void_bag(&self) -> bool {
+        self.lack(false)
+    }
+    fn void_vault_enabled(&self) -> bool {
+        self.lack(false)
     }
 }
 
