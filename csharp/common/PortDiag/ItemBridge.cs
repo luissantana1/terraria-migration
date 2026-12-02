@@ -148,6 +148,7 @@ internal static unsafe class ItemBridge
 	{
 		LootBridge.StartupOnce();
 		DropBridge.StartupOnce();
+		ShopBridge.StartupOnce();
 		if (_startupDone) return;
 		_startupDone = true;
 		Ready();
