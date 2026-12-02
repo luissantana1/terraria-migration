@@ -864,6 +864,7 @@ ABI 38 closed. Next: ABI 39.
   fairy torch through this (`ShopEnv: BestiaryEnv`; `ShopCall::BestiaryGirlIsFairyTorchAvailable` is native, not an env
   call). Not native: the registry lookup only. Tests: 5 in `bestiary`, 1 in `shop` (type 23's 4776 row follows the bestiary).
 - Tests: chest 3 new; the full suite is in the commit message.
+- ABI 41 part 1 (2026-12-02, commit d13e1a1): `item/shop_native.rs` exports `trs_shop_setup` (packed `ShopInputC`: atoms by `ShopAtom` slot, bestiary bytes 585/584/583, full dye tables, NPC presence, town NPCs for the pylon check, `Main.travelShop`), `trs_travel_shop_setup` (Main.rand in/out, TsFlag bytes), `trs_chest_is_empty`, `trs_chest_fill_with_empty`. A packed lookup outside its array fails the run. Tests: 9 new, 37 in shop; full suite 1459 passed. Not yet: the C# packer (generate it from `tools/gen-shop.py`'s atom paths), ShopBridge, `shops-live` rewriter mode, the sweep, the gate. ABI 41 is not closed.
 
 ### D7 and D8 decided (2026-12-01, user)
 
