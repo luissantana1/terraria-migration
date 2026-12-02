@@ -5,11 +5,13 @@
 //! managed code, in pristine's order, so a `Main.rand` draw made by a managed body lands between the native draws that
 //! come before and after it (the native stream is exported before each command and imported after it).
 //!
-//! A managed-facing call that the phases do not split yet (a wet or lava transition, a shimmer, a despawn effect, a net
-//! message other than `SlotFreed`, `get_shimmered`) is trapped by [`Guard`]: the step fails with [`ITEM_ERR_UNSUPPORTED`]
-//! and commits nothing (the state is a copy, and the caller restores the table and `Main.rand` from its pre-tick copy).
-//! Those paths stay on the synchronous `update_item` until their phases exist (step 2). `SlotFreed` is a NET_SEND yield
-//! (step 1c): [`net_command_effect`] decodes it for the host.
+//! The wet and lava transitions (`WetEnter` / `WetExit`) are PRESENTATION yields (step 2a): the host runs the dust or sound,
+//! which draws `Main.rand`, and the movement resumes after it. A managed-facing call that the phases do not split yet (a
+//! shimmer, a despawn effect, a net message other than `SlotFreed`, `get_shimmered`) is trapped by [`Guard`]: the step fails
+//! with [`ITEM_ERR_UNSUPPORTED`] and commits nothing (the state is a copy, and the caller restores the table and `Main.rand`
+//! from its pre-tick copy). Those paths stay on the synchronous `update_item` until their phases exist. `SlotFreed` is a
+//! NET_SEND yield (step 1c): [`net_command_effect`] decodes it for the host; [`presentation_command_effect`] decodes a
+//! PRESENTATION.
 //!
 //! The rows a multi-command update writes (its own, and the stacks it merges into) are kept in [`ItemState::dirty`]; the
 //! host writes back only those rows.
@@ -19,8 +21,9 @@
 
 use super::stacking::ItemLookups;
 use super::world::{
-    ITEM_TABLE_ROWS, check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world, try_combining_into_nearby_items,
-    try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, ItemTable, NetMessage, Vec2, WorldEnv,
+    ITEM_TABLE_ROWS, check_in_world, check_lava_death, despawn_if_meeting_conditions, move_in_world_after_wet, move_in_world_to_wet,
+    try_combining_into_nearby_items, try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet, ItemTable,
+    NetMessage, Presentation, Vec2, WorldEnv,
     WorldError, WorldItem, NET_CLIENT, NET_SERVER,
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
@@ -95,6 +98,9 @@ const PH_MONEY_DONE: u16 = 2;
 const PH_VISUAL_DONE: u16 = 3;
 /// `SlotFreed` sent: the rest of HEAD (active, gravity, shimmer, combining) follows.
 const PH_SLOT_FREED_DONE: u16 = 4;
+/// The `WetEnter` / `WetExit` presentation ran: the rest of the movement follows (`body_after_wet`).
+const PH_WET_ENTER_DONE: u16 = 5;
+const PH_WET_EXIT_DONE: u16 = 6;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -115,17 +121,39 @@ impl ItemCommand {
 /// A NET_SEND command carrying one net effect: `ints[0]` the effect kind (`world_ffi::EFFECT_*`), `ints[1..5]` its ints,
 /// `floats[0..3]` its floats (the [`EffectC`] layout).
 pub fn net_send(e: Effect) -> ItemCommand {
+    effect_command(ITEM_CMD_NET_SEND, e)
+}
+
+/// The effect of a NET_SEND command, or `None` for another kind or an effect kind this build does not know.
+pub fn net_command_effect(c: &ItemCommand) -> Option<Effect> {
+    command_effect(c, ITEM_CMD_NET_SEND)
+}
+
+/// A PRESENTATION command: the managed side runs the presentation (dust, sound, light) and draws `Main.rand` inside it.
+/// Same layout as [`net_send`].
+pub fn presentation_command(p: Presentation) -> ItemCommand {
+    effect_command(ITEM_CMD_PRESENTATION, Effect::Presentation(p))
+}
+
+/// The presentation of a PRESENTATION command, or `None`.
+pub fn presentation_command_effect(c: &ItemCommand) -> Option<Presentation> {
+    match command_effect(c, ITEM_CMD_PRESENTATION)? {
+        Effect::Presentation(p) => Some(p),
+        _ => None,
+    }
+}
+
+fn effect_command(kind: u16, e: Effect) -> ItemCommand {
     let o = effect_to_c(e);
-    let mut c = ItemCommand::new(ITEM_CMD_NET_SEND);
+    let mut c = ItemCommand::new(kind);
     c.ints[0] = o.kind;
     c.ints[1..5].copy_from_slice(&o.i);
     c.floats[..3].copy_from_slice(&o.f);
     c
 }
 
-/// The effect of a NET_SEND command, or `None` for another kind or an effect kind this build does not know.
-pub fn net_command_effect(c: &ItemCommand) -> Option<Effect> {
-    if c.kind != ITEM_CMD_NET_SEND {
+fn command_effect(c: &ItemCommand, kind: u16) -> Option<Effect> {
+    if c.kind != kind {
         return None;
     }
     let mut o = EffectC { kind: c.ints[0], i: [0; 4], f: [0.0; 3] };
@@ -502,21 +530,12 @@ fn after_special<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut I
     body(g, s, me, items)
 }
 
-/// Movement, then the presentation service (`UpdateItem_VisualEffects`) that ends the physics.
+/// Movement, then the presentation service (`UpdateItem_VisualEffects`) that ends the physics. A wet transition with a
+/// presentation yields it first; the rest of the movement runs in `body_after_wet` after the host ran it.
 fn body<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
     let [gravity, max_fall_speed, wx, wy] = [s.scratch_f[0], s.scratch_f[1], s.scratch_f[2], s.scratch_f[3]];
-    let mut wet_velocity = Vec2 { x: wx, y: wy };
-    if !me.being_grabbed {
-        move_in_world(g, me, items, gravity, max_fall_speed, &mut wet_velocity);
-        if me.inner.type_ == 74 {
-            try_granting_make_a_wish_set(g, me);
-        }
-        if me.lava_wet {
-            check_lava_death(g, me).map_err(world_err)?;
-        }
-        check_in_world(g, me);
-        despawn_if_meeting_conditions(g, me);
-    } else {
+    if me.being_grabbed {
+        let wet_velocity = Vec2 { x: wx, y: wy };
         me.wet = false;
         me.wet_count = 0;
         me.lava_wet = false;
@@ -525,7 +544,29 @@ fn body<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState,
         me.being_grabbed = false;
         me.on_conveyor = false;
         me.apply_movement(wet_velocity);
+        return yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS));
     }
+    if let Some(p) = move_in_world_to_wet(g, me, items, gravity, max_fall_speed) {
+        let phase = if matches!(p, Presentation::WetEnter { .. }) { PH_WET_ENTER_DONE } else { PH_WET_EXIT_DONE };
+        return yield_at(s, phase, presentation_command(p));
+    }
+    body_after_wet(g, s, me, false)
+}
+
+/// After the wet transition: the rest of `MoveInWorld`, the make-a-wish set, the lava death, the world check and the
+/// despawn, then the presentation service. `entered` is set after a `WetEnter` presentation ran.
+fn body_after_wet<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, entered: bool) -> Result<ItemCommand, i32> {
+    let gravity = s.scratch_f[0];
+    let mut wet_velocity = Vec2 { x: s.scratch_f[2], y: s.scratch_f[3] };
+    move_in_world_after_wet(g, me, gravity, &mut wet_velocity, entered);
+    if me.inner.type_ == 74 {
+        try_granting_make_a_wish_set(g, me);
+    }
+    if me.lava_wet {
+        check_lava_death(g, me).map_err(world_err)?;
+    }
+    check_in_world(g, me);
+    despawn_if_meeting_conditions(g, me);
     yield_at(s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS))
 }
 
@@ -571,6 +612,8 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_MONEY_DONE => body(&mut g, &mut s, &mut me, items),
         PH_VISUAL_DONE => counters(&mut s, &mut me),
         PH_SLOT_FREED_DONE => head_rest(&mut g, &mut s, &mut me, items),
+        PH_WET_ENTER_DONE => body_after_wet(&mut g, &mut s, &mut me, true),
+        PH_WET_EXIT_DONE => body_after_wet(&mut g, &mut s, &mut me, false),
         _ => Err(ITEM_ERR_BAD_STATE),
     };
     if let Some(code) = g.fault {
@@ -821,6 +864,10 @@ mod tests {
                     let effect = net_command_effect(&cmd).ok_or(ITEM_ERR_BAD_HOST)?;
                     env.effect(effect);
                 }
+                ITEM_CMD_PRESENTATION => {
+                    let p = presentation_command_effect(&cmd).ok_or(ITEM_ERR_BAD_HOST)?;
+                    env.effect(Effect::Presentation(p));
+                }
                 ITEM_CMD_SERVICE => {
                     let mut w = st.item.to_item();
                     match cmd.ints[0] {
@@ -963,14 +1010,45 @@ mod tests {
     }
 
     #[test]
-    fn wet_drop_is_refused_and_commits_nothing() {
-        let mut e = env();
-        e.wet = (true, false, false);
-        let mut t = table(drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0)));
-        let before = t.clone();
-        assert_eq!(run_pump(&mut e, &mut t, 0, 0).map(|_| ()), Err(ITEM_ERR_UNSUPPORTED));
-        // The item stays out of its slot (the caller restores from its own copy); the other slots are untouched.
-        assert_eq!(t[1], before[1]);
+    fn wet_drop_through_the_pump_equals_the_direct_run_and_yields_its_presentation_in_order() {
+        let mut ea = env();
+        let mut eb = env();
+        ea.wet = (true, false, false);
+        eb.wet = (true, false, false);
+        let mut ta = table(drop_item(&mut ea, 2, Vec2::new(1000.0, 1000.0)));
+        let mut tb = table(drop_item(&mut eb, 2, Vec2::new(1000.0, 1000.0)));
+        let mut la = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+        let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.export_rng(), eb.export_rng());
+        assert_eq!(ea.effects, eb.effects);
+        let kinds: Vec<u16> = yielded.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds, vec![ITEM_CMD_SERVICE, ITEM_CMD_PRESENTATION, ITEM_CMD_SERVICE]);
+        assert_eq!(presentation_command_effect(&yielded[1]), Some(Presentation::WetEnter { lava: false, honey: false, shimmer: false }));
+    }
+
+    #[test]
+    fn lava_drop_with_its_wet_entry_yields_the_lava_presentation() {
+        let mut ea = env();
+        let mut eb = env();
+        for e in [&mut ea, &mut eb] {
+            e.lava = true;
+            e.wet = (true, false, false);
+        }
+        // Rare 1 is out of the lava death (a common item is removed, with its sync).
+        let mut da = drop_item(&mut ea, 2, Vec2::new(1000.0, 1000.0));
+        da.inner.rare = 1;
+        let mut db = drop_item(&mut eb, 2, Vec2::new(1000.0, 1000.0));
+        db.inner.rare = 1;
+        let mut ta = table(da);
+        let mut tb = table(db);
+        let mut la = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+        let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ta, tb);
+        assert_eq!(ea.effects, eb.effects);
+        assert_eq!(presentation_command_effect(&yielded[1]), Some(Presentation::WetEnter { lava: true, honey: false, shimmer: false }));
     }
 
     #[test]

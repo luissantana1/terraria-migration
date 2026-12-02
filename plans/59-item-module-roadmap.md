@@ -648,9 +648,30 @@ route over them. `world_ffi.rs` (the vtable) is replaced, not kept as a second r
       write nothing.
     - Not in 1b: the item CALLs and the managed reads above (step 2 and after), so the production env traps them; the
       host side (`ItemBridge.cs`) is not written.
-  - Next (step 2): `world_shimmer` and `world_voodoo` phases: the shimmer `rand(30)` and sparkle, `GetShimmered` (a SERVICE), the
-  spawn-shimmered effect, the voodoo rand and strikes. Then the wet and lava transitions in `move_in_world` (WetEnter and
-  WetExit yields), which the falling path does not need.
+  - Step 2a, done (2026-12-02, `item/world.rs`, `pump.rs`, `world_native.rs`; cargo test -p terraria_rs: 1356 passed):
+    - Wet and lava transitions: `move_in_world` is split into `move_in_world_to_wet` (up to the transition, returns its
+      `Presentation`) and `move_in_world_after_wet`; the synchronous path is unchanged (`env.effect` between them). The pump
+      yields a PRESENTATION command (`presentation_command`, `ints[0]` the `EFFECT_*` kind) and resumes in
+      `PH_WET_ENTER_DONE` / `PH_WET_EXIT_DONE` (`body_after_wet`: wish, lava death, world check, despawn, then VISUAL). A
+      lava drop is a `WetEnter { lava: true }`. The host runs the presentation; the native stream is exported before and
+      imported after (as for every command).
+    - `NativeItemEnv::effect` runs a presentation through `ManagedBodies::presentation` (the direct run's managed body; the
+      production bodies refuse it). Other effects still trap.
+    - Tests: a wet drop and a lava drop (rare 1, so no lava death) through the export equal the direct run tick by tick
+      (rows, stream, dirty rows) and yield SPECIAL, PRESENTATION, VISUAL in order; the pump-level FakeEnv runs match
+      (table, stream, recorded effects). Items: 1356 passed.
+    - Not done: `set_defaults` is NOT native yet. `SetDefaults(0)` (TurnToAir) reads `IsAMaterial`, `Main.projHook` and the
+      two dye lookups on every run (`NativeDefaults` refuses them and the item count and remix flag are native). The
+      merge that empties a stack is therefore refused (-8, nothing committed), not run. Blocked on native tables for those
+      four arrays (generated from pristine, a data step). `ItemLookups` (`proj_hook`, `vanity_pet`, `light_pet`) have the
+      same gap, reached only for items with a projectile or a buff.
+    - Not done: despawn through the pump. `DespawnIfMeetingConditions` needs its presentations and the `SyncItem` net
+      message as yields, and `turn_to_air` (above).
+  - Remaining for step 2 (the next increment): the shimmer and voodoo phases (`world_shimmer`: `rand(30)`, sparkle,
+    `GetShimmered` as a SERVICE, the spawn-shimmered effect; `world_voodoo`: the rand and the strikes); the native
+    `IsAMaterial`, `projHook` and dye tables (then `set_defaults` and the `ItemLookups` reads run natively); the
+    `SyncItem` and spawn net effects and the despawn phases; `closest_player` and `FindOwner` reads; the NPC reads;
+    `conveyor_belt` neighbourhood; `wall_allows_wind` and `surface_for_atmospherics` (rain); `ItemBridge.cs` (not written).
   (3) The owner's `FindOwner` phases; (4) `ItemCalls.cs` and `ItemBridge.cs` (the packed input, the host result, the dirty
   rows, the `Main.rand` handoff); (5) the rewriter hook on `WorldItem.UpdateItem` (new mode `item-live`); (6) the census
   phases and the per-tick compare; (7) timing (`ITEM_TIMING`) before the census.

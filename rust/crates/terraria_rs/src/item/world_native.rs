@@ -13,7 +13,10 @@
 use std::cell::Cell;
 
 use super::pump::{ItemStream, ITEM_ERR_UNSUPPORTED};
-use super::world::{Effect, Vec2, WorldEnv, WorldItem, NO_PLAYER};
+use super::defaults::{apply_defaults, ColorValue, DefaultsEnv};
+use super::registry;
+use super::variant_table::CONDITION_REMIX_WORLD;
+use super::world::{Effect, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::NpcStrikeEnv;
@@ -35,6 +38,58 @@ pub trait ManagedBodies {
     fn monster_pickups_money(&mut self, rng: &mut UnifiedRandom, item: &mut WorldItem) -> Result<(), i32>;
     fn get_shimmered(&mut self, rng: &mut UnifiedRandom, item: &mut WorldItem) -> Result<(), i32>;
     fn visual_effects(&mut self, rng: &mut UnifiedRandom, item: &WorldItem) -> Result<(), i32>;
+    /// A presentation site (`WetEnter`, `WetExit`, ...): the managed dust or sound, which draws `Main.rand` inside it.
+    fn presentation(&mut self, _rng: &mut UnifiedRandom, _p: &Presentation) -> Result<(), i32> {
+        Err(ITEM_ERR_UNSUPPORTED)
+    }
+}
+
+/// The defaults table's registry inputs, native where this build has them: `ItemID.Count` (the registry) and the remix
+/// world flag (the packed input). Any other lookup (`Main.projHook`, `IsAMaterial`, `infectedSeed`, the dyes) has no native
+/// copy yet: it is recorded in `fault` and answered with a neutral value, so the run is refused.
+struct NativeDefaults<'a> {
+    remix: bool,
+    fault: &'a Cell<i32>,
+}
+
+impl NativeDefaults<'_> {
+    fn lack<T>(&self, neutral: T) -> T {
+        if self.fault.get() == 0 {
+            self.fault.set(ITEM_ERR_UNSUPPORTED);
+        }
+        neutral
+    }
+}
+
+impl DefaultsEnv for NativeDefaults<'_> {
+    fn item_count(&self) -> i32 {
+        match registry::item_count() {
+            Ok(n) => n,
+            Err(_) => self.lack(0),
+        }
+    }
+    fn proj_hook(&self, _id: i32) -> bool {
+        self.lack(false)
+    }
+    fn variant_condition(&self, condition: u8) -> bool {
+        if condition == CONDITION_REMIX_WORLD {
+            self.remix
+        } else {
+            self.lack(false)
+        }
+    }
+    fn infected_seed(&self) -> bool {
+        self.lack(false)
+    }
+    fn is_a_material(&self, _id: i32) -> bool {
+        self.lack(false)
+    }
+    fn dye_armor(&self, _id: i32) -> i32 {
+        self.lack(0)
+    }
+    fn dye_hair(&self, _id: i32) -> i32 {
+        self.lack(0)
+    }
 }
 
 /// The production bodies: none. Every body is refused, so a physics path that reaches one never runs natively.
@@ -286,9 +341,17 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
         // `Item.CanShimmer()` reads the transform tables (managed until the shimmer phase, step 2).
         self.unanswered(false)
     }
-    fn set_defaults(&mut self, _record: &mut ItemRecord, _item_type: i32) {
-        // `Item.SetDefaults` is the SetDefaults CALL (its registry inputs are managed): a yield in step 2.
-        self.trap(ITEM_ERR_UNSUPPORTED);
+    fn set_defaults(&mut self, record: &mut ItemRecord, item_type: i32) {
+        // `Item.SetDefaults(type)` from the native defaults table. A `UseSound` assignment is a field write (no sound plays
+        // here); a tooltip rebuild, a colour, or any managed lookup (`NativeDefaults`) is refused, so the step commits nothing.
+        // Every run reads `IsAMaterial`, `projHook` and the dye lookups, which have no native copy yet: TurnToAir traps today.
+        let fault = Cell::new(0);
+        let env = NativeDefaults { remix: self.input.flags & ITEM_WORLD_REMIX != 0, fault: &fault };
+        let out = apply_defaults(record, item_type, &env);
+        match out {
+            Ok(o) if fault.get() == 0 && !o.rebuild_tooltip && matches!(o.color, ColorValue::Default) => {}
+            _ => self.trap(ITEM_ERR_UNSUPPORTED),
+        }
     }
     fn closest_player(&self, _position: Vec2, _width: i32, _height: i32) -> i32 {
         self.unanswered(NO_PLAYER)
@@ -296,9 +359,17 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
     fn player_zone_desert(&self, _player: i32) -> bool {
         self.unanswered(false)
     }
-    fn effect(&mut self, _effect: Effect) {
-        // Net messages other than SlotFreed, shimmered spawns and presentation are not yield points yet.
-        self.trap(ITEM_ERR_UNSUPPORTED);
+    fn effect(&mut self, effect: Effect) {
+        match effect {
+            // The presentation body (the managed dust or sound) runs here in a direct run. The pump yields it instead, so
+            // the production bodies (none) refuse it.
+            Effect::Presentation(p) => {
+                let r = self.bodies.presentation(&mut self.rng, &p);
+                self.run_body(r);
+            }
+            // Net messages other than SlotFreed and shimmered spawns are not yield points yet.
+            _ => self.trap(ITEM_ERR_UNSUPPORTED),
+        }
     }
     fn monster_pickups_special(&mut self, item: &mut WorldItem) {
         let r = self.bodies.monster_pickups_special(&mut self.rng, item);
@@ -335,7 +406,8 @@ mod tests {
     use super::*;
     use crate::item::defaults::apply_defaults;
     use crate::item::pump::{
-        trs_item_update_resume, trs_item_update_route, trs_item_update_start, ItemCommand, ItemHostResult, ItemState, ITEM_CMD_DONE,
+        presentation_command_effect, trs_item_update_resume, trs_item_update_route, trs_item_update_start, ItemCommand, ItemHostResult, ItemState,
+        ITEM_CMD_DONE, ITEM_CMD_PRESENTATION,
         ITEM_CMD_SERVICE, ITEM_ENTRY_UPDATE_ITEM, ITEM_ERR_BAD_ARGUMENT, ITEM_ERR_BAD_STATE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL,
         ITEM_SERVICE_VISUAL_EFFECTS,
     };
@@ -367,6 +439,12 @@ mod tests {
         }
         fn visual_effects(&mut self, rng: &mut UnifiedRandom, _item: &WorldItem) -> Result<(), i32> {
             rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND)
+        }
+        fn presentation(&mut self, rng: &mut UnifiedRandom, p: &Presentation) -> Result<(), i32> {
+            match p {
+                Presentation::WetEnter { .. } | Presentation::WetExit { .. } => rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND),
+                _ => Err(ITEM_ERR_UNSUPPORTED),
+            }
         }
     }
 
@@ -414,21 +492,21 @@ mod tests {
 
     /// One tick of the export on `rows` for `slot`, with the host's managed side: a visual service draws `rng` (as the
     /// direct body does), and the pickups change nothing. Returns the status, the final state and the services yielded.
-    fn export_tick(rows: &mut [WorldItemC], input: &ItemWorldInput, rng: &mut NpcRng, slot: i32, lock: i32) -> (i32, ItemState, Vec<i32>) {
+    fn export_yields(rows: &mut [WorldItemC], input: &ItemWorldInput, rng: &mut NpcRng, slot: i32, lock: i32) -> (i32, ItemState, Vec<(u16, i32)>) {
         let mut args = ItemCommand::new(ITEM_ENTRY_UPDATE_ITEM as u16);
         args.ints[0] = slot;
         args.ints[1] = lock;
         let mut st = ItemState::default();
         let mut cmd = ItemCommand::new(ITEM_CMD_DONE);
-        let mut services = Vec::new();
+        let mut yields = Vec::new();
         let status = trs_item_update_start(&args, input, rng, rows.as_mut_ptr(), rows.len() as i32, &mut st, &mut cmd);
         if status != 0 {
-            return (status, st, services);
+            return (status, st, yields);
         }
         while cmd.kind != ITEM_CMD_DONE {
             let mut h = ItemHostResult { rng: *rng, ..ItemHostResult::default() };
             if cmd.kind == ITEM_CMD_SERVICE {
-                services.push(cmd.ints[0]);
+                yields.push((cmd.kind, cmd.ints[0]));
                 if cmd.ints[0] == ITEM_SERVICE_VISUAL_EFFECTS {
                     let mut r = rng.to_rng().unwrap();
                     r.next_max(10).unwrap();
@@ -437,14 +515,30 @@ mod tests {
                 }
                 h.record_changed = 0;
             }
+            if cmd.kind == ITEM_CMD_PRESENTATION {
+                // The host runs the presentation: a wet transition's dust draws `Main.rand` (as `DrawingBodies` does).
+                yields.push((cmd.kind, cmd.ints[0]));
+                let p = presentation_command_effect(&cmd).expect("a presentation command");
+                assert!(matches!(p, Presentation::WetEnter { .. } | Presentation::WetExit { .. }), "{p:?}");
+                let mut r = rng.to_rng().unwrap();
+                r.next_max(10).unwrap();
+                *rng = NpcRng::from_rng(&r);
+                h.rng = *rng;
+            }
             let mut next = ItemState::default();
             let status = trs_item_update_resume(&st, &h, input, rows.as_mut_ptr(), rows.len() as i32, &mut next, &mut cmd);
             if status != 0 {
-                return (status, st, services);
+                return (status, st, yields);
             }
             st = next;
         }
-        (0, st, services)
+        (0, st, yields)
+    }
+
+    /// The service yields of one tick (see [`export_yields`]).
+    fn export_tick(rows: &mut [WorldItemC], input: &ItemWorldInput, rng: &mut NpcRng, slot: i32, lock: i32) -> (i32, ItemState, Vec<i32>) {
+        let (status, st, yields) = export_yields(rows, input, rng, slot, lock);
+        (status, st, yields.into_iter().filter(|(k, _)| *k == ITEM_CMD_SERVICE).map(|(_, v)| v).collect())
     }
 
     /// The direct run of one tick on the same env (the synchronous physics, the item taken out and put back).
@@ -499,23 +593,77 @@ mod tests {
         assert!(!st.dirty.contains(2));
     }
 
-    #[test]
-    fn a_wet_drop_is_refused_and_the_rows_are_left_for_the_host_to_restore() {
+    /// A grid with `liquid` (kind `kind`: 0 water, 1 lava) in the tiles a drop at (400, 480) sits in.
+    fn liquid_grid(liquid: u8, kind: u8) -> crate::tile_grid::Grid {
         let mut g = empty_grid(W, H);
-        // Water (liquid kind 0) in the tiles the drop sits in.
         for (x, y) in [(25, 30), (25, 31), (24, 30)] {
-            g.records[x * H + y] = TileRecord { present: 1, liquid: 255, ..TileRecord::default() };
+            g.records[x * H + y] = TileRecord { present: 1, liquid, b_header: kind << 5, ..TileRecord::default() };
         }
-        let _g = install(Some(g));
+        g
+    }
+
+    /// Six ticks of a drop at `at` on `grid`, the export against the direct run: the rows, the stream, the yields.
+    fn export_equals_direct(grid: crate::tile_grid::Grid, at: Vec2, rare: i32, seed: i32) -> Vec<Vec<(u16, i32)>> {
+        let _g = install(Some(grid));
         let input = world_input();
-        let mut rows = packed(&[(0, drop_item(2, Vec2::new(400.0, 480.0), 1))]);
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(seed));
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        let mut drop = drop_item(2, at, 1);
+        drop.inner.rare = rare;
+        table[0] = drop;
+        let mut rows = packed(&[(0, drop)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        let mut all = Vec::new();
+        for tick in 0..6 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, st, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+            assert!(st.dirty.contains(0), "tick {tick}");
+            all.push(yields);
+        }
+        all
+    }
+
+    #[test]
+    fn a_wet_drop_through_the_export_equals_the_direct_run_with_its_presentation_in_order() {
+        let yields = export_equals_direct(liquid_grid(255, 0), Vec2::new(400.0, 480.0), 0, 3);
+        // The first tick: the special pickup service, then the wet entry's presentation, then the visual service.
+        assert_eq!(
+            yields[0],
+            vec![(ITEM_CMD_SERVICE, ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL), (ITEM_CMD_PRESENTATION, yields[0][1].1), (ITEM_CMD_SERVICE, ITEM_SERVICE_VISUAL_EFFECTS)],
+        );
+    }
+
+    #[test]
+    fn a_lava_drop_through_the_export_equals_the_direct_run() {
+        // Lava is wet too (`WetEnter` with `lava`); rare 1 keeps the item out of the lava death.
+        let yields = export_equals_direct(liquid_grid(255, 1), Vec2::new(400.0, 480.0), 1, 5);
+        assert_eq!(yields[0].len(), 3);
+        assert_eq!(yields[0][1].0, ITEM_CMD_PRESENTATION);
+    }
+
+    #[test]
+    fn a_merge_that_empties_a_stack_is_refused_on_the_managed_defaults_lookups() {
+        // The merge turns slot 1 to air: `SetDefaults(0)` reads `IsAMaterial`, `projHook` and the dye lookups (managed
+        // until their native tables exist). The step is refused, the row is restored by the host, and nothing is committed.
+        let _g = install(Some(empty_grid(W, H)));
+        let input = world_input();
+        let at = Vec2::new(400.0, 480.0);
+        let mut rows = packed(&[(0, drop_item(2, at, 1)), (1, drop_item(2, at, 1))]);
         let before = rows.clone();
-        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(3));
-        let (status, _, _) = export_tick(&mut rows, &input, &mut rng, 0, 0);
+        let mut rng = NpcRng::from_rng(&UnifiedRandom::new(9));
+        let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
         assert_eq!(status, ITEM_ERR_UNSUPPORTED);
-        // The start took the item out of its row; the host restores the table from its pre-tick copy.
-        assert!(rows[0].to_item().is_air());
-        assert_eq!(as_items(&rows)[1..], as_items(&before)[1..]);
+        assert!(yields.is_empty());
+        // A refused start puts the item back in its row; the merge's table write to row 1 is the host's to restore.
+        assert_eq!(as_items(&rows)[0], as_items(&before)[0]);
+        assert_eq!(as_items(&rows)[2..], as_items(&before)[2..]);
     }
 
     #[test]

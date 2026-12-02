@@ -797,7 +797,8 @@ pub fn lerp(a: Vec2, b: Vec2, t: f32) -> Vec2 {
     Vec2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 }
 
-/// `WorldItem.MoveInWorld(gravity, maxFallSpeed, ref wetVelocity)`.
+/// `WorldItem.MoveInWorld(gravity, maxFallSpeed, ref wetVelocity)`: the wet transition's presentation is `env.effect`
+/// here; the pump yields it instead, between [`move_in_world_to_wet`] and [`move_in_world_after_wet`].
 pub(super) fn move_in_world<E: WorldEnv, T: ItemTable + ?Sized>(
     env: &mut E,
     me: &mut WorldItem,
@@ -806,6 +807,23 @@ pub(super) fn move_in_world<E: WorldEnv, T: ItemTable + ?Sized>(
     max_fall_speed: f32,
     wet_velocity: &mut Vec2,
 ) {
+    let pending = move_in_world_to_wet(env, me, others, gravity, max_fall_speed);
+    if let Some(p) = pending {
+        env.effect(Effect::Presentation(p));
+    }
+    move_in_world_after_wet(env, me, gravity, wet_velocity, matches!(pending, Some(Presentation::WetEnter { .. })));
+}
+
+/// `MoveInWorld` up to its wet transition: the velocity, the conveyor and lava and wet reads. Returns the transition's
+/// presentation when the transition has one (`wetCount == 0`). The caller runs it, then calls
+/// [`move_in_world_after_wet`] with `entered` set for a `WetEnter`.
+pub(super) fn move_in_world_to_wet<E: WorldEnv, T: ItemTable + ?Sized>(
+    env: &mut E,
+    me: &mut WorldItem,
+    others: &mut T,
+    gravity: f32,
+    max_fall_speed: f32,
+) -> Option<Presentation> {
     if !me.shimmered && ITEM_NO_GRAVITY.get(me.inner.type_) != 0 {
         me.velocity.x *= 0.95;
         if near_zero_double(me.velocity.x) {
@@ -892,28 +910,31 @@ pub(super) fn move_in_world<E: WorldEnv, T: ItemTable + ?Sized>(
     if shimmer {
         me.shimmer_wet = true;
     }
+    let mut pending = None;
     if flag3 {
         if !me.wet {
             if me.wet_count == 0 {
                 me.wet_count = 20;
-                env.effect(Effect::Presentation(Presentation::WetEnter {
-                    lava: flag2,
-                    honey: me.honey_wet,
-                    shimmer: me.shimmer_wet,
-                }));
+                pending = Some(Presentation::WetEnter { lava: flag2, honey: me.honey_wet, shimmer: me.shimmer_wet });
+            } else {
+                me.wet = true;
             }
-            me.wet = true;
         }
     } else if me.wet {
         me.wet = false;
         if me.wet_count == 0 {
             me.wet_count = 20;
-            env.effect(Effect::Presentation(Presentation::WetExit {
-                lava: me.lava_wet,
-                honey: me.honey_wet,
-                shimmer: me.shimmer_wet,
-            }));
+            pending = Some(Presentation::WetExit { lava: me.lava_wet, honey: me.honey_wet, shimmer: me.shimmer_wet });
         }
+    }
+    pending
+}
+
+/// `MoveInWorld` after its wet transition: a `WetEnter` (`entered`) sets `wet` once its presentation has run, then the
+/// flags, the wet count, the tile collision and the slope collision.
+pub(super) fn move_in_world_after_wet<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravity: f32, wet_velocity: &mut Vec2, entered: bool) {
+    if entered {
+        me.wet = true;
     }
     if !me.wet {
         me.lava_wet = false;
