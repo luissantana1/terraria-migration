@@ -28,6 +28,9 @@ impl DefaultsEnv for RecipeEnv {
     fn infected_seed(&self) -> bool {
         false
     }
+    fn is_a_material(&self, _id: i32) -> bool {
+        false
+    }
     fn proj_hook(&self, _id: i32) -> bool {
         false
     }
@@ -330,7 +333,9 @@ mod tests {
     #[test]
     fn reverse_recipes_follow_the_platform_and_wall_rules() {
         let book = RecipeBook::build().expect("item defaults known for every recipe item");
-        assert_eq!(book.reverse_added, 239);
+        // 311 after the generator's fixes (nested switches, and `break` inside a case body): the createTile and createWall
+        // of the cases that were dropped or mis-run before. Checked against the managed sweep (ITEM_DEFAULTS_SWEEP).
+        assert_eq!(book.reverse_added, 311);
         assert_eq!(book.entries.len(), RECIPE_ROWS.len() + book.reverse_added);
         // A platform source: its result's createTile is in TileID.Sets.Platforms and it has one ingredient. Its reverse
         // (ingredient from result, result from ingredient) is inserted right after it, in the final list.
@@ -514,6 +519,9 @@ mod tests {
             false
         }
         fn infected_seed(&self) -> bool {
+            false
+        }
+        fn is_a_material(&self, _id: i32) -> bool {
             false
         }
         fn proj_hook(&self, _id: i32) -> bool {

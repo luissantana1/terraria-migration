@@ -519,6 +519,9 @@ mod tests {
         fn infected_seed(&self) -> bool {
             false
         }
+        fn is_a_material(&self, _id: i32) -> bool {
+            false
+        }
         fn proj_hook(&self, _id: i32) -> bool {
             false
         }

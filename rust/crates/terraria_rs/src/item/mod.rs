@@ -5,6 +5,7 @@
 //! so a type is never silently given half its defaults.
 
 pub mod defaults;
+pub mod defaults_env;
 pub mod defaults_table;
 pub mod id_sets;
 pub mod bestiary;

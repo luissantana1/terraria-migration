@@ -433,6 +433,30 @@ Measured in pristine `Recipe.cs` (read only):
   cargo test 1312 passed. Live checks pending (C#): the bridge's `variant_condition` answers `Main.remixWorld`,
   `Main.getGoodWorld`, `SpecialSeedFeatures.Mechdusa`, `Main.skyblockWorld`.
 
+### ABI 36 step 1b: defaults integration and the defaults sweep (2026-12-01, live)
+
+- Record: `ItemRecord` has the native-only extension slot `ext` (I36-002, done; 106 fields, 262 bytes; ABI 36).
+- Rust: `item/defaults_env.rs` is the production `DefaultsEnv`: the registry tables are pushed once
+  (`trs_item_env_set`: item count, `Main.projHook`, the two dye lookups, `ItemID.Sets.IsAMaterial`), the world
+  conditions and `Main.infectedSeed` come per call (`trs_item_set_defaults`, record in and out, returns the variant
+  id and the sound name). A lookup outside a table is `ERR_ENV_RANGE`, not a default.
+- `IsAMaterial` is a run-time set (Recipe.cs `UpdateWhichItemsAreMaterials`), so it is an env input, not a literal set.
+- C#: `csharp/common/PortDiag/ItemDefaultsBridge.cs` (the production bridge: pack, native run, apply, variant and
+  sound mapping) and `ItemDefaultsSweep.cs` (every type 1..6195, managed `SetDefaults` against the bridge; record,
+  variant and sound compared). The sweep runs from `ItemRecordBridge.SelfCheck` when `ITEM_DEFAULTS_SWEEP=1`.
+- Generator bugs found by the sweep, fixed (they were silent before):
+  1. A switch's case labels were matched at the top-level depth only, so every nested switch (3 tabs) had no cases
+     and its bodies were dropped (`case 2199` of SetDefaults3 had width 12 instead of 18).
+  2. `break;` inside a case body was a no-op, so `if (...) { break; }` in a default branch fell through to the next
+     `goto case` (type 3873 read `shoot = 1136`). `break` is now `DefaultOp::Break`.
+  The reverse recipe count moved from 239 to 311 (`recipe.rs` pins it).
+- Result, live (Kingdom_of_Hoodlums sandbox world, PLAYER_LIVE=1, 600 ticks): `[ITEM] defaults sweep: types 6195,
+  errors 0, mismatches 0`; the 600-tick arm equals `oracle/mybase.txt`. The sweep does not cover the explicit-variant
+  path or a world with the variant conditions on (the sandbox world has none of them).
+- Not done for ABI 36: the production `SetDefaults` hook (rewriter, `Item.SetDefaults`), the item pump and
+  `ItemCalls.cs`, the item count replacement in `player/u14_gate.rs` and `npc/ai_001.rs`, the prefix, value and stack
+  sweeps, and the census phases.
+
 ## Rust side: status and integration checklist (2026-12-01, quiet mode)
 
 Rust side of ABIs 36-41 is done except where a row below says otherwise. cargo test: 1307 passed. Every commit of this

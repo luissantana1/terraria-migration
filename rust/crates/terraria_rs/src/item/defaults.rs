@@ -140,6 +140,8 @@ pub enum Expr {
     VariantIs(u8),
     /// `Main.infectedSeed` (from `DefaultsEnv`).
     InfectedSeed,
+    /// `ItemID.Sets.IsAMaterial[id]`: a run-time set (Recipe.UpdateWhichItemsAreMaterials), from `DefaultsEnv`.
+    IsAMaterial(&'static Expr),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -153,6 +155,8 @@ pub enum DefaultOp {
     Raw(usize),
     /// `return;` at the top level of a `SetDefaults`-family body; ends that body only.
     Return,
+    /// `break;`: ends the enclosing switch (the rest of its case body is skipped).
+    Break,
     /// `goto case N;`: continues at the body of case N of the enclosing switch (which then ends).
     Goto(i32),
     Switch { cases: &'static [(i32, &'static [DefaultOp])], default: &'static [DefaultOp] },
@@ -208,6 +212,8 @@ pub trait DefaultsEnv {
     fn variant_condition(&self, condition: u8) -> bool;
     /// `Main.infectedSeed` (the registry's seed flag).
     fn infected_seed(&self) -> bool;
+    /// `ItemID.Sets.IsAMaterial[id]`: set at run time by the recipe book (`UpdateWhichItemsAreMaterials`).
+    fn is_a_material(&self, id: i32) -> bool;
     /// `GameShaders.Armor.GetShaderIdFromItemId(id)`.
     fn dye_armor(&self, id: i32) -> i32;
     /// `GameShaders.Hair.GetShaderIdFromItemId(id)`.
@@ -237,6 +243,8 @@ enum Mode {
 enum Flow {
     Continue,
     Return,
+    /// `break;` inside a switch case body (a `goto` target body ends at it too).
+    Break,
     /// A `goto case` not yet resolved by its switch.
     Goto(i32),
 }
@@ -290,6 +298,7 @@ fn eval<E: DefaultsEnv>(e: &Expr, t: i32, rec: &ItemRecord, cx: &Ctx<E>) -> Resu
         Expr::SetInt(set, a) => Val::I(set.get(eval(a, t, rec, cx)?.as_i32())),
         Expr::VariantIs(id) => Val::B(cx.variant == id),
         Expr::InfectedSeed => Val::B(cx.env.infected_seed()),
+        Expr::IsAMaterial(a) => Val::B(cx.env.is_a_material(eval(a, t, rec, cx)?.as_i32())),
         Expr::Cond(c, a, b) => match eval(c, t, rec, cx)? {
             Val::B(true) => eval(a, t, rec, cx)?,
             Val::B(false) => eval(b, t, rec, cx)?,
@@ -448,9 +457,10 @@ fn run<E: DefaultsEnv>(
                             return Ok(Flow::Return);
                         }
                     }
-                    Flow::Continue => {}
+                    Flow::Break | Flow::Continue => {}
                 }
             }
+            DefaultOp::Break => return Ok(Flow::Break),
             DefaultOp::If { cond, then, otherwise } => {
                 let body = match eval(cond, t, rec, cx)? {
                     Val::B(true) => then,
@@ -551,6 +561,9 @@ mod tests {
             false
         }
         fn infected_seed(&self) -> bool {
+            false
+        }
+        fn is_a_material(&self, _id: i32) -> bool {
             false
         }
         fn dye_armor(&self, _id: i32) -> i32 {
@@ -684,6 +697,9 @@ mod tests {
         fn infected_seed(&self) -> bool {
             false
         }
+        fn is_a_material(&self, _id: i32) -> bool {
+            false
+        }
         fn dye_armor(&self, _id: i32) -> i32 {
             0
         }
@@ -747,6 +763,20 @@ mod tests {
         let mut r = zeroed();
         assert!(apply_defaults(&mut r, 1803, &TestEnv).is_ok());
         assert_eq!({ r.type_ }, 1533);
+    }
+
+    #[test]
+    fn nested_switch_cases_are_applied() {
+        // Item.cs SetDefaults3 case 2199 sits in a switch nested in `if (type < 2192 || type > 2198)` (22289-22296):
+        // width 18, height 18, defense 23, headSlot 157, rare 8, value 300000, then return.
+        let mut r = zeroed();
+        apply_defaults(&mut r, 2199, &TestEnv).unwrap();
+        assert_eq!({ r.width }, 18);
+        assert_eq!({ r.height }, 18);
+        assert_eq!({ r.defense }, 23);
+        assert_eq!({ r.head_slot }, 157);
+        assert_eq!({ r.rare }, 8);
+        assert_eq!({ r.value }, 300_000);
     }
 
     #[test]

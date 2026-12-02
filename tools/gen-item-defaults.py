@@ -64,7 +64,9 @@ def load_record_fields():
     pat = re.compile(r"/// `(\w+) \((\w+)\)`\n\s*pub (\w+): ([\w\d]+),")
     for m in pat.finditer(text):
         fields[m.group(1)] = (m.group(3), m.group(4), m.group(2))
-    order = [m.group(1) for m in re.finditer(r"pub (\w+): ([\w\d]+),", text)]
+    # The record's native-only extension slot (I36-002) has no managed field: it is not in the defaults table's order.
+    managed = {v[0] for v in fields.values()}
+    order = [m.group(1) for m in re.finditer(r"pub (\w+): ([\w\d]+),", text) if m.group(1) in managed]
     return fields, order
 
 
@@ -688,6 +690,9 @@ class Gen:
             name, idx = ast[1], ast[2]
             if name == "Main.projHook":
                 return ("ProjHook", self.lower(idx, env))
+            if name == "ItemID.Sets.IsAMaterial":
+                # Written at run time by Recipe.UpdateWhichItemsAreMaterials (not a literal set): an env input.
+                return ("IsAMaterial", self.lower(idx, env))
             if name.startswith("ItemID.Sets.") and name[len("ItemID.Sets."):] in self.sets:
                 kind, rust = self.sets[name[len("ItemID.Sets."):]]
                 return ("SetBool" if kind == "bool" else "SetInt", rust, self.lower(idx, env))
@@ -790,8 +795,11 @@ class Gen:
 
     def statement(self, i, end, env):
         s = self.lines[i].strip()
-        if s in ("", "break;"):
+        if s == "":
             return [], i + 1
+        if s == "break;":
+            # Ends the enclosing switch (a `break` inside an `if` of a case body stops the rest of the body too).
+            return [("Break",)], i + 1
         m = re.match(r"^goto case (-?\d+);$", s)
         if m:
             return [("Goto", int(m.group(1)))], i + 1
@@ -969,11 +977,17 @@ class Gen:
         while self.lines[b].strip() != "{":
             b += 1
         close = block_close(self.lines, b)
+        # The labels sit at the depth of the `switch` line (C# style), at any nesting: a nested switch is at 3 tabs, and
+        # matching the depth of the top-level ones dropped nested switches silently. No label is an error.
+        depth = len(self.lines[i]) - len(self.lines[i].lstrip("\t"))
+        label = re.compile(r"^\t{%d}(case (-?\d+)|default):$" % depth)
         positions = []
         for k in range(b + 1, close):
-            m = re.match(r"^\t\t(case (-?\d+)|default):$", self.lines[k])
+            m = label.match(self.lines[k])
             if m:
                 positions.append((k, int(m.group(2)) if m.group(2) else "default"))
+        if not positions:
+            raise Unsupported("switch without labels at line %d" % (i + 1))
         cases, default, pending = [], [], []
         for idx, (k, lab) in enumerate(positions):
             nxt = positions[idx + 1][0] if idx + 1 < len(positions) else close
@@ -1075,6 +1089,8 @@ def rust_expr(e):
         return f"Expr::VariantIs({e[1]})"
     if k == "InfectedSeed":
         return "Expr::InfectedSeed"
+    if k == "IsAMaterial":
+        return f"Expr::IsAMaterial(&{rust_expr(e[1])})"
     raise SystemExit("unknown expr " + k)
 
 
@@ -1107,6 +1123,8 @@ def render_ops(ops, indent):
             out.append(f"{pad}DefaultOp::Presentation(\"{op[1]}\"),")
         elif kind == "Return":
             out.append(f"{pad}DefaultOp::Return,")
+        elif kind == "Break":
+            out.append(f"{pad}DefaultOp::Break,")
         elif kind == "Switch":
             out.append(f"{pad}DefaultOp::Switch {{")
             out.append(f"{pad}    cases: &[")
