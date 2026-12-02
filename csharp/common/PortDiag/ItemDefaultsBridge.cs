@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -53,6 +54,9 @@ internal static unsafe class ItemDefaultsBridge
 	private static readonly Dictionary<string, LegacySoundStyle> _sounds = new Dictionary<string, LegacySoundStyle>();
 	private static readonly MethodInfo VariantSetter = typeof(Item).GetProperty("Variant", BindingFlags.Public | BindingFlags.Instance).GetSetMethod(true);
 	private static int _liveCalls, _liveManaged, _liveErrors, _shadowCalls, _shadowMismatches, _shadowRefused;
+	// ITEM_TIMING=1 (measurement only): the wall time of the live route (the native run and the apply), summed.
+	private static readonly bool TimingOn = PortDiagEnv.Get("ITEM_TIMING") == "1";
+	private static long _liveTicks;
 
 	static ItemDefaultsBridge()
 	{
@@ -66,6 +70,14 @@ internal static unsafe class ItemDefaultsBridge
 	/// false, leaving `item` untouched, for the managed body: a negative type or a native error (the first three are
 	/// printed).
 	internal static bool TryLive(Item item, int type, ItemVariant variant)
+	{
+		if (!TimingOn) return TryLiveCore(item, type, variant);
+		long start = Stopwatch.GetTimestamp();
+		try { return TryLiveCore(item, type, variant); }
+		finally { _liveTicks += Stopwatch.GetTimestamp() - start; }
+	}
+
+	private static bool TryLiveCore(Item item, int type, ItemVariant variant)
 	{
 		if (!LiveOn || type < 0) return false;
 		_liveCalls++;
@@ -129,7 +141,9 @@ internal static unsafe class ItemDefaultsBridge
 	internal static string Counters()
 	{
 		return "live calls " + _liveCalls + ", managed " + _liveManaged + ", errors " + _liveErrors
-			+ "; shadow calls " + _shadowCalls + ", mismatches " + _shadowMismatches + ", refused " + _shadowRefused;
+			+ "; shadow calls " + _shadowCalls + ", mismatches " + _shadowMismatches + ", refused " + _shadowRefused
+			+ (TimingOn ? "; timing live route " + (_liveTicks * 1000.0 / Stopwatch.Frequency).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " ms total, "
+				+ (_liveCalls > 0 ? (_liveTicks * 1000000.0 / Stopwatch.Frequency / _liveCalls).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) : "0") + " us per call" : "");
 	}
 
 	/// `Item.SetDefaults(type, variant)` through the native run, for the sweep: applies to `item` and returns true, or
