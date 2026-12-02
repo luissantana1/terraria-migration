@@ -125,6 +125,7 @@ public static class Oracle
 			Rust.ReportShadow();
 			PlayerCensus.Report();
 			ItemCensus.Report();
+			LootBridge.Report();
 			Close();
 			Environment.Exit(0);
 		}
