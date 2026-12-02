@@ -337,7 +337,7 @@ pub enum DropOwner {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DropEffect {
     /// `Item.NewItem` made a world item. `velocity` is the drawn velocity (`NewItem`'s `Main.rand` draws).
-    Spawn { item: i32, stack: i32, x: f32, y: f32, velocity: (f32, f32), owner: DropOwner },
+    Spawn { item: i32, stack: i32, x: f32, y: f32, velocity: (f32, f32), owner: DropOwner, prefix: i32 },
     /// `NewItem` merged into an existing cached spawn (`cachedItemSpawnsByType[type] += stack`).
     Merged { item: i32, stack: i32 },
     /// `npc.value = 0f`.
@@ -352,6 +352,8 @@ pub enum DropError {
     EmptyOptions,
     /// A rule id outside the arena.
     BadRule(RuleId),
+    /// The spawned type's `SetDefaults` record has no native copy (the fault is in the defaults env).
+    Defaults(i32),
 }
 
 /// The registrations: builtin rows plus whatever a mod added. Each registration carries a sequence number, so the
@@ -897,11 +899,27 @@ fn new_item(
         out.push(DropEffect::Merged { item: ty, stack });
         return Ok(());
     }
+    // `NewItem` makes the item (SetDefaults, then `Prefix(-1)`, which draws) before its velocity draws.
+    let prefix = roll_spawn_prefix(w, ty, rng)?;
     let no_gravity = ctx.world.no_gravity_items.contains(&ty);
     let vx = rng_velocity(rng, -30, 31)?;
     let vy = if no_gravity { rng_velocity(rng, -30, 31)? } else { rng_velocity(rng, -40, -15)? };
-    out.push(DropEffect::Spawn { item: ty, stack, x: center.0, y: center.1, velocity: (vx, vy), owner });
+    out.push(DropEffect::Spawn { item: ty, stack, x: center.0, y: center.1, velocity: (vx, vy), owner, prefix });
     Ok(())
+}
+
+/// `item.SetDefaults(ty)` then `item.Prefix(-1)` on the native record (the same draws as pristine's `NewItem`). Returns
+/// the rolled prefix (0 for none); the bridge applies it without a second roll.
+fn roll_spawn_prefix(world_flags: u32, ty: i32, rng: &mut UnifiedRandom) -> Result<i32, DropError> {
+    let fault = std::cell::Cell::new(0);
+    let env = super::world_native::NativeDefaults::new(has(world_flags, W_REMIX), &fault);
+    let mut rec = crate::item_record::ItemRecord::new_item();
+    if super::defaults::apply_defaults(&mut rec, ty, &env).is_err() || fault.get() != 0 {
+        return Err(DropError::Defaults(ty));
+    }
+    let (accessory, vanity) = (rec.accessory != 0, rec.vanity != 0);
+    super::prefix::prefix_item(&mut rec, -1, rng, accessory, vanity).map_err(|_| DropError::Rng(0))?;
+    Ok(rec.prefix as i32)
 }
 
 fn rng_velocity(rng: &mut UnifiedRandom, min: i32, max: i32) -> Result<f32, DropError> {

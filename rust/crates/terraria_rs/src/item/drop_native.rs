@@ -31,6 +31,7 @@ pub const DROP_SIZE: i32 = -4;
 pub const FAULT_RNG: i32 = 1;
 pub const FAULT_EMPTY_OPTIONS: i32 = 2;
 pub const FAULT_BAD_RULE: i32 = 3;
+pub const FAULT_DEFAULTS: i32 = 4;
 
 /// `DropEffectC::kind`.
 pub const EFFECT_SPAWN: i32 = 1;
@@ -134,6 +135,8 @@ pub struct DropEffectC {
     pub vel_y: f32,
     pub owner_kind: i32,
     pub a: i32,
+    /// `Spawn`: the prefix `NewItem`'s `Prefix(-1)` rolled (0 for none); the bridge applies it without a second roll.
+    pub prefix: i32,
 }
 
 /// The builtin pristine database, built once (mods add rows through the managed path, not here).
@@ -219,8 +222,9 @@ pub unsafe fn unpack(c: &DropContextC) -> Result<(DropContext, Vec<(i32, i32)>),
 fn to_row(e: &DropEffect) -> DropEffectC {
     let mut row = DropEffectC::default();
     match *e {
-        DropEffect::Spawn { item, stack, x, y, velocity, owner } => {
+        DropEffect::Spawn { item, stack, x, y, velocity, owner, prefix } => {
             row.kind = EFFECT_SPAWN;
+            row.prefix = prefix;
             row.item = item;
             row.stack = stack;
             row.x = x;
@@ -289,6 +293,7 @@ pub unsafe extern "C" fn trs_drop_resolve(
                 DropError::Rng(_) => FAULT_RNG,
                 DropError::EmptyOptions => FAULT_EMPTY_OPTIONS,
                 DropError::BadRule(_) => FAULT_BAD_RULE,
+                DropError::Defaults(_) => FAULT_DEFAULTS,
             };
             return DROP_FAULT;
         }

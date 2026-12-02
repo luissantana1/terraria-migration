@@ -59,7 +59,16 @@ fn velocity(r: &mut UnifiedRandom) -> (f32, f32) {
 }
 
 fn spawn(item: i32, stack: i32, x: f32, y: f32, v: (f32, f32)) -> DropEffect {
-    DropEffect::Spawn { item, stack, x, y, velocity: v, owner: DropOwner::Shared }
+    spawn_with(item, stack, x, y, v, 0)
+}
+
+fn spawn_with(item: i32, stack: i32, x: f32, y: f32, v: (f32, f32), prefix: i32) -> DropEffect {
+    DropEffect::Spawn { item, stack, x, y, velocity: v, owner: DropOwner::Shared, prefix }
+}
+
+/// `NewItem`'s `Prefix(-1)` draw for `ty` (no world flags): the same call the resolver makes before the velocity.
+fn prefix_draw(r: &mut UnifiedRandom, ty: i32) -> i32 {
+    super::roll_spawn_prefix(0, ty, r).unwrap()
 }
 
 /// A database with one custom rule registered to `target`.
@@ -71,6 +80,8 @@ fn one_rule(target: i32, kind: Kind) -> DropDatabase {
 }
 
 fn resolve(db: &DropDatabase, ctx: &DropContext, r: &mut UnifiedRandom) -> Vec<DropEffect> {
+    // The registry count the native SetDefaults reads (`ItemID.Count`, the material book).
+    let _ = crate::item::registry::set_item_count(crate::item::defaults_table::VANILLA_ITEM_COUNT);
     resolve_drops(db, ctx, r).unwrap()
 }
 
@@ -128,8 +139,9 @@ fn rerolls_short_circuit_after_the_first_success() {
     let mut want = rng(seed);
     assert_eq!(want.next_max(2).unwrap(), 0);
     let stack = want.next_range(1, 2).unwrap();
+    let p = prefix_draw(&mut want, 1);
     let v = velocity(&mut want);
-    assert_eq!(effects, vec![spawn(1, stack, 108.0, 208.0, v)]);
+    assert_eq!(effects, vec![spawn_with(1, stack, 108.0, 208.0, v, p)]);
     assert_eq!(r.next_double(), want.next_double(), "no further rerolls were drawn");
 }
 
@@ -180,8 +192,9 @@ fn from_options_without_repeats_drops_distinct_items() {
     for _ in 0..2 {
         let i = want.next_max(left.len() as i32).unwrap() as usize;
         let item = left.remove(i);
+        let p = prefix_draw(&mut want, item);
         let v = velocity(&mut want);
-        expect.push(spawn(item, 1, 108.0, 208.0, v));
+        expect.push(spawn_with(item, 1, 108.0, 208.0, v, p));
     }
     assert_eq!(effects, expect);
     assert_ne!(effects[0], effects[1]);
@@ -206,6 +219,7 @@ fn local_per_client_spawns_instanced_and_clears_npc_value() {
                 y: 208.0,
                 velocity: v,
                 owner: DropOwner::LocalPerClient { interaction_required: true },
+                prefix: 0,
             },
             DropEffect::ClearNpcValue,
         ]
@@ -500,6 +514,7 @@ fn king_slime_expert_mode_drops_the_bag_per_client_and_skips_the_normal_chain() 
         y: 208.0,
         velocity: v,
         owner: DropOwner::LocalPerClient { interaction_required: true },
+        prefix: 0,
     });
     expect.push(DropEffect::ClearNpcValue);
     // Leading NotExpert is false in expert: no chain.
@@ -519,14 +534,17 @@ fn mimic_one_of_list_in_easymode() {
     // Easymode (true): OneFromOptions(1, 49, 50, 53, 54, 5011, 975).
     assert_eq!(want.next_max(1).unwrap(), 0);
     let idx = want.next_max(6).unwrap() as usize;
+    let item = [49, 50, 53, 54, 5011, 975][idx];
+    let p = prefix_draw(&mut want, item);
     let v = velocity(&mut want);
-    expect.push(spawn([49, 50, 53, 54, 5011, 975][idx], 1, 108.0, 208.0, v));
+    expect.push(spawn_with(item, 1, 108.0, 208.0, v, p));
     // Easymode: Common(930, 20), then Common(997, 20).
     for item in [930, 997] {
         if want.next_max(20).unwrap() < 1 {
             let stack = want.next_range(1, 2).unwrap();
+            let p = prefix_draw(&mut want, item);
             let v = velocity(&mut want);
-            expect.push(spawn(item, stack, 108.0, 208.0, v));
+            expect.push(spawn_with(item, stack, 108.0, 208.0, v, p));
         }
     }
     assert_eq!(effects, expect);

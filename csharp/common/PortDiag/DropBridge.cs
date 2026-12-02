@@ -89,7 +89,7 @@ internal struct NativeDropEffectRow
 {
 	internal int Kind, Item, Stack;
 	internal float X, Y, VelX, VelY;
-	internal int OwnerKind, A;
+	internal int OwnerKind, A, Prefix;
 }
 
 internal static unsafe class DropBridge
@@ -347,7 +347,8 @@ internal static unsafe class DropBridge
 	}
 
 	/// The ordered effects, as the managed resolver makes them (CommonCode.DropItemFromNPC, DropItemLocalPerClient...,
-	/// DropItemForEachInteractingPlayerOnThePlayer). The spawn draws nothing: its velocity is the native one.
+	/// DropItemForEachInteractingPlayerOnThePlayer). The spawn draws nothing: its velocity and its prefix (the native
+	/// Prefix(-1) roll, 0 for none) are the native ones.
 	private static void ApplyEffects(DropAttemptInfo info, NativeDropEffectRow* rows, int count)
 	{
 		NPC npc = info.npc;
@@ -360,7 +361,7 @@ internal static unsafe class DropBridge
 				{
 					bool local = r.OwnerKind == OwnerLocalPerClient;
 					bool interactionRequired = r.A != 0;
-					int idx = Item.NewItem(npc.GetItemSource_Loot(), new Vector2(r.X, r.Y), r.Item, r.Stack, -1, velocity: new Vector2(r.VelX, r.VelY), noBroadcast: local);
+					int idx = Item.NewItem(npc.GetItemSource_Loot(), new Vector2(r.X, r.Y), r.Item, r.Stack, r.Prefix, velocity: new Vector2(r.VelX, r.VelY), noBroadcast: local);
 					if (local)
 					{
 						Main.item[idx].MakeInstanced((Player p) => npc.playerInteraction[p.whoAmI] || !interactionRequired);
