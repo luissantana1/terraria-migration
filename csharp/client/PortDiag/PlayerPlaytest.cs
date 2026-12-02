@@ -286,7 +286,8 @@ public static class PlayerPlaytest
 		w.WriteLine("summary="+PlayerBridge.Summary());
 		bool all2=failures==0&&thrown==0&&scriptOk;
 		w.WriteLine("status="+(all2?"PASS":"FAIL"));w.Flush();w.Close();
-		Console.WriteLine("[PLAYER-PLAYTEST] "+PlayerBridge.Summary());Console.WriteLine("[PLAYER-PLAYTEST] status="+(all2?"PASS":"FAIL")+" failures="+failures+" thrown="+thrown);
+		Console.WriteLine("[PLAYER-PLAYTEST] "+PlayerBridge.Summary());
+		if(PlayerTiming.On){string timing=PlayerTiming.Report(Main.GameUpdateCount);Console.Write(timing);File.WriteAllText(Path.Combine(_out,"timing.txt"),timing);}Console.WriteLine("[PLAYER-PLAYTEST] status="+(all2?"PASS":"FAIL")+" failures="+failures+" thrown="+thrown);
 		Oracle.FinishForDemo();Environment.Exit(all2?0:5);
 	}
 

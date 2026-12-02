@@ -748,9 +748,19 @@ internal static unsafe partial class PlayerBridge
 	// is logged once per entry and counted.
 	private static bool RunNative(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, Item loose0 = null, Item loose1 = null)
 	{
+		if (!PlayerTiming.On) return RunNativeBody(p, entry, ref args, out done, loose0, loose1);
+		long started = PlayerTiming.Now();
+		PlayerTiming.Caller(entry);
+		bool result = RunNativeBody(p, entry, ref args, out done, loose0, loose1);
+		PlayerTiming.Entry(entry, started);
+		return result;
+	}
+
+	private static bool RunNativeBody(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, Item loose0, Item loose1)
+	{
 		int depth = _depth; // the depth this call's pump runs at; nested pumps use deeper buffers
 		NativePlayerRecord* before = Buffer<NativePlayerRecord>(2, depth);
-		Pack(p, ref *before);
+		{ long t0 = PlayerTiming.Now(); Pack(p, ref *before); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
 		bool items = IsItemEntry(entry);
 		// ABI 34: UpdateProjectileCaches counts every projectile the player owns right now; managed code earlier in the tick
 		// may have spawned some without invalidating the context, so repack before it.
@@ -760,9 +770,9 @@ internal static unsafe partial class PlayerBridge
 		// 59, which native ItemCheck uses as `item` (u13_use.rs). ItemCheck() has no Item parameter, so the row is free.
 		if (items && entry == PlayerEntry.ItemCheck && loose0 == null && p.inventory != null && p.selectedItem >= 0 && p.selectedItem < p.inventory.Length)
 			loose0 = p.inventory[p.selectedItem];
-		if (items) BeginItems(p, depth, ItemRowCount(entry), loose0, loose1);
+		{ long t0 = PlayerTiming.Now(); if (items) BeginItems(p, depth, ItemRowCount(entry), loose0, loose1); PlayerTiming.Add(PlayerTiming.ItemsBegin, t0); }
 		NativePlayerStatics staticsBefore = default;
-		PackStatics(ref staticsBefore);
+		{ long t0 = PlayerTiming.Now(); PackStatics(ref staticsBefore); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 		NativeNpcRng rngBefore = NpcBridge.ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
 		done = default;
@@ -786,7 +796,7 @@ internal static unsafe partial class PlayerBridge
 		if (status == PlayerDeclined) { _declined[entry]++; return false; }
 		if (status == 0) return true;
 		_failures[entry]++;
-		Apply(p, ref *before);
+		{ long t0 = PlayerTiming.Now(); Apply(p, ref *before); PlayerTiming.Add(PlayerTiming.FailureApply, t0); }
 		if (items) RestoreItems(p, depth);
 		ApplyStatics(ref staticsBefore);
 		NpcBridge.WriteRng(ref rngBefore);
@@ -826,7 +836,7 @@ internal static unsafe partial class PlayerBridge
 
 	private static int RunPumpAt(int depth, Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed)
 	{
-		EnsureContext();
+		{ long t0 = PlayerTiming.Now(); EnsureContext(); PlayerTiming.Add(PlayerTiming.Context, t0); }
 		executed = 0;
 		lastKind = 0;
 		done = default;
@@ -835,12 +845,14 @@ internal static unsafe partial class PlayerBridge
 		NativePlayerHostResult* host = Buffer<NativePlayerHostResult>(1, depth);
 		NativePlayerRecord* record = &host->Record;
 		*host = default;
-		Pack(p, ref *record);
+		{ long t0 = PlayerTiming.Now(); Pack(p, ref *record); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
 		NativePlayerFacts facts = default;
-		PackFacts(p, ref facts);
+		{ long t0 = PlayerTiming.Now(); PackFacts(p, ref facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
 		NativePlayerStatics statics = default;
-		PackStatics(ref statics);
+		{ long t0 = PlayerTiming.Now(); PackStatics(ref statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
+		long inputStart = PlayerTiming.Now();
 		NativePlayerWorldInput input = BuildInput();
+		PlayerTiming.Add(PlayerTiming.Input, inputStart);
 		NativeNpcRng rng = NpcBridge.ReadRng();
 		NativeNpcCommand command = default;
 		// ABI 33: item entries get the item table RunNative packed for this depth (the self-test and ABI 32 entries none).
@@ -851,36 +863,42 @@ internal static unsafe partial class PlayerBridge
 		fixed (NativePlayerProjectilePeer* projectiles = _projectiles)
 		fixed (NativeNpcCommand* a = &args)
 		{
+			long startNative = PlayerTiming.Now();
 			int status = trs_player_update_start(a, record, &facts, &statics, &input, &rng, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);
+			PlayerTiming.Add(PlayerTiming.NativeStart, startNative);
 			int steps = 0;
 			while (status == 0)
 			{
 				lastKind = command.Kind;
 				if (entry == PlayerEntry.Update && depth == 0) { _bodyLastPhase = state->Phase; _bodySegmentsSeen |= 1 << BodySegment(state->Phase); }
 				NpcBridge.WriteRng(ref state->Rng);
-				ApplyStatics(ref state->Statics);
-				Apply(p, ref state->Record);
-				if (items != null && (state->ItemDirty != 0 || state->ItemDirtyHi != 0)) { ApplyDirtyItems(p, depth, items, state->ItemDirty, state->ItemDirtyHi); state->ItemDirty = 0; state->ItemDirtyHi = 0; }
+				{ long t0 = PlayerTiming.Now(); ApplyStatics(ref state->Statics); Apply(p, ref state->Record); PlayerTiming.Add(PlayerTiming.ApplyState, t0); }
+				if (items != null && (state->ItemDirty != 0 || state->ItemDirtyHi != 0)) { long t0 = PlayerTiming.Now(); ApplyDirtyItems(p, depth, items, state->ItemDirty, state->ItemDirtyHi); state->ItemDirty = 0; state->ItemDirtyHi = 0; PlayerTiming.Add(PlayerTiming.ItemsApply, t0); }
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
 				*host = default;
-				if (!Execute(p, ref command, host)) return StatusUnsupported;
+				long callStart = PlayerTiming.Now();
+				bool executedOk = Execute(p, ref command, host);
+				PlayerTiming.Add(PlayerTiming.ManagedCall, callStart);
+				if (!executedOk) return StatusUnsupported;
 				executed++;
 				// A CALL may change managed items (ItemSetDefaults, ApplyMusicBox, ...). Dirty rows were flushed above, so the managed
 				// items are now the truth; repack the table so later reads in this pump see the CALL's effect.
-				if (items != null) PackItems(p, depth, items, _itemCounts[depth]);
+				if (items != null) { long t0 = PlayerTiming.Now(); PackItems(p, depth, items, _itemCounts[depth]); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
 				// Update_ReadInput moves the mouse and the screen the body reads next (tile target): refresh the world input.
-				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) state->Input = BuildInput();
+				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) { long t0 = PlayerTiming.Now(); state->Input = BuildInput(); PlayerTiming.Add(PlayerTiming.Input, t0); }
 				// A command that changed other entities invalidated the context: repack the player, NPC and projectile rows
 				// before resuming, so native code reads them live (as pristine reads the objects).
-				if (_contextTick != Main.GameUpdateCount) EnsureContext();
-				Pack(p, ref host->Record);
+				{ long t0 = PlayerTiming.Now(); if (_contextTick != Main.GameUpdateCount) EnsureContext(); PlayerTiming.Add(PlayerTiming.Context, t0); }
+				{ long t0 = PlayerTiming.Now(); Pack(p, ref host->Record); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
 				host->RecordChanged = 1;
-				if (items != null) PackItems(p, depth, items, itemCount);
-				PackFacts(p, ref host->Facts);
-				PackStatics(ref host->Statics);
+				if (items != null) { long t0 = PlayerTiming.Now(); PackItems(p, depth, items, itemCount); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
+				{ long t0 = PlayerTiming.Now(); PackFacts(p, ref host->Facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
+				{ long t0 = PlayerTiming.Now(); PackStatics(ref host->Statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 				host->Rng = NpcBridge.ReadRng();
+				long resumeStart = PlayerTiming.Now();
 				status = trs_player_update_resume(state, host, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);
+				PlayerTiming.Add(PlayerTiming.NativeResume, resumeStart);
 			}
 			return status;
 		}
