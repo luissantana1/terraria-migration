@@ -23,8 +23,8 @@
 use super::stacking::ItemLookups;
 use super::world::{
     ITEM_TABLE_ROWS, check_in_world, check_lava_death, move_in_world_after_wet, move_in_world_to_wet,
-    try_combining_into_nearby_items, despawn_plan, try_fill_bucket, try_granting_make_a_wish_set, update_shimmer, Effect, ItemRowSet,
-    ItemTable,
+    try_combining_into_nearby_items, despawn_plan, shimmer_light, shimmer_motion, shimmer_sparkle_due, shimmer_time_step,
+    try_fill_bucket, try_granting_make_a_wish_set, Effect, ItemRowSet, ItemTable,
     NetMessage, Presentation, Vec2, WorldEnv,
     WorldError, WorldItem, NET_CLIENT, NET_SERVER,
 };
@@ -107,6 +107,12 @@ const PH_WET_EXIT_DONE: u16 = 6;
 const PH_DESPAWN_PRESENTED: u16 = 7;
 /// The SyncItem was sent: the visual service ends the physics.
 const PH_DESPAWN_SYNCED: u16 = 8;
+/// The shimmer sparkle ran: the shimmer light, then the shimmer's motion and time.
+const PH_SHIMMER_SPARKLE_DONE: u16 = 9;
+/// The shimmer light ran: the shimmer's motion and time (`GetShimmered` is a service when due).
+const PH_SHIMMER_LIGHT_DONE: u16 = 10;
+/// `GetShimmered` ran (the item may have changed): the tail of HEAD (combining, then the special pickup and the body).
+const PH_SHIMMER_GET_DONE: u16 = 11;
 
 /// One command for the host. Same layout as `NpcCommand` (the kinds are shared), without the packing.
 #[repr(C)]
@@ -519,9 +525,40 @@ fn head_rest<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemS
     if me.inner.type_ == 205 {
         try_fill_bucket(g, me);
     }
-    update_shimmer(g, me, &mut gravity).map_err(world_err)?;
-    s.dirty.union(&try_combining_into_nearby_items(g, me, items));
     stash(s, gravity, max_fall_speed, wet_velocity);
+    shimmer_begin(g, s, me, items)
+}
+
+/// `UpdateShimmer`: a shimmered item draws the sparkle (`Main.rand.Next(30)`), then the sparkle and the light are
+/// PRESENTATION yields. The motion and the shimmer time follow (`shimmer_rest`).
+fn shimmer_begin<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
+    if me.shimmered {
+        if shimmer_sparkle_due(g) {
+            return yield_at(s, PH_SHIMMER_SPARKLE_DONE, presentation_command(Presentation::ShimmerSparkle));
+        }
+        return shimmer_light_yield(s, me);
+    }
+    shimmer_rest(g, s, me, items)
+}
+
+fn shimmer_light_yield(s: &mut ItemState, me: &WorldItem) -> Result<ItemCommand, i32> {
+    yield_at(s, PH_SHIMMER_LIGHT_DONE, presentation_command(shimmer_light(me)))
+}
+
+/// The motion and the time of `UpdateShimmer`. `GetShimmered` is a SERVICE yield when the time says it is due.
+fn shimmer_rest<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
+    let mut gravity = s.scratch_f[0];
+    shimmer_motion(g, me, &mut gravity);
+    s.scratch_f[0] = gravity;
+    if shimmer_time_step(g, me).map_err(world_err)? {
+        return yield_at(s, PH_SHIMMER_GET_DONE, service(ITEM_SERVICE_GET_SHIMMERED));
+    }
+    head_tail(g, s, me, items)
+}
+
+/// The tail of HEAD after the shimmer: the combining, then the special pickup (or straight to the body).
+fn head_tail<E: WorldEnv, T: ItemTable + ?Sized>(g: &mut Guard<E>, s: &mut ItemState, me: &mut WorldItem, items: &mut T) -> Result<ItemCommand, i32> {
+    s.dirty.union(&try_combining_into_nearby_items(g, me, items));
     if me.enemy_grab_delay_time == 0 && me.player_reserved_for == g.my_player() {
         return yield_at(s, PH_SPECIAL_DONE, service(ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL));
     }
@@ -630,6 +667,9 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         PH_WET_EXIT_DONE => body_after_wet(&mut g, &mut s, &mut me, false),
         PH_DESPAWN_PRESENTED => despawn_sync(&mut g, &mut s, &mut me),
         PH_DESPAWN_SYNCED => yield_at(&mut s, PH_VISUAL_DONE, service(ITEM_SERVICE_VISUAL_EFFECTS)),
+        PH_SHIMMER_SPARKLE_DONE => shimmer_light_yield(&mut s, &me),
+        PH_SHIMMER_LIGHT_DONE => shimmer_rest(&mut g, &mut s, &mut me, items),
+        PH_SHIMMER_GET_DONE => head_tail(&mut g, &mut s, &mut me, items),
         _ => Err(ITEM_ERR_BAD_STATE),
     };
     if let Some(code) = g.fault {
@@ -890,6 +930,7 @@ mod tests {
                         ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL => env.monster_pickups_special(&mut w),
                         ITEM_SERVICE_MONSTER_PICKUPS_MONEY => env.monster_pickups_money(&mut w),
                         ITEM_SERVICE_VISUAL_EFFECTS => env.visual_effects(&w),
+                        ITEM_SERVICE_GET_SHIMMERED => env.get_shimmered(&mut w),
                         _ => return Err(ITEM_ERR_BAD_HOST),
                     }
                     h.item = WorldItemC::from_item(&w);
@@ -1116,13 +1157,62 @@ mod tests {
     }
 
     #[test]
-    fn shimmered_drop_is_refused() {
-        let mut e = env();
-        let mut me = drop_item(&mut e, 2, Vec2::new(1000.0, 1000.0));
-        me.shimmered = true;
-        me.shimmer_time = 0.5;
-        let mut t = table(me);
-        assert_eq!(run_pump(&mut e, &mut t, 0, 0).map(|_| ()), Err(ITEM_ERR_UNSUPPORTED));
+    fn shimmered_drop_through_the_pump_equals_the_direct_run_and_yields_its_presentations_in_order() {
+        let mut ea = env();
+        let mut eb = env();
+        let mk = |e: &mut FakeEnv| {
+            let mut w = drop_item(e, 2, Vec2::new(1000.0, 1000.0));
+            w.shimmered = true;
+            w.shimmer_time = 0.5;
+            w
+        };
+        let mut ta = table(mk(&mut ea));
+        let mut tb = table(mk(&mut eb));
+        let mut la = 0;
+        for tick in 0..8 {
+            let before = ea.effects.len();
+            run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+            let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+            assert_eq!(ta, tb, "tick {tick}");
+            assert_eq!(ea.export_rng(), eb.export_rng(), "tick {tick}");
+            assert_eq!(ea.effects, eb.effects, "tick {tick}");
+            // The presentations yielded this tick are the ones the direct run made, in its order.
+            let direct: Vec<Presentation> = ea.effects[before..].iter().filter_map(|e| if let Effect::Presentation(p) = e { Some(*p) } else { None }).collect();
+            let yielded_p: Vec<Presentation> = yielded.iter().filter_map(presentation_command_effect).collect();
+            assert_eq!(yielded_p, direct, "tick {tick}");
+            assert!(matches!(yielded_p.last(), Some(Presentation::ShimmerLight { .. })), "tick {tick}");
+            assert_eq!(yielded.last().map(|c| c.kind), Some(ITEM_CMD_SERVICE), "tick {tick}");
+        }
+    }
+
+    #[test]
+    fn a_shimmer_due_through_the_pump_gets_shimmered_as_a_service_and_equals_the_direct_run() {
+        let mut ea = env();
+        let mut eb = env();
+        for e in [&mut ea, &mut eb] {
+            e.wet = (true, false, true);
+            e.liquid = 255;
+            e.shimmer_tile = true;
+            e.can_shimmer = true;
+        }
+        let mk = |e: &mut FakeEnv| {
+            let mut w = drop_item(e, 2, Vec2::new(1000.0, 1000.0));
+            w.player_reserved_for = e.my_player();
+            w.shimmer_wet = true;
+            w.shimmer_time = 0.95;
+            w
+        };
+        let mut ta = table(mk(&mut ea));
+        let mut tb = table(mk(&mut eb));
+        let mut la = 0;
+        run_direct(&mut ea, &mut ta, 0, &mut la).unwrap();
+        let (_, yielded) = run_pump(&mut eb, &mut tb, 0, 0).unwrap();
+        assert_eq!(ea.get_shimmered_calls, 1);
+        assert_eq!(eb.get_shimmered_calls, 1);
+        assert!(services_of(&yielded).contains(&ITEM_SERVICE_GET_SHIMMERED));
+        assert_eq!(ta, tb);
+        assert_eq!(ea.export_rng(), eb.export_rng());
+        assert_eq!(ea.effects, eb.effects);
     }
 
     #[test]

@@ -482,41 +482,67 @@ pub fn update_item<E: WorldEnv, T: ItemTable + ?Sized>(
     Ok(())
 }
 
-/// `WorldItem.UpdateShimmer(ref gravity)`.
+/// `WorldItem.UpdateShimmer(ref gravity)`, in the pieces the pump yields between: the sparkle draw and its presentation,
+/// the light, the motion, and the shimmer time (which says whether `GetShimmered` is due).
 pub(super) fn update_shimmer<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravity: &mut f32) -> Result<(), WorldError> {
     if me.shimmered {
-        if env.rand(30) == 0 {
+        if shimmer_sparkle_due(env) {
             env.effect(Effect::Presentation(Presentation::ShimmerSparkle));
         }
-        let c = me.center();
-        let r = (1.0 - me.shimmer_time) * 0.8;
-        env.effect(Effect::Presentation(Presentation::ShimmerLight { x: c.x, y: c.y, r }));
-        *gravity = 0.0;
-        if me.shimmer_wet {
+        env.effect(Effect::Presentation(shimmer_light(me)));
+    }
+    shimmer_motion(env, me, gravity);
+    if shimmer_time_step(env, me)? {
+        env.get_shimmered(me);
+    }
+    Ok(())
+}
+
+/// `Main.rand.Next(30) == 0` for a shimmered item (the only draw of the sparkle; no draw otherwise).
+pub(super) fn shimmer_sparkle_due<E: WorldEnv>(env: &mut E) -> bool {
+    env.rand(30) == 0
+}
+
+/// `Lighting.AddLight(Center, r, r, r)` for `r = (1 - shimmerTime) * 0.8`.
+pub(super) fn shimmer_light(me: &WorldItem) -> Presentation {
+    let c = me.center();
+    Presentation::ShimmerLight { x: c.x, y: c.y, r: (1.0 - me.shimmer_time) * 0.8 }
+}
+
+/// The motion of a shimmered item: no gravity, and the rise through the shimmer liquid (or the damping outside it).
+pub(super) fn shimmer_motion<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravity: &mut f32) {
+    if !me.shimmered {
+        return;
+    }
+    *gravity = 0.0;
+    if me.shimmer_wet {
+        if me.velocity.y > -4.0 {
+            me.velocity.y -= 0.05;
+        }
+    } else {
+        let num2 = 2;
+        let num3 = (me.center().x / 16.0) as i32;
+        let num4 = (me.center().y / 16.0) as i32;
+        let mut flag = false;
+        for i in num4..num4 + num2 {
+            if env.in_world(num3, i, 0) && env.tile_shimmer(num3, i) && env.tile_liquid(num3, i) > 0 {
+                flag = true;
+                break;
+            }
+        }
+        if flag {
             if me.velocity.y > -4.0 {
                 me.velocity.y -= 0.05;
             }
         } else {
-            let num2 = 2;
-            let num3 = (me.center().x / 16.0) as i32;
-            let num4 = (me.center().y / 16.0) as i32;
-            let mut flag = false;
-            for i in num4..num4 + num2 {
-                if env.in_world(num3, i, 0) && env.tile_shimmer(num3, i) && env.tile_liquid(num3, i) > 0 {
-                    flag = true;
-                    break;
-                }
-            }
-            if flag {
-                if me.velocity.y > -4.0 {
-                    me.velocity.y -= 0.05;
-                }
-            } else {
-                me.velocity.y *= 0.9;
-            }
+            me.velocity.y *= 0.9;
         }
     }
+}
 
+/// The shimmer time of `UpdateShimmer`. Returns true when `GetShimmered` is due (the server's own item, past 0.9); the
+/// caller runs it. A client without the item's reservation asks the owner instead (`FindOwner`, native).
+pub(super) fn shimmer_time_step<E: WorldEnv>(env: &mut E, me: &mut WorldItem) -> Result<bool, WorldError> {
     if me.shimmer_wet && !me.shimmered && can_shimmer_at_position(env, me) {
         me.shimmer_time += 0.01;
         if me.shimmer_time > 1.0 {
@@ -527,7 +553,7 @@ pub(super) fn update_shimmer<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravi
                 find_owner(env, me, true)?;
             } else if me.shimmer_time > 0.9 {
                 me.shimmer_time = 0.9;
-                env.get_shimmered(me);
+                return Ok(true);
             }
         }
     } else if me.shimmer_time > 0.0 {
@@ -536,7 +562,7 @@ pub(super) fn update_shimmer<E: WorldEnv>(env: &mut E, me: &mut WorldItem, gravi
             me.shimmer_time = 0.0;
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 /// `WorldItem.CanShimmerAtPosition`.

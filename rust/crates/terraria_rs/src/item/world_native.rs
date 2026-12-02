@@ -464,7 +464,9 @@ mod tests {
                 | Presentation::WetExit { .. }
                 | Presentation::DespawnDayItem
                 | Presentation::DespawnFairyItem
-                | Presentation::DespawnDd2 { .. } => rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND),
+                | Presentation::DespawnDd2 { .. }
+                | Presentation::ShimmerSparkle => rng.next_max(10).map(|_| ()).map_err(|_| ITEM_ERR_RAND),
+                Presentation::ShimmerLight { .. } => Ok(()),
                 _ => Err(ITEM_ERR_UNSUPPORTED),
             }
         }
@@ -745,6 +747,44 @@ mod tests {
             assert_eq!(yields[2].1, net_effect_kind(NetMessage::SyncItem { who: 0 }), "type {t}");
             assert_eq!(yields[3].1, ITEM_SERVICE_VISUAL_EFFECTS, "type {t}");
         }
+    }
+
+    #[test]
+    fn a_shimmered_drop_through_the_export_equals_the_direct_run_with_its_presentations_in_order() {
+        // A shimmered item: each tick the sparkle draw, the sparkle (when due) and the light, then the visual service.
+        let _g = install(Some(empty_grid(W, H)));
+        let input = world_input();
+        let rng0 = NpcRng::from_rng(&UnifiedRandom::new(13));
+        let at = Vec2::new(400.0, 480.0);
+        let mut item = drop_item(2, at, 1);
+        item.shimmered = true;
+        item.shimmer_time = 0.5;
+        let mut direct = NativeItemEnv::new(input, DrawingBodies);
+        direct.import_rng(&rng0).unwrap();
+        let mut table = vec![WorldItem::default(); ITEM_TABLE_ROWS];
+        table[0] = item;
+        let mut rows = packed(&[(0, item)]);
+        let mut rng = rng0;
+        let mut lock = 0;
+        let mut presentations = 0;
+        for tick in 0..8 {
+            direct_tick(&mut direct, &mut table, &mut lock).unwrap();
+            let (status, _, yields) = export_yields(&mut rows, &input, &mut rng, 0, 0);
+            assert_eq!(status, 0, "tick {tick}");
+            assert!(direct.fault().is_none(), "tick {tick}");
+            assert_eq!(as_items(&rows), table, "tick {tick}");
+            assert_eq!(NpcRng::from_rng(direct.rng()), rng, "tick {tick}");
+            let kinds: Vec<u16> = yields.iter().map(|(k, _)| *k).collect();
+            // HEAD: the sparkle and the light (UpdateShimmer) come before the special pickup; the visual service ends the tick.
+            let light_at = kinds.iter().rposition(|k| *k == ITEM_CMD_PRESENTATION).expect("the light");
+            let special_at = yields.iter().position(|(k, id)| *k == ITEM_CMD_SERVICE && *id == ITEM_SERVICE_MONSTER_PICKUPS_SPECIAL).expect("the special");
+            assert!(light_at < special_at, "tick {tick}: {yields:?}");
+            assert_eq!(kinds.last(), Some(&ITEM_CMD_SERVICE), "tick {tick}");
+            assert_eq!(yields.last().map(|(_, id)| *id), Some(ITEM_SERVICE_VISUAL_EFFECTS), "tick {tick}");
+            presentations += kinds.iter().filter(|k| **k == ITEM_CMD_PRESENTATION).count();
+        }
+        // The light is yielded every tick; the sparkle (a 1-in-30 draw) only when the stream says so.
+        assert!((8..=16).contains(&presentations), "{presentations}");
     }
 
     #[test]
