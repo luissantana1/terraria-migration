@@ -5807,6 +5807,34 @@ pub(crate) fn item_slope_collision(px: f32, py: f32, vx: f32, vy: f32, width: i3
     Ok(out)
 }
 
+/// `Wiring.IsHopperInRangeOf`'s tile loop over the inclusive tile box `(x0, y0)..=(x1, y1)` (already clamped): a
+/// hopper (21) or a sorting hopper (467) that is active and wired. An absent slot is air (skipped, as `tile != null`).
+/// A box outside the grid is a mismatched grid.
+pub(crate) fn item_hopper_in_range(x0: i32, y0: i32, x1: i32, y1: i32) -> Result<bool, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let any_wire = |t: &TileRecord| {
+        let (s, b) = (t.s_header, t.b_header);
+        if s & 0x380 == 0 { b & 0x80 != 0 } else { true }
+    };
+    for i in x0..=x1 {
+        for j in y0..=y1 {
+            if i < 0 || j < 0 || i as usize >= grid.width || j as usize >= grid.height {
+                return Err(BAD_ARGUMENT);
+            }
+            let tile = grid.records[i as usize * grid.height + j as usize];
+            if tile.present == 0 {
+                continue;
+            }
+            let (tile_type, s_header) = (tile.tile_type, tile.s_header);
+            if s_header & 0x20 == 0x20 && (tile_type == 21 || tile_type == 467) && any_wire(&tile) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// `Collision.WetCollision` as `(wet, honey, shimmer)` for an item.
 pub(crate) fn item_wet_collision(px: f32, py: f32, width: i32, height: i32, max_x: i32, max_y: i32) -> Result<(bool, bool, bool), i32> {
     npc_wet_collision(px, py, width, height, max_x, max_y)

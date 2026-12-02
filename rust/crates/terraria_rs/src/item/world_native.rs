@@ -18,7 +18,8 @@ use super::registry;
 use super::variant_table::CONDITION_REMIX_WORLD;
 use super::world::{Effect, NetMessage, Presentation, Vec2, WorldEnv, WorldItem, NO_PLAYER};
 use super::world_ffi::{ItemWorldInput, ITEM_WORLD_DAY_TIME, ITEM_WORLD_DD2_ONGOING, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING, ITEM_WORLD_REMIX, ITEM_WORLD_WORLD_SURFACE};
-use super::world_owner::PlayerPickupView;
+use super::id_sets::ITEMS_THAT_SHOULD_NOT_BE_IN_INVENTORY;
+use super::world_owner::{item_hitbox, PlayerPickupView};
 use super::world_voodoo::NpcStrikeEnv;
 use std::sync::Mutex;
 use super::native_lookups;
@@ -253,6 +254,23 @@ pub const NPC_VIEW_CAP: usize = 200;
 /// The NPC view the native NPC reads answer from, one row per slot. Installed by the host with the tile grid; `None`
 /// leaves the reads unanswered (the step is refused).
 static NPC_VIEW: Mutex<Option<Vec<NpcRow>>> = Mutex::new(None);
+/// `Wiring.HopperGrabHitboxSize / 2` (192 / 2): the inflate of the item's hitbox for the hopper scan.
+const HOPPER_GRAB_HALF: i32 = 96;
+/// The rows the pending-transfer set covers (`Main.item`), one bit each.
+pub const PENDING_TRANSFER_WORDS: usize = (crate::item::world::ITEM_TABLE_ROWS + 31) / 32;
+static PENDING_TRANSFERS: Mutex<Option<[u32; PENDING_TRANSFER_WORDS]>> = Mutex::new(None);
+
+fn bit_set(words: &[u32; PENDING_TRANSFER_WORDS], row: i32) -> bool {
+    let Ok(r) = usize::try_from(row) else { return false };
+    r < crate::item::world::ITEM_TABLE_ROWS && words[r / 32] & (1 << (r % 32)) != 0
+}
+
+/// Installs the pending-transfer set (`None` leaves the read unanswered): bit `r` set when row `r` is the source or the
+/// destination of a pending transfer (`EmergencyStacking.PendingTransfers`), packed by the host once per tick.
+pub fn install_pending_transfers(words: Option<[u32; PENDING_TRANSFER_WORDS]>) {
+    *lock_or_recover(&PENDING_TRANSFERS) = words;
+}
+
 /// The player view the native player reads answer from (`FindClosest`, `player_active`, `ZoneDesert`). Packed once per
 /// tick by the host; `None` leaves the reads unanswered.
 static PLAYER_VIEW: Mutex<Option<Vec<PlayerRow>>> = Mutex::new(None);
@@ -566,11 +584,25 @@ impl<M: ManagedBodies> WorldEnv for NativeItemEnv<M> {
             None => self.unanswered(false),
         }
     }
-    fn hopper_in_range(&self, _item: &WorldItem) -> bool {
-        self.unanswered(false)
+    fn hopper_in_range(&self, item: &WorldItem) -> bool {
+        // `Wiring.IsHopperInRangeOf`: the hitbox inflated by HopperGrabHitboxSize / 2 (96), its tile box clamped by
+        // `Point.ClampedInWorld`, which clamps Y to `maxTilesX - 1` (pristine's own expression; kept as written).
+        if ITEMS_THAT_SHOULD_NOT_BE_IN_INVENTORY.get(item.inner.type_) == 1 {
+            return false;
+        }
+        let hb = item_hitbox(item).inflate(HOPPER_GRAB_HALF, HOPPER_GRAB_HALF);
+        let clamp = |v: i32, hi: i32| v.clamp(0, hi);
+        let max_x = self.input.max_tiles_x;
+        let (x0, y0) = (clamp(hb.x >> 4, max_x - 1), clamp(hb.y >> 4, max_x - 1));
+        let (x1, y1) = (clamp((hb.x + hb.w) >> 4, max_x - 1), clamp((hb.y + hb.h) >> 4, max_x - 1));
+        self.read(tile_grid::item_hopper_in_range(x0, y0, x1, y1), false)
     }
-    fn pending_transfer_involving(&self, _item: &WorldItem) -> bool {
-        self.unanswered(false)
+    fn pending_transfer_involving(&self, item: &WorldItem) -> bool {
+        // `EmergencyStacking.HasPendingTransferInvolving`: the host's per-row set (`set_pending_transfers`).
+        match lock_or_recover(&PENDING_TRANSFERS).as_ref() {
+            Some(bits) => bit_set(bits, item.who_am_i),
+            None => self.unanswered(false),
+        }
     }
 }
 
@@ -639,6 +671,7 @@ mod tests {
         *grid().lock().unwrap_or_else(|e| e.into_inner()) = g;
         install_npcs(None);
         install_player_view(None).unwrap();
+        install_pending_transfers(None);
         guard
     }
 
@@ -1345,5 +1378,63 @@ mod tests {
         // An empty tile has wall 0 (none), which is in the set.
         assert!(env.wall_allows_wind(3, 3));
         assert!(env.fault().is_none());
+    }
+
+    /// A hopper (21, active, wired) at tile `(x, y)` in a grid with the given header bits.
+    fn hopper_grid(x: usize, y: usize, tile_type: u16, s_header: u16, b_header: u8) -> crate::tile_grid::Grid {
+        let mut g = empty_grid(W, H);
+        g.records[x * H + y] = TileRecord { present: 1, tile_type, s_header, b_header, ..TileRecord::default() };
+        g
+    }
+
+    #[test]
+    fn hopper_in_range_scans_the_inflated_box_with_pristine_clamps() {
+        // A drop at pixel (160, 1008) is tile (10, 63): the box (inflated 96) reaches tile 63 (the last column of the
+        // grid, W = 64) and the scan finds an active, wired hopper there.
+        let at = Vec2::new(160.0, 1008.0);
+        let item = drop_item(1, at, 1);
+        let wired = |t: u16, s: u16, b: u8| hopper_grid(10, 63, t, s, b);
+        let check = |g: crate::tile_grid::Grid, w: &WorldItem| {
+            let _g = install(Some(g));
+            NativeItemEnv::new(world_input(), DrawingBodies).hopper_in_range(w)
+        };
+        assert!(check(wired(21, 0x20, 0x80), &item));
+        assert!(check(wired(467, 0x20 | 0x100, 0), &item), "a wire in the upper header bits counts");
+        assert!(!check(wired(21, 0x20, 0), &item), "no wire");
+        assert!(!check(wired(21, 0, 0x80), &item), "inactive");
+        assert!(!check(wired(5, 0x20, 0x80), &item), "not a hopper");
+        // Pristine's ClampedInWorld clamps Y with maxTilesX: a drop at tile y 80 scans row 63 only, so a hopper at
+        // (10, 80) is not seen (the row pristine reads), and one at (10, 63) is.
+        let deep = drop_item(1, Vec2::new(160.0, 1280.0), 1);
+        assert!(check(hopper_grid(10, 63, 21, 0x20, 0x80), &deep));
+        assert!(!check(hopper_grid(10, 80, 21, 0x20, 0x80), &deep));
+        // An item that should not be in an inventory (58, a heart pickup) is never in range.
+        let pickup = drop_item(58, at, 1);
+        assert!(!check(wired(21, 0x20, 0x80), &pickup));
+    }
+
+    #[test]
+    fn pending_transfer_involving_reads_the_host_set_by_row() {
+        let mut words = [0u32; PENDING_TRANSFER_WORDS];
+        words[0] |= 1 << 5;
+        words[12] |= 1 << 3; // row 387
+        let _g = install(None);
+        install_pending_transfers(Some(words));
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        let mut item = drop_item(1, Vec2::new(0.0, 0.0), 1);
+        item.who_am_i = 5;
+        assert!(env.pending_transfer_involving(&item));
+        item.who_am_i = 387;
+        assert!(env.pending_transfer_involving(&item));
+        item.who_am_i = 6;
+        assert!(!env.pending_transfer_involving(&item));
+        item.who_am_i = 400;
+        assert!(!env.pending_transfer_involving(&item));
+        assert!(env.fault().is_none());
+        // No set installed: the read is unanswered.
+        install_pending_transfers(None);
+        let env = NativeItemEnv::new(world_input(), DrawingBodies);
+        assert!(!env.pending_transfer_involving(&item));
+        assert_eq!(env.fault(), Some(ITEM_ERR_UNSUPPORTED));
     }
 }

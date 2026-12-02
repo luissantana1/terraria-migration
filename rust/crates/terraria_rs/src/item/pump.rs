@@ -31,7 +31,7 @@ use super::world::{
     WorldError, WorldItem, NET_CLIENT, NET_SERVER, NO_PLAYER,
 };
 use super::world_ffi::{effect_from_c, effect_to_c, world_error_code, EffectC, ItemRowView, ItemWorldInput, WorldItemC};
-use super::world_native::{install_npc_view, install_player_view, NativeItemEnv, NoManagedBodies, NpcRow, PlayerRow, NPC_VIEW_CAP, PLAYER_VIEW_CAP};
+use super::world_native::{install_npc_view, install_pending_transfers, install_player_view, NativeItemEnv, NoManagedBodies, NpcRow, PlayerRow, NPC_VIEW_CAP, PENDING_TRANSFER_WORDS, PLAYER_VIEW_CAP};
 use super::world_owner::PlayerPickupView;
 use super::world_voodoo::{npc_bit_count, set_npc_bit, take_npc_nth, NpcStrikeEnv, VOODOO_NPC_SLOTS, VOODOO_NPC_WORDS};
 use crate::item_record::ItemRecord;
@@ -1013,6 +1013,28 @@ pub extern "C" fn trs_item_set_npc_view(rows: *const NpcRowC, count: i32, row_si
     })
 }
 
+/// `trs_item_set_pending_transfers(words, count, version)`: the pending-transfer set (`EmergencyStacking.PendingTransfers`):
+/// `count` must be [`PENDING_TRANSFER_WORDS`] u32s, bit `r` for row `r` (a source or destination of a pending transfer).
+/// A version or count mismatch is `ITEM_ERR_BAD_HOST`. A null `words` clears the set (the reads are then unanswered).
+#[no_mangle]
+pub extern "C" fn trs_item_set_pending_transfers(words: *const u32, count: i32, version: u32) -> i32 {
+    guarded(|| {
+        if version != ITEM_VIEW_VERSION || count != PENDING_TRANSFER_WORDS as i32 {
+            return ITEM_ERR_BAD_HOST;
+        }
+        if words.is_null() {
+            install_pending_transfers(None);
+            return 0;
+        }
+        let mut set = [0u32; PENDING_TRANSFER_WORDS];
+        for (k, w) in set.iter_mut().enumerate() {
+            *w = unsafe { std::ptr::read_unaligned(words.add(k)) };
+        }
+        install_pending_transfers(Some(set));
+        0
+    })
+}
+
 /// `trs_item_set_player_view(rows, count, row_size, version)`: installs the player view (the same rules as the NPC view,
 /// with the vanilla player slot count, 255).
 #[no_mangle]
@@ -1153,7 +1175,7 @@ mod tests {
     use crate::item::world::tests::FakeEnv;
     use crate::item::world::{update_item, ITEM_TABLE_ROWS, NET_SERVER, NET_SINGLE};
     use crate::item::world_ffi::{ITEM_WORLD_DAY_TIME, ITEM_WORLD_EXPERT, ITEM_WORLD_RAINING};
-    use crate::item::world_native::{install_npc_view, install_player_view, ITEM_ERR_GRID, ITEM_ERR_RAND};
+    use crate::item::world_native::{install_npc_view, install_player_view, ITEM_ERR_GRID, ITEM_ERR_RAND, PENDING_TRANSFER_WORDS};
 
     #[test]
     fn item_error_codes_are_distinct() {
@@ -1609,6 +1631,11 @@ mod tests {
     #[test]
     fn view_setters_check_version_size_count_and_flags() {
         let npc = [NpcRowC { active: 1, npc_type: 22, direction: -1, ..Default::default() }];
+        let words = [0u32; PENDING_TRANSFER_WORDS];
+        assert_eq!(trs_item_set_pending_transfers(words.as_ptr(), PENDING_TRANSFER_WORDS as i32, ITEM_VIEW_VERSION), 0);
+        assert_eq!(trs_item_set_pending_transfers(words.as_ptr(), PENDING_TRANSFER_WORDS as i32 - 1, ITEM_VIEW_VERSION), ITEM_ERR_BAD_HOST);
+        assert_eq!(trs_item_set_pending_transfers(words.as_ptr(), PENDING_TRANSFER_WORDS as i32, ITEM_VIEW_VERSION + 1), ITEM_ERR_BAD_HOST);
+        assert_eq!(trs_item_set_pending_transfers(std::ptr::null(), PENDING_TRANSFER_WORDS as i32, ITEM_VIEW_VERSION), 0);
         let ok = |rows: *const NpcRowC, count: i32, size: i32, version: u32| trs_item_set_npc_view(rows, count, size, version);
         assert_eq!(ok(npc.as_ptr(), 1, 12, ITEM_VIEW_VERSION), 0);
         assert_eq!(ok(npc.as_ptr(), 1, 12, ITEM_VIEW_VERSION + 1), ITEM_ERR_BAD_HOST);
