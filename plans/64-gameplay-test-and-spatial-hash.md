@@ -79,6 +79,19 @@ reports/gameplay-vanilla/v2.jsonl --spread reports/gameplay-vanilla/p{1,2,3,4}.j
 - The trace copies are in `reports/gameplay-port/port-part7.{jsonl,txt,runlog}` (not committed).
 - Note: this trace does not necessarily reach the new teleport or double-jump dust (the scripted run has no teleport or double jump with a deferred dust), so the result shows no regression, not that these visuals were exercised.
 
+**1d part 8 result (commit `fdd31e3`; 144 dust as CALL 864 and 517 instrument sounds as CALL 865 deferred):**
+`tools/gameplay-compare.py reports/gameplay-vanilla/v.jsonl reports/gameplay-port/port-part8.jsonl --noise
+reports/gameplay-vanilla/v2.jsonl --spread reports/gameplay-vanilla/p{1,2,3,4}.jsonl`: **RESULT: PASS**
+- path: PASS, 6998/6998 player-ticks within 2.0 px / 0.5 (worst 0.00 px);
+- item use: PASS, 6998/6998 equal;
+- deaths: PASS, 2 and 2;
+- tiles: PASS, 111/111 arena hashes equal;
+- damage: PASS, 1877 and 1877 life lost;
+- npcSpawn: PASS, 35 (vanilla 36..57); npcDeath: PASS, 34 (35..56); projSpawn: PASS, 38 (38..46); itemSpawn: PASS, 627 (515..1177).
+- The port run's log (`reports/run-server-791962.log`): `[SIM] ticks=7118 ... effects=61216 unhandled=0`; `[PLAYER] update: ... managed=0 failures=0`; `[NPC] update: ... managed=0 failures=0`; 25 `Invariant Failed` lines (as before).
+- Run: `ORACLE_WAIT_CAP=900`, every native flag, `SIM_LIVE=1 SIM_EFFECTS=1`, 7000 ticks, wall 347 s, not capped. Files: `reports/gameplay-port/port-part8.{jsonl,txt,runlog}`.
+- The scripted run does not reach the instrument sounds or the running dust in a way the comparer checks (the comparer does not look at effects), so the result shows no regression of path, items, deaths, damage, tiles or spawns.
+
 **Limits**
 - One scenario, on a dedicated server, with one player.
 - No client-side check yet: the visual validation waits for the user's quiet machine.

@@ -294,16 +294,35 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
     The state and the network stay synchronous; only the `PlaySound` calls defer (pitch, volume and position in the
     effect). Not started.
 
+### 1d, part 8 (2026-12-03): fast-run dust (144) and instrument sounds (517) deferred
+
+- **Done:**
+  - **144 `SpawnFastRunParticles` split** (`fdd31e3`): CALL 144 stays synchronous and keeps the state part: the step sound
+    (when `runSoundDelay == 0` and the player stands) and the `runSoundDelay = hermesStepSound.IntendedCooldown` write, in
+    pristine order. The `hermesStepSound` set stays managed; the record is unchanged. The dust is the deferred CALL **864**
+    `PLAYER_CALL_FAST_RUN_DUST`, yielded by the horizontal unit after 144 (phase 7). Playback: `FastRunDust`
+    (PlayerFastRunCalls.cs), reading the player at playback. Rust test `fast_run_calls_particles_and_wind_pushes` (the
+    dust follows 144) and `instrument_sound_and_fast_run_dust_ids`.
+  - **517 `ItemCheck_PlayInstruments` split** (`fdd31e3`): CALL 517 stays synchronous and runs the pristine body in
+    order: `musicDist`, `ApplyItemTime`, `Main.musicPitch`, `NetMessage 58` and the achievements are the update's.
+    Each `PlaySound` (Item26, Item35, Item47, the guitar chord and the drums, PlayInstrumentCalls.cs) is queued by the
+    host as the effect **865** `PLAYER_CALL_INSTRUMENT_SOUND` (`SimHost.PushEffect`, `trs_sim_push_effect`), carrying the
+    sound (ints 1), style (2), position (3, 4) and volume and pitch (floats 0, 1). The pitch is drawn at the pristine
+    point (the luck roll and `GetRandomPitch` stay in the update). Without `SIM_EFFECTS` the sound plays at once.
+    Playback: `ExecuteInstrumentSound`.
+- **Smoke** (after `fdd31e3`, 600 ticks, every module live, `SIM_LIVE=1 SIM_EFFECTS=1`, `reports/run-server-791649.log`):
+  `[SIM] ticks=718 ... effects=5360 unhandled=0`; `[PLAYER] update: ... managed=0 failures=0`; `[NPC] update: ... managed=0
+  failures=0`; 25 `Invariant Failed` lines (as before). `cargo test -p terraria_rs`: 1509 passed. `build-server` and
+  `build-host`: 0 errors.
+- **Gameplay test of 1d part 8:** see plan 64, "1d part 8 result".
+- **Still open (not Open items):** the client check of the deferred effects (the user's play test on a quiet machine,
+  for part 8's dust and instrument sounds too).
+
 ## Open
 
-- **1d, rest (presentation still synchronous; see 1d part 7):**
-  - 144 `SpawnFastRunParticles` (the `runSoundDelay` write and the `hermesStepSound` problem above);
-  - 517 `PlayInstruments` (state and network stay; its sounds defer);
-  - the projectile damage pump's hit visuals (ids 1000-1004): they broadcast particles or write projectile state, so
-    they stay commands unless the broadcast moves to the netcode (step 13).
-- **Gameplay test of 1d part 7:** see plan 64, "1d part 7 result".
+- **The projectile damage pump's hit visuals (ids 1000-1004):** they broadcast particles or write projectile state, so
+  they stay commands unless the broadcast moves to the netcode (step 13).
 - **1c:** the snapshot is packed by the C# host. Native-owned records are copied natively once the simulation owns them
   across the tick (step 10).
 - **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native
   order; players, NPCs and projectiles come first.
-- **Client check of the deferred effects:** needs the user's play test (quiet machine).
