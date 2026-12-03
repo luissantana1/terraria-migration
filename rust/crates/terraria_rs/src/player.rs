@@ -2413,6 +2413,10 @@ mod u40_teleport;
 mod teleport_search;
 mod u41_status;
 mod u42_onhit_contact;
+// Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
+pub mod mount_record;
+pub mod mount_data_table;
+pub mod mount;
 
 /// Whether the native pump runs an entry in production. The self-test entry is never routed.
 pub fn player_admitted(entry: i32) -> bool {

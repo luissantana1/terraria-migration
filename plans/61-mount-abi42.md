@@ -1,0 +1,71 @@
+# Plan 61: mounts and minecarts (ABI 42), the last Player piece
+
+Written 2026-12-02. Row NM-001 of `plans/58-player-module-roadmap.md`. Read plan 58 (player pump, units, gates) and
+plan 59 (generators, record pattern) first. The rules are the same: port, don't decline; integrate before the next ABI
+(admitted, census, no declines, pristine throws through CALL 630); mod-readiness (`PLATFORM_ARCHITECTURE.md` §10).
+
+## Why
+
+Mount state is read through `PlayerFacts` and every mount action is a managed CALL (player CALLs 3-5, 14, 16, 117,
+133, 160-170, 180, 593, 638, 639, 642, 736; tile service `SVC_FRAME_TRACK`). This is the last simulation code the
+player calls managed, other than the input-driven `QuickMount`/`QuickBuff` (decided: managed until PLATFORM step 1) and
+presentation.
+
+## Size (pristine `Terraria/`)
+
+| Source | Lines | Kind | Port |
+|---|---|---|---|
+| `Mount.Initialize` + `SetAs*` helpers (`SetAsHorse`, `SetAsChillet`, `SetAsMinecart`, `SetAsRollerSkate`, ...) | ~2,150 | data: `MountData` per mount type (69 fields, textures excluded) | generated table |
+| `Mount` instance fields | 40 fields | state | generated `MountRecord`, Pack/Apply, layout check |
+| Core: `SetMount` 112, `Dismount` 55, `CanMount` 25, `Reset` 21, `JumpHeight` 26, `JumpSpeed` 24, `CanFly` 21, `Flight`, `Hover` 215, `FatigueRecovery`, `AbilityRecovery` 23, `StartAbilityCharge` 26, `ResetFlightTime`, `TryBeginningFlight` 20, `CheckBuff`, `UpdateAfterEquips` 53, `TryDismount`, `TryEarlyDismount`, `TryPettingMount` 54 | ~750 | simulation | native |
+| `UpdateEffects` 412, `UpdateFrame` 945 (+ golf cart 53, velociraptor 19) | ~1,430 | simulation with dust/light/sound | native; dust, light and sound as ordered presentation effects |
+| Abilities: `UseAbility` 91, `AimAbility` 167, `UseDrill` 122, `UpdateDrill` 23, drill smart cursor 74, `ClampToDeadZone` 39, `CastSuperCartLaser` 34, `GetMinecartMechPoint` 26 | ~580 | simulation (projectiles through the existing spawn path) | native |
+| `Minecart.cs`: `TrackCollision` 396, `GetOnTrack` 45, `GetWheelsPositions` 14, `HitTrackSwitch`, `FlipSwitchTrack` 25, `TrackRotation`, `FrameTrack` 227, `PlaceTrack` 22, `TryFittingTileOrientation` 45 (+ helpers) | ~900 | tile grid and physics | native |
+| `Minecart.Initialize` | 446 | data: track tables | generated table |
+| Player mount-gated entries: `MowTheLawn`, `MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement`, `TryUsingDiggerCart`, `GetMinecartDamage`, `LightAlongMount` | ~400 | simulation | native |
+| `Mount.Draw` 577, `DoSpawnDust` 198, `DoFailedDismountDust` 54, the `Emit*`/`Do*MinecartEffect` helpers, `TrackColors` 121, `GetSourceRect` | ~1,100 | presentation | managed (renderer later) |
+
+About 4,000 lines to port by hand plus ~2,600 generated.
+
+## Units (continuing the player numbering after unit 42)
+
+| Unit | Scope | Done when |
+|---|---|---|
+| 43 | Generators: `tools/gen-mount-data.py` (`Initialize` + `SetAs*` → `player/mount_data_table.rs`, `--check` fixed point; mount type count from a registry, not a constant) and `tools/gen-minecart-data.py`; `MountRecord` generator (as `gen-item-record.py`), Pack/Apply, layout check, record self-check | table rows = `MountID.Count`; record round trip; sweep: every mount type's `MountData` managed vs table, 0 mismatches |
+| 44 | Mount core (row above) | unit tests from pristine values; CALLs 160-170, 180, 639, 642 switch to native |
+| 45 | `UpdateEffects`, `UpdateFrame` | CALL 166 and the frame CALLs native; presentation effects ordered |
+| 46 | Abilities and drill | CALLs 167, 168 native; drill tile ops through the existing tile commands |
+| 47 | Minecart physics and track tile ops (`SVC_FRAME_TRACK` native) | track sweep: `TrackCollision` and `FrameTrack` managed vs native over generated track layouts |
+| 48 | Player mount-gated entries (CALLs 3-5, 14, 16, 133, 593, 736) | admitted; census reached |
+
+## Gate (ABI 42)
+
+As plans 58/59: admitted, no declines, census failures 0 / managed 0 with a census phase that mounts each mount type
+on the census player (ground, air, water, a minecart on a generated track), 600-tick arms equal `oracle/mybase.txt`
+(rng column aside: the known flake), real save hash unchanged. The client play test (ride, fly, drill, minecart) is
+added to the player play test.
+
+## Mod-readiness
+
+`MountData` is a registry table (mods add mounts; vanilla rows registered first); the mount type count is the registry's;
+mount behaviour dispatches through one table per hook (`update_effects`, `update_frame`, `use_ability`), with vanilla's
+`switch (_type)` cases as the entries; `MountRecord` gets an extension slot.
+
+## Progress
+
+### Unit 43 (2026-12-02): done
+
+- Rewriter mode `mount-private-fields` (the `player-private-fields` rewrite generalized: `RewritePrivateFields`): 24
+  edits on `server/` and on `host/`, then 0 (fixed point).
+- `tools/gen-mount-record.py` → `player/mount_record.rs`, `csharp/common/PortDiag/MountRecord.g.cs`: 21 managed fields
+  plus the extension slot (22 fields, 70 bytes). Left out: `_data` (native reads the table by `_type`), `_debugDraw`,
+  `_mountSpecificData` (per-mount object: the units that use it), `_defaultDelegatesData`.
+- `tools/gen-mount-data.py` → `player/mount_data_table.rs`: a small interpreter over `Mount.Initialize` and the four
+  `SetAs*` helpers as a dedicated server runs them (texture blocks skipped and checked to touch only presentation);
+  66 rows, delegates as name ids (`PlayerSize` matters to the simulation), the static vectors (Scutlix eyes after the
+  `-=` loop, the drill / Scutlix / Santank texture sizes). Any other statement form stops the script.
+- `player/mount.rs`: exports for the checks. `MountRecordBridge.SelfCheck` (from `PlayerBridge.Ready`): layout, round
+  trip, per-field mapping; `MOUNT_DATA_SWEEP=1` compares every type's managed `MountData` with the table.
+- Evidence `reports/run-server-476981.log` (600 ticks, PLAYER_LIVE MOUNT_DATA_SWEEP): `[MOUNT] record self-check: 22
+  fields, 70 bytes, round trip same, per-field mapping same`; `[MOUNT] data sweep: types 66, fields 4303, mismatches 0`;
+  md5 `3c845d60b2ea` = `mybase`. cargo test: the mount tests pass (1,464 total).

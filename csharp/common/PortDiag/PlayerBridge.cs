@@ -416,7 +416,7 @@ internal static unsafe partial class PlayerBridge
 			_players = new NativeNpcPlayer[PlayerSlots];
 			_peers = new NativeNpcPeer[NpcSlots];
 			_projectiles = new NativePlayerProjectilePeer[ProjectileSlots];
-			if (!RecordSelfCheck() || !ItemRecordBridge.SelfCheck() || !ItemEntrySelfCheck() || !PushBuffTable() || !ArmorSetBenefitsCheck() || !PumpSelfCheck()) return false;
+			if (!RecordSelfCheck() || !ItemRecordBridge.SelfCheck() || !MountRecordBridge.SelfCheck() || !ItemEntrySelfCheck() || !PushBuffTable() || !ArmorSetBenefitsCheck() || !PumpSelfCheck()) return false;
 			_ready = 1;
 			return true;
 		}

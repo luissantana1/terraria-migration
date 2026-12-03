@@ -266,7 +266,7 @@ N32-012 evidence (`reports/player-abi32/census/`):
 
 | ID | Status | Result |
 |---|---|---|
-| NM-001 | todo | `Mount.cs` behaviour (~2,000 of its 6,730 lines: `UpdateEffects`, `UpdateFrame` simulation parts, abilities, `Dismount`/`SetMount`, the cart and track code, `JumpHeight`/`JumpSpeed`), and the mount-gated entries of ABI 32 (`MowTheLawn`, `MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement`, `TryUsingDiggerCart`). Until then mount state comes from `PlayerFacts` and changes through CALLs. Census phase: mount each mount type |
+| NM-001 | in progress (plans/61, ABI 42; unit 43 done) | `Mount.cs` behaviour (~2,000 of its 6,730 lines: `UpdateEffects`, `UpdateFrame` simulation parts, abilities, `Dismount`/`SetMount`, the cart and track code, `JumpHeight`/`JumpSpeed`), and the mount-gated entries of ABI 32 (`MowTheLawn`, `MowGrassTile`, `WallClimbMovement`, `RollerSkateMovement`, `TryUsingDiggerCart`). Until then mount state comes from `PlayerFacts` and changes through CALLs. Census phase: mount each mount type |
 
 ### ABI 33: ItemCheck (~13,500 native lines)
 
