@@ -1,0 +1,119 @@
+# Plan 62: mod-readiness audit (PLATFORM_ARCHITECTURE step 0b)
+
+Written 2026-12-03, before any 0b change. Scope: the Rust crate `rust/crates/terraria_rs/src` (~303,000 lines; in scope
+NPC ~69,600, projectile ~23,400, player ~67,000, item ~30,000 without its generated table, tile / collision / liquid
+~11,500). The rules are PLATFORM_ARCHITECTURE §10 ("Rules the port follows now"). Method: searches per rule, then a
+read of each hit. Counts are from the code at `336ad96`.
+
+## Summary
+
+| Rule | State | Work |
+|---|---|---|
+| 1. No compile-time content counts | ~25 places: 1 count constant, 2 content-sized record arrays, ~20 hand-copied `*.Sets` | small to medium |
+| 2. Content data as tables | done where vanilla sets plain fields (item defaults, recipes, drops, shops, mounts, tracks are generated tables) | none found |
+| 3. One dispatch point per type-switched behaviour | NPC AI: one dispatcher, already a clean `style => module` switch; projectile AI: three dispatchers with bodies inline; per-type behaviour switches in buffs, equipment, shooting, NPC death, set bonuses, spawn selection | **the bulk of 0b** |
+| 4. Named, separate subsystems | holds for what is ported (NPC spawning is its own units; biomes, music, UI, generation are not ported yet) | spawn selection is also a rule 3 item |
+| 5. Extension slot on every record | item and mount have one; **player, NPC, projectile do not**; tile entities and the world have no native record yet | medium (layout change, ABI bump each) |
+| 6. Changes through ordered commands | holds: native code never holds mutable access to another entity; changes go out as commands | none |
+| 7. Names in saves and the network | Rust writes no files; saves and the network are pristine C# (numeric ids), 124 NET_SEND sites | belongs to step 13 (netcode rewrite) and the save port, not 0b |
+
+## Rule 1: compile-time content counts
+
+Count constants and content-sized arrays:
+
+- `player/u2_body_b.rs:62` `BUFF_ID_COUNT: i32 = 401`.
+- `player/record.rs:2000` `owned_projectile_counts: [i32; 1136]` (ProjectileID.Count baked into the PlayerRecord layout;
+  also `player/u28_buff_ops.rs:634, 655` test arrays). Needs a side table sized from the registry.
+- `npc.rs:29` `NPC_BUFF_IMMUNE_WORDS = 16` (NPC.buffImmune as a 512-bit set in the NpcRecord: a 512-buff cap).
+- `npc/update/u3_collision.rs:437` `SANDSHARK_IGNORED: [u8; 1024]` (a tile set sized past TileID.Count).
+- Not violations: `VOODOO_NPC_WORDS` (NPC slots, §4.4 keeps slot caps), `snapshot.rs SLOTS = 401` (Main.item slots).
+
+Hand-copied `*.Sets` (vanilla sets written as literals in Rust; mods extend these, so they must come from a registry):
+
+| Set | Copies |
+|---|---|
+| `MountID.Sets.Cart` | `player/mount.rs` (`is_cart_type`), `player/u7_jump.rs:81` (`MOUNT_CART_SET`), `player/u10_grapple.rs` |
+| `MountID.Sets.DontDismountWhenCCed` / `DontHoldItems` / `IsRollerSkates` / `CanUseHooks` | `player/mount.rs`, `player/u15_styles.rs`, `player/u33_equip_func_b.rs`, `player/u10_grapple.rs` |
+| `ArmorIDs.Wing.Sets.AlwaysAnimated` | `player/mount.rs` (`wing_always_animated`) |
+| `ProjectileID.Sets.DismountsPlayersOnHit` | `player/u37_hurt.rs` (877..=879) |
+| `NPCID.Sets.CritterThatCanTurnOnPlayers` | `npc/ai_003/util.rs`, `npc/update/u8_contact.rs`, `player/u42_onhit_contact.rs:46` |
+| `NPCID.Sets.CountsAsCritter` | `player/u42_onhit_contact.rs` (`COUNTS_AS_CRITTER`) |
+| `NPCID.Sets.BoundTownNPCs` | `npc/ai_000.rs:27` |
+| `NPCID.Sets.SlimeCanContainItems` | `player/u41_status.rs` |
+| `TileID.Sets.ForAdvancedCollision` (sandshark, sand) | `npc/update/u3_collision.rs`, `npc/ai_103.rs`, `player/u12_tiles.rs` |
+| other tile sets in `player/u12_tiles.rs` (3), `npc/ai_068.rs`, `npc/update/u8_contact.rs` | one each |
+| `Main.tileRope` | `player/u10_grapple.rs` (`tile_rope`) |
+| `TileID.Sets.Platforms` | `item/recipe_table.rs` (`PLATFORM_TILES`) |
+
+The projectile module does this right already: its sets (`wall_allows_wind`, `tree_trunk`, `cracked_brick`, ...) are
+tables the host pushes at start-up, sized by the managed arrays. The fix for the list above is the same: a set table per
+`*.Sets` entry, filled from the registry (vanilla rows first), and one lookup function used by every copy.
+
+Not rule 1: the ~240 `matches!(t, a | b | ...)` with literal ids are mostly pristine's own inline `type == A || ...`
+behaviour checks; they belong to rule 3 where they decide per-type behaviour, and stay where they are inside one style.
+
+## Rule 3: dispatch points
+
+Already a single dispatch point:
+
+- NPC AI: `npc.rs:1319` (`npc_ai_admitted`) and `npc.rs:1460` (`dispatch`), 129 styles each, `style => ai_NNN::...`.
+  Turning it into a registered table is mechanical (a `static` of function pointers built from the style modules, the
+  registry adding modded styles after vanilla's).
+- Mounts: `UpdateFrame` / `UpdateEffects` / abilities switch on `_type` (unit 55 files): one function each; becomes a
+  per-hook table (`update_effects`, `update_frame`, `use_ability`) as plan 61's mod-readiness section says.
+
+Needs restructuring:
+
+- **Projectile AI**, three dispatchers with the style bodies inline: `projectile.rs:1542` `projectile_ai_pure`,
+  `projectile.rs:1606` `projectile_ai_simple_advance_with_context` (a `match (ai_style, phase)` of ~150 style-phase arms,
+  plus routing `matches!` at 1604), `projectile.rs:7075` `projectile_ai_context_advance` (an `if ai_style == N` chain of
+  10 styles, then another `match (ai_style, phase)`), plus `projectile/ai26_*`. The C# ProjectileBridge also routes by
+  style. 0b: one table `style -> (kind, advance fn)`; the inline bodies move into per-style functions unchanged.
+- **Per-type behaviour inside player units** (pristine `switch (type)` translated as phase machines): buffs
+  (`u25_buffs_a.rs`, `u26_buffs_b.rs`, `u27_buffs_c.rs`, 219-320 arms each), equipment effects (`u32_equip_func_a.rs`,
+  `u33_equip_func_b.rs`), armor (`u31_armor.rs:167`), set bonuses (`set_effects.rs:11`, 52 arms), shooting
+  (`u18_shoot_b.rs:525`, `u19_shoot_c.rs:692`), item use (`u13_use.rs:977`).
+- **Per-type behaviour in NPC units**: NPC buff effects (`npc/update/u2_buffs.rs:212`), death (`npc/update/u7_death.rs:661`,
+  35 arms), spawn selection (`npc/update/u11_select_a.rs` .. `u14_select_d.rs`, ~4,100 lines of pristine's spawn chain:
+  modded NPCs need a spawn pool).
+- **Item**: drop conditions (`item/drop_rules.rs:506`): a closed `Cond` enum evaluated by one `match` (59 arms), so
+  already one dispatch point; mods need it as a registry of condition functions.
+
+Order of value for mods (tModLoader's most used hooks first): NPC AI, projectile AI, buffs, item use / shoot,
+equipment, spawn pool, death / loot, set bonuses, mounts.
+
+## Rule 5: extension slots
+
+| Record | Slot |
+|---|---|
+| `ItemRecord` (`item_record.rs:223`) | `ext: u32` |
+| `MountRecord` (`player/mount_record.rs`) | `ext: u32` |
+| `PlayerRecord` (`player/record.rs`, generated) | missing |
+| `NpcRecord` (`npc.rs`) | missing |
+| `ProjectileRecord` (`projectile.rs`) | missing |
+| tile entities, world | no native record yet (gets the slot when ported) |
+
+Each addition changes a record layout: the generator (player) or the hand mirror (NPC, projectile), the C# struct, the
+layout check, and a state version bump.
+
+## Rules 4, 6, 7
+
+- Rule 4: NPC spawning is separate units (spawn flow, spawn tile, selection A-D), called by the update. Biome detection
+  (`UpdateBiomes`), music, UI and generation are still managed. Nothing ported inlines one subsystem into another.
+- Rule 6: no `&mut` access to another entity's table anywhere in the crate; strikes, spawns, buffs on others and tile
+  edits go out as commands.
+- Rule 7: no file I/O in Rust. Saves are pristine C#; the network is pristine `NetMessage.SendData` (124 NET_SEND sites).
+  Content names in saves and packets come with the save port and the netcode rewrite (§11 step 13).
+
+## Proposed 0b work, in order
+
+1. Rule 5: `ext` on PlayerRecord, NpcRecord, ProjectileRecord (one ABI bump each; gates as usual).
+2. Rule 1: a set registry (`*.Sets` tables pushed or generated, sized by the registry) replacing the ~20 hand copies;
+   `BUFF_ID_COUNT` from the buff table; `owned_projectile_counts` and the NPC buff-immunity set out of the fixed record
+   arrays into registry-sized side storage.
+3. Rule 3: NPC AI and mount hooks as registered tables (mechanical); projectile AI to one table with per-style
+   functions (the largest change: moving inline bodies); then the per-type player and NPC behaviours, starting with
+   buffs and item use, ending with the spawn pool.
+
+Gate for each step, as for every port step: 600-tick arms equal `mybase`, the census with 0 managed / 0 failures, the
+world hash unchanged; no behaviour change.
