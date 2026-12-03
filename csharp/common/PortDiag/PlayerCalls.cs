@@ -181,6 +181,7 @@ internal static unsafe partial class PlayerBridge
 		// ABI 35 unit 40 (PlayerTeleportCalls.cs): Teleport and Shellphone_Spawn CALLs 819..825.
 		if (id >= PlayerBridge.TeleportCallFirst && id <= PlayerBridge.TeleportCallLast) return ExecuteTeleportCall(p, id, ref c, result);
 		if (id == TeleportCall.TeleportDust) return ExecuteTeleportCall(p, id, ref c, result);
+		if (id == DoubleJumpCall.DoubleJumpDust) { ExecuteDoubleJumpDust(p, ref c); return true; }
 		// ABI 35 unit 42 (PlayerOnHitCalls.cs): OnHit, CollideWithNPCs and ApplyDamageToNPC CALLs 827..839.
 		if (id >= PlayerBridge.OnHitCallFirst && id <= PlayerBridge.OnHitCallLast) return ExecuteOnHitCall(p, id, ref c, result);
 		// ABI 35 phase D audit (PlayerAuditCalls.cs): the split whole-body CALLs 842..844.

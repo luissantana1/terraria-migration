@@ -1322,6 +1322,7 @@ pub const PLAYER_CALL_KILL_ME_FOR_GOOD_CHECK: i32 = 765; // B: !Main.ActivePlaye
 pub const PLAYER_CALL_KILL_ME_FOR_GOOD_DELETE: i32 = 766; // V: the file deletes and Main.ActivePlayerFileData = new PlayerFileData()
 pub const PLAYER_CALL_KILL_DUST_EXPLOSION: i32 = 767; // V: i1 hitDirection: the 100-dust loop of KillMe_DustExplosion
 pub const PLAYER_CALL_TELEPORT_DUST: i32 = 862; // V: i1 style, i2 lastPortalColorIndex, i3 lastTeleportPylonStyleUsed, f0 teleportTime: UpdateTeleportVisuals' dust (presentation)
+pub const PLAYER_CALL_DOUBLE_JUMP_DUST: i32 = 863; // V: i1 branch mask (1 cloud, 2 sandstorm, 4 fart, 8 unicorn, 16 sail, 32 blizzard, 64 gore), i2 jump: DoubleJumpVisuals' dust (presentation)
 // ABI 35 unit 38 (dodge_dead_ghost): CALLs 769..=783, executed by PlayerDodgeCalls.cs. The dodges' NET_SEND carries its
 // message value in f0; the spectating and the input blocks read the managed Player and the statics.
 pub const PLAYER_CALL_DODGE_NET_SEND: i32 = 769; // V: NetMessage.SendData(62, -1, -1, null, whoAmI, f0) (the dodges, owner)
@@ -2844,7 +2845,7 @@ fn selftest_advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, rn
 /// write to game state, no network message), deferred as effects by platform step 1d (`sim::defer_if`).
 /// The player CALLs whose handlers only show or play something (1d parts 2 and 5). Their effects are played after the
 /// tick. Not here: the CALLs that write state or send a message (see plan 63, 1d part 5).
-pub const PLAYER_PRESENTATION_CALLS: [i32; 18] = [
+pub const PLAYER_PRESENTATION_CALLS: [i32; 19] = [
     PLAYER_CALL_UPDATE_HAIR_DYE_DUST,
     PLAYER_CALL_UPDATE_PARTICLES,
     PLAYER_CALL_UPDATE_ARMOR_LIGHTS,
@@ -2863,6 +2864,7 @@ pub const PLAYER_PRESENTATION_CALLS: [i32; 18] = [
     PLAYER_CALL_KILL_DUST_EXPLOSION,
     PLAYER_CALL_EMIT_MAX_MANA_EFFECT,
     PLAYER_CALL_TELEPORT_DUST,
+    PLAYER_CALL_DOUBLE_JUMP_DUST,
 ];
 
 /// Step 1d part 6: the item-row presentation CALLs (512..=516). They are deferred with the item fields their handlers

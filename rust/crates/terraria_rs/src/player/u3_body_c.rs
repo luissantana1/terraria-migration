@@ -110,6 +110,40 @@ fn trying_to_hover_up(r: &PlayerRecord) -> bool {
     b(r.control_up) || b(r.try_keeping_hovering_up)
 }
 
+/// DoubleJumpVisuals' branch choice (pristine Player.cs 22070), in the handler's order, as a mask: 1 cloud, 2 sandstorm,
+/// 4 fart, 8 unicorn, 16 sail, 32 blizzard; 64 when the sandstorm gore is due (miscCounter % 3 == 0). The one state write,
+/// `sandStorm = true`, is made here, in the sandstorm branch. The mask is the deferred part's payload.
+fn double_jump_visuals_write(r: &mut PlayerRecord) -> i32 {
+    let down = r.grav_dir == 1f32 && r.velocity_y < 0f32;
+    let up = r.grav_dir == -1f32 && r.velocity_y > 0f32;
+    let dir = down || up;
+    let sail_dir = (r.grav_dir == 1f32 && r.velocity_y < 1f32) || (r.grav_dir == -1f32 && r.velocity_y > 1f32);
+    let mut mask = 0;
+    if b(r.is_performing_jump_cloud) && b(r.has_jump_option_cloud) && !b(r.can_jump_again_cloud) && (b(r.can_jump_again_sandstorm) || !b(r.has_jump_option_sandstorm)) && dir {
+        mask |= 1;
+    }
+    if b(r.is_performing_jump_sandstorm) && b(r.has_jump_option_sandstorm) && !b(r.can_jump_again_sandstorm) && dir {
+        mask |= 2;
+        r.sand_storm = 1;
+        if r.misc_counter % 3 == 0 {
+            mask |= 64;
+        }
+    }
+    if b(r.is_performing_jump_fart) && b(r.has_jump_option_fart) && !b(r.can_jump_again_fart) && dir {
+        mask |= 4;
+    }
+    if b(r.is_performing_jump_unicorn) && b(r.has_jump_option_unicorn) && !b(r.can_jump_again_unicorn) && dir {
+        mask |= 8;
+    }
+    if b(r.is_performing_jump_sail) && b(r.has_jump_option_sail) && !b(r.can_jump_again_sail) && sail_dir {
+        mask |= 16;
+    }
+    if b(r.is_performing_jump_blizzard) && b(r.has_jump_option_blizzard) && !b(r.can_jump_again_blizzard) && dir {
+        mask |= 32;
+    }
+    mask
+}
+
 fn call_b(id: i32, v: bool) -> PlayerCommand {
     let mut c = call(id);
     c.ints[1] = v as i32;
@@ -296,7 +330,19 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 return yield_at(state, P_CARPET, call(id));
             }
             P_CARPET => return yield_at(state, P_DOUBLE_JUMP_VISUALS, call(PLAYER_CALL_CARPET_MOVEMENT)),
-            P_DOUBLE_JUMP_VISUALS => return yield_at(state, P_FLAGS, call(PLAYER_CALL_DOUBLE_JUMP_VISUALS)),
+            P_DOUBLE_JUMP_VISUALS => {
+                // Step 1d part 7: DoubleJumpVisuals' branch choice and its one state write (sandStorm) are native; the
+                // dust, gore and random draws are the deferred CALL PLAYER_CALL_DOUBLE_JUMP_DUST.
+                let mask = double_jump_visuals_write(&mut state.record);
+                if mask == 0 {
+                    state.phase = P_FLAGS;
+                } else {
+                    let mut c = call(PLAYER_CALL_DOUBLE_JUMP_DUST);
+                    c.ints[1] = mask;
+                    c.ints[2] = state.record.jump;
+                    return yield_at(state, P_FLAGS, c);
+                }
+            }
             P_FLAGS => {
                 let jump_speed = state.statics.jump_speed;
                 let r = &mut state.record;
@@ -826,7 +872,6 @@ mod tests {
                 PLAYER_CALL_DASH_MOVEMENT,
                 PLAYER_CALL_WALLSLIDE_MOVEMENT,
                 PLAYER_CALL_CARPET_MOVEMENT,
-                PLAYER_CALL_DOUBLE_JUMP_VISUALS,
                 PLAYER_CALL_WING_FRAME,
             ]
         );
@@ -860,6 +905,32 @@ mod tests {
         assert_eq!(&ids[ids.len() - 2..], &[PLAYER_CALL_MOUNT_TRY_DISMOUNT, PLAYER_CALL_CANCEL_JUMP_VISUALS]);
         assert_eq!({ s.phase }, D_AFTER_BRANCH);
         assert_eq!(({ s.record.velocity_y }, { s.record.max_run_speed }), (0.4, 2.0));
+    }
+
+    /// Step 1d part 7: the sandstorm branch choice and its write are native; the mask is the deferred payload.
+    #[test]
+    fn double_jump_visuals_mask_and_sandstorm_write() {
+        let mut r = PlayerRecord::default();
+        r.grav_dir = 1.0;
+        r.velocity_y = -2.0;
+        r.is_performing_jump_sandstorm = 1;
+        r.has_jump_option_sandstorm = 1;
+        r.misc_counter = 6;
+        assert_eq!(double_jump_visuals_write(&mut r), 2 | 64, "sandstorm and its gore (miscCounter % 3 == 0)");
+        assert_eq!(r.sand_storm, 1);
+        // Not falling in the jump's direction: nothing is due and nothing is written.
+        r.sand_storm = 0;
+        r.velocity_y = 2.0;
+        assert_eq!(double_jump_visuals_write(&mut r), 0);
+        assert_eq!(r.sand_storm, 0);
+        // Sail uses its own velocity threshold (1f), and the gore gate is off for miscCounter 7.
+        r.is_performing_jump_sandstorm = 0;
+        r.is_performing_jump_sail = 1;
+        r.has_jump_option_sail = 1;
+        r.velocity_y = 0.5;
+        r.misc_counter = 7;
+        assert_eq!(double_jump_visuals_write(&mut r), 16);
+        assert_eq!(r.sand_storm, 0);
     }
 
     #[test]
