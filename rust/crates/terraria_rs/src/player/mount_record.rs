@@ -50,14 +50,104 @@ pub struct MountRecord {
     pub walking_grace_time_left: i32,
     /// `_active (bool)`
     pub active: u8,
+    /// `data_type (int)`
+    pub data_type: i32,
+    /// `spec_kind (int)`
+    pub spec_kind: i32,
+    /// `spec_bool (bool)`
+    pub spec_bool: u8,
+    /// `drill_diodeRotationTarget (float)`
+    pub drill_diode_rotation_target: f32,
+    /// `drill_diodeRotation (float)`
+    pub drill_diode_rotation: f32,
+    /// `drill_outerRingRotation (float)`
+    pub drill_outer_ring_rotation: f32,
+    /// `drill_beamCooldown (int)`
+    pub drill_beam_cooldown: i32,
+    /// `drill_crosshairPositionX (float)`
+    pub drill_crosshair_position_x: f32,
+    /// `drill_crosshairPositionY (float)`
+    pub drill_crosshair_position_y: f32,
+    /// `drill_beam0_curTileTargetX (int)`
+    pub drill_beam0_cur_tile_target_x: i32,
+    /// `drill_beam0_curTileTargetY (int)`
+    pub drill_beam0_cur_tile_target_y: i32,
+    /// `drill_beam0_cooldown (int)`
+    pub drill_beam0_cooldown: i32,
+    /// `drill_beam0_lastPurpose (int)`
+    pub drill_beam0_last_purpose: i32,
+    /// `drill_beam1_curTileTargetX (int)`
+    pub drill_beam1_cur_tile_target_x: i32,
+    /// `drill_beam1_curTileTargetY (int)`
+    pub drill_beam1_cur_tile_target_y: i32,
+    /// `drill_beam1_cooldown (int)`
+    pub drill_beam1_cooldown: i32,
+    /// `drill_beam1_lastPurpose (int)`
+    pub drill_beam1_last_purpose: i32,
+    /// `drill_beam2_curTileTargetX (int)`
+    pub drill_beam2_cur_tile_target_x: i32,
+    /// `drill_beam2_curTileTargetY (int)`
+    pub drill_beam2_cur_tile_target_y: i32,
+    /// `drill_beam2_cooldown (int)`
+    pub drill_beam2_cooldown: i32,
+    /// `drill_beam2_lastPurpose (int)`
+    pub drill_beam2_last_purpose: i32,
+    /// `drill_beam3_curTileTargetX (int)`
+    pub drill_beam3_cur_tile_target_x: i32,
+    /// `drill_beam3_curTileTargetY (int)`
+    pub drill_beam3_cur_tile_target_y: i32,
+    /// `drill_beam3_cooldown (int)`
+    pub drill_beam3_cooldown: i32,
+    /// `drill_beam3_lastPurpose (int)`
+    pub drill_beam3_last_purpose: i32,
+    /// `drill_beam4_curTileTargetX (int)`
+    pub drill_beam4_cur_tile_target_x: i32,
+    /// `drill_beam4_curTileTargetY (int)`
+    pub drill_beam4_cur_tile_target_y: i32,
+    /// `drill_beam4_cooldown (int)`
+    pub drill_beam4_cooldown: i32,
+    /// `drill_beam4_lastPurpose (int)`
+    pub drill_beam4_last_purpose: i32,
+    /// `drill_beam5_curTileTargetX (int)`
+    pub drill_beam5_cur_tile_target_x: i32,
+    /// `drill_beam5_curTileTargetY (int)`
+    pub drill_beam5_cur_tile_target_y: i32,
+    /// `drill_beam5_cooldown (int)`
+    pub drill_beam5_cooldown: i32,
+    /// `drill_beam5_lastPurpose (int)`
+    pub drill_beam5_last_purpose: i32,
+    /// `drill_beam6_curTileTargetX (int)`
+    pub drill_beam6_cur_tile_target_x: i32,
+    /// `drill_beam6_curTileTargetY (int)`
+    pub drill_beam6_cur_tile_target_y: i32,
+    /// `drill_beam6_cooldown (int)`
+    pub drill_beam6_cooldown: i32,
+    /// `drill_beam6_lastPurpose (int)`
+    pub drill_beam6_last_purpose: i32,
+    /// `drill_beam7_curTileTargetX (int)`
+    pub drill_beam7_cur_tile_target_x: i32,
+    /// `drill_beam7_curTileTargetY (int)`
+    pub drill_beam7_cur_tile_target_y: i32,
+    /// `drill_beam7_cooldown (int)`
+    pub drill_beam7_cooldown: i32,
+    /// `drill_beam7_lastPurpose (int)`
+    pub drill_beam7_last_purpose: i32,
+    /// `extra_frame (int)`
+    pub extra_frame: i32,
+    /// `extra_frameCounter (float)`
+    pub extra_frame_counter: f32,
+    /// `fly_showFlyingFrames (bool)`
+    pub fly_show_flying_frames: u8,
+    /// `fly_allowedToFly (bool)`
+    pub fly_allowed_to_fly: u8,
     /// Extension slot (§10 rule 5): an index into per-mod side storage; 0 is none.
     pub ext: u32,
 }
 
 /// `size_of::<MountRecord>()`; the C# side checks the same number through `trs_mount_record_layout`.
-pub const MOUNT_RECORD_SIZE: usize = 70;
+pub const MOUNT_RECORD_SIZE: usize = 241;
 /// Number of managed fields the record mirrors.
-pub const MOUNT_RECORD_FIELDS: usize = 22;
+pub const MOUNT_RECORD_FIELDS: usize = 67;
 
 impl Default for MountRecord {
     /// All zero (an air item has `type` 0 and `stack` 0). Every field is a plain number, so zero is valid.

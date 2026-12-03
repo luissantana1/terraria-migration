@@ -30,12 +30,57 @@ internal unsafe struct NativeMountRecord
 	internal byte _shouldSuperCart;
 	internal int _walkingGraceTimeLeft;
 	internal byte _active;
+	internal int data_type;
+	internal int spec_kind;
+	internal byte spec_bool;
+	internal float drill_diodeRotationTarget;
+	internal float drill_diodeRotation;
+	internal float drill_outerRingRotation;
+	internal int drill_beamCooldown;
+	internal float drill_crosshairPositionX;
+	internal float drill_crosshairPositionY;
+	internal int drill_beam0_curTileTargetX;
+	internal int drill_beam0_curTileTargetY;
+	internal int drill_beam0_cooldown;
+	internal int drill_beam0_lastPurpose;
+	internal int drill_beam1_curTileTargetX;
+	internal int drill_beam1_curTileTargetY;
+	internal int drill_beam1_cooldown;
+	internal int drill_beam1_lastPurpose;
+	internal int drill_beam2_curTileTargetX;
+	internal int drill_beam2_curTileTargetY;
+	internal int drill_beam2_cooldown;
+	internal int drill_beam2_lastPurpose;
+	internal int drill_beam3_curTileTargetX;
+	internal int drill_beam3_curTileTargetY;
+	internal int drill_beam3_cooldown;
+	internal int drill_beam3_lastPurpose;
+	internal int drill_beam4_curTileTargetX;
+	internal int drill_beam4_curTileTargetY;
+	internal int drill_beam4_cooldown;
+	internal int drill_beam4_lastPurpose;
+	internal int drill_beam5_curTileTargetX;
+	internal int drill_beam5_curTileTargetY;
+	internal int drill_beam5_cooldown;
+	internal int drill_beam5_lastPurpose;
+	internal int drill_beam6_curTileTargetX;
+	internal int drill_beam6_curTileTargetY;
+	internal int drill_beam6_cooldown;
+	internal int drill_beam6_lastPurpose;
+	internal int drill_beam7_curTileTargetX;
+	internal int drill_beam7_curTileTargetY;
+	internal int drill_beam7_cooldown;
+	internal int drill_beam7_lastPurpose;
+	internal int extra_frame;
+	internal float extra_frameCounter;
+	internal byte fly_showFlyingFrames;
+	internal byte fly_allowedToFly;
 	internal uint ext;
 }
 
 internal static unsafe partial class MountRecordBridge
 {
-	internal const int RecordFieldCount = 22;
+	internal const int RecordFieldCount = 67;
 
 	internal static void Pack(Mount mount, ref NativeMountRecord r)
 	{
@@ -60,6 +105,7 @@ internal static unsafe partial class MountRecordBridge
 		r._shouldSuperCart = mount._shouldSuperCart ? (byte)1 : (byte)0;
 		r._walkingGraceTimeLeft = mount._walkingGraceTimeLeft;
 		r._active = mount._active ? (byte)1 : (byte)0;
+		PackSpecific(mount, ref r);
 	}
 
 	internal static void Apply(Mount mount, ref NativeMountRecord r)
@@ -85,6 +131,7 @@ internal static unsafe partial class MountRecordBridge
 		mount._shouldSuperCart = r._shouldSuperCart != 0;
 		mount._walkingGraceTimeLeft = r._walkingGraceTimeLeft;
 		mount._active = r._active != 0;
+		ApplySpecific(mount, ref r);
 	}
 
 	/// (managed field, byte offset, byte size, kind) in NativeMountRecord order (kinds as in PlayerBridge.RecordLayout).
@@ -93,6 +140,14 @@ internal static unsafe partial class MountRecordBridge
 		("_type", 0, 4, "int4"), ("_flipDraw", 4, 1, "bool"), ("_frame", 5, 4, "int4"), ("_frameCounter", 9, 4, "f4"), ("_frameExtra", 13, 4, "int4"), ("_frameExtraCounter", 17, 4, "f4"),
 		("_frameState", 21, 4, "int4"), ("_flyTime", 25, 4, "int4"), ("_idleTime", 29, 4, "int4"), ("_idleTimeNext", 33, 4, "int4"), ("_fatigue", 37, 4, "f4"), ("_fatigueMax", 41, 4, "f4"),
 		("_abilityCharging", 45, 1, "bool"), ("_abilityCharge", 46, 4, "int4"), ("_abilityCooldown", 50, 4, "int4"), ("_abilityDuration", 54, 4, "int4"), ("_abilityActive", 58, 1, "bool"), ("_aiming", 59, 1, "bool"),
-		("_shouldSuperCart", 60, 1, "bool"), ("_walkingGraceTimeLeft", 61, 4, "int4"), ("_active", 65, 1, "bool"), ("ext", 66, 4, "native"),
+		("_shouldSuperCart", 60, 1, "bool"), ("_walkingGraceTimeLeft", 61, 4, "int4"), ("_active", 65, 1, "bool"), ("data_type", 66, 4, "int4"), ("spec_kind", 70, 4, "int4"), ("spec_bool", 74, 1, "bool"),
+		("drill_diodeRotationTarget", 75, 4, "f4"), ("drill_diodeRotation", 79, 4, "f4"), ("drill_outerRingRotation", 83, 4, "f4"), ("drill_beamCooldown", 87, 4, "int4"), ("drill_crosshairPositionX", 91, 4, "f4"), ("drill_crosshairPositionY", 95, 4, "f4"),
+		("drill_beam0_curTileTargetX", 99, 4, "int4"), ("drill_beam0_curTileTargetY", 103, 4, "int4"), ("drill_beam0_cooldown", 107, 4, "int4"), ("drill_beam0_lastPurpose", 111, 4, "int4"), ("drill_beam1_curTileTargetX", 115, 4, "int4"), ("drill_beam1_curTileTargetY", 119, 4, "int4"),
+		("drill_beam1_cooldown", 123, 4, "int4"), ("drill_beam1_lastPurpose", 127, 4, "int4"), ("drill_beam2_curTileTargetX", 131, 4, "int4"), ("drill_beam2_curTileTargetY", 135, 4, "int4"), ("drill_beam2_cooldown", 139, 4, "int4"), ("drill_beam2_lastPurpose", 143, 4, "int4"),
+		("drill_beam3_curTileTargetX", 147, 4, "int4"), ("drill_beam3_curTileTargetY", 151, 4, "int4"), ("drill_beam3_cooldown", 155, 4, "int4"), ("drill_beam3_lastPurpose", 159, 4, "int4"), ("drill_beam4_curTileTargetX", 163, 4, "int4"), ("drill_beam4_curTileTargetY", 167, 4, "int4"),
+		("drill_beam4_cooldown", 171, 4, "int4"), ("drill_beam4_lastPurpose", 175, 4, "int4"), ("drill_beam5_curTileTargetX", 179, 4, "int4"), ("drill_beam5_curTileTargetY", 183, 4, "int4"), ("drill_beam5_cooldown", 187, 4, "int4"), ("drill_beam5_lastPurpose", 191, 4, "int4"),
+		("drill_beam6_curTileTargetX", 195, 4, "int4"), ("drill_beam6_curTileTargetY", 199, 4, "int4"), ("drill_beam6_cooldown", 203, 4, "int4"), ("drill_beam6_lastPurpose", 207, 4, "int4"), ("drill_beam7_curTileTargetX", 211, 4, "int4"), ("drill_beam7_curTileTargetY", 215, 4, "int4"),
+		("drill_beam7_cooldown", 219, 4, "int4"), ("drill_beam7_lastPurpose", 223, 4, "int4"), ("extra_frame", 227, 4, "int4"), ("extra_frameCounter", 231, 4, "f4"), ("fly_showFlyingFrames", 235, 1, "bool"), ("fly_allowedToFly", 236, 1, "bool"),
+		("ext", 237, 4, "native"),
 	};
 }

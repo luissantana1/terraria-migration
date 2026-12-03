@@ -212,7 +212,13 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 state.phase = P_ABILITY;
             }
-            P_ABILITY => return yield_at(state, P_CART, call(PLAYER_CALL_MOUNT_ABILITY_RECOVERY)),
+            P_ABILITY => {
+                // ABI 42: mount.AbilityRecovery() runs natively on the packed mount (was CALL 165).
+                let mut mount = state.statics.mount;
+                mount.ability_recovery().map_err(|_| PLAYER_ERR_MOUNT)?;
+                state.statics.mount = mount;
+                state.phase = P_CART;
+            }
             P_CART => {
                 if f.mount(PLAYER_MOUNT_CART) && state.record.velocity_y == 0.0 {
                     return yield_at(state, P_ON_TRACK, service(SVC_MINECART_ON_TRACK));
@@ -305,7 +311,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 if ((r.velocity_y == 0.0 || b(r.sliding)) && b(r.release_jump)) || (b(r.auto_jump) && b(r.just_jumped)) {
                     r.wing_time = r.wing_time_max as f32;
-                    return yield_at(state, P_FLAG19, call(PLAYER_CALL_MOUNT_RESET_FLIGHT_TIME));
+                    // ABI 42: mount.ResetFlightTime(this) runs natively on the packed mount (was CALL 170).
+                    let (velocity_x, wing_time_max) = (r.velocity_x, r.wing_time_max);
+                    let mut mount = state.statics.mount;
+                    mount.reset_flight_time(velocity_x, wing_time_max).map_err(|_| PLAYER_ERR_MOUNT)?;
+                    state.statics.mount = mount;
+                    state.facts.mount_fly_time = mount.fly_time;
                 }
                 state.phase = P_FLAG19;
             }
@@ -847,7 +858,8 @@ mod tests {
         let f = PlayerFacts { mount_flags: PLAYER_MOUNT_ACTIVE | PLAYER_MOUNT_CAN_USE_WINGS, mount_type: 6, mount_run_speed: 2.0, ..PlayerFacts::default() };
         let mut s = at_c(r, f);
         let ids = run_to_hand_over(&mut s, |_| PlayerHostResult::default());
-        assert_eq!(&ids[..3], &[PLAYER_CALL_MOUNT_ABILITY_RECOVERY, PLAYER_CALL_HORIZONTAL_MOVEMENT, PLAYER_CALL_UPDATE_CONTROL_HOLDS]);
+        // ABI 42: AbilityRecovery is native (no CALL 165 before HorizontalMovement).
+        assert_eq!(&ids[..2], &[PLAYER_CALL_HORIZONTAL_MOVEMENT, PLAYER_CALL_UPDATE_CONTROL_HOLDS]);
         assert_eq!(&ids[ids.len() - 2..], &[PLAYER_CALL_MOUNT_TRY_DISMOUNT, PLAYER_CALL_CANCEL_JUMP_VISUALS]);
         assert_eq!({ s.phase }, D_AFTER_BRANCH);
         assert_eq!(({ s.record.velocity_y }, { s.record.max_run_speed }), (0.4, 2.0));

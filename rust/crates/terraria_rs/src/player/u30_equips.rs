@@ -609,9 +609,12 @@ fn update_equips(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: 
                 state.phase = 25;
             }
             25 => {
-                if state.facts.mount_active() {
-                    return yield_at(state, 26, call(PLAYER_CALL_MOUNT_UPDATE_AFTER_EQUIPS));
-                }
+                // ABI 42: `if (mount.Active) mount.UpdateAfterEquips(this);` runs natively on the packed mount (was CALL
+                // 642); the method's own `!_active` return covers the condition.
+                let mut mount = state.statics.mount;
+                mount.update_after_equips(&mut state.record).map_err(|_| PLAYER_ERR_MOUNT)?;
+                state.statics.mount = mount;
+                state.facts.mount_fly_time = mount.fly_time;
                 return finish(state, done());
             }
             26 => return finish(state, done()),

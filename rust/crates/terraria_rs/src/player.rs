@@ -402,6 +402,9 @@ pub const PLAYER_ERR_GRID: i32 = -8;
 /// A per-call decline (ABI 34 per-family routing): Rust declines this call, the bridge runs the managed body for it, and it is
 /// counted as declined, not as a native failure. Nothing has been mutated when this is returned.
 pub const PLAYER_ERR_DECLINED: i32 = -9;
+/// ABI 42: a native mount method read a null `_data` or a wrong `_mountSpecificData` (pristine would throw); the entry
+/// fails and runs managed.
+pub const PLAYER_ERR_MOUNT: i32 = -10;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Command kinds: the NPC numbers (npc.rs), with the player's meaning where it differs. The C# loop is

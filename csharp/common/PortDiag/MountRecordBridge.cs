@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Xna.Framework;
+using Terraria.DataStructures;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
@@ -50,12 +51,21 @@ internal static unsafe partial class MountRecordBridge
 			string first = FirstDifference(&a, &b);
 			if (first != null) roundTrip = "differs at " + first;
 		}
-		NativeMountRecord noisy = default, back = default;
-		FillDistinct(&noisy);
-		Mount target = new Mount();
-		Apply(target, ref noisy);
-		Pack(target, ref back);
-		string firstMap = FirstDifference(&noisy, &back);
+		// One mapping pass per kind of `_mountSpecificData` (the record carries only the fields of its kind).
+		string firstMap = null;
+		for (int kind = 0; kind <= SpecSelectiveFlying && firstMap == null; kind++)
+		{
+			NativeMountRecord noisy = default, back = default;
+			FillDistinct(&noisy);
+			noisy.spec_kind = kind;
+			noisy.data_type = kind * 7 % MountID.Count; // a valid row (the fill value is not a type)
+			MaskSpecific(ref noisy);
+			Mount target = new Mount();
+			Apply(target, ref noisy);
+			Pack(target, ref back);
+			firstMap = FirstDifference(&noisy, &back);
+			if (firstMap != null) firstMap = "kind " + kind + ": " + firstMap;
+		}
 		bool ok = roundTrip == "same" && firstMap == null;
 		Console.WriteLine("[MOUNT] record self-check: " + RecordFieldCount + " fields, " + size + " bytes, round trip " + roundTrip
 			+ ", per-field mapping " + (firstMap == null ? "same" : "differs at " + firstMap));
@@ -166,17 +176,114 @@ internal static unsafe partial class MountRecordBridge
 		fixed (byte* p = b) return trs_mount_static_vector(p, b.Length, k, xy);
 	}
 
-	private static readonly FieldInfo MountsField = typeof(Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static);
+	// `spec_kind` values (tools/gen-mount-record.py SPEC_FIELDS).
+	private const int SpecNone = 0, SpecBool = 1, SpecDrill = 2, SpecExtraFrame = 3, SpecSelectiveFlying = 4;
 
-	/// The player pump's write-back (ABI 42: the mount rides in the statics). Applies the record to `p.mount` and, when
-	/// native code changed the mount type, points `_data` at that type's row as SetMount does (the record leaves it out).
-	internal static void ApplyToPlayer(Player p, ref NativeMountRecord r)
+	/// `_mountSpecificData` into the flattened fields; the fields of the other kinds are zero.
+	private static void PackSpecific(Mount mount, ref NativeMountRecord r)
 	{
-		Mount m = p.mount;
-		int before = m._type;
-		Apply(m, ref r);
-		if (m._type != before && m._type >= 0) m._data = (Mount.MountData)((Array)MountsField.GetValue(null)).GetValue(m._type);
+		r.data_type = DataType(mount._data);
+		object o = mount._mountSpecificData;
+		r.spec_kind = o switch
+		{
+			null => SpecNone,
+			bool => SpecBool,
+			Mount.DrillMountData => SpecDrill,
+			Mount.ExtraFrameMountData => SpecExtraFrame,
+			Mount.SelectiveFlyingMountData => SpecSelectiveFlying,
+			_ => throw new InvalidOperationException("mount-specific data of type " + o.GetType().Name + " has no record kind"),
+		};
+		if (o is bool b) r.spec_bool = b ? (byte)1 : (byte)0;
+		if (o is Mount.DrillMountData d)
+		{
+			r.drill_diodeRotationTarget = d.diodeRotationTarget; r.drill_diodeRotation = d.diodeRotation; r.drill_outerRingRotation = d.outerRingRotation;
+			r.drill_beamCooldown = d.beamCooldown; r.drill_crosshairPositionX = d.crosshairPosition.X; r.drill_crosshairPositionY = d.crosshairPosition.Y;
+			fixed (NativeMountRecord* p = &r)
+				for (int k = 0; k < 8; k++)
+				{
+					int* beam = Beam(p, k);
+					beam[0] = d.beams[k].curTileTarget.X; beam[1] = d.beams[k].curTileTarget.Y; beam[2] = d.beams[k].cooldown; beam[3] = d.beams[k].lastPurpose;
+				}
+		}
+		if (o is Mount.ExtraFrameMountData e) { r.extra_frame = e.frame; r.extra_frameCounter = e.frameCounter; }
+		if (o is Mount.SelectiveFlyingMountData f) { r.fly_showFlyingFrames = f.showFlyingFrames ? (byte)1 : (byte)0; r.fly_allowedToFly = f.allowedToFly ? (byte)1 : (byte)0; }
+		MaskSpecific(ref r);
 	}
+
+	/// The flattened fields back into `_mountSpecificData`: the object of the record's kind, reused when it is already
+	/// that kind (Mount.Draw holds no reference, but keeping the object keeps identity as pristine's in-place writes do).
+	private static void ApplySpecific(Mount mount, ref NativeMountRecord r)
+	{
+		if (r.data_type != DataType(mount._data)) mount._data = r.data_type < 0 ? null : (Mount.MountData)Mounts().GetValue(r.data_type);
+		switch (r.spec_kind)
+		{
+			case SpecNone: mount._mountSpecificData = null; break;
+			case SpecBool: mount._mountSpecificData = r.spec_bool != 0; break;
+			case SpecDrill:
+			{
+				var d = mount._mountSpecificData as Mount.DrillMountData ?? new Mount.DrillMountData();
+				d.diodeRotationTarget = r.drill_diodeRotationTarget; d.diodeRotation = r.drill_diodeRotation; d.outerRingRotation = r.drill_outerRingRotation;
+				d.beamCooldown = r.drill_beamCooldown; d.crosshairPosition = new Vector2(r.drill_crosshairPositionX, r.drill_crosshairPositionY);
+				fixed (NativeMountRecord* p = &r)
+					for (int k = 0; k < 8; k++)
+					{
+						int* beam = Beam(p, k);
+						d.beams[k].curTileTarget = new Point16(beam[0], beam[1]); d.beams[k].cooldown = beam[2]; d.beams[k].lastPurpose = beam[3];
+					}
+				mount._mountSpecificData = d;
+				break;
+			}
+			case SpecExtraFrame:
+			{
+				var e = mount._mountSpecificData as Mount.ExtraFrameMountData ?? new Mount.ExtraFrameMountData();
+				e.frame = r.extra_frame; e.frameCounter = r.extra_frameCounter;
+				mount._mountSpecificData = e;
+				break;
+			}
+			case SpecSelectiveFlying:
+			{
+				var f = mount._mountSpecificData as Mount.SelectiveFlyingMountData ?? new Mount.SelectiveFlyingMountData();
+				f.showFlyingFrames = r.fly_showFlyingFrames != 0; f.allowedToFly = r.fly_allowedToFly != 0;
+				mount._mountSpecificData = f;
+				break;
+			}
+			default: throw new InvalidOperationException("mount record spec_kind " + r.spec_kind);
+		}
+	}
+
+	/// Zeroes the flattened fields that do not belong to `r.spec_kind` (so Pack is canonical and the mapping check fair).
+	private static void MaskSpecific(ref NativeMountRecord r)
+	{
+		int kind = r.spec_kind;
+		if (kind != SpecBool) r.spec_bool = 0;
+		if (kind != SpecDrill)
+		{
+			r.drill_diodeRotationTarget = 0f; r.drill_diodeRotation = 0f; r.drill_outerRingRotation = 0f; r.drill_beamCooldown = 0;
+			r.drill_crosshairPositionX = 0f; r.drill_crosshairPositionY = 0f;
+			fixed (NativeMountRecord* p = &r) for (int k = 0; k < 8; k++) { int* beam = Beam(p, k); beam[0] = beam[1] = beam[2] = beam[3] = 0; }
+		}
+		if (kind != SpecExtraFrame) { r.extra_frame = 0; r.extra_frameCounter = 0f; }
+		if (kind != SpecSelectiveFlying) { r.fly_showFlyingFrames = 0; r.fly_allowedToFly = 0; }
+	}
+
+	/// Beam k's four ints (curTileTarget.X, .Y, cooldown, lastPurpose), consecutive in the record from drill_beam0.
+	private static int* Beam(NativeMountRecord* p, int k) => &p->drill_beam0_curTileTargetX + 4 * k;
+
+	private static readonly FieldInfo MountsField = typeof(Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static);
+	private static Array _mounts;
+	private static Array Mounts() => _mounts ??= (Array)MountsField.GetValue(null);
+
+	/// The type whose row `data` is (`Mount.mounts[t]`, by reference), -1 for null.
+	private static int DataType(Mount.MountData data)
+	{
+		if (data == null) return -1;
+		Array rows = Mounts();
+		for (int t = 0; t < rows.Length; t++) if (ReferenceEquals(rows.GetValue(t), data)) return t;
+		throw new InvalidOperationException("mount data row not in Mount.mounts");
+	}
+
+	/// The player pump's write-back (ABI 42: the mount rides in the statics).
+	internal static void ApplyToPlayer(Player p, ref NativeMountRecord r) => Apply(p.mount, ref r);
 
 	internal static string FirstDifference(NativeMountRecord* a, NativeMountRecord* b)
 	{

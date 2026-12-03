@@ -3,9 +3,11 @@
 //! `MOUNT_DATA_SWEEP=1`, compares every mount type's managed `MountData` against (`MountRecordBridge.SweepData`).
 
 use super::mount_data_table::{
-    delegate_by_name, mount_data, scalar_by_name, DRILL_TEXTURE_SIZE, MOUNT_DATA, SANTANK_TEXTURE_SIZE, SCUTLIX_EYE_POSITIONS,
-    SCUTLIX_TEXTURE_SIZE,
+    delegate_by_name, mount_data, scalar_by_name, MountDataRow, DRILL_TEXTURE_SIZE, MOUNT_DATA, SANTANK_TEXTURE_SIZE,
+    SCUTLIX_EYE_POSITIONS, SCUTLIX_TEXTURE_SIZE,
 };
+use super::mount_record::MountRecord;
+use super::record::PlayerRecord;
 
 /// No row for that mount type.
 pub const MOUNT_ERR_NO_ROW: i32 = 1;
@@ -105,6 +107,233 @@ pub extern "C" fn trs_mount_static_vector(name: *const u8, len: i32, k: i32, out
     0
 }
 
+/// `MathHelper.WrapAngle`.
+fn wrap_angle(angle: f32) -> f32 {
+    let pi = std::f32::consts::PI;
+    if angle > -pi && angle <= pi {
+        return angle;
+    }
+    let a = angle % std::f32::consts::TAU;
+    if a <= -pi {
+        a + std::f32::consts::TAU
+    } else if a > pi {
+        a - std::f32::consts::TAU
+    } else {
+        a
+    }
+}
+
+/// `Utils.AngleLerp`.
+fn angle_lerp(cur: f32, target: f32, amount: f32) -> f32 {
+    let tau = std::f32::consts::TAU;
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let angle = if target < cur {
+        let n = target + tau;
+        if n - cur > cur - target { lerp(cur, target, amount) } else { lerp(cur, n, amount) }
+    } else if !(target > cur) {
+        return cur;
+    } else {
+        let n = target - tau;
+        if target - cur > cur - n { lerp(cur, n, amount) } else { lerp(cur, target, amount) }
+    };
+    wrap_angle(angle)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Unit 44: the mount core (pristine Mount.cs). Methods on the record; `row()` is `_data`, read through `data_type` (the
+// row `_data` holds, which after a dismount is still the old mount's: `Reset` leaves `_data`). A read of a null `_data`
+// (pristine's NullReferenceException) is `Err(MOUNT_ERR_NO_ROW)`; callers fail the entry, which runs managed.
+
+/// `_mountSpecificData` kinds (`spec_kind`, tools/gen-mount-record.py).
+pub const SPEC_NONE: i32 = 0;
+pub const SPEC_BOOL: i32 = 1;
+pub const SPEC_DRILL: i32 = 2;
+pub const SPEC_EXTRA_FRAME: i32 = 3;
+pub const SPEC_SELECTIVE_FLYING: i32 = 4;
+/// A cast of `_mountSpecificData` to the wrong class (pristine's InvalidCastException).
+pub const MOUNT_ERR_SPECIFIC: i32 = 4;
+
+/// `Mount.SuperCartJumpHeight` / `SuperCartJumpSpeed` (public statics that nothing in pristine writes).
+pub const SUPER_CART_JUMP_HEIGHT: i32 = 15;
+pub const SUPER_CART_JUMP_SPEED: f32 = 5.15;
+
+impl MountRecord {
+    /// `_data`.
+    pub fn row(&self) -> Result<&'static MountDataRow, i32> {
+        mount_data(self.data_type).ok_or(MOUNT_ERR_NO_ROW)
+    }
+
+    /// `Mount.Active` / `Type`.
+    pub fn is_active(&self) -> bool {
+        self.active != 0
+    }
+
+    /// `FatigueRecovery()`.
+    pub fn fatigue_recovery(&mut self) {
+        let f = self.fatigue;
+        self.fatigue = if f > 2.0 { f - 2.0 } else { 0.0 };
+    }
+
+    /// `AbilityRecovery()`.
+    pub fn ability_recovery(&mut self) -> Result<(), i32> {
+        if self.ability_charging != 0 {
+            if self.ability_charge < self.row()?.ability_charge_max {
+                self.ability_charge += 1;
+            }
+        } else if self.ability_charge > 0 {
+            self.ability_charge -= 1;
+        }
+        if self.ability_cooldown > 0 {
+            self.ability_cooldown -= 1;
+        }
+        if self.ability_duration > 0 {
+            self.ability_duration -= 1;
+        }
+        Ok(())
+    }
+
+    /// `Flight()`.
+    pub fn flight(&mut self) -> bool {
+        if self.fly_time <= 0 {
+            return false;
+        }
+        self.fly_time -= 1;
+        true
+    }
+
+    /// `ResetFlightTime(mountedPlayer)`: `velocity_x` and `wing_time_max` are the player's.
+    pub fn reset_flight_time(&mut self, velocity_x: f32, wing_time_max: i32) -> Result<(), i32> {
+        self.fly_time = if self.is_active() { self.row()?.flight_time_max } else { 0 };
+        if self.type_ == 0 {
+            self.fly_time += (velocity_x.abs() * 20.0) as i32;
+        }
+        if self.type_ == 54 {
+            self.fly_time = wing_time_max;
+        }
+        Ok(())
+    }
+
+    /// `JumpHeight(xVelocity)`.
+    pub fn jump_height(&self, x_velocity: f32) -> Result<i32, i32> {
+        let mut num = self.row()?.jump_height;
+        match self.type_ {
+            0 => num += (x_velocity.abs() / 4.0) as i32,
+            1 => num += (x_velocity.abs() / 2.5) as i32,
+            4 | 49 if self.frame_state == 4 => num += 5,
+            _ => {}
+        }
+        if self.should_super_cart != 0 {
+            num = SUPER_CART_JUMP_HEIGHT;
+        }
+        Ok(num)
+    }
+
+    /// `JumpSpeed(xVelocity)`.
+    pub fn jump_speed(&self, x_velocity: f32) -> Result<f32, i32> {
+        let mut num = self.row()?.jump_speed;
+        match self.type_ {
+            0 | 1 => num += x_velocity.abs() / 7.0,
+            4 | 49 if self.frame_state == 4 => num += 2.5,
+            _ => {}
+        }
+        if self.should_super_cart != 0 {
+            num = SUPER_CART_JUMP_SPEED;
+        }
+        Ok(num)
+    }
+
+    /// `CanFly(mountedPlayer)`.
+    pub fn can_fly(&self) -> Result<bool, i32> {
+        if !self.is_active() {
+            return Ok(false);
+        }
+        if self.type_ == 54 {
+            if self.spec_kind != SPEC_SELECTIVE_FLYING {
+                return Err(MOUNT_ERR_SPECIFIC);
+            }
+            if self.fly_allowed_to_fly != 0 {
+                return Ok(true);
+            }
+        }
+        let row = self.row()?;
+        Ok(row.flight_time_max != 0 && self.type_ != 48)
+    }
+
+    /// `CanHover()`.
+    pub fn can_hover(&self) -> Result<bool, i32> {
+        if !self.is_active() || !self.row()?.uses_hover {
+            return Ok(false);
+        }
+        if self.type_ == 49 {
+            return Ok(self.frame_state == 4);
+        }
+        Ok(true)
+    }
+
+    /// `StopAbilityCharge()`.
+    pub fn stop_ability_charge(&mut self) -> Result<(), i32> {
+        if self.type_ == 9 || self.type_ == 46 {
+            let row = self.row()?;
+            self.ability_charging = 0;
+            self.ability_cooldown = row.ability_cooldown;
+            self.ability_duration = row.ability_duration;
+        }
+        Ok(())
+    }
+
+    /// `CheckBuff(buffID)`.
+    pub fn check_buff(&self, buff_id: i32) -> Result<bool, i32> {
+        Ok(self.row()?.buff == buff_id)
+    }
+
+    /// `UpdateAfterEquips(mountedPlayer)` (pristine Mount.cs 2995): the Witch's Broom (54) flight allowance and the
+    /// Snail mount's (55) wall rotation, on the player record `r`.
+    pub fn update_after_equips(&mut self, r: &mut PlayerRecord) -> Result<(), i32> {
+        if !self.is_active() {
+            return Ok(());
+        }
+        if self.type_ == 54 {
+            let flag = r.wings_logic > 0;
+            if self.spec_kind != SPEC_SELECTIVE_FLYING {
+                return Err(MOUNT_ERR_SPECIFIC);
+            }
+            self.fly_allowed_to_fly = flag as u8;
+            if flag && r.empress_brooch != 0 {
+                self.fly_time = r.wing_time_max;
+            }
+        }
+        if self.type_ != 55 {
+            return Ok(());
+        }
+        r.spiked_boots += 1;
+        r.full_rotation_origin_x = r.width as f32 / 2.0;
+        r.full_rotation_origin_y = r.height as f32 / 2.0;
+        let half_pi = std::f32::consts::PI / 2.0;
+        let fr = r.full_rotation;
+        r.full_rotation = if r.slide_dir >= 1 {
+            if half_pi - fr.abs() <= 0.1 { -half_pi } else { angle_lerp(fr, -half_pi, 0.5) }
+        } else if r.slide_dir <= -1 {
+            if half_pi - fr.abs() <= 0.1 { half_pi } else { angle_lerp(fr, half_pi, 0.5) }
+        } else if fr.abs() <= 0.1 {
+            0.0
+        } else {
+            angle_lerp(fr, 0.0, 0.5)
+        };
+        Ok(())
+    }
+
+    /// `ResetHeadPosition()`.
+    pub fn reset_head_position(&mut self) {
+        if self.aiming != 0 {
+            self.aiming = 0;
+            if self.type_ != 46 {
+                self.frame_extra = 0;
+            }
+            self.flip_draw = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +361,51 @@ mod tests {
         assert_eq!(scalar(0, "textureWidth"), Err(MOUNT_ERR_NAME), "presentation fields are not in the table");
         assert_eq!(scalar(-1, "buff"), Err(MOUNT_ERR_NO_ROW));
         assert_eq!(scalar(MOUNT_DATA.len() as i32, "buff"), Err(MOUNT_ERR_NO_ROW));
+    }
+
+    fn mounted(t: i32) -> MountRecord {
+        let mut m = MountRecord::default();
+        m.type_ = t;
+        m.data_type = t;
+        m.active = 1;
+        m
+    }
+
+    #[test]
+    fn core_methods_follow_pristine() {
+        // FatigueRecovery: -2 down to 0.
+        let mut m = mounted(0);
+        m.fatigue = 3.0;
+        m.fatigue_recovery();
+        assert_eq!({ m.fatigue }, 1.0);
+        m.fatigue_recovery();
+        assert_eq!({ m.fatigue }, 0.0);
+        // JumpHeight / JumpSpeed of Rudolph (type 0): jumpHeight 17 + |vx|/4, jumpSpeed 5.31 + |vx|/7.
+        assert_eq!(m.jump_height(-8.5), Ok(17 + 2));
+        assert_eq!(m.jump_speed(7.0), Ok(5.31f32 + 1.0));
+        m.should_super_cart = 1;
+        assert_eq!((m.jump_height(0.0), m.jump_speed(0.0)), (Ok(15), Ok(5.15)));
+        // ResetFlightTime: Rudolph's flightTimeMax 160 + |vx| * 20; inactive 0; type 54 takes the wings' time.
+        let mut m = mounted(0);
+        assert_eq!(m.reset_flight_time(2.0, 0), Ok(()));
+        assert_eq!({ m.fly_time }, 200);
+        m.active = 0;
+        m.reset_flight_time(2.0, 0).unwrap();
+        assert_eq!({ m.fly_time }, 40, "type 0 adds the speed even when inactive");
+        // Flight counts down.
+        assert!(m.flight());
+        assert_eq!({ m.fly_time }, 39);
+        // A null _data is an error, not a default.
+        let mut none = MountRecord::default();
+        none.data_type = -1;
+        none.ability_charging = 1;
+        assert_eq!(none.ability_recovery(), Err(MOUNT_ERR_NO_ROW));
+        // CanFly of type 54 needs its SelectiveFlyingMountData.
+        let mut sel = mounted(54);
+        assert_eq!(sel.can_fly(), Err(MOUNT_ERR_SPECIFIC));
+        sel.spec_kind = SPEC_SELECTIVE_FLYING;
+        sel.fly_allowed_to_fly = 1;
+        assert_eq!(sel.can_fly(), Ok(true));
     }
 
     #[test]

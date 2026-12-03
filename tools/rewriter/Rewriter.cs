@@ -199,7 +199,7 @@ internal static class Program
 		if (mode == "npc-unit-boundaries") return RewriteNpcUnitBoundaries(trees, texts, apply);
 		if (mode == "player-unit-boundaries") return RewritePlayerUnitBoundaries(trees, texts, apply);
 		if (mode == "player-private-fields") return RewritePlayerPrivateFields(trees, texts, apply);
-		if (mode == "mount-private-fields") return RewritePrivateFields(trees, apply, "mount-private-fields", "/Terraria/Mount.cs", "Mount");
+		if (mode == "mount-private-fields") return RewritePrivateFields(trees, apply, "mount-private-fields", "/Terraria/Mount.cs", "Mount", exposeNestedClasses: true);
 		if (mode == "projectile-kill-foundation") return RewriteProjectileKillFoundation(trees, texts, apply);
 		if (mode == "projectile-kill-damage-tape") return RewriteProjectileKillDamageTape(trees, texts, apply);
 		if (mode == "projectile-kill-player-buff-tape") return RewriteProjectileKillPlayerBuffTape(trees, texts, apply);
@@ -2421,8 +2421,10 @@ internal static class Program
 	private static int RewritePlayerPrivateFields(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
 		=> RewritePrivateFields(trees, apply, "player-private-fields", "/Terraria/Player.cs", "Player");
 
-	// Plan 61 (mounts, ABI 42) reuses the same rewrite for Mount's private state fields (MountRecord Pack / Apply).
-	private static int RewritePrivateFields(List<SyntaxTree> trees, bool apply, string tag, string fileSuffix, string className)
+	// Plan 61 (mounts, ABI 42) reuses the same rewrite for Mount's private state fields (MountRecord Pack / Apply), and
+	// with `exposeNestedClasses` also makes its private nested classes internal (DrillMountData, ExtraFrameMountData, ...:
+	// the per-mount `_mountSpecificData` objects the record flattens). Their members are already public.
+	private static int RewritePrivateFields(List<SyntaxTree> trees, bool apply, string tag, string fileSuffix, string className, bool exposeNestedClasses = false)
 	{
 		var matches = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith(fileSuffix)).ToList();
 		if (matches.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one " + fileSuffix.TrimStart('/') + ", found " + matches.Count + "; nothing written"); return 4; }
@@ -2442,12 +2444,22 @@ internal static class Program
 			if (typeNames.Any(hiddenTypes.Contains)) { kept.AddRange(f.Declaration.Variables.Select(v => v.Identifier.ValueText)); continue; }
 			targets.Add(f);
 		}
-		var output = root.ReplaceNodes(targets, (o, r) =>
-		{
-			var tok = r.Modifiers.First(m => m.IsKind(SyntaxKind.PrivateKeyword));
-			return r.WithModifiers(r.Modifiers.Replace(tok, SyntaxFactory.Token(tok.LeadingTrivia, SyntaxKind.InternalKeyword, tok.TrailingTrivia)));
-		});
-		int edits = targets.Count;
+		var nested = exposeNestedClasses
+			? cls.Members.OfType<ClassDeclarationSyntax>().Where(c => c.Modifiers.Any(m => m.IsKind(SyntaxKind.PrivateKeyword))).ToList()
+			: new List<ClassDeclarationSyntax>();
+		if (nested.Count > 0) { targets.Clear(); kept.Clear(); } // the classes first; the fields are found again on the rerun
+		var output = nested.Count > 0
+			? root.ReplaceNodes(nested, (o, r) =>
+			{
+				var tok = r.Modifiers.First(m => m.IsKind(SyntaxKind.PrivateKeyword));
+				return r.WithModifiers(r.Modifiers.Replace(tok, SyntaxFactory.Token(tok.LeadingTrivia, SyntaxKind.InternalKeyword, tok.TrailingTrivia)));
+			})
+			: root.ReplaceNodes(targets, (o, r) =>
+			{
+				var tok = r.Modifiers.First(m => m.IsKind(SyntaxKind.PrivateKeyword));
+				return r.WithModifiers(r.Modifiers.Replace(tok, SyntaxFactory.Token(tok.LeadingTrivia, SyntaxKind.InternalKeyword, tok.TrailingTrivia)));
+			});
+		int edits = nested.Count > 0 ? nested.Count : targets.Count;
 		if (apply && edits > 0) File.WriteAllText(tree.FilePath, output.ToFullString());
 		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + (edits > 0 ? 1 : 0) + " file(s)" + (kept.Count > 0 ? "; kept private (non-public nested type): " + string.Join(", ", kept) : ""));
 		return 0;

@@ -340,7 +340,18 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 if f.mount(PLAYER_MOUNT_CAN_HOVER) {
                     return yield_at(state, P_MAX_FALL, call(PLAYER_CALL_MOUNT_HOVER));
                 } else if f.mount(PLAYER_MOUNT_CAN_FLY) && r.control_jump != 0 && r.jump == 0 {
-                    return yield_at(state, P_HOVER_FLIGHT, call(PLAYER_CALL_MOUNT_FLIGHT));
+                    // ABI 42: mount.Flight() runs natively on the packed mount (was CALL 162): true continues at
+                    // P_HOVER_FLIGHT, false falls to a third of the gravity, as pristine's `else`.
+                    let mut mount = state.statics.mount;
+                    let flew = mount.flight();
+                    state.statics.mount = mount;
+                    state.facts.mount_fly_time = mount.fly_time;
+                    if flew {
+                        state.phase = P_HOVER_FLIGHT;
+                    } else {
+                        third_gravity(&mut state.record);
+                    }
+                    continue;
                 } else if r.slow_fall != 0 && !hover_down(r) && !flag20 {
                     if hover_up(r) {
                         r.gravity = r.gravity / 10.0 * r.grav_dir;
@@ -357,12 +368,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                     r.cart_ramp_time -= 1;
                 }
             }
+            // Reached only when mount.Flight() returned true (D_MID_BRANCH).
             P_HOVER_FLIGHT => {
-                let h = answer()?;
                 let f = state.facts;
                 let r = &mut state.record;
                 state.phase = P_MAX_FALL;
-                if h.bool_value != 0 {
+                {
                     if hover_down(r) {
                         r.velocity_y *= 0.9;
                         if r.velocity_y > -1.0 && (r.velocity_y as f64) < 0.5 {
@@ -385,8 +396,6 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                         }
                         mount_flight(r, num44, num45);
                     }
-                } else {
-                    third_gravity(r);
                 }
             }
             P_FLIGHT_WING_STATS => {
@@ -854,11 +863,11 @@ mod tests {
         s.record.control_jump = 1;
         s.record.velocity_y = -1.0;
         let input = s.input;
+        // ABI 42: Flight() is native: with fly time left it counts down and goes on to the wing stats CALL.
+        s.statics.mount.fly_time = 5;
         let c = ctx_run(&mut s, None, &input).unwrap();
-        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_CALL, PLAYER_CALL_MOUNT_FLIGHT));
-        let h = PlayerHostResult { bool_value: 1, record: s.record, record_changed: 1, ..PlayerHostResult::default() };
-        let c = ctx_run(&mut s, Some(&h), &input).unwrap();
         assert_eq!(({ c.ints }[0], { c.ints }[1]), (PLAYER_CALL_GET_WING_STATS, 3));
+        assert_eq!({ s.statics.mount.fly_time }, 4);
         let mut h = PlayerHostResult { record: s.record, record_changed: 1, ..PlayerHostResult::default() };
         h.floats[0] = 6.0;
         h.floats[1] = 2.0;

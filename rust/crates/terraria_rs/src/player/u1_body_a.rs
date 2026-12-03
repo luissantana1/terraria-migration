@@ -548,7 +548,10 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
             }
             37 => {
                 if state.record.velocity_y == 0.0 {
-                    return yield_at(state, 38, call(PLAYER_CALL_MOUNT_FATIGUE_RECOVERY));
+                    // ABI 42: mount.FatigueRecovery() runs natively on the packed mount (was CALL 164).
+                    let mut mount = state.statics.mount;
+                    mount.fatigue_recovery();
+                    state.statics.mount = mount;
                 }
                 phase = 38;
             }
@@ -821,7 +824,6 @@ mod tests {
                 PLAYER_CALL_UPDATE_SOCIAL_SHADOW,
                 PLAYER_CALL_UPDATE_TELEPORT_VISUALS,
                 PLAYER_CALL_TRY_SPAWNING_FAELINGS,
-                PLAYER_CALL_MOUNT_FATIGUE_RECOVERY,
                 PLAYER_CALL_CHEST_CHANGE_EVENTS,
                 PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS,
                 PLAYER_CALL_UPDATE_PARTICLES,

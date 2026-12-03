@@ -27,7 +27,17 @@ presentation.
 
 About 4,000 lines to port by hand plus ~2,600 generated.
 
-## Units (continuing the player numbering after unit 42)
+## Units
+
+Plan-61 unit numbers (43-48 below) are work units. The mount methods that need host commands (buffs, dust, sound,
+netcode, the size change) become player **entries** in player units 55.. (entry = unit * 16 + k): units 43-54 are the
+item pump's (entries 688..879, plans/59 D6), so the player's mount units start at 55 (entry 880). Native player code
+calls them through `PLAYER_CALL_ENTRY_BASE + entry`, and a rewriter mode (`mount-unit-boundaries`) wraps the managed
+`Mount` methods so every caller reaches the native body, as `player-unit-boundaries` does for `Player`. The pure
+methods (no host command) run inline on the packed mount (unit 44b below).
+
+Already native before ABI 42 (plan 58 NM-001 listed them as pending): `TryUsingDiggerCart` (98), `MowTheLawn` (99),
+`MowGrassTile` (100), admitted by `u6_horizontal::admits`.
 
 | Unit | Scope | Done when |
 |---|---|---|
@@ -79,3 +89,20 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
 - Evidence: `reports/run-server-480308.log` (PLAYER_LIVE) and `reports/run-server-480426.log` (PLAYER_LIVE
   PLAYER_UPDATE_ALL), 600 ticks: md5 `3c845d60b2ea` = `mybase`, no failures; cargo test 1,464 passed; server and
   client trees build.
+
+### Unit 44b, part 1 (2026-12-02): the pure core methods, inline
+
+- The record now also carries `_mountSpecificData` flattened (`spec_kind`: null, boxed bool, DrillMountData,
+  ExtraFrameMountData, SelectiveFlyingMountData; their fields; Pack/Apply by hand in `MountRecordBridge`) and `data_type`
+  (the row `_data` holds: after a dismount `Reset` leaves `_data`, so it is not always `_type`). The rewriter mode
+  `mount-private-fields` also makes Mount's private nested classes internal (5 edits per tree, fixed point). Record:
+  67 fields, 241 bytes; the mapping check runs once per `spec_kind`.
+- `player/mount.rs`: `MountRecord` methods `fatigue_recovery`, `ability_recovery`, `flight`, `reset_flight_time`,
+  `jump_height`, `jump_speed`, `can_fly`, `can_hover`, `stop_ability_charge`, `check_buff`, `reset_head_position`,
+  `update_after_equips` (pristine bodies; a null `_data` or a wrong specific object is an error, `PLAYER_ERR_MOUNT`).
+- Call sites now native (CALLs removed): FatigueRecovery 164 (u1), AbilityRecovery 165 (u3), ResetFlightTime 170 (u3),
+  Flight 162 (u4), UpdateAfterEquips 642 (u30). The mount facts they change (`mount_fly_time`) are refreshed in place.
+- Evidence: 7,000-tick gate with every live flag and the census (`reports/run-server-486990.log`): player native
+  707,639, managed 0, failures 0, declined none; item 2,880,344 / 0 / 0; world md5 unchanged. 600-tick arms
+  (`run-server-486839.log`, and after UpdateAfterEquips `run-server-489868.log`): md5 `3c845d60b2ea` = `mybase`.
+  The census does not mount anything yet: the mount census phase comes with the entries (unit 44c).

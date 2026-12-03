@@ -61,6 +61,27 @@ def snake(name):
 EXT_FIELD = dict(cs="ext", kind="native", rt="u32", ct="uint", size=4, src="uint", init=None, rs="ext")
 
 
+# `_mountSpecificData` (an object) flattened: `spec_kind` says which object is there (0 null, 1 a boxed bool,
+# 2 DrillMountData, 3 ExtraFrameMountData, 4 SelectiveFlyingMountData); the fields of the other kinds are zero.
+# Packed and applied by hand (MountRecordBridge.PackSpecific / ApplySpecific), so they have kind "spec".
+def spec(name, t):
+    rt, ct, size = SCALARS[t]
+    return dict(cs=name, kind="spec", rt=rt, ct=ct, size=size, src=t, init=None, rs=snake(name), spec_bool=(t == "bool"))
+
+
+# `data_type` is the mount type whose `MountData` row `_data` holds (-1 for null): not always `_type`, since `Reset`
+# (on dismount) sets `_type` to -1 and leaves `_data`, which later reads still see. Native code reads the row by it.
+SPEC_FIELDS = [spec("data_type", "int"), spec("spec_kind", "int"), spec("spec_bool", "bool"),
+               spec("drill_diodeRotationTarget", "float"), spec("drill_diodeRotation", "float"),
+               spec("drill_outerRingRotation", "float"), spec("drill_beamCooldown", "int"),
+               spec("drill_crosshairPositionX", "float"), spec("drill_crosshairPositionY", "float")]
+for _k in range(8):
+    SPEC_FIELDS += [spec("drill_beam%d_curTileTargetX" % _k, "int"), spec("drill_beam%d_curTileTargetY" % _k, "int"),
+                    spec("drill_beam%d_cooldown" % _k, "int"), spec("drill_beam%d_lastPurpose" % _k, "int")]
+SPEC_FIELDS += [spec("extra_frame", "int"), spec("extra_frameCounter", "float"),
+                spec("fly_showFlyingFrames", "bool"), spec("fly_allowedToFly", "bool")]
+
+
 def collect():
     path = os.path.join(PRISTINE, "Mount.cs")
     with open(path, encoding="utf-8-sig") as f:
@@ -93,7 +114,7 @@ def collect():
             k += 1
         used.add(name)
         f["rs"] = name
-    return fields + [EXT_FIELD], skipped
+    return fields + SPEC_FIELDS + [EXT_FIELD], skipped
 
 
 # Declaration initializers of `Mount`. Only literal numbers and the named
@@ -116,7 +137,7 @@ def initial(text, cs_type, name):
 def layout_kind(f):
     if f["kind"] == "native":
         return "native"
-    if f["kind"] == "bool":
+    if f["kind"] == "bool" or f.get("spec_bool"):
         return "bool"
     return {"f32": "f4", "f64": "f8"}.get(f["rt"], "int" + str(f["size"]))
 
@@ -207,21 +228,23 @@ def csharp(fields):
           "\tinternal static void Pack(Mount mount, ref NativeMountRecord r)", "\t{"]
     for f in fields:
         n = f["cs"]
-        if f["kind"] == "native":
+        if f["kind"] in ("native", "spec"):
             continue
         if f["kind"] == "bool":
             o.append("\t\tr." + n + " = mount." + n + " ? (byte)1 : (byte)0;")
         else:
             o.append("\t\tr." + n + " = mount." + n + ";")
+    o += ["\t\tPackSpecific(mount, ref r);"]
     o += ["\t}", "", "\tinternal static void Apply(Mount mount, ref NativeMountRecord r)", "\t{"]
     for f in fields:
         n = f["cs"]
-        if f["kind"] == "native":
+        if f["kind"] in ("native", "spec"):
             continue
         if f["kind"] == "bool":
             o.append("\t\tmount." + n + " = r." + n + " != 0;")
         else:
             o.append("\t\tmount." + n + " = r." + n + ";")
+    o += ["\t\tApplySpecific(mount, ref r);"]
     o += ["\t}", "",
           "\t/// (managed field, byte offset, byte size, kind) in NativeMountRecord order (kinds as in PlayerBridge.RecordLayout).",
           "\tinternal static readonly (string Name, int Offset, int Size, string Kind)[] RecordLayout =", "\t{"]
