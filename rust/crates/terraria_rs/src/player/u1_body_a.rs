@@ -122,6 +122,27 @@ fn tile_active(t: &crate::tile_grid::TileRecord) -> bool {
     t.s_header & 0x20 != 0
 }
 
+/// UpdateTeleportVisuals (pristine Player.cs 16727): the state part, in pristine order. Returns the visual payload
+/// `(style, teleportTime at the dust, lastPortalColorIndex, lastTeleportPylonStyleUsed)` when the dust part runs (styles
+/// 0, 1, 4 and 9 draw; 2 and 3 and the others only write). The dust's rolls do not decide any state, so they stay with
+/// the deferred part. `None` when the handler returns at once (teleportTime not above 0) or draws nothing.
+fn teleport_visual_write(r: &mut PlayerRecord) -> Option<(i32, f32, i32, i32)> {
+    if !(r.teleport_time > 0f32) {
+        return None;
+    }
+    match r.teleport_style {
+        2 | 3 => r.teleport_time = 0.005f32,
+        4 => r.teleport_time -= 0.02f32,
+        _ => {}
+    }
+    let visual = match r.teleport_style {
+        0 | 1 | 4 | 9 => Some((r.teleport_style, r.teleport_time, r.last_portal_color_index, r.last_teleport_pylon_style_used)),
+        _ => None,
+    };
+    r.teleport_time -= 0.005f32;
+    visual
+}
+
 fn call_i(id: i32, a1: i32) -> PlayerCommand {
     let mut c = call(id);
     c.ints[1] = a1;
@@ -473,7 +494,19 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 return yield_at(state, 22, call(PLAYER_CALL_UPDATE_SOCIAL_SHADOW));
             }
             // ---------------------------------------------------------------------------------------------- 24874-24940
-            22 => return yield_at(state, 23, call(PLAYER_CALL_UPDATE_TELEPORT_VISUALS)),
+            22 => {
+                // Step 1d part 7: UpdateTeleportVisuals' state writes run here; its dust and random draws are the
+                // deferred presentation CALL PLAYER_CALL_TELEPORT_DUST (playback: the C# handler, player_presentation).
+                if let Some((style, time, portal, pylon)) = teleport_visual_write(&mut state.record) {
+                    let mut c = call(PLAYER_CALL_TELEPORT_DUST);
+                    c.ints[1] = style;
+                    c.ints[2] = portal;
+                    c.ints[3] = pylon;
+                    c.floats[0] = time;
+                    return yield_at(state, 23, c);
+                }
+                phase = 23;
+            }
             23 => {
                 state.record.who_am_i = i;
                 if state.record.who_am_i == my {
@@ -823,7 +856,6 @@ mod tests {
                 PLAYER_CALL_UPDATE_HAIR_DYE_DUST,
                 PLAYER_CALL_UPDATE_MISC_COUNTER,
                 PLAYER_CALL_UPDATE_SOCIAL_SHADOW,
-                PLAYER_CALL_UPDATE_TELEPORT_VISUALS,
                 PLAYER_CALL_TRY_SPAWNING_FAELINGS,
                 PLAYER_CALL_CHEST_CHANGE_EVENTS,
                 PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS,
@@ -887,6 +919,37 @@ mod tests {
         assert_eq!(status, 0);
         let tail: Vec<i32> = seen.iter().rev().take(4).map(|s| s.1).collect();
         assert_eq!(tail, vec![0, PLAYER_CALL_UPDATE_PROJECTILE_CACHES, PLAYER_CALL_RESET_PROJECTILE_CACHES, PLAYER_CALL_UPDATE_DEAD]);
+    }
+
+    /// Step 1d part 7: UpdateTeleportVisuals' writes happen natively; the dust is the deferred payload.
+    #[test]
+    fn teleport_visual_write_splits_state_from_dust() {
+        let mut r = base_record();
+        // Style 0 with teleportTime 0.5: no state write but the decrement; the dust carries the time before it.
+        r.teleport_time = 0.5;
+        r.teleport_style = 0;
+        assert_eq!(teleport_visual_write(&mut r), Some((0, 0.5, r.last_portal_color_index, r.last_teleport_pylon_style_used)));
+        assert_eq!({ r.teleport_time }, 0.5 - 0.005);
+        // Style 4 writes -0.02 first, and the dust carries the value after that write.
+        r.teleport_time = 0.5;
+        r.teleport_style = 4;
+        r.last_portal_color_index = 3;
+        let (style, time, portal, _) = teleport_visual_write(&mut r).expect("style 4 draws");
+        assert_eq!((style, portal), (4, 3));
+        assert_eq!(time, 0.5f32 - 0.02f32);
+        assert_eq!({ r.teleport_time }, 0.5f32 - 0.02f32 - 0.005f32);
+        // Styles 2 and 3 only write (0.005, then the decrement): no dust is deferred.
+        for style in [2, 3] {
+            r.teleport_time = 0.9;
+            r.teleport_style = style;
+            assert_eq!(teleport_visual_write(&mut r), None);
+            assert_eq!({ r.teleport_time }, 0.005f32 - 0.005f32);
+        }
+        // Not above zero: the handler returns at once, nothing changes.
+        r.teleport_time = 0.0;
+        r.teleport_style = 0;
+        assert_eq!(teleport_visual_write(&mut r), None);
+        assert_eq!({ r.teleport_time }, 0.0);
     }
 
     #[test]
