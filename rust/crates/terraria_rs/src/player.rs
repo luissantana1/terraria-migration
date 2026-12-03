@@ -2839,6 +2839,23 @@ fn selftest_advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, rn
     }
 }
 
+/// CALLs whose managed handler only makes dust, gore, light, particles, sound or combat text (each handler read: no
+/// write to game state, no network message), deferred as effects by platform step 1d (`sim::defer_if`).
+pub const PLAYER_PRESENTATION_CALLS: [i32; 12] = [
+    PLAYER_CALL_UPDATE_HAIR_DYE_DUST,
+    PLAYER_CALL_UPDATE_PARTICLES,
+    PLAYER_CALL_UPDATE_ARMOR_LIGHTS,
+    PLAYER_CALL_ROCKET_BOOT_VISUALS,
+    PLAYER_CALL_WING_AIR_VISUALS,
+    PLAYER_CALL_DEAD_CELLS_BEHEADED,
+    PLAYER_CALL_HURT_PALADIN_PARTICLE,
+    PLAYER_CALL_HURT_COMBAT_TEXT,
+    PLAYER_CALL_HURT_HIT_DUST,
+    PLAYER_CALL_KILL_ME_DEATH_SOUND,
+    PLAYER_CALL_KILL_ME_TENTH_ANNIVERSARY,
+    PLAYER_CALL_KILL_DUST_EXPLOSION,
+];
+
 fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     if state.version != PLAYER_STATE_VERSION {
         return Err(PLAYER_ERR_BAD_STATE);
@@ -2852,7 +2869,10 @@ fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
     // Step 1d: a presentation command becomes an effect and the entry goes on at once (sim::defer_presentation).
     let blank = PlayerHostResult::default();
     while let Ok(c) = &result {
-        if !crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, state.record.who_am_i, c) {
+        let call_fx = c.kind == PLAYER_CMD_CALL && PLAYER_PRESENTATION_CALLS.contains(&{ c.ints }[0]);
+        if !crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, state.record.who_am_i, c)
+            && !crate::sim::defer_if(call_fx, crate::sim::effect::FX_PLAYER, state.record.who_am_i, c.kind, c.ints, c.floats)
+        {
             break;
         }
         if state.steps >= PLAYER_MAX_STEPS {

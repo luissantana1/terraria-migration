@@ -13,6 +13,7 @@
 pub mod effect;
 pub mod input;
 pub mod snapshot;
+pub mod tick;
 
 pub use crate::tile_grid::TileChange;
 use effect::{Effect, EffectQueue};
@@ -36,6 +37,7 @@ pub struct Sim {
     pending: TickInput,
     pub effects: EffectQueue,
     pub snapshots: TripleBuffer<Snapshot>,
+    pub order: tick::TickOrder,
 }
 
 impl Sim {
@@ -48,6 +50,7 @@ impl Sim {
     pub fn begin_tick(&mut self, tick: u32) {
         self.tick = tick;
         self.in_tick = true;
+        self.order = tick::TickOrder::default();
         let pending = std::mem::take(&mut self.pending);
         self.input = TickInput { tick, players: pending.players, syncs: pending.syncs };
         for i in self.input.players.iter_mut() {
@@ -110,10 +113,16 @@ pub fn deferring() -> bool {
 /// no value. Otherwise false: the command goes to the host as before.
 pub fn defer_presentation(source: u8, entity: i32, c: &crate::npc::NpcCommand) -> bool {
     use crate::npc::{NPC_CMD_PRESENTATION, NPC_CMD_SOUND};
-    if !deferring() || !matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND) {
+    defer_if(matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND), source, entity, c.kind, c.ints, c.floats)
+}
+
+/// [`defer_presentation`] for a command the caller has checked is presentation only (a module's presentation CALL or
+/// service), given as its kind, ints and floats.
+pub fn defer_if(presentation_only: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: [f32; 8]) -> bool {
+    if !presentation_only || !deferring() {
         return false;
     }
-    push_effect(Effect { tick: 0, source, entity, kind: c.kind, ints: c.ints, floats: c.floats });
+    push_effect(Effect { tick: 0, source, entity, kind, ints, floats });
     true
 }
 
@@ -164,6 +173,32 @@ pub extern "C" fn trs_sim_end_tick() -> i32 {
         with_sim(|s| s.end_tick());
         SIM_OK
     })
+}
+
+/// The next phase of the open tick for the host to run (`Main.__SimPhase(k)`), or -1 when the phases are done.
+#[no_mangle]
+pub extern "C" fn trs_sim_tick_next() -> i32 {
+    guard(|| with_sim(|s| s.order.next_host_phase().map_or(-1, |k| k as i32)))
+}
+
+/// The number of host phases.
+#[no_mangle]
+pub extern "C" fn trs_sim_phase_count() -> i32 {
+    tick::HOST_PHASES.len() as i32
+}
+
+/// Phase `k`'s name as UTF-8 (pointer and length; static, never freed).
+#[no_mangle]
+pub extern "C" fn trs_sim_phase_name(k: i32, ptr: *mut *const u8, len: *mut i32) -> i32 {
+    let Some(name) = usize::try_from(k).ok().and_then(|k| tick::HOST_PHASES.get(k)) else { return SIM_BAD_ARGUMENT };
+    if ptr.is_null() || len.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *ptr = name.as_ptr();
+        *len = name.len() as i32;
+    }
+    SIM_OK
 }
 
 #[no_mangle]

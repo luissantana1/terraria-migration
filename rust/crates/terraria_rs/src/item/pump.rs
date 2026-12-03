@@ -1105,7 +1105,7 @@ fn begin<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
     let mut st = ItemState { version: ITEM_STATE_VERSION, entry, phase, rng, item: WorldItemC::from_item(&me), ..ItemState::default() };
     init(&mut st);
     // The stream is imported in `step`; the item is restored from `st` only on success.
-    match step(env, &mut st, None, items) {
+    match step_deferring(env, &mut st, None, items) {
         Ok(cmd) => {
             *st_out = st;
             Ok(cmd)
@@ -1122,7 +1122,44 @@ pub fn resume<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: 
     if st.waiting == ITEM_CMD_DONE {
         return Err(ITEM_ERR_BAD_STATE);
     }
-    step(env, st, Some(host), items)
+    step_deferring(env, st, Some(host), items)
+}
+
+/// Whether `c` only shows something locally (platform step 1d): the sound, the visual-effects service, and the
+/// presentations that neither write the item nor send anything. `HeroicSetSound` and `ShimmerEffect` broadcast on a
+/// server, so they stay commands.
+fn presentation_only(c: &ItemCommand) -> bool {
+    match c.kind {
+        ITEM_CMD_SOUND => true,
+        ITEM_CMD_SERVICE => {
+            let ints = c.ints;
+            ints[0] == ITEM_SERVICE_VISUAL_EFFECTS
+        }
+        ITEM_CMD_PRESENTATION => matches!(
+            presentation_command_effect(c),
+            Some(
+                Presentation::ShimmerSparkle
+                    | Presentation::ShimmerLight { .. }
+                    | Presentation::WetEnter { .. }
+                    | Presentation::WetExit { .. }
+                    | Presentation::DespawnDayItem
+                    | Presentation::DespawnFairyItem
+                    | Presentation::DespawnDd2 { .. }
+            )
+        ),
+        _ => false,
+    }
+}
+
+/// [`step`], queueing presentation-only commands as effects while the interface defers them (`sim::defer_if`): the
+/// pump goes on at once with the answer the host gives them (no value, the item and the stream unchanged).
+fn step_deferring<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T) -> Result<ItemCommand, i32> {
+    let mut c = step(env, st, host, items)?;
+    while crate::sim::defer_if(presentation_only(&c), crate::sim::effect::FX_ITEM, st.item.to_item().who_am_i, c.kind, c.ints, c.floats) {
+        let blank = ItemHostResult { rng: st.rng, item: st.item, ..ItemHostResult::default() };
+        c = step(env, st, Some(&blank), items)?;
+    }
+    Ok(c)
 }
 
 /// The version of the packed NPC view and the pending-transfer set (`trs_item_set_npc_view`,

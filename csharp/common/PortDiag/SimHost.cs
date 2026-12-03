@@ -80,6 +80,9 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_begin_tick(uint tick);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_end_tick();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_set_defer_effects(int on);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_tick_next();
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_phase_count();
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_phase_name(int k, out IntPtr ptr, out int len);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_record_input(NativePlayerInput* input);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_record_sync(NativePlayerSync* sync);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_input_counts(out int inputs, out int syncs);
@@ -101,7 +104,7 @@ internal static unsafe class SimHost
 			if (_state == 0)
 			{
 				bool effects = Environment.GetEnvironmentVariable("SIM_EFFECTS") == "1";
-				_state = Environment.GetEnvironmentVariable("SIM_INTERFACE") == "1" || effects || Environment.GetEnvironmentVariable("SIM_SNAPSHOT_SWEEP") == "1" ? (LayoutOk() ? 1 : -1) : -1;
+				_state = Environment.GetEnvironmentVariable("SIM_INTERFACE") == "1" || effects || Environment.GetEnvironmentVariable("SIM_LIVE") == "1" || Environment.GetEnvironmentVariable("SIM_SNAPSHOT_SWEEP") == "1" ? (LayoutOk() ? 1 : -1) : -1;
 				// Step 1d: the pumps queue presentation as effects, played in EndTick (SimEffects).
 				if (_state == 1 && effects) { trs_sim_set_defer_effects(1); Console.WriteLine("[SIM] effects deferred"); }
 			}
@@ -125,6 +128,37 @@ internal static unsafe class SimHost
 		}
 		bool ok = input == sizeof(NativePlayerInput) && sync == sizeof(NativePlayerSync) && effect == sizeof(NativeEffect) && entity == sizeof(NativeEntitySnap) && world == sizeof(NativeWorldSnap);
 		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap));
+		return ok;
+	}
+
+	private static int _phasesState; // 0 unknown, 1 native order, -1 the host's own
+	internal static long PhasesRun;
+
+	// Step 1e: the tick's phases in the order the native side hands them out (Main.__SimPhase, rewriter mode
+	// sim-phases). SIM_LIVE=1 turns it on (and the interface with it); the phase names must match the native list, else
+	// the host keeps its own order. Returns false when the caller should run its own statements.
+	internal static bool RunPhases(Main main)
+	{
+		if (_phasesState == 0) _phasesState = Environment.GetEnvironmentVariable("SIM_LIVE") == "1" && On && PhaseNamesMatch() ? 1 : -1;
+		if (_phasesState != 1) return false;
+		for (int k = trs_sim_tick_next(); k >= 0; k = trs_sim_tick_next())
+		{
+			main.__SimPhase(k);
+			PhasesRun++;
+		}
+		return true;
+	}
+
+	private static bool PhaseNamesMatch()
+	{
+		string[] host = Main.__SimPhaseNames;
+		int n = trs_sim_phase_count();
+		bool ok = n == host.Length;
+		for (int k = 0; ok && k < n; k++)
+		{
+			ok = trs_sim_phase_name(k, out IntPtr ptr, out int len) == 0 && Marshal.PtrToStringUTF8(ptr, len) == host[k];
+		}
+		Console.WriteLine("[SIM] tick order " + (ok ? "native (" + n + " phases)" : "MISMATCH (native " + n + ", host " + host.Length + "); host order kept"));
 		return ok;
 	}
 
@@ -237,6 +271,6 @@ internal static unsafe class SimHost
 
 	internal static string Summary()
 	{
-		return "[SIM] ticks=" + Ticks + " entities=" + Entities + " inputs=" + Inputs + " syncs=" + Syncs + " effects=" + SimEffects.Played + " unhandled=" + SimEffects.Unhandled;
+		return "[SIM] ticks=" + Ticks + " entities=" + Entities + " inputs=" + Inputs + " syncs=" + Syncs + " effects=" + SimEffects.Played + " unhandled=" + SimEffects.Unhandled + " phases=" + PhasesRun;
 	}
 }

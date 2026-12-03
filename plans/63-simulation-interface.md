@@ -100,12 +100,61 @@ Input is written straight into `Main.player[n]`.
 - Smoke (600 ticks, every module live, `SIM_EFFECTS=1`): 445 effects played, 0 unhandled. NPC was 0 managed calls
   and 0 failures.
 
+### 1d, part 2 (2026-12-03): player presentation CALLs, item effects; projectile kept synchronous
+- **Player** (`player.rs` `PLAYER_PRESENTATION_CALLS`): 12 CALLs whose handlers were read and write no game state and
+  send nothing:
+  - hair-dye dust, particles, armor lights, rocket-boot and wing visuals, the Dead Cells particles;
+  - the paladin particle, hurt combat text, hurt dust, the death sound, the tenth-anniversary death dust, the death
+    dust explosion.
+- **Player CALLs kept synchronous, because they write state or send a message:**
+  - `UpdateTeleportVisuals` (`teleportTime`), `DoubleJumpVisuals` (`sandStorm`), `SpawnFastRunParticles`
+    (`runSoundDelay`);
+  - `DoMysticSashDodge` (a network message);
+  - not yet checked: the hurt sound and the teleport effects.
+- Smoke: 600 ticks, every module live: 11,370 effects played, 0 unhandled. Census with `SIM_EFFECTS=1`: 163,857
+  effects, 0 unhandled, 50/50 phases, 0 managed calls, 0 failures.
+- **Item** (`item/pump.rs` `step_deferring`): SOUND, the `UpdateItem_VisualEffects` service, and the presentations
+  ShimmerSparkle, ShimmerLight, WetEnter, WetExit and the three despawns. `HeroicSetSound` and `ShimmerEffect`
+  broadcast on a server and stay commands. `ItemCalls.PlayEffect` plays them on `Main.item[slot]`.
+- **Projectile: not deferred.** The AI pumps' kind 3 ("presentation", about 100 ids) mixes in gameplay: `Star.StarFall`
+  spawns a star, ids 454 / 456 / 457 / 476 act on players, and 458 sets a frame flag. Deferring it needs a per-id
+  classification first, which is a separate piece.
+
+### 1e (2026-12-03): Rust owns the tick order
+- `sim/tick.rs` `HOST_PHASES`: the 19 statements of `DoUpdateInWorld_Inner` between `BeginTick` and `EndTick`.
+  `trs_sim_tick_next` hands them out in order; `trs_sim_phase_count` / `trs_sim_phase_name` give the names.
+- New rewriter mode `sim-phases`, applied to `server/` and `host/`: 20 edits each, then 0.
+  - It copies the statements unchanged into `Main.__SimPhase(int k)`, with `Main.__SimPhaseNames`.
+  - The originals become the fallback: `if (!SimHost.RunPhases(this)) { ... }`.
+- `SIM_LIVE=1`: `SimHost.RunPhases` checks the names against the native list (`[SIM] tick order native (19 phases)`),
+  then runs `__SimPhase(k)` for each k the native side hands out. On a mismatch the host keeps its own order.
+- Smoke (600 ticks, `SIM_LIVE=1` with effects, sweep and every module live): native tick order, 13,642 phase runs
+  (19 per tick), 0 unhandled effects, sweep 0 mismatches, NPC 0 managed calls / 0 failures.
+- **Next:** a phase moves to native code by running it inside `trs_sim_tick_next` instead of handing it out. The
+  players, NPCs and projectiles phases are the first candidates, since their walks are already native.
+
+### 1f (2026-12-03): the host surface (what C# still does for the simulation)
+
+These are the synchronous callbacks left after step 1: the checklist for retiring C#. The counts come from the
+constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate from the names.
+
+| Module | Queries (a) | Side effects (b) | Network (d) | Managed gameplay (e) | Removed by |
+|---|---|---|---|---|---|
+| player | about 50 CALLs + most of about 264 services (wing stats, NPC facts, biome reads, luck rolls, tile tests) | about 100 (new projectile, NPC buffs, achievements, gravestones, drops, liquid) | about 10 (hurt, luck, death, spawn, teleport, dodge sync) | about 200 CALLs into Player methods not yet native (movement pieces, buffs, equips, ItemCheck parts, grab items) | step 10 (game code ported natively; queries become native data) |
+| NPC | most of about 430 services (AnyNPCs, luck rolls, walls, targets, dangers) | NewItem, NewNPC, event flags, towers, chat, broadcasts | NET_SEND, S_NET_UPDATE | 42 CALLs (AI fallbacks, FindFrame, checkDead, NPCLoot, collision, HitEffect, spawning) | step 10 |
+| projectile | duplicate / blacklist / closest-player queries, falling probes | spawns, heals, world conversion, tile explosions, wiring, signs | SendData 27, kill sync, tile sync | the scheduler's AI / DAMAGE / PRE_AI calls and the `__PortDiag*` adapters | step 10 |
+| item | CAN_PULL_ITEM | GetShimmered, register kill, spawn WoF, monster pickups | SlotFreed, SyncItem | none | step 10 |
+| liquid / tile grid | region requests (`NEED_REGION`) | AddWater, CheckInteraction | tile squares | C# is authoritative for tiles (the native grid is a mirror unless `TILE_GRID_LIVE`) | step 10 (native grid authoritative), step 15 (world generation) |
+| RNG | every RNG kind is a round-trip: the host owns `Main.rand` | | | | step 10 (native RNG streams per phase) |
+| tick | 19 host phases (`sim/tick.rs`); particles, gores, dust, leashed entities, floating text, time, world gen and server/client are still managed | | | | step 10 (phase by phase) |
+| network | | | all `NetMessage` sends and `MessageBuffer` receives | | step 13 |
+
 ## Open
 
 - **1b:** inputs recorded at the three sources (rewriter mode `sim-input` for `Update_ReadInput` and `MessageBuffer`
   case 13; the oracle scripts call `SimInput.FromScript`).
-- **1d, rest:** the projectile pump's presentation and sound kinds, the item pump's VISUAL_EFFECTS, and the
-  player's presentation CALLs (EMIT_USE_VISUALS, ADD_LIGHT, PLAY_SOUND, ...).
-- **1e:** Rust owns the phase order of `DoUpdateInWorld_Inner`.
-- **1f:** the table of the remaining synchronous callbacks (the host surface), with the step that removes each.
+- **1d, rest:**
+  - the projectile pumps' presentation, which needs a per-id classification of kind 3;
+  - the player CALLs that take item rows (EMIT_USE_VISUALS and the other ItemCheck visuals);
+  - the hurt sound and the teleport effects.
 - **Client check of the deferred effects:** needs the user's play test.

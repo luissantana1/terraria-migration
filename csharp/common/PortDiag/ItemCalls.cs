@@ -60,8 +60,31 @@ internal static unsafe class ItemCalls
 
 	private static bool Presentation(NativeNpcCommand* c, byte* state, out string reason)
 	{
+		return Presentation(c, ItemBridge.StateItem(state), out reason);
+	}
+
+	// Platform step 1d (plans/63): a deferred item effect, played after the tick on the item in its slot.
+	internal static bool PlayEffect(int slot, ref SimHost.NativeEffect e)
+	{
+		if (slot < 0 || slot >= Main.item.Length) return false;
+		WorldItem me = Main.item[slot];
+		var c = NpcBridge.ToCommand(ref e);
+		switch (c.Kind)
+		{
+			case NpcCommandKind.Presentation: return Presentation(&c, me, out _);
+			case NpcCommandKind.Sound:
+				SoundEngine.PlaySound(c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1]);
+				return true;
+			case NpcCommandKind.Service when c.Ints[0] == ServiceVisual:
+				Invoke(VisualMethod, "UpdateItem_VisualEffects", me);
+				return true;
+			default: return false;
+		}
+	}
+
+	private static bool Presentation(NativeNpcCommand* c, WorldItem me, out string reason)
+	{
 		reason = null;
-		WorldItem me = ItemBridge.StateItem(state);
 		switch (c->Ints[0])
 		{
 			case EffectShimmerSparkle: ShimmerSparkle(me); return true;

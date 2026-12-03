@@ -132,7 +132,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -197,6 +197,7 @@ internal static class Program
 		if (mode == "npc-update-boundaries") return RewriteNpcUpdateBoundaries(trees, texts, apply);
 		if (mode == "player-update-all") return RewritePlayerUpdateAll(trees, texts, apply);
 		if (mode == "sim-tick") return RewriteSimTick(trees, apply);
+		if (mode == "sim-phases") return RewriteSimPhases(trees, apply);
 		if (mode == "sim-input") return RewriteSimInput(trees, apply);
 		if (mode == "npc-unit-boundaries") return RewriteNpcUnitBoundaries(trees, texts, apply);
 		if (mode == "player-unit-boundaries") return RewritePlayerUnitBoundaries(trees, texts, apply);
@@ -1937,6 +1938,61 @@ internal static class Program
 		var newRoot = root.ReplaceNode(method.Body, method.Body.WithStatements(stmts));
 		if (apply) File.WriteAllText(mainTree[0].FilePath, newRoot.ToFullString());
 		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": 2 edit(s) in 1 file(s)");
+		return 0;
+	}
+
+	// Platform step 1e (plans/63): the simulation owns the tick order. The statements of Main.DoUpdateInWorld_Inner between
+	// `SimHost.BeginTick();` and `SimHost.EndTick();` (mode sim-tick) are copied, unchanged and in order, into a new
+	// `internal void __SimPhase(int k)` (one case each) with their names in `internal static readonly string[]
+	// __SimPhaseNames` (a `using (SwapRandom("<key>"))` block by its key, any other statement by its text). The originals
+	// stay as the fallback: they become `if (!SimHost.RunPhases(this)) { <the statements> }`. RunPhases runs the phases
+	// in the order the native side hands them out when SIM_LIVE=1, else returns false. Re-running reports zero edits.
+	private static int RewriteSimPhases(List<SyntaxTree> trees, bool apply)
+	{
+		const string tag = "sim-phases", begin = "global::Terraria.PortDiag.SimHost.BeginTick();", end = "global::Terraria.PortDiag.SimHost.EndTick();", run = "global::Terraria.PortDiag.SimHost.RunPhases(this)";
+		var mainTree = trees.Where(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Main.cs")).ToList();
+		if (mainTree.Count != 1) { Console.Error.WriteLine(tag + ": expected exactly one Terraria/Main.cs; nothing written"); return 4; }
+		var root = mainTree[0].GetRoot();
+		var method = root.DescendantNodes().OfType<MethodDeclarationSyntax>().SingleOrDefault(m => m.Identifier.ValueText == "DoUpdateInWorld_Inner" && m.ParameterList.Parameters.Count == 0);
+		if (method?.Body == null) { Console.Error.WriteLine(tag + ": Main.DoUpdateInWorld_Inner not found; nothing written"); return 4; }
+		if (method.Body.ToFullString().Contains(run, StringComparison.Ordinal)) { Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		var stmts = method.Body.Statements;
+		int b = stmts.IndexOf(st => st.ToString() == begin), e = stmts.IndexOf(st => st.ToString() == end);
+		if (b != 0 || e != stmts.Count - 1 || e - b < 2) { Console.Error.WriteLine(tag + ": BeginTick/EndTick not first/last (run sim-tick first); nothing written"); return 4; }
+		var phases = stmts.Skip(1).Take(stmts.Count - 2).ToList();
+		string Name(StatementSyntax st)
+		{
+			if (st is UsingStatementSyntax u && u.Expression is InvocationExpressionSyntax inv && inv.Expression.ToString() == "SwapRandom" && inv.ArgumentList.Arguments.Count == 1 && inv.ArgumentList.Arguments[0].Expression is LiteralExpressionSyntax lit)
+				return lit.Token.ValueText;
+			if (st is IfStatementSyntax ifs) return "if (" + ifs.Condition.ToString() + ")";
+			return st.ToString();
+		}
+		var sb = new System.Text.StringBuilder();
+		sb.Append("\n\t// Platform step 1e (plans/63, rewriter mode sim-phases): the phases of DoUpdateInWorld_Inner, run in the native side's order.\n");
+		sb.Append("\tinternal static readonly string[] __SimPhaseNames = new string[] { " + string.Join(", ", phases.Select(p => SymbolDisplay.FormatLiteral(Name(p), true))) + " };\n\n");
+		sb.Append("\tinternal void __SimPhase(int k)\n\t{\n\t\tswitch (k)\n\t\t{\n");
+		for (int k = 0; k < phases.Count; k++)
+		{
+			sb.Append("\t\tcase " + k + ":\n\t\t{\n");
+			// The statement's own text; its inner lines keep their indentation relative to the method body (two tabs).
+			foreach (var line in phases[k].ToString().Split('\n'))
+			{
+				int tabs = line.TakeWhile(ch => ch == '\t').Count();
+				sb.Append("\t\t\t" + new string('\t', Math.Max(0, tabs - 2)) + line.TrimEnd('\r').TrimStart('\t') + "\n");
+			}
+			sb.Append("\t\t\tbreak;\n\t\t}\n");
+		}
+		sb.Append("\t\tdefault:\n\t\t\tthrow new System.ArgumentOutOfRangeException(nameof(k));\n\t\t}\n\t}\n");
+		var members = SyntaxFactory.ParseCompilationUnit("class __X {" + sb + "}").DescendantNodes().OfType<ClassDeclarationSyntax>().First().Members;
+		var guarded = SyntaxFactory.IfStatement(SyntaxFactory.ParseExpression("!" + run), SyntaxFactory.Block(phases.Select(p => p.WithoutLeadingTrivia()))).WithLeadingTrivia(phases[0].GetLeadingTrivia()).WithTrailingTrivia(SyntaxFactory.EndOfLine("\n"));
+		var newBody = method.Body.WithStatements(SyntaxFactory.List(new[] { stmts[0], (StatementSyntax)guarded, stmts[stmts.Count - 1] }));
+		var cls = method.Ancestors().OfType<ClassDeclarationSyntax>().First();
+		var newCls = cls.ReplaceNode(method.Body, newBody);
+		var newMethod = newCls.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "DoUpdateInWorld_Inner" && m.ParameterList.Parameters.Count == 0);
+		newCls = newCls.InsertNodesAfter(newMethod, members);
+		var newRoot = root.ReplaceNode(cls, newCls);
+		if (apply) File.WriteAllText(mainTree[0].FilePath, newRoot.ToFullString());
+		Console.WriteLine(tag + " " + (apply ? "applied" : "would apply") + ": " + (phases.Count + 1) + " edit(s) in 1 file(s) (" + phases.Count + " phases)");
 		return 0;
 	}
 
