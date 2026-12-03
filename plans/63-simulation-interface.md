@@ -116,9 +116,40 @@ Input is written straight into `Main.player[n]`.
 - **Item** (`item/pump.rs` `step_deferring`): SOUND, the `UpdateItem_VisualEffects` service, and the presentations
   ShimmerSparkle, ShimmerLight, WetEnter, WetExit and the three despawns. `HeroicSetSound` and `ShimmerEffect`
   broadcast on a server and stay commands. `ItemCalls.PlayEffect` plays them on `Main.item[slot]`.
-- **Projectile: not deferred.** The AI pumps' kind 3 ("presentation", about 100 ids) mixes in gameplay: `Star.StarFall`
-  spawns a star, ids 454 / 456 / 457 / 476 act on players, and 458 sets a frame flag. Deferring it needs a per-id
-  classification first, which is a separate piece.
+- **Projectile: see 1d, part 3.** The AI pumps' kind 3 ("presentation") mixes in gameplay: `Star.StarFall` spawns a
+  star, ids 454 / 456 / 457 / 476 act on players, and 458 sets a frame flag.
+
+### 1d, part 3 (2026-12-03): projectile AI presentation, classified per id
+- `tools/gen-projectile-effects.py` reads every kind-3 branch of the two AI command loops in `ProjectileBridge.cs`, and
+  the C# methods they call, recursively.
+- It keeps an id only when nothing writes game state or sends anything. Excluded:
+  - writes to the projectile, players, NPCs, tiles, items or frame flags;
+  - spawns and kills;
+  - network messages, including particle requests with `clientOnly:false`;
+  - values returned to the pump;
+  - calls into the generated `server/` code;
+  - tracked sounds kept in projectile slots.
+- Only writes to dust, gore, a sound's volume, the light delegate or the handler's own locals are allowed.
+- **Result: 134 of 174 ids are presentation only.**
+- **The 40 kept as commands include:**
+  - the falling star (442);
+  - NPC and item spawns (436, 439);
+  - tile writes (413, 479);
+  - held-projectile and item-rotation writes (451, 454, 456, 457, 465, 476);
+  - frame flags (458, 464);
+  - projectile `ai` / `localAI` / `timeLeft` writes;
+  - network particles (391 and others);
+  - the music pitch (386).
+- **It writes two files from the same scan:**
+  - `rust/.../projectile/presentation_ids.rs`: the ids;
+  - `csharp/common/PortDiag/ProjectileEffects.g.cs`: those ids' branches, copied verbatim, played by
+    `ProjectileBridge.PlayEffect`.
+  - Rerun it after changing a handler.
+- `projectile.rs`: the simple and context AI advance functions wrap their inner step and defer those ids
+  (`defer_projectile_presentation`). A test checks that the table is sorted and leaves out the known gameplay ids.
+- Smoke:
+  - 600 ticks, everything live with `SIM_LIVE` / `SIM_EFFECTS`: 11,442 effects (72 from projectiles), 0 unhandled.
+  - `PROJECTILE_AI_CENSUS`: 1,129 types, 22,676 native AI calls, 0 managed, 22,123 effects, 0 unhandled.
 
 ### 1e (2026-12-03): Rust owns the tick order
 - `sim/tick.rs` `HOST_PHASES`: the 19 statements of `DoUpdateInWorld_Inner` between `BeginTick` and `EndTick`.
@@ -154,7 +185,8 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
 - **1b:** inputs recorded at the three sources (rewriter mode `sim-input` for `Update_ReadInput` and `MessageBuffer`
   case 13; the oracle scripts call `SimInput.FromScript`).
 - **1d, rest:**
-  - the projectile pumps' presentation, which needs a per-id classification of kind 3;
+  - the other projectile pumps' presentation kinds (scheduler, damage and kill: `P24_D3_SOUND`, `P26_PRES_*`, the
+    kill dust kinds), classified the same way;
   - the player CALLs that take item rows (EMIT_USE_VISUALS and the other ItemCheck visuals);
   - the hurt sound and the teleport effects.
 - **Client check of the deferred effects:** needs the user's play test.

@@ -47,6 +47,7 @@ internal static unsafe class SimEffects
 			case FxNpc: return NpcBridge.PlayEffect(e.Entity, ref e);
 			case FxPlayer: return PlayerBridge.PlayEffect(e.Entity, ref e);
 			case FxItem: return ItemCalls.PlayEffect(e.Entity, ref e);
+			case FxProjectile: return ProjectileBridge.PlayEffect(e.Entity, ref e);
 			default: return false;
 		}
 	}

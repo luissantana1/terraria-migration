@@ -30,3 +30,16 @@ internal static unsafe partial class PlayerBridge
 		return Execute(Main.player[entity], ref c, &result);
 	}
 }
+
+internal static unsafe partial class ProjectileBridge
+{
+	// A deferred AI presentation (tools/gen-projectile-effects.py): the effect back as the pump's command, on the
+	// projectile in its slot.
+	internal static bool PlayEffect(int entity, ref SimHost.NativeEffect e)
+	{
+		if (entity < 0 || entity >= Main.maxProjectiles) return false;
+		var c = new NativeProjectileKillCommand { Kind = e.Kind };
+		for (int k = 0; k < 8; k++) { c.Ints[k] = e.Ints[k]; c.Floats[k] = e.Floats[k]; }
+		return PlayEffect(Main.projectile[entity], c);
+	}
+}

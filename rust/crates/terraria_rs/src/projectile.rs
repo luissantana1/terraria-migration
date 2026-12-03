@@ -3935,7 +3935,32 @@ pub struct ProjectileAiSimpleInput { pub my_player:i32,pub net_mode:i32,pub proj
 pub struct ProjectileAiSimpleState { pub version:u32,pub phase:u16,pub waiting:u16,pub scratch_0:i32,pub scratch_1:i32,pub scratch_2:i32,pub input:ProjectileAiSimpleInput,pub record:ProjectileRecord,pub aux:ProjectileAux }
 
 fn projectile_ai_simple_advance(state:&mut ProjectileAiSimpleState,host:Option<ProjectileSchedulerHostResult>)->Result<KillCommand,i32>{projectile_ai_simple_advance_with_context(state,host,&[],&[],&[])}
+/// Platform step 1d (plans/63): a kind-3 command whose id is presentation only (`presentation_ids`) becomes an effect
+/// while the interface defers them, and the pump goes on at once with the blank answer the host gives it.
+fn defer_projectile_presentation(who_am_i:i32,c:&KillCommand)->bool{
+    let ints=c.ints;
+    let floats=c.floats;
+    let mut f=[0f32;8];
+    f.copy_from_slice(&floats[..8]);
+    crate::sim::defer_if(c.kind==P25_AI_PRESENTATION&&presentation_ids::PRESENTATION_IDS.binary_search(&ints[0]).is_ok(),crate::sim::effect::FX_PROJECTILE,who_am_i,c.kind,ints,f)
+}
+
+#[cfg(test)]
+#[test]
+fn presentation_ids_are_sorted_and_leave_gameplay_out(){
+    let ids=presentation_ids::PRESENTATION_IDS;
+    assert!(ids.windows(2).all(|w|w[0]<w[1]));
+    // A star fall, an NPC spawn, an item drop, a tile write, a frame flag, a held-projectile write: commands, not effects.
+    for gameplay in [442,436,439,413,458,456]{assert!(ids.binary_search(&gameplay).is_err(),"{gameplay}");}
+}
+
 fn projectile_ai_simple_advance_with_context(state:&mut ProjectileAiSimpleState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let mut c=projectile_ai_simple_advance_inner(state,host,players,npcs,peers)?;
+    while defer_projectile_presentation(state.record.who_am_i,&c){c=projectile_ai_simple_advance_inner(state,Some(ProjectileSchedulerHostResult::default()),players,npcs,peers)?;}
+    Ok(c)
+}
+
+fn projectile_ai_simple_advance_inner(state:&mut ProjectileAiSimpleState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
     let my_player=state.input.my_player;let net_mode=state.input.net_mode;if state.version!=1||!(0..=255).contains(&my_player)||!(0..=2).contains(&net_mode)||state.input.projectile_frames<0||state.input.owner_valid>1||state.input.owner_set_solar>1||state.input.target_player_valid>1||state.input.local_unlocked_biome_torches>1{return Err(-2)}
     if matches!(state.record.ai_style,18|51|55|69|76|80|85|87|122|127)&&(players.len()<PLAYER_SLOTS||npcs.len()!=NPC_SLOTS){return Err(-4)}
     let mut host_value=0;let mut host_float=0.0;let mut host_bool=0;if state.waiting!=0{let Some(result)=host else{return Err(-2)};if result.status!=0{return Err(result.status)}if result.has_projectile_delta>1{return Err(-2)}if result.has_projectile_delta!=0{state.record=result.record;state.aux=result.aux}host_value=result.int_value;host_float=result.float_value;host_bool=result.bool_value;state.waiting=0}else if host.is_some(){return Err(-2)}
@@ -6963,7 +6988,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+pub mod presentation_ids;mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -9128,6 +9153,12 @@ fn ai3_chain_182(state:&mut ProjectileAiContextState,host_value:i32,host_float:f
 }
 
 fn projectile_ai_context_advance(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
+    let mut c=projectile_ai_context_advance_inner(state,host,players,npcs,peers)?;
+    while defer_projectile_presentation(state.record.who_am_i,&c){c=projectile_ai_context_advance_inner(state,Some(ProjectileSchedulerHostResult::default()),players,npcs,peers)?;}
+    Ok(c)
+}
+
+fn projectile_ai_context_advance_inner(state:&mut ProjectileAiContextState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
     let my_player=state.input.my_player;let net_mode=state.input.net_mode;if state.version!=1||!(0..=255).contains(&my_player)||!(0..=2).contains(&net_mode)||state.input.projectile_frames<0||state.input.day_rate<0||state.input.day_time>1||state.input.remix_world>1||state.input.portal_in_world>1||state.input.portal_supported>1||state.input.expert_mode>1||state.input.good_world>1||state.input.mouse_right>1||state.input.mouse_right_release>1||players.len()!=PLAYER_SLOTS||npcs.len()!=NPC_SLOTS||peers.len()!=ACTIVE_SLOTS||players.iter().any(|player|player.active>1||player.dead>1||player.hostile>1||player.immune>1||player.moon_leech>1||player.creative_god>1||player.channel>1||player.no_items>1||player.cced>1||player.mount_ability_charging>1||player.mount_ability_active>1||player.crystal_leaf>1||player.spore_sac>1||player.titanium_storm>1||player.pet_eater>1||player.pet_destroyer>1||player.pet_cultist>1||player.blue_fairy>1||player.red_fairy>1||player.green_fairy>1||player.light_orb>1||player.control_up>1||player.control_down>1||player.control_use_item>1||player.held_item_present>1||player.magic_lantern>1||player.storm_tiger>1||player.abigail_minion>1||player.dryad_ward>1||player.acc_sentry_backpack>1||player.set_huntress_t2>1||player.set_huntress_t3>1||player.set_squire_t2>1||player.set_squire_t3>1||player.ballista_panic>1||player.set_apprentice_t2>1||player.set_monk_t2>1||player.set_monk_t3>1)||npcs.iter().any(|npc|npc.active>1||npc.chaseable>1||npc.dont_take_damage>1||npc.friendly>1||npc.counts_as_critter>1||npc.town_npc>1||npc.wet>1||npc.dryad_bane>1)||peers.iter().any(|peer|peer.active>1){return Err(-2)}
     if players.iter().any(|player|player.input_left>1||player.input_right>1||player.input_up>1||player.input_down>1){return Err(-2)}
     if let Some(step)=projectile_ai_style(state.record.ai_style).and_then(|e|e.context_raw){return step(state,host,players,npcs,peers)}
