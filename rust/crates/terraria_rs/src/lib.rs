@@ -13,6 +13,8 @@
 //! the call returns under the game's bundled Mono (Step 2).
 
 pub mod collision_remaining;
+pub mod content_sets;
+pub mod content_sets_ffi;
 /// The value an export returns when its body panicked. A caller that sees it should treat the call
 /// as failed rather than as a result, which is why gameplay replacements return a status and write
 /// their output through a pointer instead of returning the value directly.

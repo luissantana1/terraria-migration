@@ -20,7 +20,9 @@ const PH_DONE: u16 = 3;
 
 /// `TileID.Sets.Conversion.Sand / Sandstone / HardenedSand`.
 fn is_sand(t: u16) -> bool {
-    matches!(t, 53 | 112 | 116 | 234 | 396 | 400 | 401 | 403 | 397 | 398 | 399 | 402)
+    let t = t as i32;
+    use crate::content_sets::tile::{CONVERSION_HARDENED_SAND, CONVERSION_SAND, CONVERSION_SANDSTONE};
+    CONVERSION_SAND.get(t) != 0 || CONVERSION_SANDSTONE.get(t) != 0 || CONVERSION_HARDENED_SAND.get(t) != 0
 }
 
 /// `Framing.GetTileSafely(x, y)`: (nactive, type, liquid); an absent or out-of-range tile is a fresh empty tile.

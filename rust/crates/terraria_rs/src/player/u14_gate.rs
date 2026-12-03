@@ -175,37 +175,26 @@ fn is_valid_dirt_rod_target(x: i32, y: i32) -> Result<bool, i32> {
     Ok(active && matches!(t, 0 | 2 | 23 | 109 | 199 | 477 | 492))
 }
 
-/// `AmmoID.Sets.IsArrow` / `IsBullet` / `IsSpecialist` (pristine AmmoID.cs; the entries run to `ItemID.Count`, the registry's).
-fn ammo_set(set: &[i32], t: i32) -> Result<bool, i32> {
+/// `AmmoID.Sets.IsArrow` / `IsBullet` / `IsSpecialist` (content_sets; the managed arrays run to `ItemID.Count`, the
+/// registry's: past it pristine throws).
+fn ammo_set(set: &crate::content_sets::IdSet, t: i32) -> Result<bool, i32> {
     let count = crate::item::registry::item_count().map_err(|_| PLAYER_ERR_TABLE)?;
     if !(0..count).contains(&t) {
         return Err(PLAYER_ERR_TABLE); // IndexOutOfRange in C#: the managed body throws the same way
     }
-    Ok(set.contains(&t))
+    Ok(set.get(t) != 0)
 }
-const AMMO_IS_ARROW: [i32; 2] = [40, 1836];
-const AMMO_IS_BULLET: [i32; 2] = [97, 1783];
-const AMMO_IS_SPECIALIST: [i32; 10] = [771, 1261, 1785, 3108, 71, 931, 283, 949, 75, 23];
+use crate::content_sets::ammo::{IS_ARROW as AMMO_IS_ARROW, IS_BULLET as AMMO_IS_BULLET, IS_SPECIALIST as AMMO_IS_SPECIALIST};
 const AMMO_ROCKET: i32 = 771;
 const AMMO_SOLUTION: i32 = 780;
 const AMMO_ARROW: i32 = 40;
 const AMMO_STAKE: i32 = 1836;
 const AMMO_COIN: i32 = 71;
 
-/// `AmmoID.Sets.SpecificLauncherAmmoProjectileMatches` (pristine AmmoID.cs).
-const LAUNCHER_AMMO: [i32; 12] = [771, 772, 773, 774, 4445, 4446, 4457, 4458, 4459, 4447, 4448, 4449];
-const LAUNCHER_MATCHES: [(i32, [i32; 12]); 5] = [
-    (759, [134, 137, 140, 143, 776, 780, 793, 796, 799, 784, 787, 790]),
-    (758, [133, 136, 139, 142, 777, 781, 794, 797, 800, 785, 788, 791]),
-    (760, [135, 138, 141, 144, 778, 782, 795, 798, 801, 786, 789, 792]),
-    (1946, [338, 339, 340, 341, 803, 804, 808, 809, 810, 805, 806, 807]),
-    (3930, [715, 716, 717, 718, 717, 718, 717, 718, 717, 717, 717, 717]),
-];
-
 /// `PickAmmo_TryFindingSpecificMatches(launcher, ammo, out picked)` (pristine 54177).
 fn specific_launcher_match(launcher: i32, ammo: i32) -> Option<i32> {
-    let (_, projs) = LAUNCHER_MATCHES.iter().find(|(l, _)| *l == launcher)?;
-    LAUNCHER_AMMO.iter().position(|a| *a == ammo).map(|k| projs[k])
+    // `AmmoID.Sets.SpecificLauncherAmmoProjectileMatches` (content_sets, platform step 0b).
+    crate::content_sets::ammo::specific_launcher_projectile(launcher, ammo)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

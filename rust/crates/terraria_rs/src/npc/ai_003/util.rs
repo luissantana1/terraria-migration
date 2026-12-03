@@ -412,7 +412,7 @@ pub(crate) fn facing(r: &NpcRecord, p: &NpcPlayer) -> bool {
 
 /// `NPCID.Sets.CritterThatCanTurnOnPlayers`.
 pub(crate) fn critter_that_can_turn_on_players(ty: i32) -> bool {
-    matches!(ty, 645 | 639 | 644 | 642 | 643 | 641 | 640 | 299 | 539 | 538)
+    crate::content_sets::npc::CRITTER_THAT_CAN_TURN_ON_PLAYERS.get(ty) != 0
 }
 
 /// `num58`: the stuck threshold (180 for type 120; no style 3 transform produces or leaves type 120).

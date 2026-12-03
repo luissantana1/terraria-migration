@@ -362,7 +362,7 @@ fn headgear_offset(frame: [i32; 4]) -> Result<(f32, f32), i32> {
 
 /// `MountID.Sets.DontHoldItems[type]`.
 fn mount_dont_hold_items(mount_type: i32) -> bool {
-    matches!(mount_type, 55 | 56 | 61)
+    crate::content_sets::mount::DONT_HOLD_ITEMS.get(mount_type) != 0
 }
 
 /// `Player.MountedCenter`.

@@ -433,24 +433,22 @@ fn move_blazing_wheel(r: &mut NpcRecord, input: &NpcAiInput) -> Result<bool, i32
     Ok(up != 0)
 }
 
-/// `TileID.Sets.ForAdvancedCollision.ForSandshark`, indexed by tile type (sized past `TileID.Count`).
-static SANDSHARK_IGNORED: [u8; 1024] = {
-    let mut a = [0u8; 1024];
-    let ids = [397usize, 398, 402, 399, 396, 400, 403, 401, 53, 112, 116, 234, 407, 404];
-    let mut i = 0;
-    while i < ids.len() {
-        a[ids[i]] = 1;
-        i += 1;
-    }
-    a
-};
+/// `TileID.Sets.ForAdvancedCollision.ForSandshark` as the byte table the collision helper indexes by tile type: built
+/// once from the content set (platform step 0b) over every `ushort` tile type, so no tile count sizes it.
+fn sandshark_ignored() -> &'static [u8] {
+    static TABLE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let set = &crate::content_sets::tile::FOR_ADVANCED_COLLISION_FOR_SANDSHARK;
+        (0..=u16::MAX as i32).map(|t| set.get(t) as u8).collect()
+    })
+}
 
 /// `Collision_MoveSandshark` outside a remix world: `AdvancedTileCollision(ForSandshark, ..)`.
 fn move_sandshark(r: &mut NpcRecord, input: &NpcAiInput, fall: bool, cx: f32, cy: f32, cw: i32, ch: i32) -> Result<bool, i32> {
     let (mut ox, mut oy, mut up, mut down) = (0.0f32, 0.0f32, 0i32, 0i32);
     let status = tile_grid::trs_advanced_tile_collision(
-        SANDSHARK_IGNORED.as_ptr(),
-        SANDSHARK_IGNORED.len() as i32,
+        sandshark_ignored().as_ptr(),
+        sandshark_ignored().len() as i32,
         cx,
         cy,
         r.velocity_x,
@@ -517,7 +515,7 @@ fn move_while_wet(r: &mut NpcRecord, up: bool, odx: f32, ody: f32, slowdown: f32
 
 /// `NPCID.Sets.BelongsToInvasionOldOnesArmy` (pristine NPCID.cs 4773).
 fn belongs_to_old_ones_army(ty: i32) -> bool {
-    matches!(ty, 548 | 549 | 551..=578)
+    crate::content_sets::npc::BELONGS_TO_INVASION_OLD_ONES_ARMY.get(ty) != 0
 }
 
 /// `ConveyorBeltCollision()`: townNPC, a critter (lifeMax 5, no damage) or `NPCID.Sets.ConveyorBeltCollision`

@@ -460,7 +460,7 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                 // if (sourceProjectileType.HasValue && ProjectileID.Sets.DismountsPlayersOnHit[type] && mount.Active)
                 let t = host.ok_or(PLAYER_ERR_BAD_STATE)?.int_value;
                 state.phase = 41;
-                if matches!(t, 877..=879) && state.statics.mount.is_active() {
+                if crate::content_sets::projectile::DISMOUNTS_PLAYERS_ON_HIT.get(t) != 0 && state.statics.mount.is_active() {
                     return yield_at(state, 41, call(PLAYER_CALL_MOUNT_TRY_DISMOUNT));
                 }
             }

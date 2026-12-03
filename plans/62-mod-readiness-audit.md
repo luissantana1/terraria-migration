@@ -135,3 +135,33 @@ world hash unchanged; no behaviour change.
   PROJECTILE_LIVE (`551192`; 0 MISMATCH, the known 25 harness invariant lines of LOG.md 8202), RUST_LIVE +
   PROJECTILE_LIVE + every item flag (`551527`). 7,000-tick player gate (`550550`): 50/50 phases, 715,472 native, 0
   managed, 0 failures, declined none; world md5 unchanged. Layout lines: player record 10,017, NPC record 2,490.
+
+### 0b step 2 (2026-12-03): content sets (rule 1)
+
+- `tools/gen-content-sets.py` → `src/content_sets.rs`: the `*.Sets` of NPCID, ProjectileID, MountID, TileID (with its
+  nested classes), BuffID, ArmorIDs.Wing and AmmoID, plus `Main.tileRope` / `Main.tileBouncy`, as sparse `IdSet`s (the
+  item module's type: a default and the ids that differ, binary-searched; nothing sized by a content count); also
+  `AmmoID.Sets.SpecificLauncherAmmoProjectileMatches` as a launcher → (ammo, projectile) table. 286 sets; left out: the
+  forms that are not literal `CreateBoolSet` / `CreateIntSet` (23, listed with -v), and sets pristine writes at load
+  (`TileID.Sets.BlockMergesWithMergeAllBlock`). `--check` fixed point. `by_name` / `NAMES` for the sweep.
+- Replaced every hand copy found by the audit and the follow-up search with a lookup (each copy compared with its
+  generated set first: all identical): NPCID BirdThatCanPoop, CritterThatCanTurnOnPlayers (3 copies), CountsAsCritter,
+  BelongsToInvasionOldOnesArmy, Skeletons, BoundTownNPCs, SlimeCanContainItems; MountID Cart (3 copies), CanUseHooks,
+  DontDismountWhenCCed, DontHoldItems, DoesNotOverrideWings; ArmorIDs.Wing AlwaysAnimated; ProjectileID
+  DismountsPlayersOnHit; TileID CrackedBricks, IceSkateSlippery, TouchDamageDestroyTile, Conversion Sand / Sandstone /
+  HardenedSand (2 copies), ForAdvancedCollision.ForSandshark (its byte table is now built from the set over every
+  `ushort` tile type); AmmoID IsArrow, IsBullet, IsSpecialist, SpecificLauncherAmmoProjectileMatches; Main.tileRope,
+  Main.tileBouncy. `BUFF_ID_COUNT` is gone (the buffImmune clear zeroes the record's whole bit set).
+- Kept, with the reason: `item/recipe_table.rs` `PLATFORM_TILES` (generated from TileID.Sets.Platforms by the recipe
+  generator, not a hand copy). The record arrays sized by vanilla counts (`owned_projectile_counts[1136]`, the player's
+  and the NPC's buff-immunity bits, `npcTypeNoAggro`): they stay vanilla-sized and hold vanilla ids; modded ids get
+  their slots in the per-mod side storage the extension slot (step 1) indexes, which the loader adds at step 14.
+- `CONTENT_SETS_SWEEP=1` (`ContentSetsSweep.cs`): every generated set against the managed array of the same name, id by
+  id, and the launcher dictionary pair by pair.
+- Evidence: cargo test 1,477 passed. `CONTENT_SETS_SWEEP` (`run-server-566910`): 286 sets, 230,411 values (the launcher
+  dictionary included), 0 mismatches; before the at-load rule it flagged `BlockMergesWithMergeAllBlock` (177 values),
+  which the generator now leaves out. 600-tick arms equal `mybase`: default (`562911`), PLAYER_LIVE + UPDATE_ALL
+  (`567019`), RUST_LIVE + PROJECTILE_LIVE + every item flag (`567135`; NPC 4,278 / 193,582 native, 0 managed / failures,
+  the 25 harness invariant lines); NPC_LIVE (`563088`) differs only in the `rng=` column from tick 497 (the known flake:
+  the file without that column equals `mybase` without it). 7,000-tick player gate (`567307`): 50/50 phases, 715,472
+  native, 0 managed, 0 failures, declined none; item 2,882,431 / 0 / 0; world md5 unchanged.

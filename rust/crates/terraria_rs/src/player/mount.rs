@@ -158,7 +158,7 @@ pub const DRILL_BEAMS: usize = 8;
 
 /// `MountID.Sets.DontDismountWhenCCed` (MountID.cs: `CreateBoolSet(55, 56, 61)`).
 pub fn dont_dismount_when_cced(t: i32) -> bool {
-    matches!(t, 55 | 56 | 61)
+    crate::content_sets::mount::DONT_DISMOUNT_WHEN_CCED.get(t) != 0
 }
 
 /// `Main.DamageVar(dmg, luck)` (pristine Main.cs 67610; `DebugOptions.NoDamageVar` is false), as u16_melee.
@@ -226,11 +226,11 @@ pub const SUPER_CART_DASH_SPEED: f32 = 20.0;
 pub const IDLE_FRAMES_RAT: [i32; 11] = [0, 1, 3, 2, 3, 2, 3, 2, 1, 0, 0];
 /// `MountID.Sets.Cart`.
 pub fn is_cart_type(t: i32) -> bool {
-    matches!(t, 6 | 13 | 11 | 15 | 16 | 18 | 19 | 20 | 21 | 22 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 38 | 39 | 51 | 53)
+    crate::content_sets::mount::CART.get(t) != 0
 }
 /// `ArmorIDs.Wing.Sets.AlwaysAnimated`.
 pub fn wing_always_animated(w: i32) -> bool {
-    matches!(w, 22 | 28 | 45 | 34 | 48 | 39 | 40 | 44)
+    crate::content_sets::wing::ALWAYS_ANIMATED.get(w) != 0
 }
 
 impl MountRecord {

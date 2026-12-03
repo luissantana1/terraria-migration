@@ -23,8 +23,6 @@ pub const ADMITTED: bool = true;
 pub const SERVICE_BOUND_TRANSFORM: i32 = npc_family_id(0, 50);
 pub const SERVICE_WATER_PROBE: i32 = npc_family_id(0, 51);
 
-/// `NPCID.Sets.BoundTownNPCs`.
-const BOUND_TOWN_NPCS: [i32; 10] = [105, 123, 106, 685, 686, 687, 354, 376, 579, 589];
 /// The bound types with an `AI_000_TransformBoundNPC` arm.
 const TRANSFORMS: [i32; 7] = [589, 105, 106, 123, 354, 376, 579];
 
@@ -51,7 +49,7 @@ pub fn advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCo
         (0, None) => {
             let r = &mut state.record;
             let t = r.npc_type;
-            if t >= 0 && BOUND_TOWN_NPCS.contains(&t) {
+            if t >= 0 && crate::content_sets::npc::BOUND_TOWN_NPCS.get(t) != 0 {
                 r.homeless = 1;
             }
             if ctx.input.net_mode != 1 && TRANSFORMS.contains(&t) {

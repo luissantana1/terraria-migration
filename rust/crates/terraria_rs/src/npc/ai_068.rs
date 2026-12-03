@@ -36,7 +36,7 @@ const PH_DONE: u16 = 99;
 
 /// `NPCID.Sets.BirdThatCanPoop`.
 fn bird_that_can_poop(t: i32) -> bool {
-    matches!(t, 74 | 297 | 298 | 442 | 363 | 365 | 603 | 609 | 671 | 672 | 673 | 674 | 675)
+    crate::content_sets::npc::BIRD_THAT_CAN_POOP.get(t) != 0
 }
 
 fn wait(state: &mut NpcAiState, phase: u16, c: NpcCommand) -> Result<NpcCommand, i32> {

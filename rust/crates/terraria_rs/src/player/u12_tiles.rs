@@ -207,29 +207,31 @@ fn touch_rules(tile_type: i32) -> Result<(i32, bool, bool, bool), i32> {
     Ok((immediate, hot, bleeding, suffocate))
 }
 
-/// `Main.tileBouncy` (set in Main.Initialize: 371, 446, 447, 448).
+/// `Main.tileBouncy` (content_sets).
 fn tile_bouncy(t: u16) -> bool {
-    matches!(t, 371 | 446 | 447 | 448)
+    crate::content_sets::main::TILE_BOUNCY.get(t as i32) != 0
 }
 
 /// `TileID.Sets.CrackedBricks`.
 fn cracked_brick(t: u16) -> bool {
-    matches!(t, 481 | 482 | 483)
+    crate::content_sets::tile::CRACKED_BRICKS.get(t as i32) != 0
 }
 
 /// `TileID.Sets.IceSkateSlippery`.
 fn ice_skate_slippery(t: i32) -> bool {
-    matches!(t, 161 | 162 | 127 | 163 | 164 | 200 | 659)
+    crate::content_sets::tile::ICE_SKATE_SLIPPERY.get(t) != 0
 }
 
 /// `TileID.Sets.Conversion.Sand || Sandstone || HardenedSand`.
 fn sandy(t: i32) -> bool {
-    matches!(t, 53 | 112 | 116 | 234 | 396 | 400 | 403 | 401 | 397 | 398 | 402 | 399)
+    let t = t as i32;
+    use crate::content_sets::tile::{CONVERSION_HARDENED_SAND, CONVERSION_SAND, CONVERSION_SANDSTONE};
+    CONVERSION_SAND.get(t) != 0 || CONVERSION_SANDSTONE.get(t) != 0 || CONVERSION_HARDENED_SAND.get(t) != 0
 }
 
 /// `TileID.Sets.TouchDamageDestroyTile`.
 fn touch_damage_destroy_tile(t: i32) -> bool {
-    matches!(t, 32 | 69 | 352 | 655)
+    crate::content_sets::tile::TOUCH_DAMAGE_DESTROY_TILE.get(t) != 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

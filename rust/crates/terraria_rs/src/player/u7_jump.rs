@@ -77,11 +77,9 @@ const PH_POGO_SOUND: u16 = 4;
 const PH_STOOL: u16 = 5;
 const PH_VISUAL: u16 = 6;
 
-/// `MountID.Sets.Cart` (pristine ID/MountID.cs 23).
-const MOUNT_CART_SET: [i32; 27] = [6, 13, 11, 15, 16, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 51, 53];
-
+/// `MountID.Sets.Cart` (content_sets, platform step 0b).
 fn mount_sets_cart(t: i32) -> bool {
-    MOUNT_CART_SET.contains(&t)
+    crate::content_sets::mount::CART.get(t) != 0
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {

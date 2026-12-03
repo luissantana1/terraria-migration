@@ -526,8 +526,8 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 r.mana_flower = 1;
             }
             if ((cur_item(ctx, row)?.wing_slot as i32) > 0) {
-                // pristine 15710: `MountID.Sets.DoesNotOverrideWings` = {57, 58, 59, 60} (ID/MountID.cs:19).
-                if (!(hide) || ((r.velocity_y != 0f32) && (!(mount_active) || matches!(mount_type, 57..=60)))) {
+                // pristine 15710: `MountID.Sets.DoesNotOverrideWings` (content_sets).
+                if (!(hide) || ((r.velocity_y != 0f32) && (!(mount_active) || crate::content_sets::mount::DOES_NOT_OVERRIDE_WINGS.get(mount_type) != 0))) {
                     r.wings = (cur_item(ctx, row)?.wing_slot as i32);
                 }
                 r.wings_logic = (cur_item(ctx, row)?.wing_slot as i32);

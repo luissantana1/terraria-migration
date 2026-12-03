@@ -118,17 +118,17 @@ fn bool_i(b: u8) -> i32 {
 
 /// `MountID.Sets.CanUseHooks`.
 fn mount_can_use_hooks(t: i32) -> bool {
-    matches!(t, 54 | 57 | 58 | 59 | 60)
+    crate::content_sets::mount::CAN_USE_HOOKS.get(t) != 0
 }
 
 /// `MountID.Sets.Cart`.
 fn mount_is_cart(t: i32) -> bool {
-    matches!(t, 6 | 11 | 13 | 15 | 16 | 18 | 19 | 20 | 21 | 22 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 38 | 39 | 51 | 53)
+    crate::content_sets::mount::CART.get(t) != 0
 }
 
 /// `Main.tileRope` (Main.cs 9459-9467).
 fn tile_rope(t: u16) -> bool {
-    matches!(t, 213 | 214 | 353 | 365 | 366 | 449 | 450 | 451 | 504)
+    crate::content_sets::main::TILE_ROPE.get(t as i32) != 0
 }
 
 fn cell(x: i32, y: i32) -> Result<Option<crate::tile_grid::GolfCell>, i32> {

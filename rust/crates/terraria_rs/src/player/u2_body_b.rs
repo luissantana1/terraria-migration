@@ -58,8 +58,6 @@ const L_FLAG9: usize = 16;
 /// `flag10` (pristine 25771): wet, not lava, no slime mount.
 const L_FLAG10: usize = 17;
 
-/// `BuffID.Count`.
-const BUFF_ID_COUNT: i32 = 401;
 /// `Item.potionDelay`, `Item.restorationDelay`, `Item.mushroomDelay` (statics, never written by pristine).
 const ITEM_POTION_DELAY: i32 = 3600;
 const ITEM_RESTORATION_DELAY: i32 = 2700;
@@ -329,9 +327,10 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
             out
         }
         P_BUFF_IMMUNE => {
-            for k in 0..BUFF_ID_COUNT {
-                r.set_buff_immune_bit(k, false);
-            }
+            // `for (j < BuffID.Count) buffImmune[j] = false`: every bit of the record's set (bits past the count are 0).
+            let mut words = r.buff_immune;
+            words.fill(0);
+            r.buff_immune = words;
             Step::Yield(P_UPDATE_BUFFS, call_i(PLAYER_CALL_UPDATE_PROJECTILE_CACHES, i))
         }
         P_UPDATE_BUFFS => Step::Yield(P_PET, call_i(PLAYER_CALL_UPDATE_BUFFS, i)),

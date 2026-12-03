@@ -34,16 +34,6 @@ pub fn admits(entry: i32) -> bool {
         )
 }
 
-/// `NPCID.Sets.CountsAsCritter` (NPCID.cs 4829).
-const COUNTS_AS_CRITTER: &[i32] = &[
-    46, 303, 337, 540, 443, 74, 297, 298, 442, 611, 689, 377, 446, 612, 613, 356, 444, 595, 596, 597, 598, 599, 600, 601, 604, 605,
-    357, 448, 374, 484, 355, 358, 606, 359, 360, 485, 486, 487, 148, 149, 55, 230, 592, 593, 299, 538, 539, 300, 447, 361, 445,
-    362, 363, 364, 365, 367, 366, 583, 584, 585, 602, 603, 607, 608, 609, 610, 616, 617, 625, 626, 627, 615, 639, 640, 641, 642,
-    643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653, 654, 655, 661, 669, 671, 672, 673, 674, 675, 677, 687, 688,
-];
-
-/// `NPCID.Sets.CritterThatCanTurnOnPlayers` (NPCID.cs 4781).
-const CRITTER_THAT_CAN_TURN_ON_PLAYERS: [i32; 10] = [645, 639, 644, 642, 643, 641, 640, 299, 539, 538];
 
 /// The projectile facts of CanNPCBeHit (CALL 838).
 #[derive(Clone, Copy, Default)]
@@ -61,10 +51,10 @@ fn can_npc_be_hit(r: &PlayerRecord, npc_type: i32, ai_style: i32, proj: Option<P
         flag = false;
     }
     // IsCritterThatIsHostileToPlayers: CritterThatCanTurnOnPlayers[type] && aiStyle == 3.
-    if npc_type >= 0 && CRITTER_THAT_CAN_TURN_ON_PLAYERS.contains(&npc_type) && ai_style == 3 {
+    if npc_type >= 0 && crate::content_sets::npc::CRITTER_THAT_CAN_TURN_ON_PLAYERS.get(npc_type) != 0 && ai_style == 3 {
         flag = false;
     }
-    !(COUNTS_AS_CRITTER.contains(&npc_type) && flag)
+    !(crate::content_sets::npc::COUNTS_AS_CRITTER.get(npc_type) != 0 && flag)
 }
 
 /// `GiveImmuneTimeForCollisionAttack(time)` (pristine 20652).

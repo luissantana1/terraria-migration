@@ -28,8 +28,6 @@ pub fn admits(entry: i32) -> bool {
 /// The most AddBuff pairs one method plans (locals[0..32] hold 16 pairs).
 const PLAN_MAX: usize = 16;
 
-/// `NPCID.Sets.SlimeCanContainItems` (NPCID.cs: `CreateBoolSet(1, 59, 147, 184, 537)`).
-const SLIME_CAN_CONTAIN_ITEMS: [i32; 5] = [1, 59, 147, 184, 537];
 
 /// Phase map: 0 plan; 1 drive (apply the pairs, or send the NPC / player buffs as CALLs 604 / 603); DONE after the last pair.
 const P_DRIVE: u16 = 1;
@@ -141,7 +139,7 @@ fn npc_plan(npc: &NpcPeer, r: &PlayerRecord, world: u64, rng: &mut UnifiedRandom
     }
 
     // Slimes that carry items (ai[1] > 0): the item drops return at once; the other slime rewards are a chain.
-    if SLIME_CAN_CONTAIN_ITEMS.contains(&t) && ai1 > 0f32 {
+    if crate::content_sets::npc::SLIME_CAN_CONTAIN_ITEMS.get(t) != 0 && ai1 > 0f32 {
         if [364f32, 1104f32, 365f32, 1105f32, 366f32, 1106f32].contains(&ai1) {
             let num3 = match ri(rng, 7)? {
                 0 => 31,

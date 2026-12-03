@@ -532,12 +532,12 @@ fn contact_cold_and_hit(state: &mut NpcAiState, ctx: &NpcContext) -> Result<NpcC
 
 /// `NPCID.Sets.CritterThatCanTurnOnPlayers`.
 fn critter_turns_on_players(t: i32) -> bool {
-    matches!(t, 645 | 639 | 644 | 642 | 643 | 641 | 640 | 299 | 539 | 538)
+    crate::content_sets::npc::CRITTER_THAT_CAN_TURN_ON_PLAYERS.get(t) != 0
 }
 
 /// `NPCID.Sets.Skeletons`.
 fn skeleton(t: i32) -> bool {
-    matches!(t, 77 | 449 | 450 | 451 | 452 | 481 | 201 | 202 | 203 | 21 | 324 | 110 | 323 | 293 | 291 | 322 | 292 | 197 | 167 | 44 | 635)
+    crate::content_sets::npc::SKELETONS.get(t) != 0
 }
 
 /// `NPCID.Sets.HurtingBees`.
