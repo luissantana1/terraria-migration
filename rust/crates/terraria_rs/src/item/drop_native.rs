@@ -292,7 +292,8 @@ pub unsafe extern "C" fn trs_drop_resolve(
             *fault = match e {
                 DropError::Rng(_) => FAULT_RNG,
                 DropError::EmptyOptions => FAULT_EMPTY_OPTIONS,
-                DropError::BadRule(_) => FAULT_BAD_RULE,
+                // A rule naming an unregistered condition is a bad rule to the host.
+                DropError::BadRule(_) | DropError::UnknownCondition(_) => FAULT_BAD_RULE,
                 DropError::Defaults(_) => FAULT_DEFAULTS,
             };
             return DROP_FAULT;

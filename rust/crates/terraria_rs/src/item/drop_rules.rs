@@ -182,6 +182,21 @@ pub enum Cond {
     SkyblockIsUpNoSickle,
     /// `MechanicalBossesDummyCondition`: always true.
     AlwaysTrue,
+    /// A registered condition (platform step 0b): the id [`register_drop_condition`] returned.
+    Custom(u32),
+}
+
+/// A registered drop condition's `CanDrop`: like the builtin ones it reads [`DropContext`] only, and may draw.
+pub type DropConditionFn = fn(&DropContext, &mut UnifiedRandom) -> Result<bool, DropError>;
+
+static DROP_CONDITIONS: crate::hooks::TypeHooks<DropConditionFn> = crate::hooks::TypeHooks::new();
+static NEXT_DROP_CONDITION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Register a drop condition (the mod loader, step 14); use the returned [`Cond`] in rules like a builtin one.
+pub fn register_drop_condition(holds: DropConditionFn) -> Cond {
+    let id = NEXT_DROP_CONDITION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    DROP_CONDITIONS.register(id as i32, holds);
+    Cond::Custom(id)
 }
 
 /// `NPC` fields the drop rules read, packed. `flags` uses the `NPC_*` bits.
@@ -354,6 +369,8 @@ pub enum DropError {
     BadRule(RuleId),
     /// The spawned type's `SetDefaults` record has no native copy (the fault is in the defaults env).
     Defaults(i32),
+    /// A `Cond::Custom` id no condition was registered under.
+    UnknownCondition(u32),
 }
 
 /// The registrations: builtin rows plus whatever a mod added. Each registration carries a sequence number, so the
@@ -506,6 +523,10 @@ pub fn cond_holds(cond: Cond, ctx: &DropContext, rng: &mut UnifiedRandom) -> Res
     Ok(match cond {
         Cond::NeverTrue => false,
         Cond::AlwaysTrue => true,
+        Cond::Custom(id) => match DROP_CONDITIONS.get(id as i32) {
+            Some(holds) => holds(ctx, rng)?,
+            None => return Err(DropError::UnknownCondition(id)),
+        },
         Cond::Easymode => !hard,
         Cond::IsHardmode => hard,
         Cond::RemixSeed => has(w, W_REMIX),

@@ -6,6 +6,8 @@
 //! | [`BUFF_HOOKS`] | `buffType[j]` | `UpdateBuffs` (entry 400), each slot after `buffTime[j]--` | the type's `else if` branch of the chain | next slot (`j++`) |
 //! | [`EQUIP_HOOKS`] | `currentItem.type` | `ApplyEquipFunctional` (entry 512), before the first statement | the whole method for that item | DONE |
 //! | [`SHOOT_HOOKS`] | `sItem.type` | `ItemCheck_Shoot` (entry 272), before the first statement | the whole method for that item | DONE |
+//! | [`USE_HOOKS`] | `sItem.type` | `ItemCheck` (entry 209), the use effects (`ItemTimeIsZero && itemAnimation > 0`: hair dye, heal, buff, the per-type uses) | that block | vanilla's tail (`lastVisualizedSelectedItem`, wand, consumption) |
+//! | [`ARMOR_PIECE_HOOKS`] | `armorPiece.type` | `GrantArmorBenefits` (entry 496), after the info / mechanical refresh and the unconditional defense, `lifeRegen` and shield lines | the type's statements (flower boots, the switch, the `if` groups) | DONE |
 //! | [`ARMOR_SET_HOOKS`] | head, body, legs types | `UpdateArmorSets` (entry 544), before vanilla's `GetCompleteSet` | the complete set's effect | the `Always_*` methods (vanilla's next part) |
 //!
 //! Every hook is a resumable step function, the same shape as a ported segment ([`PlayerStepHook`]). The dispatch point
@@ -13,7 +15,9 @@
 //! [`hook_yield`] (it is called again with the host's answer at the phase it chose, inside
 //! [`HOOK_PHASE`]`..=`[`HOOK_PHASE_END`]) or ends with [`hook_done`]. It owns `scratch`, `scratch_f` and `extra` while
 //! it runs, and every `locals` slot but [`HOOK_KEY`] (the type or set it runs for) and, in `UpdateBuffs`,
-//! `locals[0]` (the slot `j`, [`super::buffs::buff_j`]) and the cross-segment slots 1..=3. It reads the entry's arguments as vanilla's code does
+//! `locals[0]` (the slot `j`, [`super::buffs::buff_j`]) and the cross-segment slots 1..=3. In `ItemCheck` the dispatch point keeps its own
+//! frame safe ([`save_frame`]), so there the hook owns `scratch`, `scratch_f` and `extra`, but not `locals[0..12]` /
+//! `locals_f[0..8]`. It reads the entry's arguments as vanilla's code does
 //! (`ArgReader::args`), and its mod data in the record's `ext` slot.
 
 use super::*;
@@ -97,6 +101,47 @@ impl ArmorSetHook {
         let parts = [(self.head, head), (self.body, body), (self.legs, legs)];
         parts.iter().any(|(want, _)| *want != 0) && parts.iter().all(|(want, have)| *want == 0 || want == have)
     }
+}
+
+/// Item use hooks (`ItemCheck`'s use effects), by item type.
+pub static USE_HOOKS: TypeHooks<PlayerStepHook> = TypeHooks::new();
+/// Armor piece hooks (`GrantArmorBenefits`, once per equipped piece), by item type.
+pub static ARMOR_PIECE_HOOKS: TypeHooks<PlayerStepHook> = TypeHooks::new();
+
+/// Register (or replace) the `ItemCheck` use hook of item type `t`.
+pub fn register_use_hook(t: i32, hook: PlayerStepHook) -> Option<PlayerStepHook> {
+    USE_HOOKS.register(t, hook)
+}
+
+/// Register (or replace) the `GrantArmorBenefits` hook of armor item type `t`.
+pub fn register_armor_piece_hook(t: i32, hook: PlayerStepHook) -> Option<PlayerStepHook> {
+    ARMOR_PIECE_HOOKS.register(t, hook)
+}
+
+/// Keep the dispatch point's working slots across a hook: `scratch` to `locals[0..8]`, `extra[0..4]` to
+/// `locals[8..12]`, `scratch_f` to `locals_f[0..8]` (for entries that keep their state in those slots).
+pub fn save_frame(state: &mut PlayerState) {
+    let (sc, sf, ex) = (state.scratch, state.scratch_f, state.extra);
+    let (mut l, mut lf) = (state.locals, state.locals_f);
+    l[0..8].copy_from_slice(&sc);
+    l[8..12].copy_from_slice(&ex[0..4]);
+    lf[0..8].copy_from_slice(&sf);
+    state.locals = l;
+    state.locals_f = lf;
+}
+
+/// Undo [`save_frame`] (the hook's `scratch`, `scratch_f` and `extra` are dropped).
+pub fn restore_frame(state: &mut PlayerState) {
+    let (l, lf) = (state.locals, state.locals_f);
+    let mut sc = [0; 8];
+    sc.copy_from_slice(&l[0..8]);
+    let mut ex = [0; 16];
+    ex[0..4].copy_from_slice(&l[8..12]);
+    let mut sf = [0.0; 8];
+    sf.copy_from_slice(&lf[0..8]);
+    state.scratch = sc;
+    state.extra = ex;
+    state.scratch_f = sf;
 }
 
 /// Armor set hooks (`UpdateArmorSets`).
@@ -256,6 +301,58 @@ mod tests {
         // The hook's CALL, then vanilla's ApplyArmorSoundAndDustChanges (CALL 560), then DONE.
         assert_eq!(calls(&out), vec![7777, PLAYER_CALL_APPLY_ARMOR_SOUND_AND_DUST]);
         assert_eq!({ state.record.ext } as i32, key(&state) + 5);
+    }
+
+    /// Run an entry through the pump to DONE, answering with int_value 5; returns (status, the CALL ids, the state).
+    fn pump(entry: i32, args: PlayerCommand, record: PlayerRecord, items: &mut [PlayerItemRow]) -> (i32, Vec<i32>, Box<PlayerState>) {
+        use crate::player::tests::{resume_items, run_item_entry};
+        let input = PlayerWorldInput { my_player: 255, ..PlayerWorldInput::default() };
+        let (mut status, mut state, mut c) = run_item_entry(entry, args, record, PlayerFacts::default(), input, items);
+        let mut ids = Vec::new();
+        for _ in 0..100 {
+            if status != 0 || c.kind == PLAYER_CMD_DONE {
+                return (status, ids, state);
+            }
+            if c.kind == PLAYER_CMD_CALL {
+                ids.push({ c.ints }[0]);
+            }
+            let (s, next, cmd) = resume_items(&state, PlayerHostResult { int_value: 5, ..PlayerHostResult::default() }, items);
+            (status, state, c) = (s, next, cmd);
+        }
+        panic!("the entry did not end");
+    }
+
+    #[test]
+    fn use_hook_replaces_the_use_effects_and_the_tail_runs() {
+        register_use_hook(6005, tagging);
+        let mut items = item_table();
+        items[0].record.type_ = 6005;
+        items[0].record.use_style = 1;
+        items[0].record.use_time = 20;
+        items[0].record.heal_life = 50;
+        items[0].sets = 0;
+        let record = PlayerRecord { who_am_i: 0, item_animation: 3, item_animation_max: 10, is_allowed_to_hold_items: 1, ..PlayerRecord::default() };
+        let (status, ids, state) = pump(PLAYER_ENTRY_ITEM_CHECK, PlayerCommand::default(), record, &mut items);
+        assert_eq!(status, 0);
+        assert!(ids.contains(&7777));
+        // Vanilla's heal (ApplyLifeAndOrMana) did not run; the tail did (the held item light comes after it).
+        assert!(!ids.contains(&(PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA)));
+        assert!(ids.contains(&PLAYER_CALL_EMIT_HELD_ITEM_LIGHT));
+        assert_eq!({ state.record.ext }, 6005 + 5);
+    }
+
+    #[test]
+    fn armor_piece_hook_replaces_the_type_statements_after_the_defense_lines() {
+        register_armor_piece_hook(6006, tagging);
+        let mut items = item_table();
+        items[0].record.type_ = 6006;
+        items[0].record.defense = 3;
+        items[0].sets = 0;
+        let mut args = PlayerCommand::default();
+        args.ints[0] = 0;
+        let (status, ids, state) = pump(PLAYER_ENTRY_GRANT_ARMOR_BENEFITS, args, PlayerRecord::default(), &mut items);
+        assert_eq!((status, ids), (0, vec![7777]));
+        assert_eq!(({ state.record.stat_defense }, { state.record.ext }), (3, 6006 + 5));
     }
 
     #[test]

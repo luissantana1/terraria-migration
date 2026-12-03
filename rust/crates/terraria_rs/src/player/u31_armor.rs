@@ -66,15 +66,23 @@ fn count_native(item_type: i32) {
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     let _ = (&host, &rng);
     match state.args.kind as i32 {
-        PLAYER_ENTRY_GRANT_ARMOR_BENEFITS => grant_armor_benefits(state, ctx),
+        PLAYER_ENTRY_GRANT_ARMOR_BENEFITS => grant_armor_benefits(state, host, ctx, rng),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
 
 /// `GrantArmorBenefits(Item armorPiece)`, phase 1 families only. Phases: 0 start, 1 after CALL 484, 2 after CALL 485.
-fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+fn grant_armor_benefits(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    use super::hooks;
     loop {
         match state.phase {
+            hooks::HOOK_PHASE..=hooks::HOOK_PHASE_END => {
+                let hook = hooks::ARMOR_PIECE_HOOKS.get(hooks::key(state)).ok_or(PLAYER_ERR_BAD_STATE)?;
+                return match hooks::step(hook, state, host, ctx, rng)? {
+                    Some(c) => Ok(c),
+                    None => finish(state, done()),
+                };
+            }
             0 => {
                 // `Item armorPiece` arrives as an armor row in ints[0] (player.rs API table, entry 496).
                 let row = state.args.ints[0];
@@ -99,8 +107,18 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
                 continue;
             }
             2 => {
-                // 13206-13213: `if (type == 3017 || type == 3993) { flowerBoots = true; if (whoAmI == Main.myPlayer) DoBootsEffect(flowers); }`
                 let ty = state.scratch[1];
+                // A registered hook replaces the type's statements (platform step 0b, `player::hooks`); the
+                // unconditional lines (13219-13224) still run first.
+                if let Some(hook) = hooks::ARMOR_PIECE_HOOKS.get(ty) {
+                    let item = ctx.item(state.scratch[0]).ok_or(PLAYER_ERR_TABLE)?;
+                    unconditional(&mut state.record, &item.record);
+                    return match hooks::start(ty, hook, state, ctx, rng)? {
+                        Some(c) => Ok(c),
+                        None => finish(state, done()),
+                    };
+                }
+                // 13206-13213: `if (type == 3017 || type == 3993) { flowerBoots = true; if (whoAmI == Main.myPlayer) DoBootsEffect(flowers); }`
                 state.phase = 3;
                 if FLOWER_TYPES.contains(&ty) {
                     state.record.flower_boots = 1;
@@ -119,13 +137,7 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
                     r.move_speed += 0.25f32;
                     r.moon_lord_legs = 1;
                 }
-                // 13219-13220: unconditional.
-                r.stat_defense += item.record.defense;
-                r.life_regen += item.record.life_regen;
-                // 13221-13224: `if (armorPiece.shieldSlot > 0) hasRaisableShield = true;`
-                if item.record.shield_slot > 0 {
-                    r.has_raisable_shield = 1;
-                }
+                unconditional(r, &item.record);
                 // 13225-13342: the switch. 5001 is not a switch case, so the switch runs only for the 25 case types.
                 if SWITCH_TYPES.contains(&ty) && !apply_switch(r, ty) {
                     return Err(PLAYER_ERR_NOT_ADMITTED);
@@ -157,6 +169,16 @@ fn grant_armor_benefits(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
             9 => return Err(PLAYER_ERR_BAD_STATE),
             _ => return Err(PLAYER_ERR_NOT_ADMITTED),
         }
+    }
+}
+
+/// 13219-13224, for every armor piece: `statDefense += defense; lifeRegen += lifeRegen;` and
+/// `if (armorPiece.shieldSlot > 0) hasRaisableShield = true;`.
+fn unconditional(r: &mut PlayerRecord, item: &ItemRecord) {
+    r.stat_defense += item.defense;
+    r.life_regen += item.life_regen;
+    if item.shield_slot > 0 {
+        r.has_raisable_shield = 1;
     }
 }
 

@@ -675,3 +675,19 @@ fn tenth_anniversary_swap_draws_once_then_the_spawn_draws() {
     assert_eq!(effects, vec![spawn_with(ty, 1, 108.0, 208.0, v, p)]);
     assert_eq!(r.next_double(), want.next_double());
 }
+
+fn expert_only(ctx: &DropContext, _: &mut UnifiedRandom) -> Result<bool, DropError> {
+    Ok(has(ctx.world.flags, W_EXPERT))
+}
+
+#[test]
+fn a_registered_condition_is_evaluated_like_a_builtin_one() {
+    let c = register_drop_condition(expert_only);
+    assert!(matches!(c, Cond::Custom(_)));
+    let mut r = UnifiedRandom::new(3);
+    let mut ctx = base_ctx(1);
+    assert!(!cond_holds(c, &ctx, &mut r).unwrap());
+    ctx.world.flags |= W_EXPERT;
+    assert!(cond_holds(c, &ctx, &mut r).unwrap());
+    assert_eq!(cond_holds(Cond::Custom(u32::MAX), &ctx, &mut r), Err(DropError::UnknownCondition(u32::MAX)));
+}

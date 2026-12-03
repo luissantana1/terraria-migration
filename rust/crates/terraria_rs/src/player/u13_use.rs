@@ -1544,8 +1544,31 @@ fn item_check(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Pl
                 state.phase = IC_EFFECTS;
             }
             IC_EFFECTS => {
+                // A registered hook replaces the use effects for its item type (platform step 0b, `player::hooks`).
+                if !super::hooks::USE_HOOKS.is_empty() {
+                    let t = row_item(ctx, row)?.record.type_;
+                    if let Some(hook) = super::hooks::USE_HOOKS.get(t) {
+                        super::hooks::save_frame(state);
+                        match super::hooks::start(t, hook, state, ctx, rng)? {
+                            Some(c) => return Ok(c),
+                            None => {
+                                super::hooks::restore_frame(state);
+                                state.phase = IC_LAST_VIS;
+                                continue;
+                            }
+                        }
+                    }
+                }
                 let r = &state.record;
                 state.phase = if item_use::item_time_is_zero(r) && r.item_animation > 0 { IC_HAIR } else { IC_MIRROR };
+            }
+            super::hooks::HOOK_PHASE..=super::hooks::HOOK_PHASE_END => {
+                let hook = super::hooks::USE_HOOKS.get(super::hooks::key(state)).ok_or(PLAYER_ERR_BAD_STATE)?;
+                if let Some(c) = super::hooks::step(hook, state, h, ctx, rng)? {
+                    return Ok(c);
+                }
+                super::hooks::restore_frame(state);
+                state.phase = IC_LAST_VIS;
             }
             IC_HAIR => {
                 let s = row_item(ctx, row)?.record;

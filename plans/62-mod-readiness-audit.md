@@ -248,5 +248,33 @@ world hash unchanged; no behaviour change.
 - Left for the loader (step 14):
   - Modded buff types need rows in the pushed buff table: `buff_info` is read before the hook point (the
     `TimeLeftDoesNotDecrease` test).
-  - Item use (`u13_use.rs`), per-piece armor effects (`u31_armor.rs`) and drop conditions (`item/drop_rules.rs`, the
-    closed `Cond` enum) have no hook yet. They follow the same pattern when a mod needs them.
+
+### 0b step 3, part 4 (2026-12-03): item use, armor pieces, drop conditions (rule 3)
+
+- `USE_HOOKS` (`player::hooks`, by `sItem.type`): `ItemCheck` (entry 209) at the use effects (`IC_EFFECTS`). The hook
+  replaces the whole block: hair dye, heal, buff, the 678 potion and the per-type uses from mirrors to the gender
+  potion. Vanilla's tail then runs (`IC_LAST_VIS`: last-visualized item, wand, consumption).
+  - `ItemCheck` keeps its working state in `scratch` / `extra[0..4]` / `scratch_f`. `save_frame` / `restore_frame`
+    copy these to `locals[0..12]` / `locals_f[0..8]` and back, so the hook may use `scratch` freely.
+- `ARMOR_PIECE_HOOKS` (by `armorPiece.type`): `GrantArmorBenefits` (entry 496), after the info and mechanical
+  refresh.
+  - The unconditional lines (defense, `lifeRegen`, shield) still run; they are now one helper, `unconditional`.
+  - The hook replaces the type's own statements (flower boots, the 25-case switch, the `if` groups, 5100), then
+    DONE.
+- Drop conditions (`item/drop_rules.rs`): `Cond::Custom(id)`.
+  - `register_drop_condition(fn(&DropContext, &mut UnifiedRandom) -> Result<bool, DropError>)` returns the `Cond` to
+    put in rules.
+  - An unregistered id is `DropError::UnknownCondition`, which the host sees as `FAULT_BAD_RULE`.
+- Tests (1,495 passed):
+  - a use hook replaces the heal and the tail still runs;
+  - an armor piece hook runs after the defense lines;
+  - a registered condition is evaluated, and an unknown id is an error.
+- Evidence: the 600-tick runs equal `mybase` (`3c845d60b2ea`):
+  - default (`run-server-596843`);
+  - PLAYER_LIVE + UPDATE_ALL (`596946`);
+  - NPC_LIVE (`597051`; ai 4,278, update 193,582 native, 0 managed / failures);
+  - PROJECTILE_LIVE (`597193`);
+  - RUST_LIVE + every item flag (`597322`).
+- 7,000-tick player gate (`597503`): 50/50 phases, 715,473 native, 0 managed, 0 failures, nothing declined. Item:
+  2,882,620 native, 0 managed, 0 failures. The world md5 is unchanged.
+- With this, every dispatch point the rule 3 audit listed has a registry or a hook.
