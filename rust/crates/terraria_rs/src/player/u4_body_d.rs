@@ -86,7 +86,6 @@ const P_RAM_LOOP: u16 = 3520;
 const P_RAM_INFO: u16 = 3521;
 const P_RAM_CAN_HIT: u16 = 3522;
 const P_RAM_CRIT: u16 = 3523;
-const P_RAM_DAMAGE: u16 = 3524;
 const P_RAM_APPLIED: u16 = 3525;
 const P_RAM_NEXT: u16 = 3526;
 const P_NPC_COLLISION: u16 = 3530;
@@ -693,14 +692,17 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 state.scratch[S_CRIT] = (h.bool_value != 0) as i32;
                 let r = &state.record;
                 let current_speed = length(r.velocity_x, r.velocity_y) / r.max_run_speed;
-                let mut c = call(PLAYER_CALL_GET_MINECART_DAMAGE);
-                c.floats[0] = current_speed;
-                return yield_at(state, P_RAM_DAMAGE, c);
-            }
-            P_RAM_DAMAGE => {
-                let h = answer()?;
-                let damage = { h.ints }[0];
-                let mut knockback = { h.floats }[0];
+                // ABI 42 unit 48: GetMinecartDamage natively (was CALL 133); its DamageVar draws Main.rand here.
+                let super_cart = r.unlocked_super_cart != 0 && r.enabled_super_cart != 0;
+                let (damage, mut knockback) = super::mount::minecart_damage(
+                    state.statics.mount.type_,
+                    super_cart,
+                    r.luck,
+                    ctx.input.has(PLAYER_WORLD_HARD_MODE),
+                    ctx.input.has(PLAYER_WORLD_EXPERT),
+                    current_speed,
+                    rng,
+                )?;
                 let num81 = if state.record.velocity_x < 0.0 { -1 } else { 1 };
                 let kbr = state.scratch_f[SF_KB_RESIST];
                 if kbr < 1.0 && kbr > 0.0 {

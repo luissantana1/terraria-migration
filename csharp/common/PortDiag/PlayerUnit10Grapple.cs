@@ -58,33 +58,7 @@ internal static unsafe partial class PlayerBridge
 				handled = true;
 				return;
 			}
-			case 210003: // GrappleMovement's minecart hook on a track (pristine 22858-22878)
-			{
-				int num2 = c.Ints[1], num3 = c.Ints[2], index = c.Ints[3];
-				if (index < 0 || index >= Main.maxProjectiles || Main.projectile[index] == null) return;
-				Projectile projectile = Main.projectile[index];
-				Vector2 Position = default;
-				Position.X = projectile.position.X + (float)(projectile.width / 2) - (float)(p.width / 2);
-				Position.Y = projectile.position.Y + (float)(projectile.height / 2) - (float)(p.height / 2);
-				p.RemoveAllGrapplingHooks();
-				int num4 = 13;
-				if (p.miscEquips[2].stack > 0 && p.miscEquips[2].mountType >= 0 && MountID.Sets.Cart[p.miscEquips[2].mountType] && (!p.miscEquips[2].expertOnly || Main.expertMode))
-				{
-					num4 = p.miscEquips[2].mountType;
-				}
-				int num5 = p.height + Mount.GetHeightBoost(num4);
-				if (Minecart.GetOnTrack(num2, num3, ref Position, p.width, num5, p.MinecartSettings) && !Collision.SolidCollision(Position, p.width, num5 - 20))
-				{
-					p.position = Position;
-					DelegateMethods.Minecart.rotation = p.fullRotation;
-					DelegateMethods.Minecart.rotationOrigin = p.fullRotationOrigin;
-					p.mount.SetMount(num4, p);
-					Minecart.WheelSparks(p.mount.Delegations.MinecartDust, p.position, p.width, p.height, 25, p.MinecartSettings);
-				}
-				InvalidateContext();
-				handled = true;
-				return;
-			}
+			// 210003 (the minecart hook) is native since ABI 42 unit 48 (u10 G_HOOK_*, CALL 861 ops 43 / 44).
 			case 210004: // Teleport(new Vector2(f0, f1), i1)
 				p.Teleport(new Vector2(c.Floats[0], c.Floats[1]), c.Ints[1]);
 				handled = true;

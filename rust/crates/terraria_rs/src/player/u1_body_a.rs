@@ -510,11 +510,18 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                     r.mana_potion_delay -= 1;
                 }
                 if me {
-                    return yield_at(state, 27, call(PLAYER_CALL_UPDATE_FAILED_DISMOUNT));
+                    // ABI 42 unit 48: UpdateFailedDismount natively (was CALL 117).
+                    let active = state.statics.mount.is_active();
+                    let r = &mut state.record;
+                    let tile = ((r.position_x / 16.0) as i32, (r.position_y / 16.0) as i32);
+                    if r.failed_no_space_count > 0 && (r.dead != 0 || !active || (r.failed_no_space_location_x, r.failed_no_space_location_y) != tile) {
+                        r.failed_no_space_count = 0;
+                    }
+                    return yield_at(state, 28, service(SVC_TRASH_ITEM));
                 }
                 phase = 30;
             }
-            27 => return yield_at(state, 28, service(SVC_TRASH_ITEM)),
+            27 => return Err(PLAYER_ERR_BAD_STATE),
             28 => return yield_at(state, 29, call(PLAYER_CALL_UPDATE_BIOMES)),
             29 => return yield_at(state, 30, call(PLAYER_CALL_UPDATE_MINION_TARGET)),
             30 => {

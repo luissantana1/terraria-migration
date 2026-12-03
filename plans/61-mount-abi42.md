@@ -227,7 +227,31 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
   `534598`): md5 `3c845d60b2ea` = `mybase`. 7,000-tick gate (`run-server-534697`): 49/49 phases, player native 715,457,
   managed 0, failures 0, declined none; unit 55 8,849/0/0; item 2,882,579 / 0 / 0; world md5 unchanged.
 
-### Next (unit 48)
+### Unit 48 (2026-12-03): the player's remaining mount calls
 
-The player's remaining mount CALLs (14 WallClimbMovement, 16 RollerSkateMovement, 133 GetMinecartDamage, 593, 638, 736,
-117 UpdateFailedDismount) and GrappleMovement's minecart hook (service 210003), then the client play test.
+- Already native before this unit: CALLs 14 (WallClimbMovement, entry 147) and 16 (RollerSkateMovement, entry 149) are
+  wrapper calls into native entries (both reached in the census).
+- Now native: GetMinecartDamage (was CALL 133; `mount::minecart_damage`, its DamageVar draws in place, in unit 4's ram
+  loop), UpdateFailedDismount (was CALL 117, unit 1), Hurt's dismount check (was CALL 736: the reason's source projectile
+  is a host answer, CALL 861 op 42; the DismountsPlayersOnHit test (877..=879) and the TryDismount through CALL 160 are
+  native), GrappleMovement's minecart hook (was service 210003: Position, RemoveAllGrapplingHooks, the cart from
+  miscEquips[2] as op 43, the height boost from the table, GetOnTrack and SolidCollision native, SetMount through CALL
+  180, the 25 sparks as op 44 with the rotation from before SetMount).
+- Stay host calls, by kind: CALL 593 (LightAlongMount: lights, presentation), CALL 638 (`MinecartSettings = Default`:
+  the settings are managed state the facts carry read-only), QuickMount (input, managed until PLATFORM step 1).
+- Census: phase `cart-hook` (before `entry-reach`): a Track Hook latched on the arena's track pulls the player in and
+  mounts the minecart; native and managed arms the same file (`run-server-540446` / `540557`, md5 `ec0630a5e352`).
+- Evidence: cargo test 1,476 passed. 600-tick arms default / PLAYER_LIVE / +UPDATE_ALL / all live flags
+  (`run-server-540662`, `540768`, `540892`, `541066`): md5 `3c845d60b2ea` = `mybase`. 7,000-tick gate
+  (`run-server-541165`): 50/50 phases, player native 715,472, managed 0, failures 0, declined none; unit 55 8,963/0/0;
+  `mounts: types 66, mounted 66, dismounted 66, carts snapped 27, on the track 27`; `cart-hook: mounted type 13`; item
+  2,882,431 / 0 / 0; world md5 unchanged.
+
+## ABI 42 status (2026-12-03): gated on the server
+
+Units 43-48 done; the gate above holds (admitted, no declines, census failures 0 / managed 0 with the mounts, track
+and cart-hook phases, 600-tick arms = `mybase`, world unchanged). Left: the client play test (ride, fly, drill, turret
+shots, super cart, minecart on tracks), which also covers the owner-only paths a dedicated server cannot reach. The
+managed remainder is presentation (`Mount.Draw`, dust and light blocks as CALL 861 ops), input (`QuickMount`), world
+code (Wiring's `HitSwitch` / `FlipSwitchTrack`, WorldGen's `PlaceTrack`, `MinecartDiggerHelper`'s fitting) and
+`MinecartSettings` (managed state, carried in the facts).

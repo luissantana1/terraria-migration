@@ -449,8 +449,20 @@ fn hurt(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCo
                     }
                 }
                 state.record.life_regen_time = 0f32;
+                // ABI 42 unit 48 (was CALL 736): the source projectile of the reason is the host's (op 42); the decision and
+                // the TryDismount (CALL 160, native entry 882 through its wrapper) are native.
+                let mut c = call(PLAYER_CALL_MOUNT_FX);
+                c.ints[1] = MOUNT_FX_REASON_SOURCE_PROJECTILE;
+                c.ints[2] = reason;
+                return yield_at(state, 140, c);
+            }
+            140 => {
+                // if (sourceProjectileType.HasValue && ProjectileID.Sets.DismountsPlayersOnHit[type] && mount.Active)
+                let t = host.ok_or(PLAYER_ERR_BAD_STATE)?.int_value;
                 state.phase = 41;
-                return call_at(state, 41, PLAYER_CALL_HURT_DISMOUNT_CHECK, &[reason]);
+                if matches!(t, 877..=879) && state.statics.mount.is_active() {
+                    return yield_at(state, 41, call(PLAYER_CALL_MOUNT_TRY_DISMOUNT));
+                }
             }
             41 => {
                 // if ((whoAmI == Main.myPlayer && Retaliate[cd]) & flag) { brain of confusion, star cloak, honeycomb }

@@ -15,7 +15,7 @@
 //! * GrappleMovement: 0 start (CALL 113 `StopVanityActions(true)`); 1 local player on a hookless mount: CALL 160
 //!   `mount.TryDismount`; 2 movement abilities, frames, the 403 search, then the GetGrapplingForces loop (3; it yields
 //!   service 210002 for each latched 865 hook's rotation and resumes in 4); 5 forces applied and the minecart hook
-//!   (service 210003 when the hook sits on a track, 314); 6..=8 the three `ChangeDir` steps (service 210000 when the
+//!   (the minecart hook when it sits on a track, 314: phases G_HOOK_*); 6..=8 the three `ChangeDir` steps (service 210000 when the
 //!   direction changes); 9 the jump (service 210001 `RemoveAllGrapplingHooks` after a jump off the hook); 10 done.
 //! * StickyMovement: 0 the scan (presentation 210101, the cobweb dust inside StickyTiles, resumes in 1); 1 the cobweb
 //!   break (TILE_OP KillTile for the local player, resumes in 2); 2 NET_SEND 17 (client only); 3 velocity and the
@@ -50,10 +50,7 @@ pub const SERVICE_CHANGE_DIR: i32 = player_unit_id(10, 0);
 pub const SERVICE_REMOVE_ALL_HOOKS: i32 = player_unit_id(10, 1);
 /// S: `Main.projectile[i1].rotation` -> float_value (the projectile row has no rotation).
 pub const SERVICE_PROJECTILE_ROTATION: i32 = player_unit_id(10, 2);
-/// S: GrappleMovement's minecart hook on a track (pristine 22858-22878, from `Vector2 Position`): i1 = tile x, i2 = tile
-/// y, i3 = the hook's projectile index. Reads `miscEquips[2]`, `MinecartSettings`, runs `RemoveAllGrapplingHooks`,
-/// `Minecart.GetOnTrack`, `mount.SetMount` and the wheel sparks.
-pub const SERVICE_MINECART_HOOK: i32 = player_unit_id(10, 3);
+// 210003 (GrappleMovement's minecart hook) is native since ABI 42 unit 48: phases G_HOOK_*.
 /// S: `Teleport(new Vector2(f0, f1), i1)`.
 pub const SERVICE_TELEPORT: i32 = player_unit_id(10, 4);
 /// P: StickyMovement's honey dust: i1 = count (1..=3), positions (f0, f1), (f2, f3), (f4, f5); each is
@@ -174,6 +171,11 @@ const G_DIR_RIGHT: u16 = 7;
 const G_DIR_LEFT: u16 = 8;
 const G_JUMP: u16 = 9;
 const G_DONE: u16 = 10;
+// ABI 42 unit 48: the minecart hook (was service 210003). scratch[7] / extra[0] the hook's tile, scratch_f[2..4] its
+// `Position`, scratch_f[4..7] the rotation and origin the sparks see (set before SetMount).
+const G_HOOK_ITEM: u16 = 11;
+const G_HOOK_MOUNT: u16 = 12;
+const G_HOOK_SPARKS: u16 = 13;
 
 /// `ChangeDir(dir)`: nothing when the direction already matches, else the service; resumes at `next`.
 fn change_dir(state: &mut PlayerState, dir: i32, next: u16) -> Option<Result<PlayerCommand, i32>> {
@@ -226,9 +228,52 @@ fn grapple_movement(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
                 }
                 state.phase = G_APPLY;
                 if let Some(c) = grapple_apply_forces(state, ctx)? {
-                    return yield_at(state, G_DIR_PREFERRED, c);
+                    return yield_at(state, G_HOOK_ITEM, c);
                 }
                 state.phase = G_DIR_PREFERRED;
+            }
+            G_HOOK_ITEM => {
+                // After RemoveAllGrapplingHooks: the cart to use (miscEquips[2], an item the entry has no row for).
+                host = None;
+                let mut c = call(PLAYER_CALL_MOUNT_FX);
+                c.ints[1] = MOUNT_FX_HOOK_CART_TYPE;
+                return yield_at(state, G_HOOK_MOUNT, c);
+            }
+            G_HOOK_MOUNT => {
+                let Some(h) = host.take() else { return Err(PLAYER_ERR_BAD_STATE) };
+                let num4 = h.int_value;
+                let boost = super::mount_data_table::mount_data(num4).map_or(0, |row| row.height_boost);
+                let r = &state.record;
+                let num5 = r.height + boost;
+                let (tx, ty) = (state.scratch[7], state.extra[0]);
+                let pos = (state.scratch_f[2], state.scratch_f[3]);
+                let s = super::minecart::settings_of(&state.facts);
+                let on = super::minecart::on_grid(|g| super::minecart::get_on_track(g, &s, tx, ty, pos, r.width, num5))?;
+                state.phase = G_DIR_PREFERRED;
+                if let Some(p) = on {
+                    let solid = super::minecart::on_grid(|g| teleport_search::solid_collision_v(g, ctx.input, p.0, p.1, r.width, num5 - 20, false))?;
+                    if !solid {
+                        let r = &mut state.record;
+                        r.position_x = p.0;
+                        r.position_y = p.1;
+                        state.scratch_f[4] = r.full_rotation;
+                        state.scratch_f[5] = r.full_rotation_origin_x;
+                        state.scratch_f[6] = r.full_rotation_origin_y;
+                        let mut c = call(PLAYER_CALL_MOUNT_SET_MOUNT);
+                        c.ints[1] = num4;
+                        return yield_at(state, G_HOOK_SPARKS, c);
+                    }
+                }
+            }
+            G_HOOK_SPARKS => {
+                host = None;
+                let mut c = call(PLAYER_CALL_MOUNT_FX);
+                c.ints[1] = MOUNT_FX_HOOK_SPARKS;
+                c.ints[2] = 25;
+                let mut f = c.floats;
+                f[..3].copy_from_slice(&[state.scratch_f[4], state.scratch_f[5], state.scratch_f[6]]);
+                c.floats = f;
+                return yield_at(state, G_DIR_PREFERRED, c);
             }
             G_ROTATION => {
                 let Some(h) = host.take() else { return Err(PLAYER_ERR_BAD_STATE) };
@@ -476,11 +521,12 @@ fn grapple_apply_forces(state: &mut PlayerState, ctx: &PlayerContext) -> Result<
             r.velocity_y = 0.0;
             let (_, t) = crate::tile_grid::projectile_tile_active_type(num2, num3).map_err(|_| PLAYER_ERR_GRID)?;
             if t == 314 {
-                let mut c = service(SERVICE_MINECART_HOOK);
-                c.ints[1] = num2;
-                c.ints[2] = num3;
-                c.ints[3] = index;
-                return Ok(Some(c));
+                // `Vector2 Position` from the hook, then RemoveAllGrapplingHooks; the rest at G_HOOK_ITEM.
+                state.scratch[7] = num2;
+                state.extra[0] = num3;
+                state.scratch_f[2] = p.position_x + (p.width / 2) as f32 - (r.width / 2) as f32;
+                state.scratch_f[3] = p.position_y + (p.height / 2) as f32 - (r.height / 2) as f32;
+                return Ok(Some(service(SERVICE_REMOVE_ALL_HOOKS)));
             }
         }
     }

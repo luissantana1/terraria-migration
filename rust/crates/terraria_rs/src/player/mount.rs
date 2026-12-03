@@ -161,6 +161,44 @@ pub fn dont_dismount_when_cced(t: i32) -> bool {
     matches!(t, 55 | 56 | 61)
 }
 
+/// `Main.DamageVar(dmg, luck)` (pristine Main.cs 67610; `DebugOptions.NoDamageVar` is false), as u16_melee.
+pub fn damage_var(dmg: f32, luck: f32, rng: &mut crate::unified_random::UnifiedRandom) -> Result<i32, i32> {
+    let err = |_| super::PLAYER_ERR_RNG;
+    let roll = |rng: &mut crate::unified_random::UnifiedRandom| -> Result<f32, i32> { Ok(dmg * (1.0 + rng.next_range(-15, 16).map_err(err)? as f32 * 0.01)) };
+    let mut num = roll(rng)?;
+    if luck > 0.0 {
+        if (rng.next_double() as f32) < luck {
+            let num2 = roll(rng)?;
+            if num2 > num {
+                num = num2;
+            }
+        }
+    } else if luck < 0.0 && (rng.next_double() as f32) < -luck {
+        let num3 = roll(rng)?;
+        if num3 < num {
+            num = num3;
+        }
+    }
+    Ok((num as f64).round_ties_even() as i32)
+}
+
+/// `Player.GetMinecartDamage(currentSpeed, out damage, out knockback)` (pristine 29496): `mount_type` is `mount.Type`,
+/// `super_cart` `UsingSuperCart`.
+pub fn minecart_damage(mount_type: i32, super_cart: bool, luck: f32, hard_mode: bool, expert: bool, current_speed: f32, rng: &mut crate::unified_random::UnifiedRandom) -> Result<(i32, f32), i32> {
+    let mut damage = if mount_type == 13 { damage_var(15.0 + 30.0 * current_speed, luck, rng)? } else { damage_var(25.0 + 55.0 * current_speed, luck, rng)? };
+    if super_cart {
+        damage = damage_var(50.0 + 100.0 * current_speed, luck, rng)?;
+    }
+    let knockback = 10.0 + 40.0 * current_speed;
+    if hard_mode {
+        damage = (damage as f64 * 1.5) as i32;
+    }
+    if expert {
+        damage = (damage as f64 * 1.5) as i32;
+    }
+    Ok((damage, knockback))
+}
+
 /// `MountID.Count`: the table's row count (the registry's, once mods add rows).
 pub fn mount_count() -> i32 {
     MOUNT_DATA.len() as i32
@@ -528,6 +566,20 @@ mod tests {
         sel.spec_kind = SPEC_SELECTIVE_FLYING;
         sel.fly_allowed_to_fly = 1;
         assert_eq!(sel.can_fly(), Ok(true));
+    }
+
+    #[test]
+    fn minecart_damage_scales_by_kind_and_mode() {
+        use crate::unified_random::UnifiedRandom;
+        // Same seed: the DamageVar roll is the same multiplier, so the bases compare (25 + 55 s vs 15 + 30 s at s = 1).
+        let (d, kb) = minecart_damage(6, false, 0.0, false, false, 1.0, &mut UnifiedRandom::new(7)).unwrap();
+        let (d13, _) = minecart_damage(13, false, 0.0, false, false, 1.0, &mut UnifiedRandom::new(7)).unwrap();
+        let (dh, _) = minecart_damage(6, false, 0.0, true, true, 1.0, &mut UnifiedRandom::new(7)).unwrap();
+        assert!((68..=92).contains(&d) && (38..=52).contains(&d13), "{d} {d13}");
+        assert_eq!((kb, dh), (50.0, ((d as f64 * 1.5) as i32 as f64 * 1.5) as i32));
+        // The super cart draws twice (both rolls run) and uses the larger base.
+        let (ds, _) = minecart_damage(6, true, 0.0, false, false, 1.0, &mut UnifiedRandom::new(7)).unwrap();
+        assert!((127..=173).contains(&ds));
     }
 
     #[test]

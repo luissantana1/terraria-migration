@@ -31,6 +31,8 @@ internal static class MountCall
 		DrillTargetWalls = 34, DrillAltar = 35, DrillDust = 36, DrillSmoothSlope = 37;
 	// Unit 47 (the minecart track): the mount delegates of the track block, and FrameTrack's world writes.
 	internal const int TrackLanding = 38, TrackJumpSound = 39, TrackBumperSound = 40, FrameTrackApply = 41;
+	// Unit 48: Hurt's dismount check reads the reason's source projectile (the rest is native).
+	internal const int ReasonSourceProjectile = 42, HookCartType = 43, HookSparks = 44;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -90,6 +92,26 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			case MountCall.TrackBumperSound:
 				p.mount.Delegations.MinecartBumperSound(p, p.position, p.width, p.height);
+				return true;
+			case MountCall.ReasonSourceProjectile:
+			{
+				int? t = HurtReason(c.Ints[2])?.SourceProjectileType;
+				result->IntValue = t ?? -1;
+				return true;
+			}
+			case MountCall.HookCartType:
+			{
+				// GrappleMovement (pristine 22866-22870): the cart the hook mounts.
+				int num4 = 13;
+				Item it = p.miscEquips[2];
+				if (it.stack > 0 && it.mountType >= 0 && MountID.Sets.Cart[it.mountType] && (!it.expertOnly || Main.expertMode)) num4 = it.mountType;
+				result->IntValue = num4;
+				return true;
+			}
+			case MountCall.HookSparks:
+				DelegateMethods.Minecart.rotation = c.Floats[0];
+				DelegateMethods.Minecart.rotationOrigin = new Vector2(c.Floats[1], c.Floats[2]);
+				Minecart.WheelSparks(p.mount.Delegations.MinecartDust, p.position, p.width, p.height, c.Ints[2], p.MinecartSettings);
 				return true;
 			case MountCall.FrameTrackApply:
 			{

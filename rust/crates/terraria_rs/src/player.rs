@@ -1532,6 +1532,15 @@ pub const MOUNT_FX_TRACK_BUMPER_SOUND: i32 = 40;
 /// FrameTrack's world writes: tile (i2, i3) gets FrontTrack(i4) / BackTrack(i5) (created when null), then
 /// `WorldGen.KillTile(i2, i3, fail: true)` when i6 != 0.
 pub const MOUNT_FX_FRAME_TRACK_APPLY: i32 = 41;
+// Unit 48.
+/// int_value = the hurt reason i2's `SourceProjectileType`, or -1 when it has none (`PlayerDeathReason` is managed).
+pub const MOUNT_FX_REASON_SOURCE_PROJECTILE: i32 = 42;
+/// int_value = GrappleMovement's cart: `miscEquips[2].mountType` when it is a usable cart (stack > 0, a cart type, not
+/// expert-only outside expert mode), else 13.
+pub const MOUNT_FX_HOOK_CART_TYPE: i32 = 43;
+/// `DelegateMethods.Minecart.rotation` = f0, `rotationOrigin` = (f1, f2), then `Minecart.WheelSparks(mount.Delegations.
+/// MinecartDust, position, width, height, i2, MinecartSettings)`.
+pub const MOUNT_FX_HOOK_SPARKS: i32 = 44;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
 /// The ABI 32 CALL table ids are below this; ABI 33 adds the reflected CALLs 512.. (ABI 34: 560..) and the entry CALLs

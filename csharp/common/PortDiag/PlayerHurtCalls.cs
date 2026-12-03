@@ -251,17 +251,7 @@ internal static unsafe partial class PlayerBridge
 				p.DamageTracker.AddDamage(HurtReason(a1), a2);
 				InvalidateContext();
 				return true;
-			case HurtCall.HurtDismountCheck:
-			{
-				// if (sourceProjectileType.HasValue && DismountsPlayersOnHit[...] && mount.Active) mount.TryDismount(this) (pristine 38837).
-				int? sourceProjectileType = HurtReason(a1).SourceProjectileType;
-				if (sourceProjectileType.HasValue && ProjectileID.Sets.DismountsPlayersOnHit.IndexInRange(sourceProjectileType.Value) && ProjectileID.Sets.DismountsPlayersOnHit[sourceProjectileType.Value] && p.mount.Active)
-				{
-					p.mount.TryDismount(p);
-					InvalidateContext();
-				}
-				return true;
-			}
+			// HurtDismountCheck (736) is native since ABI 42 unit 48 (u37_hurt phase 140, CALL 861 op 42).
 			case HurtCall.HurtRetaliate:
 				RetaliateBlock(p, DoubleArg(a1, a2));
 				InvalidateContext();

@@ -255,6 +255,12 @@ internal static class PlayerCensus
 			// Scutlix and the Santank (46) get a Blue Slime target for their turret.
 			// Before entry-reach, which leaves the player dead.
 			P("mounts", MountID.Count * MountTicks, p => { _mountsMounted = 0; _mountsDismounted = 0; _cartsRiding = 0; _cartsSnapped = 0; }, (p, r) => MountStep(p, r), p => MountTeardown(p)),
+			// ABI 42 unit 48: a hook latched on the arena's track pulls the player in; GrappleMovement mounts the minecart
+			// on the track (its minecart hook). Before entry-reach.
+			P("cart-hook", 60, p => { Place(p, _ax + 110, _trackRow + 4); _hook = SpawnHook(p, _ax + 110, _trackRow, ProjectileID.TrackHook); }, (p, r) =>
+			{
+				if (r == 40 && p.mount.Active) { _cartHooked = p.mount.Type; p.mount.Dismount(p); }
+			}, p => { KillHook(); if (p.mount.Active) p.mount.Dismount(p); ClearBuffs(p); Console.WriteLine("[PLAYER-CENSUS] cart-hook: mounted type " + _cartHooked); }),
 			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
 		};
 	}
@@ -262,7 +268,7 @@ internal static class PlayerCensus
 	// ---- ABI 42 mounts --------------------------------------------------------------------------------------------
 
 	private const int MountTicks = 10;
-	private static int _mountsMounted, _mountsDismounted, _cartsRiding, _cartsSnapped;
+	private static int _mountsMounted, _mountsDismounted, _cartsRiding, _cartsSnapped, _cartHooked = -1;
 
 	private static void MountStep(Player p, int r)
 	{
@@ -536,7 +542,7 @@ internal static class PlayerCensus
 
 	private static int _hookKeys;
 
-	private static int SpawnHook(Player p, int tileX, int tileY)
+	private static int SpawnHook(Player p, int tileX, int tileY, int type = ProjectileID.Hook)
 	{
 		Tile t = Main.tile[tileX, tileY];
 		if (t == null || !t.active()) throw new InvalidOperationException("PLAYER_CENSUS: no ceiling tile at " + tileX + "," + tileY);
@@ -547,7 +553,7 @@ internal static class PlayerCensus
 		ProjectileKey key = new ProjectileKey(p.whoAmI, 900 + (_hookKeys++ % 100), 1);
 		Projectile h = Projectile.NewProjectileSetup(key);
 		if (h == null) return -1;
-		h.SetDefaults(ProjectileID.Hook);
+		h.SetDefaults(type);
 		h.owner = p.whoAmI;
 		h.Center = new Vector2(tileX * 16 + 8, tileY * 16 + 8);
 		h.velocity = Vector2.Zero;
@@ -561,7 +567,7 @@ internal static class PlayerCensus
 
 	private static void KillHook()
 	{
-		if (_hook >= 0 && _hook < Main.maxProjectiles && Main.projectile[_hook].active && Main.projectile[_hook].type == ProjectileID.Hook) Main.projectile[_hook].Kill();
+		if (_hook >= 0 && _hook < Main.maxProjectiles && Main.projectile[_hook].active && Main.projectile[_hook].aiStyle == 7) Main.projectile[_hook].Kill();
 		_hook = -1;
 	}
 
