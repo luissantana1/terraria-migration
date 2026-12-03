@@ -52,6 +52,19 @@ tools/gameplay-compare.py v.jsonl port.jsonl --noise v2.jsonl --spread p1.jsonl 
 ```
 The vanilla traces only change when the vanilla scenario changes, so they can be kept and reused.
 
+**Recorded traces (2026-12-03, reused from now on):** `reports/gameplay-vanilla/` holds `v.jsonl`, `v2.jsonl` and
+`p1.jsonl`..`p4.jsonl` (7000 ticks each, Kingdom_of_Hoodlums); the port trace is `reports/gameplay-port/port.jsonl`
+(every native flag, `SIM_LIVE=1 SIM_EFFECTS=1`, at commit `ea05e86`). Each run has a `.runlog` and a `.txt`.
+
+**1d part 6 result (commit `ea05e86`, the port against vanilla):**
+`tools/gameplay-compare.py reports/gameplay-vanilla/v.jsonl reports/gameplay-port/port.jsonl --noise
+reports/gameplay-vanilla/v2.jsonl --spread reports/gameplay-vanilla/p{1,2,3,4}.jsonl`: **RESULT: PASS**
+- path: 6998/6998 player-ticks within 2 px / 0.5 (worst 0.00 px);
+- item use: 6998/6998 equal;
+- deaths: 2 and 2; tiles: 111/111 arena hashes equal; damage: 1877 and 1877 life lost;
+- npcSpawn 35 (vanilla 36..57), npcDeath 34 (35..56), projSpawn 38 (38..46), itemSpawn 605 (515..1177).
+The port run's log: `[SIM] effects=60936 unhandled=0`, `[PLAYER] managed=0 failures=0`, `[NPC] managed=0 failures=0`.
+
 **Limits**
 - One scenario, on a dedicated server, with one player.
 - No client-side check yet: the visual validation waits for the user's quiet machine.

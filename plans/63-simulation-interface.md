@@ -241,15 +241,42 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
   effects, 0 unhandled; player update native 122,663, managed 0, failures 0.
 - **Gameplay test:** not run in this part. There are no vanilla traces yet (plan 64 needs v, v2 and p1..p4 recorded).
 
+### 1d, part 6 (2026-12-03): item-row visuals deferred (512-516); splits still pending
+- **Done (commit `ea05e86`):** the item-row presentation CALLs 512 (held light), 513 (food particles), 514 (drink
+  particles), 515 (use visuals), 516 (melee hitbox particles) are deferred. `player.rs` `item_presentation_payload`
+  copies the item fields the handlers read into the effect at defer time: `ints[6]` type, `ints[7]` shoot,
+  `floats[0..=4]` scale, melee, noMelee, noUseGraphic, useStyle (the reads were checked in pristine Player.cs: 512-514
+  read `type`; 515 reads `type`, `shoot`, `melee`, `noMelee`, `noUseGraphic`, `scale`; 516 reads `type`, `useStyle`,
+  `scale`, `melee`). The playback (`PlayerBridge.PlayItemVisual`, `SimEffectsBridges.cs`) builds a stand-in `Item`
+  (`SetDefaults(type)`, then those fields) and calls the handler on it, so the live inventory is never read.
+  - Rust test: `item_presentation_payload_copies_the_item_fields`.
+- **Smoke** (600 ticks, every module live, `SIM_LIVE=1 SIM_EFFECTS=1`, `reports/run-server-756826.log`): `[SIM] effects=5435
+  unhandled=0`; `[PLAYER] managed=0 failures=0`; `[NPC] managed=0 failures=0`. The `Invariant Failed` lines are the same
+  25 as the previous smoke (`reports/run-server-751178.log`): they are not from this change.
+- **Gameplay test (plan 64):** `tools/gameplay-compare.py` PASS on every category (see plan 64, "1d part 6 result").
+- **Not done (still synchronous, identical to vanilla):**
+  - 101 `UpdateTeleportVisuals`: writes `teleportTime` (styles 2, 3, 4 and the final `-= 0.005f`); style 4's dust reads
+    the value after its `-= 0.02f`. Split: the write stays synchronous, the dust and the random draws defer with a
+    payload of style, the `teleportTime` used, `lastPortalColorIndex`, `lastTeleportPylonStyleUsed` and the hitbox.
+  - 105 `DoubleJumpVisuals`: `sandStorm = true` sits inside the sandstorm branch, after its dust. The branch
+    conditions read jump state at update time, so the payload must carry the branch choice, not re-evaluate it.
+  - 144 `SpawnFastRunParticles`: `runSoundDelay` is written with its sound. Split as 101.
+  - 517 `ItemCheck_PlayInstruments`: mixes state and network with the sounds. Writes `musicDist`, `ApplyItemTime`
+    and `Main.musicPitch`; sends `NetMessage 58` and `AchievementsHelper` events; calls `PlayGuitarChord`/`PlayDrums`.
+    Its only sounds are `PlaySound(type, position)` (`Item26`, `Item35`, `Item47`, and the guitar and drum sounds
+    inside those helpers). Split: state and network stay synchronous; the sounds defer with their sound id and the
+    position.
+  - 518 `EmitMaxManaEffect` (pure dust, no item): not yet added.
+
 ## Open
 
-- **1d, rest (presentation still synchronous):**
-  - the item-row visuals 512-516 and 518 (see 1d part 5: copy the item type into the effect first);
-  - 517 `PlayInstruments` (split: its item-time writes stay, its sound and dust defer);
-  - the splits of 101, 105 and 144 (state write stays, the visual part defers; each needs a new CALL id and a Rust yield);
+- **1d, rest (presentation still synchronous; see 1d part 6):**
+  - the splits of 101, 105 and 144 (state write stays, the visual part defers with a new presentation CALL id);
+  - 517 `PlayInstruments` (state and network stay; its sounds defer);
+  - 518 `EmitMaxManaEffect` (pure dust: defer);
   - the projectile damage pump's hit visuals (ids 1000-1004): they broadcast particles or write projectile state, so
     they stay commands unless the broadcast moves to the netcode (step 13).
-- **Gameplay test of the 1d part 5 change (plan 64):** not run yet. It needs the vanilla traces v, v2 and p1..p4 first.
+- **Gameplay test of the 1d parts 5 and 6 (plan 64):** run 2026-12-03, all categories PASS (see plan 64).
 - **1c:** the snapshot is packed by the C# host. Native-owned records are copied natively once the simulation owns them
   across the tick (step 10).
 - **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native
