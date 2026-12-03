@@ -53,6 +53,7 @@ internal unsafe struct NativeNpcRecord
 	internal fixed int Immune[256];
 	internal fixed uint BuffImmune[16];
 	internal fixed uint PlayerInteraction[8];
+	internal uint Ext; // extension slot (platform step 0b): native only, not packed, not applied
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]

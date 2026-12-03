@@ -46,6 +46,7 @@ internal unsafe struct NativeProjectileRecord
 	internal ulong MiscTextHash;
 	internal int MiscTextLength;
 	internal int TrailLength;
+	internal uint Ext; // extension slot (platform step 0b): native only, not packed, not applied
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]

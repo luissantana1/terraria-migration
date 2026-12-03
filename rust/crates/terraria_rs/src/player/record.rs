@@ -2154,12 +2154,15 @@ pub struct PlayerRecord {
     pub killing_card_fire_type: i32,
     /// `CurrentLoadoutIndex (int)`
     pub current_loadout_index: i32,
+    /// Extension slot (platform step 0b, §10 rule 5): an index into per-mod side storage; 0 is none. Native
+    /// only: no managed field, Pack and Apply leave it alone.
+    pub ext: u32,
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10013;
-/// Number of managed fields the record mirrors (a Vector2 or an array counts once).
-pub const PLAYER_RECORD_FIELDS: usize = 1043;
+pub const PLAYER_RECORD_SIZE: usize = 10017;
+/// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
+pub const PLAYER_RECORD_FIELDS: usize = 1044;
 
 impl Default for PlayerRecord {
     /// All zero. Every field is a plain number, so zero is valid.

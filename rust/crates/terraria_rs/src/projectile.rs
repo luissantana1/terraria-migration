@@ -96,6 +96,9 @@ pub struct ProjectileRecord {
     pub misc_text_hash: u64,
     pub misc_text_length: i32,
     pub trail_length: i32,
+    /// Extension slot (platform step 0b, PLATFORM_ARCHITECTURE §10 rule 5): an index into per-mod side storage; 0 is
+    /// none. Native only: the host's Pack and Apply leave it alone.
+    pub ext: u32,
 }
 
 #[repr(C, packed)]
@@ -14077,7 +14080,7 @@ mod tests {
     #[test]
     fn packed_layouts_are_stable_and_nonzero() {
         let _test = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        assert_eq!(std::mem::size_of::<ProjectileRecord>(), 273);
+        assert_eq!(std::mem::size_of::<ProjectileRecord>(), 277); // 273 before the step 0b extension slot
         assert_eq!(std::mem::size_of::<ProjectileAux>(), 3995);
         assert_eq!(std::mem::size_of::<ProjectileUpdateSnapshot>(), 64);
         assert_eq!(std::mem::size_of::<ProjectileUpdatePlayer>(), 42);

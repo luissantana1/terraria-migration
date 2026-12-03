@@ -1058,11 +1058,12 @@ internal unsafe struct NativePlayerRecord
 	internal float musicDist;
 	internal int killingCardFireType;
 	internal int CurrentLoadoutIndex;
+	internal uint ext; // extension slot: native only (not packed, not applied)
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int RecordFieldCount = 1043;
+	internal const int RecordFieldCount = 1044;
 
 	internal static void Pack(Player p, ref NativePlayerRecord r)
 	{
@@ -3336,6 +3337,6 @@ internal static unsafe partial class PlayerBridge
 		("wingRunAccelerationMult", 9105, 4, "f4"), ("hasRaisableShield", 9109, 1, "bool"), ("shieldRaised", 9110, 1, "bool"), ("shieldParryTimeLeft", 9111, 4, "int4"), ("shield_parry_cooldown", 9115, 4, "int4"), ("_forceForwardCursor", 9119, 1, "bool"),
 		("_inputMouseCoordsForward", 9120, 8, "pi"), ("_mainMouseCoordsForward", 9128, 8, "pi"), ("_forceSmartSelectCursor", 9136, 1, "bool"), ("_inputMouseCoordsSmartSelect", 9137, 8, "pi"), ("_mainMouseCoordsSmartSelect", 9145, 8, "pi"), ("_tileTargetSmartSelect", 9153, 8, "pi"),
 		("botherWithUnaimedMinecartTracks", 9161, 1, "bool"), ("_lockTileInteractionsTimer", 9162, 4, "int4"), ("extractinateHover", 9166, 1, "bool"), ("hoveredChestIndex", 9167, 4, "int4"), ("hurtCooldowns", 9171, 24, "ai"), ("cannonCooldown", 9195, 2, "int2"),
-		("framesInMovementForPlacementPreview", 9197, 4, "int4"), ("meleeNPCHitCooldown", 9201, 800, "ai"), ("musicDist", 10001, 4, "f4"), ("killingCardFireType", 10005, 4, "int4"), ("CurrentLoadoutIndex", 10009, 4, "int4"),
+		("framesInMovementForPlacementPreview", 9197, 4, "int4"), ("meleeNPCHitCooldown", 9201, 800, "ai"), ("musicDist", 10001, 4, "f4"), ("killingCardFireType", 10005, 4, "int4"), ("CurrentLoadoutIndex", 10009, 4, "int4"), ("ext", 10013, 4, "native"),
 	};
 }

@@ -385,7 +385,7 @@ pub type PlayerRng = NpcRng;
 pub const PROJECTILE_SLOTS: usize = 1000; // Main.maxProjectiles
 pub const PLAYER_BUFF_SLOTS: usize = 44; // Player.maxBuffs
 /// `PlayerState::version`; distinct from the NPC state versions so a state is never resumed by the wrong pump.
-pub const PLAYER_STATE_VERSION: u32 = 42;
+pub const PLAYER_STATE_VERSION: u32 = 43; // 43: platform step 0b, the PlayerRecord extension slot
 /// The step limit of the C# command loop; an entry that yields more often per call is a bug.
 pub const PLAYER_MAX_STEPS: i32 = 4096;
 

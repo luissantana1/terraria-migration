@@ -124,6 +124,12 @@ def find_class(path, name):
     raise SystemExit("class " + name + " not found in " + path)
 
 
+# Platform step 0b (plans/62, PLATFORM_ARCHITECTURE §10 rule 5): the extension slot, the last field of the record. It
+# is native-only, as the item and mount records' (`kind` "native"): no managed field mirrors it, Pack and Apply leave it
+# alone, and the self-check does not compare it. It indexes the per-mod side storage; 0 means none.
+EXT_FIELD = dict(cs="ext", kind="native", rt="u32", ct="uint", size=4, src="uint", rs="ext")
+
+
 def collect():
     fields = []  # (cs_name, kind, rust_type, cs_type, size, extra)
     entity = os.path.join(PRISTINE, "Entity.cs")
@@ -166,11 +172,15 @@ def collect():
             k += 1
         used.add(name)
         f["rs"] = name
-    return fields, skipped
+    if "ext" in used:
+        raise SystemExit("a managed field is named ext: the extension slot needs another name")
+    return fields + [dict(EXT_FIELD)], skipped
 
 
 def layout_kind(f):
     k = f["kind"]
+    if k == "native":
+        return "native"
     if k == "bool":
         return "bool"
     if k == "scalar":
@@ -217,12 +227,16 @@ def rust(fields):
         elif f["kind"] == "bits":
             out.append("    /// `" + f["cs"] + "` (bool[" + str(f["length"]) + "]) as bits")
             out.append("    pub " + f["rs"] + ": [u32; " + str(f["words"]) + "],")
+        elif f["kind"] == "native":
+            out.append("    /// Extension slot (platform step 0b, §10 rule 5): an index into per-mod side storage; 0 is none. Native")
+            out.append("    /// only: no managed field, Pack and Apply leave it alone.")
+            out.append("    pub " + f["rs"] + ": " + f["rt"] + ",")
         total += f["size"]
     out.append("}")
     out.append("")
     out.append("/// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.")
     out.append("pub const PLAYER_RECORD_SIZE: usize = " + str(total) + ";")
-    out.append("/// Number of managed fields the record mirrors (a Vector2 or an array counts once).")
+    out.append("/// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).")
     out.append("pub const PLAYER_RECORD_FIELDS: usize = " + str(len(fields)) + ";")
     out.append("")
     out.append("impl Default for PlayerRecord {")
@@ -257,6 +271,8 @@ def csharp(fields):
             o.append("\tinternal fixed float " + n + "_Y[" + str(f["length"]) + "];")
         elif f["kind"] == "bits":
             o.append("\tinternal fixed uint " + n + "[" + str(f["words"]) + "];")
+        elif f["kind"] == "native":
+            o.append("\tinternal " + f["ct"] + " " + n + "; // extension slot: native only (not packed, not applied)")
     o.append("}")
     o.append("")
     o.append("internal static unsafe partial class PlayerBridge")
@@ -343,7 +359,8 @@ def main():
                     f.write(text)
     kinds = {}
     for f in fields:
-        kinds[f["kind"]] = kinds.get(f["kind"], 0) + 1
+        if f["kind"] != "native":
+            kinds[f["kind"]] = kinds.get(f["kind"], 0) + 1
     print("player record: %d fields (%s), %d bytes; %d declarations skipped; %s" % (
         len(fields), ", ".join("%s %d" % kv for kv in sorted(kinds.items())), total, len(skipped),
         ("would change" if check else "written") if changed else "unchanged"))

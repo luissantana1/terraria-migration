@@ -480,7 +480,15 @@ internal static unsafe partial class PlayerBridge
 		for (int i = 0; i < sizeof(NativePlayerRecord); i++)
 		{
 			if (x[i] == y[i]) continue;
-			foreach (var f in RecordLayout) if (i >= f.Offset && i < f.Offset + f.Size) return f.Name + " (byte " + (i - f.Offset) + ")";
+			bool native = false;
+			foreach (var f in RecordLayout)
+			{
+				if (i < f.Offset || i >= f.Offset + f.Size) continue;
+				// A native-only field (the step 0b extension slot) has no managed field: it is not compared.
+				if (f.Kind == "native") { native = true; i = f.Offset + f.Size - 1; break; }
+				return f.Name + " (byte " + (i - f.Offset) + ")";
+			}
+			if (native) continue;
 			return "byte " + i;
 		}
 		return null;

@@ -117,3 +117,21 @@ layout check, and a state version bump.
 
 Gate for each step, as for every port step: 600-tick arms equal `mybase`, the census with 0 managed / 0 failures, the
 world hash unchanged; no behaviour change.
+
+## Progress
+
+### 0b step 1 (2026-12-03): extension slots (rule 5)
+
+- `PlayerRecord`: `tools/gen-player-record.py` appends `ext: u32` as a native-only field (kind `native`, as the item and
+  mount generators: no managed field, Pack / Apply leave it alone, the round trip does not compare it;
+  `PlayerBridge.FirstDifference` skips it). 1,044 fields, 10,017 bytes; `PLAYER_STATE_VERSION` 43.
+- `NpcRecord` (`npc.rs`, mirror `NativeNpcRecord`): `ext` last; 2,490 bytes; `NPC_AI_STATE_VERSION` 2.
+- `ProjectileRecord` (`projectile.rs`, mirror `NativeProjectileRecord`): `ext` last; 277 bytes. The generated defaults
+  blob `projectile_defaults.bin` regenerated with `tools/projectile-defaults.sh --write`: every record byte-identical to
+  the old one plus four zero bytes, the aux block unchanged. (A release library built before the blob was regenerated
+  failed native SetDefaults, status -2: rebuild after regenerating.)
+- Evidence: cargo test 1,476 passed. 600-tick arms equal `mybase` (`3c845d60b2ea`): default (`run-server-549993`),
+  PLAYER_LIVE + UPDATE_ALL (`550078`), NPC_LIVE (`550184`; NPC ai 4,278 / 0 / 0, update 193,582 / 0 / 0),
+  PROJECTILE_LIVE (`551192`; 0 MISMATCH, the known 25 harness invariant lines of LOG.md 8202), RUST_LIVE +
+  PROJECTILE_LIVE + every item flag (`551527`). 7,000-tick player gate (`550550`): 50/50 phases, 715,472 native, 0
+  managed, 0 failures, declined none; world md5 unchanged. Layout lines: player record 10,017, NPC record 2,490.

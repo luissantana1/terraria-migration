@@ -27,7 +27,7 @@ pub const NPC_BUFF_SLOTS: usize = 20; // NPC.maxBuffs
 pub const NPC_TRAIL_SLOTS: usize = 64;
 pub const NPC_IMMUNE_SLOTS: usize = 256; // NPC.immune / playerInteraction length
 pub const NPC_BUFF_IMMUNE_WORDS: usize = 16; // NPC.buffImmune as a bit set (BuffID.Count = 401 <= 512)
-pub const NPC_AI_STATE_VERSION: u32 = 1;
+pub const NPC_AI_STATE_VERSION: u32 = 2; // 2: platform step 0b, the NpcRecord extension slot
 /// The step limit of the C# command loop; a style that yields more often per call is a bug.
 pub const NPC_AI_MAX_STEPS: i32 = 4096;
 
@@ -327,6 +327,9 @@ pub struct NpcRecord {
     pub buff_immune: [u32; NPC_BUFF_IMMUNE_WORDS],
     /// `NPC.playerInteraction[256]` as bits.
     pub player_interaction: [u32; NPC_IMMUNE_SLOTS / 32],
+    /// Extension slot (platform step 0b, PLATFORM_ARCHITECTURE §10 rule 5): an index into per-mod side storage; 0 is
+    /// none. Native only: the host's Pack and Apply leave it alone.
+    pub ext: u32,
 }
 
 impl Default for NpcRecord {
@@ -1794,14 +1797,14 @@ mod tests {
     #[test]
     fn layout_sizes_are_stable() {
         // The C# mirror checks the same numbers at first use; a change here is an ABI change.
-        // 630 at ABI 28/29; 2486 at ABI 30 (64 trail slots, immune[256], buff and interaction bit sets, buff flags).
-        assert_eq!(std::mem::size_of::<NpcRecord>(), 2486);
+        // 630 at ABI 28/29; 2486 at ABI 30 (64 trail slots, immune[256], buff and interaction bit sets, buff flags); 2490 with the step 0b extension slot.
+        assert_eq!(std::mem::size_of::<NpcRecord>(), 2490);
         assert_eq!(std::mem::size_of::<NpcRng>(), 228);
         assert_eq!(std::mem::size_of::<NpcCommand>(), 68);
         let mut s = [0i32; 8];
         let [a, b, c, d, e, f, g, h] = &mut s;
         assert_eq!(trs_npc_layout(a, b, c, d, e, f, g, h), 0);
-        assert_eq!(s[0], 2486);
+        assert_eq!(s[0], 2490);
         assert_eq!(s[3] as usize, std::mem::size_of::<NpcAiState>());
     }
 
