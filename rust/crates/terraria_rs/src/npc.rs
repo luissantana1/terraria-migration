@@ -1316,140 +1316,188 @@ pub mod update;
 // ABI 31: the one-call update (trs_npc_update_all).
 pub mod update_all;
 
-/// Whether the native pump runs a style in production: each style module's own `ADMITTED` (so parallel ports never
-/// edit a shared list).
-pub fn npc_ai_admitted(style: i32) -> bool {
-    match style {
-        0 => ai_000::ADMITTED,
-        1 => ai_001::ADMITTED,
-        2 => ai_002::ADMITTED,
-        3 => ai_003::ADMITTED,
-        4 => ai_004::ADMITTED,
-        5 => ai_005::ADMITTED,
-        6 => ai_006::ADMITTED,
-        7 => ai_007::ADMITTED,
-        8 => ai_008::ADMITTED,
-        9 => ai_009::ADMITTED,
-        10 => ai_010::ADMITTED,
-        11 => ai_011::ADMITTED,
-        12 => ai_012::ADMITTED,
-        13 => ai_013::ADMITTED,
-        14 => ai_014::ADMITTED,
-        15 => ai_015::ADMITTED,
-        16 => ai_016::ADMITTED,
-        17 => ai_017::ADMITTED,
-        18 => ai_018::ADMITTED,
-        19 => ai_019::ADMITTED,
-        20 => ai_020::ADMITTED,
-        21 => ai_021::ADMITTED,
-        22 => ai_022::ADMITTED,
-        23 => ai_023::ADMITTED,
-        24 => ai_024::ADMITTED,
-        25 => ai_025::ADMITTED,
-        26 => ai_026::ADMITTED,
-        27 => ai_027::ADMITTED,
-        28 => ai_028::ADMITTED,
-        29 => ai_029::ADMITTED,
-        30 => ai_030::ADMITTED,
-        31 => ai_031::ADMITTED,
-        32 => ai_032::ADMITTED,
-        33 => ai_033::ADMITTED,
-        34 => ai_034::ADMITTED,
-        35 => ai_035::ADMITTED,
-        36 => ai_036::ADMITTED,
-        37 => ai_037::ADMITTED,
-        38 => ai_038::ADMITTED,
-        39 => ai_039::ADMITTED,
-        40 => ai_040::ADMITTED,
-        41 => ai_041::ADMITTED,
-        42 => ai_042::ADMITTED,
-        43 => ai_043::ADMITTED,
-        44 => ai_044::ADMITTED,
-        45 => ai_045::ADMITTED,
-        46 => ai_046::ADMITTED,
-        47 => ai_047::ADMITTED,
-        48 => ai_048::ADMITTED,
-        49 => ai_049::ADMITTED,
-        50 => ai_050::ADMITTED,
-        51 => ai_051::ADMITTED,
-        52 => ai_052::ADMITTED,
-        53 => ai_053::ADMITTED,
-        54 => ai_054::ADMITTED,
-        55 => ai_055::ADMITTED,
-        56 => ai_056::ADMITTED,
-        57 => ai_057::ADMITTED,
-        58 => ai_058::ADMITTED,
-        59 => ai_059::ADMITTED,
-        60 => ai_060::ADMITTED,
-        61 => ai_061::ADMITTED,
-        62 => ai_062::ADMITTED,
-        63 => ai_063::ADMITTED,
-        64 => ai_064::ADMITTED,
-        65 => ai_065::ADMITTED,
-        66 => ai_066::ADMITTED,
-        67 => ai_067::ADMITTED,
-        68 => ai_068::ADMITTED,
-        69 => ai_069::ADMITTED,
-        70 => ai_070::ADMITTED,
-        71 => ai_071::ADMITTED,
-        72 => ai_072::ADMITTED,
-        73 => ai_073::ADMITTED,
-        74 => ai_074::ADMITTED,
-        75 => ai_075::ADMITTED,
-        76 => ai_076::ADMITTED,
-        77 => ai_077::ADMITTED,
-        78 => ai_078::ADMITTED,
-        79 => ai_079::ADMITTED,
-        80 => ai_080::ADMITTED,
-        81 => ai_081::ADMITTED,
-        82 => ai_082::ADMITTED,
-        83 => ai_083::ADMITTED,
-        84 => ai_084::ADMITTED,
-        85 => ai_085::ADMITTED,
-        86 => ai_086::ADMITTED,
-        87 => ai_087::ADMITTED,
-        88 => ai_088::ADMITTED,
-        89 => ai_089::ADMITTED,
-        90 => ai_090::ADMITTED,
-        91 => ai_091::ADMITTED,
-        92 => ai_092::ADMITTED,
-        93 => ai_093::ADMITTED,
-        94 => ai_094::ADMITTED,
-        95 => ai_095::ADMITTED,
-        96 => ai_096::ADMITTED,
-        97 => ai_097::ADMITTED,
-        98 => ai_098::ADMITTED,
-        99 => ai_099::ADMITTED,
-        100 => ai_100::ADMITTED,
-        101 => ai_101::ADMITTED,
-        102 => ai_102::ADMITTED,
-        103 => ai_103::ADMITTED,
-        104 => ai_104::ADMITTED,
-        105 => ai_105::ADMITTED,
-        106 => ai_106::ADMITTED,
-        107 => ai_107::ADMITTED,
-        108 => ai_108::ADMITTED,
-        109 => ai_109::ADMITTED,
-        110 => ai_110::ADMITTED,
-        111 => ai_111::ADMITTED,
-        112 => ai_112::ADMITTED,
-        113 => ai_113::ADMITTED,
-        114 => ai_114::ADMITTED,
-        115 => ai_115::ADMITTED,
-        116 => ai_116::ADMITTED,
-        117 => ai_117::ADMITTED,
-        118 => ai_118::ADMITTED,
-        119 => ai_119::ADMITTED,
-        120 => ai_120::ADMITTED,
-        121 => ai_121::ADMITTED,
-        122 => ai_122::ADMITTED,
-        123 => ai_123::ADMITTED,
-        124 => ai_124::ADMITTED,
-        125 => ai_125::ADMITTED,
-        126 => ai_126::ADMITTED,
-        127 => ai_127::ADMITTED,
-        _ => false,
+/// One step of an NPC AI style: (state, host answer, context, rng) to the next command, as every `ai_NNN::advance`.
+pub type NpcAiAdvance = fn(&mut NpcAiState, Option<&NpcHostResult>, &NpcContext, &mut UnifiedRandom) -> Result<NpcCommand, i32>;
+
+/// A registered NPC AI style (platform step 0b, PLATFORM_ARCHITECTURE §10 rule 3: one dispatch point per type-switched
+/// behaviour, vanilla's cases as the registered entries). `admitted`: the native pump runs it in production (each style
+/// module's own `ADMITTED`, so parallel ports never edit a shared list).
+#[derive(Clone, Copy)]
+pub struct NpcAiStyleEntry {
+    pub style: i32,
+    pub admitted: bool,
+    pub advance: NpcAiAdvance,
+}
+
+/// Vanilla's NPC AI styles, the registry's first rows.
+static VANILLA_NPC_AI_STYLES: &[NpcAiStyleEntry] = &[
+    NpcAiStyleEntry { style: 0, admitted: ai_000::ADMITTED, advance: ai_000::advance },
+    NpcAiStyleEntry { style: 1, admitted: ai_001::ADMITTED, advance: ai_001::advance },
+    NpcAiStyleEntry { style: 2, admitted: ai_002::ADMITTED, advance: ai_002::advance },
+    NpcAiStyleEntry { style: 3, admitted: ai_003::ADMITTED, advance: ai_003::advance },
+    NpcAiStyleEntry { style: 4, admitted: ai_004::ADMITTED, advance: ai_004::advance },
+    NpcAiStyleEntry { style: 5, admitted: ai_005::ADMITTED, advance: ai_005::advance },
+    NpcAiStyleEntry { style: 6, admitted: ai_006::ADMITTED, advance: ai_006::advance },
+    NpcAiStyleEntry { style: 7, admitted: ai_007::ADMITTED, advance: ai_007::advance },
+    NpcAiStyleEntry { style: 8, admitted: ai_008::ADMITTED, advance: ai_008::advance },
+    NpcAiStyleEntry { style: 9, admitted: ai_009::ADMITTED, advance: ai_009::advance },
+    NpcAiStyleEntry { style: 10, admitted: ai_010::ADMITTED, advance: ai_010::advance },
+    NpcAiStyleEntry { style: 11, admitted: ai_011::ADMITTED, advance: ai_011::advance },
+    NpcAiStyleEntry { style: 12, admitted: ai_012::ADMITTED, advance: ai_012::advance },
+    NpcAiStyleEntry { style: 13, admitted: ai_013::ADMITTED, advance: ai_013::advance },
+    NpcAiStyleEntry { style: 14, admitted: ai_014::ADMITTED, advance: ai_014::advance },
+    NpcAiStyleEntry { style: 15, admitted: ai_015::ADMITTED, advance: ai_015::advance },
+    NpcAiStyleEntry { style: 16, admitted: ai_016::ADMITTED, advance: ai_016::advance },
+    NpcAiStyleEntry { style: 17, admitted: ai_017::ADMITTED, advance: ai_017::advance },
+    NpcAiStyleEntry { style: 18, admitted: ai_018::ADMITTED, advance: ai_018::advance },
+    NpcAiStyleEntry { style: 19, admitted: ai_019::ADMITTED, advance: ai_019::advance },
+    NpcAiStyleEntry { style: 20, admitted: ai_020::ADMITTED, advance: ai_020::advance },
+    NpcAiStyleEntry { style: 21, admitted: ai_021::ADMITTED, advance: ai_021::advance },
+    NpcAiStyleEntry { style: 22, admitted: ai_022::ADMITTED, advance: ai_022::advance },
+    NpcAiStyleEntry { style: 23, admitted: ai_023::ADMITTED, advance: ai_023::advance },
+    NpcAiStyleEntry { style: 24, admitted: ai_024::ADMITTED, advance: ai_024::advance },
+    NpcAiStyleEntry { style: 25, admitted: ai_025::ADMITTED, advance: ai_025::advance },
+    NpcAiStyleEntry { style: 26, admitted: ai_026::ADMITTED, advance: ai_026::advance },
+    NpcAiStyleEntry { style: 27, admitted: ai_027::ADMITTED, advance: ai_027::advance },
+    NpcAiStyleEntry { style: 28, admitted: ai_028::ADMITTED, advance: ai_028::advance },
+    NpcAiStyleEntry { style: 29, admitted: ai_029::ADMITTED, advance: ai_029::advance },
+    NpcAiStyleEntry { style: 30, admitted: ai_030::ADMITTED, advance: ai_030::advance },
+    NpcAiStyleEntry { style: 31, admitted: ai_031::ADMITTED, advance: ai_031::advance },
+    NpcAiStyleEntry { style: 32, admitted: ai_032::ADMITTED, advance: ai_032::advance },
+    NpcAiStyleEntry { style: 33, admitted: ai_033::ADMITTED, advance: ai_033::advance },
+    NpcAiStyleEntry { style: 34, admitted: ai_034::ADMITTED, advance: ai_034::advance },
+    NpcAiStyleEntry { style: 35, admitted: ai_035::ADMITTED, advance: ai_035::advance },
+    NpcAiStyleEntry { style: 36, admitted: ai_036::ADMITTED, advance: ai_036::advance },
+    NpcAiStyleEntry { style: 37, admitted: ai_037::ADMITTED, advance: ai_037::advance },
+    NpcAiStyleEntry { style: 38, admitted: ai_038::ADMITTED, advance: ai_038::advance },
+    NpcAiStyleEntry { style: 39, admitted: ai_039::ADMITTED, advance: ai_039::advance },
+    NpcAiStyleEntry { style: 40, admitted: ai_040::ADMITTED, advance: ai_040::advance },
+    NpcAiStyleEntry { style: 41, admitted: ai_041::ADMITTED, advance: ai_041::advance },
+    NpcAiStyleEntry { style: 42, admitted: ai_042::ADMITTED, advance: ai_042::advance },
+    NpcAiStyleEntry { style: 43, admitted: ai_043::ADMITTED, advance: ai_043::advance },
+    NpcAiStyleEntry { style: 44, admitted: ai_044::ADMITTED, advance: ai_044::advance },
+    NpcAiStyleEntry { style: 45, admitted: ai_045::ADMITTED, advance: ai_045::advance },
+    NpcAiStyleEntry { style: 46, admitted: ai_046::ADMITTED, advance: ai_046::advance },
+    NpcAiStyleEntry { style: 47, admitted: ai_047::ADMITTED, advance: ai_047::advance },
+    NpcAiStyleEntry { style: 48, admitted: ai_048::ADMITTED, advance: ai_048::advance },
+    NpcAiStyleEntry { style: 49, admitted: ai_049::ADMITTED, advance: ai_049::advance },
+    NpcAiStyleEntry { style: 50, admitted: ai_050::ADMITTED, advance: ai_050::advance },
+    NpcAiStyleEntry { style: 51, admitted: ai_051::ADMITTED, advance: ai_051::advance },
+    NpcAiStyleEntry { style: 52, admitted: ai_052::ADMITTED, advance: ai_052::advance },
+    NpcAiStyleEntry { style: 53, admitted: ai_053::ADMITTED, advance: ai_053::advance },
+    NpcAiStyleEntry { style: 54, admitted: ai_054::ADMITTED, advance: ai_054::advance },
+    NpcAiStyleEntry { style: 55, admitted: ai_055::ADMITTED, advance: ai_055::advance },
+    NpcAiStyleEntry { style: 56, admitted: ai_056::ADMITTED, advance: ai_056::advance },
+    NpcAiStyleEntry { style: 57, admitted: ai_057::ADMITTED, advance: ai_057::advance },
+    NpcAiStyleEntry { style: 58, admitted: ai_058::ADMITTED, advance: ai_058::advance },
+    NpcAiStyleEntry { style: 59, admitted: ai_059::ADMITTED, advance: ai_059::advance },
+    NpcAiStyleEntry { style: 60, admitted: ai_060::ADMITTED, advance: ai_060::advance },
+    NpcAiStyleEntry { style: 61, admitted: ai_061::ADMITTED, advance: ai_061::advance },
+    NpcAiStyleEntry { style: 62, admitted: ai_062::ADMITTED, advance: ai_062::advance },
+    NpcAiStyleEntry { style: 63, admitted: ai_063::ADMITTED, advance: ai_063::advance },
+    NpcAiStyleEntry { style: 64, admitted: ai_064::ADMITTED, advance: ai_064::advance },
+    NpcAiStyleEntry { style: 65, admitted: ai_065::ADMITTED, advance: ai_065::advance },
+    NpcAiStyleEntry { style: 66, admitted: ai_066::ADMITTED, advance: ai_066::advance },
+    NpcAiStyleEntry { style: 67, admitted: ai_067::ADMITTED, advance: ai_067::advance },
+    NpcAiStyleEntry { style: 68, admitted: ai_068::ADMITTED, advance: ai_068::advance },
+    NpcAiStyleEntry { style: 69, admitted: ai_069::ADMITTED, advance: ai_069::advance },
+    NpcAiStyleEntry { style: 70, admitted: ai_070::ADMITTED, advance: ai_070::advance },
+    NpcAiStyleEntry { style: 71, admitted: ai_071::ADMITTED, advance: ai_071::advance },
+    NpcAiStyleEntry { style: 72, admitted: ai_072::ADMITTED, advance: ai_072::advance },
+    NpcAiStyleEntry { style: 73, admitted: ai_073::ADMITTED, advance: ai_073::advance },
+    NpcAiStyleEntry { style: 74, admitted: ai_074::ADMITTED, advance: ai_074::advance },
+    NpcAiStyleEntry { style: 75, admitted: ai_075::ADMITTED, advance: ai_075::advance },
+    NpcAiStyleEntry { style: 76, admitted: ai_076::ADMITTED, advance: ai_076::advance },
+    NpcAiStyleEntry { style: 77, admitted: ai_077::ADMITTED, advance: ai_077::advance },
+    NpcAiStyleEntry { style: 78, admitted: ai_078::ADMITTED, advance: ai_078::advance },
+    NpcAiStyleEntry { style: 79, admitted: ai_079::ADMITTED, advance: ai_079::advance },
+    NpcAiStyleEntry { style: 80, admitted: ai_080::ADMITTED, advance: ai_080::advance },
+    NpcAiStyleEntry { style: 81, admitted: ai_081::ADMITTED, advance: ai_081::advance },
+    NpcAiStyleEntry { style: 82, admitted: ai_082::ADMITTED, advance: ai_082::advance },
+    NpcAiStyleEntry { style: 83, admitted: ai_083::ADMITTED, advance: ai_083::advance },
+    NpcAiStyleEntry { style: 84, admitted: ai_084::ADMITTED, advance: ai_084::advance },
+    NpcAiStyleEntry { style: 85, admitted: ai_085::ADMITTED, advance: ai_085::advance },
+    NpcAiStyleEntry { style: 86, admitted: ai_086::ADMITTED, advance: ai_086::advance },
+    NpcAiStyleEntry { style: 87, admitted: ai_087::ADMITTED, advance: ai_087::advance },
+    NpcAiStyleEntry { style: 88, admitted: ai_088::ADMITTED, advance: ai_088::advance },
+    NpcAiStyleEntry { style: 89, admitted: ai_089::ADMITTED, advance: ai_089::advance },
+    NpcAiStyleEntry { style: 90, admitted: ai_090::ADMITTED, advance: ai_090::advance },
+    NpcAiStyleEntry { style: 91, admitted: ai_091::ADMITTED, advance: ai_091::advance },
+    NpcAiStyleEntry { style: 92, admitted: ai_092::ADMITTED, advance: ai_092::advance },
+    NpcAiStyleEntry { style: 93, admitted: ai_093::ADMITTED, advance: ai_093::advance },
+    NpcAiStyleEntry { style: 94, admitted: ai_094::ADMITTED, advance: ai_094::advance },
+    NpcAiStyleEntry { style: 95, admitted: ai_095::ADMITTED, advance: ai_095::advance },
+    NpcAiStyleEntry { style: 96, admitted: ai_096::ADMITTED, advance: ai_096::advance },
+    NpcAiStyleEntry { style: 97, admitted: ai_097::ADMITTED, advance: ai_097::advance },
+    NpcAiStyleEntry { style: 98, admitted: ai_098::ADMITTED, advance: ai_098::advance },
+    NpcAiStyleEntry { style: 99, admitted: ai_099::ADMITTED, advance: ai_099::advance },
+    NpcAiStyleEntry { style: 100, admitted: ai_100::ADMITTED, advance: ai_100::advance },
+    NpcAiStyleEntry { style: 101, admitted: ai_101::ADMITTED, advance: ai_101::advance },
+    NpcAiStyleEntry { style: 102, admitted: ai_102::ADMITTED, advance: ai_102::advance },
+    NpcAiStyleEntry { style: 103, admitted: ai_103::ADMITTED, advance: ai_103::advance },
+    NpcAiStyleEntry { style: 104, admitted: ai_104::ADMITTED, advance: ai_104::advance },
+    NpcAiStyleEntry { style: 105, admitted: ai_105::ADMITTED, advance: ai_105::advance },
+    NpcAiStyleEntry { style: 106, admitted: ai_106::ADMITTED, advance: ai_106::advance },
+    NpcAiStyleEntry { style: 107, admitted: ai_107::ADMITTED, advance: ai_107::advance },
+    NpcAiStyleEntry { style: 108, admitted: ai_108::ADMITTED, advance: ai_108::advance },
+    NpcAiStyleEntry { style: 109, admitted: ai_109::ADMITTED, advance: ai_109::advance },
+    NpcAiStyleEntry { style: 110, admitted: ai_110::ADMITTED, advance: ai_110::advance },
+    NpcAiStyleEntry { style: 111, admitted: ai_111::ADMITTED, advance: ai_111::advance },
+    NpcAiStyleEntry { style: 112, admitted: ai_112::ADMITTED, advance: ai_112::advance },
+    NpcAiStyleEntry { style: 113, admitted: ai_113::ADMITTED, advance: ai_113::advance },
+    NpcAiStyleEntry { style: 114, admitted: ai_114::ADMITTED, advance: ai_114::advance },
+    NpcAiStyleEntry { style: 115, admitted: ai_115::ADMITTED, advance: ai_115::advance },
+    NpcAiStyleEntry { style: 116, admitted: ai_116::ADMITTED, advance: ai_116::advance },
+    NpcAiStyleEntry { style: 117, admitted: ai_117::ADMITTED, advance: ai_117::advance },
+    NpcAiStyleEntry { style: 118, admitted: ai_118::ADMITTED, advance: ai_118::advance },
+    NpcAiStyleEntry { style: 119, admitted: ai_119::ADMITTED, advance: ai_119::advance },
+    NpcAiStyleEntry { style: 120, admitted: ai_120::ADMITTED, advance: ai_120::advance },
+    NpcAiStyleEntry { style: 121, admitted: ai_121::ADMITTED, advance: ai_121::advance },
+    NpcAiStyleEntry { style: 122, admitted: ai_122::ADMITTED, advance: ai_122::advance },
+    NpcAiStyleEntry { style: 123, admitted: ai_123::ADMITTED, advance: ai_123::advance },
+    NpcAiStyleEntry { style: 124, admitted: ai_124::ADMITTED, advance: ai_124::advance },
+    NpcAiStyleEntry { style: 125, admitted: ai_125::ADMITTED, advance: ai_125::advance },
+    NpcAiStyleEntry { style: 126, admitted: ai_126::ADMITTED, advance: ai_126::advance },
+    NpcAiStyleEntry { style: 127, admitted: ai_127::ADMITTED, advance: ai_127::advance },
+];
+
+/// The NPC AI registry: indexed by style, vanilla's rows first; [`register_npc_ai_style`] adds or replaces one (the mod
+/// loader, step 14). Read on every dispatch; written only by registration.
+fn npc_ai_registry() -> &'static std::sync::RwLock<Vec<Option<NpcAiStyleEntry>>> {
+    static REGISTRY: std::sync::OnceLock<std::sync::RwLock<Vec<Option<NpcAiStyleEntry>>>> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        let mut table: Vec<Option<NpcAiStyleEntry>> = Vec::new();
+        for e in VANILLA_NPC_AI_STYLES {
+            let k = e.style as usize;
+            if table.len() <= k {
+                table.resize(k + 1, None);
+            }
+            table[k] = Some(*e);
+        }
+        std::sync::RwLock::new(table)
+    })
+}
+
+/// The registered entry of `style`, if any.
+pub fn npc_ai_style(style: i32) -> Option<NpcAiStyleEntry> {
+    let k = usize::try_from(style).ok()?;
+    npc_ai_registry().read().unwrap_or_else(|e| e.into_inner()).get(k).copied().flatten()
+}
+
+/// Register (or replace) an NPC AI style; returns the entry it replaced. A negative style is refused (`None`, nothing
+/// registered): -1 is the pump self-test.
+pub fn register_npc_ai_style(entry: NpcAiStyleEntry) -> Option<NpcAiStyleEntry> {
+    let k = usize::try_from(entry.style).ok()?;
+    let mut table = npc_ai_registry().write().unwrap_or_else(|e| e.into_inner());
+    if table.len() <= k {
+        table.resize(k + 1, None);
     }
+    table[k].replace(entry)
+}
+
+/// Whether the native pump runs a style in production (the registry's `admitted`).
+pub fn npc_ai_admitted(style: i32) -> bool {
+    npc_ai_style(style).is_some_and(|e| e.admitted)
 }
 
 #[no_mangle]
@@ -1460,140 +1508,13 @@ pub extern "C" fn trs_npc_ai_route(style: i32) -> i32 {
 /// One step of the AI: run until the next host command or the end. Every style is a function of
 /// (state, host answer, context, rng).
 fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
-    match state.ai_style {
-        NPC_AI_SELFTEST_STYLE => selftest_advance(state, host, rng),
-        0 => ai_000::advance(state, host, ctx, rng),
-        1 => ai_001::advance(state, host, ctx, rng),
-        2 => ai_002::advance(state, host, ctx, rng),
-        3 => ai_003::advance(state, host, ctx, rng),
-        4 => ai_004::advance(state, host, ctx, rng),
-        5 => ai_005::advance(state, host, ctx, rng),
-        6 => ai_006::advance(state, host, ctx, rng),
-        7 => ai_007::advance(state, host, ctx, rng),
-        8 => ai_008::advance(state, host, ctx, rng),
-        9 => ai_009::advance(state, host, ctx, rng),
-        10 => ai_010::advance(state, host, ctx, rng),
-        11 => ai_011::advance(state, host, ctx, rng),
-        12 => ai_012::advance(state, host, ctx, rng),
-        13 => ai_013::advance(state, host, ctx, rng),
-        14 => ai_014::advance(state, host, ctx, rng),
-        15 => ai_015::advance(state, host, ctx, rng),
-        16 => ai_016::advance(state, host, ctx, rng),
-        17 => ai_017::advance(state, host, ctx, rng),
-        18 => ai_018::advance(state, host, ctx, rng),
-        19 => ai_019::advance(state, host, ctx, rng),
-        20 => ai_020::advance(state, host, ctx, rng),
-        21 => ai_021::advance(state, host, ctx, rng),
-        22 => ai_022::advance(state, host, ctx, rng),
-        23 => ai_023::advance(state, host, ctx, rng),
-        24 => ai_024::advance(state, host, ctx, rng),
-        25 => ai_025::advance(state, host, ctx, rng),
-        26 => ai_026::advance(state, host, ctx, rng),
-        27 => ai_027::advance(state, host, ctx, rng),
-        28 => ai_028::advance(state, host, ctx, rng),
-        29 => ai_029::advance(state, host, ctx, rng),
-        30 => ai_030::advance(state, host, ctx, rng),
-        31 => ai_031::advance(state, host, ctx, rng),
-        32 => ai_032::advance(state, host, ctx, rng),
-        33 => ai_033::advance(state, host, ctx, rng),
-        34 => ai_034::advance(state, host, ctx, rng),
-        35 => ai_035::advance(state, host, ctx, rng),
-        36 => ai_036::advance(state, host, ctx, rng),
-        37 => ai_037::advance(state, host, ctx, rng),
-        38 => ai_038::advance(state, host, ctx, rng),
-        39 => ai_039::advance(state, host, ctx, rng),
-        40 => ai_040::advance(state, host, ctx, rng),
-        41 => ai_041::advance(state, host, ctx, rng),
-        42 => ai_042::advance(state, host, ctx, rng),
-        43 => ai_043::advance(state, host, ctx, rng),
-        44 => ai_044::advance(state, host, ctx, rng),
-        45 => ai_045::advance(state, host, ctx, rng),
-        46 => ai_046::advance(state, host, ctx, rng),
-        47 => ai_047::advance(state, host, ctx, rng),
-        48 => ai_048::advance(state, host, ctx, rng),
-        49 => ai_049::advance(state, host, ctx, rng),
-        50 => ai_050::advance(state, host, ctx, rng),
-        51 => ai_051::advance(state, host, ctx, rng),
-        52 => ai_052::advance(state, host, ctx, rng),
-        53 => ai_053::advance(state, host, ctx, rng),
-        54 => ai_054::advance(state, host, ctx, rng),
-        55 => ai_055::advance(state, host, ctx, rng),
-        56 => ai_056::advance(state, host, ctx, rng),
-        57 => ai_057::advance(state, host, ctx, rng),
-        58 => ai_058::advance(state, host, ctx, rng),
-        59 => ai_059::advance(state, host, ctx, rng),
-        60 => ai_060::advance(state, host, ctx, rng),
-        61 => ai_061::advance(state, host, ctx, rng),
-        62 => ai_062::advance(state, host, ctx, rng),
-        63 => ai_063::advance(state, host, ctx, rng),
-        64 => ai_064::advance(state, host, ctx, rng),
-        65 => ai_065::advance(state, host, ctx, rng),
-        66 => ai_066::advance(state, host, ctx, rng),
-        67 => ai_067::advance(state, host, ctx, rng),
-        68 => ai_068::advance(state, host, ctx, rng),
-        69 => ai_069::advance(state, host, ctx, rng),
-        70 => ai_070::advance(state, host, ctx, rng),
-        71 => ai_071::advance(state, host, ctx, rng),
-        72 => ai_072::advance(state, host, ctx, rng),
-        73 => ai_073::advance(state, host, ctx, rng),
-        74 => ai_074::advance(state, host, ctx, rng),
-        75 => ai_075::advance(state, host, ctx, rng),
-        76 => ai_076::advance(state, host, ctx, rng),
-        77 => ai_077::advance(state, host, ctx, rng),
-        78 => ai_078::advance(state, host, ctx, rng),
-        79 => ai_079::advance(state, host, ctx, rng),
-        80 => ai_080::advance(state, host, ctx, rng),
-        81 => ai_081::advance(state, host, ctx, rng),
-        82 => ai_082::advance(state, host, ctx, rng),
-        83 => ai_083::advance(state, host, ctx, rng),
-        84 => ai_084::advance(state, host, ctx, rng),
-        85 => ai_085::advance(state, host, ctx, rng),
-        86 => ai_086::advance(state, host, ctx, rng),
-        87 => ai_087::advance(state, host, ctx, rng),
-        88 => ai_088::advance(state, host, ctx, rng),
-        89 => ai_089::advance(state, host, ctx, rng),
-        90 => ai_090::advance(state, host, ctx, rng),
-        91 => ai_091::advance(state, host, ctx, rng),
-        92 => ai_092::advance(state, host, ctx, rng),
-        93 => ai_093::advance(state, host, ctx, rng),
-        94 => ai_094::advance(state, host, ctx, rng),
-        95 => ai_095::advance(state, host, ctx, rng),
-        96 => ai_096::advance(state, host, ctx, rng),
-        97 => ai_097::advance(state, host, ctx, rng),
-        98 => ai_098::advance(state, host, ctx, rng),
-        99 => ai_099::advance(state, host, ctx, rng),
-        100 => ai_100::advance(state, host, ctx, rng),
-        101 => ai_101::advance(state, host, ctx, rng),
-        102 => ai_102::advance(state, host, ctx, rng),
-        103 => ai_103::advance(state, host, ctx, rng),
-        104 => ai_104::advance(state, host, ctx, rng),
-        105 => ai_105::advance(state, host, ctx, rng),
-        106 => ai_106::advance(state, host, ctx, rng),
-        107 => ai_107::advance(state, host, ctx, rng),
-        108 => ai_108::advance(state, host, ctx, rng),
-        109 => ai_109::advance(state, host, ctx, rng),
-        110 => ai_110::advance(state, host, ctx, rng),
-        111 => ai_111::advance(state, host, ctx, rng),
-        112 => ai_112::advance(state, host, ctx, rng),
-        113 => ai_113::advance(state, host, ctx, rng),
-        114 => ai_114::advance(state, host, ctx, rng),
-        115 => ai_115::advance(state, host, ctx, rng),
-        116 => ai_116::advance(state, host, ctx, rng),
-        117 => ai_117::advance(state, host, ctx, rng),
-        118 => ai_118::advance(state, host, ctx, rng),
-        119 => ai_119::advance(state, host, ctx, rng),
-        120 => ai_120::advance(state, host, ctx, rng),
-        121 => ai_121::advance(state, host, ctx, rng),
-        122 => ai_122::advance(state, host, ctx, rng),
-        123 => ai_123::advance(state, host, ctx, rng),
-        124 => ai_124::advance(state, host, ctx, rng),
-        125 => ai_125::advance(state, host, ctx, rng),
-        126 => ai_126::advance(state, host, ctx, rng),
-        127 => ai_127::advance(state, host, ctx, rng),
-        _ => {
-            let _ = ctx;
-            Err(NPC_ERR_NOT_ADMITTED)
-        }
+    if state.ai_style == NPC_AI_SELFTEST_STYLE {
+        return selftest_advance(state, host, rng);
+    }
+    // The style's registered step (vanilla's or a mod's); an unregistered style is not admitted.
+    match npc_ai_style(state.ai_style) {
+        Some(e) => (e.advance)(state, host, ctx, rng),
+        None => Err(NPC_ERR_NOT_ADMITTED),
     }
 }
 
@@ -1792,6 +1713,30 @@ mod tests {
 
     fn npc_at(x: f32, y: f32) -> NpcRecord {
         NpcRecord { active: 1, position_x: x, position_y: y, width: 18, height: 40, direction: 1, direction_y: 1, target: 255, old_target: 255, ..NpcRecord::default() }
+    }
+
+    #[test]
+    fn ai_styles_are_registered_and_a_registration_adds_or_replaces() {
+        // Vanilla's rows: every style module, its own ADMITTED.
+        assert_eq!(VANILLA_NPC_AI_STYLES.len(), 128);
+        for e in VANILLA_NPC_AI_STYLES {
+            assert_eq!(npc_ai_admitted(e.style), e.admitted, "style {}", e.style);
+        }
+        assert!(npc_ai_style(-1).is_none() && npc_ai_style(1_000_000).is_none());
+        // A new style (as a mod would add): dispatched through the registry; registering again replaces it.
+        fn step(state: &mut NpcAiState, _: Option<&NpcHostResult>, _: &NpcContext, _: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
+            state.record.ai[0] = 7.0;
+            Ok(NpcCommand::new(NPC_CMD_DONE))
+        }
+        let entry = NpcAiStyleEntry { style: 900_001, admitted: true, advance: step };
+        assert!(register_npc_ai_style(entry).is_none());
+        assert!(register_npc_ai_style(entry).is_some());
+        assert!(register_npc_ai_style(NpcAiStyleEntry { style: -5, ..entry }).is_none() && npc_ai_style(-5).is_none());
+        let mut state = NpcAiState { ai_style: 900_001, ..NpcAiState::default() };
+        let input = NpcAiInput::default();
+        let ctx = NpcContext { input: &input, players: &[], npcs: &[] };
+        let c = dispatch(&mut state, None, &ctx, &mut UnifiedRandom::new(0)).unwrap();
+        assert_eq!((c.kind, { state.record.ai }[0]), (NPC_CMD_DONE, 7.0));
     }
 
     #[test]

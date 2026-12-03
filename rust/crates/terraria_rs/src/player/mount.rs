@@ -153,6 +153,42 @@ pub const SPEC_SELECTIVE_FLYING: i32 = 4;
 /// A cast of `_mountSpecificData` to the wrong class (pristine's InvalidCastException).
 pub const MOUNT_ERR_SPECIFIC: i32 = 4;
 
+// ---- mount behaviour hooks (platform step 0b, PLATFORM_ARCHITECTURE §10 rule 3) ------------------------------------
+//
+// One dispatch point per type-switched mount behaviour. A registered hook for a mount type runs instead of that type's
+// case of vanilla's `switch (_type)`; a type without one runs vanilla's case. The mod loader (step 14) registers here.
+
+/// UpdateFrame's `switch (_type)` before the state switch (`u55_mount_frame`): may change `locals[0]` (the state) and
+/// the mount, and returns the command to yield after it (an effect), if any.
+pub type MountFrameHook = fn(&mut super::PlayerState, (f32, f32)) -> Result<Option<super::PlayerCommand>, i32>;
+/// UpdateEffects' `switch (_type)`: the command it returns, if any, is the last of the entry.
+pub type MountEffectsHook = fn(&mut super::PlayerState) -> Result<Option<super::PlayerCommand>, i32>;
+/// UseAbility's `switch (_type)`: the commands to send in order (projectiles, sounds), drawing from `rng` in place.
+pub type MountUseAbilityHook = fn(&mut super::PlayerState, &mut crate::unified_random::UnifiedRandom) -> Result<Vec<super::PlayerCommand>, i32>;
+
+/// The hooks registered for one mount type; `None` runs vanilla's case.
+#[derive(Clone, Copy, Default)]
+pub struct MountHooks {
+    pub update_frame: Option<MountFrameHook>,
+    pub update_effects: Option<MountEffectsHook>,
+    pub use_ability: Option<MountUseAbilityHook>,
+}
+
+fn mount_hook_registry() -> &'static std::sync::RwLock<std::collections::HashMap<i32, MountHooks>> {
+    static REGISTRY: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<i32, MountHooks>>> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| std::sync::RwLock::new(std::collections::HashMap::new()))
+}
+
+/// Register (or replace) the hooks of mount type `t`; returns the ones it replaced.
+pub fn register_mount_hooks(t: i32, hooks: MountHooks) -> Option<MountHooks> {
+    mount_hook_registry().write().unwrap_or_else(|e| e.into_inner()).insert(t, hooks)
+}
+
+/// The hooks registered for mount type `t` (none for vanilla's own types).
+pub fn mount_hooks(t: i32) -> Option<MountHooks> {
+    mount_hook_registry().read().unwrap_or_else(|e| e.into_inner()).get(&t).copied()
+}
+
 /// `DrillMountData.beams.Length`.
 pub const DRILL_BEAMS: usize = 8;
 

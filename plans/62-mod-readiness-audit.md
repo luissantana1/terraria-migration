@@ -165,3 +165,23 @@ world hash unchanged; no behaviour change.
   the 25 harness invariant lines); NPC_LIVE (`563088`) differs only in the `rng=` column from tick 497 (the known flake:
   the file without that column equals `mybase` without it). 7,000-tick player gate (`567307`): 50/50 phases, 715,472
   native, 0 managed, 0 failures, declined none; item 2,882,431 / 0 / 0; world md5 unchanged.
+
+### 0b step 3, part 1 (2026-12-03): NPC AI and mount dispatch (rule 3)
+
+- NPC AI (`npc.rs`): the two 128-arm switches (`npc_ai_admitted`, `dispatch`) are one registry of `NpcAiStyleEntry
+  { style, admitted, advance }`, indexed by style, vanilla's 128 rows registered first (`VANILLA_NPC_AI_STYLES`, each
+  style module's own `ADMITTED` and `advance`). `register_npc_ai_style` adds or replaces a style (the loader, step 14);
+  the self-test style -1 stays outside. Dispatch: the registered step, or not admitted.
+- Mounts (`player/mount.rs`): `MountHooks { update_frame, update_effects, use_ability }` registered per mount type
+  (`register_mount_hooks`). A registered hook runs instead of that type's case of vanilla's `switch (_type)` (UpdateFrame's
+  type switch, UpdateEffects' switch, UseAbility's switch); a type without one runs vanilla's case. Vanilla's cases stay
+  in their switches rather than being split into one function each: a mod reaches every type either way (add a type,
+  or replace a vanilla one), and the vanilla code is unchanged.
+- Tests: the registry holds the 128 vanilla styles with their admissions; a registered style is dispatched and a second
+  registration replaces it; a registered mount hook replaces the type's vanilla case (1,479 passed).
+- Evidence: 600-tick arms equal `mybase` (`3c845d60b2ea`): default (`run-server-571510`), NPC_LIVE (`571602`; ai 4,278,
+  update 193,582 native, 0 managed / failures), PLAYER_LIVE + UPDATE_ALL (`571707`), RUST_LIVE + PROJECTILE_LIVE + every
+  item flag (`571831`; the 25 harness invariant lines). 7,000-tick player gate (`572040`): 50/50 phases, 715,473 native,
+  0 managed, 0 failures, declined none; item 2,886,085 / 0 / 0; world md5 unchanged.
+- Next (part 2): projectile AI to one table (the three dispatchers `projectile_ai_pure`, `..._simple_advance_with_context`,
+  `..._context_advance` with their style bodies inline, plus the C# routing by style).

@@ -155,6 +155,10 @@ pub fn update_frame(state: &mut PlayerState, rng: &mut UnifiedRandom) -> Result<
 /// The `switch (_type)` before the state switch; returns the effect CALL of the case, if any (yielded after the case's
 /// state changes: no case's later state reads what its effect does).
 fn frame_type_switch(state: &mut PlayerState, vel: (f32, f32)) -> Result<Option<PlayerCommand>, i32> {
+    // A registered hook replaces the type's case (platform step 0b).
+    if let Some(h) = super::mount::mount_hooks(state.statics.mount.type_).and_then(|h| h.update_frame) {
+        return h(state, vel);
+    }
     let mut st = state.locals[0];
     let mut m = state.statics.mount;
     let facts = state.facts;
@@ -905,6 +909,13 @@ pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>, 
 /// The `switch (_type)` of UpdateEffects.
 /// None: go on at `state.phase` (the Fishron special without a wind question).
 fn effects_switch(state: &mut PlayerState) -> Result<Option<PlayerCommand>, i32> {
+    // A registered hook replaces the type's case (platform step 0b); its command, if any, ends the entry.
+    if let Some(h) = super::mount::mount_hooks(state.statics.mount.type_).and_then(|h| h.update_effects) {
+        return match h(state)? {
+            Some(c) => yield_at(state, E_DONE, c).map(Some),
+            None => finish(state, done()).map(Some),
+        };
+    }
     let m = state.statics.mount;
     let facts = state.facts;
     let raining = state.input.has(PLAYER_WORLD_RAINING);
@@ -1058,6 +1069,22 @@ mod tests {
         let m = s.statics.mount;
         assert_eq!(({ m.frame_state }, { m.frame }, { m.idle_time }), (0, 0, 1));
         assert!((900..1500).contains(&{ m.idle_time_next }));
+    }
+
+    #[test]
+    fn a_registered_hook_replaces_the_types_vanilla_case() {
+        // Type 40 (a vanilla type no other test drives): vanilla's case sets no_knockback when fast; the hook instead
+        // sets no_items and sends nothing.
+        fn effects(state: &mut PlayerState) -> Result<Option<PlayerCommand>, i32> {
+            state.record.no_items = 1;
+            Ok(None)
+        }
+        let hooks = super::super::mount::MountHooks { update_effects: Some(effects), ..Default::default() };
+        super::super::mount::register_mount_hooks(40, hooks);
+        let r = PlayerRecord { velocity_x: 30.0, ..PlayerRecord::default() };
+        let (s, out) = drive(PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS, 0, (0.0, 0.0), on(40), r);
+        assert_eq!(({ s.record.no_items }, { s.record.no_knockback }, out.len()), (1, 0, 1));
+        assert!(super::super::mount::mount_hooks(41).is_none());
     }
 
     #[test]

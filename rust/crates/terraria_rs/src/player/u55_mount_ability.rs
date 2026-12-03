@@ -483,6 +483,11 @@ pub fn aim_ability(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
 // they go out one per yield ([`send_plan`]).
 pub fn use_ability(state: &mut PlayerState, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     if state.phase == 0 {
+        // A registered hook replaces the type's case (platform step 0b).
+        if let Some(h) = super::mount::mount_hooks(state.statics.mount.type_).and_then(|h| h.use_ability) {
+            let plan = h(state, rng)?;
+            return send_plan(state, plan);
+        }
         let mut mouse = (state.args.floats[0], state.args.floats[1]);
         let toggle_on = state.args.ints[0] != 0;
         let mut m = state.statics.mount;
