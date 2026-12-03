@@ -181,6 +181,19 @@ pub fn player_size(id: u8) -> Result<Option<(f32, f32)>, i32> {
 /// `Mount.SuperCartJumpHeight` / `SuperCartJumpSpeed` (public statics that nothing in pristine writes).
 pub const SUPER_CART_JUMP_HEIGHT: i32 = 15;
 pub const SUPER_CART_JUMP_SPEED: f32 = 5.15;
+/// `Mount.SuperCartRunSpeed` / `SuperCartDashSpeed` (public statics that nothing in pristine writes).
+pub const SUPER_CART_RUN_SPEED: f32 = 20.0;
+pub const SUPER_CART_DASH_SPEED: f32 = 20.0;
+/// `Mount.idleFrames_Rat`.
+pub const IDLE_FRAMES_RAT: [i32; 11] = [0, 1, 3, 2, 3, 2, 3, 2, 1, 0, 0];
+/// `MountID.Sets.Cart`.
+pub fn is_cart_type(t: i32) -> bool {
+    matches!(t, 6 | 13 | 11 | 15 | 16 | 18 | 19 | 20 | 21 | 22 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 38 | 39 | 51 | 53)
+}
+/// `ArmorIDs.Wing.Sets.AlwaysAnimated`.
+pub fn wing_always_animated(w: i32) -> bool {
+    matches!(w, 22 | 28 | 45 | 34 | 48 | 39 | 40 | 44)
+}
 
 impl MountRecord {
     /// `_data`.
@@ -387,6 +400,38 @@ impl MountRecord {
                 }
             }
         }
+    }
+
+    /// `RunSpeed`.
+    pub fn run_speed(&self) -> Result<f32, i32> {
+        let row = self.row()?;
+        let (t, fs) = (self.type_, self.frame_state);
+        Ok(if t == 4 && fs == 4 {
+            row.swim_speed
+        } else if (t == 12 || t == 44 || t == 49) && fs == 4 {
+            row.swim_speed
+        } else if t == 12 && fs == 2 {
+            row.run_speed + 13.5
+        } else if t == 44 && fs == 2 {
+            row.run_speed + 4.0
+        } else if t == 5 && fs == 2 {
+            let num = self.fatigue / self.fatigue_max;
+            row.run_speed + 4.0 * (1.0 - num)
+        } else if t == 50 && fs == 2 {
+            row.run_speed + 2.0
+        } else if self.should_super_cart != 0 {
+            SUPER_CART_RUN_SPEED
+        } else {
+            row.run_speed
+        })
+    }
+
+    /// `DashSpeed`.
+    pub fn dash_speed(&self) -> Result<f32, i32> {
+        if self.should_super_cart != 0 {
+            return Ok(SUPER_CART_DASH_SPEED);
+        }
+        Ok(self.row()?.dash_speed)
     }
 
     /// `Cart`: an active mount whose `_data` is a minecart (`_data == null` reads false).

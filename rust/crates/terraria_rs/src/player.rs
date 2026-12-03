@@ -789,6 +789,8 @@ pub const PLAYER_ENTRY_MOUNT_SET_MOUNT: i32 = 881; // Mount.SetMount(int m, Play
 pub const PLAYER_ENTRY_MOUNT_TRY_DISMOUNT: i32 = 882; // Mount.TryDismount(Player) -> bool
 pub const PLAYER_ENTRY_MOUNT_CHECK_BUFF: i32 = 883; // Mount.CheckMountBuff(Player)
 pub const PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT: i32 = 884; // Mount.TryEarlyDismount(Player)
+pub const PLAYER_ENTRY_MOUNT_UPDATE_FRAME: i32 = 885; // Mount.UpdateFrame(Player, int state, Vector2 velocity)
+pub const PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS: i32 = 886; // Mount.UpdateEffects(Player)
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1446,6 +1448,52 @@ pub const MOUNT_FX_SHADOWS: i32 = 2;
 pub const MOUNT_FX_PAL_CHILLET_SOUND: i32 = 3;
 /// `AchievementsHelper.NotifyProgressionEvent(i2)`.
 pub const MOUNT_FX_ACHIEVEMENT: i32 = 4;
+// Unit 45 (UpdateFrame / UpdateEffects): each op runs one pristine dust / light / particle block on the host, with its
+// own Main.rand draws; i2 / i3 its arguments, f0 / f1 the `velocity` argument of UpdateFrame.
+/// UpdateFrame: `if (_data.emitsLight) Lighting.AddLight(Center tile, lightColor)`.
+pub const MOUNT_FX_FRAME_LIGHT: i32 = 5;
+/// UpdateFrame case 61: the Empress light.
+pub const MOUNT_FX_FRAME_FAIRY_LIGHT: i32 = 6;
+/// UpdateFrame cases 10 / 40-42 / 47: i2 bits 1 the burst ring, 2 the unicorn trail, 4 the goat flames.
+pub const MOUNT_FX_FRAME_GOAT: i32 = 7;
+/// UpdateFrame case 44: i2 the ring, i3 `num7` (the `Main.rand.Next(num7)` dust).
+pub const MOUNT_FX_FRAME_BLAZE: i32 = 8;
+/// UpdateFrame case 45: i2 the ring, i3 `flag5` (the trail dust).
+pub const MOUNT_FX_FRAME_FLAME: i32 = 9;
+/// UpdateFrame case 14: the light below the surface, i2 bits 1 the ground dust and FloorVisuals, 2 the charge dust.
+pub const MOUNT_FX_FRAME_BASILISK: i32 = 10;
+/// UpdateFrame case 17: UpdateFrame_GolfCart's wheel dust (i2 the state) and light.
+pub const MOUNT_FX_FRAME_GOLF: i32 = 11;
+/// UpdateEffects: CastSuperCartLaser (unit 46 ports it).
+pub const MOUNT_FX_SUPER_CART_LASER: i32 = 12;
+/// UpdateEffects case 23: the trinket light and dust.
+pub const MOUNT_FX_EFFECT_WITCH_BROOM: i32 = 13;
+/// UpdateEffects cases 25-31: DoGemMinecartEffect(i2 dust).
+pub const MOUNT_FX_EFFECT_GEM_MINECART: i32 = 14;
+/// UpdateEffects cases 9 / 46: the targeting loop, AimAbility, UseAbility (unit 46 ports them).
+pub const MOUNT_FX_EFFECT_SCUTLIX: i32 = 15;
+/// UpdateEffects case 10: AchievementsHelper.HandleSpecialEvent(player, 5).
+pub const MOUNT_FX_EFFECT_UNICORN_ACHIEVEMENT: i32 = 16;
+/// UpdateEffects case 12: int_value = WorldGen.InAPlaceWithWind(position, width, height).
+pub const MOUNT_FX_EFFECT_WIND: i32 = 17;
+/// UpdateEffects case 12: the Fishron light.
+pub const MOUNT_FX_EFFECT_FISHRON_LIGHT: i32 = 18;
+/// UpdateEffects case 11 (not on a server): the trail dust.
+pub const MOUNT_FX_EFFECT_SPARKLE_TRAIL: i32 = 19;
+/// UpdateEffects case 22: the lava dust.
+pub const MOUNT_FX_EFFECT_LAVA_TRAIL: i32 = 20;
+/// UpdateEffects case 24: the light lines.
+pub const MOUNT_FX_EFFECT_LIGHT_LINE: i32 = 21;
+/// UpdateEffects case 36: DoSteamMinecartEffect(i2).
+pub const MOUNT_FX_EFFECT_STEAM: i32 = 22;
+/// UpdateEffects case 32: DoExhaustMinecartEffect(i2).
+pub const MOUNT_FX_EFFECT_EXHAUST: i32 = 23;
+/// UpdateEffects case 34: DoConfettiMinecartEffect.
+pub const MOUNT_FX_EFFECT_CONFETTI: i32 = 24;
+/// UpdateEffects case 61: the Empress dust.
+pub const MOUNT_FX_EFFECT_FAIRY: i32 = 25;
+/// UpdateEffects cases 57-60: MinecartSettings and the door helper (not in the record).
+pub const MOUNT_FX_EFFECT_ROLLER_SKATES: i32 = 26;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
 /// The ABI 32 CALL table ids are below this; ABI 33 adds the reflected CALLs 512.. (ABI 34: 560..) and the entry CALLs
@@ -2443,6 +2491,7 @@ mod teleport_search;
 mod u41_status;
 mod u42_onhit_contact;
 mod u55_mount;
+mod u55_mount_frame;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
 pub mod mount_record;
 pub mod mount_data_table;

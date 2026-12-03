@@ -2425,6 +2425,9 @@ internal static class Program
 		("TryDismount", new[] { "mountedPlayer" }, "return global::Terraria.PortDiag.PlayerBridge.RunMountRetBool(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountTryDismount, TryDismountCSharp)"),
 		("CheckMountBuff", new[] { "mountedPlayer" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountCheckBuff, CheckMountBuffCSharp)"),
 		("TryEarlyDismount", new[] { "player" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, player, global::Terraria.PortDiag.PlayerEntry.MountTryEarlyDismount, TryEarlyDismountCSharp)"),
+		// Unit 45.
+		("UpdateFrame", new[] { "mountedPlayer", "state", "velocity" }, "global::Terraria.PortDiag.PlayerBridge.RunMountFrame(this, mountedPlayer, state, velocity, global::Terraria.PortDiag.PlayerEntry.MountUpdateFrame, UpdateFrameCSharp)"),
+		("UpdateEffects", new[] { "mountedPlayer" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountUpdateEffects, UpdateEffectsCSharp)"),
 	};
 
 	private static int RewriteMountUnitBoundaries(List<SyntaxTree> trees, bool apply)

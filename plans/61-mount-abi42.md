@@ -153,7 +153,27 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
   49/49 phases, player native 714,301, managed 0, failures 0, declined none; unit 55 7,528/0/0, entries 880..884 all
   reached; `mounts: types 66, mounted 66, dismounted 66`; item 2,883,941 / 0 / 0; world md5 `36be1e8e` unchanged.
 
-### Next (units 45-48)
+### Unit 45 (2026-12-03): UpdateFrame and UpdateEffects
 
-UpdateEffects and UpdateFrame (CALL 166 and the frame CALLs), abilities and drill (167, 168), Minecart physics and
-`FrameTrack`, the player's remaining mount CALLs (14, 16, 133, 593, 638, 736, 117), then the client play test.
+- `player/u55_mount_frame.rs`: `Mount.UpdateFrame` (885, with UpdateFrame_Velociraptor and UpdateFrame_GolfCart's frame
+  part) and `Mount.UpdateEffects` (886) native: the frame state, counters, idle timers (their `Main.rand` draws native),
+  the walking grace, the drill's ground rotation (`collision_remaining::get_tile_rotation`), the pogo stick and Snail
+  rotations, the boxed bool of mounts 44 / 45, the basilisk charge; the effects' player flags (auto jump, super cart
+  defense, the damage boosts, jump options, knockback, lava, water, items, the Fishron counter). `MountRecord::run_speed`,
+  `dash_speed`. Every dust, light, particle and sound block is one op of CALL 861 (ops 5..26, `PlayerMountCalls.cs`
+  `MountEffect`), yielded at its pristine place; the host runs the pristine block there, its own `Main.rand` draws
+  included. The Fishron wind check is an op answer (InAPlaceWithWind, asked only while it rains).
+- Still host ops until unit 46: `CastSuperCartLaser` (op 12) and the Scutlix / Santank targeting with AimAbility /
+  UseAbility (op 15).
+- `mount-unit-boundaries` wraps UpdateFrame (`RunMountFrame`) and UpdateEffects too (2 more edits per tree, fixed point):
+  the managed PlayerFrame and CALL 166 reach the native bodies.
+- Evidence: cargo test 1,471 passed. Census `mounts` alone: native and managed arms the same file (md5 `1839c9a6cccb`,
+  as in 44c; `run-server-511765` / `511903`), UpdateFrame 336/0/0, UpdateEffects 363/0/0. 600-tick arms default /
+  PLAYER_LIVE / +UPDATE_ALL / all live flags (`run-server-513720`, `513813`, `513926`, `514042`): md5 `3c845d60b2ea` =
+  `mybase`. 7,000-tick gate with every live flag and the census (`run-server-514141`): 49/49 phases, player native
+  714,996, managed 0, failures 0, declined none; unit 55 8,227/0/0; item 2,888,387 / 0 / 0; world md5 unchanged.
+
+### Next (units 46-48)
+
+Abilities and drill (CALLs 167, 168; ops 12 and 15 of CALL 861), Minecart physics and `FrameTrack`, the player's
+remaining mount CALLs (14, 16, 133, 593, 638, 736, 117), then the client play test.

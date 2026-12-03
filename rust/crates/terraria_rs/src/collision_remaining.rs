@@ -285,6 +285,13 @@ pub extern "C" fn trs_in_tile_bounds(
     })
 }
 
+/// `Collision.GetTileRotation(position)` over the held grid, for native callers (plans/61: the drill mount's frame).
+pub(crate) fn get_tile_rotation(x: f32, y: f32, max_y: i32) -> Result<f32, i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    tile_rotation(g, x, y, max_y)
+}
+
 fn tile_rotation(g: &Grid, x: f32, y: f32, max_y: i32) -> Result<f32, i32> {
     if max_y <= 0 || max_y as usize > g.height {
         return Err(BAD_ARGUMENT);

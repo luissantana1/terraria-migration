@@ -28,7 +28,7 @@ pub fn admits(entry: i32) -> bool {
         && matches!(
             entry,
             PLAYER_ENTRY_MOUNT_DISMOUNT | PLAYER_ENTRY_MOUNT_SET_MOUNT | PLAYER_ENTRY_MOUNT_TRY_DISMOUNT | PLAYER_ENTRY_MOUNT_CHECK_BUFF
-                | PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT
+                | PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT | PLAYER_ENTRY_MOUNT_UPDATE_FRAME | PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS
         )
 }
 
@@ -46,8 +46,13 @@ const S_ACHIEVEMENT: u16 = 5;
 const S_DONE: u16 = 6;
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
-    let _ = (host, ctx, rng);
+    let _ = ctx;
     let entry = state.args.kind as i32;
+    match entry {
+        PLAYER_ENTRY_MOUNT_UPDATE_FRAME => return super::u55_mount_frame::update_frame(state, rng),
+        PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS => return super::u55_mount_frame::update_effects(state, host),
+        _ => {}
+    }
     if state.phase >= D_START {
         return dismount(state);
     }
@@ -483,11 +488,11 @@ mod tests {
     }
 
     #[test]
-    fn unit_55_admits_its_five_entries() {
-        for e in 880..=884 {
+    fn unit_55_admits_its_seven_entries() {
+        for e in 880..=886 {
             assert!(player_admitted(e), "{e}");
         }
-        assert!(!player_admitted(885));
+        assert!(!player_admitted(887));
         assert!(!player_admitted(700));
     }
 }
