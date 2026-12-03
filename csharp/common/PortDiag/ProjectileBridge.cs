@@ -841,104 +841,19 @@ internal static unsafe partial class ProjectileBridge
 
 	// The one routing decision for a scheduler AI command: 0 managed AI, 1 context pump, 2 simple pump, 3 detached pure AI,
 	// 4 and 5 the style 145 and 192 pumps. Production dispatch and the plan-51 laboratory kill sweep both read it.
+	// Platform step 0b (plans/62, §10 rule 3): the route is the native projectile AI registry's (trs_projectile_ai_route,
+	// vanilla's rows first, a mod's style added there), read once per style; without the native library it is 0.
+	[DllImport("terraria_rs",CallingConvention=CallingConvention.Cdecl)] private static extern int trs_projectile_ai_route(int aiStyle);
+	private static readonly Dictionary<int,int> _aiRoutes=new Dictionary<int,int>();
 	internal static int SchedulerAiRoute(int aiStyle)
 	{
-		if(aiStyle==145)return 4;
-		if(aiStyle==192)return 5;
-		if(aiStyle==5)return 1; // P25-AI-005 admission (phases A-D)
-		if(aiStyle==6)return 2; // P25-AI-006 admission
-		if(aiStyle==7)return 1; // P25-AI-007 admission
-		if(aiStyle==39)return 1; // P25-AI-039 admission
-		if(aiStyle==160)return 1; // P25-AI-160 admission
-		if(aiStyle==156)return 1; // P25-AI-156 admission
-		if(aiStyle==35)return 1; // P25-AI-035 admission
-		if(aiStyle==79)return 1; // P25-AI-079 admission
-		if(aiStyle==163)return 1; // P25-AI-163 admission
-		if(aiStyle==150)return 1; // P25-AI-150 (port first, validate later)
-		if(aiStyle==169)return 1; // P25-AI-169 (port first, validate later)
-		if(aiStyle==206)return 1; // P25-AI-206 (port first, validate later)
-		if(aiStyle==142)return 1; // P25-AI-142 (port first, validate later)
-		if(aiStyle==197)return 1; // P25-AI-197 (port first, validate later)
-		if(aiStyle==177)return 1; // P25-AI-177 (port first, validate later)
-		if(aiStyle==100)return 1; // P25-AI-100 (port first, validate later)
-		if(aiStyle==118)return 1; // P25-AI-118 (port first, validate later)
-		if(aiStyle==155)return 1; // P25-AI-155 (port first, validate later)
-		if(aiStyle==158)return 1; // P25-AI-158 (port first, validate later)
-		if(aiStyle==29)return 1; // P25-AI-029 (port first, validate later)
-		if(aiStyle==117)return 1; // P25-AI-117 (port first, validate later)
-		if(aiStyle==140)return 1; // P25-AI-140 (port first, validate later)
-		if(aiStyle==61)return 1; // P25-AI-061 (port first, validate later)
-		if(aiStyle==147)return 1; // P25-AI-147 (port first, validate later)
-		if(aiStyle==19)return 1; // P25-AI-019 (port first, validate later)
-		if(aiStyle==81)return 1; // P25-AI-081 (port first, validate later)
-		if(aiStyle==102)return 1; // P25-AI-102 (port first, validate later)
-		if(aiStyle==53)return 1; // P25-AI-053 (port first, validate later)
-		if(aiStyle==9)return 1; // P25-AI-009 (port first, validate later)
-		if(aiStyle==45)return 1; // P25-AI-045 (port first, validate later)
-		if(aiStyle==112)return 1; // P25-AI-112 (port first, validate later)
-		if(aiStyle==22)return 1; // P25-AI-022 (port first, validate later)
-		if(aiStyle==190)return 1; // P25-AI-190 (port first, validate later)
-		if(aiStyle==121)return 1; // P25-AI-121 (port first, validate later)
-		if(aiStyle==10)return 1; // P25-AI-010 (port first, validate later)
-		if(aiStyle==92)return 1; // P25-AI-092 (port first, validate later)
-		if(aiStyle==144)return 1; // P25-AI-144 (port first, validate later)
-		if(aiStyle==88)return 1; // P25-AI-088 (port first, validate later)
-		if(aiStyle==120)return 1; // P25-AI-120 (port first, validate later)
-		if(aiStyle==204)return 1; // P25-AI-204 (port first, validate later)
-		if(aiStyle==113)return 1; // P25-AI-113 (port first, validate later)
-		if(aiStyle==108)return 1; // P25-AI-108 (port first, validate later)
-		if(aiStyle==60)return 1; // P25-AI-060 (port first, validate later)
-		if(aiStyle==99)return 1; // P25-AI-099 (port first, validate later)
-		if(aiStyle==84)return 1; // P25-AI-084 (port first, validate later)
-		if(aiStyle==205)return 1; // P25-AI-205 (port first, validate later)
-		if(aiStyle==25)return 1; // P25-AI-025 (port first, validate later)
-		if(aiStyle==15)return 1; // P25-AI-015 (port first, validate later)
-		if(aiStyle==14)return 1; // P25-AI-014 (port first, validate later)
-		if(aiStyle==66)return 1; // P25-AI-066 (port first, validate later)
-		if(aiStyle==165)return 1; // P25-AI-165 (port first, validate later)
-		if(aiStyle==16)return 1; // P25-AI-016 (port first, validate later)
-		if(aiStyle==124)return 1; // P25-AI-124 (port first, validate later)
-		if(aiStyle==62)return 1; // P25-AI-062 (port first, validate later)
-		if(aiStyle==75)return 1; // P25-AI-075 (port first, validate later; services in ProjectileStyle75.cs)
-		if(aiStyle==67)return 1; // P25-AI-067 (port first, validate later)
-		if(aiStyle==26)return 1; // P25-AI-026 (port first, validate later; segments in ProjectileStyle26*.cs)
-		if(aiStyle==1)return 1; // P25-AI-001 (port first, validate later; the A-G state machine through the context pump)
-		if(aiStyle==125)return 1;
-		if(aiStyle==126)return 1;
-		if(aiStyle==13)return 1;
-		if(aiStyle==27)return 1;
-		if(aiStyle==28)return 1;
-		if(aiStyle==90)return 1;
-		if(aiStyle==89)return 1;
-		if(aiStyle==64)return 1;
-		if(aiStyle==149)return 1;
-		if(aiStyle==138)return 1;
-		if(aiStyle==134)return 1;
-		if(aiStyle==130)return 1;
-		if(aiStyle==123)return 1;
-		if(aiStyle==137)return 1;
-		if(aiStyle==191)return 1;
-		if(aiStyle==208)return 1;
-		if(aiStyle==198)return 1;
-		if(aiStyle==195)return 1;
-		if(aiStyle==203)return 1;
-		if(aiStyle==32)return 1;
-		if(aiStyle==54)return 1;
-		if(aiStyle==12)return 1;
-		if(aiStyle==8)return 1;
-		if(aiStyle==4)return 1;
-		if(aiStyle==2)return 1;
-		if(aiStyle==3)return 1; // P25-AI-003 (admitted on fixtures and controls; the route line was missing until P25-FINAL)
-		// Style 11 runs on the context pump: Rust implements it only there (projectile_ai11_advance), and the simple pump answers -4.
-		if(aiStyle==11)return 1;
-		if(aiStyle==170)return 2;
-		if(aiStyle==196)return 1;
-		if(aiStyle==161||aiStyle==182)return 1;
-		if(aiStyle==51||aiStyle==47||aiStyle==52||aiStyle==55||aiStyle==59||aiStyle==65||aiStyle==69||aiStyle==70||aiStyle==73||aiStyle==76||aiStyle==80||aiStyle==82||aiStyle==83||aiStyle==85||aiStyle==87||aiStyle==114||aiStyle==119||aiStyle==122)return 1;
-		if(aiStyle==17||aiStyle==18||aiStyle==20||aiStyle==36||aiStyle==42||aiStyle==63||aiStyle==71||aiStyle==93||aiStyle==97||aiStyle==101||aiStyle==105||aiStyle==107||aiStyle==109||aiStyle==110||aiStyle==111||aiStyle==127||aiStyle==128||aiStyle==129||aiStyle==132||aiStyle==133||aiStyle==136||aiStyle==148||aiStyle==152||aiStyle==154||aiStyle==157||aiStyle==171||aiStyle==164||aiStyle==174||aiStyle==175||aiStyle==176||aiStyle==180||aiStyle==185||aiStyle==200)return 1;
-		if(aiStyle==21||aiStyle==23||aiStyle==24||aiStyle==30||aiStyle==31||aiStyle==33||aiStyle==34||aiStyle==37||aiStyle==38||aiStyle==40||aiStyle==41||aiStyle==43||aiStyle==44||aiStyle==46||aiStyle==48||aiStyle==49||aiStyle==50||aiStyle==57||aiStyle==68||aiStyle==72||aiStyle==74||aiStyle==77||aiStyle==78||aiStyle==86||aiStyle==91||aiStyle==94||aiStyle==96||aiStyle==98||aiStyle==103||aiStyle==104||aiStyle==106||aiStyle==115||aiStyle==116||aiStyle==131||aiStyle==135||aiStyle==139||aiStyle==141||aiStyle==143||aiStyle==151||aiStyle==153||aiStyle==159||aiStyle==162||aiStyle==166||aiStyle==167||aiStyle==168||aiStyle==172||aiStyle==178||aiStyle==179||aiStyle==181||aiStyle==184||aiStyle==186||aiStyle==187||aiStyle==188||aiStyle==189||aiStyle==193||aiStyle==194||aiStyle==199||aiStyle==201||aiStyle==202||aiStyle==209||aiStyle==210)return 2;
-		if(aiStyle!=56&&aiStyle!=58&&aiStyle!=95&&aiStyle!=146&&aiStyle!=173&&aiStyle!=183&&aiStyle!=207)return 0;
-		return 3;
+		lock(_aiRoutes)
+		{
+			if(_aiRoutes.TryGetValue(aiStyle,out int route))return route;
+			route=Rust.Available()?trs_projectile_ai_route(aiStyle):0;
+			_aiRoutes[aiStyle]=route;
+			return route;
+		}
 	}
 
 	// ABI 26 P26-005: CutTiles, the powders, Damage_PVP and Damage_EVP run in Rust too (damage_other.rs). Commands 231 and 233

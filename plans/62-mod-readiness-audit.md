@@ -185,3 +185,29 @@ world hash unchanged; no behaviour change.
   0 managed, 0 failures, declined none; item 2,886,085 / 0 / 0; world md5 unchanged.
 - Next (part 2): projectile AI to one table (the three dispatchers `projectile_ai_pure`, `..._simple_advance_with_context`,
   `..._context_advance` with their style bodies inline, plus the C# routing by style).
+
+### 0b step 3, part 2 (2026-12-03): projectile AI (rule 3)
+
+- One registry of `ProjectileAiStyleEntry { style, route, pure, simple, context, context_raw }` (`projectile.rs`), vanilla's
+  210 rows first (`VANILLA_PROJECTILE_AI_STYLES`), `register_projectile_ai_style` adds or replaces one. The three pumps read
+  it: `projectile_ai_pure`, `projectile_ai_simple_advance_with_context` and `projectile_ai_context_advance` keep their
+  preambles (validation, the host answer, the context pump's player extension and its redirect of styles 51/55/... to the
+  simple pump) and then call the style's registered step.
+- The steps are the pumps' former code, text-for-text, by a one-off transformation (parser checked by rebuilding both
+  match bodies exactly): the simple pump's inline `match (ai_style, phase)` arms → 72 `simple_ai_style_N` (each its own
+  `loop { match phase }` with the pump's default `Err(-4)`; multi-style terminal arms split per style, arm order kept);
+  the context pump's 40 inline styles → `context_ai_style_N` the same way, its 96 `if ai_style == N { return .. }` calls →
+  `context_ai_style_N` adapters, style 1 (which reads the host answer before the pump parses it) → `context_raw_ai_style_1`;
+  `projectile_ai_pure`'s 7 arms → `pure_ai_style_N`.
+- The route (which pump runs a style) moved from the C# `SchedulerAiRoute` if-chain to the registry: C# now reads
+  `trs_projectile_ai_route(style)` once per style (0 without the native library). The table was evaluated from the C#
+  function's own text and checked equal to it for every style 0..1023 before the C# chain was removed (814 managed, 138
+  context, 63 simple, 7 pure, 145 and 192 their own pumps).
+- Evidence: cargo test 1,480 passed (a new test: 210 vanilla rows, the known routes, every routed style has its step, a
+  registered pure style runs and a second registration replaces it). 600-tick arms equal `mybase` with 0 MISMATCH:
+  default (`run-server-582322`), PROJECTILE_LIVE (`582482`), PROJECTILE_SHADOW (native and managed side by side,
+  `582776`), RUST_LIVE + PROJECTILE_LIVE + every item flag (`582953`); the 25 harness invariant lines and
+  `killUnsupported=9` as recorded in LOG.md. `PROJECTILE_AI_CENSUS` in a live arm (`586175`): 1,129 types spawned, 208
+  styles, 22,653 native AI calls, 0 managed, the same 7 styles without a call as in every earlier census (22,653 is one of
+  the run-to-run values seen before). 7,000-tick player gate (`583393`): 50/50 phases, 715,472 native, 0 managed, 0
+  failures; world md5 unchanged.
