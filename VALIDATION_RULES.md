@@ -21,7 +21,26 @@ game-design decision the user made explicitly.**
   - entities, dust and effects;
   - backgrounds;
   - UI.
-- **A difference the user did not decide is a bug.** It is not an accepted "engine difference".
+- **Allowed differences come in two kinds:**
+  - **Game-design decisions:** the user decided them explicitly.
+  - **Expected engine-design differences:** an outcome that changes because of how the new engine works (threading,
+    renderer, netcode, deferred work, numeric precision), where matching vanilla would defeat the design. These are
+    allowed only when they are announced and recorded, as below.
+- **Any other difference is a bug.**
+
+## Expected engine-design differences: notify and record
+
+When a change will make gameplay or visuals differ from vanilla because of the engine's design, the agent:
+1. **Tells the user in its reply, in plain words, when it makes the change:** what differs, why the design causes it,
+   and whether a player could notice it. It does not wait to be asked, and it does not bury this in a log.
+2. **Records it in the table "Expected engine-design differences" below:** the date, what differs, the cause, who
+   can notice it, and the plan or commit.
+3. **Teaches the gameplay and visual tests to expect it:** a tolerance or an exception that names the table entry, so
+   the tests keep catching every other difference.
+
+If the user objects, the difference is a bug and is fixed. If the user turns it into a deliberate choice, it moves to
+the decision list. An unannounced engine difference found later is treated as a bug until it has been announced and
+recorded.
 
 ## What is not compared
 
@@ -50,7 +69,7 @@ game-design decision the user made explicitly.**
 3. **Visuals: visual validations.** Screenshots of the same game state, from vanilla and from the port, compared with a
    perceptual metric with a threshold, not pixel-exact. Compare per category: tiles, walls, liquid, lighting, entities,
    dust, backgrounds, UI.
-4. **A failing comparison is a bug, unless it is on the decision list below.**
+4. **A failing comparison is a bug, unless it is on the decision list or the expected-differences list below.**
 
 The tooling for 2 and 3 does not exist yet. It is required work, and it is the only way the rule above can be checked.
 The renderer steps (5–8) need the visual validation before they can be called done.
@@ -64,3 +83,9 @@ Add an entry only when the user explicitly decides one. Give each entry the date
 | 2026-12-02 | Own network protocol; retail clients and TShock cannot connect | `PLATFORM_ARCHITECTURE.md` §13.3 |
 | 2026-12-03 | Presentation effects (dust, gore, sound, light, combat text) are deferred to after the update and use their own random stream, so on a client the simulation's random sequence differs from vanilla | `plans/63-simulation-interface.md` |
 | 2026-12-01 | 1.0 keeps vanilla's look, entity caps and serial AI; new looks, raised caps and parallel AI are 2.0 | `PLATFORM_ARCHITECTURE.md` §13 |
+
+## Expected engine-design differences (announced to the user)
+
+| Date | What differs | Cause (engine design) | Who can notice | Where |
+|---|---|---|---|---|
+| 2026-12-03 | Dust, gore, sounds, light and combat text appear at the end of the tick, at the entity's end-of-tick position, instead of mid-update. Their own random draws come from a separate stream. | The simulation interface plays presentation effects after the update (`SIM_EFFECTS=1`) | Clients only: possibly a sub-frame offset of particles on fast entities; the server is unaffected | `plans/63-simulation-interface.md`, commit `868d51d` |
