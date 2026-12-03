@@ -268,15 +268,40 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
     position.
   - 518 `EmitMaxManaEffect` (pure dust, no item): not yet added.
 
+### 1d, part 7 (2026-12-03): max-mana sparkle, teleport and double-jump visuals deferred (partial)
+- **Done:**
+  - **518 `EmitMaxManaEffect`** (sound 25 and five dust): pure, added to `PLAYER_PRESENTATION_CALLS` (commit `90af544`).
+  - **101 `UpdateTeleportVisuals`** split (`90af544`): `teleport_visual_write` (u1_body_a.rs) does the `teleportTime`
+    writes in pristine order; the dust (styles 0, 1, 4, 9) and its rolls are the deferred CALL **862**
+    `PLAYER_CALL_TELEPORT_DUST` (`ints` style, portal colour, pylon style; `floats[0]` teleportTime at the dust).
+    Playback: `ExecuteTeleportDust` (PlayerTeleportCalls.cs). Rust test `teleport_visual_write_splits_state_from_dust`.
+  - **105 `DoubleJumpVisuals`** split (`4586a8c`): `double_jump_visuals_write` (u3_body_c.rs) decides the six branches
+    (cloud, sandstorm, fart, unicorn, sail, blizzard) and makes the one state write (`sandStorm`); it passes a mask
+    (bit 64 = the sandstorm gore gate `miscCounter % 3 == 0`) and `jump`. The dust, gore and draws are the deferred CALL
+    **863** `PLAYER_CALL_DOUBLE_JUMP_DUST`, played by `DoubleJumpVisualsDust` (PlayerDoubleJumpCalls.cs, the pristine body
+    with the conditions replaced by the mask). Rust test `double_jump_visuals_mask_and_sandstorm_write`.
+- **Smoke** (after `4586a8c`, 600 ticks, every module live, `SIM_LIVE=1 SIM_EFFECTS=1`, `reports/run-server-777795.log`):
+  `[SIM] ticks=718 ... effects=5435 unhandled=0`; `[PLAYER] update: ... managed=0 failures=0`; `[NPC] update: ... managed=0
+  failures=0`; 25 `Invariant Failed` lines (the same as before part 7). `cargo test -p terraria_rs`: 1508 passed.
+- **Not done:**
+  - **144 `SpawnFastRunParticles`:** `runSoundDelay` is written with its sound. The sound reads `hermesStepSound`
+    (SoundType, SoundStyle, IntendedCooldown), which is a managed `SoundPlaySet` set in `PlayerFrame` and is not in the
+    record, so the native write cannot take the cooldown from the record. Options: a reduced sync CALL that writes only
+    `runSoundDelay = hermesStepSound.IntendedCooldown` when the sound is due, plus a deferred CALL for the sound and the
+    dust; or add the set to the record (not allowed without a layout change). Decide before implementing.
+  - **517 `ItemCheck_PlayInstruments`:** reads the mouse and camera; writes `musicDist`, `ApplyItemTime` and
+    `Main.musicPitch`; sends `NetMessage 58`; plays `Item26`/`Item35` and the guitar and drum sounds through helpers.
+    The state and the network stay synchronous; only the `PlaySound` calls defer (pitch, volume and position in the
+    effect). Not started.
+
 ## Open
 
-- **1d, rest (presentation still synchronous; see 1d part 6):**
-  - the splits of 101, 105 and 144 (state write stays, the visual part defers with a new presentation CALL id);
+- **1d, rest (presentation still synchronous; see 1d part 7):**
+  - 144 `SpawnFastRunParticles` (the `runSoundDelay` write and the `hermesStepSound` problem above);
   - 517 `PlayInstruments` (state and network stay; its sounds defer);
-  - 518 `EmitMaxManaEffect` (pure dust: defer);
   - the projectile damage pump's hit visuals (ids 1000-1004): they broadcast particles or write projectile state, so
     they stay commands unless the broadcast moves to the netcode (step 13).
-- **Gameplay test of the 1d parts 5 and 6 (plan 64):** run 2026-12-03, all categories PASS (see plan 64).
+- **Gameplay test of 1d part 7:** see plan 64, "1d part 7 result".
 - **1c:** the snapshot is packed by the C# host. Native-owned records are copied natively once the simulation owns them
   across the tick (step 10).
 - **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native

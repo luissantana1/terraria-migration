@@ -65,6 +65,20 @@ reports/gameplay-vanilla/v2.jsonl --spread reports/gameplay-vanilla/p{1,2,3,4}.j
 - npcSpawn 35 (vanilla 36..57), npcDeath 34 (35..56), projSpawn 38 (38..46), itemSpawn 605 (515..1177).
 The port run's log: `[SIM] effects=60936 unhandled=0`, `[PLAYER] managed=0 failures=0`, `[NPC] managed=0 failures=0`.
 
+**1d part 7 result (commits `90af544` and `4586a8c`; 518, 101 and 105 deferred or split, 144 and 517 still synchronous):**
+`tools/gameplay-compare.py reports/gameplay-vanilla/v.jsonl reports/gameplay-port/port-part7.jsonl --noise
+reports/gameplay-vanilla/v2.jsonl --spread reports/gameplay-vanilla/p{1,2,3,4}.jsonl`: **RESULT: PASS**
+- path: PASS, 6998/6998 player-ticks within 2 px / 0.5 (worst 0.00 px);
+- item use: PASS, 6998/6998 equal;
+- deaths: PASS, 2 and 2;
+- tiles: PASS, 111/111 arena hashes equal;
+- damage: PASS, 1877 and 1877 life lost;
+- npcSpawn: PASS, 35 (vanilla 36..57); npcDeath: PASS, 34 (35..56); projSpawn: PASS, 38 (38..46); itemSpawn: PASS, 570 (515..1177).
+- The port run's log (`reports/run-server-779598.log`): `[SIM] ticks=7118 ... effects=61216 unhandled=0`; `[PLAYER] update: ... managed=0 failures=0`; `[NPC] update: ... managed=0 failures=0`; 25 `Invariant Failed` lines (as before part 7).
+- The run needed `ORACLE_WAIT_CAP=900`: the default 180 s cap stopped the first attempt at tick 3456.
+- The trace copies are in `reports/gameplay-port/port-part7.{jsonl,txt,runlog}` (not committed).
+- Note: this trace does not necessarily reach the new teleport or double-jump dust (the scripted run has no teleport or double jump with a deferred dust), so the result shows no regression, not that these visuals were exercised.
+
 **Limits**
 - One scenario, on a dedicated server, with one player.
 - No client-side check yet: the visual validation waits for the user's quiet machine.
