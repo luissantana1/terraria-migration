@@ -125,6 +125,7 @@ public static class Oracle
 			Rust.ReportShadow();
 			PlayerCensus.Report();
 			ItemCensus.Report();
+			if (SimHost.On) { Console.WriteLine(SimHost.Summary()); SimSnapshotSweep.Report(); }
 			LootBridge.Report();
 			DropBridge.Report();
 			Close();

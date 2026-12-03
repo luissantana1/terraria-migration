@@ -1,0 +1,48 @@
+using System;
+
+namespace Terraria.PortDiag;
+
+// Platform step 1d (plans/63): plays the simulation's effect queue after the tick. Each effect carries the command a
+// pump used to yield for it; Play hands it to the handler that answered that command before, under its own random
+// stream (Main.SwapRandom("Effects")), so presentation no longer draws from the simulation's streams (decision of
+// 2026-12-03).
+internal static unsafe class SimEffects
+{
+	internal const byte FxPlayer = 0, FxNpc = 1, FxProjectile = 2, FxItem = 3, FxWorld = 4;
+	private static readonly SimHost.NativeEffect[] _buf = new SimHost.NativeEffect[256];
+	internal static long Played, Unhandled;
+
+	internal static void Play()
+	{
+		// The stream is swapped in only when there is something to play, so a tick without effects touches nothing.
+		int n = Drain();
+		if (n == 0) return;
+		using (Main.SwapRandom("Effects"))
+		{
+			while (n > 0)
+			{
+				for (int k = 0; k < n; k++)
+				{
+					Played++;
+					if (!Dispatch(ref _buf[k])) Unhandled++;
+				}
+				n = Drain();
+			}
+		}
+	}
+
+	private static int Drain()
+	{
+		fixed (SimHost.NativeEffect* p = _buf)
+		{
+			return SimHost.trs_sim_drain_effects(p, _buf.Length, out int n) == 0 ? n : 0;
+		}
+	}
+
+	// The handler of each source; filled in as the pumps move their presentation commands to the queue (1d).
+	private static bool Dispatch(ref SimHost.NativeEffect e)
+	{
+		_ = e;
+		return false;
+	}
+}

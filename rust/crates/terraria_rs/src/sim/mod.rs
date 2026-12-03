@@ -1,0 +1,318 @@
+//! The simulation interface (platform step 1, PLATFORM_ARCHITECTURE §3; plan 63).
+//!
+//! Four channels between the simulation and whatever drives it:
+//! * inputs in ([`input`]): each player's commands for the tick, as the host applied them;
+//! * effects out ([`effect`]): everything presentation needs to hear about, in order, played after the update;
+//! * the snapshot out ([`snapshot`]): read-only per-tick state for drawing and netcode, through a triple buffer;
+//! * tile changes out: the tile grid's ordered change journal (`tile_grid::TileChange`,
+//!   `trs_tile_grid_drain_changes`).
+//!
+//! Step 1 builds the channels while the C# host still runs the game; the synchronous callbacks that remain (the pumps'
+//! queries, side effects and calls into managed gameplay) are the host surface plan 63 lists, removed by later steps.
+
+pub mod effect;
+pub mod input;
+pub mod snapshot;
+
+pub use crate::tile_grid::TileChange;
+use effect::{Effect, EffectQueue};
+use input::{PlayerInput, PlayerSync, TickInput};
+use snapshot::{EntitySnap, Snapshot, TripleBuffer, WorldSnap};
+use std::sync::{Mutex, OnceLock};
+
+pub const SIM_OK: i32 = 0;
+pub const SIM_BAD_ARGUMENT: i32 = 1;
+pub const SIM_WRONG_SIZE: i32 = 2;
+
+/// The interface's state between the host and the simulation.
+#[derive(Debug, Default)]
+pub struct Sim {
+    pub tick: u32,
+    /// Between `begin_tick` and `end_tick`.
+    pub in_tick: bool,
+    /// The inputs of the open tick (or of the last one, once it ended).
+    pub input: TickInput,
+    /// Inputs recorded between two ticks (network packets, the oracle's script): they belong to the next tick.
+    pending: TickInput,
+    pub effects: EffectQueue,
+    pub snapshots: TripleBuffer<Snapshot>,
+}
+
+impl Sim {
+    pub fn new() -> Self {
+        Sim { snapshots: TripleBuffer::new(), ..Sim::default() }
+    }
+
+    /// Start tick `tick`: a fresh input list and an empty snapshot to build. Effects not drained yet are kept (the
+    /// host drains them when it plays them).
+    pub fn begin_tick(&mut self, tick: u32) {
+        self.tick = tick;
+        self.in_tick = true;
+        let pending = std::mem::take(&mut self.pending);
+        self.input = TickInput { tick, players: pending.players, syncs: pending.syncs };
+        for i in self.input.players.iter_mut() {
+            i.tick = tick;
+        }
+        for s in self.input.syncs.iter_mut() {
+            s.tick = tick;
+        }
+        let back = self.snapshots.back_mut();
+        back.world = WorldSnap { tick, ..WorldSnap::default() };
+        back.entities.clear();
+    }
+
+    pub fn end_tick(&mut self) {
+        self.in_tick = false;
+    }
+
+    /// Record an input: for the open tick, or, between ticks, for the next one.
+    pub fn record_input(&mut self, mut i: PlayerInput) {
+        i.tick = self.tick;
+        if self.in_tick { &mut self.input } else { &mut self.pending }.players.push(i);
+    }
+
+    pub fn record_sync(&mut self, mut s: PlayerSync) {
+        s.tick = self.tick;
+        if self.in_tick { &mut self.input } else { &mut self.pending }.syncs.push(s);
+    }
+
+    pub fn push_effect(&mut self, mut e: Effect) {
+        e.tick = self.tick;
+        self.effects.push(e);
+    }
+}
+
+fn sim() -> &'static Mutex<Sim> {
+    static SIM: OnceLock<Mutex<Sim>> = OnceLock::new();
+    SIM.get_or_init(|| Mutex::new(Sim::new()))
+}
+
+/// Run `f` on the interface state.
+pub fn with_sim<R>(f: impl FnOnce(&mut Sim) -> R) -> R {
+    let mut lock = sim().lock().unwrap_or_else(|e| e.into_inner());
+    f(&mut lock)
+}
+
+/// Queue an effect from native code (a pump's presentation command).
+pub fn push_effect(e: Effect) {
+    with_sim(|s| s.push_effect(e));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// FFI (`SimHost.cs`).
+
+fn guard(f: impl FnOnce() -> i32 + std::panic::UnwindSafe) -> i32 {
+    std::panic::catch_unwind(f).unwrap_or(i32::MIN)
+}
+
+/// The struct sizes, for the host's layout self-check.
+#[no_mangle]
+pub extern "C" fn trs_sim_layout(input: *mut i32, sync: *mut i32, effect: *mut i32, entity: *mut i32, world: *mut i32) -> i32 {
+    let outs = [input, sync, effect, entity, world];
+    if outs.iter().any(|p| p.is_null()) {
+        return SIM_BAD_ARGUMENT;
+    }
+    let sizes = [
+        std::mem::size_of::<PlayerInput>(),
+        std::mem::size_of::<PlayerSync>(),
+        std::mem::size_of::<Effect>(),
+        std::mem::size_of::<EntitySnap>(),
+        std::mem::size_of::<WorldSnap>(),
+    ];
+    for (p, s) in outs.iter().zip(sizes) {
+        unsafe { **p = s as i32 };
+    }
+    SIM_OK
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_begin_tick(tick: u32) -> i32 {
+    guard(|| {
+        with_sim(|s| s.begin_tick(tick));
+        SIM_OK
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_end_tick() -> i32 {
+    guard(|| {
+        with_sim(|s| s.end_tick());
+        SIM_OK
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_record_input(input: *const PlayerInput) -> i32 {
+    if input.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    let i = unsafe { *input };
+    guard(move || {
+        with_sim(|s| s.record_input(i));
+        SIM_OK
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_record_sync(sync: *const PlayerSync) -> i32 {
+    if sync.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    let v = unsafe { *sync };
+    guard(move || {
+        with_sim(|s| s.record_sync(v));
+        SIM_OK
+    })
+}
+
+/// The number of inputs and syncs recorded this tick.
+#[no_mangle]
+pub extern "C" fn trs_sim_input_counts(inputs: *mut i32, syncs: *mut i32) -> i32 {
+    if inputs.is_null() || syncs.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    with_sim(|s| unsafe {
+        *inputs = s.input.players.len() as i32;
+        *syncs = s.input.syncs.len() as i32;
+    });
+    SIM_OK
+}
+
+/// Queue an effect from the host side (a managed emitter).
+#[no_mangle]
+pub extern "C" fn trs_sim_push_effect(effect: *const Effect) -> i32 {
+    if effect.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    let e = unsafe { *effect };
+    guard(move || {
+        push_effect(e);
+        SIM_OK
+    })
+}
+
+/// Move up to `capacity` effects, oldest first, into `output`; `out_count` = how many. The host calls it until it gets
+/// 0.
+#[no_mangle]
+pub extern "C" fn trs_sim_drain_effects(output: *mut Effect, capacity: i32, out_count: *mut i32) -> i32 {
+    if crate::ffi_slice::is_bad(output, capacity) || out_count.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let out = unsafe { crate::ffi_slice::slice_mut(output, capacity as usize) };
+        let n = with_sim(|s| s.effects.drain_into(out));
+        unsafe { *out_count = n as i32 };
+        SIM_OK
+    })
+}
+
+/// Set the world part of the snapshot being built.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_world(world: *const WorldSnap) -> i32 {
+    if world.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    let w = unsafe { *world };
+    guard(move || {
+        with_sim(|s| {
+            let tick = s.tick;
+            let back = s.snapshots.back_mut();
+            back.world = w;
+            back.world.tick = tick;
+        });
+        SIM_OK
+    })
+}
+
+/// Append `count` entity rows to the snapshot being built.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push(rows: *const EntitySnap, count: i32) -> i32 {
+    if crate::ffi_slice::is_bad(rows, count) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let rows = unsafe { crate::ffi_slice::slice(rows, count as usize) };
+        with_sim(|s| s.snapshots.back_mut().entities.extend_from_slice(rows));
+        SIM_OK
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_publish() -> i32 {
+    guard(|| {
+        with_sim(|s| s.snapshots.publish());
+        SIM_OK
+    })
+}
+
+/// Read the latest published snapshot: its world part and its entity rows. With too small a `capacity` nothing is
+/// copied but `out_count` (the rows needed), and the result is [`SIM_WRONG_SIZE`].
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read(world: *mut WorldSnap, rows: *mut EntitySnap, capacity: i32, out_count: *mut i32) -> i32 {
+    if world.is_null() || out_count.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            unsafe {
+                *out_count = snap.entities.len() as i32;
+                *world = snap.world;
+            }
+            if snap.entities.len() > capacity as usize {
+                return SIM_WRONG_SIZE;
+            }
+            let out = unsafe { crate::ffi_slice::slice_mut(rows, capacity as usize) };
+            out[..snap.entities.len()].copy_from_slice(&snap.entities);
+            SIM_OK
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inputs_between_ticks_belong_to_the_next_one() {
+        let mut s = Sim::new();
+        s.begin_tick(1);
+        s.end_tick();
+        s.record_input(PlayerInput { player: 4, ..PlayerInput::default() });
+        assert!(s.input.players.is_empty());
+        s.begin_tick(2);
+        s.record_input(PlayerInput { player: 5, ..PlayerInput::default() });
+        assert_eq!(s.input.players.iter().map(|i| (i.player, i.tick)).collect::<Vec<_>>(), vec![(4, 2), (5, 2)]);
+    }
+
+    #[test]
+    fn a_tick_through_the_ffi() {
+        // The FFI state is process-wide; this is the only test that drives it.
+        assert_eq!(trs_sim_begin_tick(7), SIM_OK);
+        let i = PlayerInput { player: 0, controls: input::IN_JUMP, ..PlayerInput::default() };
+        assert_eq!(trs_sim_record_input(&i), SIM_OK);
+        let (mut ni, mut ns) = (0, 0);
+        trs_sim_input_counts(&mut ni, &mut ns);
+        assert_eq!((ni, ns), (1, 0));
+        let e = Effect { source: effect::FX_NPC, entity: 3, kind: 11, ..Effect::default() };
+        assert_eq!(trs_sim_push_effect(&e), SIM_OK);
+        let world = WorldSnap { time: 100.0, day_time: 1, ..WorldSnap::default() };
+        assert_eq!(trs_sim_snapshot_world(&world), SIM_OK);
+        let rows = [EntitySnap { kind: snapshot::SNAP_NPC, index: 3, ..EntitySnap::default() }; 2];
+        assert_eq!(trs_sim_snapshot_push(rows.as_ptr(), 2), SIM_OK);
+        assert_eq!(trs_sim_snapshot_publish(), SIM_OK);
+
+        let mut out = [Effect::default(); 4];
+        let mut n = 0;
+        assert_eq!(trs_sim_drain_effects(out.as_mut_ptr(), 4, &mut n), SIM_OK);
+        assert_eq!((n, { out[0].tick }, { out[0].entity }), (1, 7, 3));
+
+        let (mut w, mut got) = (WorldSnap::default(), 0);
+        let mut buf = [EntitySnap::default(); 1];
+        assert_eq!(trs_sim_snapshot_read(&mut w, buf.as_mut_ptr(), 1, &mut got), SIM_WRONG_SIZE);
+        assert_eq!(got, 2);
+        let mut buf = [EntitySnap::default(); 4];
+        assert_eq!(trs_sim_snapshot_read(&mut w, buf.as_mut_ptr(), 4, &mut got), SIM_OK);
+        assert_eq!(({ w.tick }, { w.time }, got, { buf[1].index }), (7, 100.0, 2, 3));
+    }
+}
