@@ -22,12 +22,40 @@ internal static unsafe partial class NpcBridge
 
 internal static unsafe partial class PlayerBridge
 {
+	/// NPC_CMD_CALL (npc.rs): the kind of a player CALL on the wire.
+	private const ushort PlayerEffectCallKind = 20;
+
 	internal static bool PlayEffect(int entity, ref SimHost.NativeEffect e)
 	{
 		if (entity < 0 || entity >= 255) return false;
+		// Platform step 1d part 6: the item-row visuals (CALLs 512..516) play on a stand-in item built from the fields the
+		// Rust side copied into the effect at defer time (player.rs item_presentation_payload), never the live inventory.
+		if (e.Kind == PlayerEffectCallKind && e.Ints[0] >= 512 && e.Ints[0] <= 516) return PlayItemVisual(Main.player[entity], ref e);
 		var c = NpcBridge.ToCommand(ref e);
 		var result = default(NativePlayerHostResult);
 		return Execute(Main.player[entity], ref c, &result);
+	}
+
+	/// The item payload: ints[2..5] the rectangle (515, 516), ints[6] type, ints[7] shoot; floats[0] scale, [1] melee,
+	/// [2] noMelee, [3] noUseGraphic, [4] useStyle. The stand-in is SetDefaults(type) with those fields written over it
+	/// (the handlers read only these fields, pristine Player.cs).
+	private static bool PlayItemVisual(Player p, ref SimHost.NativeEffect e)
+	{
+		System.Reflection.MethodInfo m = ReflectedMethod(e.Ints[0]);
+		if (m == null) return false;
+		var item = new Item();
+		item.SetDefaults(e.Ints[6]);
+		item.shoot = e.Ints[7];
+		item.scale = e.Floats[0];
+		item.melee = e.Floats[1] != 0f;
+		item.noMelee = e.Floats[2] != 0f;
+		item.noUseGraphic = e.Floats[3] != 0f;
+		item.useStyle = (int)e.Floats[4];
+		object[] args = m.GetParameters().Length == 2
+			? new object[] { item, new Microsoft.Xna.Framework.Rectangle(e.Ints[2], e.Ints[3], e.Ints[4], e.Ints[5]) }
+			: new object[] { item };
+		m.Invoke(p, args);
+		return true;
 	}
 }
 

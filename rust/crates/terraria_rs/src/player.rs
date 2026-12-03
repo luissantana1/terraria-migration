@@ -2862,6 +2862,39 @@ pub const PLAYER_PRESENTATION_CALLS: [i32; 16] = [
     PLAYER_CALL_KILL_DUST_EXPLOSION,
 ];
 
+/// Step 1d part 6: the item-row presentation CALLs (512..=516). They are deferred with the item fields their handlers
+/// read (see [`item_presentation_payload`]), so the playback never reads the live inventory.
+pub const PLAYER_ITEM_PRESENTATION_CALLS: [i32; 5] = [
+    PLAYER_CALL_EMIT_HELD_ITEM_LIGHT,
+    PLAYER_CALL_EMIT_FOOD_PARTICLES,
+    PLAYER_CALL_EMIT_DRINK_PARTICLES,
+    PLAYER_CALL_EMIT_USE_VISUALS,
+    PLAYER_CALL_MELEE_HITBOX_PARTICLES,
+];
+
+/// The effect payload of an item-row presentation CALL, as `(ints, floats)`:
+/// * `ints[0]` the CALL, `ints[1]` the item-table row (kept, not read at playback), `ints[2..=5]` the rectangle (515, 516);
+/// * `ints[6]` the item `type`, `ints[7]` its `shoot`;
+/// * `floats[0]` `scale`, `floats[1]` `melee`, `floats[2]` `noMelee`, `floats[3]` `noUseGraphic`, `floats[4]` `useStyle`
+///   (the flags as 0 / 1 and the style as a whole number, exact in f32).
+///
+/// The fields are the ones the C# handlers read (pristine Player.cs: the held light, food and drink use `type`; the use
+/// visuals read `type`, `shoot`, `melee`, `noMelee`, `noUseGraphic` and `scale`; the melee hitbox reads `type`,
+/// `useStyle`, `scale` and `melee`). `None` when the row maps no item: the CALL then stays a command for the host.
+pub fn item_presentation_payload(c: &PlayerCommand, ctx: &PlayerContext) -> Option<([i32; 8], [f32; 16])> {
+    let r = ctx.item_record({ c.ints }[1])?;
+    let mut ints = { c.ints };
+    let mut floats = [0f32; 16];
+    ints[6] = { r.type_ };
+    ints[7] = { r.shoot };
+    floats[0] = { r.scale };
+    floats[1] = { r.melee } as f32;
+    floats[2] = { r.no_melee } as f32;
+    floats[3] = { r.no_use_graphic } as f32;
+    floats[4] = { r.use_style } as f32;
+    Some((ints, floats))
+}
+
 fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     if state.version != PLAYER_STATE_VERSION {
         return Err(PLAYER_ERR_BAD_STATE);
@@ -2875,10 +2908,19 @@ fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
     // Step 1d: a presentation command becomes an effect and the entry goes on at once (sim::defer_presentation).
     let blank = PlayerHostResult::default();
     while let Ok(c) = &result {
-        let call_fx = c.kind == PLAYER_CMD_CALL && PLAYER_PRESENTATION_CALLS.contains(&{ c.ints }[0]);
-        if !crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, state.record.who_am_i, c)
-            && !crate::sim::defer_if(call_fx, crate::sim::effect::FX_PLAYER, state.record.who_am_i, c.kind, c.ints, &{ c.floats })
-        {
+        let who = state.record.who_am_i;
+        let item_fx = c.kind == PLAYER_CMD_CALL && PLAYER_ITEM_PRESENTATION_CALLS.contains(&{ c.ints }[0]);
+        let deferred = if item_fx {
+            match item_presentation_payload(c, ctx) {
+                Some((ints, floats)) => crate::sim::defer_if(true, crate::sim::effect::FX_PLAYER, who, c.kind, ints, &floats),
+                None => false,
+            }
+        } else {
+            let call_fx = c.kind == PLAYER_CMD_CALL && PLAYER_PRESENTATION_CALLS.contains(&{ c.ints }[0]);
+            crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, who, c)
+                || crate::sim::defer_if(call_fx, crate::sim::effect::FX_PLAYER, who, c.kind, c.ints, &{ c.floats })
+        };
+        if !deferred {
             break;
         }
         if state.steps >= PLAYER_MAX_STEPS {
@@ -3270,6 +3312,42 @@ pub(crate) mod tests {
         let foreign = PlayerState { version: 2, waiting: PLAYER_CMD_SERVICE, ..*next };
         let (status, _, _) = resume(&foreign, PlayerHostResult::default());
         assert_eq!(status, PLAYER_ERR_BAD_STATE);
+    }
+
+    /// Step 1d part 6: the item-row presentation payload carries the item fields the handlers read, copied at defer time,
+    /// and a row that maps no item is not deferred.
+    #[test]
+    fn item_presentation_payload_copies_the_item_fields() {
+        let mut row = PlayerItemRow::default();
+        row.record = ItemRecord::new_item();
+        row.record.type_ = 4057;
+        row.record.shoot = 12;
+        row.record.scale = 1.25;
+        row.record.melee = 1;
+        row.record.no_melee = 0;
+        row.record.no_use_graphic = 1;
+        row.record.use_style = 3;
+        row.present = 1;
+        let mut table = vec![row, PlayerItemRow::default()];
+        let cells: Vec<std::cell::Cell<PlayerItemRow>> = table.drain(..).map(std::cell::Cell::new).collect();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &[], npcs: &[], projectiles: &[], items: &cells };
+        let mut c = PlayerCommand::new(PLAYER_CMD_CALL);
+        c.ints[0] = PLAYER_CALL_EMIT_USE_VISUALS;
+        c.ints[1] = 0;
+        for (k, v) in [10, 20, 30, 40].into_iter().enumerate() {
+            c.ints[2 + k] = v;
+        }
+        let (ints, floats) = item_presentation_payload(&c, &ctx).expect("row 0 maps an item");
+        assert_eq!(ints[..6], [PLAYER_CALL_EMIT_USE_VISUALS, 0, 10, 20, 30, 40]);
+        assert_eq!((ints[6], ints[7]), (4057, 12));
+        assert_eq!(floats[..5], [1.25, 1.0, 0.0, 1.0, 3.0]);
+        // A row without an item (absent, or past the table) is not deferred.
+        c.ints[1] = 1;
+        assert!(item_presentation_payload(&c, &ctx).is_none());
+        c.ints[1] = 7;
+        assert!(item_presentation_payload(&c, &ctx).is_none());
+        assert!(PLAYER_ITEM_PRESENTATION_CALLS.iter().all(|id| (512..=516).contains(id)));
     }
 
     #[test]
