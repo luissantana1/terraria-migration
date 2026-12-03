@@ -1,0 +1,66 @@
+# Validation rules
+
+Set by the user on 2026-12-03, at the start of the engine rewrite (platform step 1). Every agent working on this
+project follows these rules. They replace the oracle-hash gates used during the simulation port.
+
+## The rule
+
+**The same input must give the same gameplay and the same visual output as vanilla, unless the difference comes from a
+game-design decision the user made explicitly.**
+
+- **Gameplay output** is what a player can observe about the game:
+  - movement and positions;
+  - hits, damage and deaths;
+  - drops and loot;
+  - item and inventory results;
+  - NPC behaviour, spawns and events;
+  - tile and world changes;
+  - time.
+- **Visual output** is what is drawn on screen:
+  - tiles, walls, liquid and lighting;
+  - entities, dust and effects;
+  - backgrounds;
+  - UI.
+- **A difference the user did not decide is a bug.** It is not an accepted "engine difference".
+
+## What is not compared
+
+- **Bit-exact state, oracle hashes and `oracle/mybase.txt`.** They are not a gate any more and are not run as one. The
+  port is not a 1:1 copy of the C# code:
+  - the random-number logic already differs by design (for example, presentation effects play on their own stream);
+  - the engine itself is being replaced: threading, renderer, netcode.
+- **Exact random sequences.** Where an outcome depends on randomness, compare distributions and ranges over many runs,
+  not single draws.
+
+## How to validate
+
+1. **Every change: a smoke test.**
+   - `cargo test` passes.
+   - The server and host C# builds have 0 errors.
+   - One short run with the change's flag on finishes without errors, failures or unhandled commands.
+   - Commit locally.
+2. **Gameplay: automated gameplay tests.** These are scripted input sequences run on vanilla and on the port. They
+   compare gameplay outcomes, not bits:
+   - positions and velocities within a tolerance;
+   - the same events in the same order (kills, hits, deaths, spawns, pickups, tile edits);
+   - damage, drops and loot inside vanilla's ranges, and statistically for random ones;
+   - inventory and world results equal.
+   - A starting point: vanilla has its own input recorder (`pristine/Terraria/Testing/RecordReplay.cs`,
+     `StateSnapshot.cs`), and the port records typed inputs (`sim/input.rs`, `SimInput.cs`).
+3. **Visuals: visual validations.** Screenshots of the same game state, from vanilla and from the port, compared with a
+   perceptual metric with a threshold, not pixel-exact. Compare per category: tiles, walls, liquid, lighting, entities,
+   dust, backgrounds, UI.
+4. **A failing comparison is a bug, unless it is on the decision list below.**
+
+The tooling for 2 and 3 does not exist yet. It is required work, and it is the only way the rule above can be checked.
+The renderer steps (5–8) need the visual validation before they can be called done.
+
+## The user's game-design decisions (the allowed differences)
+
+Add an entry only when the user explicitly decides one. Give each entry the date and the plan that records it.
+
+| Date | Decision | Where |
+|---|---|---|
+| 2026-12-02 | Own network protocol; retail clients and TShock cannot connect | `PLATFORM_ARCHITECTURE.md` §13.3 |
+| 2026-12-03 | Presentation effects (dust, gore, sound, light, combat text) are deferred to after the update and use their own random stream, so on a client the simulation's random sequence differs from vanilla | `plans/63-simulation-interface.md` |
+| 2026-12-01 | 1.0 keeps vanilla's look, entity caps and serial AI; new looks, raised caps and parallel AI are 2.0 | `PLATFORM_ARCHITECTURE.md` §13 |
