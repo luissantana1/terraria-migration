@@ -2841,7 +2841,9 @@ fn selftest_advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, rn
 
 /// CALLs whose managed handler only makes dust, gore, light, particles, sound or combat text (each handler read: no
 /// write to game state, no network message), deferred as effects by platform step 1d (`sim::defer_if`).
-pub const PLAYER_PRESENTATION_CALLS: [i32; 12] = [
+/// The player CALLs whose handlers only show or play something (1d parts 2 and 5). Their effects are played after the
+/// tick. Not here: the CALLs that write state or send a message (see plan 63, 1d part 5).
+pub const PLAYER_PRESENTATION_CALLS: [i32; 16] = [
     PLAYER_CALL_UPDATE_HAIR_DYE_DUST,
     PLAYER_CALL_UPDATE_PARTICLES,
     PLAYER_CALL_UPDATE_ARMOR_LIGHTS,
@@ -2851,6 +2853,10 @@ pub const PLAYER_PRESENTATION_CALLS: [i32; 12] = [
     PLAYER_CALL_HURT_PALADIN_PARTICLE,
     PLAYER_CALL_HURT_COMBAT_TEXT,
     PLAYER_CALL_HURT_HIT_DUST,
+    PLAYER_CALL_HURT_PLAY_SOUND,
+    PLAYER_CALL_TP_EFFECT_ENTRY,
+    PLAYER_CALL_TP_SOUNDS,
+    PLAYER_CALL_TP_EFFECT_EXIT,
     PLAYER_CALL_KILL_ME_DEATH_SOUND,
     PLAYER_CALL_KILL_ME_TENTH_ANNIVERSARY,
     PLAYER_CALL_KILL_DUST_EXPLOSION,

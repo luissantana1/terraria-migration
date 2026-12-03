@@ -209,13 +209,47 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
 | tick | 19 host phases (`sim/tick.rs`); particles, gores, dust, leashed entities, floating text, time, world gen and server/client are still managed | | | | step 10 (phase by phase) |
 | network | | | all `NetMessage` sends and `MessageBuffer` receives | | step 13 |
 
+### 1d, part 5 (2026-12-03): player presentation classified; hurt sound and teleport effects deferred
+- **Classification** (handlers read in pristine `Player.cs` / `Main.cs`; "pure" means only dust, gore, sound, light or
+  text, with no write to player, NPC, item, tile or projectile state and no network message):
+
+| CALL | Handler | Class | Action |
+|---|---|---|---|
+| 738 | `PlayHurtSound()` (voice, mount and stoned sounds) | pure | deferred (added to `PLAYER_PRESENTATION_CALLS`) |
+| 820 | `Main.TeleportEffect(..., Entry, ...)` (dust, gore, sound) | pure | deferred |
+| 822 | teleport sounds `PlaySound(Item6, ...)` | pure | deferred |
+| 824 | `Main.TeleportEffect(..., Exit, ...)` | pure | deferred |
+| 823 | `StartCameraTransitionForPlayerTeleport` | writes camera state | stays a command |
+| 825 | `TELEPORT_NET`: CheckSection and SendData | network | stays a command |
+| 819, 821 | funky cooldown, pressure plate update | write player state | stays a command |
+| 722 | `DoMysticSashDodge` | network message | stays a command |
+| 571 | `UpdateBootVisualEffects(Item)` | writes the boot and dash flags | stays a command |
+| 101 | `UpdateTeleportVisuals` | mixed: `teleportTime` writes (styles 2-4, final decrement) and dust | split pending |
+| 105 | `DoubleJumpVisuals` | mixed: `sandStorm = true` and dust, gore | split pending |
+| 144 | `SpawnFastRunParticles` | mixed: `runSoundDelay` write with its sound, and dust | split pending |
+| 512, 513, 514 | `ItemCheck_EmitHeldItemLight`, `EmitFoodParticles`, `EmitDrinkParticles` (item row) | pure, reads `sItem.type` and player facts | deferred once the item type is copied into the effect (pending) |
+| 515 | `ItemCheck_EmitUseVisuals(Item, Rectangle)` (item row) | pure, reads `sItem.type`, `sItem.shoot` and the rectangle | deferred once the item fields are copied (pending) |
+| 516 | `ItemCheck_GetMeleeHitboxParticles` (item row) | pure dust and gore, but calls `ItemCheck_GetMeleeHitbox` (not yet checked) | pending |
+| 517 | `ItemCheck_PlayInstruments` (item row) | mixed: `ApplyItemTime` writes the item and `Main.musicPitch` | split pending |
+| 518 | `EmitMaxManaEffect()` (no item) | pure dust | not yet added (next) |
+
+- **Item copy (pending):** `PlayerContext::item(row)` gives the item's record at defer time, so `advance` can copy
+  `type` (and `shoot` for 515) into the effect's ints. The playback would then build a stand-in `Item` with those fields.
+- **The player's own state at playback** (direction, velocity, mouth position, `itemAnimation`) is read at the end of the
+  tick. That is the same rule as the other deferred effects, and the table in VALIDATION_RULES.md covers it.
+- **Smoke** (600 ticks, every module live, `SIM_LIVE=1 SIM_EFFECTS=1`, run `reports/run-server-751178.log`): 3,638
+  effects, 0 unhandled; player update native 122,663, managed 0, failures 0.
+- **Gameplay test:** not run in this part. There are no vanilla traces yet (plan 64 needs v, v2 and p1..p4 recorded).
+
 ## Open
 
 - **1d, rest (presentation still synchronous):**
-  - the player CALLs that take item rows (EMIT_USE_VISUALS and the other ItemCheck visuals);
-  - the hurt sound and the teleport effects;
+  - the item-row visuals 512-516 and 518 (see 1d part 5: copy the item type into the effect first);
+  - 517 `PlayInstruments` (split: its item-time writes stay, its sound and dust defer);
+  - the splits of 101, 105 and 144 (state write stays, the visual part defers; each needs a new CALL id and a Rust yield);
   - the projectile damage pump's hit visuals (ids 1000-1004): they broadcast particles or write projectile state, so
     they stay commands unless the broadcast moves to the netcode (step 13).
+- **Gameplay test of the 1d part 5 change (plan 64):** not run yet. It needs the vanilla traces v, v2 and p1..p4 first.
 - **1c:** the snapshot is packed by the C# host. Native-owned records are copied natively once the simulation owns them
   across the tick (step 10).
 - **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native
