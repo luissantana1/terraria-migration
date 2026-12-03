@@ -1434,3 +1434,42 @@ Each is run in one batch when the main session lifts quiet mode. Each commit mad
 
 ABI 40: closed on the gate above. Next: ABI 41 (chests and shops).
 
+
+### ABI 41 closed (2026-12-02): chests and shops, gate G1-G6
+
+- Part 3a (commit fcbefeb): `SHOPS_SWEEP=1` at startup. Shop types 0-26 over 24 world-knob combos (the boss, moon, biome,
+  remix, getgood and seed flags the atoms read, plus the weather and lantern/party flags), 3 inventory variants (empty,
+  coins, 58 items), 2 NPC presence sets and 3 bestiary states; managed `Chest.SetupShop` on a scratch chest against native
+  from the same state. Compared: each slot's type, stack, prefix, value, isAShopItem, custom price and currency, in order;
+  the RNG before and after both runs; the packed atoms before and after the managed body. Travel: `SetupTravelShop` for
+  each combo, luck 0 / 0.5 / 2 and 12 seeds. Negative control (native currency shifted by one on slot 3): 11664 of 11664
+  cases fail, then reverted.
+- Part 3b (exit counters, `[SHOPS] counters:`): the native shop, travel and chest counts print once at exit.
+- Sweep (final build, reports/run-server-454396.log): `[SHOPS] sweep: cases 11664, mismatches 0, atoms mutated 0; native ok
+  11664, refused 0, managed threw 0`; travel cases 864, mismatches 0.
+- Open (not a mismatch): the managed stock count of shop type 19 differs between identical runs (2592 vs 3456 non-empty
+  slots; the other 26 types are stable). The atoms at sweep start are identical. The type 19 body reads `HasItem` on
+  item ids no sweep variant holds, and the cause is not found. Managed and native agree in every run.
+
+| Gate | Requirement | Evidence | State |
+|---|---|---|---|
+| G1 | Sweep: every case matches (managed vs native) | `[SHOPS] sweep: cases 11664, mismatches 0`, travel 864 / 0 (600 ticks, SHOPS_SWEEP=1 TILE_GRID_SHADOW=1), reports/run-server-454396.log | pass |
+| G2 | Live gate: failures 0, managed 0, declined none (shop, travel, chest, player, item) | 7000 ticks, build da1acb2c1958, reports/run-server-453034.log: `[SHOPS] counters: shop native 99, managed 0; travel native 1, managed 0; chest native 2272, managed 0; failures 0`; `[PLAYER-CENSUS] declined: none`, failures 0; `[ITEM-CENSUS] entries 2880344/0/0, declined 0`; `[DROPS] native=12 managed=0 failures=0` | pass |
+| G3 | World md5 | 36be1e8e59558b175afd4db6303424b8, both 600- and 7000-tick runs | pass |
+| G4 | 600-tick arms match oracle/mybase.txt (md5 3c845d60b2ea) | default: reports/run-server-453985.log; `PLAYER_LIVE=1 ITEM_LIVE=1 LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1`: reports/run-server-454122.log; both 3c845d60b2ea | pass |
+| G5 | Layout check (ShopInputC, record and RNG sizes; 69 atom names) | `[SHOPS] layout self-check: 69 atoms, input 800 bytes, names match`; no mismatch line in any log | pass |
+| G6 | Generated tables, no compile-time content counts | shop and travel tables are generated (gen-shop.py, gen-travel-shop.py, `--check` fixed point); the sweep compares against managed live | pass |
+
+- Reach on the server: `SetupShop` ran natively 99 times in 7000 ticks (the run's shop opens, not the client UI);
+  `SetupTravelShop` once; chest IsEmpty and FillWithEmptyInstances 2272 times. All native, none managed, none refused.
+
+ABI 41: closed on the gate above (the type 19 open item does not affect a gate; managed and native agree in every run).
+
+### Module 7 close-out: remaining
+
+- ABI 36 gaps G3 and G5 (carried from the item gate).
+- ABI 37: the availability route (recipe availability) not yet exercised by a live run.
+- The automated item client play test (use, buy, sell, chest, loot bag), for the user.
+- PORT_PLAN.md update for the user (module 7 status; not edited here, not staged).
+- Open from ABI 41: shop type 19 stock count varies run to run (see above); find the unpinned input in its body.
+- D8 stays open.

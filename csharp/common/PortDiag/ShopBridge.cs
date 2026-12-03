@@ -70,7 +70,7 @@ internal static unsafe class ShopBridge
 	private const int BestiaryCount = 3;
 
 	private static readonly bool LiveEnv = PortDiagEnv.Get("SHOPS_LIVE") == "1";
-	private static bool _layoutChecked, _layoutOk, _checking;
+	private static bool _layoutChecked, _layoutOk, _checking, _exitHooked;
 	private static long _shopNative, _shopManaged, _travelNative, _travelManaged, _chestNative, _chestManaged, _failures;
 
 	/// Called once at startup (from ItemBridge.StartupOnce): the layout and name check.
@@ -78,6 +78,11 @@ internal static unsafe class ShopBridge
 	{
 		if (!_layoutChecked) CheckLayout();
 		if (SweepEnv && !_sweepDone && _layoutOk) RunSweep();
+		if (LiveEnv && !_exitHooked)
+		{
+			_exitHooked = true;
+			AppDomain.CurrentDomain.ProcessExit += (sender, e) => Console.WriteLine("[SHOPS] counters: " + Counters());
+		}
 	}
 
 	/// The rewriter's guard: the native route is on for this call (SHOPS_LIVE=1, not inside a sweep).
