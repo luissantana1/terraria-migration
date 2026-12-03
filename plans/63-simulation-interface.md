@@ -211,9 +211,13 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
 
 ## Open
 
-- **1b:** inputs recorded at the three sources (rewriter mode `sim-input` for `Update_ReadInput` and `MessageBuffer`
-  case 13; the oracle scripts call `SimInput.FromScript`).
-- **1d, rest:**
+- **1d, rest (presentation still synchronous):**
   - the player CALLs that take item rows (EMIT_USE_VISUALS and the other ItemCheck visuals);
-  - the hurt sound and the teleport effects.
-- **Client check of the deferred effects:** needs the user's play test.
+  - the hurt sound and the teleport effects;
+  - the projectile damage pump's hit visuals (ids 1000-1004): they broadcast particles or write projectile state, so
+    they stay commands unless the broadcast moves to the netcode (step 13).
+- **1c:** the snapshot is packed by the C# host. Native-owned records are copied natively once the simulation owns them
+  across the tick (step 10).
+- **1e:** every phase is still run by the host. Moving a phase into `trs_sim_tick_next` is the next use of the native
+  order; players, NPCs and projectiles come first.
+- **Client check of the deferred effects:** needs the user's play test (quiet machine).
