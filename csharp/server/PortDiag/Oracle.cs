@@ -111,6 +111,7 @@ public static class Oracle
 		ProjectileBridge.AiCensusTick(_tick);
 		NpcBridge.AiCensusTick(_tick);
 		Emit();
+		GameplayTrace.Tick(_tick);
 		if (WorldItemSnapshot.On)
 		{
 			WorldItemSnapshot.Tick(_tick);
@@ -126,6 +127,8 @@ public static class Oracle
 			PlayerCensus.Report();
 			ItemCensus.Report();
 			if (SimHost.On) { Console.WriteLine(SimHost.Summary()); SimSnapshotSweep.Report(); }
+			GameplayTrace.Close();
+			SpatialReport.Report();
 			LootBridge.Report();
 			DropBridge.Report();
 			Close();

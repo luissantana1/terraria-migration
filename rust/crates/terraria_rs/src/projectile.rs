@@ -1390,12 +1390,57 @@ fn damage_try_collide(state:&mut ProjectileAiContextState,players:&[ProjectileAi
     }
 }
 fn zapping_jellyfish(t:i32)->bool{matches!(t,63|64|103|242)}
+// Platform step 2 (PLATFORM_ARCHITECTURE §4.5): the projectile types and AI styles that `damage_colliding` treats
+// specially (everything it names). Any other projectile collides exactly when its hitbox intersects the NPC's, so the
+// spatial grid (projectile/spatial.rs) may pick its candidates; the test `damage_rect_only_types_collide_by_rect`
+// checks that against `damage_colliding` itself for every other type.
+const DAMAGE_SPECIAL_TYPES:[i32;96]=[
+    76,77,78,85,121,122,123,124,125,126,294,301,452,454,455,461,464,466,537,554,580,597,598,607,
+    611,614,623,632,636,642,661,684,686,687,697,698,699,707,711,756,758,802,841,842,847,848,849,871,
+    872,877,878,879,912,913,914,915,919,923,927,932,933,938,939,940,941,942,943,944,945,952,961,963,
+    965,973,974,985,1028,1029,1030,1031,1032,1033,1034,1035,1041,1093,1100,1104,1106,1112,1115,1116,1118,1124,1125,1127,
+];
+const DAMAGE_SPECIAL_STYLES:[i32;5]=[15,19,137,190,203];
+fn damage_rect_only(r:&ProjectileRecord)->bool{let(style,ty)=(r.ai_style,r.projectile_type);!DAMAGE_SPECIAL_STYLES.contains(&style)&&DAMAGE_SPECIAL_TYPES.binary_search(&ty).is_err()}
+fn spatial_mode()->(bool,bool){
+    static MODE:std::sync::OnceLock<(bool,bool)>=std::sync::OnceLock::new();
+    *MODE.get_or_init(||(std::env::var("SPATIAL_HASH").as_deref()==Ok("1"),std::env::var("SPATIAL_HASH_SHADOW").as_deref()==Ok("1")))
+}
+static SPATIAL_SCANS:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+static SPATIAL_VISITED:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+static SPATIAL_MISSED:std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(0);
+/// Spatial filter counters: rect-only scans, NPC slots visited (live) or intersecting (shadow), and intersecting slots
+/// the grid did not return (must stay 0).
+#[no_mangle]pub extern "C" fn trs_projectile_spatial_stats(scans:*mut u64,visited:*mut u64,missed:*mut u64)->i32{
+    if scans.is_null()||visited.is_null()||missed.is_null(){return -1}
+    use std::sync::atomic::Ordering::Relaxed;
+    unsafe{*scans=SPATIAL_SCANS.load(Relaxed);*visited=SPATIAL_VISITED.load(Relaxed);*missed=SPATIAL_MISSED.load(Relaxed)}0
+}
 // Damage_PVE's loop (12586-12613) and Damage_PVE_Inner's gates (12616-12676) from the cursor on.
 fn damage_pve_scan(state:&mut ProjectileAiContextState,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc])->Result<Option<KillCommand>,i32>{
     let r=state.record;let f0=r.flags_0;let bit=|b:u32|f0&(1<<b)!=0;let(hostile,friendly,local,id_static,trap,npc_proj,owner_hit_check,melee_cd)=(bit(6),bit(8),bit(9),bit(10),bit(30),bit(31),bit(22),bit(23));
     let owned=!npc_proj&&!trap;let cd_flag=melee_cd&&owned&&r.owner<255;let head=state.extra[6];let owner=damage_owner(state,players);
+    // Platform step 2: for a rect-only projectile the grid gives the slots whose hitbox can intersect its own; the loop
+    // visits only those, in the same ascending order (SPATIAL_HASH=1). SPATIAL_HASH_SHADOW=1 checks the grid against
+    // the full scan instead.
+    let (spatial,shadow)=spatial_mode();
+    let candidates=if (spatial||shadow)&&damage_rect_only(&r){
+        let grid=spatial::NpcGrid::build((0..NPC_SLOTS.min(npcs.len())).filter(|&k|npcs[k].active!=0).map(|k|(k,damage_target_rect(&npcs[k]))));
+        Some(grid.query(damage_rect(state)))
+    }else{None};
+    if let Some(c)=&candidates{
+        use std::sync::atomic::Ordering::Relaxed;
+        SPATIAL_SCANS.fetch_add(1,Relaxed);
+        if shadow{let my=damage_rect(state);for k in 0..NPC_SLOTS.min(npcs.len()){if npcs[k].active!=0&&r_intersects(my,damage_target_rect(&npcs[k])){SPATIAL_VISITED.fetch_add(1,Relaxed);if c.binary_search(&k).is_err(){SPATIAL_MISSED.fetch_add(1,Relaxed);}}}}
+        else{SPATIAL_VISITED.fetch_add(c.len()as u64,Relaxed);}
+    }
+    let candidates=if spatial{candidates}else{None};
     let mut i=state.extra[5].max(0)as usize;
     while i<NPC_SLOTS.min(npcs.len()){
+        if let Some(c)=&candidates{
+            // The next candidate at or after the cursor; none left ends the loop as the full scan would.
+            match c.iter().find(|&&k|k>=i){Some(&k)=>i=k,None=>break}
+        }
         let n=npcs[i];state.extra[5]=i as i32;
         if n.active!=0{
             let imm=if head>=0{n.alt_immunity}else{state.aux.local_npc_immunity[i]};
@@ -3941,6 +3986,31 @@ fn defer_projectile_presentation(who_am_i:i32,c:&KillCommand)->bool{
     let ints=c.ints;
     let floats=c.floats;
     crate::sim::defer_if(c.kind==P25_AI_PRESENTATION&&presentation_ids::PRESENTATION_IDS.binary_search(&ints[0]).is_ok(),crate::sim::effect::FX_PROJECTILE,who_am_i,c.kind,ints,&floats)
+}
+
+#[cfg(test)]
+#[test]
+fn damage_rect_only_types_collide_by_rect(){
+    // Every projectile type and style the spatial filter treats as rect-only must collide exactly when the hitboxes
+    // intersect, whatever its ai[], velocity and trail: checked against damage_colliding itself.
+    assert!(DAMAGE_SPECIAL_TYPES.windows(2).all(|w|w[0]<w[1]));
+    let mut rng=crate::unified_random::UnifiedRandom::new(77);
+    let input=ProjectileAiContextInput::default();
+    let aux=ProjectileAux::default();
+    for ty in 0..1200{
+        for style in [0,1,2,3,7,14,16,18,20,26,75,99,150,180]{
+            let mut r=ProjectileRecord{projectile_type:ty,ai_style:style,width:16,height:16,scale:1.0,..ProjectileRecord::default()};
+            if !damage_rect_only(&r){continue}
+            for _ in 0..6{
+                r.ai[0]=rng.next_range(-3,90).unwrap()as f32;r.ai[1]=rng.next_range(-2,3).unwrap()as f32;
+                r.velocity_x=rng.next_range(-12,13).unwrap()as f32;r.velocity_y=rng.next_range(-12,13).unwrap()as f32;
+                let my=(rng.next_range(0,400).unwrap(),rng.next_range(0,400).unwrap(),rng.next_range(1,60).unwrap(),rng.next_range(1,60).unwrap());
+                let t=(rng.next_range(0,400).unwrap(),rng.next_range(0,400).unwrap(),rng.next_range(1,60).unwrap(),rng.next_range(1,60).unwrap());
+                let got=damage_colliding(&r,&aux,None,my,t,(8400,2400),&input).unwrap();
+                assert_eq!(got,Some(r_intersects(my,t)),"type {ty} style {style} my {my:?} t {t:?}");
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -6990,7 +7060,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-pub mod presentation_ids;mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+pub mod presentation_ids;pub mod spatial;mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;

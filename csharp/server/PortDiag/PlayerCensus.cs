@@ -66,6 +66,12 @@ internal static class PlayerCensus
 	// Arena geometry, in tiles, relative to (_ax, _floor): _floor is the walking row (its top is the ground).
 	private static int _ax, _floor, _trackRow;
 	private static bool _built;
+	/// The arena box in tiles (x0, y0, x1, y1), once built: the gameplay trace hashes its tiles (GameplayTrace.cs).
+	internal static bool ArenaBox(out int x0, out int y0, out int x1, out int y1)
+	{
+		x0 = _ax; y0 = _floor - 45; x1 = _ax + 160; y1 = _floor + 12;
+		return _built;
+	}
 	private static string _buildNote = "not built";
 
 	private sealed class Phase
