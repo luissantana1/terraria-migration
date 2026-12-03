@@ -106,3 +106,20 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
   707,639, managed 0, failures 0, declined none; item 2,880,344 / 0 / 0; world md5 unchanged. 600-tick arms
   (`run-server-486839.log`, and after UpdateAfterEquips `run-server-489868.log`): md5 `3c845d60b2ea` = `mybase`.
   The census does not mount anything yet: the mount census phase comes with the entries (unit 44c).
+
+### Next (unit 44c onward), as found 2026-12-02
+
+- `Dismount` / `SetMount` / `TryDismount` (CanDismount) / `CheckMountBuff` / `TryEarlyDismount` become player entries
+  880..884 (unit 55, `u55_mount.rs`); `PLAYER_UNIT_COUNT` and the C# `PlayerEntry.Slots` (688 today) grow to 56 units
+  (holes at 43..54: those ids are the item pump's). A rewriter mode `mount-unit-boundaries` wraps the `Mount` methods to
+  `PlayerBridge.RunMount*(this, mountedPlayer, entry, .., XCSharp)`, which runs the native entry for
+  `mountedPlayer` when `mountedPlayer.mount == this` (else managed). The existing CALLs 160, 161, 169, 180, 639 then
+  reach native bodies with no change at their sites.
+- Needs natively: `Collision.TryChangingSizeFromBottomCenter` → `TileCollisionInStepsOf16` (`SlopeCollision` over the
+  native grid); `Player.shadowPos` is not in the record (a presentation array): its offsets go out as a presentation
+  command; `ClearBuff` / `AddBuff` are native entries 450 / 448 (entry CALLs); `StopPettingAnimal` CALL 547; the
+  `PlayerSize` delegates (Bat/Pixie/Rat, DelegateMethods.Mount) port natively; `DoSpawnDust`, the PalChillet sound and
+  the achievement are presentation; `NetMessage.SendData(13)` is a NET_SEND.
+- Then units 45-48 of the table (UpdateEffects, UpdateFrame, abilities/drill, Minecart physics and `FrameTrack`, the
+  player's remaining mount CALLs 14, 16, 133, 593, 638, 736, 117), a census phase that mounts each type, and the
+  ride/fly/drill/minecart client play test.
