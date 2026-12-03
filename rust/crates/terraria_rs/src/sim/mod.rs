@@ -98,6 +98,31 @@ pub fn push_effect(e: Effect) {
     with_sim(|s| s.push_effect(e));
 }
 
+static DEFER_EFFECTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the pumps queue their presentation commands as effects (step 1d) instead of yielding them to the host.
+pub fn deferring() -> bool {
+    DEFER_EFFECTS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// When deferring, queue `c` as an effect of `source` / `entity` if it is presentation only (the shared command
+/// protocol's PRESENTATION and SOUND kinds) and return true: the pump then resumes at once, as after a host answer with
+/// no value. Otherwise false: the command goes to the host as before.
+pub fn defer_presentation(source: u8, entity: i32, c: &crate::npc::NpcCommand) -> bool {
+    use crate::npc::{NPC_CMD_PRESENTATION, NPC_CMD_SOUND};
+    if !deferring() || !matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND) {
+        return false;
+    }
+    push_effect(Effect { tick: 0, source, entity, kind: c.kind, ints: c.ints, floats: c.floats });
+    true
+}
+
+#[no_mangle]
+pub extern "C" fn trs_sim_set_defer_effects(on: i32) -> i32 {
+    DEFER_EFFECTS.store(on != 0, std::sync::atomic::Ordering::Relaxed);
+    SIM_OK
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // FFI (`SimHost.cs`).
 

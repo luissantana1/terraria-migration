@@ -72,11 +72,40 @@ Input is written straight into `Main.player[n]`.
     193,582 native, 0 managed, 0 failures.
   - The world md5 was unchanged in all three.
 
+### Testing rule (user, 2026-12-03)
+- Hash runs are dropped from step 1 on: the engine rewrite changes the hashes by design.
+- Each sub-step gets a smoke test instead:
+  - `cargo test`;
+  - server and host builds with 0 errors;
+  - one short oracle run with the new flag on, which must finish without errors, failures or unhandled effects.
+
+### 1b (2026-12-03): inputs
+- New rewriter mode `sim-input`, applied to `server/` and `host/`: 2 edits each, then 0.
+  - `Player.Update_ReadInput` ends with `SimInput.FromLocal(this, i)`.
+  - `MessageBuffer` case 13 records `SimInput.FromNetwork(player13)` before its final `break`. The early break, a
+    packet about the local player, writes nothing.
+- The oracle scripts (`PlayerCensus.Tick`, `ORACLE_INPUT`) call `SimInput.FromScript`.
+- `SimInput.Apply` writes a `PlayerInput` back into a `Player`. It is the path for the native client (step 9); nothing
+  calls it yet.
+- Smoke: the census with `SIM_INTERFACE=1` recorded 6,615 inputs over 7,118 ticks, with 50/50 phases, 0 managed calls
+  and 0 failures.
+
+### 1d, part 1 (2026-12-03): NPC and player presentation deferred
+- The three pump chokepoints queue PRESENTATION and SOUND commands as effects and resume at once with a blank
+  answer. They are `npc.rs` `advance` (AI), `npc/update.rs` `advance_update` and `player.rs` `advance`; the shared
+  helper is `sim::defer_presentation`, switched by `trs_sim_set_defer_effects`.
+- `SIM_EFFECTS=1` turns deferral on.
+- `SimEffects` plays the queue after the tick through `NpcBridge.PlayEffect` / `PlayerBridge.PlayEffect`
+  (`SimEffectsBridges.cs`), which call the bridges' own `Execute`.
+- Smoke (600 ticks, every module live, `SIM_EFFECTS=1`): 445 effects played, 0 unhandled. NPC was 0 managed calls
+  and 0 failures.
+
 ## Open
 
 - **1b:** inputs recorded at the three sources (rewriter mode `sim-input` for `Update_ReadInput` and `MessageBuffer`
   case 13; the oracle scripts call `SimInput.FromScript`).
-- **1d:** the pumps' presentation commands to the effect queue, and the dispatch per source.
+- **1d, rest:** the projectile pump's presentation and sound kinds, the item pump's VISUAL_EFFECTS, and the
+  player's presentation CALLs (EMIT_USE_VISUALS, ADD_LIGHT, PLAY_SOUND, ...).
 - **1e:** Rust owns the phase order of `DoUpdateInWorld_Inner`.
 - **1f:** the table of the remaining synchronous callbacks (the host surface), with the step that removes each.
 - **Client check of the deferred effects:** needs the user's play test.

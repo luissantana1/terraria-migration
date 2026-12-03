@@ -1556,7 +1556,19 @@ fn advance(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContex
     }
     state.steps += 1;
     let mut rng = state.rng.to_rng()?;
-    let result = dispatch(state, host, ctx, &mut rng);
+    let mut result = dispatch(state, host, ctx, &mut rng);
+    // Step 1d: a presentation command becomes an effect and the AI goes on at once (sim::defer_presentation).
+    let blank = NpcHostResult::default();
+    while let Ok(c) = &result {
+        if !crate::sim::defer_presentation(crate::sim::effect::FX_NPC, state.record.who_am_i, c) {
+            break;
+        }
+        if state.steps >= NPC_AI_MAX_STEPS {
+            return Err(NPC_ERR_BAD_STATE);
+        }
+        state.steps += 1;
+        result = dispatch(state, Some(&blank), ctx, &mut rng);
+    }
     state.rng = NpcRng::from_rng(&rng);
     result
 }

@@ -79,6 +79,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_layout(out int input, out int sync, out int effect, out int entity, out int world);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_begin_tick(uint tick);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_end_tick();
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_set_defer_effects(int on);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_record_input(NativePlayerInput* input);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_record_sync(NativePlayerSync* sync);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_input_counts(out int inputs, out int syncs);
@@ -97,7 +98,13 @@ internal static unsafe class SimHost
 	{
 		get
 		{
-			if (_state == 0) _state = Environment.GetEnvironmentVariable("SIM_INTERFACE") == "1" || Environment.GetEnvironmentVariable("SIM_SNAPSHOT_SWEEP") == "1" ? (LayoutOk() ? 1 : -1) : -1;
+			if (_state == 0)
+			{
+				bool effects = Environment.GetEnvironmentVariable("SIM_EFFECTS") == "1";
+				_state = Environment.GetEnvironmentVariable("SIM_INTERFACE") == "1" || effects || Environment.GetEnvironmentVariable("SIM_SNAPSHOT_SWEEP") == "1" ? (LayoutOk() ? 1 : -1) : -1;
+				// Step 1d: the pumps queue presentation as effects, played in EndTick (SimEffects).
+				if (_state == 1 && effects) { trs_sim_set_defer_effects(1); Console.WriteLine("[SIM] effects deferred"); }
+			}
 			return _state == 1;
 		}
 	}
@@ -230,6 +237,6 @@ internal static unsafe class SimHost
 
 	internal static string Summary()
 	{
-		return "[SIM] ticks=" + Ticks + " entities=" + Entities + " inputs=" + Inputs + " syncs=" + Syncs + " effects=" + SimEffects.Played;
+		return "[SIM] ticks=" + Ticks + " entities=" + Entities + " inputs=" + Inputs + " syncs=" + Syncs + " effects=" + SimEffects.Played + " unhandled=" + SimEffects.Unhandled;
 	}
 }

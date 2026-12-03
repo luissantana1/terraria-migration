@@ -2848,7 +2848,20 @@ fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
     }
     state.steps += 1;
     let mut rng = state.rng.to_rng().map_err(|_| PLAYER_ERR_RNG)?;
-    let result = dispatch(state, host, ctx, &mut rng);
+    let mut result = dispatch(state, host, ctx, &mut rng);
+    // Step 1d: a presentation command becomes an effect and the entry goes on at once (sim::defer_presentation).
+    let blank = PlayerHostResult::default();
+    while let Ok(c) = &result {
+        if !crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, state.record.who_am_i, c) {
+            break;
+        }
+        if state.steps >= PLAYER_MAX_STEPS {
+            return Err(PLAYER_ERR_BAD_STATE);
+        }
+        state.steps += 1;
+        state.waiting = c.kind;
+        result = dispatch(state, Some(&blank), ctx, &mut rng);
+    }
     state.rng = PlayerRng::from_rng(&rng);
     // `waiting` follows the returned command, as `yield_at` / `finish` set it. A path that returns a command without them
     // (the owner-only torch machine did) would otherwise leave waiting at 0, which is DONE, and the next resume would

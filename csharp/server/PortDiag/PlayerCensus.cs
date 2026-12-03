@@ -710,6 +710,7 @@ internal static class PlayerCensus
 		}
 		Release(p);
 		_phases[_phaseIndex].Controls(p, (int)(t - _phaseStart));
+		SimInput.FromScript(p);
 	}
 
 	private static void Release(Player p)

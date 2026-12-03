@@ -1,0 +1,32 @@
+namespace Terraria.PortDiag;
+
+// Platform step 1d (plans/63): the deferred effects of the NPC and player pumps, played after the tick by SimEffects
+// through the handlers that answered the same commands before (Execute's Presentation and Sound cases).
+internal static unsafe partial class NpcBridge
+{
+	internal static bool PlayEffect(int entity, ref SimHost.NativeEffect e)
+	{
+		NPC npc = entity >= 0 && entity < Main.maxNPCs ? Main.npc[entity] : null;
+		var c = ToCommand(ref e);
+		var result = default(NativeNpcHostResult);
+		return Execute(npc, ref c, ref result);
+	}
+
+	internal static NativeNpcCommand ToCommand(ref SimHost.NativeEffect e)
+	{
+		var c = new NativeNpcCommand { Kind = e.Kind };
+		for (int k = 0; k < 8; k++) { c.Ints[k] = e.Ints[k]; c.Floats[k] = e.Floats[k]; }
+		return c;
+	}
+}
+
+internal static unsafe partial class PlayerBridge
+{
+	internal static bool PlayEffect(int entity, ref SimHost.NativeEffect e)
+	{
+		if (entity < 0 || entity >= 255) return false;
+		var c = NpcBridge.ToCommand(ref e);
+		var result = default(NativePlayerHostResult);
+		return Execute(Main.player[entity], ref c, &result);
+	}
+}

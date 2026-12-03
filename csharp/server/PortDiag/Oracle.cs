@@ -2162,6 +2162,7 @@ public static class Oracle
 			_inputHolding = false;
 			_inputAimOn = false;
 		}
+		SimInput.FromScript(p);
 	}
 
 	/// Called from DoUpdate after PlayerInput.SetZoom_Unscaled() (server Main.cs, csharp/WIRING.md). That call

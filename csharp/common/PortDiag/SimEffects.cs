@@ -39,10 +39,14 @@ internal static unsafe class SimEffects
 		}
 	}
 
-	// The handler of each source; filled in as the pumps move their presentation commands to the queue (1d).
+	// The handler of each source (the module whose pump queued the effect).
 	private static bool Dispatch(ref SimHost.NativeEffect e)
 	{
-		_ = e;
-		return false;
+		switch (e.Source)
+		{
+			case FxNpc: return NpcBridge.PlayEffect(e.Entity, ref e);
+			case FxPlayer: return PlayerBridge.PlayEffect(e.Entity, ref e);
+			default: return false;
+		}
 	}
 }
