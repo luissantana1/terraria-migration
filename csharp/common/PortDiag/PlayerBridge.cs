@@ -601,6 +601,7 @@ internal static unsafe partial class PlayerBridge
 		if (Main.masterMode) w |= 1UL << 3;
 		if (Main.getGoodWorld) w |= 1UL << 4;
 		if (Main.remixWorld) w |= 1UL << 5;
+		ItemDefaultsBridge.PushWorldConditions();
 		if (Main.zenithWorld) w |= 1UL << 6;
 		if (Main.dontStarveWorld) w |= 1UL << 7;
 		if (Main.bloodMoon) w |= 1UL << 8;

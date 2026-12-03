@@ -324,6 +324,7 @@ internal static unsafe class DropBridge
 		if (Main.dayTime) w |= WDayTime;
 		if (Main.bloodMoon) w |= WBloodMoon;
 		if (Main.remixWorld) w |= WRemix;
+		ItemDefaultsBridge.PushWorldConditions();
 		if (Main.tenthAnniversaryWorld) w |= WTenth;
 		if (Main.dontStarveWorld) w |= WDontStarve;
 		if (WorldGen.Skyblock.lowTiles) w |= WSkyblockLow;

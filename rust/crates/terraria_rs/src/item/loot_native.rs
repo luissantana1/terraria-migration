@@ -571,7 +571,7 @@ mod tests {
                 }
             }
         }
-        // The variant ids (157, 2623) refuse until D8 is decided: a fault is the documented answer, not a crash.
-        assert!(ok > faults * 4, "ok {ok} faults {faults}");
+        // D8 (variants as data): the variant spawns (157, 2623) run with the world's remix condition; no fault is expected.
+        assert_eq!(faults, 0, "ok {ok} faults {faults}");
     }
 }

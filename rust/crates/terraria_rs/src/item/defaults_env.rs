@@ -202,6 +202,17 @@ pub extern "C" fn trs_item_registry_set_count(count: i32) -> i32 {
     })
 }
 
+/// Pushes the world's variant conditions (bit k-1 is `CONDITION` k of `item::variant_table`) and `Main.infectedSeed`
+/// (bit 16) for the native envs that set item defaults outside `trs_item_set_defaults` (world items, loot, drops, the
+/// player's pickups). Returns 0.
+#[no_mangle]
+pub extern "C" fn trs_item_set_world_conditions(bits: u32) -> i32 {
+    crate::guard(|| {
+        super::registry::set_world_conditions(bits);
+        0
+    })
+}
+
 /// What `trs_item_set_defaults` returns besides the record: the variant id, the sound kind and name (a UTF-8 slice of
 /// static data), and the presentation flags. `presentation` 1 means the caller runs the managed body instead.
 #[repr(C)]

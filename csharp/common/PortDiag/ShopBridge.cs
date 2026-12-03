@@ -537,6 +537,12 @@ internal static unsafe class ShopBridge
 			Player scratch = players[0];
 			Main.npc = new NPC[savedNpc.Length];
 			var chest = Chest.CreateShop();
+			// Shop type 19 (the travelling merchant) copies Main.travelShop, which the server rolls at world load
+			// (WorldGen.cs 5185) outside the oracle's pinned state: pin it to a fixed stock for the shop phase so the
+			// stock counts repeat run to run. The travel phase below restores and rolls its own states.
+			Array.Clear(Main.travelShop, 0, Main.travelShop.Length);
+			int[] pinnedTravel = { 2214, 2215, 2216, 2217, 2223, 2272, 2266, 3262 };
+			Array.Copy(pinnedTravel, Main.travelShop, Math.Min(pinnedTravel.Length, Main.travelShop.Length));
 			var pre = new long[AtomSlots];
 			var post = new long[AtomSlots];
 

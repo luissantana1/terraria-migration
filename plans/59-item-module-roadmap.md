@@ -1465,11 +1465,33 @@ ABI 40: closed on the gate above. Next: ABI 41 (chests and shops).
 
 ABI 41: closed on the gate above (the type 19 open item does not affect a gate; managed and native agree in every run).
 
-### Module 7 close-out: remaining
+### Module 7 close-out (2026-12-02)
 
-- ABI 36 gaps G3 and G5 (carried from the item gate).
-- ABI 37: the availability route (recipe availability) not yet exercised by a live run.
-- The automated item client play test (use, buy, sell, chest, loot bag), for the user.
+Done:
+- **ABI 36 G3** (item census): closed by the full gate of `reports/run-server-453034.log` (7,000 ticks, every live flag:
+  item 2,880,344 native / 0 managed / 0 failures, declined none).
+- **ABI 36 G5, world variant conditions (D8):** the native envs outside `trs_item_set_defaults` (world items, loot,
+  drops, the player's pickups) answered only the remix condition and faulted on Get Good, Mechdusa, Skyblock and
+  `Main.infectedSeed`. Now `item::registry` holds the world's conditions, pushed by `trs_item_set_world_conditions`
+  (`ItemDefaultsBridge.PushWorldConditions`, called where each bridge packs its world: item, player, loot, drops);
+  remix still comes per run (sweeps vary it). Test `variant_conditions_come_from_the_pushed_world`. The loot test now
+  requires 0 faults (the 157 / 2623 refusal comment was stale: D8 was decided 2026-12-01 and they run natively).
+- **ABI 36 G5, explicit variant path:** `ITEM_DEFAULTS_SWEEP` gained a world-variant phase: every type under the 16
+  combinations of remix, Get Good, Skyblock and infected seed, and the 25 variant-eligible types also with each of the 5
+  variants as the explicit argument. `[ITEM] variant sweep: cases 101120, with a variant 584, errors 0, mismatches 0`.
+- **ABI 36 G5, wider stack grid:** CanStack 5,184 cases and TryAddStack 13,720 cases (stacks and maxes at the
+  99/100/9999 edges, coins, torches, ammo, amounts up to int.MaxValue), 0 mismatches.
+- **Shop type 19:** the travelling merchant's shop copies `Main.travelShop`, which the server rolls at world load
+  (`WorldGen.cs` 5185) outside the oracle's pinned state. The shop sweep now pins it to a fixed stock. Two runs:
+  non-empty stock slots 181,098 both, sweep 11,664 / 0, travel 864 / 0.
+- Evidence: `reports/run-server-472949.log`, `reports/run-server-473641.log` (600 ticks, PLAYER_LIVE ITEM_DEFAULTS_LIVE
+  SHOPS_LIVE SHOPS_SWEEP TILE_GRID_SHADOW ITEM_DEFAULTS_SWEEP ITEM_VALUE_SWEEP): both md5 `3c845d60b2ea` = `mybase`, world
+  md5 `36be1e8e` unchanged. An earlier default 600-tick run (`run-server-472039.log`, no live flag) differed only in the
+  `rng=` column at tick 487 (+4 draws): the known flake, not this change.
+- D8: decided 2026-12-01 (variants as data); confirmed by the user 2026-12-02. Nothing open.
+
+Remaining (client side, needs the user's machine):
+- ABI 37: the availability route (recipe availability) is client-only; exercised by the item client play test.
+- The automated item client play test (use, buy, sell, chest, loot bag, pickups, crafting): needs Steam and a quiet
+  machine.
 - PORT_PLAN.md update for the user (module 7 status; not edited here, not staged).
-- Open from ABI 41: shop type 19 stock count varies run to run (see above); find the unpinned input in its body.
-- D8 stays open.

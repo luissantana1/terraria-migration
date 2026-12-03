@@ -187,14 +187,21 @@ impl DefaultsEnv for NativeDefaults<'_> {
         native_lookups::proj_hook(id)
     }
     fn variant_condition(&self, condition: u8) -> bool {
+        // Remix comes with the run (sweeps vary it per case); the other world conditions from the pushed world state.
         if condition == CONDITION_REMIX_WORLD {
             self.remix
         } else {
-            self.lack(false)
+            match super::registry::world_condition(condition) {
+                Some(b) => b,
+                None => self.lack(false),
+            }
         }
     }
     fn infected_seed(&self) -> bool {
-        self.lack(false)
+        match super::registry::world_infected_seed() {
+            Some(b) => b,
+            None => self.lack(false),
+        }
     }
     fn is_a_material(&self, id: i32) -> bool {
         match native_lookups::is_a_material(id) {
@@ -810,6 +817,24 @@ mod tests {
 
     fn player_at(x: f32, y: f32, zone_desert: bool) -> PlayerRow {
         PlayerRow { active: true, dead: false, team: 0, position: Vec2::new(x, y), width: 20, height: 42, zone_desert, grab: PlayerGrabFlags::default() }
+    }
+
+    #[test]
+    fn variant_conditions_come_from_the_pushed_world() {
+        // D8: the native env answers all four ItemVariants conditions; remix from the run, the rest from the world push.
+        use crate::item::defaults::apply_defaults_with_variant;
+        use crate::item::variant_table::{VARIANT_DISABLED_BOSS_SUMMON, VARIANT_REBALANCED, VARIANT_STRONGER};
+        let _g = install(None);
+        // Get Good (bit 1) and Mechdusa (bit 2) met, Skyblock not; Main.infectedSeed off.
+        crate::item::registry::set_world_conditions((1 << 1) | (1 << 2));
+        let cases = [(false, 197, VARIANT_REBALANCED), (false, 556, VARIANT_DISABLED_BOSS_SUMMON), (true, 157, VARIANT_STRONGER), (false, 157, 0), (false, 5687, 0)];
+        for (remix, t, want) in cases {
+            let fault = Cell::new(0);
+            let env = NativeDefaults::new(remix, &fault);
+            let mut rec = ItemRecord::new_item();
+            let (_, v) = apply_defaults_with_variant(&mut rec, t, &env, None).expect("defaults run");
+            assert_eq!((v, fault.get()), (want, 0), "type {t} remix {remix}");
+        }
     }
 
     #[test]

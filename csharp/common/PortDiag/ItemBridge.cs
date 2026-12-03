@@ -340,6 +340,7 @@ internal static unsafe class ItemBridge
 		if (Main.dayTime) flags |= 1UL << 0;   // ITEM_WORLD_DAY_TIME
 		if (Main.expertMode) flags |= 1UL << 1; // ITEM_WORLD_EXPERT
 		if (Main.remixWorld) flags |= 1UL << 2; // ITEM_WORLD_REMIX
+		ItemDefaultsBridge.PushWorldConditions();
 		if (Main.isThereAWorldSurface) flags |= 1UL << 3; // ITEM_WORLD_WORLD_SURFACE
 		if (Main.raining) flags |= 1UL << 4;    // ITEM_WORLD_RAINING
 		if (DD2Event.Ongoing) flags |= 1UL << 5; // ITEM_WORLD_DD2_ONGOING

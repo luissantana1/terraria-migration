@@ -71,7 +71,8 @@ internal static unsafe class ItemValueSweep
 				Count(1, managed == native, "has=" + has + " custom=" + custom + " value=" + value, ref n, ref bad, ref first);
 			}
 			// CanStack: types and prefixes (bytes), both orders.
-			int[] types = { 0, 1, 2, 3, 5 }, prefixes = { 0, 1, 2, 62, 255 };
+			// ABI 36 G5: wider grid (coins, torches, ammo, a 9999-stack material, an unstackable tool, the last vanilla id).
+			int[] types = { 0, 1, 2, 3, 5, 8, 40, 71, 74, 97, 3930, ItemID.Count - 1 }, prefixes = { 0, 1, 2, 62, 81, 255 };
 			foreach (int t1 in types) foreach (int t2 in types) foreach (int p1 in prefixes) foreach (int p2 in prefixes)
 			{
 				Item a = new Item(); a.type = t1; a.prefix = (byte)p1;
@@ -81,7 +82,10 @@ internal static unsafe class ItemValueSweep
 				Count(2, native == (managed ? 1 : 0), "t1=" + t1 + " p1=" + p1 + " t2=" + t2 + " p2=" + p2, ref n, ref bad, ref first);
 			}
 			// TryAddStack: a slot grid against each item type and amount; the air max is SetDefaults' maxStack, as the caller gives it.
-			int[] slotTypes = { 0, 1, 5 }, slotStacks = { 0, 1, 50, 99 }, slotMaxes = { 0, 99 }, itemTypes = { 0, 1, 5, 7 }, amounts = { -3, 0, 1, 30, 200 };
+			// ABI 36 G5: wider grid: stacks and maxes at the 99/100/9999 edges, coins (100), torches and ammo (9999), an
+			// unstackable tool, and amounts up to int.MaxValue (the overflow edge of stack + amount).
+			int[] slotTypes = { 0, 1, 5, 8, 40, 71, 74 }, slotStacks = { 0, 1, 50, 99, 100, 9998, 9999 }, slotMaxes = { 0, 1, 99, 100, 9999 },
+				itemTypes = { 0, 1, 5, 7, 8, 40, 71, 74 }, amounts = { -3, 0, 1, 30, 200, 9999, int.MaxValue };
 			foreach (int st in slotTypes) foreach (int ss0 in slotStacks) foreach (int sm in slotMaxes) foreach (int it0 in itemTypes) foreach (int amt in amounts)
 			{
 				Item probe = new Item();

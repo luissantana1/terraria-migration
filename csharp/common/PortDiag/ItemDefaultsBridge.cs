@@ -241,6 +241,17 @@ internal static unsafe class ItemDefaultsBridge
 		}
 	}
 
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_item_set_world_conditions(uint bits);
+
+	/// Pushes the variant conditions and Main.infectedSeed (bit 16) for the native envs that set item defaults outside
+	/// trs_item_set_defaults (world items, loot, drops, the player's pickups). Called where each bridge packs its world.
+	internal static void PushWorldConditions()
+	{
+		uint bits = Conditions();
+		if (Main.infectedSeed) bits |= 1u << 16;
+		trs_item_set_world_conditions(bits);
+	}
+
 	/// The condition bits (bit k-1 is CONDITION k of `item::variant_table`): Remix, Get Good, Mechdusa, Skyblock.
 	internal static uint Conditions()
 	{

@@ -188,6 +188,7 @@ internal static unsafe class LootBridge
 	{
 		uint f = 0;
 		if (Main.remixWorld) f |= FlagRemix;
+		ItemDefaultsBridge.PushWorldConditions();
 		if (Main.masterMode) f |= FlagMaster;
 		if (WorldGen.crimson) f |= FlagCrimson;
 		if (p.extraAccessory) f |= FlagExtraAccessory;
