@@ -123,3 +123,37 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
 - Then units 45-48 of the table (UpdateEffects, UpdateFrame, abilities/drill, Minecart physics and `FrameTrack`, the
   player's remaining mount CALLs 14, 16, 133, 593, 638, 736, 117), a census phase that mounts each type, and the
   ride/fly/drill/minecart client play test.
+
+### Unit 44c (2026-12-03): the mount entries (player unit 55)
+
+- `player/u55_mount.rs`: `Mount.Dismount` (880), `SetMount` (881), `TryDismount` (882), `CheckMountBuff` (883),
+  `TryEarlyDismount` (884) ported on `state.statics.mount`. The dismount body is shared (phases 100..104); the checks
+  jump into it. Native: the buffs (`buffs::clear_buff` / `find_buff_index` / `add_buff` inline), `Reset`, the
+  mount-specific objects (`MountRecord::set_specific`: a new `DrillMountData` has its eight beams at -1), the
+  `PlayerSize` delegates (Bat 20x18, Pixie 8x14, Rat 14x14), `FinalizeMountData`, and
+  `Collision.TryChangingSizeFromBottomCenter` over the held grid (`tile_grid::try_changing_size_from_bottom_center`, the
+  composed collision `try_change_size` with the `Collision` statics in and out). Host: NET_SEND 13 (owner only) and CALL
+  861 (`PlayerMountCalls.cs`), one op per call in pristine order: StopPettingAnimal (petting is not in the record),
+  `DoSpawnDust` (client dust, draws `Main.rand` there), the `shadowPos` shifts, the PalChillet sound, achievement 32.
+- `PLAYER_UNIT_COUNT` 56, C# `PlayerEntry.Slots` 896; units 43..54 stay the item pump's (never routed by the player).
+- Rewriter mode `mount-unit-boundaries`: the five methods keep their signatures and call `PlayerBridge.RunMount*(this,
+  player, entry, args, <Name>CSharp)`; native when `player.mount == this`, else managed (counted). 5 edits per tree,
+  then 0 (fixed point). The existing CALLs 160, 161, 169, 180, 639 reach the native bodies unchanged.
+- Census: phase `mounts` (before `entry-reach`): every mount type for 10 ticks (SetMount at the phase spot, ride right
+  with a jump, TryEarlyDismount, TryDismount, Dismount if still on); `[PLAYER-CENSUS] mounts:` counts the types mounted
+  and dismounted.
+- `PlayerBridge.PackFacts` packs `CanFly` through `CanFlyFact`: inside `SetMount` (type 54 set, its
+  `SelectiveFlyingMountData` not yet created) pristine's `CanFly` throws on the null object; a pump started or resumed in
+  that window (AddBuff's, managed or native) packed the fact and failed. Nothing reads the fact there.
+- Evidence: cargo test 1,469 passed. 600-tick arms default / PLAYER_LIVE / PLAYER_LIVE+UPDATE_ALL
+  (`run-server-504835`, `505038`, `505183`) and all live flags (`508480`): md5 `3c845d60b2ea` = `mybase`; unit 55 runs
+  natively there too (CheckMountBuff from ResetEffects, 599/0/0). Census `mounts` alone (PLAYER_CENSUS_ONLY, 760 ticks):
+  native and managed arms the same file (md5 `1839c9a6cccb`; one earlier native run drifted at tick 733, an NPC spawn,
+  and its rerun matched: run-to-run noise). 7,000-tick gate with every live flag and the census (`run-server-508595`):
+  49/49 phases, player native 714,301, managed 0, failures 0, declined none; unit 55 7,528/0/0, entries 880..884 all
+  reached; `mounts: types 66, mounted 66, dismounted 66`; item 2,883,941 / 0 / 0; world md5 `36be1e8e` unchanged.
+
+### Next (units 45-48)
+
+UpdateEffects and UpdateFrame (CALL 166 and the frame CALLs), abilities and drill (167, 168), Minecart physics and
+`FrameTrack`, the player's remaining mount CALLs (14, 16, 133, 593, 638, 736, 117), then the client play test.

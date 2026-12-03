@@ -4211,6 +4211,24 @@ fn tile_collision_steps(
     Ok(amount)
 }
 
+/// `Collision.TryChangingSizeFromBottomCenter(hitbox, tw, th, out changedHitbox)` for native callers holding the grid
+/// (plans/61: the mount's dismount and size checks). `flags` are the `Collision` result statics in and out, in the order
+/// `up`, `down`, `stair`, `stairFall`, `sloping` (the composed collision calls write them as pristine's do).
+pub(crate) fn try_changing_size_from_bottom_center(
+    grid: &Grid,
+    flags: &mut [bool; 5],
+    hit: TrsRectangle,
+    tw: i32,
+    th: i32,
+    max_x: i32,
+    max_y: i32,
+) -> Result<(bool, TrsRectangle), i32> {
+    let mut s = ComposeState { up: flags[0], down: flags[1], stair: flags[2], stair_fall: flags[3], sloping: flags[4] };
+    let out = try_change_size(grid, &mut s, hit, tw, th, max_x, max_y)?;
+    *flags = [s.up, s.down, s.stair, s.stair_fall, s.sloping];
+    Ok(out)
+}
+
 fn try_change_size(
     grid: &Grid,
     s: &mut ComposeState,

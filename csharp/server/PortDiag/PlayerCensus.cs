@@ -249,8 +249,50 @@ internal static class PlayerCensus
 			// wrappers never run in a census and their entry counters stay 0. This phase calls each wrapper once per tick through
 			// reflection on the synthetic player (the wrapper runs the native pump when PLAYER_LIVE=1). Its side effects are on
 			// the last phase, so the other phases are unaffected; coin luck and life are restored at its end.
+			// ABI 42 unit 55 (plans/61): every mount type in turn, MountTicks each: SetMount at the phase spot, ride right with a
+			// jump, TryEarlyDismount, TryDismount (even types) or Dismount (odd), then Dismount if it is still on. CheckMountBuff runs every tick (ResetEffects).
+			// Before entry-reach, which leaves the player dead.
+			P("mounts", MountID.Count * MountTicks, p => { _mountsMounted = 0; _mountsDismounted = 0; }, (p, r) => MountStep(p, r), p => MountTeardown(p)),
 			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
 		};
+	}
+
+	// ---- ABI 42 mounts --------------------------------------------------------------------------------------------
+
+	private const int MountTicks = 10;
+	private static int _mountsMounted, _mountsDismounted;
+
+	private static void MountStep(Player p, int r)
+	{
+		int t = r / MountTicks, k = r % MountTicks;
+		if (k == 0)
+		{
+			Place(p, _ax + 15, _floor);
+			p.mount.SetMount(t, p);
+			if (p.mount.Active && p.mount.Type == t) _mountsMounted++;
+			return;
+		}
+		p.controlRight = k < 7;
+		p.controlJump = k >= 3 && k < 5;
+		if (k == 7) p.mount.TryEarlyDismount(p);
+		// Even types: TryDismount; odd types: Dismount directly (every other one with ignoreEffect).
+		if (k == 8 && p.mount.Active)
+		{
+			if (t % 2 == 0) p.mount.TryDismount(p);
+			else p.mount.Dismount(p, t % 4 == 3);
+		}
+		if (k == 9)
+		{
+			if (p.mount.Active) p.mount.Dismount(p);
+			if (!p.mount.Active) _mountsDismounted++;
+		}
+	}
+
+	private static void MountTeardown(Player p)
+	{
+		if (p.mount.Active) p.mount.Dismount(p);
+		ClearBuffs(p);
+		Console.WriteLine("[PLAYER-CENSUS] mounts: types " + MountID.Count + ", mounted " + _mountsMounted + ", dismounted " + _mountsDismounted);
 	}
 
 	// ---- ABI 34 phases ---------------------------------------------------------------------------------------------

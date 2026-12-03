@@ -528,7 +528,10 @@ pub const PLAYER_UNIT_SPAWN: i32 = 39;
 pub const PLAYER_UNIT_TELEPORT: i32 = 40;
 pub const PLAYER_UNIT_STATUS: i32 = 41;
 pub const PLAYER_UNIT_ONHIT_CONTACT: i32 = 42;
-pub const PLAYER_UNIT_COUNT: i32 = 43;
+// Units 43..=54 are the item pump's (entries 688..=879, plans/59 D6): never routed here.
+// ABI 42 (plans/61): the mount.
+pub const PLAYER_UNIT_MOUNT: i32 = 55;
+pub const PLAYER_UNIT_COUNT: i32 = 56;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -780,6 +783,12 @@ pub const PLAYER_ENTRY_APPLY_DAMAGE_TO_NPC_BY_IDENTIFIER: i32 = 674; // ApplyDam
 pub const PLAYER_ENTRY_APPLY_DAMAGE_TO_NPC: i32 = 675; // ApplyDamageToNPC(NPC, int, float, int, bool, PlayerNPCHitSource)
 pub const PLAYER_ENTRY_GIVE_IMMUNE_TIME_FOR_COLLISION_ATTACK: i32 = 676; // GiveImmuneTimeForCollisionAttack(int)
 pub const PLAYER_ENTRY_CAN_NPC_BE_HIT_BY_PLAYER_OR_PROJECTILE: i32 = 677; // CanNPCBeHitByPlayerOrPlayerProjectile(NPC, Projectile) -> bool
+// ABI 42 unit 55 (mount): `Mount` methods on the player's own mount (`mountedPlayer.mount == this`).
+pub const PLAYER_ENTRY_MOUNT_DISMOUNT: i32 = 880; // Mount.Dismount(Player, bool ignoreEffect)
+pub const PLAYER_ENTRY_MOUNT_SET_MOUNT: i32 = 881; // Mount.SetMount(int m, Player)
+pub const PLAYER_ENTRY_MOUNT_TRY_DISMOUNT: i32 = 882; // Mount.TryDismount(Player) -> bool
+pub const PLAYER_ENTRY_MOUNT_CHECK_BUFF: i32 = 883; // Mount.CheckMountBuff(Player)
+pub const PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT: i32 = 884; // Mount.TryEarlyDismount(Player)
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1424,6 +1433,19 @@ pub const PLAYER_CALL_PICKUP_POPUP: i32 = 858; // V: i1 count, i2 long text, i3 
 pub const PLAYER_CALL_PICKUP_NOTIFY: i32 = 859; // V: i1 has count, i2 count: AchievementsHelper.NotifyItemPickup(player, row 59[, count])
 pub const PLAYER_CALL_PICKUP_LUCY_AXE: i32 = 860; // V: LucyAxeMessage.Create(PickedUp, Top, (0, -7))
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
+// ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
+// the op, ints[2] its int argument, floats[0..4] its floats.
+pub const PLAYER_CALL_MOUNT_FX: i32 = 861;
+/// `if (petting.isPetting && petting.mount) StopPettingAnimal();` (the petting state is not in the record).
+pub const MOUNT_FX_STOP_PETTING: i32 = 0;
+/// `DoSpawnDust(mountedPlayer, isDismounting: i2 != 0)` (client dust; it draws `Main.rand` there).
+pub const MOUNT_FX_SPAWN_DUST: i32 = 1;
+/// `shadowPos[i] = (shadowPos[i] + (f0, f1)) - (f2, f3)` for every i (presentation positions).
+pub const MOUNT_FX_SHADOWS: i32 = 2;
+/// `SoundEngine.PlaySound(SoundID.PalChillet, Center)`.
+pub const MOUNT_FX_PAL_CHILLET_SOUND: i32 = 3;
+/// `AchievementsHelper.NotifyProgressionEvent(i2)`.
+pub const MOUNT_FX_ACHIEVEMENT: i32 = 4;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
 /// The ABI 32 CALL table ids are below this; ABI 33 adds the reflected CALLs 512.. (ABI 34: 560..) and the entry CALLs
@@ -2420,6 +2442,7 @@ mod u40_teleport;
 mod teleport_search;
 mod u41_status;
 mod u42_onhit_contact;
+mod u55_mount;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
 pub mod mount_record;
 pub mod mount_data_table;
@@ -2475,6 +2498,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_TELEPORT => u40_teleport::admits(entry),
         PLAYER_UNIT_STATUS => u41_status::admits(entry),
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
+        PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         _ => false,
     }
 }
@@ -2542,6 +2566,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_TELEPORT => u40_teleport::advance(state, host, ctx, rng),
         PLAYER_UNIT_STATUS => u41_status::advance(state, host, ctx, rng),
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
+        PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }
 }
@@ -2998,7 +3023,7 @@ pub(crate) mod tests {
         }
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 688);
+        assert_eq!(PLAYER_ENTRY_SLOTS, 896);
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");
         let buff_segments = [u25_buffs_a::ADMITTED, u26_buffs_b::ADMITTED, u27_buffs_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_UPDATE_BUFFS), buff_segments.iter().all(|&a| a), "UpdateBuffs is admitted only when all three segments are");

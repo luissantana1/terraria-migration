@@ -180,8 +180,9 @@ internal static class PlayerEntry
 	internal const int Teleport = 640, MagicConch = 641, ShellphoneSpawn = 642, DemonConch = 643, TeleportationPotion = 644; // unit 40 teleport
 	internal const int StatusFromNpc = 656, StatusToNpc = 657, StatusToPlayerPvP = 658; // unit 41 status
 	internal const int OnHit = 672, CollideWithNpcs = 673, ApplyDamageToNpcByIdentifier = 674, ApplyDamageToNpc = 675, GiveImmuneTimeForCollisionAttack = 676, CanNpcBeHitByPlayerOrPlayerProjectile = 677; // unit 42 onhit_contact
+	internal const int MountDismount = 880, MountSetMount = 881, MountTryDismount = 882, MountCheckBuff = 883, MountTryEarlyDismount = 884; // unit 55 mount (ABI 42)
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 688; // 43 units * 16
+	internal const int Slots = 896; // 56 units * 16 (units 43..54 are the item pump's: never routed here)
 }
 
 internal static unsafe partial class PlayerBridge
@@ -358,7 +359,8 @@ internal static unsafe partial class PlayerBridge
 	private static readonly string[] UnitNames = { "shared", "body1-5", "unused2", "unused3", "unused4", "unused5", "horizontal", "jump", "dash", "wings", "grapple", "liquid", "tiles",
 		"use", "gate", "styles", "melee", "shootA", "shootB", "shootC", "mining", "placeTiles", "placeMisc", "tools", "owner",
 		"buffsA", "buffsB", "buffsC", "buffOps", "reset", "equips", "armor", "equipFuncA", "equipFuncB", "sets", "luck", "regen",
-		"hurt", "dodgeDeadGhost", "spawn", "teleport", "status", "onhitContact" };
+		"hurt", "dodgeDeadGhost", "spawn", "teleport", "status", "onhitContact",
+		"item43", "item44", "item45", "item46", "item47", "item48", "item49", "item50", "item51", "item52", "item53", "item54", "mount" };
 	internal static int UnitCount => UnitNames.Length;
 
 	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
@@ -715,7 +717,7 @@ internal static unsafe partial class PlayerBridge
 				if (m.CanUseWings) mf |= 1u << 2;
 				if (m.IsConsideredASlimeMount) mf |= 1u << 3;
 				if (m.CanHover()) mf |= 1u << 4;
-				if (m.CanFly(p)) mf |= 1u << 5;
+				if (CanFlyFact(m, p)) mf |= 1u << 5;
 				if (m.AnyTrackRider) mf |= 1u << 6;
 				if (m.MovementStatsAreAdditive) mf |= 1u << 7;
 				if (m.BlockExtraJumps) mf |= 1u << 8;
@@ -907,6 +909,16 @@ internal static unsafe partial class PlayerBridge
 			}
 			return status;
 		}
+	}
+
+	/// `mount.CanFly(p)` as a packed fact. Inside `SetMount` (after `_type = 54`, before its `SelectiveFlyingMountData` is
+	/// created) pristine's CanFly would throw on the null object; nothing reads the fact there (the commands in that window
+	/// are AddBuff's, the shadow shift, the sound), so the packing reads "not allowed to fly" instead of failing the pump.
+	private static bool CanFlyFact(Mount m, Player p)
+	{
+		if (m.Type == 54 && m._mountSpecificData is not Mount.SelectiveFlyingMountData)
+			return m.Active && m._data != null && m._data.flightTimeMax != 0;
+		return m.CanFly(p);
 	}
 
 	private static IEntitySource ProjectileSource(Player p, ref NativeNpcCommand c)

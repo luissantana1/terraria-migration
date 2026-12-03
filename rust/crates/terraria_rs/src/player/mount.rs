@@ -153,6 +153,31 @@ pub const SPEC_SELECTIVE_FLYING: i32 = 4;
 /// A cast of `_mountSpecificData` to the wrong class (pristine's InvalidCastException).
 pub const MOUNT_ERR_SPECIFIC: i32 = 4;
 
+/// `DrillMountData.beams.Length`.
+pub const DRILL_BEAMS: usize = 8;
+
+/// `MountID.Sets.DontDismountWhenCCed` (MountID.cs: `CreateBoolSet(55, 56, 61)`).
+pub fn dont_dismount_when_cced(t: i32) -> bool {
+    matches!(t, 55 | 56 | 61)
+}
+
+/// `MountID.Count`: the table's row count (the registry's, once mods add rows).
+pub fn mount_count() -> i32 {
+    MOUNT_DATA.len() as i32
+}
+
+/// `MountDelegatesData.PlayerSize` (DelegateMethods.Mount): the player size of delegate id `id` (1-based in
+/// `PLAYER_SIZE_NAMES`), or `None` for no delegate. Bat (20, 18), Pixie (8, 14), Rat (14, 14); each returns true.
+pub fn player_size(id: u8) -> Result<Option<(f32, f32)>, i32> {
+    match id {
+        0 => Ok(None),
+        1 => Ok(Some((20.0, 18.0))),
+        2 => Ok(Some((8.0, 14.0))),
+        3 => Ok(Some((14.0, 14.0))),
+        _ => Err(MOUNT_ERR_NAME),
+    }
+}
+
 /// `Mount.SuperCartJumpHeight` / `SuperCartJumpSpeed` (public statics that nothing in pristine writes).
 pub const SUPER_CART_JUMP_HEIGHT: i32 = 15;
 pub const SUPER_CART_JUMP_SPEED: f32 = 5.15;
@@ -320,6 +345,58 @@ impl MountRecord {
             angle_lerp(fr, 0.0, 0.5)
         };
         Ok(())
+    }
+
+    /// `Reset()` (pristine Mount.cs 680): `_data`, `_fatigue` and the ability cooldown, duration and active flag stay.
+    pub fn reset(&mut self) {
+        self.active = 0;
+        self.type_ = -1;
+        self.flip_draw = 0;
+        self.frame = 0;
+        self.frame_counter = 0.0;
+        self.frame_extra = 0;
+        self.frame_extra_counter = 0.0;
+        self.frame_state = 0;
+        self.fly_time = 0;
+        self.idle_time = 0;
+        self.idle_time_next = -1;
+        self.walking_grace_time_left = 0;
+        self.fatigue_max = 0.0;
+        self.ability_charging = 0;
+        self.ability_charge = 0;
+        self.aiming = 0;
+        self.should_super_cart = 0;
+    }
+
+    /// `_mountSpecificData = null` (`SPEC_NONE`) or a new object of `kind` (its constructor's values: a new
+    /// `DrillMountData` has eight beams aimed at `Point16.NegativeOne`). Every flattened field of the other kinds is zero,
+    /// as the host packs them.
+    pub fn set_specific(&mut self, kind: i32) {
+        let start = std::mem::offset_of!(MountRecord, spec_kind);
+        let end = std::mem::offset_of!(MountRecord, ext);
+        let base = self as *mut MountRecord as *mut u8;
+        // SAFETY: `MountRecord` is packed plain old data; the range lies inside it and zero is a valid value of every field.
+        unsafe { std::ptr::write_bytes(base.add(start), 0, end - start) };
+        self.spec_kind = kind;
+        if kind == SPEC_DRILL {
+            let first = std::mem::offset_of!(MountRecord, drill_beam0_cur_tile_target_x);
+            for k in 0..DRILL_BEAMS {
+                for f in 0..2 {
+                    // SAFETY: beam k's target x / y (four i32 fields per beam, in order), written unaligned.
+                    unsafe { std::ptr::write_unaligned(base.add(first + k * 16 + f * 4) as *mut i32, -1) };
+                }
+            }
+        }
+    }
+
+    /// `Cart`: an active mount whose `_data` is a minecart (`_data == null` reads false).
+    pub fn cart(&self) -> bool {
+        self.is_active() && self.row().map_or(false, |r| r.minecart)
+    }
+
+    /// `AnyTrackRider`: an active minecart or rail-grinding mount.
+    pub fn any_track_rider(&self) -> bool {
+        self.is_active() && self.row().map_or(false, |r| r.minecart || r.can_ride_minecart_tracks)
     }
 
     /// `ResetHeadPosition()`.
