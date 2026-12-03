@@ -2428,6 +2428,13 @@ internal static class Program
 		// Unit 45.
 		("UpdateFrame", new[] { "mountedPlayer", "state", "velocity" }, "global::Terraria.PortDiag.PlayerBridge.RunMountFrame(this, mountedPlayer, state, velocity, global::Terraria.PortDiag.PlayerEntry.MountUpdateFrame, UpdateFrameCSharp)"),
 		("UpdateEffects", new[] { "mountedPlayer" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountUpdateEffects, UpdateEffectsCSharp)"),
+		// Unit 46.
+		("Hover", new[] { "mountedPlayer" }, "return global::Terraria.PortDiag.PlayerBridge.RunMountRetBool(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountHover, HoverCSharp)"),
+		("UpdateDrill", new[] { "mountedPlayer", "controlUp", "controlDown" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoidBool2(this, mountedPlayer, controlUp, controlDown, global::Terraria.PortDiag.PlayerEntry.MountUpdateDrill, UpdateDrillCSharp)"),
+		("UseDrill", new[] { "mountedPlayer" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountUseDrill, UseDrillCSharp)"),
+		("UseAbility", new[] { "mountedPlayer", "mousePosition", "toggleOn" }, "global::Terraria.PortDiag.PlayerBridge.RunMountUseAbility(this, mountedPlayer, mousePosition, toggleOn, global::Terraria.PortDiag.PlayerEntry.MountUseAbility, UseAbilityCSharp)"),
+		("AimAbility", new[] { "mountedPlayer", "mousePosition" }, "return global::Terraria.PortDiag.PlayerBridge.RunMountAimAbility(this, mountedPlayer, mousePosition, global::Terraria.PortDiag.PlayerEntry.MountAimAbility, AimAbilityCSharp)"),
+		("StartAbilityCharge", new[] { "mountedPlayer" }, "global::Terraria.PortDiag.PlayerBridge.RunMountVoid(this, mountedPlayer, global::Terraria.PortDiag.PlayerEntry.MountStartAbilityCharge, StartAbilityChargeCSharp)"),
 	};
 
 	private static int RewriteMountUnitBoundaries(List<SyntaxTree> trees, bool apply)

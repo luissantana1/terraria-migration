@@ -762,9 +762,23 @@ fn advance_cycle(m: &mut mount_record::MountRecord, speed: f32, delay: i32, star
 const E_SWITCH: u16 = 1;
 const E_FISHRON: u16 = 2;
 const E_FISHRON_REST: u16 = 3;
+const E_LASER: u16 = 4;
+const E_LASER_NEXT: u16 = 5;
+const E_SCUTLIX: u16 = 6;
+const E_SCUTLIX_USE: u16 = 7;
+const E_SCUTLIX_CHARGE: u16 = 8;
 const E_DONE: u16 = 9;
 
-pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+/// A host answer's eight ints (a bit set over the NPC slots).
+fn mask(host: Option<&PlayerHostResult>) -> Result<[i32; 8], i32> {
+    Ok(ans(host)?.ints)
+}
+
+// locals: [1] the Fishron wind; [2] the laser's next NPC; extra[0..8] the laser's NPC mask; locals_f[0..2] the laser's
+// mech point, locals_f[2..4] the Scutlix target.
+pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    use super::u55_mount_ability::{laser_next, minecart_mech_point, op, scutlix_target};
+    let mut host = host;
     loop {
         match state.phase {
             0 => {
@@ -774,10 +788,70 @@ pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>) 
                 m.should_super_cart = (is_cart_type(m.type_) && r.unlocked_super_cart != 0 && r.enabled_super_cart != 0) as u8;
                 state.statics.mount = m;
                 state.phase = E_SWITCH;
-                if m.should_super_cart != 0 {
-                    // CastSuperCartLaser (unit 46), then the defense.
-                    return yield_at(state, E_SWITCH, fx(MOUNT_FX_SUPER_CART_LASER, 0, 0, (0.0, 0.0)));
+                // CastSuperCartLaser: the owner's, while moving.
+                if m.should_super_cart != 0 && state.record.who_am_i == state.input.my_player && state.record.velocity_x != 0.0 {
+                    return yield_at(state, E_LASER, fx(MOUNT_FX_LASER_MASK, 0, 0, (0.0, 0.0)));
                 }
+            }
+            E_LASER => {
+                let mk = mask(host.take())?;
+                let mut e = state.extra;
+                e[..8].copy_from_slice(&mk);
+                state.extra = e;
+                let p = minecart_mech_point(&state.record, 20, -19);
+                state.locals_f[0] = p.0;
+                state.locals_f[1] = p.1;
+                state.locals[2] = 0;
+                state.phase = E_LASER_NEXT;
+            }
+            E_LASER_NEXT => {
+                let mut mk = [0i32; 8];
+                let e = state.extra;
+                mk.copy_from_slice(&e[..8]);
+                let point = (state.locals_f[0], state.locals_f[1]);
+                match laser_next(state, ctx, &mk, state.locals[2], point, rng)? {
+                    Some((i, p2, v)) => {
+                        state.locals_f[0] = p2.0;
+                        state.locals_f[1] = p2.1;
+                        state.locals[2] = i + 1;
+                        return yield_at(state, E_LASER_NEXT, op(MOUNT_FX_LASER_HIT, i, 0, [p2.0, p2.1, v.0, v.1]));
+                    }
+                    None => state.phase = E_SWITCH,
+                }
+            }
+            E_SCUTLIX => {
+                let mk = mask(host.take())?;
+                let mut m = state.statics.mount;
+                match scutlix_target(state, ctx, &mk)? {
+                    Some(v) => {
+                        let flag4 = if m.type_ == 46 { m.ability_cooldown % 10 == 0 } else { m.ability_cooldown == 0 };
+                        state.locals_f[2] = v.0;
+                        state.locals_f[3] = v.1;
+                        let next = if flag4 && state.record.who_am_i == state.input.my_player { E_SCUTLIX_USE } else { E_SCUTLIX_CHARGE };
+                        return yield_at(state, next, op(MOUNT_FX_CALL_AIM, 0, 0, [v.0, v.1, 0.0, 0.0]));
+                    }
+                    None => {
+                        m.ability_charging = 0;
+                        m.reset_head_position();
+                        state.statics.mount = m;
+                        return finish(state, done());
+                    }
+                }
+            }
+            E_SCUTLIX_USE => {
+                let mut m = state.statics.mount;
+                if m.ability_cooldown == 0 {
+                    m.stop_ability_charge().map_err(m_err)?;
+                }
+                state.statics.mount = m;
+                let v = (state.locals_f[2], state.locals_f[3]);
+                return yield_at(state, E_DONE, op(MOUNT_FX_CALL_USE, 0, 0, [v.0, v.1, 0.0, 0.0]));
+            }
+            E_SCUTLIX_CHARGE => {
+                let mut m = state.statics.mount;
+                m.ability_charging = 1;
+                state.statics.mount = m;
+                return finish(state, done());
             }
             E_SWITCH => {
                 let m = state.statics.mount;
@@ -785,11 +859,14 @@ pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>) 
                     let num = 1.0 + state.record.velocity_x.abs() / m.run_speed().map_err(m_err)? * 2.5;
                     state.record.stat_defense += (2.0 * num) as i32;
                 }
-                return effects_switch(state);
+                match effects_switch(state)? {
+                    Some(c) => return Ok(c),
+                    None => continue,
+                }
             }
             E_FISHRON => {
                 // The InAPlaceWithWind answer (only asked while it rains).
-                let wind = ans(host)?.int_value != 0;
+                let wind = host.take().map_or(false, |h| h.int_value != 0);
                 state.locals[1] = wind as i32;
                 let r = &state.record;
                 let special = !(r.stat_life >= r.stat_life_max2 / 2
@@ -826,12 +903,13 @@ pub fn update_effects(state: &mut PlayerState, host: Option<&PlayerHostResult>) 
 }
 
 /// The `switch (_type)` of UpdateEffects.
-fn effects_switch(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+/// None: go on at `state.phase` (the Fishron special without a wind question).
+fn effects_switch(state: &mut PlayerState) -> Result<Option<PlayerCommand>, i32> {
     let m = state.statics.mount;
     let facts = state.facts;
     let raining = state.input.has(PLAYER_WORLD_RAINING);
     let r = &mut state.record;
-    let op = |state: &mut PlayerState, op: i32, a: i32| yield_at(state, E_DONE, fx(op, a, 0, (0.0, 0.0)));
+    let op = |state: &mut PlayerState, op: i32, a: i32| yield_at(state, E_DONE, fx(op, a, 0, (0.0, 0.0))).map(Some);
     let fast = |r: &PlayerRecord| -> Result<bool, i32> { Ok(r.velocity_x.abs() > m.dash_speed().map_err(m_err)? - m.run_speed().map_err(m_err)? / 2.0) };
     match m.type_ {
         62..=65 => {
@@ -849,8 +927,8 @@ fn effects_switch(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
             if m.type_ == 46 {
                 r.has_jump_option_santank = 1;
             }
-            // The targeting, aim and abilities (unit 46).
-            return op(state, MOUNT_FX_EFFECT_SCUTLIX, 0);
+            // The targeting over the chaseable NPCs (E_SCUTLIX).
+            return yield_at(state, E_SCUTLIX, fx(MOUNT_FX_CHASE_MASK, 0, 0, (0.0, 0.0))).map(Some);
         }
         10 => {
             r.has_jump_option_unicorn = 1;
@@ -882,10 +960,10 @@ fn effects_switch(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
             // MountFishronSpecial reads WorldGen.InAPlaceWithWind only while it rains (the host answers, E_FISHRON).
             state.locals[1] = 0;
             if raining {
-                return yield_at(state, E_FISHRON, fx(MOUNT_FX_EFFECT_WIND, 0, 0, (0.0, 0.0)));
+                return yield_at(state, E_FISHRON, fx(MOUNT_FX_EFFECT_WIND, 0, 0, (0.0, 0.0))).map(Some);
             }
             state.phase = E_FISHRON;
-            return update_effects(state, Some(&PlayerHostResult::default()));
+            return Ok(None);
         }
         8 => {
             if r.owned_projectile_counts[453] < 1 {
@@ -924,7 +1002,7 @@ fn effects_switch(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
         57..=60 => return op(state, MOUNT_FX_EFFECT_ROLLER_SKATES, 0),
         _ => {}
     }
-    finish(state, done())
+    finish(state, done()).map(Some)
 }
 
 #[cfg(test)]

@@ -29,6 +29,8 @@ pub fn admits(entry: i32) -> bool {
             entry,
             PLAYER_ENTRY_MOUNT_DISMOUNT | PLAYER_ENTRY_MOUNT_SET_MOUNT | PLAYER_ENTRY_MOUNT_TRY_DISMOUNT | PLAYER_ENTRY_MOUNT_CHECK_BUFF
                 | PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT | PLAYER_ENTRY_MOUNT_UPDATE_FRAME | PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS
+                | PLAYER_ENTRY_MOUNT_HOVER | PLAYER_ENTRY_MOUNT_UPDATE_DRILL | PLAYER_ENTRY_MOUNT_USE_DRILL | PLAYER_ENTRY_MOUNT_USE_ABILITY
+                | PLAYER_ENTRY_MOUNT_AIM_ABILITY | PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE
         )
 }
 
@@ -46,11 +48,16 @@ const S_ACHIEVEMENT: u16 = 5;
 const S_DONE: u16 = 6;
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
-    let _ = ctx;
     let entry = state.args.kind as i32;
     match entry {
         PLAYER_ENTRY_MOUNT_UPDATE_FRAME => return super::u55_mount_frame::update_frame(state, rng),
-        PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS => return super::u55_mount_frame::update_effects(state, host),
+        PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS => return super::u55_mount_frame::update_effects(state, host, ctx, rng),
+        PLAYER_ENTRY_MOUNT_HOVER => return super::u55_mount_ability::hover(state, host),
+        PLAYER_ENTRY_MOUNT_UPDATE_DRILL => return super::u55_mount_ability::update_drill(state),
+        PLAYER_ENTRY_MOUNT_USE_DRILL => return super::u55_mount_ability::use_drill(state, host),
+        PLAYER_ENTRY_MOUNT_USE_ABILITY => return super::u55_mount_ability::use_ability(state, rng),
+        PLAYER_ENTRY_MOUNT_AIM_ABILITY => return super::u55_mount_ability::aim_ability(state),
+        PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE => return super::u55_mount_ability::start_ability_charge(state),
         _ => {}
     }
     if state.phase >= D_START {
@@ -488,11 +495,11 @@ mod tests {
     }
 
     #[test]
-    fn unit_55_admits_its_seven_entries() {
-        for e in 880..=886 {
+    fn unit_55_admits_its_thirteen_entries() {
+        for e in 880..=892 {
             assert!(player_admitted(e), "{e}");
         }
-        assert!(!player_admitted(887));
+        assert!(!player_admitted(893));
         assert!(!player_admitted(700));
     }
 }

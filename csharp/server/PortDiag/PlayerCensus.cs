@@ -251,6 +251,8 @@ internal static class PlayerCensus
 			// the last phase, so the other phases are unaffected; coin luck and life are restored at its end.
 			// ABI 42 unit 55 (plans/61): every mount type in turn, MountTicks each: SetMount at the phase spot, ride right with a
 			// jump, TryEarlyDismount, TryDismount (even types) or Dismount (odd), then Dismount if it is still on. CheckMountBuff runs every tick (ResetEffects).
+			// Unit 46: the drill (8) is switched on, aims and mines blocks then walls; the Scutlix (9) aims and charges; the
+			// Scutlix and the Santank (46) get a Blue Slime target for their turret.
 			// Before entry-reach, which leaves the player dead.
 			P("mounts", MountID.Count * MountTicks, p => { _mountsMounted = 0; _mountsDismounted = 0; }, (p, r) => MountStep(p, r), p => MountTeardown(p)),
 			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
@@ -270,10 +272,20 @@ internal static class PlayerCensus
 			Place(p, _ax + 15, _floor);
 			p.mount.SetMount(t, p);
 			if (p.mount.Active && p.mount.Type == t) _mountsMounted++;
+			// Unit 46: the drill switched on (a remote rider's toggle), a target for the Scutlix / Santank turrets.
+			if (t == MountID.Drill) p.mount.UseAbility(p, p.Center + new Vector2(64f, 0f), toggleOn: true);
+			if (t == MountID.Scutlix || t == MountID.Santank) SpawnTarget(_ax + 20, _floor);
 			return;
 		}
 		p.controlRight = k < 7;
 		p.controlJump = k >= 3 && k < 5;
+		if (t == MountID.Drill)
+		{
+			p.controlUseItem = k >= 1 && k < 4;
+			p.controlUseTile = k >= 4 && k < 7;
+			if (k == 2) p.mount.AimAbility(p, p.Center + new Vector2(48f, 24f));
+		}
+		if (t == MountID.Scutlix && k == 2) { p.mount.AimAbility(p, p.Center + new Vector2(100f, -20f)); p.mount.StartAbilityCharge(p); }
 		if (k == 7) p.mount.TryEarlyDismount(p);
 		// Even types: TryDismount; odd types: Dismount directly (every other one with ignoreEffect).
 		if (k == 8 && p.mount.Active)
@@ -283,6 +295,8 @@ internal static class PlayerCensus
 		}
 		if (k == 9)
 		{
+			p.controlUseItem = p.controlUseTile = false;
+			if (_target >= 0) { Main.npc[_target].active = false; _target = -1; }
 			if (p.mount.Active) p.mount.Dismount(p);
 			if (!p.mount.Active) _mountsDismounted++;
 		}

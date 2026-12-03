@@ -791,6 +791,12 @@ pub const PLAYER_ENTRY_MOUNT_CHECK_BUFF: i32 = 883; // Mount.CheckMountBuff(Play
 pub const PLAYER_ENTRY_MOUNT_TRY_EARLY_DISMOUNT: i32 = 884; // Mount.TryEarlyDismount(Player)
 pub const PLAYER_ENTRY_MOUNT_UPDATE_FRAME: i32 = 885; // Mount.UpdateFrame(Player, int state, Vector2 velocity)
 pub const PLAYER_ENTRY_MOUNT_UPDATE_EFFECTS: i32 = 886; // Mount.UpdateEffects(Player)
+pub const PLAYER_ENTRY_MOUNT_HOVER: i32 = 887; // Mount.Hover(Player) -> bool
+pub const PLAYER_ENTRY_MOUNT_UPDATE_DRILL: i32 = 888; // Mount.UpdateDrill(Player, bool controlUp, bool controlDown)
+pub const PLAYER_ENTRY_MOUNT_USE_DRILL: i32 = 889; // Mount.UseDrill(Player)
+pub const PLAYER_ENTRY_MOUNT_USE_ABILITY: i32 = 890; // Mount.UseAbility(Player, Vector2 mousePosition, bool toggleOn)
+pub const PLAYER_ENTRY_MOUNT_AIM_ABILITY: i32 = 891; // Mount.AimAbility(Player, Vector2 mousePosition) -> bool
+pub const PLAYER_ENTRY_MOUNT_START_ABILITY_CHARGE: i32 = 892; // Mount.StartAbilityCharge(Player)
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1464,14 +1470,10 @@ pub const MOUNT_FX_FRAME_FLAME: i32 = 9;
 pub const MOUNT_FX_FRAME_BASILISK: i32 = 10;
 /// UpdateFrame case 17: UpdateFrame_GolfCart's wheel dust (i2 the state) and light.
 pub const MOUNT_FX_FRAME_GOLF: i32 = 11;
-/// UpdateEffects: CastSuperCartLaser (unit 46 ports it).
-pub const MOUNT_FX_SUPER_CART_LASER: i32 = 12;
 /// UpdateEffects case 23: the trinket light and dust.
 pub const MOUNT_FX_EFFECT_WITCH_BROOM: i32 = 13;
 /// UpdateEffects cases 25-31: DoGemMinecartEffect(i2 dust).
 pub const MOUNT_FX_EFFECT_GEM_MINECART: i32 = 14;
-/// UpdateEffects cases 9 / 46: the targeting loop, AimAbility, UseAbility (unit 46 ports them).
-pub const MOUNT_FX_EFFECT_SCUTLIX: i32 = 15;
 /// UpdateEffects case 10: AchievementsHelper.HandleSpecialEvent(player, 5).
 pub const MOUNT_FX_EFFECT_UNICORN_ACHIEVEMENT: i32 = 16;
 /// UpdateEffects case 12: int_value = WorldGen.InAPlaceWithWind(position, width, height).
@@ -1494,6 +1496,29 @@ pub const MOUNT_FX_EFFECT_CONFETTI: i32 = 24;
 pub const MOUNT_FX_EFFECT_FAIRY: i32 = 25;
 /// UpdateEffects cases 57-60: MinecartSettings and the door helper (not in the record).
 pub const MOUNT_FX_EFFECT_ROLLER_SKATES: i32 = 26;
+// Unit 46 (ops 12 and 15 retired: the laser and the Scutlix targeting are native).
+/// ints[0..8] = the bit set of `Main.npc[k].CanBeChasedBy()` (the Scutlix / Santank targeting).
+pub const MOUNT_FX_CHASE_MASK: i32 = 27;
+/// `mount.AimAbility(player, (f0, f1))` through its wrapper (native entry 891).
+pub const MOUNT_FX_CALL_AIM: i32 = 28;
+/// `mount.UseAbility(player, (f0, f1), toggleOn: i2 != 0)` through its wrapper (native entry 890).
+pub const MOUNT_FX_CALL_USE: i32 = 29;
+/// ints[0..8] = the laser's candidates: `active && immune[whoAmI] <= 0 && !dontTakeDamage && CanBeChasedBy(player)`.
+pub const MOUNT_FX_LASER_MASK: i32 = 30;
+/// CastSuperCartLaser's hit on NPC i2: NewProjectile(source, (f0, f1), (f2, f3), 591, 0, 0, whoAmI, whoAmI), Center =
+/// npc.Center, damage = 60, Damage(), damage = 0, Center = (f0, f1).
+pub const MOUNT_FX_LASER_HIT: i32 = 31;
+/// `Lighting.AddLight(i2, i3, f0, f1, f2)`.
+pub const MOUNT_FX_LIGHT_TILE: i32 = 32;
+/// ints[0..2] = `DrillSmartCursor_Blocks(player, data)` / `_Walls` (CanKillTile / CanPlayerSmashWall are the host's).
+pub const MOUNT_FX_DRILL_TARGET_BLOCKS: i32 = 33;
+pub const MOUNT_FX_DRILL_TARGET_WALLS: i32 = 34;
+/// int_value = tile (i2, i3) is a demon altar (26) outside hard mode (`WorldGen.InWorld` and non-null).
+pub const MOUNT_FX_DRILL_ALTAR: i32 = 35;
+/// UseDrill's two dust (Main.rand) at the centre of tile (i2, i3).
+pub const MOUNT_FX_DRILL_DUST: i32 = 36;
+/// `Tile.SmoothSlope(i2, i3, applyToNeighbors: true, sync: true)`.
+pub const MOUNT_FX_DRILL_SMOOTH_SLOPE: i32 = 37;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
 /// The ABI 32 CALL table ids are below this; ABI 33 adds the reflected CALLs 512.. (ABI 34: 560..) and the entry CALLs
@@ -2492,6 +2517,7 @@ mod u41_status;
 mod u42_onhit_contact;
 mod u55_mount;
 mod u55_mount_frame;
+mod u55_mount_ability;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
 pub mod mount_record;
 pub mod mount_data_table;

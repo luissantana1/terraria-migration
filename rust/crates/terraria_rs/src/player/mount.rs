@@ -108,7 +108,7 @@ pub extern "C" fn trs_mount_static_vector(name: *const u8, len: i32, k: i32, out
 }
 
 /// `MathHelper.WrapAngle`.
-fn wrap_angle(angle: f32) -> f32 {
+pub(super) fn wrap_angle(angle: f32) -> f32 {
     let pi = std::f32::consts::PI;
     if angle > -pi && angle <= pi {
         return angle;

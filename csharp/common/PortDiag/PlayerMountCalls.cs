@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
+using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.GameContent.Achievements;
 using Terraria.GameContent.Drawing;
@@ -22,9 +23,12 @@ internal static class MountCall
 	internal const int FxStopPetting = 0, FxSpawnDust = 1, FxShadows = 2, FxPalChilletSound = 3, FxAchievement = 4;
 	// Unit 45 (UpdateFrame / UpdateEffects): one pristine presentation block each (player.rs MOUNT_FX_*).
 	internal const int FrameLight = 5, FrameFairyLight = 6, FrameGoat = 7, FrameBlaze = 8, FrameFlame = 9, FrameBasilisk = 10, FrameGolf = 11,
-		SuperCartLaser = 12, EffectWitchBroom = 13, EffectGemMinecart = 14, EffectScutlix = 15, EffectUnicornAchievement = 16, EffectWind = 17,
+		EffectWitchBroom = 13, EffectGemMinecart = 14, EffectUnicornAchievement = 16, EffectWind = 17,
 		EffectFishronLight = 18, EffectSparkleTrail = 19, EffectLavaTrail = 20, EffectLightLine = 21, EffectSteam = 22, EffectExhaust = 23,
 		EffectConfetti = 24, EffectFairy = 25, EffectRollerSkates = 26;
+	// Unit 46 (ops 12 and 15 retired: the super cart laser and the Scutlix targeting are native).
+	internal const int ChaseMask = 27, CallAim = 28, CallUse = 29, LaserMask = 30, LaserHit = 31, LightTile = 32, DrillTargetBlocks = 33,
+		DrillTargetWalls = 34, DrillAltar = 35, DrillDust = 36, DrillSmoothSlope = 37;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -65,7 +69,7 @@ internal static unsafe partial class PlayerBridge
 				AchievementsHelper.NotifyProgressionEvent(c.Ints[2]);
 				return true;
 			default:
-				return MountEffect(p, p.mount, c.Ints[1], c.Ints[2], c.Ints[3], new Vector2(c.Floats[0], c.Floats[1]), result);
+				return MountEffect(p, p.mount, c.Ints[1], c.Ints[2], c.Ints[3], new Vector2(c.Floats[0], c.Floats[1]), c.Floats[2], c.Floats[3], result);
 		}
 	}
 
@@ -83,7 +87,7 @@ internal static unsafe partial class PlayerBridge
 
 	/// Unit 45: the pristine dust / light / particle blocks of UpdateFrame and UpdateEffects (Mount.cs), at the place the
 	/// native body yields them; `mountedPlayer` is p, `velocity` UpdateFrame's argument.
-	private static bool MountEffect(Player mountedPlayer, Mount m, int op, int a, int b, Vector2 velocity, NativePlayerHostResult* result)
+	private static bool MountEffect(Player mountedPlayer, Mount m, int op, int a, int b, Vector2 velocity, float f2, float f3, NativePlayerHostResult* result)
 	{
 		switch (op)
 		{
@@ -312,10 +316,6 @@ internal static unsafe partial class PlayerBridge
 				MountMethod<Action<Vector2, int>>("EmitGolfCartlight")(mountedPlayer.Bottom + new Vector2(mountedPlayer.direction * 40, -20f), mountedPlayer.direction);
 				return true;
 			}
-			case MountCall.SuperCartLaser:
-				MountMethod<Action<Mount, Player>>("CastSuperCartLaser")(m, mountedPlayer);
-				InvalidateContext(); NpcBridge.InvalidateContext();
-				return true;
 			case MountCall.EffectWitchBroom:
 			{
 				var origin = MountMethod<Func<Mount, Player, Vector2>>("GetWitchBroomTrinketOriginOffset");
@@ -366,72 +366,6 @@ internal static unsafe partial class PlayerBridge
 			case MountCall.EffectGemMinecart:
 				MountMethod<Action<Mount, Player, int>>("DoGemMinecartEffect")(m, mountedPlayer, a);
 				return true;
-			case MountCall.EffectScutlix:
-			{
-				Vector2 center = mountedPlayer.Center;
-				Vector2 vector = center;
-				bool flag2 = false;
-				float num2 = 1500f;
-				float num3 = 850f;
-				for (int i = 0; i < Main.maxNPCs; i++)
-				{
-					NPC nPC = Main.npc[i];
-					if (!nPC.CanBeChasedBy(m))
-					{
-						continue;
-					}
-					Vector2 v = nPC.Center - center;
-					float num4 = v.Length();
-					if (num4 < num3 && ((Vector2.Distance(vector, center) > num4 && num4 < num2) || !flag2))
-					{
-						bool flag3 = true;
-						float num5 = Math.Abs(v.ToRotation());
-						if (mountedPlayer.direction == 1 && (double)num5 > 1.047197594907988)
-						{
-							flag3 = false;
-						}
-						else if (mountedPlayer.direction == -1 && (double)num5 < 2.0943951461045853)
-						{
-							flag3 = false;
-						}
-						if (Collision.CanHitLine(center, 0, 0, nPC.position, nPC.width, nPC.height) & flag3)
-						{
-							num2 = num4;
-							vector = nPC.Center;
-							flag2 = true;
-						}
-					}
-				}
-				if (flag2)
-				{
-					bool flag4 = m._abilityCooldown == 0;
-					if (m._type == 46)
-					{
-						flag4 = m._abilityCooldown % 10 == 0;
-					}
-					if (flag4 && mountedPlayer.whoAmI == Main.myPlayer)
-					{
-						m.AimAbility(mountedPlayer, vector);
-						if (m._abilityCooldown == 0)
-						{
-							m.StopAbilityCharge();
-						}
-						m.UseAbility(mountedPlayer, vector, toggleOn: false);
-					}
-					else
-					{
-						m.AimAbility(mountedPlayer, vector);
-						m._abilityCharging = true;
-					}
-				}
-				else
-				{
-					m._abilityCharging = false;
-					m.ResetHeadPosition();
-				}
-				InvalidateContext(); NpcBridge.InvalidateContext();
-				return true;
-			}
 			case MountCall.EffectUnicornAchievement:
 				AchievementsHelper.HandleSpecialEvent(mountedPlayer, 5);
 				return true;
@@ -587,6 +521,74 @@ internal static unsafe partial class PlayerBridge
 				}
 				return true;
 			}
+			case MountCall.ChaseMask:
+			case MountCall.LaserMask:
+			{
+				// A bit set over Main.npc: CanBeChasedBy (the Scutlix), or the laser's pre-filter (CastSuperCartLaser 5281).
+				for (int k = 0; k < 8; k++) result->Ints[k] = 0;
+				for (int i = 0; i < Main.maxNPCs; i++)
+				{
+					NPC n = Main.npc[i];
+					bool on = op == MountCall.ChaseMask ? n.CanBeChasedBy(m) : n.active && n.immune[mountedPlayer.whoAmI] <= 0 && !n.dontTakeDamage && n.CanBeChasedBy(mountedPlayer);
+					if (on) result->Ints[i / 32] |= 1 << (i % 32);
+				}
+				return true;
+			}
+			case MountCall.CallAim:
+				m.AimAbility(mountedPlayer, velocity);
+				return true;
+			case MountCall.CallUse:
+				m.UseAbility(mountedPlayer, velocity, a != 0);
+				InvalidateContext();
+				return true;
+			case MountCall.LaserHit:
+			{
+				// CastSuperCartLaser's hit (pristine 5291-5297): the projectile strikes NPC a from the mech point.
+				NPC nPC = Main.npc[a];
+				Vector2 point = velocity;
+				Vector2 v = new Vector2(f2, f3);
+				int num4 = Projectile.NewProjectile(m.GetProjectileSpawnSource(mountedPlayer), point.X, point.Y, v.X, v.Y, 591, 0, 0f, mountedPlayer.whoAmI, mountedPlayer.whoAmI);
+				Main.projectile[num4].Center = nPC.Center;
+				Main.projectile[num4].damage = 60;
+				Main.projectile[num4].Damage();
+				Main.projectile[num4].damage = 0;
+				Main.projectile[num4].Center = point;
+				InvalidateContext(); NpcBridge.InvalidateContext();
+				return true;
+			}
+			case MountCall.LightTile:
+				Lighting.AddLight(a, b, velocity.X, velocity.Y, f2);
+				return true;
+			case MountCall.DrillTargetBlocks:
+			case MountCall.DrillTargetWalls:
+			{
+				var cursor = MountMethod<Func<Mount, Player, Mount.DrillMountData, Point16>>(op == MountCall.DrillTargetBlocks ? "DrillSmartCursor_Blocks" : "DrillSmartCursor_Walls");
+				Point16 point = cursor(m, mountedPlayer, (Mount.DrillMountData)m._mountSpecificData);
+				result->Ints[0] = point.X; result->Ints[1] = point.Y;
+				return true;
+			}
+			case MountCall.DrillAltar:
+				result->IntValue = WorldGen.InWorld(a, b) && Main.tile[a, b] != null && Main.tile[a, b].type == 26 && !Main.hardMode ? 1 : 0;
+				return true;
+			case MountCall.DrillDust:
+			{
+				// UseDrill 3121-3130 / 3176-3185: two dust from the target tile's centre (Main.rand draws).
+				Vector2 vector = new Vector2((float)(a << 4) + 8f, (float)(b << 4) + 8f);
+				float num = (vector - mountedPlayer.Center).ToRotation();
+				for (int k = 0; k < 2; k++)
+				{
+					float num2 = num + ((Main.rand.Next(2) == 1) ? (-1f) : 1f) * (MathF.PI / 2f);
+					float num3 = (float)Main.rand.NextDouble() * 2f + 2f;
+					Vector2 vector2 = new Vector2((float)Math.Cos(num2) * num3, (float)Math.Sin(num2) * num3);
+					int num4 = Dust.NewDust(vector, 0, 0, 230, vector2.X, vector2.Y);
+					Main.dust[num4].noGravity = true;
+					Main.dust[num4].customData = mountedPlayer;
+				}
+				return true;
+			}
+			case MountCall.DrillSmoothSlope:
+				Tile.SmoothSlope(a, b, applyToNeighbors: true, sync: true);
+				return true;
 			case MountCall.EffectRollerSkates:
 				mountedPlayer.MinecartSettings.MagnetOffset.Y -= 5f;
 				mountedPlayer.MinecartSettings.MinecartTextureWidth = 4f;
@@ -638,6 +640,34 @@ internal static unsafe partial class PlayerBridge
 		args.Ints[0] = state; args.Floats[0] = velocity.X; args.Floats[1] = velocity.Y;
 		if (!OwnMount(mount, p)) { _managed[entry]++; managed(p, state, velocity); return; }
 		if (!TryEntry(p, entry, ref args, out _)) managed(p, state, velocity);
+	}
+
+	internal static void RunMountVoidBool2(Mount mount, Player p, bool a, bool b, int entry, Action<Player, bool, bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(p, a, b); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a ? 1 : 0; args.Ints[1] = b ? 1 : 0;
+		if (!OwnMount(mount, p)) { _managed[entry]++; managed(p, a, b); return; }
+		if (!TryEntry(p, entry, ref args, out _)) managed(p, a, b);
+	}
+
+	internal static void RunMountUseAbility(Mount mount, Player p, Vector2 mouse, bool toggleOn, int entry, Action<Player, Vector2, bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); managed(p, mouse, toggleOn); return; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = toggleOn ? 1 : 0; args.Floats[0] = mouse.X; args.Floats[1] = mouse.Y;
+		if (!OwnMount(mount, p)) { _managed[entry]++; managed(p, mouse, toggleOn); return; }
+		if (!TryEntry(p, entry, ref args, out _)) managed(p, mouse, toggleOn);
+	}
+
+	internal static bool RunMountAimAbility(Mount mount, Player p, Vector2 mouse, int entry, Func<Player, Vector2, bool> managed)
+	{
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); return managed(p, mouse); }
+		NativeNpcCommand args = default;
+		args.Floats[0] = mouse.X; args.Floats[1] = mouse.Y;
+		if (!OwnMount(mount, p)) { _managed[entry]++; return managed(p, mouse); }
+		if (!TryEntry(p, entry, ref args, out NativeNpcCommand done)) return managed(p, mouse);
+		return done.Ints[0] != 0;
 	}
 
 	internal static bool RunMountRetBool(Mount mount, Player p, int entry, Func<Player, bool> managed)

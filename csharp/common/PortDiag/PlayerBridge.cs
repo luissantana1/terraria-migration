@@ -180,7 +180,8 @@ internal static class PlayerEntry
 	internal const int Teleport = 640, MagicConch = 641, ShellphoneSpawn = 642, DemonConch = 643, TeleportationPotion = 644; // unit 40 teleport
 	internal const int StatusFromNpc = 656, StatusToNpc = 657, StatusToPlayerPvP = 658; // unit 41 status
 	internal const int OnHit = 672, CollideWithNpcs = 673, ApplyDamageToNpcByIdentifier = 674, ApplyDamageToNpc = 675, GiveImmuneTimeForCollisionAttack = 676, CanNpcBeHitByPlayerOrPlayerProjectile = 677; // unit 42 onhit_contact
-	internal const int MountDismount = 880, MountSetMount = 881, MountTryDismount = 882, MountCheckBuff = 883, MountTryEarlyDismount = 884, MountUpdateFrame = 885, MountUpdateEffects = 886; // unit 55 mount (ABI 42)
+	internal const int MountDismount = 880, MountSetMount = 881, MountTryDismount = 882, MountCheckBuff = 883, MountTryEarlyDismount = 884, MountUpdateFrame = 885, MountUpdateEffects = 886,
+		MountHover = 887, MountUpdateDrill = 888, MountUseDrill = 889, MountUseAbility = 890, MountAimAbility = 891, MountStartAbilityCharge = 892; // unit 55 mount (ABI 42)
 	internal const int FirstItemEntry = 208;
 	internal const int Slots = 896; // 56 units * 16 (units 43..54 are the item pump's: never routed here)
 }

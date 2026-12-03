@@ -173,7 +173,29 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
   `mybase`. 7,000-tick gate with every live flag and the census (`run-server-514141`): 49/49 phases, player native
   714,996, managed 0, failures 0, declined none; unit 55 8,227/0/0; item 2,888,387 / 0 / 0; world md5 unchanged.
 
-### Next (units 46-48)
+### Unit 46 (2026-12-03): hover, drill and abilities
 
-Abilities and drill (CALLs 167, 168; ops 12 and 15 of CALL 861), Minecart physics and `FrameTrack`, the player's
-remaining mount CALLs (14, 16, 133, 593, 638, 736, 117), then the client play test.
+- `player/u55_mount_ability.rs`: entries `Mount.Hover` (887, with TryStabilizingSmallMountPositionBetweenSlopes; was
+  CALL 163), `UpdateDrill` (888, CALL 168), `UseDrill` (889, CALL 167), `UseAbility` (890), `AimAbility` (891),
+  `StartAbilityCharge` (892); and inside UpdateEffects the Scutlix / Santank targeting and `CastSuperCartLaser` (ops 12
+  and 15 retired). Native: the control flow, mount and player state, `ClampToDeadZone`, the eye positions,
+  `GetMinecartMechPoint`, the `Main.rand` draws that decide projectiles, Hover's collision (TileCollision, SlopeCollision,
+  the Collision statics), the projectile spawns (SPAWN_PROJECTILE, source mount) and sounds; PickTile / PickWall as
+  entry CALLs 321 / 322, the altar's Hurt as CALL 96. Host (ops 27-37): the CanBeChasedBy mask, the laser's pre-filter
+  mask (NPC immunity is not in the peers) and its strike (`Projectile.Damage`), AimAbility / UseAbility from UpdateEffects
+  through their wrappers, lights, the drill's smart cursor (CanKillTile / CanPlayerSmashWall), the altar check, the
+  drill's dust (Main.rand), `Tile.SmoothSlope`.
+- `mount-unit-boundaries`: 6 more edits per tree (13 in all), fixed point.
+- Census `mounts`: the drill is switched on, aims, mines blocks then walls; the Scutlix aims and charges; the Scutlix and
+  the Santank get a Blue Slime target. Not reached on the server: the owner-only paths (the Scutlix / Santank shots, the
+  drill's PickTile / PickWall, the super cart laser, which also needs the unlocked super cart): the client play test.
+- Evidence: cargo test 1,473 passed. Census `mounts` alone: native and managed arms the same file (md5 `e727d647a8ad`,
+  `run-server-518001` / `518137`), all thirteen unit-55 entries native with 0 failures. 600-tick arms default /
+  PLAYER_LIVE / +UPDATE_ALL / all live flags (`run-server-521562`, `521661`, `521752`, `521864`): md5 `3c845d60b2ea` =
+  `mybase`. 7,000-tick gate (`run-server-521975`): 49/49 phases, player native 715,109, managed 0, failures 0, declined
+  none; unit 55 8,336/0/0; item 2,883,983 / 0 / 0; world md5 unchanged.
+
+### Next (units 47-48)
+
+Minecart physics and `FrameTrack` (unit 47), the player's remaining mount CALLs (14, 16, 133, 593, 638, 736, 117; unit
+48), then the client play test.
