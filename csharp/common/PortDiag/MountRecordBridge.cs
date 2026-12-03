@@ -166,6 +166,18 @@ internal static unsafe partial class MountRecordBridge
 		fixed (byte* p = b) return trs_mount_static_vector(p, b.Length, k, xy);
 	}
 
+	private static readonly FieldInfo MountsField = typeof(Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static);
+
+	/// The player pump's write-back (ABI 42: the mount rides in the statics). Applies the record to `p.mount` and, when
+	/// native code changed the mount type, points `_data` at that type's row as SetMount does (the record leaves it out).
+	internal static void ApplyToPlayer(Player p, ref NativeMountRecord r)
+	{
+		Mount m = p.mount;
+		int before = m._type;
+		Apply(m, ref r);
+		if (m._type != before && m._type >= 0) m._data = (Mount.MountData)((Array)MountsField.GetValue(null)).GetValue(m._type);
+	}
+
 	internal static string FirstDifference(NativeMountRecord* a, NativeMountRecord* b)
 	{
 		byte* x = (byte*)a, y = (byte*)b;

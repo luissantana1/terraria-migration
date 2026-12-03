@@ -56,6 +56,8 @@ internal unsafe struct NativePlayerStatics
 	// Collision.up/down/stair/stairFall/sloping/honey/shimmer as bits 0..6 (player.rs COLLISION_*).
 	internal byte Collision, Reserved1;
 	internal fixed int ReservedInts[8];
+	// ABI 42 (plan 61): the player's mount state (Player.mount), packed and written back with the statics.
+	internal NativeMountRecord Mount;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -631,8 +633,9 @@ internal static unsafe partial class PlayerBridge
 		return input;
 	}
 
-	internal static void PackStatics(ref NativePlayerStatics s)
+	internal static void PackStatics(Player p, ref NativePlayerStatics s)
 	{
+		MountRecordBridge.Pack(p.mount, ref s.Mount);
 		s.JumpHeight = Player.jumpHeight; s.JumpSpeed = Player.jumpSpeed; s.DefaultGravity = Player.defaultGravity; s.OriginalRunSpeed = Player.originalRunSpeed;
 		s.TileRangeX = Player.tileRangeX; s.TileRangeY = Player.tileRangeY; s.TileTargetX = Player.tileTargetX; s.TileTargetY = Player.tileTargetY;
 		s.TaxRate = Player.taxRate; s.CrystalLeafDamage = Player.crystalLeafDamage; s.CrystalLeafKB = Player.crystalLeafKB; s.ManaSickTime = Player.manaSickTime;
@@ -643,8 +646,9 @@ internal static unsafe partial class PlayerBridge
 			| (Terraria.Collision.sloping ? 16 : 0) | (Terraria.Collision.honey ? 32 : 0) | (Terraria.Collision.shimmer ? 64 : 0));
 	}
 
-	internal static void ApplyStatics(ref NativePlayerStatics s)
+	internal static void ApplyStatics(Player p, ref NativePlayerStatics s)
 	{
+		MountRecordBridge.ApplyToPlayer(p, ref s.Mount);
 		Player.jumpHeight = s.JumpHeight; Player.jumpSpeed = s.JumpSpeed; Player.defaultGravity = s.DefaultGravity; Player.originalRunSpeed = s.OriginalRunSpeed;
 		Player.tileRangeX = s.TileRangeX; Player.tileRangeY = s.TileRangeY; Player.tileTargetX = s.TileTargetX; Player.tileTargetY = s.TileTargetY;
 		Player.taxRate = s.TaxRate; Player.crystalLeafDamage = s.CrystalLeafDamage; Player.crystalLeafKB = s.CrystalLeafKB; Player.manaSickTime = s.ManaSickTime;
@@ -773,7 +777,7 @@ internal static unsafe partial class PlayerBridge
 			loose0 = p.inventory[p.selectedItem];
 		{ long t0 = PlayerTiming.Now(); if (items) BeginItems(p, depth, ItemRowCount(entry), loose0, loose1); PlayerTiming.Add(PlayerTiming.ItemsBegin, t0); }
 		NativePlayerStatics staticsBefore = default;
-		{ long t0 = PlayerTiming.Now(); PackStatics(ref staticsBefore); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
+		{ long t0 = PlayerTiming.Now(); PackStatics(p, ref staticsBefore); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 		NativeNpcRng rngBefore = NpcBridge.ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
 		done = default;
@@ -799,7 +803,7 @@ internal static unsafe partial class PlayerBridge
 		_failures[entry]++;
 		{ long t0 = PlayerTiming.Now(); Apply(p, ref *before); PlayerTiming.Add(PlayerTiming.FailureApply, t0); }
 		if (items) RestoreItems(p, depth);
-		ApplyStatics(ref staticsBefore);
+		ApplyStatics(p, ref staticsBefore);
 		NpcBridge.WriteRng(ref rngBefore);
 		trs_player_native_failed(entry, p.whoAmI); // native state outside the record (unit 21's auto-accessory cache)
 		if (_failedEntries.Add(entry))
@@ -850,7 +854,7 @@ internal static unsafe partial class PlayerBridge
 		NativePlayerFacts facts = default;
 		{ long t0 = PlayerTiming.Now(); PackFacts(p, ref facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
 		NativePlayerStatics statics = default;
-		{ long t0 = PlayerTiming.Now(); PackStatics(ref statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
+		{ long t0 = PlayerTiming.Now(); PackStatics(p, ref statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 		long inputStart = PlayerTiming.Now();
 		NativePlayerWorldInput input = BuildInput();
 		PlayerTiming.Add(PlayerTiming.Input, inputStart);
@@ -873,7 +877,7 @@ internal static unsafe partial class PlayerBridge
 				lastKind = command.Kind;
 				if (entry == PlayerEntry.Update && depth == 0) { _bodyLastPhase = state->Phase; _bodySegmentsSeen |= 1 << BodySegment(state->Phase); }
 				NpcBridge.WriteRng(ref state->Rng);
-				{ long t0 = PlayerTiming.Now(); ApplyStatics(ref state->Statics); Apply(p, ref state->Record); PlayerTiming.Add(PlayerTiming.ApplyState, t0); }
+				{ long t0 = PlayerTiming.Now(); ApplyStatics(p, ref state->Statics); Apply(p, ref state->Record); PlayerTiming.Add(PlayerTiming.ApplyState, t0); }
 				if (items != null && (state->ItemDirty != 0 || state->ItemDirtyHi != 0)) { long t0 = PlayerTiming.Now(); ApplyDirtyItems(p, depth, items, state->ItemDirty, state->ItemDirtyHi); state->ItemDirty = 0; state->ItemDirtyHi = 0; PlayerTiming.Add(PlayerTiming.ItemsApply, t0); }
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
@@ -895,7 +899,7 @@ internal static unsafe partial class PlayerBridge
 				host->RecordChanged = 1;
 				if (items != null) { long t0 = PlayerTiming.Now(); PackItems(p, depth, items, itemCount); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
 				{ long t0 = PlayerTiming.Now(); PackFacts(p, ref host->Facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
-				{ long t0 = PlayerTiming.Now(); PackStatics(ref host->Statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
+				{ long t0 = PlayerTiming.Now(); PackStatics(p, ref host->Statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 				host->Rng = NpcBridge.ReadRng();
 				long resumeStart = PlayerTiming.Now();
 				status = trs_player_update_resume(state, host, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);

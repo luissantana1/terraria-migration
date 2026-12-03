@@ -385,7 +385,7 @@ pub type PlayerRng = NpcRng;
 pub const PROJECTILE_SLOTS: usize = 1000; // Main.maxProjectiles
 pub const PLAYER_BUFF_SLOTS: usize = 44; // Player.maxBuffs
 /// `PlayerState::version`; distinct from the NPC state versions so a state is never resumed by the wrong pump.
-pub const PLAYER_STATE_VERSION: u32 = 34;
+pub const PLAYER_STATE_VERSION: u32 = 42;
 /// The step limit of the C# command loop; an entry that yields more often per call is a bug.
 pub const PLAYER_MAX_STEPS: i32 = 4096;
 
@@ -1539,6 +1539,10 @@ pub struct PlayerStatics {
     pub collision: u8,
     pub reserved: u8,
     pub reserved_ints: [i32; 8],
+    /// ABI 42 (plans/61): the player's mount (`Player.mount`, the generated [`mount_record::MountRecord`]). Not a
+    /// static, but it has the same life: packed at the start and after every command, written back before every command
+    /// and when the entry finishes, restored on failure. Native mount code reads and writes it here.
+    pub mount: mount_record::MountRecord,
 }
 
 pub const COLLISION_UP: u8 = 1 << 0;

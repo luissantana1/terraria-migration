@@ -159,7 +159,7 @@ internal static unsafe partial class PlayerBridge
 					*host = default;
 					Pack(p, ref host->Record);
 					PackFacts(p, ref host->Facts);
-					PackStatics(ref host->Statics);
+					PackStatics(p, ref host->Statics);
 					host->Rng = NpcBridge.ReadRng();
 					host->RecordChanged = 1;
 					_walkBefore = host->Record;
@@ -176,7 +176,7 @@ internal static unsafe partial class PlayerBridge
 					Player p = Main.player[s];
 					// The end of the entry: the pump's write-back (RunPumpAt's loop top), then the counts of the slot.
 					NpcBridge.WriteRng(ref state->Rng);
-					ApplyStatics(ref state->Statics);
+					ApplyStatics(p, ref state->Statics);
 					Apply(p, ref state->Record);
 					for (int k = 0; k < 5; k++) if ((_bodySegmentsSeen & (1 << k)) != 0) _bodySegmentRuns[k]++;
 					_native[PlayerEntry.Update]++;
@@ -189,7 +189,7 @@ internal static unsafe partial class PlayerBridge
 				// An entry command: RunPumpAt's loop body, then the command runs and the host answers with the packed player.
 				Player q = Main.player[slot];
 				NpcBridge.WriteRng(ref state->Rng);
-				ApplyStatics(ref state->Statics);
+				ApplyStatics(q, ref state->Statics);
 				Apply(q, ref state->Record);
 				_bodyLastPhase = state->Phase;
 				_bodySegmentsSeen |= 1 << BodySegment(state->Phase);
@@ -203,7 +203,7 @@ internal static unsafe partial class PlayerBridge
 				Pack(q, ref host->Record);
 				host->RecordChanged = 1;
 				PackFacts(q, ref host->Facts);
-				PackStatics(ref host->Statics);
+				PackStatics(q, ref host->Statics);
 				host->Rng = NpcBridge.ReadRng();
 				status = CallWalk(depth, walk, host, active, &input, players, peers, projectiles, &command);
 			}
@@ -261,7 +261,7 @@ internal static unsafe partial class PlayerBridge
 		for (int k = 0; k < 5; k++) if ((_bodySegmentsSeen & (1 << k)) != 0) _bodySegmentRuns[k]++;
 		_bodySegmentFailures[BodySegment(Math.Max(0, _bodyLastPhase))]++;
 		Apply(p, ref _walkBefore);
-		ApplyStatics(ref _walkBeforeStatics);
+		ApplyStatics(p, ref _walkBeforeStatics);
 		NpcBridge.WriteRng(ref _walkBeforeRng);
 		trs_player_native_failed(PlayerEntry.Update, p.whoAmI);
 		if (_failedEntries.Add(PlayerEntry.Update))

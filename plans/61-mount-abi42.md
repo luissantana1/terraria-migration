@@ -69,3 +69,13 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
 - Evidence `reports/run-server-476981.log` (600 ticks, PLAYER_LIVE MOUNT_DATA_SWEEP): `[MOUNT] record self-check: 22
   fields, 70 bytes, round trip same, per-field mapping same`; `[MOUNT] data sweep: types 66, fields 4303, mismatches 0`;
   md5 `3c845d60b2ea` = `mybase`. cargo test: the mount tests pass (1,464 total).
+
+### Unit 44a (2026-12-02): the mount state in the player pump
+
+- `PlayerStatics` carries `mount: MountRecord` (ABI 42; `PLAYER_STATE_VERSION` 34 → 42): packed with the statics at the
+  start and after every command, written back before every command and at DONE, restored on failure, per slot in the
+  update-all walk. `PackStatics` / `ApplyStatics` take the player. `MountRecordBridge.ApplyToPlayer` also points
+  `_data` at the new type's row when native code changed `_type` (the record leaves `_data` out).
+- Evidence: `reports/run-server-480308.log` (PLAYER_LIVE) and `reports/run-server-480426.log` (PLAYER_LIVE
+  PLAYER_UPDATE_ALL), 600 ticks: md5 `3c845d60b2ea` = `mybase`, no failures; cargo test 1,464 passed; server and
+  client trees build.
