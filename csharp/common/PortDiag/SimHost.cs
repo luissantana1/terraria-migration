@@ -87,11 +87,14 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_record_sync(NativePlayerSync* sync);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_input_counts(out int inputs, out int syncs);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_drain_effects(NativeEffect* output, int capacity, out int count);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_push_effect(NativeEffect* effect);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_world(NativeWorldSnap* world);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push(NativeEntitySnap* rows, int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 
+	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
+	internal static bool EffectsDeferred;
 	private static int _state; // 0 unknown, 1 on, -1 off
 	private static uint _tick;
 	private static NativeEntitySnap[] _rows = new NativeEntitySnap[2048];
@@ -106,10 +109,16 @@ internal static unsafe class SimHost
 				bool effects = Environment.GetEnvironmentVariable("SIM_EFFECTS") == "1";
 				_state = Environment.GetEnvironmentVariable("SIM_INTERFACE") == "1" || effects || Environment.GetEnvironmentVariable("SIM_LIVE") == "1" || Environment.GetEnvironmentVariable("SIM_SNAPSHOT_SWEEP") == "1" ? (LayoutOk() ? 1 : -1) : -1;
 				// Step 1d: the pumps queue presentation as effects, played in EndTick (SimEffects).
-				if (_state == 1 && effects) { trs_sim_set_defer_effects(1); Console.WriteLine("[SIM] effects deferred"); }
+				if (_state == 1 && effects) { trs_sim_set_defer_effects(1); EffectsDeferred = true; Console.WriteLine("[SIM] effects deferred"); }
 			}
 			return _state == 1;
 		}
+	}
+
+	// Queue an effect from the host (a managed emitter); the effects play after the tick, as the native ones.
+	internal static void PushEffect(NativeEffect* effect)
+	{
+		trs_sim_push_effect(effect);
 	}
 
 	internal static uint Tick => _tick;

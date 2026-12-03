@@ -618,6 +618,8 @@ internal static unsafe partial class PlayerBridge
 			}
 			if (!ReadValue(p, t, ref c, ref ni, ref nf, depth, out values[k])) return false;
 		}
+		// Step 1d part 8: CALL 517 runs its split body (PlayerInstrumentCalls.cs); its sounds are queued as CALL 865.
+		if (c.Ints[0] == InstrumentCall.PlayInstruments) { PlayInstrumentsSplit(p, (Item)values[0]); return true; }
 		object ret = m.Invoke(p, values);
 		int oi = 0, of = 0;
 		if (m.ReturnType != typeof(void))

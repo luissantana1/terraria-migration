@@ -949,7 +949,7 @@ pub const PLAYER_CALL_HAS_ITEM: i32 = 139; // BI
 pub const PLAYER_CALL_TRY_CONSUMING_TIMER_CRIT: i32 = 140;
 pub const PLAYER_CALL_QUICK_GRAPPLE: i32 = 142; // V0 (input-driven)
 pub const PLAYER_CALL_QUICK_MOUNT: i32 = 143; // V0 (input-driven)
-pub const PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES: i32 = 144; // V0 (presentation)
+pub const PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES: i32 = 144; // V0: the step sound and runSoundDelay of SpawnFastRunParticles (state; its dust is CALL 864)
 pub const PLAYER_CALL_MAKE_FLOOR_DUST: i32 = 145; // S: MakeFloorDust(i1 Falling, i2 type, i3 frameX, i4 frameY, i5 paintColor) (presentation)
 pub const PLAYER_CALL_KILL_ME_BY_OTHER: i32 = 146; // S: KillMe(PlayerDeathReason.ByOther(i1), dmg (double: low bits i4, high bits i5), i2 hitDirection, i3 pvp)
 // Helper objects and the mount (the facts mirror their state; changing it is a CALL).
@@ -1323,6 +1323,8 @@ pub const PLAYER_CALL_KILL_ME_FOR_GOOD_DELETE: i32 = 766; // V: the file deletes
 pub const PLAYER_CALL_KILL_DUST_EXPLOSION: i32 = 767; // V: i1 hitDirection: the 100-dust loop of KillMe_DustExplosion
 pub const PLAYER_CALL_TELEPORT_DUST: i32 = 862; // V: i1 style, i2 lastPortalColorIndex, i3 lastTeleportPylonStyleUsed, f0 teleportTime: UpdateTeleportVisuals' dust (presentation)
 pub const PLAYER_CALL_DOUBLE_JUMP_DUST: i32 = 863; // V: i1 branch mask (1 cloud, 2 sandstorm, 4 fart, 8 unicorn, 16 sail, 32 blizzard, 64 gore), i2 jump: DoubleJumpVisuals' dust (presentation)
+pub const PLAYER_CALL_FAST_RUN_DUST: i32 = 864; // V: the dust of SpawnFastRunParticles (step 1d part 8, presentation); reads the player at playback
+pub const PLAYER_CALL_INSTRUMENT_SOUND: i32 = 865; // V: one sound of ItemCheck_PlayInstruments (style, pitch, volume, position in the effect); queued by the host, never yielded
 // ABI 35 unit 38 (dodge_dead_ghost): CALLs 769..=783, executed by PlayerDodgeCalls.cs. The dodges' NET_SEND carries its
 // message value in f0; the spectating and the input blocks read the managed Player and the statics.
 pub const PLAYER_CALL_DODGE_NET_SEND: i32 = 769; // V: NetMessage.SendData(62, -1, -1, null, whoAmI, f0) (the dodges, owner)
@@ -2845,7 +2847,7 @@ fn selftest_advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, rn
 /// write to game state, no network message), deferred as effects by platform step 1d (`sim::defer_if`).
 /// The player CALLs whose handlers only show or play something (1d parts 2 and 5). Their effects are played after the
 /// tick. Not here: the CALLs that write state or send a message (see plan 63, 1d part 5).
-pub const PLAYER_PRESENTATION_CALLS: [i32; 19] = [
+pub const PLAYER_PRESENTATION_CALLS: [i32; 20] = [
     PLAYER_CALL_UPDATE_HAIR_DYE_DUST,
     PLAYER_CALL_UPDATE_PARTICLES,
     PLAYER_CALL_UPDATE_ARMOR_LIGHTS,
@@ -2865,6 +2867,7 @@ pub const PLAYER_PRESENTATION_CALLS: [i32; 19] = [
     PLAYER_CALL_EMIT_MAX_MANA_EFFECT,
     PLAYER_CALL_TELEPORT_DUST,
     PLAYER_CALL_DOUBLE_JUMP_DUST,
+    PLAYER_CALL_FAST_RUN_DUST,
 ];
 
 /// Step 1d part 6: the item-row presentation CALLs (512..=516). They are deferred with the item fields their handlers
@@ -3353,6 +3356,21 @@ pub(crate) mod tests {
         c.ints[1] = 7;
         assert!(item_presentation_payload(&c, &ctx).is_none());
         assert!(PLAYER_ITEM_PRESENTATION_CALLS.iter().all(|id| (512..=516).contains(id)));
+    }
+
+    /// Step 1d part 8: the instrument sounds (517) stay a synchronous CALL (the mouse, the state and the net message are
+    /// the update's), and the sound CALL 865 is never yielded by a module, only queued by the host. The dust of 144 is
+    /// the deferred CALL 864, after the synchronous 144.
+    #[test]
+    fn instrument_sound_and_fast_run_dust_ids() {
+        assert!(!PLAYER_PRESENTATION_CALLS.contains(&PLAYER_CALL_PLAY_INSTRUMENTS));
+        assert!(!PLAYER_PRESENTATION_CALLS.contains(&PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES));
+        assert!(!PLAYER_PRESENTATION_CALLS.contains(&PLAYER_CALL_INSTRUMENT_SOUND));
+        assert!(PLAYER_PRESENTATION_CALLS.contains(&PLAYER_CALL_FAST_RUN_DUST));
+        let ids = [PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES, PLAYER_CALL_FAST_RUN_DUST, PLAYER_CALL_INSTRUMENT_SOUND, PLAYER_CALL_DOUBLE_JUMP_DUST, PLAYER_CALL_TELEPORT_DUST];
+        for (i, a) in ids.iter().enumerate() {
+            assert!(!ids[i + 1..].contains(a), "CALL {a} is used twice");
+        }
     }
 
     #[test]

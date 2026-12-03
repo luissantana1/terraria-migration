@@ -73,7 +73,7 @@ internal static unsafe partial class PlayerBridge
 		{ 124, ("Update_SnakeBand", CallKind.V0) }, { 125, ("UpdateNearbyInteractableProjectilesList", CallKind.V0) }, { 126, ("UpdateReleaseUseTile", CallKind.V0) },
 		{ 127, ("ChestChangeEvents", CallKind.V0) }, { 128, ("PurgeDD2EnergyCrystals", CallKind.V0) }, { 129, ("WOFTongue", CallKind.V0) }, { 130, ("TryPortalJumping", CallKind.V0) },
 		{ 131, ("ItemCheck_ManageRightClickFeatures", CallKind.V0) }, { 137, ("KeyDoubleTap", CallKind.VI) }, { 139, ("HasItem", CallKind.BI) }, { 142, ("QuickGrapple", CallKind.V0) },
-		{ 143, ("QuickMount", CallKind.V0) }, { 144, ("SpawnFastRunParticles", CallKind.V0) },
+		{ 143, ("QuickMount", CallKind.V0) },
 	};
 
 	private static readonly Dictionary<int, Delegate> _callDelegates = new Dictionary<int, Delegate>();
@@ -182,6 +182,10 @@ internal static unsafe partial class PlayerBridge
 		if (id >= PlayerBridge.TeleportCallFirst && id <= PlayerBridge.TeleportCallLast) return ExecuteTeleportCall(p, id, ref c, result);
 		if (id == TeleportCall.TeleportDust) return ExecuteTeleportCall(p, id, ref c, result);
 		if (id == DoubleJumpCall.DoubleJumpDust) { ExecuteDoubleJumpDust(p, ref c); return true; }
+		// Step 1d part 8 (PlayerFastRunCalls.cs): the synchronous step sound (144) and the deferred dust (864).
+		if (id == FastRunCall.StepSound) { FastRunStep(p); return true; }
+		if (id == FastRunCall.FastRunDust) { FastRunDust(p); return true; }
+		if (id == InstrumentCall.InstrumentSound) { ExecuteInstrumentSound(ref c); return true; }
 		// ABI 35 unit 42 (PlayerOnHitCalls.cs): OnHit, CollideWithNPCs and ApplyDamageToNPC CALLs 827..839.
 		if (id >= PlayerBridge.OnHitCallFirst && id <= PlayerBridge.OnHitCallLast) return ExecuteOnHitCall(p, id, ref c, result);
 		// ABI 35 phase D audit (PlayerAuditCalls.cs): the split whole-body CALLs 842..844.

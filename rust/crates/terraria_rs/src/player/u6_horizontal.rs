@@ -157,13 +157,14 @@ pub fn can_be_pushed_by_wind(r: &PlayerRecord, f: &PlayerFacts) -> bool {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // HorizontalMovement (pristine 19897). Locals across yields: scratch_f[0] = num, scratch_f[1] = num2, scratch[0] = flag,
-// scratch[1] = flag2, scratch[2] = num5.
+// scratch[1] = flag2, scratch[2] = num5, scratch[3] = fast run (CALL 144 was yielded: the dust CALL 864 follows).
 
 const HM_NUM: usize = 0;
 const HM_NUM2: usize = 1;
 const HM_FLAG: usize = 0;
 const HM_FLAG2: usize = 1;
 const HM_NUM5: usize = 2;
+const HM_FAST_RUN: usize = 3;
 
 fn horizontal_movement(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
@@ -174,7 +175,16 @@ fn horizontal_movement(state: &mut PlayerState, host: Option<&PlayerHostResult>,
             hm_dir(state, ctx, use_turn)
         }
         (2, Some(_)) => hm_move(state, ctx),
-        (3, Some(_)) => hm_post(state, ctx),
+        (3, Some(_)) => {
+            // Step 1d part 8: CALL 144 (the step sound and runSoundDelay) answered; its dust is the deferred CALL 864.
+            if state.scratch[HM_FAST_RUN] != 0 {
+                state.scratch[HM_FAST_RUN] = 0;
+                yield_at(state, 7, call(PLAYER_CALL_FAST_RUN_DUST))
+            } else {
+                hm_post(state, ctx)
+            }
+        }
+        (7, Some(_)) => hm_post(state, ctx),
         (4, Some(_)) => hm_digger(state, ctx),
         (5, Some(_)) => hm_mow(state, ctx),
         (6, Some(_)) => finish(state, done()),
@@ -281,6 +291,7 @@ fn hm_move(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand
     let right = r.control_right != 0;
     let on_wrong_ground = r.on_wrong_ground != 0;
     let mut pending: Option<PlayerCommand> = None;
+    let mut fast_run = false;
     if left && r.velocity_x > 0.0 - r.max_run_speed {
         if !mount_active || !cart || r.velocity_y == 0.0 {
             if r.velocity_x > r.run_slowdown {
@@ -335,6 +346,7 @@ fn hm_move(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand
         }
         if r.velocity_x < 0.0 - num && r.velocity_y == 0.0 && !mount_active {
             pending = Some(call(PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES));
+            fast_run = true;
         }
     } else if right && r.velocity_x < r.acc_run_speed && r.dash_delay >= 0 {
         if r.velocity_y == 0.0 || r.wings_logic > 0 || can_fly {
@@ -355,6 +367,7 @@ fn hm_move(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand
         }
         if r.velocity_x > num && r.velocity_y == 0.0 && !mount_active {
             pending = Some(call(PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES));
+            fast_run = true;
         }
     } else if mount_active && cart && r.velocity_x.abs() >= 1.0 {
         if on_wrong_ground {
@@ -396,6 +409,7 @@ fn hm_move(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand
             r.velocity_x = 0.0;
         }
     }
+    state.scratch[HM_FAST_RUN] = fast_run as i32;
     match pending {
         Some(c) => yield_at(state, 3, c),
         None => hm_post(state, ctx),
@@ -806,6 +820,8 @@ mod tests {
         let (_, s, c) = hm(r, PlayerFacts::default(), remote());
         assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_CALL, PLAYER_CALL_SPAWN_FAST_RUN_PARTICLES));
         assert_eq!({ s.record.velocity_x }, 5.0 + 0.08 * 0.2);
+        let (_, s, c) = resume(&s, PlayerHostResult::default());
+        assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_CALL, PLAYER_CALL_FAST_RUN_DUST), "the dust follows the step sound (1d part 8)");
         let (_, _, c) = resume(&s, PlayerHostResult::default());
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
         let input = PlayerWorldInput { wind_speed_current: 0.8, ..remote() };
