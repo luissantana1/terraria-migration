@@ -11,6 +11,10 @@ pub const FX_NPC: u8 = 1;
 pub const FX_PROJECTILE: u8 = 2;
 pub const FX_ITEM: u8 = 3;
 pub const FX_WORLD: u8 = 4;
+/// The projectile kill pump (its command kinds overlap the AI pumps').
+pub const FX_PROJECTILE_KILL: u8 = 5;
+/// The projectile scheduler pump (collision, sound and post-movement presentation).
+pub const FX_PROJECTILE_SCHEDULER: u8 = 6;
 
 /// One effect.
 #[repr(C, packed)]
@@ -24,7 +28,8 @@ pub struct Effect {
     /// The module's command kind (`*_CMD_PRESENTATION`, `*_CMD_SOUND`, a presentation CALL, ...).
     pub kind: u16,
     pub ints: [i32; 8],
-    pub floats: [f32; 8],
+    /// 16, the widest command that becomes an effect (a projectile command).
+    pub floats: [f32; 16],
 }
 
 /// The ordered queue of one tick's effects.

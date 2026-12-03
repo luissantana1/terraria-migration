@@ -36,13 +36,11 @@ internal static unsafe partial class ProjectileBridge
 		if(command.Ints[0]==383){{for(int i=0;i<2;i++){int dustIndex=Dust.NewDust(projectile.Center,0,0,228,0f,0f,100);Main.dust[dustIndex].noGravity=true;Main.dust[dustIndex].position+=new Vector2(4f);Main.dust[dustIndex].scale+=Main.rand.NextFloat();}}return true;}
 		if(command.Ints[0]==384){{for(int i=0;i<2;i++)if(Main.rand.Next(3)!=0){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,170,0f,0f,100);Dust dust=Main.dust[dustIndex];dust.position=(dust.position+projectile.Center)/2f;dust.noGravity=true;dust.velocity*=.1f;if(i==1)dust.position+=projectile.velocity/2f;dust.scale*=(800f-projectile.ai[0])/800f+.1f;}}return true;}
 		if(command.Ints[0]==385){{for(int i=0;(float)i<projectile.scale*10f;i++){int dustIndex=Dust.NewDust(projectile.position,projectile.width,projectile.height,27,projectile.velocity.X,projectile.velocity.Y,100,default(Color),1.1f);Dust dust=Main.dust[dustIndex];dust.position=(dust.position+projectile.Center)/2f;dust.noGravity=true;dust.velocity*=.1f;}}return true;}
-		if(command.Ints[0]==387){{Dust dust=Dust.NewDustPerfect(projectile.Center,267);dust.fadeIn=1f;dust.noGravity=true;dust.alpha=100;dust.color=projectile.GetFairyQueenWeaponsColor(1f,command.Floats[0]);dust.noLightEmittance=true;dust.scale*=1.5f;}return true;}
 		if(command.Ints[0]==388){{int first=Dust.NewDust(projectile.position,projectile.width,projectile.height,31,0f,0f,100);Main.dust[first].scale=.1f+Main.rand.Next(5)*.1f;Main.dust[first].fadeIn=1.5f+Main.rand.Next(5)*.1f;Main.dust[first].noGravity=true;if(!projectile.wet){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,0f,0f,100);dust.scale=1f+Main.rand.Next(5)*.1f;dust.position.X+=Main.rand.Next(-40,41)*.1f;dust.position.Y+=Main.rand.Next(-40,41)*.1f;dust.noGravity=true;}Lighting.AddLight(projectile.Center,1f,0f,0f);}return true;}
 		if(command.Ints[0]==389){{SoundEffectInstance sound=SoundEngine.PlaySound(SoundID.Item60,projectile.Center);if(sound!=null)sound.Volume*=.15f*projectile.ai[0];}return true;}
 		if(command.Ints[0]==390){{Vector2 vector=projectile.rotation.ToRotationVector2();float distance=46f*projectile.scale;Dust dust=Dust.NewDustPerfect(Vector2.Lerp(projectile.Center-vector*distance,projectile.Center+vector*distance,projectile.localAI[0]/36f),278,vector.RotatedBy(MathF.PI*2f*Main.rand.NextFloatDirection()*.02f)*8f*Main.rand.NextFloat(),0,new Color(60,0,150),.7f*command.Floats[0]);dust.noGravity=true;dust.noLight=dust.noLightEmittance=true;}return true;}
 		if(command.Ints[0]==392){{for(int i=0;i<command.Ints[1];i++){Dust dust=Dust.NewDustDirect(projectile.Center,3,6,216,0f,-2f);dust.velocity.X*=.5f;dust.velocity.Y=-Math.Abs(dust.velocity.Y);dust.position-=dust.velocity;dust.scale=.8f;}for(int i=0;i<command.Ints[2];i++){Gore gore=Gore.NewGoreDirect(projectile.Center,Vector2.UnitY*-3f+Main.rand.NextVector2Circular(1f,1f),Main.rand.Next(580,583));gore.velocity.Y=-Math.Abs(gore.velocity.Y);}}return true;}
 		if(command.Ints[0]==393){{if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item9,projectile.position);Vector2 screen=new Vector2(Main.screenWidth,Main.screenHeight);if(projectile.Hitbox.Intersects(Utils.CenteredRectangle(Main.screenPosition+screen/2f,screen+new Vector2(400f)))&&Main.rand.Next(6)==0)Gore.NewGore(projectile.position,projectile.velocity*.2f,Utils.SelectRandom<int>(Main.rand,16,17,17,17));for(int i=0;i<2;i++)if(Main.rand.Next(8)==0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,228,0f,0f,127);dust.velocity*=.25f;dust.scale=1.3f;dust.noGravity=true;dust.velocity+=projectile.velocity.RotatedBy(MathF.PI/8f*(1f-2f*i))*.2f;}}return true;}
-		if(command.Ints[0]==394){{Dust dust=Dust.NewDustPerfect(projectile.Center,278,null,100,Color.Lerp(projectile.GetFirstFractalColor(),Color.White,command.Floats[0]));dust.scale=.7f;dust.noGravity=true;dust.velocity*=.5f;dust.velocity+=projectile.velocity*2f;}return true;}
 		if(command.Ints[0]==396){ExecuteFireExplosionPresentation(projectile);return true;}
 		if(command.Ints[0]==397){Lighting.AddLight(projectile.Center,Color.HotPink.ToVector3()*.3f);return true;}
 		if(command.Ints[0]==400){ExecuteYoyoShotSound(projectile);return true;}
@@ -55,8 +53,6 @@ internal static unsafe partial class ProjectileBridge
 		if(command.Ints[0]==407){ExecuteStyle68Dust(projectile);return true;}
 		if(command.Ints[0]==408){Lighting.AddLight(projectile.Center,new Vector3(1f,.6f,.1f)*(1f-projectile.alpha/255f));return true;}
 		if(command.Ints[0]==409){{if(Main.rand.Next(3)!=0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,6,projectile.velocity.X,projectile.velocity.Y);dust.scale=.6f;dust.fadeIn=1.1f;dust.noGravity=true;dust.noLight=true;}}return true;}
-		if(command.Ints[0]==410){{Dust dust=Dust.NewDustPerfect(projectile.Center,267);dust.fadeIn=1f;dust.noGravity=true;dust.alpha=100;dust.color=Color.Lerp(projectile.AI_171_GetColor(),Color.White,Main.rand.NextFloat()*.4f);dust.noLightEmittance=true;dust.scale*=1.5f;}return true;}
-		if(command.Ints[0]==411){projectile.SelfHurtPlayers();return true;}
 		if(command.Ints[0]==412){{if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item8,projectile.Center);int type=command.Ints[2];for(int i=0;i<4;i++){int d=Dust.NewDust(projectile.position+projectile.velocity/4f*i,4,4,type,0f,0f,100);if(Main.rand.Next(3)!=0)Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;if(type==66){Main.dust[d].color=new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB);Main.dust[d].noGravity=true;}}}return true;}
 		if(command.Ints[0]==414){{if(command.Ints[1]!=0)SoundEngine.PlaySound(SoundID.Item8,projectile.Center);int type=TorchID.Dust[command.Ints[2]];for(int i=0;i<4;i++){int d=Dust.NewDust(projectile.position+projectile.velocity/4f*i,4,4,type,0f,0f,100);if(Main.rand.Next(3)!=0)Main.dust[d].noGravity=true;Main.dust[d].velocity*=.3f;Main.dust[d].scale*=1.1f;Main.dust[d].noLightEmittance=true;Main.dust[d].fullBright=true;if(type==66){Main.dust[d].color=new Color(Main.DiscoR,Main.DiscoG,Main.DiscoB);Main.dust[d].noGravity=true;}}}return true;}
 		if(command.Ints[0]==417){{Vector2 vector=projectile.velocity.SafeNormalize(Vector2.UnitY);float progress=projectile.ai[0]/60f;for(int i=0;i<2;i++){Dust dust=Dust.NewDustDirect(projectile.Center,14,14,228,0f,0f,110);dust.velocity=vector*2f;dust.position=projectile.Center+vector.RotatedBy(progress*(MathF.PI*2f)*2f+i/2f*(MathF.PI*2f))*7f;dust.scale=1f+.6f*Main.rand.NextFloat();dust.velocity+=vector*3f;dust.noGravity=true;}}return true;}
@@ -68,7 +64,6 @@ internal static unsafe partial class ProjectileBridge
 		if(command.Ints[0]==424){ExecuteStyle34Presentation(projectile,command.Ints[1]);return true;}
 		if(command.Ints[0]==425){ExecuteStyle31Presentation(projectile,command.Ints[1],command.Ints[2],command.Floats[0]);return true;}
 		if(command.Ints[0]==426){ExecuteStyle40Presentation(projectile,command.Ints[1]!=0);return true;}
-		if(command.Ints[0]==429){ExecuteStyle33Presentation(projectile,command.Ints[1],command.Floats[0],command.Floats[1]);return true;}
 		if(command.Ints[0]==430){{if(Main.rand.Next(5)==0){Dust dust=Dust.NewDustDirect(projectile.position,projectile.width,projectile.height,226,0f,0f,150,default(Color),.8f);dust.noGravity=true;dust.velocity*=1.2f;}Lighting.AddLight(projectile.Center,.3f,.6f,.8f);}return true;}
 		if(command.Ints[0]==431){ExecuteStyle44Flame(projectile,command.Ints[1]!=0);return true;}
 		if(command.Ints[0]==432){ExecuteStyle50Presentation(projectile,command.Ints[1],command.Ints[2]!=0,command.Floats[0]);return true;}
@@ -83,9 +78,7 @@ internal static unsafe partial class ProjectileBridge
 		if(command.Ints[0]==445){ExecuteStyle65Presentation(projectile);return true;}
 		if(command.Ints[0]==446){ExecuteStyle52Presentation(projectile);return true;}
 		if(command.Ints[0]==447){ExecuteStyle59Presentation(projectile);return true;}
-		if(command.Ints[0]==448){ExecuteStyle114Presentation(projectile,command.Ints[1]!=0);return true;}
 		if(command.Ints[0]==449){SoundEngine.PlaySound(SoundID.Item28,projectile.position);return true;}
-		if(command.Ints[0]==452){ExecuteStyle182Presentation(projectile,command.Ints[1]!=0);return true;}
 		if(command.Ints[0]==453){ExecuteStyle87Presentation(projectile);return true;}
 		if(command.Ints[0]==455){Dust.QuickDust(projectile.Center,Color.Red);return true;}
 		if(command.Ints[0]==460){ExecuteStyle107Presentation(projectile,command.Ints[1],command.Ints[2]);return true;}
@@ -94,7 +87,6 @@ internal static unsafe partial class ProjectileBridge
 		if(command.Ints[0]==463){ExecuteStyle105Presentation(projectile,command.Floats[0]);return true;}
 		if(command.Ints[0]==466){ExecuteStyle71Presentation(projectile);return true;}
 		if(command.Ints[0]==468){ExecuteStyle11Presentation(projectile);return true;}
-		if(command.Ints[0]==469){ExecuteStyle132Presentation(projectile);return true;}
 		if(command.Ints[0]==470){ExecuteStyle152Sound(projectile,command.Ints[1]);return true;}
 		if(command.Ints[0]==471){ExecuteStyle152Presentation(projectile,command.Ints[1],command.Ints[2]!=0,new Vector2(command.Floats[0],command.Floats[1]));return true;}
 		if(command.Ints[0]==472){ExecuteStyle36Presentation(projectile);return true;}

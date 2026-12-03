@@ -3940,9 +3940,7 @@ fn projectile_ai_simple_advance(state:&mut ProjectileAiSimpleState,host:Option<P
 fn defer_projectile_presentation(who_am_i:i32,c:&KillCommand)->bool{
     let ints=c.ints;
     let floats=c.floats;
-    let mut f=[0f32;8];
-    f.copy_from_slice(&floats[..8]);
-    crate::sim::defer_if(c.kind==P25_AI_PRESENTATION&&presentation_ids::PRESENTATION_IDS.binary_search(&ints[0]).is_ok(),crate::sim::effect::FX_PROJECTILE,who_am_i,c.kind,ints,f)
+    crate::sim::defer_if(c.kind==P25_AI_PRESENTATION&&presentation_ids::PRESENTATION_IDS.binary_search(&ints[0]).is_ok(),crate::sim::effect::FX_PROJECTILE,who_am_i,c.kind,ints,&floats)
 }
 
 #[cfg(test)]
@@ -3952,6 +3950,10 @@ fn presentation_ids_are_sorted_and_leave_gameplay_out(){
     assert!(ids.windows(2).all(|w|w[0]<w[1]));
     // A star fall, an NPC spawn, an item drop, a tile write, a frame flag, a held-projectile write: commands, not effects.
     for gameplay in [442,436,439,413,458,456]{assert!(ids.binary_search(&gameplay).is_err(),"{gameplay}");}
+    let recipes=presentation_ids::KILL_VISUAL_RECIPES;
+    assert!(recipes.windows(2).all(|w|w[0]<w[1]));
+    // Kill kind 1 cancels a channel, 18 writes a player, 19 is a random discard: commands.
+    for kind in [1u16,18,19]{assert!(!presentation_ids::KILL_KINDS.contains(&kind),"{kind}");}
 }
 
 fn projectile_ai_simple_advance_with_context(state:&mut ProjectileAiSimpleState,host:Option<ProjectileSchedulerHostResult>,players:&[ProjectileAiPlayer],npcs:&[ProjectileAiNpc],peers:&[ProjectileAiContextPeer])->Result<KillCommand,i32>{
@@ -11691,7 +11693,31 @@ fn scheduler_next_collision_candidate(state:&mut ProjectileSchedulerState)->Resu
 fn scheduler_toy_collision(state:&ProjectileSchedulerState)->Result<bool,i32>{let breaks=with_store(|store|store.update_rules.get(state.record.projectile_type.max(0)as usize).map(|r|r.flags&UPDATE_RULE_BREAKS_TOY!=0).unwrap_or(false));if !breaks{return Ok(false)}let toys=with_store(|store|store.collision_toys.clone());let lock=crate::tile_grid::grid().lock().unwrap_or_else(|e|e.into_inner());let Some(grid)=lock.as_ref()else{return Err(crate::tile_grid::BAD_ARGUMENT)};let setup=state.input.movement.setup;let value=crate::tile_grid::any_collision(grid,setup.collision_position_x,setup.collision_position_y,state.input.response.last_velocity_x,state.input.response.last_velocity_y,setup.collision_width,setup.collision_height,Some(&toys),false,state.input.d3.max_tiles_x,state.input.d3.max_tiles_y)?;Ok(value!=(state.input.response.last_velocity_x,state.input.response.last_velocity_y))}
 fn scheduler_tile_candidate(x:i32,y:i32,kind:u8)->KillCommand{let mut command=scheduler_host(P24_COLLISION_TILE_CANDIDATE);command.ints[0]=x;command.ints[1]=y;command.ints[2]=kind as i32;command}
 
+/// Platform step 1d (plans/63): the scheduler's presentation-only host commands, each handler read in ProjectileBridge:
+/// the sound (102), the collision presentation (115: dust and client-only particles), the phaseblade presentation (107)
+/// except recipes 301 and 1047 (they broadcast particles), and the post-movement presentation (208: ProjLight and dust)
+/// except for type 211, whose ProjLight writes the projectile's `light`. The collision particle (114) broadcasts and
+/// stays a command.
+fn scheduler_presentation_only(state:&ProjectileSchedulerState,c:&KillCommand)->bool{
+    let ints=c.ints;
+    match c.kind{
+        P24_D3_SOUND|P24_COLLISION_PRESENTATION=>true,
+        P24_D3_PRESENTATION=>!matches!(ints[0],301|1047),
+        P27_SCHED_POST_MOVEMENT_PRESENTATION=>state.record.projectile_type!=211,
+        _=>false,
+    }
+}
+
 fn scheduler_advance(state:&mut ProjectileSchedulerState,host:Option<ProjectileSchedulerHostResult>,npcs:&[ProjectileCollisionNpc],peers:&[ProjectileCollisionPeer],players:&[u8],sections:&[u8])->Result<KillCommand,i32>{
+    let mut c=scheduler_advance_inner(state,host,npcs,peers,players,sections)?;
+    loop{
+        let (kind,ints,floats)=(c.kind,c.ints,c.floats);
+        if !crate::sim::defer_if(scheduler_presentation_only(state,&c),crate::sim::effect::FX_PROJECTILE_SCHEDULER,state.record.who_am_i,kind,ints,&floats){return Ok(c)}
+        c=scheduler_advance_inner(state,Some(ProjectileSchedulerHostResult::default()),npcs,peers,players,sections)?;
+    }
+}
+
+fn scheduler_advance_inner(state:&mut ProjectileSchedulerState,host:Option<ProjectileSchedulerHostResult>,npcs:&[ProjectileCollisionNpc],peers:&[ProjectileCollisionPeer],players:&[u8],sections:&[u8])->Result<KillCommand,i32>{
     if state.version!=1{return Err(-2)}
     if state.waiting_command!=P24_SCHED_DONE{
         let Some(result)=host else{return Err(-2)};
@@ -12688,7 +12714,23 @@ pub extern "C" fn trs_projectile_ai147_explosion_probe(
     0
 }
 
-fn kill_step(
+/// Platform step 1d (plans/63): the kill pump's presentation-only commands (`presentation_ids::KILL_KINDS`, and kind 3's
+/// `KILL_VISUAL_RECIPES`) become effects while the interface defers them; the pump goes on with the blank answer the
+/// host gives them.
+fn kill_step(state: &mut KillPumpState, context: KillContext, host_result: Option<KillHostResult>) -> Result<KillCommand, i32> {
+    let mut c = kill_step_inner(state, context, host_result)?;
+    loop {
+        let (kind, ints, floats) = (c.kind, c.ints, c.floats);
+        let presentation = presentation_ids::KILL_KINDS.contains(&kind)
+            || (kind == KILL_COMMAND_VISUAL_RECIPE && presentation_ids::KILL_VISUAL_RECIPES.binary_search(&ints[0]).is_ok());
+        if !crate::sim::defer_if(presentation, crate::sim::effect::FX_PROJECTILE_KILL, state.record.who_am_i, kind, ints, &floats) {
+            return Ok(c);
+        }
+        c = kill_step_inner(state, context, Some(KillHostResult::default()))?;
+    }
+}
+
+fn kill_step_inner(
     state: &mut KillPumpState,
     context: KillContext,
     host_result: Option<KillHostResult>,

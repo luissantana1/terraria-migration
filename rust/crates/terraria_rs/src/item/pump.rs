@@ -1155,7 +1155,7 @@ fn presentation_only(c: &ItemCommand) -> bool {
 /// pump goes on at once with the answer the host gives them (no value, the item and the stream unchanged).
 fn step_deferring<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T) -> Result<ItemCommand, i32> {
     let mut c = step(env, st, host, items)?;
-    while crate::sim::defer_if(presentation_only(&c), crate::sim::effect::FX_ITEM, st.item.to_item().who_am_i, c.kind, c.ints, c.floats) {
+    while crate::sim::defer_if(presentation_only(&c), crate::sim::effect::FX_ITEM, st.item.to_item().who_am_i, c.kind, c.ints, &{ c.floats }) {
         let blank = ItemHostResult { rng: st.rng, item: st.item, ..ItemHostResult::default() };
         c = step(env, st, Some(&blank), items)?;
     }

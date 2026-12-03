@@ -7,8 +7,11 @@ spawns, network messages), so this script reads each id's handler (the inline br
 C# methods it calls) and keeps an id only when nothing in it writes game state or sends anything. Read-only scan of:
   csharp/common/PortDiag/ProjectileBridge.cs and the other csharp/common/PortDiag/Projectile*.cs files.
 
+The kill pump (ExecuteKillCommand) is classified the same way: each command kind, and kind 3's visual recipes one by
+one (its `if(command.Ints[0]==N)` chain). Its deferred commands are played by ExecuteKillCommand itself.
+
 Writes:
-  rust/crates/terraria_rs/src/projectile/presentation_ids.rs  the ids the pumps defer as effects;
+  rust/crates/terraria_rs/src/projectile/presentation_ids.rs  the ids and kill kinds the pumps defer as effects;
   csharp/common/PortDiag/ProjectileEffects.g.cs               the same ids' branches, copied verbatim, played after
                                                               the tick (SimEffects -> ProjectileEffects.Play).
 Run it again after changing a handler; `--check` only reports the classification.
@@ -34,13 +37,50 @@ GAMEPLAY = re.compile(
     r"__PortDiag|RequestParticleSpawn\(clientOnly:\s*false|BroadcastParticleSpawn|BroadcastOrRequest|CreateImpactExplosion"
     r"|SwitchTiles|HitEffect|=\s*SoundEngine\.PlayTrackedSound|result\.|Pack\(|NewProjectile|NewNPC|NewItem|NetMessage|SendData"
     r"|\.Kill\(|AddBuff|WorldGen\.|Wiring\.|\.timeLeft\s*=|\bai\[\d\]\s*[-+*]?=|localAI\[\d\]\s*[-+*]?=|statLife|statMana"
-    r"|\.active\s*=|Main\.player\[[^\]]*\]\.\w+\s*[-+*]?=(?!=)|Main\.npc\[[^\]]*\]\.\w+\s*[-+*]?=(?!=)|projectile\.\w+\s*[-+*]?=(?!=)"
+    r"|\.active\s*=|Main\.(?:player|npc|projectile|item)\[(?:[^\[\]]|\[[^\]]*\])*\]\.\w+\s*[-+*]?=(?!=)|projectile\.\w+\s*[-+*]?=(?!=)"
     r"|Main\.CurrentFrameFlags|Star\.|StrikeNPC|Hurt\(|Main\.projectile\[|Main\.item\[|Main\.tile\[|\bTile\b"
-    r"|\bp\.\w+\s*=|player\.\w+\s*=|npc\.\w+\s*=")
+    r"|\bp\.\w+\s*=|player\.\w+\s*=|npc\.\w+\s*=|NativeProjectileKillResult")
 # The only dotted writes a presentation handler may make (checked after the scan): dust and gore it made, a sound's
 # volume, the light delegate's colour.
 ALLOWED_WRITES = {"dust", "Main.dust", "gore", "Main.gore", "sound", "DelegateMethods", "d", "obj"}
-CALLED = re.compile(r"\b(Execute\w+|[A-Z]\w*Presentation|\w+Flame|\w+Beam|\w+Particle\w*)\(")
+# Methods a presentation handler may call, by name: dust, gore, sound, light, client-only particles, random draws, and
+# pure maths, colour and geometry helpers. Any other method (one on the projectile, a player, an NPC, the world...)
+# counts as gameplay, so an unknown call keeps the id a command. Checked on every `Name(` token, comments removed.
+ALLOWED_CALLS = {
+    "NewDust", "NewDustDirect", "NewDustPerfect", "QuickDust", "QuickDustLine", "CloneDust", "NewGore", "NewGoreDirect",
+    "NewGorePerfect", "PlaySound", "PlayTrackedSound", "GetActiveSound", "Stop", "AddLight", "Next", "NextFloat",
+    "NextDouble", "NextBool", "NextFloatDirection", "NextVector2Circular", "NextVector2CircularEdge", "NextVector2Square",
+    "NextVector2FromRectangle", "NextVector2Unit", "hslToRgb", "RequestParticleSpawn", "GetSecondaryShader",
+    "ToRotation", "ToRotationVector2", "RotatedBy", "RotatedByRandom", "SafeNormalize", "Normalize", "Length",
+    "LengthSquared", "Distance", "DistanceSQ", "DirectionTo", "DirectionFrom", "ToVector2", "ToVector3", "ToPoint",
+    "ToTileCoordinates", "ToWorldCoordinates", "Lerp", "Clamp", "Abs", "Min", "Max", "Sign", "Sqrt", "Sin", "Cos", "Atan2",
+    "Floor", "Ceiling", "Round", "Pow", "ToFloat", "FromFloat", "MultiplyRGB", "MultiplyRGBA", "GetPhaseColor",
+    "PlotTileLine", "CastLight", "CastLightOpen", "ClosestPointInRect", "Intersects", "Contains", "GetLerpValue",
+    "Remap", "SmoothStep", "AngleLerp", "AngleTowards", "WrapAngle", "CenteredRectangle", "Vector2", "Vector3", "Color",
+    "Rectangle", "FromNetId", "Equals", "ToString", "Repeat", "Hue2RGB", "ToRadians", "Approach", "dustWater", "RandomVector2",
+    "rgbToHsl", "TopLeft",
+}
+KEYWORDS = {"if", "for", "foreach", "while", "switch", "return", "typeof", "nameof", "sizeof", "catch", "using", "lock",
+            "new", "default", "case", "else", "throw", "checked", "unchecked", "when"}
+
+
+def strip_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def unknown_calls(text, own):
+    """Methods called in `text` that are neither allowed nor one of the scanned helpers (`own`)."""
+    out = []
+    for m in re.finditer(r"(new\s+)?\b([A-Za-z_]\w*)\s*\(", strip_comments(text)):
+        name = m.group(2)
+        if m.group(1) or name in KEYWORDS or name in own or name in ALLOWED_CALLS:
+            continue
+        out.append("calls " + name)
+    return out
+
+
+CALLED = re.compile(r"\b(Execute\w+|Reference\w+|[A-Z]\w*Presentation|\w+Flame|\w+Beam|\w+Particle\w*)\(")
 
 
 def loop_region(marker):
@@ -126,8 +166,29 @@ def method_body(name):
     return everything[i:j]
 
 
+SHOWS = re.compile(r"\b(?:NewDust\w*|QuickDust\w*|NewGore\w*|PlaySound|PlayTrackedSound|GetActiveSound|AddLight|RequestParticleSpawn|CastLight\w*)\b")
+
+
+def shows_something(text, seen=None):
+    """Whether the handler (or a helper it calls) makes dust, gore, sound, light or a particle. A handler that only draws
+    from the random stream (a discard that keeps vanilla's sequence) is not presentation."""
+    seen = seen or set()
+    if SHOWS.search(strip_comments(text)):
+        return True
+    for call in CALLED.findall(text):
+        if call not in seen:
+            seen.add(call)
+            if shows_something(method_body(call) or "", seen):
+                return True
+    return False
+
+
 def reasons(text, seen):
+    if not seen and not shows_something(text):
+        return ["shows nothing"]
+    text = strip_comments(text)
     found = [m.group(0) for m in GAMEPLAY.finditer(text)]
+    found += unknown_calls(text, set(CALLED.findall(text)))
     for call in CALLED.findall(text):
         if call in seen:
             continue
@@ -145,6 +206,69 @@ def texts(handler):
     for call in CALLED.findall(handler):
         out.append(method_body(call) or "")
     return out
+
+
+def kill_command_cases():
+    """ExecuteKillCommand's cases: kind -> body text (a case's statements up to the next `case`)."""
+    m = re.search(r"NativeProjectileKillResult ExecuteKillCommand\(Projectile projectile,ref NativeProjectileKillCommand command\)\s*\{", bridge)
+    body = bridge[m.end():balanced(bridge, m.end() - 1, "{", "}")]
+    switch = body.index("switch(command.Kind)")
+    block_start = body.index("{", switch)
+    block = body[block_start + 1:balanced(body, block_start, "{", "}") - 1]
+    cases = {}
+    marks = [(int(x.group(1)), x.start(), x.end()) for x in re.finditer(r"^\t\tcase (\d+):", block, re.M)]
+    for k, (kind, start, end) in enumerate(marks):
+        stop = marks[k + 1][1] if k + 1 < len(marks) else len(block)
+        cases[kind] = block[end:stop]
+    return cases
+
+
+def recipe_branches(case3):
+    """Kind 3's visual recipes: id -> body, from its top-level `if(command.Ints[0]...)` / `else if` chain."""
+    out = {}
+    pos = 0
+    while True:
+        at = case3.find("if(command.Ints[0]", pos)
+        if at < 0:
+            return out
+        cond_end = balanced(case3, at + 2, "(", ")")
+        cond = case3[at + 3:cond_end - 1]
+        k = cond_end
+        while case3[k] in " \t\r\n":
+            k += 1
+        if case3[k] == "{":
+            end = balanced(case3, k, "{", "}")
+        else:
+            end = case3.index(";", k) + 1
+        stmt = case3[k:end]
+        pos = end
+        ids = [int(x) for x in re.findall(r"command\.Ints\[0\]==(\d+)", cond)]
+        rng = re.search(r"command\.Ints\[0\]>=(\d+)&&command\.Ints\[0\]<=(\d+)", cond)
+        if rng:
+            ids += list(range(int(rng.group(1)), int(rng.group(2)) + 1))
+        for i in ids:
+            out.setdefault(i, stmt)
+
+
+def kill_classification(report):
+    """(kill kinds, kind-3 recipe ids) that only show something locally."""
+    kinds = []
+    recipes = []
+    for kind, body in sorted(kill_command_cases().items()):
+        if kind == 3:
+            for rid, stmt in sorted(recipe_branches(body).items()):
+                why = reasons(stmt, set())
+                report.append(f"kill 3.{rid}: {'presentation' if not why else 'gameplay: ' + ', '.join(sorted(set(why)))[:160]}")
+                if not why:
+                    recipes.append(rid)
+            continue
+        why = reasons(body, set())
+        if "return " in body.replace("return new NativeProjectileKillResult", "NativeProjectileKillResult"):
+            why.append("returns")
+        report.append(f"kill {kind}: {'presentation' if not why else 'gameplay: ' + ', '.join(sorted(set(why)))[:160]}")
+        if not why:
+            kinds.append(kind)
+    return kinds, recipes
 
 
 def main():
@@ -171,8 +295,10 @@ def main():
                 if i in pure and pure[i][1] != handler:
                     sys.exit(f"id {i} is presentation in both pumps with different handlers")
                 pure[i] = (cond, handler)
+    ai_count = len(report)
+    kill_kinds, kill_recipes = kill_classification(report)
     print("\n".join(report))
-    print(f"{len(pure)} of {len(report)} ids are presentation only")
+    print(f"{len(pure)} of {ai_count} AI ids are presentation only; kill: kinds {kill_kinds}, {len(kill_recipes)} visual recipes")
     if check:
         return
     ids = sorted(pure)
@@ -184,6 +310,13 @@ def main():
         f.write(f"pub const PRESENTATION_IDS: [i32; {len(ids)}] = [\n")
         for k in range(0, len(ids), 16):
             f.write("    " + ", ".join(str(i) for i in ids[k:k + 16]) + ",\n")
+        f.write("];\n\n")
+        f.write("/// The kill pump's command kinds whose ExecuteKillCommand case only shows something locally.\n")
+        f.write(f"pub const KILL_KINDS: [u16; {len(kill_kinds)}] = [{', '.join(str(k) for k in kill_kinds)}];\n\n")
+        f.write("/// Kind 3's visual recipes (ints[0]) that only show something locally.\n")
+        f.write(f"pub const KILL_VISUAL_RECIPES: [i32; {len(kill_recipes)}] = [\n")
+        for k in range(0, len(kill_recipes), 16):
+            f.write("    " + ", ".join(str(i) for i in kill_recipes[k:k + 16]) + ",\n")
         f.write("];\n")
     with open(CS_OUT, "w") as f:
         f.write("// Generated by tools/gen-projectile-effects.py; do not edit.\n")

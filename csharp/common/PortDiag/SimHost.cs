@@ -44,7 +44,7 @@ internal static unsafe class SimHost
 		public int Entity;
 		public ushort Kind;
 		public fixed int Ints[8];
-		public fixed float Floats[8];
+		public fixed float Floats[16];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]

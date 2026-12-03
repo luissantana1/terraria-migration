@@ -8,7 +8,7 @@ namespace Terraria.PortDiag;
 // 2026-12-03).
 internal static unsafe class SimEffects
 {
-	internal const byte FxPlayer = 0, FxNpc = 1, FxProjectile = 2, FxItem = 3, FxWorld = 4;
+	internal const byte FxPlayer = 0, FxNpc = 1, FxProjectile = 2, FxItem = 3, FxWorld = 4, FxProjectileKill = 5, FxProjectileScheduler = 6;
 	private static readonly SimHost.NativeEffect[] _buf = new SimHost.NativeEffect[256];
 	internal static long Played, Unhandled;
 
@@ -24,7 +24,11 @@ internal static unsafe class SimEffects
 				for (int k = 0; k < n; k++)
 				{
 					Played++;
-					if (!Dispatch(ref _buf[k])) Unhandled++;
+					bool ok;
+					// A handler's failure is counted and logged, never thrown into the tick.
+					try { ok = Dispatch(ref _buf[k]); }
+					catch (Exception x) { ok = false; if (Unhandled < 8) Console.Error.WriteLine("[SIM] effect source " + _buf[k].Source + " kind " + _buf[k].Kind + " failed: " + x.Message); }
+					if (!ok) Unhandled++;
 				}
 				n = Drain();
 			}
@@ -48,6 +52,8 @@ internal static unsafe class SimEffects
 			case FxPlayer: return PlayerBridge.PlayEffect(e.Entity, ref e);
 			case FxItem: return ItemCalls.PlayEffect(e.Entity, ref e);
 			case FxProjectile: return ProjectileBridge.PlayEffect(e.Entity, ref e);
+			case FxProjectileKill: return ProjectileBridge.PlayKillEffect(e.Entity, ref e);
+			case FxProjectileScheduler: return ProjectileBridge.PlaySchedulerEffect(e.Entity, ref e);
 			default: return false;
 		}
 	}

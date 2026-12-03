@@ -130,7 +130,7 @@ Input is written straight into `Main.player[n]`.
   - calls into the generated `server/` code;
   - tracked sounds kept in projectile slots.
 - Only writes to dust, gore, a sound's volume, the light delegate or the handler's own locals are allowed.
-- **Result: 134 of 174 ids are presentation only.**
+- **Result at the time: 134 of 174 ids.** It is 126 since part 4's stricter scan.
 - **The 40 kept as commands include:**
   - the falling star (442);
   - NPC and item spawns (436, 439);
@@ -150,6 +150,35 @@ Input is written straight into `Main.player[n]`.
 - Smoke:
   - 600 ticks, everything live with `SIM_LIVE` / `SIM_EFFECTS`: 11,442 effects (72 from projectiles), 0 unhandled.
   - `PROJECTILE_AI_CENSUS`: 1,129 types, 22,676 native AI calls, 0 managed, 22,123 effects, 0 unhandled.
+
+### 1d, part 4 (2026-12-03): the scheduler and kill pumps; a stricter scan
+- **The scan is now an allowlist** (`tools/gen-projectile-effects.py`):
+  - every method a handler calls must be a known presentation or pure-maths call, or a scanned helper; any other
+    call counts as gameplay;
+  - comments are stripped first;
+  - writes through nested indexes (`Main.player[command.Ints[0]].x = ...`) are caught;
+  - a handler must show something (dust, gore, sound, light, particle), so a bare `Main.rand` discard that keeps
+    vanilla's sequence stays a command.
+- **AI pumps:** 126 of 174 ids now, down from 134 under the looser scan.
+- **Kill pump** (`kill_step` wraps `kill_step_inner`, source `FX_PROJECTILE_KILL`, played by `ExecuteKillCommand`
+  itself):
+  - deferred: kind 8 (stop a tracked sound) and 166 of kind 3's visual recipes;
+  - kept as commands: kind 1 (cancel a channel), 2 (network), 17 (a broadcast particle), 18 (a player write),
+    19 (a random discard), 47-49 and 53 (they check and write the projectile), 63 (it writes the kill census tape),
+    68 (it returns the sound slot), and the recipes that write state or broadcast.
+- **Scheduler pump** (`scheduler_advance` wraps `scheduler_advance_inner`, source `FX_PROJECTILE_SCHEDULER`, handlers
+  read by hand, played by `ProjectileBridge.PlaySchedulerEffect`):
+  - deferred: the sound (102), the collision presentation (115), the phaseblade presentation (107) except recipes 301
+    and 1047, which broadcast, and the post-movement presentation (208) except type 211, whose `ProjLight` writes the
+    projectile's `light`;
+  - kept: the collision particle (114), which broadcasts.
+- **Damage pump: nothing deferred.** Its presentation ids 1000-1004 broadcast particles or write projectile state.
+- **Effects carry 16 floats** (kill recipes read up to `Floats[10]`).
+- **`SimEffects` catches a handler's exception:** it counts the effect as unhandled and logs it, never throwing into
+  the tick.
+- **Smoke:**
+  - 600 ticks, everything live: 12,131 effects, 0 unhandled.
+  - Projectile AI census: 1,129 types, 0 managed calls, 44,579 effects, 0 unhandled.
 
 ### 1e (2026-12-03): Rust owns the tick order
 - `sim/tick.rs` `HOST_PHASES`: the 19 statements of `DoUpdateInWorld_Inner` between `BeginTick` and `EndTick`.
@@ -185,8 +214,6 @@ constants in `rust/crates/terraria_rs/src`; the split into kinds is an estimate 
 - **1b:** inputs recorded at the three sources (rewriter mode `sim-input` for `Update_ReadInput` and `MessageBuffer`
   case 13; the oracle scripts call `SimInput.FromScript`).
 - **1d, rest:**
-  - the other projectile pumps' presentation kinds (scheduler, damage and kill: `P24_D3_SOUND`, `P26_PRES_*`, the
-    kill dust kinds), classified the same way;
   - the player CALLs that take item rows (EMIT_USE_VISUALS and the other ItemCheck visuals);
   - the hurt sound and the teleport effects.
 - **Client check of the deferred effects:** needs the user's play test.

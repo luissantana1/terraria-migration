@@ -113,16 +113,19 @@ pub fn deferring() -> bool {
 /// no value. Otherwise false: the command goes to the host as before.
 pub fn defer_presentation(source: u8, entity: i32, c: &crate::npc::NpcCommand) -> bool {
     use crate::npc::{NPC_CMD_PRESENTATION, NPC_CMD_SOUND};
-    defer_if(matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND), source, entity, c.kind, c.ints, c.floats)
+    defer_if(matches!(c.kind, NPC_CMD_PRESENTATION | NPC_CMD_SOUND), source, entity, c.kind, c.ints, &{ c.floats })
 }
 
 /// [`defer_presentation`] for a command the caller has checked is presentation only (a module's presentation CALL or
 /// service), given as its kind, ints and floats.
-pub fn defer_if(presentation_only: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: [f32; 8]) -> bool {
+pub fn defer_if(presentation_only: bool, source: u8, entity: i32, kind: u16, ints: [i32; 8], floats: &[f32]) -> bool {
     if !presentation_only || !deferring() {
         return false;
     }
-    push_effect(Effect { tick: 0, source, entity, kind, ints, floats });
+    let mut f = [0f32; 16];
+    let n = floats.len().min(16);
+    f[..n].copy_from_slice(&floats[..n]);
+    push_effect(Effect { tick: 0, source, entity, kind, ints, floats: f });
     true
 }
 

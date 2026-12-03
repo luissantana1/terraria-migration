@@ -2871,7 +2871,7 @@ fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Playe
     while let Ok(c) = &result {
         let call_fx = c.kind == PLAYER_CMD_CALL && PLAYER_PRESENTATION_CALLS.contains(&{ c.ints }[0]);
         if !crate::sim::defer_presentation(crate::sim::effect::FX_PLAYER, state.record.who_am_i, c)
-            && !crate::sim::defer_if(call_fx, crate::sim::effect::FX_PLAYER, state.record.who_am_i, c.kind, c.ints, c.floats)
+            && !crate::sim::defer_if(call_fx, crate::sim::effect::FX_PLAYER, state.record.who_am_i, c.kind, c.ints, &{ c.floats })
         {
             break;
         }
