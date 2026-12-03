@@ -77,6 +77,13 @@ pub fn next_buff(state: &mut PlayerState) -> Result<PlayerCommand, i32> {
     hand_over(state, LOOP_HEAD)
 }
 
+/// Hand slot `j` over to the buff hook registered for type `t` (`player::buffs_chain` runs it at `hooks::HOOK_PHASE`;
+/// when it is done the loop goes on with `j++`).
+pub fn enter_hook(state: &mut PlayerState, t: i32) -> Result<PlayerCommand, i32> {
+    state.locals[super::hooks::HOOK_KEY] = t;
+    hand_over(state, super::hooks::HOOK_PHASE)
+}
+
 /// `j` (`state.locals[BUFF_J]`).
 pub fn buff_j(state: &PlayerState) -> i32 {
     state.locals[BUFF_J]

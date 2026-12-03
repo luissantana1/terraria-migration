@@ -174,19 +174,16 @@ pub struct MountHooks {
     pub use_ability: Option<MountUseAbilityHook>,
 }
 
-fn mount_hook_registry() -> &'static std::sync::RwLock<std::collections::HashMap<i32, MountHooks>> {
-    static REGISTRY: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<i32, MountHooks>>> = std::sync::OnceLock::new();
-    REGISTRY.get_or_init(|| std::sync::RwLock::new(std::collections::HashMap::new()))
-}
+static MOUNT_HOOKS: crate::hooks::TypeHooks<MountHooks> = crate::hooks::TypeHooks::new();
 
 /// Register (or replace) the hooks of mount type `t`; returns the ones it replaced.
 pub fn register_mount_hooks(t: i32, hooks: MountHooks) -> Option<MountHooks> {
-    mount_hook_registry().write().unwrap_or_else(|e| e.into_inner()).insert(t, hooks)
+    MOUNT_HOOKS.register(t, hooks)
 }
 
 /// The hooks registered for mount type `t` (none for vanilla's own types).
 pub fn mount_hooks(t: i32) -> Option<MountHooks> {
-    mount_hook_registry().read().unwrap_or_else(|e| e.into_inner()).get(&t).copied()
+    MOUNT_HOOKS.get(t)
 }
 
 /// `DrillMountData.beams.Length`.

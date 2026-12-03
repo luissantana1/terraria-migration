@@ -2552,6 +2552,7 @@ pub(crate) mod minecart_table;
 pub mod mount_record;
 pub mod mount_data_table;
 pub mod mount;
+pub mod hooks;
 
 /// Whether the native pump runs an entry in production. The self-test entry is never routed.
 pub fn player_admitted(entry: i32) -> bool {
@@ -2684,6 +2685,14 @@ pub fn buffs_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
     let mut host = host;
     for _ in 0..(4 * PLAYER_BUFF_SLOTS + 16) {
         let command = match state.phase {
+            // A registered buff hook (platform step 0b, `player::hooks`): it replaces the type's branch; then `j++`.
+            hooks::HOOK_PHASE..=hooks::HOOK_PHASE_END => {
+                let h = hooks::BUFF_HOOKS.get(hooks::key(state)).ok_or(PLAYER_ERR_BAD_STATE)?;
+                match hooks::step(h, state, host, ctx, rng)? {
+                    Some(c) => return Ok(c),
+                    None => buffs::next_buff(state)?,
+                }
+            }
             0..=999 => u25_buffs_a::buffs_segment(state, host, ctx, rng)?,
             1000..=1999 => u26_buffs_b::buffs_segment(state, host, ctx, rng)?,
             2000..=2999 => u27_buffs_c::buffs_segment(state, host, ctx, rng)?,
@@ -2701,6 +2710,17 @@ pub fn buffs_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
 /// `state.phase` 0..=999 is segment A (unit 32), 1000..=1999 segment B (unit 33).
 pub fn equip_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     let mut host = host;
+    // A registered hook for `currentItem.type` replaces the whole method (platform step 0b, `player::hooks`).
+    if state.phase == 0 && host.is_none() && !hooks::EQUIP_HOOKS.is_empty() {
+        let t = equip::args(state, ctx)?.2.type_;
+        if let Some(h) = hooks::EQUIP_HOOKS.get(t) {
+            return hook_or_done(hooks::start(t, h, state, ctx, rng)?, state);
+        }
+    }
+    if hooks::in_hook(state.phase) {
+        let h = hooks::EQUIP_HOOKS.get(hooks::key(state)).ok_or(PLAYER_ERR_BAD_STATE)?;
+        return hook_or_done(hooks::step(h, state, host, ctx, rng)?, state);
+    }
     for _ in 0..4 {
         let command = match state.phase {
             0..=999 => u32_equip_func_a::equip_segment(state, host, ctx, rng)?,
@@ -2715,12 +2735,33 @@ pub fn equip_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
     Err(PLAYER_ERR_BAD_STATE)
 }
 
+/// A whole-method hook's step: its command, or DONE when it is done.
+fn hook_or_done(step: Option<PlayerCommand>, state: &mut PlayerState) -> Result<PlayerCommand, i32> {
+    match step {
+        Some(c) => Ok(c),
+        None => finish(state, done()),
+    }
+}
+
 /// `ItemCheck_Shoot` (entry 272): one managed method split in three segments by pristine line (see `player/shoot.rs`).
 /// `state.phase` picks the segment: 0..=999 A (unit 17), 1000..=1999 B (unit 18), 2000..=2999 C (unit 19). A segment
 /// that reaches its end hands over with [`shoot::segment_next`]; C ends the entry with DONE; an early `return` anywhere
 /// is DONE from that segment.
 pub fn shoot_chain(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     let mut host = host;
+    // A registered hook for `sItem.type` replaces the whole method (platform step 0b, `player::hooks`).
+    if state.phase == 0 && host.is_none() && !hooks::SHOOT_HOOKS.is_empty() {
+        let mut a = ArgReader::args(state);
+        a.int()?;
+        let t = ctx.item_record(a.item()?).ok_or(PLAYER_ERR_TABLE)?.type_;
+        if let Some(h) = hooks::SHOOT_HOOKS.get(t) {
+            return hook_or_done(hooks::start(t, h, state, ctx, rng)?, state);
+        }
+    }
+    if hooks::in_hook(state.phase) {
+        let h = hooks::SHOOT_HOOKS.get(hooks::key(state)).ok_or(PLAYER_ERR_BAD_STATE)?;
+        return hook_or_done(hooks::step(h, state, host, ctx, rng)?, state);
+    }
     for _ in 0..4 {
         let command = match state.phase {
             0..=999 => u17_shoot_a::shoot_segment(state, host, ctx, rng)?,

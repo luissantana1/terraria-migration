@@ -1312,6 +1312,7 @@ mod ai_126;
 mod ai_127;
 
 // ABI 30: the update / strike / death / contact pump and its units (ABI 31: and the spawn units).
+pub mod hooks;
 pub mod update;
 // ABI 31: the one-call update (trs_npc_update_all).
 pub mod update_all;

@@ -211,3 +211,42 @@ world hash unchanged; no behaviour change.
   styles, 22,653 native AI calls, 0 managed, the same 7 styles without a call as in every earlier census (22,653 is one of
   the run-to-run values seen before). 7,000-tick player gate (`583393`): 50/50 phases, 715,472 native, 0 managed, 0
   failures; world md5 unchanged.
+
+### 0b step 3, part 3 (2026-12-03): per-type player and NPC behaviours (rule 3)
+
+- One shared registry type, `crate::hooks` (`src/hooks.rs`): `TypeHooks<H>` keyed by content type (register replaces
+  and returns the old hook, `unregister`, `get`) and `HookList<H>` for hooks not keyed by one type. While a table is
+  empty, `get` reads one atomic and takes no lock, so vanilla runs pay nothing. The mount hooks of part 1 moved onto it.
+- Player (`player/hooks.rs`): every hook is a resumable step function of the same shape as a ported segment
+  (`PlayerStepHook`). The dispatch point calls it at `HOOK_PHASE` (9000; it may resume at phases up to 9999, which no
+  vanilla segment uses), and it yields through `hook_yield` or ends with `hook_done`. The key it was found by is kept in
+  `locals[HOOK_KEY]` (31), so a hook that changes its own type is still found when it resumes.
+  - `BUFF_HOOKS` (by buff type): `UpdateBuffs` segment A, after `buffTime[j]--`. The hook replaces the type's branch,
+    then the loop goes on with `j++` (`buffs::enter_hook`, `buffs_chain`).
+  - `EQUIP_HOOKS` (by item type): replaces all of `ApplyEquipFunctional` for that item (`equip_chain`).
+  - `SHOOT_HOOKS` (by item type): replaces all of `ItemCheck_Shoot` for that item (`shoot_chain`).
+  - `ARMOR_SET_HOOKS` (a list of `{head, body, legs, effect}`; 0 means that part is not needed): tried before vanilla's
+    `GetCompleteSet`. The effect replaces the set bonus, and the `Always_*` part still runs (`u34_sets`).
+- NPC (`npc/hooks.rs`):
+  - `NPC_BUFF_HOOKS`: `UpdateNPC_BuffSetFlags`, after the time is lowered. Replaces the type's flag case; it may return
+    one command, after which the next slot runs.
+  - `NPC_DEATH_HOOKS`: `DoDeathEvents`' `switch (type)`. Replaces the case; one command, then the boss block runs.
+  - `NPC_SPAWN_POOL`: weighted entries, as in tModLoader's `ChooseSpawn`. Vanilla's chain has weight 1. A registered
+    entry that wins the roll spawns through `spawn_natural` instead of the chain (`select_chain`, phase 9000, then
+    DONE). With no entry of positive weight there is no draw, so vanilla's random stream does not change.
+- Tests (1,492 passed): registry basics; each dispatch point with a registered hook (buff, equip, shoot, armor set,
+  NPC buff, NPC death, spawn pool). Tests that register use content types no other test uses, because the tables are
+  process-wide.
+- Evidence: the 600-tick arms equal `mybase` (`3c845d60b2ea`):
+  - default (`run-server-591079`);
+  - PLAYER_LIVE + UPDATE_ALL (`591213`);
+  - NPC_LIVE (`591347`; ai 4,278 native, update 193,582 native, 0 managed, 0 failures);
+  - PROJECTILE_LIVE (`591494`);
+  - RUST_LIVE + every item flag (`591649`).
+- 7,000-tick player gate (`591921`): 50/50 phases, 715,473 native calls, 0 managed, 0 failures, nothing declined.
+  Item: 2,882,819 native, 0 managed, 0 failures. The world md5 is unchanged.
+- Left for the loader (step 14):
+  - Modded buff types need rows in the pushed buff table: `buff_info` is read before the hook point (the
+    `TimeLeftDoesNotDecrease` test).
+  - Item use (`u13_use.rs`), per-piece armor effects (`u31_armor.rs`) and drop conditions (`item/drop_rules.rs`, the
+    closed `Cond` enum) have no hook yet. They follow the same pattern when a mod needs them.

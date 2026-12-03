@@ -443,6 +443,14 @@ fn death_events(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcC
                 state.phase = P_SWITCH;
             }
             P_SWITCH => {
+                // A registered hook replaces the type's case (platform step 0b, `npc::hooks`).
+                if let Some(hook) = crate::npc::hooks::NPC_DEATH_HOOKS.get(t) {
+                    match hook(state, ctx, world, rng)? {
+                        Some(c) => return yield_cmd(state, P_CASE_END, c),
+                        None => state.phase = P_BOSS,
+                    }
+                    continue;
+                }
                 if let Some(c) = switch(state, t, boss, world, input, (cx, cy))? {
                     return Ok(c);
                 }
@@ -805,6 +813,21 @@ mod tests {
         assert_eq!(state.record.boss, 1);
         let (cs, _) = drive(NPC_ENTRY_DEATH_EVENTS_BEFORE_LOOT, 0, npc(1, false), NpcAiInput::default(), |_| 1);
         assert_eq!(cs.len(), 1);
+    }
+
+    fn death_hook(state: &mut NpcAiState, _: &NpcContext, world: i32, _: &mut UnifiedRandom) -> Result<Option<NpcCommand>, i32> {
+        state.record.ext = 1 + world as u32;
+        let mut c = NpcCommand::new(NPC_CMD_SERVICE);
+        c.ints[0] = S_SPAWN_ON_PLAYER;
+        Ok(Some(c))
+    }
+
+    #[test]
+    fn a_death_hook_replaces_the_case() {
+        crate::npc::hooks::register_npc_death_hook(7001, death_hook);
+        let (cs, state) = drive(NPC_ENTRY_DO_DEATH_EVENTS, 0, npc(7001, false), NpcAiInput::default(), |_| 0);
+        assert_eq!(service_ids(&cs), vec![S_WORLD, S_SPAWN_ON_PLAYER, 0]);
+        assert_eq!({ state.record.ext }, 1);
     }
 
     #[test]

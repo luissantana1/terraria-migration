@@ -285,6 +285,25 @@ fn dispatch(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcConte
 /// the last segment ends the chain with DONE.
 fn select_chain(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcContext, rng: &mut UnifiedRandom) -> Result<NpcCommand, i32> {
     let mut host = host;
+    // The spawn pool (platform step 0b, `npc::hooks`): a registered entry that wins the roll spawns instead of the chain.
+    if state.phase == 0 && host.is_none() && !super::hooks::NPC_SPAWN_POOL.is_empty() {
+        if let Some(t) = super::hooks::choose_spawn(state, ctx, rng)? {
+            let (x, y) = ({ state.args.ints }[0], { state.args.ints }[1]);
+            let c = spawn_kit::spawn_at_tile(state, rng, x, y, t)?;
+            state.phase = super::hooks::SPAWN_POOL_PHASE;
+            state.waiting = NPC_CMD_SERVICE;
+            return Ok(c);
+        }
+    }
+    if state.phase == super::hooks::SPAWN_POOL_PHASE {
+        let h = host.ok_or(NPC_ERR_BAD_HOST)?;
+        if h.status != 0 {
+            return Err(NPC_ERR_BAD_HOST);
+        }
+        state.phase = 999;
+        state.waiting = NPC_CMD_DONE;
+        return Ok(done_with(0, 0.0));
+    }
     for _ in 0..8 {
         let command = match state.phase {
             0..=999 => u11_select_a::advance(state, host, ctx, rng)?,
@@ -562,6 +581,29 @@ mod tests {
         let args = NpcCommand { kind: entry as u16, ..args };
         let status = trs_npc_update_start(&args, &record, &input, &rng, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut state, &mut command);
         (status, state, command)
+    }
+
+    /// A pool entry in the pool only for tile type 7777 (no other test spawns on it).
+    fn pool_chance(state: &NpcAiState, _: &NpcContext) -> f32 {
+        if { state.args.ints }[2] == 7777 { 1.0e9 } else { 0.0 }
+    }
+
+    #[test]
+    fn the_spawn_pool_spawns_its_pick_instead_of_the_chain() {
+        super::super::hooks::register_npc_spawn(super::super::hooks::NpcSpawnEntry { npc_type: 7002, chance: pool_chance });
+        let mut args = NpcCommand::default();
+        args.ints[0] = 10;
+        args.ints[1] = 20;
+        args.ints[2] = 7777;
+        let (status, state, c) = run_entry(NPC_ENTRY_SPAWN_AN_NPC, args, NpcRecord::default(), NpcAiInput::default());
+        assert_eq!(status, 0);
+        assert_eq!(({ c.kind }, { c.ints }[0]), (NPC_CMD_SERVICE, spawn_kit::KIT_S_SPAWN_NATURAL));
+        assert_eq!(&{ c.ints }[1..4], &[10 * 16 + 8, 20 * 16, 7002]);
+        let (ps, ns) = tables_empty();
+        let host = NpcHostResult { rng: state.rng, record: state.record, ..NpcHostResult::default() };
+        let (mut out, mut c) = (NpcAiState::default(), NpcCommand::default());
+        assert_eq!(trs_npc_update_resume(&state, &host, ps.as_ptr(), 255, ns.as_ptr(), 200, &mut out, &mut c), 0);
+        assert_eq!({ c.kind }, NPC_CMD_DONE);
     }
 
     #[test]

@@ -86,6 +86,14 @@ pub fn buffs_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
                 if ((r.who_am_i == ctx.input.my_player) && !(buff_info(buff_type_checked(r, state.locals[0])?)?.has(BUFF_TIME_LEFT_DOES_NOT_DECREASE))) {
                     { let t = buff_time_checked(r, state.locals[0])?; set_buff_time(r, state.locals[0], t - 1)?; }
                 }
+                // A registered hook replaces the type's branch (platform step 0b, `player::hooks`).
+                if !super::hooks::BUFF_HOOKS.is_empty() {
+                    let t = buff_type_checked(r, state.locals[0])?;
+                    if super::hooks::BUFF_HOOKS.get(t).is_some() {
+                        return super::buffs::enter_hook(state, t);
+                    }
+                }
+                let r = &mut state.record;
                 if !((buff_type_checked(r, state.locals[0])? == 1)) { p = 5; continue; }
                 r.lava_immune = 1;
                 r.fire_walk = 1;

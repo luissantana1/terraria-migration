@@ -20,6 +20,7 @@ pub mod content_sets_ffi;
 /// their output through a pointer instead of returning the value directly.
 pub mod layout;
 pub mod ffi_slice;
+pub mod hooks;
 pub mod item;
 pub mod item_record;
 pub mod liquid;

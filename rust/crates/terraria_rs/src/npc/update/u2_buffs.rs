@@ -203,6 +203,19 @@ fn set_flags(state: &mut NpcAiState, host: Option<&NpcHostResult>) -> Result<Npc
             state.scratch[0] += 1;
             continue;
         }
+        // A registered hook replaces the type's case (platform step 0b, `npc::hooks`).
+        if let Some(h) = crate::npc::hooks::NPC_BUFF_HOOKS.get(b) {
+            if lower {
+                tm[i] -= 1;
+            }
+            r.buff_time = tm;
+            let input = state.input;
+            if let Some(c) = h(&mut state.record, i, &input)? {
+                return yield_cmd(state, 1, c);
+            }
+            state.scratch[0] += 1;
+            continue;
+        }
         if b == 398 {
             r.accelerate_poisons = 1;
         }
@@ -815,6 +828,29 @@ mod tests {
         r.buff_type = ty;
         r.buff_time = tm;
         r
+    }
+
+    /// Test buff hook: sets `ext` to the slot's time and, on an odd time, yields the self-test CALL.
+    fn ext_hook(r: &mut NpcRecord, slot: usize, _: &NpcAiInput) -> Result<Option<NpcCommand>, i32> {
+        let t = { r.buff_time }[slot];
+        r.ext = t as u32;
+        Ok((t % 2 == 1).then(|| call(NPC_CALL_REMOVE_WATER_PERISHABLE)))
+    }
+
+    #[test]
+    fn a_buff_hook_replaces_the_flag_case() {
+        crate::npc::hooks::register_npc_buff_hook(2001, ext_hook);
+        let r = buffs(&[(2001, 4), (20, 5)]);
+        let mut args = NpcCommand::default();
+        args.ints[0] = 1;
+        let (status, state, c) = run(NPC_ENTRY_BUFF_SET_FLAGS, args, r, NpcAiInput::default());
+        assert_eq!(status, 0);
+        // The hook ran with the lowered time (3, odd: its CALL), and the next slot waits for the answer.
+        assert_eq!(({ c.kind }, { state.record.ext }), (NPC_CMD_CALL, 3));
+        assert_eq!({ state.record.poisoned }, 0);
+        let (status, state, c) = resume(&state, NpcHostResult::default());
+        assert_eq!((status, { c.kind }), (0, NPC_CMD_DONE));
+        assert_eq!(({ state.record.poisoned }, { state.record.buff_time }[1]), (1, 4));
     }
 
     #[test]

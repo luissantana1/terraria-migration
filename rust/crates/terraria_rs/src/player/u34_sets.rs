@@ -124,12 +124,33 @@ fn cap_attack_speeds(state: &mut PlayerState, _host: Option<&PlayerHostResult>, 
 /// `UpdateArmorSets(int i)` (pristine 16417): the complete set's effect (native, the effect steps below), then the `Always_*`
 /// methods, then `ApplyArmorSoundAndDustChanges` (CALL 560). Phases: 0 the set lookup (scratch[4] = the benefit index, -1 for
 /// none), 10..=13 the effect's steps (phase = 10 + step), 20 the `Always_*` methods, 21 CALL 560 returned, 22 DONE.
-fn update_armor_sets(state: &mut PlayerState, _host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+fn update_armor_sets(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    use super::hooks;
     loop {
         match state.phase {
             0 => {
+                // A registered set is tried first; its effect replaces vanilla's (platform step 0b, `player::hooks`).
+                if !hooks::ARMOR_SET_HOOKS.is_empty() {
+                    let parts = |k| rec_or_air_type(ctx, PLAYER_ITEM_ROW_ARMOR + k);
+                    if let Some((i, set)) = hooks::complete_armor_set(parts(0), parts(1), parts(2)) {
+                        match hooks::start(i as i32, set.effect, state, ctx, rng)? {
+                            Some(c) => return Ok(c),
+                            None => {
+                                state.phase = 20;
+                                continue;
+                            }
+                        }
+                    }
+                }
                 state.scratch[4] = complete_set_benefit(state, ctx)?;
                 state.phase = 10;
+            }
+            hooks::HOOK_PHASE..=hooks::HOOK_PHASE_END => {
+                let set = usize::try_from(hooks::key(state)).ok().and_then(hooks::armor_set_at).ok_or(PLAYER_ERR_BAD_STATE)?;
+                match hooks::step(set.effect, state, host, ctx, rng)? {
+                    Some(c) => return Ok(c),
+                    None => state.phase = 20,
+                }
             }
             10..=13 => {
                 let b = state.scratch[4];
