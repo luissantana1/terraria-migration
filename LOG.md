@@ -9443,3 +9443,20 @@ switch-type coverage gap is recorded as an open census limitation, not debugged.
 - Per-type differential over all 185 family types: same=185, differ=0.
 - Within one 9,000-tick live arm: entry 496 native 925, declined 2,260, failures 0; per-type sum 925; 37 of 185 non-zero.
 - Open: 5100 (managed spawn); the tenth-anniversary TRUE side is not compared.
+
+## 2026-12-03: where the record continues (plans 58-64)
+
+LOG.md and STEPS.md stop on 2026-11-28. Since then each step has its own document in `plans/`, and that is the record:
+
+| Plan | What it covers |
+|---|---|
+| 58 | the player module roadmap |
+| 59, 60 | the item module and its handoff |
+| 61 | mounts (ABI 42) |
+| 62 | the mod-readiness pass (platform step 0b) |
+| 63 | the simulation interface (platform step 1) |
+| 64 | the automated gameplay test and the projectile × NPC spatial hash (platform step 2) |
+
+From step 1 on, validation follows `VALIDATION_RULES.md`: the same input gives the same gameplay and visuals (outside
+the user's decisions and the announced engine-design differences), checked by the gameplay test. Oracle hashes are not
+a gate any more. `PLATFORM_ARCHITECTURE.md` §11 has the status of each platform step.

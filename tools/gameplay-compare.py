@@ -3,8 +3,13 @@
 test of VALIDATION_RULES.md. The same scripted scenario runs on the vanilla path and on the port; this checks that the
 same input gave the same gameplay, not the same bits.
 
-  tools/gameplay-compare.py VANILLA.jsonl PORT.jsonl [--noise VANILLA2.jsonl] [--pos-tol PX] [--vel-tol V]
+  tools/gameplay-compare.py VANILLA.jsonl PORT.jsonl [--noise VANILLA2.jsonl] [--spread V1.jsonl V2.jsonl ...]
+                            [--pos-tol PX] [--vel-tol V]
                             [--stat-tol FRACTION]
+
+--spread: more vanilla runs of the scenario with independent random futures (GAMEPLAY_PERTURB=1..n). One run against one
+run says little about random outcomes: an extra random draw can change copper-coin drops 2.5-fold. With --spread the
+event checks pass when the port's count lies within the range of the vanilla runs (all of them, widened by 10 %).
 
 --noise: a second vanilla run of the same scenario. Vanilla is not fully repeatable (some of its randomness is not
 seeded from the world), so whatever differs between the two vanilla runs is noise, not a port difference: those ticks
@@ -58,6 +63,7 @@ def main():
     ap.add_argument("--vel-tol", type=float, default=0.5)
     ap.add_argument("--stat-tol", type=float, default=0.25)
     ap.add_argument("--noise", help="a second vanilla trace of the same scenario")
+    ap.add_argument("--spread", nargs="*", default=[], help="vanilla traces with independent random futures")
     ap.add_argument("--path-pass", type=float, default=0.99, help="fraction of ticks the path must match (default 0.99)")
     a = ap.parse_args()
     va, po = load(a.vanilla), load(a.port)
@@ -150,8 +156,23 @@ def main():
     report("damage", abs(vl - pl) <= max(20, a.stat_tol * max(vl, pl)), f"life lost: vanilla {vl}, port {pl}")
 
     # Events.
+    spread = [load(f) for f in a.spread]
     for key in ("npcSpawn", "npcDeath", "projSpawn", "itemSpawn"):
         vc, pc = totals(va, key), totals(po, key)
+        if spread:
+            runs = [vc] + [totals(r, key) for r in spread] + ([totals(noise, key)] if noise else [])
+            off = []
+            for t in sorted(set().union(*runs) | set(pc)):
+                vals = [r.get(t, 0) for r in runs]
+                lo, hi = min(vals), max(vals)
+                slack = max(2, 0.1 * hi)
+                if not (lo - slack <= pc.get(t, 0) <= hi + slack):
+                    off.append(f"{t}: {pc.get(t, 0)} outside vanilla {lo}..{hi}")
+            sums = [sum(r.values()) for r in runs]
+            y = sum(pc.values())
+            ok = min(sums) - max(2, 0.1 * max(sums)) <= y <= max(sums) + max(2, 0.1 * max(sums))
+            report(key, ok and not off, f"total port {y}, vanilla {min(sums)}..{max(sums)} over {len(runs)} runs" + (f"; outside: {', '.join(off[:8])}" if off else ""))
+            continue
         nc = totals(noise, key) if noise else collections.Counter()
         off = []
         for t in sorted(set(vc) | set(pc)):

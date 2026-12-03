@@ -6371,7 +6371,7 @@ internal static unsafe partial class ProjectileBridge
 			CollisionResponseD3Checks(tick);
 			NetworkChecks(tick);
 			SchedulerChecks(tick);
-			AiPureChecks(tick);
+			using(PlayerScalars.Keep(0))AiPureChecks(tick);
 			if(PortDiagEnv.Get("PROJECTILE_AI_ONLY")=="1"){RunAiKillSweep(tick);RunUpdateBoundarySweep(tick);}
 		}
 	}
@@ -6662,7 +6662,7 @@ internal static unsafe partial class ProjectileBridge
 
 	internal static void AiDispatchSweep()
 	{
-		if(!On)return;Ensure();AiPureChecks(-1);
+		if(!On)return;Ensure();using(PlayerScalars.Keep(0))AiPureChecks(-1);
 	}
 
 	private static void RunAiSimpleCase(long tick,string name,ref NativeProjectileRecord record,int styleBit)

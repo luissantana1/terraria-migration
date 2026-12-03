@@ -3,6 +3,9 @@
 One row per replaced unit, plus the groundwork steps. Status: `not started`, `in progress`,
 `blocked`, `passed`, `reverted`.
 
+> **2026-12-03:** this table stops on 2026-11-28. Later steps are recorded in `plans/` (58-64), with the platform steps'
+> status in `PLATFORM_ARCHITECTURE.md` §11; see LOG.md "2026-12-03: where the record continues".
+
 ## Groundwork
 
 | Step | Name | Status | Date | Log |

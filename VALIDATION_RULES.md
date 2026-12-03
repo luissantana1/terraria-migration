@@ -71,8 +71,19 @@ recorded.
    dust, backgrounds, UI.
 4. **A failing comparison is a bug, unless it is on the decision list or the expected-differences list below.**
 
-The tooling for 2 and 3 does not exist yet. It is required work, and it is the only way the rule above can be checked.
-The renderer steps (5–8) need the visual validation before they can be called done.
+**The gameplay test exists** (`plans/64-gameplay-test-and-spatial-hash.md`):
+- the recorder `GAMEPLAY_TRACE=<path>` on the oracle server;
+- the comparer `tools/gameplay-compare.py`.
+
+**How to compare:**
+- Compare against a second vanilla run (`--noise`): vanilla itself is not fully repeatable (arena tiles after the
+  census, random teleport targets).
+- Compare random outcomes against vanilla's spread over several runs with independent random futures
+  (`GAMEPLAY_PERTURB=n`, `--spread`). One run against one run is not evidence: copper-coin drops alone ranged 439-1,105
+  across six vanilla runs.
+
+**The visual validation does not exist yet.** It waits for the user's quiet machine, and the renderer steps (5–8) need
+it before they can be called done.
 
 ## The user's game-design decisions (the allowed differences)
 
