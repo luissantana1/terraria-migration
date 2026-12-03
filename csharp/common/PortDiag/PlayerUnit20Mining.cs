@@ -26,7 +26,7 @@ namespace Terraria.PortDiag;
 //   220009 service       WorldGen.PoundTile(i1, i2)
 //   220010 service       WorldGen.SlopeTile(i1, i2, i3)
 //   220011 service       WorldGen.CanPoundTile(i1, i2) -> bool
-//   220012 service       Minecart.FrameTrack(i1, i2, pound: true) -> bool
+//   220012 (Minecart.FrameTrack) is native since ABI 42 unit 47 (CALL 861 op 41 writes its frames)
 //   220013 service       TEDisplayDoll.TryChangePose(i1, i2)
 //   220014 service       Main.tile[i1, i2].frameX = (short)i3
 //   220015 service       Main.tile[i1, i2].slope((byte)i3)
@@ -45,7 +45,7 @@ internal static unsafe partial class PlayerBridge
 {
 	private const int U20Facts = 220000, U20HitObject = 220001, U20AddDamage = 220002, U20Prune = 220003, U20Clear = 220004, U20UpdatePosition = 220005;
 	private const int U20ClearMiningCache = 220006, U20CanKillTile = 220007, U20KillWall = 220008, U20PoundTile = 220009, U20SlopeTile = 220010;
-	private const int U20CanPoundTile = 220011, U20FrameTrack = 220012, U20DollChangePose = 220013, U20SetFrameX = 220014, U20SetSlope = 220015;
+	private const int U20CanPoundTile = 220011, U20DollChangePose = 220013, U20SetFrameX = 220014, U20SetSlope = 220015;
 	private const int U20PlaceTile = 220016, U20ReplantTree = 220017, U20IntentionTrack = 220018, U20IntentionAllow = 220019;
 	private const int U20KillOwnedProjectiles = 220020, U20NpcsFound = 220021;
 	private const int U20LucyAxe = 220500, U20ItemIconCache = 220501, U20CurrentlyMining = 220502, U20HandleMining = 220503, U20BlockMouse = 220504;
@@ -151,7 +151,6 @@ internal static unsafe partial class PlayerBridge
 			case U20PoundTile: WorldGen.PoundTile(a1, a2); handled = true; return;
 			case U20SlopeTile: WorldGen.SlopeTile(a1, a2, a3); handled = true; return;
 			case U20CanPoundTile: SetBool(result, WorldGen.CanPoundTile(a1, a2)); handled = true; return;
-			case U20FrameTrack: SetBool(result, Minecart.FrameTrack(a1, a2, pound: true)); handled = true; return;
 			case U20DollChangePose: TEDisplayDoll.TryChangePose(a1, a2); handled = true; return;
 			case U20SetFrameX: Main.tile[a1, a2].frameX = (short)a3; handled = true; return;
 			case U20SetSlope: Main.tile[a1, a2].slope((byte)a3); handled = true; return;

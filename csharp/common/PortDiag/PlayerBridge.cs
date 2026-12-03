@@ -75,7 +75,7 @@ internal unsafe struct NativePlayerFacts
 	internal uint MountFlags, HelperFlags;
 	internal int StoolHeightBoost, StoolVisualYOffset, MountPlayerXOffset, MountPlayerHeadOffset;
 	internal uint HideVisibleAccessory; // ABI 34: hideVisibleAccessory[k] as bit k
-	internal fixed int Reserved[5];
+	internal float MinecartTextureWidth, MinecartWheelOffsetX, MinecartWheelOffsetY, MinecartMagnetOffsetX, MinecartMagnetOffsetY; // ABI 42 unit 47: MinecartSettings
 }
 
 [StructLayout(LayoutKind.Sequential, Pack=1)]
@@ -376,6 +376,7 @@ internal static unsafe partial class PlayerBridge
 	private static bool TryEntry(Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done)
 	{
 		done = default;
+		if (MinecartSweep.Pending && _depth == 0) MinecartSweep.RunWhenReady();
 		if (_updateOff || p == null || !Routed(entry) || !Ready() || !RunNative(p, entry, ref args, out done))
 		{
 			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
@@ -746,6 +747,9 @@ internal static unsafe partial class PlayerBridge
 		uint hide = 0;
 		if (p.hideVisibleAccessory != null) for (int k = 0; k < p.hideVisibleAccessory.Length && k < 32; k++) if (p.hideVisibleAccessory[k]) hide |= 1u << k;
 		f.HideVisibleAccessory = hide;
+		Minecart.Customization ms = p.MinecartSettings;
+		f.MinecartTextureWidth = ms.MinecartTextureWidth; f.MinecartWheelOffsetX = ms.WheelOffset.X; f.MinecartWheelOffsetY = ms.WheelOffset.Y;
+		f.MinecartMagnetOffsetX = ms.MagnetOffset.X; f.MinecartMagnetOffsetY = ms.MagnetOffset.Y;
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------

@@ -46,8 +46,7 @@ pub const PRES_DEBUG_SECTIONS: i32 = player_unit_id(5, 6);
 pub const SVC_SHIMMER_BUFF_CHECK: i32 = player_unit_id(5, 100);
 /// bool_value = `ZoneSnow` (`zone1[5]`, a BitsByte the record does not hold).
 pub const SVC_ZONE_SNOW: i32 = player_unit_id(5, 101);
-/// The `if (mount.Active && mount.AnyTrackRider)` block (pristine 28306-28384, Minecart.TrackCollision / TrackRotation
-/// and the mount delegates); i1 = `flag32` (onTrack before the reset); bool_value = `flag33`.
+/// Retired in ABI 42 unit 47: the track block is native (`minecart_block`); the id stays unused.
 pub const SVC_MINECART_TRACK: i32 = player_unit_id(5, 102);
 /// `Collision.StepConveyorBelt(this, gravDir)`.
 pub const SVC_STEP_CONVEYOR_BELT: i32 = player_unit_id(5, 103);
@@ -114,6 +113,9 @@ const CAPS: u16 = 4068;
 const SHADOWS: u16 = 4069;
 const DEBUG: u16 = 4070;
 const END: u16 = 4071;
+const TRACK_LANDING: u16 = 4072;
+const TRACK_JUMP: u16 = 4073;
+const TRACK_BUMP: u16 = 4074;
 
 // Flag bits in extra[0] (pristine local names).
 const F23: i32 = 1 << 0; // wet at the segment start
@@ -129,6 +131,8 @@ const F31: i32 = 1 << 9; // ignorePlats
 const F_FALL_THROUGH: i32 = 1 << 10;
 const F33: i32 = 1 << 11; // hit a track switch
 const F34: i32 = 1 << 12; // running achievement
+const F_TRACK_JUMP: i32 = 1 << 13; // the track block's jumping sound is due
+const F_TRACK_BUMP: i32 = 1 << 14; // the track block's bumper sound is due
 
 const LAVA_COOLDOWN: usize = 4; // ImmunityCooldownID.Lava
 
@@ -198,6 +202,89 @@ fn collision_call(state: &PlayerState, id: i32) -> PlayerCommand {
     c.ints[1] = flag(state, F_FALL_THROUGH) as i32;
     c.ints[2] = flag(state, F31) as i32;
     c
+}
+
+/// The `if (mount.Active && mount.AnyTrackRider)` block (pristine 28306-28384) on the record: Minecart.TrackCollision and
+/// TrackRotation over the held grid (`minecart`). The delegate calls it makes are left for the phases after it: the
+/// landing count in extra[3] with the position and the scaled velocity they saw in scratch_f[2..6] (the landing sound
+/// and the sparks run inside TrackCollision, before it writes `position` / `velocity`), and the jumping and bumper sounds
+/// as flags. Sets F33 (a pressure plate hit by the owner).
+fn minecart_block(state: &mut PlayerState, flag32: bool, my: i32) -> Result<(), i32> {
+    use super::minecart::{on_grid, settings_of, track_collision, track_rotation};
+    let s = settings_of(&state.facts);
+    let gravity = state.statics.default_gravity;
+    let m = state.statics.mount;
+    // DelegateMethods.Minecart.rotation / rotationOrigin as the block sets them (the landing sparks read them).
+    state.scratch_f[6] = state.record.full_rotation;
+    state.scratch_f[7] = state.record.full_rotation_origin_x;
+    state.extra[4] = state.record.full_rotation_origin_y.to_bits() as i32;
+    let r = &mut state.record;
+    r.fart_kart_cloud_delay = 0.max(r.fart_kart_cloud_delay - 1);
+    let num109 = if r.ignore_water != 0 || r.merman != 0 {
+        1.0
+    } else if r.shimmer_wet != 0 || r.honey_wet != 0 {
+        0.25
+    } else if r.wet == 0 {
+        1.0
+    } else {
+        0.5
+    };
+    let (vector5, vector6) = ((r.position_x, r.position_y), (r.velocity_x, r.velocity_y));
+    r.velocity_x *= num109;
+    r.velocity_y *= num109;
+    let (down, up) = (r.control_down != 0, r.control_up != 0);
+    let out = on_grid(|g| {
+        track_collision(g, &s, gravity, (r.position_x, r.position_y), (r.velocity_x, r.velocity_y), (r.last_boost_x, r.last_boost_y), r.width, r.height, down, up, r.fall_start2, false)
+    })?;
+    state.extra[3] = out.landings;
+    state.scratch_f[2] = r.position_x;
+    state.scratch_f[3] = r.position_y;
+    state.scratch_f[4] = r.velocity_x;
+    state.scratch_f[5] = r.velocity_y;
+    (r.position_x, r.position_y) = out.position;
+    (r.velocity_x, r.velocity_y) = (vector_div(out.velocity.0, num109), vector_div(out.velocity.1, num109));
+    (r.last_boost_x, r.last_boost_y) = out.last_boost;
+    let bit = |k: u8| out.bits & (1 << k) != 0;
+    if !m.cart() && !bit(2) && !bit(0) && !bit(4) && !bit(5) {
+        (r.position_x, r.position_y) = vector5;
+        (r.velocity_x, r.velocity_y) = vector6;
+    }
+    if bit(0) {
+        r.on_track = 1;
+        let p = (r.position_x + r.velocity_x, r.position_y + r.velocity_y);
+        let (gfx, rotation) = on_grid(|g| track_rotation(g, &s, gravity, p, r.width, r.height, down, up))?;
+        r.gfx_off_y = gfx;
+        r.full_rotation = rotation;
+        r.full_rotation_origin_x = (r.width / 2) as f32;
+        r.full_rotation_origin_y = r.height as f32;
+    }
+    let jump = flag32 && r.on_track == 0;
+    let mut bump = false;
+    if bit(1) {
+        if r.control_left != 0 || r.control_right != 0 {
+            r.cart_flip = (r.cart_flip == 0) as u8;
+        }
+        if r.velocity_x > 0.0 {
+            r.direction = 1;
+        } else if r.velocity_x < 0.0 {
+            r.direction = -1;
+        }
+        bump = true;
+    }
+    let flag33 = bit(3) && r.who_am_i == my;
+    if bit(2) {
+        r.cart_ramp_time = ((r.velocity_x.abs() / m.run_speed().map_err(|_| PLAYER_ERR_MOUNT)?).min(1.0) * 20.0) as i32;
+    }
+    if bit(4) {
+        r.track_boost -= 4.0;
+    }
+    if bit(5) {
+        r.track_boost += 4.0;
+    }
+    set_flag(state, F33, flag33);
+    set_flag(state, F_TRACK_JUMP, jump);
+    set_flag(state, F_TRACK_BUMP, bump);
+    Ok(())
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
@@ -612,16 +699,44 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 set_flag(state, F33, false);
                 state.phase = NET_OFFSET;
                 if f.mount_active() && f.mount(PLAYER_MOUNT_ANY_TRACK_RIDER) {
-                    let mut c = service(SVC_MINECART_TRACK);
-                    c.ints[1] = flag32 as i32;
-                    return yield_at(state, MINECART_DONE, c);
+                    // ABI 42 unit 47: the track block natively (was service SVC_MINECART_TRACK); its delegate calls go
+                    // out after it, in pristine order (TRACK_LANDING, TRACK_JUMP, TRACK_BUMP).
+                    minecart_block(state, flag32, my)?;
+                    state.phase = TRACK_LANDING;
                 }
             }
-            MINECART_DONE => {
-                let h = h.ok_or(PLAYER_ERR_BAD_STATE)?;
-                set_flag(state, F33, h.bool_value != 0);
-                state.phase = NET_OFFSET;
+            TRACK_LANDING => {
+                state.phase = TRACK_JUMP;
+                let n = state.extra[3];
+                if n > 0 {
+                    state.extra[3] = 0;
+                    let mut c = call(PLAYER_CALL_MOUNT_FX);
+                    c.ints[1] = MOUNT_FX_TRACK_LANDING;
+                    c.ints[2] = n;
+                    let mut fl = c.floats;
+                    let origin_y = f32::from_bits(state.extra[4] as u32);
+                    fl[..7].copy_from_slice(&[state.scratch_f[2], state.scratch_f[3], state.scratch_f[4], state.scratch_f[5], state.scratch_f[6], state.scratch_f[7], origin_y]);
+                    c.floats = fl;
+                    return yield_at(state, TRACK_JUMP, c);
+                }
             }
+            TRACK_JUMP => {
+                state.phase = TRACK_BUMP;
+                if flag(state, F_TRACK_JUMP) {
+                    let mut c = call(PLAYER_CALL_MOUNT_FX);
+                    c.ints[1] = MOUNT_FX_TRACK_JUMP_SOUND;
+                    return yield_at(state, TRACK_BUMP, c);
+                }
+            }
+            TRACK_BUMP => {
+                state.phase = NET_OFFSET;
+                if flag(state, F_TRACK_BUMP) {
+                    let mut c = call(PLAYER_CALL_MOUNT_FX);
+                    c.ints[1] = MOUNT_FX_TRACK_BUMPER_SOUND;
+                    return yield_at(state, NET_OFFSET, c);
+                }
+            }
+            MINECART_DONE => return Err(PLAYER_ERR_BAD_STATE),
             NET_OFFSET => {
                 let flag34 = state.record.who_am_i == my && !state.facts.mount_active();
                 set_flag(state, F34, flag34);
@@ -1022,22 +1137,18 @@ mod tests {
     }
 
     #[test]
-    fn minecart_service_feeds_the_track_switch() {
+    fn minecart_block_runs_native_and_sends_its_jumping_sound() {
+        // A cart on plain ground (no track tile): TrackCollision finds no track, so the cart leaves the track it was on
+        // and the jumping sound is due; no pressure plate, so no track switch.
         let _g = floor_grid(None);
         let facts = PlayerFacts { mount_flags: PLAYER_MOUNT_ACTIVE | PLAYER_MOUNT_CART | PLAYER_MOUNT_ANY_TRACK_RIDER, mount_type: 6, ..PlayerFacts::default() };
         let r = PlayerRecord { on_track: 1, who_am_i: 3, ..standing() };
-        let (res, s) = run(r, facts, input(255), |c, _| {
-            let mut h = PlayerHostResult::default();
-            if c.kind == PLAYER_CMD_SERVICE && { c.ints }[0] == SVC_MINECART_TRACK {
-                assert_eq!({ c.ints }[1], 1);
-                h.bool_value = 1;
-            }
-            h
-        });
+        let (res, s) = run(r, facts, input(255), |_, _| PlayerHostResult::default());
         let cs = res.unwrap();
         let k = ids(&cs);
-        let send = k.iter().position(|&x| x == (PLAYER_CMD_NET_SEND, 13)).unwrap();
-        assert_eq!(k[send + 1], (PLAYER_CMD_SERVICE, SVC_HIT_TRACK_SWITCH));
+        assert!(!k.contains(&(PLAYER_CMD_SERVICE, SVC_MINECART_TRACK)));
+        assert!(!k.contains(&(PLAYER_CMD_SERVICE, SVC_HIT_TRACK_SWITCH)));
+        assert!(cs.iter().any(|c| c.kind == PLAYER_CMD_CALL && { c.ints }[0] == PLAYER_CALL_MOUNT_FX && { c.ints }[1] == MOUNT_FX_TRACK_JUMP_SOUND));
         // A cart forces fallThrough / ignorePlats on the collision calls.
         let dry = cs.iter().find(|c| c.kind == PLAYER_CMD_CALL && { c.ints }[0] == PLAYER_CALL_DRY_COLLISION).unwrap();
         assert_eq!((&{ dry.ints }[1..3]), &[1, 1]);

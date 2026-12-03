@@ -100,8 +100,7 @@ pub const SVC_POUND_TILE: i32 = player_unit_id(PLAYER_UNIT_MINING, 9);
 pub const SVC_SLOPE_TILE: i32 = player_unit_id(PLAYER_UNIT_MINING, 10);
 /// SERVICE: `WorldGen.CanPoundTile(i1, i2)` -> bool.
 pub const SVC_CAN_POUND_TILE: i32 = player_unit_id(PLAYER_UNIT_MINING, 11);
-/// SERVICE: `Minecart.FrameTrack(i1, i2, pound: true)` -> bool.
-pub const SVC_FRAME_TRACK: i32 = player_unit_id(PLAYER_UNIT_MINING, 12);
+// 220012 (Minecart.FrameTrack) is native since ABI 42 unit 47: CALL 861 op MOUNT_FX_FRAME_TRACK_APPLY writes its result.
 /// SERVICE: `TEDisplayDoll.TryChangePose(i1, i2)`.
 pub const SVC_DOLL_CHANGE_POSE: i32 = player_unit_id(PLAYER_UNIT_MINING, 13);
 /// SERVICE: `Main.tile[i1, i2].frameX = (short)i3`.
@@ -1593,7 +1592,10 @@ fn use_mining_tools(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
                     let b = tile_at(x - 1, y + 1)?.map_or(-1, |c| c.tile_type as i32);
                     return yield_at(state, D_PLATFORM, facts_cmd(&[a, b]));
                 } else if t.tile_type == 314 {
-                    return yield_at(state, D_TRACK, svc(SVC_FRAME_TRACK, &[x, y]));
+                    // ABI 42 unit 47: Minecart.FrameTrack(x, y, pound: true) planned natively; the host writes the frames
+                    // (and KillTile) and echoes the result for D_TRACK (was service SVC_FRAME_TRACK).
+                    let plan = super::minecart::on_grid(|g| super::minecart::frame_track(g, x, y, true, false))?;
+                    return yield_at(state, D_TRACK, super::minecart::frame_track_apply(x, y, &plan));
                 } else if t.tile_type == 137 {
                     let mut num4 = 0;
                     match t.frame_y / 18 {

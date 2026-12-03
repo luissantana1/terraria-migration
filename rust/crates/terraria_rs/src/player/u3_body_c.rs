@@ -25,7 +25,7 @@
 //! * 203101 SVC_PULLEY_CAMERA: local player only: if i1 `Main.cameraX = Main.cameraX + f0 - f1`; then
 //!   `Main.cameraX += f2 - f3; Main.cameraX = MathHelper.Clamp(Main.cameraX, -32f, 32f)`
 //! * 203102 SVC_MOUNT_FISHRON_SPECIAL: bool `MountFishronSpecial`
-//! * 203103 SVC_MINECART_ON_TRACK: bool `Minecart.OnTrack(position, width, height, MinecartSettings)`
+//! * 203103 (Minecart.OnTrack) is native since ABI 42 unit 47 (`minecart::player_on_track`).
 
 use super::body::{segment_next, BODY_FLAG19, BODY_FLAG20, D_AFTER_BRANCH, D_MID_BRANCH, SEGMENT_C};
 use super::*;
@@ -40,7 +40,6 @@ pub const PRES_SOUND_ITEM24: i32 = player_unit_id(3, 3);
 pub const SVC_IS_ROPE: i32 = player_unit_id(3, 100);
 pub const SVC_PULLEY_CAMERA: i32 = player_unit_id(3, 101);
 pub const SVC_MOUNT_FISHRON_SPECIAL: i32 = player_unit_id(3, 102);
-pub const SVC_MINECART_ON_TRACK: i32 = player_unit_id(3, 103);
 
 // Phases ("the step to run now"). A step reached through a yield reads the host answer.
 const P_START: u16 = SEGMENT_C; // 2000
@@ -56,7 +55,6 @@ const P_FISHRON: u16 = 2101; // MountFishronSpecial answer
 const P_ROLLER: u16 = 2102; // roller skates CALL
 const P_ABILITY: u16 = 2103; // CALL mount.AbilityRecovery
 const P_CART: u16 = 2104; // cart check (OnTrack service)
-const P_ON_TRACK: u16 = 2105; // OnTrack answer
 const P_DRILL: u16 = 2106; // mount type 8: UpdateDrill
 const P_HORIZONTAL: u16 = 2107; // CALL HorizontalMovement
 const P_GRAVITY: u16 = 2108; // gravity control
@@ -220,15 +218,14 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 state.phase = P_CART;
             }
             P_CART => {
-                if f.mount(PLAYER_MOUNT_CART) && state.record.velocity_y == 0.0 {
-                    return yield_at(state, P_ON_TRACK, service(SVC_MINECART_ON_TRACK));
-                }
                 state.phase = P_DRILL;
-            }
-            P_ON_TRACK => {
-                let h = h.ok_or(PLAYER_ERR_BAD_STATE)?;
+                if !(f.mount(PLAYER_MOUNT_CART) && state.record.velocity_y == 0.0) {
+                    continue;
+                }
+                // ABI 42 unit 47: Minecart.OnTrack natively (was service SVC_MINECART_ON_TRACK).
+                let on = super::minecart::player_on_track(&state.record, &state.facts)?;
                 let r = &mut state.record;
-                if h.bool_value == 0 {
+                if !on {
                     r.full_rotation = 0.0;
                     r.on_wrong_ground = 1;
                     r.run_slowdown = 0.2;

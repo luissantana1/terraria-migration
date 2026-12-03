@@ -10,7 +10,7 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class PlayerBridge
 {
 	private const int Unit3SoundItem8 = 203000, Unit3SoundItem32 = 203001, Unit3SoundItem13 = 203002, Unit3SoundItem24 = 203003;
-	private const int Unit3IsRope = 203100, Unit3PulleyCamera = 203101, Unit3MountFishronSpecial = 203102, Unit3MinecartOnTrack = 203103;
+	private const int Unit3IsRope = 203100, Unit3PulleyCamera = 203101, Unit3MountFishronSpecial = 203102; // 203103 (Minecart.OnTrack) is native since ABI 42 unit 47
 
 	static partial void PresentationUnit3(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -52,14 +52,6 @@ internal static unsafe partial class PlayerBridge
 			case Unit3MountFishronSpecial:
 			{
 				bool v = p.MountFishronSpecial;
-				result->BoolValue = (byte)(v ? 1 : 0);
-				result->IntValue = v ? 1 : 0;
-				handled = true;
-				break;
-			}
-			case Unit3MinecartOnTrack:
-			{
-				bool v = Minecart.OnTrack(p.position, p.width, p.height, p.MinecartSettings);
 				result->BoolValue = (byte)(v ? 1 : 0);
 				result->IntValue = v ? 1 : 0;
 				handled = true;

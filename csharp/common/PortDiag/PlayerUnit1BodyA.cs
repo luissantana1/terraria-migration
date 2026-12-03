@@ -119,14 +119,6 @@ internal static unsafe partial class PlayerBridge
 				LucyAxeMessage.TryPlayingIdleMessage();
 				handled = true;
 				break;
-			case 201007:
-			{
-				bool on = Minecart.OnTrack(p.position, p.width, p.height, p.MinecartSettings);
-				result->BoolValue = (byte)(on ? 1 : 0);
-				result->IntValue = on ? 1 : 0;
-				handled = true;
-				break;
-			}
 			case 201008: // fall cloud scan (25525-25537)
 			{
 				bool found = false;

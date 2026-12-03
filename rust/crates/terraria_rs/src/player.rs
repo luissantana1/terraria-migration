@@ -1519,6 +1519,19 @@ pub const MOUNT_FX_DRILL_ALTAR: i32 = 35;
 pub const MOUNT_FX_DRILL_DUST: i32 = 36;
 /// `Tile.SmoothSlope(i2, i3, applyToNeighbors: true, sync: true)`.
 pub const MOUNT_FX_DRILL_SMOOTH_SLOPE: i32 = 37;
+// Unit 47 (the track block of Update): the mount delegates TrackCollision and its caller call.
+/// i2 times: `mount.Delegations.MinecartLandingSound(p, (f0, f1), width, height)` and `Minecart.WheelSparks(
+/// mount.Delegations.MinecartDust, (f0, f1), width, height, 10, MinecartSettings)`, with `p.velocity` = (f2, f3) while they
+/// run (TrackCollision's caller had scaled it) and `DelegateMethods.Minecart.rotation` = f4, `rotationOrigin` = (f5, f6)
+/// (the block's values before TrackRotation).
+pub const MOUNT_FX_TRACK_LANDING: i32 = 38;
+/// `mount.Delegations.MinecartJumpingSound(p, position, width, height)`.
+pub const MOUNT_FX_TRACK_JUMP_SOUND: i32 = 39;
+/// `mount.Delegations.MinecartBumperSound(p, position, width, height)`.
+pub const MOUNT_FX_TRACK_BUMPER_SOUND: i32 = 40;
+/// FrameTrack's world writes: tile (i2, i3) gets FrontTrack(i4) / BackTrack(i5) (created when null), then
+/// `WorldGen.KillTile(i2, i3, fail: true)` when i6 != 0.
+pub const MOUNT_FX_FRAME_TRACK_APPLY: i32 = 41;
 /// No managed call: int_value = i1 + 1 (plumbing self-test).
 pub const PLAYER_CALL_SELFTEST_NOP: i32 = 255;
 /// The ABI 32 CALL table ids are below this; ABI 33 adds the reflected CALLs 512.. (ABI 34: 560..) and the entry CALLs
@@ -1740,7 +1753,13 @@ pub struct PlayerFacts {
     pub mount_player_head_offset: i32,
     /// ABI 34: `hideVisibleAccessory[k]` as bit k (k = 0..=9; a `bool[]`, not in the record).
     pub hide_visible_accessory: u32,
-    pub reserved: [i32; 5],
+    /// ABI 42 unit 47 (was `reserved: [i32; 5]`): `MinecartSettings` (Minecart.Customization, managed state: reset each
+    /// tick by CALL MINECART_SETTINGS_DEFAULT, changed by the roller skates' effect op).
+    pub minecart_texture_width: f32,
+    pub minecart_wheel_offset_x: f32,
+    pub minecart_wheel_offset_y: f32,
+    pub minecart_magnet_offset_x: f32,
+    pub minecart_magnet_offset_y: f32,
 }
 
 pub const PLAYER_HELD_IS_A_KITE: u32 = 1 << 0; // ItemID.Sets.IsAKite[HeldItem.type]
@@ -2518,6 +2537,8 @@ mod u42_onhit_contact;
 mod u55_mount;
 mod u55_mount_frame;
 mod u55_mount_ability;
+pub(crate) mod minecart;
+pub(crate) mod minecart_table;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
 pub mod mount_record;
 pub mod mount_data_table;

@@ -195,7 +195,39 @@ mount behaviour dispatches through one table per hook (`update_effects`, `update
   `mybase`. 7,000-tick gate (`run-server-521975`): 49/49 phases, player native 715,109, managed 0, failures 0, declined
   none; unit 55 8,336/0/0; item 2,883,983 / 0 / 0; world md5 unchanged.
 
-### Next (units 47-48)
+### Unit 47 (2026-12-03): minecart tracks
 
-Minecart physics and `FrameTrack` (unit 47), the player's remaining mount CALLs (14, 16, 133, 593, 638, 736, 117; unit
-48), then the client play test.
+- `tools/gen-minecart-data.py` → `player/minecart_table.rs`: interprets the frame statements of `Minecart.Initialize`
+  (connections, track types, boost sides, heights; `_texturePosition` skipped), then the pristine post-processing (the
+  height transform, `_trackSwitchOptions`, the first pressure / boost frames); `--check` fixed point.
+- `player/minecart.rs`: TrackCollision (the BitsByte, the `ref` arguments, the landing count: its delegate calls come
+  back as data), GetWheelsPositions, TrackRotation, OnTrack, GetOnTrack, GetMagnetPosition, FrameTrack as a plan (its
+  return value, the frames it writes, its KillTile). `Player.MinecartSettings` rides in the facts (the five reserved
+  ints, ABI 42).
+- In the pump: unit 5's track block is native (`minecart_block`; was service 205102), with the delegate calls as CALL
+  861 ops 38 (landing sound and sparks, with the velocity and rotation they saw), 39 (jumping sound), 40 (bumper sound),
+  in pristine order; Minecart.OnTrack in units 1 and 3 native (were services 201007, 203103); PoundTile's FrameTrack
+  planned natively and applied by op 41 (was service 220012).
+- Still managed: `HitTrackSwitch` (Wiring, service 205105), `FlipSwitchTrack` (Wiring), `PlaceTrack` / `GetTrackItem`
+  (WorldGen placement), the digger cart's `TryFittingTileOrientation` (MinecartDiggerHelper), the drawing; GrappleMovement's
+  minecart hook (service 210003) goes with unit 48.
+- `MINECART_SWEEP=1` (`MinecartSweep.cs`): the tables against Minecart's statics, then 24 random track layouts in the
+  world copy (connected walks framed by FrameTrack, half of them re-framed at random, some tiles deactivated): per
+  layout 400 cases of TrackCollision (70% snapped onto a piece by GetOnTrack, mostly sideways), TrackRotation,
+  GetOnTrack / OnTrack, and FrameTrack (pound and not) on every tile; counting delegates, so no dust or Main.rand draw.
+- Census `mounts`: a track in the arena's air (x 100..140, a rise, a booster each way, a pressure plate); the carts start
+  on it (GetOnTrack) and ride.
+- Evidence: cargo test 1,475 passed. `MINECART_SWEEP` (`run-server-528385`): 61,077 cases (1,364 table values), 0
+  mismatches; coverage: on track 5,126, bumper 43, ramp 67, pressure plate 21, boosts 73 / 39, landings 935, FrameTrack
+  true 16,294 and frames changed 15,007; negative control (`MINECART_SWEEP_NEGATIVE=1`, `run-server-528996`): 25,894
+  mismatches. Census `mounts` alone: 27 carts snapped onto the track and riding it; native `fd6cfeaaf817` on three runs
+  (`run-server-534001`, `535295`, `535422`); the managed arm gave `d8ed811bba7b` twice and `fd6cfeaaf817` once
+  (`534159`, `535562`, `535667`): it alone flips, at tick 733 (an NPC spawn after the phase), the noise seen in 44c.
+  600-tick arms default / PLAYER_LIVE / +UPDATE_ALL / all live flags (`run-server-534287`, `534396`, `534507`,
+  `534598`): md5 `3c845d60b2ea` = `mybase`. 7,000-tick gate (`run-server-534697`): 49/49 phases, player native 715,457,
+  managed 0, failures 0, declined none; unit 55 8,849/0/0; item 2,882,579 / 0 / 0; world md5 unchanged.
+
+### Next (unit 48)
+
+The player's remaining mount CALLs (14 WallClimbMovement, 16 RollerSkateMovement, 133 GetMinecartDamage, 593, 638, 736,
+117 UpdateFailedDismount) and GrappleMovement's minecart hook (service 210003), then the client play test.

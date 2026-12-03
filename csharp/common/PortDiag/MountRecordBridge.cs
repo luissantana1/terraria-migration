@@ -71,10 +71,13 @@ internal static unsafe partial class MountRecordBridge
 			+ ", per-field mapping " + (firstMap == null ? "same" : "differs at " + firstMap));
 		_checked = ok ? 1 : 0;
 		if (ok && !_swept && Environment.GetEnvironmentVariable("MOUNT_DATA_SWEEP") == "1") { _swept = true; SweepData(); }
+		if (ok && !_minecartSwept && Environment.GetEnvironmentVariable("MINECART_SWEEP") == "1") { _minecartSwept = true; MinecartSweep.Pending = true; }
 		return ok;
 	}
 
 	/// Managed Mount.mounts against the generated table, field by field. Prints `[MOUNT] data sweep: ...`.
+	private static bool _minecartSwept;
+
 	internal static void SweepData()
 	{
 		var mounts = (Array)typeof(Mount).GetField("mounts", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);

@@ -64,7 +64,7 @@ internal static class PlayerCensus
 	private const long BuildTick = 35L, FirstTick = 40L;
 
 	// Arena geometry, in tiles, relative to (_ax, _floor): _floor is the walking row (its top is the ground).
-	private static int _ax, _floor;
+	private static int _ax, _floor, _trackRow;
 	private static bool _built;
 	private static string _buildNote = "not built";
 
@@ -254,7 +254,7 @@ internal static class PlayerCensus
 			// Unit 46: the drill (8) is switched on, aims and mines blocks then walls; the Scutlix (9) aims and charges; the
 			// Scutlix and the Santank (46) get a Blue Slime target for their turret.
 			// Before entry-reach, which leaves the player dead.
-			P("mounts", MountID.Count * MountTicks, p => { _mountsMounted = 0; _mountsDismounted = 0; }, (p, r) => MountStep(p, r), p => MountTeardown(p)),
+			P("mounts", MountID.Count * MountTicks, p => { _mountsMounted = 0; _mountsDismounted = 0; _cartsRiding = 0; _cartsSnapped = 0; }, (p, r) => MountStep(p, r), p => MountTeardown(p)),
 			EP("entry-reach", 80, p => { }, (p, r) => EntryReach(p, r)),
 		};
 	}
@@ -262,7 +262,7 @@ internal static class PlayerCensus
 	// ---- ABI 42 mounts --------------------------------------------------------------------------------------------
 
 	private const int MountTicks = 10;
-	private static int _mountsMounted, _mountsDismounted;
+	private static int _mountsMounted, _mountsDismounted, _cartsRiding, _cartsSnapped;
 
 	private static void MountStep(Player p, int r)
 	{
@@ -272,6 +272,12 @@ internal static class PlayerCensus
 			Place(p, _ax + 15, _floor);
 			p.mount.SetMount(t, p);
 			if (p.mount.Active && p.mount.Type == t) _mountsMounted++;
+			// Unit 47: a cart starts on the track (pristine GetOnTrack), so the track physics run as it rides.
+			if (MountID.Sets.Cart[t])
+			{
+				Vector2 pos = new Vector2((_ax + 102) * 16, (_trackRow - 3) * 16);
+				if (Minecart.GetOnTrack(_ax + 102, _trackRow, ref pos, p.width, p.height, p.MinecartSettings)) { _cartsSnapped++; p.position = pos; p.velocity = Vector2.Zero; p.fallStart = p.fallStart2 = (int)(pos.Y / 16f); }
+			}
 			// Unit 46: the drill switched on (a remote rider's toggle), a target for the Scutlix / Santank turrets.
 			if (t == MountID.Drill) p.mount.UseAbility(p, p.Center + new Vector2(64f, 0f), toggleOn: true);
 			if (t == MountID.Scutlix || t == MountID.Santank) SpawnTarget(_ax + 20, _floor);
@@ -279,6 +285,7 @@ internal static class PlayerCensus
 		}
 		p.controlRight = k < 7;
 		p.controlJump = k >= 3 && k < 5;
+		if (k == 2 && MountID.Sets.Cart[t] && p.onTrack) _cartsRiding++;
 		if (t == MountID.Drill)
 		{
 			p.controlUseItem = k >= 1 && k < 4;
@@ -306,7 +313,7 @@ internal static class PlayerCensus
 	{
 		if (p.mount.Active) p.mount.Dismount(p);
 		ClearBuffs(p);
-		Console.WriteLine("[PLAYER-CENSUS] mounts: types " + MountID.Count + ", mounted " + _mountsMounted + ", dismounted " + _mountsDismounted);
+		Console.WriteLine("[PLAYER-CENSUS] mounts: types " + MountID.Count + ", mounted " + _mountsMounted + ", dismounted " + _mountsDismounted + ", carts snapped " + _cartsSnapped + ", on the track " + _cartsRiding);
 	}
 
 	// ---- ABI 34 phases ---------------------------------------------------------------------------------------------
@@ -635,6 +642,25 @@ internal static class PlayerCensus
 			for (int x = px - 1; x <= px + 12; x++) Solid(x, _floor + 6);
 			for (int x = px; x <= px + 11; x++) for (int y = _floor; y <= _floor + 5; y++) Fill(x, y, k); // 0 water, 1 lava, 2 honey, 3 shimmer
 		}
+		// ABI 42 unit 47: a minecart track in the air (x 100..140, row floor-30) with a one-row rise at x 118..122, framed
+		// by pristine FrameTrack, then a right booster (x 105), a pressure plate (x 112) and a left booster (x 130).
+		_trackRow = _floor - 30;
+		var track = new List<Point>();
+		for (int x = _ax + 100; x <= _ax + 140; x++)
+		{
+			int y = x >= _ax + 118 && x <= _ax + 122 ? _trackRow - 1 : _trackRow;
+			Tile t = At(x, y);
+			t.ClearEverything();
+			t.type = TileID.MinecartTrack;
+			t.active(active: true);
+			t.frameX = 0;
+			t.frameY = -1;
+			track.Add(new Point(x, y));
+		}
+		for (int k = 0; k < 2; k++) foreach (Point q in track) Minecart.FrameTrack(q.X, q.Y, pound: false);
+		At(_ax + 105, _trackRow).frameX = 30;
+		At(_ax + 112, _trackRow).frameX = 21;
+		At(_ax + 130, _trackRow).frameX = 31;
 		_built = true;
 		_buildNote = "arena x " + _ax + ".." + (_ax + width) + " floor row " + _floor + " (spawn " + Main.spawnTileX + "," + Main.spawnTileY + ")";
 		Console.WriteLine("[PLAYER-CENSUS] " + _buildNote);

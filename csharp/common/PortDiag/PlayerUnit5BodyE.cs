@@ -17,7 +17,7 @@ internal static unsafe partial class PlayerBridge
 {
 	private const int U5PresSplashEnterShimmer = 205000, U5PresSplashHoney = 205001, U5PresSplashEnterWater = 205002, U5PresSplashLava = 205003,
 		U5PresSplashExitShimmer = 205004, U5PresSplashExitWater = 205005, U5PresDebugSections = 205006;
-	private const int U5SvcShimmerBuffCheck = 205100, U5SvcZoneSnow = 205101, U5SvcMinecartTrack = 205102, U5SvcStepConveyorBelt = 205103,
+	private const int U5SvcShimmerBuffCheck = 205100, U5SvcZoneSnow = 205101, U5SvcStepConveyorBelt = 205103,
 		U5SvcHandleRunning = 205104, U5SvcHitTrackSwitch = 205105, U5SvcCollisionUpDown = 205106, U5SvcSwitchTiles = 205107;
 
 	static partial void PresentationUnit5(Player p, ref NativeNpcCommand c, ref bool handled)
@@ -127,7 +127,6 @@ internal static unsafe partial class PlayerBridge
 				break;
 			}
 			case U5SvcZoneSnow: SetBool(result, p.ZoneSnow); break;
-			case U5SvcMinecartTrack: SetBool(result, U5MinecartTrack(p, c.Ints[1] != 0)); break;
 			case U5SvcStepConveyorBelt: Collision.StepConveyorBelt(p, p.gravDir); break;
 			case U5SvcHandleRunning: AchievementsHelper.HandleRunning(c.Floats[0]); break;
 			case U5SvcHitTrackSwitch:
@@ -147,94 +146,4 @@ internal static unsafe partial class PlayerBridge
 		handled = true;
 	}
 
-	/// `if (mount.Active && mount.AnyTrackRider) { .. }` of Update (pristine 28306-28384), unchanged; returns flag33.
-	private static bool U5MinecartTrack(Player p, bool flag32)
-	{
-		bool flag33 = false;
-		p.fartKartCloudDelay = Math.Max(0, p.fartKartCloudDelay - 1);
-		float num109;
-		if (p.ignoreWater || p.merman)
-		{
-			num109 = 1f;
-		}
-		else if (p.shimmerWet)
-		{
-			num109 = 0.25f;
-		}
-		else if (p.honeyWet)
-		{
-			num109 = 0.25f;
-		}
-		else
-		{
-			num109 = ((!p.wet) ? 1f : 0.5f);
-		}
-		Vector2 vector5 = p.position;
-		Vector2 vector6 = p.velocity;
-		p.velocity *= num109;
-		DelegateMethods.Minecart.rotation = p.fullRotation;
-		DelegateMethods.Minecart.rotationOrigin = p.fullRotationOrigin;
-		// position / velocity are properties in the migrated tree: the same temporaries the rewriter uses in Update.
-		Vector2 position = p.position;
-		Vector2 velocity = p.velocity;
-		BitsByte bitsByte = Minecart.TrackCollision(p, ref position, ref velocity, ref p.lastBoost, p.width, p.height, p.controlDown, p.controlUp, p.fallStart2, trackOnly: false, p.mount.Delegations);
-		p.position = position;
-		p.velocity = velocity;
-		p.velocity /= num109;
-		if (!p.mount.Cart && !bitsByte[2] && !bitsByte[0] && !bitsByte[4] && !bitsByte[5])
-		{
-			p.position = vector5;
-			p.velocity = vector6;
-		}
-		if (bitsByte[0])
-		{
-			p.onTrack = true;
-			p.gfxOffY = Minecart.TrackRotation(p, ref p.fullRotation, p.position + p.velocity, p.width, p.height, p.controlDown, p.controlUp, p.mount.Delegations);
-			p.fullRotationOrigin = new Vector2(p.width / 2, p.height);
-		}
-		if (flag32 && !p.onTrack)
-		{
-			p.mount.Delegations.MinecartJumpingSound(p, p.position, p.width, p.height);
-		}
-		if (bitsByte[1])
-		{
-			if (p.controlLeft || p.controlRight)
-			{
-				if (p.cartFlip)
-				{
-					p.cartFlip = false;
-				}
-				else
-				{
-					p.cartFlip = true;
-				}
-			}
-			if (p.velocity.X > 0f)
-			{
-				p.direction = 1;
-			}
-			else if (p.velocity.X < 0f)
-			{
-				p.direction = -1;
-			}
-			p.mount.Delegations.MinecartBumperSound(p, p.position, p.width, p.height);
-		}
-		if (bitsByte[3] && p.whoAmI == Main.myPlayer)
-		{
-			flag33 = true;
-		}
-		if (bitsByte[2])
-		{
-			p.cartRampTime = (int)(Math.Min(1f, Math.Abs(p.velocity.X) / p.mount.RunSpeed) * 20f);
-		}
-		if (bitsByte[4])
-		{
-			p.trackBoost -= 4f;
-		}
-		if (bitsByte[5])
-		{
-			p.trackBoost += 4f;
-		}
-		return flag33;
-	}
 }

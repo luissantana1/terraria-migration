@@ -29,6 +29,8 @@ internal static class MountCall
 	// Unit 46 (ops 12 and 15 retired: the super cart laser and the Scutlix targeting are native).
 	internal const int ChaseMask = 27, CallAim = 28, CallUse = 29, LaserMask = 30, LaserHit = 31, LightTile = 32, DrillTargetBlocks = 33,
 		DrillTargetWalls = 34, DrillAltar = 35, DrillDust = 36, DrillSmoothSlope = 37;
+	// Unit 47 (the minecart track): the mount delegates of the track block, and FrameTrack's world writes.
+	internal const int TrackLanding = 38, TrackJumpSound = 39, TrackBumperSound = 40, FrameTrackApply = 41;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -68,6 +70,42 @@ internal static unsafe partial class PlayerBridge
 			case MountCall.FxAchievement:
 				AchievementsHelper.NotifyProgressionEvent(c.Ints[2]);
 				return true;
+			case MountCall.TrackLanding:
+			{
+				// Inside TrackCollision (pristine Minecart.cs 840-845): the cart's caller had scaled the velocity.
+				Vector2 keep = p.velocity, position = new Vector2(c.Floats[0], c.Floats[1]);
+				p.velocity = new Vector2(c.Floats[2], c.Floats[3]);
+				DelegateMethods.Minecart.rotation = c.Floats[4];
+				DelegateMethods.Minecart.rotationOrigin = new Vector2(c.Floats[5], c.Floats[6]);
+				for (int k = 0; k < c.Ints[2]; k++)
+				{
+					p.mount.Delegations.MinecartLandingSound(p, position, p.width, p.height);
+					Minecart.WheelSparks(p.mount.Delegations.MinecartDust, position, p.width, p.height, 10, p.MinecartSettings);
+				}
+				p.velocity = keep;
+				return true;
+			}
+			case MountCall.TrackJumpSound:
+				p.mount.Delegations.MinecartJumpingSound(p, p.position, p.width, p.height);
+				return true;
+			case MountCall.TrackBumperSound:
+				p.mount.Delegations.MinecartBumperSound(p, p.position, p.width, p.height);
+				return true;
+			case MountCall.FrameTrackApply:
+			{
+				int i = c.Ints[2], j = c.Ints[3], bits = c.Ints[6];
+				if ((bits & 1) != 0)
+				{
+					Tile t = Main.tile[i, j];
+					if (t == null) { t = new Tile(); Main.tile[i, j] = t; }
+					t.frameX = (short)c.Ints[4];
+					t.frameY = (short)c.Ints[5];
+				}
+				if ((bits & 2) != 0) WorldGen.KillTile(i, j, fail: true);
+				SetBool(result, c.Ints[7] != 0);
+				InvalidateContext();
+				return true;
+			}
 			default:
 				return MountEffect(p, p.mount, c.Ints[1], c.Ints[2], c.Ints[3], new Vector2(c.Floats[0], c.Floats[1]), c.Floats[2], c.Floats[3], result);
 		}

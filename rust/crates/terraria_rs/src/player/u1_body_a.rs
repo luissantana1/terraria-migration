@@ -51,8 +51,7 @@ pub const SVC_TRASH_ITEM: i32 = player_unit_id(1, 4);
 pub const SVC_SPECTATE: i32 = player_unit_id(1, 5);
 /// Local player with Lucy: `LucyAxeMessage.TryPlayingIdleMessage()`.
 pub const SVC_LUCY_IDLE: i32 = player_unit_id(1, 6);
-/// `Minecart.OnTrack(position, width, height, MinecartSettings)` -> bool_value.
-pub const SVC_ON_TRACK: i32 = player_unit_id(1, 7);
+// 201007 (Minecart.OnTrack) is native since ABI 42 unit 47 (`minecart::player_on_track`).
 /// Fall cloud scan (25525-25537): any active tile at x in i1..=i2, y = i3 with `TileID.Sets.Clouds[type] || type == 666 ||
 /// (type == 19 && frameY / 18 == 49)` -> bool_value.
 pub const SVC_FALL_CLOUD_SCAN: i32 = player_unit_id(1, 8);
@@ -587,13 +586,8 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 }
                 state.locals[L_NUM10] = num10;
                 state.locals[L_NUM11] = num11;
-                if f.mount(PLAYER_MOUNT_ANY_TRACK_RIDER) {
-                    return yield_at(state, 40, service(SVC_ON_TRACK));
-                }
-                phase = 41;
-            }
-            40 => {
-                if host.is_some_and(|h| h.bool_value != 0) {
+                // ABI 42 unit 47: Minecart.OnTrack natively (was service SVC_ON_TRACK).
+                if f.mount(PLAYER_MOUNT_ANY_TRACK_RIDER) && super::minecart::player_on_track(&state.record, &state.facts)? {
                     state.locals[L_NUM11] = 0;
                 }
                 phase = 41;
