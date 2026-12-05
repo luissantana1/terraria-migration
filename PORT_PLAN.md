@@ -172,7 +172,7 @@ postponed unless it is done first.
 | 7 | `Item` / `Recipe` | 48,439 / 16,325 | B | Inventory and crafting. Sweeps plus play-testing. |
 | — | `WorldGen` | 54,173 | — | **Decision open.** Worlds are a large part of how the game feels, so "not bit-exact" does not mean "anything will do". §7. |
 | — | draw path, UI, audio | ~24,000+ | D | **Not migrated — rewritten later, in this tree**, targeting Vulkan rather than FNA parity. Look parity is the gate. §6. |
-| — | netcode | ~8,000 | — | **Decision open**: migrate for vanilla-client compatibility, or rewrite. §7. |
+| — | netcode | ~8,000 | — | **Rewrite** with our own protocol (decided 2026-12-02). §7. |
 
 Rules that still pay for themselves: **instrument first, read second** (five diagnoses by reading,
 four wrong); **greps are lower bounds** (3× under for `Entity`, 7× for `Item`); **anything mechanical
@@ -226,7 +226,7 @@ The division of labour that follows:
 | Rendering | C# + FNA | **Vulkan, written here** | **Rewritten, not ported.** The goal is Vulkan, so `TileDrawing.cs` is not translated line for line — a new renderer draws the same thing, gated on look parity (tier D). Reference: `terraria-port/engine/crates/render_vk`. |
 | Threading | single-threaded | multithreaded | **Added** after a module is at tier A, per §7 |
 | Mod API | none | mod host | **New work** in this tree. Reference: `crates/modapi`, `modhost`, `modtool` |
-| Netcode | C# `MessageBuffer`/`NetMessage` | own netcode | **Decision**: migrate for vanilla-client compatibility, or rewrite |
+| Netcode | C# `MessageBuffer`/`NetMessage` | own netcode | **Rewrite**, own protocol (decided 2026-12-02) |
 | UI, audio, assets | C# + FNA | Rust | **Rewritten** alongside the renderer, look parity as the gate |
 | Worldgen | C# `WorldGen.cs`, 54,173 lines | ? | **Decision open** (§7) |
 
@@ -272,9 +272,11 @@ Decisions still open, each cheap now and expensive to drift into:
   way? Worlds are a large part of how the game feels, so "not bit-exact" does not mean "anything will
   do" — this needs its own decision, not a default. The user's decision is that this needs its own
   code-level investigation and is deferred until the current work has to touch it.
-- **Netcode** — **DEFERRED (2026-11-25).** Vanilla-client compatibility or not? That is the only
-  thing that would force migrating `MessageBuffer`/`NetMessage`. Deferred on the same terms: its own
-  investigation, when the current work has to touch it.
+- **Netcode** — **DECIDED (2026-12-02): rewritten with our own protocol**, because of the
+  multithreaded engine (network threads, parallel per-client encoding from the tick snapshot) and the
+  in-engine mod system (mod handshake, name-to-ID sync, mod messages). Vanilla-client compatibility is
+  given up. `MessageBuffer`/`NetMessage` are not migrated; until the rewrite (after the simulation
+  thread) they stay as ordered managed `SendData` services. Details: `NETCODE_AND_WORLDGEN_GUIDE.md`.
 - **Order of platform work**: renderer, threading, mods and netcode all come after the simulation
   is native. Which first, and whether any is worth starting earlier for its own sake. (Threading is
   settled as `rayon`; *when* is not.)
