@@ -305,7 +305,8 @@ candidate set equals brute force on generated and gameplay corpora, and the orac
 
 ### 6.4 Texture atlas
 
-Whole sheets shelf-packed, tallest first, onto 4096² pages of a 2D array texture with 2 px extruded padding;
+Whole sheets shelf-packed, tallest first, onto 4096² pages with 2 px extruded padding (separate images, each its own
+descriptor set: growing an array texture copied every layer and caused 40-175 ms frames; `plans/66-assets.md`);
 premultiplied alpha; **upload budget 4 MB per frame** (this fixed the donor's 40–70 ms first-second spikes; worst
 frame after the fix 23–25 ms in the first second). Per-id `(origin, page)` tables tell shaders which ids have art;
 placeholder colours meanwhile.
@@ -574,15 +575,24 @@ Rules 1–5 are cheap while a module is being ported and expensive afterwards.
 | 16. Optimization experiments | 12 | `FUTURE_CHUNK_OPTIMIZATION_GUIDE.md` rules |
 | Phase 11 look parity, Phase 12 behaviour parity | all | per the user's rule: finish first, parity later |
 
-**Status (2026-12-03):**
+**Status (2026-12-05):**
 - 0b is done: `plans/62-mod-readiness-audit.md`.
-- 1 is done: `plans/63-simulation-interface.md`. Small leftovers are listed there: deferring the player visuals that
-  pass item data, the hurt sound and the teleport effects.
+- 1 is done: `plans/63-simulation-interface.md`, including the deferred player effects (1d parts 5-8). Its "Open" list
+  keeps what belongs to later steps (damage-pump hit visuals, native snapshot copies, moving phases native).
 - 2 is done: `plans/64-gameplay-test-and-spatial-hash.md`. The candidates equal brute force and gameplay is unchanged.
   The speed-up is open until the grid is built once per tick (steps 10-12).
 - The automated gameplay test exists (plan 64). The visual validation and the client play tests wait for the user's
   quiet machine.
-- Next is step 3.
+- 3 is done on Linux: `plans/65-window-and-vulkan.md`. A window, swapchain rebuilds and validation-clean frames on
+  Wayland and X11; a headless frame read back pixel by pixel. Windows and macOS wait for real hardware.
+- 4 is done: `plans/66-assets.md`. All 16,005 XNB files decode; the 1,131 tile and wall sheets stream in 1.6 s with
+  the worst frame 25-28 ms (budget 33.3 ms). Atlas pages are separate images, not an array texture (§6.4 changed by
+  measurement; plan 66 has why).
+- 5 is done except its gate and zoom: `plans/67-world-layers.md`. The framing port equals vanilla tile for tile on two
+  worlds; walls, tiles and liquid draw from ported selection code at 60 fps, built on the CPU each frame (§6.2's GPU
+  chunk buffers were not needed at vanilla's zoom range; plan 67 has the measurement). The frame comparison against
+  vanilla's client waits for the user's quiet machine. Plan 67's Handoff section lists the next work.
+- Next is 5e (zoom), then step 6 (lighting).
 
 Validation from step 1 on follows `VALIDATION_RULES.md`: the same input gives the same gameplay and visuals, except for
 the user's decisions and the announced engine-design differences. Oracle hashes are not a gate any more.
