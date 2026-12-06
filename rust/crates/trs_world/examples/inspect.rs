@@ -25,7 +25,7 @@ fn main() {
             liquid += 1;
         }
     }
-    println!("{} (version {}): {}x{}, read in {took:?}", w.name, w.version, w.width, w.height);
+    println!("{} (version {}): {}x{}, read in {took:?}; spawn {:?}, surface {}, rock layer {}", w.name, w.version, w.width, w.height, w.spawn, w.world_surface, w.rock_layer);
     println!("active {active} ({framed} with stored frames), walls {walls}, liquid {liquid}, {} tile types", types.len());
     let mut top: Vec<_> = types.into_iter().collect();
     top.sort_by_key(|(_, n)| std::cmp::Reverse(*n));

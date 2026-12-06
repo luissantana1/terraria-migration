@@ -37,3 +37,49 @@ Rules:
 - Framing lives in `trs_world`, a plain library: `terraria_rs` can use it later for edits on the simulation side.
 - Paint shaders, trees, waterfalls, liquid surfaces and frame-important special drawing (`TileDrawing`'s special
   tiles) are listed as they come up; anything not done in step 5 is named here as open.
+
+## Results
+
+**5a (`1468c73`).** `trs_world`: `Tile` with vanilla's layout, `World`, the `.wld` reader. The sandbox world
+(version 326, 4200×1200) reads in 26-35 ms with every section boundary matching; spawn (2095, 235), surface 337 and
+rock layer 487 are parsed from the header (the spawn matches the census).
+
+**5b (`bc5b6aa`).** `WORLD_TABLES_DUMP` (`csharp/server/PortDiag/WorldTablesDump.cs`) writes every `Main.tile*` /
+`Main.wall*` array, `Main.tileMerge` and every `TileID.Sets` / `WallID.Sets` table at the first oracle tick, found by
+reflection; `tools/gen-world-tables.py` makes `trs_world/src/tables.rs` (232 sparse tables, 12 merge pairs). The
+sweep test matches all 159,585 values.
+
+**5c.** The framing port, `trs_world::frame`:
+- `mod.rs`: `Framer` (vanilla's `mergeUp`/`mergeDown`/`mergeLeft`/`mergeRight` and `tileReframeCount` statics),
+  `TileFrame` on the display path, `GetTileMergeCulling`, `Reframe`, section framing.
+- `cosmetic.rs` (3,527 lines, ported by a subagent, mostly with a line translator then checked by hand): 
+  `TileFrameCosmetic`, the `TileMergeAttempt*` overloads, `CactusFrame`, `IsRope` / `GetRopeEnds`. Counts checked
+  against the C#: 375 rectangle assignments, 123 variant switches, 106 merge attempts, 5 culls.
+- `wall.rs`: `Framing` (`SelfFrame8Way`, `WallFrame`, their lookup tables, `WillItBlend`).
+- `rng.rs`: `UnifiedRandom`, matching .NET's `Random`.
+
+**The check:** `WORLD_FRAMES_DUMP` (`WorldFramesDump.cs`) resets the server's tiles to the world file with vanilla's
+own `WorldFile.LoadWorldTiles`, reseeds `Main.rand`, runs vanilla's `WorldGen.Reframe` over every section in the same
+order as `Framer::frame_all`, and writes every tile's frames; `examples/frame_compare.rs` frames the same file with
+the same seed and compares every tile.
+
+| World | Seed | Tiles | Walls | Differences |
+|---|---|---|---|---|
+| Kingdom_of_Hoodlums | 12345 | 2,685,890 | 1,284,791 | **0** |
+| The_Dope_Base | 99 | 2,665,493 | 1,167,712 | **0** |
+
+Frame shapes, merges, slopes, stored variants and wall frames all equal vanilla's. The port frames a whole
+4200×1200 world in 1.0 s (release build); vanilla's own code took 6.35 s for the same work on the server.
+
+```
+WORLD_FRAMES_DUMP=$PWD/reports/world-tables/frames.bin tools/run-oracle-server.sh Kingdom_of_Hoodlums out.txt 2
+cd rust && cargo run --release -p trs_world --example frame_compare -- ~/.cache/ref-sandbox-1/Worlds/Kingdom_of_Hoodlums.wld ../reports/world-tables/frames.bin
+```
+
+**Engine-design difference** (recorded in `VALIDATION_RULES.md`): the client picks variants from its own seeded
+stream, not `Main.rand`, and skips vanilla's break checks in `TileFrame`. Both worlds show no tile vanilla's checks
+would have broken (type/active differences 0).
+
+**Open for later sub-steps:** `TileFrameImportant` (multi-tile objects keep their stored frames; needed for edits),
+liquid (no framing; drawn in 5d), and the sandbox world is dry, so liquid drawing needs a world with water (the
+user's real save is never opened; a copy-based check comes with 5d).

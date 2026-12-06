@@ -2,7 +2,9 @@
 //! grid, the `.wld` reader and (step 5c) the framing port. A plain library: the client draws from it, and the
 //! simulation can use it for edits later.
 
+pub mod frame;
 pub mod idset;
+pub mod rng;
 pub mod tables;
 pub mod tile;
 pub mod wld;
@@ -18,11 +20,24 @@ pub struct World {
     pub tiles: Vec<Tile>,
     /// The file format version (`WorldFile._versionNumber`).
     pub version: i32,
+    /// `Main.worldSurface` and `Main.rockLayer`, in tiles (framing reads the rock layer).
+    pub world_surface: f64,
+    pub rock_layer: f64,
+    pub spawn: (i32, i32),
 }
 
 impl World {
     pub fn new(width: usize, height: usize) -> Self {
-        Self { name: String::new(), width, height, tiles: vec![Tile::default(); width * height], version: 0 }
+        Self {
+            name: String::new(),
+            width,
+            height,
+            tiles: vec![Tile::default(); width * height],
+            version: 0,
+            world_surface: height as f64 * 0.3,
+            rock_layer: height as f64 * 0.4,
+            spawn: (width as i32 / 2, height as i32 / 3),
+        }
     }
 
     pub fn in_bounds(&self, x: i32, y: i32) -> bool {

@@ -58,6 +58,9 @@ impl<'a> Reader<'a> {
     fn i32(&mut self) -> Result<i32, WldError> {
         Ok(i32::from_le_bytes(self.bytes(4)?.try_into().unwrap()))
     }
+    fn f64(&mut self) -> Result<f64, WldError> {
+        Ok(f64::from_le_bytes(self.bytes(8)?.try_into().unwrap()))
+    }
     fn u64(&mut self) -> Result<u64, WldError> {
         Ok(u64::from_le_bytes(self.bytes(8)?.try_into().unwrap()))
     }
@@ -141,6 +144,30 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     if !(1..=20000).contains(&width) || !(1..=20000).contains(&height) {
         return Err(WldError::Corrupt(format!("size {width}x{height}")));
     }
+    // `LoadWorldFlags` up to the spawn point and the layers.
+    if version >= 209 {
+        r.i32()?;
+        let flags = [222, 227, 238, 239, 241, 249, 266, 267, 302].iter().filter(|&&v| version >= v).count();
+        r.bytes(flags)?;
+    } else {
+        if version >= 112 {
+            r.u8()?;
+        }
+        if version == 208 {
+            r.u8()?;
+        }
+    }
+    if version >= 141 {
+        r.u64()?;
+    }
+    if version >= 284 {
+        r.u64()?;
+    }
+    // moonType, treeX[3], treeStyle[4], caveBackX[3], caveBackStyle[4], ice/jungle/hell back styles.
+    r.bytes(1 + 4 * (3 + 4 + 3 + 4 + 3))?;
+    let spawn = (r.i32()?, r.i32()?);
+    let world_surface = r.f64()?;
+    let rock_layer = r.f64()?;
     if positions[1] > data.len() {
         return Err(WldError::Truncated);
     }
@@ -149,6 +176,9 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     let mut world = World::new(width as usize, height as usize);
     world.name = name;
     world.version = version;
+    world.spawn = spawn;
+    world.world_surface = world_surface;
+    world.rock_layer = rock_layer;
     read_tiles(&mut r, &mut world, &importance, save_slopes)?;
     if r.pos != positions[2] {
         return Err(WldError::Corrupt(format!("tiles end at {}, section 2 starts at {}", r.pos, positions[2])));
@@ -283,7 +313,16 @@ pub(crate) mod tests {
         out.extend_from_slice(&[0; 16]);
         out.extend_from_slice(&height.to_le_bytes());
         out.extend_from_slice(&width.to_le_bytes());
-        out.extend_from_slice(b"flags-that-are-skipped");
+        // Version 279: game mode, 8 world flags (222..267), creation time; then the fixed block, spawn and layers.
+        out.extend_from_slice(&0i32.to_le_bytes());
+        out.extend_from_slice(&[0; 8]);
+        out.extend_from_slice(&0u64.to_le_bytes());
+        out.extend_from_slice(&[0; 1 + 4 * 17]);
+        out.extend_from_slice(&3i32.to_le_bytes());
+        out.extend_from_slice(&1i32.to_le_bytes());
+        out.extend_from_slice(&1.5f64.to_le_bytes());
+        out.extend_from_slice(&2.5f64.to_le_bytes());
+        out.extend_from_slice(b"rest-of-the-header-is-skipped");
         let p1 = out.len();
         out.extend_from_slice(tiles);
         let p2 = out.len();
@@ -312,6 +351,7 @@ pub(crate) mod tests {
         let file = build(2, 4, &t);
         let w = read(&file, &|ty| ty == 0).unwrap();
         assert_eq!((w.name.as_str(), w.width, w.height, w.version), ("Test", 2, 4, 279));
+        assert_eq!((w.spawn, w.world_surface, w.rock_layer), ((3, 1), 1.5, 2.5));
         for y in 0..4 {
             let d = w.tile(0, y);
             assert!(d.active() && d.tile_type == 0 && d.frame_x == -1);
