@@ -81,5 +81,5 @@ stream, not `Main.rand`, and skips vanilla's break checks in `TileFrame`. Both w
 would have broken (type/active differences 0).
 
 **Open for later sub-steps:** `TileFrameImportant` (multi-tile objects keep their stored frames; needed for edits),
-liquid (no framing; drawn in 5d), and the sandbox world is dry, so liquid drawing needs a world with water (the
-user's real save is never opened; a copy-based check comes with 5d).
+liquid (no framing; drawn in 5d). Kingdom_of_Hoodlums is dry (20 liquid cells), but the sandbox's The_Dope_Base and
+The_Stormy_Forge_of_Gossip hold 288k and 295k liquid cells, so 5d tests liquid on those; the real saves stay unopened.
