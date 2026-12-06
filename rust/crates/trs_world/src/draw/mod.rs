@@ -39,6 +39,10 @@ pub enum Tex {
     LiquidSlope(u16),
     /// `Images/Misc/water_{n}`: the liquid renderer's sheets (water styles; lava 1, honey 11, shimmer 14).
     Water(u16),
+    /// `Images/Black_Tile` (`TextureAssets.BlackTile`): the dark strips `DrawBlackHelper` draws over unlit cells.
+    BlackTile,
+    /// `Images/Wall_Outline` (`TextureAssets.WallOutline`).
+    WallOutline,
 }
 
 impl Tex {
@@ -50,6 +54,8 @@ impl Tex {
             Tex::Liquid(n) => format!("Images/Liquid_{n}"),
             Tex::LiquidSlope(n) => format!("Images/LiquidSlope_{n}"),
             Tex::Water(n) => format!("Images/Misc/water_{n}"),
+            Tex::BlackTile => "Images/Black_Tile".to_string(),
+            Tex::WallOutline => "Images/Wall_Outline".to_string(),
         }
     }
 }
@@ -66,6 +72,10 @@ pub struct DrawCmd {
     pub color: [u8; 4],
     /// `SpriteEffects.FlipHorizontally`.
     pub flip_x: bool,
+    /// Per-corner colours instead of `color` (top left, top right, bottom left, bottom right): XNA's `VertexColors`.
+    pub corners: Option<[[u8; 4]; 4]>,
+    /// A destination size other than the source size (`Draw(texture, Vector4 destination, ...)`).
+    pub size: Option<[f32; 2]>,
 }
 
 /// The visible tile range, ends exclusive, as `TileDrawing.GetScreenDrawArea` computes it from the camera.
@@ -100,6 +110,44 @@ impl Area {
     }
 }
 
+/// `DrawBlackHelper`: runs of unlit cells along a row become one black strip, flushed when the run breaks.
+#[derive(Default)]
+pub struct BlackStrips {
+    y: i32,
+    start_x: i32,
+    end_x: i32,
+}
+
+impl BlackStrips {
+    /// `DrawBlack(x, y)`.
+    pub fn add(&mut self, x: i32, y: i32, out: &mut Vec<DrawCmd>) {
+        if y == self.y && x == self.end_x {
+            self.end_x += 1;
+            return;
+        }
+        self.flush(out);
+        self.y = y;
+        self.start_x = x;
+        self.end_x = x + 1;
+    }
+
+    /// `EndStrip()`.
+    pub fn flush(&mut self, out: &mut Vec<DrawCmd>) {
+        if self.start_x != self.end_x {
+            out.push(DrawCmd {
+                tex: Tex::BlackTile,
+                src: [0, 0, 16, 16],
+                pos: [(self.start_x << 4) as f32, (self.y << 4) as f32],
+                color: [0, 0, 0, 255],
+                flip_x: false,
+                corners: None,
+                size: Some([((self.end_x - self.start_x) << 4) as f32, 16.0]),
+            });
+            self.start_x = self.end_x;
+        }
+    }
+}
+
 /// XNA's `Color * float`: each channel scaled and truncated, then clamped to 0-255.
 pub fn color_mul(c: [u8; 4], s: f32) -> [u8; 4] {
     c.map(|v| ((v as f32 * s) as i32).clamp(0, 255) as u8)
@@ -124,6 +172,8 @@ pub struct DrawEnv {
     pub anim: tile_data::DrawAnim,
     /// `Main.shimmerAlpha`.
     pub shimmer_alpha: f32,
+    /// The presented light map (step 6); `None` draws everything fully lit (tests, the unlit preview).
+    pub light: Option<crate::light::LightView>,
 }
 
 impl Default for DrawEnv {
@@ -136,6 +186,7 @@ impl Default for DrawEnv {
             show_invisible: false,
             anim: tile_data::DrawAnim::default(),
             shimmer_alpha: 0.0,
+            light: None,
         }
     }
 }
@@ -158,8 +209,24 @@ impl DrawEnv {
         self.wall_frame.get(&wall).copied().unwrap_or(0)
     }
 
-    /// `Lighting.GetColor(x, y)`: white until lighting exists (step 6).
-    pub fn light(&self, _x: i32, _y: i32) -> [u8; 4] {
-        [255, 255, 255, 255]
+    /// `Lighting.GetColor(x, y)`: white without a light map.
+    pub fn light(&self, x: i32, y: i32) -> [u8; 4] {
+        match &self.light {
+            Some(l) => l.color(x, y),
+            None => [255, 255, 255, 255],
+        }
+    }
+
+    /// `Lighting.GetCornerColors(x, y)`: white without a light map.
+    pub fn corner_colors(&self, x: i32, y: i32) -> [[u8; 4]; 4] {
+        match &self.light {
+            Some(l) => l.corner_colors(x, y, 1.0),
+            None => [[255; 4]; 4],
+        }
+    }
+
+    /// Whether a light map is in use (`Lighting.NotRetro` paths that need one).
+    pub fn lit(&self) -> bool {
+        self.light.is_some()
     }
 }

@@ -114,6 +114,7 @@ public static class Oracle
 		GameplayTrace.Tick(_tick);
 		WorldTablesDump.Run();
 		WorldFramesDump.Run();
+		WorldLightDump.Run();
 		if (WorldItemSnapshot.On)
 		{
 			WorldItemSnapshot.Tick(_tick);

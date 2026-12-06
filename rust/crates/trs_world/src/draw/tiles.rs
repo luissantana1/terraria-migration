@@ -9,7 +9,7 @@
 //! sense, spelunker and biome sight are left out.
 
 use super::tile_data::tile_draw_data;
-use super::{color_mul, Area, DrawCmd, DrawEnv, Tex};
+use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
 use crate::{Tile, World};
 
@@ -133,6 +133,118 @@ fn shine(env: &DrawEnv, c: [u8; 4], ty: u16) -> [u8; 4] {
     [nr.min(255) as u8, ng.min(255) as u8, nb.min(255) as u8, c[3]]
 }
 
+/// `Main.shine(ref Vector3, type)`.
+fn shine_vec(env: &DrawEnv, c: &mut [f32; 3], ty: u16) {
+    let mut k = 0.6f32;
+    match ty {
+        25 => {
+            c[0] *= 0.95;
+            c[1] *= 0.85;
+            c[2] *= 1.1;
+        }
+        117 => {
+            c[0] *= 1.1;
+            c[2] *= 1.2;
+        }
+        204 => {
+            k = 0.3 + env.anim.mouse_text_color as f32 / 300.0;
+            c[0] *= 1.3 * k;
+        }
+        211 => {
+            k = 0.3 + env.anim.mouse_text_color as f32 / 300.0;
+            c[1] *= 1.5 * k;
+            c[2] *= 1.1 * k;
+        }
+        147 | 161 => {
+            c[0] *= 1.1;
+            c[1] *= 1.12;
+            c[2] *= 1.15;
+        }
+        163 => {
+            c[0] *= 1.05;
+            c[1] *= 1.1;
+            c[2] *= 1.15;
+        }
+        164 => {
+            c[0] *= 1.1;
+            c[1] *= 1.1;
+            c[2] *= 1.2;
+        }
+        178 | 185 | 186 => {
+            k = if ty == 178 { 0.5 } else { 0.3 };
+            c.iter_mut().for_each(|v| *v *= 1.0 + k);
+        }
+        262..=268 => c.iter_mut().for_each(|v| *v += 0.39),
+        _ => {
+            if main::TILE_SHINE2.has(ty as u32) {
+                c.iter_mut().for_each(|v| *v *= 1.0 + k);
+            }
+        }
+    }
+    let a = env.shimmer_alpha;
+    if a > 0.0 {
+        let shine = [1.2f32, 1.0, 1.6];
+        for i in 0..3 {
+            c[i] = (c[i] * (1.0 - a) + c[i] * shine[i] * a).min(1.0);
+        }
+    }
+}
+
+/// `TileDrawing.GetFinalLight(Tile, type, ref Vector3, ref Vector3)` with a white tint.
+fn final_light_vec(env: &DrawEnv, t: &Tile, c: &mut [f32; 3], shine2: Option<bool>) {
+    if t.in_active() {
+        c.iter_mut().for_each(|v| *v *= 0.4);
+    } else if should_tile_shine(env, t.tile_type, t.frame_x, shine2) {
+        shine_vec(env, c, t.tile_type);
+    }
+}
+
+/// The colour a sliced piece draws with: `(int)(light × 255)`, clamped, opaque.
+fn piece_color(c: [f32; 3]) -> [u8; 4] {
+    let ch = |v: f32| ((v * 255.0) as i32).min(255).max(0) as u8;
+    [ch(c[0]), ch(c[1]), ch(c[2]), 255]
+}
+
+/// `TileDrawing.DrawSingleTile_SlicedBlock`: a bright block in nine pieces, a dim one in four, each lit by the mean of
+/// its own light and the neighbours' (gfxQuality 1: high quality above (30, 33, 36), medium above (2, 2, 2)).
+fn sliced_block(env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &mut Out<'_>) {
+    let Some(view) = &env.light else { return };
+    let l = info.light;
+    let own = [l[0] as f32 / 255.0, l[1] as f32 / 255.0, l[2] as f32 / 255.0];
+    let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y);
+    let piece = |rect: [i32; 4], slice: [f32; 3], o: &mut Out<'_>| {
+        let mut c = [(slice[0] + own[0]) * 0.5, (slice[1] + own[1]) * 0.5, (slice[2] + own[2]) * 0.5];
+        final_light_vec(env, &info.tile, &mut c, info.shine2);
+        let color = piece_color(c);
+        o.draw_tex(Tex::Tile(info.ty), info, [pos[0] + rect[0] as f32, pos[1] + rect[1] as f32], [rect[0] + fx, rect[1] + fy, rect[2], rect[3]], color);
+    };
+    if l[0] > 30 || l[1] > 33 || l[2] > 36 {
+        let slices = if info.tile.fullbright_block() { [[1.0; 3]; 9] } else { view.nine_slice(x, y) };
+        const RECTS: [[i32; 4]; 9] = [
+            [0, 0, 4, 4],
+            [4, 0, 8, 4],
+            [12, 0, 4, 4],
+            [0, 4, 4, 8],
+            [4, 4, 8, 8],
+            [12, 4, 4, 8],
+            [0, 12, 4, 4],
+            [4, 12, 8, 4],
+            [12, 12, 4, 4],
+        ];
+        for i in 0..9 {
+            piece(RECTS[i], slices[i], o);
+        }
+    } else if l[0] > 2 || l[1] > 2 || l[2] > 2 {
+        let slices = if info.tile.fullbright_block() { [[1.0; 3]; 4] } else { view.four_slice(x, y) };
+        const RECTS: [[i32; 4]; 4] = [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 8, 8], [8, 8, 8, 8]];
+        for i in 0..4 {
+            piece(RECTS[i], slices[i], o);
+        }
+    } else {
+        o.draw(info, pos, [fx, fy, info.width, info.height]);
+    }
+}
+
 /// `TileDrawing.GetFinalLight`.
 fn final_light(env: &DrawEnv, t: &Tile, light: [u8; 4], tint: [u8; 4], shine2: Option<bool>) -> [u8; 4] {
     let ch = |a: u8, b: u8| ((a as f32 * b as f32) / 255.0) as i32;
@@ -161,6 +273,10 @@ struct Info {
     flip_x: bool,
     half_brick_height: i32,
     color: [u8; 4],
+    /// `tileLight` before `GetFinalLight` (the sliced draw mixes it with its neighbours).
+    light: [u8; 4],
+    /// GetTileDrawData's per-tile `Main.tileShine2` override.
+    shine2: Option<bool>,
 }
 
 struct Out<'a> {
@@ -177,7 +293,7 @@ impl Out<'_> {
         if src[2] <= 0 || src[3] <= 0 {
             return;
         }
-        self.layers[self.layer].push(DrawCmd { tex, src, pos, color, flip_x: info.flip_x });
+        self.layers[self.layer].push(DrawCmd { corners: None, size: None, tex, src, pos, color, flip_x: info.flip_x });
     }
 }
 
@@ -185,6 +301,7 @@ impl Out<'_> {
 /// `water_style` is the liquid style for the liquid drawn behind solid tiles (`DrawTile_LiquidBehindTile`).
 pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water_style: i32, out: &mut Vec<DrawCmd>) {
     let mut layers: [Vec<DrawCmd>; 4] = Default::default();
+    let mut blacks = BlackStrips::default();
     // `Draw`: rows from y0 to y1 + 4, columns from x0 - 2 to x1 + 2.
     for y in area.y0..(area.y1 + 4).min(w.height as i32 - 1) {
         for x in (area.x0 - 2).max(1)..(area.x1 + 2).min(w.width as i32 - 1) {
@@ -197,9 +314,10 @@ pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water
                 super::liquid::draw_liquid_behind_tile(w, env, x, y, water_style, &mut layers[3]);
             }
             let (rest, _) = layers.split_at_mut(3);
-            draw_single_tile(w, env, x, y, rest.try_into().unwrap());
+            draw_single_tile(w, env, x, y, rest.try_into().unwrap(), &mut blacks);
         }
     }
+    blacks.flush(&mut layers[LAYER_TILES]);
     let [behind, tiles, over, liquid] = layers;
     for l in [liquid, behind, tiles, over] {
         out.extend(l);
@@ -207,7 +325,7 @@ pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water
 }
 
 /// `TileDrawing.DrawSingleTile`, without particles and the vision effects.
-fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<DrawCmd>; 3]) {
+fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<DrawCmd>; 3], blacks: &mut BlackStrips) {
     let tile = *w.tile(x, y);
     if tile.liquid > 0 && tile.tile_type == 518 {
         return;
@@ -226,7 +344,12 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
     let lit = light[0] >= 1 || light[1] >= 1 || light[2] >= 1 || tile_sets::IGNORE_DRAW_LIGHT_CONDITIONS.has(ty as u32);
     let glows = d.glow.is_some() || main::TILE_GLOW_MASK.get(ty as u32) != -1 || main::TILE_FLAME.has(ty as u32);
     let wall_bright = tile.wall > 0 && (tile.wall == 318 || tile.fullbright_wall());
-    if !visible || !(lit || glows || wall_bright) {
+    let draws = visible && (lit || glows || wall_bright);
+    if !draws {
+        // DrawOwnBlacks: a visible tile that is not drawn becomes part of a black strip (on the tiles layer).
+        if visible {
+            blacks.add(x, y, &mut layers[LAYER_TILES]);
+        }
         return;
     }
     let mut info = Info {
@@ -241,6 +364,8 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         flip_x: d.flip_x,
         half_brick_height: d.half_brick_height,
         color: final_light(env, &tile, light, [255; 4], d.shine2),
+        light,
+        shine2: d.shine2,
     };
     let mut rect = [info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y, info.width, info.height - info.half_brick_height];
     let mut adjust = (info.width as f32 - 16.0) / 2.0;
@@ -514,10 +639,12 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
         }
         return;
     }
-    // DrawSingleTile_SlicedBlock only splits the block into nine pieces for per-corner light: one draw is the same
-    // until lighting exists.
     if sliced && main::TILE_SOLID.has(ty) && !t.half_brick() {
-        o.draw(info, pos, rect);
+        if env.lit() {
+            sliced_block(env, x, y, info, pos, o);
+        } else {
+            o.draw(info, pos, rect);
+        }
         return;
     }
     let below = *w.tile(x, y + 1);

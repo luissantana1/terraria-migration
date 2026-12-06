@@ -30,17 +30,20 @@ pub struct Sprite {
     pub dst: [f32; 4],
     /// Premultiplied RGBA tint, 0..1; the texel is multiplied by it.
     pub color: [f32; 4],
+    /// Per-corner tints instead of `color` (top left, top right, bottom left, bottom right), interpolated across the
+    /// quad: XNA's `VertexColors` (vanilla's lit walls and slices).
+    pub corners: Option<[[f32; 4]; 4]>,
 }
 
 impl Sprite {
     /// A solid rectangle in a straight (not premultiplied) colour.
     pub fn solid(x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) -> Self {
-        Self { texture: TextureId::WHITE, src: [0.0, 0.0, 1.0, 1.0], dst: [x, y, w, h], color: premultiply(color) }
+        Self { texture: TextureId::WHITE, src: [0.0, 0.0, 1.0, 1.0], dst: [x, y, w, h], color: premultiply(color), corners: None }
     }
 
     /// The whole of a `w` × `h` texture at (x, y), untinted.
     pub fn image(texture: TextureId, x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { texture, src: [0.0, 0.0, w, h], dst: [x, y, w, h], color: [1.0; 4] }
+        Self { texture, src: [0.0, 0.0, w, h], dst: [x, y, w, h], color: [1.0; 4], corners: None }
     }
 }
 

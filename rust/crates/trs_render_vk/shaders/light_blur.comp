@@ -1,0 +1,57 @@
+#version 450
+// The lighting blur (LightMap.BlurLine, plans/68-lighting.md 6e): one invocation per line. A column pass sweeps every
+// column down then up; a row pass sweeps every row right then left. The carried maximum decays by each cell's factors
+// (precomputed on the CPU from the cell's mask, water jitter included) and stops spreading below 0.0185. Lines are
+// independent, so the result equals the CPU reference's.
+
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) buffer Colors { vec4 colors[]; };
+layout(std430, set = 0, binding = 1) readonly buffer Decay { vec4 decay[]; };
+
+layout(push_constant) uniform Push {
+    int width;
+    int height;
+    int pad;
+    int columns;    // 1: the column pass, 0: the row pass
+} push;
+
+void blur_line(int start_index, int end_index, int stride) {
+    float cr = 0.0;
+    float cg = 0.0;
+    float cb = 0.0;
+    bool sr = false;
+    bool sg = false;
+    bool sb = false;
+    int i = start_index;
+    while (i != end_index + stride) {
+        vec4 cell = colors[i];
+        if (cr < cell.x) { cr = cell.x; sr = false; } else if (!sr) { if (cr < 0.0185) { sr = true; } else { cell.x = cr; } }
+        if (cg < cell.y) { cg = cell.y; sg = false; } else if (!sg) { if (cg < 0.0185) { sg = true; } else { cell.y = cg; } }
+        if (cb < cell.z) { cb = cell.z; sb = false; } else if (!sb) { if (cb < 0.0185) { sb = true; } else { cell.z = cb; } }
+        colors[i] = cell;
+        if (!(sr && sb && sg)) {
+            vec4 d = decay[i];
+            if (!sr) { cr = cr * d.x; }
+            if (!sg) { cg = cg * d.y; }
+            if (!sb) { cb = cb * d.z; }
+        }
+        i = i + stride;
+    }
+}
+
+void main() {
+    int line = int(gl_GlobalInvocationID.x);
+    int w = push.width;
+    int h = push.height;
+    int p = push.pad;
+    if (push.columns == 1) {
+        if (line >= w) { return; }
+        blur_line(line * h, line * h + (h - 1 - p), 1);
+        blur_line(line * h + (h - 1), line * h + p, -1);
+    } else {
+        if (line >= h) { return; }
+        blur_line(line, (w - 1 - p) * h + line, h);
+        blur_line((w - 1) * h + line, p * h + line, -h);
+    }
+}

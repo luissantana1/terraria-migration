@@ -89,9 +89,9 @@ fn textured_sprites_sample_the_right_texels() {
         // The whole texture at 1:1.
         Sprite::image(tex, 0.0, 0.0, 8.0, 8.0),
         // Texel (2, 3) scaled to 8×8, tinted half.
-        Sprite { texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4] },
+        Sprite { corners: None, texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4] },
         // Texels (4..8, 0..4) scaled ×4.
-        Sprite { texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4] },
+        Sprite { corners: None, texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4] },
         // An unknown texture is skipped, not drawn.
         Sprite::image(TextureId(999), 0.0, 32.0, 8.0, 8.0),
     ];
@@ -121,7 +121,7 @@ fn large_texture_uploads_over_several_frames() {
     let Some(mut r) = renderer(16, 16) else { return };
     // 1500×1500 + padding = 9 MB: more than two frames' budget.
     let tex = r.add_texture(gradient(1500, 1500)).unwrap();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4] }] };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4] }] };
     let mut frames = 0;
     while !r.texture_ready(tex) {
         r.render(&scene).unwrap();
@@ -146,8 +146,8 @@ fn atlas_grows_by_layers() {
     let b = r.add_texture(gradient(3000, 3000)).unwrap();
     assert_eq!(r.stats().atlas_pages, 2);
     let sprites = [
-        Sprite { texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
-        Sprite { texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
+        Sprite { corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
+        Sprite { corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
     ];
     let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
     while !(r.texture_ready(a) && r.texture_ready(b)) {
@@ -203,4 +203,32 @@ fn shaders_pass_spirv_val() {
         assert!(out.status.success(), "{name}: {}", String::from_utf8_lossy(&out.stderr));
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn corner_colours_interpolate() {
+    let (w, h) = (32, 32);
+    let Some(mut r) = renderer(w, h) else { return };
+    let red = [1.0, 0.0, 0.0, 1.0];
+    let green = [0.0, 1.0, 0.0, 1.0];
+    let blue = [0.0, 0.0, 1.0, 1.0];
+    let white = [1.0, 1.0, 1.0, 1.0];
+    let mut s = Sprite::solid(0.0, 0.0, 32.0, 32.0, [1.0; 4]);
+    s.corners = Some([red, green, blue, white]);
+    let scene = Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &[s] };
+    r.render(&scene).unwrap();
+    let px = r.read_pixels().unwrap().unwrap();
+    // Near each corner, that corner's colour dominates.
+    let tl = pixel(&px, w, 0, 0);
+    let tr = pixel(&px, w, 31, 0);
+    let bl = pixel(&px, w, 0, 31);
+    let br = pixel(&px, w, 31, 31);
+    assert!(tl[0] > 240 && tl[1] < 15 && tl[2] < 15, "{tl:?}");
+    assert!(tr[1] > 240 && tr[0] < 15 && tr[2] < 15, "{tr:?}");
+    assert!(bl[2] > 240 && bl[0] < 15 && bl[1] < 15, "{bl:?}");
+    assert!(br.iter().all(|&c| c > 240), "{br:?}");
+    // The middle of the top edge is halfway between red and green.
+    let mid = pixel(&px, w, 16, 0);
+    assert!((110..=145).contains(&mid[0]) && (110..=145).contains(&mid[1]), "{mid:?}");
+    assert_clean(&r);
 }

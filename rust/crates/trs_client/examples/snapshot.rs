@@ -29,7 +29,7 @@ fn main() {
         // Each sheet at 1:1, clipped to a 300 px tall strip.
         let sh = (t.height as f32).min(300.0);
         let sw = (t.width as f32).min(300.0);
-        sprites.push(Sprite { texture: id, src: [0.0, 0.0, sw, sh], dst: [x, 60.0, sw, sh], color: [1.0; 4] });
+        sprites.push(Sprite { corners: None, texture: id, src: [0.0, 0.0, sw, sh], dst: [x, 60.0, sw, sh], color: [1.0; 4] });
         x += sw + 16.0;
     }
     let font = Font::from_xnb(&root.read("Fonts/Mouse_Text").unwrap()).unwrap();
@@ -44,7 +44,7 @@ fn main() {
     for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, [1.0, 1.0, 0.85, 1.0])] {
         for g in &placed {
             let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
-            sprites.push(Sprite { texture: pages[&g.page], src: [sx, sy, sw, sh], dst: [16.0 + g.x + dx, 16.0 + g.y + dy, sw, sh], color: c });
+            sprites.push(Sprite { corners: None, texture: pages[&g.page], src: [sx, sy, sw, sh], dst: [16.0 + g.x + dx, 16.0 + g.y + dy, sw, sh], color: c });
         }
     }
     let (tw, th) = font.measure(text);

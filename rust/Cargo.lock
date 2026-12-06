@@ -485,6 +485,7 @@ dependencies = [
  "gpu-allocator",
  "naga",
  "trs_render",
+ "trs_world",
 ]
 
 [[package]]

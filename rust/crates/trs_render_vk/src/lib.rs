@@ -21,6 +21,7 @@ use trs_render::{FrameStats, FrameStatus, RenderError, Renderer, Scene, Sprite, 
 
 mod atlas;
 mod context;
+mod light;
 mod swapchain;
 
 use atlas::Atlas;
@@ -35,7 +36,7 @@ pub(crate) fn fail(message: impl Into<String>) -> RenderError {
 
 const FRAMES_IN_FLIGHT: usize = 2;
 
-/// Sprites per frame. 64k × 64 bytes = 4 MiB per frame in flight; more are dropped and counted.
+/// Sprites per frame. 64k × 112 bytes = 7 MiB per frame in flight; more are dropped and counted.
 pub const MAX_SPRITES: usize = 65536;
 
 pub use atlas::{MAX_PAGES, PAGE_SIZE, UPLOAD_BUDGET};
@@ -47,8 +48,9 @@ struct Instance {
     dst: [f32; 4],
     /// Source rectangle in atlas pixels.
     src: [f32; 4],
-    color: [f32; 4],
-    /// x = atlas page; read on the CPU to cut draw runs, padding to 64 bytes for the GPU.
+    /// Corner tints: top left, top right, bottom left, bottom right.
+    colors: [[f32; 4]; 4],
+    /// x = atlas page; read on the CPU to cut draw runs, padding for the GPU.
     page: [f32; 4],
 }
 
@@ -59,8 +61,12 @@ static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.ver
 static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
-pub fn shader_binaries() -> [(&'static str, &'static [u8]); 2] {
-    [("sprite.vert", SPRITE_VERT), ("sprite.frag", SPRITE_FRAG)]
+pub fn shader_binaries() -> [(&'static str, &'static [u8]); 3] {
+    [
+        ("sprite.vert", SPRITE_VERT),
+        ("sprite.frag", SPRITE_FRAG),
+        ("light_blur.comp", include_bytes!(concat!(env!("OUT_DIR"), "/light_blur.comp.spv"))),
+    ]
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -88,18 +94,18 @@ fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
     Some(Instance {
         dst: s.dst,
         src: [e.x as f32 + s.src[0], e.y as f32 + s.src[1], s.src[2], s.src[3]],
-        color: s.color,
+        colors: s.corners.unwrap_or([s.color; 4]),
         page: [e.page as f32, 0.0, 0.0, 0.0],
     })
 }
 
-struct Buffer {
-    raw: vk::Buffer,
-    alloc: Option<Allocation>,
+pub(crate) struct Buffer {
+    pub(crate) raw: vk::Buffer,
+    pub(crate) alloc: Option<Allocation>,
 }
 
 impl Buffer {
-    fn new(ctx: &mut Context, size: u64, usage: vk::BufferUsageFlags, location: MemoryLocation, name: &str) -> Result<Self> {
+    pub(crate) fn new(ctx: &mut Context, size: u64, usage: vk::BufferUsageFlags, location: MemoryLocation, name: &str) -> Result<Self> {
         let info = vk::BufferCreateInfo::default().size(size).usage(usage).sharing_mode(vk::SharingMode::EXCLUSIVE);
         let raw = unsafe { ctx.device.create_buffer(&info, None) }.map_err(|e| fail(format!("{name}: {e}")))?;
         let requirements = unsafe { ctx.device.get_buffer_memory_requirements(raw) };
@@ -124,11 +130,11 @@ impl Buffer {
         Ok(Self { raw, alloc: Some(alloc) })
     }
 
-    fn mapped(&mut self) -> &mut [u8] {
+    pub(crate) fn mapped(&mut self) -> &mut [u8] {
         self.alloc.as_mut().and_then(|a| a.mapped_slice_mut()).expect("host-visible buffer")
     }
 
-    fn destroy(&mut self, ctx: &mut Context) {
+    pub(crate) fn destroy(&mut self, ctx: &mut Context) {
         if let Some(a) = self.alloc.take() {
             let _ = ctx.allocator.free(a);
         }
@@ -403,6 +409,9 @@ impl SpritePipeline {
             vk::VertexInputAttributeDescription { location: 1, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 0 },
             vk::VertexInputAttributeDescription { location: 2, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 16 },
             vk::VertexInputAttributeDescription { location: 3, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 32 },
+            vk::VertexInputAttributeDescription { location: 4, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 48 },
+            vk::VertexInputAttributeDescription { location: 5, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 64 },
+            vk::VertexInputAttributeDescription { location: 6, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 80 },
         ];
         let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
             .vertex_binding_descriptions(&bindings)
@@ -454,14 +463,14 @@ impl SpritePipeline {
     }
 }
 
-fn shader_module(ctx: &Context, bytes: &[u8]) -> Result<vk::ShaderModule> {
+pub(crate) fn shader_module(ctx: &Context, bytes: &[u8]) -> Result<vk::ShaderModule> {
     let words = ash::util::read_spv(&mut std::io::Cursor::new(bytes)).map_err(|e| fail(format!("SPIR-V: {e}")))?;
     unsafe { ctx.device.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&words), None) }
         .map_err(|e| fail(format!("shader module: {e}")))
 }
 
 /// Records and runs one command buffer, waiting for it: uploads and readbacks outside the frame loop.
-fn submit_once(ctx: &Context, record: impl FnOnce(vk::CommandBuffer)) -> Result<()> {
+pub(crate) fn submit_once(ctx: &Context, record: impl FnOnce(vk::CommandBuffer)) -> Result<()> {
     let dev = &ctx.device;
     let pool = unsafe {
         dev.create_command_pool(
@@ -539,6 +548,8 @@ struct FrameTarget {
 
 pub struct VulkanRenderer {
     ctx: Context,
+    /// The lighting blur's compute pipeline, made on first use.
+    light: Option<light::LightBlur>,
     target: Target,
     frames: Vec<Frame>,
     frame: usize,
@@ -663,7 +674,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, target, frames, frame: 0, pipeline, atlas, quad, instances: Vec::new(), runs: Vec::new(), size, vsync, stats }
+        Self { ctx, light: None, target, frames, frame: 0, pipeline, atlas, quad, instances: Vec::new(), runs: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -981,6 +992,16 @@ impl VulkanRenderer {
         self.atlas.pending()
     }
 
+    /// The lighting blur on the GPU (`trs_world::light::LightMap::blur_with`): two passes over `colors` with the
+    /// per-cell `decay`, waiting for the result.
+    pub fn blur_light(&mut self, colors: &mut [[f32; 3]], decay: &[[f32; 3]], width: usize, height: usize, pad: usize) -> Result<()> {
+        if self.light.is_none() {
+            self.light = Some(light::LightBlur::new(&self.ctx)?);
+        }
+        let l = self.light.as_mut().unwrap();
+        l.blur(&mut self.ctx, colors, decay, width, height, pad)
+    }
+
     /// A texture's size without padding.
     pub fn texture_size(&self, id: TextureId) -> Option<(u32, u32)> {
         self.atlas.entries.get(id.0 as usize).map(|e| (e.w, e.h))
@@ -997,6 +1018,9 @@ impl Drop for VulkanRenderer {
             f.destroy(ctx);
         }
         self.pipeline.destroy(ctx);
+        if let Some(mut l) = self.light.take() {
+            l.destroy(ctx);
+        }
         self.atlas.destroy(ctx);
         self.quad.destroy(ctx);
         match &mut self.target {
@@ -1012,13 +1036,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn instance_is_sixteen_floats() {
-        // The layout the vertex shader reads: dst at 0, src at 16, color at 32, page at 48.
-        assert_eq!(std::mem::size_of::<Instance>(), 64);
-        let i = Instance { dst: [1.0, 2.0, 3.0, 4.0], src: [5.0, 6.0, 7.0, 8.0], color: [9.0; 4], page: [3.0, 0.0, 0.0, 0.0] };
-        let floats: [f32; 16] = unsafe { std::mem::transmute(i) };
+    fn instance_layout() {
+        // The layout the vertex shader reads: dst at 0, src at 16, the four corner colours at 32..96, page at 96.
+        assert_eq!(std::mem::size_of::<Instance>(), 112);
+        let i = Instance {
+            dst: [1.0, 2.0, 3.0, 4.0],
+            src: [5.0, 6.0, 7.0, 8.0],
+            colors: [[9.0; 4], [10.0; 4], [11.0; 4], [12.0; 4]],
+            page: [3.0, 0.0, 0.0, 0.0],
+        };
+        let floats: [f32; 28] = unsafe { std::mem::transmute(i) };
         assert_eq!(&floats[..8], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
-        assert_eq!(floats[12], 3.0);
+        assert_eq!((floats[8], floats[12], floats[16], floats[20], floats[24]), (9.0, 10.0, 11.0, 12.0, 3.0));
     }
 
     #[test]

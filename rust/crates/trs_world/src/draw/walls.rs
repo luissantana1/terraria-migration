@@ -1,6 +1,6 @@
 //! `WallDrawing.DrawWalls`: one 32×32 cell per wall, centred on its tile, skipped behind full tiles.
 
-use super::{color_mul, Area, DrawCmd, DrawEnv, Tex};
+use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
 use crate::World;
 
@@ -41,8 +41,23 @@ fn full_tile(w: &World, env: &DrawEnv, x: i32, y: i32) -> bool {
     }
 }
 
+/// `WorldGen.SolidTile(Tile)`.
+fn solid_tile(t: &crate::Tile) -> bool {
+    t.active()
+        && main::TILE_SOLID.has(t.tile_type as u32)
+        && !main::TILE_SOLID_TOP.has(t.tile_type as u32)
+        && !t.half_brick()
+        && t.slope() == 0
+        && !t.in_active()
+}
+
 /// Appends the walls of `area` in vanilla's order (rows top to bottom, then columns).
 pub fn draw_walls(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<DrawCmd>) {
+    // `DrawWalls`' outline thresholds at gfxQuality 1: (int)(120 × 0 + 40 × 1) = 40, then × 0.4, 0.35, 0.3.
+    let q = 40;
+    let (o_r, o_g, o_b) = ((q as f32 * 0.4) as u8, (q as f32 * 0.35) as u8, (q as f32 * 0.3) as u8);
+    let mut blacks = BlackStrips::default();
+    let mut black_out = Vec::new();
     for y in area.y0..area.y1 {
         for x in area.x0..area.x1 {
             let t = w.tile(x, y);
@@ -54,6 +69,11 @@ pub fn draw_walls(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<DrawCmd>) 
             if t.fullbright_wall() || wall == 318 {
                 color = [255; 4];
             }
+            // DrawOwnBlacks is true: an unlit wall becomes part of a black strip.
+            if color[0] == 0 && color[1] == 0 && color[2] == 0 {
+                blacks.add(x, y, &mut black_out);
+                continue;
+            }
             let mut src_y = t.wall_frame_y() + env.wall_frame(wall) * 180;
             if (242..=243).contains(&wall) {
                 let n = 20;
@@ -61,35 +81,67 @@ pub fn draw_walls(w: &World, env: &DrawEnv, area: Area, out: &mut Vec<DrawCmd>) 
                 let frame = (x * 11 + y * 27) % (n * 8);
                 src_y = t.wall_frame_y() + 180 * (frame / n);
             }
-            if wall == 44 || wall == 346 {
-                color = { let d = env.disco(); [d[0], d[1], d[2], 255] };
+            let pos = [(x * 16 - 8) as f32, (y * 16 - 8) as f32];
+            let src = [t.wall_frame_x(), src_y, 32, 32];
+            let lerp_white = |c: [u8; 4]| c.map(|v| (v as f32 + (255.0 - v as f32) * 0.5) as u8);
+            let disco = { let d = env.disco(); [d[0], d[1], d[2], 255] };
+            let mut cmd = DrawCmd { corners: None, size: None, tex: Tex::Wall(wall), src, pos, color, flip_x: false };
+            if env.lit() && !main::WALL_LIGHT.has(wall as u32) && wall != 241 && !(88..=93).contains(&wall) && !solid_tile(t) {
+                let mut corners = if wall == 346 || wall == 44 { [disco; 4] } else { env.corner_colors(x, y) };
+                if (341..=345).contains(&wall) {
+                    corners = corners.map(lerp_white);
+                }
+                if t.fullbright_wall() {
+                    corners = [[255; 4]; 4];
+                }
+                cmd.corners = Some(corners);
+            } else {
+                let mut c = color;
+                if wall == 44 || wall == 346 {
+                    c = disco;
+                }
+                if (341..=345).contains(&wall) {
+                    c = lerp_white(c);
+                }
+                cmd.color = c;
             }
-            if (341..=345).contains(&wall) {
-                // Color.Lerp(color, White, 0.5).
-                color = [
-                    (color[0] as f32 + (255.0 - color[0] as f32) * 0.5) as u8,
-                    (color[1] as f32 + (255.0 - color[1] as f32) * 0.5) as u8,
-                    (color[2] as f32 + (255.0 - color[2] as f32) * 0.5) as u8,
-                    (color[3] as f32 + (255.0 - color[3] as f32) * 0.5) as u8,
-                ];
-            }
-            out.push(DrawCmd {
-                tex: Tex::Wall(wall),
-                src: [t.wall_frame_x(), src_y, 32, 32],
-                pos: [(x * 16 - 8) as f32, (y * 16 - 8) as f32],
-                color,
-                flip_x: false,
-            });
+            out.push(cmd);
             if wall == 347 {
                 // The shimmer glitter overlay (GlowMask 361) at 0.7; its sparkle colour comes with liquid effects.
-                out.push(DrawCmd {
-                    tex: Tex::Glow(361),
-                    src: [t.wall_frame_x(), src_y, 32, 32],
-                    pos: [(x * 16 - 8) as f32, (y * 16 - 8) as f32],
-                    color: color_mul(color, 0.7),
+                out.push(DrawCmd { corners: None, size: None, tex: Tex::Glow(361), src, pos, color: color_mul(color, 0.7), flip_x: false });
+            }
+            // Outlines where a neighbouring wall does not blend with this one.
+            if env.lit() && (color[0] > o_r || color[1] > o_g || color[2] > o_b) {
+                let blend = |xx: i32, yy: i32| {
+                    let n = w.tile(xx, yy).wall;
+                    n > 0 && main::WALL_BLEND.get(n as u32) != main::WALL_BLEND.get(wall as u32)
+                };
+                let outline = |dx: f32, dy: f32, src: [i32; 4]| DrawCmd {
+                    corners: None,
+                    size: None,
+                    tex: Tex::WallOutline,
+                    src,
+                    pos: [(x * 16) as f32 + dx, (y * 16) as f32 + dy],
+                    color,
                     flip_x: false,
-                });
+                };
+                if blend(x - 1, y) {
+                    out.push(outline(0.0, 0.0, [0, 0, 2, 16]));
+                }
+                if blend(x + 1, y) {
+                    out.push(outline(14.0, 0.0, [14, 0, 2, 16]));
+                }
+                if blend(x, y - 1) {
+                    out.push(outline(0.0, 0.0, [0, 0, 16, 2]));
+                }
+                if blend(x, y + 1) {
+                    out.push(outline(0.0, 14.0, [0, 14, 16, 2]));
+                }
             }
         }
     }
+    blacks.flush(&mut black_out);
+    // Vanilla's black strips share the wall batch; they never overlap a drawn wall, so their place in the order does
+    // not change the picture.
+    out.extend(black_out);
 }

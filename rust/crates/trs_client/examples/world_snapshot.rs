@@ -1,6 +1,6 @@
 //! Renders a view of a world headlessly and writes a PNG, to look at the world layers (plans/67-world-layers.md, 5d).
 //! The world is read, never written; the PNG shows game art and stays outside the repository.
-//! `cargo run --release -p trs_client --example world_snapshot -- World.wld out.png [x,y] [WxH] [zoom]`
+//! `cargo run --release -p trs_client --example world_snapshot -- World.wld out.png [x,y] [WxH] [zoom] [hh:mm|unlit]`
 
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,14 @@ fn main() {
     let mut view = WorldView::new(world, 1);
     view.look_at_tile(at.0, at.1);
     view.zoom_by(args.get(5).map_or(1.0, |z| z.parse::<f32>().unwrap()) - 1.0);
+    match args.get(6).map(String::as_str) {
+        Some("unlit") => view.lighting = None,
+        Some(t) => {
+            let (h, m) = t.split_once(':').unwrap();
+            view.set_clock(h.parse::<f64>().unwrap() + m.parse::<f64>().unwrap() / 60.0);
+        }
+        None => {}
+    }
     let mut sprites = Vec::new();
     let start = Instant::now();
     // Draw until every texture the view needs has arrived and uploaded.
@@ -33,13 +41,15 @@ fn main() {
         content.pump(&mut renderer);
         sprites.clear();
         view.draw((w, h), &mut content, &renderer, &mut sprites);
-        renderer.render(&Scene { clear_color: [0.38, 0.55, 0.85, 1.0], sprites: &sprites }).unwrap();
+        let sky = view.sky_color.map(|v| v as f32 / 255.0);
+        renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
         if view.waiting == 0 && renderer.pending_uploads() == 0 {
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());
     }
-    renderer.render(&Scene { clear_color: [0.38, 0.55, 0.85, 1.0], sprites: &sprites }).unwrap();
+    let sky = view.sky_color.map(|v| v as f32 / 255.0);
+    renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
     let px = renderer.read_pixels().unwrap().unwrap();
     let s = renderer.stats();
     eprintln!(

@@ -17,6 +17,9 @@
 //! - `TRS_WORLD_AT=x,y`          start at this tile instead
 //! - `TRS_WORLD_PAN=px`          pan right by px pixels per frame (timing runs; new sections frame as they appear)
 //! - `TRS_WORLD_ZOOM=z`          start at zoom z (1-2)
+//! - `TRS_TIME=hh:mm`            time of day on vanilla's clock (default 12:00)
+//! - `TRS_LIGHTING=0`            draw the world fully lit (no lighting engine)
+//! - `TRS_LIGHT_GPU=0`           blur the light map on the CPU instead of the GPU
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -112,6 +115,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 .unwrap_or(w.spawn);
             let mut v = WorldView::new(w, 1);
             v.look_at_tile(sx, sy);
+            if let Some(t) = env("TRS_TIME").and_then(|t| t.split_once(':').and_then(|(h, m)| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok()? / 60.0))) {
+                v.set_clock(t);
+            }
+            if !env_flag("TRS_LIGHTING", true) {
+                v.lighting = None;
+            }
             v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
             Some(v)
         }
@@ -119,6 +128,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     };
     let mut held = [false; 4];
     let mut zoom_keys = [false; 2];
+    let light_gpu = env_flag("TRS_LIGHT_GPU", true);
     let auto_pan: f32 = env("TRS_WORLD_PAN").and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let mut world_cpu = Duration::ZERO;
     let mut world_cpu_max = Duration::ZERO;
@@ -182,6 +192,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.camera[0] += auto_pan;
             v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
             let t0 = Instant::now();
+            if light_gpu {
+                let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
+                    if let Err(e) = renderer.blur_light(c, d, w, h, p) {
+                        eprintln!("[client] GPU light blur: {e}");
+                    }
+                };
+                v.update_light((dw, dh), Some(&mut gpu));
+            }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             let dt = t0.elapsed();
             world_cpu += dt;
@@ -194,7 +212,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let (ready, total) = content.progress(&renderer);
         let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
         content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
-        let status = renderer.render(&Scene { clear_color: [0.10, 0.14, 0.22, 1.0], sprites: &sprites })?;
+        let clear = match &world {
+            Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
+            None => [0.10, 0.14, 0.22, 1.0],
+        };
+        let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites })?;
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

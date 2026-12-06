@@ -12,3 +12,7 @@ gpu-allocator = { version = "0.28", default-features = false, features = ["vulka
 [build-dependencies]
 # `wgsl-in` only because naga 30's GLSL frontend does not compile without it (an upstream feature-gating bug).
 naga = { version = "30.0.1", features = ["glsl-in", "spv-out", "wgsl-in"] }
+
+[dev-dependencies]
+# The GPU lighting blur is checked against the CPU reference in trs_world.
+trs_world = { path = "../trs_world" }

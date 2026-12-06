@@ -168,7 +168,7 @@ impl Content {
             if y > size.1 as f32 {
                 break;
             }
-            out.push(Sprite { texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4] });
+            out.push(Sprite { corners: None, texture: tex, src: [0.0, 0.0, w as f32, h as f32], dst: [x, y, w as f32 * scale, h as f32 * scale], color: [1.0; 4] });
             i += 1;
         }
     }
@@ -197,7 +197,7 @@ impl Content {
                     }
                 };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
-                out.push(Sprite { texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c) });
+                out.push(Sprite { corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c) });
             }
         }
     }

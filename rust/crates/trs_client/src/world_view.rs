@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::draw::{self, Area, DrawCmd, DrawEnv, Tex};
 use trs_world::frame::{Framer, SECTION_H, SECTION_W};
+use trs_world::light::sky::{self, SkyInputs};
+use trs_world::light::{Engine, LightEnv, Rect};
 use trs_world::rng::UnifiedRandom;
 use trs_world::World;
 
@@ -27,6 +29,14 @@ pub struct WorldView {
     pub waiting: usize,
     /// The biome's water style (`Main.waterStyle`); 0 (pure water) until biomes are tracked.
     pub water_style: i32,
+    /// The colour lighting engine (step 6); `None` draws everything fully lit.
+    pub lighting: Option<Engine>,
+    pub light_env: LightEnv,
+    /// Time of day and the rest of what `Main.SetBackColor` reads.
+    pub sky: SkyInputs,
+    /// `Main.ColorOfTheSkies` for this frame (the clear colour behind the world until backgrounds exist).
+    pub sky_color: [u8; 4],
+    lit_this_frame: bool,
 }
 
 impl WorldView {
@@ -45,12 +55,74 @@ impl WorldView {
             textures: HashMap::new(),
             waiting: 0,
             water_style: 0,
+            lighting: Some(Engine::new(1, 2, 3)),
+            light_env: LightEnv::default(),
+            sky: SkyInputs::default(),
+            sky_color: [255; 4],
+            lit_this_frame: false,
         }
     }
 
     /// Centres the camera on a tile.
     pub fn look_at_tile(&mut self, x: i32, y: i32) {
         self.camera = [(x * 16) as f32, (y * 16) as f32];
+    }
+
+    /// Sets the time of day from a clock time (vanilla's clock: day from 4:30 for 54,000 ticks, night from 19:30 for
+    /// 32,400).
+    pub fn set_clock(&mut self, hours: f64) {
+        let t = (hours - 4.5).rem_euclid(24.0) * 3600.0;
+        if t < 54000.0 {
+            self.sky.day_time = true;
+            self.sky.time = t;
+        } else {
+            self.sky.day_time = false;
+            self.sky.time = t - 54000.0;
+        }
+    }
+
+    /// The tile area a view covers at the current camera and zoom.
+    fn area(&self, view: (u32, u32)) -> Area {
+        let tl = self.top_left(view);
+        let (vw, vh) = (view.0 as f32 / self.zoom, view.1 as f32 / self.zoom);
+        Area::for_view(tl[0], tl[1], vw, vh, self.world.width as i32, self.world.height as i32)
+    }
+
+    /// Lights the view for this frame, with the blur on the GPU when `gpu` is given (the client passes the
+    /// renderer's `blur_light`). Call before [`Self::draw`]; without it `draw` lights on the CPU.
+    pub fn update_light(&mut self, view: (u32, u32), gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
+        let area = self.area(view);
+        if area.x1 <= area.x0 || area.y1 <= area.y0 {
+            return;
+        }
+        self.frame_visible(area);
+        self.light(area, gpu);
+        self.lit_this_frame = true;
+    }
+
+    /// `SetBackColor` for the daylight colour, then one frame of the engine's four-frame cycle (a full scan and blur
+    /// the first time, so the first frame is lit).
+    fn light(&mut self, area: Area, gpu: Option<&mut dyn FnMut(&mut [[f32; 3]], &[[f32; 3]], usize, usize, usize)>) {
+        let colors = sky::set_back_color(&self.sky);
+        self.sky_color = colors.sky;
+        self.light_env.tile_color = colors.tile;
+        self.light_env.water_style = self.water_style;
+        self.light_env.draw_invisible_walls = self.env.show_invisible;
+        let Some(engine) = &mut self.lighting else {
+            self.env.light = None;
+            return;
+        };
+        let screen = Rect { x: area.x0, y: area.y0, w: area.x1 - area.x0, h: area.y1 - area.y0 };
+        if self.env.light.is_none() {
+            engine.scan(&self.world, &self.env, &self.light_env, screen);
+            engine.blur_and_present_with(&self.light_env, gpu);
+        } else {
+            engine.frame_with(&self.world, &self.env, &self.light_env, screen, gpu);
+        }
+        if engine.state == 0 || self.env.light.is_none() {
+            // A new map was presented (the cycle just wrapped past the blur): hand it to drawing.
+            self.env.light = Some(engine.view());
+        }
     }
 
     /// Changes the zoom by `delta`, clamped to vanilla's 1-2 (`Main.GameZoomTarget`).
@@ -97,7 +169,28 @@ impl WorldView {
             return;
         }
         self.frame_visible(area);
+        if !self.lit_this_frame {
+            self.light(area, None);
+        }
+        self.lit_this_frame = false;
         self.cmds.clear();
+        if self.lighting.is_some() {
+            // Stand-in for the underground backgrounds (step 7): below the surface line vanilla shows background art
+            // under the same lighting, which is dark away from light; without that art, black, not the sky colour.
+            let top = (self.world.world_surface as f32 * 16.0).max(tl[1]);
+            let bottom = tl[1] + vh + 32.0;
+            if top < bottom {
+                self.cmds.push(DrawCmd {
+                    tex: Tex::BlackTile,
+                    src: [0, 0, 16, 16],
+                    pos: [tl[0].floor() - 16.0, top],
+                    color: [0, 0, 0, 255],
+                    flip_x: false,
+                    corners: None,
+                    size: Some([vw + 48.0, bottom - top]),
+                });
+            }
+        }
         let (mx, my) = (self.world.width as i32, self.world.height as i32);
         let liquid_area = area.grown(12, mx, my);
         let style = self.water_style;
@@ -130,7 +223,9 @@ impl WorldView {
             let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
             let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
             let color = c.color.map(|v| v as f32 / 255.0);
-            out.push(Sprite { texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, sw * z, sh * z], color });
+            let corners = c.corners.map(|cs| cs.map(|k| k.map(|v| v as f32 / 255.0)));
+            let [dw, dh] = c.size.unwrap_or([sw, sh]);
+            out.push(Sprite { corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color });
         }
     }
 }
