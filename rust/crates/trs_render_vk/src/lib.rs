@@ -5,6 +5,8 @@
 //!   queue, two frames in flight.
 //! - Shaders: GLSL 450 compiled by naga in `build.rs`.
 //! - Device-local buffers are filled through a staging buffer; per-frame data lives in host-visible buffers.
+//! - Sprites sample the atlas (`atlas.rs`): 4096² pages fed through a 4 MB-per-frame upload budget, drawn in runs
+//!   per page.
 //! - [`VulkanRenderer::new_headless`] renders to an offscreen image that [`VulkanRenderer::read_pixels`] reads back,
 //!   for tests and frame comparisons.
 //!
@@ -15,11 +17,13 @@ use std::ffi::CString;
 use ash::vk;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 use gpu_allocator::MemoryLocation;
-use trs_render::{FrameStats, FrameStatus, Rect, RenderError, Renderer, Scene};
+use trs_render::{FrameStats, FrameStatus, RenderError, Renderer, Scene, Sprite, TextureData, TextureId};
 
+mod atlas;
 mod context;
 mod swapchain;
 
+use atlas::Atlas;
 use context::Context;
 use swapchain::Swapchain;
 
@@ -31,18 +35,32 @@ pub(crate) fn fail(message: impl Into<String>) -> RenderError {
 
 const FRAMES_IN_FLIGHT: usize = 2;
 
-/// Rectangles per frame. 64k × 32 bytes = 2 MiB per frame in flight; more are dropped and counted.
-pub const MAX_RECTS: usize = 65536;
+/// Sprites per frame. 64k × 64 bytes = 4 MiB per frame in flight; more are dropped and counted.
+pub const MAX_SPRITES: usize = 65536;
+
+pub use atlas::{MAX_PAGES, PAGE_SIZE, UPLOAD_BUDGET};
+
+/// One sprite as the vertex shader reads it (`shaders/sprite.vert`, binding 1).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Instance {
+    dst: [f32; 4],
+    /// Source rectangle in atlas pixels.
+    src: [f32; 4],
+    color: [f32; 4],
+    /// x = atlas page; read on the CPU to cut draw runs, padding to 64 bytes for the GPU.
+    page: [f32; 4],
+}
 
 /// The offscreen target's format: RGBA bytes in memory order, so `read_pixels` needs no swizzle.
 const OFFSCREEN_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 
-static RECT_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rect.vert.spv"));
-static RECT_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rect.frag.spv"));
+static SPRITE_VERT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.vert.spv"));
+static SPRITE_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sprite.frag.spv"));
 
 /// The compiled shaders, for the SPIR-V checks in the tests.
 pub fn shader_binaries() -> [(&'static str, &'static [u8]); 2] {
-    [("rect.vert", RECT_VERT), ("rect.frag", RECT_FRAG)]
+    [("sprite.vert", SPRITE_VERT), ("sprite.frag", SPRITE_FRAG)]
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -58,10 +76,21 @@ impl Default for Options {
     }
 }
 
-/// The rectangles that fit this frame, and how many were dropped.
-pub fn clip_rects(rects: &[Rect], capacity: usize) -> (&[Rect], usize) {
-    let n = rects.len().min(capacity);
-    (&rects[..n], rects.len() - n)
+/// The sprites that fit this frame, and how many were dropped.
+pub fn clip_sprites(sprites: &[Sprite], capacity: usize) -> (&[Sprite], usize) {
+    let n = sprites.len().min(capacity);
+    (&sprites[..n], sprites.len() - n)
+}
+
+/// A sprite in atlas terms, or `None` while its texture is still uploading (or the id is unknown).
+fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
+    let e = atlas.entries.get(s.texture.0 as usize).filter(|e| e.ready)?;
+    Some(Instance {
+        dst: s.dst,
+        src: [e.x as f32 + s.src[0], e.y as f32 + s.src[1], s.src[2], s.src[3]],
+        color: s.color,
+        page: [e.page as f32, 0.0, 0.0, 0.0],
+    })
 }
 
 struct Buffer {
@@ -119,7 +148,7 @@ pub(crate) fn color_view(ctx: &Context, image: vk::Image, format: vk::Format) ->
     unsafe { ctx.device.create_image_view(&info, None) }.map_err(|e| fail(format!("image view: {e}")))
 }
 
-fn color_range() -> vk::ImageSubresourceRange {
+pub(crate) fn color_range() -> vk::ImageSubresourceRange {
     vk::ImageSubresourceRange {
         aspect_mask: vk::ImageAspectFlags::COLOR,
         base_mip_level: 0,
@@ -229,6 +258,8 @@ struct Frame {
     image_available: vk::Semaphore,
     fence: vk::Fence,
     instances: Buffer,
+    /// Texture uploads for this frame, up to the budget.
+    staging: Buffer,
 }
 
 impl Frame {
@@ -249,6 +280,7 @@ impl Frame {
             image_available: vk::Semaphore::null(),
             fence: vk::Fence::null(),
             instances: Buffer { raw: vk::Buffer::null(), alloc: None },
+            staging: Buffer { raw: vk::Buffer::null(), alloc: None },
         };
         let made: Result<()> = (|| {
             this.cmd = unsafe {
@@ -272,10 +304,10 @@ impl Frame {
             this.destroy(ctx);
             return Err(e);
         }
-        let name = format!("rect instances {index}");
+        let name = format!("sprite instances {index}");
         match Buffer::new(
             ctx,
-            (MAX_RECTS * std::mem::size_of::<Rect>()) as u64,
+            (MAX_SPRITES * std::mem::size_of::<Instance>()) as u64,
             vk::BufferUsageFlags::VERTEX_BUFFER,
             MemoryLocation::CpuToGpu,
             &name,
@@ -286,11 +318,20 @@ impl Frame {
                 return Err(e);
             }
         }
+        let name = format!("upload staging {index}");
+        match Buffer::new(ctx, UPLOAD_BUDGET, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, &name) {
+            Ok(b) => this.staging = b,
+            Err(e) => {
+                this.destroy(ctx);
+                return Err(e);
+            }
+        }
         Ok(this)
     }
 
     fn destroy(&mut self, ctx: &mut Context) {
         self.instances.destroy(ctx);
+        self.staging.destroy(ctx);
         unsafe {
             if self.fence != vk::Fence::null() {
                 ctx.device.destroy_fence(self.fence, None);
@@ -306,20 +347,26 @@ impl Frame {
     }
 }
 
-struct RectPipeline {
+struct SpritePipeline {
     layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
     format: vk::Format,
 }
 
-impl RectPipeline {
-    fn new(ctx: &Context, format: vk::Format) -> Result<Self> {
+impl SpritePipeline {
+    fn new(ctx: &Context, format: vk::Format, set_layout: vk::DescriptorSetLayout) -> Result<Self> {
         let dev = &ctx.device;
-        let push = [vk::PushConstantRange { stage_flags: vk::ShaderStageFlags::VERTEX, offset: 0, size: 8 }];
-        let layout = unsafe { dev.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&push), None) }
-            .map_err(|e| fail(format!("pipeline layout: {e}")))?;
-        let vert = shader_module(ctx, RECT_VERT);
-        let frag = shader_module(ctx, RECT_FRAG);
+        let push = [vk::PushConstantRange { stage_flags: vk::ShaderStageFlags::VERTEX, offset: 0, size: 16 }];
+        let set_layouts = [set_layout];
+        let layout = unsafe {
+            dev.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().set_layouts(&set_layouts).push_constant_ranges(&push),
+                None,
+            )
+        }
+        .map_err(|e| fail(format!("pipeline layout: {e}")))?;
+        let vert = shader_module(ctx, SPRITE_VERT);
+        let frag = shader_module(ctx, SPRITE_FRAG);
         let made = match (&vert, &frag) {
             (Ok(v), Ok(f)) => Self::build(ctx, layout, *v, *f, format),
             (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
@@ -347,7 +394,7 @@ impl RectPipeline {
             vk::VertexInputBindingDescription { binding: 0, stride: 8, input_rate: vk::VertexInputRate::VERTEX },
             vk::VertexInputBindingDescription {
                 binding: 1,
-                stride: std::mem::size_of::<Rect>() as u32,
+                stride: std::mem::size_of::<Instance>() as u32,
                 input_rate: vk::VertexInputRate::INSTANCE,
             },
         ];
@@ -355,6 +402,7 @@ impl RectPipeline {
             vk::VertexInputAttributeDescription { location: 0, binding: 0, format: vk::Format::R32G32_SFLOAT, offset: 0 },
             vk::VertexInputAttributeDescription { location: 1, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 0 },
             vk::VertexInputAttributeDescription { location: 2, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 16 },
+            vk::VertexInputAttributeDescription { location: 3, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 32 },
         ];
         let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
             .vertex_binding_descriptions(&bindings)
@@ -367,10 +415,10 @@ impl RectPipeline {
             .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
             .line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        // Straight alpha over the target.
+        // Premultiplied alpha over the target: vanilla's BlendState.AlphaBlend (One, InvSrcAlpha).
         let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
             .blend_enable(true)
-            .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+            .src_color_blend_factor(vk::BlendFactor::ONE)
             .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
             .color_blend_op(vk::BlendOp::ADD)
             .src_alpha_blend_factor(vk::BlendFactor::ONE)
@@ -394,7 +442,7 @@ impl RectPipeline {
             .layout(layout)
             .push_next(&mut rendering);
         let pipelines = unsafe { ctx.device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) }
-            .map_err(|(_, e)| fail(format!("rect pipeline: {e}")))?;
+            .map_err(|(_, e)| fail(format!("sprite pipeline: {e}")))?;
         Ok(pipelines[0])
     }
 
@@ -494,8 +542,13 @@ pub struct VulkanRenderer {
     target: Target,
     frames: Vec<Frame>,
     frame: usize,
-    pipeline: RectPipeline,
+    pipeline: SpritePipeline,
+    atlas: Atlas,
     quad: Buffer,
+    /// This frame's sprites in atlas terms, and its draw runs (page, first instance, count); kept to reuse the
+    /// allocations.
+    instances: Vec<Instance>,
+    runs: Vec<(u32, u32, u32)>,
     size: (u32, u32),
     vsync: bool,
     stats: FrameStats,
@@ -515,7 +568,7 @@ impl VulkanRenderer {
         let format = swapchain.format;
         let mut target = Target::Window { swapchain, rebuild: false };
         match Self::finish(&mut ctx, format) {
-            Ok((frames, pipeline, quad)) => Ok(Self::assemble(ctx, target, frames, pipeline, quad, size, options.vsync)),
+            Ok((frames, pipeline, atlas, quad)) => Ok(Self::assemble(ctx, target, frames, pipeline, atlas, quad, size, options.vsync)),
             Err(e) => {
                 if let Target::Window { swapchain, .. } = &mut target {
                     swapchain.destroy(&ctx);
@@ -530,9 +583,16 @@ impl VulkanRenderer {
         let mut ctx = Context::new(&[], None, options.validation)?;
         let mut offscreen = Offscreen::new(&mut ctx, width, height)?;
         match Self::finish(&mut ctx, OFFSCREEN_FORMAT) {
-            Ok((frames, pipeline, quad)) => {
-                Ok(Self::assemble(ctx, Target::Offscreen(offscreen), frames, pipeline, quad, (width, height), options.vsync))
-            }
+            Ok((frames, pipeline, atlas, quad)) => Ok(Self::assemble(
+                ctx,
+                Target::Offscreen(offscreen),
+                frames,
+                pipeline,
+                atlas,
+                quad,
+                (width, height),
+                options.vsync,
+            )),
             Err(e) => {
                 offscreen.destroy(&mut ctx);
                 Err(e)
@@ -540,7 +600,7 @@ impl VulkanRenderer {
         }
     }
 
-    fn finish(ctx: &mut Context, format: vk::Format) -> Result<(Vec<Frame>, RectPipeline, Buffer)> {
+    fn finish(ctx: &mut Context, format: vk::Format) -> Result<(Vec<Frame>, SpritePipeline, Atlas, Buffer)> {
         let mut frames = Vec::new();
         for i in 0..FRAMES_IN_FLIGHT {
             match Frame::new(ctx, i) {
@@ -558,9 +618,17 @@ impl VulkanRenderer {
                 f.destroy(ctx);
             }
         };
-        let mut pipeline = match RectPipeline::new(ctx, format) {
+        let mut atlas = match Atlas::new(ctx) {
+            Ok(a) => a,
+            Err(e) => {
+                undo(ctx, &mut frames);
+                return Err(e);
+            }
+        };
+        let mut pipeline = match SpritePipeline::new(ctx, format, atlas.set_layout) {
             Ok(p) => p,
             Err(e) => {
+                atlas.destroy(ctx);
                 undo(ctx, &mut frames);
                 return Err(e);
             }
@@ -569,14 +637,25 @@ impl VulkanRenderer {
             Ok(q) => q,
             Err(e) => {
                 pipeline.destroy(ctx);
+                atlas.destroy(ctx);
                 undo(ctx, &mut frames);
                 return Err(e);
             }
         };
-        Ok((frames, pipeline, quad))
+        Ok((frames, pipeline, atlas, quad))
     }
 
-    fn assemble(ctx: Context, target: Target, frames: Vec<Frame>, pipeline: RectPipeline, quad: Buffer, size: (u32, u32), vsync: bool) -> Self {
+    #[allow(clippy::too_many_arguments)]
+    fn assemble(
+        ctx: Context,
+        target: Target,
+        frames: Vec<Frame>,
+        pipeline: SpritePipeline,
+        atlas: Atlas,
+        quad: Buffer,
+        size: (u32, u32),
+        vsync: bool,
+    ) -> Self {
         let mut stats = FrameStats::default();
         let extent = match &target {
             Target::Window { swapchain, .. } => swapchain.extent,
@@ -584,7 +663,7 @@ impl VulkanRenderer {
         };
         stats.width = extent.width;
         stats.height = extent.height;
-        Self { ctx, target, frames, frame: 0, pipeline, quad, size, vsync, stats }
+        Self { ctx, target, frames, frame: 0, pipeline, atlas, quad, instances: Vec::new(), runs: Vec::new(), size, vsync, stats }
     }
 
     pub fn device_name(&self) -> &str {
@@ -608,18 +687,24 @@ impl VulkanRenderer {
         self.stats.height = swapchain.extent.height;
         if swapchain.format != self.pipeline.format {
             let format = swapchain.format;
-            let fresh = RectPipeline::new(&self.ctx, format)?;
+            let fresh = SpritePipeline::new(&self.ctx, format, self.atlas.set_layout)?;
             self.pipeline.destroy(&self.ctx);
             self.pipeline = fresh;
         }
         Ok(())
     }
 
-    fn record(&self, cmd: vk::CommandBuffer, target: &FrameTarget, scene: &Scene<'_>, rects: u32) -> Result<()> {
+    fn record(&mut self, cmd: vk::CommandBuffer, target: &FrameTarget, scene: &Scene<'_>, copies: &[atlas::Copy]) -> Result<()> {
+        unsafe {
+            self.ctx
+                .device
+                .begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))
+                .map_err(|e| fail(format!("begin frame: {e}")))?;
+            let staging = self.frames[self.frame].staging.raw;
+            self.atlas.record_uploads(&self.ctx, cmd, staging, copies);
+        }
         let dev = &self.ctx.device;
         unsafe {
-            dev.begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT))
-                .map_err(|e| fail(format!("begin frame: {e}")))?;
             // The previous contents are not needed: UNDEFINED discards them. The stage matches the acquire wait.
             let to_draw = vk::ImageMemoryBarrier::default()
                 .src_access_mask(vk::AccessFlags::empty())
@@ -648,7 +733,7 @@ impl VulkanRenderer {
             let area = vk::Rect2D { offset: vk::Offset2D { x: 0, y: 0 }, extent: target.extent };
             let rendering = vk::RenderingInfo::default().render_area(area).layer_count(1).color_attachments(&attachment);
             self.ctx.begin_rendering(cmd, &rendering);
-            if rects > 0 {
+            if !self.runs.is_empty() {
                 let viewport = vk::Viewport {
                     x: 0.0,
                     y: 0.0,
@@ -660,11 +745,15 @@ impl VulkanRenderer {
                 dev.cmd_set_viewport(cmd, 0, &[viewport]);
                 dev.cmd_set_scissor(cmd, 0, &[area]);
                 dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.pipeline);
-                let push = [target.extent.width as f32, target.extent.height as f32];
-                let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 8);
+                let page = PAGE_SIZE as f32;
+                let push = [target.extent.width as f32, target.extent.height as f32, page, page];
+                let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
                 dev.cmd_push_constants(cmd, self.pipeline.layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
                 dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, self.frames[self.frame].instances.raw], &[0, 0]);
-                dev.cmd_draw(cmd, 6, rects, 0, 0);
+                for &(page, first, count) in &self.runs {
+                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.layout, 0, &[self.atlas.set(page)], &[]);
+                    dev.cmd_draw(cmd, 6, count, 0, first);
+                }
             }
             self.ctx.end_rendering(cmd);
             let (dst_stage, dst_access) = if target.final_layout == vk::ImageLayout::TRANSFER_SRC_OPTIMAL {
@@ -739,10 +828,29 @@ impl VulkanRenderer {
             ),
         };
 
-        let (rects, dropped) = clip_rects(scene.rects, MAX_RECTS);
-        self.stats.rects_dropped += dropped as u64;
-        if !rects.is_empty() {
-            let bytes: &[u8] = unsafe { std::slice::from_raw_parts(rects.as_ptr().cast(), std::mem::size_of_val(rects)) };
+        // Uploads first: a texture whose last rows go up this frame is drawable this frame.
+        let copies = self.atlas.take_uploads(self.frames[fi].staging.mapped());
+        let (sprites, dropped) = clip_sprites(scene.sprites, MAX_SPRITES);
+        self.stats.sprites_dropped += dropped as u64;
+        self.instances.clear();
+        self.runs.clear();
+        for s in sprites {
+            match to_instance(&self.atlas, s) {
+                Some(i) => {
+                    let page = i.page[0] as u32;
+                    let n = self.instances.len() as u32;
+                    match self.runs.last_mut() {
+                        Some((p, _, count)) if *p == page => *count += 1,
+                        _ => self.runs.push((page, n, 1)),
+                    }
+                    self.instances.push(i);
+                }
+                None => self.stats.sprites_waiting += 1,
+            }
+        }
+        if !self.instances.is_empty() {
+            let bytes: &[u8] =
+                unsafe { std::slice::from_raw_parts(self.instances.as_ptr().cast(), std::mem::size_of_val(&self.instances[..])) };
             self.frames[fi].instances.mapped()[..bytes.len()].copy_from_slice(bytes);
         }
 
@@ -754,7 +862,7 @@ impl VulkanRenderer {
                 .reset_command_pool(self.frames[fi].pool, vk::CommandPoolResetFlags::empty())
                 .map_err(|e| fail(format!("reset pool: {e}")))?;
         }
-        self.record(cmd, &target, scene, rects.len() as u32)?;
+        self.record(cmd, &target, scene, &copies)?;
 
         let cmds = [cmd];
         let wait = [image_available];
@@ -850,7 +958,32 @@ impl Renderer for VulkanRenderer {
     fn stats(&self) -> FrameStats {
         let mut s = self.stats;
         (s.validation_errors, s.validation_warnings) = self.ctx.validation_counts();
+        s.textures = self.atlas.entries.len() as u32;
+        s.textures_ready = self.atlas.entries.iter().filter(|e| e.ready).count() as u32;
+        s.atlas_pages = self.atlas.page_count();
+        s.uploaded_bytes = self.atlas.uploaded_bytes;
+        s.max_frame_upload = self.atlas.max_frame_upload;
         s
+    }
+
+    fn add_texture(&mut self, data: TextureData) -> std::result::Result<TextureId, RenderError> {
+        self.atlas.add(&mut self.ctx, data)
+    }
+
+    fn texture_ready(&self, id: TextureId) -> bool {
+        self.atlas.entries.get(id.0 as usize).is_some_and(|e| e.ready)
+    }
+}
+
+impl VulkanRenderer {
+    /// Textures still waiting for (part of) their upload.
+    pub fn pending_uploads(&self) -> usize {
+        self.atlas.pending()
+    }
+
+    /// A texture's size without padding.
+    pub fn texture_size(&self, id: TextureId) -> Option<(u32, u32)> {
+        self.atlas.entries.get(id.0 as usize).map(|e| (e.w, e.h))
     }
 }
 
@@ -864,6 +997,7 @@ impl Drop for VulkanRenderer {
             f.destroy(ctx);
         }
         self.pipeline.destroy(ctx);
+        self.atlas.destroy(ctx);
         self.quad.destroy(ctx);
         match &mut self.target {
             Target::Window { swapchain, .. } => swapchain.destroy(ctx),
@@ -878,20 +1012,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rect_is_eight_floats() {
-        // The instance layout the vertex shader reads: x, y, w, h at 0, RGBA at 16.
-        assert_eq!(std::mem::size_of::<Rect>(), 32);
-        let r = Rect::new(1.0, 2.0, 3.0, 4.0, [5.0, 6.0, 7.0, 8.0]);
-        let floats: [f32; 8] = unsafe { std::mem::transmute(r) };
-        assert_eq!(floats, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+    fn instance_is_sixteen_floats() {
+        // The layout the vertex shader reads: dst at 0, src at 16, color at 32, page at 48.
+        assert_eq!(std::mem::size_of::<Instance>(), 64);
+        let i = Instance { dst: [1.0, 2.0, 3.0, 4.0], src: [5.0, 6.0, 7.0, 8.0], color: [9.0; 4], page: [3.0, 0.0, 0.0, 0.0] };
+        let floats: [f32; 16] = unsafe { std::mem::transmute(i) };
+        assert_eq!(&floats[..8], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+        assert_eq!(floats[12], 3.0);
     }
 
     #[test]
     fn clip_counts_what_does_not_fit() {
-        let rects = vec![Rect::default(); 10];
-        let (kept, dropped) = clip_rects(&rects, 4);
+        let sprites = vec![Sprite::solid(0.0, 0.0, 1.0, 1.0, [1.0; 4]); 10];
+        let (kept, dropped) = clip_sprites(&sprites, 4);
         assert_eq!((kept.len(), dropped), (4, 6));
-        let (kept, dropped) = clip_rects(&rects, 64);
+        let (kept, dropped) = clip_sprites(&sprites, 64);
         assert_eq!((kept.len(), dropped), (10, 0));
     }
 }

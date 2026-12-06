@@ -1,0 +1,11 @@
+[package]
+name = "trs_assets"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The game's content, read from the user's own install at runtime and never redistributed (PLATFORM_ARCHITECTURE.md
+# §7; plans/66-assets.md): XNB containers, textures, sprite fonts, sound effects, the streaming thread, the atlas
+# packer. No Vulkan and no SDL here.
+[dependencies]
+lzxd = "0.2.7"

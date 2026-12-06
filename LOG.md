@@ -9457,6 +9457,7 @@ LOG.md and STEPS.md stop on 2026-11-28. Since then each step has its own documen
 | 63 | the simulation interface (platform step 1) |
 | 64 | the automated gameplay test and the projectile × NPC spatial hash (platform step 2) |
 | 65 | the SDL3 window, Vulkan bootstrap and `Renderer` trait (platform step 3) |
+| 66 | assets: XNB textures, fonts, the atlas (platform step 4) |
 
 From step 1 on, validation follows `VALIDATION_RULES.md`: the same input gives the same gameplay and visuals (outside
 the user's decisions and the announced engine-design differences), checked by the gameplay test. Oracle hashes are not

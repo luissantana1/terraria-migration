@@ -81,6 +81,9 @@ Built as planned, in 2,256 lines (Rust, GLSL and tests):
   pipeline, the headless target) and `shaders/rect.vert|frag`;
 - `trs_client`: the binary.
 
+Plan 66 (step 4) replaced the rectangle pipeline with textured sprites from the atlas; a solid rectangle is now a
+sprite of the white texel.
+
 **Run the client:**
 ```
 cd rust && cargo build -p trs_client

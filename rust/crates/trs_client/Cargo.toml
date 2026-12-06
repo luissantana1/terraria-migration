@@ -8,3 +8,4 @@ publish.workspace = true
 trs_platform = { path = "../trs_platform" }
 trs_render = { path = "../trs_render" }
 trs_render_vk = { path = "../trs_render_vk" }
+trs_assets = { path = "../trs_assets" }

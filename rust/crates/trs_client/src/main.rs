@@ -1,5 +1,6 @@
-//! The native client (PLATFORM_ARCHITECTURE.md §11 step 3 on; plans/65-window-and-vulkan.md). Step 3: a window, the
-//! Vulkan renderer and a moving test scene; no game content yet.
+//! The native client (PLATFORM_ARCHITECTURE.md §11 step 3 on; plans/65-window-and-vulkan.md, plans/66-assets.md).
+//! A window, the Vulkan renderer, a moving test scene, text in the game's font, and sheets streamed from the user's
+//! install into the atlas; no game world yet.
 //!
 //! Environment (all optional):
 //! - `TRS_WINDOW=WxH`            window size in points (default 1280x720)
@@ -9,14 +10,33 @@
 //! - `TRS_VALIDATION=0|1`        Vulkan validation layer (default 1 in debug builds)
 //! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
 //! - `TRS_TEST_RESIZE=1`         scripted resize, minimize and restore
+//! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the usual Steam paths)
+//! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
+//! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
 //!
-//! Prints a report at exit. Exit status 1 when the validation layer reported anything or no frame was drawn.
+//! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
+//! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
 
 use std::time::{Duration, Instant};
 
 use trs_platform::{Event, FrameLimiter, Platform, WindowMode};
-use trs_render::{FrameStats, FrameStatus, Rect, Renderer, Scene};
+use trs_render::{FrameStats, FrameStatus, Renderer, Scene, Sprite};
 use trs_render_vk::{Options, VulkanRenderer};
+
+mod content;
+
+use content::Content;
+
+/// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
+const SPIKE_BUDGET: Duration = Duration::from_micros(33_333);
+
+/// Frame intervals while loading: the worst, how many went over budget, how many there were.
+#[derive(Default)]
+struct LoadFrames {
+    worst: Duration,
+    over: u32,
+    count: u32,
+}
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
@@ -28,9 +48,9 @@ fn env_flag(name: &str, default: bool) -> bool {
 
 fn main() {
     match run() {
-        Ok(stats) => {
+        Ok((stats, load)) => {
             let clean = stats.validation_errors == 0 && stats.validation_warnings == 0;
-            std::process::exit(if clean && stats.frames > 0 { 0 } else { 1 });
+            std::process::exit(if clean && stats.frames > 0 && load.over == 0 { 0 } else { 1 });
         }
         Err(e) => {
             eprintln!("[client] error: {e}");
@@ -39,7 +59,7 @@ fn main() {
     }
 }
 
-fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
+fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (w, h) = env("TRS_WINDOW")
         .and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
         .unwrap_or((1280u32, 720u32));
@@ -75,9 +95,17 @@ fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
         if renderer.validation_on() { "on" } else { "off" }
     );
 
+    let mut content = Content::new();
+    if let Some(spec) = env("TRS_LOAD") {
+        content.request_groups(&spec);
+    }
+    let exit_when_loaded = env("TRS_EXIT_WHEN_LOADED").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
+    let mut load = LoadFrames::default();
+    let mut last_frame: Option<Instant> = None;
+
     let start = Instant::now();
     let mut events = Vec::new();
-    let mut rects = Vec::new();
+    let mut sprites = Vec::new();
     let mut last_report = Instant::now();
     let mut frames_at_report = 0u64;
     'main: loop {
@@ -101,13 +129,37 @@ fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
         if exit_after.is_some_and(|d| t >= d) {
             break;
         }
+        if let (Some(d), Some(done)) = (exit_when_loaded, content.load_finished) {
+            if done.elapsed() >= d {
+                break;
+            }
+        }
         if let Some(s) = &mut script {
             s.step(&mut platform, t);
         }
 
+        content.pump(&mut renderer);
         let (dw, dh) = platform.drawable_size();
-        test_scene(&mut rects, dw as f32, dh as f32, t.as_secs_f32());
-        let status = renderer.render(&Scene { clear_color: [0.10, 0.14, 0.22, 1.0], rects: &rects })?;
+        test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
+        content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
+        let (ready, total) = content.progress(&renderer);
+        let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
+        content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
+        let status = renderer.render(&Scene { clear_color: [0.10, 0.14, 0.22, 1.0], sprites: &sprites })?;
+        let now = Instant::now();
+        // Frame intervals while loading, after the first frame (which includes startup).
+        if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {
+            if status == FrameStatus::Rendered {
+                let dt = now - prev;
+                load.worst = load.worst.max(dt);
+                load.count += 1;
+                if dt > SPIKE_BUDGET {
+                    load.over += 1;
+                    eprintln!("[client] slow frame while loading: {:.1} ms", dt.as_secs_f64() * 1000.0);
+                }
+            }
+        }
+        last_frame = Some(now);
         if status == FrameStatus::Skipped && (platform.is_minimized() || dw == 0 || dh == 0) {
             // Nothing to draw and no vsync to pace the loop: poll events at 100 Hz instead of spinning.
             std::thread::sleep(Duration::from_millis(10));
@@ -117,13 +169,17 @@ fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
         if last_report.elapsed() >= Duration::from_secs(1) {
             let s = renderer.stats();
             eprintln!(
-                "[client] {} fps | {}x{} | frames {} skipped {} rebuilds {}",
+                "[client] {} fps | {}x{} | frames {} skipped {} rebuilds {} | textures {}/{} pages {} uploaded {:.0} MB",
                 s.frames - frames_at_report,
                 s.width,
                 s.height,
                 s.frames,
                 s.skipped,
-                s.swapchain_rebuilds
+                s.swapchain_rebuilds,
+                s.textures_ready,
+                s.textures,
+                s.atlas_pages,
+                s.uploaded_bytes as f64 / 1e6
             );
             frames_at_report = s.frames;
             last_report = Instant::now();
@@ -131,21 +187,39 @@ fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
     }
     let s = renderer.stats();
     eprintln!(
-        "[client] exit: frames {} skipped {} swapchain rebuilds {} rects dropped {} validation errors {} warnings {}{}",
+        "[client] exit: frames {} skipped {} swapchain rebuilds {} sprites dropped {} validation errors {} warnings {}{}",
         s.frames,
         s.skipped,
         s.swapchain_rebuilds,
-        s.rects_dropped,
+        s.sprites_dropped,
         s.validation_errors,
         s.validation_warnings,
         if renderer.validation_on() { "" } else { " (validation off)" }
     );
+    eprintln!(
+        "[client] atlas: {} textures, {} pages, {:.0} MB uploaded, at most {:.2} MB in one frame",
+        s.textures,
+        s.atlas_pages,
+        s.uploaded_bytes as f64 / 1e6,
+        s.max_frame_upload as f64 / 1e6
+    );
+    eprintln!("[client] content: {}", content.report());
+    if content.load_started.is_some() {
+        eprintln!(
+            "[client] loading frames: {} drawn, worst {:.1} ms, {} over the {:.1} ms budget{}",
+            load.count,
+            load.worst.as_secs_f64() * 1000.0,
+            load.over,
+            SPIKE_BUDGET.as_secs_f64() * 1000.0,
+            if load.over == 0 { "" } else { " (FAIL)" }
+        );
+    }
     drop(renderer);
-    Ok(s)
+    Ok((s, load))
 }
 
 /// A grid of tiles and a few moving blocks: enough to see resizes, frame pacing and blending.
-fn test_scene(out: &mut Vec<Rect>, w: f32, h: f32, t: f32) {
+fn test_scene(out: &mut Vec<Sprite>, w: f32, h: f32, t: f32) {
     out.clear();
     let tile = 16.0;
     let ground = (h * 0.7 / tile).floor() * tile;
@@ -154,7 +228,7 @@ fn test_scene(out: &mut Vec<Rect>, w: f32, h: f32, t: f32) {
         let mut y = ground;
         while y < h {
             let shade = if ((x / tile) as i32 + (y / tile) as i32) % 2 == 0 { 0.42 } else { 0.36 };
-            out.push(Rect::new(x, y, tile - 1.0, tile - 1.0, [shade, shade * 0.75, shade * 0.45, 1.0]));
+            out.push(Sprite::solid(x, y, tile - 1.0, tile - 1.0, [shade, shade * 0.75, shade * 0.45, 1.0]));
             y += tile;
         }
         x += tile;
@@ -164,7 +238,7 @@ fn test_scene(out: &mut Vec<Rect>, w: f32, h: f32, t: f32) {
         let bx = w * 0.5 + phase.cos() * w * 0.3 - 12.0;
         let by = ground - 24.0 - phase.sin().abs() * h * 0.3;
         let c = [(i % 3 == 0) as u8 as f32, (i % 3 == 1) as u8 as f32, (i % 3 == 2) as u8 as f32, 0.75];
-        out.push(Rect::new(bx, by, 24.0, 24.0, c));
+        out.push(Sprite::solid(bx, by, 24.0, 24.0, c));
     }
 }
 

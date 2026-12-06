@@ -180,6 +180,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lzxd"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c17f346186eccb574ba5581acefc514f0c70a642db4f96e245034a0a158a7168"
+
+[[package]]
 name = "naga"
 version = "30.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -442,9 +448,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "trs_assets"
+version = "0.1.0"
+dependencies = [
+ "lzxd",
+]
+
+[[package]]
 name = "trs_client"
 version = "0.1.0"
 dependencies = [
+ "trs_assets",
  "trs_platform",
  "trs_render",
  "trs_render_vk",
