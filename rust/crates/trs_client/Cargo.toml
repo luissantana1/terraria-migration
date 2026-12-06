@@ -1,0 +1,10 @@
+[package]
+name = "trs_client"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+trs_platform = { path = "../trs_platform" }
+trs_render = { path = "../trs_render" }
+trs_render_vk = { path = "../trs_render_vk" }

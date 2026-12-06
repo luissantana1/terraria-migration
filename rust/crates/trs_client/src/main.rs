@@ -1,0 +1,215 @@
+//! The native client (PLATFORM_ARCHITECTURE.md §11 step 3 on; plans/65-window-and-vulkan.md). Step 3: a window, the
+//! Vulkan renderer and a moving test scene; no game content yet.
+//!
+//! Environment (all optional):
+//! - `TRS_WINDOW=WxH`            window size in points (default 1280x720)
+//! - `TRS_WINDOW_MODE=windowed|borderless|fullscreen`
+//! - `TRS_VSYNC=0|1`             (default 1)
+//! - `TRS_FPS_CAP=n`             frame cap, 0 = none (default 0: vsync paces)
+//! - `TRS_VALIDATION=0|1`        Vulkan validation layer (default 1 in debug builds)
+//! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
+//! - `TRS_TEST_RESIZE=1`         scripted resize, minimize and restore
+//!
+//! Prints a report at exit. Exit status 1 when the validation layer reported anything or no frame was drawn.
+
+use std::time::{Duration, Instant};
+
+use trs_platform::{Event, FrameLimiter, Platform, WindowMode};
+use trs_render::{FrameStats, FrameStatus, Rect, Renderer, Scene};
+use trs_render_vk::{Options, VulkanRenderer};
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+fn env_flag(name: &str, default: bool) -> bool {
+    env(name).map_or(default, |v| v != "0")
+}
+
+fn main() {
+    match run() {
+        Ok(stats) => {
+            let clean = stats.validation_errors == 0 && stats.validation_warnings == 0;
+            std::process::exit(if clean && stats.frames > 0 { 0 } else { 1 });
+        }
+        Err(e) => {
+            eprintln!("[client] error: {e}");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn run() -> Result<FrameStats, Box<dyn std::error::Error>> {
+    let (w, h) = env("TRS_WINDOW")
+        .and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
+        .unwrap_or((1280u32, 720u32));
+    let mode = match env("TRS_WINDOW_MODE").as_deref() {
+        Some("borderless") => WindowMode::Borderless,
+        Some("fullscreen") => WindowMode::Fullscreen,
+        _ => WindowMode::Windowed,
+    };
+    let options = Options {
+        validation: env_flag("TRS_VALIDATION", cfg!(debug_assertions)),
+        vsync: env_flag("TRS_VSYNC", true),
+    };
+    let exit_after = env("TRS_EXIT_AFTER_SECS").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
+    let mut limiter = FrameLimiter::new(env("TRS_FPS_CAP").and_then(|s| s.parse().ok()).unwrap_or(0));
+    let mut script = env_flag("TRS_TEST_RESIZE", false).then(ResizeScript::new);
+
+    let mut platform = Platform::new("Terraria", w, h, mode)?;
+    let extensions = platform.vulkan_instance_extensions()?;
+    let mut renderer = {
+        let p = &platform;
+        VulkanRenderer::new(
+            &extensions,
+            &|_, instance| unsafe { p.create_surface(instance.handle()) }.map_err(|e| trs_render::RenderError(e.0)),
+            p.drawable_size(),
+            options,
+        )?
+    };
+    eprintln!(
+        "[client] {} | drawable {:?} | vsync {} | validation {}",
+        renderer.device_name(),
+        platform.drawable_size(),
+        options.vsync,
+        if renderer.validation_on() { "on" } else { "off" }
+    );
+
+    let start = Instant::now();
+    let mut events = Vec::new();
+    let mut rects = Vec::new();
+    let mut last_report = Instant::now();
+    let mut frames_at_report = 0u64;
+    'main: loop {
+        events.clear();
+        platform.poll_events(&mut events);
+        for e in &events {
+            match *e {
+                Event::Quit => break 'main,
+                // Escape (USB HID usage 0x29) quits until step 9 brings vanilla's bindings.
+                Event::Key { scancode: 41, pressed: true, .. } => break 'main,
+                Event::Resized { width, height } => renderer.resize(width, height),
+                Event::Minimized => renderer.resize(0, 0),
+                Event::Restored => {
+                    let (w, h) = platform.drawable_size();
+                    renderer.resize(w, h);
+                }
+                _ => {}
+            }
+        }
+        let t = start.elapsed();
+        if exit_after.is_some_and(|d| t >= d) {
+            break;
+        }
+        if let Some(s) = &mut script {
+            s.step(&mut platform, t);
+        }
+
+        let (dw, dh) = platform.drawable_size();
+        test_scene(&mut rects, dw as f32, dh as f32, t.as_secs_f32());
+        let status = renderer.render(&Scene { clear_color: [0.10, 0.14, 0.22, 1.0], rects: &rects })?;
+        if status == FrameStatus::Skipped && (platform.is_minimized() || dw == 0 || dh == 0) {
+            // Nothing to draw and no vsync to pace the loop: poll events at 100 Hz instead of spinning.
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        limiter.wait();
+
+        if last_report.elapsed() >= Duration::from_secs(1) {
+            let s = renderer.stats();
+            eprintln!(
+                "[client] {} fps | {}x{} | frames {} skipped {} rebuilds {}",
+                s.frames - frames_at_report,
+                s.width,
+                s.height,
+                s.frames,
+                s.skipped,
+                s.swapchain_rebuilds
+            );
+            frames_at_report = s.frames;
+            last_report = Instant::now();
+        }
+    }
+    let s = renderer.stats();
+    eprintln!(
+        "[client] exit: frames {} skipped {} swapchain rebuilds {} rects dropped {} validation errors {} warnings {}{}",
+        s.frames,
+        s.skipped,
+        s.swapchain_rebuilds,
+        s.rects_dropped,
+        s.validation_errors,
+        s.validation_warnings,
+        if renderer.validation_on() { "" } else { " (validation off)" }
+    );
+    drop(renderer);
+    Ok(s)
+}
+
+/// A grid of tiles and a few moving blocks: enough to see resizes, frame pacing and blending.
+fn test_scene(out: &mut Vec<Rect>, w: f32, h: f32, t: f32) {
+    out.clear();
+    let tile = 16.0;
+    let ground = (h * 0.7 / tile).floor() * tile;
+    let mut x = 0.0;
+    while x < w {
+        let mut y = ground;
+        while y < h {
+            let shade = if ((x / tile) as i32 + (y / tile) as i32) % 2 == 0 { 0.42 } else { 0.36 };
+            out.push(Rect::new(x, y, tile - 1.0, tile - 1.0, [shade, shade * 0.75, shade * 0.45, 1.0]));
+            y += tile;
+        }
+        x += tile;
+    }
+    for i in 0..8 {
+        let phase = t * 0.8 + i as f32 * 0.785;
+        let bx = w * 0.5 + phase.cos() * w * 0.3 - 12.0;
+        let by = ground - 24.0 - phase.sin().abs() * h * 0.3;
+        let c = [(i % 3 == 0) as u8 as f32, (i % 3 == 1) as u8 as f32, (i % 3 == 2) as u8 as f32, 0.75];
+        out.push(Rect::new(bx, by, 24.0, 24.0, c));
+    }
+}
+
+/// `TRS_TEST_RESIZE=1`: grow, shrink, minimize and restore the window on a timer, so swapchain rebuilds and skipped
+/// frames are exercised.
+struct ResizeScript {
+    next: usize,
+}
+
+impl ResizeScript {
+    fn new() -> Self {
+        Self { next: 0 }
+    }
+
+    fn step(&mut self, p: &mut Platform, t: Duration) {
+        const STEPS: [(f32, Action); 6] = [
+            (1.0, Action::Size(1600, 900)),
+            (2.0, Action::Size(640, 360)),
+            (3.0, Action::Minimize),
+            (4.0, Action::Restore),
+            (5.0, Action::Size(1280, 720)),
+            (6.0, Action::Size(800, 800)),
+        ];
+        while let Some(&(at, action)) = STEPS.get(self.next) {
+            if t.as_secs_f32() < at {
+                break;
+            }
+            self.next += 1;
+            eprintln!("[client] test: {action:?}");
+            match action {
+                Action::Size(w, h) => {
+                    if let Err(e) = p.request_size(w, h) {
+                        eprintln!("[client] test: {e}");
+                    }
+                }
+                Action::Minimize => p.minimize(),
+                Action::Restore => p.restore(),
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Action {
+    Size(u32, u32),
+    Minimize,
+    Restore,
+}

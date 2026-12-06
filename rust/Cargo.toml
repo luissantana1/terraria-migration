@@ -1,5 +1,15 @@
 [workspace]
-members = ["crates/terraria_rs"]
+members = [
+    "crates/terraria_rs",
+    # The native client (PLATFORM_ARCHITECTURE.md step 3 on; plans/65-window-and-vulkan.md).
+    "crates/trs_platform",
+    "crates/trs_render",
+    "crates/trs_render_vk",
+    "crates/trs_client",
+]
+# A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
+# `-p trs_client` or `--workspace`.
+default-members = ["crates/terraria_rs"]
 resolver = "2"
 
 [workspace.package]
