@@ -158,8 +158,7 @@ TRS_WORLD=$HOME/.cache/ref-sandbox-1/Worlds/The_Dope_Base.wld ./target/release/t
   The_Dope_Base or The_Stormy_Forge_of_Gossip for liquid. Never open the real saves.
 
 **Next, in order.**
-1. **5e:** zoom in the world view (vanilla's range is 1× to 2×: scale the sprites' destination and the area), then step
-   5 is complete except its gate.
+1. ~~5e: zoom~~ done (below).
 2. **The step 5 gate** (frame comparison against vanilla's client at matched states) needs the user's quiet machine:
    do not start it until they say so. Everything else in step 5 is checked headlessly.
 3. **Step 6, lighting** (`PLATFORM_ARCHITECTURE.md` §6.5): vanilla's `LightingEngine` on GPU compute with a CPU
@@ -176,3 +175,10 @@ TRS_WORLD=$HOME/.cache/ref-sandbox-1/Worlds/The_Dope_Base.wld ./target/release/t
 - Subagents did the three largest ports (`cosmetic.rs`, `tile_data.rs`, `liquid.rs`) in their own files against an
   interface written first; their reports listed every placeholder, which is how the texture-sheet mistake and the
   `rockLayer` gap were caught.
+
+**5e (2026-12-05).** Zoom in the world view: `Main.GameZoomTarget`'s range 1-2, scaling about the view's centre;
+`=` / `-` change it by 0.02 per frame while held (`Main.UpdateViewZoomKeys`), the wheel by 0.1 per notch, and
+`TRS_WORLD_ZOOM` / `world_snapshot`'s fifth argument set it. Vanilla draws the world at 1× into its target and scales
+the result; scaling each quad's destination gives the same pixels with nearest sampling. A 2× snapshot of the spawn
+is crisp with no seams, validation clean. Step 5 is complete except its gate (the frame comparison against vanilla's
+client on the user's quiet machine).

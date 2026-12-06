@@ -13,9 +13,10 @@
 //! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the usual Steam paths)
 //! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
 //! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
-//! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, starting at the spawn
+//! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, `=` / `-` or the wheel zoom (1-2×)
 //! - `TRS_WORLD_AT=x,y`          start at this tile instead
 //! - `TRS_WORLD_PAN=px`          pan right by px pixels per frame (timing runs; new sections frame as they appear)
+//! - `TRS_WORLD_ZOOM=z`          start at zoom z (1-2)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -110,12 +111,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 .and_then(|s| s.split_once(',').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
                 .unwrap_or(w.spawn);
             let mut v = WorldView::new(w, 1);
-            v.look_at_tile(sx, sy, platform.drawable_size());
+            v.look_at_tile(sx, sy);
+            v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
             Some(v)
         }
         None => None,
     };
     let mut held = [false; 4];
+    let mut zoom_keys = [false; 2];
     let auto_pan: f32 = env("TRS_WORLD_PAN").and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let mut world_cpu = Duration::ZERO;
     let mut world_cpu_max = Duration::ZERO;
@@ -139,6 +142,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 Event::Key { scancode: 41, pressed: true, .. } => break 'main,
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
+                // `=` (46) and `-` (45) zoom while held, 0.02 per frame (`Main.UpdateViewZoomKeys`).
+                Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed,
+                Event::Key { scancode: 45, pressed, .. } => zoom_keys[1] = pressed,
+                Event::MouseWheel { dy, .. } => {
+                    if let Some(v) = &mut world {
+                        v.zoom_by(dy * 0.1);
+                    }
+                }
                 Event::Resized { width, height } => renderer.resize(width, height),
                 Event::Minimized => renderer.resize(0, 0),
                 Event::Restored => {
@@ -169,6 +180,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
             v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
             v.camera[0] += auto_pan;
+            v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
             let t0 = Instant::now();
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             let dt = t0.elapsed();

@@ -1,6 +1,6 @@
 //! Renders a view of a world headlessly and writes a PNG, to look at the world layers (plans/67-world-layers.md, 5d).
 //! The world is read, never written; the PNG shows game art and stays outside the repository.
-//! `cargo run --release -p trs_client --example world_snapshot -- World.wld out.png [x,y] [WxH]`
+//! `cargo run --release -p trs_client --example world_snapshot -- World.wld out.png [x,y] [WxH] [zoom]`
 
 use std::time::{Duration, Instant};
 
@@ -24,7 +24,8 @@ fn main() {
     let mut renderer = VulkanRenderer::new_headless(w, h, Options { validation: true, vsync: false }).unwrap();
     let mut content = Content::new();
     let mut view = WorldView::new(world, 1);
-    view.look_at_tile(at.0, at.1, (w, h));
+    view.look_at_tile(at.0, at.1);
+    view.zoom_by(args.get(5).map_or(1.0, |z| z.parse::<f32>().unwrap()) - 1.0);
     let mut sprites = Vec::new();
     let start = Instant::now();
     // Draw until every texture the view needs has arrived and uploaded.

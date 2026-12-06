@@ -14,8 +14,10 @@ use crate::content::Content;
 pub struct WorldView {
     pub world: World,
     pub env: DrawEnv,
-    /// Camera: the world pixel at the view's top left.
+    /// Camera: the world pixel at the view's centre.
     pub camera: [f32; 2],
+    /// `Main.GameZoomTarget`: 1 to 2, scaling the world about the view's centre.
+    pub zoom: f32,
     framed: Vec<bool>,
     sections_y: i32,
     rng: Option<UnifiedRandom>,
@@ -35,6 +37,7 @@ impl WorldView {
             world,
             env: DrawEnv::default(),
             camera: [0.0, 0.0],
+            zoom: 1.0,
             framed: vec![false; (sections_x * sections_y) as usize],
             sections_y,
             rng: Some(UnifiedRandom::new(seed)),
@@ -46,8 +49,18 @@ impl WorldView {
     }
 
     /// Centres the camera on a tile.
-    pub fn look_at_tile(&mut self, x: i32, y: i32, view: (u32, u32)) {
-        self.camera = [(x * 16) as f32 - view.0 as f32 / 2.0, (y * 16) as f32 - view.1 as f32 / 2.0];
+    pub fn look_at_tile(&mut self, x: i32, y: i32) {
+        self.camera = [(x * 16) as f32, (y * 16) as f32];
+    }
+
+    /// Changes the zoom by `delta`, clamped to vanilla's 1-2 (`Main.GameZoomTarget`).
+    pub fn zoom_by(&mut self, delta: f32) {
+        self.zoom = (self.zoom + delta).clamp(1.0, 2.0);
+    }
+
+    /// The world pixel at the zoomed view's top left: the drawn area is `view / zoom` world pixels, centred.
+    fn top_left(&self, view: (u32, u32)) -> [f32; 2] {
+        [self.camera[0] - view.0 as f32 / (2.0 * self.zoom), self.camera[1] - view.1 as f32 / (2.0 * self.zoom)]
     }
 
     /// Frames every section the area touches that is not framed yet, as vanilla does before drawing.
@@ -77,7 +90,9 @@ impl WorldView {
 
     /// The view's sprites in vanilla's order: background liquid, walls, non-solid tiles, solid tiles, liquid.
     pub fn draw(&mut self, view: (u32, u32), content: &mut Content, renderer: &dyn Renderer, out: &mut Vec<Sprite>) {
-        let area = Area::for_view(self.camera[0], self.camera[1], view.0 as f32, view.1 as f32, self.world.width as i32, self.world.height as i32);
+        let tl = self.top_left(view);
+        let (vw, vh) = (view.0 as f32 / self.zoom, view.1 as f32 / self.zoom);
+        let area = Area::for_view(tl[0], tl[1], vw, vh, self.world.width as i32, self.world.height as i32);
         if area.x1 <= area.x0 || area.y1 <= area.y0 {
             return;
         }
@@ -93,8 +108,10 @@ impl WorldView {
         draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
         draw::draw_liquid(&self.world, &self.env, liquid_area, style, false, &mut self.cmds);
         self.waiting = 0;
-        // Vanilla draws at integer screen positions: `(int)screenPosition`.
-        let cam = [self.camera[0].floor(), self.camera[1].floor()];
+        // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
+        // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
+        let cam = [tl[0].floor(), tl[1].floor()];
+        let z = self.zoom;
         for c in &self.cmds {
             let tex = *self.textures.entry(c.tex).or_insert(None);
             let tex = match tex {
@@ -113,7 +130,7 @@ impl WorldView {
             let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
             let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
             let color = c.color.map(|v| v as f32 / 255.0);
-            out.push(Sprite { texture: tex, src, dst: [c.pos[0] - cam[0], c.pos[1] - cam[1], sw, sh], color });
+            out.push(Sprite { texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, sw * z, sh * z], color });
         }
     }
 }
