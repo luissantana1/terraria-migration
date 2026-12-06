@@ -87,7 +87,8 @@ synthetic maps with every mask kind, validation clean. The client uses it by def
 2.32 ms mean, CPU blur 1.40 ms mean; standing: 1.94 vs 1.11 ms. The worst frame (40-48 ms) is the first, which frames
 every visible section at once.
 
-**Decision needed (for the user): the GPU blur costs more than it saves here.** It runs synchronously (upload, wait,
+**Decided (user, 2026-12-05): keep the GPU blur as the default.** The measurement below was shown first; the cost
+was accepted. The background: It runs synchronously (upload, wait,
 read back) because vanilla's draw selection reads the light on the CPU (black strips, corner colours, slices); the blur
 itself is about 0.3 ms of CPU for a screen. The GPU path pays off only if drawing samples the light map on the GPU
 instead, which moves vanilla's slice and corner logic into shaders. Options: keep the GPU blur (as decided; about
@@ -114,6 +115,6 @@ the CPU blur by default (one switch).
   `LIGHT_AREAS="2051,210,88,50;2051,535,88,50;2051,1100,88,50" WORLD_LIGHT_DUMP=$PWD/reports/world-tables/light-kingdom.bin tools/run-oracle-server.sh Kingdom_of_Hoodlums out.txt 2`
   then `cargo run --release -p trs_world --example light_compare -- <world> ../reports/world-tables/light-kingdom.bin`
   (0 differences); `LIGHT_SKY_DUMP=...` and `SKY_ATMO=0 ... --example sky_compare`; `cargo test -p trs_render_vk --test light`.
-- **Next:** the user's decision on the GPU blur (above); then step 7 (entities, dust, backgrounds, shaders), which also
+- **Next:** step 7 (entities, dust, backgrounds, shaders), which also
   brings the per-frame lights and the background art behind the stand-ins. The on-screen comparison against vanilla's
   client (steps 5 and 6 gates) waits for the user's quiet machine.
