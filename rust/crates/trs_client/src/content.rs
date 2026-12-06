@@ -18,6 +18,8 @@ pub struct Content {
     font_pages: HashMap<u32, TextureId>,
     /// Requested sheets by request id: key, then the texture once it arrives.
     sheets: Vec<(String, Option<TextureId>)>,
+    /// Sheet index by key, for requests on demand ([`Content::texture`]).
+    by_key: HashMap<String, usize>,
     arrived: usize,
     failed: Vec<String>,
     decode_time: Duration,
@@ -47,6 +49,7 @@ impl Content {
             font: None,
             font_pages: HashMap::new(),
             sheets: Vec::new(),
+            by_key: HashMap::new(),
             arrived: 0,
             failed: Vec::new(),
             decode_time: Duration::ZERO,
@@ -84,6 +87,7 @@ impl Content {
         for key in keys {
             let id = self.sheets.len() as u64;
             thread.request(id, key.clone(), Kind::Texture);
+            self.by_key.insert(key.clone(), self.sheets.len());
             self.sheets.push((key, None));
         }
         if !self.sheets.is_empty() {
@@ -125,6 +129,19 @@ impl Content {
         if self.load_finished.is_none() && self.load_started.is_some() && self.loading_done(renderer) {
             self.load_finished = Some(Instant::now());
         }
+    }
+
+    /// The texture for `key` once it is loaded and uploaded; the first call requests it from the asset thread.
+    pub fn texture(&mut self, key: &str, renderer: &dyn Renderer) -> Option<TextureId> {
+        if let Some(&i) = self.by_key.get(key) {
+            return self.sheets[i].1.filter(|t| renderer.texture_ready(*t));
+        }
+        let thread = self.thread.as_ref()?;
+        let id = self.sheets.len();
+        thread.request(id as u64, key.to_string(), Kind::Texture);
+        self.by_key.insert(key.to_string(), id);
+        self.sheets.push((key.to_string(), None));
+        None
     }
 
     /// Every requested sheet has arrived and is uploaded (or failed).

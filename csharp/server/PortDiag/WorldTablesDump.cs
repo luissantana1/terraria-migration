@@ -11,7 +11,8 @@ namespace Terraria.PortDiag;
 // tools/gen-world-tables.py to turn into rust/crates/trs_world/src/tables.rs. Found by reflection, so nothing is
 // picked by hand: every static primitive array on Main named tile* or wall* whose length is TileID.Count or
 // WallID.Count, Main.tileMerge as pairs, and every primitive array in TileID.Sets and WallID.Sets with their nested
-// classes. One line per table: `name kind count v0 v1 ...` (kind bool or int); `Main.tileMerge pairs n a,b ...`.
+// classes. One line per table: `name kind count v0 v1 ...` (kind bool or int; bool? tables are int, -1 for null);
+// `Main.tileMerge pairs n a,b ...`.
 // Read-only.
 internal static class WorldTablesDump
 {
@@ -58,13 +59,14 @@ internal static class WorldTablesDump
 	private static bool Line(StringBuilder sb, string name, Array a)
 	{
 		Type e = a.GetType().GetElementType();
-		string kind = e == typeof(bool) ? "bool" : (e == typeof(int) || e == typeof(short) || e == typeof(ushort) || e == typeof(byte) || e == typeof(sbyte)) ? "int" : null;
+		// bool? tables (TileID.Sets.DrawTileInSolidLayer) are ints: -1 null, 0 false, 1 true.
+		string kind = e == typeof(bool) ? "bool" : (e == typeof(int) || e == typeof(short) || e == typeof(ushort) || e == typeof(byte) || e == typeof(sbyte) || e == typeof(bool?)) ? "int" : null;
 		if (kind == null) return false;
 		sb.Append(name).Append(' ').Append(kind).Append(' ').Append(a.Length);
 		for (int i = 0; i < a.Length; i++)
 		{
 			object v = a.GetValue(i);
-			sb.Append(' ').Append(v is bool b ? (b ? 1 : 0) : Convert.ToInt32(v));
+			sb.Append(' ').Append(v == null ? -1 : v is bool b ? (b ? 1 : 0) : Convert.ToInt32(v));
 		}
 		sb.Append('\n');
 		return true;

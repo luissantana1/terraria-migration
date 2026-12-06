@@ -1,0 +1,165 @@
+//! Draw selection (PLATFORM_ARCHITECTURE.md §6.2; plans/67-world-layers.md, 5d): which texture, source rectangle,
+//! position and tint each wall, tile and liquid cell draws, ported from vanilla's `WallDrawing.DrawWalls`,
+//! `TileDrawing.DrawSingleTile` / `GetTileDrawData` / `DrawBasicTile` and the liquid renderer. The SpriteBatch calls
+//! become [`DrawCmd`]s that the client turns into sprites; nothing here knows about the renderer.
+//!
+//! Positions are world pixels (tile × 16). Colours are vanilla's 0-255 RGBA (`Color`), not premultiplied: XNA's
+//! `Color` constants are what vanilla passes to SpriteBatch, so the client premultiplies nothing (vanilla's
+//! `BlendState.AlphaBlend` treats them as premultiplied already).
+//!
+//! Liquid (`liquid.rs`) is a still frame: no wave mask or scrolling, the biome's water style at full alpha, shimmer's
+//! four corner colours averaged into one (`DrawCmd` has one colour), no lava bubbles.
+//!
+//! What this does not do yet (plan 67 lists it): lighting (step 6: every cell is lit white, so walls and tiles that
+//! vanilla would skip in darkness are drawn), animation (`Main.tileFrame` and the cage-critter frames stay at their
+//! first frame until the update drives [`DrawEnv`]), particles, paint (`TilePaintSystemV2`), and the special passes
+//! (trees, wind-swayed grass and vines, flames, the multi-tile special draws).
+
+pub mod liquid;
+pub mod tile_data;
+mod tiles;
+mod walls;
+
+pub use liquid::{draw_liquid, draw_liquid_behind_tile};
+pub use tiles::draw_tiles;
+pub use walls::draw_walls;
+
+/// A texture the draw commands use, by content key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Tex {
+    /// `Images/Tiles_{n}`.
+    Tile(u16),
+    /// `Images/Wall_{n}`.
+    Wall(u16),
+    /// `Images/Glow_{n}` (`TextureAssets.GlowMask[n]`).
+    Glow(u16),
+    /// `Images/Liquid_{n}` (`TextureAssets.Liquid[n]`): liquid drawn behind partial tiles.
+    Liquid(u16),
+    /// `Images/LiquidSlope_{n}` (`TextureAssets.LiquidSlope[n]`): the same, behind slopes.
+    LiquidSlope(u16),
+    /// `Images/Misc/water_{n}`: the liquid renderer's sheets (water styles; lava 1, honey 11, shimmer 14).
+    Water(u16),
+}
+
+impl Tex {
+    pub fn key(&self) -> String {
+        match self {
+            Tex::Tile(n) => format!("Images/Tiles_{n}"),
+            Tex::Wall(n) => format!("Images/Wall_{n}"),
+            Tex::Glow(n) => format!("Images/Glow_{n}"),
+            Tex::Liquid(n) => format!("Images/Liquid_{n}"),
+            Tex::LiquidSlope(n) => format!("Images/LiquidSlope_{n}"),
+            Tex::Water(n) => format!("Images/Misc/water_{n}"),
+        }
+    }
+}
+
+/// One textured quad, as vanilla's `tileBatch.Draw(texture, position, source, color, …, effects)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawCmd {
+    pub tex: Tex,
+    /// Source rectangle in the texture (x, y, w, h).
+    pub src: [i32; 4],
+    /// Top-left in world pixels; the size is the source size.
+    pub pos: [f32; 2],
+    /// Vanilla's 0-255 RGBA.
+    pub color: [u8; 4],
+    /// `SpriteEffects.FlipHorizontally`.
+    pub flip_x: bool,
+}
+
+/// The visible tile range, ends exclusive, as `TileDrawing.GetScreenDrawArea` computes it from the camera.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Area {
+    pub x0: i32,
+    pub x1: i32,
+    pub y0: i32,
+    pub y1: i32,
+}
+
+impl Area {
+    /// The tiles a view of `width` × `height` pixels with its top left at world pixel (`left`, `top`) covers, with
+    /// vanilla's margins (`GetScreenDrawArea`: one tile before, two after, clamped five tiles inside the world).
+    pub fn for_view(left: f32, top: f32, width: f32, height: f32, max_x: i32, max_y: i32) -> Self {
+        let x0 = ((left / 16.0 - 1.0) as i32).max(5);
+        let x1 = (((left + width) / 16.0) as i32 + 2).min(max_x - 5);
+        let y0 = ((top / 16.0 - 1.0) as i32).max(5);
+        let y1 = (((top + height) / 16.0) as i32 + 5).min(max_y - 5);
+        Self { x0, x1, y0, y1 }
+    }
+
+    /// Grown by `tiles` on every side, clamped like [`Area::for_view`]. The liquid pass draws with vanilla's
+    /// off-screen range (192 px, 12 tiles): its opacity pass stops short of the bottom of the area it is given.
+    pub fn grown(&self, tiles: i32, max_x: i32, max_y: i32) -> Self {
+        Self {
+            x0: (self.x0 - tiles).max(5),
+            x1: (self.x1 + tiles).min(max_x - 5),
+            y0: (self.y0 - tiles).max(5),
+            y1: (self.y1 + tiles).min(max_y - 5),
+        }
+    }
+}
+
+/// XNA's `Color * float`: each channel scaled and truncated, then clamped to 0-255.
+pub fn color_mul(c: [u8; 4], s: f32) -> [u8; 4] {
+    c.map(|v| ((v as f32 * s) as i32).clamp(0, 255) as u8)
+}
+
+/// What drawing reads besides the world: animation state and light. Steps 6 and 7 fill it; until then it is the
+/// still, fully lit default.
+#[derive(Clone, Debug)]
+pub struct DrawEnv {
+    /// `Main.tileFrame[type]` (animation frame per tile type); missing types are 0.
+    pub tile_frame: std::collections::HashMap<u16, i32>,
+    /// `Main.tileFrameCounter[type]`.
+    pub tile_frame_counter: std::collections::HashMap<u16, i32>,
+    /// `Main.wallFrame[wall]`.
+    pub wall_frame: std::collections::HashMap<u16, i32>,
+    /// `Main.WindForVisuals`.
+    pub wind_for_visuals: f32,
+    /// `Main.ShouldShowInvisibleBlocksAndWalls()`.
+    pub show_invisible: bool,
+    /// The rest of vanilla's animation and effect state drawing reads (disco colours, the text pulse, critter-cage
+    /// frames, the weather vane, pressure plates, ...), at vanilla's resting values until the update drives it.
+    pub anim: tile_data::DrawAnim,
+    /// `Main.shimmerAlpha`.
+    pub shimmer_alpha: f32,
+}
+
+impl Default for DrawEnv {
+    fn default() -> Self {
+        Self {
+            tile_frame: Default::default(),
+            tile_frame_counter: Default::default(),
+            wall_frame: Default::default(),
+            wind_for_visuals: 0.0,
+            show_invisible: false,
+            anim: tile_data::DrawAnim::default(),
+            shimmer_alpha: 0.0,
+        }
+    }
+}
+
+impl DrawEnv {
+    /// `Main.DiscoR`, `DiscoG`, `DiscoB`.
+    pub fn disco(&self) -> [u8; 3] {
+        self.anim.disco.map(|v| v.clamp(0, 255) as u8)
+    }
+
+    pub fn tile_frame(&self, ty: u16) -> i32 {
+        self.tile_frame.get(&ty).copied().unwrap_or(0)
+    }
+
+    pub fn tile_frame_counter(&self, ty: u16) -> i32 {
+        self.tile_frame_counter.get(&ty).copied().unwrap_or(0)
+    }
+
+    pub fn wall_frame(&self, wall: u16) -> i32 {
+        self.wall_frame.get(&wall).copied().unwrap_or(0)
+    }
+
+    /// `Lighting.GetColor(x, y)`: white until lighting exists (step 6).
+    pub fn light(&self, _x: i32, _y: i32) -> [u8; 4] {
+        [255, 255, 255, 255]
+    }
+}

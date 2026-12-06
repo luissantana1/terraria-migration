@@ -462,6 +462,7 @@ dependencies = [
  "trs_platform",
  "trs_render",
  "trs_render_vk",
+ "trs_world",
 ]
 
 [[package]]

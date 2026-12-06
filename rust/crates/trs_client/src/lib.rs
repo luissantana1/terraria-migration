@@ -1,0 +1,6 @@
+//! The native client's library half (the binary is `main.rs`): content loading and the world view, shared with the
+//! examples.
+
+pub mod content;
+pub mod png;
+pub mod world_view;

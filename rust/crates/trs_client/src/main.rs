@@ -13,6 +13,9 @@
 //! - `TRS_CONTENT=path`          the Terraria install or its `Content` folder (default: the usual Steam paths)
 //! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
 //! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
+//! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, starting at the spawn
+//! - `TRS_WORLD_AT=x,y`          start at this tile instead
+//! - `TRS_WORLD_PAN=px`          pan right by px pixels per frame (timing runs; new sections frame as they appear)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -23,9 +26,8 @@ use trs_platform::{Event, FrameLimiter, Platform, WindowMode};
 use trs_render::{FrameStats, FrameStatus, Renderer, Scene, Sprite};
 use trs_render_vk::{Options, VulkanRenderer};
 
-mod content;
-
-use content::Content;
+use trs_client::content::Content;
+use trs_client::world_view::WorldView;
 
 /// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
 const SPIKE_BUDGET: Duration = Duration::from_micros(33_333);
@@ -99,6 +101,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     if let Some(spec) = env("TRS_LOAD") {
         content.request_groups(&spec);
     }
+    let mut world = match env("TRS_WORLD") {
+        Some(path) => {
+            let t = Instant::now();
+            let w = trs_world::wld::load(std::path::Path::new(&path)).map_err(|e| format!("{path}: {e}"))?;
+            eprintln!("[client] world {} ({}x{}) read in {:?}", w.name, w.width, w.height, t.elapsed());
+            let (sx, sy) = env("TRS_WORLD_AT")
+                .and_then(|s| s.split_once(',').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
+                .unwrap_or(w.spawn);
+            let mut v = WorldView::new(w, 1);
+            v.look_at_tile(sx, sy, platform.drawable_size());
+            Some(v)
+        }
+        None => None,
+    };
+    let mut held = [false; 4];
+    let auto_pan: f32 = env("TRS_WORLD_PAN").and_then(|s| s.parse().ok()).unwrap_or(0.0);
+    let mut world_cpu = Duration::ZERO;
+    let mut world_cpu_max = Duration::ZERO;
+    let mut world_frames = 0u32;
     let exit_when_loaded = env("TRS_EXIT_WHEN_LOADED").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
     let mut load = LoadFrames::default();
     let mut last_frame: Option<Instant> = None;
@@ -116,6 +137,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 Event::Quit => break 'main,
                 // Escape (USB HID usage 0x29) quits until step 9 brings vanilla's bindings.
                 Event::Key { scancode: 41, pressed: true, .. } => break 'main,
+                // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
+                Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
                 Event::Resized { width, height } => renderer.resize(width, height),
                 Event::Minimized => renderer.resize(0, 0),
                 Event::Restored => {
@@ -140,7 +163,21 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
 
         content.pump(&mut renderer);
         let (dw, dh) = platform.drawable_size();
-        test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
+        sprites.clear();
+        if let Some(v) = &mut world {
+            let speed = 16.0;
+            v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
+            v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
+            v.camera[0] += auto_pan;
+            let t0 = Instant::now();
+            v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            let dt = t0.elapsed();
+            world_cpu += dt;
+            world_cpu_max = world_cpu_max.max(dt);
+            world_frames += 1;
+        } else {
+            test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
+        }
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
         let (ready, total) = content.progress(&renderer);
         let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
@@ -204,6 +241,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         s.max_frame_upload as f64 / 1e6
     );
     eprintln!("[client] content: {}", content.report());
+    if world_frames > 0 {
+        eprintln!(
+            "[client] world draw (framing + draw selection + sprites, CPU): mean {:.2} ms, worst {:.2} ms over {} frames, {} sprites last frame",
+            world_cpu.as_secs_f64() * 1000.0 / world_frames as f64,
+            world_cpu_max.as_secs_f64() * 1000.0,
+            world_frames,
+            sprites.len()
+        );
+    }
     if content.load_started.is_some() {
         eprintln!(
             "[client] loading frames: {} drawn, worst {:.1} ms, {} over the {:.1} ms budget{}",
