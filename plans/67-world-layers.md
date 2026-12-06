@@ -124,3 +124,55 @@ messages. These are my own looks; the frame comparison against vanilla is still 
 - Liquid: the biome's water style is fixed at 0; shimmer's four corner colours are averaged into one (`DrawCmd` has
   one colour), which shows as vertical banding; the wave shader and lava bubbles are not drawn.
 - The worst-case section framing (14.8 ms) is the number to watch.
+
+## Handoff (2026-12-05)
+
+**State.** 5a-5d are done and committed locally (`1468c73`, `bc5b6aa`, `24c48b0`, `f821344`, `5d34157`); nothing
+after `a46bff5` is pushed (push only when the user asks). The native client draws real worlds from the ported code.
+
+**Code map.**
+- `rust/crates/trs_world/`: `tile.rs` (vanilla `Tile` layout), `wld.rs` (world reader), `tables.rs` (generated
+  content tables) and `idset.rs`, `rng.rs` (`UnifiedRandom`), `frame/` (framing: `mod.rs` `Framer`, `cosmetic.rs`,
+  `wall.rs`), `draw/` (draw selection: `mod.rs` `DrawCmd` / `DrawEnv` / `Area` / `Tex`, `walls.rs`, `tiles.rs`,
+  `tile_data.rs`, `liquid.rs`), examples `inspect`, `frame_compare`, `find_liquid`.
+- `rust/crates/trs_client/`: `world_view.rs` (lazy section framing, draw order, `DrawCmd` → `Sprite`), `content.rs`
+  (asset thread, on-demand textures), `main.rs` (`TRS_WORLD`, `TRS_WORLD_AT`, `TRS_WORLD_PAN`), examples `snapshot`
+  and `world_snapshot`.
+- `csharp/server/PortDiag/WorldTablesDump.cs` and `WorldFramesDump.cs` (oracle-side dumps), `tools/gen-world-tables.py`.
+
+**How to run and check.**
+```
+cd rust
+cargo test --release -p trs_world                       # 32 tests, incl. the 233-table sweep when the dump exists
+cargo run --release -p trs_client --example world_snapshot -- ~/.cache/ref-sandbox-1/Worlds/The_Dope_Base.wld /tmp/w.png 2050,1105
+TRS_WORLD=$HOME/.cache/ref-sandbox-1/Worlds/The_Dope_Base.wld ./target/release/trs_client     # arrows pan, Esc quits
+```
+- Framing check against vanilla (rerun after any change to `frame/` or to the tables):
+  `WORLD_FRAMES_DUMP=$PWD/reports/world-tables/frames.bin tools/run-oracle-server.sh Kingdom_of_Hoodlums out.txt 2`,
+  then `cargo run --release -p trs_world --example frame_compare -- <world> ../reports/world-tables/frames.bin`.
+  It must report 0 differences.
+- Content tables: after a game update or a new table need, rerun
+  `WORLD_TABLES_DUMP=$PWD/reports/world-tables/dump.txt tools/run-oracle-server.sh Kingdom_of_Hoodlums out.txt 2` and
+  `tools/gen-world-tables.py reports/world-tables/dump.txt`. Dumps live in `reports/` (ignored; game-derived).
+- Worlds: only the sandbox (`~/.cache/ref-sandbox-1/Worlds/`), read-only. Kingdom_of_Hoodlums is dry; use
+  The_Dope_Base or The_Stormy_Forge_of_Gossip for liquid. Never open the real saves.
+
+**Next, in order.**
+1. **5e:** zoom in the world view (vanilla's range is 1× to 2×: scale the sprites' destination and the area), then step
+   5 is complete except its gate.
+2. **The step 5 gate** (frame comparison against vanilla's client at matched states) needs the user's quiet machine:
+   do not start it until they say so. Everything else in step 5 is checked headlessly.
+3. **Step 6, lighting** (`PLATFORM_ARCHITECTURE.md` §6.5): vanilla's `LightingEngine` on GPU compute with a CPU
+   reference. `DrawEnv::light` is the hook every pass already calls; walls and tiles then also need their dark-skip
+   and per-corner (sliced) drawing, noted in `walls.rs` / `tiles.rs`.
+4. The open items above (animation state into `DrawEnv`, tree tops and the other special passes, paint, shimmer's
+   corner colours) belong with steps 6-7; take them when their step needs them.
+
+**Rules that bit during this work.**
+- Any frame or draw change must keep `frame_compare` at 0 differences; a difference is a port bug unless it is one
+  of the recorded engine-design differences (`VALIDATION_RULES.md`).
+- When porting vanilla code, read the whole method: two of 5d's bugs were guesses (`GetCactusType`, `FullTile`)
+  that the source contradicted.
+- Subagents did the three largest ports (`cosmetic.rs`, `tile_data.rs`, `liquid.rs`) in their own files against an
+  interface written first; their reports listed every placeholder, which is how the texture-sheet mistake and the
+  `rockLayer` gap were caught.
