@@ -112,6 +112,7 @@ public static class Oracle
 		NpcBridge.AiCensusTick(_tick);
 		Emit();
 		GameplayTrace.Tick(_tick);
+		WorldTablesDump.Run();
 		if (WorldItemSnapshot.On)
 		{
 			WorldItemSnapshot.Tick(_tick);

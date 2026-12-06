@@ -2,10 +2,8 @@
 //! `cargo run --release -p trs_world --example inspect -- path/to/World.wld`
 fn main() {
     let path = std::env::args().nth(1).expect("world file");
-    let data = std::fs::read(&path).unwrap();
     let t = std::time::Instant::now();
-    // Slopes kept for every type here; the loader proper uses TileID.Sets.SaveSlopes (plan 67, 5b).
-    let w = trs_world::wld::read(&data, &|_| true).unwrap_or_else(|e| panic!("{e}"));
+    let w = trs_world::wld::load(std::path::Path::new(&path)).unwrap_or_else(|e| panic!("{e}"));
     let took = t.elapsed();
     let mut active = 0;
     let mut walls = 0;

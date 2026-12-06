@@ -75,6 +75,12 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Reads a world file with vanilla's `TileID.Sets.SaveSlopes`.
+pub fn load(path: &std::path::Path) -> Result<World, WldError> {
+    let data = std::fs::read(path).map_err(|e| WldError::Io(format!("{}: {e}", path.display())))?;
+    read(&data, &|ty| crate::tables::tile_sets::SAVE_SLOPES.has(ty as u32))
+}
+
 /// Reads a world. `save_slopes(type)` is `TileID.Sets.SaveSlopes` (solid tiles and `NonSolidSaveSlopes`): slope bits
 /// in the file only apply to those types, as in `LoadWorldTiles`.
 pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, WldError> {
