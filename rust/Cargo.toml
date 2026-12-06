@@ -7,6 +7,7 @@ members = [
     "crates/trs_render_vk",
     "crates/trs_client",
     "crates/trs_assets",
+    "crates/trs_world",
 ]
 # A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
 # `-p trs_client` or `--workspace`.
