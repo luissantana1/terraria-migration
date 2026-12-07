@@ -480,6 +480,7 @@ name = "trs_present"
 version = "0.1.0"
 dependencies = [
  "trs_render",
+ "trs_world",
 ]
 
 [[package]]

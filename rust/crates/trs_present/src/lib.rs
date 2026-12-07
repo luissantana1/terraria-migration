@@ -8,6 +8,7 @@
 //! - [`entity`]: an entity as presentation reads it, and the stand-in draw used until the real draw code is ported.
 
 pub mod dispatch;
+pub mod dust;
 pub mod draw_list;
 pub mod entity;
 pub mod interp;

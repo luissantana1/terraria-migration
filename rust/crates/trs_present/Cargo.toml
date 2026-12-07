@@ -8,3 +8,4 @@ publish.workspace = true
 # Vulkan, so its checks run headless (PLATFORM_ARCHITECTURE.md §6.3, §10; plans/69-entities-dust-backgrounds-shaders.md).
 [dependencies]
 trs_render = { path = "../trs_render" }
+trs_world = { path = "../trs_world" }
