@@ -349,16 +349,32 @@ fn goblin_shark(r: &mut NpcRecord) {
         wet_turn(r, std::f32::consts::PI as f64, std::f32::consts::PI * 2.0);
         return;
     }
+    out_of_water_decay(r);
     grounded_sprite_from_direction(r);
 }
 
-/// 461 CreatureFromTheDeep (aiStyle 3). Wet: [`wet_turn`] with the 3.14 and 6.28 constants. Out of water the grounded
-/// facing (the rotation decay is not in this step).
+/// The out-of-water `rotation` decay of 620 and 461 (vanilla 69371-69381 and 76312-76322): wrap above 3.14 by 6.28,
+/// zero inside (-0.01, 0.01), else scale by 0.9. Run in the simulation (plan 69, 7c part 2), since the next wet turn
+/// blends from this value.
+fn out_of_water_decay(r: &mut NpcRecord) {
+    if (r.rotation as f64) > 3.14 {
+        r.rotation -= 6.28;
+    }
+    if (r.rotation as f64) > -0.01 && (r.rotation as f64) < 0.01 {
+        r.rotation = 0.0;
+    } else {
+        r.rotation *= 0.9;
+    }
+}
+
+/// 461 CreatureFromTheDeep (aiStyle 3). Wet: [`wet_turn`] with the 3.14 and 6.28 constants. Out of water the rotation
+/// decay, then the grounded facing.
 fn creature_from_the_deep(r: &mut NpcRecord) {
     if r.wet != 0 {
         wet_turn(r, 3.14, 6.28);
         return;
     }
+    out_of_water_decay(r);
     grounded_sprite_from_direction(r);
 }
 
@@ -411,6 +427,22 @@ mod tests {
 
     fn rec(t: i32) -> NpcRecord {
         NpcRecord { npc_type: t, ..NpcRecord::default() }
+    }
+
+    #[test]
+    fn goblin_shark_and_creature_decay_rotation_out_of_water() {
+        for t in [620, 461] {
+            let mut r = rec(t);
+            r.rotation = 1.0;
+            apply(&mut r);
+            let rot = r.rotation;
+            assert!((rot - 0.9).abs() < 1e-6, "type {t}: {rot}");
+        }
+        let mut r = rec(461);
+        r.rotation = 0.005;
+        apply(&mut r);
+        let rot = r.rotation;
+        assert_eq!(rot, 0.0);
     }
 
     #[test]

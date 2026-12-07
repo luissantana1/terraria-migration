@@ -44,6 +44,7 @@ internal static unsafe partial class NpcBridge
 
 	internal static void AiCensusTick(long tick)
 	{
+		NpcFrameFixture.Tick(tick); // plan 69, 7c part 2 step 4: the frame interaction fixture (NPC_FRAME_FIXTURE=1)
 		if (PortDiagEnv.Get("NPC_AI_CENSUS") != "1" || tick < NpcCensusFirstTick || (tick - NpcCensusFirstTick) % NpcCensusBatchTicks != 0) return;
 		if (_npcCensusTypes == null)
 		{
