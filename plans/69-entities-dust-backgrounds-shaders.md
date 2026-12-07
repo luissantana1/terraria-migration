@@ -1377,6 +1377,20 @@ NPC draw at draw time from the snapshot (plan 69, 7c audit): the frames and `fra
 types are computed at draw time, with the rotation already decayed by the sim as above. 656 remains a managed exception
 until its town-NPC block is ported (the decision above).
 
+**frame_sim note (2026-12-07, the `ai[0]` 16/17 counters): what must move into frame_sim when managed FindFrame is
+retired for the town types** (NPC_FRAME_SIM extended, or step 10). The 16/17 branch (NPC.cs 70297-70347, `talk_pair` in
+`npc_frame.rs`) writes the neighbour's `localAI[2]` or `localAI[3]` (`Main.npc[ai[2]]`, never this NPC's), and its side
+draws (`Main.rand.Next(2)` in the loop) pick which one. Those counters are simulation state: AI_007 reads them for gameplay
+(so the bumps, with their side draws on the simulation stream, belong in frame_sim, not in the presentation):
+- 54247-54249: `localAI[3]` countdown;
+- 54390 and 54404: `localAI[3] == 0` checks (the wander and idle choices);
+- 54599-54662: the walk, drown and position timers (`localAI[3]` reads and writes);
+- 54851-54857: the `localAI[2]` stuck counter (`>= 30`);
+- 55907-55915: AI_007 seeds the counters (`Main.rand` draws).
+Until then the simulation keeps running the managed FindFrame for the town types (they are not in NPC_FRAME_SIM), so the
+bumps happen in the sim, and the presentation only reads the counters from the snapshot (7c part 4, the overlay removal
+below). The emote ids (`SelectRandom`, `PickNPCEmote`) are presentation draws; only the side draws change the counters.
+
 ## 7c part 3 status (2026-12-07): design and the first frame batch; the draw path, the probe checks and the rest not done
 
 **Design (decided here; no decision of the user changes).**
@@ -2317,3 +2331,46 @@ from an oracle run (`SIM_SNAPSHOT_DUMP`, `NPC_FRAME_FIXTURE=1`, `ORACLE_SLOT=1`)
 4. Gameplay reads of `localAI[2]`/`[3]` in the other AI routines that set `ai[0]` 3/4/16/17: not scanned (AI_007 does not read them; FindFrame's emote branch is the only town frame reader). The overlay is presentation-only, so it cannot change gameplay; it can only differ from vanilla's presentation if vanilla's counters are non-zero from other code.
 
 **Handoff (2026-12-07, after the emote batch steps 3-4).** The emote batch is in the frame and the client for every town branch: 7/19, 3/4, 16/17 and 633 (plus 11 and 24 from before). Next: item 1 above (the headless check), then item 2 (the byte check), then the netMode row. Commits: `e0e1f73` (3.1), `17de867` (3.2-3.3). The NPC emote bug can be marked fixed only after item 1 shows the bubbles in the client.
+
+## 7c part 4 status (2026-12-07, the overlay removed; the NPC emote bug fixed): the counters are the snapshot's, the headless pair check passes
+
+The presentation no longer keeps `localAI[2]`/`[3]` of its own (`Slot::local_ai` and the bump of the neighbour's overlay are
+gone). `npc_frame::Talk` and `Neighbour` take the counters from the snapshot rows (`EntitySnap.local_ai[2]`/`[3]`, the
+simulation's values); `FrameEffects::neighbour_bump` is removed; the 16 branch keeps its in-call increments for the side
+rule (vanilla does the same within one call). The presentation writes no counter.
+
+| Step | State | Check |
+|---|---|---|
+| 1. Overlay removal: `npcs.rs` reads `counters_of(row)` for this NPC and the neighbour; `npc_frame::talk_pair` has no bump output; `npc_frame_check` feeds the counters of each probe line (`sl`, `nbl`: vanilla's localAI after the call, which is what the sim's row carries for that tick) | done | build and tests below |
+| 2. Probe: `npc_frame_check` on the existing run (`scratchpad/probe7c4s1/run5.out`, the scenarios `a3n*` and `a16n*`, 2,407 keys, 457,640 ticks) | done: **0 index, 0 counter, 0 spriteDirection, 0 bubble-time, 0 anchor, 0 pair-id-out-of-set, 0 own-counter writes** (1,111 bubbles compared) | `cargo run --release -p trs_present --example npc_frame_check -- <run5.out>` |
+| 3. Headless pair: a v7 dump built from `dump-7.bin` by a temporary encoder (removed; the dump is `scratchpad/pair/pair.bin`; The_Dope_Base slot copy, view 2145,274): a Guide at slot 1 with `ai[0]` 16 and `ai[2]` 2, a second Guide at slot 2 (`ai[0]` 0) 40 px to the right, the player row kept; `TRS_NPCS=1 TRS_DUST=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump> world_snapshot` (960x540) | done: `[client] effects: ... emote bubbles 2; made: ... emotes 6` (three pairs, at 40, 100 and 160: a bubble over each Guide each time); both Guides show a bubble in the picture (viewed) | scratch files in `scratchpad/pair/` |
+| 4. Flag off (`TRS_NPCS`, `TRS_DUST` unset): PNG **byte-identical** to the `00ba2fc` build (a scratch worktree, removed) at 2145,274 and 2202,224 (960x540) | done | `cmp` |
+| 5. `light_compare` (Kingdom_of_Hoodlums slot copy, `light-kingdom.bin`): 0 differ, PASS; `sky_compare` with `SKY_ATMO=0` (`sky.txt`): 1,044 times, 0 differ, PASS; `cargo test -p trs_render_vk --test light`: ok; `frame_compare` (Kingdom slot copy, `frames.bin`): 0 frames differ, 0 walls differ, 0 type/active differences | done | as listed |
+| 6. Tests: `cargo test --release -p terraria_rs -p trs_present -p trs_client`: 1539, 25 and 176 passed | done | |
+
+**Limits (open, recorded).**
+- **The counters are one snapshot tick.** The client holds one dump (`TRS_SNAPSHOT_DUMP`), so in the client the counters
+  stay as the dump has them: the side rule of a pair does not see the bumps of earlier pairs. The counters move only with a
+  live per-tick snapshot (the netcode step). The overlay had let the client's counters move; that is given up on purpose
+  (the coordinator's decision), and the emote ids of the client's pairs follow the dump's counters until the live feed.
+- **Post-tick, not pre-tick, counters.** The row carries the counters after the sim's tick, so the side rule reads one
+  bump ahead of vanilla's in-call input (vanilla reads the counters before the call). The effect is on the emote ids
+  only (which of 36-38 or 33-35 is said, and the presentation stream's draws): the time, the anchor, the frame and the
+  bubble count do not change, and the probe checks those, not the ids. Decide before the live feed: keep it (a random
+  presentation choice, in the same distribution class as the emote draws), or have the snapshot carry the pre-call values.
+- The probe's neighbour-slot oddity (the slot's `NPC` object is replaced between ticks; the probe re-places it before each
+  call) is still unexplained: an open probe item. It does not change the frame sequence, only which object the neighbour
+  read sees.
+- The netMode question (step 13, unchanged): the client takes the netMode 0 branches (one bubble per pair, on the client
+  that draws the NPC); vanilla's client shows none of the `NewBubbleNPC` bubbles (`EmoteBubble.cs` 136-139). Netcode item
+  on the step-13 list; not a VALIDATION_RULES row.
+
+**Result.** The NPC emote bug (the ai[0] 3/4 and 16/17 bubbles missing from the client's NPC layer, and the headless check
+open) is **fixed** on the single-player view: the speaker and its neighbour both show their bubbles in the headless run,
+the probe has 0 mismatches, and the flag-off pictures and the light, sky and frame checks are unchanged.
+
+**Handoff (2026-12-07, after the overlay removal).** The emote batch is closed for the single-player view. Next, in
+order: the step-13 items (netMode of the bubbles, the pre-call counter question, the static-dump limit above); the
+managed FindFrame retirement for the town types moves the 16/17 bumps into frame_sim (the note above) before NPC_FRAME_SIM
+covers them; the neighbour-slot probe oddity stays open. Commits: this one (the overlay removal, the probe checker, the
+plan and the CLAUDE.md pointer).

@@ -53,8 +53,6 @@ fn main() {
     let mut prev_counter: HashMap<String, f64> = HashMap::new();
     // The effects' random draws: the port's presentation stream (vanilla's draws differ by design).
     let mut rng = UnifiedRandom::new(20261207);
-    // The presentation overlay of localAI[2], localAI[3] (`ai[0]` 16): per scenario key for the NPC and its neighbour.
-    let mut overlay: HashMap<String, [i32; 2]> = HashMap::new();
     for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
         let Some(rest) = line.strip_prefix("[frame-seq] npc ") else { continue };
         let mut tokens = rest.split(' ');
@@ -71,15 +69,13 @@ fn main() {
         };
         let velocity = [kv["vx"].parse::<f32>().unwrap(), kv["vy"].parse::<f32>().unwrap()];
         // The emote exchange's inputs (`ct` CanTalk of this NPC, `nbt` the neighbour's type or -1, `nbct` its CanTalk). The
-        // probe's neighbour has no local counters at the start, as the port's overlay (reset on spawn).
+        // counters are the ones vanilla's FindFrame left on the line (`sl`, `nbl`: this NPC's and the neighbour's localAI[2],
+        // [3] after the call), which is what a snapshot row carries for the tick (plan 69, 7c part 4, the counters are the sim's).
         let nb_type: i32 = kv.get("nbt").map_or(-1, |v| v.parse().unwrap());
-        let nbkey = format!("{key}/nb");
-        let self_local = overlay.get(&key).copied().unwrap_or([0, 0]);
-        let nb_local = overlay.get(&nbkey).copied().unwrap_or([0, 0]);
         let talk = Talk {
             can_talk: kv.get("ct") == Some(&"1"),
-            local_ai: self_local,
-            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: nb_local }),
+            local_ai: counters(kv.get("sl")),
+            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: counters(kv.get("nbl")) }),
         };
         let input = FrameInput {
             npc_type,
@@ -101,9 +97,6 @@ fn main() {
         }
         let mut fx = FrameEffects::default();
         let handled = advance_fx(&input, state, &mut rng, &mut fx);
-        if let Some(k) = fx.neighbour_bump {
-            overlay.entry(nbkey).or_insert([0, 0])[k] += 1;
-        }
         let index: i32 = kv["index"].parse().unwrap();
         let counter: f64 = kv["counter"].parse().unwrap();
         let dir: i32 = kv["dir"].parse().unwrap();
@@ -250,6 +243,14 @@ fn main() {
     println!("bubble sets (all bubbles per tick): anchor-only mismatches {anchor_total} (the emote total above also counts time mismatches)");
     println!("pair emote ids out of the fixed set: {pair_total}; vanilla writes to the NPC's own counters: {self_total}");
     println!("gore spawns in ai[0] 11 bursts (random, not compared): vanilla {gore_v}, port {gore_p}");
+}
+
+/// A probe line's `a,b` counter pair (`-` or absent: none, as 0,0).
+fn counters(v: Option<&&str>) -> [i32; 2] {
+    match v.and_then(|x| x.split_once(',')) {
+        Some((a, b)) => [a.parse::<f32>().unwrap() as i32, b.parse::<f32>().unwrap() as i32],
+        None => [0, 0],
+    }
 }
 
 /// The key of a probe line for the reset bookkeeping (the same key as the checker's).

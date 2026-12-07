@@ -48,9 +48,6 @@ pub struct FrameEffects {
     /// `EmoteBubble.NewBubble` x2 of `ai[0]` 16 (NPC.cs 70366-70367, 70374-70375): the emote of the NPC itself and the
     /// neighbour's emote, both at `time` (45 or 75). The emotes are fixed (36-38, 33-35 at the 160 frame), not picked.
     pub pair: Option<EmotePair>,
-    /// The neighbour's counter the `ai[0]` 16 branch increments this tick: `Some(0)` for `localAI[2]`, `Some(1)` for
-    /// `localAI[3]` (the neighbour's, in `FrameInput::talk.local_ai` order). The caller applies it to its overlay.
-    pub neighbour_bump: Option<usize>,
 }
 
 /// A `NewBubbleNPC` call of the `ai[0]` 3/4 exchange or the 7/19 branch: its time, the anchor (the neighbour when
@@ -121,8 +118,9 @@ pub struct FrameInput {
 }
 
 /// What the emote exchange of `ai[0]` 3/4 and 16/17 reads (NPC.cs 70095-70400). `can_talk` is `NPC.CanTalk` of this NPC
-/// (`cantalk::can_talk` with its `aiStyle` and `velocity.Y`). `local_ai` is the presentation overlay of this slot's
-/// `localAI[2]` and `localAI[3]` (the emote counters; reset with the slot). `neighbour` is `Main.npc[ai[2]]`.
+/// (`cantalk::can_talk` with its `aiStyle` and `velocity.Y`). `local_ai` is this NPC's
+/// `localAI[2]` and `localAI[3]` as the snapshot row carries them (the emote counters; the simulation writes them, and the
+/// presentation only reads them: it keeps no counters of its own). `neighbour` is `Main.npc[ai[2]]`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Talk {
     pub can_talk: bool,
@@ -130,7 +128,7 @@ pub struct Talk {
     pub neighbour: Option<Neighbour>,
 }
 
-/// `Main.npc[ai[2]]` for the emote exchange: its type, its `CanTalk`, and its overlay counters (`localAI[2]`, `localAI[3]`).
+/// `Main.npc[ai[2]]` for the emote exchange: its type, its `CanTalk`, and its counters (`localAI[2]`, `localAI[3]`, from its row).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Neighbour {
     pub npc_type: i32,
@@ -294,8 +292,9 @@ fn pair_frames(fc: f64, n: i32) -> (i32, Option<i32>) {
 }
 
 /// NPC.cs 70195-70400: `ai[0]` 16 (the two NPCs say a fixed emote, 36-38, each to the other's bubble, the picks by the
-/// `localAI[2]`/`localAI[3]` counters of the pair) and 17 (the frame cycle only), with `CanTalk`. The neighbour's counter that
-/// vanilla increments is reported in `fx.neighbour_bump` (vanilla writes `Main.npc[ai[2]].localAI`, never this NPC's).
+/// `localAI[2]`/`localAI[3]` counters of the pair) and 17 (the frame cycle only), with `CanTalk`. The counters are the
+/// inputs (the snapshot's); the increments vanilla makes on the neighbour's counter (`Main.npc[ai[2]].localAI`) are the
+/// simulation's, not this function's.
 fn talk_pair(input: &FrameInput, state: &mut FrameState, num60: i32, rng: &mut UnifiedRandom, fx: &mut FrameEffects) {
     state.frame_counter += 1.0;
     let num96 = state.frame;
@@ -341,14 +340,12 @@ fn talk_pair(input: &FrameInput, state: &mut FrameState, num60: i32, rng: &mut U
                 num106 = 2;
             }
         }
-        let mut bump = None;
+        // The increments are local to this call: the check below reads them (vanilla does the same on the same call).
         if num106 == 0 {
             num101 += 1;
-            bump = Some(1);
         }
         if num106 == 1 {
             num102 += 1;
-            bump = Some(0);
         }
         let mut num108 = [38, 37, 36][rng.next_max(3) as usize];
         let mut num109 = num108;
@@ -378,7 +375,6 @@ fn talk_pair(input: &FrameInput, state: &mut FrameState, num60: i32, rng: &mut U
             }
         }
         fx.pair = Some(EmotePair { this: num108, neighbour: num109, time });
-        fx.neighbour_bump = bump;
     }
     state.frame = index;
     if state.frame_counter >= 420.0 {
@@ -1750,9 +1746,6 @@ mod tests {
                 got.push((tk, p.time));
                 assert!([36, 37, 38, 33, 34, 35].contains(&p.this) && [36, 37, 38, 33, 34, 35].contains(&p.neighbour));
             }
-            if fx.neighbour_bump.is_some() {
-                assert!(fx.pair.is_some(), "the counter moves only with the pair");
-            }
         }
         assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), vec![40, 100, 160]);
         assert_eq!(got.iter().map(|g| g.1).collect::<Vec<_>>(), vec![45, 45, 75]);
@@ -1761,29 +1754,27 @@ mod tests {
         for _ in 0..320 {
             let mut fx = FrameEffects::default();
             assert!(advance_fx(&j, &mut st17, &mut rng, &mut fx));
-            assert!(fx.pair.is_none() && fx.neighbour_bump.is_none() && fx.pick_bubble.is_none());
+            assert!(fx.pair.is_none() && fx.pick_bubble.is_none());
         }
     }
 
     #[test]
-    fn talk_pair_bumps_only_the_neighbours_counter_and_only_when_the_counters_allow() {
-        // With both counters at 0 the pair always picks 2 (no bump), so the probe's fixture never moves them. With this
-        // NPC's localAI[3] at 1 the first draw of 0 is allowed (the neighbour's localAI[2] 0 < 1): the bump is index 1.
-        let mut bumps = Vec::new();
-        for seed in 1..=40 {
-            let mut rng = UnifiedRandom::new(seed);
+    fn talk_pair_is_a_function_of_its_inputs_and_takes_the_counters_it_is_given() {
+        // The counters come from the snapshot and nothing is kept between calls: the same inputs and the same stream give the
+        // same effects, and the counter values are read (with both at 0 the pair picks 2 for both sides, so the emote set
+        // is the same; the side rule only changes the ids).
+        let run = |local_ai: [i32; 2]| {
+            let mut rng = UnifiedRandom::new(11);
             let mut st = FrameState { frame_counter: 39.0, ..FrameState::default() };
             let mut i = talking(16.0, true);
-            i.talk.local_ai = [0, 1];
+            i.talk.local_ai = local_ai;
             let mut fx = FrameEffects::default();
-            advance_fx(&i, &mut st, &mut rng, &mut fx);
-            assert!(fx.pair.is_some(), "frameCounter 40 makes the pair");
-            if let Some(k) = fx.neighbour_bump {
-                bumps.push(k);
-            }
-        }
-        assert!(!bumps.is_empty(), "some seed takes the bump");
-        assert!(bumps.iter().all(|&k| k == 1), "the bump is the neighbour's localAI[3] (index 1)");
+            assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
+            fx
+        };
+        assert_eq!(run([0, 1]), run([0, 1]), "no hidden state between calls");
+        let p = run([0, 1]).pair.expect("frameCounter 40 makes the pair");
+        assert!([36, 37, 38, 33, 34, 35].contains(&p.this) && [36, 37, 38, 33, 34, 35].contains(&p.neighbour));
     }
 
     #[test]

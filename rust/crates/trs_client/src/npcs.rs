@@ -132,6 +132,11 @@ impl Row {
     }
 }
 
+/// The emote counters of a row: the snapshot's `localAI[2]` and `localAI[3]` (vanilla's ints, carried as floats).
+fn counters_of(r: &Row) -> [i32; 2] {
+    [r.snap.local_ai[2] as i32, r.snap.local_ai[3] as i32]
+}
+
 /// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
 pub fn ported(r: &Row) -> bool {
     PORTED_DRAW.contains(&r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
@@ -167,9 +172,6 @@ pub struct Counts {
 struct Slot {
     npc_type: i32,
     state: FrameState,
-    /// The presentation overlay of `localAI[2]` and `localAI[3]` (the emote counters of `ai[0]` 16). Vanilla writes them
-    /// on the NPC and its neighbour; the simulation's own `localAI` is not written here. Reset with the slot.
-    local_ai: [i32; 2],
 }
 
 /// The NPC layer of the client.
@@ -356,23 +358,23 @@ impl Npcs {
                 if self.slots.len() <= r.index {
                     self.slots.resize(r.index + 1, Slot::default());
                 }
+                // The emote counters are the snapshot's (`localAI[2]`, `localAI[3]`, as the simulation left them): read here,
+                // never written by the presentation.
                 let talk_state = matches!(r.ai[0], 3.0 | 4.0 | 16.0 | 17.0);
                 let nb_index = if talk_state { Some(r.ai[2] as usize) } else { None };
                 let nb_row = nb_index.and_then(|i| self.rows.iter().find(|x| x.index == i));
-                let nb_local = nb_index.and_then(|i| self.slots.get(i)).map_or([0, 0], |s| s.local_ai);
                 let talk = Talk {
                     can_talk: cantalk::can_talk(r.type_, r.snap.ai_style, r.velocity[1]),
-                    local_ai: self.slots[r.index].local_ai,
+                    local_ai: counters_of(r),
                     neighbour: nb_row.map(|x| Neighbour {
                         npc_type: x.type_,
                         can_talk: cantalk::can_talk(x.type_, x.snap.ai_style, x.velocity[1]),
-                        local_ai: nb_local,
+                        local_ai: counters_of(x),
                     }),
                 };
-                let neighbour = nb_row.map(|x| x.index);
                 let slot = &mut self.slots[r.index];
                 if slot.npc_type != r.type_ {
-                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() }, local_ai: [0, 0] };
+                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() } };
                 }
                 let input = FrameInput {
                     npc_type: r.type_,
@@ -387,16 +389,9 @@ impl Npcs {
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
-                if let (Some(k), Some(nb)) = (fx.neighbour_bump, neighbour) {
-                    // vanilla's `Main.npc[ai[2]].localAI[2 or 3]++`: the neighbour's overlay counter.
-                    if self.slots.len() <= nb {
-                        self.slots.resize(nb + 1, Slot::default());
-                    }
-                    self.slots[nb].local_ai[k] += 1;
-                }
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index) });
                 }
             }
         }
@@ -571,6 +566,10 @@ mod tests {
         assert!(pending[1].pick.is_none(), "no NPC row in slot 9: no context");
     }
 
+    fn pair_rows(ai0: f32) -> Vec<Row> {
+        vec![Row::of(&EntitySnap { ai: [ai0, 0.0, 1.0, 0.0], ai_style: 7, ..row(0, 22) }), Row::of(&EntitySnap { ai_style: 7, ..row(1, 22) })]
+    }
+
     fn row(index: i32, type_: i32) -> EntitySnap {
         EntitySnap { kind: SNAP_NPC, index, type_, width: 16, height: 16, scale: 1.0, ..EntitySnap::default() }
     }
@@ -699,22 +698,26 @@ mod tests {
     }
 
     #[test]
-    fn the_neighbour_counter_of_the_pair_is_the_overlay_and_resets_with_the_slot() {
-        let pair = |ai0: f32| vec![Row::of(&EntitySnap { ai: [ai0, 0.0, 1.0, 0.0], ai_style: 7, ..row(0, 22) }), Row::of(&EntitySnap { ai_style: 7, ..row(1, 22) })];
-        let mut n = Npcs::new(pair(16.0));
+    fn the_pair_reads_the_snapshot_counters_and_never_writes_them() {
+        // The counters are the rows' (the simulation's); the layer makes the pairs from them and leaves them as they are.
+        let mut pair = pair_rows(16.0);
+        pair[1].snap.local_ai[2] = 2.0;
+        pair[1].snap.local_ai[3] = 1.0;
+        pair[0].snap.local_ai[3] = 3.0;
+        assert_eq!(counters_of(&pair[1]), [2, 1]);
+        let before: Vec<[f32; 4]> = pair.iter().map(|r| r.snap.local_ai).collect();
+        let mut n = Npcs::new(pair);
         n.tex.insert(22, (TextureId::WHITE, (34, 54)));
         let tick = Duration::from_secs_f64(1.0 / 60.0);
-        let mut bumps = 0;
         let mut pairs = 0;
         for _ in 0..330 {
             for p in n.advance(tick) {
-                bumps += usize::from(p.fx.neighbour_bump.is_some());
                 pairs += usize::from(p.fx.pair.is_some());
             }
         }
         assert_eq!(pairs, 3, "the emote pairs at 40, 100 and 160");
-        assert_eq!(n.slots[1].local_ai.iter().sum::<i32>(), bumps as i32, "every bump is in the neighbour's overlay");
-        assert_eq!(n.slots[0].local_ai, [0, 0], "vanilla writes only the neighbour's counters");
+        let after: Vec<[f32; 4]> = n.rows.iter().map(|r| r.snap.local_ai).collect();
+        assert_eq!(before, after, "the presentation does not write the counters");
     }
 
     #[test]
@@ -747,7 +750,7 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, neighbour_bump: None },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None },
             pick: None,
             neighbour: None,
         };
