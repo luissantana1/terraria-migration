@@ -2194,3 +2194,28 @@ keeps its own tick count (the pre-fix behaviour, only for those dumps). Known li
   ran on slot 1); no push; staging by explicit path; nothing from `server/`, `host/`, `pristine/`, `terraria-reference` or
   `reports/` staged.
 - **Decisions for the user:** none new.
+
+## 7c part 4 status (2026-12-07, emote batch steps 1-2): PickNPCEmote ported and checked; NewBubbleNPC, `ai[0]` 7/19, 3/4, 16/17 and the client not done
+
+| Step | State | Commit |
+|---|---|---|
+| 1. `PickNPCEmote` as `trs_present::emote_pick`: `EmoteContext` (the player, the anchored NPC, the other anchor's type, the world flags, the active NPC types, the boss flag), `EmoteGate` (`Next(k)` and `NextFloat`, implemented by `UnifiedRandom`), the `Probe*` methods in vanilla's order with their short-circuits, `ProbeExceptions` with its dead duplicate branch (19 with a type-22 neighbour) and the early return of 124 with a 107 neighbour | done | `0935285` |
+| 2. Check: `EMOTE_PICK=<spec>` in `DrawRecordProbe.cs` runs vanilla's `NewBubbleNPC` on 52 fixtures (`csharp/spike/headless/emote_pick_fixtures.txt`) with `Main.rand = new UnifiedRandom(seed)` for seeds 1-300; `rust/crates/trs_present/examples/emote_pick_check.rs` runs the port on the same spec | done: **0 mismatches of 15,600** (emote and the random stream's position after the call); control (meteor flag dropped on the port side): 59 mismatches, all in `tier2` | `fd27053` |
+| 3. `NewBubbleNPC`, `ai[0]` 7/19 (`NPC.cs` 69898-69932: frame counter 16 gives `NewBubbleNPC(112)`, 160 gives `NewBubbleNPC(60)`), 3/4 (the exchange, `NPC.cs` ~70100-70190: `flag5` and `Main.npc[ai[2]]`, `num94`/`num95` with `nPC.CanTalk`), 16/17 (`CanTalk`), and 633 | not started | |
+| 4. Client: the NPC layer fills `EmoteContext` and spawns the bubbles; world flags (day, blood moon, events, downed bosses, weather, hard mode, meteor, crimson) need `WorldSnap` fields and a version bump; headless check | not started | |
+| 5. Plan status, handoff, the CLAUDE.md pointer (unchanged: emotes are still not drawn), VALIDATION_RULES unchanged (no new difference yet) | this section | |
+
+**Checks.** `tools/build-draw-probe.sh` errors=0. `cargo test -p trs_present emote_pick`: 6 passed. The probe run: `[draw-probe] done`,
+15,600 lines, run folder `scratchpad/probe7p` (scratch XDG and save paths; offscreen; one process). The emote variety is real (32-47
+distinct emotes per fixture; the boss fixture has 6 candidates).
+
+**Limits of the check.** It compares the final pick and the stream position, not the candidate list itself (the vanilla
+`list` is local to `PickNPCEmote`; dumping it needs a rewriter hook). A list difference that keeps the pick and the
+stream position is not caught; the control shows a dropped flag is caught. The party flag (`BirthdayParty.PartyIsUp`) is
+not forced (it is false on both sides here), and `expert` is not set (`Main.expertMode` is a computed property).
+
+**Open, in order (the next agent).**
+1. `NewBubbleNPC` on the presentation side (`EmotePool::new_bubble` with `pick_npc_emote` over an `EmoteContext`), with the other-anchor argument.
+2. The `ai[0]` 7/19 branch in `npc_frame::advance_fx` (the frame counter, the 112 and 60 emotes), which needs the `EmoteContext` from the caller.
+3. The 3/4 exchange and 16/17: they read the neighbour `Main.npc[ai[2]]` (the snapshot does not carry `ai[2]` for generic NPCs yet) and `CanTalk` of both NPCs (`npc_cantalk::can_talk`, which needs the instance `aiStyle`). Type 369's runtime `aiStyle` (NPC.cs 54024) is read by `CanTalk`, so it needs its per-instance snapshot field first (version bump, layout on both sides, sweep, builds).
+4. Client wiring and the WorldSnap world flags (version bump), then the headless check that a talking town NPC shows a bubble, and the flag-off PNG byte check.
