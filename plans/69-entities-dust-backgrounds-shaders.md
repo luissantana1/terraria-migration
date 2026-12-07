@@ -434,3 +434,19 @@ probe is unchanged). No oracle run, no smoke run.
 commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (already in the trait), `wet_collision`
 (in the trait; the implementation for the native world does not exist yet), and `Sandstorm.ShowSandstormVisuals` (a
 `DustEnv` input, not yet used). Then 2-4.
+
+### 7b part 1 status, update (2026-12-06, after `ff433b0`): UpdateDust partly ported
+
+- **Done since the status above:** `UpdateDust` head and the type blocks 258, 309, 325, 86-92/286, 262, 240, 329,
+  259/6/158/135, 263/264, 230, 154/218 and 172 (`Dust.cs` 423-684), in vanilla's order, with 8 block tests
+  (`update_dust_blocks_partial`, `cargo test -p trs_present`: 23 passed). Commit `ff433b0`.
+- **Resume point:** `Dust.cs` line 685 (the type block `if (dust.type == 182)`), then the rest of the type blocks to
+  about 1,904 (generic movement), then the tail to about 2,496. The `i >= maxDustToDraw` branch and the dCount tail
+  (~2,380-2,496) are not read yet. `update_dust_blocks_partial` is `#[cfg_attr(not(test), allow(dead_code))]`: no
+  public `update_dust` exists yet, and nothing calls the dust update.
+- **Not done:** `CloneDust`, `QuickDust*` (Dust.cs 260-404); `DUST_DUMP` and the data check (no numbers yet); the
+  draw and `TRS_DUST=1`.
+- **WetCollision:** the `DustWorld::wet_collision` implementation for the native world is not written yet; the block
+  for type 34 in `new_dust` already calls it through the trait.
+- **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
+  the new code).
