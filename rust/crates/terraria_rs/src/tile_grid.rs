@@ -5825,6 +5825,50 @@ pub(crate) fn item_slope_collision(px: f32, py: f32, vx: f32, vy: f32, width: i3
     Ok(out)
 }
 
+/// Box entry for gore (plan 69, 7b): `Collision.TileCollision(position, velocity, width, height, fallThrough, fall2,
+/// gravDir)` with the defaults of the other optional parameters (`ignoreDoors` and `ignoreAetheriumPlatforms` false,
+/// `hoik` true), over the held grid. Returns the new velocity. Unlike the entity wrappers above, it takes the box
+/// directly. `Err` when no grid is held.
+pub fn tile_collision_box(
+    px: f32,
+    py: f32,
+    vx: f32,
+    vy: f32,
+    width: i32,
+    height: i32,
+    fall_through: bool,
+    fall2: bool,
+    grav_dir: i32,
+    max_x: i32,
+    max_y: i32,
+) -> Result<(f32, f32), i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let (x, y, _, _) = tile_collision(grid, MOVEMENT_TILE, px, py, vx, vy, width, height, fall_through, fall2, grav_dir, false, false, true, max_x, max_y)?;
+    Ok((x, y))
+}
+
+/// Box entry for gore (plan 69, 7b): `Collision.SlopeCollision(position, velocity, width, height, gravity, fall)` with
+/// `ignoreAetheriumPlatforms` false, over the held grid. Returns `(x, y, vx, vy)` (vanilla's `Vector4`, position then
+/// velocity). `Err` when no grid is held.
+pub fn slope_collision_box(
+    px: f32,
+    py: f32,
+    vx: f32,
+    vy: f32,
+    width: i32,
+    height: i32,
+    gravity: f32,
+    fall: bool,
+    max_x: i32,
+    max_y: i32,
+) -> Result<[f32; 4], i32> {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(grid) = lock.as_ref() else { return Err(BAD_ARGUMENT) };
+    let (out, ..) = slope_collision(grid, px, py, vx, vy, width, height, gravity, fall, false, max_x, max_y)?;
+    Ok(out)
+}
+
 /// `Wiring.IsHopperInRangeOf`'s tile loop over the inclusive tile box `(x0, y0)..=(x1, y1)` (already clamped): a
 /// hopper (21) or a sorting hopper (467) that is active and wired. An absent slot is air (skipped, as `tile != null`).
 /// A box outside the grid is a mismatched grid.
@@ -8405,5 +8449,58 @@ pub(crate) mod tests {
             BAD_ARGUMENT
         );
         assert_eq!((x, y, up, down), (7.0, 8.0, 9, 10));
+    }
+}
+
+/// The gore box wrappers (`tile_collision_box`, `slope_collision_box`) over the held grid: each equals the grid function
+/// it wraps with the gore defaults, and a falling box stops on a solid floor tile.
+#[cfg(test)]
+mod box_wrapper_tests {
+    use super::tests::TEST_GRID_LOCK;
+    use super::*;
+
+    #[test]
+    fn box_wrappers_match_the_grid_functions_and_stop_on_a_floor() {
+        let _guard = TEST_GRID_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ptr = std::ptr::null_mut();
+        assert_eq!(trs_tile_grid_allocate(8, 48, RECORD_SIZE, &mut ptr), OK);
+        // One solid floor tile at (3, 4): x 48..64, y 64..80 in world pixels (type 1, active, no slope).
+        unsafe {
+            *ptr.add(3 * 48 + 4) = TileRecord { tile_type: 1, s_header: 0x20, present: 1, ..TileRecord::default() };
+        }
+        let solid = [0u8, 1, 0];
+        assert_eq!(trs_tile_grid_set_solid_rules(solid.as_ptr(), [0u8, 0, 0].as_ptr(), 3), OK);
+        assert_eq!(trs_tile_grid_set_platform_rules(solid.as_ptr(), 3, 18), OK);
+        assert_eq!(trs_tile_grid_set_closed_door_rules(solid.as_ptr(), 3), OK);
+
+        // A 16 x 16 box resting just above the floor, falling at 4: the floor stops it.
+        let (px, py, vx, vy) = (48.0f32, 48.0f32, 0.0f32, 4.0f32);
+        let stopped = tile_collision_box(px, py, vx, vy, 16, 16, false, false, 1, 8, 48).unwrap();
+        assert_eq!(stopped, (0.0, 0.0), "a box falling onto the floor loses its downward speed");
+        // A box in the air keeps its velocity.
+        let free = tile_collision_box(200.0, 48.0, vx, vy, 16, 16, false, false, 1, 8, 48).unwrap();
+        assert_eq!(free, (vx, vy));
+
+        // Each wrapper equals the grid function it wraps, with the gore defaults (doors and aetherium platforms off).
+        // The grid functions on the same grid (the lock is released before the wrappers take it).
+        let cases = [(px, py), (200.0, 48.0), (40.0, 60.0)];
+        let direct: Vec<((f32, f32), [f32; 4])> = {
+            let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+            let g = lock.as_ref().unwrap();
+            cases
+                .iter()
+                .map(|&(x, y)| {
+                    let t = tile_collision(g, MOVEMENT_TILE, x, y, vx, vy, 16, 16, false, false, 1, false, false, true, 8, 48).unwrap();
+                    let s = slope_collision(g, x, y, vx, vy, 16, 16, 0.0, false, false, 8, 48).unwrap().0;
+                    ((t.0, t.1), s)
+                })
+                .collect()
+        };
+        for (&(x, y), (tv, sv)) in cases.iter().zip(direct) {
+            assert_eq!(tile_collision_box(x, y, vx, vy, 16, 16, false, false, 1, 8, 48).unwrap(), tv);
+            assert_eq!(slope_collision_box(x, y, vx, vy, 16, 16, 0.0, false, 8, 48).unwrap(), sv);
+        }
+        // A box in the air: the slope entry returns the position and the velocity unchanged.
+        assert_eq!(slope_collision_box(200.0, 48.0, vx, vy, 16, 16, 0.0, false, 8, 48).unwrap(), [200.0, 48.0, vx, vy]);
     }
 }
