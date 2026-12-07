@@ -1222,3 +1222,70 @@ Step 2 (active fixture) and step 3 (`npc/frame_sim.rs`) are not started in this 
 **Handoff.** Next: port 576/577, 668 and 656 into `frame_sim.rs` (same pattern, one arm each in `apply`), with their tests.
 Then wire the flag in `L_FIND_FRAME` (no yield when `NPC_FRAME_SIM=1`; `apply(&mut state.record)`; flag off unchanged),
 then run the checks in item 6 and record the results here. Source for the cases: `pristine/Terraria/NPC.cs`.
+
+### 7c part 2 status (2026-12-07, after `b99cc66`): 576/577, 668 and the flag are in; 656, 620/461 rotation and the dump comparison are not
+
+**Done**
+- `ca1eff3` `npc/frame_sim.rs`: 576/577 (DD2 ogres, NPC.cs 68460-68587): the `frame.Y` state machine advancing from its
+  own value, index form, `frameCounter` as vanilla. `frame.Width = 80` is not written (draw-only; see caveat). 668
+  (Deerclops, 67649-67721): `frame.Y` with the three attack helpers (`_deerclopsAttack1/2/3Frames`, 6617-6633) and the
+  walk; `frame.Width = 180`. `apply` now returns `true` for a 668 walk step to frame 4 or 9 (vanilla's
+  `SoundID.DeerclopsStep`, 67715). `covers(type, aiStyle)` and `enabled()` (`NPC_FRAME_SIM=1`). 9 new tests;
+  `cargo test -p terraria_rs frame_sim`: 23 passed.
+- `b99cc66` wiring: `npc/update/u1_body.rs` `L_FIND_FRAME`: with `NPC_FRAME_SIM=1` and `covers(...)`, `apply` runs
+  natively (the managed `FindFrame` call is skipped); the 668 step yields presentation `npc_family_id(123, 7)` = 12307,
+  played by `csharp/common/PortDiag/NpcStyle123.cs` (`SoundID.DeerclopsStep` at `npc.Bottom`). Every other type, and
+  656, keeps the managed call. Flag off: unchanged.
+
+**Items not done (exact reasons)**
+- **656 (item 3): not ported.** The write `Main.npc[(int)ai[2]].localAI[3]++` / `[2]++` (NPC.cs 70340-70347) is inside
+  the 656 idle-pet branch of `FindFrame` (`ai[0] == 22`, roughly 70280-70360). That branch reads `Main.rand` (the
+  `num106` pick, 70326), reads the parent's `localAI[2/3]` (70299-70300), and makes `EmoteBubble` presentation
+  (70180-70195). `frame_sim::apply` is a pure record function; a cross-NPC write needs a service yield in the
+  state machine (the pattern is `ai_051`'s service 5105). So 656 keeps the managed `FindFrame` call under the flag
+  (`covers` is false for 656), and the parent's localAI counts are unchanged.
+- **620/461 out-of-water rotation decay (item 4): not in the sim set.** The decay (NPC.cs 69371-69381 for 620,
+  76312-76322 for 461) is read by no gameplay code: AI_107 (620) and the aiStyle 3 block for 461 do not read
+  `rotation` (`rotation +=` at 63669 is type 546; 59507-59523 are types 185/428; 57152-57169 are type 471); the hit box
+  (`GetMeleeCollisionData`) does not read it for these types; `GetBossHeadRotation` reads it for 68/262 only; the trail
+  code (`UpdateNPC_UpdateTrails`, 92081) is gated by `NPCID.Sets.TrailingMode`, where 620 is mode 7 (no branch) and 461
+  is not listed. So it stays out.
+  **Caveat (visual, to decide):** the snapshot carries the un-decayed `rotation` to draw under the flag. Draw-time
+  `FindFrame` must apply the decay itself for the picture to match vanilla; this is not checked yet (see the dump item).
+- **Dump comparison (item 6, `NPC_FRAME_DUMP` on vs off): not run.** `RunFindFrameDumped` wraps only the managed
+  `FindFrame` call, so with the flag on the "after" line is never written for the covered types. The on-side dump
+  needs native emission (a presentation carrying the after values, or a dump in `finish`). No spawn-near-player hook
+  was added either.
+- **Other gaps the flag does not change:** `frame.Width = 80` of 576/577 (draw-only in the audit), but
+  `HoverOverNPCs` reads `frame.Width/Height/Y` for every NPC (43907-43918): the 576/577 hover box differs under the flag
+  until `frame.Width` is ported. Native AIs that read `frame_y`/`frame_counter` (`npc/ai_001.rs`, `ai_006.rs`,
+  `ai_007/states.rs`, `ai_078.rs`) are not covered, so their types keep the managed call.
+- The contact `S_FRAME_Y` (`NpcUnit8Contact.cs` 75-79) reads the managed `frame.Y`; the record is written back to the
+  managed NPC after the update (`NpcBridge.cs` 383), so the flag-on value reaches it at the end of each NPC update.
+
+**Checks (2026-12-07, after `b99cc66`)**
+- `cargo test -p terraria_rs`: 1534 passed, 0 failed (1525 before, +9).
+- `tools/build-server.sh`: errors=0 (`csc exit=0 errors=0 warnings=709`); `tools/build-host.sh`: errors=0.
+- Short oracle, slot 1, census, 400 requested (ran 518 ticks), `NPC_LIVE=1 NPC_FRAME_SIM=1` + the module flags
+  (`reports/run-server-117804.log`): no exception lines, `[SIM] unhandled=0`, `[NPC] managed=0 failures=0`.
+  Caveat: `run-oracle-server.sh` does not print `NPC_FRAME_SIM` in `[run-config]`, so the flag is confirmed only from
+  the environment, not from the run-config line.
+- Gameplay test, port with `TILE_GRID_SHADOW=1 NPC_FRAME_SIM=1` + the module flags, 7000 ticks, slot 1, wall 315 s,
+  not capped (`reports/run-server-117981.log`; traces `reports/gameplay-port/port-7c2.{jsonl,txt,runlog}`):
+  path PASS 6998/6998 (worst 0.00 px); item use PASS 6998/6998; deaths PASS 2 and 2; tiles PASS 111/111; damage PASS
+  1877 and 1877; npcSpawn PASS 35 (36..57); npcDeath PASS 34 (35..56); projSpawn PASS 38 (38..46); itemSpawn PASS 578
+  (515..1177). **RESULT: PASS.** The scripted run has no DD2 ogre or Deerclops, so this shows no regression for the
+  scripted path, not that 576/577/668 were exercised.
+
+**Remaining (exact), in order**
+1. Native dump for the covered types (so `NPC_FRAME_DUMP` on vs off can be compared on `frame_y`, `frame_counter`,
+   `frame_width`, `sprite_direction`, `direction`, `rotation`). Needed before the flag is the default.
+2. Draw-time decay of `rotation` for 620/461 out of water (or put the decay in `apply`): decide with the dump.
+3. `frame.Width` of 576/577 (the hover box) and the `HoverOverNPCs` check.
+4. 656 idle-pet branch and its cross-NPC write (service yield + `Main.rand` + `EmoteBubble`), then remove 656 from the
+   managed-call exception.
+5. Coverage of the scripted scenario does not reach 576/577/668: an interaction fixture (player near them) is needed
+   for a real gameplay check of those types.
+
+**Handoff.** Start at item 1. The dump hook is `csharp/common/PortDiag/NpcFrameDump.cs`; the native path needs an
+emission point in `L_FIND_FRAME` (`u1_body.rs`) that reads the record after `apply`. Keep the flag-off path unchanged.
