@@ -451,6 +451,35 @@ commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (a
 - **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
   the new code).
 
+### 7b part 1 status, update 5 (2026-12-06, after `3311718`): UpdateDust complete, `update_dust` written
+
+- **Done:** `Dust.cs` 1904-2496 (the 308/33 group, the 35/152/67/92/185/107/34 chain, 68, 70, the 41/44 chain, 322,
+  the spin, the `fadeIn` block with 235's pull, the 130-272 chain and its `noGravity` tail, the screen kill and the
+  dCount threshold steps) in `update_dust_blocks_308_to_70`, `update_dust_blocks_41_to_fade`,
+  `update_dust_blocks_130_to_272` and `update_dust_tail` (commit `3d3045e`). The public per-pass
+  `update_dust(pool, env, world, rng)` (`Dust.cs` 423-2496): `Main.netMode == 2` returns, `begin_update`, the slot loop
+  (inactive skipped and `dCount` counted below `maxDustToDraw`; the slots at or above it switched off; the dummy slot
+  never visited), then the `dCount` tail. `update_dust_slot` runs one slot. Tests: 62 at this commit.
+- **Items 3 and 4 (commits `e092087`, `3311718`):** `clone_dust` (index form; returns `source` when
+  `dust_index == maxDustToDraw`, fills the dummy slot when full; copies vanilla's fields and `DustExt`), `quick_dust`
+  (type 267), `quick_dust_tile` (`ToWorldCoordinates`), `quick_dust_small` (with the floor), `quick_dust_line`
+  (`Vector2.Lerp`, float-accumulated `t`). `wet_collision_on_tiles`: a faithful port of `Collision.WetCollision`
+  (`Collision.cs` 1575), now the default `DustWorld::wet_collision`. It is **ported, not shared**:
+  `trs_present` does not depend on `terraria_rs`, so `terraria_rs::tile_grid::wet_collision` was not reused.
+  `TileFlags` gained `slope` and `liquid`. Tests: `cargo test -p trs_present`: 70 passed.
+- **Resume point:** none for UpdateDust. The next open item is the client caller of `update_dust` (the native world
+  adapter that implements `DustWorld`, which does not exist yet: the only implementers are test worlds), then the
+  smoke test. Nothing calls the new code yet.
+- **Differences from vanilla (to check, not yet gated):**
+  - `Vector2.Normalize` (used by type 235's pull) is written in the XNA form, `1f / sqrt(...)` then multiply per
+    component. Vanilla's FNA source is not in the repo; the form is from XNA 4 and needs a check against FNA.
+  - `WetCollision`'s honey and shimmer statics are not tracked (dust only reads the bool).
+  - `CloneDust(Dust rf)` for a detached `Dust` object is not ported (only the pool-index form).
+  - `DustExt` is copied by `clone_dust` (a design choice: the mod slot, per rule 5; vanilla has no such field).
+  - `ChildSafety` stays off (vanilla's default); `update_dust` and `new_dust` panic if it is on.
+  - `num` in vanilla's `UpdateDust` is never incremented, so `dCount` is 0 after every pass (ported as is).
+  - No C# changed; no smoke or oracle run.
+
 ### 7b part 1 status, update 4 (2026-12-06, after `29dac19`): UpdateDust ported to `Dust.cs` 1903
 
 - **Done since update 3:** the type blocks 43, 15/57/58/274/292, 204, 110-114, 311-313 (`f495d11`, Dust.cs 1472-1636);
