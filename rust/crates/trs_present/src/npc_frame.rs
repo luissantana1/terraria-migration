@@ -22,6 +22,20 @@
 
 use crate::npc_frame_count::frame_count;
 use crate::npc_town_sets::town_row;
+use trs_world::rng::UnifiedRandom;
+
+/// What the town block's `ai[0] == 11` branch spawns in one call (NPC.cs 69815-69856): the spawns are presentation, made by
+/// the caller from the presentation stream (plan 69, 7c part 3, step 3). The dust and the gore are placed by the caller
+/// (`Center + UnitX * -direction * 8`, and the dust velocity halved); the emote is `EmoteBubble.NewBubble(89, this, 90)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FrameEffects {
+    /// `Dust.NewDust(..., 216, ...)` calls this tick: 0, or `3 + Main.rand.Next(4)` at `frameCounter` 50.
+    pub dust: u32,
+    /// `Gore.NewGore(..., Main.rand.Next(580, 583))` this tick (1 in 30 at `frameCounter` 50).
+    pub gore_type: Option<i32>,
+    /// `EmoteBubble.NewBubble(89, ..., 90)` this tick (at `frameCounter` 20 on frame 0).
+    pub emote: bool,
+}
 
 /// The presentation state of one NPC slot for one type: vanilla's `frame.Y` (index) and `frameCounter`. Reset when the
 /// slot gets a new NPC (spawn, or a different type in the slot).
@@ -81,11 +95,13 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
     ) && ai0.fract() == 0.0
 }
 
-/// The town block's plain types (NPC.cs 69425-70572): the Guide, the Demolitionist and the Goblin Tinkerer. Their
-/// branches have no `type ==` test (checked: the grounded `ai[0]` 2 and 5 branches, the idle and walk tail, and the
-/// airborne tail, which only zeroes the frame for the types in its own list). Only `ai[0]` 0, 2 and 5 are handled here;
-/// 11 (its spawns), 6, 3/4 and 16/17 (CanTalk) and the rest are not ported and leave the state alone.
-const TOWN_PLAIN_GROUP: [i32; 3] = [22, 38, 107];
+/// The town block's plain types (NPC.cs 69425-70572): the Merchant (17), the Nurse (18), the Guide (22), the Demolitionist
+/// (38) and the Goblin Tinkerer (107). Their branches have no `type ==` test (checked for 17 and 18 as for the rest: the
+/// grounded `ai[0]` 0, 2, 5 and 11 branches, the idle and walk tail, and the airborne tail, which only zeroes the frame
+/// for the types in its own list, not 17 or 18). `ai[0]` 0, 2 and 5 are handled by [`advance`]; 11 (the emote, dust and
+/// gore spawns) by [`advance_fx`]. 6, 3/4 and 16/17 (CanTalk: the emote exchange, `NewBubbleNPC`) and the rest leave the
+/// state alone.
+const TOWN_PLAIN_GROUP: [i32; 5] = [17, 18, 22, 38, 107];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
@@ -114,8 +130,19 @@ fn motion_state(input: &FrameInput) -> i32 {
 }
 
 /// Advances the frame of one NPC by one draw tick. Returns `false` when the type is not in this step (the state is
-/// left as it is; the caller falls back to the existing draw path for it).
+/// left as it is; the caller falls back to the existing draw path for it). A state that spawns effects (`ai[0]` 11) is
+/// not handled here: use [`advance_fx`].
 pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
+    advance_with(input, state, None)
+}
+
+/// [`advance`] with the effects of the town block's `ai[0] == 11` branch: the random draws come from the presentation
+/// stream `rng` (vanilla's `Main.rand`), and the spawns are written to `fx`.
+pub fn advance_fx(input: &FrameInput, state: &mut FrameState, rng: &mut UnifiedRandom, fx: &mut FrameEffects) -> bool {
+    advance_with(input, state, Some((rng, fx)))
+}
+
+fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) -> bool {
     if WALK_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             walk_group(input, state);
@@ -147,11 +174,15 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         return true;
     }
     if TOWN_PLAIN_GROUP.contains(&input.npc_type) {
-        if !matches!(input.ai0, x if x == 0.0 || x == 2.0 || x == 5.0) {
+        let emote_state = input.ai0 == 11.0;
+        if !matches!(input.ai0, x if x == 0.0 || x == 2.0 || x == 5.0) && !(emote_state && effects.is_some()) {
             return false;
         }
         if input.texture_loaded {
-            town_plain_group(input, state);
+            match effects.as_mut() {
+                Some((rng, fx)) => town_plain_group(input, state, Some((rng, fx))),
+                None => town_plain_group(input, state, None),
+            }
         }
         return true;
     }
@@ -213,7 +244,7 @@ fn skeleton_group(input: &FrameInput, state: &mut FrameState) {
 /// tail (70403-70499, with `num59` = `ExtraFramesCount` and `num111` 6 for these types), and the airborne tail
 /// (70502-70516, 70556-70560: frame 1). `num60` = `npcFrameCount` less `AttackFrameCount`. The `ai[0]` 11 spawns and the
 /// other states are not in this group (see `advance`).
-fn town_plain_group(input: &FrameInput, state: &mut FrameState) {
+fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) {
     let t = input.npc_type;
     if input.velocity[1] != 0.0 {
         state.frame_counter = 0.0;
@@ -245,6 +276,33 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState) {
     if input.ai0 == 5.0 {
         state.frame = num60 - 3;
         state.frame_counter = 0.0;
+        return;
+    }
+    if input.ai0 == 11.0 {
+        // NPC.cs 69815-69856. Without effects (`advance`) the state is left alone: the caller uses `advance_fx`.
+        let Some((rng, fx)) = effects else { return };
+        state.frame_counter += 1.0;
+        if state.frame == num60 - 1 && state.frame_counter >= 50.0 {
+            if state.frame_counter == 50.0 {
+                // Main.rand.Next(4): three to six dust; then Main.rand.Next(30) == 0: one gore of type 580 to 582.
+                let extra = rng.next_max(4);
+                fx.dust = 3 + extra as u32;
+                if rng.next_max(30) == 0 {
+                    fx.gore_type = Some(rng.next_range(580, 583));
+                }
+            }
+            if state.frame_counter >= 100.0 && rng.next_max(20) == 0 {
+                state.frame = 0;
+                state.frame_counter = 0.0;
+            }
+        } else if state.frame == 0 && state.frame_counter >= 20.0 {
+            state.frame = num60 - 1;
+            state.frame_counter = 0.0;
+            fx.emote = true;
+        } else if state.frame != 0 && state.frame != num60 - 1 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
         return;
     }
     // ai[0] 0: idle (frame 0) or walk.
@@ -584,6 +642,57 @@ mod tests {
         assert_eq!((st.frame, st.frame_counter), (2, 4.0));
         advance(&town(22, 0.0, 1.5, 0.0, 1), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 0.0));
+    }
+
+    #[test]
+    fn town_emote_without_effects_is_not_handled() {
+        let mut st = FrameState::default();
+        let i = town(22, 11.0, 0.0, 0.0, 1);
+        assert!(!advance(&i, &mut st), "ai[0] 11 spawns effects: advance does not run it");
+        assert_eq!(st, FrameState::default(), "and leaves the state alone");
+    }
+
+    #[test]
+    fn town_emote_spawns_on_frame_zero_at_twenty_then_dust_at_fifty() {
+        let mut rng = UnifiedRandom::new(7);
+        let mut fx_all = Vec::new();
+        for t in [17, 18, 22, 38, 107] {
+            let row = town_row(t).expect("town row");
+            let num60 = frame_count(t) - row.attack_frame_count;
+            let mut st = FrameState::default();
+            let i = town(t, 11.0, 0.0, 0.0, 1);
+            let mut emote_at = Vec::new();
+            let mut dust_at = Vec::new();
+            for tk in 1..=80 {
+                let mut fx = FrameEffects::default();
+                assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
+                if fx.emote {
+                    emote_at.push(tk);
+                    assert_eq!(st.frame, num60 - 1, "the emote holds the last frame (type {t})");
+                }
+                if fx.dust > 0 {
+                    dust_at.push(tk);
+                    assert!((3..=6).contains(&fx.dust), "three to six dust");
+                }
+                if let Some(g) = fx.gore_type {
+                    assert!((580..583).contains(&g));
+                }
+                fx_all.push(fx);
+            }
+            assert_eq!(emote_at, vec![20], "the first emote after twenty ticks on frame 0 (type {t})");
+            assert_eq!(dust_at, vec![50 + 20], "dust at frameCounter 50, which is 30 ticks after the emote (type {t})");
+        }
+    }
+
+    #[test]
+    fn merchant_and_nurse_join_the_plain_town_group() {
+        for t in [17, 18] {
+            let mut st = FrameState::default();
+            assert!(advance(&town(t, 0.0, 0.0, 0.0, 1), &mut st), "type {t} is handled for ai[0] 0");
+            let mut st2 = FrameState::default();
+            assert!(advance(&town(t, 2.0, 0.0, 0.0, 1), &mut st2), "type {t} is handled for ai[0] 2");
+            assert!(!advance(&town(t, 3.0, 0.0, 0.0, 1), &mut st2), "ai[0] 3 (CanTalk) is not ported");
+        }
     }
 
     #[test]

@@ -366,6 +366,27 @@ internal sealed class DrawProbeGame : Main
 		Console.WriteLine("[npc-defaults] " + count + " types, file " + file);
 	}
 
+	private static int CountActiveDust(int lo, int hi)
+	{
+		int c = 0;
+		for (int i = 0; i < Main.dust.Length; i++)
+			if (Main.dust[i] != null && Main.dust[i].active && Main.dust[i].type >= lo && Main.dust[i].type <= hi) c++;
+		return c;
+	}
+
+	private static int CountActiveGore(int lo, int hi)
+	{
+		int c = 0;
+		for (int i = 0; i < Main.gore.Length; i++)
+			if (Main.gore[i] != null && Main.gore[i].active && Main.gore[i].type >= lo && Main.gore[i].type <= hi) c++;
+		return c;
+	}
+
+	private static int frame_count_probe(int npcType)
+	{
+		return Main.npcFrameCount[npcType];
+	}
+
 	private static string PoseJson(WorldUIAnchor a)
 	{
 		Entity e = a.entity;
@@ -473,7 +494,7 @@ internal sealed class DrawProbeGame : Main
 		// plain types. Script (set below, per tick): walk at 1.5 on the ground (0-29, the frame wraps), idle (30-49), ai[0] 2
 		// on the ground (50-99: the 40-tick hold, then the last frame and back to 0), ai[0] 5 (100-109: the hold frame), and
 		// airborne at -2 with ai[0] 0 (110-119: frame 1).
-		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73, 22, 38, 107 })
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73, 22, 38, 107, 17, 18 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -489,7 +510,7 @@ internal sealed class DrawProbeGame : Main
 				// Types 21, 31, 73 (plan 69 7c part 3 step 2b): the fighter AI's ai[0] hold, 0 and then 1000 to 1002 cycling from
 				// tick 60 to 99 (so 1001, the frame hold, falls on grounded ticks 82, 85 and 88), back to 0 after.
 				if (ft == 21 || ft == 31 || ft == 73) fn.ai[0] = (tk >= 60 && tk < 100) ? 1000f + (tk % 3) : 0f;
-				if (ft == 22 || ft == 38 || ft == 107)
+				if (ft == 17 || ft == 18 || ft == 22 || ft == 38 || ft == 107)
 				{
 					fn.velocity = new Vector2(tk < 30 ? 1.5f : 0f, (tk >= 110 && tk < 120) ? -2f : 0f);
 					fn.ai[0] = tk < 50 ? 0f : (tk < 100 ? 2f : (tk < 110 ? 5f : 0f));
@@ -497,6 +518,39 @@ internal sealed class DrawProbeGame : Main
 				int pre = fn.spriteDirection;
 				fn.FindFrame();
 				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (ft == 677 ? fn.frame.Y : (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1)) + " counter=" + fn.frameCounter.ToString("R", fic) + " ai2=" + fn.ai[2].ToString("R", fic) + " ai0=" + fn.ai[0].ToString("R", fic));
+			}
+		}
+
+		// Plan 69, 7c part 3 (step 3, branch 11): ai[0] 11 on the ground for 120 ticks, types 17, 18, 22, 38, 107 (the town
+		// block's plain types; 17 and 18 have no type test in this branch). Per tick, before and after FindFrame: the index
+		// and frameCounter, and what the call spawned: the new active dust of type 216, the new active gores of types 580-582,
+		// and the new emote bubbles (EmoteBubble.byID). None of them expires inside FindFrame, so the difference is the spawn.
+		// The reset at frameCounter >= 100 draws Main.rand (vanilla's stream): the check treats that tick as random.
+		foreach (int ft in new[] { 17, 18, 22, 38, 107 })
+		{
+			NPC tn = new NPC();
+			tn.SetDefaults(ft);
+			tn.SetFrameSize();
+			tn.position = new Vector2(6400f, 4900f);
+			tn.direction = 1;
+			tn.spriteDirection = 1;
+			var tic = System.Globalization.CultureInfo.InvariantCulture;
+			for (int tk = 0; tk < 120; tk++)
+			{
+				tn.velocity = Vector2.Zero;
+				tn.ai[0] = 11f;
+				int preIdx = tn.frame.Height > 0 ? tn.frame.Y / tn.frame.Height : -1;
+				double preCnt = tn.frameCounter;
+				int dustBefore = CountActiveDust(216, 216);
+				int goreBefore = CountActiveGore(580, 582);
+				int emoteBefore = EmoteBubble.byID.Count;
+				tn.FindFrame();
+				int dustNew = CountActiveDust(216, 216) - dustBefore;
+				int goreNew = CountActiveGore(580, 582) - goreBefore;
+				int emoteNew = EmoteBubble.byID.Count - emoteBefore;
+				int postIdx = tn.frame.Height > 0 ? tn.frame.Y / tn.frame.Height : -1;
+				Console.WriteLine("[town11] npc " + ft + " t=" + tk + " pre=" + preIdx + "," + preCnt.ToString("R", tic) + " post=" + postIdx + "," + tn.frameCounter.ToString("R", tic)
+					+ " dust=" + dustNew + " gore=" + goreNew + " emote=" + emoteNew + " frames=" + frame_count_probe(ft));
 			}
 		}
 
