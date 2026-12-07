@@ -3,6 +3,7 @@
 
 pub mod content;
 pub mod effects;
+pub mod emote_ctx;
 pub mod entities;
 pub mod native_world;
 pub mod npcs;

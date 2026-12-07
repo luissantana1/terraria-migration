@@ -601,7 +601,7 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None },
         };
         assert_eq!(unwired_without_effects(&[p]), 4);
     }
