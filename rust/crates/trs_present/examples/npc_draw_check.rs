@@ -68,7 +68,13 @@ fn main() {
             shimmer: kv["shimmer"].parse().unwrap(),
             num45: 0.0,
             num46: 0.0,
-            num47: npc_add_height(npc_type, kv["scale"].parse().unwrap(), false, false),
+            // The town inputs of NPCAddHeight's tail: townNPC && ai[0] == 5, and IsTownSlime (the probe dumps both).
+            num47: npc_add_height(
+                npc_type,
+                kv["scale"].parse().unwrap(),
+                kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0,
+                kv["townSlime"] == "1",
+            ),
             screen: [sx, sy],
             ai3: 0.0,
         };

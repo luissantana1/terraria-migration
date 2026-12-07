@@ -143,6 +143,12 @@ pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
     let mut g = (new_color[1] as i32 as f32 * f) as i32;
     let mut b = (new_color[2] as i32 as f32 * f) as i32;
     let mut a = new_color[3] as i32 - n.alpha;
+    if (254..=261).contains(&n.npc_type) {
+        // NPC.cs 94940-94946: the blue is 255, the red at least 100 and the green at least 150 (plan 69, 7c part 4 step 1).
+        b = 255;
+        r = r.max(100);
+        g = g.max(150);
+    }
     if (542..=545).contains(&n.npc_type) && r + g + b > 10 && r + g + b >= 60 {
         r = (r * 2).min(255);
         g = (g * 2).min(255);
@@ -698,6 +704,17 @@ const COLOR_WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn get_alpha_floors_the_colour_of_types_254_to_261() {
+        // NPC.cs 94940-94946: blue 255, red at least 100, green at least 150 (the probe's record: 254 gives 100, 150, 255).
+        let mut n = slime(0, [0, 0, 0, 0]);
+        n.npc_type = 254;
+        n.light = [0, 0, 0, 255];
+        assert_eq!(get_alpha(&n, n.light), [100, 150, 255, 255]);
+        n.npc_type = 1;
+        assert_eq!(get_alpha(&n, n.light), [0, 0, 0, 255]);
+    }
 
     fn slime(alpha: i32, color: Rgba) -> NpcDraw {
         NpcDraw {

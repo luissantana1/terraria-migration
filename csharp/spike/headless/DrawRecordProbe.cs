@@ -407,8 +407,8 @@ internal sealed class DrawProbeGame : Main
 		screenPosition = new Vector2(6000f, 4500f);
 
 		// Tiles and lighting: a window of air around the entities, and vanilla's lighting initialised with no light sources.
-		for (int x = 380; x < 420; x++)
-			for (int y = 280; y < 320; y++)
+		for (int x = 380; x < 640; x++)
+			for (int y = 280; y < 340; y++)
 				if (tile[x, y] == null) tile[x, y] = new Tile();
 		Lighting.Initialize();
 
@@ -431,8 +431,25 @@ internal sealed class DrawProbeGame : Main
 		// Plan 69 (7c part 3 step 7b): the armed zombies 430 and 591 (the swing frames of `ai[2]`, seeded at 7: frame 4).
 		// Plan 69 (7c part 3 step 2b): the town block's branch of types 21, 31 and 73 (a skeleton-type NPC, aiStyle 3): drawn
 		// generic, at the seed frame 0.
-		int[] npcTypes = { 1, 2, 668, 677, 16, 169, 3, 52, 132, 186, 668, 430, 591, 21, 31, 73 };
-		string[] npcLabels = { "1", "2", "668", "677", "16", "169", "3", "52", "132", "186", "668h", "430", "591", "21", "31", "73" };
+		int[] baseTypes = { 1, 2, 668, 677, 16, 169, 3, 52, 132, 186, 668, 430, 591, 21, 31, 73 };
+		string[] baseLabels = { "1", "2", "668", "677", "16", "169", "3", "52", "132", "186", "668h", "430", "591", "21", "31", "73" };
+		// Plan 69 (7c part 4 step 1): the type batch. Each type is drawn in three frames: "f0" frame 0 facing right, "fm" the
+		// middle frame facing left, "fl" the last frame facing right (the walk, the attack and the sit frames of a town
+		// NPC are in that range). The fighter group (53 ... 691), the armed zombies (431-436), the town block's plain, pet,
+		// slime and type-test types (a sample of each group, the 18 excluded types).
+		int[] batchTypes = {
+			53, 161, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691,
+			431, 432, 433, 434, 435, 436,
+			17, 18, 19, 20, 22, 26, 27, 28, 37, 38, 54, 107, 124, 142, 160, 178, 228, 229, 353, 368, 550, 588, 633,
+			637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684,
+			44, 77, 120, 140, 159, 167, 197, 201, 202, 294, 295, 296, 326, 462, 489, 534, 632 };
+		var typeList = new List<int>(baseTypes);
+		var labelList = new List<string>(baseLabels);
+		for (int b = 0; b < batchTypes.Length; b++)
+			for (int v = 0; v < 3; v++) { typeList.Add(batchTypes[b]); labelList.Add(batchTypes[b] + "f" + "0ml"[v]); }
+		int[] npcTypes = typeList.ToArray();
+		string[] npcLabels = labelList.ToArray();
+		var seeded = new NPC[npcTypes.Length];
 		int[] projTypes = { 9, 408, 466, 982 };
 		gameMenu = false;
 		for (int i = 0; i < npcTypes.Length; i++)
@@ -440,8 +457,19 @@ internal sealed class DrawProbeGame : Main
 			var n = new NPC();
 			n.SetDefaults(npcTypes[i]);
 			n.whoAmI = i;
-			n.position = new Vector2(6400f + 96f * i, 4800f);
+			n.position = new Vector2(6400f + 96f * (i % 40), 4800f + 96f * (i / 40));
 			n.active = true;
+			if (i >= baseTypes.Length)
+			{
+				// A batch entry: its frame (0, the middle, the last) and facing (right, left, right), read by its draw.
+				int v = (i - baseTypes.Length) % 3;
+				n.SetFrameSize();
+				int frames = Main.npcFrameCount[npcTypes[i]];
+				int k = v == 0 ? 0 : (v == 1 ? frames / 2 : frames - 1);
+				n.frame.Y = k * n.frame.Height;
+				n.spriteDirection = v == 1 ? -1 : 1;
+				n.direction = n.spriteDirection;
+			}
 			if (npcTypes[i] == 2) n.FindFrame();
 			if (npcLabels[i] == "430" || npcLabels[i] == "591")
 			{
@@ -466,7 +494,7 @@ internal sealed class DrawProbeGame : Main
 				n.direction = 1;
 				n.FindFrame();
 			}
-			npc[i] = n;
+			seeded[i] = n;
 		}
 		for (int i = 0; i < projTypes.Length; i++)
 		{
@@ -494,7 +522,8 @@ internal sealed class DrawProbeGame : Main
 		// plain types. Script (set below, per tick): walk at 1.5 on the ground (0-29, the frame wraps), idle (30-49), ai[0] 2
 		// on the ground (50-99: the 40-tick hold, then the last frame and back to 0), ai[0] 5 (100-109: the hold frame), and
 		// airborne at -2 with ai[0] 0 (110-119: frame 1).
-		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73, 22, 38, 107, 17, 18 })
+		// Plan 69 (7c part 4 step 1): the rest of the fighter group (FindFrame case 3), so the batch's fighter types are checked too.
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 53, 161, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73, 22, 38, 107, 17, 18 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -667,7 +696,7 @@ internal sealed class DrawProbeGame : Main
 				// Plan 69 (7c part 3 step 3): the state this draw reads, for the port's check (the same fields, the light
 				// at the centre as DrawNPCDirect takes it, the screen position). Read before the draw; nothing is written.
 				{
-					NPC dn = npc[i];
+					NPC dn = seeded[i];
 					dn.SetFrameSize(); // DrawNPCDirect's first step (idempotent): the frame the draw reads
 					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
 					var ic = System.Globalization.CultureInfo.InvariantCulture;
@@ -688,10 +717,11 @@ internal sealed class DrawProbeGame : Main
 						+ " ai0=" + dn.ai[0].ToString("R", ic) + " ai1=" + dn.ai[1].ToString("R", ic)
 						+ " localAI3=" + dn.localAI[3].ToString("R", ic)
 						+ " whoAmI=" + dn.whoAmI
+						+ " townNPC=" + (dn.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[npcTypes[i]] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic)
 						+ " oldpos=" + string.Join(";", Array.ConvertAll(dn.oldPos, v => v.X.ToString("R", ic) + ":" + v.Y.ToString("R", ic))));
 				}
-				DrawNPCDirect(spriteBatch, npc[i], false, screenPosition);
+				DrawNPCDirect(spriteBatch, seeded[i], false, screenPosition);
 			}
 			catch (Exception e)
 			{
