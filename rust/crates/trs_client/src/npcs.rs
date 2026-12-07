@@ -399,6 +399,8 @@ impl Npcs {
                     host,
                     ai3: r.ai[3],
                     local_ai0: r.snap.local_ai[0],
+
+                    local_ai3: r.local_ai3,
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
@@ -625,7 +627,7 @@ mod tests {
         assert!(ported(&Row::of(&row(0, 1))));
         assert!(ported(&Row::of(&row(0, 169))));
         assert!(ported(&Row::of(&row(0, 637))));
-        assert!(!ported(&Row::of(&row(0, 5))));
+        assert!(!ported(&Row::of(&row(0, 589))));
         assert!(ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
@@ -659,6 +661,8 @@ mod tests {
                 host: None,
                 ai3: 0.0,
                 local_ai0: 0.0,
+
+                local_ai3: 0.0,
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();
@@ -700,9 +704,9 @@ mod tests {
 
     #[test]
     fn stand_ins_are_the_rows_the_layer_does_not_draw() {
-        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 5)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
+        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 589)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
         let views = n.stand_in_views();
-        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![5, 0]);
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![589, 0]);
         assert!(views.iter().all(|v| v.kind == trs_present::entity::Kind::Npc));
         assert_eq!(n.frame.stand_in, 2);
     }

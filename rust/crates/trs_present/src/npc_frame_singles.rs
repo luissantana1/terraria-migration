@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 169] = [
+pub const SINGLES: [i32; 201] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -25,6 +25,8 @@ pub const SINGLES: [i32; 169] = [
     604, 605, 669, 619, 566, 567, 496, 497, 509, 377, 446, 378, 376, 473, 474, 475, 476, 479, 390, 438, 359, 347, 263, 244, // batch 2
     113, 114, 61, 252, 301, 122, 74, 297, 298, 442, 671, 672, 673, 674, 675, 362, 364, 608, 602, 62, 66, 156, 63, 64, 103, 242, 256, 75, // batch 3
     155, 329, 86, 152, 158, 226, 48, 49, 51, 93, 210, 211, 316, 664, 330, 42, 231, 232, 233, 234, 235, 205, 176, 115,
+    299, 538, 539, 639, 640, 641, 642, 643, 644, 645, 300, 447, 610, 366, 367, 5, 6, 173, 94, 29, 32, 45, 172, 281, 282, 283, 284, // batch 4
+    285, 286, 693, 302, 304,
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1223,7 +1225,10 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 }
             }
         }
-        244 => {
+        244 | 302 | 304 => {
+            if t == 302 || t == 304 {
+                *facing = dir;
+            }
             let num2 = crate::npc_frame::motion_state(input);
             *fc += 1.0;
             if num2 > 0 {
@@ -1841,6 +1846,115 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 *fc = 0.0;
             }
         }
+        299 | 538 | 539 | 639 | 640 | 641 | 642 | 643 | 644 | 645 => {
+            if vy == 0.0 {
+                face(dir, facing);
+                // `aiStyle == 3 && (turning)`: these types are aiStyle 7 (SetDefaults), so the branch never runs for them.
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return true;
+                }
+                *fc += f64::from(vx.abs() * 0.5);
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n - 1 {
+                    *frame = 1;
+                }
+            } else if vy < 0.0 {
+                *fc = 0.0;
+                *frame = 2;
+            } else if vy > 0.0 {
+                *fc = 0.0;
+                *frame = 4;
+            }
+        }
+        300 | 447 | 610 => {
+            if vy == 0.0 {
+                face(dir, facing);
+                if vx == 0.0 {
+                    *fc += 1.0;
+                    if *fc > 8.0 {
+                        *frame += 1;
+                        *fc = 0.0;
+                    }
+                    if *frame > 1 {
+                        *frame = 0;
+                    }
+                    return true;
+                }
+            }
+            *fc += f64::from(vx.abs() * 0.5);
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 2;
+            }
+        }
+        366 | 367 => {
+            if vy == 0.0 {
+                face(dir, facing);
+            }
+            if vx == 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+                return true;
+            }
+            *fc += f64::from(vx.abs() * 1.0);
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        5 | 6 | 173 => {
+            *fc += 1.0;
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        94 => {
+            *fc += 1.0;
+            if *fc < 6.0 {
+                *frame = 0;
+            } else if *fc < 12.0 {
+                *frame = 1;
+            } else if *fc < 18.0 {
+                *frame = 2;
+            } else {
+                *frame = 1;
+                if *fc >= 23.0 {
+                    *fc = 0.0;
+                }
+            }
+        }
+        29 | 32 | 45 | 172 | 281 | 282 | 283 | 284 | 285 | 286 | 693 => {
+            if vy == 0.0 {
+                face(dir, facing);
+            }
+            *frame = 0;
+            if vy != 0.0 {
+                *frame += 2;
+            } else if ai1 > 0.0 {
+                *frame += 1;
+            }
+            if t == 32 && input.local_ai3 == 1.0 {
+                *frame += 3;
+            }
+        }
         _ => return false,
     }
     true
@@ -1852,7 +1966,7 @@ mod tests {
     use crate::npc_frame::Talk;
 
     fn input(npc_type: i32, vx: f32, vy: f32, ai2: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai3: 0.0 }
     }
 
     #[test]

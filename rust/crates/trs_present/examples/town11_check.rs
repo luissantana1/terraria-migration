@@ -64,7 +64,7 @@ fn main() {
         }
         gore_vanilla += gore_v as usize;
 
-        let input = FrameInput { npc_type: t, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 11.0, ai1: 0.0, texture_loaded: true, talk: Default::default(), host: None, ai3: 0.0, local_ai0: 0.0 };
+        let input = FrameInput { npc_type: t, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 11.0, ai1: 0.0, texture_loaded: true, talk: Default::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai3: 0.0 };
         let mut st = FrameState { frame: pre_i, frame_counter: pre_c, sprite_direction: 1 };
         if control {
             st.frame_counter += 1.0;

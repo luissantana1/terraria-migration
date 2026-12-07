@@ -2783,3 +2783,23 @@ give): 116, 133 (also `life`), 224, 587; `localAI` writes or tile reads: 221, 35
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
 Probe unchanged.
+
+## 7c part 5 status (2026-12-07, frame-only blocks batch 4: critters, aiStyle 5 and 8): 432 PASS
+
+**Port.** `npc_frame_singles.rs`: the 299 block (299, 538, 539, 639-645; its `aiStyle == 3` turn branch never runs for these aiStyle 7
+types), 300/447/610, 366/367, 5, 6/173, 94, the caster block (29, 32, 45, 172, 281-286, 693; 32 reads `localAI[3]`: `FrameInput.local_ai3`,
+the client passes the row's), and 302/304 (the `case 1:` walk with their facing; they share 244's arm). The client tests that used type 5
+as the unported example use 589 now.
+
+Not ported (critters): 230, 593 (an accumulating `rotation` while falling), 361/445/687 and 616/617 (`wet`), 628 (`Main.WindForVisuals`),
+121 (a `localAI` write in the flyer case). Frames match but draws do not: 94, 639-645, 693.
+
+| Measure | Before (`5b10645`) | After |
+|---|---|---|
+| PASS | 409 | **432** (+23) |
+| NO_PORT_PATH | 265 | 242 |
+| THROWS / UNSTABLE | 35 / 1 | 35 / 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 408 | **431** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
