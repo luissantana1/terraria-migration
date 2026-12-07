@@ -588,11 +588,16 @@ Rules 1–5 are cheap while a module is being ported and expensive afterwards.
 - 4 is done: `plans/66-assets.md`. All 16,005 XNB files decode; the 1,131 tile and wall sheets stream in 1.6 s with
   the worst frame 25-28 ms (budget 33.3 ms). Atlas pages are separate images, not an array texture (§6.4 changed by
   measurement; plan 66 has why).
-- 5 is done except its gate and zoom: `plans/67-world-layers.md`. The framing port equals vanilla tile for tile on two
+- 5 is done except its gate: `plans/67-world-layers.md` (zoom 1-2× included). The framing port equals vanilla tile for tile on two
   worlds; walls, tiles and liquid draw from ported selection code at 60 fps, built on the CPU each frame (§6.2's GPU
   chunk buffers were not needed at vanilla's zoom range; plan 67 has the measurement). The frame comparison against
-  vanilla's client waits for the user's quiet machine. Plan 67's Handoff section lists the next work.
-- Next is 5e (zoom), then step 6 (lighting).
+  vanilla's client waits for the user's quiet machine.
+- 6 is done except its gate: `plans/68-lighting.md`. Vanilla's colour engine, the sky colours and the lit drawing are
+  ported; vanilla's own engine, run headless, gives the same light map bit for bit (106,848 cells over seven areas of
+  two worlds) and the same sky colours (1,044 times). The blur runs on GPU compute, bit-equal to the CPU reference;
+  measured, the synchronous GPU blur costs about 0.8 ms per frame more than the CPU one; the user kept the GPU blur as
+  the default (2026-12-05). The frame comparison against vanilla's client waits for the user's quiet machine.
+- Next is step 7 (entities, dust, backgrounds, shaders).
 
 Validation from step 1 on follows `VALIDATION_RULES.md`: the same input gives the same gameplay and visuals, except for
 the user's decisions and the announced engine-design differences. Oracle hashes are not a gate any more.
