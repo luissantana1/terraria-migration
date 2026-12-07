@@ -2583,3 +2583,24 @@ Remaining aiStyle 3 (80 NO_PORT_PATH types): 47, 67, 109, 110, 111, 140, 163, 16
 (the salamanders' attack frames are ported but not swept). The vanilla side is `scratchpad/sweep7c/run-probe.sh` (two runs; the two DRAW_RECORDs
 differ only at 696); the port side `scratchpad/sweep7c/check.sh <label>`; the status goes to `tools/npc-sweep-status.json` and the list is
 regenerated with `tools/gen-npc-ported-draw.py`.
+
+## 7c part 5 status (2026-12-07, aiStyle 3, batch 3: scarecrows, crawdads, bone throwers): 248 PASS
+
+**Port.** `npc_frame.rs`: `SCARECROW_GROUP` (305-309, NPC.cs 73527-73550: facing from `direction` while standing; frame 5, 0, 3 or 1 by
+`velocity.Y`), `CRAWDAD_GROUP` (494-495, 70571-70648: `ai[2]` attack frames 5/6/7, else the walk cycle), `BONE_THROWER_GROUP` (449-452,
+72315-72381: `ai[2]` throw frames from `ai[1]`, else the walk cycle). No draw change (the generic draw matches vanilla for them).
+
+| Measure | Before (`32b7e3d`) | After |
+|---|---|---|
+| PASS | 237 | **248** (+305-309, 494, 495, 449-452) |
+| NO_PORT_PATH | 437 | 426 |
+| THROWS | 23 (+12) | 23 (+12) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 236 | 247 (generated from the 248 PASS, type 0 excluded) |
+
+The sweep runs `ai[1]`/`ai[2]` at 0, so the crawdads' attack frames and the bone throwers' throw frames are ported from the code and not
+compared (stated, as for the salamanders). Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 176); flag-off
+`world_snapshot` (default args `2145,274`) byte-identical to `scratchpad/flagoff-base.png`. Probe unchanged.
+
+**Next (7c part 5, aiStyle 3 remaining):** vortex and stardust 409-429 (block 71034-71672; 416 reads another NPC's frame, 422 THROWS, 518 in
+its own block), then 379-391, the singles.

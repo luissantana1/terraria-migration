@@ -171,6 +171,15 @@ const WALKER_GROUP: [i32; 4] = [508, 532, 580, 582];
 /// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
 const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
 
+/// The scarecrows (NPC.cs 73527-73550, `case 305:` ... `case 309:`): the frame follows `velocity.Y`, the facing `direction` when standing.
+const SCARECROW_GROUP: [i32; 5] = [305, 306, 307, 308, 309];
+
+/// The crawdads (NPC.cs 70571-70648, `case 494:`, `495:`).
+const CRAWDAD_GROUP: [i32; 2] = [494, 495];
+
+/// The bone throwers (NPC.cs 72315-72381, `case 449:` ... `case 452:`).
+const BONE_THROWER_GROUP: [i32; 4] = [449, 450, 451, 452];
+
 /// The frame cycle of the emote exchange's `ai[0]` 3 (`num92`) and its bubble events at `frameCounter` 216 (this NPC, time
 /// 70), 320 (this NPC, time 100). Returns the frame index and the bubble, if any (NPC.cs 70095-70131, 70133-70150 with
 /// the netMode 0 branches).
@@ -529,6 +538,24 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if ARMORED_BONES_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             armored_bones_group(input, state);
+        }
+        return true;
+    }
+    if SCARECROW_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            scarecrow_group(input, state);
+        }
+        return true;
+    }
+    if CRAWDAD_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            crawdad_group(input, state);
+        }
+        return true;
+    }
+    if BONE_THROWER_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            bone_thrower_group(input, state);
         }
         return true;
     }
@@ -1323,6 +1350,125 @@ fn faeling_group(input: &FrameInput, state: &mut FrameState) {
             state.frame = 0;
         }
     }
+}
+
+/// NPC.cs 70571-70648 (`case 494:`, `495:`, the crawdads): `ai[2]` above 0 holds the attack frames 5, 6 or 7 (by `ai[2]` under
+/// 7, 14, 20; above 20 the frame stays). Grounded: facing from `direction`; airborne or walking against the facing: frame 2 rising,
+/// 3 falling; standing 0; walking steps the frame by |vx| per tick over 8, 16, 24, 32 and 39 (frame 4 from 32 up, then reset).
+fn crawdad_group(input: &FrameInput, state: &mut FrameState) {
+    let ai2 = input.ai2;
+    if ai2 > 0.0 {
+        if ai2 < 7.0 {
+            state.frame = 5;
+        } else if ai2 < 14.0 {
+            state.frame = 6;
+        } else if ai2 < 20.0 {
+            state.frame = 7;
+        }
+        return;
+    }
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+    }
+    let vx = input.velocity[0];
+    if input.velocity[1] != 0.0 || (input.direction == -1 && vx > 0.0) || (input.direction == 1 && vx < 0.0) {
+        state.frame_counter = 0.0;
+        state.frame = if input.velocity[1] < 0.0 { 2 } else { 3 };
+        return;
+    }
+    if vx == 0.0 {
+        state.frame_counter = 0.0;
+        state.frame = 0;
+        return;
+    }
+    state.frame_counter += f64::from(vx.abs());
+    state.frame = if state.frame_counter < 8.0 {
+        0
+    } else if state.frame_counter < 16.0 {
+        1
+    } else if state.frame_counter < 24.0 {
+        2
+    } else if state.frame_counter < 32.0 {
+        3
+    } else if state.frame_counter < 39.0 {
+        4
+    } else {
+        state.frame_counter = 0.0;
+        4
+    };
+}
+
+/// NPC.cs 72315-72381 (`case 449:` ... `case 452:`, the bone throwers). Grounded: facing from `direction`; `ai[2]` above 0 holds
+/// the throw frames `frame_count - 5 + n` (n from `ai[1]`: 1 from 50, 2 from 43, 3 from 36, 4 from 29, else 0) and resets the
+/// counter; standing 0; walking holds frame 2 at least, steps by 2|vx| a tick past 6 and wraps to 2 at 15. Airborne: frame 1.
+fn bone_thrower_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+        if input.ai2 > 0.0 {
+            state.sprite_direction = input.direction;
+            let ai1 = input.ai1;
+            let n = if ai1 >= 50.0 {
+                1
+            } else if ai1 >= 43.0 {
+                2
+            } else if ai1 >= 36.0 {
+                3
+            } else if ai1 >= 29.0 {
+                4
+            } else {
+                0
+            };
+            state.frame = frame_count(input.npc_type) - 5 + n;
+            state.frame_counter = 0.0;
+            return;
+        }
+        if input.velocity[0] == 0.0 {
+            state.frame = 0;
+            return;
+        }
+        if state.frame < 2 {
+            state.frame = 2;
+        }
+        state.frame_counter += f64::from(input.velocity[0].abs() * 2.0);
+        if state.frame_counter > 6.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame >= 15 {
+            state.frame = 2;
+        }
+    } else {
+        state.frame_counter = 0.0;
+        state.frame = 1;
+    }
+}
+
+/// NPC.cs 73527-73550 (`case 305:` ... `case 309:`, the scarecrows): `spriteDirection = direction` while standing; the frame is
+/// 5 for `velocity.Y` below -3, 0 for -3 up to 0, 3 for 0 up to 2 and 1 from 2 up. `rotation` is the snapshot's (drawn).
+fn scarecrow_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        state.sprite_direction = input.direction;
+    }
+    let vy = input.velocity[1];
+    state.frame = if vy < -3.0 {
+        5
+    } else if vy <= 0.0 {
+        0
+    } else if vy < 2.0 {
+        3
+    } else {
+        1
+    };
 }
 
 /// NPC.cs 76776-76813 (`case 269:` ... `case 280:`, the armored bones). Grounded: the facing follows `direction`; standing

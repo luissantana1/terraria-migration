@@ -135,6 +135,11 @@
   294,
   295,
   296,
+  305,
+  306,
+  307,
+  308,
+  309,
   310,
   311,
   312,
@@ -176,12 +181,18 @@
   435,
   436,
   441,
+  449,
+  450,
+  451,
+  452,
   453,
   460,
   462,
   463,
   489,
   492,
+  494,
+  495,
   498,
   499,
   500,
@@ -1167,19 +1178,19 @@
    "NO_PORT_PATH"
   ],
   "305": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "306": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "307": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "308": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "309": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "310": [
    "PASS"
@@ -1599,16 +1610,16 @@
    "NO_PORT_PATH"
   ],
   "449": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "450": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "451": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "452": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "453": [
    "PASS"
@@ -1734,10 +1745,10 @@
    "THROWS"
   ],
   "494": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "495": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "496": [
    "NO_PORT_PATH"
