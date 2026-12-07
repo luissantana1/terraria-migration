@@ -4,9 +4,9 @@
   gameplay and visual output as vanilla, unless the user decided the difference. Oracle hashes are not a gate any
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. The current one
-  is plan 68 (lighting, platform step 6); its "Handoff" section says where things stand and what comes next. Plan 67
-  is world layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation
-  interface.
+  is plan 69 (entities, dust, backgrounds, shaders, platform step 7; its design and measurements, nothing built yet).
+  Plan 68 (lighting, step 6) keeps its "Handoff" section, which says where the lighting work stands. Plan 67 is world
+  layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation interface.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
   explicit paths; never push unless the user asks.
 - **Waiting on the user:** the visual validation, the steps 5 and 6 frame comparisons and the client play tests need
