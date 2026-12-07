@@ -1148,3 +1148,47 @@ says nothing yet about B1 or B2.
    against `reports/gameplay-vanilla/` (plan 64 how-to).
 5. The user is not told yet of any engine-design difference: none is expected while the flag is off, and none has been
    observed.
+
+### 7c part 2, step 1: candidate table by source scan (2026-12-07)
+
+Scope: the frame fields FindFrame writes (`direction`, `spriteDirection`, `rotation`, `localAI`, `frame.Y`,
+`frame.Width`) and the simulation's reads of them. Pristine `NPC.cs`. Scripts in the scratchpad (`ff_scan.py`,
+`reads.py`, `block_lai.py`); aiStyle per type from SetDefaults (`aistyle.py`). Status: **partial**. The per-site
+"read before any AI write in the same tick" check is done for the rows marked with a source line; rows marked "needs
+dump" are the step 2 work. The scan's case labels are not all `switch (type)`: `case 22:` (69426, 69737) is inside an
+aiStyle-level switch and houses the type 656 branch, so label-keyed rows for numbers other than the types named here
+are not reliable.
+
+| Type(s) | aiStyle | FindFrame writes (line) | Simulation reads (line) | Verdict |
+|---|---|---|---|---|
+| 576, 577 DD2 ogres | 107 | `frame.Y` index in every branch (68585; state `num145 = frame.Y` at 68463, advanced from its own value); `frame.Width = 80` (68464) | `GetMeleeCollisionData` switch on `frame.Y` 15-… (96686-96723); `direction` for the box (96723-96724, AI-owned type) | **sim needed**: `frame.Y` and its state machine. `frame.Width` is draw-only (no sim read found) |
+| 668 Deerclops | 123 | `frame.Y = y` index in every branch (67719; `y` from the attack helpers or the walk state); `frame.Width = 180` (67653) | `GetMeleeCollisionData` 96760 (`frame.Y` == 15 box); `HoverOverNPCs` (43907-43918) reads `frame.Width/Height/Y` (UI click box) | **sim needed**: `frame.Y`, and `frame.Width` for the hover box (b-ui) |
+| 430-436, 591 armed zombies | 3 | `spriteDirection = direction` when grounded (71825, 71829) | `GetMeleeCollisionData` 96614 (side of the swing box while `ai[2] > 5`) | **sim needed (provisional)**: AI_003 also writes `spriteDirection` (56692, 56700, 56822, ...), so only a per-tick dump can say whether a turn leaves it stale |
+| 494, 495 | 3 | `spriteDirection = direction` when grounded (70593, 70597) | `GetMeleeCollisionData` 96628 (same box rule, `ai[2] > 5`) | same as above (provisional) |
+| 620 GoblinShark | 107 | `direction` only when `wet` (69330, 69334); `spriteDirection`, `rotation` (69353, 69377) | AI_107 reads `direction` (31 reads, 63674-) | **needs dump** (B2) |
+| 461 CreatureFromTheDeep | 3 | `direction` only when `wet` (76271, 76275) | AI_003 (56495-61034) | **needs dump** (B2) |
+| 586 ZombieMerman | 3 | `direction` only when `wet` (76368, 76372); `spriteDirection` (76374) | AI_003 | **needs dump** (B2) |
+| 469 ThePossessed | 3 | `direction` only when `ai[2] == 1` (76622, 76626); `spriteDirection`, `rotation` (76619, 76645) | AI_003 | **needs dump** (B2) |
+| 472 ShadowFlameApparition, 521 AncientCultistSquidhead | 86 | `direction` always (72289, 72293; 73051, 73055); `spriteDirection` (72297, 73059); `rotation` (72303, 73061) | aiStyle 86 block (37618-37877): `direction` at 37668 (inside the `localAI[0] == 0` branch that calls `TargetClosest()` first, which sets `direction`: AI-written first) and 37728 (not checked whether a `TargetClosest` precedes it); `spriteDirection` and `rotation`: no reads in the block | `direction`: **needs dump** (B1). `spriteDirection`, `rotation`: draw-only |
+| 390 ScutlixRider | 75 | `localAI[3]` only inside `IsABestiaryIconDummy` (72706, 72709) | none (AI reads `localAI[0..3]` as NPC indices, 36336-36356, but those are AI-written) | **draw-only** (bestiary icon) |
+| 516 SolarFlare | 9 | `localAI[1] = 1` once (71657) | aiStyle 9 block (21467-21670): no `localAI` reads | **draw-only** |
+| 121, 660 Slimer, QueenSlimeMinionPurple | 14 | `localAI[0] = 1` once (74963-74966) | aiStyle 14 block (22975-23625): no `localAI` reads | **draw-only** |
+| 221 Squid | 18 | `localAI[0] = 0` when `localAI[2] == 1` (74914) | aiStyle 18 block (24292-24546): `localAI[0]` only written (24452) | **draw-only** |
+| 144 MisterStabby | 38 | `localAI[3]` cycle (74248, 74259) | aiStyle 38 block (29197-29355): reads `localAI[2]` only | **draw-only** |
+| 357, 374, 448, 484, 485, 486, 487, 606 (worms, critters) | 66 | `localAI[0]` (72039, 73724, 73765, 73770, 73780, 73821, 73826); `rotation` (72042, 73727, 73764, 73769, 73783, 73820, 73825) | aiStyle 66 block (34606-34701): reads `localAI[1]` only | `localAI`: **draw-only**. `rotation`: not checked (AI_006 reads `rotation` 4 times; not yet matched to these types) |
+| 488 TargetDummy | 92 | `localAI[0]` timer (71770-71778) | no aiStyle 92 block in `AI()` and no AI_092 method in the scan. `StrikeNPC_Inner` 82272 writes `localAI[0]` of another NPC for types 438/379 only | **probably draw-only**; to confirm |
+| 153, 154 aiStyle 39 tail (ShadowFlame, IceTortoise) | 39 | `rotation`, `spriteDirection`, `frameCounter` (writer lines not listed here) | aiStyle 39 block (29356-29882): no `localAI` reads; `rotation` reads not checked | **not checked** (B6) |
+| 656 (in the `case 22:` switch) | (aiStyle 22 switch) | cross-NPC write: `Main.npc[ai[2]].localAI[2 or 3]++` (70340-70347) | parent's AI reads `localAI[2..3]` in the idle-pet code (AI_007 `AttemptToPlayIdleAnimationsForPets` 56389-; 56421 reads `localAI`) | **new candidate, not in the audit**: a write into another NPC's AI state; check whether the parent reads it (dump) |
+
+Answers to the open questions:
+- **668's pixel branch:** the `frame.Y = num289 * num` branch at 67755 belongs to case 657 (the other Deerclops-like
+  type), not 668. Case 668 writes the index in every branch (67719), with no `num` factor. So 668 and 576/577 use the
+  index form on the client too: `GetMeleeCollisionData`'s 15/16 comparisons compare the same kind of value as the
+  server. The audit's client-pixel concern does not apply to these three types.
+- **B1 and B2 are not settled by the scan.** The per-tick dump (step 2) decides them.
+
+Rows that are "sim needed" so far (for step 3, before the dump): 576, 577 (`frame.Y` state machine), 668 (`frame.Y`,
+`frame.Width`), and provisionally 430-436, 591, 494, 495 (`spriteDirection`). The direction rows (620, 461, 586, 469,
+472, 521) and the 656 cross-write wait for step 2.
+
+Step 2 (active fixture) and step 3 (`npc/frame_sim.rs`) are not started in this step.
