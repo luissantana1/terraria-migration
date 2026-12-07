@@ -867,3 +867,55 @@ Dust with a dye (`shader`): 0 in these runs (the probe does not set one; 7g need
 **Rules that held.** One probe process at a time, offscreen, in `<scratchpad>/probe7b` with the XDG paths in the run
 folder (the probe sets `SavePath` to the run folder too). `cargo test -p trs_present` 118 passed. `build-draw-probe.sh`
 and `build-host.sh` errors=0. No oracle run (the server is not touched) and no visible window.
+
+## 7b part 3 status (2026-12-06, after `b4e969a`): client wiring done; 7b done, with the gaps listed
+
+**Done (`b4e969a`).**
+- **Client.** `trs_client::effects` (`Effects`, behind `TRS_DUST=1`): one `DustPool` (6,000 + dummy) and one `GorePool`
+  (600 + dummy), a presentation `UnifiedRandom` (seed 1, fixed so headless runs repeat), and a fixed-step accumulator at
+  60 ticks per second (at most 8 ticks a frame). Each tick builds a `NativeWorld` over the loaded `World` and the presented
+  light, runs `update_dust` and `update_gores`, and forwards the recorded `AddLight` calls to `Engine::add_light` before the
+  frame's light update. `load_collision_grid` runs once per world load (`Effects::load_world`).
+- **AddLight.** `trs_world::light::torch_light(env, id, amount)` gives the torch colour times the amount (vanilla's
+  `Lighting.AddLight(i, j, torchID, amount)`, `Lighting.cs` 149-153), with the same `TorchColor` table the scanner uses. The
+  forwarding is `forward_lights` (the test checks both call kinds reach `Engine::per_frame_lights`).
+- **Draw order.** `WorldView.behind` (new): the sprites drawn after the walls and before the tiles. `DrawBackGore` fills it
+  with the behind gore, one frame behind the front gore pass that sets the flag, as vanilla's `drawBackGore` works. The front
+  gore (`DrawGore`) and the dust (`DrawDust`) are appended after the world, before the entity stand-ins and the text. The
+  dust and gore sprites are drawn at 1x about the floored top left and scaled by the zoom, as the world's sprites are.
+- **Spawns.** The snapshot has no presentation-effect rows (`sim/snapshot.rs`), so there is no effect source in the native
+  client yet. The test emitters are the only spawns: `TRS_DUST_EMITTER=x,y,type` (one dust every 4 ticks at the tile) and
+  `TRS_GORE_EMITTER=x,y,type` (one gore a second, only once its sheet is loaded).
+- **Textures.** `Images/Dust` is requested when the front pass first runs. `Images/Gore_<type>` is requested when a gore of
+  that type is in the pool or the emitter names it (vanilla's `LoadGore` loads on demand); the gore sizes are the loaded
+  textures' sizes (`Renderer` via `VulkanRenderer::texture_size`), not placeholders. A gore spawn waits until its sheet is
+  loaded, which vanilla does not do (it loads synchronously); that difference only shows while a sheet is still streaming.
+- **Example.** `world_snapshot` honours `TRS_DUST` and the emitters: 180 ticks before the frame.
+
+**Checks (run on this commit's tree, headless, offscreen; no visible window was opened).**
+- With `TRS_DUST` unset, the frame of `world_snapshot` on `The_Dope_Base.wld` (default time) is **byte-identical** to the
+  frame before the change (`cmp` on the PNG; the baseline was rendered from `43cc441`).
+- With `TRS_DUST=1 TRS_DUST_EMITTER=2095,271,6`, 11,230 pixels differ from the baseline, all inside x 400-547, y 278-477:
+  the screen position of the emitter (tile 2095, 271 at the view's centre, screen ~480,270) and the area its dust covers.
+  With `TRS_GORE_EMITTER=2095,271,61` added, the frame changes further and the gore sheet `Images/Gore_61` loads (12/12
+  sheets arrived, 0 failed).
+- Plan 68 (`light_compare`, `Kingdom_of_Hoodlums` with `reports/world-tables/light-kingdom.bin`): 2 areas, 0 cells differ,
+  RESULT PASS. `sky_compare` (`SKY_ATMO=0`, `reports/world-tables/sky.txt`): 1,044 times, 0 differ, PASS.
+  `cargo test -p trs_render_vk --test light`: ok.
+- Plan 67 (`frame_compare`, `Kingdom_of_Hoodlums.wld` with `reports/world-tables/frames.bin`): walls 1,284,791, 0 differ;
+  type/active differences 0; frame differences by type none.
+- `cargo test -p trs_client -p trs_world`: all pass (trs_client 10, trs_world 47).
+
+**Gaps, still open (not blocking 7b's checks, but they change what a player would see once a live client feeds them):**
+1. **Players' wet and dead flags.** The snapshot has no wet or dead flag for players, so `wet` and `dead` read as false
+   (dust and gore use `wet` for the splash and the wet-collision branches). No player is fed to dust yet (the client has
+   only snapshot dumps), so this is inert until the live snapshot carries the flags.
+2. **`Color(Vector3)` rounding** (7b part 2, the open question): still not decided by any check; the port truncates.
+3. **Unlit mode.** With `TRS_LIGHTING=0` there is no presented light, so the dust layer does not tick or draw. Vanilla
+   draws unlit dust, so this is a client gap, to close with an all-white light view before any unlit check.
+4. **Gore sheets are not synchronous** (above), and the RNG seed is fixed (1), not the session's random seed.
+5. **Visible-window check** (the on-screen comparison against vanilla) waits for the user's quiet machine.
+
+**Handoff.** 7b is done for its scope (the port, its draw records, the native wiring and the headless frame checks). Next:
+7c (NPC frames and draw), which needs the entity snapshot; the open gaps 1-3 above belong with the snapshot and the
+lighting work. Start 7c from `plans/69` "Sub-steps" 7c (`FindFrame` and the `npc.frame` reads list in step 7c).

@@ -4,10 +4,8 @@
   gameplay and visual output as vanilla, unless the user decided the difference. Oracle hashes are not a gate any
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. The current one
-  is plan 69 (entities, dust, backgrounds, shaders: platform step 7). 7a is done (plumbing and the headless draw
-  recorder). 7b (dust and gore, `trs_present`): dust and gore are ported and their draw lists equal vanilla's draw records (plan 69,
-  "7b part 2 status"); next: the client (plan 69, "7b status", part 3).
-  Plan 69's latest "7b" status section has the exact state; keep this line short and put details in the plan.
+  is plan 69 (entities, dust, backgrounds, shaders: platform step 7). 7a and 7b are done (7b: dust and gore in
+  `trs_present` and the native client behind `TRS_DUST=1`); next: 7c (plan 69, "7b part 3 status" has the gaps).
   Plan 68 (lighting, step 6) keeps its "Handoff" section, which says where the lighting work stands. Plan 67 is world
   layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation interface.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
