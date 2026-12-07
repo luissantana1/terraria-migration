@@ -156,6 +156,7 @@ internal sealed class DrawProbeGame : Main
 		{
 			if (Environment.GetEnvironmentVariable("DUST_DUMP") != null) ProbeDust();
 			else if (Environment.GetEnvironmentVariable("GORE_DUMP") != null) ProbeGore();
+			else if (Environment.GetEnvironmentVariable("DRAW_CHECK") != null) ProbeDrawCheck();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -166,6 +167,120 @@ internal sealed class DrawProbeGame : Main
 		}
 		// Environment.Exit, not Exit(): vanilla's Main_Exiting teardown fails on this partly set-up state.
 		Environment.Exit(Environment.ExitCode);
+	}
+
+	// Plan 69, 7b part 2 (DRAW_CHECK=<dir>): vanilla's DrawDust and DrawGore / DrawGoreBehind on one dust per type (two each,
+	// the second with alpha, scale and a different colour) and one gore per gore type, under the constant light of
+	// Main.gameMenu (Lighting.GetColor returns White, the stub the port uses). The spawns run with the menu off (NewDust
+	// returns at once on a menu), the draws with it on. The state before the draws goes to dust.jsonl and gore.jsonl (the
+	// port reads these), the dust state after DrawDust to dust_after.jsonl (active flags). The record (DRAW_RECORD) gets a
+	// mark before each draw call: "dust", "gore", "gore behind".
+	private void ProbeDrawCheck()
+	{
+		string dir = Environment.GetEnvironmentVariable("DRAW_CHECK");
+		Directory.CreateDirectory(dir);
+		SetupDustWindow();
+		for (int x = 340; x < 460; x++)
+			for (int y = 240; y < 340; y++)
+				if (Main.tile[x, y] == null) Main.tile[x, y] = new Tile();
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
+		for (int l = 0; l < TextureAssets.Gore.Length; l++)
+		{
+			try { TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)1); }
+			catch (Exception) { TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)0); }
+			try { var forced = TextureAssets.Gore[l].Value; } catch (Exception) { }
+		}
+		for (int i = 0; i < gore.Length; i++) if (gore[i] == null) gore[i] = new Gore();
+		for (int i = 0; i < Main.dust.Length; i++) Main.dust[i] = new Dust();
+		Dust.dCount = 0f;
+		Dust.lavaBubbles = 0;
+		Main.snowDust = 0;
+		Dust.SandStormCount = 0;
+		maxDustToDraw = 6000;
+		rand = new UnifiedRandom(20261208);
+		gameMenu = false;
+		int typeCount = DustID.Count;
+		for (int t = 0; t < typeCount; t++)
+		{
+			var c1 = new Microsoft.Xna.Framework.Color((t * 37) & 255, (t * 91) & 255, (t * 53) & 255, 255);
+			Dust.NewDust(new Vector2(6000f + (t % 40) * 9f, 4500f + (t / 40) * 9f), 4, 4, t, 0f, 0f, 0, c1, 1f);
+			var c2 = new Microsoft.Xna.Framework.Color((t * 13) & 255, (t * 29) & 255, (t * 7) & 255, 180);
+			Dust.NewDust(new Vector2(6000f + (t % 40) * 9f, 4700f + (t / 40) * 9f), 4, 4, t, 0.5f, -0.75f, 100, c2, 1.7f);
+		}
+		int goreTypes = Terraria.ID.GoreID.Count;
+		// Drip types first (pass 0), then the rest (pass 1): the 600 slots would otherwise fill with the low types.
+		for (int pass = 0; pass < 2; pass++)
+		for (int t = 1; t < goreTypes; t++)
+		{
+			if ((pass == 0) != Terraria.ID.GoreID.Sets.IsDrip[t]) continue;
+			// Only types whose sheet loaded: vanilla's DrawGore reads the texture of each active gore (a null one stops the loop).
+			bool sheet = t < TextureAssets.Gore.Length && TextureAssets.Gore[t] != null && TextureAssets.Gore[t].IsLoaded && TextureAssets.Gore[t].Value != null;
+			if (!sheet) continue;
+			try { Gore.NewGore(new Vector2(6000f + (t % 40) * 14f, 4900f + (t / 40) * 14f), Vector2.Zero, t, 1f); }
+			catch (Exception e) { Console.WriteLine("[draw-check] gore " + t + " spawn failed: " + e.GetType().Name); }
+		}
+		// Drip gores on the first rows (frame 0-6) are the ones DrawGoreBehind draws (vanilla's drawBackGore path): the even
+		// slots among the active drips are moved to row 0, the others keep the frame NewGore gave them (7-9: DrawGore).
+		int dripBehind = 0;
+		for (int i = 1; i <= 600; i++)
+			if (gore[i] != null && gore[i].active && gore[i].type > 0 && gore[i].type < Terraria.ID.GoreID.Count
+				&& Terraria.ID.GoreID.Sets.IsDrip[gore[i].type] && i % 2 == 0)
+			{
+				gore[i].frame = 0;
+				dripBehind++;
+			}
+		Console.WriteLine("[draw-check] drip gores moved to row 0 (behind pass): " + dripBehind);
+		// Vanilla's Main.mouseTextColor and Main.dayTime are read by Dust.GetAlpha (types 157 and 327): the header carries them.
+		using (var h = new StreamWriter(Path.Combine(dir, "dust.jsonl")))
+		{
+			h.WriteLine("{\"header\":{\"screen_position\":[" + Fb(6000f) + "," + Fb(4500f) + "],\"screen_width\":800,\"screen_height\":600,\"max_dust_to_draw\":" + maxDustToDraw
+				+ ",\"mouse_text_color\":" + Main.mouseTextColor + ",\"day_time\":" + B(Main.dayTime) + "}}");
+			for (int i = 0; i < 6000; i++) if (dust[i] != null && dust[i].active) h.WriteLine(DustJson(i, dust[i]));
+		}
+		using (var g = new StreamWriter(Path.Combine(dir, "gore.jsonl")))
+		{
+			g.WriteLine("{\"header\":{\"gore_types\":" + TextureAssets.Gore.Length + "}}");
+			for (int t = 0; t < TextureAssets.Gore.Length; t++)
+			{
+				bool loaded = TextureAssets.Gore[t].IsLoaded;
+				Texture2D tex = TextureAssets.Gore[t].Value;
+				g.WriteLine("{\"tex\":" + t + ",\"size\":" + (loaded ? "[" + tex.Width + "," + tex.Height + "]" : "null") + "}");
+			}
+			for (int i = 0; i <= 600; i++) if (gore[i] != null && gore[i].active) g.WriteLine(GoreJson(i, gore[i]));
+		}
+		// DRAW_LIGHT=1: the engine's light instead of the constant white (the menu path). The light of the window goes to
+		// light.jsonl, so the port reads the same values per tile (the colour conversions show only with non-white light).
+		bool lightStub = Environment.GetEnvironmentVariable("DRAW_LIGHT") == null;
+		gameMenu = lightStub;
+		if (!lightStub)
+		{
+			using (var lf = new StreamWriter(Path.Combine(dir, "light.jsonl")))
+				for (int x = 360; x < 420; x++)
+					for (int y = 270; y < 345; y++)
+					{
+						Microsoft.Xna.Framework.Color lc = Lighting.GetColor(x, y);
+						lf.WriteLine("{\"x\":" + x + ",\"y\":" + y + ",\"color\":[" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A + "]}");
+					}
+		}
+		DrawRecorder.Mark("dust");
+		try { DrawDust(); }
+		catch (Exception e) { Console.WriteLine("[draw-check] dust draw failed: " + e.GetType().Name + " at " + FirstFrames(e)); }
+		using (var a = new StreamWriter(Path.Combine(dir, "dust_after.jsonl")))
+			for (int i = 0; i < 6000; i++) if (dust[i] != null && dust[i].active) a.WriteLine(DustJson(i, dust[i]));
+		// DrawGore and DrawGoreBehind draw inside the caller's Begin/End (vanilla's Main.Draw); one batch each here.
+		DrawRecorder.Mark("gore");
+		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+		try { DrawGore(); }
+		catch (Exception e) { Console.WriteLine("[draw-check] gore draw failed: " + e.GetType().Name + " at " + FirstFrames(e)); }
+		spriteBatch.End();
+		DrawRecorder.Mark("gore behind");
+		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+		try { DrawGoreBehind(); }
+		catch (Exception e) { Console.WriteLine("[draw-check] gore behind draw failed: " + e.GetType().Name + " at " + FirstFrames(e)); }
+		spriteBatch.End();
+		Console.WriteLine("[draw-check] dust " + typeCount * 2 + " spawned, gore types " + goreTypes + ", dir " + dir);
 	}
 
 	private void Probe()

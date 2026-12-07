@@ -3605,7 +3605,8 @@ internal static class Program
 	private static bool IsDrawRecordMethod(string name) =>
 		name == "DrawNPC" || name.StartsWith("DrawNPC", StringComparison.Ordinal)
 		|| name == "DrawProj" || name.StartsWith("DrawProjDirect", StringComparison.Ordinal)
-		|| name == "DrawDust" || name == "EntitySpriteDraw";
+		|| name == "DrawDust" || name == "EntitySpriteDraw"
+		|| name == "DrawGore" || name == "DrawGoreBehind"; // plan 69, 7b part 2: the gore draws (Main.cs 22249-22310)
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{

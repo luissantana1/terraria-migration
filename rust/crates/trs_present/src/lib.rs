@@ -9,7 +9,9 @@
 
 pub mod dispatch;
 pub mod dust;
+pub mod dust_draw;
 pub mod gore;
+pub mod gore_draw;
 pub mod draw_list;
 pub mod entity;
 pub mod interp;
