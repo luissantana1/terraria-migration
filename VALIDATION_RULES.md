@@ -94,6 +94,8 @@ Add an entry only when the user explicitly decides one. Give each entry the date
 | 2026-12-02 | Own network protocol; retail clients and TShock cannot connect | `PLATFORM_ARCHITECTURE.md` §13.3 |
 | 2026-12-03 | Presentation effects (dust, gore, sound, light, combat text) are deferred to after the update and use their own random stream, so on a client the simulation's random sequence differs from vanilla | `plans/63-simulation-interface.md` |
 | 2026-12-01 | 1.0 keeps vanilla's look, entity caps and serial AI; new looks, raised caps and parallel AI are 2.0 | `PLATFORM_ARCHITECTURE.md` §13 |
+| 2026-12-06 | Entities are drawn interpolated between the previous and the current tick, not at the tick position; they can show up to one tick behind | `plans/69-entities-dust-backgrounds-shaders.md` |
+| 2026-12-06 | NPC frame selection (`FindFrame`) runs at draw time from the snapshot, not in the simulation; simulation code that read `npc.frame` no longer sees the drawn frame (each such read is listed in plan 69 step 7c) | `plans/69-entities-dust-backgrounds-shaders.md` |
 
 ## Expected engine-design differences (announced to the user)
 

@@ -185,6 +185,20 @@ Order and flexibility:
    The metric and its threshold are a choice; this plan proposes the threshold be set per pass family in 7g, shown to the
    user before use.
 
+### The user's answers (2026-12-06)
+
+1. **Interpolation: on.** Entities are drawn blended between the previous and the current tick (`mix(prev, cur,
+   alpha)`, §6.3). This is a game-design decision (recorded in `VALIDATION_RULES.md`): entities show one tick behind
+   their simulated position at most, smoother on high-refresh displays; the visual comparison expects it.
+2. **Headless draw recording: approved** (the 7a spike; FNA with no window, nothing on screen).
+3. **`FindFrame` stays presentation**, as §6.3 says: the frame is computed from the snapshot at draw time, not in the
+   NPC simulation. This is a game-design decision (recorded in `VALIDATION_RULES.md`): where vanilla's AI or other
+   simulation code reads `npc.frame` / `frameCounter`, the port's simulation no longer sees the drawn frame. 7c lists
+   every such read and how it is handled, and each gameplay difference it causes is shown to the user.
+4. **Dust and gore at tick rate** (60 updates per second).
+5, 6. Not answered yet: the crate name (`trs_present` is used as a working name) and the shader thresholds (set per pass
+   family in 7g, shown to the user first).
+
 ## Handoff
 
 Nothing is implemented. This plan is the design and the measurements, written on 2026-12-06 from `pristine/Terraria`,
