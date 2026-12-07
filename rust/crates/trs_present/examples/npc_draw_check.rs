@@ -77,6 +77,7 @@ fn main() {
             ),
             screen: [sx, sy],
             ai3: 0.0,
+            visual_time: kv["tfve"].parse().unwrap(),
         };
         let mut out = Vec::new();
         if npc_type == 677 {
@@ -115,7 +116,7 @@ fn main() {
                 ai0: kv["ai0"].parse().unwrap(),
                 ai1: kv["ai1"].parse().unwrap(),
                 local_ai3: kv["localAI3"].parse().unwrap(),
-                global_time: 0.0,
+                global_time: kv["gt"].parse().unwrap(),
             };
             deerclops_draw(&n, &st, TextureId(npc_type as u32), (tw, th), TextureId(1_000_245), &mut out);
         } else {

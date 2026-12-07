@@ -59,6 +59,8 @@ pub struct NpcDraw {
     pub screen: [f32; 2],
     /// `ai[3]`: read by GetAlpha of type 694 only (0 for every other type).
     pub ai3: f32,
+    /// `Main.timeForVisualEffects` (plan 69, 7c part 4): read by GetAlpha of type 683 (the town glow's yellow pulse).
+    pub visual_time: f64,
 }
 
 /// `Main.DrawNPCDirect`'s generic draw: the texture, the frame's source rectangle and vanilla's call order (the alpha
@@ -115,7 +117,7 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
 /// shimmer. The type exceptions that return before the generic tail are here for the types the 7c part 3 step 5 batch
 /// lists: 694 (`ai[3]` and `frame.Y`), 402, 484, 681, 25, 59, 60 and 30 (and its twin 665, in the same branch), and the
 /// 542-545 doubling, which falls through to the generic tail. Not here yet: the other GetAlpha exceptions (types 1 (`ai[1]`
-/// cases), 147, 184, 454-459, 521, 636, 440, 583-585, 516, 522, 523, 395, 519, 370, 658-660, 662, 683, 687, 360, 655, 352,
+/// cases), 147, 184, 454-459, 521, 636, 440, 583-585, 516, 522, 523, 395, 519, 370, 658-660, 662, 687, 360, 655, 352,
 /// 72, 288, 289, 254-261, 374, 375, 634, 635 and the rest, to 995). A type that has one is not in the generic path yet.
 pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
     let opacity = 1f32 - n.alpha as f32 / 255f32;
@@ -143,6 +145,16 @@ pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
     let mut g = (new_color[1] as i32 as f32 * f) as i32;
     let mut b = (new_color[2] as i32 as f32 * f) as i32;
     let mut a = new_color[3] as i32 - n.alpha;
+    if n.npc_type == 683 {
+        // NPC.cs 94961-94970 (GetAlpha, type 683 and 687): the pulse of `timeForVisualEffects` (a float, as vanilla casts
+        // it) lerps the colour to a yellow; the blue is at least the alpha-scaled blue, and the result is `* Opacity`.
+        let pulse = remap(wrapped_lerp(0.75, 1.0, (n.visual_time as f32 % 120f32) / 120f32), 0.0, 1.0, 0.5, 1.0);
+        let mut result = cmul(clerp(new_color, [255, 255, 100, 255], 0.4f32 * pulse), opacity);
+        if (result[2] as i32) < b {
+            result[2] = b as u8;
+        }
+        return result;
+    }
     if (254..=261).contains(&n.npc_type) {
         // NPC.cs 94940-94946: the blue is 255, the red at least 100 and the green at least 150 (plan 69, 7c part 4 step 1).
         b = 255;
@@ -375,6 +387,15 @@ fn clerp(a: Rgba, b: Rgba, amount: f32) -> Rgba {
 fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
     let t = ((v - from_min) / (from_max - from_min)).clamp(0.0, 1.0);
     to_min + (to_max - to_min) * t
+}
+
+/// `Utils.WrappedLerp(value1, value2, percent)` (pristine Utils.cs 305): a lerp that goes up and back down.
+fn wrapped_lerp(value1: f32, value2: f32, percent: f32) -> f32 {
+    let mut num = percent * 2f32;
+    if num > 1f32 {
+        num = 2f32 - num;
+    }
+    value1 + (value2 - value1) * num
 }
 
 /// `Vector2(x, y).RotatedBy(angle)` (pristine Utils.cs 1752).
@@ -736,6 +757,7 @@ mod tests {
             num47: 0.0,
             screen: [90.0, 190.0],
             ai3: 0.0,
+            visual_time: 0.0,
         }
     }
 
@@ -812,6 +834,7 @@ mod deerclops_tests {
             num47: 0.0,
             screen: [6000.0, 4500.0],
             ai3: 0.0,
+            visual_time: 0.0,
         }
     }
 
@@ -890,6 +913,7 @@ mod get_alpha_tests {
             num47: 0.0,
             screen: [0.0, 0.0],
             ai3,
+            visual_time: 0.0,
         }
     }
 

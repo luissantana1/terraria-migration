@@ -1,7 +1,9 @@
 //! NPC frames and drawing in the native client (plan 69, 7c part 3, part 1). Behind `TRS_NPCS=1`.
 //!
 //! The source is the NPC rows of the snapshot dump named by `TRS_SNAPSHOT_DUMP`: the native client has no live snapshot
-//! yet, and a dump holds the latest tick only, so one tick is held (no sequence of ticks is available). Each fixed tick
+//! yet, and a dump holds the latest tick only, so one tick is held (no sequence of ticks is available). The visual clocks
+//! (`Main.timeForVisualEffects`, `Main.GlobalTimeWrappedHourly`) are held the same way: the dump's values, advanced by one
+//! step per fixed tick that the layer counts (vanilla's per-update steps), see [`Npcs::visual_clocks`]. Each fixed tick
 //! (60 a second, the effects' accumulator rule) advances the draw-time frame of every row whose type is in
 //! [`PORTED_DRAW`] with `npc_frame::advance_fx`. The presentation state (`FrameState`) is kept per slot and reset when
 //! the slot's type changes; a spawn that keeps the type cannot be seen in one held tick.
@@ -171,6 +173,9 @@ pub struct Npcs {
     tex: BTreeMap<i32, (TextureId, (i32, i32))>,
     /// The Deerclops' glow sheet (`Extra_245`), once loaded.
     glow: Option<(TextureId, (i32, i32))>,
+    /// The visual clocks of the held snapshot tick (`timeForVisualEffects`, `GlobalTimeWrappedHourly`), or `None` for a
+    /// version 4 dump, which has none (the layer then counts its own ticks, as before).
+    clock: Option<(f64, f32)>,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -185,6 +190,10 @@ impl Npcs {
             return None;
         }
         let snap = crate::entities::source_snapshot();
+        let clock = snap.has_clocks.then(|| {
+            let w = snap.world;
+            (w.time_for_visual_effects, w.global_time_wrapped_hourly)
+        });
         let rows: Vec<Row> = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
         let ported_rows = rows.iter().filter(|r| ported(r)).count();
         eprintln!(
@@ -194,9 +203,29 @@ impl Npcs {
             PORTED_DRAW,
             snap.trail_rows.len()
         );
-        let mut n = Self::new(rows).with_trails(snap.trail_rows, snap.trail_points);
+        let mut n = Self::new(rows).with_trails(snap.trail_rows, snap.trail_points).with_clock(clock);
         n.log = std::env::var("TRS_NPCS_LOG").ok().as_deref() == Some("1");
         Some(n)
+    }
+
+    /// The visual clocks of the dump's tick (see [`Npcs::visual_clocks`]); `None` keeps the layer's own tick count.
+    pub fn with_clock(mut self, clock: Option<(f64, f32)>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The visual clocks at the layer's current tick, as vanilla holds them between ticks: `timeForVisualEffects` (one
+    /// step per update, wrapped at 216000) and `GlobalTimeWrappedHourly` (the game time, 1/60 s per update, wrapped at
+    /// 3600). The dump's values are the ones after the tick that made it; the layer's `ticks` steps past it, so the value
+    /// is the dump's plus the steps counted since the layer started (the dump is held from that start). Between two
+    /// ticks the value stays put, as vanilla's does, so a draw reads the value of the last tick boundary. With no dump
+    /// clock, the layer's own tick count stands in (the pre-clock behaviour).
+    pub fn visual_clocks(&self) -> (f64, f32) {
+        let steps = self.ticks as f64;
+        match self.clock {
+            Some((tfve, gt)) => ((tfve + steps) % 216_000.0, ((f64::from(gt) + steps / TICKS_PER_SECOND) % 3600.0) as f32),
+            None => (steps, ((steps / TICKS_PER_SECOND) % 3600.0) as f32),
+        }
     }
 
     /// The trail table of the dump (rows and points, see `terraria_rs::sim::snapshot::trail_of`).
@@ -217,6 +246,7 @@ impl Npcs {
             ticks: 0,
             tex: BTreeMap::new(),
             glow: None,
+            clock: None,
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
@@ -323,10 +353,8 @@ impl Npcs {
         let (cam, _, _) = Effects::screen(v, px);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();
-        // The visual clock: `Main.timeForVisualEffects` (one per tick) and `Main.GlobalTimeWrappedHourly` (seconds, wrapped
-        // at an hour). The client counts its own ticks, so the phase of these glows is the client's, not vanilla's.
-        let time_for_visual_effects = self.ticks as f64;
-        let global_time = ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32;
+        // The visual clocks of this tick (see `visual_clocks`): the Faeling's hue and the Deerclops' glow.
+        let (time_for_visual_effects, global_time) = self.visual_clocks();
         for r in self.rows.iter().filter(|r| self.drawn_by_layer(r)) {
             if r.hide {
                 frame.hidden += 1;
@@ -371,6 +399,7 @@ impl Npcs {
                 num47: npc_add_height(r.type_, r.scale, false, false),
                 screen: [cam.x, cam.y],
                 ai3: r.ai[3],
+                visual_time: time_for_visual_effects,
             };
             let mut local = Vec::new();
             match r.type_ {
@@ -550,6 +579,20 @@ mod tests {
         assert_eq!((p.top_x, p.visual_y, p.direction, p.width), (95.0 + 8.0, 50.0, -1, 16));
         assert!(n.pose(EntityKind::Npc, 5, 0.5).is_none());
         assert!(n.pose(EntityKind::Player, 4, 0.5).is_none());
+    }
+
+    #[test]
+    fn the_visual_clocks_are_the_dumps_advanced_by_the_ticks_and_wrap_as_vanilla() {
+        let mut n = Npcs::new(Vec::new());
+        // No dump clock (a version 4 dump): the tick count stands in.
+        assert_eq!(n.visual_clocks(), (0.0, 0.0));
+        n = n.with_clock(Some((215_998.0, 3599.5)));
+        assert_eq!(n.visual_clocks(), (215_998.0, 3599.5));
+        n.ticks = 60;
+        // One second on: `timeForVisualEffects` wraps at 216000, the hour's clock at 3600.
+        assert_eq!(n.visual_clocks(), (58.0, 0.5));
+        n.ticks = 3;
+        assert_eq!(n.visual_clocks().0, 1.0);
     }
 
     #[test]
