@@ -569,18 +569,33 @@ internal sealed class DrawProbeGame : Main
 		// the same scenarios, and the ai[0] 3, 4, 7, 16, 17 and 19 states too (CanTalk and the 7/19 branch leave them out).
 		int[] petSlimeTypes = { 637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684 };
 		string[] petExtra = { "a3", "a4", "a7", "a16", "a17", "a19" };
-		int[] allTypes = new int[plainTypes.Length + petSlimeTypes.Length];
+		// Plan 69, 7c part 3 (town step 3, 2026-12-07): the excluded types with a type test (npc_frame::TOWN_EXTRA_GROUP). Only 633
+		// is town-like (CanTalk: its ai[0] 3/4/16/17 need the emote, so no ai[0] 3/4/16/17 here); the others take the tail for those.
+		int[] extraTypes = { 44, 77, 120, 140, 159, 167, 197, 201, 202, 294, 295, 296, 326, 462, 489, 534, 632, 633 };
+		string[] extraExtra = { "a3", "a4", "a16", "a17" };
+		int total = plainTypes.Length + petSlimeTypes.Length + extraTypes.Length;
+		int[] allTypes = new int[total];
 		plainTypes.CopyTo(allTypes, 0);
 		petSlimeTypes.CopyTo(allTypes, plainTypes.Length);
+		extraTypes.CopyTo(allTypes, plainTypes.Length + petSlimeTypes.Length);
 		foreach (int ft in allTypes)
 		{
 			bool pet = System.Array.IndexOf(petSlimeTypes, ft) >= 0;
+			bool extra = System.Array.IndexOf(extraTypes, ft) >= 0;
 			string[] scenList = scenNames;
 			if (pet)
 			{
 				scenList = new string[scenNames.Length + petExtra.Length];
 				scenNames.CopyTo(scenList, 0);
 				petExtra.CopyTo(scenList, scenNames.Length);
+			}
+			else if (extra)
+			{
+				// 633 has ai[0] 13 (its own cycle lengths, the same branch as 10); the others take the tail for 3, 4, 16 and 17.
+				string[] ex = ft == 633 ? new string[] { "a13" } : extraExtra;
+				scenList = new string[scenNames.Length + ex.Length];
+				scenNames.CopyTo(scenList, 0);
+				ex.CopyTo(scenList, scenNames.Length);
 			}
 			foreach (string scen in scenList)
 			{

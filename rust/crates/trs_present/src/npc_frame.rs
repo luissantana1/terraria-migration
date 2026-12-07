@@ -137,6 +137,16 @@ const TOWN_PLAIN_GROUP: [i32; 59] = [17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37
 /// `ai[0]` 7/19 branch skips them, so their `ai[0]` 3, 4, 7, 16, 17 and 19 take the grounded tail.
 const TOWN_PET_SLIME_GROUP: [i32; 11] = [637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684];
 
+/// The block's types with a `type ==` test on the shared path that this step ports (plan 69, 7c part 3, town step 3): the
+/// airborne frame 0 of 44, 77, 120, 140, 159, 167, 197, 201, 202, 294-296, 326, 489 (NPC.cs 70561-70564); the idle frame 1
+/// of 140 and 489 (70424-70433); 489's walk step (`|vx|` + 0.5, step 8); 462's walk step 9 and its airborne frames 1 and 2
+/// (70502-70514); 632's and 534's walk step 12 (70438-70443); 633's `ai[0]` 10/13 cycle, shorter (num80 0, num81 2: 70008-70015).
+/// Of these only 633 is town-like (`CanTalk` true, its `ai[0]` 3/4/16/17 need the emote); the others take the tail.
+const TOWN_EXTRA_GROUP: [i32; 18] = [44, 77, 120, 140, 159, 167, 197, 201, 202, 294, 295, 296, 326, 462, 489, 534, 632, 633];
+
+/// The town block's types whose airborne frame is 0 (NPC.cs 70561-70564; 21 and 31 are in the skeleton group).
+const TOWN_AIRBORNE_ZERO: [i32; 14] = [44, 77, 120, 140, 159, 167, 197, 201, 202, 294, 295, 296, 326, 489];
+
 /// The town slimes (`NPCID.Sets.IsTownSlime`): their grounded facing flips every tick, and their airborne frames cycle 2 to 3
 /// (rising) and 3 to 6 (falling).
 const TOWN_SLIME_GROUP: [i32; 8] = [670, 678, 679, 680, 681, 682, 683, 684];
@@ -211,7 +221,7 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         }
         return true;
     }
-    if TOWN_PLAIN_GROUP.contains(&input.npc_type) || TOWN_PET_SLIME_GROUP.contains(&input.npc_type) {
+    if TOWN_PLAIN_GROUP.contains(&input.npc_type) || TOWN_PET_SLIME_GROUP.contains(&input.npc_type) || TOWN_EXTRA_GROUP.contains(&input.npc_type) {
         if !town_ai0_handled(input.npc_type, input.ai0, effects.is_some()) {
             return false;
         }
@@ -238,7 +248,11 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
 /// Whether the town block's `ai[0]` value is handled for a plain type, a pet or a slime. Pets and slimes take the grounded
 /// tail for `ai[0]` 3, 4, 7, 16, 17 and 19 (`CanTalk` and the 7/19 branch both leave them out), so those are handled.
 fn town_ai0_handled(npc_type: i32, ai0: f32, with_effects: bool) -> bool {
-    if TOWN_PET_SLIME_GROUP.contains(&npc_type) && ai0.fract() == 0.0 && matches!(ai0 as i32, 3 | 4 | 7 | 16 | 17 | 19) {
+    if ai0.fract() == 0.0 && TOWN_PET_SLIME_GROUP.contains(&npc_type) && matches!(ai0 as i32, 3 | 4 | 7 | 16 | 17 | 19) {
+        return true;
+    }
+    // Not town-like (no `CanTalk`): ai[0] 3, 4, 16 and 17 take the tail. 633 is town-like and needs the emote.
+    if ai0.fract() == 0.0 && TOWN_EXTRA_GROUP.contains(&npc_type) && matches!(ai0 as i32, 3 | 4 | 16 | 17) && talk_row(npc_type).is_none() {
         return true;
     }
     plain_ai0_handled(ai0, with_effects)
@@ -424,7 +438,8 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         return;
     }
     if ai0 == 10.0 || ai0 == 13.0 {
-        // NPC.cs 69996-70016 (type 633 uses other lengths: not a plain type).
+        // NPC.cs 69996-70016: 10 and 6 for the cycle's lengths; 633 has 0 and 2 (num80, num81).
+        let (num80, num81) = if t == 633 { (0.0, 2.0) } else { (10.0, 6.0) };
         state.frame_counter += 1.0;
         let num79 = state.frame;
         if !(0..=3).contains(&(num79 - num60)) && num79 != 0 {
@@ -432,15 +447,15 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
             state.frame_counter = 0.0;
         }
         let fc = state.frame_counter;
-        state.frame = if fc < 10.0 {
+        state.frame = if fc < num80 {
             0
-        } else if fc < 16.0 {
+        } else if fc < num80 + num81 {
             num60
-        } else if fc < 22.0 {
+        } else if fc < num80 + 2.0 * num81 {
             num60 + 1
-        } else if fc < 28.0 {
+        } else if fc < num80 + 3.0 * num81 {
             num60 + 2
-        } else if fc < 34.0 {
+        } else if fc < num80 + 4.0 * num81 {
             num60 + 3
         } else {
             0
@@ -559,7 +574,8 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
             state.frame = n;
             return;
         }
-        state.frame = 0;
+        // NPC.cs 70424-70433: 140 and 489 hold frame 1; the others frame 0.
+        state.frame = if t == 140 || t == 489 { 1 } else { 0 };
         state.frame_counter = 0.0;
         return;
     }
@@ -570,9 +586,17 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         638 => (12.0, 9),
         656 => (12.0, 1),
         _ if TOWN_SLIME_GROUP.contains(&t) => (12.0, 1),
+        632 | 534 => (12.0, 2),
+        462 => (9.0, 2),
+        489 => (8.0, 2),
         _ => (6.0, 2),
     };
-    state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
+    if t == 489 {
+        // NPC.cs 70444-70446: 489's counter takes `|vx|` (not twice) and a half.
+        state.frame_counter += f64::from(vx.abs()) + 0.5;
+    } else {
+        state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
+    }
     if state.frame < num112 {
         state.frame = num112;
     }
@@ -590,6 +614,12 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
 /// the town block reach this part of the plain group; the plain types' airborne frame is 1.
 fn town_airborne(input: &FrameInput, state: &mut FrameState) {
     let vy = input.velocity[1];
+    if input.npc_type == 462 {
+        // NPC.cs 70502-70514: frame 1 while rising, 2 while falling; the counter cleared.
+        state.frame_counter = 0.0;
+        state.frame = if vy < 0.0 { 1 } else { 2 };
+        return;
+    }
     if TOWN_SLIME_GROUP.contains(&input.npc_type) {
         state.sprite_direction = -input.direction;
         let mut n = state.frame;
@@ -624,7 +654,14 @@ fn town_airborne(input: &FrameInput, state: &mut FrameState) {
         return;
     }
     state.frame_counter = 0.0;
-    state.frame = if input.npc_type == 638 { 8 } else { 1 };
+    state.frame = if input.npc_type == 638 {
+        8
+    } else if TOWN_AIRBORNE_ZERO.contains(&input.npc_type) {
+        // NPC.cs 70561-70564: the airborne frame 0 (the list of the types that hold their first frame in the air).
+        0
+    } else {
+        1
+    };
 }
 
 /// NPC.cs 69558-69795 (`ai[0]` 20, 21, 22): the frame cycles of the slimes (20 only), 656, 637 and 638, on the frame index
