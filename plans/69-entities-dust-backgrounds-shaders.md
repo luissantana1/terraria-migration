@@ -1748,3 +1748,70 @@ the seed frame only (frame 0); the frame index is checked in the sequence.
 - **Done:** `35af503` (emote pool and `EMOTE_CHECK`), `9ffc1ca` (CanTalk table, `NPC_DEFAULTS`, `cantalk::can_talk`), `5101ba4` (`ai[0]` 11 via `advance_fx`, types 17 and 18, `[town11]` probe, `town11_check`). The rewriter's draw-record scope now includes `EmoteBubble.Draw` (applied to `host/`, which is gitignored).
 - **Commands** (from `terraria-migration/`, with `DOTNET_ROOT=$HOME/.dotnet`): `python3 tools/gen-npc-cantalk.py --check`; `bash tools/build-draw-probe.sh`; `bash tools/build-host.sh`; in `rust/`: `cargo test -p trs_present`, then `cargo run -p trs_present --example emote_check -- <dir with emote.jsonl> <record.jsonl>`, `... --example town11_check -- <run.out>`, `... --example npc_frame_check -- <run.out>`. The probe runs as in 7a, in a scratch run folder (`probe7c5` in the session scratchpad): `EMOTE_CHECK=<run>/emote`, `EMOTE_GRAV=1` for reversed gravity, `NPC_DEFAULTS=<file>`, and no mode variable for the frame-seq and `[town11]` lines (default mode), with the XDG paths and `DRAW_RECORD` in the run folder.
 - **Open, in order:** (1) port `PickNPCEmote` (the world-driven emote choice, `EmoteBubble.cs`), then `NewBubbleNPC`, then `ai[0]` 3/4 and 16/17 (the neighbour's CanTalk from the snapshot's velocity and the table's aiStyle); (2) the instance `aiStyle` for type 369 (a snapshot field, if a branch needs it); (3) the rest of the block's `ai[0]` values for the plain types, then the special types; (4) wire `advance_fx` and the emote pool into the client's draw path behind its flag, then a live check; (5) the draw comparison for the town types.
+
+## 7c part 3 status (2026-12-07, town batch: the plain group's branches and types)
+
+| Step | State | Commit |
+|---|---|---|
+| 1. `ai[0]` 6, 9, 10/13, 12, 14/24, 15, 18, 25 and 1001 for types 17, 18, 22, 38, 107 (`npc_frame::town_plain_group`; `FrameEffects` carries the burst and the emote id and time; `FrameInput` carries `ai1`; `npc_town_sets` carries `attack_time`) | done | `1c866ca` |
+| 2. The same branches and the grounded tails for the other 54 block types with no type test on the shared path (`TOWN_PLAIN_GROUP`, 59 types now) | done | `395e7c6` |
+| 3. Probe, check, plan status, handoff, CLAUDE.md pointer | this section | this commit |
+
+**Branches covered.** On the plain group (59 types): `ai[0]` 0, 2, 5, 6, 9, 10/13, 11, 12, 14/24, 15, 18, 25 and 1001, with the
+grounded idle and walk tail, the airborne tail (frame 1) and the facing (`spriteDirection` from `direction` while grounded).
+The types: 17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198,
+203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310-314, 322-324, 338-340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630,
+635, 663. `GetShootingFrame` (`ai[0]` 12) tests types 22, 209, 228, 229 and 368 and is ported with the type.
+
+**Not in the plain group, and why.**
+- Types with a `type ==` test on the shared path, not ported here: 21, 31 and 73 are the skeleton group (its own `ai[0]` rules,
+  unchanged); 44, 77, 120, 140, 159, 167, 197, 201, 202, 294-296, 326 (the airborne list zeroes the frame), 462, 489, 534, 632,
+  633, 637, 638, 656 (their own chains). The `IsTownSlime` types (670, 678-684) take `flag4`.
+- `ai[0]` 7/19 (`NewBubbleNPC` at frameCounter 16 and 160), 3/4 and 16/17 (`CanTalk`: `NewBubbleNPC` with the neighbour
+  `Main.npc[ai[2]]`): they need `PickNPCEmote`. They leave the frame alone and are reported as not handled.
+- `ai[0]` 20 to 23 (the 20-22 type branches and 23): not in this batch.
+
+**What is checked (2026-12-07).** `tools/build-draw-probe.sh` (errors=0) and the scratch run `probe7c6` (offscreen, one
+process, `XDG_*` and `SavePath` in the run folder). The probe runs each of the 59 types through 14 scenarios on a fresh NPC,
+grounded, with scripted `velocity.X`, `ai[1]` (a ramp 0 to 44), `ai[2]` (-0.5 to 0.475), `direction` and `ai[0]`: `tail` (the
+airborne ticks too), `a2` `a5` `a6` `a9` `a10` `a11` `a12` `a14` `a15` `a18` `a24` `a25` `a1001` (120 ticks; 320 for 6 and 24).
+Each line is `[frame-seq] npc <type> scen=<s>` with vanilla's index, counter, `spriteDirection` and the call's effects
+(`fxdust`, `fxgore`, `fxemote`). `examples/npc_frame_check` runs `advance_fx` on the same inputs.
+
+- **Numbers:** 849 keys (59 types, 14 scenarios, the earlier scripts), 125,480 ticks: **0 index, 0 counter, 0 spriteDirection,
+  0 not handled, 0 emote mismatches**; dust 0 (bounds below). The 17, 18, 22, 38, 107 rows are the same run.
+- **Effects, compared with a bound, not exactly:** vanilla's `NewDust` drops some dust of a burst at random when the pool is
+  more than half full (`Main.rand`, the `maxDustToDraw` ladder; 165 candidates dropped in this run), so vanilla spawns at most
+  the candidates (8 for `ai[0]` 6, 3 to 6 for 11), and only on the ticks the port spawns on. `ai[0]` 11's dust count, gore
+  (1 in 30 per burst) and its random reset (3 ticks, `Main.rand` in vanilla, the presentation stream in the port) draw
+  their own stream and are reported, not compared (gore: vanilla 1, port 4 of 59 bursts). The emote (`ai[0]` 11: 89, 90;
+  24: 87, 60 and 3, 90) is exact: 177 of 177.
+- **Control:** a planted index and a planted counter in the log are counted (1 and 1).
+- **Earlier check:** `town11_check` on the same run: 600 lines, 0 frame-count mismatches, 5 of 5 emotes, 5 of 5 dust bursts.
+- **Tests:** `cargo test -p trs_present`: 161 passed. `tools/gen-npc-town-sets.py --check` up to date.
+- **Plan decisions:** none new. The effects are the 2026-12-07 presentation row in `VALIDATION_RULES.md` (dust, gore and emotes
+  spawned inside `FindFrame` run on the presentation side); the culling and the random resets are the same row.
+
+**Left, in order.**
+1. The deferred emote batch (its own step, not started): port `EmoteBubble.PickNPCEmote` (the world-driven choice: nearby town
+   NPCs, biome, events, critters, items, bosses, debuffs, weather) and `NewBubbleNPC`, then `ai[0]` 7/19, 3/4 and 16/17. The
+   previous agent's plan for it still holds: an input struct and a gate trait for the world reads, `Probe*` methods ported
+   alongside, a probe hook that dumps the candidate `list`, forced gate outcomes to check each branch; 369's per-instance
+   `aiStyle` (NPC.cs 54024) as its own snapshot commit first.
+2. `ai[0]` 20 to 23 for the plain types (the type-agnostic 20-22 branches and 23), and the skeleton group's remaining states.
+3. Wiring: `advance_fx` has no caller in the live client, and the snapshot does not carry `ai[1]` or `ai[2]` for generic NPCs
+   yet (the caller passes them; the `ai_action` layout note above applies too). The effects' dust burst is for the caller to
+   spawn through `NewDust` with vanilla's per-dust steps (`DustBurst`).
+4. The draw comparison of the town types (their draw lists are not compared, only frames).
+
+## Handoff (2026-12-07, after the town batch: plain group for 59 types)
+
+- **Done:** `1c866ca` (the five types, the `attack_time` column, the probe scenarios), `395e7c6` (the other 54 types). Probe:
+  `DrawRecordProbe.cs` (the `[frame-seq] ... scen=` sweep), checker `examples/npc_frame_check.rs` (per key; effects with
+  bounds; reset ticks and culled candidates reported).
+- **Commands** (from `terraria-migration/`, `DOTNET_ROOT=$HOME/.dotnet`): `python3 tools/gen-npc-town-sets.py --check`;
+  `bash tools/build-draw-probe.sh`; in `rust/`: `cargo test -p trs_present`, then `cargo run -p trs_present --example
+  npc_frame_check -- <run.out>`. The probe run as in 7a, from a scratch folder with `XDG_*` in it and no mode variable.
+- **Open, in order:** the emote batch (`PickNPCEmote`, `NewBubbleNPC`, 7/19, 3/4, 16/17; the 369 `aiStyle` snapshot commit
+  first if a branch reads it); `ai[0]` 20 to 23; the wiring of `advance_fx` and the snapshot's `ai[1]`/`ai[2]`; the draw check
+  of the town types.
