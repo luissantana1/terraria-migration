@@ -69,6 +69,8 @@ internal static unsafe class SimHost
 		public float GfxOffY;
 		public byte Hide;
 		public fixed byte Tint[4];
+		// Snapshot version 3 (plan 69, 7c part 3): aiAction.
+		public int AiAction;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -101,7 +103,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 2;
+	internal const uint SnapVersion = 3;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
@@ -304,6 +306,7 @@ internal static unsafe class SimHost
 		r.GfxOffY = n.gfxOffY;
 		r.Hide = (byte)(n.hide ? 1 : 0);
 		r.Tint[0] = n.color.R; r.Tint[1] = n.color.G; r.Tint[2] = n.color.B; r.Tint[3] = n.color.A;
+		r.AiAction = n.aiAction;
 		return r;
 	}
 

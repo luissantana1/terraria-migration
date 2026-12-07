@@ -52,11 +52,13 @@ pub struct EntitySnap {
     pub hide: u8,
     /// `color` (NPC, item): the tint as RGBA; 0 for other kinds.
     pub color: [u8; 4],
+    /// Version 3. `aiAction` (NPC: the AI's state, e.g. 1 for the slime jump; the walk frames read it); 0 for other kinds.
+    pub ai_action: i32,
 }
 
-/// The layout version of [`EntitySnap`] and the snapshot (1: the step 1c fields; 2: the drawing fields of plan 69 7a).
-/// The C# host packs with the same number, and the layout check compares both.
-pub const SNAP_VERSION: u32 = 2;
+/// The layout version of [`EntitySnap`] and the snapshot (1: the step 1c fields; 2: the drawing fields of plan 69 7a;
+/// 3: `ai_action`, plan 69 7c part 3). The C# host packs with the same number, and the layout check compares both.
+pub const SNAP_VERSION: u32 = 3;
 
 /// The world state of the tick.
 #[repr(C, packed)]
