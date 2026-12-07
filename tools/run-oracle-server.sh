@@ -117,7 +117,7 @@ cfg() { if [ -n "${!1+x}" ]; then printf '%s=%s' "$1" "${!1}"; else printf '%s=u
 {
   printf '[run-config] build=%s ticks=%s cap=%ss slot=%s%s ' "$(md5sum < "$EXE" | cut -c1-12)" "$TICKS" "$WAIT_CAP" "${SLOT:-serial}" "$([ "${ORACLE_SLOT_FROZEN:-0}" = "1" ] && echo /frozen)"
   cfg PROJECTILE_LAB_GUARD; printf ' '; cfg TILE_GRID_SHADOW; printf ' '; cfg RUST_LIVE; printf ' '
-  cfg PLAYER_LIVE; printf " "; cfg NPC_LIVE; printf " "; cfg PROJECTILE_LIVE; printf " "; cfg SIM_LIVE; printf " "; cfg SIM_EFFECTS; printf " "
+  cfg PLAYER_LIVE; printf " "; cfg NPC_LIVE; printf " "; cfg NPC_FRAME_SIM; printf " "; cfg PROJECTILE_LIVE; printf " "; cfg SIM_LIVE; printf " "; cfg SIM_EFFECTS; printf " "
   cfg PROJECTILE_SHADOW; printf ' '; cfg PROJECTILE_KILL_LAB_FILTER; printf ' '
   cfg ITEM_LIVE; printf ' '; cfg ITEM_DEFAULTS_LIVE; printf ' '; cfg RECIPE_LIVE; printf ' '; cfg LOOT_LIVE; printf ' '; cfg DROPS_LIVE; printf ' '; cfg DROPS_SWEEP; printf ' '; cfg SHOPS_LIVE; printf ' '; cfg SHOPS_SWEEP; printf '\n'
   # No display: a crashing server must not open a crash window on the user's desktop (it then also exits instead of
