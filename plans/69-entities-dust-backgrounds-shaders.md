@@ -2573,3 +2573,13 @@ are ported from the code but not compared. Stated, not verified.
 | `PORTED_DRAW` | 217 | 236 |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to `flagoff-base.png`.
+
+**Handoff (2026-12-07, after the aiStyle 3 batch 2, `32b7e3d`).** Done in 7c part 5 step 4: aiStyle 3 armored bones (269-280), salamanders
+(498-506), desert ghouls and lamias (524-529), walkers (508, 532, 580, 582), the ghouls' glow (525-527). Sweep: 237 PASS, 437 NO_PORT_PATH.
+Remaining aiStyle 3 (80 NO_PORT_PATH types): 47, 67, 109, 110, 111, 140, 163, 164, 166, 168, 199, 206, 214-220, 236, 239, 243, 257, 258,
+290-293, 305-309 (scarecrows, FindFrame block at NPC.cs 73527), 343, 348-351, 379-391, 409-429, 449-452, 461, 464, 466, 468-471, 480-482,
+494-495, 520, 530, 580? (no: 580 is done), 586, 624, 631, 635 (check with `gen-npc-port-status.py --groups` / the sweep status). Then aiStyle
+7 (46), 107 (20), 5 (16), 14 (15), 6 (14), 8 (13), 16 (13), 1 (12), 24 (11). Not yet: the sweep frame script at `ai[]` values other than 0
+(the salamanders' attack frames are ported but not swept). The vanilla side is `scratchpad/sweep7c/run-probe.sh` (two runs; the two DRAW_RECORDs
+differ only at 696); the port side `scratchpad/sweep7c/check.sh <label>`; the status goes to `tools/npc-sweep-status.json` and the list is
+regenerated with `tools/gen-npc-ported-draw.py`.
