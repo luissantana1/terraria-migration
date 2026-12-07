@@ -478,6 +478,150 @@ pub fn get_alpha(g: &Gore, new_color: Color) -> Color {
     Color::new(r as u8, gg as u8, b2 as u8, a as u8)
 }
 
+/// `Gore.UpdateAmbientFloorCloud()` (Gore.cs 111-155). Draws nothing.
+pub fn update_ambient_floor_cloud(g: &mut Gore, world: &impl GoreWorld) {
+    g.time_left -= disappear_speed(g.kind);
+    if g.time_left <= 0 {
+        g.active = false;
+        return;
+    }
+    let mut flag = false;
+    let (x, y) = to_tile_coordinates(g.position + Vec2::new(15.0, 0.0));
+    let (t1, t2, t3) = (world.tile(x, y), world.tile(x, y + 1), world.tile(x, y + 2));
+    let (Some(_), Some(_), Some(_)) = (t1, t2, t3) else {
+        g.active = false;
+        return;
+    };
+    if solid_tile(t1) || (!solid_tile(t2) && !solid_tile(t3)) {
+        flag = true;
+    }
+    if g.time_left <= 30 {
+        flag = true;
+    }
+    g.velocity.x = 0.4 * world.wind_for_visuals();
+    if !flag {
+        if g.alpha > 220 {
+            g.alpha -= 1;
+        }
+    } else {
+        g.alpha += 1;
+        if g.alpha >= 255 {
+            g.active = false;
+            return;
+        }
+    }
+    g.position += g.velocity;
+}
+
+/// `Gore.UpdateAmbientAirborneCloud()` (Gore.cs 157-202). Draws from `rng` as vanilla does (`Next(5)` in the
+/// alpha steps, only when their condition holds).
+pub fn update_ambient_airborne_cloud(g: &mut Gore, world: &impl GoreWorld, rng: &mut UnifiedRandom) {
+    g.time_left -= disappear_speed(g.kind);
+    if g.time_left <= 0 {
+        g.active = false;
+        return;
+    }
+    let mut flag = false;
+    let (x, y) = to_tile_coordinates(g.position + Vec2::new(15.0, 0.0));
+    g.rotation = (f64::from(g.velocity.y)).atan2(f64::from(g.velocity.x)) as f32;
+    let Some(tile) = world.tile(x, y) else {
+        g.active = false;
+        return;
+    };
+    if solid_tile(Some(tile)) {
+        flag = true;
+    }
+    if g.time_left <= 60 {
+        flag = true;
+    }
+    if !flag {
+        if g.alpha > 240 && rng.next_max(5) == 0 {
+            g.alpha -= 1;
+        }
+    } else {
+        if rng.next_max(5) == 0 {
+            g.alpha += 1;
+        }
+        if g.alpha >= 255 {
+            g.active = false;
+            return;
+        }
+    }
+    g.position += g.velocity;
+}
+
+/// `Gore.UpdateFogMachineCloud()` (Gore.cs 204-242). A null tile counts as solid (`WorldGen.SolidTile(null)`).
+pub fn update_fog_machine_cloud(g: &mut Gore, world: &impl GoreWorld, rng: &mut UnifiedRandom) {
+    g.time_left -= disappear_speed(g.kind);
+    if g.time_left <= 0 {
+        g.active = false;
+        return;
+    }
+    let mut flag = false;
+    let (x, y) = to_tile_coordinates(g.position + Vec2::new(15.0, 0.0));
+    if solid_tile(world.tile(x, y)) {
+        flag = true;
+    }
+    if g.time_left <= 240 {
+        flag = true;
+    }
+    if !flag {
+        if g.alpha > 225 && rng.next_max(2) == 0 {
+            g.alpha -= 1;
+        }
+    } else {
+        if rng.next_max(2) == 0 {
+            g.alpha += 1;
+        }
+        if g.alpha >= 255 {
+            g.active = false;
+            return;
+        }
+    }
+    g.position += g.velocity;
+}
+
+/// `Gore.UpdateLightningBunnySparks()` (Gore.cs 244-262): the first frame picks a row, the alpha follows the timer,
+/// and the spark lights its own tile.
+pub fn update_lightning_bunny_sparks(g: &mut Gore, world: &mut impl GoreWorld, rng: &mut UnifiedRandom) {
+    if g.frame_counter == 0 {
+        g.frame_counter = 1;
+        g.frame.current_row = rng.next_max(3) as u8;
+    }
+    g.time_left -= disappear_speed(g.kind);
+    if g.time_left <= 0 {
+        g.active = false;
+        return;
+    }
+    // MathHelper.Lerp(255f, 0f, timeLeft / 15f) = 255 + (0 - 255) * t, then (int)
+    let t = g.time_left as f32 / 15.0;
+    g.alpha = (255.0 + (0.0 - 255.0) * t) as i32;
+    let mut num = (255.0 - g.alpha as f32) / 255.0;
+    num *= g.scale;
+    let centre = g.position + Vec2::new(g.width(world) / 2.0, g.height(world) / 2.0);
+    world.add_light((centre.x / 16.0) as i32, (centre.y / 16.0) as i32, num * 0.4, num, num);
+    g.position += g.velocity;
+}
+
+/// `Gore.ChumFloatingChunk_GetWaterLine(X, Y)` (Gore.cs 264-295): the water surface's y for a chunk at tile (x, y).
+/// Vanilla creates a missing tile in place; the port reads a missing tile as liquid 0 (an empty tile), which is what the
+/// created tile holds.
+pub fn chum_floating_chunk_get_water_line(g: &Gore, world: &impl GoreWorld, x: i32, y: i32) -> f32 {
+    let liquid = |tx: i32, ty: i32| world.tile(tx, ty).map_or(0u8, |t| t.liquid);
+    let mut result = g.position.y + g.height(world);
+    if liquid(x, y - 1) > 0 {
+        result = (y * 16) as f32;
+        result -= (liquid(x, y - 1) / 16) as f32;
+    } else if liquid(x, y) > 0 {
+        result = ((y + 1) * 16) as f32;
+        result -= (liquid(x, y) / 16) as f32;
+    } else if liquid(x, y + 1) > 0 {
+        result = ((y + 2) * 16) as f32;
+        result -= (liquid(x, y + 1) / 16) as f32;
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -719,6 +863,74 @@ mod tests {
         assert_eq!(get_alpha(&g, Color::new(200, 100, 50, 255)), Color::new(200, 100, 50, 255));
         let g = Gore { alpha: 255, kind: 1, ..Gore::default() };
         assert_eq!(get_alpha(&g, Color::new(200, 100, 50, 255)), Color::new(0, 0, 0, 0));
+    }
+
+    #[test]
+    fn ambient_clouds_drift_and_fade() {
+        let mut world = FakeWorld { wind: 2.0, ..FakeWorld::default() };
+        // Open air (no ground under it): the floor cloud drifts with the wind and starts to fade (no solid tile).
+        let mut g = Gore { active: true, kind: 1, time_left: 600, position: Vec2::new(0.0, 0.0), ..Gore::default() };
+        update_ambient_floor_cloud(&mut g, &world);
+        assert_eq!((g.velocity.x, g.alpha), (0.8, 1));
+        assert_eq!(g.position, Vec2::new(0.8, 0.0));
+        // Near the end of its life it fades out and deactivates.
+        let mut g = Gore { active: true, kind: 1, time_left: 20, alpha: 254, ..Gore::default() };
+        update_ambient_floor_cloud(&mut g, &world);
+        assert!(!g.active && g.alpha == 255);
+        // A null tile below deactivates it.
+        world.tile = None;
+        let mut g = Gore { active: true, kind: 1, time_left: 600, ..Gore::default() };
+        update_ambient_floor_cloud(&mut g, &world);
+        assert!(!g.active);
+
+        // Airborne and fog clouds: their random fades end in deactivation within a bounded number of ticks.
+        let world = FakeWorld::default();
+        let mut rng = UnifiedRandom::new(21);
+        let mut g = Gore { active: true, kind: 1, time_left: 40, alpha: 200, velocity: Vec2::new(1.0, 1.0), ..Gore::default() };
+        for _ in 0..10_000 {
+            if !g.active { break; }
+            update_ambient_airborne_cloud(&mut g, &world, &mut rng);
+        }
+        assert!(!g.active);
+        assert!((g.rotation - 1.0f32.atan2(1.0)).abs() < 1e-6);
+        let mut g = Gore { active: true, kind: 1, time_left: 200, alpha: 200, ..Gore::default() };
+        for _ in 0..10_000 {
+            if !g.active { break; }
+            update_fog_machine_cloud(&mut g, &world, &mut rng);
+        }
+        assert!(!g.active);
+    }
+
+    #[test]
+    fn lightning_sparks_light_their_tile() {
+        let mut world = FakeWorld::default();
+        let mut rng = UnifiedRandom::new(4);
+        // A new spark picks a row below 3 and lights the tile at its centre: the timer drops to 15, so the alpha is 0.
+        let mut g = Gore { active: true, kind: 1225, time_left: 16, scale: 2.0, position: Vec2::new(160.0, 320.0), velocity: Vec2::new(1.0, 0.0), ..Gore::default() };
+        update_lightning_bunny_sparks(&mut g, &mut world, &mut rng);
+        assert!(g.frame.current_row < 3 && g.frame_counter == 1);
+        assert_eq!(g.alpha, 0);
+        // centre = (160 + 32*2/2, 320 + 52*2/2) = (192, 372) -> tile (12, 23)
+        assert_eq!(world.lights.len(), 1);
+        let (i, j, r, gg, b) = world.lights[0];
+        assert_eq!((i, j), (12, 23));
+        assert!((r - 2.0 * 0.4).abs() < 1e-6 && (gg - 2.0).abs() < 1e-6 && (b - 2.0).abs() < 1e-6);
+        assert_eq!(g.position, Vec2::new(161.0, 320.0));
+        // At timeLeft 0 it deactivates without lighting.
+        let mut g = Gore { active: true, kind: 1225, time_left: 1, ..Gore::default() };
+        update_lightning_bunny_sparks(&mut g, &mut world, &mut rng);
+        assert!(!g.active && world.lights.len() == 1);
+    }
+
+    #[test]
+    fn water_line_from_liquid_above_or_in_tile() {
+        let world = FakeWorld { tile: Some(TileFlags { liquid: 160, ..TileFlags::default() }), ..FakeWorld::default() };
+        let g = Gore { position: Vec2::new(0.0, 100.0), kind: 1, scale: 1.0, ..Gore::default() };
+        // liquid above (y-1): result = y*16 - 160/16 = 160 - 10
+        assert_eq!(chum_floating_chunk_get_water_line(&g, &world, 5, 10), 150.0);
+        let dry = FakeWorld::default();
+        // no liquid: position.Y + Height (the height of the 32x52 texture at scale 1)
+        assert_eq!(chum_floating_chunk_get_water_line(&g, &dry, 5, 10), 100.0 + 52.0);
     }
 
     #[test]
