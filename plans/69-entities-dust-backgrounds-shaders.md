@@ -2422,3 +2422,43 @@ difference from vanilla, and no expected-difference row is added.
 **Handoff (2026-12-07, after the pre-call counters).** Next: limit 1 (a live pair in the sim), then limit 2 (the liquid shadow
 line against the baseline). The client's counters are one dump until the live feed (the earlier limit, unchanged).
 
+
+## 7c part 5 status (2026-12-07): the census; the ports not started
+
+**Census (step 1, done).** `tools/gen-npc-port-status.py` (read only; `--groups` lists the type ids, `--list` one row per
+type). Vanilla side: `npcFrameCount` gives 697 types; the type conditions (`type ==`, `typeCache ==`, `case N:`) inside
+`FindFrame` (NPC.cs 67547-78323) and `DrawNPCDirect` (Main.cs 22742-26719). Port side: the frame groups in `npc_frame.rs`
+(154 with 668), `PORTED_DRAW` in `npcs.rs` (85).
+
+| Count | Value |
+|---|---|
+| Types in the game (`npcFrameCount`) | 697 |
+| Drawn by the client (`PORTED_DRAW`) | 85 |
+| Not drawn (stand-in) | 612 |
+| Frame path ported | 154 (85 drawn, **69 not drawn**) |
+| Not drawn, no frame path | 543 (453 with a FindFrame condition, candidates) |
+| Not drawn, a DrawNPCDirect condition (candidates) | 216 |
+
+The condition counts are upper bounds: `type ==` also appears in shared code (a generic branch such as `type == 1`), so
+the candidate sets overlap the generic draw. The 69 frame-ported-not-drawn types are exact (they come from the port's
+own group tables). The groups, ordered by types unlocked:
+
+1. **69 frame-ported, not drawn** (quick wins: each needs its draw record and frame sequence check, then `PORTED_DRAW`):
+   59, 71, 78, 79, 80, 81, 104, 108, 120, 124, 138, 140, 147, 160, 162, 181, 183, 184, 185, 190, 191, 192, 193, 194, 196,
+   198, 203, 204, 207, 208, 209, 212, 213, 225, 227, 287, 310-314, 317, 318, 322-324, 333-336, 338-340, 369, 441, 453,
+   460, 463, 535, 537, 630, 635, 658, 659, 663, 667, 676, 681, 683. Of these, 120, 124, 140, 160, 676, 681 and 683 are the
+   ones the plan already lists as their own draw (trail, headgear, afterimage, glow mask, shader portrait, time).
+2. **453 candidates with a FindFrame case and no frame path** (the largest group; the frame families come first). Not
+   sorted into families yet: a family list needs the aiStyle grouping, which the census does not read.
+3. **216 candidates with a DrawNPCDirect case** (glow masks, headgear, afterimages, trails, the special draws). Not
+   sorted either.
+4. **543 types with no frame path**, including 0-type ids that are unused in vanilla.
+
+**Ports (steps 2-3): not started in this part.** The census is the only change. Each quick win needs a probe case
+(`DrawRecordProbe.cs` `npcTypes` plus its needs, `tools/build-draw-probe.sh`), a draw-record check
+(`npc_draw_check` with `tools/npc-draw-compare.py`) and the frame sequence check (`npc_frame_check`) before its type goes
+in `PORTED_DRAW`. The glow-mask draw, 124's headgear and 140's afterimages are the next work, after the quick wins.
+
+**Handoff (2026-12-07, after the census).** Next: the quick wins in order of their frame group (the walk and flyer types
+190-194 first, then the town types with no effects), each with its probe case and its two checks. Commands: `python3
+tools/gen-npc-port-status.py --groups`.
