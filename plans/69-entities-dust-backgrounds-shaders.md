@@ -1815,3 +1815,68 @@ Each line is `[frame-seq] npc <type> scen=<s>` with vanilla's index, counter, `s
 - **Open, in order:** the emote batch (`PickNPCEmote`, `NewBubbleNPC`, 7/19, 3/4, 16/17; the 369 `aiStyle` snapshot commit
   first if a branch reads it); `ai[0]` 20 to 23; the wiring of `advance_fx` and the snapshot's `ai[1]`/`ai[2]`; the draw check
   of the town types.
+
+## 7c part 3 status (2026-12-07, town steps 1-3: `ai[0]` 20-23, the pets and slimes, the excluded types)
+
+| Step | State | Commit |
+|---|---|---|
+| 1. `ai[0]` 20-23 for the plain group (20-22: no change for a plain type; 23: the sway between `num60` - 5 and `num60` - 4) | done | `ae5af52` |
+| 2. Town pets and slimes: 637, 638, 656 and 670, 678-684 (`TOWN_PET_SLIME_GROUP`, `TOWN_SLIME_GROUP`): their `ai[0]` 20-22 cycles, 637's `ai[0]` 5 (frame 19), 638's idle cycle, the walk steps, the slimes' facing flip and airborne cycles, 638's airborne frame 8 | done | `515bb3e` |
+| 3. The excluded types with type tests: 44, 77, 120, 140, 159, 167, 197, 201, 202, 294-296, 326, 462, 489, 534, 632, 633 (`TOWN_EXTRA_GROUP`) | done | `2c0046a` |
+| 4. Probe, check, plan status, handoff, CLAUDE.md pointer | this section | this commit |
+
+**Branches now covered.** On the plain group (59 types): `ai[0]` 0, 2, 5, 6, 9, 10/13, 11, 12, 14/24, 15, 18, 20-23, 25 and 1001. On the
+pets and slimes (11 types: 637, 638, 656, 670, 678-684): all of those, with 637's `ai[0]` 5 hold, 638's own idle cycle, and
+`ai[0]` 3, 4, 7, 16, 17 and 19 on the grounded tail (their `CanTalk` is false and the 7/19 branch skips `IsTownPet`, so they
+spawn no emote). On the 18 excluded types: the same, with their type's tail and airborne rules; 633 (the only town-like one)
+has its `ai[0]` 10/13 with the shorter cycle (0 and 2), and its `ai[0]` 3, 4, 16, 17 and 7, 19 remain with the emote batch.
+
+**What is still not handled (the deferred emote batch, unchanged).** `ai[0]` 7/19 for every type that is not an `IsTownPet`
+type (`NewBubbleNPC`, `PickNPCEmote`), and `ai[0]` 3/4/16/17 for the `CanTalk` types (the plain group, and 633). These leave
+the frame alone and report as not handled. `ai[0]` 8 and other values with no branch in the block are not handled either
+(the plain and extra groups stay conservative there; vanilla takes the tail for them).
+
+**What is checked (2026-12-07).** `tools/build-draw-probe.sh` (errors=0, after each probe change). `cargo test -p trs_present`:
+161 passed after each step. The probe runs (`probe7c7`, scratch folder with its own `XDG_*` and `SavePath`; offscreen; one
+process at a time; the real save and the sandbox listing unchanged each time; each run `[draw-probe] done`, no draw failure):
+
+- **Step 1 (run 1):** 1,085 keys, 153,800 ticks: **0 index, 0 frameCounter, 0 spriteDirection, 0 not handled**, 0 effects. The
+  planted control (one index error, `22/a23`, tick 60) gives 1.
+- **Step 2 (run 2):** 1,349 keys, 189,880 ticks: **0 / 0 / 0 / 0 / 0 effects**. Control: one planted slime index error (670,
+  airborne) gives 1.
+- **Step 3 (run 3):** 1,742 keys, 244,240 ticks: **0 / 0 / 0 / 0 / 0 effects**. Control: one planted index error on 462's
+  airborne frame gives 1. The 633 `ai[0]` 13 cycle covers only its first 8 ticks (vanilla holds frame 0 after it), which
+  the port matches.
+
+Scenarios: `tail` (grounded walk and idle, airborne ticks at -2 and +2), `a<n>` (each `ai[0]` value on a fresh NPC, 120 ticks;
+320 for 6 and 24), `direction` turning every 25 ticks (so the slimes' facing flip and the airborne `-direction` are tested), and
+`ai[1]` ramping 0 to 44 (the thresholds 6, 10, 16, 30 and 40 are crossed). Effects are as in the earlier batch: dust and gore
+bounds, and the emote exact.
+
+**Decisions.** None new. The town block's frame part stays in the 2026-12-07 presentation row of `VALIDATION_RULES.md`
+(dust, gore and emotes spawned inside `FindFrame` run on the presentation side). The slime facing flip and the 637 hold are
+read from vanilla's code; they are draw-only (`spriteDirection`, `frame`), so no gameplay reads them.
+
+**Left, in order.**
+1. The deferred emote batch (its own step, not started): port `EmoteBubble.PickNPCEmote` (the world-driven choice) and
+   `NewBubbleNPC`, then `ai[0]` 7/19, 3/4 and 16/17 for the plain types and 633. The previous plan for it still holds: an input
+   struct and a gate trait for the world reads, `Probe*` methods ported alongside, a probe hook that dumps the candidate list,
+   forced gate outcomes to check each branch; 369's per-instance `aiStyle` (NPC.cs 54024) as its own snapshot commit first.
+2. The skeleton group's remaining states (`ai[0]` 1001 and the fighter AI's values are in; any other `ai[0]` for 21, 31, 73
+   takes the tail in vanilla and is not checked yet).
+3. Wiring: `advance_fx` has no caller in the live client, and the snapshot does not carry `ai[1]` or `ai[2]` for generic NPCs
+   yet (the caller passes them). The effects' dust burst is for the caller to spawn through `NewDust` with vanilla's per-dust
+   steps (`DustBurst`).
+4. The draw comparison of the town types (their draw lists are not compared, only frames).
+
+## Handoff (2026-12-07, after town steps 1-3: `ai[0]` 20-23, pets and slimes, the excluded types)
+
+- **Done:** `ae5af52` (ai[0] 20-23 plain), `515bb3e` (pets and slimes), `2c0046a` (the 18 excluded types). Probe:
+  `DrawRecordProbe.cs` (`petSlimeTypes`, `extraTypes`, the scenario lists per type group; the `ai[0]` value is parsed from the
+  scenario name); checker `examples/npc_frame_check.rs` (unchanged).
+- **Commands** (from `terraria-migration/`, `DOTNET_ROOT=$HOME/.dotnet`): `bash tools/build-draw-probe.sh`; in `rust/`:
+  `cargo test -p trs_present`, then `cargo run --release -p trs_present --example npc_frame_check -- <run.out>`. The probe run as
+  in 7a, from a scratch folder with `XDG_*` and `SavePath` in it, no mode variable.
+- **Open, in order:** the emote batch (`PickNPCEmote`, `NewBubbleNPC`, 7/19 and 3/4 and 16/17 for the plain types and 633; the
+  369 `aiStyle` snapshot commit first if a branch reads it); the skeleton group's remaining `ai[0]` values (tail in vanilla); the
+  wiring of `advance_fx` and the snapshot's `ai[1]`/`ai[2]`; the draw check of the town types.
