@@ -450,3 +450,21 @@ commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (a
   for type 34 in `new_dust` already calls it through the trait.
 - **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
   the new code).
+
+### 7b part 1 status, update 2 (2026-12-06, after `28dc26a`): UpdateDust ported to `Dust.cs` 1138
+
+- **Done since update 1:** the type blocks 182, 261, 254, 255, 211, 284, 213/260, 157, 206, 163, 205, 170, 156, 234,
+  175, 174, the 235 draws (two `Next(-100, 101)` from the injected `rng`, the vector unused), the gravity group (228,
+  279, 229, 6, 242, 135, 127, 187, 75, 169, 29, 59-65, 158, 293-298, 302, 307, 310: velocity, customData follow, lights),
+  306 and 269 (`Dust.cs` 685-1138), in vanilla's `if / else if` order, in `update_dust_blocks_182_to_269`. Commit
+  `28dc26a`. `cargo test -p trs_present`: 29 passed (7 new block tests).
+- **Resume point:** `Dust.cs` line 1139 (`else if (dust.type == 159)`, the gravity-off branch with `Main.rand.Next(2)`,
+  `Main.rand.Next(5)` and `NewDust` inside it). The `else if` chain that began at the 235 block continues there.
+- **Blocker for 159 onward:** types 159, 164, 173 and the 160/162 branch call `NewDust` (or write `Main.dust[n]` after
+  it). `update_dust_blocks_partial` takes one `&mut Dust`, so it cannot spawn. Vanilla's spawn takes the first free
+  pool slot, which can be a slot the same loop updates later, so the spawn must happen in place, not be deferred. The
+  next increment must first change the per-dust update to take the pool and the index (`&mut DustPool`, the dust's
+  index, `DustEnv`, `&mut impl DustWorld`, `&mut UnifiedRandom`), then port 159 onward. Decide that signature before
+  writing the 159 block; it touches the tests.
+- **Known difference (flag):** `cs_sign` (type 269) returns 0 for NaN where `Math.Sign` throws. No test depends on it.
+- **Checks:** `cargo test -p trs_present`: 29 passed. No C# changed; no smoke or oracle run.
