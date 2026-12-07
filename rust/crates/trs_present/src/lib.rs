@@ -11,6 +11,7 @@ pub mod dispatch;
 pub mod dust;
 pub mod dust_draw;
 pub mod emote;
+pub mod emote_pick;
 pub mod gore;
 pub mod gore_draw;
 pub mod draw_list;
