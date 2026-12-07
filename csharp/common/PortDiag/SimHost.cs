@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
@@ -84,6 +85,35 @@ internal static unsafe class SimHost
 		public byte Raining;
 	}
 
+	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in TrailReaderTypes; its
+	// points (oldPos, oldRot) are in one pool, in row order.
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal struct NativeTrailRow
+	{
+		public int Index, Type, Len;
+	}
+
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal struct NativeTrailPoint
+	{
+		public float X, Y, Rot;
+	}
+
+	// The NPC types whose draw reads oldPos or oldRot (pristine Main.cs, DrawNPCDirect 22742- and DrawNPCDirect_Faeling
+	// 26831-): 402 (24600), 519 (24643), 522 (24666), 370/372/373 (24691, 24749-24854), 439/440 (24874), 94 (25487), the
+	// 125-131/139/140 group (25501), 417 (25514), 419 (25527), 418 (25550), 516 (25582), 685 (25813), 131 and 137/138
+	// (26026-26045), 4 (26374), 471 (26394), 477 (26407), 479 (26427), 472 (26447), the aiStyle 87 types 473-476 (26451),
+	// 551 (23809), 657 (23907), the 23415 list (427, 426, 428, 581, 521, 523, 541-545, 546, 552-563, 566-575, 578, 583-585,
+	// 618, 620, 661: the shared oldPos loop at 23642), and 677 (DrawNPCDirect_Faeling). Types outside this set are not
+	// given a row. Length of a row: NPCID.Sets.TrailCacheLength[type] (10 for the types the set does not list).
+	internal static readonly HashSet<int> TrailReaderTypes = new HashSet<int>
+	{
+		4, 94, 125, 126, 127, 128, 129, 130, 131, 137, 138, 139, 140, 370, 372, 373, 402, 417, 418, 419, 426, 427, 428,
+		439, 440, 471, 472, 473, 474, 475, 476, 477, 479, 516, 519, 521, 522, 523, 541, 542, 543, 544, 545, 546, 551,
+		552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575,
+		578, 581, 583, 584, 585, 618, 620, 657, 661, 677, 685,
+	};
+
 	internal const byte SnapPlayer = 0, SnapNpc = 1, SnapProjectile = 2, SnapItem = 3;
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_layout(out int input, out int sync, out int effect, out int entity, out int world);
@@ -103,8 +133,11 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 3;
+	internal const uint SnapVersion = 4;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_trail_layout(out int row, out int point);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
 	internal static bool EffectsDeferred;
@@ -151,7 +184,10 @@ internal static unsafe class SimHost
 		bool ok = input == sizeof(NativePlayerInput) && sync == sizeof(NativePlayerSync) && effect == sizeof(NativeEffect) && entity == sizeof(NativeEntitySnap) && world == sizeof(NativeWorldSnap);
 		uint snapVersion = trs_sim_snapshot_version();
 		if (snapVersion != SnapVersion) { Console.WriteLine("[SIM] snapshot version " + snapVersion + ", this host packs " + SnapVersion + " (MISMATCH)"); ok = false; }
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap));
+		int trailRow, trailPoint;
+		bool trailOk = trs_sim_trail_layout(out trailRow, out trailPoint) == 0 && trailRow == sizeof(NativeTrailRow) && trailPoint == sizeof(NativeTrailPoint);
+		ok &= trailOk;
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint));
 		return ok;
 	}
 
@@ -223,9 +259,46 @@ internal static unsafe class SimHost
 		for (int i = 0; i < Main.maxProjectiles; i++) if (Main.projectile[i].active) Add(ref n, ProjectileRow(i));
 		for (int i = 0; i < 400; i++) if (Main.item[i].active) Add(ref n, ItemRow(i));
 		fixed (NativeEntitySnap* p = _rows) trs_sim_snapshot_push(p, n);
+		int nt, np;
+		PackTrails(out nt, out np);
+		fixed (NativeTrailRow* pr = _trailRows) fixed (NativeTrailPoint* pp = _trailPoints) trs_sim_snapshot_push_trails(pr, nt, pp, np);
 		trs_sim_snapshot_publish();
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n);
+	}
+
+	// Version 4: the trail side table, from the NPCs in TrailReaderTypes (slot order). Each row's length is the set's
+	// TrailCacheLength for its type; the points are oldPos[k] and oldRot[k] for k below that length.
+	private static NativeTrailRow[] _trailRows = new NativeTrailRow[256];
+	private static NativeTrailPoint[] _trailPoints = new NativeTrailPoint[1024];
+
+	internal static bool TrailRowOf(int i, out NativeTrailRow row)
+	{
+		NPC n = Main.npc[i];
+		row = default;
+		if (!n.active || !TrailReaderTypes.Contains(n.type)) return false;
+		row = new NativeTrailRow { Index = i, Type = n.type, Len = Terraria.ID.NPCID.Sets.TrailCacheLength[n.type] };
+		return true;
+	}
+
+	internal static NativeTrailPoint TrailPointOf(int i, int k)
+	{
+		NPC n = Main.npc[i];
+		return new NativeTrailPoint { X = n.oldPos[k].X, Y = n.oldPos[k].Y, Rot = n.oldRot[k] };
+	}
+
+	private static void PackTrails(out int nRows, out int nPoints)
+	{
+		nRows = 0;
+		nPoints = 0;
+		for (int i = 0; i < Main.maxNPCs; i++)
+		{
+			if (!TrailRowOf(i, out NativeTrailRow row)) continue;
+			if (nRows == _trailRows.Length) Array.Resize(ref _trailRows, nRows * 2);
+			while (nPoints + row.Len > _trailPoints.Length) Array.Resize(ref _trailPoints, _trailPoints.Length * 2);
+			_trailRows[nRows++] = row;
+			for (int k = 0; k < row.Len; k++) _trailPoints[nPoints++] = TrailPointOf(i, k);
+		}
 	}
 
 	// Snapshot dump (`SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): the latest tick's snapshot, in the layout of

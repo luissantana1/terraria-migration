@@ -11,6 +11,7 @@ use std::io::BufRead;
 use trs_present::npc_draw::{
     deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw,
 };
+use terraria_rs::sim::snapshot::{trail_of, TrailPoint, TrailRow};
 use trs_render::TextureId;
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
@@ -76,15 +77,24 @@ fn main() {
             // Faeling (plan 69, 7c part 3 step 6): its own draw. The frame index is `frame.Y` (the cell row), the trail is
             // `oldPos` ("x:y;..."), and the time is `Main.timeForVisualEffects`.
             let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
-            let trail: Vec<[f32; 2]> = kv["oldpos"]
+            // The trail comes from the snapshot's trail side table (version 4): the probe's `oldPos` is packed as the
+            // table's rows and points, and the draw reads it back by slot with `snapshot::trail_of`.
+            let who_am_i: i32 = kv["whoAmI"].parse().unwrap();
+            let points: Vec<TrailPoint> = kv["oldpos"]
                 .split(';')
                 .map(|e| {
                     let (x, y) = e.split_once(':').expect("trail entry");
-                    [x.parse().unwrap(), y.parse().unwrap()]
+                    TrailPoint { x: x.parse().unwrap(), y: y.parse().unwrap(), rot: 0.0 }
                 })
                 .collect();
+            let rows = [TrailRow { index: who_am_i, type_: 677, len: points.len() as i32 }];
+            let trail: Vec<[f32; 2]> = trail_of(&rows, &points, who_am_i)
+                .expect("Faeling has a trail row")
+                .iter()
+                .map(|p| [p.x, p.y])
+                .collect();
             let st = FaelingState {
-                who_am_i: kv["whoAmI"].parse().unwrap(),
+                who_am_i,
                 frame_index: frame_y,
                 time: kv["tfve"].parse().unwrap(),
                 trail,

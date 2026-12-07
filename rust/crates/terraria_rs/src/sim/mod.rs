@@ -18,7 +18,7 @@ pub mod tick;
 pub use crate::tile_grid::TileChange;
 use effect::{Effect, EffectQueue};
 use input::{PlayerInput, PlayerSync, TickInput};
-use snapshot::{EntitySnap, Snapshot, TripleBuffer, WorldSnap};
+use snapshot::{EntitySnap, Snapshot, TrailPoint, TrailRow, TripleBuffer, WorldSnap};
 use std::sync::{Mutex, OnceLock};
 
 pub const SIM_OK: i32 = 0;
@@ -62,6 +62,8 @@ impl Sim {
         let back = self.snapshots.back_mut();
         back.world = WorldSnap { tick, ..WorldSnap::default() };
         back.entities.clear();
+        back.trail_rows.clear();
+        back.trail_points.clear();
     }
 
     pub fn end_tick(&mut self) {
@@ -300,6 +302,24 @@ pub extern "C" fn trs_sim_snapshot_push(rows: *const EntitySnap, count: i32) -> 
     })
 }
 
+/// Append `count` trail rows and `npoints` trail points (version 4) to the snapshot being built.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_trails(rows: *const TrailRow, count: i32, points: *const TrailPoint, npoints: i32) -> i32 {
+    if crate::ffi_slice::is_bad(rows, count) || crate::ffi_slice::is_bad(points, npoints) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let rows = unsafe { crate::ffi_slice::slice(rows, count as usize) };
+        let points = unsafe { crate::ffi_slice::slice(points, npoints as usize) };
+        with_sim(|s| {
+            let back = s.snapshots.back_mut();
+            back.trail_rows.extend_from_slice(rows);
+            back.trail_points.extend_from_slice(points);
+        });
+        SIM_OK
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_publish() -> i32 {
     guard(|| {
@@ -338,6 +358,45 @@ pub extern "C" fn trs_sim_snapshot_read(world: *mut WorldSnap, rows: *mut Entity
     })
 }
 
+/// Read the trail side table of the latest published snapshot: the row count and the point count are always written;
+/// the rows and points are copied only when both capacities fit, else the result is [`SIM_WRONG_SIZE`].
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_trails(rows: *mut TrailRow, row_capacity: i32, points: *mut TrailPoint, point_capacity: i32, out_rows: *mut i32, out_points: *mut i32) -> i32 {
+    if out_rows.is_null() || out_points.is_null() || crate::ffi_slice::is_bad(rows, row_capacity) || crate::ffi_slice::is_bad(points, point_capacity) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            unsafe {
+                *out_rows = snap.trail_rows.len() as i32;
+                *out_points = snap.trail_points.len() as i32;
+            }
+            if snap.trail_rows.len() > row_capacity as usize || snap.trail_points.len() > point_capacity as usize {
+                return SIM_WRONG_SIZE;
+            }
+            let out_r = unsafe { crate::ffi_slice::slice_mut(rows, row_capacity as usize) };
+            out_r[..snap.trail_rows.len()].copy_from_slice(&snap.trail_rows);
+            let out_p = unsafe { crate::ffi_slice::slice_mut(points, point_capacity as usize) };
+            out_p[..snap.trail_points.len()].copy_from_slice(&snap.trail_points);
+            SIM_OK
+        })
+    })
+}
+
+/// The sizes of the trail structs (version 4), for the host's layout self-check.
+#[no_mangle]
+pub extern "C" fn trs_sim_trail_layout(row: *mut i32, point: *mut i32) -> i32 {
+    if row.is_null() || point.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe {
+        *row = std::mem::size_of::<TrailRow>() as i32;
+        *point = std::mem::size_of::<TrailPoint>() as i32;
+    }
+    SIM_OK
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,6 +428,9 @@ mod tests {
         assert_eq!(trs_sim_snapshot_world(&world), SIM_OK);
         let rows = [EntitySnap { kind: snapshot::SNAP_NPC, index: 3, ..EntitySnap::default() }; 2];
         assert_eq!(trs_sim_snapshot_push(rows.as_ptr(), 2), SIM_OK);
+        let trail_rows = [TrailRow { index: 3, type_: 677, len: 2 }];
+        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5 }, TrailPoint { x: 3.0, y: 4.0, rot: 0.25 }];
+        assert_eq!(trs_sim_snapshot_push_trails(trail_rows.as_ptr(), 1, points.as_ptr(), 2), SIM_OK);
         assert_eq!(trs_sim_snapshot_publish(), SIM_OK);
 
         let mut out = [Effect::default(); 4];
@@ -383,5 +445,19 @@ mod tests {
         let mut buf = [EntitySnap::default(); 4];
         assert_eq!(trs_sim_snapshot_read(&mut w, buf.as_mut_ptr(), 4, &mut got), SIM_OK);
         assert_eq!(({ w.tick }, { w.time }, got, { buf[1].index }), (7, 100.0, 2, 3));
+
+        let (mut nr, mut np) = (0, 0);
+        let mut tbuf = [TrailRow::default(); 1];
+        let mut pbuf = [TrailPoint::default(); 1];
+        assert_eq!(trs_sim_snapshot_read_trails(tbuf.as_mut_ptr(), 1, pbuf.as_mut_ptr(), 1, &mut nr, &mut np), SIM_WRONG_SIZE);
+        assert_eq!((nr, np), (1, 2));
+        let mut tbuf = [TrailRow::default(); 1];
+        let mut pbuf = [TrailPoint::default(); 2];
+        assert_eq!(trs_sim_snapshot_read_trails(tbuf.as_mut_ptr(), 1, pbuf.as_mut_ptr(), 2, &mut nr, &mut np), SIM_OK);
+        assert_eq!(({ tbuf[0].index }, { tbuf[0].len }, { pbuf[1].rot }), (3, 2, 0.25));
+        let (mut sz_row, mut sz_point) = (0, 0);
+        assert_eq!(trs_sim_trail_layout(&mut sz_row, &mut sz_point), SIM_OK);
+        assert_eq!((sz_row, sz_point), (12, 12));
+        assert_eq!(trs_sim_snapshot_version(), 4);
     }
 }

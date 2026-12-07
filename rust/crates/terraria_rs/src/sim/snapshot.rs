@@ -56,9 +56,45 @@ pub struct EntitySnap {
     pub ai_action: i32,
 }
 
-/// The layout version of [`EntitySnap`] and the snapshot (1: the step 1c fields; 2: the drawing fields of plan 69 7a;
-/// 3: `ai_action`, plan 69 7c part 3). The C# host packs with the same number, and the layout check compares both.
-pub const SNAP_VERSION: u32 = 3;
+/// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
+/// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3). The C#
+/// host packs with the same number, and the layout check compares both.
+pub const SNAP_VERSION: u32 = 4;
+
+/// One NPC's trail (version 4): the slot (`index`), its `type`, and `len` points, the points of all rows in one pool
+/// ([`Snapshot::trail_points`]) in row order. Only the types whose draw reads `oldPos`/`oldRot` have a row; `len` is
+/// `NPCID.Sets.TrailCacheLength[type]` (10 for the types the set does not list).
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TrailRow {
+    pub index: i32,
+    pub type_: i32,
+    pub len: i32,
+}
+
+/// One entry of a trail: `oldPos[k]` and `oldRot[k]` (`k` newest first, as vanilla's arrays).
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TrailPoint {
+    pub x: f32,
+    pub y: f32,
+    pub rot: f32,
+}
+
+/// The trail of the row for `slot` (`TrailRow::index`), or `None` when that slot has no trail row. The pool is walked
+/// in row order, so the offset of a row is the sum of the lengths before it.
+pub fn trail_of<'a>(rows: &[TrailRow], points: &'a [TrailPoint], slot: i32) -> Option<&'a [TrailPoint]> {
+    let mut at = 0usize;
+    for row in rows {
+        let len = row.len as usize;
+        let row_slot = row.index;
+        if row_slot == slot {
+            return points.get(at..at + len);
+        }
+        at += len;
+    }
+    None
+}
 
 /// The world state of the tick.
 #[repr(C, packed)]
@@ -79,6 +115,10 @@ pub struct Snapshot {
     pub world: WorldSnap,
     /// Active entities, players first, then NPCs, projectiles, items, each in slot order.
     pub entities: Vec<EntitySnap>,
+    /// The trail side table (version 4): one row per NPC of the types whose draw reads `oldPos`/`oldRot`, in slot order.
+    pub trail_rows: Vec<TrailRow>,
+    /// The points of [`Snapshot::trail_rows`], in row order.
+    pub trail_points: Vec<TrailPoint>,
 }
 
 /// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
@@ -108,7 +148,22 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_size + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    Ok(Snapshot { world, entities })
+    // The dump carries the entity rows only; the trail side table is read through the FFI (`trs_sim_snapshot_read_trails`).
+    Ok(Snapshot { world, entities, ..Snapshot::default() })
+}
+
+#[cfg(test)]
+mod trail_tests {
+    use super::*;
+
+    #[test]
+    fn a_trail_is_found_by_its_slot_and_its_length_comes_from_the_row() {
+        let rows = [TrailRow { index: 4, type_: 677, len: 2 }, TrailRow { index: 9, type_: 402, len: 3 }];
+        let points: Vec<TrailPoint> = (0..5).map(|k| TrailPoint { x: k as f32, ..TrailPoint::default() }).collect();
+        assert_eq!(trail_of(&rows, &points, 4).unwrap().iter().map(|p| p.x).collect::<Vec<_>>(), vec![0.0, 1.0]);
+        assert_eq!(trail_of(&rows, &points, 9).unwrap().iter().map(|p| p.x).collect::<Vec<_>>(), vec![2.0, 3.0, 4.0]);
+        assert!(trail_of(&rows, &points, 5).is_none());
+    }
 }
 
 #[cfg(test)]

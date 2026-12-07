@@ -10,7 +10,9 @@ internal static unsafe class SimSnapshotSweep
 {
 	private static int _state;
 	private static SimHost.NativeEntitySnap[] _buf = new SimHost.NativeEntitySnap[2048];
-	private static long _ticks, _rows, _mismatches;
+	private static long _ticks, _rows, _mismatches, _trailRows, _trailPoints;
+	private static SimHost.NativeTrailRow[] _trailBuf = new SimHost.NativeTrailRow[256];
+	private static SimHost.NativeTrailPoint[] _pointBuf = new SimHost.NativeTrailPoint[1024];
 	private static readonly List<string> _first = new List<string>();
 
 	internal static bool On
@@ -55,6 +57,52 @@ internal static unsafe class SimSnapshotSweep
 			};
 			if (!Same(got, want)) Miss("kind " + got.Kind + " slot " + got.Index + " at tick " + SimHost.Tick);
 		}
+		CheckTrails();
+	}
+
+	// Version 4: the trail side table. Every NPC of a TrailReaderTypes type has one row, in slot order, with its points
+	// (oldPos, oldRot) in the pool; each row and each point is compared with the managed NPC.
+	private static void CheckTrails()
+	{
+		int rowCount, pointCount;
+		int status;
+		fixed (SimHost.NativeTrailRow* pr = _trailBuf) fixed (SimHost.NativeTrailPoint* pp = _pointBuf)
+			status = SimHost.trs_sim_snapshot_read_trails(pr, _trailBuf.Length, pp, _pointBuf.Length, out rowCount, out pointCount);
+		if (status == 2)
+		{
+			_trailBuf = new SimHost.NativeTrailRow[rowCount * 2 + 1];
+			_pointBuf = new SimHost.NativeTrailPoint[pointCount * 2 + 1];
+			fixed (SimHost.NativeTrailRow* pr = _trailBuf) fixed (SimHost.NativeTrailPoint* pp = _pointBuf)
+				status = SimHost.trs_sim_snapshot_read_trails(pr, _trailBuf.Length, pp, _pointBuf.Length, out rowCount, out pointCount);
+		}
+		if (status != 0) { Miss("trail read status " + status); return; }
+		int expectedRows = 0, expectedPoints = 0, at = 0, pool = 0;
+		for (int i = 0; i < Main.maxNPCs; i++)
+		{
+			if (!SimHost.TrailRowOf(i, out SimHost.NativeTrailRow want)) continue;
+			expectedRows++;
+			expectedPoints += want.Len;
+			_trailRows++;
+			if (at >= rowCount) { Miss("trail row missing: slot " + i + " at tick " + SimHost.Tick); break; }
+			SimHost.NativeTrailRow got = _trailBuf[at];
+			if (got.Index != want.Index || got.Type != want.Type || got.Len != want.Len) Miss("trail row slot " + i + " at tick " + SimHost.Tick);
+			for (int k = 0; k < want.Len; k++)
+			{
+				_trailPoints++;
+				int p = pool + k;
+				if (p >= pointCount || !SamePoint(_pointBuf[p], SimHost.TrailPointOf(i, k))) { Miss("trail point slot " + i + " k " + k + " at tick " + SimHost.Tick); break; }
+			}
+			pool += want.Len;
+			at++;
+		}
+		if (rowCount != expectedRows || pointCount != expectedPoints) Miss("trail rows " + rowCount + " expected " + expectedRows + ", points " + pointCount + " expected " + expectedPoints + " at tick " + SimHost.Tick);
+	}
+
+	private static bool SamePoint(SimHost.NativeTrailPoint a, SimHost.NativeTrailPoint b)
+	{
+		byte* pa = (byte*)&a, pb = (byte*)&b;
+		for (int i = 0; i < sizeof(SimHost.NativeTrailPoint); i++) if (pa[i] != pb[i]) return false;
+		return true;
 	}
 
 	private static bool Same(SimHost.NativeEntitySnap a, SimHost.NativeEntitySnap b)
@@ -73,6 +121,6 @@ internal static unsafe class SimSnapshotSweep
 	internal static void Report()
 	{
 		if (!On) return;
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + ", trail points " + _trailPoints + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }
