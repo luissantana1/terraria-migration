@@ -12,7 +12,7 @@
 //! The per-type tables of `GoreID.Sets` that the spawn and update read (`SpecialAI`, `DisappearSpeed`, `IsDrip`) are
 //! the functions [`special_ai`], [`disappear_speed`] and [`is_drip`], transcribed from `ID/GoreID.cs` 5-15.
 
-use crate::dust::{Color, Rect, TileFlags, Vec2};
+use crate::dust::{Color, DustEnv, DustPool, DustWorld, Rect, TileFlags, Vec2};
 use trs_world::rng::UnifiedRandom;
 
 /// `Gore.goreTime` (vanilla's static; 600). Kept in [`GoreEnv`] so a run can change it the way vanilla's static can.
@@ -131,15 +131,10 @@ impl Gore {
     }
 }
 
-/// The read side of the world for gore: tiles (`Main.tile`), the light sink (`Lighting.AddLight`), the gore textures'
-/// sizes, `Main.WindForVisuals` and the world size. Its implementation is the native world adapter.
-pub trait GoreWorld {
-    fn max_tiles_x(&self) -> i32;
-    fn max_tiles_y(&self) -> i32;
-    /// `Main.tile[x, y]` as flags; `None` where vanilla's tile is null.
-    fn tile(&self, x: i32, y: i32) -> Option<TileFlags>;
-    /// `Lighting.AddLight(i, j, r, g, b)` with tile coordinates.
-    fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32);
+/// The world gore reads and writes. It is a [`DustWorld`] too (the same tiles, light map, players and lights): gore that
+/// spawns dust (Gore.cs 726-759) calls `NewDust` on the same world object. This trait adds the gore textures' sizes,
+/// `Main.WindForVisuals` and the world size. Its implementation is the native world adapter.
+pub trait GoreWorld: DustWorld {
     /// `TextureAssets.Gore[kind]`: `Some((width, height))` when loaded, `None` when not.
     fn gore_texture_size(&self, kind: i32) -> Option<(i32, i32)>;
     /// `Main.WindForVisuals`.
@@ -635,11 +630,15 @@ fn tile_active(world: &impl GoreWorld, x: i32, y: i32) -> bool {
 /// the pool, so the random draws and the slots follow vanilla's order.
 pub fn update_gore_slot(
     pool: &mut GorePool,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
     i: usize,
     env: &GoreEnv,
     world: &mut impl GoreWorld,
     rng: &mut UnifiedRandom,
 ) {
+    // `dust_pool` and `dust_env` are read by the 1218 arm (`NewDust`, Gore.cs 726-759), ported in the next blocks.
+    let _ = (dust_pool, dust_env);
     if env.server || !pool.gore[i].active {
         return;
     }
@@ -1041,6 +1040,7 @@ fn update_drip_gore(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dust::{NpcView, PlayerView, ProjectileView};
 
     /// A world with one tile type everywhere (`tile`), one gore texture size (`tex`) and a light sink.
     struct FakeWorld {
@@ -1056,11 +1056,20 @@ mod tests {
         }
     }
 
-    impl GoreWorld for FakeWorld {
+    impl DustWorld for FakeWorld {
         fn max_tiles_x(&self) -> i32 { 4200 }
         fn max_tiles_y(&self) -> i32 { 1200 }
         fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { self.tile }
+        fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+        fn my_player(&self) -> usize { 0 }
+        fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+        fn projectile(&self, _i: usize) -> ProjectileView { ProjectileView::default() }
+        fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
         fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.lights.push((i, j, r, g, b)); }
+        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+    }
+
+    impl GoreWorld for FakeWorld {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { self.tex }
         fn wind_for_visuals(&self) -> f32 { self.wind }
         fn world_surface(&self) -> f64 { 100.0 }
@@ -1368,15 +1377,47 @@ mod tests {
 #[cfg(test)]
 mod update_tests {
     use super::*;
+    use crate::dust::{NpcView, PlayerView, ProjectileView};
+
+    /// The dust side for the update tests: a dust pool of vanilla's size and an env with the default screen.
+    fn dust_env() -> DustEnv {
+        DustEnv {
+            game_menu: false,
+            game_paused: false,
+            generating_world: false,
+            server: false,
+            screen_position: Vec2::new(0.0, 0.0),
+            screen_width: 1920,
+            screen_height: 1080,
+            max_dust_to_draw: 6000,
+            child_safety_enabled: false,
+            sandstorm_visuals: false,
+        }
+    }
+
+    /// `update_gore_slot` with a fresh dust pool (the tests here do not read dust).
+    fn tick(pool: &mut GorePool, i: usize, env: &GoreEnv, world: &mut impl GoreWorld, rng: &mut UnifiedRandom) {
+        let mut dust = DustPool::new(6000);
+        update_gore_slot(pool, &mut dust, &dust_env(), i, env, world, rng);
+    }
 
     /// Ground at tile row 100 (surface 1608 px), every tile active and solid-less, one gore texture, wind 0.
     struct World;
 
-    impl GoreWorld for World {
+    impl DustWorld for World {
         fn max_tiles_x(&self) -> i32 { 4200 }
         fn max_tiles_y(&self) -> i32 { 1200 }
         fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { Some(TileFlags { active: true, ..TileFlags::default() }) }
+        fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+        fn my_player(&self) -> usize { 0 }
+        fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+        fn projectile(&self, _i: usize) -> ProjectileView { ProjectileView::default() }
+        fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
         fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+    }
+
+    impl GoreWorld for World {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
@@ -1397,25 +1438,25 @@ mod update_tests {
     fn inactive_or_server_does_nothing() {
         let mut pool = one(570, |g| g.active = false);
         let before = pool.gore[0].clone();
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0], before);
         let mut pool = one(570, |_| {});
         let env = GoreEnv { server: true, ..GoreEnv::default() };
-        update_gore_slot(&mut pool, 0, &env, &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &env, &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0].scale, 1.0);
     }
 
     #[test]
     fn sticky_speed_is_clamped_to_32() {
         let mut pool = one(1, |g| g.velocity = Vec2::new(60.0, 0.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert!((pool.gore[0].velocity.length() - 32.0).abs() < 1e-4);
     }
 
     #[test]
     fn sheet_gore_570_shrinks_and_stops_sticking() {
         let mut pool = one(570, |g| g.velocity = Vec2::new(2.0, 0.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert!((g.scale - 0.999).abs() < 1e-6);
         assert!(!g.sticky);
@@ -1430,7 +1471,7 @@ mod update_tests {
             g.frame.current_row = 6;
             g.frame_counter = 10;
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert_eq!(g.alpha, 100);
         assert_eq!(g.frame.current_row, 7);
@@ -1446,7 +1487,7 @@ mod update_tests {
             g.frame_counter = 20;
             g.velocity = Vec2::new(3.0, 3.0);
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert_eq!(g.alpha, 0);
         assert_eq!(g.frame.current_row, 15);
@@ -1461,7 +1502,7 @@ mod update_tests {
             g.frame.current_row = 4;
             g.frame_counter = 200;
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(7));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(7));
         assert_eq!(pool.gore[0].frame.current_row, 5);
         let spawned = (1..4).find(|&i| pool.gore[i].active).expect("a splash spawned");
         assert_eq!(pool.gore[spawned].kind, 706);
@@ -1472,12 +1513,12 @@ mod update_tests {
     #[test]
     fn smoke_and_sparks_shrink_and_fade_out() {
         let mut pool = one(11, |g| g.velocity = Vec2::new(1.0, 1.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert!((g.scale - 0.993).abs() < 1e-6);
         assert!((g.velocity.x - 0.98).abs() < 1e-6);
         let mut pool = one(16, |g| g.scale = 0.105);
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0].scale, 0.1);
         assert_eq!(pool.gore[0].alpha, 255);
     }
@@ -1485,7 +1526,7 @@ mod update_tests {
     #[test]
     fn bubble_1201_picks_a_frame_and_falls_in_air() {
         let mut pool = one(1201, |g| g.velocity = Vec2::new(0.0, 0.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(3));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(3));
         let g = &pool.gore[0];
         assert_eq!(g.frame_counter, 1);
         assert!(g.frame.current_row < 4);
@@ -1496,11 +1537,20 @@ mod update_tests {
     /// Every tile is water `liquid` deep (and active, so the chunk reads see a solid world).
     struct Water(u8);
 
-    impl GoreWorld for Water {
+    impl DustWorld for Water {
         fn max_tiles_x(&self) -> i32 { 4200 }
         fn max_tiles_y(&self) -> i32 { 1200 }
         fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { Some(TileFlags { active: true, liquid: self.0, ..TileFlags::default() }) }
+        fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+        fn my_player(&self) -> usize { 0 }
+        fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+        fn projectile(&self, _i: usize) -> ProjectileView { ProjectileView::default() }
+        fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
         fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+    }
+
+    impl GoreWorld for Water {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
@@ -1509,14 +1559,14 @@ mod update_tests {
     #[test]
     fn bubble_1208_in_air_falls_to_the_cap() {
         let mut pool = one(1208, |g| g.velocity = Vec2::new(1.0, 0.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
         let g = &pool.gore[0];
         // velocity.Y == 0: X *= 0.95, then *= 0.98; Y += 0.3.
         assert!((g.velocity.x - 0.95 * 0.98).abs() < 1e-6);
         assert!((g.velocity.y - 0.3).abs() < 1e-6);
         assert!((g.scale - (1.0 - 0.0005)).abs() < 1e-6);
         let mut pool = one(1208, |g| g.velocity = Vec2::new(0.0, 20.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
         assert_eq!(pool.gore[0].velocity.y, 15.9);
         assert!(pool.gore[0].frame.current_row < 4);
     }
@@ -1526,13 +1576,13 @@ mod update_tests {
         // Liquid 160 in every tile: the water line of the tile is (y + 1) * 16 - 160 / 16 = y * 16 + 6 (see the
         // chunk helper); the bubble at y = 500 is below that line, so it is pushed up at most 0.1 per tick.
         let mut pool = one(1208, |g| g.velocity = Vec2::new(0.0, 1.0));
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
         let g = &pool.gore[0];
         assert!(g.velocity.y.is_finite());
         assert!(g.velocity.y <= 0.5 + 1e-6);
         // Deterministic: the same seed gives the same gore.
         let mut again = one(1208, |g| g.velocity = Vec2::new(0.0, 1.0));
-        update_gore_slot(&mut again, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
+        tick(&mut again, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
         assert_eq!(again.gore[0], pool.gore[0]);
     }
 
@@ -1548,7 +1598,7 @@ mod update_tests {
         let mut rng = UnifiedRandom::new(11);
         let mut bubbles = 0;
         for _ in 0..3000 {
-            update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut rng);
+            tick(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut rng);
             bubbles = pool.gore.iter().filter(|g| g.active && g.kind == 1201).count().max(bubbles);
             pool.gore[0].alpha = 0;
             pool.gore[0].scale = 1.0;
@@ -1561,7 +1611,7 @@ mod update_tests {
         air.gore[0].scale = 1.0;
         let mut rng = UnifiedRandom::new(11);
         for _ in 0..3000 {
-            update_gore_slot(&mut air, 0, &GoreEnv::default(), &mut World, &mut rng);
+            tick(&mut air, 0, &GoreEnv::default(), &mut World, &mut rng);
             air.gore[0].scale = 1.0;
         }
         assert!(air.gore.iter().all(|g| g.kind != 1201 || !g.active));
@@ -1573,7 +1623,7 @@ mod update_tests {
             g.alpha = 10;
             g.velocity = Vec2::new(2.0, 4.0);
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert_eq!(g.alpha, 15);
         assert!((g.velocity.y - 3.8).abs() < 1e-5);
@@ -1589,7 +1639,7 @@ mod update_tests {
             g.velocity = Vec2::new(0.0, 0.5);
             g.frame = GoreFrame::new(1, 8);
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert_eq!((g.frame_counter, g.frame.current_row), (0, 1));
         // Row 3 steps to 4 which is past the band (4 + 0 * 4 = 4): back to the band's first row, 0.
@@ -1599,7 +1649,7 @@ mod update_tests {
             g.frame = GoreFrame::new(1, 8);
             g.frame.current_row = 3;
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0].frame.current_row, 0);
         // A still gore only counts: the counter grows, the row stays.
         let mut pool = one(910, |g| {
@@ -1607,7 +1657,7 @@ mod update_tests {
             g.velocity = Vec2::new(0.0, 0.1);
             g.frame = GoreFrame::new(1, 8);
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!((pool.gore[0].frame_counter, pool.gore[0].frame.current_row), (8, 0));
     }
 
@@ -1628,7 +1678,7 @@ mod update_tests {
         if vy > -1.0 {
             vy -= 0.1;
         }
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
         assert_eq!(g.rotation, 0.0);
         assert!((g.velocity.x - 0.98).abs() < 1e-6);
@@ -1643,7 +1693,7 @@ mod update_tests {
             g.velocity = Vec2::new(2.0, 0.0);
             g.rotation = 3.0;
         });
-        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0].rotation, 0.0);
         assert!((pool.gore[0].velocity.x - 1.9).abs() < 1e-6);
     }
