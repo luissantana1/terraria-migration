@@ -67,9 +67,8 @@ pub struct NpcDraw {
 /// draw, then the tint draw when `color` is set).
 pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
     let (tex_w, tex_h) = tex_size;
-    let frames = frame_count(n.npc_type).max(1);
-    // halfSize: Width() / 2 and Height() / npcFrameCount / 2, in integer arithmetic, then float.
-    let half = [(tex_w / 2) as f32, ((tex_h / frames) / 2) as f32];
+    // halfSize: Width() / 2 and Height() / npcFrameCount / 2, in integer arithmetic, then float, with the type changes.
+    let half = half_size(n.npc_type, tex_size);
     let flip = n.sprite_direction == 1;
     // vanilla's `position27`, in the same operation order as the C# expression (float, left to right).
     let [x, y] = body_place(n, tex_size, half);
@@ -199,8 +198,7 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
 }
 
 fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u8; 4], out: &mut Vec<Sprite>) {
-    let frames = frame_count(n.npc_type).max(1);
-    let half = [(tex_size.0 / 2) as f32, ((tex_size.1 / frames) / 2) as f32];
+    let half = half_size(n.npc_type, tex_size);
     let [x, mut y] = body_place(n, tex_size, half);
     // 472, 653 and 654 place their glow without `num46` and `gfxOffY` (Main.cs 26449, 26098-26102), and 653 at `+ 3f` for the
     // body's `+ 4f`.
@@ -346,6 +344,92 @@ fn sprite(
         flip_y: false,
         blend: Blend::Alpha,
     }
+}
+
+/// What vanilla's per-type offset switch reads (Main.cs 23237-23370): the NPC's `scale`, `ai[2]` (469), `ai[3]` and
+/// `frame.Y` in pixels (694), `localAI[0]` (357) and `direction` (694).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OffsetInput {
+    pub npc_type: i32,
+    pub ai2: f32,
+    pub ai3: f32,
+    pub local_ai0: f32,
+    pub frame_y: i32,
+    pub direction: i32,
+}
+
+/// `num45`, `num46` and `num47` of `DrawNPCDirect` (Main.cs 23237-23370), with `num47` starting from `NPCAddHeight` (`add_height`,
+/// see [`npc_add_height`]). 626, 627 and 692 read `wet`, which the snapshot does not carry: they are left at the start values
+/// (not drawn by the layer until it does).
+pub fn type_offsets(o: &OffsetInput, add_height: f32, scale: f32) -> [f32; 3] {
+    let t = o.npc_type;
+    let mut num45 = 0f32;
+    let mut num46 = 0f32;
+    let mut num47 = add_height;
+    if t == 108 || t == 124 || t == 625 {
+        num46 = 2f32;
+    } else if t == 357 {
+        num46 = o.local_ai0;
+    } else if t == 467 {
+        num46 = 7f32;
+    } else if t == 537 {
+        num46 = 2f32;
+    } else if t == 581 {
+        num46 = -6f32;
+    } else if t == 490 {
+        num46 = 4f32;
+    } else if t == 484 {
+        num46 = 2f32;
+    } else if t == 483 {
+        num46 = 14f32;
+    } else if t == 477 {
+        num47 = 22f32;
+    } else if t == 478 || t == 606 || t == 612 || t == 613 {
+        num46 -= 2f32;
+    } else if t == 469 && o.ai2 == 1f32 {
+        num46 = 14f32;
+    } else {
+        match t {
+            262 => num47 += 26f32,
+            264 => num47 += 2f32,
+            266 => num47 += 50f32 * scale,
+            268 => num47 += 16f32,
+            288 => num47 += 6f32,
+            694 => {
+                num45 += o.direction as f32;
+                num46 -= 2f32;
+                if o.ai3 == 3f32 {
+                    num45 += 4f32;
+                    num46 += 16f32;
+                } else if o.ai3 == 4f32 {
+                    let num48 = o.frame_y as f32 / 40f32;
+                    let num49 = 17f32;
+                    let num50 = 1f32 - 0f32.max(1f32.min(num48 / num49));
+                    num45 += (4f32 * num50) as i32 as f32;
+                    num46 += (16f32 * num50) as i32 as f32;
+                }
+            }
+            688 => num46 += 10f32,
+            _ => {}
+        }
+    }
+    [num45, num46, num47]
+}
+
+/// `halfSize` of `DrawNPCDirect` (Main.cs 23240 and the switch after it): half the sheet's width and half a frame's height,
+/// with the per-type changes (4, 125, 126; 63, 64, 103; 69; 262; 264). 626/627's `wet` change is not here (see [`type_offsets`]).
+pub fn half_size(npc_type: i32, tex_size: (i32, i32)) -> [f32; 2] {
+    let frames = frame_count(npc_type).max(1);
+    let mut half = [(tex_size.0 / 2) as f32, ((tex_size.1 / frames) / 2) as f32];
+    match npc_type {
+        4 | 125 | 126 => half = [55f32, 107f32],
+        63 | 64 | 103 => half[1] += 4f32,
+        69 => half[1] += 8f32,
+        262 => half[1] = 77f32,
+        264 => half[1] = 21f32,
+        _ => {}
+    }
+    half
 }
 
 /// `Main.NPCAddHeight(theNPC)` (pristine Main.cs 22227-22413), the per-type height offset of the NPC draw (`num47`),

@@ -25,7 +25,7 @@ use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, Wor
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
-use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_draw::{type_offsets, OffsetInput, deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
@@ -485,6 +485,12 @@ impl Npcs {
                 }
                 None => [255, 255, 255, 255],
             };
+            // vanilla's per-type offset switch (Main.cs 23237-23370), on the row's state and the frame the layer draws.
+            let offsets = type_offsets(
+                &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y: state.frame * frame_h, direction: r.direction },
+                npc_add_height(r.type_, r.scale, false, false),
+                r.scale,
+            );
             let n = NpcDraw {
                 npc_type: r.type_,
                 position,
@@ -500,9 +506,9 @@ impl Npcs {
                 frame: [0, state.frame * frame_h, tw, frame_h],
                 light,
                 shimmer: 0.0,
-                num45: 0.0,
-                num46: 0.0,
-                num47: npc_add_height(r.type_, r.scale, false, false),
+                num45: offsets[0],
+                num46: offsets[1],
+                num47: offsets[2],
                 screen: [cam.x, cam.y],
                 ai3: r.ai[3],
                 visual_time: time_for_visual_effects,

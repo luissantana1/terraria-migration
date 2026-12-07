@@ -2866,3 +2866,21 @@ named as the body). Not ported: 387's glow (it reads `ai[0]`, which `NpcDraw` do
 | `PORTED_DRAW` | 447 | **458** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, the per-type draw offsets): 466 PASS
+
+**Port.** `npc_draw.rs`: `type_offsets` (`num45`, `num46`, `num47` from `NPCAddHeight`, Main.cs 23237-23370: 108/124/625, 357
+(`localAI[0]`), 467, 537, 581, 490, 484, 483, 477, 478, 606, 612/613, 469 at `ai[2] == 1`, 262, 264, 266, 268, 288, 694 (`direction`,
+`ai[3]`, `frame.Y`), 688) and `half_size` (4/125/126, 63/64/103, 69, 262, 264), used by `generic_draw` and the glow masks. The client
+fills `num45`-`num47` from the row (it passed 0 before, so 469 at `ai[2] == 1` and 108, 124, 537, 625 were drawn 2-14 px off; 469 and
+537 were already enabled). The checker fills them the same way. 626, 627 and 692 read `wet` (not in the snapshot) and are left out.
+
+| Measure | Before (`5058426`) | After |
+|---|---|---|
+| PASS | 459 | **466** (+63, 64, 103, 108, 478, 490, 537) |
+| NO_PORT_PATH | 234 | 227 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 458 | **465** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.

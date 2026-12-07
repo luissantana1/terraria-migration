@@ -12,7 +12,7 @@ use std::io::BufRead;
 use std::collections::HashMap;
 
 use terraria_rs::sim::snapshot::{trail_of, TrailPoint, TrailRow};
-use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_draw::{type_offsets, OffsetInput, deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
@@ -48,6 +48,14 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         (v[0], v[1], v[2], v[3])
     };
     let color: Vec<u8> = kv["color"].split(',').map(|x| x.parse().unwrap()).collect();
+    let scale: f32 = kv["scale"].parse().unwrap();
+    let add_height = npc_add_height(npc_type, scale, kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0, kv["townSlime"] == "1");
+    // The probe sets `direction = spriteDirection`; `ai[2]`, `ai[3]` and `localAI[0]` are SetDefaults' (0) in the sweep.
+    let offsets = type_offsets(
+        &OffsetInput { npc_type, ai2: 0.0, ai3: 0.0, local_ai0: 0.0, frame_y: quad(&kv["frame"])[1], direction: kv["dir"].parse().unwrap() },
+        add_height,
+        scale,
+    );
     let n = NpcDraw {
         npc_type,
         position: [px, py],
@@ -62,14 +70,9 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         frame: quad(&kv["frame"]),
         light: [lr as u8, lg as u8, lb as u8, la as u8],
         shimmer: kv["shimmer"].parse().unwrap(),
-        num45: 0.0,
-        num46: 0.0,
-        num47: npc_add_height(
-            npc_type,
-            kv["scale"].parse().unwrap(),
-            kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0,
-            kv["townSlime"] == "1",
-        ),
+        num45: offsets[0],
+        num46: offsets[1],
+        num47: offsets[2],
         screen: [sx, sy],
         ai3: 0.0,
         visual_time: kv["tfve"].parse().unwrap(),
