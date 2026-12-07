@@ -655,7 +655,7 @@ internal sealed class DrawProbeGame : Main
 				}
 				spriteBatch.End();
 			}
-			// The frame sequence: 120 ticks of vanilla's FindFrame with scripted velocity, facing and airborne ticks.
+			// The frame sequence: 120 ticks of vanilla's FindFrame (then the AI-state phase below) with scripted velocity, facing and airborne ticks.
 			NPC fn = new NPC();
 			try { fn.SetDefaults(t); fn.SetFrameSize(); fn.whoAmI = t; fn.position = pos; fn.active = true; }
 			catch (Exception e)
@@ -664,6 +664,7 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] type " + t + " frame setup " + e.GetType().Name + " at " + FirstFrames(e));
 				continue;
 			}
+			int frameThrewAt = -1;
 			for (int tk = 0; tk < 120; tk++)
 			{
 				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
@@ -678,10 +679,50 @@ internal sealed class DrawProbeGame : Main
 				catch (Exception e)
 				{
 					frameThrows++;
+					frameThrewAt = tk;
 					Console.WriteLine("[sweep-throw] type " + t + " frame tk " + tk + " " + e.GetType().Name + " at " + FirstFrames(e));
 					break;
 				}
 				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic)
+					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
+			}
+			if (frameThrewAt >= 0) continue;
+			// The AI-state phase (ticks 120-359, `ph=ai`): eight 30-tick segments with one AI field set each tick (the rest 0),
+			// mostly grounded, so the attack, throw and state frames run: 0 ai[2] = 1..30; 1 ai[2] = -1..-30; 2 ai[2] = 5 and
+			// ai[1] = 0, 2, ..58; 3, 4, 5 ai[0] = 1, 2, 5 with ai[1] = 0..29; 6 ai[3] = 1 then -1; 7 localAI[0] = 2, 3, 4 with
+			// localAI[2] = localAI[3] = 1. A throw here is listed as [sweep-throw-ai] and ends the phase for the type.
+			for (int tk = 120; tk < 360; tk++)
+			{
+				int seg = (tk - 120) / 30, k = (tk - 120) % 30;
+				fn.velocity = new Vector2(k % 20 < 14 ? 1.5f : 0f, k / 10 == 2 ? -2f : 0f);
+				fn.aiAction = 0;
+				fn.direction = (k / 15) % 2 == 0 ? 1 : -1;
+				for (int q = 0; q < 4; q++) { fn.ai[q] = 0f; fn.localAI[q] = 0f; }
+				switch (seg)
+				{
+					case 0: fn.ai[2] = k + 1; break;
+					case 1: fn.ai[2] = -(k + 1); break;
+					case 2: fn.ai[2] = 5f; fn.ai[1] = 2 * k; break;
+					case 3: fn.ai[0] = 1f; fn.ai[1] = k; break;
+					case 4: fn.ai[0] = 2f; fn.ai[1] = k; break;
+					case 5: fn.ai[0] = 5f; fn.ai[1] = k; break;
+					case 6: fn.ai[3] = k < 15 ? 1f : -1f; break;
+					default: fn.localAI[0] = 2 + k / 10; fn.localAI[2] = 1f; fn.localAI[3] = 1f; break;
+				}
+				float a0 = fn.ai[0], a1 = fn.ai[1], a2 = fn.ai[2], a3 = fn.ai[3], l0 = fn.localAI[0], l2 = fn.localAI[2], l3 = fn.localAI[3];
+				int pre = fn.spriteDirection;
+				int dustB = CountActiveDust(139, 142) + CountActiveDust(216, 216);
+				int goreB = CountActiveGore(580, 582);
+				int emoteB = EmoteBubble.byID.Count;
+				rand = new UnifiedRandom(20261207 + t);
+				try { fn.FindFrame(); }
+				catch (Exception e)
+				{
+					Console.WriteLine("[sweep-throw-ai] type " + t + " frame tk " + tk + " " + e.GetType().Name + " at " + FirstFrames(e));
+					break;
+				}
+				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " ph=ai vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic)
+					+ " ai0=" + a0.ToString("R", ic) + " ai1=" + a1.ToString("R", ic) + " ai2=" + a2.ToString("R", ic) + " ai3=" + a3.ToString("R", ic) + " lai0=" + l0.ToString("R", ic) + " lai2=" + l2.ToString("R", ic) + " lai3=" + l3.ToString("R", ic)
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 		}

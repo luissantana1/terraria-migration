@@ -178,7 +178,7 @@ fn main() {
                 direction: kv["dirIn"].parse().unwrap(),
                 ai2: kv["ai2"].parse().unwrap(),
                 ai0: kv["ai0"].parse().unwrap(),
-                ai1: 0.0,
+                ai1: kv.get("ai1").map_or(0.0, |v| v.parse().unwrap()),
                 texture_loaded: true,
                 talk: Default::default(),
                 host: None,

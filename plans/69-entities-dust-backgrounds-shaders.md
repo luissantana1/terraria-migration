@@ -2936,3 +2936,21 @@ velocity.X * 0.1f` in `frame_rotation`). Not ported: 374 (a `localAI[0]` write a
 | `PORTED_DRAW` | 474 | **480** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, the sweep's AI-state phase): 481 PASS, 94 of them with AI-state gaps
+
+**Probe (`DrawRecordProbe.cs`, sweep only).** After the 120 walk ticks each type runs 240 more `FindFrame` ticks (`ph=ai`, ticks 120-359):
+eight 30-tick segments, one AI field set per tick and the rest 0, mostly grounded (`vx` 1.5 for 14 of 20 ticks, `vy` -2 in the last 10 of each
+segment, facing flips every 15): 0 `ai[2]` = 1..30; 1 `ai[2]` = -1..-30; 2 `ai[2]` = 5 with `ai[1]` = 0, 2, .. 58; 3, 4, 5 `ai[0]` = 1, 2, 5
+with `ai[1]` = 0..29; 6 `ai[3]` = 1 then -1; 7 `localAI[0]` = 2, 3, 4 with `localAI[2]` = `localAI[3]` = 1. The rows carry the inputs as set
+before the call (`ai0`-`ai3`, `lai0`, `lai2`, `lai3`); a throw is `[sweep-throw-ai]` and ends the phase (none in this run). `build-draw-probe.sh`
+errors 0. The checker passes the row's `ai1`, `ai3`, `lai0`, `lai2`, `lai3` into `FrameInput`.
+
+**Compare (`tools/npc-sweep-compare.py`).** A handled AI-state tick that differs is FRAME, as before; an unhandled one is noted ("AI-state ticks
+without a port path") and does not change the status, so the PASS list keeps its meaning for the walk script and the AI phase is a work list.
+The default `--ported-draw` is now `npc_ported_draw.rs` (it still named `npcs.rs`, which lost the list in `95d32bf`).
+
+**Result** (two vanilla runs `e1`/`e2`, records identical; scratch run folder `reports/tmp-7c/probe-sweep`): PASS 481, NO_PORT_PATH 212,
+THROWS 4, UNSTABLE 0, DRAW/FRAME 0/0, the same statuses as the committed `tools/npc-sweep-status.json`. Every handled AI-state tick matches
+vanilla. 94 PASS types have AI-state ticks the port does not handle (the town types at `ai[0]` 1, the fighter holds of 21/31/73, 35, 85,
+135, 341, 492, 629, 695 ...: the compare output lists them).

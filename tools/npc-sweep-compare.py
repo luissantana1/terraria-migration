@@ -13,6 +13,9 @@ Per type (every type in the sweep), the statuses it can take:
   and the type is in the port's draw tables (PORTED_DRAW, or 668 and 677 with their own draws).
 - NO_PORT_PATH: a draw differs for a type outside the port's draw tables (the generic draw is not vanilla's for it), or a
   tick's frame differs while the port's `advance_fx` did not handle that tick (no frame path for that state).
+- The frame rows carry two phases: ticks 0-119 at ai[] 0 and the AI-state phase (`ph=ai`, ticks 120-359). In the AI-state
+  phase a tick the port does not handle is noted ("AI-state ticks without a port path") and does not change the status; a
+  handled tick that differs is FRAME, as in the first phase.
 - FRAME: a tick's frame index, spriteDirection, frameCounter or spawned effects (dust, gore, bubbles) differ while the port
   handled the tick.
 - UNSTABLE: vanilla's own draw or frame of the type differs between two runs of the sweep (`--second-log`,
@@ -72,6 +75,10 @@ def read_sweep(path):
                 throw_labels.add("npc " + d.group(1))
             if m.group(2).startswith("frame "):
                 frame_throw.add(int(m.group(1)))
+        elif line.startswith("[sweep-throw-ai] type "):
+            # Vanilla threw in the AI-state phase: the phase ends there for the type (its rows so far are compared).
+            m = re.match(r"\[sweep-throw-ai\] type (\d+) ", line)
+            frame_throw.add(int(m.group(1)))
     return types, frames, throws, throw_labels, frame_throw
 
 
@@ -106,7 +113,7 @@ def same_float(a, b):
 def main(argv):
     args = list(argv)
     json_out = None
-    rs = os.path.join(HERE, "..", "rust", "crates", "trs_client", "src", "npcs.rs")
+    rs = os.path.join(HERE, "..", "rust", "crates", "trs_client", "src", "npc_ported_draw.rs")
     if "--json" in args:
         i = args.index("--json"); json_out = args[i + 1]; del args[i:i + 2]
     if "--ported-draw" in args:
@@ -177,6 +184,7 @@ def main(argv):
             notes.append("draw mismatches %d" % draw_bad)
         frame_bad = 0
         nopath = 0
+        ai_nopath = 0
         vrows = frames.get(t, []) if t not in SIM_FRAME else []
         prows = port_frames.get(t, []) if t not in SIM_FRAME else []
         if t in SIM_FRAME:
@@ -203,12 +211,17 @@ def main(argv):
                 bad.append("emote")
             if bad:
                 if not p["handled"]:
-                    nopath += 1
+                    if v.get("ph") == "ai":
+                        ai_nopath += 1  # an AI state the port does not handle (the client keeps its fallback): noted only
+                    else:
+                        nopath += 1
                 else:
                     frame_bad += 1
         if nopath:
             status.add("NO_PORT_PATH")
             notes.append("frame ticks without a port path %d" % nopath)
+        if ai_nopath:
+            notes.append("AI-state ticks without a port path %d" % ai_nopath)
         if frame_bad:
             status.add("FRAME")
             notes.append("frame mismatches %d" % frame_bad)
@@ -220,9 +233,13 @@ def main(argv):
         rows.append((t, sorted(status), "; ".join(notes)))
 
     print("%-5s %-22s %s" % ("type", "status", "notes"))
+    ai_gaps = 0
     for t, status, note in rows:
-        if status != ["PASS"]:
+        if status != ["PASS"] or note:
             print("%-5d %-22s %s" % (t, ",".join(status), note))
+        if status == ["PASS"] and "AI-state" in note:
+            ai_gaps += 1
+    print("PASS types with AI-state ticks the port does not handle: %d" % ai_gaps)
     print("types %d; PASS %d; counts %s" % (len(rows), len(passing), counts))
     if json_out:
         with open(json_out, "w", encoding="utf-8") as f:
