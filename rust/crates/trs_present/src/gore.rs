@@ -1,0 +1,737 @@
+//! Gore (`plans/69-entities-dust-backgrounds-shaders.md`, step 7b): the record, the pool, `NewGore`, `NewGorePerfect`,
+//! `NewGoreDirect` and `GetAlpha`, as ported from vanilla `Terraria/Gore.cs` (pristine, read only). The per-type update
+//! (`Gore.Update`, Gore.cs 313-1156) and its helpers are ported in later blocks; see plan 69 "7b gore".
+//!
+//! Inputs that vanilla reads from globals come in as values: the tile grid and the light map through [`GoreWorld`], the
+//! scalar frame state through [`GoreEnv`], the gore textures' sizes through [`GoreWorld::gore_texture_size`] (vanilla's
+//! `TextureAssets.Gore[type].IsLoaded` and `Width()`/`Height()`), and the random draws from an injected
+//! [`UnifiedRandom`] (the presentation stream in production, VALIDATION_RULES.md). The pool capacity comes from the
+//! content registry (rule 1): vanilla's 600 usable slots plus the dummy at index 600 that `NewGore` returns when it
+//! spawns nothing. The extension slot ([`GoreExt`], rule 5) is zero by default and vanilla never reads it.
+//!
+//! The per-type tables of `GoreID.Sets` that the spawn and update read (`SpecialAI`, `DisappearSpeed`, `IsDrip`) are
+//! the functions [`special_ai`], [`disappear_speed`] and [`is_drip`], transcribed from `ID/GoreID.cs` 5-15.
+
+use crate::dust::{Color, Rect, TileFlags, Vec2};
+use trs_world::rng::UnifiedRandom;
+
+/// `Gore.goreTime` (vanilla's static; 600). Kept in [`GoreEnv`] so a run can change it the way vanilla's static can.
+pub const GORE_TIME: i32 = 600;
+
+/// `GoreID.Count` (ID/GoreID.cs 1602): the valid range of a gore type.
+pub const GORE_ID_COUNT: i32 = 1407;
+
+/// The extension slot (`PLATFORM_ARCHITECTURE.md` §10, rule 5). Vanilla never reads it; zero by default, copied by clone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GoreExt {
+    pub slots: [i64; 4],
+}
+
+/// `SpriteFrame` (DataStructures/SpriteFrame.cs): the sheet's columns and rows, and the cell in use. The constructor
+/// sets the paddings to 2 (vanilla's `PaddingX` and `PaddingY`), and they only apply to sheets with more than one
+/// column or row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GoreFrame {
+    pub columns: u8,
+    pub rows: u8,
+    pub current_column: u8,
+    pub current_row: u8,
+    pub padding_x: i32,
+    pub padding_y: i32,
+}
+
+impl GoreFrame {
+    /// `new SpriteFrame(columns, rows)`.
+    pub const fn new(columns: u8, rows: u8) -> Self {
+        Self { columns, rows, current_column: 0, current_row: 0, padding_x: 2, padding_y: 2 }
+    }
+
+    /// `GetSourceRectangle(texture)` for a texture of `tex_w` x `tex_h` (`SpriteFrame.cs` 72-77).
+    pub fn source_rect(&self, tex_w: i32, tex_h: i32) -> Rect {
+        let cols = i32::from(self.columns);
+        let rows = i32::from(self.rows);
+        let w = tex_w / cols;
+        let h = tex_h / rows;
+        Rect {
+            x: i32::from(self.current_column) * w,
+            y: i32::from(self.current_row) * h,
+            width: w - if cols != 1 { self.padding_x } else { 0 },
+            height: h - if rows != 1 { self.padding_y } else { 0 },
+        }
+    }
+}
+
+/// `Gore`: every field vanilla uses, in vanilla's names. `frame` is `Gore.Frame` (`SpriteFrame`); the old `frame` and
+/// `numFrames` properties are the row and the row count of that frame ([`Gore::set_num_frames`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gore {
+    pub gore_index: i32,
+    pub position: Vec2,
+    pub velocity: Vec2,
+    pub rotation: f32,
+    pub scale: f32,
+    pub alpha: i32,
+    /// `Gore.type`.
+    pub kind: i32,
+    pub light: f32,
+    pub active: bool,
+    pub sticky: bool,
+    pub time_left: i32,
+    pub behind_tiles: bool,
+    pub frame_counter: u8,
+    pub frame: GoreFrame,
+    pub ext: GoreExt,
+}
+
+impl Default for Gore {
+    fn default() -> Self {
+        Self {
+            gore_index: 0,
+            position: Vec2::ZERO,
+            velocity: Vec2::ZERO,
+            rotation: 0.0,
+            scale: 0.0,
+            alpha: 0,
+            kind: 0,
+            light: 0.0,
+            active: false,
+            sticky: true,
+            time_left: GORE_TIME,
+            behind_tiles: false,
+            frame_counter: 0,
+            frame: GoreFrame::new(1, 1),
+            ext: GoreExt::default(),
+        }
+    }
+}
+
+impl Gore {
+    /// `numFrames` setter: a new frame with the same columns, the new row count, and the same current cell.
+    pub fn set_num_frames(&mut self, rows: u8) {
+        let mut f = GoreFrame::new(self.frame.columns, rows);
+        f.current_column = self.frame.current_column;
+        f.current_row = self.frame.current_row;
+        self.frame = f;
+    }
+
+    /// `Width` (Gore.cs 44-54): `scale` times the source rectangle's width, or 1 when the texture is not loaded.
+    pub fn width(&self, world: &impl GoreWorld) -> f32 {
+        match world.gore_texture_size(self.kind) {
+            Some((w, h)) => self.scale * self.frame.source_rect(w, h).width as f32,
+            None => 1.0,
+        }
+    }
+
+    /// `Height` (Gore.cs 56-66).
+    pub fn height(&self, world: &impl GoreWorld) -> f32 {
+        match world.gore_texture_size(self.kind) {
+            Some((w, h)) => self.scale * self.frame.source_rect(w, h).height as f32,
+            None => 1.0,
+        }
+    }
+}
+
+/// The read side of the world for gore: tiles (`Main.tile`), the light sink (`Lighting.AddLight`), the gore textures'
+/// sizes, `Main.WindForVisuals` and the world size. Its implementation is the native world adapter.
+pub trait GoreWorld {
+    fn max_tiles_x(&self) -> i32;
+    fn max_tiles_y(&self) -> i32;
+    /// `Main.tile[x, y]` as flags; `None` where vanilla's tile is null.
+    fn tile(&self, x: i32, y: i32) -> Option<TileFlags>;
+    /// `Lighting.AddLight(i, j, r, g, b)` with tile coordinates.
+    fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32);
+    /// `TextureAssets.Gore[kind]`: `Some((width, height))` when loaded, `None` when not.
+    fn gore_texture_size(&self, kind: i32) -> Option<(i32, i32)>;
+    /// `Main.WindForVisuals`.
+    fn wind_for_visuals(&self) -> f32;
+}
+
+/// The scalar state vanilla reads from `Main`, `WorldGen` and `ChildSafety` for gore.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GoreEnv {
+    /// `Main.netMode == 2`.
+    pub server: bool,
+    pub game_paused: bool,
+    /// `WorldGen.isGeneratingOrLoadingWorld`.
+    pub generating_world: bool,
+    /// `Gore.goreTime`.
+    pub gore_time: i32,
+    /// `!ChildSafety.Disabled`. Vanilla's default is off; the path is not ported (the spawn refuses it).
+    pub child_safety_enabled: bool,
+}
+
+impl Default for GoreEnv {
+    fn default() -> Self {
+        Self { server: false, game_paused: false, generating_world: false, gore_time: GORE_TIME, child_safety_enabled: false }
+    }
+}
+
+/// `Main.gore`: `capacity` usable slots plus the dummy slot at index `capacity` (vanilla: 600 and 601 with the dummy).
+#[derive(Clone, Debug)]
+pub struct GorePool {
+    pub gore: Vec<Gore>,
+    capacity: usize,
+}
+
+impl GorePool {
+    pub fn new(capacity: usize) -> Self {
+        let gore = (0..=capacity).map(|i| Gore { gore_index: i as i32, ..Gore::default() }).collect();
+        Self { gore, capacity }
+    }
+
+    /// The usable slots (vanilla's loop bound, 600).
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// The index `NewGore` returns when it spawns nothing (vanilla's 600).
+    pub fn dummy_index(&self) -> usize {
+        self.capacity
+    }
+}
+
+/// `GoreID.Sets.SpecialAI` (ID/GoreID.cs 7): the AI class of a gore type, 0 for none.
+pub fn special_ai(kind: i32) -> i32 {
+    match kind {
+        825..=827 => 2,
+        860 | 892 | 893 | 1014..=1016 => 1,
+        1007..=1008 | 910..=925 | 1113..=1121 | 1248..=1255 | 1257 | 1278 => 3,
+        1087..=1090 => 4,
+        1091..=1093 => 5,
+        1202..=1204 => 6,
+        1225 => 7,
+        _ => 0,
+    }
+}
+
+/// `GoreID.Sets.DisappearSpeed` (ID/GoreID.cs 11): how much `timeLeft` drops per tick in the ambient AIs (default 1).
+pub fn disappear_speed(kind: i32) -> i32 {
+    match kind {
+        1007 => 3,
+        1008 => 10,
+        1024..=1026 => 7,
+        _ => 1,
+    }
+}
+
+/// `GoreID.Sets.IsDrip` (ID/GoreID.cs 15): the drip gores (default false).
+pub fn is_drip(kind: i32) -> bool {
+    matches!(
+        kind,
+        706 | 714 | 713 | 707 | 715 | 711 | 1147 | 709 | 710 | 708 | 712 | 716 | 717 | 943 | 1160 | 1161 | 1162 | 1383
+    )
+}
+
+/// `WorldGen.SolidTile(Tile)` (WorldGen.cs 70732): a null tile is solid; otherwise `nactive`, `Main.tileSolid`, not
+/// `tileSolidTop`, not a half brick and no slope.
+pub fn solid_tile(tile: Option<TileFlags>) -> bool {
+    match tile {
+        None => true,
+        Some(t) => t.active && !t.in_active && t.solid && !t.solid_top && !t.half_brick && t.slope == 0,
+    }
+}
+
+/// `Vector2.ToTileCoordinates()` (Utils.cs 1899): `(int)x >> 4`, `(int)y >> 4`.
+pub fn to_tile_coordinates(v: Vec2) -> (i32, i32) {
+    ((v.x as i32) >> 4, (v.y as i32) >> 4)
+}
+
+/// `WorldGen.InWorld(x, y)` with no fluff (WorldGen.cs 9653).
+pub fn in_world(world: &impl GoreWorld, x: i32, y: i32) -> bool {
+    !(x < 0 || x >= world.max_tiles_x() || y < 0 || y >= world.max_tiles_y())
+}
+
+/// `NewGorePerfect(Position, Velocity, Type, Scale)` (Gore.cs 1347): spawns with `NewGore`, then puts the exact position
+/// and velocity on the gore it returned (the dummy, when nothing spawned: vanilla writes to the dummy too). Returns
+/// the index.
+#[allow(clippy::too_many_arguments)]
+pub fn new_gore_perfect(
+    pool: &mut GorePool,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+    position: Vec2,
+    velocity: Vec2,
+    kind: i32,
+    scale: f32,
+) -> usize {
+    let idx = new_gore(pool, env, world, rng, position, velocity, kind, scale);
+    pool.gore[idx].position = position;
+    pool.gore[idx].velocity = velocity;
+    idx
+}
+
+/// `NewGoreDirect(Position, Velocity, Type, Scale)` (Gore.cs 1355): `Main.gore[NewGore(...)]`. Returns the index.
+#[allow(clippy::too_many_arguments)]
+pub fn new_gore_direct(
+    pool: &mut GorePool,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+    position: Vec2,
+    velocity: Vec2,
+    kind: i32,
+    scale: f32,
+) -> usize {
+    new_gore(pool, env, world, rng, position, velocity, kind, scale)
+}
+
+/// `Gore.NewGore(Position, Velocity, Type, Scale)` (Gore.cs 1360-1580): the first free slot below the capacity gets the
+/// new gore, with its random offsets and the per-type setup. Returns the index, or the dummy index when none spawned.
+/// Draws from `rng` in vanilla's order.
+#[allow(clippy::too_many_arguments)]
+pub fn new_gore(
+    pool: &mut GorePool,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+    position: Vec2,
+    velocity: Vec2,
+    kind: i32,
+    scale: f32,
+) -> usize {
+    let dummy = pool.dummy_index();
+    if env.server || env.game_paused || env.generating_world || kind == -1 {
+        return dummy;
+    }
+    assert!(!env.child_safety_enabled, "gore: the ChildSafety path is not ported");
+    let Some(num) = (0..dummy).find(|&i| !pool.gore[i].active) else {
+        return dummy;
+    };
+    let t = kind;
+    let goretime = env.gore_time;
+    {
+        let g = &mut pool.gore[num];
+        g.frame = GoreFrame::new(1, 1);
+        g.frame_counter = 0;
+        g.behind_tiles = false;
+        g.light = 0.0;
+        g.position = position;
+        g.velocity = velocity;
+        g.velocity.y -= rng.next_range(10, 31) as f32 * 0.1;
+        g.velocity.x += rng.next_range(-20, 21) as f32 * 0.1;
+        g.kind = t;
+        g.active = true;
+        g.alpha = 0;
+        g.rotation = 0.0;
+        g.scale = scale;
+    }
+
+    if goretime == 0
+        || matches!(t, 11 | 12 | 13 | 16 | 17 | 61 | 62 | 63 | 99 | 220 | 221 | 222 | 435 | 436 | 437 | 861..=862)
+    {
+        pool.gore[num].sticky = false;
+    } else if (375..=377).contains(&t) {
+        pool.gore[num].sticky = false;
+        pool.gore[num].alpha = 100;
+    } else {
+        pool.gore[num].sticky = true;
+        pool.gore[num].time_left = goretime;
+    }
+    if (0..GORE_ID_COUNT).contains(&t) && is_drip(t) {
+        pool.gore[num].set_num_frames(15);
+        pool.gore[num].behind_tiles = true;
+        pool.gore[num].time_left = goretime * 3;
+    }
+    if t == 16 || t == 17 {
+        pool.gore[num].alpha = 100;
+        pool.gore[num].scale = 0.7;
+        pool.gore[num].light = 1.0;
+    }
+    if (570..=572).contains(&t) {
+        pool.gore[num].velocity = velocity;
+    }
+    if t == 1201 || t == 1208 {
+        pool.gore[num].frame = GoreFrame::new(1, 4);
+    }
+    if t == 1217 || t == 1218 {
+        pool.gore[num].frame = GoreFrame::new(1, 3);
+    }
+    if t == 1225 {
+        pool.gore[num].frame = GoreFrame::new(1, 3);
+        pool.gore[num].time_left = 10 + rng.next_range(0, 6);
+        pool.gore[num].sticky = false;
+        if let Some((w, h)) = world.gore_texture_size(t) {
+            pool.gore[num].position.x = position.x - (w / 2) as f32 * scale;
+            pool.gore[num].position.y = position.y - h as f32 * scale / 2.0;
+        }
+    }
+
+    let special = special_ai(t);
+    if special == 3 {
+        let x = (rng.next_float() - 0.5) * 1.0;
+        let y = rng.next_float() * (std::f32::consts::PI * 2.0);
+        pool.gore[num].velocity = Vec2::new(x, y);
+        let flag = (910..=925).contains(&t)
+            || (1113..=1121).contains(&t)
+            || (1248..=1255).contains(&t)
+            || t == 1257
+            || t == 1278;
+        let mut frame = GoreFrame::new(if flag { 32 } else { 1 }, 8);
+        frame.current_row = rng.next_max(8) as u8;
+        pool.gore[num].frame = frame;
+        pool.gore[num].frame_counter = rng.next_max(8) as u8;
+    }
+    if special == 1 {
+        let x = (rng.next_float() - 0.5) * 3.0;
+        let y = rng.next_float() * (std::f32::consts::PI * 2.0);
+        pool.gore[num].velocity = Vec2::new(x, y);
+    }
+    if (411..=430).contains(&t) {
+        if let Some((w, h)) = world.gore_texture_size(t) {
+            let g = &mut pool.gore[num];
+            g.position.x = position.x - (w / 2) as f32 * scale;
+            g.position.y = position.y - h as f32 * scale;
+            g.velocity.y *= rng.next_range(90, 150) as f32 * 0.01;
+            g.velocity.x *= rng.next_range(40, 90) as f32 * 0.01;
+            let num3 = rng.next_max(4) * 5;
+            pool.gore[num].kind += num3;
+            pool.gore[num].time_left = rng.next_range(goretime / 2, goretime * 2);
+            pool.gore[num].sticky = true;
+            if goretime == 0 {
+                pool.gore[num].time_left = rng.next_range(150, 600);
+            }
+        }
+    }
+    if (907..=909).contains(&t) {
+        let g = &mut pool.gore[num];
+        g.sticky = true;
+        g.set_num_frames(3);
+        g.frame.current_row = rng.next_max(3) as u8;
+        g.frame_counter = rng.next_max(5) as u8;
+        g.rotation = 0.0;
+    }
+    if special == 2 {
+        pool.gore[num].sticky = false;
+        if let Some((w, h)) = world.gore_texture_size(t) {
+            let g = &mut pool.gore[num];
+            g.alpha = 150;
+            g.velocity = velocity;
+            g.position.x = position.x - (w / 2) as f32 * scale;
+            g.position.y = position.y - h as f32 * scale / 2.0;
+            g.time_left = rng.next_range(goretime / 2, goretime + 1);
+        }
+    }
+    match special {
+        4 => {
+            pool.gore[num].alpha = 254;
+            pool.gore[num].time_left = 300;
+        }
+        5 => {
+            pool.gore[num].alpha = 254;
+            pool.gore[num].time_left = 240;
+        }
+        6 => {
+            pool.gore[num].alpha = 254;
+            pool.gore[num].time_left = 480;
+        }
+        _ => {}
+    }
+
+    if deactivate_if_outside_of_world(&mut pool.gore[num], world) {
+        return dummy;
+    }
+    num
+}
+
+/// `Gore.DeactivateIfOutsideOfWorld()` (Gore.cs 297-311): off when the gore's tile is outside the world or null.
+/// Returns true when it deactivated the gore.
+pub fn deactivate_if_outside_of_world(g: &mut Gore, world: &impl GoreWorld) -> bool {
+    let (x, y) = to_tile_coordinates(g.position);
+    if !in_world(world, x, y) || world.tile(x, y).is_none() {
+        g.active = false;
+        return true;
+    }
+    false
+}
+
+/// `Gore.GetAlpha(newColor)` (Gore.cs 1380-1460): the colour a gore draws with, from the light colour and its alpha.
+pub fn get_alpha(g: &Gore, new_color: Color) -> Color {
+    let num = (255 - g.alpha) as f32 / 255.0;
+    let t = g.kind;
+    if t == 16 || t == 17 {
+        return Color::new(255, 255, 255, 0);
+    }
+    if t == 716 || t == 1383 {
+        return Color::new(255, 255, 255, 200);
+    }
+    if (570..=572).contains(&t) {
+        let b = (255 - g.alpha) as u8;
+        return Color::new(b, b, b, b / 2);
+    }
+    if t == 331 {
+        return Color::new(255, 255, 255, 50);
+    }
+    if t == 1225 {
+        // XNA's Color(float, float, float, float): each channel `(int)(v * 255)`.
+        let c = (num * 255.0) as i32 as u8;
+        return Color::new(c, c, c, c);
+    }
+    let r = (f32::from(new_color.r) * num) as i32;
+    let gg = (f32::from(new_color.g) * num) as i32;
+    let b2 = (f32::from(new_color.b) * num) as i32;
+    let mut a = i32::from(new_color.a) - g.alpha;
+    a = a.clamp(0, 255);
+    if (1202..=1204).contains(&t) {
+        return Color::new(r as u8, gg as u8, b2 as u8, if a < 20 { a } else { 20 } as u8);
+    }
+    Color::new(r as u8, gg as u8, b2 as u8, a as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A world with one tile type everywhere (`tile`), one gore texture size (`tex`) and a light sink.
+    struct FakeWorld {
+        tile: Option<TileFlags>,
+        tex: Option<(i32, i32)>,
+        wind: f32,
+        lights: Vec<(i32, i32, f32, f32, f32)>,
+    }
+
+    impl Default for FakeWorld {
+        fn default() -> Self {
+            Self { tile: Some(TileFlags::default()), tex: Some((32, 52)), wind: 0.0, lights: Vec::new() }
+        }
+    }
+
+    impl GoreWorld for FakeWorld {
+        fn max_tiles_x(&self) -> i32 { 4200 }
+        fn max_tiles_y(&self) -> i32 { 1200 }
+        fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { self.tile }
+        fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.lights.push((i, j, r, g, b)); }
+        fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { self.tex }
+        fn wind_for_visuals(&self) -> f32 { self.wind }
+    }
+
+    fn spawn(kind: i32, world: &mut FakeWorld, seed: i32) -> (GorePool, usize) {
+        let mut pool = GorePool::new(600);
+        let mut rng = UnifiedRandom::new(seed);
+        let at = Vec2::new(640.0, 480.0);
+        let idx = new_gore(&mut pool, &GoreEnv::default(), world, &mut rng, at, Vec2::new(1.0, 2.0), kind, 1.0);
+        (pool, idx)
+    }
+
+    #[test]
+    fn pool_sizes_and_dummy() {
+        let pool = GorePool::new(600);
+        assert_eq!(pool.gore.len(), 601);
+        assert_eq!(pool.capacity(), 600);
+        assert_eq!(pool.dummy_index(), 600);
+        assert_eq!(pool.gore[600].gore_index, 600);
+    }
+
+    #[test]
+    fn no_spawn_refuses_without_drawing() {
+        let mut world = FakeWorld::default();
+        let envs = [
+            GoreEnv { server: true, ..GoreEnv::default() },
+            GoreEnv { game_paused: true, ..GoreEnv::default() },
+            GoreEnv { generating_world: true, ..GoreEnv::default() },
+        ];
+        for env in envs {
+            let mut pool = GorePool::new(600);
+            let mut rng = UnifiedRandom::new(7);
+            let idx = new_gore(&mut pool, &env, &mut world, &mut rng, Vec2::ZERO, Vec2::ZERO, 1, 1.0);
+            assert_eq!(idx, 600);
+            assert_eq!(rng.next(), UnifiedRandom::new(7).next(), "no draw when refused");
+        }
+        let mut pool = GorePool::new(600);
+        let mut rng = UnifiedRandom::new(7);
+        assert_eq!(new_gore(&mut pool, &GoreEnv::default(), &mut world, &mut rng, Vec2::ZERO, Vec2::ZERO, -1, 1.0), 600);
+    }
+
+    #[test]
+    fn first_free_slot_then_full_pool_returns_dummy() {
+        let mut world = FakeWorld::default();
+        let mut pool = GorePool::new(3);
+        pool.gore[0].active = true;
+        let mut rng = UnifiedRandom::new(1);
+        let env = GoreEnv::default();
+        assert_eq!(new_gore(&mut pool, &env, &mut world, &mut rng, Vec2::ZERO, Vec2::ZERO, 1, 1.0), 1);
+        assert_eq!(new_gore(&mut pool, &env, &mut world, &mut rng, Vec2::ZERO, Vec2::ZERO, 1, 1.0), 2);
+        let before = rng.clone().next();
+        assert_eq!(new_gore(&mut pool, &env, &mut world, &mut rng, Vec2::ZERO, Vec2::ZERO, 1, 1.0), 3);
+        assert_eq!(rng.next(), before, "a full pool draws nothing");
+    }
+
+    #[test]
+    fn plain_gore_offsets_and_timer() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(1, &mut world, 11);
+        let g = &pool.gore[idx];
+        assert!(g.active && g.sticky);
+        assert_eq!(g.time_left, GORE_TIME);
+        assert_eq!((g.alpha, g.rotation, g.scale), (0, 0.0, 1.0));
+        // velocity.Y -= Next(10,31) * 0.1 and velocity.X += Next(-20,21) * 0.1
+        assert!(g.velocity.y <= 2.0 - 1.0 + 1e-4 && g.velocity.y > 2.0 - 3.0 - 1e-4);
+        assert!(g.velocity.x >= 1.0 - 2.0 - 1e-4 && g.velocity.x <= 1.0 + 2.0 + 1e-4);
+        assert_eq!(g.position, Vec2::new(640.0, 480.0));
+    }
+
+    #[test]
+    fn drip_and_special_sticky_branches() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(706, &mut world, 3);
+        let g = &pool.gore[idx];
+        assert_eq!(g.frame.rows, 15);
+        assert!(g.behind_tiles);
+        assert_eq!(g.time_left, GORE_TIME * 3);
+
+        let (pool, idx) = spawn(16, &mut world, 3);
+        let g = &pool.gore[idx];
+        assert!(!g.sticky);
+        assert_eq!((g.alpha, g.scale, g.light), (100, 0.7, 1.0));
+
+        let (pool, idx) = spawn(376, &mut world, 3);
+        assert!(!pool.gore[idx].sticky && pool.gore[idx].alpha == 100);
+        let (pool, idx) = spawn(11, &mut world, 3);
+        assert!(!pool.gore[idx].sticky);
+    }
+
+    #[test]
+    fn lightning_and_timed_types() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(1225, &mut world, 5);
+        let g = &pool.gore[idx];
+        assert_eq!(g.frame, GoreFrame::new(1, 3));
+        assert!((10..16).contains(&g.time_left));
+        assert!(!g.sticky);
+        // position.X = X - (32/2) * scale; Y = Y - 52 * scale / 2
+        assert_eq!(g.position, Vec2::new(640.0 - 16.0, 480.0 - 26.0));
+
+        let (pool, idx) = spawn(1087, &mut world, 5);
+        assert_eq!((pool.gore[idx].alpha, pool.gore[idx].time_left), (254, 300));
+        let (pool, idx) = spawn(1091, &mut world, 5);
+        assert_eq!((pool.gore[idx].alpha, pool.gore[idx].time_left), (254, 240));
+        let (pool, idx) = spawn(1202, &mut world, 5);
+        assert_eq!((pool.gore[idx].alpha, pool.gore[idx].time_left), (254, 480));
+        let (pool, idx) = spawn(1008, &mut world, 5);
+        assert_eq!(pool.gore[idx].alpha, 0);
+        assert_eq!(pool.gore[idx].time_left, GORE_TIME);
+    }
+
+    #[test]
+    fn spin_and_wander_types_draw_their_ranges() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(910, &mut world, 9);
+        let g = &pool.gore[idx];
+        assert_eq!(g.frame.columns, 32);
+        assert_eq!(g.frame.rows, 8);
+        assert!(g.frame.current_row < 8 && g.frame_counter < 8);
+        assert!((-0.5..0.5).contains(&g.velocity.x));
+        assert!((0.0..std::f32::consts::PI * 2.0).contains(&g.velocity.y));
+
+        let (pool, idx) = spawn(860, &mut world, 9);
+        assert!((-1.5..1.5).contains(&pool.gore[idx].velocity.x));
+        assert_eq!(pool.gore[idx].frame, GoreFrame::new(1, 1));
+    }
+
+    #[test]
+    fn sheet_types_and_texture_dependent_branches() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(907, &mut world, 4);
+        let g = &pool.gore[idx];
+        assert!(g.sticky && g.frame.rows == 3 && g.frame.current_row < 3 && g.frame_counter < 5);
+        assert_eq!(g.rotation, 0.0);
+
+        // 825 (special 2): alpha 150, velocity copied, position from the texture, timer in [300, 601).
+        let (pool, idx) = spawn(825, &mut world, 4);
+        let g = &pool.gore[idx];
+        assert_eq!((g.alpha, g.sticky), (150, false));
+        assert_eq!(g.velocity, Vec2::new(1.0, 2.0));
+        assert_eq!(g.position, Vec2::new(640.0 - 16.0, 480.0 - 26.0));
+        assert!((300..601).contains(&g.time_left));
+
+        // 411: position from the texture, kind +0/5/10/15, timer in [300, 1200).
+        let (pool, idx) = spawn(411, &mut world, 4);
+        let g = &pool.gore[idx];
+        assert!((411..=441).contains(&g.kind) && (g.kind - 411) % 5 == 0);
+        assert!(g.sticky && (300..1200).contains(&g.time_left));
+        assert_eq!(g.position.x, 640.0 - 16.0);
+        assert_eq!(g.position.y, 480.0 - 52.0);
+
+        // Without a loaded texture the texture branches are skipped.
+        world.tex = None;
+        let (pool, idx) = spawn(825, &mut world, 4);
+        assert_eq!(pool.gore[idx].alpha, 0);
+        assert_eq!(pool.gore[idx].position, Vec2::new(640.0, 480.0));
+    }
+
+    #[test]
+    fn outside_world_or_null_tile_deactivates() {
+        let mut world = FakeWorld::default();
+        let mut pool = GorePool::new(600);
+        let mut rng = UnifiedRandom::new(2);
+        let idx = new_gore(&mut pool, &GoreEnv::default(), &mut world, &mut rng, Vec2::new(-100.0, 0.0), Vec2::ZERO, 1, 1.0);
+        assert_eq!(idx, 600);
+        let mut world = FakeWorld { tile: None, ..FakeWorld::default() };
+        let mut pool = GorePool::new(600);
+        let idx = new_gore(&mut pool, &GoreEnv::default(), &mut world, &mut rng, Vec2::new(640.0, 480.0), Vec2::ZERO, 1, 1.0);
+        assert_eq!(idx, 600);
+    }
+
+    #[test]
+    fn same_seed_same_gore() {
+        for kind in [1, 706, 910, 411, 1225, 825] {
+            let (a, ia) = spawn(kind, &mut FakeWorld::default(), 77);
+            let (b, ib) = spawn(kind, &mut FakeWorld::default(), 77);
+            assert_eq!((ia, &a.gore[ia]), (ib, &b.gore[ib]));
+        }
+    }
+
+    #[test]
+    fn perfect_sets_exact_position_and_velocity() {
+        let mut world = FakeWorld::default();
+        let mut pool = GorePool::new(600);
+        let mut rng = UnifiedRandom::new(8);
+        let p = Vec2::new(100.25, 200.5);
+        let v = Vec2::new(0.5, -0.25);
+        let idx = new_gore_perfect(&mut pool, &GoreEnv::default(), &mut world, &mut rng, p, v, 1, 1.0);
+        assert_eq!((pool.gore[idx].position, pool.gore[idx].velocity), (p, v));
+        let idx = new_gore_direct(&mut pool, &GoreEnv::default(), &mut world, &mut rng, p, v, 1, 1.0);
+        assert_ne!(pool.gore[idx].velocity, v, "NewGoreDirect keeps the random offsets");
+    }
+
+    #[test]
+    fn width_height_and_frame_source() {
+        let mut world = FakeWorld::default();
+        let (pool, idx) = spawn(1, &mut world, 1);
+        let g = &pool.gore[idx];
+        assert_eq!((g.width(&world), g.height(&world)), (32.0, 52.0));
+        let f = GoreFrame::new(2, 4);
+        // 2 columns: width 64/2 - 2 padding; 4 rows: 80/4 - 2 padding
+        assert_eq!(f.source_rect(64, 80), Rect { x: 0, y: 0, width: 30, height: 18 });
+        world.tex = None;
+        assert_eq!((g.width(&world), g.height(&world)), (1.0, 1.0));
+    }
+
+    #[test]
+    fn get_alpha_branches() {
+        let base = Gore { alpha: 50, kind: 16, ..Gore::default() };
+        assert_eq!(get_alpha(&base, Color::new(9, 9, 9, 9)), Color::new(255, 255, 255, 0));
+        let g = Gore { alpha: 50, kind: 570, ..Gore::default() };
+        assert_eq!(get_alpha(&g, Color::new(9, 9, 9, 9)), Color::new(205, 205, 205, 102));
+        let g = Gore { alpha: 0, kind: 1202, ..Gore::default() };
+        assert_eq!(get_alpha(&g, Color::new(255, 255, 255, 255)).a, 20);
+        let g = Gore { alpha: 0, kind: 1, ..Gore::default() };
+        assert_eq!(get_alpha(&g, Color::new(200, 100, 50, 255)), Color::new(200, 100, 50, 255));
+        let g = Gore { alpha: 255, kind: 1, ..Gore::default() };
+        assert_eq!(get_alpha(&g, Color::new(200, 100, 50, 255)), Color::new(0, 0, 0, 0));
+    }
+
+    #[test]
+    fn tables_and_solid_tile() {
+        assert_eq!(special_ai(1007), 3);
+        assert_eq!(special_ai(1225), 7);
+        assert_eq!(special_ai(1), 0);
+        assert_eq!(disappear_speed(1008), 10);
+        assert_eq!(disappear_speed(1024), 7);
+        assert_eq!(disappear_speed(1), 1);
+        assert!(is_drip(1383) && !is_drip(1));
+        assert!(solid_tile(None));
+        assert!(!solid_tile(Some(TileFlags::default())));
+        assert!(solid_tile(Some(TileFlags { active: true, solid: true, ..TileFlags::default() })));
+    }
+}

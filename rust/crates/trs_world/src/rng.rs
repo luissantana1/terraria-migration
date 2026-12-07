@@ -72,6 +72,16 @@ impl UnifiedRandom {
         (self.sample() * f64::from(max)) as i32
     }
 
+    /// `NextDouble()`: the sample in [0, 1).
+    pub fn next_double(&mut self) -> f64 {
+        self.sample()
+    }
+
+    /// `Utils.NextFloat(this UnifiedRandom r)` (`Utils.cs` 1233): `(float)r.NextDouble()`.
+    pub fn next_float(&mut self) -> f32 {
+        self.sample() as f32
+    }
+
     /// `Next(min, max)`: min ≤ value < max, for ranges that fit an `i32` (all framing draws).
     pub fn next_range(&mut self, min: i32, max: i32) -> i32 {
         debug_assert!(min <= max && (i64::from(max) - i64::from(min)) <= i64::from(i32::MAX));
