@@ -25,6 +25,8 @@
 //! - `TRS_DUST=1`                dust and gore, ticked at 60 a second over the world (plan 69, 7b part 3)
 //! - `TRS_DUST_EMITTER=x,y,type` a test emitter of dust at tile x,y, every 4 ticks (needs `TRS_DUST=1`)
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
+//! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
+//! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -37,6 +39,8 @@ use trs_render_vk::{Options, VulkanRenderer};
 
 use trs_client::content::Content;
 use trs_client::effects::Effects;
+use trs_client::npcs::{self, Npcs};
+use trs_present::entity::Kind;
 use trs_client::world_view::WorldView;
 
 /// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
@@ -158,6 +162,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut frames_at_report = 0u64;
     // The entity stand-ins' source (plan 69 7a): the snapshot dump named by TRS_SNAPSHOT_DUMP, else the fixture.
     let entities = trs_client::entities::source();
+    // The NPC layer (TRS_NPCS=1): its rows replace the NPC rows of the entity stand-ins.
+    let mut npcs = Npcs::from_env();
+    let npc_rows = npcs.as_ref().is_some_and(|n| n.has_rows());
+    let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc)).collect();
+    let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -207,11 +216,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
             v.camera[0] += auto_pan;
             v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
+            let elapsed = fx_last.elapsed();
+            fx_last = Instant::now();
             if let Some(fx) = &mut effects {
-                let elapsed = fx_last.elapsed();
                 fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }
-            fx_last = Instant::now();
+            if let Some(n) = &mut npcs {
+                n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+                let pending = n.advance(elapsed);
+                let unwired = match &mut effects {
+                    Some(fx) => fx.spawn_npc_effects(v, (dw, dh), &pending),
+                    None => npcs::unwired_without_effects(&pending),
+                };
+                n.note_unwired(unwired);
+            }
             let t0 = Instant::now();
             if light_gpu {
                 let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
@@ -225,6 +243,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 fx.behind(v, (dw, dh));
             }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            if let Some(n) = &mut npcs {
+                n.draw(v, (dw, dh), entity_alpha, &mut sprites);
+            }
             if let Some(fx) = &mut effects {
                 fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);
             }
@@ -236,8 +257,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
         }
         if env_flag("TRS_ENTITIES", false) {
-            let alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
-            trs_client::entities::stand_ins(&entities, alpha, &mut sprites);
+            trs_client::entities::stand_ins(&entities, entity_alpha, &mut sprites);
+        }
+        if let Some(n) = &mut npcs {
+            let boxes = n.stand_in_views();
+            trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
         let (ready, total) = content.progress(&renderer);
@@ -306,6 +330,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         s.max_frame_upload as f64 / 1e6
     );
     eprintln!("[client] content: {}", content.report());
+    if let Some(n) = &npcs {
+        eprintln!("[client] {}", n.report());
+    }
     if world_frames > 0 {
         eprintln!(
             "[client] world draw (framing + draw selection + sprites, CPU): mean {:.2} ms, worst {:.2} ms over {} frames, {} sprites last frame",

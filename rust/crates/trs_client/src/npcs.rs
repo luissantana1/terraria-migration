@@ -1,0 +1,412 @@
+//! NPC frames and drawing in the native client (plan 69, 7c part 3, part 1). Behind `TRS_NPCS=1`.
+//!
+//! The source is the NPC rows of the snapshot dump named by `TRS_SNAPSHOT_DUMP`: the native client has no live snapshot
+//! yet, and a dump holds the latest tick only, so one tick is held (no sequence of ticks is available). Each fixed tick
+//! (60 a second, the effects' accumulator rule) advances the draw-time frame of every row whose type is in
+//! [`PORTED_DRAW`] with `npc_frame::advance_fx`. The presentation state (`FrameState`) is kept per slot and reset when
+//! the slot's type changes; a spawn that keeps the type cannot be seen in one held tick.
+//!
+//! Drawing: `npc_draw::generic_draw` at the interpolated position (`mix(prev, cur, alpha)`), the light at the NPC's centre
+//! from the presented light map (white when unlit), the texture `Images/NPC_<type>` with its size from the loaded
+//! texture. An NPC of another type, or one of a ported type that the draw does not cover (type 1 with the `ai[1]` cases
+//! of `GetAlpha`), keeps the entity stand-in box ([`Npcs::stand_in_views`]).
+//!
+//! The effects of the frame (`FrameEffects`) reach the dust pool through [`Effects::spawn_npc_effects`]; the gore, the
+//! emote and the dust burst are counted as not spawned yet (no ported type makes them).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
+
+use terraria_rs::sim::snapshot::{EntitySnap, SNAP_NPC};
+use trs_present::dust::DustWorld;
+use trs_present::entity::EntityView;
+use trs_present::interp;
+use trs_present::npc_draw::{generic_draw, npc_add_height, NpcDraw};
+use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
+use trs_present::npc_frame_count::frame_count;
+use trs_render::{Renderer, Sprite, TextureId};
+use trs_world::rng::UnifiedRandom;
+
+use crate::content::Content;
+use crate::effects::{zoomed, Effects};
+use crate::entities::view_of;
+use crate::native_world::NativeWorld;
+use crate::world_view::WorldView;
+
+/// Vanilla's tick rate (as the effects).
+const TICKS_PER_SECOND: f64 = 60.0;
+/// The most ticks one frame runs (as the effects).
+const MAX_TICKS_PER_FRAME: u32 = 8;
+/// The presentation stream's seed for the frame effects (fixed, so headless runs repeat; the effects use 1).
+const SEED: i32 = 2;
+
+/// The types with a ported draw path: the frame group and the generic draw, checked against vanilla's draw record and
+/// frame sequence (plan 69, 7c part 3 steps 3a and 3b): the walk group (1, 16) and the flyer group (2, 169).
+pub const PORTED_DRAW: [i32; 4] = [1, 2, 16, 169];
+
+/// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
+/// keeps the stand-in. 8 is listed without the `Main.getGoodWorld` test (the layer cannot read it): stand-in for 8 always.
+const TYPE1_ALPHA_CASES: [i32; 7] = [364, 365, 366, 1104, 1105, 1106, 8];
+
+/// One NPC row of the snapshot, as the layer reads it (copies of the packed fields).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Row {
+    pub snap: EntitySnap,
+    pub index: usize,
+    pub type_: i32,
+    pub prev: [f32; 2],
+    pub cur: [f32; 2],
+    pub velocity: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub direction: i32,
+    pub sprite_direction: i32,
+    pub rotation: f32,
+    pub scale: f32,
+    pub alpha: i32,
+    pub color: [u8; 4],
+    pub gfx_offset_y: f32,
+    pub hide: bool,
+    pub ai: [f32; 4],
+    pub ai_action: i32,
+}
+
+impl Row {
+    pub fn of(r: &EntitySnap) -> Self {
+        Self {
+            snap: *r,
+            index: r.index.max(0) as usize,
+            type_: r.type_,
+            prev: [r.prev_x, r.prev_y],
+            cur: [r.x, r.y],
+            velocity: [r.velocity_x, r.velocity_y],
+            width: r.width,
+            height: r.height,
+            direction: i32::from(r.direction),
+            sprite_direction: i32::from(r.sprite_direction),
+            rotation: r.rotation,
+            scale: r.scale,
+            alpha: r.alpha,
+            color: r.color,
+            gfx_offset_y: r.gfx_offset_y,
+            hide: r.hide != 0,
+            ai: r.ai,
+            ai_action: r.ai_action,
+        }
+    }
+}
+
+/// Whether the layer draws this row (otherwise it is a stand-in).
+pub fn ported(r: &Row) -> bool {
+    PORTED_DRAW.contains(&r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
+}
+
+/// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PendingEffect {
+    pub center: [f32; 2],
+    pub direction: i32,
+    pub fx: FrameEffects,
+}
+
+/// The effect spawns that this layer does not make yet: gore, emotes and the dust burst (no ported type makes them).
+pub fn other_spawns(p: &PendingEffect) -> u32 {
+    u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.burst.is_some())
+}
+
+/// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Counts {
+    pub drawn: u32,
+    pub waiting: u32,
+    pub hidden: u32,
+    pub stand_in: u32,
+    pub unwired: u32,
+}
+
+/// One slot's presentation state, with the type it belongs to (0 for an empty slot).
+#[derive(Clone, Copy, Debug, Default)]
+struct Slot {
+    npc_type: i32,
+    state: FrameState,
+}
+
+/// The NPC layer of the client.
+pub struct Npcs {
+    rows: Vec<Row>,
+    slots: Vec<Slot>,
+    rng: UnifiedRandom,
+    accumulator: f64,
+    ticks: u64,
+    /// Textures of the ported types that have loaded: the id and the size.
+    tex: BTreeMap<i32, (TextureId, (i32, i32))>,
+    /// The counts of the current frame (reset by [`Npcs::prepare`]).
+    pub frame: Counts,
+    /// The counts of the run.
+    pub total: Counts,
+    log: bool,
+}
+
+impl Npcs {
+    /// The layer when `TRS_NPCS=1`, else `None`. Its rows are the NPC rows of `TRS_SNAPSHOT_DUMP`.
+    pub fn from_env() -> Option<Self> {
+        if std::env::var("TRS_NPCS").ok().as_deref() != Some("1") {
+            return None;
+        }
+        let rows: Vec<Row> = crate::entities::source_rows().iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
+        let ported_rows = rows.iter().filter(|r| ported(r)).count();
+        eprintln!("[client] NPCs on (TRS_NPCS=1): {} NPC rows, {} with a ported draw {:?}", rows.len(), ported_rows, PORTED_DRAW);
+        let mut n = Self::new(rows);
+        n.log = std::env::var("TRS_NPCS_LOG").ok().as_deref() == Some("1");
+        Some(n)
+    }
+
+    pub fn new(rows: Vec<Row>) -> Self {
+        Self {
+            rows,
+            slots: Vec::new(),
+            rng: UnifiedRandom::new(SEED),
+            accumulator: 0.0,
+            ticks: 0,
+            tex: BTreeMap::new(),
+            frame: Counts::default(),
+            total: Counts::default(),
+            log: false,
+        }
+    }
+
+    /// Whether the layer has NPC rows (its NPCs replace the entity stand-ins of the same rows).
+    pub fn has_rows(&self) -> bool {
+        !self.rows.is_empty()
+    }
+
+    /// Starts a frame: resolves the textures of the ported types (requested on first use; `Images/NPC_<type>`), and
+    /// resets the frame's counts.
+    pub fn prepare(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        self.frame = Counts::default();
+        let types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        for t in types {
+            if self.tex.contains_key(&t) {
+                continue;
+            }
+            if let Some(id) = content.texture(&format!("Images/NPC_{t}"), renderer) {
+                if let Some((w, h)) = size_of(id) {
+                    self.tex.insert(t, (id, (w as i32, h as i32)));
+                }
+            }
+        }
+    }
+
+    /// Advances the draw-time frames for the ticks due for `elapsed`. Returns the effects those ticks made, for the caller
+    /// to spawn (see [`Effects::spawn_npc_effects`]). A type whose texture has not loaded does not advance (vanilla's
+    /// `FindFrame` returns first while the sheet is not loaded).
+    pub fn advance(&mut self, elapsed: Duration) -> Vec<PendingEffect> {
+        self.accumulator += elapsed.as_secs_f64();
+        let due = ((self.accumulator * TICKS_PER_SECOND).floor() as u32).min(MAX_TICKS_PER_FRAME);
+        self.accumulator -= f64::from(due) / TICKS_PER_SECOND;
+        if self.accumulator > 1.0 {
+            self.accumulator = 0.0;
+        }
+        let mut out = Vec::new();
+        for _ in 0..due {
+            self.ticks += 1;
+            for r in self.rows.iter().filter(|r| ported(r)) {
+                if self.slots.len() <= r.index {
+                    self.slots.resize(r.index + 1, Slot::default());
+                }
+                let slot = &mut self.slots[r.index];
+                if slot.npc_type != r.type_ {
+                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() } };
+                }
+                let input = FrameInput {
+                    npc_type: r.type_,
+                    ai_action: r.ai_action,
+                    velocity: r.velocity,
+                    direction: r.direction,
+                    ai2: r.ai[2],
+                    ai0: r.ai[0],
+                    ai1: r.ai[1],
+                    texture_loaded: self.tex.contains_key(&r.type_),
+                };
+                let mut fx = FrameEffects::default();
+                advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
+                if fx != FrameEffects::default() {
+                    let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
+                    out.push(PendingEffect { center, direction: r.direction, fx });
+                }
+            }
+        }
+        out
+    }
+
+    /// Records the effect spawns of this frame that were not made (from [`Effects::spawn_npc_effects`], or counted here
+    /// when the effects layer is off).
+    pub fn note_unwired(&mut self, n: u32) {
+        self.frame.unwired += n;
+        self.total.unwired += n;
+    }
+
+    /// Appends the NPCs of the ported types (in row order) to `out`, at the frame's interpolation `alpha` (0 = the previous
+    /// tick, 1 = the current one), in the view's zoom. Call after the world's draw.
+    pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
+        let (cam, _, _) = Effects::screen(v, px);
+        let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
+        let mut frame = Counts::default();
+        for r in self.rows.iter().filter(|r| ported(r)) {
+            if r.hide {
+                frame.hidden += 1;
+                continue;
+            }
+            let Some(&(tex, (tw, th))) = self.tex.get(&r.type_) else {
+                frame.waiting += 1;
+                continue;
+            };
+            let frames = frame_count(r.type_).max(1);
+            let frame_h = th / frames;
+            let state = self.slots.get(r.index).map_or(FrameState::default(), |s| s.state);
+            let position = interp::position(r.prev, r.cur, alpha);
+            let centre = [position[0] + r.width as f32 / 2.0, position[1] + r.height as f32 / 2.0];
+            let light = match &nw {
+                Some(nw) => {
+                    let c = DustWorld::light_color(nw, (centre[0] / 16.0).floor() as i32, (centre[1] / 16.0).floor() as i32);
+                    [c.r, c.g, c.b, c.a]
+                }
+                None => [255, 255, 255, 255],
+            };
+            let n = NpcDraw {
+                npc_type: r.type_,
+                position,
+                width: r.width,
+                height: r.height,
+                scale: r.scale,
+                rotation: r.rotation,
+                sprite_direction: r.sprite_direction,
+                gfx_offset_y: r.gfx_offset_y,
+                alpha: r.alpha,
+                color: r.color,
+                frame: [0, state.frame * frame_h, tw, frame_h],
+                light,
+                shimmer: 0.0,
+                num45: 0.0,
+                num46: 0.0,
+                num47: npc_add_height(r.type_, r.scale, false, false),
+                screen: [cam.x, cam.y],
+                ai3: r.ai[3],
+            };
+            let mut local = Vec::new();
+            generic_draw(&n, tex, (tw, th), &mut local);
+            let sprites = zoomed(local, v.zoom);
+            if self.log {
+                if let Some(s) = sprites.first() {
+                    eprintln!("[npc] slot {} type {} frame {} dst {:?}", r.index, r.type_, state.frame, s.dst);
+                }
+            }
+            out.extend(sprites);
+            frame.drawn += 1;
+        }
+        self.frame.drawn = frame.drawn;
+        self.frame.waiting = frame.waiting;
+        self.frame.hidden = frame.hidden;
+        self.total.drawn += frame.drawn;
+        self.total.waiting += frame.waiting;
+        self.total.hidden += frame.hidden;
+    }
+
+    /// The stand-in boxes of the NPC rows the layer does not draw (ported rows are drawn by [`Npcs::draw`]).
+    pub fn stand_in_views(&mut self) -> Vec<EntityView> {
+        let views: Vec<EntityView> = self.rows.iter().filter(|r| !ported(r)).filter_map(|r| view_of(&r.snap)).collect();
+        self.frame.stand_in = views.len() as u32;
+        self.total.stand_in += views.len() as u32;
+        views
+    }
+
+    /// The run's counts, for the exit report.
+    pub fn report(&self) -> String {
+        let t = self.total;
+        format!(
+            "npcs: {} ticks, drawn {}, waiting for a texture {} (frames), hidden {}, stand-in boxes {}, effect spawns not made {}, rows {} ({} ported)",
+            self.ticks,
+            t.drawn,
+            t.waiting,
+            t.hidden,
+            t.stand_in,
+            t.unwired,
+            self.rows.len(),
+            self.rows.iter().filter(|r| ported(r)).count()
+        )
+    }
+}
+
+/// The counts a layer-less frame would report for effects it cannot spawn: the dust and the other spawns.
+pub fn unwired_without_effects(pending: &[PendingEffect]) -> u32 {
+    pending.iter().map(|p| p.fx.dust + other_spawns(p)).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(index: i32, type_: i32) -> EntitySnap {
+        EntitySnap { kind: SNAP_NPC, index, type_, width: 16, height: 16, scale: 1.0, ..EntitySnap::default() }
+    }
+
+    #[test]
+    fn ported_types_are_the_checked_ones_and_type_1_skips_its_alpha_cases() {
+        assert!(ported(&Row::of(&row(0, 1))));
+        assert!(ported(&Row::of(&row(0, 169))));
+        assert!(!ported(&Row::of(&row(0, 5))));
+        let mut r = row(0, 1);
+        r.ai[1] = 364.0;
+        assert!(!ported(&Row::of(&r)));
+        r.ai[1] = 12.0;
+        assert!(ported(&Row::of(&r)));
+    }
+
+    #[test]
+    fn a_slot_takes_the_sprite_direction_when_its_type_changes_and_empty_slots_read_as_default() {
+        let mut n = Npcs::new(vec![Row::of(&EntitySnap { sprite_direction: -1, ..row(3, 2) })]);
+        // Not loaded: the state is left alone, but the slot is set up for its type.
+        n.advance(Duration::from_secs_f64(1.0 / 60.0));
+        assert_eq!(n.slots[3].npc_type, 2);
+        assert_eq!(n.slots[3].state.sprite_direction, -1);
+        assert_eq!(n.slots[3].state.frame, 0);
+        assert_eq!(n.slots[0].npc_type, 0);
+    }
+
+    #[test]
+    fn stand_ins_are_the_rows_the_layer_does_not_draw() {
+        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 5)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
+        let views = n.stand_in_views();
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![5, 0]);
+        assert!(views.iter().all(|v| v.kind == trs_present::entity::Kind::Npc));
+        assert_eq!(n.frame.stand_in, 2);
+    }
+
+    #[test]
+    fn a_loaded_flyer_advances_and_an_unloaded_one_does_not() {
+        let mut n = Npcs::new(vec![Row::of(&EntitySnap { velocity_y: -2.0, ..row(0, 2) })]);
+        let tick = Duration::from_secs_f64(1.0 / 60.0);
+        for _ in 0..10 {
+            n.advance(tick);
+        }
+        assert_eq!(n.slots[0].state.frame, 0, "not loaded: no frame change");
+        n.tex.insert(2, (TextureId::WHITE, (32, 80)));
+        for _ in 0..10 {
+            n.advance(tick);
+        }
+        let frames = frame_count(2);
+        assert!((0..frames).contains(&n.slots[0].state.frame), "frame {} of {frames}", n.slots[0].state.frame);
+        assert_eq!(n.ticks, 20);
+    }
+
+    #[test]
+    fn unwired_counts_what_the_layer_does_not_spawn() {
+        let p = PendingEffect {
+            center: [0.0, 0.0],
+            direction: 1,
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None },
+        };
+        assert_eq!(other_spawns(&p), 1);
+        assert_eq!(unwired_without_effects(&[p]), 4);
+    }
+}

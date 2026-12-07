@@ -35,6 +35,21 @@ pub fn views_of(snap: &Snapshot) -> Vec<EntityView> {
     snap.entities.iter().filter_map(view_of).collect()
 }
 
+/// The rows of the dump named by `TRS_SNAPSHOT_DUMP` (all kinds); empty when none is named or it does not read. The NPC
+/// layer's source (plan 69, 7c part 3).
+pub fn source_rows() -> Vec<EntitySnap> {
+    match std::env::var("TRS_SNAPSHOT_DUMP") {
+        Ok(path) if !path.is_empty() => match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| snapshot::decode_dump(&b)) {
+            Ok(snap) => snap.entities,
+            Err(e) => {
+                eprintln!("TRS_SNAPSHOT_DUMP {path}: {e}; no rows");
+                Vec::new()
+            }
+        },
+        _ => Vec::new(),
+    }
+}
+
 /// The entities to draw: the rows of the dump named by `TRS_SNAPSHOT_DUMP` when it reads, else the fixture.
 pub fn source() -> Vec<EntityView> {
     match std::env::var("TRS_SNAPSHOT_DUMP") {

@@ -39,6 +39,8 @@ const MAX_DUST_TO_DRAW: i32 = 6000;
 /// The presentation stream's seed (fixed, so headless runs repeat).
 const SEED: i32 = 1;
 const DUST_TEXTURE: &str = "Images/Dust";
+/// The dust kind of the NPC frame effects (NPC.cs `ai[0]` 11: `Dust.NewDust(..., 216, ...)`).
+const NPC_DUST_KIND: i32 = 216;
 
 /// A test emitter at a tile: where, what, and how often.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -153,7 +155,7 @@ impl Effects {
 
     /// The view's dust and gore environment for `view` drawn in `px`: the screen rectangle in world pixels, and the
     /// floored top left the world is drawn at (`cam`, the screen position).
-    fn screen(v: &WorldView, px: (u32, u32)) -> (Vec2, i32, i32) {
+    pub fn screen(v: &WorldView, px: (u32, u32)) -> (Vec2, i32, i32) {
         let tl = v.top_left(px);
         let cam = Vec2::new(tl[0].floor(), tl[1].floor());
         let (w, h) = ((px.0 as f32 / v.zoom) as i32, (px.1 as f32 / v.zoom) as i32);
@@ -175,18 +177,7 @@ impl Effects {
         let (cam, sw, sh) = Self::screen(v, px);
         for _ in 0..due {
             self.ticks += 1;
-            let denv = DustEnv {
-                game_menu: false,
-                game_paused: false,
-                generating_world: false,
-                server: false,
-                screen_position: cam,
-                screen_width: sw,
-                screen_height: sh,
-                max_dust_to_draw: MAX_DUST_TO_DRAW,
-                child_safety_enabled: false,
-                sandstorm_visuals: false,
-            };
+            let denv = dust_env(cam, sw, sh);
             let genv = GoreEnv::default();
             let calls = {
                 let mut nw = NativeWorld::new(&v.world, light.clone());
@@ -207,6 +198,33 @@ impl Effects {
             };
             forward_lights(v.lighting.as_mut(), &v.env, calls);
         }
+    }
+
+    /// Spawns the dust of the NPC frame effects of this frame (`FrameEffects.dust`, NPC.cs `ai[0]` 11: size 3x6 at the
+    /// centre plus `(-direction * 8 - 5, 3)`, speed `-direction` halved, scale 0.8, kind 216). Returns the spawns it does
+    /// not make: the gore, emote and burst of the effects (see `npcs::other_spawns`), and all dust when the view has no
+    /// presented light.
+    pub fn spawn_npc_effects(&mut self, v: &WorldView, px: (u32, u32), pending: &[crate::npcs::PendingEffect]) -> u32 {
+        let Some(light) = v.env.light.clone() else {
+            return crate::npcs::unwired_without_effects(pending);
+        };
+        let (cam, sw, sh) = Self::screen(v, px);
+        let denv = dust_env(cam, sw, sh);
+        let mut nw = NativeWorld::new(&v.world, light);
+        let mut unwired = 0;
+        for p in pending {
+            let dir = p.direction as f32;
+            for _ in 0..p.fx.dust {
+                let position = Vec2::new(p.center[0] - dir * 8.0 - 5.0, p.center[1] + 3.0);
+                let spawn = Spawn { width: 3, height: 6, speed_x: -dir, ..Spawn::at(position, NPC_DUST_KIND) };
+                let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, spawn);
+                let d = &mut self.dust.dust[i];
+                d.velocity = Vec2::new(d.velocity.x * 0.5, d.velocity.y * 0.5);
+                d.scale = 0.8;
+            }
+            unwired += crate::npcs::other_spawns(p);
+        }
+        unwired
     }
 
     /// The gore behind the walls (`DrawBackGore`): drawn when the last front gore pass saw a drip out of frame.
@@ -269,8 +287,24 @@ impl Effects {
     }
 }
 
+/// The dust environment of a view whose screen rectangle is `cam` (floored top left), `sw` x `sh` world pixels.
+fn dust_env(cam: Vec2, sw: i32, sh: i32) -> DustEnv {
+    DustEnv {
+        game_menu: false,
+        game_paused: false,
+        generating_world: false,
+        server: false,
+        screen_position: cam,
+        screen_width: sw,
+        screen_height: sh,
+        max_dust_to_draw: MAX_DUST_TO_DRAW,
+        child_safety_enabled: false,
+        sandstorm_visuals: false,
+    }
+}
+
 /// Scales sprites drawn at 1x about the view's top left to the zoom, as the world's sprites are.
-fn zoomed(mut sprites: Vec<Sprite>, zoom: f32) -> Vec<Sprite> {
+pub fn zoomed(mut sprites: Vec<Sprite>, zoom: f32) -> Vec<Sprite> {
     for s in &mut sprites {
         s.dst = [s.dst[0] * zoom, s.dst[1] * zoom, s.dst[2] * zoom, s.dst[3] * zoom];
     }
