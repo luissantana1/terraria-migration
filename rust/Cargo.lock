@@ -479,6 +479,7 @@ dependencies = [
 name = "trs_present"
 version = "0.1.0"
 dependencies = [
+ "terraria_rs",
  "trs_render",
  "trs_world",
 ]
