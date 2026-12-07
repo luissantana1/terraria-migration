@@ -21,6 +21,7 @@
 //! record and the check marks the gap.
 
 use crate::npc_frame_count::frame_count;
+use crate::npc_town_sets::town_row;
 
 /// The presentation state of one NPC slot for one type: vanilla's `frame.Y` (index) and `frameCounter`. Reset when the
 /// slot gets a new NPC (spawn, or a different type in the slot).
@@ -79,6 +80,12 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
         2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25
     ) && ai0.fract() == 0.0
 }
+
+/// The town block's plain types (NPC.cs 69425-70572): the Guide, the Demolitionist and the Goblin Tinkerer. Their
+/// branches have no `type ==` test (checked: the grounded `ai[0]` 2 and 5 branches, the idle and walk tail, and the
+/// airborne tail, which only zeroes the frame for the types in its own list). Only `ai[0]` 0, 2 and 5 are handled here;
+/// 11 (its spawns), 6, 3/4 and 16/17 (CanTalk) and the rest are not ported and leave the state alone.
+const TOWN_PLAIN_GROUP: [i32; 3] = [22, 38, 107];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
@@ -139,6 +146,15 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         }
         return true;
     }
+    if TOWN_PLAIN_GROUP.contains(&input.npc_type) {
+        if !matches!(input.ai0, x if x == 0.0 || x == 2.0 || x == 5.0) {
+            return false;
+        }
+        if input.texture_loaded {
+            town_plain_group(input, state);
+        }
+        return true;
+    }
     if SKELETON_GROUP.contains(&input.npc_type) {
         if ai0_has_own_branch(input.ai0) {
             return false;
@@ -191,6 +207,65 @@ fn skeleton_group(input: &FrameInput, state: &mut FrameState) {
     }
     state.frame_counter = 0.0;
     state.frame = if input.npc_type == 73 { 1 } else { 0 };
+}
+
+/// NPC.cs 69527-69534 (facing), the `ai[0]` 2 branch (69796-69814), the `ai[0]` 5 branch (69857-69865), the idle and walk
+/// tail (70403-70499, with `num59` = `ExtraFramesCount` and `num111` 6 for these types), and the airborne tail
+/// (70502-70516, 70556-70560: frame 1). `num60` = `npcFrameCount` less `AttackFrameCount`. The `ai[0]` 11 spawns and the
+/// other states are not in this group (see `advance`).
+fn town_plain_group(input: &FrameInput, state: &mut FrameState) {
+    let t = input.npc_type;
+    if input.velocity[1] != 0.0 {
+        state.frame_counter = 0.0;
+        state.frame = 1;
+        return;
+    }
+    if input.direction == 1 {
+        state.sprite_direction = 1;
+    }
+    if input.direction == -1 {
+        state.sprite_direction = -1;
+    }
+    let row = town_row(t).expect("a town-block type has a row (TOWN_PLAIN_GROUP)");
+    let num60 = frame_count(t) - row.attack_frame_count;
+    if input.ai0 == 2.0 {
+        state.frame_counter += 1.0;
+        if state.frame == num60 - 1 && state.frame_counter >= 5.0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        } else if state.frame == 0 && state.frame_counter >= 40.0 {
+            state.frame = num60 - 1;
+            state.frame_counter = 0.0;
+        } else if state.frame != 0 && state.frame != num60 - 1 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        return;
+    }
+    if input.ai0 == 5.0 {
+        state.frame = num60 - 3;
+        state.frame_counter = 0.0;
+        return;
+    }
+    // ai[0] 0: idle (frame 0) or walk.
+    let vx = input.velocity[0];
+    if vx == 0.0 {
+        state.frame = 0;
+        state.frame_counter = 0.0;
+        return;
+    }
+    let num59 = row.extra_frames_count;
+    state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
+    if state.frame < 2 {
+        state.frame = 2;
+    }
+    if state.frame_counter > 6.0 {
+        state.frame += 1;
+        state.frame_counter = 0.0;
+    }
+    if state.frame >= frame_count(t) - num59 {
+        state.frame = 2;
+    }
 }
 
 /// NPC.cs 71801-71820: while `ai[2]` is above 0 the swing frame is 3 (below 5), 4 (below 10), 5 (below 15) or 6, and the
@@ -457,22 +532,68 @@ mod tests {
 
     #[test]
     fn town_block_sets_known_values() {
-        use crate::npc_town_sets::is_town_block;
-        use terraria_rs::content_sets::npc::{ATTACK_FRAME_COUNT, EXTRA_FRAMES_COUNT, IS_TOWN_PET, IS_TOWN_SLIME};
+        use crate::npc_town_sets::town_row;
         // Membership of the block (NPC.cs FindFrame case labels).
-        assert!(is_town_block(17) && is_town_block(22) && is_town_block(637) && is_town_block(684));
-        assert!(!is_town_block(1) && !is_town_block(-1) && !is_town_block(9999));
-        // Per-type sets (pristine NPCID.Sets, generated into content_sets by tools/gen-content-sets.py).
-        assert_eq!(ATTACK_FRAME_COUNT.get(22), 5);
-        assert_eq!(EXTRA_FRAMES_COUNT.get(22), 10);
-        assert_eq!(ATTACK_FRAME_COUNT.get(637), 0);
-        assert_eq!(EXTRA_FRAMES_COUNT.get(637), 18);
-        assert_eq!(ATTACK_FRAME_COUNT.get(1), 0); // not in the set: the default
-        assert_eq!(EXTRA_FRAMES_COUNT.get(1), 0);
-        assert_eq!(IS_TOWN_PET.get(637), 1);
-        assert_eq!(IS_TOWN_PET.get(22), 0);
-        assert_eq!(IS_TOWN_SLIME.get(670), 1);
-        assert_eq!(IS_TOWN_SLIME.get(637), 0); // a pet, not a slime
+        assert!(town_row(17).is_some() && town_row(22).is_some() && town_row(637).is_some() && town_row(684).is_some());
+        assert!(town_row(1).is_none() && town_row(-1).is_none() && town_row(9999).is_none());
+        // Per-type sets (pristine NPCID.Sets: AttackFrameCount, ExtraFramesCount, IsTownSlime, IsTownPet).
+        let r22 = town_row(22).unwrap();
+        assert_eq!((r22.attack_frame_count, r22.extra_frames_count), (5, 10));
+        assert!(!r22.is_town_slime && !r22.is_town_pet);
+        let r637 = town_row(637).unwrap();
+        assert_eq!((r637.attack_frame_count, r637.extra_frames_count), (0, 18));
+        assert!(r637.is_town_pet && !r637.is_town_slime); // a pet, not a slime
+        let r670 = town_row(670).unwrap();
+        assert!(r670.is_town_slime && r670.is_town_pet);
         assert_eq!(frame_count(22), 26);
+    }
+
+    fn town(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, texture_loaded: true }
+    }
+
+    #[test]
+    fn town_plain_ai2_holds_the_last_frame_then_the_first() {
+        // 22 (26 frames, attack 5): num60 = 21. From frame 0, the counter reaches 40 at the 40th tick: frame 20 (the last).
+        let mut st = FrameState::default();
+        for _ in 0..40 {
+            assert!(advance(&town(22, 2.0, 0.0, 0.0, 1), &mut st));
+        }
+        assert_eq!((st.frame, st.frame_counter), (20, 0.0));
+        // On the last frame the counter runs to 5 and the frame goes back to 0.
+        for _ in 0..5 {
+            advance(&town(22, 2.0, 0.0, 0.0, 1), &mut st);
+        }
+        assert_eq!((st.frame, st.frame_counter), (0, 0.0));
+    }
+
+    #[test]
+    fn town_plain_ai5_holds_frame_num60_minus_three_and_idle_and_walk_follow() {
+        let mut st = FrameState { frame: 7, frame_counter: 9.0, sprite_direction: 1 };
+        advance(&town(38, 5.0, 0.0, 0.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (18, 0.0)); // npcFrameCount 25, attack 4: num60 21, frame num60 - 3
+        // Airborne: frame 1 whatever ai[0] is.
+        advance(&town(38, 0.0, 0.0, -2.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (1, 0.0));
+        // Idle (ai[0] 0, no velocity): frame 0.
+        advance(&town(107, 0.0, 0.0, 0.0, 1), &mut st);
+        assert_eq!(st.frame, 0);
+        // Walking at 1.5: counter +4 a tick; frame 2 at once, step at more than 6 (tick 2), frame 3.
+        let mut st = FrameState::default();
+        advance(&town(22, 0.0, 1.5, 0.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (2, 4.0));
+        advance(&town(22, 0.0, 1.5, 0.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (3, 0.0));
+    }
+
+    #[test]
+    fn town_plain_leaves_unported_states_alone() {
+        let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
+        let before = st;
+        // 11 (the spawns), 6, 3/4 (CanTalk) and 1001 are not handled: false, and the state is left alone.
+        for ai0 in [11.0, 6.0, 3.0, 4.0, 1001.0, 16.0] {
+            assert!(!advance(&town(22, ai0, 1.0, 0.0, 1), &mut st));
+            assert_eq!(st, before);
+        }
     }
 }

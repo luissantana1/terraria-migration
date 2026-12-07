@@ -380,7 +380,11 @@ internal sealed class DrawProbeGame : Main
 		// The fighter group (types 3, 52, 132, 186) also gets a scripted `direction` (it flips every 25 ticks, so the walk
 		// turns against the velocity at times) and prints `spriteDirection` before and after each call (`pre`, `dir`).
 		// Faeling (677) is in the list too: its frame.Y is the cell row (0..4), printed raw (not as pixels).
-		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73 })
+		// Plan 69 (7c part 3 town step 3): the Guide (22), the Demolitionist (38) and the Goblin Tinkerer (107), the town block's
+		// plain types. Script (set below, per tick): walk at 1.5 on the ground (0-29, the frame wraps), idle (30-49), ai[0] 2
+		// on the ground (50-99: the 40-tick hold, then the last frame and back to 0), ai[0] 5 (100-109: the hold frame), and
+		// airborne at -2 with ai[0] 0 (110-119: frame 1).
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591, 21, 31, 73, 22, 38, 107 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -396,6 +400,11 @@ internal sealed class DrawProbeGame : Main
 				// Types 21, 31, 73 (plan 69 7c part 3 step 2b): the fighter AI's ai[0] hold, 0 and then 1000 to 1002 cycling from
 				// tick 60 to 99 (so 1001, the frame hold, falls on grounded ticks 82, 85 and 88), back to 0 after.
 				if (ft == 21 || ft == 31 || ft == 73) fn.ai[0] = (tk >= 60 && tk < 100) ? 1000f + (tk % 3) : 0f;
+				if (ft == 22 || ft == 38 || ft == 107)
+				{
+					fn.velocity = new Vector2(tk < 30 ? 1.5f : 0f, (tk >= 110 && tk < 120) ? -2f : 0f);
+					fn.ai[0] = tk < 50 ? 0f : (tk < 100 ? 2f : (tk < 110 ? 5f : 0f));
+				}
 				int pre = fn.spriteDirection;
 				fn.FindFrame();
 				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (ft == 677 ? fn.frame.Y : (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1)) + " counter=" + fn.frameCounter.ToString("R", fic) + " ai2=" + fn.ai[2].ToString("R", fic) + " ai0=" + fn.ai[0].ToString("R", fic));
