@@ -309,6 +309,41 @@ impl Spawn {
     }
 }
 
+/// `Collision.SolidCollision(Position, Width, Height)` (the three-argument overload, `Collision.cs` 2713): does the
+/// box touch an active, solid, non-top tile, with the half-brick's top eight pixels free.
+pub fn solid_collision(world: &impl DustWorld, position: Vec2, width: i32, height: i32) -> bool {
+    let value = (position.x / 16f32) as i32 - 1;
+    let value2 = ((position.x + width as f32) / 16f32) as i32 + 2;
+    let value3 = (position.y / 16f32) as i32 - 1;
+    let value4 = ((position.y + height as f32) / 16f32) as i32 + 2;
+    let num = value.clamp(0, world.max_tiles_x() - 1);
+    let value2 = value2.clamp(0, world.max_tiles_x() - 1);
+    let value3 = value3.clamp(0, world.max_tiles_y() - 40);
+    let value4 = value4.clamp(0, world.max_tiles_y() - 40);
+    for i in num..value2 {
+        for j in value3..value4 {
+            let Some(t) = world.tile(i, j) else { continue };
+            if !t.in_active && t.active && t.solid && !t.solid_top {
+                let x = (i * 16) as f32;
+                let mut y = (j * 16) as f32;
+                let mut num2 = 16f32;
+                if t.half_brick {
+                    y += 8f32;
+                    num2 -= 8f32;
+                }
+                if position.x + width as f32 > x
+                    && position.x < x + 16f32
+                    && position.y + height as f32 > y
+                    && position.y < y + num2
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 /// `Dust.NewDust`. Returns the index of the new dust, or the dummy index when none was spawned. Draws from `rng`
 /// in vanilla's order (the pool-density rolls, the offsets, the velocity, the frame, the scale, the type tweaks).
 pub fn new_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, s: Spawn) -> usize {
@@ -523,6 +558,44 @@ mod tests {
         let mut rng = UnifiedRandom::new(3);
         let i = new_dust(&mut pool, &env(), &mut FakeWorld::default(), &mut rng, Spawn::at(Vec2::new(200.0, 200.0), 33));
         assert_eq!(pool.dust[i].alpha, 170);
+    }
+
+    #[derive(Default)]
+    struct Grid {
+        tiles: Vec<((i32, i32), TileFlags)>,
+    }
+
+    impl DustWorld for Grid {
+        fn max_tiles_x(&self) -> i32 { 4200 }
+        fn max_tiles_y(&self) -> i32 { 1200 }
+        fn tile(&self, x: i32, y: i32) -> Option<TileFlags> {
+            Some(self.tiles.iter().find(|(p, _)| *p == (x, y)).map(|(_, f)| *f).unwrap_or_default())
+        }
+        fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+        fn wet_collision(&mut self, _p: Vec2, _w: i32, _h: i32) -> bool { false }
+        fn my_player(&self) -> usize { 0 }
+        fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+        fn projectile(&self, _i: usize) -> ProjectileView { ProjectileView::default() }
+        fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
+        fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+    }
+
+    fn solid() -> TileFlags {
+        TileFlags { active: true, solid: true, ..TileFlags::default() }
+    }
+
+    #[test]
+    fn solid_collision_full_and_half_blocks() {
+        let g = Grid { tiles: vec![((10, 10), solid())] };
+        // Overlaps the tile (x 160..176, y 160..176).
+        assert!(solid_collision(&g, Vec2::new(158.0, 170.0), 4, 4));
+        // Just to the right, not touching (x must be < 176 and > 176 - not overlapping at 176).
+        assert!(!solid_collision(&g, Vec2::new(176.0, 170.0), 4, 4));
+        let half = Grid { tiles: vec![((10, 10), TileFlags { half_brick: true, ..solid() })] };
+        // A half brick only covers y 168..176: a box above it (y 160..168) is clear.
+        assert!(!solid_collision(&half, Vec2::new(165.0, 150.0), 4, 4));
+        assert!(solid_collision(&half, Vec2::new(165.0, 170.0), 4, 4));
     }
 
     #[test]
