@@ -713,3 +713,62 @@ Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbo
   seeded gore sets, every field per tick, as `DUST_DUMP`); the draw path (7b draw part). The `Gore.cs` 929 "resume
   point" in the update 2 section above is superseded by this section.
 
+
+### 7b gore data check (2026-12-06): the port's spawn and update equal vanilla's on the gore fixture
+
+**Commits:** `a6cd4c8` (the box wrappers `tile_collision_box` and `slope_collision_box` in `terraria_rs` `tile_grid.rs`, over the
+held grid with the gore defaults, with a test against the grid functions), `e5bfbb8` (GetShimmerBaseColor ported as
+`gore::shimmer_base_color` (LiquidRenderer.cs 761-807, with `GetShimmerWave`'s sine at `Main.timeForVisualEffects`); the
+`shimmer_base_color` hook's default is the port, so `GoreWorld` gains `time_for_visual_effects`), `ac19273`, `09f8202`
+(the probe: `GORE_DUMP`), `5fa1cf3` (`examples/gore_check.rs`, `terraria_rs` as a dev-dependency of `trs_present`).
+
+**Result (run 2026-12-06, `GORE_DUMP` then `gore_check`, default settings):**
+
+| Part | Count | Mismatches (port) |
+|---|---|---|
+| Spawn calls (`NewGore` 753, `NewGoreDirect` 375, `NewGorePerfect` 282; all 1407 `GoreID.Count` types; 3 into the full pool, which return the dummy 600) | 1410 | **0** (return index and every slot field) |
+| Gore slot-ticks (120 ticks of `Gore.Update` over the 600 slots; 1381 types with live gore) | 64,087 | **0** (every field, bit-exact) |
+| Dust spawned by gore (slot-ticks) | 5 | **0**; active-dust count 0 mismatches |
+| Unlisted slots that the port left active | - | **0** |
+| Vanilla exceptions in `Gore.Update` | 0 | - |
+
+- **Mismatches before and after fixes:** no port code changed. The first full run reported 653 spawn calls and 63,487 slot-ticks
+  mismatched, all from the harness: the dump had no tick markers, so the replay never ran the update. With the marker fixed,
+  the port had 0 mismatches. Vanilla-side setup was also fixed in the probe (not the port): the gore textures are loaded as the
+  game loads them (mode 1, then mode 0 for the missing ones), the element arrays (`player`, `npc`, `projectile`) are filled
+  (the sheet gores 411-430 loop over all 255 players, Gore.cs 856), the water filter `WaterDistortion` is registered as
+  `ScreenEffectInitializer.cs` 41 does (a gore falling in water calls `QueueRipple`, Gore.cs 1040, which NRE'd without it), and
+  the window is wider (340..459 x 240..339, air outside the dust window) so no gore reaches a null tile.
+- **Checker sanity:** `GORE_CHECK_PLANT=5:0` adds 1 to the port's alpha of slot 0 after tick 5; the run reports
+  `tick 5 slot 0 type 0 field alpha: vanilla 0 port 1`.
+- **Determinism:** two dumps are byte-identical (`cmp` of `run.jsonl` and `fixture.jsonl`). `dust_check` still passes after
+  the probe's tile setup was moved into `SetupDustWindow` (0 mismatches).
+- **Coverage:** every `GoreID` type 0..1406 is spawned once (waves: types 0-599 at tick 0; 600-1199 at tick 60; 1200-1406 at
+  tick 100, each after clearing the active gores, which both sides do). Spawn kinds cover `NewGorePerfect`, `NewGoreDirect` and
+  `NewGore`. The drip types, the sheet types (411-430), 907-909, 1201, 1208, 1218, 570-572, 276-282 and the leaf and sail
+  types are all in the spawn set (the `special_ai` and `is_drip` tables decide their branch).
+- **Tests:** `cargo test -p trs_present`: 118 pass (incl. 4 shimmer). `cargo test -p terraria_rs`: 1511 pass (incl. the box
+  wrappers). `tools/build-draw-probe.sh` and `tools/build-host.sh`: errors=0.
+- **How to run:** `csharp/spike/headless/DrawRecordProbe.cs` (`ProbeGore`, entered when `GORE_DUMP=<dir>` is set; env
+  `GORE_TICKS`, `GORE_MAX_DUST`, `GORE_MENU`) writes `fixture.jsonl` and `run.jsonl`. Build `tools/build-draw-probe.sh`; run in a
+  scratch copy of the 7a run folder (the 7a steps, with `GORE_DUMP=<dir>` and the same XDG and `SDL_VIDEODRIVER=offscreen`).
+  Check: `cd rust && cargo run -p trs_present --example gore_check -- <dir>` (`GORE_CHECK_VERBOSE=1` prints the first
+  mismatches; `GORE_CHECK_TRACE=1` prints every collision call). Run 2026-12-06 in a scratch folder under the scratchpad; no run
+  touched `~/.local/share/Terraria` or `~/.cache/ref-sandbox-1`.
+
+**Gaps that remain (not in this check):**
+1. **Light is black in every run.** `Lighting.GetColor` (menu off) returns the engine's state after `Initialize` with no light
+   sources: `(0,0,0,255)` on all 12,000 window tiles. The gore's light, alpha and tint branches that read a lit tile are not
+   covered. `GORE_MENU=1` gives vanilla's constant white instead (dust spawns are then skipped on both sides); not run.
+2. **Sound and ripple are not compared.** The port records `play_sound` (1 call) and `queue_ripple` (1 call); vanilla's
+   `SoundEngine.PlaySound` and the water filter are not hooked by the probe.
+3. **Little gore dust:** 5 slot-ticks (type 244, sheet gore). The gore dust paths (Gore.cs 726-759 and 843-851) are only
+   lightly covered; a shimmer or lava fixture with the drips 716, 1383, 1201 and 1208 would widen it.
+4. **Shimmer:** no shimmer liquid sits under the shimmer drips (716, 1383), so `shimmer_base_color` is checked by the unit tests
+   against the closed form only, not against vanilla's bits in a data run. `time_for_visual_effects` is 0 in both (the probe
+   does not run `Main.Update`).
+5. **Native adapter not yet:** the `GoreWorld` impl over the live tile grid, and the wrappers over the window only: no platform,
+   door, conveyor or attach tiles in the fixture (their rules are zero), and no `ChildSafety`, second player or NPC or
+   projectile sources.
+6. **Null tiles:** the port reads a missing tile as solid (`solid_tile(None)`), vanilla dereferences it. The fixture has none
+   (the window covers every tile a gore reads), so this difference is not exercised.
