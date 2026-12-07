@@ -1880,3 +1880,17 @@ read from vanilla's code; they are draw-only (`spriteDirection`, `frame`), so no
 - **Open, in order:** the emote batch (`PickNPCEmote`, `NewBubbleNPC`, 7/19 and 3/4 and 16/17 for the plain types and 633; the
   369 `aiStyle` snapshot commit first if a branch reads it); the skeleton group's remaining `ai[0]` values (tail in vanilla); the
   wiring of `advance_fx` and the snapshot's `ai[1]`/`ai[2]`; the draw check of the town types.
+
+## 7c part 3 status (2026-12-07, step 1: the snapshot's `ai` fields): checked, no code change
+
+- **Finding.** The C# packer (`csharp/common/PortDiag/SimHost.cs`, `NpcRow`) already copies `ai[0..3]` and `localAI[0..3]` for
+  every NPC row, and the Rust `EntitySnap.ai` carries them (version 3 and later). The Handoff's note that `ai[1]`/`ai[2]` are
+  missing for generic NPCs is wrong: the snapshot carries them; what was missing is the live client's use of them (the
+  client has no live snapshot yet, so `advance` callers pass `ai1`/`ai2` from their own record). No packer change was needed.
+- **Check.** `tools/build-server.sh` and `tools/build-host.sh`: errors=0 both. `cargo build --release -p terraria_rs`: ok.
+  Oracle on slot 1 (`SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1 ORACLE_SLOT=1 tools/run-oracle-server.sh The_Dope_Base <out> 600`,
+  `reports/run-server-210883.log`): `layout ok`, `snapshot sweep: ticks 718, rows 13348, trail rows 0, trail points 0, mismatches 0`.
+  The sweep compares every field of every row, `ai` included.
+- **Not done (steps 2-4).** The client wiring (`TRS_NPCS`), the town draw check and the headless NPC checks were not started in
+  this step. They need the per-slot frame table, the snapshot-to-`NpcDraw` mapping (light, textures, interpolation), the
+  effect spawns into the presentation pools and the draw-list integration; that is the next step's work.
