@@ -110,7 +110,7 @@ Sizes are lines of C# unless stated.
 Order and flexibility:
 - 7a first (plumbing, and the spike that decides how every later check runs).
 - 7b next: dust and gore touch no entity type, and their check is the cleanest.
-- 7c, 7d, 7e in that order: NPC, projectile, player (the player last, because the player module is paused).
+- 7c, 7d, 7e in that order: NPC, projectile, player (the player last: it has the most layers and draw-set fields).
 - 7f can move before 7c (no entities needed). Its art comes from the atlas.
 - 7g: the shader rewrites can start earlier, one pass at a time (tiles and walls first, since they are on every screen).
   The per-frame lights need 7b-7d, because they are emitted by their objects.
@@ -154,8 +154,9 @@ Order and flexibility:
    visible change after the first second, but it is a difference: announced if kept.
 4. **Dust read-backs in simulation code.** `Main.dust[n]` read after a spawn (4,288 textual uses in 17 files; `FindFrame`
    has some) must be presentation-only or become effect payload. 7b lists each one; a missed one changes gameplay.
-5. **Player draw depends on the paused player module.** `PlayerDrawSet` reads about 125 fields of the player. Step 7e
-   cannot finish before the player module's remaining units are ported, or the fixtures would be built from C#.
+5. **Player draw needs fields the player record may not carry.** The player module is gated (ABIs 32–42, plans 58 and
+   61), but `PlayerDrawSet` reads about 125 fields, some client-only (glow colours, dye shaders). 7e lists which come
+   from the native record and which must be added to the snapshot.
 6. **Shader pass count and precision.** Three effect files, 64 passes in one of them; the other two are not counted.
    The GLSL rewrite is the largest single piece of work here, and the tolerance is the risk.
 7. **Blend modes and the sprite format.** Additive and other XNA blend states are missing from `trs_render`; `Sprite`
