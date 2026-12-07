@@ -2150,6 +2150,90 @@ pub fn update_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorl
 }
 
 
+/// `Dust.CloneDust(Dust rf)` on the pool slot `source` (vanilla's `CloneDust(int dustIndex)` reads `Main.dust[i]`).
+/// Returns the slot of the copy, or `source` itself when the source's `dustIndex` is `maxDustToDraw` (vanilla returns
+/// `rf`). The copy is `NewDust(rf.position, 0, 0, rf.type)` with the fields vanilla copies, then `DustExt` (the mod
+/// slot, copied here by design; see the module doc). A full pool spawns into the dummy slot, which the copy fills, as
+/// vanilla's `Main.dust[6000]` does. The copy reads the source after the spawn, as vanilla's `rf` does.
+pub fn clone_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, source: usize) -> usize {
+    if pool.dust[source].dust_index == env.max_dust_to_draw {
+        return source;
+    }
+    let (position, kind) = (pool.dust[source].position, pool.dust[source].kind);
+    let num = new_dust(pool, env, world, rng, Spawn::at(position, kind));
+    let rf = pool.dust[source].clone();
+    let obj = &mut pool.dust[num];
+    obj.position = rf.position;
+    obj.velocity = rf.velocity;
+    obj.fade_in = rf.fade_in;
+    obj.no_gravity = rf.no_gravity;
+    obj.scale = rf.scale;
+    obj.rotation = rf.rotation;
+    obj.no_light = rf.no_light;
+    obj.active = rf.active;
+    obj.kind = rf.kind;
+    obj.color = rf.color;
+    obj.alpha = rf.alpha;
+    obj.frame = rf.frame;
+    obj.shader = rf.shader;
+    obj.custom_data = rf.custom_data;
+    obj.ext = rf.ext;
+    num
+}
+
+/// `Dust.QuickDust(Vector2 pos, Color color)`: a `NewDust` of type 267 at `pos`, still and unlit, with `fadeIn` 1.
+/// Returns the slot.
+pub fn quick_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, pos: Vec2, color: Color) -> usize {
+    let num = new_dust(pool, env, world, rng, Spawn::at(pos, 267));
+    let obj = &mut pool.dust[num];
+    obj.position = pos;
+    obj.velocity = Vec2::ZERO;
+    obj.fade_in = 1f32;
+    obj.no_light = true;
+    obj.no_gravity = true;
+    obj.color = color;
+    num
+}
+
+/// `Dust.QuickDust(int x, int y, Color)` and `QuickDust(Point, Color)`: the tile's world position,
+/// `Point.ToWorldCoordinates()` (`x * 16 + 8`, `y * 16 + 8`).
+pub fn quick_dust_tile(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, x: i32, y: i32, color: Color) -> usize {
+    let pos = Vec2::new(x as f32 * 16f32 + 8f32, y as f32 * 16f32 + 8f32);
+    quick_dust(pool, env, world, rng, pos, color)
+}
+
+/// `Dust.QuickDustSmall(Vector2 pos, Color color, bool floorPositionValues)`: a `QuickDust` with `fadeIn` 0 and scale
+/// 0.35; with `floor_position_values` the position is floored per component (`Vector2.Floor`).
+pub fn quick_dust_small(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, pos: Vec2, color: Color, floor_position_values: bool) -> usize {
+    let num = quick_dust(pool, env, world, rng, pos, color);
+    let dust = &mut pool.dust[num];
+    dust.fade_in = 0f32;
+    dust.scale = 0.35f32;
+    if floor_position_values {
+        dust.position = Vec2::new(dust.position.x.floor(), dust.position.y.floor());
+    }
+    num
+}
+
+/// `Dust.QuickDustLine(start, end, splits, color)`: a scale-0.3 `QuickDust` at each end, and one at each
+/// `Vector2.Lerp(start, end, t)` for `t` = 0, 1/splits, 2/splits, ... while `t < 1` (the float accumulation of the C#
+/// loop, so a split count that is not exact in binary adds a step at a rounded `t`).
+pub fn quick_dust_line(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom, start: Vec2, end: Vec2, splits: f32, color: Color) {
+    let set_scale = |pool: &mut DustPool, n: usize| pool.dust[n].scale = 0.3f32;
+    let n = quick_dust(pool, env, world, rng, start, color);
+    set_scale(pool, n);
+    let n = quick_dust(pool, env, world, rng, end, color);
+    set_scale(pool, n);
+    let step = 1f32 / splits;
+    let mut num2 = 0f32;
+    while num2 < 1f32 {
+        let p = Vec2::new(cs_lerp(start.x, end.x, num2), cs_lerp(start.y, end.y, num2));
+        let n = quick_dust(pool, env, world, rng, p, color);
+        set_scale(pool, n);
+        num2 += step;
+    }
+}
+
 /// `int n = NewDust(pos, width, height, type); Main.dust[n].noGravity = true; Main.dust[n].scale = dust.scale * factor;`, where `dust` is `Main.dust[i]` read after the spawn (so a spawn into slot `i` is seen, as
 /// in vanilla).
 #[allow(clippy::too_many_arguments)]
@@ -2998,5 +3082,102 @@ mod block_tests {
         let before = pool.dust[0].clone();
         update_dust(&mut pool, &e, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(pool.dust[0], before);
+    }
+
+    #[test]
+    fn quick_dust_is_a_still_unlit_type_267_at_the_position() {
+        let mut w = BlockWorld::default();
+        let mut pool = DustPool::new(8);
+        let c = Color::new(10, 20, 30, 255);
+        let n = quick_dust(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), Vec2::new(100.0, 120.0), c);
+        assert_eq!(n, 0);
+        let d = &pool.dust[n];
+        assert!(d.active);
+        assert_eq!(d.kind, 267);
+        assert_eq!(d.position, Vec2::new(100.0, 120.0));
+        assert_eq!(d.velocity, Vec2::ZERO);
+        assert_eq!(d.fade_in, 1.0);
+        assert!(d.no_light && d.no_gravity);
+        assert_eq!(d.color, c);
+    }
+
+    #[test]
+    fn quick_dust_small_and_tile_coordinates() {
+        let mut w = BlockWorld::default();
+        let mut pool = DustPool::new(8);
+        // Point.ToWorldCoordinates: 3 * 16 + 8, 4 * 16 + 8
+        let n = quick_dust_tile(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), 3, 4, Color::default());
+        assert_eq!(pool.dust[n].position, Vec2::new(56.0, 72.0));
+
+        let n = quick_dust_small(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), Vec2::new(10.7, 20.2), Color::default(), true);
+        let d = &pool.dust[n];
+        assert_eq!(d.position, Vec2::new(10.0, 20.0));
+        assert_eq!(d.scale, 0.35);
+        assert_eq!(d.fade_in, 0.0);
+        let n = quick_dust_small(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), Vec2::new(10.7, 20.2), Color::default(), false);
+        assert_eq!(pool.dust[n].position, Vec2::new(10.7, 20.2));
+    }
+
+    #[test]
+    fn quick_dust_line_puts_scale_03_dust_at_both_ends_and_the_lerps() {
+        let mut w = BlockWorld::default();
+        let mut pool = DustPool::new(8);
+        quick_dust_line(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), Vec2::new(0.0, 0.0), Vec2::new(16.0, 0.0), 2.0, Color::default());
+        let active: Vec<&Dust> = pool.dust.iter().filter(|d| d.active).collect();
+        // start, end, then t = 0 and t = 0.5 (t = 1 stops the loop)
+        let positions: Vec<Vec2> = active.iter().map(|d| d.position).collect();
+        assert_eq!(positions, vec![Vec2::new(0.0, 0.0), Vec2::new(16.0, 0.0), Vec2::new(0.0, 0.0), Vec2::new(8.0, 0.0)]);
+        assert!(active.iter().all(|d| d.scale == 0.3));
+    }
+
+    #[test]
+    fn clone_dust_copies_the_vanilla_fields_and_the_ext_slot() {
+        let mut w = BlockWorld::default();
+        let mut pool = DustPool::new(4);
+        pool.dust[0] = Dust {
+            position: Vec2::new(40.0, 50.0),
+            velocity: Vec2::new(1.0, -2.0),
+            fade_in: 0.5,
+            no_gravity: true,
+            scale: 0.8,
+            rotation: 0.25,
+            no_light: true,
+            active: true,
+            color: Color::new(1, 2, 3, 4),
+            alpha: 9,
+            frame: Rect { x: 10, y: 20, width: 8, height: 8 },
+            shader: Some(7),
+            custom_data: CustomData::Int(5),
+            ext: DustExt { slots: [1, 2, 3, 4] },
+            ..dust(42)
+        };
+        // slot 0 is active, so the copy goes to slot 1
+        let n = clone_dust(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), 0);
+        assert_eq!(n, 1);
+        let c = &pool.dust[1];
+        assert_eq!(c.kind, 42);
+        assert_eq!(c.position, Vec2::new(40.0, 50.0));
+        assert_eq!(c.velocity, Vec2::new(1.0, -2.0));
+        assert_eq!(c.scale, 0.8);
+        assert_eq!(c.rotation, 0.25);
+        assert_eq!(c.color, Color::new(1, 2, 3, 4));
+        assert_eq!(c.alpha, 9);
+        assert_eq!(c.frame, Rect { x: 10, y: 20, width: 8, height: 8 });
+        assert_eq!(c.shader, Some(7));
+        assert_eq!(c.custom_data, CustomData::Int(5));
+        assert_eq!(c.ext, DustExt { slots: [1, 2, 3, 4] });
+        assert!(c.no_light && c.no_gravity && c.active);
+        assert_eq!(c.fade_in, 0.5);
+    }
+
+    #[test]
+    fn clone_dust_into_a_full_pool_fills_the_dummy_slot() {
+        let mut w = BlockWorld::default();
+        let mut pool = DustPool::new(2);
+        pool.dust[0] = Dust { active: true, scale: 0.5, ..dust(3) };
+        pool.dust[1] = Dust { active: true, ..dust(3) };
+        let n = clone_dust(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), 0);
+        assert_eq!(n, pool.dummy_index());
+        assert_eq!(pool.dust[n].scale, 0.5);
     }
 }
