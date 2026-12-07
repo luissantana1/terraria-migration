@@ -154,7 +154,8 @@ internal sealed class DrawProbeGame : Main
 		_done = true;
 		try
 		{
-			Probe();
+			if (Environment.GetEnvironmentVariable("DUST_DUMP") != null) ProbeDust();
+			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
 		catch (Exception e)
@@ -276,6 +277,195 @@ internal sealed class DrawProbeGame : Main
 		for (int i = 0; i < dust.Length; i++) if (dust[i] != null && dust[i].active) active++;
 		Console.WriteLine("[draw-probe] active dust before DrawDust: " + active + ", maxDustToDraw " + maxDustToDraw);
 		DrawDust();
+	}
+
+	// Plan 69, 7b data check (DUST_DUMP=<dir>). Vanilla's Dust.NewDust and Dust.UpdateDust run on a fixed fixture and are
+	// written as JSON lines: fixture.jsonl (tiles, player, the update's scalar state), spawn.jsonl (each NewDust call with its
+	// arguments and the slot as it stands right after the call), update.jsonl (the dust after the spawns, then the dust and
+	// the statics after each UpdateDust tick). Floats are written as their IEEE bits (int32), so the comparison is exact.
+	// Light: Main.gameMenu makes Lighting.GetColor return Color.White (vanilla's own path), so the light is constant during
+	// the update. NewDust returns at once on a menu, so the spawns run with the flag off and the update with it on.
+	private void ProbeDust()
+	{
+		string dir = Environment.GetEnvironmentVariable("DUST_DUMP");
+		Directory.CreateDirectory(dir);
+		int ticks = EnvInt("DUST_TICKS", 120);
+		int maxDraw = EnvInt("DUST_MAX", 6000);
+		const int SeedSpawn = 20261206;
+		const int SeedUpdate = 20261207;
+
+		// Tiles: a window of 80 x 70 tiles around the screen (tiles x 360..439, y 265..334). A dirt floor at y 300, a ledge, a
+		// half brick, a slope, a water pool (x 395..405, y 292..299), a lava pool (x 412..416, y 297..299), sand, a honey pool
+		// (x 426..430) and a shimmer pool (x 432..436).
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+		TorchID.Initialize();
+		Lighting.Initialize();
+		for (int x = 360; x < 440; x++)
+			for (int y = 265; y < 335; y++)
+				Main.tile[x, y] = new Tile();
+		for (int x = 360; x < 440; x++)
+			for (int y = 300; y < 335; y++)
+				Main.tile[x, y].ResetToType(0);
+		for (int x = 375; x < 386; x++) { Main.tile[x, 286].ResetToType(0); Main.tile[x, 287].ResetToType(0); }
+		Main.tile[390, 299].ResetToType(0);
+		Main.tile[390, 299].halfBrick(true);
+		Main.tile[386, 285].ResetToType(0);
+		Main.tile[386, 285].slope(1);
+		for (int x = 395; x <= 405; x++)
+			for (int y = 292; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(0); }
+		for (int x = 412; x <= 416; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(1); }
+		for (int x = 420; x <= 424; x++)
+			for (int y = 296; y <= 299; y++) Main.tile[x, y].ResetToType(53);
+		for (int x = 426; x <= 430; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(2); }
+		for (int x = 432; x <= 436; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(3); }
+
+		using (var f = new StreamWriter(Path.Combine(dir, "fixture.jsonl")))
+		{
+			f.WriteLine("{\"header\":{\"seed_spawn\":" + SeedSpawn + ",\"seed_update\":" + SeedUpdate + ",\"ticks\":" + ticks
+				+ ",\"capacity\":6000,\"max_dust_to_draw\":" + maxDraw + ",\"screen_position\":[" + Fb(6000f) + "," + Fb(4500f)
+				+ "],\"screen_width\":800,\"screen_height\":600,\"light\":\"GetColor=White (gameMenu)\"}}");
+			for (int x = 360; x < 440; x++)
+				for (int y = 265; y < 335; y++)
+				{
+					Tile t = Main.tile[x, y];
+					bool act = t.active();
+					f.WriteLine("{\"tile\":[" + x + "," + y + "],\"active\":" + B(act) + ",\"in_active\":" + B(t.inActive())
+						+ ",\"solid\":" + B(Main.tileSolid[t.type]) + ",\"solid_top\":" + B(Main.tileSolidTop[t.type])
+						+ ",\"half_brick\":" + B(t.halfBrick()) + ",\"slope\":" + t.slope() + ",\"liquid\":" + t.liquid + "}");
+				}
+			var pl = new Player();
+			pl.position = new Vector2(6400f, 4640f);
+			pl.oldPosition = pl.position;
+			Main.player[Main.myPlayer] = pl;
+			f.WriteLine("{\"player\":{\"position\":[" + Fb(pl.position.X) + "," + Fb(pl.position.Y) + "],\"old_position\":["
+				+ Fb(pl.oldPosition.X) + "," + Fb(pl.oldPosition.Y) + "],\"velocity\":[" + Fb(pl.velocity.X) + "," + Fb(pl.velocity.Y)
+				+ "],\"center\":[" + Fb(pl.Center.X) + "," + Fb(pl.Center.Y) + "],\"wet\":" + B(pl.wet) + "}}");
+		}
+
+		// Spawns: every type 0..Count-1, two each, at fixed spots on the screen with fixed arguments. Each call's result is
+		// written before the post-spawn tweaks (noGravity, noLight, fadeIn, ...), which the update's initial state keeps.
+		int typeCount = DustID.Count;
+		for (int i = 0; i < Main.dust.Length; i++) Main.dust[i] = new Dust();
+		Dust.dCount = 0f;
+		Dust.lavaBubbles = 0;
+		Main.snowDust = 0;
+		Dust.SandStormCount = 0;
+		maxDustToDraw = maxDraw;
+		rand = new UnifiedRandom(SeedSpawn);
+		var tweakRecords = new List<Tuple<int, int, int>>();
+		using (var sp = new StreamWriter(Path.Combine(dir, "spawn.jsonl")))
+		{
+			int call = 0;
+			for (int t = 0; t < typeCount; t++)
+			{
+				for (int k = 0; k < 2; k++)
+				{
+					int px16 = 376 + (t * 13 + k * 5) % 49;
+					int py16 = 282 + (t * 7 + k * 3) % 35;
+					var pos = new Vector2(16f * px16 + (t % 8) * 2f, 16f * py16 + (t % 5) * 3f);
+					int w = (t % 3) * 4;
+					int h = (t % 4) * 4;
+					float speedX = ((t * 3 + k) % 9 - 4) * 0.5f;
+					float speedY = ((t + k * 2) % 7 - 3) * 0.6f;
+					int alpha = (t * 17 + k * 40) % 200;
+					var color = new Microsoft.Xna.Framework.Color((t * 37) % 256, (t * 73) % 256, (t * 151 + k * 50) % 256, 255);
+					float scale = 0.6f + ((t + k) % 6) * 0.25f;
+					int ret = Dust.NewDust(pos, w, h, t, speedX, speedY, alpha, color, scale);
+					Dust d = Main.dust[ret];
+					sp.WriteLine("{\"call\":" + call + ",\"type\":" + t + ",\"args\":{\"position\":[" + Fb(pos.X) + "," + Fb(pos.Y)
+						+ "],\"width\":" + w + ",\"height\":" + h + ",\"speed\":[" + Fb(speedX) + "," + Fb(speedY) + "],\"alpha\":" + alpha
+						+ ",\"color\":[" + color.R + "," + color.G + "," + color.B + "," + color.A + "],\"scale\":" + Fb(scale)
+						+ "},\"ret\":" + ret + ",\"slot\":" + DustJson(ret, d) + "}");
+					call++;
+					tweakRecords.Add(Tuple.Create(ret, t, k));
+				}
+			}
+		}
+		// Post-spawn tweaks (the state the update starts from). They are not part of the spawn comparison.
+		foreach (var rec in tweakRecords)
+		{
+			Dust d = Main.dust[rec.Item1];
+			if (!d.active) continue;
+			int t = rec.Item2;
+			int k = rec.Item3;
+			if (k == 1 && t % 2 == 1) d.noGravity = true;
+			if (t % 5 == 0) d.noLight = true;
+			if (t % 4 == 1 && k == 0) d.fadeIn = 0.5f;
+			if (t % 7 == 2 && k == 1) d.noLightEmittance = true;
+			if (t % 9 == 3) d.fullBright = true;
+			// Type 235 with fadeIn in (0, 100) reads Main.player[fadeIn - 1].Center and normalizes (Dust.cs 2155-2168).
+			if (t == 235) d.fadeIn = 1f;
+		}
+
+		// DUST_DCOUNT (optional) sets dCount before the update: vanilla resets it to 0 at each pass's end, so the
+		// per-pass dCount branches are reached only from a start value. Unset: 0, as the game runs.
+		string dcStart = Environment.GetEnvironmentVariable("DUST_DCOUNT");
+		if (dcStart != null) Dust.dCount = float.Parse(dcStart, System.Globalization.CultureInfo.InvariantCulture);
+		// The update: the light is constant (gameMenu on), the random stream is seeded, the dust is dumped after each tick.
+		gameMenu = true;
+		rand = new UnifiedRandom(SeedUpdate);
+		var seen = new SortedSet<int>();
+		using (var u = new StreamWriter(Path.Combine(dir, "update.jsonl")))
+		{
+			u.WriteLine("{\"init\":{\"dCount\":" + Fb(Dust.dCount) + ",\"lava_bubbles\":" + Dust.lavaBubbles + ",\"snow_dust\":"
+				+ Main.snowDust + ",\"sandstorm_count\":" + Dust.SandStormCount + "}}");
+			for (int i = 0; i < 6000; i++)
+				if (Main.dust[i].active)
+				{
+					seen.Add(i);
+					u.WriteLine("{\"tick\":0," + DustJson(i, Main.dust[i]).Substring(1));
+				}
+			for (int tick = 1; tick <= ticks; tick++)
+			{
+				Dust.UpdateDust();
+				int active = 0;
+				for (int i = 0; i < 6000; i++)
+					if (Main.dust[i].active) { seen.Add(i); active++; }
+				u.WriteLine("{\"tick\":" + tick + ",\"active\":" + active + ",\"statics\":{\"dCount\":" + Fb(Dust.dCount)
+					+ ",\"lava_bubbles\":" + Dust.lavaBubbles + ",\"snow_dust\":" + Main.snowDust + ",\"sandstorm_count\":"
+					+ Dust.SandStormCount + "}}");
+				foreach (int i in seen)
+					u.WriteLine("{\"tick\":" + tick + "," + DustJson(i, Main.dust[i]).Substring(1));
+			}
+		}
+		Console.WriteLine("[dust-dump] types " + typeCount + ", spawns " + tweakRecords.Count + ", ticks " + ticks
+			+ ", slots seen " + seen.Count + ", dir " + dir);
+	}
+
+	private static int EnvInt(string name, int fallback)
+	{
+		int v;
+		string s = Environment.GetEnvironmentVariable(name);
+		return s != null && int.TryParse(s, out v) ? v : fallback;
+	}
+
+	private static string Fb(float f)
+	{
+		return BitConverter.ToInt32(BitConverter.GetBytes(f), 0).ToString();
+	}
+
+	private static string B(bool b)
+	{
+		return b ? "true" : "false";
+	}
+
+	// One dust slot as a JSON object (the field names are the port's, see rust/crates/trs_present/src/dust.rs).
+	private static string DustJson(int i, Dust d)
+	{
+		Microsoft.Xna.Framework.Color c = d.color;
+		Microsoft.Xna.Framework.Rectangle fr = d.frame;
+		return "{\"i\":" + i + ",\"active\":" + B(d.active) + ",\"type\":" + d.type + ",\"px\":" + Fb(d.position.X)
+			+ ",\"py\":" + Fb(d.position.Y) + ",\"vx\":" + Fb(d.velocity.X) + ",\"vy\":" + Fb(d.velocity.Y) + ",\"scale\":" + Fb(d.scale)
+			+ ",\"alpha\":" + d.alpha + ",\"rotation\":" + Fb(d.rotation) + ",\"fade_in\":" + Fb(d.fadeIn) + ",\"frame\":[" + fr.X + ","
+			+ fr.Y + "," + fr.Width + "," + fr.Height + "],\"no_gravity\":" + B(d.noGravity) + ",\"no_light\":" + B(d.noLight)
+			+ ",\"no_light_emittance\":" + B(d.noLightEmittance) + ",\"full_bright\":" + B(d.fullBright) + ",\"color\":[" + c.R + ","
+			+ c.G + "," + c.B + "," + c.A + "],\"first_frame\":" + B(d.firstFrame) + "}";
 	}
 
 	private static string FirstFrames(Exception e)

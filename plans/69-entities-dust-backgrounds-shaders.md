@@ -451,6 +451,60 @@ commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (a
 - **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
   the new code).
 
+### 7b data check (2026-12-06): the port's NewDust and UpdateDust equal vanilla's on the dust fixture
+
+**Done:** the data check of the dust port against vanilla, headless (`DUST_DUMP`, the same probe as 7a). Its numbers:
+
+| Run (env) | maxDustToDraw | dCount at start | NewDust calls (types) | Ticks | Slot-ticks compared | Mismatches (port) |
+|---|---|---|---|---|---|---|
+| a (default) | 6000 | 0 | 664 (332 types) | 120 | 79,440 | **0** spawn, **0** update |
+| b (`DUST_MAX=300`) | 300 | 0 | 664 (332) | 120 | 40,440 | **0** spawn, **0** update |
+| c (`DUST_MAX=300 DUST_DCOUNT=0.7`) | 300 | 0.7 | 664 (332) | 120 | 40,440 | **0** spawn, **0** update |
+
+- **Mismatches before and after fixes:** no port code changed (`dust.rs` untouched); the port had 0 mismatches on its first
+  real run of each scenario. The first runs of scenario b reported 511 spawn and 43,916 update mismatches, all from the probe's
+  own setup: the spawn phase set `maxDustToDraw = 6000` while the update read `DUST_MAX`, so vanilla skipped the threshold
+  draw that the port took at slot 151. The probe is fixed (`maxDustToDraw = maxDraw`); the harness, not the port, was wrong.
+- **Checker sanity:** one planted alpha difference (tick 5, slot 0) is reported as `tick 5 slot 0 ... alpha: vanilla 1 port 0`.
+- **Exact comparison:** every float is compared by its IEEE bits (`dust_check.rs`, `f32::to_bits`), so the target is exact and
+  no tolerance is used. The spawn path compares the return index and the slot after each call (before the post-spawn tweaks),
+  with the same seed (20261206); the update compares every listed slot, the statics (dCount, lavaBubbles, snowDust,
+  sandstormCount) and the active count after each tick, with seed 20261207, and requires every unlisted slot to be inactive.
+- **Types covered:** all 332 (`DustID.Count`) in the spawn path; 331 of 332 have live dust in scenario a (type 34 is spawned
+  and dies before any tick is dumped); 214 in b and c (the 300-slot cap switches the rest off, as vanilla does).
+- **What the fixture exercises:** the tile window (dirt floor, ledge, half brick, slope, water, lava, honey and shimmer pools,
+  sand; tile flags are vanilla's own values); the player's position, velocity and wet flag; the light (see gaps);
+  the post-spawn tweaks (noGravity, noLight, noLightEmittance, fullBright, fadeIn 0.5 on some slots); type 235 with fadeIn 1,
+  which runs the `Vector2.Normalize` path of Dust.cs 2155-2168 with `Main.player[0].Center`.
+- **Open differences from the update 5 list, resolved by data:**
+  - `Vector2.Normalize` (type 235): the XNA-form normalize in the port gives vanilla's bits for every type 235 slot-tick with
+    `fadeIn` in (0, 100) (120 per run), so the form is right for these values; the port's form stays.
+  - honey and shimmer statics: dust does not read `Collision.honey` or `Collision.shimmer` (the only readers are `Player.cs`
+    and `WorldItem.cs`), so nothing is to port here.
+  - `dCount`: vanilla resets it at each pass's end (its `num` is never incremented), so the per-pass branches (`dCount` 0.5-0.9)
+    are reached only from a start value. Scenario c covers that; the port matches.
+
+**Probe and check (how to run):** `csharp/spike/headless/DrawRecordProbe.cs` (`ProbeDust`, entered when `DUST_DUMP=<dir>` is set)
+writes `fixture.jsonl`, `spawn.jsonl` and `update.jsonl` (JSON lines; env `DUST_MAX`, `DUST_TICKS`, `DUST_DCOUNT` optional).
+Build `tools/build-draw-probe.sh`; run in the 7a scratch run folder (the 7a steps, with `DUST_DUMP=<dir>` added and the same
+XDG and `SDL_VIDEODRIVER=offscreen` settings). Check: `cd rust && cargo run -p trs_present --example dust_check -- <dir>`.
+Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbox-1` (the XDG variables point into the run folder).
+
+**Gaps that remain (not in this check, each with its plan step):**
+1. **Light is one colour in every run.** `Lighting.GetColor` returns `Color.White` on the menu flag (vanilla's own path); the
+   port's `light_color` is the constant white. Dark and partly lit light branches are not covered. Next: a light grid from
+   vanilla's engine (a per-tile dump) for a run with the menu flag off, or the native world adapter's light.
+2. **`customData` is always null.** Types that read a Player, NPC, Projectile, Vector2, Color or float (e.g. 228, 229, 279
+   follow an NPC or player; 325; 226) are not covered. Next: a second fixture with entities set up and `customData` on the
+   dust (the port's `CustomData` variants).
+3. **Draw-time colour and the spawn helper are not ported:** `Dust.GetAlpha` and `GetColor` (Dust.cs 2497-2800, which read
+   `Main.mouseTextColor`, `Main.dayTime` and the disco values) belong to the draw (7b draw part); `Dust.dustWater()` (reads
+   `Main.waterStyle`) is used by `Rain.cs`, `WorldItem.cs` and `DelegateMethods.cs`, so it goes with those callers.
+4. **Not covered by the fixture:** `ChildSafety` (off by default, the port refuses it), `Main.NoPooling`, a second player
+   (`Main.player[1..]` stays null in the probe), projectiles and NPCs as dust sources.
+5. **Native adapter:** the world (`DustWorld` over the native tile grid and light map), `Dust` in the snapshot and the effect
+   queue are not written yet. This check runs the port on test values, not on the client's world.
+
 ### 7b part 1 status, update 5 (2026-12-06, after `3311718`): UpdateDust complete, `update_dust` written
 
 - **Done:** `Dust.cs` 1904-2496 (the 308/33 group, the 35/152/67/92/185/107/34 chain, 68, 70, the 41/44 chain, 322,
