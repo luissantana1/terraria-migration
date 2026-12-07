@@ -6,8 +6,8 @@
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. The current one
   is plan 69 (entities, dust, backgrounds, shaders: platform step 7). 7a is done (plumbing and the headless draw
   recorder). 7b (dust and gore, `trs_present`): dust is ported and equals vanilla (data check, 0 mismatches); gore is
-  ported (`Gore.Update`, Leaf/Sail, `update_gores`), its data check is next. Plan 69's latest "7b" status section has
-  the exact state and the next step; keep this line short and put details in the plan.
+  ported and its data check passes (plan 69, "7b gore data check"); next: the native world adapter, then the gore draw.
+  Plan 69's latest "7b" status section has the exact state; keep this line short and put details in the plan.
   Plan 68 (lighting, step 6) keeps its "Handoff" section, which says where the lighting work stands. Plan 67 is world
   layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation interface.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with
