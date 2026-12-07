@@ -561,7 +561,7 @@ internal sealed class DrawProbeGame : Main
 		// thresholds) and `direction`. The lines are `[frame-seq]` with `scen=<name>` and the effects of the call: `fxdust`
 		// (the new active dust of types 139-142 and 216), `fxgore` (580-582) and `fxemote` (`<id>,<time>` or `-`).
 		string[] scenNames = { "tail", "a2", "a5", "a6", "a9", "a10", "a11", "a12", "a14", "a15", "a18", "a24", "a25", "a1001" };
-		int[] plainTypes = { 17, 18, 22, 38, 107 };
+		int[] plainTypes = { 17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663 };
 		var fic2 = System.Globalization.CultureInfo.InvariantCulture;
 		// The gore pool: vanilla's NewGore reads each slot's `active`, so every slot needs an object (a 1 in 30 gore spawn of ai[0] 11).
 		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();

@@ -130,7 +130,7 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
 /// `ai[0]` 3/4 and 16/17 (CanTalk: the emote exchange, `NewBubbleNPC`) and 7/19 (`NewBubbleNPC` at frameCounter 16 and 160)
 /// need `PickNPCEmote`, which is not ported: those states leave the frame alone and are not handled. `ai[0]` 20 to 23 are
 /// not in this step either.
-const TOWN_PLAIN_GROUP: [i32; 5] = [17, 18, 22, 38, 107];
+const TOWN_PLAIN_GROUP: [i32; 59] = [17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
