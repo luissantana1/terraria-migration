@@ -2522,3 +2522,33 @@ in `npc_frame.rs` / `npc_draw.rs`, rerun the sweep (commands: `DRAW` `NPC_SWEEP_
 `cargo run -p trs_present --example npc_sweep_check -- <sweep.out>` and `tools/npc-sweep-compare.py`, with `--second-log` from a
 second run), write `tools/npc-sweep-status.json` from `--json`, and regenerate with `tools/gen-npc-ported-draw.py`. Commit each
 group with its numbers. Check the flag-off world snapshot (cmp with the earlier frame) when the client changes.
+
+## 7c part 5 status (2026-12-07, aiStyle 3, the armored bones 269-280): 12 types ported; the aiStyle 3 batch continues
+
+**Sweep (rerun).** The vanilla probe (`NPC_SWEEP_ALL=1`, scratch run folder `scratchpad/probe-sweep`) ran twice (`c1`, `c2`): the
+two DRAW_RECORDs differ only at type 696 (the UNSTABLE type), so the sweep's vanilla side is the same for the batch. Each
+group then reruns the port side only (`npc_sweep_check` on the `c1` log, `npc-sweep-compare.py --second-log c2`). The baseline
+before this group reproduces the committed `tools/npc-sweep-status.json` exactly.
+
+**Port.** `npc_frame.rs`: `ARMORED_BONES_GROUP` (269-280) and `armored_bones_group` (NPC.cs 76776-76813: grounded walk from frame
+2 with `frameCounter` += 2|vx| + 1 and a step above 6, wrap to 2 at the last frame; standing frame 0; airborne frame 0).
+`npc_draw.rs` `generic_draw`: 277-280 take at least red 255 and green 175 from the light (Main.cs 23123-23131: the hell armored
+bones' lava tint), before `GetAlpha` and `GetColor`.
+
+| Measure | Before (`2df3cb7`) | After |
+|---|---|---|
+| PASS | 206 | **218** (+269-280) |
+| NO_PORT_PATH (incl. with THROWS / UNSTABLE) | 468 | 456 |
+| THROWS | 23 (+12 NO_PORT_PATH+THROWS) | 23 (+12) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 205 | 217 (generated from the 218 PASS, type 0 excluded) |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (25 and 176); headless `world_snapshot` flag-off PNG is
+byte-identical to `scratchpad/flagoff-base.png` (`TRS_NPCS` unset). Probe unchanged, so no `build-draw-probe.sh` run.
+
+**Handoff (after the armored bones).** The aiStyle 3 NO_PORT_PATH list still has 99 types. The next families, by FindFrame
+block (NPC.cs line of the `case`, body length): Salamanders 498-506 (70763, 50 lines), desert ghouls 524-527 and 528-529
+(70822, 70860), 508/532/580/582 (70981), scarecrows 305-309 (73527, 22), 449-452 (72315), 379-391 (72495-72663), the
+vortex and stardust group 409-429 (71034-71598), and the singles 243, 163-164, 236, 239, 530, 166, 199, 214-220, 290-293, 343,
+351, 348-350, 257-258, 110-111, 206, 461, 466, 469, 471, 480-482, 586, 624, 631, 635. Commands: `scratchpad/sweep7c/check.sh`
+(port side only) after `scratchpad/sweep7c/run-probe.sh <label>` (vanilla side, two runs for UNSTABLE).

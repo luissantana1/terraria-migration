@@ -150,6 +150,10 @@ const FIGHTER_GROUP: [i32; 23] = [
     3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691,
 ];
 
+/// The armored bones (NPC.cs 76776-76813, `case 269:` ... `case 280:`: the Rusty, Blue and Hell armored bones). Their
+/// own walk cycle (2 to the last frame, wrapping to 2; step at more than 6 with `|vx|` 2 + 1), frame 0 standing and airborne.
+const ARMORED_BONES_GROUP: [i32; 12] = [269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280];
+
 /// The armed zombies (NPC.cs 71793-71865 `case 430:` ... `case 591:`): the fighter's walk frames, after a swing check on
 /// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
 const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
@@ -492,6 +496,12 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if ZOMBIE_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             zombie_group(input, state);
+        }
+        return true;
+    }
+    if ARMORED_BONES_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            armored_bones_group(input, state);
         }
         return true;
     }
@@ -1285,6 +1295,40 @@ fn faeling_group(input: &FrameInput, state: &mut FrameState) {
         if state.frame >= 5 {
             state.frame = 0;
         }
+    }
+}
+
+/// NPC.cs 76776-76813 (`case 269:` ... `case 280:`, the armored bones). Grounded: the facing follows `direction`; standing
+/// (`vx` 0) is frame 0; otherwise the frame is at least 2, `frameCounter` goes up by 2 |vx| + 1 a tick, and at more than 6
+/// the frame steps (wrapping to 2 at the last frame). Airborne: frame 0 and the counter reset. Draw-only.
+fn armored_bones_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+        if input.velocity[0] == 0.0 {
+            state.frame_counter = 0.0;
+            state.frame = 0;
+            return;
+        }
+        if state.frame < 2 {
+            state.frame = 2;
+        }
+        state.frame_counter += f64::from(input.velocity[0].abs() * 2.0);
+        state.frame_counter += 1.0;
+        if state.frame_counter > 6.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame >= frame_count(input.npc_type) {
+            state.frame = 2;
+        }
+    } else {
+        state.frame_counter = 0.0;
+        state.frame = 0;
     }
 }
 

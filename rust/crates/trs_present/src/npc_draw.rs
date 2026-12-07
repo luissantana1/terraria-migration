@@ -87,7 +87,14 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
         n.frame[2] as f32,
         n.frame[3] as f32,
     ];
-    let alpha = get_alpha(n, n.light);
+    // NPC.cs-side DrawNPCDirect (Main.cs 23123-23131): the hell armored bones (277-280) take at least red 255 and green 175
+    // from the light before the alpha and the tint.
+    let mut light = n.light;
+    if (277..=280).contains(&n.npc_type) {
+        light[0] = light[0].max(255);
+        light[1] = light[1].max(175);
+    }
+    let alpha = get_alpha(n, light);
     out.push(sprite(
         tex,
         src,
@@ -99,7 +106,7 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
         flip,
     ));
     if n.color != [0, 0, 0, 0] {
-        let tint = get_color(n, n.light);
+        let tint = get_color(n, light);
         out.push(sprite(
             tex,
             src,
