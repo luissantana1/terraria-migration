@@ -2604,3 +2604,16 @@ compared (stated, as for the salamanders). Smoke: `cargo test --release -p trs_p
 
 **Next (7c part 5, aiStyle 3 remaining):** vortex and stardust 409-429 (block 71034-71672; 416 reads another NPC's frame, 422 THROWS, 518 in
 its own block), then 379-391, the singles.
+
+**Handoff (2026-12-07, after aiStyle 3 batch 3, `28e42d6`).** Done: 305-309, 494, 495, 449-452 (sweep 248 PASS, 426 NO_PORT_PATH,
+`PORTED_DRAW` 247). The vortex and stardust block was read but not ported (the next group). Notes for it, from NPC.cs 71034-71672:
+- 417 reads `ai[0]` (0: walk frames from `|vx| * 1.1` per tick over 6 with a reset at 48; 1: `9 + ai[1]/6`; 5: `13 - ai[1]/6`; else 14);
+  the sweep covers `ai[0]` 0 only.
+- 419 and 415 have an `ai[2] < 0` branch that reads the current frame (`frame.Y / num`) and uses `frameCounter` as a running counter;
+  the state (`frame`, `frameCounter`) is per slot, so the port keeps it.
+- 416 reads another NPC's frame (`Main.npc[ai[0]]`, type 415) and needs a snapshot input: not ported; the sweep will list it as NO_PORT_PATH.
+- 422 THROWS in vanilla's setup (the sweep); 518 has its own block (71145) and is not in 409-429.
+- 425, 426, 427, 429 and 428 are the velocity-driven walk cycles with clamps (`frame > 9 || < 2` style checks); port them literally.
+Procedure unchanged: port in `npc_frame.rs` (a const group and a `fn`, dispatched in `advance_with`), `scratchpad/sweep7c/check.sh <label>`
+(the vanilla sweep logs in `scratchpad/probe-sweep` are reused), then `cp` the `status-<label>.json` to `tools/npc-sweep-status.json`,
+`tools/gen-npc-ported-draw.py --check`, the flag-off `world_snapshot` cmp (default args `2145,274`), `cargo test -p trs_present -p trs_client`.
