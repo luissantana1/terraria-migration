@@ -158,6 +158,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("GORE_DUMP") != null) ProbeGore();
 			else if (Environment.GetEnvironmentVariable("DRAW_CHECK") != null) ProbeDrawCheck();
 			else if (Environment.GetEnvironmentVariable("EMOTE_CHECK") != null) ProbeEmoteCheck();
+			else if (Environment.GetEnvironmentVariable("NPC_DEFAULTS") != null) ProbeNpcDefaults();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -343,6 +344,26 @@ internal sealed class DrawProbeGame : Main
 			}
 		}
 		Console.WriteLine("[emote-check] " + EmoteBubble.byID.Count + " bubbles left after " + ticks + " ticks, dir " + dir);
+	}
+
+	// Plan 69, 7c part 3, step 2 (NPC_DEFAULTS=<file>): vanilla's NPC.SetDefaults(type) for every type, one line per type:
+	// "type townNPC aiStyle isLikeATownNPC IsTownPet" (0/1). tools/gen-npc-cantalk.py's table is checked against it.
+	private void ProbeNpcDefaults()
+	{
+		string file = Environment.GetEnvironmentVariable("NPC_DEFAULTS");
+		int count = NPCID.Count;
+		using (var w = new StreamWriter(file))
+			for (int t = 0; t < count; t++)
+			{
+				try
+				{
+					var n = new NPC();
+					n.SetDefaults(t);
+					w.WriteLine(t + " " + (n.townNPC ? 1 : 0) + " " + n.aiStyle + " " + (n.isLikeATownNPC ? 1 : 0) + " " + (NPCID.Sets.IsTownPet[t] ? 1 : 0));
+				}
+				catch (Exception e) { w.WriteLine(t + " error " + e.GetType().Name); }
+			}
+		Console.WriteLine("[npc-defaults] " + count + " types, file " + file);
 	}
 
 	private static string PoseJson(WorldUIAnchor a)
