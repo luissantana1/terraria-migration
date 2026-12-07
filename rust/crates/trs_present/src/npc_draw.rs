@@ -142,6 +142,8 @@ pub enum GlowColor {
     Full,
     Dim,
     Plain,
+    /// `rCurrentNPC.GetAlpha(Color.White)`.
+    Alpha,
 }
 
 /// The single glow mask of a type: one sprite after its body, at the body's place with its frame, origin and rotation
@@ -159,6 +161,10 @@ pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
         423 => (145, GlowColor::Dim),
         424 => (144, GlowColor::Dim),
         429 => (151, GlowColor::Dim),
+        // Main.cs 25949-25960: 24 (`GlowMask[360]`), the gem squirrels 639-645 (286) and gem bunnies 646-652 (287), GetAlpha(White).
+        24 => (360, GlowColor::Alpha),
+        639..=645 => (286, GlowColor::Alpha),
+        646..=652 => (287, GlowColor::Alpha),
         _ => return None,
     })
 }
@@ -171,6 +177,7 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
         GlowColor::Full => [c(255 - a), c(255 - a), c(255 - a), c(255 - a)],
         GlowColor::Dim => [c(128 - a / 2), c(128 - a / 2), c(128 - a / 2), 0],
         GlowColor::Plain => [c(255 - a), c(255 - a), c(255 - a), 0],
+        GlowColor::Alpha => get_alpha(n, COLOR_WHITE),
     };
     glow_sprite(n, glow_tex, tex_size, color, out);
 }

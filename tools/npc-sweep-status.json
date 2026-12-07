@@ -23,6 +23,7 @@
   20,
   21,
   22,
+  24,
   25,
   26,
   27,
@@ -410,6 +411,20 @@
   633,
   637,
   638,
+  639,
+  640,
+  641,
+  642,
+  643,
+  644,
+  645,
+  646,
+  647,
+  648,
+  649,
+  650,
+  651,
+  652,
   656,
   663,
   664,
@@ -509,7 +524,7 @@
    "NO_PORT_PATH"
   ],
   "24": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "25": [
    "PASS"
@@ -2354,46 +2369,46 @@
    "PASS"
   ],
   "639": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "640": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "641": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "642": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "643": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "644": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "645": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "646": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "647": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "648": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "649": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "650": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "651": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "652": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "653": [
    "NO_PORT_PATH"

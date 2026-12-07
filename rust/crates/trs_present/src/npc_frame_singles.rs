@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 201] = [
+pub const SINGLES: [i32; 204] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -27,6 +27,7 @@ pub const SINGLES: [i32; 201] = [
     155, 329, 86, 152, 158, 226, 48, 49, 51, 93, 210, 211, 316, 664, 330, 42, 231, 232, 233, 234, 235, 205, 176, 115,
     299, 538, 539, 639, 640, 641, 642, 643, 644, 645, 300, 447, 610, 366, 367, 5, 6, 173, 94, 29, 32, 45, 172, 281, 282, 283, 284, // batch 4
     285, 286, 693, 302, 304,
+    24, 533, 490, // batch 5
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1953,6 +1954,59 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
             if t == 32 && input.local_ai3 == 1.0 {
                 *frame += 3;
+            }
+        }
+        24 => {
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            let num121 = 5.0;
+            if ai1 > 0.0 {
+                if *frame < 4 || *frame > 9 {
+                    *fc = 0.0;
+                    *frame = 4;
+                }
+                *fc += 1.0;
+                if *fc > num121 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 9 {
+                    *frame = 9;
+                }
+            } else {
+                *fc += 1.0;
+                if *fc > num121 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 3 {
+                    *frame = 0;
+                }
+            }
+        }
+        533 => {
+            if vy == 0.0 && dir != 0 {
+                *facing = dir;
+            }
+            *fc += 1.0;
+            if *fc >= 48.0 {
+                *fc = 0.0;
+            }
+            *frame = (*fc / 6.0) as i32;
+            if ai1 > 0.0 {
+                *frame += 8;
+            }
+        }
+        490 => {
+            // `rotation = velocity.X * 0.15f`: see `npc_frame::frame_rotation`.
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame >= n {
+                *frame = 0;
             }
         }
         _ => return false,

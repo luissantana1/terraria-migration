@@ -2294,7 +2294,7 @@ fn flyer_group(input: &FrameInput, state: &mut FrameState) {
 /// * 473-476 (the mimics): `rotation = 0` at `ai[0]` 0, 7, 1, 8, 2, 6, 3 and 4.1, and at 4 with `ai[2] == 1` (NPC.cs 72076-72230).
 /// * 444: `rotation = velocity.X * 0.3f` (NPC.cs 73691).
 /// * `rotation = velocity.X * k` every call: 61, 252, 301, 74, 297, 298, 442, 671-675, 62, 66, 156, 75, 152, 158, 226 and the bat
-///   block 48, 49, 51, 93, 316, 664 (k 0.1); 210, 211 (0.2); 122 (0.05); 330 (0.15) (NPC.cs 74484-75850).
+///   block 48, 49, 51, 93, 316, 664 (k 0.1); 210, 211 (0.2); 122 (0.05); 330, 490 (0.15) (NPC.cs 74484-75850).
 pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation: f32) -> f32 {
     let ai0 = ai[0];
     match npc_type {
@@ -2304,7 +2304,7 @@ pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation:
         61 | 252 | 301 | 74 | 297 | 298 | 442 | 671..=675 | 62 | 66 | 156 | 75 | 152 | 158 | 226 | 48 | 49 | 51 | 93 | 316 | 664 => velocity[0] * 0.1,
         210 | 211 => velocity[0] * 0.2,
         122 => velocity[0] * 0.05,
-        330 => velocity[0] * 0.15,
+        330 | 490 => velocity[0] * 0.15,
         _ => rotation,
     }
 }

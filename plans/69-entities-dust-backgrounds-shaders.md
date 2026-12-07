@@ -2828,3 +2828,21 @@ passing type's draw changed. The frame rows are identical except 23, 60, 151 (th
 | `PORTED_DRAW` | 431 | **432** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, the GetAlpha glow masks: gem critters and 24): 448 PASS
+
+**Port.** `npc_draw.rs`: `GlowColor::Alpha` (`GetAlpha(Color.White)`) and `glow_mask_of` entries for 24 (`GlowMask[360]`), 639-645 (286)
+and 646-652 (287) (Main.cs 25949-25960; same place, frame, origin and rotation as the body). The client loads and draws them through the
+existing `mask_glow` path. `npc_frame_singles.rs`: the frame blocks of 24 (NPC.cs 77930), 533 (70892) and 490 (73466; `rotation =
+velocity.X * 0.15f` in `frame_rotation`); 533 and 490 still have their own draws.
+
+| Measure | Before (`d4fa853`) | After |
+|---|---|---|
+| PASS | 433 | **448** (+24, 639-652) |
+| NO_PORT_PATH | 260 | 245 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 432 | **447** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical. Probe unchanged
+(the vanilla side is `sweep-d1`/`d2`; port side `scratchpad/sweep7c/check-d.sh`).
