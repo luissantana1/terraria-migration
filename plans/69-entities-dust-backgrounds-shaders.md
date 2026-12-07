@@ -2235,3 +2235,24 @@ not forced (it is false on both sides here), and `expert` is not set (`Main.expe
 **Decision recorded for the emote batch (netMode).** Vanilla's `NewBubbleNPC` returns at once on a client (`Main.netMode == 1`), and the FindFrame emote branches test `Main.netMode != 1`. The port's presentation is the single-player view, so it takes the netMode 0 branches (the bubble appears once, on the client that draws the NPC). If that counts as a difference from a multiplayer client, it is a new row for the expected-differences table; not added yet.
 
 **Handoff (2026-12-07, after 3.2).** Next: 3.3 (needs `ai[2]` of the NPC: the snapshot's `ai` carries it for every NPC row, so the neighbour is found by slot in the snapshot; `can_talk` takes the instance's `ai_style` from the row), then 3.4 (decide the `localAI` overlay first), 3.5, 4, 5. The 7/19 frame branch is the first real use of `emote_pick` on the presentation side; the client does not call `pick_bubble` yet, so no bubble is shown in the game.
+
+## 7c part 4 status (2026-12-07, emote batch continuation, step 1): 7/19 probe check done; steps 2-6 not done
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Probe check of the done states: the 7/19 cycle (320 ticks) for the 59 plain types is in the probe (`[frame-seq]` `scen=a7` / `a19`); `npc_frame_check` compares the bubble's presence and time (112 at frameCounter 16, 160 at 160 -> 60). | done: **0 index, 0 counter, 0 spriteDirection, 0 bubble mismatches** over 1879 keys and 288,680 ticks; 354 vanilla bubbles compared. No code change was needed. Limit: the emote id of a 7/19 bubble is not compared here (PickNPCEmote's random pick; `emote_pick_check` covers it, 0 of 15,600) | `f22c68f` |
+| 2. 3/4 exchange (NPC.cs 70095-70190: `CanTalk` gate, `Main.npc[ai[2]]`, neighbour `CanTalk`) | not started | |
+| 3. 16/17 with the `localAI[2]`/`[3]` overlay | not started | |
+| 4. 633 variants | not started | |
+| 5. Client: WorldSnap flags for `EmoteContext`, the NPC layer's `new_bubble_npc`, headless check | not started | |
+| 6. Status, Handoff, CLAUDE.md pointer | this section (step 1 only) | |
+
+**Open for step 13 (netcode, not a VALIDATION_RULES row now).** Vanilla's `NewBubbleNPC` returns at once on a client
+(`Main.netMode == 1`, EmoteBubble.cs 136-139), and the FindFrame emote branches test `Main.netMode != 1` (NPC.cs 70068,
+70117, 70152ff). The port takes the netMode 0 path, so a multiplayer client would see the bubble where vanilla's client
+shows none. Decide in step 13 how the port's client shows the bubble (the server's `SendData(91)` path or the local draw).
+
+**Handoff (2026-12-07, after step 1).** Next: step 2 (the 3/4 exchange). It needs: a `can_talk` input for this NPC (the
+probe's `ai_style` on the scenario NPC), the neighbour's `ai[2]` slot and its `can_talk` (a neighbour fixture in the
+probe, slot k with `ai[2] = k`), and the port's `town_plain_group` to take the `CanTalk` branch for the plain types
+(today `town_ai0_handled` returns false for 3/4 on the plain group). Then the same probe/checker pattern as step 1.
