@@ -1894,3 +1894,72 @@ read from vanilla's code; they are draw-only (`spriteDirection`, `frame`), so no
 - **Not done (steps 2-4).** The client wiring (`TRS_NPCS`), the town draw check and the headless NPC checks were not started in
   this step. They need the per-slot frame table, the snapshot-to-`NpcDraw` mapping (light, textures, interpolation), the
   effect spawns into the presentation pools and the draw-list integration; that is the next step's work.
+
+## 7c part 3 status (2026-12-07, client NPC layer, part 1 `810c383`): NPCs drawn in the native client behind `TRS_NPCS=1`; the town draw check not started
+
+**Done (`810c383`).** `trs_client::npcs` (new), behind `TRS_NPCS=1`:
+- **Source.** The NPC rows of `TRS_SNAPSHOT_DUMP` (one held tick: a dump holds the latest tick only, so no sequence is
+  available). No dump: no rows, nothing drawn by the layer.
+- **Frame.** Per fixed tick (60 a second, the effects' accumulator rule, at most 8 a frame), each row of a ported type runs
+  `npc_frame::advance_fx` with `FrameState` kept per slot. The state resets when the slot's type changes (a spawn that keeps
+  the type cannot be seen in one held tick). `texture_loaded` gates the advance, as vanilla's `FindFrame` returns first.
+- **Ported types: 1, 2, 16, 169** (`PORTED_DRAW`): the types checked against vanilla in steps 3a and 3b. Type 1 with
+  `ai[1]` 364-366, 1104-1106 or 8 (`GetAlpha` returns the colour as it is) is not in the generic draw and keeps the box.
+- **Draw.** `npc_draw::generic_draw` at `mix(prev, cur, alpha)` (`TRS_ENTITY_ALPHA`, default 0.5), `num47` from
+  `npc_add_height`, the light at the NPC centre's tile from the presented light map (white when unlit), the frame rectangle
+  from the state (`frame * texture height / frame count`), `Images/NPC_<type>` requested on first use and sized from the
+  loaded texture. Rows are drawn in row order, after the world and before the front effects; zoom as the dust (`zoomed`).
+- **Stand-ins.** Every NPC row the layer does not draw keeps the entity box, drawn with `TRS_NPCS=1` even without
+  `TRS_ENTITIES` (the NPC rows leave the `TRS_ENTITIES` list while the layer has rows, so no box is drawn twice).
+- **Effects.** The frame's dust (`FrameEffects.dust`: kind 216, size 3x6, placed at `centre + (-dir*8 - 5, 3)`, speed
+  `-dir` halved, scale 0.8) goes to the dust pool (`Effects::spawn_npc_effects`, needs `TRS_DUST=1`). Gore, emotes and the
+  dust burst are counted as not spawned ("effect spawns not made"); no ported type makes them.
+- **Counts.** Per frame and in total: drawn, waiting for a texture, hidden, stand-in boxes, effect spawns not made. Printed at
+  exit; `TRS_NPCS_LOG=1` prints one line per NPC drawn (slot, type, frame, the screen box).
+- **Flags.** `TRS_NPCS` and `TRS_NPCS_LOG` are in `main.rs`'s header; `world_snapshot` takes the same layer.
+
+**Checks (2026-12-07, headless, offscreen, `world_snapshot` on `The_Dope_Base.wld`, default view; no visible window).**
+- **Unset flag.** `TRS_NPCS` unset (and `TRS_DUST` unset): the PNG is **byte-identical** to HEAD `6ed9d0a` (`cmp`; 2,074,363
+  bytes, 3,415 sprites). The HEAD build was a worktree in the scratchpad (removed after).
+- **Dump.** `SIM_SNAPSHOT_DUMP` from a 600-tick slot-1 oracle run (`ORACLE_SLOT=1 SIM_LIVE=1 SIM_EFFECTS=1`; the `[run-config]`
+  line shows only those two flags set). 23 rows, 6 NPCs: type 1 at slots 2 and 3 (positions (33113.7, 4334.0) and
+  (33161.1, 4334.0), alpha 175, ai[1] -1, ported); types 37, 22, 3, 3 (stand-in boxes; off the view).
+- **NPC on** (`TRS_NPCS=1 TRS_NPCS_LOG=1`, the dump): 1,104 pixels differ from the unset frame, in two areas of 552 pixels
+  each (the same sprite twice): slot 2 at x 72-99, y 264-287; slot 3 at x 119-146, y 264-287. The logged `dst` of slot 2 is
+  (85.69, 277) with origin (16, 13), so the quad lands at x 69.7-101.7, y 264-290 (the origin lands on `dst`, as the
+  renderer's contract says); the bounding boxes lie inside those quads. The formula's x for slot 2 (33113.7 - 33040 + 12 - 16
+  + 16) gives the logged 85.7, with the view's top left at (33040, 4066) (the camera of the spawn tile).
+- **Counts** (the run of 199 ticks, NPC on): drawn 20 (2 per frame once the texture is in), waiting for a texture 378
+  (row-frames, while `Images/NPC_1` streams in), stand-in boxes 796 (4 per frame, all off the view), effect spawns not made 0.
+- **No dump** (`TRS_NPCS=1`, no `TRS_SNAPSHOT_DUMP`): 0 rows, nothing drawn, no error.
+- **With dust** (`TRS_DUST=1 TRS_DUST_EMITTER=2095,271,6 TRS_NPCS=1` and the dump): drawn 102 row-frames, stand-in boxes 720,
+  waiting 258 (texture), no effect spawns not made, validation 0 errors 0 warnings.
+- **Plan 68**: `light_compare` (`Kingdom_of_Hoodlums`, `reports/world-tables/light-kingdom.bin`): 3 areas, 0 cells differ,
+  RESULT PASS (the plan's text says 2 areas; the tool runs 3). `sky_compare` (`SKY_ATMO=0`): 1,044 times, 0 differ, PASS.
+  `cargo test --release -p trs_render_vk --test light`: ok.
+- **Plan 67**: `frame_compare` (`Kingdom_of_Hoodlums.wld`, `reports/world-tables/frames.bin`): tiles 2,685,890 and walls
+  1,284,791, 0 frames differ; type/active differences 0; frame differences by type none.
+- **Tests.** `cargo test --release -p trs_client`: 15 passed (5 new: the ported set and type 1's `ai[1]` cases, the slot
+  reset, the stand-in split, the loaded-texture gate, the unwired count).
+- **Not run:** `trs_client` itself (the window binary): no visible window was opened; the play test waits for the quiet machine.
+
+**Not done, in order.**
+1. The town draw check (the user's next batch): the town types with `CanTalk` and the emote, and the ported types beyond
+   1, 2, 16, 169 (the glow masks, the `aiStyle` 13 chains and the other special draws of "Not done" item 3 in the 7c part 3
+   step 3b status).
+2. Gore, emote and burst spawns of the frame effects (`spawn_npc_effects` counts them; a gore needs its position, which the
+   frame batch does not give; the emote needs `EmoteBubble`).
+3. A live snapshot (the layer holds one dumped tick): spawn detection for the slot state, and the per-tick sequence.
+4. The `TRS_NPCS` path against vanilla on screen (the visual validation, the quiet machine).
+
+**Handoff (2026-12-07, after the client NPC layer, part 1).**
+- **Done:** `810c383` (the layer, the flag, the effects hook, the tests); the checks above (no new commit for them).
+- **Commands:** `cargo test --release -p trs_client`; `cargo build --release -p trs_client --examples`; the headless check:
+  `TRS_NPCS=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump> cargo run --release -p trs_client --example world_snapshot -- <world.wld> <out.png>`,
+  compared with the unset frame by `cmp` (identical) or by a per-pixel diff (the diff script lives in the scratchpad only).
+  The dump: `ORACLE_SLOT=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_DUMP=<file> tools/run-oracle-server.sh The_Dope_Base <out> 600`.
+- **Rules that held:** one process at a time, offscreen only, the oracle on slot 1 (the sandbox copy), the real save and the
+  sandbox originals untouched, no push, nothing staged from `server/`, `host/`, `pristine/`, `terraria-reference`, `reports/`.
+- **Decisions:** none new. The NPC draw at draw time and the interpolation are the recorded 2026-12-06 and 2026-12-07 rows of
+  `VALIDATION_RULES.md`; the frame's dust at draw time is the 2026-12-07 row. The type 1 stand-in is a not-yet-ported state,
+  not a difference to record (the layer is off by default).
