@@ -160,6 +160,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("EMOTE_CHECK") != null) ProbeEmoteCheck();
 			else if (Environment.GetEnvironmentVariable("EMOTE_PICK") != null) ProbeEmotePick();
 			else if (Environment.GetEnvironmentVariable("NPC_DEFAULTS") != null) ProbeNpcDefaults();
+			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -515,6 +516,160 @@ internal sealed class DrawProbeGame : Main
 				catch (Exception e) { w.WriteLine(t + " error " + e.GetType().Name); }
 			}
 		Console.WriteLine("[npc-defaults] " + count + " types, file " + file);
+	}
+
+	// Plan 69, 7c part 5 step 1 (NPC_SWEEP_ALL=1): every NPC type (0 .. NPCID.Count-1), one scratch NPC each in three fixed draw
+	// states, "<type>f0" (frame 0 facing right), "<type>fm" (the middle frame facing left) and "<type>fl" (the last frame facing
+	// right), each drawn by vanilla's DrawNPCDirect in its own Begin/End with a DRAW_RECORD mark "npc <label>" and a [draw-state]
+	// line (the format of the batch's lines: npc_draw_check reads it). Then one 120-tick FindFrame sequence per type with the
+	// scripted inputs of the walk and airborne checks ([frame-seq] lines, the format of npc_frame_check, no scen=). The lighting
+	// is the no-lights stub (Lighting.Initialize, no lights) and the clocks are fixed. A call that throws is printed as
+	// [sweep-throw] and that draw or frame is skipped; the type is then listed as throwing, not compared.
+	private void ProbeNpcSweepAll()
+	{
+		int count = NPCID.Count;
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+		// As the base probe: vanilla's draw reads Main.player[myPlayer] (the name-over distance test), so the array is filled.
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int x = 380; x < 640; x++)
+			for (int y = 280; y < 340; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		Lighting.Initialize();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
+		for (int j = 0; j < TextureAssets.Npc.Length; j++)
+			if (TextureAssets.Npc[j] != null) DrawRecorder.Name(TextureAssets.Npc[j].Value, "Images/NPC_" + j);
+		// Vanilla's texture table, all of it (AssetInitializer.LoadTextures, the mode of Load(false)): the chains, the boss parts
+		// and the extras that the NPC draws read. Its minimap step (Main's managers) stops the method after the assignments; the
+		// texture fields it reaches are set by then.
+		try
+		{
+			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
+			Console.WriteLine("[sweep] LoadTextures done");
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		Main.timeForVisualEffects = 1234.0;
+		Main.GlobalTimeWrappedHourly = 45.5f;
+		int setupThrows = 0, drawThrows = 0, frameThrows = 0;
+		for (int t = 0; t < count; t++)
+		{
+			Vector2 pos = new Vector2(6400f + 96f * (t % 40), 4800f + 96f * (t / 40));
+			int frames = 1;
+			try
+			{
+				// Vanilla loads an NPC's sheet on its first use (LoadNPC, as its spawn does); the probe's Initialize does not.
+				LoadNPC(t);
+				var probeNpc = new NPC();
+				probeNpc.SetDefaults(t);
+				probeNpc.SetFrameSize();
+				frames = Math.Max(1, Main.npcFrameCount[t]);
+			}
+			catch (Exception e)
+			{
+				setupThrows++;
+				Console.WriteLine("[sweep-throw] type " + t + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+				continue;
+			}
+			for (int v = 0; v < 3; v++)
+			{
+				string label = t + "f" + "0ml"[v];
+				NPC s = new NPC();
+				try
+				{
+					s.SetDefaults(t);
+					s.SetFrameSize();
+					s.whoAmI = t;
+					s.active = true;
+					s.position = pos;
+					int k = v == 0 ? 0 : (v == 1 ? frames / 2 : frames - 1);
+					s.frame.Y = k * s.frame.Height;
+					s.spriteDirection = v == 1 ? -1 : 1;
+					s.direction = s.spriteDirection;
+					for (int q = 0; q < s.oldPos.Length; q++) s.oldPos[q] = pos - new Vector2(3f * q, 0f);
+				}
+				catch (Exception e)
+				{
+					setupThrows++;
+					Console.WriteLine("[sweep-throw] type " + t + " state " + label + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+					continue;
+				}
+				DrawRecorder.Mark("npc " + label);
+				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+				try
+				{
+					s.SetFrameSize();
+					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)s.position.X + (double)s.width * 0.5) / 16, (int)(((double)s.position.Y + (double)s.height * 0.5) / 16.0));
+					Console.WriteLine("[draw-state] npc " + label
+						+ " type=" + s.type + " aiStyle=" + s.aiStyle
+						+ " pos=" + s.position.X.ToString("R", ic) + "," + s.position.Y.ToString("R", ic)
+						+ " size=" + s.width + "," + s.height
+						+ " scale=" + s.scale.ToString("R", ic) + " rot=" + s.rotation.ToString("R", ic)
+						+ " dir=" + s.spriteDirection + " gfxOffY=" + s.gfxOffY.ToString("R", ic)
+						+ " alpha=" + s.alpha
+						+ " color=" + s.color.R + "," + s.color.G + "," + s.color.B + "," + s.color.A
+						+ " frame=" + s.frame.X + "," + s.frame.Y + "," + s.frame.Width + "," + s.frame.Height
+						+ " light=" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A
+						+ " npcFrameCount=" + frames
+						+ " tex=" + TextureAssets.Npc[t].Width() + "x" + TextureAssets.Npc[t].Height()
+						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
+						+ " shimmer=" + s.shimmerTransparency.ToString("R", ic)
+						+ " ai0=" + s.ai[0].ToString("R", ic) + " ai1=" + s.ai[1].ToString("R", ic)
+						+ " localAI3=" + s.localAI[3].ToString("R", ic)
+						+ " whoAmI=" + s.whoAmI
+						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
+						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)
+						+ " oldpos=" + string.Join(";", Array.ConvertAll(s.oldPos, vv => vv.X.ToString("R", ic) + ":" + vv.Y.ToString("R", ic))));
+					// Vanilla's draw of some types draws from Main.rand (a jitter): each draw gets its own seeded stream, so the
+					// record is the same on every run.
+					rand = new UnifiedRandom(20261207 + t * 8 + v);
+					DrawNPCDirect(spriteBatch, s, false, screenPosition);
+				}
+				catch (Exception e)
+				{
+					drawThrows++;
+					Console.WriteLine("[sweep-throw] type " + t + " draw " + label + " " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
+				}
+				spriteBatch.End();
+			}
+			// The frame sequence: 120 ticks of vanilla's FindFrame with scripted velocity, facing and airborne ticks.
+			NPC fn = new NPC();
+			try { fn.SetDefaults(t); fn.SetFrameSize(); fn.whoAmI = t; fn.position = pos; fn.active = true; }
+			catch (Exception e)
+			{
+				setupThrows++;
+				Console.WriteLine("[sweep-throw] type " + t + " frame setup " + e.GetType().Name + " at " + FirstFrames(e));
+				continue;
+			}
+			for (int tk = 0; tk < 120; tk++)
+			{
+				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
+				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
+				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
+				int pre = fn.spriteDirection;
+				int dustB = CountActiveDust(139, 142) + CountActiveDust(216, 216);
+				int goreB = CountActiveGore(580, 582);
+				int emoteB = EmoteBubble.byID.Count;
+				rand = new UnifiedRandom(20261207 + t);
+				try { fn.FindFrame(); }
+				catch (Exception e)
+				{
+					frameThrows++;
+					Console.WriteLine("[sweep-throw] type " + t + " frame tk " + tk + " " + e.GetType().Name + " at " + FirstFrames(e));
+					break;
+				}
+				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic)
+					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
+			}
+		}
+		Console.WriteLine("[sweep] types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows + " frame-throws " + frameThrows);
 	}
 
 	private static int CountActiveDust(int lo, int hi)
