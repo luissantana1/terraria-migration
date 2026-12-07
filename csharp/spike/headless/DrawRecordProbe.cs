@@ -405,7 +405,9 @@ internal sealed class DrawProbeGame : Main
 						+ " npcFrameCount=" + Main.npcFrameCount[npcTypes[i]]
 						+ " tex=" + TextureAssets.Npc[npcTypes[i]].Width() + "x" + TextureAssets.Npc[npcTypes[i]].Height()
 						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
-						+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic));
+						+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic)
+						+ " ai0=" + dn.ai[0].ToString("R", ic) + " ai1=" + dn.ai[1].ToString("R", ic)
+						+ " localAI3=" + dn.localAI[3].ToString("R", ic));
 				}
 				DrawNPCDirect(spriteBatch, npc[i], false, screenPosition);
 			}

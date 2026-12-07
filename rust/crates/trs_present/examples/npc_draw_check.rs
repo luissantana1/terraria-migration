@@ -8,7 +8,7 @@
 
 use std::io::BufRead;
 
-use trs_present::npc_draw::{generic_draw, npc_add_height, NpcDraw};
+use trs_present::npc_draw::{deerclops_draw, generic_draw, npc_add_height, DeerclopsState, NpcDraw};
 use trs_render::TextureId;
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
@@ -39,9 +39,9 @@ fn main() {
             }
         }
         let npc_type: i32 = kv["type"].parse().unwrap();
-        if npc_type == 668 || npc_type == 677 {
+        if npc_type == 677 {
             println!(
-                "{{\"skip\":\"npc {case}\",\"why\":\"special draw, not in the generic path\"}}"
+                "{{\"skip\":\"npc {case}\",\"why\":\"special draw (Faeling), not ported yet\"}}"
             );
             continue;
         }
@@ -74,7 +74,21 @@ fn main() {
             screen: [sx, sy],
         };
         let mut out = Vec::new();
-        generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        if npc_type == 668 {
+            // Deerclops (plan 69, 7c part 3 step 5): its own draw. The frame index is `frame.Y` (the probe's `frame=`
+            // field, the second value), and the AI fields come from the probe's dump.
+            let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
+            let st = DeerclopsState {
+                frame_index: frame_y,
+                ai0: kv["ai0"].parse().unwrap(),
+                ai1: kv["ai1"].parse().unwrap(),
+                local_ai3: kv["localAI3"].parse().unwrap(),
+                global_time: 0.0,
+            };
+            deerclops_draw(&n, &st, TextureId(npc_type as u32), (tw, th), TextureId(1_000_245), &mut out);
+        } else {
+            generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        }
         println!("{{\"mark\":\"npc {case}\"}}");
         for (seq, s) in out.iter().enumerate() {
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255.0).round() as i32).collect();

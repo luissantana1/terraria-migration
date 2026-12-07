@@ -18,6 +18,8 @@
 
 use trs_render::{Blend, Sprite, TextureId};
 
+use crate::dust::Color;
+use crate::dust_draw;
 use crate::npc_frame_count::frame_count;
 
 /// A colour as vanilla's `Microsoft.Xna.Framework.Color` (unpremultiplied bytes).
@@ -300,6 +302,212 @@ pub fn npc_add_height(t: i32, scale: f32, town_ai5: bool, town_slime: bool) -> f
     num * scale
 }
 
+/// The Deerclops (668) state its draw reads beyond [`NpcDraw`] (plan 69, 7c part 3 step 5). `frame_index` is `frame.Y`, the
+/// index the simulation keeps (`frame_sim`); `ai0`, `ai1` and `local_ai3` are the NPC's fields; `global_time` is
+/// `Main.GlobalTimeWrappedHourly` (the glow's clock, wrapped at 3600 s by the caller).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeerclopsState {
+    pub frame_index: i32,
+    pub ai0: f32,
+    pub ai1: f32,
+    pub local_ai3: f32,
+    pub global_time: f32,
+}
+
+const COLOR_WHITE: Rgba = [255, 255, 255, 255];
+const COLOR_TRANSPARENT: Rgba = [0, 0, 0, 0];
+
+fn to_c(c: Rgba) -> Color {
+    Color::new(c[0], c[1], c[2], c[3])
+}
+
+fn from_c(c: Color) -> Rgba {
+    [c.r, c.g, c.b, c.a]
+}
+
+/// `Color * float` (XNA), as `dust_draw::mul`.
+fn cmul(c: Rgba, s: f32) -> Rgba {
+    from_c(dust_draw::mul(to_c(c), s))
+}
+
+/// `Color.Lerp(a, b, amount)` (XNA), as `dust_draw::lerp`.
+fn clerp(a: Rgba, b: Rgba, amount: f32) -> Rgba {
+    from_c(dust_draw::lerp(to_c(a), to_c(b), amount))
+}
+
+/// `Utils.Remap(value, fromMin, fromMax, toMin, toMax)` with the default `clamped: true`.
+fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+    let t = ((v - from_min) / (from_max - from_min)).clamp(0.0, 1.0);
+    to_min + (to_max - to_min) * t
+}
+
+/// `Vector2(x, y).RotatedBy(angle)` (pristine Utils.cs 1752).
+fn rotated(x: f32, y: f32, angle: f32) -> [f32; 2] {
+    let (s, c) = angle.sin_cos();
+    [x * c - y * s, x * s + y * c]
+}
+
+/// `Main.DrawNPCDirect_Deerclops` (pristine Main.cs 26736-26822): the hit glow (`localAI[3]`), the attack's dark
+/// echoes (`ai[0]` 7 and 8) and the main sprite. The source is the 5x5 grid cell `frame.Y` (`Frame(5, 5, Y / 5, Y % 5,
+/// 2, 2)`), so the cell is 2 pixels larger than the grid cell in each direction, as in vanilla.
+///
+/// `tex` is `Images/NPC_668` and `glow_tex` is `Images/Extra_245` (drawn only while `localAI[3] > 0`).
+pub fn deerclops_draw(
+    n: &NpcDraw,
+    st: &DeerclopsState,
+    tex: TextureId,
+    tex_size: (i32, i32),
+    glow_tex: TextureId,
+    out: &mut Vec<Sprite>,
+) {
+    let (tw, th) = tex_size;
+    let (cell_w, cell_h) = (tw / 5, th / 5);
+    let rect = [
+        cell_w * (st.frame_index / 5),
+        cell_h * (st.frame_index % 5),
+        cell_w + 2,
+        cell_h + 2,
+    ];
+    let src = [rect[0] as f32, rect[1] as f32, rect[2] as f32, rect[3] as f32];
+    // origin = Size() * (0.5, 1); origin.Y -= 4; X is 106 for spriteDirection 1, else Width - 106.
+    let origin = [
+        if n.sprite_direction == 1 {
+            106f32
+        } else {
+            (rect[2] - 106) as f32
+        },
+        rect[3] as f32 * 1f32 - 4f32,
+    ];
+    // vector = Bottom - screenPos; Bottom = (position.X + width / 2f, position.Y + height).
+    let bottom = [
+        n.position[0] + n.width as f32 / 2f32,
+        n.position[1] + n.height as f32,
+    ];
+    let vector = [bottom[0] - n.screen[0], bottom[1] - n.screen[1]];
+    // npcSpriteEffect is FlipHorizontally for spriteDirection 1; the draw XORs it with FlipHorizontally.
+    let flip = n.sprite_direction != 1;
+    let rot = n.rotation;
+    let scale = n.scale;
+    let npc_color = n.light;
+    let opacity = 1f32 - n.alpha as f32 / 255f32;
+
+    let mut value2 = COLOR_WHITE;
+    let mut amount2 = 0f32;
+    let mut num2 = 0i32;
+    let mut num3 = 0f32;
+    let mut num4 = 0f32;
+    let num5 = 10f32;
+    let mut color = npc_color;
+    if st.local_ai3 > 0f32 {
+        let num6 = st.local_ai3 / 36f32;
+        num2 = 2;
+        num3 = num6 * num6;
+        num4 = 20f32;
+        value2 = cmul([80, 0, 0, 255], 0.5);
+        amount2 = 1f32;
+        color = clerp(COLOR_TRANSPARENT, color, 1f32 - num6 * num6);
+    }
+    for i in 0..num2 {
+        let mut value3 = npc_color;
+        value3 = clerp(value3, value2, 0f32);
+        value3 = get_alpha(n, value3);
+        value3 = clerp(value3, value2, amount2);
+        value3 = cmul(value3, 1f32 - num3 * 0.5);
+        let angle =
+            i as f32 * (std::f32::consts::PI * 2f32) / num2 as f32 + st.global_time * num5;
+        let off = rotated(0f32, 1f32, angle);
+        let p = [
+            vector[0] + off[0] * num3 * num4,
+            vector[1] + off[1] * num3 * num4,
+        ];
+        out.push(sprite(tex, src, p, value3, rot, origin, scale, flip));
+    }
+
+    let mut color2 = get_alpha(n, color);
+    let value4: Rgba = [50, 0, 160, 255];
+    let mut num7 = 0f32;
+    if st.local_ai3 > 0f32 {
+        let amount3 = remap(st.local_ai3, 0f32, 20f32, 0f32, 1f32);
+        color2 = clerp(color2, value4, amount3);
+    }
+    if st.ai0 == 7f32 || st.ai0 == 8f32 {
+        num7 = remap(st.ai1, 20f32, 60f32, 0f32, 2f32);
+        if num7 > 1f32 {
+            num7 = 2f32 - num7;
+        }
+        color2 = clerp(color2, value4, num7);
+        color2 = cmul(color2, 1f32 - num7);
+        let num8 = 5f32;
+        for j in 0..5 {
+            let jf = j as f32;
+            let num9 = num7 * num7;
+            let num10 = 80f32 * num9;
+            let num11 = 80f32 * num9 + (30 * j) as f32 * num9;
+            let a4 = jf * (std::f32::consts::PI * 2f32) / num8 + st.global_time * 6f32;
+            let a5 = jf * (std::f32::consts::PI * 2f32) / num8
+                + st.global_time * 3f32 * (jf * 0.5f32);
+            let v4 = rotated(1f32, 0f32, a4);
+            let v5 = rotated(1f32, 0f32, a5);
+            let p = [
+                vector[0] + v4[0] * num10 + v5[0] * num11,
+                vector[1] + v4[1] * num10 + v5[1] * num11,
+            ];
+            out.push(sprite(tex, src, p, cmul(color2, 0.5), rot, origin, scale, flip));
+        }
+    }
+    out.push(sprite(tex, src, vector, color2, rot, origin, scale, flip));
+
+    if st.local_ai3 > 0f32 {
+        let num12 = remap(st.local_ai3, 0f32, 20f32, 0f32, 1f32);
+        // Color(255, 30, 30, 66) * Opacity * num12 * 0.25 * (1 - num7), each product truncated in turn.
+        let mut color3 = cmul([255, 30, 30, 66], opacity);
+        color3 = cmul(color3, num12);
+        color3 = cmul(color3, 0.25f32);
+        color3 = cmul(color3, 1f32 - num7);
+        for k in 0..num2 {
+            let angle = k as f32 * (std::f32::consts::PI * 2f32) / num2 as f32 + st.global_time * num5;
+            let off = rotated(0f32, 1f32, angle);
+            let p = [
+                vector[0] + off[0] * num3 * 4f32,
+                vector[1] + off[1] * num3 * 4f32,
+            ];
+            out.push(sprite(glow_tex, src, p, color3, rot, origin, scale, flip));
+        }
+    }
+}
+
+/// `Main.DrawNPCDirect_DeerclopsLeg` (pristine Main.cs 26823-26830). No caller in pristine: the leg is never drawn
+/// through this path, so this is kept for completeness and has no visible effect. The full texture, the origin is
+/// `halfSize` and the flip is the caller's `spriteEffects` (not XORed).
+pub fn deerclops_leg(
+    n: &NpcDraw,
+    tex: TextureId,
+    tex_size: (i32, i32),
+    half: [f32; 2],
+    out: &mut Vec<Sprite>,
+) {
+    let (tw, th) = tex_size;
+    let frames = frame_count(n.npc_type).max(1);
+    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tw as f32 * n.scale / 2f32
+        + half[0] * n.scale;
+    let y = n.position[1] - n.screen[1] + n.height as f32 - th as f32 * n.scale / frames as f32
+        + 4f32
+        + half[1] * n.scale
+        + n.gfx_offset_y;
+    let src = [0f32, 0f32, tw as f32, th as f32];
+    let color = get_alpha(n, n.light);
+    out.push(sprite(
+        tex,
+        src,
+        [x, y],
+        color,
+        n.rotation,
+        half,
+        n.scale,
+        n.sprite_direction == 1,
+    ));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,5 +580,82 @@ mod tests {
     fn type_one_tints_by_multiplication() {
         let n = slime(0, [128, 255, 0, 255]);
         assert_eq!(get_color(&n, [255, 128, 255, 255]), [128, 128, 0, 255]);
+    }
+}
+
+#[cfg(test)]
+mod deerclops_tests {
+    use super::*;
+
+    fn deer(dir: i32) -> NpcDraw {
+        NpcDraw {
+            npc_type: 668,
+            position: [6592.0, 4800.0],
+            width: 60,
+            height: 154,
+            scale: 1.0,
+            rotation: 0.0,
+            sprite_direction: dir,
+            gfx_offset_y: 0.0,
+            alpha: 0,
+            color: [0, 0, 0, 0],
+            frame: [0, 0, 1090, 150],
+            light: [0, 0, 0, 255],
+            shimmer: 0.0,
+            num45: 0.0,
+            num46: 0.0,
+            num47: 0.0,
+            screen: [6000.0, 4500.0],
+        }
+    }
+
+    fn idle() -> DeerclopsState {
+        DeerclopsState { frame_index: 0, ai0: 0.0, ai1: 0.0, local_ai3: 0.0, global_time: 0.0 }
+    }
+
+    #[test]
+    fn idle_facing_left_matches_the_recorded_668_draw() {
+        // The record (7c part 3 step 5, probe7c3 run 5): src 0,0,220,242; dst 622,454; origin 114,238; flipped.
+        let mut out = Vec::new();
+        deerclops_draw(&deer(-1), &idle(), TextureId(668), (1090, 1200), TextureId(245), &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].src, [0.0, 0.0, 220.0, 242.0]);
+        assert_eq!(out[0].dst[0..2], [622.0, 454.0]);
+        assert_eq!(out[0].origin, [114.0, 238.0]);
+        assert!(out[0].flip_x);
+    }
+
+    #[test]
+    fn facing_right_is_not_flipped_and_the_origin_moves_to_106() {
+        let mut out = Vec::new();
+        deerclops_draw(&deer(1), &idle(), TextureId(668), (1090, 1200), TextureId(245), &mut out);
+        assert_eq!(out[0].origin, [106.0, 238.0]);
+        assert!(!out[0].flip_x);
+    }
+
+    #[test]
+    fn frame_index_selects_the_grid_cell() {
+        // frame.Y 7: column 7 / 5 = 1 (x = 218), row 7 % 5 = 2 (y = 480).
+        let st = DeerclopsState { frame_index: 7, ..idle() };
+        let mut out = Vec::new();
+        deerclops_draw(&deer(-1), &st, TextureId(668), (1090, 1200), TextureId(245), &mut out);
+        assert_eq!(out[0].src, [218.0, 480.0, 220.0, 242.0]);
+    }
+
+    #[test]
+    fn hit_glow_adds_two_echoes_and_two_glow_sprites() {
+        let st = DeerclopsState { local_ai3: 10.0, ..idle() };
+        let mut out = Vec::new();
+        deerclops_draw(&deer(-1), &st, TextureId(668), (1090, 1200), TextureId(245), &mut out);
+        // 2 echoes, the main sprite, 2 glow sprites from Extra_245.
+        assert_eq!(out.len(), 5);
+    }
+
+    #[test]
+    fn attack_echoes_add_five_sprites() {
+        let st = DeerclopsState { ai0: 7.0, ai1: 40.0, ..idle() };
+        let mut out = Vec::new();
+        deerclops_draw(&deer(-1), &st, TextureId(668), (1090, 1200), TextureId(245), &mut out);
+        assert_eq!(out.len(), 6);
     }
 }
