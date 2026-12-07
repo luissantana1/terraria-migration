@@ -316,7 +316,11 @@ internal sealed class DrawProbeGame : Main
 		// through DelegateMethods, outside the shim, so it records nothing), 982 (DrawProj_Excalibur, a special draw).
 		// Plan 69 (7c part 3 step 5): the fighter group of FindFrame's case 3 (types 3, 52, 132, 186) are drawn too; they get
 		// one FindFrame at 20 units/tick, facing right, so their frame is not the seed's 0.
-		int[] npcTypes = { 1, 2, 668, 677, 16, 169, 3, 52, 132, 186 };
+		// Plan 69 (7c part 3 step 7): the last entry is a second Deerclops (668h): a hit flash (localAI[3] 10), an attack with
+		// echoes (ai[0] 7, ai[1] 40) and a non-zero frame index (frame.Y 7). Its mark and draw-state label are "668h".
+		// Plan 69 (7c part 3 step 7b): the armed zombies 430 and 591 (the swing frames of `ai[2]`, seeded at 7: frame 4).
+		int[] npcTypes = { 1, 2, 668, 677, 16, 169, 3, 52, 132, 186, 668, 430, 591 };
+		string[] npcLabels = { "1", "2", "668", "677", "16", "169", "3", "52", "132", "186", "668h", "430", "591" };
 		int[] projTypes = { 9, 408, 466, 982 };
 		gameMenu = false;
 		for (int i = 0; i < npcTypes.Length; i++)
@@ -327,6 +331,19 @@ internal sealed class DrawProbeGame : Main
 			n.position = new Vector2(6400f + 96f * i, 4800f);
 			n.active = true;
 			if (npcTypes[i] == 2) n.FindFrame();
+			if (npcLabels[i] == "430" || npcLabels[i] == "591")
+			{
+				n.ai[2] = 7f; // the swing timer: the swing frame (index 4) on the first draw
+				n.FindFrame();
+			}
+			if (npcLabels[i] == "668h")
+			{
+				n.SetFrameSize(); // the frame rectangle first (it is set once), then the fixture's frame index
+				n.frame.Y = 7;
+				n.ai[0] = 7f;
+				n.ai[1] = 40f;
+				n.localAI[3] = 10f;
+			}
 			// Plan 69 (7c part 3 step 6): Faeling's trail is oldPos (60 entries, TrailCacheLength[677]), which its draw reads
 			// relative to the position. A fresh NPC has zeros there, so the trail landed far off screen (the 7a note). The
 			// fixture fills it with a straight trail behind the NPC, as for projectile 408; the AI would fill it in play.
@@ -361,7 +378,7 @@ internal sealed class DrawProbeGame : Main
 		// The fighter group (types 3, 52, 132, 186) also gets a scripted `direction` (it flips every 25 ticks, so the walk
 		// turns against the velocity at times) and prints `spriteDirection` before and after each call (`pre`, `dir`).
 		// Faeling (677) is in the list too: its frame.Y is the cell row (0..4), printed raw (not as pixels).
-		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677 })
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -372,9 +389,11 @@ internal sealed class DrawProbeGame : Main
 				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
 				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
 				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
+				// The armed zombies' swing (ai[2], 1 to 20 over ticks 60-79, then 0), as their AI sets it.
+				if ((ft >= 430 && ft <= 436) || ft == 591) fn.ai[2] = (tk >= 60 && tk < 80) ? (tk - 59) : 0f;
 				int pre = fn.spriteDirection;
 				fn.FindFrame();
-				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (ft == 677 ? fn.frame.Y : (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1)) + " counter=" + fn.frameCounter.ToString("R", fic));
+				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (ft == 677 ? fn.frame.Y : (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1)) + " counter=" + fn.frameCounter.ToString("R", fic) + " ai2=" + fn.ai[2].ToString("R", fic));
 			}
 		}
 
@@ -398,7 +417,7 @@ internal sealed class DrawProbeGame : Main
 		// vanilla's draw of one case is recorded, and the next case still runs.
 		for (int i = 0; i < npcTypes.Length; i++)
 		{
-			DrawRecorder.Mark("npc " + npcTypes[i]);
+			DrawRecorder.Mark("npc " + npcLabels[i]);
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
 			try
 			{
@@ -409,7 +428,7 @@ internal sealed class DrawProbeGame : Main
 					dn.SetFrameSize(); // DrawNPCDirect's first step (idempotent): the frame the draw reads
 					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
 					var ic = System.Globalization.CultureInfo.InvariantCulture;
-					Console.WriteLine("[draw-state] npc " + npcTypes[i]
+					Console.WriteLine("[draw-state] npc " + npcLabels[i]
 						+ " type=" + dn.type + " aiStyle=" + dn.aiStyle
 						+ " pos=" + dn.position.X.ToString("R", ic) + "," + dn.position.Y.ToString("R", ic)
 						+ " size=" + dn.width + "," + dn.height
@@ -433,7 +452,7 @@ internal sealed class DrawProbeGame : Main
 			}
 			catch (Exception e)
 			{
-				Console.WriteLine("[draw-probe] npc " + npcTypes[i] + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
+				Console.WriteLine("[draw-probe] npc " + npcLabels[i] + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
 			}
 			spriteBatch.End();
 		}

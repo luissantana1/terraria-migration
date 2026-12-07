@@ -42,6 +42,8 @@ pub struct FrameInput {
     pub velocity: [f32; 2],
     /// `direction` (-1, 0 or 1): the fighter group turns its `spriteDirection` from it.
     pub direction: i32,
+    /// `ai[2]`: the armed zombies' swing timer (the zombie group shows the swing frames while it is above 0).
+    pub ai2: f32,
     /// `TextureAssets.Npc[type].IsLoaded`. Vanilla returns before any frame change while the sheet is not loaded.
     pub texture_loaded: bool,
 }
@@ -56,6 +58,10 @@ const WALK_GROUP: [i32; 21] = [
 const FIGHTER_GROUP: [i32; 23] = [
     3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691,
 ];
+
+/// The armed zombies (NPC.cs 71793-71865 `case 430:` ... `case 591:`): the fighter's walk frames, after a swing check on
+/// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
+const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
@@ -104,6 +110,12 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         }
         return true;
     }
+    if ZOMBIE_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            zombie_group(input, state);
+        }
+        return true;
+    }
     if FAELING_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             faeling_group(input, state);
@@ -111,6 +123,25 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         return true;
     }
     false
+}
+
+/// NPC.cs 71801-71820: while `ai[2]` is above 0 the swing frame is 3 (below 5), 4 (below 10), 5 (below 15) or 6, and the
+/// walk state is left alone (no counter or facing change). Otherwise the fighter group (NPC.cs 71821-71865 is the same
+/// walk and turn code as `case 3:`).
+fn zombie_group(input: &FrameInput, state: &mut FrameState) {
+    if input.ai2 > 0.0 {
+        state.frame = if input.ai2 < 5.0 {
+            3
+        } else if input.ai2 < 10.0 {
+            4
+        } else if input.ai2 < 15.0 {
+            5
+        } else {
+            6
+        };
+        return;
+    }
+    fighter_group(input, state);
 }
 
 /// NPC.cs 73655-73666 (`case 677:`): `spriteDirection = direction`, then `frameCounter` goes up by 2 a tick and at 6 it
@@ -202,7 +233,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, texture_loaded: true }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, texture_loaded: true }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -256,7 +287,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, texture_loaded: true }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, texture_loaded: true }
     }
 
     #[test]
@@ -286,7 +317,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, texture_loaded: true }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, texture_loaded: true }, &mut st);
                 st.frame
             })
             .collect();
@@ -295,6 +326,23 @@ mod tests {
         assert_eq!(rows[5], 2);
         assert_eq!(rows[14], 0); // 15 ticks: five rows, back at 0
         assert_eq!(st.sprite_direction, 1);
+    }
+
+    #[test]
+    fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
+        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, texture_loaded: true };
+        advance(&swing(4.0), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (3, 3.0));
+        advance(&swing(9.0), &mut st);
+        assert_eq!(st.frame, 4);
+        advance(&swing(14.0), &mut st);
+        assert_eq!(st.frame, 5);
+        advance(&swing(20.0), &mut st);
+        assert_eq!(st.frame, 6);
+        // ai[2] back to 0: the walk resumes from the counter it kept (3 + 1.5 = 4.5 units, frame 0).
+        advance(&swing(0.0), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (0, 4.5));
     }
 
     #[test]

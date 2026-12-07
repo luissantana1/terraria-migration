@@ -33,6 +33,7 @@ fn main() {
             ai_action: kv["ai"].parse().unwrap(),
             velocity,
             direction: kv["dirIn"].parse().unwrap(),
+            ai2: kv.get("ai2").map_or(0.0, |v| v.parse().unwrap()),
             texture_loaded: true,
         };
         let pre: i32 = kv["pre"].parse().unwrap();
@@ -58,7 +59,9 @@ fn main() {
             entry.1 += 1;
         }
         // spriteDirection is compared for the fighter group only (the walk and flyer groups' writes are not ported yet).
-        if [3, 52, 132, 186, 677].contains(&npc_type) && state.sprite_direction != dir {
+        if [3, 52, 132, 186, 677, 430, 431, 432, 433, 434, 435, 436, 591].contains(&npc_type)
+            && state.sprite_direction != dir
+        {
             entry.3 += 1;
         }
     }

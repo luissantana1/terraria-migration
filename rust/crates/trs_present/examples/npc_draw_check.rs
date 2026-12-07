@@ -33,7 +33,8 @@ fn main() {
             continue;
         };
         let mut tokens = rest.split(' ');
-        let case: i32 = tokens.next().unwrap().parse().unwrap();
+        // The label: the type, or the type and a suffix for a second fixture of the same type (`668h`).
+        let case: String = tokens.next().unwrap().to_string();
         let mut kv = std::collections::HashMap::new();
         for t in tokens {
             if let Some((k, v)) = t.split_once('=') {
@@ -108,9 +109,14 @@ fn main() {
         for (seq, s) in out.iter().enumerate() {
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255.0).round() as i32).collect();
             println!(
-                "{{\"seq\":{},\"tex_type\":{},\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
+                "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
                 seq + 1,
-                npc_type,
+                // The sprite's asset: the NPC's own sheet, or the glow sheet of the Deerclops hit (`Extra_245`).
+                if s.texture == TextureId(1_000_245) {
+                    "Images/Extra_245".to_string()
+                } else {
+                    format!("Images/NPC_{npc_type}")
+                },
                 s.src[0],
                 s.src[1],
                 s.src[2],

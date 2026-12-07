@@ -53,7 +53,7 @@ def read_port(path):
 
 def same(field, a, b):
     if field == "tex":
-        return a == "Images/NPC_%d" % b
+        return a == (b if isinstance(b, str) else "Images/NPC_%d" % b)
     if isinstance(a, list):
         return len(a) == len(b) and all(abs(x - y) <= CLOSE for x, y in zip(a, b))
     if isinstance(a, float) or isinstance(b, float):
