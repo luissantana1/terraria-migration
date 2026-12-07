@@ -21,6 +21,7 @@ pub mod cantalk;
 pub mod npc_cantalk;
 pub mod npc_draw;
 pub mod npc_frame;
+pub mod npc_frame_singles;
 pub mod npc_frame_count;
 pub mod npc_town_sets;
 pub mod npc_trail_readers;

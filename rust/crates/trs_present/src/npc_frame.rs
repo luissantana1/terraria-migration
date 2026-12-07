@@ -120,6 +120,9 @@ pub struct FrameInput {
     pub talk: Talk,
     /// `Main.npc[ai[0]]` for 416 (the vortexian's crystal); `None` for the other types and when there is no such NPC.
     pub host: Option<Host>,
+    /// `ai[3]` (471 reads it) and `localAI[0]` (168 and 470 read it), from the snapshot row.
+    pub ai3: f32,
+    pub local_ai0: f32,
 }
 
 /// What the emote exchange of `ai[0]` 3/4 and 16/17 reads (NPC.cs 70095-70400). `can_talk` is `NPC.CanTalk` of this NPC
@@ -501,6 +504,9 @@ pub fn advance_fx(input: &FrameInput, state: &mut FrameState, rng: &mut UnifiedR
 }
 
 fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) -> bool {
+    if crate::npc_frame_singles::covers(input.npc_type) {
+        return crate::npc_frame_singles::advance(input, state);
+    }
     if WALK_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             walk_group(input, state);
@@ -2301,7 +2307,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -2355,7 +2361,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }
     }
 
     #[test]
@@ -2385,7 +2391,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }, &mut st);
                 st.frame
             })
             .collect();
@@ -2399,7 +2405,7 @@ mod tests {
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
         let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
-        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
         advance(&swing(9.0), &mut st);
@@ -2427,7 +2433,7 @@ mod tests {
     }
 
     fn skeleton(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }
     }
 
     #[test]
@@ -2474,7 +2480,7 @@ mod tests {
     }
 
     fn town(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0 }
     }
 
     #[test]
@@ -2741,6 +2747,8 @@ mod tests {
             texture_loaded: true,
             talk: Talk::default(),
             host: None,
+            ai3: 0.0,
+            local_ai0: 0.0,
         };
         let mut st = FrameState { frame: 3, ..Default::default() };
         advance(&FrameInput { host: Some(Host { npc_type: 415, texture_loaded: true, frame: 5 }), ..base(416, 0.0) }, &mut st);

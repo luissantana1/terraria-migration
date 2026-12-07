@@ -2709,3 +2709,28 @@ frame ticks for 520 now match (the "frame ticks without a port path 115" note is
 Sweep: 257 PASS, 417 NO_PORT_PATH, 35 THROWS, 1 UNSTABLE, DRAW / FRAME mismatches 0 / 0 (unchanged: 520 was not passing before).
 Smoke: the flag-off `world_snapshot` and `cargo test` are as in the 468/481 section (the code change is in a draw-time path that
 only runs for types in `PORTED_DRAW`; the flag-off cmp is repeated in the commit).
+
+## 7c part 5 status (2026-12-07, aiStyle 3 singles and the `case 46:` critters): 308 PASS
+
+**Port.** New module `trs_present/src/npc_frame_singles.rs` (`SINGLES`, `advance`; dispatched first in `npc_frame::advance_with`):
+the FindFrame blocks of 379-383, 385-389, 391 (NPC.cs 72495-72700), 243, 164/236/239/530, 163, 67/217-220, 109, 199, 480, 482, 631, 466,
+471, 166, 351, 343, 290, 110/214-216/293, 206, 350, 111/291/292, 257, 258, 348, 349, 168/470, the shared `case 46:` block (46, 47, 303, 337,
+443, 464, 540, 614, 646-652; aiStyle 3 and 7) and 624, each literally in index units. `FrameInput` gains `ai3` (471) and `local_ai0`
+(168/470), filled by the client from the snapshot row (`ai[3]`, `local_ai[0]`); the sweep checker reads them as `ai3`/`lai0` when the
+log has them (the current sweep does not: 0, as in vanilla's `SetDefaults`). 631 with `ai[2]` in (0, 100) reads the target player and
+`Collision.CanHit`: not handled (the client keeps its fallback). Draw unchanged.
+
+| Measure | Before (`0b401c7`) | After |
+|---|---|---|
+| PASS | 257 | **308** (+51: 46, 47, 67, 109-111, 163, 164, 166, 168, 199, 206, 214-220, 236, 239, 243, 257, 258, 290-293, 303, 337, 343, 348-351, 379, 380, 385, 391, 443, 464, 466, 470, 471, 480, 482, 530, 540, 614, 624, 631) |
+| NO_PORT_PATH | 417 | 366 |
+| THROWS / UNSTABLE | 35 / 1 | 35 / 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 256 | **307** |
+
+Frame ticks now match but the draw does not (own draws, not ported): 381-383, 386-389, 646-652. Not ported: 461 and 586 (their `wet`
+branch writes `direction` and reads `wet`, which the snapshot does not carry; the 7c audit's B2 types) and 469 (`ai[2] == 1` writes
+`direction`). The sweep runs `ai[0..3]` and `localAI[0]` at 0, so the `ai[2]` attack frames (379/380, 386, 110 group, 206, 350, 111 group,
+290, 480/482's `ai[2] < 0`), 466's `ai[2] < 0`, 471's `ai[3]`, 387's `ai[0]` and 168/470's `localAI[0]` rows are ported from the code and
+not compared yet. Smoke: `cargo test --release -p trs_present -p trs_client` (25, 178); flag-off `world_snapshot` (2145,274)
+byte-identical to `scratchpad/flagoff-base.png`; `gen-npc-ported-draw.py --check` ok. Probe unchanged.

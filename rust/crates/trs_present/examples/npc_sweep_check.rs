@@ -177,6 +177,8 @@ fn main() {
                 texture_loaded: true,
                 talk: Default::default(),
                 host: None,
+                ai3: kv.get("ai3").map_or(0.0, |v| v.parse().unwrap()),
+                local_ai0: kv.get("lai0").map_or(0.0, |v| v.parse().unwrap()),
             };
             let mut fx = FrameEffects::default();
             let handled = advance_fx(&input, &mut entry.0, &mut entry.1, &mut fx);

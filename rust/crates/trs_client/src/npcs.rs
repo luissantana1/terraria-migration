@@ -397,6 +397,8 @@ impl Npcs {
                     texture_loaded: self.tex.contains_key(&r.type_),
                     talk,
                     host,
+                    ai3: r.ai[3],
+                    local_ai0: r.snap.local_ai[0],
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
@@ -655,6 +657,8 @@ mod tests {
                 texture_loaded: true,
                 talk: Default::default(),
                 host: None,
+                ai3: 0.0,
+                local_ai0: 0.0,
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();
