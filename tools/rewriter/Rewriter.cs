@@ -8,6 +8,7 @@
 //   rewriter --rsp <refs.rsp> --mode liquid-complete [--apply]
 //   rewriter --rsp <refs.rsp> --mode tile-grid [--apply]
 //   rewriter --rsp <refs.rsp> --mode tile-grid-owner [--apply]
+//   rewriter --rsp <refs.rsp> --mode draw-record [--apply]   (host tree: Main draw methods, DRAW_RECORD recorder)
 //   rewriter --rsp <refs.rsp> --mode solid-collision [--apply]
 //   rewriter --rsp <refs.rsp> --mode solid-tiles [--apply]
 //   rewriter --rsp <refs.rsp> --mode empty-tile [--apply]
@@ -132,7 +133,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "entity-struct-calls" && mode != "draw-record") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -241,6 +242,7 @@ internal static class Program
 		if (mode == "tile-grid") return RewriteTileGrid(compilation, trees, texts, apply);
 		if (mode == "entity-struct-calls") return RewriteEntityStructCalls(compilation, trees, texts, apply);
 		if (mode == "tile-grid-owner") return RewriteTileGridOwner(trees, texts, apply);
+		if (mode == "draw-record") return RewriteDrawRecord(compilation, trees, texts, apply);
 
 		var entity = compilation.GetTypeByMetadataName(targetType);
 		if (entity == null) { Console.Error.WriteLine(targetType + " not found in the compilation"); return 3; }
@@ -3586,6 +3588,92 @@ internal static class Program
 		}
 		var edits = outputs.Select(kv => (kv.Key, 0, texts[kv.Key].Length, kv.Value)).ToList();
 		return Apply(edits, texts, apply, "tile-grid");
+	}
+
+	// plan 69 (7a, question 3): the draw-record mode. In Main's NPC, projectile and dust draw methods, every
+	// SpriteBatch.Draw call becomes Terraria.PortDiag.DrawRecorder.Draw(receiver, args...). The recorder logs the call
+	// when DRAW_RECORD is set and then forwards to the same SpriteBatch overload, with the same arguments in the same
+	// order, so the game does the same work. Only overloads listed in DrawRecordOverloads are rewritten; any other
+	// shape is reported and refused. A second run finds no SpriteBatch.Draw left and changes nothing.
+	private static readonly string[] DrawRecordOverloads =
+	{
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, float, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
+	};
+
+	private static bool IsDrawRecordMethod(string name) =>
+		name == "DrawNPC" || name.StartsWith("DrawNPC", StringComparison.Ordinal)
+		|| name == "DrawProj" || name.StartsWith("DrawProjDirect", StringComparison.Ordinal)
+		|| name == "DrawDust";
+
+	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
+	{
+		private readonly SemanticModel _model;
+		private readonly INamedTypeSymbol _spriteBatch;
+		public readonly SortedDictionary<string, int> Counts = new SortedDictionary<string, int>();
+		public readonly List<string> Manual = new List<string>();
+		public int Edits;
+		private readonly string _file;
+
+		public DrawRecordRewriter(SemanticModel model, INamedTypeSymbol spriteBatch, string file)
+		{
+			_model = model;
+			_spriteBatch = spriteBatch;
+			_file = file;
+		}
+
+		public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax node)
+		{
+			var member = node.Expression as MemberAccessExpressionSyntax;
+			if (member == null || member.Name.Identifier.ValueText != "Draw") return base.VisitInvocationExpression(node);
+			var sym = _model.GetSymbolInfo(node).Symbol as IMethodSymbol;
+			if (sym == null || sym.Name != "Draw" || !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch))
+				return base.VisitInvocationExpression(node);
+
+			var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+			var cls = node.Ancestors().OfType<ClassDeclarationSyntax>().FirstOrDefault();
+			if (method == null || cls == null || cls.Identifier.ValueText != "Main" || !IsDrawRecordMethod(method.Identifier.ValueText))
+				return base.VisitInvocationExpression(node);
+
+			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
+			string where = _file + " " + method.Identifier.ValueText + " line " + (node.GetLocation().GetLineSpan().StartLinePosition.Line + 1);
+			var args = node.ArgumentList.Arguments;
+			// Named arguments stay as written (same evaluation order); their names must be the overload's parameter names,
+			// which the recorder's overloads share with FNA's SpriteBatch.Draw.
+			bool plain = args.All(a => a.RefKindKeyword.IsKind(SyntaxKind.None)
+				&& (a.NameColon == null || sym.Parameters.Any(p => p.Name == a.NameColon.Name.Identifier.ValueText)));
+			if (!plain || args.Count != sym.Parameters.Length || !DrawRecordOverloads.Contains(key))
+			{
+				Manual.Add(where + ": " + key);
+				return base.VisitInvocationExpression(node);
+			}
+			Counts[method.Identifier.ValueText + " | " + key] = Counts.GetValueOrDefault(method.Identifier.ValueText + " | " + key) + 1;
+			Edits++;
+
+			var visitedArgs = args.Select(a => (ArgumentSyntax)Visit(a)).ToList();
+			var receiver = SyntaxFactory.Argument(((ExpressionSyntax)Visit(member.Expression)).WithoutTrivia());
+			var callee = SyntaxFactory.ParseExpression("global::Terraria.PortDiag.DrawRecorder.Draw");
+			var list = new List<ArgumentSyntax> { receiver };
+			list.AddRange(visitedArgs.Select(a => a.WithoutTrivia()));
+			return SyntaxFactory.InvocationExpression(callee, SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(list)))
+				.WithTriviaFrom(node);
+		}
+	}
+
+	private static int RewriteDrawRecord(Compilation compilation, List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var spriteBatch = compilation.GetTypeByMetadataName("Microsoft.Xna.Framework.Graphics.SpriteBatch");
+		if (spriteBatch == null) { Console.Error.WriteLine("draw-record: SpriteBatch not found in the compilation; nothing written"); return 3; }
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Main.cs"));
+		if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one Terraria/Main.cs; nothing written"); return 4; }
+		var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, Rel(tree.FilePath));
+		var output = rewriter.Visit(tree.GetRoot()).ToFullString();
+		foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);
+		foreach (var m in rewriter.Manual) Console.Error.WriteLine("  MANUAL (not rewritten): " + m);
+		if (rewriter.Manual.Count > 0 && apply) { Console.Error.WriteLine("draw-record: " + rewriter.Manual.Count + " MANUAL site(s); refusing to apply"); return 4; }
+		if (apply && rewriter.Edits > 0) File.WriteAllText(tree.FilePath, output);
+		Console.WriteLine("draw-record " + (apply ? "applied" : "would apply") + ": " + rewriter.Edits + " edit(s) in " + (rewriter.Edits > 0 ? 1 : 0) + " file(s), " + rewriter.Manual.Count + " manual");
+		return 0;
 	}
 
 	private sealed class TileArrayAssignmentRewriter : CSharpSyntaxRewriter
