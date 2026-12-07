@@ -99,7 +99,7 @@ Sizes are lines of C# unless stated.
 
 | | What | Headless check (data) | On-screen gate |
 |---|---|---|---|
-| 7a | **Plumbing.** (i) Snapshot: the fields draw needs, `frame` as an index; the exact field list by grep from the draw code. (ii) `Sprite` gains rotation, origin, flip and a blend mode (one pipeline per mode: premultiplied alpha, additive). (iii) A draw-list module (`trs_present`, see below) that turns a snapshot into `Sprite`s, with stand-in rectangles for every entity. (iv) **Spike:** can vanilla's draw code run headless (FNA with no window, recording SpriteBatch)? Result decides how 7c-7g are checked. | `SimSnapshotSweep` extended to the new fields: 0 mismatches. Pipeline test per blend mode; validation clean. Spike result written into the plan | not yet |
+| 7a | **Plumbing.** (i) Snapshot: the fields draw needs, `frame` as an index; the exact field list by grep from the draw code. (ii) `Sprite` gains rotation, origin, flip and a blend mode (one pipeline per mode: premultiplied alpha, additive). (iii) A draw-list module (`trs_present`, see below) that turns a snapshot into `Sprite`s, with stand-in rectangles for every entity. (iv) **Spike:** can vanilla's draw code run headless (FNA with no window, recording SpriteBatch)? Result decides how 7c-7g are checked. | `SimSnapshotSweep` extended to the new fields: 0 mismatches. Pipeline test per blend mode; validation clean. Spike result written into the plan | done (2026-12-06): spike result below; the projectile path records (9, 408, 982); 466 records nothing (DelegateMethods, outside the shim) |
 | 7b | **Dust and gore.** Native pools (6,001 dust, 601 gore, as vanilla). `UpdateDust` and `UpdateGore` as ported functions run at the tick rate on the presentation side, with their light read from the light map and their collision from the tile grid. Spawns from the effect queue (every dust and gore effect kind). Extension slot on each record (§10 rule 5). Draw: `DrawDust` / gore draw as `Sprite`s, additive where vanilla is. | Dump vanilla's `UpdateDust` / `UpdateGore` on seeded dust and gore sets with fixed light, tile and wind inputs (`DUST_DUMP`, the same method as `WORLD_LIGHT_DUMP`); the port runs the same; every field of every slot per tick compared. Target: 0 differences beyond float noise, with the random stream seeded the same on both sides | after 7b, with 7c-7e (dust is in every scene) |
 | 7c | **NPC frames and draw.** (i) Frame selection (`FindFrame`'s logic, index units, the `IsLoaded` gate removed from the simulation) ported into the native NPC module, because the AI reads the frame. (ii) `DrawNPCDirect`, `DrawNPCExtras` and the 7 special draws as draw-command code, with a per-type dispatch table (pre, post and instead hooks, §10). (iii) `FindFrame`'s dust and gore go through the effect queue; the `dust.velocity /= 2` read-backs become effect payload fields. | (i) Dump vanilla's `FindFrame` per tick for every NPC type over the gameplay test's runs (plan 64 trace), frame index and `frameCounter` compared: 0 differences. Also the gameplay trace: the frame-driven events must be identical. (ii) Draw commands (source rectangle, origin, colour, effects, position) for a fixture set of NPCs, dumped from vanilla with the recording shim (if 7a's spike passes) and compared | after 7c, on the NPC scenes |
 | 7d | **Projectiles.** `DrawProjDirect` and the 22 `DrawProj_*` special draws, the trail history, `DrawProjWithStarryTrail`, as draw-command code with the per-type dispatch table. | Draw commands from vanilla for a fixture set of projectiles (every special case at least once), compared field by field | after 7d, on the projectile scenes |
@@ -206,7 +206,7 @@ Order and flexibility:
 | (i) `Sprite`: rotation, origin, flips, blend (`Alpha`, `Additive`) | done | `8fda0e4` |
 | (ii) snapshot fields: `EntitySnap` additions, version bump, layout check | done (2026-12-06): snapshot version 2 (`SNAP_VERSION`, `trs_sim_snapshot_version`, checked at start-up with the sizes). Added: `frame` as the NPC's index (`frame.Y / num`, `num` = 1 on a server), `frame_x/width/height` (NPC `frame` rectangle), `frame_counter` (f64: NPC `frameCounter` is a double), `local_ai[4]`, `gfx_offset_y`, `hide`, `color` (RGBA: NPC and item `color`). Prev and cur positions were already there. No shader id: vanilla's NPC and projectile have none (the dye lives in the player record, 7e). Not added yet (7c-7e): projectile `oldPos`/`oldRot` trails, player draw info | see the 7a part (ii) commit below |
 | (iii) `trs_present` skeleton: draw list, interpolation, dispatch with pre/instead/post; stand-ins behind `TRS_ENTITIES=1` | done | `c4cb94b` |
-| (iv) headless draw-recording spike | (1) works, (2) works, (3) **partly**: NPC and dust draws recorded; projectile draw blocked (NullReferenceException in `DrawProjDirect`, cause not yet found). Shim and probe built and committed | 7a part i `1dc7ba0` and `e51c738` (rewriter mode, recorder); part ii `1f4a938` (probe); the result is below |
+| (iv) headless draw-recording spike | **done** (2026-12-06): (1) works, (2) works, (3) works for NPC, projectile and dust draws (the projectile null was `Extra[91]`, see the spike result). Known gap: draws through `DelegateMethods` are not in the shim (projectile 466) | `1dc7ba0`, `e51c738` (rewriter mode, recorder); `1f4a938` (probe); `6305578` (the null fixed); `048d86f` (the cases, marks); result below |
 
 **Checks (part i).** The world snapshots (`world_snapshot`, The_Dope_Base at dusk, Kingdom_of_Hoodlums at noon, the
 sprite `snapshot` example) are byte-identical to a clean export of HEAD built on its own (same PNG hash). `light_compare`:
@@ -237,81 +237,99 @@ that run decodes to 23 entities, and `cargo run -p trs_client --example entities
 **Snapshot note for part (ii).** Current `EntitySnap` (Rust, `sim/snapshot.rs`) has no `localAI`, frame size, `hide`,
 `gfxOffY`, colour or shimmer fields, and the player draw info is missing: plan 69's list above still stands for 7c-7e.
 
-### 7a spike result (2026-12-06): (1) works, (2) works, (3) partly
+### 7a spike result (2026-12-06): (1) works, (2) works, (3) works (projectile path included)
 
 Run with the user's approval (2026-12-06). Nothing was shown on screen: every run used `SDL_VIDEODRIVER=offscreen` with no
 `DISPLAY`, one process at a time, each run under 2 minutes. Probes: `csharp/spike/headless/` (not in the game build).
 
 1. **Headless GraphicsDevice: works** (`DeviceProbe.cs`, FNA3D on Vulkan, offscreen; `LD_LIBRARY_PATH` must name the real `lib64`).
 2. **Content loader: works** (`TextureProbe.cs`): `Images/NPC_1` 32x52, `Images/Projectile_9` 22x24, `Images/Dust` 1000x120. Needs
-   `Content` as the root, `MONO_IOMAP=all`, and the embedded libraries beside the exe under their assembly names
-   (`ReLogic.dll`, `Newtonsoft.Json.dll`, ...; the reference tree stores them as `Terraria.Libraries.<...>.dll`).
-3. **Draw recording: partly.**
-   - (a) **Shim, done.** `tools/rewriter --mode draw-record` rewrote 336 `SpriteBatch.Draw` sites into
-     `Terraria.PortDiag.DrawRecorder.Draw(receiver, args...)`: Main's `DrawNPC*`, `DrawProj*`, `DrawDust`, `EntitySpriteDraw`,
-     and `DrawData.Draw` (`DataStructures/DrawData.cs`). The recorder forwards to the same overload with the same arguments;
-     with `DRAW_RECORD` unset it only forwards. Second apply: 0 edits. `build-host.sh` and `build-server.sh`: errors=0.
-   - (b) **Probe, partly working.** `tools/build-draw-probe.sh` compiles the host sources with `DrawRecordProbe.cs` as the entry
-     point (`csc -main`) into `reports/draw-probe/` (gitignored). The probe does not run `Main.Initialize` (it starts the RGB
-     SDKs, which need native libraries) or `Main.LoadContent` (its `UseResourcePacks` step reads the save folder). It sets the
-     same parts itself: asset services, SpriteBatch, view matrices, content source, texture tables (the same asset names and mode
-     as `LoadTextures`), `LoadContent_Shaders` (by reflection), lighting initialised with no light, a 40x40 window of air, the
-     NPC, projectile and dust arrays, and the seeded entities. Then it calls vanilla `DrawNPCDirect` (blue slime, type 1, frame 0),
-     `DrawProjDirect` (projectile 9) and `DrawDust` (24 dust from `Dust.NewDust` with a seeded `UnifiedRandom`).
-   - (c) **Blocker, open.** `DrawProjDirect` throws a `NullReferenceException` before its first `SpriteBatch.Draw`. The probe
-     guards that call, records the failure, and continues, so the NPC and the dust are recorded. The null is not found: the
-     texture (`TextureAssets.Projectile[9].Value`), the owner player and `oldPos` are set; `projFrames` is filled only by
-     `Initialize_TileAndNPCData1`, which the probe does not call. Candidates: statics that `Main.Initialize` sets (not run) or
-     that the probe skips. Next: a debugger or an IL-offset map of `DrawProjDirect` at `0x0f19b`, or the same probe with the
-     server's full static setup (see below).
-   - (d) **Server setup tried, not used.** `Initialize_AlmostEverything` (the server's full static setup, reflection) fails in
-     `BestiaryDatabaseNPCsPopulator.AddTownNPCs_Manual` (a missing dictionary key, most likely a localization table that the
-     probe does not load). The probe keeps the piecewise setup.
-   - (e) **Determinism.** Two runs give identical output (26 lines, `cmp` equal). With `DRAW_RECORD` unset: the same probe output
-     and no file.
+   `Content` as the root, `MONO_IOMAP=all`, and the embedded libraries beside the exe under their assembly names.
+3. **Draw recording: works** for NPC, projectile and dust draws.
+   - (a) **Shim:** `tools/rewriter --mode draw-record` rewrote 336 `SpriteBatch.Draw` sites in Main's `DrawNPC*`, `DrawProj*`,
+     `DrawDust`, `EntitySpriteDraw` and `DrawData.Draw` (`DataStructures/DrawData.cs`) into `DrawRecorder.Draw`, which forwards to the
+     same overload. With `DRAW_RECORD` unset it only forwards.
+   - (b) **The projectile null, found (`6305578`).** `DrawProjDirect` threw at IL `0x0f19b`. `tools/` has no disassembler, so the
+     portable PDB's sequence points were read (`System.Reflection.Metadata`, a scratch tool outside the repo): `0x0f19b` is
+     `Main.cs` line 32098, `Rectangle value34 = value33.Frame();`, where `value33 = TextureAssets.Extra[91].Value`. The probe never
+     loaded `TextureAssets.Extra` (vanilla's `AssetInitializer` loads `Images\Extra_0..ExtrasID.Count-1`), so the texture was null.
+     Not a bug in vanilla's draw code. Fixed in the probe: it loads the `Extra` textures with vanilla's names, and calls
+     `Initialize_TileAndNPCData1` (the `projFrames` and `tileGlowMask` fills) by reflection.
+   - (c) **Cases (`048d86f`).** Each case is drawn in its own Begin/End, preceded by a mark line. Setup in the probe (not vanilla's
+     draw code): NPC at `(6400 + 96 i, 4800)`, projectile at `(6400 + 96 i, 4900)`, the window of air, `Lighting.Initialize()`
+     with no lights, the dust from `Dust.NewDust` with a seeded `UnifiedRandom`. Results:
 
-**Record format** (`DRAW_RECORD=<path>`, JSON lines, one per `SpriteBatch.Draw` call, in call order; `DrawRecorder.cs`):
-`seq`, `caller` (the Main or DrawData method that made the call), `shape` (`pos+src+rot+origin+fscale` for the float-scale
-overload, `pos+src+rot+origin+vscale` for the Vector2-scale one, `dstrect+src+rot+origin` for the rectangle destination),
-`tex` (the asset path the probe registers, e.g. `Images/NPC_1`), `tex_size`, `src` (source rectangle or null), `dst` (position,
-or the destination rectangle `[x,y,w,h]`), `rot`, `origin`, `scale` (`[sx,sy]`), `color` `[r,g,b,a]`, `fx` (SpriteEffects as an
-int), `depth` (layer depth). Sample (blue slime, `DrawNPCDirect`):
+| Case | Draw path | Needs (what the probe sets) | Records | Result |
+|---|---|---|---|---|
+| NPC 1 (blue slime) | `DrawNPCDirect` | its texture | 2 | works |
+| NPC 2 (Demon Eye, multi-frame) | `DrawNPCDirect` | `FindFrame()` on the seed (frame 0 of 2: `src` `[0,0,38,24]` of `38x48`) | 1 | works |
+| NPC 668 (Deerclops) | `DrawNPCDirect_Deerclops` (special) | nothing beyond its texture | 1 | works (one draw in this state) |
+| NPC 677 (Faeling) | `DrawNPCDirect_Faeling` (special) | nothing beyond its texture | 22 | works; the positions come out far off screen (`dst` near `(-6009, -4466)`), not investigated: treat as a state fixture, not a picture |
+| Projectile 9 | `EntitySpriteDraw` via `DrawProjDirect` (type 9 branch) | `Extra` textures (`Extra_91`), `projFrames` (`Initialize_TileAndNPCData1`) | 6 | works |
+| Projectile 408 (MiniSharkron, trail) | `EntitySpriteDraw` via `DrawProjDirect` (oldPos trail) | `oldPos` filled (a straight trail in the seed) | 5 | works |
+| Projectile 982 (Excalibur, special) | `DrawProj_Excalibur` | swing state: `ai[1]` (length) and `localAI[0]` (time); with 0/0 the geometry is NaN | 60 | works (no NaN with the seeded state) |
+| Projectile 466 (CultistBossLightningOrbArc, trail) | `DrawProjDirect` branch, drawn through `DelegateMethods` and `Utils` | n/a | 0 | **not recorded**: the draw calls are outside the shim's scope |
+
+   - (d) **Determinism:** two runs of the full probe give identical records (`cmp` equal: `record-f`, `record-g`, run with the
+     seeded Excalibur state; same for `record-d`/`record-e` before it).
+   - (e) **Server setup, not used:** `Initialize_AlmostEverything` fails in `BestiaryDatabaseNPCsPopulator.AddTownNPCs_Manual`
+     (a missing dictionary key). The probe keeps the piecewise setup.
+
+**Record format** (`DRAW_RECORD=<path>`, JSON lines; `DrawRecorder.cs`). Two kinds of line:
+- a mark, `{"mark":"<case>"}` (`npc 2`, `proj 408`, ...), written by `DrawRecorder.Mark` before the case's draws; marks take no seq;
+- a draw, one per `SpriteBatch.Draw` call in call order: `seq`, `caller` (the method that holds the `Draw` call: for projectile
+  and most entity draws `EntitySpriteDraw`, for NPC special draws the `DrawNPCDirect_*` method; the case's entity comes from the
+  mark), `shape` (`pos+src+rot+origin+fscale` for the float-scale overload, `pos+src+rot+origin+vscale` for the Vector2-scale one,
+  `dstrect+src+rot+origin` for the rectangle destination), `tex` (asset name, e.g. `Images/NPC_1`), `tex_size`, `src` (or null), `dst`
+  (position, or the rectangle `[x,y,w,h]`), `rot`, `origin`, `scale` (`[sx,sy]`), `color` `[r,g,b,a]`, `fx` (SpriteEffects int),
+  `depth`. Sample (projectile 9, the glow `Extra_91`, the first of its six):
 
 ```
-{"seq":1,"caller":"DrawNPCDirect","shape":"pos+src+rot+origin+fscale","tex":"Images/NPC_1","tex_size":[32,52],"src":[0,0,32,26],"dst":[412,309],"rot":0,"origin":[16,13],"scale":[1,1],"color":[0,0,0,80],"fx":0,"depth":0}
+{"seq":27,"caller":"EntitySpriteDraw","shape":"pos+src+rot+origin+vscale","tex":"Images/Extra_91","tex_size":[34,90],"src":[0,0,34,90],"dst":[409.5,409.5],"rot":1.57079637,"origin":[17,10],"scale":[0.9,0.9],"color":[40,4,57,57],"fx":0,"depth":0}
 ```
 
-The lighting in this record is a stub (vanilla's `Lighting.Initialize` with no sources, so the colour is what that state gives,
-not a lit world); the 7c-7g checks must compare under the same stub on both sides.
+**Exact setup steps** (what the spike runs):
+1. `tools/build-draw-probe.sh` writes `reports/draw-probe/Terraria.exe` and `.pdb` (gitignored).
+2. Scratch run folder (`<scratchpad>/probe7a`, never the game's runtime): a real copy of `Terraria.exe`, `Terraria.pdb` and
+   `Terraria.bin.x86_64` (copies, not symlinks: the launcher resolves the assembly folder from a symlinked binary, which is how the
+   first attempt ran the normal client); symlinks to `runtime/` and to the reference's `work/embedded` libraries (as in the first
+   run folder); a `lib64` link to `runtime/lib64`.
+3. Run, from the run folder, one process at a time, killed by PID if needed:
+   `env -u DISPLAY SDL_VIDEODRIVER=offscreen MONO_IOMAP=all LD_LIBRARY_PATH=<run>/lib64 XDG_DATA_HOME=<run>/xdg/data XDG_CONFIG_HOME=<run>/xdg/config XDG_CACHE_HOME=<run>/xdg/cache DRAW_RECORD=<run>/record.jsonl timeout 150 ./Terraria.bin.x86_64 Terraria.exe`
+   The probe sets `Program.SavePath` to `<run>/save` before the game object exists; the XDG variables keep the run out of
+   `~/.local/share/Terraria` and `~/.cache`. Expected output: `[draw-probe] done` and no `draw failed` line (case 466 records
+   nothing but does not fail).
+4. Repeat with `record-2.jsonl`, `cmp` must be equal.
 
-**What 7c-7g get from this.** NPC and dust draw lists can be compared against the record now (for the NPC type and the dust in
-the probe, and any type the probe is extended to). Projectile draw lists, and the other NPC types, use the fallback below until
-the `DrawProjDirect` null is fixed; the probe then gets projectile 9 and the same check runs.
+**What 7c-7g get from this.** NPC and projectile draw lists for the cases above can be compared against the record now, under
+the same lighting stub on both sides (no lights, no world). Cases not in the table (other NPC types, other projectiles, the player
+dye draws, `DelegateMethods` draws) use the fallback below: the data vanilla's non-draw code computes plus the draw order read
+from the code (Risk 1). Adding a case is a `npcTypes`/`projTypes` entry plus its needs; adding `DelegateMethods` to the shim is a
+rewriter change (it is the one known gap).
 
-**Fallback (7c-7g), in force for what the probe does not reach:** the data vanilla's non-draw code computes (frames, source
-rectangles from the dumped texture sizes, alpha, scale) plus the draw order read from the code (Risk 1).
+**Fallback (7c-7g), in force only for what the probe does not reach** (see the list above).
 
-## Handoff (2026-12-06, after 7a part iv)
+## Handoff (2026-12-06, after 7a part v)
 
-- **Done:** 7a part (i) `8fda0e4` (Sprite fields and blend), part (ii) `c34bbc5` (snapshot v2 drawing fields, the
-  `SIM_SNAPSHOT_DUMP` dump, `TRS_SNAPSHOT_DUMP` for the client's stand-ins), part (iii) `c4cb94b` (`trs_present`, stand-ins
-  behind `TRS_ENTITIES=1`), spike questions (1) and (2) (`d3ae4a6`), and spike question (3) in part: the draw-record rewriter
-  mode and recorder (`1dc7ba0`, `e51c738`) and the probe (`1f4a938`). The spike result above records what works.
-- **Remaining in 7a:** the `DrawProjDirect` null (the projectile draw, and so the projectile part of the recording). Find it
-  (a debugger on the probe, or an IL-offset map of `DrawProjDirect` at `0x0f19b`), set what it reads in the probe, and check
-  that projectile 9's record gets its first line. Then 7a is done. Until then, 7a is open and 7c-7g use the fallback for
-  projectiles.
-- **Not done in 7a (for 7c-7e, not blockers for 7b):** projectile `oldPos`/`oldRot` (trails), the player draw info
+- **Done in 7a:** part (i) `8fda0e4` (Sprite fields and blend), part (ii) `c34bbc5` (snapshot v2 drawing fields, the
+  `SIM_SNAPSHOT_DUMP` dump, `TRS_SNAPSHOT_DUMP`), part (iii) `c4cb94b` (`trs_present`, stand-ins behind `TRS_ENTITIES=1`), spike
+  questions (1), (2) and (3) (`d3ae4a6`, `1dc7ba0`, `e51c738`, `1f4a938`, then this part: the null fixed `6305578`, the cases and
+  the record marks `048d86f`). The spike result above says what works and what each case needs.
+- **7a is done.** The projectile path records (9, 408, 982) and is deterministic. One known gap goes to 7c-7e: projectile 466's draws
+  go through `DelegateMethods` and `Utils`, which the shim does not rewrite, so it records nothing. Fix it when a 7c-7e check needs
+  those draws (a rewriter change to the `DelegateMethods` draw helpers, or the fallback for that projectile).
+- **Not done in 7a (for 7c-7e, not blockers for 7b):** projectile `oldPos`/`oldRot` in the snapshot (trails), the player draw info
   (`PlayerDrawSet`, 7e), `NonPremultiplied` blend (added with its first caller).
-- **Oracle smoke:** the server was not touched (the rewriter mode runs on the host tree only), so no oracle run was needed for
-  these commits. `build-host.sh` and `build-server.sh` errors=0. No Rust crate was touched (no `cargo test` needed).
+- **Oracle smoke:** the server was not touched (the probe and the recorder are client-side), so no oracle run was needed.
+  `tools/build-host.sh` errors=0 after `DrawRecorder.Mark`. `tools/build-server.sh` not run (server not touched). No Rust crate
+  was touched (no `cargo test` needed).
 - **Checks to rerun after any change to `Sprite`, the Vulkan path or `trs_present`:** `cargo test --release -p
   trs_render_vk -p trs_render -p trs_present -p trs_client -p trs_world`; the world snapshots and the plan 68 checks
   (`light_compare` 0 differences, `sky_compare` with `SKY_ATMO=0`, `trs_render_vk --test light`) and plan 67's
   `frame_compare` (0 differences). Their commands are in plans 67 and 68.
-- **Rules that held:** no window was opened (offscreen only). One process at a time. The real saves and the install were not
-  written. One exception to record: the first probe attempt ran the normal client (`runtime/Terraria.exe`, default save
-  folder), because the Mono launcher resolved the assembly folder from a symlinked binary. It was stopped by its own
-  failure; the save folder's files were checked afterwards (none changed after the run started). Later runs use a scratch
-  run folder with a copy of the binary and the probe as `Terraria.exe`.
-- **Decisions for the user:** none open for 7a.
+- **Rules that held:** no window was opened (offscreen only). One process at a time. Every probe run used a scratch run folder
+  with a copy of the binary and the XDG variables pointing into the run folder; the real saves and the sandbox were not touched.
+  The first attempt (before the spike result) ran the normal client; its save folder was checked afterwards (none changed).
+- **Decisions for the user:** none open for 7a. Open for later steps: whether 7c-7e may use the draw record as the gate for the
+  cases in the table (the record is vanilla's own draw calls under the lighting stub, so it is one; the stub must be the same
+  on both sides).
