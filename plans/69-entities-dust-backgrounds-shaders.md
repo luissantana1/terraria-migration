@@ -204,7 +204,7 @@ Order and flexibility:
 | Part | State | Commit |
 |---|---|---|
 | (i) `Sprite`: rotation, origin, flips, blend (`Alpha`, `Additive`) | done | `8fda0e4` |
-| (ii) snapshot fields: `EntitySnap` additions, version bump, layout check | **not done** (needs a C# change in `csharp/common/PortDiag/SimHost.cs` and the server and host rebuilds; the Rust `EntitySnap` cannot change alone without breaking the layout check) | - |
+| (ii) snapshot fields: `EntitySnap` additions, version bump, layout check | done (2026-12-06): snapshot version 2 (`SNAP_VERSION`, `trs_sim_snapshot_version`, checked at start-up with the sizes). Added: `frame` as the NPC's index (`frame.Y / num`, `num` = 1 on a server), `frame_x/width/height` (NPC `frame` rectangle), `frame_counter` (f64: NPC `frameCounter` is a double), `local_ai[4]`, `gfx_offset_y`, `hide`, `color` (RGBA: NPC and item `color`). Prev and cur positions were already there. No shader id: vanilla's NPC and projectile have none (the dye lives in the player record, 7e). Not added yet (7c-7e): projectile `oldPos`/`oldRot` trails, player draw info | see the 7a part (ii) commit below |
 | (iii) `trs_present` skeleton: draw list, interpolation, dispatch with pre/instead/post; stand-ins behind `TRS_ENTITIES=1` | done | `c4cb94b` |
 | (iv) headless draw-recording spike | **not run** (see the spike result below) | - |
 
@@ -223,6 +223,16 @@ alphas 0, 0.5 and 1, an invisible entity draws nothing, validation 0 and 0. The 
 left, as before. `origin` is in source pixels; the Vulkan side scales it by dst/src. Flips mirror the texture
 coordinates and keep the geometry and its corner tints. Blend is one pipeline per mode in `trs_render_vk`; vanilla's
 `NonPremultiplied` is not added yet (no caller in the 7a scope needs it; add it with the first caller).
+
+**Checks (part ii).** `cargo test --release -p terraria_rs -p trs_client -p trs_present`: all pass (the new dump decoder
+test included). `tools/build-server.sh` and `tools/build-host.sh`: errors=0. Oracle run, The_Dope_Base, 600 ticks,
+`SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1 SIM_SNAPSHOT_DUMP=<file>` plus the module flags (`reports/run-server-13049.log`):
+`[SIM] layout ok ... entity=124/124`, `ticks=718 unhandled=0`, `snapshot sweep: rows 13348, mismatches 0`. The
+`[PROJECTILE] ... mismatches=161` line is the same count as at `fdd31e3` (projectile census, not the snapshot; not new).
+`SIM_SNAPSHOT_DUMP` writes the latest tick's snapshot (format: `terraria_rs::sim::snapshot::decode_dump`);
+`TRS_SNAPSHOT_DUMP=<file>` makes the client's entity stand-ins read it (`trs_client::entities::source`): the dump of
+that run decodes to 23 entities, and `cargo run -p trs_client --example entities` passes with it.
+`terraria_rs` now also builds as an rlib (`crate-type = ["cdylib", "rlib"]`) so `trs_client` can read the snapshot types.
 
 **Snapshot note for part (ii).** Current `EntitySnap` (Rust, `sim/snapshot.rs`) has no `localAI`, frame size, `hide`,
 `gfxOffY`, colour or shimmer fields, and the player draw info is missing: plan 69's list above still stands for 7c-7e.

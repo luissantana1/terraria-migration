@@ -7,4 +7,4 @@ publish.workspace = true
 [lib]
 # Mono's P/Invoke needs a C dynamic library: `libterraria_rs.so` for the DllImport name
 # "terraria_rs".
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]

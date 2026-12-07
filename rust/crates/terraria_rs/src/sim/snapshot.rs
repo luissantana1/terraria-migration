@@ -28,8 +28,9 @@ pub struct EntitySnap {
     pub direction: i8,
     pub sprite_direction: i8,
     pub rotation: f32,
-    /// The animation frame the drawing reads: `npc.frame.Y`, `projectile.frame`, the player's `bodyFrame.Y`, 0 for an
-    /// item.
+    /// The animation frame index the drawing reads (snapshot version 2): an NPC's `frame.Y / num` (the index, not
+    /// pixels: `num` is 1 on a server), a projectile's `frame`; for a player the `bodyFrame.Y` pixels still, and 0 for
+    /// an item.
     pub frame: i32,
     /// `ai[0..4]` (NPC; a projectile's `ai[0..3]` with 0 last), where drawing reads them.
     pub ai: [f32; 4],
@@ -37,7 +38,25 @@ pub struct EntitySnap {
     pub scale: f32,
     /// `life` (NPC, player), `stack` (item), `timeLeft` (projectile).
     pub life: i32,
+    /// Version 2. An NPC's `frame` rectangle: `X` (the column), `Width` and `Height`; 0 for other kinds.
+    pub frame_x: i32,
+    pub frame_width: i32,
+    pub frame_height: i32,
+    /// `frameCounter` (NPC: a double; projectile: an int), the state the frame selection advances.
+    pub frame_counter: f64,
+    /// `localAI[0..4]` (NPC; a projectile's `localAI[0..3]` with 0 last).
+    pub local_ai: [f32; 4],
+    /// `gfxOffY` (NPC, projectile): the drawn offset above the hitbox.
+    pub gfx_offset_y: f32,
+    /// `hide` (NPC, projectile): not drawn when nonzero.
+    pub hide: u8,
+    /// `color` (NPC, item): the tint as RGBA; 0 for other kinds.
+    pub color: [u8; 4],
 }
+
+/// The layout version of [`EntitySnap`] and the snapshot (1: the step 1c fields; 2: the drawing fields of plan 69 7a).
+/// The C# host packs with the same number, and the layout check compares both.
+pub const SNAP_VERSION: u32 = 2;
 
 /// The world state of the tick.
 #[repr(C, packed)]
@@ -58,6 +77,59 @@ pub struct Snapshot {
     pub world: WorldSnap,
     /// Active entities, players first, then NPCs, projectiles, items, each in slot order.
     pub entities: Vec<EntitySnap>,
+}
+
+/// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
+/// (u32), the row count (u32), the world part as its packed bytes and the rows as packed bytes, little-endian.
+pub const DUMP_MAGIC: &[u8; 8] = b"TRSSNAP1";
+
+/// Decode a snapshot dump. Fails on a wrong magic, a different version or a short file.
+pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
+    let world_size = std::mem::size_of::<WorldSnap>();
+    let row_size = std::mem::size_of::<EntitySnap>();
+    if bytes.len() < 16 || &bytes[..8] != DUMP_MAGIC {
+        return Err("not a snapshot dump (magic)".into());
+    }
+    let version = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
+    if version != SNAP_VERSION {
+        return Err(format!("dump version {version}, this build reads {SNAP_VERSION}"));
+    }
+    let count = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    if bytes.len() != 16 + world_size + count * row_size {
+        return Err(format!("dump length {} does not match {count} rows", bytes.len()));
+    }
+    // SAFETY: the lengths were checked above, and both types are `repr(C, packed)` plain data (every bit pattern is a
+    // valid value), read unaligned.
+    let world = unsafe { std::ptr::read_unaligned(bytes[16..].as_ptr() as *const WorldSnap) };
+    let mut entities = Vec::with_capacity(count);
+    for k in 0..count {
+        let at = 16 + world_size + k * row_size;
+        entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
+    }
+    Ok(Snapshot { world, entities })
+}
+
+#[cfg(test)]
+mod dump_tests {
+    use super::*;
+
+    #[test]
+    fn a_dump_decodes_to_its_rows_and_rejects_a_wrong_version() {
+        let world = WorldSnap { tick: 7, time: 1.5, ..WorldSnap::default() };
+        let row = EntitySnap { kind: SNAP_NPC, index: 4, frame: 3, frame_counter: 2.5, local_ai: [1.0, 0.0, 0.0, 0.0], hide: 1, color: [1, 2, 3, 4], ..EntitySnap::default() };
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(unsafe { &std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(world) });
+        bytes.extend_from_slice(unsafe { &std::mem::transmute::<EntitySnap, [u8; std::mem::size_of::<EntitySnap>()]>(row) });
+        let snap = decode_dump(&bytes).unwrap();
+        assert_eq!(snap.world, world);
+        assert_eq!(snap.entities, vec![row]);
+        let mut old = bytes.clone();
+        old[8] = 1;
+        assert!(decode_dump(&old).is_err());
+    }
 }
 
 /// A single-writer, single-reader triple buffer: the writer fills its back slot and publishes it; the reader takes the

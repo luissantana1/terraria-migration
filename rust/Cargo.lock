@@ -458,6 +458,7 @@ dependencies = [
 name = "trs_client"
 version = "0.1.0"
 dependencies = [
+ "terraria_rs",
  "trs_assets",
  "trs_platform",
  "trs_present",

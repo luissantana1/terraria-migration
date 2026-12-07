@@ -144,6 +144,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut sprites = Vec::new();
     let mut last_report = Instant::now();
     let mut frames_at_report = 0u64;
+    // The entity stand-ins' source (plan 69 7a): the snapshot dump named by TRS_SNAPSHOT_DUMP, else the fixture.
+    let entities = trs_client::entities::source();
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -212,7 +214,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         if env_flag("TRS_ENTITIES", false) {
             let alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
-            trs_client::entities::stand_ins(&trs_client::entities::fixture(), alpha, &mut sprites);
+            trs_client::entities::stand_ins(&entities, alpha, &mut sprites);
         }
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
         let (ready, total) = content.progress(&renderer);

@@ -14,6 +14,10 @@ fn pixel(px: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
 
 fn main() {
     let (w, h) = (64u32, 16u32);
+    // The client's own source (plan 69 7a): `TRS_SNAPSHOT_DUMP` names the oracle's dump, else the fixture.
+    let source = trs_client::entities::source();
+    println!("source: {} entities ({} npc, {} projectile)", source.len(),
+        source.iter().filter(|e| e.kind == Kind::Npc).count(), source.iter().filter(|e| e.kind == Kind::Projectile).count());
     let mut r = VulkanRenderer::new_headless(w, h, Options { validation: true, vsync: false }).expect("a Vulkan device");
     let npc = EntityView { kind: Kind::Npc, type_: 1, prev: [10.0, 4.0], cur: [50.0, 4.0], size: [8.0, 8.0], alpha: 0 };
     let invisible = EntityView { alpha: 255, prev: [0.0, 12.0], cur: [0.0, 12.0], size: [4.0, 4.0], ..npc };

@@ -1,13 +1,53 @@
 //! Entity stand-ins (plan 69, 7a): entities drawn as coloured rectangles at their interpolated position, behind
 //! `TRS_ENTITIES=1`. The stand-in is `trs_present::entity::standin`, dispatched per kind through `trs_present`'s table.
 //!
-//! The source is a fixture for now: the native client has no live entity snapshot until the simulation is native
-//! (steps 10-11), and the C# host's snapshot is not read here yet.
+//! The source is the fixture unless `TRS_SNAPSHOT_DUMP` names a snapshot dump (written by the C# host with
+//! `SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): then the entities are the dump's rows. The native client has no live entity
+//! snapshot until the simulation is native (steps 10-11).
 
+use terraria_rs::sim::snapshot::{self, EntitySnap, Snapshot};
 use trs_present::dispatch::Dispatch;
 use trs_present::entity::{self, EntityView, Kind};
 use trs_present::DrawList;
 use trs_render::Sprite;
+
+/// A snapshot row as the stand-ins see it (`None` for a row of an unknown kind).
+pub fn view_of(row: &EntitySnap) -> Option<EntityView> {
+    let kind = match row.kind {
+        snapshot::SNAP_PLAYER => Kind::Player,
+        snapshot::SNAP_NPC => Kind::Npc,
+        snapshot::SNAP_PROJECTILE => Kind::Projectile,
+        snapshot::SNAP_ITEM => Kind::Item,
+        _ => return None,
+    };
+    Some(EntityView {
+        kind,
+        type_: row.type_,
+        prev: [row.prev_x, row.prev_y],
+        cur: [row.x, row.y],
+        size: [row.width as f32, row.height as f32],
+        alpha: row.alpha,
+    })
+}
+
+/// The stand-in views of a decoded snapshot, in row order.
+pub fn views_of(snap: &Snapshot) -> Vec<EntityView> {
+    snap.entities.iter().filter_map(view_of).collect()
+}
+
+/// The entities to draw: the rows of the dump named by `TRS_SNAPSHOT_DUMP` when it reads, else the fixture.
+pub fn source() -> Vec<EntityView> {
+    match std::env::var("TRS_SNAPSHOT_DUMP") {
+        Ok(path) if !path.is_empty() => match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| snapshot::decode_dump(&b)) {
+            Ok(snap) => views_of(&snap),
+            Err(e) => {
+                eprintln!("TRS_SNAPSHOT_DUMP {path}: {e}; using the fixture");
+                fixture()
+            }
+        },
+        _ => fixture(),
+    }
+}
 
 /// A few entities in window pixels: a player, an NPC, a projectile and an item, one of them moving between ticks and one
 /// invisible (vanilla's `alpha` 255).
@@ -18,6 +58,19 @@ pub fn fixture() -> Vec<EntityView> {
         EntityView { kind: Kind::Projectile, type_: 9, prev: [600.0, 120.0], cur: [640.0, 120.0], size: [8.0, 8.0], alpha: 0 },
         EntityView { kind: Kind::Item, type_: 58, prev: [800.0, 400.0], cur: [800.0, 400.0], size: [16.0, 16.0], alpha: 255 },
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_row_becomes_a_stand_in_view() {
+        let row = EntitySnap { kind: snapshot::SNAP_NPC, type_: 13, prev_x: 1.0, prev_y: 2.0, x: 3.0, y: 4.0, width: 16, height: 8, alpha: 0, ..EntitySnap::default() };
+        let v = view_of(&row).unwrap();
+        assert_eq!((v.kind, v.type_, v.prev, v.cur, v.size, v.alpha), (Kind::Npc, 13, [1.0, 2.0], [3.0, 4.0], [16.0, 8.0], 0));
+        assert!(view_of(&EntitySnap { kind: 9, ..EntitySnap::default() }).is_none());
+    }
 }
 
 /// The stand-ins for `entities` at interpolation `alpha` (0 = the previous tick, 1 = the current one), appended to `out`

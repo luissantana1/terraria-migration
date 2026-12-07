@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
+using Terraria.GameContent;
 
 namespace Terraria.PortDiag;
 
@@ -61,6 +62,13 @@ internal static unsafe class SimHost
 		public int Alpha;
 		public float Scale;
 		public int Life;
+		// Snapshot version 2 (plan 69, 7a): the drawing fields.
+		public int FrameX, FrameWidth, FrameHeight;
+		public double FrameCounter;
+		public fixed float LocalAi[4];
+		public float GfxOffY;
+		public byte Hide;
+		public fixed byte Tint[4];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -91,6 +99,9 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_world(NativeWorldSnap* world);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push(NativeEntitySnap* rows, int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
+	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
+	internal const uint SnapVersion = 2;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
@@ -136,6 +147,8 @@ internal static unsafe class SimHost
 			return false;
 		}
 		bool ok = input == sizeof(NativePlayerInput) && sync == sizeof(NativePlayerSync) && effect == sizeof(NativeEffect) && entity == sizeof(NativeEntitySnap) && world == sizeof(NativeWorldSnap);
+		uint snapVersion = trs_sim_snapshot_version();
+		if (snapVersion != SnapVersion) { Console.WriteLine("[SIM] snapshot version " + snapVersion + ", this host packs " + SnapVersion + " (MISMATCH)"); ok = false; }
 		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap));
 		return ok;
 	}
@@ -210,6 +223,37 @@ internal static unsafe class SimHost
 		fixed (NativeEntitySnap* p = _rows) trs_sim_snapshot_push(p, n);
 		trs_sim_snapshot_publish();
 		Entities += n;
+		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n);
+	}
+
+	// Snapshot dump (`SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): the latest tick's snapshot, in the layout of
+	// terraria_rs::sim::snapshot::decode_dump (magic, version, row count, the packed world part, the packed rows).
+	// Rewritten every tick; the file is complete after the run's last tick.
+	internal static readonly string DumpPath = Environment.GetEnvironmentVariable("SIM_SNAPSHOT_DUMP");
+
+	private static void WriteDump(NativeWorldSnap world, int n)
+	{
+		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap);
+		byte[] bytes = new byte[16 + ws + n * rs];
+		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
+		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
+		WriteU32(bytes, 8, SnapVersion);
+		WriteU32(bytes, 12, (uint)n);
+		byte* pw = (byte*)&world;
+		for (int i = 0; i < ws; i++) bytes[16 + i] = pw[i];
+		for (int k = 0; k < n; k++)
+		{
+			NativeEntitySnap row = _rows[k];
+			byte* pr = (byte*)&row;
+			int at = 16 + ws + k * rs;
+			for (int i = 0; i < rs; i++) bytes[at + i] = pr[i];
+		}
+		System.IO.File.WriteAllBytes(DumpPath, bytes);
+	}
+
+	private static void WriteU32(byte[] b, int at, uint v)
+	{
+		b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); b[at + 2] = (byte)(v >> 16); b[at + 3] = (byte)(v >> 24);
 	}
 
 	private static void Add(ref int n, NativeEntitySnap row)
@@ -247,12 +291,30 @@ internal static unsafe class SimHost
 		var r = Base(SnapNpc, n, n.netID);
 		r.SpriteDirection = (sbyte)n.spriteDirection;
 		r.Rotation = n.rotation;
-		r.Frame = n.frame.Y;
+		r.Frame = NpcFrameIndex(n);
 		for (int k = 0; k < 4; k++) r.Ai[k] = n.ai[k];
 		r.Alpha = n.alpha;
 		r.Scale = n.scale;
 		r.Life = n.life;
+		r.FrameX = n.frame.X;
+		r.FrameWidth = n.frame.Width;
+		r.FrameHeight = n.frame.Height;
+		r.FrameCounter = n.frameCounter;
+		for (int k = 0; k < 4; k++) r.LocalAi[k] = n.localAI[k];
+		r.GfxOffY = n.gfxOffY;
+		r.Hide = (byte)(n.hide ? 1 : 0);
+		r.Tint[0] = n.color.R; r.Tint[1] = n.color.G; r.Tint[2] = n.color.B; r.Tint[3] = n.color.A;
 		return r;
+	}
+
+	// Snapshot version 2: the frame as an index. On a server `num` is 1 (FindFrame, NPC.cs 67551), so `frame.Y` already is
+	// the index; a client's `frame.Y` is pixels, divided by the frame height of the texture.
+	private static int NpcFrameIndex(NPC n)
+	{
+		if (Main.dedServ) return n.frame.Y;
+		if (!TextureAssets.Npc[n.type].IsLoaded) return 0;
+		int num = TextureAssets.Npc[n.type].Height() / Main.npcFrameCount[n.type];
+		return num > 0 ? n.frame.Y / num : 0;
 	}
 
 	internal static NativeEntitySnap ProjectileRow(int i)
@@ -266,6 +328,10 @@ internal static unsafe class SimHost
 		r.Alpha = j.alpha;
 		r.Scale = j.scale;
 		r.Life = j.timeLeft;
+		r.FrameCounter = j.frameCounter;
+		for (int k = 0; k < 3; k++) r.LocalAi[k] = j.localAI[k];
+		r.GfxOffY = j.gfxOffY;
+		r.Hide = (byte)(j.hide ? 1 : 0);
 		return r;
 	}
 
@@ -275,6 +341,7 @@ internal static unsafe class SimHost
 		var r = Base(SnapItem, it, it.type);
 		r.Scale = 1f;
 		r.Life = it.stack;
+		r.Tint[0] = it.color.R; r.Tint[1] = it.color.G; r.Tint[2] = it.color.B; r.Tint[3] = it.color.A;
 		return r;
 	}
 

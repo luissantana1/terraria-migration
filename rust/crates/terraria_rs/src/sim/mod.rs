@@ -308,6 +308,12 @@ pub extern "C" fn trs_sim_snapshot_publish() -> i32 {
     })
 }
 
+/// The snapshot layout version (`snapshot::SNAP_VERSION`): the C# host checks it with the layout sizes at startup.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_version() -> u32 {
+    snapshot::SNAP_VERSION
+}
+
 /// Read the latest published snapshot: its world part and its entity rows. With too small a `capacity` nothing is
 /// copied but `out_count` (the rows needed), and the result is [`SIM_WRONG_SIZE`].
 #[no_mangle]
