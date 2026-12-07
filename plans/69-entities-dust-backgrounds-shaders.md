@@ -2670,3 +2670,28 @@ aiStyle 3 singles and blocks (from the list in the batch 2 handoff): 379-391 (72
 214-220, 290-293, 343, 351, 348-350, 257-258, 110-111, 206, 461, 466, 469, 471, 480-482, 586, 624, 631, 635; and 47, 67, 109, 140,
 168, 464, 468, 520 (listed in the sweep status file). Procedure unchanged (`scratchpad/sweep7c/check.sh <label>`, then the status copy,
 `tools/gen-npc-ported-draw.py --check`, the flag-off cmp, `cargo test`).
+
+## 7c part 5 status (2026-12-07, aiStyle 3 singles, the thrower walks 468 and 481): 257 PASS
+
+**Port.** `npc_frame.rs`: `THROWER_WALK_GROUP` (468, 481) and `thrower_walk_group` (NPC.cs 72371-72495): the grounded walk
+(frame at least 2, `frameCounter` += 2 |vx| a tick, step past 6, wrap to 2 at 15), the throw frame `15 + k` from `ai[1]` while
+`ai[2]` is above 0 (not swept: the sweep runs `ai[2]` at 0). Standing still is frame 1 for 481 and 0 for 468; airborne is frame 0
+for 481 and 1 for 468. No draw change (the generic draw matches vanilla for them).
+
+| Measure | Before (`d6a4f06`, sweep 255 PASS) | After |
+|---|---|---|
+| PASS | 255 | **257** (+468, 481) |
+| NO_PORT_PATH | 419 | 417 |
+| THROWS / UNSTABLE | 35 / 1 | 35 / 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 254 | 256 (generated from the 257 PASS, type 0 excluded) |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 177); flag-off `world_snapshot` (2145,274) byte-identical to
+`scratchpad/flagoff-base.png`. Probe unchanged (no `build-draw-probe.sh` run). Vanilla side reused: `scratchpad/probe-sweep/sweep-c1.out`
+and `sweep-c2.out` (the port side was rerun first: 255 PASS reproduced).
+
+**Handoff (2026-12-07, after 468/481).** Still in the aiStyle 3 singles list: 379-391 (72495-72663), 243, 163-164, 236, 239, 530, 166,
+199, 214-220, 290-293, 343, 351, 348-350, 257-258, 110-111, 206, 461, 466, 469, 471, 480, 482, 586, 624, 631, 635, 47, 67, 109, 140,
+168, 464, 520. Procedure: `scratchpad/sweep7c/check.sh <label>`, then `cp scratchpad/probe-sweep/status-<label>.json
+tools/npc-sweep-status.json`, `tools/gen-npc-ported-draw.py`, the flag-off `world_snapshot` cmp (default args `2145,274`, world
+`scratchpad/ws-world.wld`), `cargo test -p trs_present -p trs_client`.

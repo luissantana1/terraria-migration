@@ -181,6 +181,7 @@ const CRAWDAD_GROUP: [i32; 2] = [494, 495];
 
 /// The bone throwers (NPC.cs 72315-72381, `case 449:` ... `case 452:`).
 const BONE_THROWER_GROUP: [i32; 4] = [449, 450, 451, 452];
+const THROWER_WALK_GROUP: [i32; 2] = [468, 481];
 
 /// The frame cycle of the emote exchange's `ai[0]` 3 (`num92`) and its bubble events at `frameCounter` 216 (this NPC, time
 /// 70), 320 (this NPC, time 100). Returns the frame index and the bubble, if any (NPC.cs 70095-70131, 70133-70150 with
@@ -558,6 +559,12 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if BONE_THROWER_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             bone_thrower_group(input, state);
+        }
+        return true;
+    }
+    if THROWER_WALK_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            thrower_walk_group(input, state);
         }
         return true;
     }
@@ -1458,6 +1465,57 @@ fn bone_thrower_group(input: &FrameInput, state: &mut FrameState) {
     } else {
         state.frame_counter = 0.0;
         state.frame = 1;
+    }
+}
+
+/// NPC.cs 72371-72432 (`case 481:`) and 72433-72495 (`case 468:`), the two thrower walks. Grounded: the facing follows
+/// `direction`; with `ai[2]` above 0 the frame is `15 + k` (k from `ai[1]`: -14 or -15 below 22, 3 below 28, 2 below 34, 1
+/// below 40, else 0; 481 and 468 differ only in the first value) and the counter resets. Standing still: 1 for 481, 0 for
+/// 468. Walking: at least frame 2, the counter goes up by 2 |vx| a tick, past 6 the frame steps, and it wraps to 2 at 15.
+/// Airborne: the counter resets; frame 0 for 481, 1 for 468. Draw-only.
+fn thrower_walk_group(input: &FrameInput, state: &mut FrameState) {
+    let is_481 = input.npc_type == 481;
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+        if input.ai2 > 0.0 {
+            state.sprite_direction = input.direction;
+            let ai1 = input.ai1;
+            let k = if ai1 < 22.0 {
+                if is_481 { -14 } else { -15 }
+            } else if ai1 < 28.0 {
+                3
+            } else if ai1 < 34.0 {
+                2
+            } else if ai1 < 40.0 {
+                1
+            } else {
+                0
+            };
+            state.frame = 15 + k;
+            state.frame_counter = 0.0;
+        } else if input.velocity[0] == 0.0 {
+            state.frame = if is_481 { 1 } else { 0 };
+        } else {
+            if state.frame < 2 {
+                state.frame = 2;
+            }
+            state.frame_counter += f64::from(input.velocity[0].abs() * 2.0);
+            if state.frame_counter > 6.0 {
+                state.frame += 1;
+                state.frame_counter = 0.0;
+            }
+            if state.frame >= 15 {
+                state.frame = 2;
+            }
+        }
+    } else {
+        state.frame_counter = 0.0;
+        state.frame = if is_481 { 0 } else { 1 };
     }
 }
 
