@@ -685,6 +685,39 @@ internal sealed class DrawProbeGame : Main
 			rand = saved;
 		}
 
+		// Plan 69, 7c part 4 step 3 (DRAW_LIGHT=1): vanilla's engine light at each NPC's centre instead of the no-lights black.
+		// Each case gets an AddLight at its centre tile, the colour and strength from its slot (so the cases see different
+		// levels and hues), then vanilla's LightTiles lights the window once. The state dump reads the same GetColor.
+		if (Environment.GetEnvironmentVariable("DRAW_LIGHT") != null)
+		{
+			// The engine works in steps (its minimap, then the processed area in parts), so the window is lit as the main loop
+			// does it: the lights are added and LightTiles runs once per frame, for a fixed number of frames.
+			var area = new Microsoft.Xna.Framework.Rectangle(380, 280, 260, 60);
+			// The engine swaps its per-frame light lists on Main.GameUpdateCount (private here): one update per frame, as the loop.
+			FieldInfo updateCount = typeof(Main).GetField("_gameUpdateCount", BindingFlags.NonPublic | BindingFlags.Static);
+			for (int frame = 0; frame < 400; frame++)
+			{
+				updateCount.SetValue(null, (uint)updateCount.GetValue(null) + 1u);
+				for (int i = 0; i < npcTypes.Length; i++)
+				{
+					NPC dn = seeded[i];
+					int tx = (int)((double)dn.position.X + (double)dn.width * 0.5) / 16;
+					int ty = (int)((double)dn.position.Y + (double)dn.height * 0.5) / 16;
+					float level = new[] { 0.25f, 0.5f, 0.75f, 1.0f }[i % 4];
+					Lighting.AddLight(tx, ty, level * ((i * 37) % 100) / 100f, level * ((i * 53) % 100) / 100f, level * ((i * 71) % 100) / 100f);
+				}
+				Lighting.LightTiles(area);
+			}
+			int lit = 0;
+			for (int i = 0; i < npcTypes.Length; i++)
+			{
+				NPC dn = seeded[i];
+				Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
+				if (lc.R + lc.G + lc.B > 0) lit++;
+			}
+			Console.WriteLine("[draw-light] " + npcTypes.Length + " NPC centres, " + lit + " lit after 400 frames");
+		}
+
 		// The vanilla draw calls, one Begin/End per entity (vanilla's loops use one Begin/End for each list). A failure inside
 		// vanilla's draw of one case is recorded, and the next case still runs.
 		for (int i = 0; i < npcTypes.Length; i++)
