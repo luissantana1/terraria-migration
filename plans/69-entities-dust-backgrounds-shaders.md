@@ -2012,3 +2012,100 @@ read from vanilla's code; they are draw-only (`spriteDirection`, `frame`), so no
   4. The light path of the draw (`GetAlpha` and `GetColor` with a non-zero light) is checked only at light 0; a probe with lights would cover it.
   5. The skeleton hold (`ai[0]` 1001) and the other fighter types are checked in the sequence but only zombies are on screen in the headless dump; a dump with fighters would show them.
 - **Decisions for the user:** none taken in this part. The question the enable list raises is the one in item 1: the town block's emotes and bursts must be made before those types are drawn, or the user may decide that the stand-ins stay for them.
+
+## 7c part 4 status (2026-12-07, steps 1-5): the town block's effects, 668 and 677, the engine light; 85 types enabled
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Client effect spawns: dust, gore, the dust burst and the emote (`EmotePool` on `Images/Extra_48`, drawn after the NPCs); the 45 town types enabled | done | `7b83cec` |
+| 2. 668 (`deerclops_draw`) and 677 (`faeling_draw`) in the layer; the dump carries the trail table (C# writer, Rust reader, dump test) | done | `c5e59ea` |
+| 3. The draw record with the engine light (`DRAW_LIGHT=1`), compared | done, no code change needed | `f3f110a` |
+| 4. Headless checks | done (below) | - |
+| 5. This section, the Handoff, the VALIDATION_RULES row, the CLAUDE.md pointer | this commit | this commit |
+
+**What the client does now (`PORTED_DRAW`, 85 types).** 38 as before, plus the town plain group and its pets and slimes
+(the 45 types of the 7c part 3 draw check that passed: 17-20, 22, 26-28, 37, 38, 54, 107, 142, 159, 167, 178, 197, 201,
+202, 228, 229, 294-296, 326, 353, 368, 462, 489, 534, 550, 588, 632, 633, 637, 638, 656, 670, 678-680, 682, 684, 44, 77),
+plus 668 and 677.
+- **Effects (`effects.rs`, `npcs.rs`).** `FrameEffects` reach the presentation pools: the dust (`ai[0]` 11, now with the
+  speed `(-direction, 1)` that vanilla's `NewDust` call gives; the port had 0 for the y speed), the gore (`ai[0]` 11:
+  `NewGore` at the centre minus `direction * 8`, velocity halved, `Y = |Y|`, `X = -|X| * direction`), the eight-dust
+  burst (`ai[0]` 6, `burst_dust`), and the emote (`EmotePool::new_bubble`, anchored to the NPC index, `Anchor::Entity`).
+  The emote sheet `Images/Extra_48` is drawn after the NPCs by `Effects::bubbles`. Effects of frames before the first
+  presented light wait in a queue. `TRS_NPCS=1` now turns the effects layer on by itself (`TRS_DUST` is not needed).
+- **Not made yet (open, a bug to fix, not a design difference):** the emotes that need `PickNPCEmote` (`ai[0]` 3/4, 7/19,
+  16/17). Those states are not handled by the frame (`town_ai0_handled`), so a town NPC in those states keeps its last
+  frame and shows no bubble. Listed in the enable notes of `npcs.rs`. These are the only states where an enabled type
+  differs from vanilla in the client, and the 7c part 4 draw check does not cover them.
+- **668 and 677.** 668's frame is the snapshot's `frame` (`frame_sim` keeps it), so the layer has no frame group for it;
+  its glow is `Images/Extra_245`. 677's cell row comes from the layer's frame group; its trail comes from the dump's
+  trail table. A 677 with no trail row (an older dump) keeps its stand-in box.
+- **The dump's trail table (`SimHost.WriteDump`, `decode_dump`).** After the rows: a u32 row count, a u32 point count, the
+  packed trail rows and points. A dump without the table (written before) still reads, with empty trails. The version
+  stays 4.
+- **Clocks.** The glows of 668 (`GlobalTimeWrappedHourly`) and 677 (`timeForVisualEffects`) use the client's tick count.
+  Recorded in `VALIDATION_RULES.md` (expected engine-design differences).
+
+**Draw check with the engine light (step 3).** The NPC probe (`DRAW_LIGHT=1`, `DrawRecordProbe.cs`) lights the window with
+vanilla's own path: `AddLight` at each case's centre (four levels, the colour from its slot), `LightTiles` once per frame
+for 400 frames, one `GameUpdateCount` step per frame (the engine swaps its per-frame lights on that count; without the
+steps every light is cleared before it is used, which gave 0 lit cells the first time). Result: 244 of 244 centres lit,
+244 distinct light values in the state rows. The port's check (`npc_draw_check`, `tools/npc-draw-compare.py`) reads each
+state's light: **232 of 245 record cases match exactly, 0 mismatches for the 85 enabled types** (668, 668h and 677
+included). The 12 non-matching cases are the known unported ones: 124 (headgear: 3 cases, 1 draw short), 140 (the
+afterimage draws: 3 cases), 681 (the shader portrait: the record has no draws, 3 cases), 683 (`GetAlpha` reads
+`timeForVisualEffects`: colour, 3 cases). With the white stub (step 3 of 7c part 4, earlier) the same types match too.
+**Mismatches fixed by this step: none.** The light path (GetAlpha, GetColor and the centre sample) needed no change.
+Probe run folder `<scratchpad>/probe7c9` (the XDG paths inside it); `build-draw-probe.sh` errors=0.
+
+**Headless checks (step 4; offscreen, `world_snapshot`, one process at a time; no visible window).**
+- **Flag off:** `TRS_NPCS` unset: PNG **byte-identical** to the baseline build of `90054ea` (a scratch worktree, removed),
+  for The_Dope_Base at 2090,236 and Kingdom_of_Hoodlums at 2202,224 (960x540).
+- **Flag on, town effects** (`npc-dump-v4.bin` with two scratch edits: slot 1, the Guide, `ai[0]` 11; slot 0, type 37,
+  `ai[0]` 6 with `vy` 0 and at tile 2140; a synthetic fixture): `effects: made dust 5, burst dust 32, emotes 2`; the
+  picture shows the burst, the dust and the Guide's emote bubble (viewed).
+- **Flag on, real census dump** (`NPC_AI_CENSUS=1`, `SIM_SNAPSHOT_DUMP`, The_Dope_Base, 330 ticks, slot 1 of the sandbox
+  copy; census types 668, 677 and the town slimes): 42 NPC rows, 9 ported; the Deerclops and the slimes are drawn (viewed).
+  The real dump has trail rows 657 (10 points), 661 (10) and 677 (60), so the C# writer's table is checked end to end.
+- **Synthetic 677 with a 60-point trail** (scratch dump): the Faeling draws; the pixel diff against the same view without it
+  is in its region only (41 pixels).
+- **Lighting and framing:** `light_compare` (Kingdom_of_Hoodlums, `light-kingdom.bin`): 0 cells differ, RESULT PASS;
+  `frame_compare` (Kingdom_of_Hoodlums, `frames.bin`): 0 type/active differences, no frame differences by type;
+  `cargo test -p trs_render_vk --test light`: ok.
+- **Tests:** `cargo test --release -p trs_present -p trs_client -p terraria_rs`: all pass (163, 18 and 1538 tests).
+- **Builds:** `build-host.sh` and `build-server.sh`: errors=0 (the dump writer changed); `build-draw-probe.sh`: errors=0
+  (twice).
+
+**Not done, and what remains.**
+- The emotes of `ai[0]` 3/4, 7/19, 16/17 (`PickNPCEmote`), above: a gap, the states keep their frame.
+- 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask draws) and 681, 676 (the portrait shader), 683 and 687
+  (`timeForVisualEffects` as a draw input): not ported, not enabled, stand-ins as before.
+- The gore spawn (`ai[0]` 11, 1 in 30 at frame counter 50) was not seen in the headless runs (a rare event in a few
+  hundred ticks); its velocity code is the same path as the dust and is not unit-tested.
+- The dye path (7g) and the time-dependent glows' inputs (a visual clock in the snapshot).
+- The visual validation on the quiet machine: not run (the user's call).
+
+**Decisions for the user.** None taken in this part. The glow clock (668 and 677) is recorded as an expected
+engine-design difference (the client's tick count), as the coordinator's scope allows; the user can object, and then the
+clock moves into the snapshot.
+
+## Handoff (2026-12-07, after 7c part 4 steps 1-5)
+
+- **Done:** the town block's effects in the client, 45 town types and 668/677 enabled (85 in all), the dump's trail table,
+  the engine-light draw check (0 new mismatches), the headless checks above. Commits: `7b83cec`, `c5e59ea`, `f3f110a`,
+  and this one.
+- **Commands:** `bash tools/build-draw-probe.sh` (the probe, with `DRAW_LIGHT=1` for the engine light); in `rust/`:
+  `cargo test --release -p trs_present -p trs_client -p terraria_rs`, `cargo run --release -p trs_present --example npc_draw_check -- <run.out>`
+  piped into `python3 tools/npc-draw-compare.py <DRAW_RECORD jsonl> <output>`. Headless: `world_snapshot <world.wld> <out.png> <x,y> [WxH]`
+  with `TRS_NPCS=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump>` (one `env` assignment per variable, as before). A census dump:
+  `env ORACLE_SLOT=1 SIM_LIVE=1 SIM_SNAPSHOT_DUMP=<dump> NPC_AI_CENSUS=1 tools/run-oracle-server.sh The_Dope_Base <out> 330`.
+- **Open, in order:**
+  1. The emotes of `ai[0]` 3/4, 7/19 and 16/17 (`PickNPCEmote`, the deferred batch). Until it is made, those town states
+     show no bubble and keep their frame. This is the next thing that changes what the client shows.
+  2. 120, 124, 140, 160 (their second draws), 681 and 676 (the shader portrait), 683 and 687 (`timeForVisualEffects` in
+     `GetAlpha`, a draw input the snapshot does not carry).
+  3. The visual clock: the glows follow the client's tick count (recorded in VALIDATION_RULES). Carrying
+     `Main.timeForVisualEffects` and `GlobalTimeWrappedHourly` in the snapshot would make them vanilla's.
+  4. The visual validation on the quiet machine (waits for the user).
+- **Decisions for the user:** the glow clock row (the user may object: then it is a bug to fix, step 3 above).
+

@@ -82,10 +82,11 @@ fn main() {
         renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
         let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
         let npc_waiting = npcs.as_ref().map_or(0, |n| n.frame.waiting as usize);
-        if view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0 {
+        let ready = view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0;
+        if ready {
             ready_ticks += 1;
         }
-        if ready_ticks >= ticks_needed {
+        if ready && ready_ticks >= ticks_needed {
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());
