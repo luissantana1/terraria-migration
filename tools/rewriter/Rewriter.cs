@@ -3635,7 +3635,8 @@ internal static class Program
 			var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
 			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
 			bool inScope = method != null && cls != null && ((cls.Identifier.ValueText == "Main" && IsDrawRecordMethod(method.Identifier.ValueText))
-				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw"));
+				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw")
+				|| (cls.Identifier.ValueText == "EmoteBubble" && method.Identifier.ValueText == "Draw")); // plan 69, 7c part 3: emotes (GameContent/UI/EmoteBubble.cs)
 			if (!inScope) return base.VisitInvocationExpression(node);
 
 			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
@@ -3668,7 +3669,7 @@ internal static class Program
 		var spriteBatch = compilation.GetTypeByMetadataName("Microsoft.Xna.Framework.Graphics.SpriteBatch");
 		if (spriteBatch == null) { Console.Error.WriteLine("draw-record: SpriteBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
-		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs" };
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs" };
 		int edits = 0, manual = 0, files = 0;
 		foreach (var suffix in targets)
 		{

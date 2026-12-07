@@ -157,6 +157,7 @@ internal sealed class DrawProbeGame : Main
 			if (Environment.GetEnvironmentVariable("DUST_DUMP") != null) ProbeDust();
 			else if (Environment.GetEnvironmentVariable("GORE_DUMP") != null) ProbeGore();
 			else if (Environment.GetEnvironmentVariable("DRAW_CHECK") != null) ProbeDrawCheck();
+			else if (Environment.GetEnvironmentVariable("EMOTE_CHECK") != null) ProbeEmoteCheck();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -281,6 +282,73 @@ internal sealed class DrawProbeGame : Main
 		catch (Exception e) { Console.WriteLine("[draw-check] gore behind draw failed: " + e.GetType().Name + " at " + FirstFrames(e)); }
 		spriteBatch.End();
 		Console.WriteLine("[draw-check] dust " + typeCount * 2 + " spawned, gore types " + goreTypes + ", dir " + dir);
+	}
+
+	// Plan 69, 7c part 3 (EMOTE_CHECK=<dir>): vanilla's EmoteBubble (NewBubble, UpdateAll, DrawAll) on a fixed set of
+	// bubbles, the fixture the port's check mirrors (`rust/crates/trs_present/examples/emote_check.rs`, which holds the same
+	// spawn list). Two NPCs (type 22, directions 1 and -1), one player, a screen position. Spawn order: 89 on NPC 0 (90 ticks),
+	// 3 on the player (180), 16 on NPC 1 (120), 87 on NPC 0 (100), 5 at a point (60), 2 on a tile box (45), 89 on the player
+	// (360, which sets the first player bubble to 6 ticks). Then, per tick t: at t > 0 UpdateAll, then the state
+	// goes to emote.jsonl, then DrawAll inside a Begin/End with a DRAW_RECORD mark "emote <t>". Floats as IEEE bits.
+	// EMOTE_GRAV=1 sets the player's gravDir to -1 (the reversed-gravity path). EMOTE_TICKS (default 200).
+	private void ProbeEmoteCheck()
+	{
+		string dir = Environment.GetEnvironmentVariable("EMOTE_CHECK");
+		Directory.CreateDirectory(dir);
+		SetupDustWindow();
+		bool reverse = Environment.GetEnvironmentVariable("EMOTE_GRAV") != null;
+		int ticks = int.TryParse(Environment.GetEnvironmentVariable("EMOTE_TICKS"), out int tk) ? tk : 200;
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		npc[0].SetDefaults(22);
+		npc[0].active = true;
+		npc[0].position = new Vector2(6000f, 4400f);
+		npc[0].direction = 1;
+		npc[1].SetDefaults(22);
+		npc[1].active = true;
+		npc[1].position = new Vector2(6200f, 4400f);
+		npc[1].direction = -1;
+		Player pl = player[myPlayer];
+		pl.position = new Vector2(6400f, 4400f);
+		pl.direction = 1;
+		pl.gravDir = reverse ? -1f : 1f;
+		DrawRecorder.Name(TextureAssets.Extra[48].Value, "Images/Extra_48");
+		EmoteBubble.NewBubble(89, new WorldUIAnchor(npc[0]), 90);
+		EmoteBubble.NewBubble(3, new WorldUIAnchor(pl), 180);
+		EmoteBubble.NewBubble(16, new WorldUIAnchor(npc[1]), 120);
+		EmoteBubble.NewBubble(87, new WorldUIAnchor(npc[0]), 100);
+		EmoteBubble.NewBubble(5, new WorldUIAnchor(new Vector2(6000f, 4300f)), 60);
+		EmoteBubble.NewBubble(2, new WorldUIAnchor(380, 270, 2, 2), 45);
+		EmoteBubble.NewBubble(89, new WorldUIAnchor(pl), 360);
+		using (var h = new StreamWriter(Path.Combine(dir, "emote.jsonl")))
+		{
+			h.WriteLine("{\"header\":{\"screen_position\":[" + Fb(screenPosition.X) + "," + Fb(screenPosition.Y) + "],\"screen_width\":" + screenWidth
+				+ ",\"screen_height\":" + screenHeight + ",\"reverse_gravity\":" + B(reverse) + ",\"ticks\":" + ticks
+				+ ",\"entities\":{\"npc0\":" + PoseJson(new WorldUIAnchor(npc[0])) + ",\"npc1\":" + PoseJson(new WorldUIAnchor(npc[1]))
+				+ ",\"player\":" + PoseJson(new WorldUIAnchor(pl)) + "}}}");
+			for (int t = 0; t < ticks; t++)
+			{
+				if (t > 0) EmoteBubble.UpdateAll();
+				foreach (var kv in EmoteBubble.byID)
+				{
+					EmoteBubble b = kv.Value;
+					h.WriteLine("{\"tick\":" + t + ",\"id\":" + kv.Key + ",\"emote\":" + b.emote + ",\"life\":" + b.lifeTime
+						+ ",\"life_start\":" + b.lifeTimeStart + ",\"frame\":" + b.frame + ",\"frame_counter\":" + b.frameCounter + "}");
+				}
+				DrawRecorder.Mark("emote " + t);
+				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+				try { EmoteBubble.DrawAll(spriteBatch); }
+				catch (Exception e) { Console.WriteLine("[emote-check] draw failed at tick " + t + ": " + e.GetType().Name + " at " + FirstFrames(e)); }
+				spriteBatch.End();
+			}
+		}
+		Console.WriteLine("[emote-check] " + EmoteBubble.byID.Count + " bubbles left after " + ticks + " ticks, dir " + dir);
+	}
+
+	private static string PoseJson(WorldUIAnchor a)
+	{
+		Entity e = a.entity;
+		return "{\"top_x\":" + Fb(e.Top.X) + ",\"visual_y\":" + Fb(e.VisualPosition.Y) + ",\"direction\":" + e.direction + ",\"width\":" + e.width + "}";
 	}
 
 	private void Probe()
