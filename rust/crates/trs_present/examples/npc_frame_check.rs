@@ -24,6 +24,8 @@ struct Counts {
     dust: u32,
     gore: u32,
     emote: u32,
+    /// Vanilla's bubbles (pick_bubble, time only): the count of those compared.
+    emote_bubbles: u32,
     /// Vanilla's random reset of `ai[0]` 11 (`Main.rand`, at frameCounter 100 and up): the port draws another stream.
     random_reset: u32,
     gore_vanilla: u32,
@@ -127,9 +129,22 @@ fn main() {
             c.gore_port += u32::from(fx.gore_type.is_some());
         }
         if let Some(e) = kv.get("fxemote") {
-            let port = fx.emote.map_or("-".to_string(), |(id, time)| format!("{id},{time}"));
-            if *e != port {
-                c.emote += 1;
+            // The frame path picks the bubble's time (`pick_bubble`); the emote id is PickNPCEmote's random pick, checked
+            // by emote_pick_check on its own. So: the bubble's presence and time must match vanilla's.
+            if let Some((id, time)) = fx.emote {
+                // ai[0] 11 and 24: the id is fixed, so the whole pair is exact.
+                if *e != format!("{id},{time}") {
+                    c.emote += 1;
+                }
+            } else {
+                let vanilla_time = e.split_once(',').map_or("-".to_string(), |(_, t)| t.to_string());
+                let port_time = fx.pick_bubble.map_or("-".to_string(), |t| t.to_string());
+                if vanilla_time != port_time {
+                    c.emote += 1;
+                }
+                if vanilla_time != "-" {
+                    c.emote_bubbles += 1;
+                }
             }
         }
     }
@@ -138,6 +153,7 @@ fn main() {
     let mut total = Counts::default();
     let mut culled_total = 0u32;
     let mut reset_total = 0u32;
+    let mut bubbles_total = 0u32;
     let (mut gore_v, mut gore_p) = (0u32, 0u32);
     for k in &keys {
         let c = &counts[k];
@@ -157,12 +173,14 @@ fn main() {
         total.emote += c.emote;
         culled_total += c.culled;
         reset_total += c.random_reset;
+        bubbles_total += c.emote_bubbles;
     }
     println!(
         "TOTAL keys {} ticks {} index {} counter {} spriteDirection {} not handled {} dust {} gore {} emote {}",
         keys.len(), total.ticks, total.index, total.counter, total.sprite_dir, total.not_handled, total.dust, total.gore, total.emote
     );
     println!("random reset ticks (ai[0] 11, not compared) {reset_total}; dust candidates dropped by vanilla's NewDust (not compared) {culled_total}");
+    println!("bubbles (ai[0] 7/19 and others, time compared, emote id by emote_pick_check): {bubbles_total}");
     println!("gore spawns in ai[0] 11 bursts (random, not compared): vanilla {gore_v}, port {gore_p}");
 }
 

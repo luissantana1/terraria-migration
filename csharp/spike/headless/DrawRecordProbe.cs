@@ -763,6 +763,15 @@ internal sealed class DrawProbeGame : Main
 			bool pet = System.Array.IndexOf(petSlimeTypes, ft) >= 0;
 			bool extra = System.Array.IndexOf(extraTypes, ft) >= 0;
 			string[] scenList = scenNames;
+			// Plan 69, 7c part 4 step 1 (2026-12-07): the plain types also take ai[0] 7 and 19 (the 7/19 frame cycle with its
+			// bubbles at frameCounter 16 and 160; pets are excluded by IsTownPet and take them through petExtra).
+			if (!pet && System.Array.IndexOf(extraTypes, ft) < 0)
+			{
+				scenList = new string[scenNames.Length + 2];
+				scenNames.CopyTo(scenList, 0);
+				scenList[scenNames.Length] = "a7";
+				scenList[scenNames.Length + 1] = "a19";
+			}
 			if (pet)
 			{
 				scenList = new string[scenNames.Length + petExtra.Length];
@@ -779,7 +788,7 @@ internal sealed class DrawProbeGame : Main
 			}
 			foreach (string scen in scenList)
 			{
-				int ticks = (scen == "a6" || scen == "a24") ? 320 : 120;
+				int ticks = (scen == "a6" || scen == "a24" || scen == "a7" || scen == "a19") ? 320 : 120;
 				NPC pn = new NPC();
 				pn.SetDefaults(ft);
 				pn.SetFrameSize();
