@@ -707,8 +707,67 @@ pub fn update_gore_slot(
         g.rotation = g.velocity.x * 0.1;
     } else if (0..GORE_ID_COUNT).contains(&kind) && is_drip(kind) {
         update_drip_gore(pool, i, env, world, rng);
+    } else if matches!(kind, 11 | 12 | 13 | 61 | 62 | 63 | 99 | 220 | 221 | 222 | 375..=377 | 435..=437 | 861..=862) {
+        // Gore.cs 535-545: the shrinking smoke and sparks.
+        let g = &mut pool.gore[i];
+        g.velocity.y *= 0.98;
+        g.velocity.x *= 0.98;
+        g.scale -= 0.007;
+        if f64::from(g.scale) < 0.1 {
+            g.scale = 0.1;
+            g.alpha = 255;
+        }
+    } else if kind == 16 || kind == 17 {
+        // Gore.cs 546-556.
+        let g = &mut pool.gore[i];
+        g.velocity.y *= 0.98;
+        g.velocity.x *= 0.98;
+        g.scale -= 0.01;
+        if f64::from(g.scale) < 0.1 {
+            g.scale = 0.1;
+            g.alpha = 255;
+        }
+    } else if kind == 1201 {
+        update_bubble_1201(pool, i, world, rng);
     }
-    // The rest of the chain (types 11 onwards, Gore.cs 639-1156) is ported in the next blocks.
+    // The rest of the chain (1208 from Gore.cs 595, then 331 and the SpecialAI tail, 652-1156) is ported in the next blocks.
+}
+
+/// The `type == 1201` branch of `Gore.Update` (Gore.cs 557-594): a bubble that rises through water and falls through
+/// air. The frame is picked on the first tick (`Next(4)`). A null tile is read as no liquid, as vanilla's null check does.
+fn update_bubble_1201(pool: &mut GorePool, i: usize, world: &impl GoreWorld, rng: &mut UnifiedRandom) {
+    {
+        let g = &mut pool.gore[i];
+        if g.frame_counter == 0 {
+            g.frame_counter = 1;
+            g.frame.current_row = rng.next_max(4) as u8;
+        }
+        g.scale -= 0.002;
+        if f64::from(g.scale) < 0.1 {
+            g.scale = 0.1;
+            g.alpha = 255;
+        }
+        g.rotation += g.velocity.x * 0.1;
+    }
+    // (int)(position.X + 6f) / 16 and (int)(position.Y - 6f) / 16: int division truncates toward zero.
+    let num6 = ((pool.gore[i].position.x + 6.0) as i32) / 16;
+    let num7 = ((pool.gore[i].position.y - 6.0) as i32) / 16;
+    let liquid = world.tile(num6, num7).map_or(0, |t| t.liquid);
+    let g = &mut pool.gore[i];
+    if liquid == 0 {
+        g.velocity.y += 0.2;
+        if g.velocity.y < 0.0 {
+            g.velocity *= 0.92;
+        }
+    } else {
+        g.velocity.y += 0.005;
+        let num8 = g.velocity.length();
+        if num8 > 1.0 {
+            g.velocity *= 0.1;
+        } else if num8 > 0.1 {
+            g.velocity *= 0.98;
+        }
+    }
 }
 
 /// The drip branch of `Gore.Update` (Gore.cs 357-478): the alpha by depth, the frame timer, the per-frame spawns and
@@ -1264,5 +1323,29 @@ mod update_tests {
         assert_eq!(pool.gore[spawned].kind, 706);
         assert_eq!(pool.gore[spawned].frame.current_row, 9);
         assert_eq!(pool.gore[spawned].velocity, Vec2::ZERO);
+    }
+
+    #[test]
+    fn smoke_and_sparks_shrink_and_fade_out() {
+        let mut pool = one(11, |g| g.velocity = Vec2::new(1.0, 1.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert!((g.scale - 0.993).abs() < 1e-6);
+        assert!((g.velocity.x - 0.98).abs() < 1e-6);
+        let mut pool = one(16, |g| g.scale = 0.105);
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0].scale, 0.1);
+        assert_eq!(pool.gore[0].alpha, 255);
+    }
+
+    #[test]
+    fn bubble_1201_picks_a_frame_and_falls_in_air() {
+        let mut pool = one(1201, |g| g.velocity = Vec2::new(0.0, 0.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(3));
+        let g = &pool.gore[0];
+        assert_eq!(g.frame_counter, 1);
+        assert!(g.frame.current_row < 4);
+        assert!((g.velocity.y - 0.2).abs() < 1e-6);
+        assert!((g.scale - 0.998).abs() < 1e-6);
     }
 }
