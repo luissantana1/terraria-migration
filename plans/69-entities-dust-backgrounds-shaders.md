@@ -1324,19 +1324,15 @@ emission point in `L_FIND_FRAME` (`u1_body.rs`) that reads the record after `app
 - **`frame.Width` for 668 and the hover box:** already `180` in `deerclops`; no change needed.
 
 **Checks (after `a1aa951`)**
-- **Gameplay test (plan 64): FAIL, not caused by `NPC_FRAME_SIM`.** Port with `TILE_GRID_SHADOW=1 NPC_FRAME_SIM=1` + the
-  module flags, slot 1, 7000 ticks (`reports/gameplay-port/port-7c3on.{jsonl,txt,runlog}`, build 73946628b382, on the
-  rebuilt release library): path 40/6998 (first off at tick 40; worst 33054 px), item use 4850/6998, deaths 0 vs 2,
-  tiles 1/111, damage 200 vs 1877, npcSpawn 22 (vanilla 36..57), npcDeath 17, projSpawn 22, itemSpawn 619. The same
-  flags with `NPC_FRAME_SIM` unset (`port-7c2off`, same build) give the same numbers, so the cause is in the build or
-  the environment, not in the flag. The previous PASS (`port-7c2.jsonl`, build c4c4f668d72e, after b99cc66) still passes
-  with the current comparer, so the baseline is fine. The commits since b99cc66 are `a6c2042` (flag-only), `a1aa951`
-  (env-gated dump) and the docs; the rebuild by `tools/build-server.sh` (errors=0) is the first suspect, then the
-  release library (`rust/target/release`, which the slot copies; it was rebuilt at 02:17). **Not isolated.** Next: build
-  b99cc66 in a clean worktree in the scratchpad and run the same command, to see whether the build or the tree is the cause.
-  Until then 7c part 2 is not verified against the gameplay test.
+- **Gameplay test (plan 64): PASS with `NPC_FRAME_SIM=1`** (corrected 2026-12-07). The earlier FAIL (`port-7c3on`,
+  `port-7c2off`) was a harness error: those runs left out `PLAYER_CENSUS=1`, so the scripted scenario never ran (their
+  server logs have no `PLAYER-CENSUS` lines). Rerun with the census, slot 1, build 73946628b382, `TILE_GRID_SHADOW=1
+  NPC_FRAME_SIM=1` + the module flags (`reports/gameplay-port/port-7c3fix.jsonl`, server log `run-server-127654.log`):
+  path 6998/6998 (worst 0.00 px), item use 6998/6998, deaths 2/2, tiles 111/111, damage 1877/1877, npcSpawn 35,
+  npcDeath 34, projSpawn 38, itemSpawn 603: RESULT PASS. The scripted run does not reach 576/577/668, so those need the
+  interaction fixture (step 4).
 
-**Handoff.** First: isolate the gameplay FAIL above (clean worktree at b99cc66). Then step 2 (decide: whole 656 block natively, or 656 on the managed call with the note above). Then
+**Handoff.** Step 2 (decide: whole 656 block natively, or 656 on the managed call with the note above). Then
 step 4: the interaction fixture (a PortDiag hook behind `NPC_FRAME_DUMP`, a spawn next to the scripted player), two
 oracle runs on slot 1 with and without `NPC_FRAME_SIM=1`, same seed, comparing the sim-set fields per tick and the
 gameplay outcome. Step 7's 7c drawing to-do must carry the 620/461 decay (above).

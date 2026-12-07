@@ -52,6 +52,11 @@ tools/gameplay-compare.py v.jsonl port.jsonl --noise v2.jsonl --spread p1.jsonl 
 ```
 The vanilla traces only change when the vanilla scenario changes, so they can be kept and reused.
 
+**Required for every port run** (each was missed once and gave a false result): `PLAYER_CENSUS=1` (the scenario
+itself; without it the path differs from tick 40), `TILE_GRID_SHADOW=1` (without it `ITEM_LIVE` stays managed), and
+absolute paths for `GAMEPLAY_TRACE` and the output (slot runs start in `runtime-slots/slotN`). Check the server log
+for `PLAYER-CENSUS` lines and `[ITEM] ready=1`.
+
 **Recorded traces (2026-12-03, reused from now on):** `reports/gameplay-vanilla/` holds `v.jsonl`, `v2.jsonl` and
 `p1.jsonl`..`p4.jsonl` (7000 ticks each, Kingdom_of_Hoodlums); the port trace is `reports/gameplay-port/port.jsonl`
 (every native flag, `SIM_LIVE=1 SIM_EFFECTS=1`, at commit `ea05e86`). Each run has a `.runlog` and a `.txt`.
