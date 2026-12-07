@@ -1080,3 +1080,71 @@ simulation's full frame code that the decision moved out.
 - The aiStyle 39 tail (B6): AI reads for 153 and 154, not checked.
 - 89 types with an aiStyle that have no case in the `switch (type)` (FindFrame writes nothing for them beyond the aiStyle 39
   tail): not checked. Their frame stays at the spawn value; a possible gap for the draw side too.
+
+## 7c part 2 status (2026-12-07): part 1 started (the dump hook and a first census fixture); parts 2-4 not started
+
+Stopped at a committed, building state. The minimal simulation frame update (parts 2 to 4 of the user's 2026-12-07
+request) is not implemented; the flag `NPC_FRAME_SIM` does not exist yet.
+
+**Done in this step**
+- `csharp/common/PortDiag/NpcFrameDump.cs` (new): with `NPC_FRAME_DUMP=<path>`, one JSON line per type in
+  `NPC_FRAME_DUMP_TYPES` (default: the audit's B1-B6 types) before and after `FindFrame`: tick, who, type, direction,
+  spriteDirection, rotation, frame X/Y/Width/Height, frameCounter, localAI[0..3], ai[0..3], position, velocity. Harness
+  only; it writes no game state.
+- `csharp/common/PortDiag/NpcUpdateBridge.cs`: the `NpcCall.FindFrame` arm runs through `RunFindFrameDumped`.
+  With the variable unset it is a plain call.
+- Smoke: `tools/build-server.sh` errors=0; `tools/build-host.sh` errors=0; `cargo test` 1511 passed, 0 failed.
+- Oracle run: `ORACLE_SLOT=1 NPC_LIVE=1 NPC_AI_CENSUS=1 NPC_FRAME_DUMP=... ORACLE_WAIT_CAP=900
+  tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 400` (slot 1, so the sandbox original is not written): finished,
+  400 ticks, `[NPC] update: managed=0 failures=0`, no exception lines, 1274 dump lines. Run config: build
+  `dd1e0b9c56ba`, `NPC_LIVE=1`, the rest unset.
+
+**Fixture limits (why this is not yet the decision data).** The census spawns each type through `NPC.NewNPC` and
+removes it after 20 ticks. The NPCs stand idle: no player contact, no aggro. So the dump shows what `FindFrame` writes
+on an idle NPC, not what the AI reads later. It cannot yet decide "AI reads a FindFrame-written value in a later tick"
+for B2 (turns), B3 (zombie reach), B5 (localAI) or the 19 spriteDirection / 21 rotation candidates, which the audit
+counted but did not list by type. A fixture with a player near the NPCs (or the census with a player fixture) is
+needed before the per-type decision.
+
+**What the idle census dump shows (fields FindFrame changed, per type, over the 20 census ticks; "n" = pairs)**
+
+| Type(s) | Fields FindFrame changed on an idle NPC |
+|---|---|
+| 430-436, 390, 461, 469, 576, 577, 591, 620, 668 | `frame.Y` (once, the first tick); 576/577/668 also `frame.Width` (80 / 180) |
+| 586 | `frame.Y`, `frameCounter` |
+| 472, 521 | `frame.Y`, `frameCounter`, `rotation`, `spriteDirection` (once) |
+| 153, 154 | `frame.Y`, `frameCounter` |
+| 221, 144 | `frame.Y`, `frameCounter` (once) |
+| 374, 484, 485, 486, 487, 606 | `frame.Y`, `localAI` (once), `rotation`; 485-487 `spriteDirection` (twice) |
+| 448 | `frame.Y`, `localAI`, `rotation` (13 pairs) |
+| 121, 660 | `frame.Y`, `frameCounter`, `rotation`, `localAI`; 660 `spriteDirection` (twice) |
+| 516 | `frame.Y`, `frameCounter`, `localAI` (22 pairs) |
+| 357, 488 | one pair only (the census removed them after one tick) |
+
+`direction` was never changed by FindFrame on these idle fixtures (the 6 direction types are idle here). So this table
+says nothing yet about B1 or B2.
+
+**The open question (partial answer, from the decompiled source and the dump).**
+- The dump shows the server's `frame.Y` for 576 as the index (43 while idle; 576's FindFrame writes `frame.Y = num145`,
+  NPC.cs 68585, an index, with no multiplication by the frame height). On a server `num` is 1 (NPC.cs 67551), so the
+  `num *` forms and the index are the same values there.
+- For 576/577 the attack branch (`ai[0] > 0`) writes the index on the client too (68585). So the 15 and 16 cases of
+  `GetMeleeCollisionData` (96686-96698) compare the same kind of value on a client and a server, for these two types.
+- For 668 (Deerclops) the attack helper writes the index (67719); the other branch writes `num * k` (67755), which on a
+  client is a pixel offset. Whether a 15/16 comparison reads that branch is not checked yet.
+- So the answer is "yes for 576/577 in the attack branch, on both server and client; 668 not yet checked". No gameplay
+  difference from vanilla was observed in this run, because the census NPCs were idle.
+
+**Remaining (exact)**
+1. Fixture with interaction: a player near the NPCs for the types B1-B6 and the 19 spriteDirection / 21 rotation
+   candidates (the candidate list is not written in the audit: derive it by scan, "read before any AI write"). Per-tick
+   dump, then decide per type (in the minimal set or draw-only).
+2. Check 668's pixel branch (67755) against the 15/16 cases; record the table in this plan.
+3. Part 2: `npc/frame_sim.rs` with the minimal set; `NPC_FRAME_SIM=1` skips the managed `FindFrame` call in
+   `u1_body.rs` (`L_FIND_FRAME`, `NPC_CALL_FIND_FRAME` 19) and calls the native function instead. Note: the DD2 ogre
+   state machine (576/577, NPC.cs 68460-68586) advances `frame.Y` from its own value, so the minimal update must keep
+   that state, not only the swing frame.
+4. Part 3: the checks in VALIDATION_RULES, including the gameplay test with `NPC_FRAME_SIM=1` and `TILE_GRID_SHADOW=1`
+   against `reports/gameplay-vanilla/` (plan 64 how-to).
+5. The user is not told yet of any engine-design difference: none is expected while the flag is off, and none has been
+   observed.
