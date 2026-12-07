@@ -772,3 +772,44 @@ held grid with the gore defaults, with a test against the grid functions), `e5bf
    projectile sources.
 6. **Null tiles:** the port reads a missing tile as solid (`solid_tile(None)`), vanilla dereferences it. The fixture has none
    (the window covers every tile a gore reads), so this difference is not exercised.
+
+## 7b status (2026-12-06, after `ac2c69f`): native world adapter done; dust and gore draw, client and their checks not started
+
+**Done (part 1, `ac2c69f`):** `rust/crates/trs_client/src/native_world.rs`, one `NativeWorld` that implements `DustWorld`
+and `GoreWorld`.
+- **Tiles:** `tile()` reads the client's `trs_world::World` as loaded (flags from the tile, `Main.tileSolid` and
+  `tileSolidTop` by type). `None` outside the world.
+- **Light:** `light_color()` reads the presented map (`trs_world::light::LightView`, plan 68), as bytes with alpha 255.
+- **Collision:** the `terraria_rs` box wrappers over the native grid. `load_collision_grid(&World)` fills the grid and
+  its rule tables (solid, solid top, no-attach, platforms with frame width 18, closed doors) once per world load. Nothing
+  in `trs_world` does collision yet, so the adapter uses the native grid, which is what the gore check already runs on.
+- **Entities:** `snapshot_views(rows)` maps the snapshot rows to player, NPC and projectile views by slot.
+- **Presentation:** `play_sound` and `queue_ripple` are recorded in `presentation` (no audio yet). `add_light` and
+  `add_light_torch` are recorded in `light_calls`; the caller must forward them to `Engine::add_light` (not wired yet).
+- **Tests:** 6 in `trs_client` (`cargo test -p trs_client`: 7 + 6 pass). Each test builds a small world in code; no
+  `.wld` is loaded in a test yet.
+
+**Gaps in part 1 (to close with part 3, the client wiring):**
+1. The snapshot has no wet flag or dead flag for players: `wet` and `dead` read as false. Dust and gore read `wet` for
+   the splash and wet-collision branches, so a wet player near water would differ until the snapshot carries it.
+2. `light_to_color` maps 0..1 to bytes by truncation after clamping. That is an assumption about XNA's `Color(Vector3)`;
+   it is not checked against vanilla yet (the dust and gore light checks run with a constant light).
+3. The light calls are not forwarded to the engine, and the gore texture sizes (`gore_sizes`) are not filled from the
+   content loader; both are the client's job in part 3.
+4. The collision scan covers rows up to `max_tiles_y - 40`, as vanilla does (`tile_collision` in `tile_grid.rs`); a
+   test world must keep its floors above that row.
+
+**Remaining for 7b, in order (unchanged from the 7b list above):**
+- Part 2, dust draw: port `Main.DrawDust` (`Main.cs` 39,679-39,897) and `Dust.GetAlpha` / `GetColor` (`Dust.cs`
+  2497-2800) into `trs_present` as draw-list `Sprite`s (texture `Images/Dust`; src from the frame; rotation, origin,
+  scale, colour, flip and blend as vanilla). Gore draw (`DrawGore` / `DrawGoreBehind`) the same way. Add a gore case to
+  the 7a probe if none is recorded, run the DrawDust case and the gore case under the same lighting stub (no lights, as
+  in 7a), and compare the draw lists field by field (texture, src, dst, rotation, origin, scale, colour, effects, order).
+  Report the mismatch counts; fix real ones in the port.
+- Part 3, client: `trs_client` updates the dust and gore pools at tick rate and draws them behind `TRS_DUST=1`, spawning
+  from the snapshot's deferred effects if they exist (else a fixed test emitter behind the flag); call `load_collision_grid`
+  on load; forward the light calls; fill the gore sizes. Checked by the headless frame readback only. Plan 68's lighting
+  checks and plan 67's framing checks must keep passing.
+
+**Handoff.** The adapter is the only part of 7b that is in the client; the port's dust and gore data checks (above)
+still run on the probe's fixtures, not on the client's world. Start part 2 from `Main.cs` 39,679 (`DrawDust`).
