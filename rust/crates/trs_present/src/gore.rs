@@ -729,8 +729,124 @@ pub fn update_gore_slot(
         }
     } else if kind == 1201 {
         update_bubble_1201(pool, i, world, rng);
+    } else if kind == 1208 {
+        update_bubble_1208(pool, i, env, world, rng);
+    } else if kind == 331 {
+        // Gore.cs 646-651.
+        let g = &mut pool.gore[i];
+        g.alpha += 5;
+        g.velocity.y *= 0.95;
+        g.velocity.x *= 0.95;
+        g.rotation = g.velocity.x * 0.1;
+    } else if special_ai(kind) == 3 {
+        // Gore.cs 652-661: the frame cycle of the sheet gores (four rows per band, advanced while they fall).
+        let g = &mut pool.gore[i];
+        g.frame_counter = g.frame_counter.wrapping_add(1);
+        if g.frame_counter >= 8 && g.velocity.y > 0.2 {
+            g.frame_counter = 0;
+            let num15 = g.frame.current_row / 4;
+            g.frame.current_row = g.frame.current_row.wrapping_add(1);
+            if i32::from(g.frame.current_row) >= 4 + i32::from(num15) * 4 {
+                g.frame.current_row = num15 * 4;
+            }
+        }
     }
-    // The rest of the chain (1208 from Gore.cs 595, then 331 and the SpecialAI tail, 652-1156) is ported in the next blocks.
+    // The rest of the chain (the SpecialAI 1/2 exclusion and the 907-909 and 1218 arms, Gore.cs 662 on) is ported in
+    // the next blocks.
+}
+
+/// The `type == 1208` branch of `Gore.Update` (Gore.cs 595-645): a bubble that a liquid carries to the surface. In
+/// liquid it is pushed to the water line, and each few ticks it sheds a 1201 bubble. In air it falls to 15.9.
+///
+/// Vanilla creates an empty `Tile` where `Main.tile[x, y]` is null (Gore.cs 618-625). The port's tile reads take a
+/// null tile as an empty tile (no liquid, inactive), which is what the created tile holds; the creation itself is not
+/// reproduced because [`GoreWorld::tile`] is read-only (see plan 69, "7b gore update 2").
+fn update_bubble_1208(
+    pool: &mut GorePool,
+    i: usize,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    {
+        let g = &mut pool.gore[i];
+        if g.frame_counter == 0 {
+            g.frame_counter = 1;
+            g.frame.current_row = rng.next_max(4) as u8;
+        }
+    }
+    let (position, width, height) = {
+        let g = &pool.gore[i];
+        (g.position, g.width(&*world), g.height(&*world))
+    };
+    let vector = position + Vec2::new(width / 2.0, height / 2.0);
+    let num9 = (vector.x as i32) / 16;
+    let num10 = (vector.y as i32) / 16;
+    let flag2 = world.tile(num9, num10).is_some_and(|t| t.liquid > 0);
+    let spawn_gore: Option<f32> = {
+        let g = &mut pool.gore[i];
+        g.scale -= 0.0005;
+        if f64::from(g.scale) < 0.1 {
+            g.scale = 0.1;
+            g.alpha = 255;
+        }
+        g.rotation += g.velocity.x * 0.1;
+        if flag2 {
+            g.velocity.x *= 0.9;
+            if g.velocity.y > 0.0 {
+                g.velocity.y *= 0.5;
+            }
+            let num11 = (vector.x / 16.0) as i32;
+            let num12 = (vector.y / 16.0) as i32;
+            let num14 = chum_floating_chunk_get_water_line(&*g, &*world, num11, num12);
+            if vector.y > num14 {
+                g.velocity.y -= 0.1;
+                if g.velocity.y < -8.0 {
+                    g.velocity.y = -8.0;
+                }
+                if vector.y + g.velocity.y < num14 {
+                    g.velocity.y = num14 - vector.y;
+                }
+            } else {
+                g.velocity.y = num14 - vector.y;
+            }
+            Some(g.scale)
+        } else {
+            if g.velocity.y == 0.0 {
+                g.velocity.x *= 0.95;
+            }
+            g.velocity.x *= 0.98;
+            g.velocity.y += 0.3;
+            if g.velocity.y > 15.9 {
+                g.velocity.y = 15.9;
+            }
+            None
+        }
+    };
+    let Some(scale) = spawn_gore else {
+        return;
+    };
+    // `bool flag3 = !flag2 && velocity.Length() < 0.8f` is false inside the liquid branch.
+    let flag3 = false;
+    let max_value = if flag2 { 270 } else { 15 };
+    if rng.next_max(max_value) == 0 && !flag3 {
+        let spawned = new_gore_direct(
+            pool,
+            env,
+            world,
+            rng,
+            Vec2::new(position.x, position.y + 6.0),
+            Vec2::ZERO,
+            1201,
+            scale * 0.7,
+        );
+        // Gore.cs 634-641: in liquid the bubble gets a sideways push and an upward speed (two draws, in this order).
+        if flag2 {
+            let direction = rng.next_float_direction();
+            let up = rng.next_float();
+            pool.gore[spawned].velocity = Vec2::new(direction * 0.5, up);
+        }
+    }
 }
 
 /// The `type == 1201` branch of `Gore.Update` (Gore.cs 557-594): a bubble that rises through water and falls through
@@ -1347,5 +1463,123 @@ mod update_tests {
         assert!(g.frame.current_row < 4);
         assert!((g.velocity.y - 0.2).abs() < 1e-6);
         assert!((g.scale - 0.998).abs() < 1e-6);
+    }
+
+    /// Every tile is water `liquid` deep (and active, so the chunk reads see a solid world).
+    struct Water(u8);
+
+    impl GoreWorld for Water {
+        fn max_tiles_x(&self) -> i32 { 4200 }
+        fn max_tiles_y(&self) -> i32 { 1200 }
+        fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { Some(TileFlags { active: true, liquid: self.0, ..TileFlags::default() }) }
+        fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+        fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
+        fn wind_for_visuals(&self) -> f32 { 0.0 }
+        fn world_surface(&self) -> f64 { 100.0 }
+    }
+
+    #[test]
+    fn bubble_1208_in_air_falls_to_the_cap() {
+        let mut pool = one(1208, |g| g.velocity = Vec2::new(1.0, 0.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
+        let g = &pool.gore[0];
+        // velocity.Y == 0: X *= 0.95, then *= 0.98; Y += 0.3.
+        assert!((g.velocity.x - 0.95 * 0.98).abs() < 1e-6);
+        assert!((g.velocity.y - 0.3).abs() < 1e-6);
+        assert!((g.scale - (1.0 - 0.0005)).abs() < 1e-6);
+        let mut pool = one(1208, |g| g.velocity = Vec2::new(0.0, 20.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(5));
+        assert_eq!(pool.gore[0].velocity.y, 15.9);
+        assert!(pool.gore[0].frame.current_row < 4);
+    }
+
+    #[test]
+    fn bubble_1208_in_water_moves_to_the_water_line_and_sheds_bubbles() {
+        // Liquid 160 in every tile: the water line of the tile is (y + 1) * 16 - 160 / 16 = y * 16 + 6 (see the
+        // chunk helper); the bubble at y = 500 is below that line, so it is pushed up at most 0.1 per tick.
+        let mut pool = one(1208, |g| g.velocity = Vec2::new(0.0, 1.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
+        let g = &pool.gore[0];
+        assert!(g.velocity.y.is_finite());
+        assert!(g.velocity.y <= 0.5 + 1e-6);
+        // Deterministic: the same seed gives the same gore.
+        let mut again = one(1208, |g| g.velocity = Vec2::new(0.0, 1.0));
+        update_gore_slot(&mut again, 0, &GoreEnv::default(), &mut Water(160), &mut UnifiedRandom::new(9));
+        assert_eq!(again.gore[0], pool.gore[0]);
+    }
+
+    #[test]
+    fn bubble_1208_sheds_1201_bubbles_only_in_water() {
+        // In water the chance is 1 in 270 per tick: over many ticks some bubble spawns; in air none does (the spawn
+        // is inside the liquid branch, so the air branch draws no spawn random).
+        let mut pool = GorePool::new(16);
+        pool.gore[0].active = true;
+        pool.gore[0].kind = 1208;
+        pool.gore[0].position = Vec2::new(640.0, 500.0);
+        pool.gore[0].scale = 1.0;
+        let mut rng = UnifiedRandom::new(11);
+        let mut bubbles = 0;
+        for _ in 0..3000 {
+            update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut rng);
+            bubbles = pool.gore.iter().filter(|g| g.active && g.kind == 1201).count().max(bubbles);
+            pool.gore[0].alpha = 0;
+            pool.gore[0].scale = 1.0;
+        }
+        assert!(bubbles >= 1);
+        let mut air = GorePool::new(16);
+        air.gore[0].active = true;
+        air.gore[0].kind = 1208;
+        air.gore[0].position = Vec2::new(640.0, 500.0);
+        air.gore[0].scale = 1.0;
+        let mut rng = UnifiedRandom::new(11);
+        for _ in 0..3000 {
+            update_gore_slot(&mut air, 0, &GoreEnv::default(), &mut World, &mut rng);
+            air.gore[0].scale = 1.0;
+        }
+        assert!(air.gore.iter().all(|g| g.kind != 1201 || !g.active));
+    }
+
+    #[test]
+    fn alpha_grows_by_five_and_velocity_decays_for_331() {
+        let mut pool = one(331, |g| {
+            g.alpha = 10;
+            g.velocity = Vec2::new(2.0, 4.0);
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.alpha, 15);
+        assert!((g.velocity.y - 3.8).abs() < 1e-5);
+        assert!((g.velocity.x - 1.9).abs() < 1e-5);
+        assert!((g.rotation - 0.19).abs() < 1e-5);
+    }
+
+    #[test]
+    fn sheet_gore_special_3_advances_its_row_band_and_wraps() {
+        // 910 is SpecialAI 3. Frame counter 7 -> 8 with falling speed: reset, row 1 (band 0 holds rows 0-3).
+        let mut pool = one(910, |g| {
+            g.frame_counter = 7;
+            g.velocity = Vec2::new(0.0, 0.5);
+            g.frame = GoreFrame::new(1, 8);
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!((g.frame_counter, g.frame.current_row), (0, 1));
+        // Row 3 steps to 4 which is past the band (4 + 0 * 4 = 4): back to the band's first row, 0.
+        let mut pool = one(910, |g| {
+            g.frame_counter = 7;
+            g.velocity = Vec2::new(0.0, 0.5);
+            g.frame = GoreFrame::new(1, 8);
+            g.frame.current_row = 3;
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0].frame.current_row, 0);
+        // A still gore only counts: the counter grows, the row stays.
+        let mut pool = one(910, |g| {
+            g.frame_counter = 7;
+            g.velocity = Vec2::new(0.0, 0.1);
+            g.frame = GoreFrame::new(1, 8);
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!((pool.gore[0].frame_counter, pool.gore[0].frame.current_row), (8, 0));
     }
 }
