@@ -919,3 +919,157 @@ and `build-host.sh` errors=0. No oracle run (the server is not touched) and no v
 **Handoff.** 7b is done for its scope (the port, its draw records, the native wiring and the headless frame checks). Next:
 7c (NPC frames and draw), which needs the entity snapshot; the open gaps 1-3 above belong with the snapshot and the
 lighting work. Start 7c from `plans/69` "Sub-steps" 7c (`FindFrame` and the `npc.frame` reads list in step 7c).
+
+## 7c audit (frame reads) (2026-12-06): what the simulation reads from FindFrame
+
+Analysis only; no code and no decision changed. Source: `pristine/Terraria/Terraria/NPC.cs`, `FindFrame` at 67547-78323,
+called once in `UpdateNPC` (91791), after AI, collision and the trails, before `UpdateNetworkCode`. Counts are from
+regex scans (scripts in the scratchpad, `writes2.py`, `encl.py`); "~" marks approximate counts. Done in one pass; the
+per-site table for the remaining AI reads is the open part (see "Not classified yet").
+
+### 1. What FindFrame writes (NPC)
+
+| Field | Where | Notes |
+|---|---|---|
+| `frame` X/Y/Width/Height | all 602 cases of `switch (type)` | `frame.Y` in every case; `frame.Width` in 6 cases (Deerclops 668 sets 180) |
+| `frameCounter` | 568 cases | the animation counter; AI also writes it in a few types |
+| `spriteDirection` | 468 cases | mostly `spriteDirection = direction` |
+| `rotation` | 104 cases | also the aiStyle 39 tail (ShadowFlame 153, IceTortoise 154; SolarSroller 417 is excluded) |
+| `direction` | 6 cases: 620 GoblinShark, 472 ShadowFlameApparition, 521 AncientCultistSquidhead, 461 CreatureFromTheDeep, 586 ZombieMerman, 469 ThePossessed | from `velocity.X`; 620, 461, 586 only `if (wet)`; 469 only `ai[2] == 1` |
+| `localAI[0..3]` | 15 types (below) | the rest of the 25 cases that touch `localAI` are type-gated and write nothing for their type |
+| `position` | only `position += / -= netOffset` | net zero; no real position write |
+| `ai[]`, `velocity`, `scale`, `noGravity` | none on the NPC | the `velocity`/`scale`/`noGravity` writes are on `Main.dust[...]` and `Main.gore[...]` entries |
+| Dust and gore | 123 cases spawn or edit `Main.dust[...]`; one gore read-back (`gore.velocity /= 2`) | presentation (7b read-back rule) |
+
+`localAI` writes that take effect: 516 SolarFlare (`localAI[1] = 1` once); 488 TargetDummy (`localAI[0]` timer,
+clamped 0-24, decremented); 374 TruffleWorm, 357 Worm, 448 GoldWorm, 484 EnchantedNightcrawler, 606 Maggot, 485 Grubby,
+486 Sluggy, 487 Buggy (`localAI[0] = -2`, and 0 on slopes with a `rotation`); 390 ScutlixRider (`localAI[3]` frame cycle);
+144 MisterStabby (`localAI[3]` cycle); 221 Squid (`localAI[0]` reset to 0 when `localAI[2] == 1`); 121 Slimer and
+660 QueenSlimeMinionPurple (`localAI[0] = 1` once).
+
+Client-only gate: on a client FindFrame returns early while the texture is not loaded. On a server (`Main.dedServ`)
+`num = 1`, so `frame.Y` is the frame index; on a client it is `index * height`. See the open question below.
+
+### 2. Reads outside FindFrame, by class
+
+The counts are for the field names FindFrame writes (`frame`, `frameCounter`, `spriteDirection`, `rotation`,
+`direction`, `localAI[0..3]`), reads only. NPC.cs has ~961 such references outside FindFrame.
+
+**(a) presentation (no gameplay effect): about 370 references** (Main.cs draw code ~340, NPC.cs draw-like methods 27, plus the dummy callers and the sim-side sites below).
+- Draw code: `Main.DrawNPCDirect` and its helpers (`DrawNPCDirect_HallowBoss`, `_Deerclops`, `_QueenSlimeWings`,
+  `_Faeling`, `_DeerclopsLeg`), `DrawNPC_SlimeItem`, `DrawNPCPortrait`, `GetAlpha`, `WaterShaderData.DrawWaves`,
+  `LegacyLighting`, `TileDrawing`. About 340 references in `Main.cs` and 27 in NPC.cs draw-like methods (`HitEffect` 11,
+  `GetBossHeadRotation`, others).
+- Presentation callers of FindFrame on dummy NPCs (`Segments.cs:253`, the portrait dummies in `Main.cs:41260/41303`,
+  the leashed critters, the bestiary icon): these only draw.
+- `AI_026_Unicorns` (63168-63173) reads `frame.Y / frame.Height` for a dust-only branch (`num6` 4-7). It is in the
+  simulation, but it spawns dust only (the 7b rule: dust is presentation).
+- Writes only, no read: `AI_001_Slimes` (61745), `AI_045_Golem` (19726), `AI` (35488), `AI_007_TownEntities` (six
+  `frameCounter = 0.0` resets). They reset the animation for presentation.
+
+**(b) gameplay (the list in section 3).**
+- Melee hit boxes (`NPC.GetMeleeCollisionData`, 96614-96782, called from `Player.cs` 21243, 21306, 21373, 31662).
+- AI reads in NPC.cs AI methods: ~934 references in total (includes implicit-`this` reads). Of those: `spriteDirection`
+  ~100 (19 read before any AI write in their method), `rotation` ~93 (21), `direction` ~654 (83), and `frame` /
+  `frameCounter` ~20 (none of them is a counter FindFrame writes for the type that AI reads; see "frame-driven AI").
+- `Main.cs` `HoverOverNPCs` (43907-43918): the mouse hover and click box uses `frame.Width/Height/Y`. Gameplay in
+  the UI sense (b-ui).
+- `Projectile.cs` 27322 (a hit pushes the projectile by `nPC.direction`) and `Projectile.cs` 69885 (Betsy's breath starts
+  at `nPC.spriteDirection`/`rotation`): Betsy (551) writes only `frame` and `frameCounter` in FindFrame, so these
+  read AI values only: no effect. The 27322 push only matters for the 6 direction types.
+- No effect found: `Player.cs` 22454-22475 (Wall of Flesh tongue reads WoF's `direction`; WoF 113 is not a FindFrame
+  direction writer); `Main.UpdateWorld_NPCs` (party-of-doom knockback reads `direction` of townNPCs, not writers);
+  `WorldItem.cs` 720-753 (voodoo doll reads `direction`, not writers); `WorldGen.cs` (writes `direction` on spawn; the
+  bait-kill velocity reads it, not a writer type).
+
+**(c) network: 1 packet, 2 fields.** `SendData 23` (`NetMessage.cs` 689-740; bits at 705-711) sends
+`direction > 0` (bit 0) and `spriteDirection > 0` (bit 6), plus `ai[0..3]`, position, velocity, life and netID.
+`MessageBuffer.cs` 1650-1656 sets both on receipt. Not sent: `frame`, `frameCounter`, `rotation`, `localAI`.
+- `direction` is on the wire for the 6 direction types: the server would send the AI's value, not FindFrame's.
+- `spriteDirection` is on the wire for the 468 writer types: the server would send the AI's last facing.
+- Clients: if draw-time FindFrame recomputes `spriteDirection = direction` from the received values, the drawn facing
+  matches vanilla for every type whose `direction` is AI-owned (most types). The difference is confined to the 6 direction
+  types and to any code that reads the packet's `spriteDirection` without FindFrame.
+
+**Counts, summary.** (a) about 370 references (draw and dummies; 4 writes-only sim sites; 1 dust-only read). (b) about
+950 references in NPC.cs AI and collision code plus the few sites above; the gameplay-visible ones are the mechanisms in
+section 3 (B1-B6), and the rest are AI reads whose value comes from FindFrame only for the types listed. (c) 2 fields, 1 packet.
+
+### 3. Gameplay (b): what changes if FindFrame does not run in the simulation
+
+Plain words: what a player would notice, for the listed types.
+
+- **B1. Lunge and dash direction, ShadowFlameApparition (472) and AncientCultistSquidhead (521), aiStyle 86.** FindFrame
+  is the only writer of their `direction` (from `velocity.X` each tick). The AI reads `direction` at the start of the
+  lunge (37668, 37728: a ±2 velocity push) and stores `ai[1] = direction` for the dash (37753, 37828, 37861). Without
+  FindFrame, the lunge and the dash go the way the NPC was facing at spawn or the last value AI set: after it turns, it
+  lunges the wrong way. Visible; high.
+- **B2. Turns of four swimming and walking types, GoblinShark (620, aiStyle 107), CreatureFromTheDeep (461),
+  ZombieMerman (586, aiStyle 3), ThePossessed (469, aiStyle 3).** FindFrame sets `direction` from `velocity.X` only in
+  water (620, 461, 586) or when `ai[2] == 1` (469). AI_107 (6 writes) and AI_003 (15 writes) set `direction` in most turn
+  branches, so the change should be small: a fish or zombie may turn a tick late, or not in one branch where AI leaves
+  the facing alone. Needs a per-tick dump to confirm. Low to medium.
+- **B3. Melee hit box side, the armed zombies: ArmedZombie 430-436 and ArmedTorchZombie 591 (aiStyle 3).** `GetMeleeCollisionData`
+  (96614-96628) widens the box to the side the NPC faces while `ai[2] > 5` (its swing). The facing comes from FindFrame's
+  `spriteDirection = direction`. Without it, the reach stays on the side the AI last set (often the same, but not on a turn).
+  A player would see a hit on the far side of a turning zombie miss or land a tick late. Medium, to check per tick.
+- **B4. Melee hit boxes that follow the swing frame, DD2 ogres (576 DD2OgreT2, 577 DD2OgreT3, aiStyle 107) and Deerclops
+  (668, aiStyle 123).** `GetMeleeCollisionData` (96686, 96760) switches on `frame.Y` (cases 15, 16, ...) to choose the
+  swing's hit box and its timing. Without FindFrame in the simulation, `frame.Y` stays at the spawn value, so the swing
+  would not connect at the frame where the animation shows the blow (or would connect at the wrong frame). Deerclops also
+  sets `frame.Width = 180`, which changes the hover and click box (HoverOverNPCs). High for these three types.
+- **B5. Localized frame-driven state (verify each in the per-tick dump):**
+  - 390 ScutlixRider: FindFrame cycles `localAI[3]` (wraps at the Scutlix frame count). The aiStyle 75 block (35872-36456)
+    reads `localAI[0..3]` as NPC indices (36336-36348). If 390 reaches that code, a frame value is read as an index. Check
+    the guard first.
+  - 488 TargetDummy: FindFrame decrements and clamps `localAI[0]`. Its aiStyle 92 block does not read it; the reads (if
+    any) are in `StrikeNPC_Inner` / `HitEffect`. Unknown.
+  - 221 Squid: FindFrame clears `localAI[0]` (set by AI at 24452) when `localAI[2] == 1`. Reads not found in its block.
+  - 144 MisterStabby: FindFrame wraps `localAI[3]`; its block reads only `localAI[2]`. Probably none.
+  - 374, 357, 448, 484, 606, 485, 486, 487 (the worm critters and worms, aiStyle 66): FindFrame sets `localAI[0] = -2`
+    and 0; the aiStyle 66 block reads `localAI[1]` only. Probably none.
+  - 516 SolarFlare, 121 Slimer, 660 QueenSlimeMinionPurple: one-time flags; their blocks read none. Probably none.
+- **B6. Other FindFrame writes that AI may read:** the aiStyle 39 tail (ShadowFlame 153, IceTortoise 154) writes
+  `rotation`, `spriteDirection` and `frameCounter`. Not checked yet.
+
+**Frame-driven AI.** No NPC's AI reads `frameCounter` in a way FindFrame changes:
+`AI_006_Worms` (aiStyle 6 worms) and `AI_078_MoonLordHands` (397, FindFrame writes `frame` only) read a counter that
+FindFrame does not write for their types. The Moon Lord head (396) is written by FindFrame, but `AI_079` does not read
+it. The non-frame state that FindFrame writes and the AI reads: `direction` (B1, B2), `localAI` (B5), `spriteDirection`
+and `rotation` (B3 and the reads in section 2). `frame.Y` and `frame.Width` reads outside draw: B4 and the hover box.
+
+**Open question for the vanilla trace (not a port decision):** `GetMeleeCollisionData` compares `frame.Y` with small
+integers (15, 16). That works only with the index form (`frame.Y / num`, the server's form). Vanilla's client writes
+pixels (`index * height`). Check on a vanilla singleplayer trace whether those cases ever match; if they do not, the
+port must copy vanilla's values as they are, not the server's.
+
+### 4. Options for the user
+
+1. **Keep the decision and accept the (b) differences.** Shown to the user: B1 (lunge direction, 2 types), B3 (zombie
+   reach on a turn), B4 (ogres and Deerclops: melee timing and shape, and Deerclops' hover box), the B2 turns, and the
+   network facing for the 6 direction types. Draw-time frame counters also advance once per draw, not once per tick,
+   unless the presentation state persists per entity: a separate design point for 7c (i).
+2. **Minimal frame update in the simulation for the listed types (recommended).** The native NPC module computes only
+   what the AI reads: `direction` for the 6 types, `frame.Y` for 576, 577 and 668 (and the `frame.Width` of 668),
+   `localAI` for the types in B5 once checked, and the aiStyle 39 tail. Drawing stays at draw time from the snapshot,
+   the dust and gore stay presentation, and the rest of the 602 cases stay draw-only. This restores vanilla for every
+   gameplay read found in this audit, at the cost of about 15 switch cases moving into the simulation.
+3. **Revisit the decision.** Run all of FindFrame in the simulation (7c(i) as planned before the 2026-12-06 answers). Matches vanilla for every read, including the ~100 `spriteDirection` and ~93 `rotation` reads that are
+   not yet classified. The cost is the simulation's per-tick frame code for all 602 types.
+
+Recommendation: option 2, with the B5 items checked by the per-tick dump first. Option 1 gives visible differences in two
+melee hit boxes (DD2 ogres, Deerclops) and in the turns of the four direction types; option 3 gives back the
+simulation's full frame code that the decision moved out.
+
+### 5. Not classified yet (exact counts for the next pass)
+
+- `spriteDirection` reads in NPC.cs AI methods: ~100 total; 19 read before any AI write in their method (the candidates
+  for a one-tick difference), 81 after an AI write (probably unaffected). Per-site check needed.
+- `rotation` reads: ~93; 21 candidates, 72 after an AI write.
+- `direction` reads: ~654, but only the 6 direction-writer types matter. Their AI methods are AI_003 (~112 reads), AI_107
+  (~25), and the aiStyle 86 block (37618-37877, four reads, all covered by B1).
+- `localAI` reads for the B5 types: all of them to be checked by block (not started beyond the block view above).
+- `frame.Width` reads outside draw: `HoverOverNPCs` only, counted.
+- The aiStyle 39 tail (B6): AI reads for 153 and 154, not checked.
+- 89 types with an aiStyle that have no case in the `switch (type)` (FindFrame writes nothing for them beyond the aiStyle 39
+  tail): not checked. Their frame stays at the spawn value; a possible gap for the draw side too.
