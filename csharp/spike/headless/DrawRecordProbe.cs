@@ -541,11 +541,16 @@ internal sealed class DrawProbeGame : Main
 		Lighting.Initialize();
 		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
 		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
+		// FindFrame of 23, 60 and 151 spawns dust (Dust.NewDust reads every slot of Main.dust): the slots exist, as in vanilla.
+		for (int di = 0; di < dust.Length; di++) if (dust[di] == null) dust[di] = new Dust();
 		for (int j = 0; j < TextureAssets.Npc.Length; j++)
 			if (TextureAssets.Npc[j] != null) DrawRecorder.Name(TextureAssets.Npc[j].Value, "Images/NPC_" + j);
 		// Vanilla's texture table, all of it (AssetInitializer.LoadTextures, the mode of Load(false)): the chains, the boss parts
-		// and the extras that the NPC draws read. Its minimap step (Main's managers) stops the method after the assignments; the
-		// texture fields it reaches are set by then.
+		// and the extras that the NPC draws read. Main.Initialize creates the waterfall manager (Main.cs 6611) that the method
+		// calls half-way (AssetInitializer.cs 771); without it the method stopped there, before BoneArm, Chain(s), Golem, Probe,
+		// PumpkingArm and the other tables the boss draws read. Its last steps (Main's resource-set and minimap managers) still
+		// stop it, after every texture assignment.
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
 		try
 		{
 			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
@@ -555,6 +560,17 @@ internal sealed class DrawProbeGame : Main
 		{
 			Exception inner = e.InnerException ?? e;
 			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		// The misc and dye shaders (Main.Initialize calls DyeInitializer.Load, Main.cs 6777): Queen Slime's, the Empress's and
+		// the town slimes' draws read GameShaders.Misc by name.
+		try
+		{
+			DyeInitializer.Load();
+			Console.WriteLine("[sweep] DyeInitializer done");
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 		}
 		Main.timeForVisualEffects = 1234.0;
 		Main.GlobalTimeWrappedHourly = 45.5f;

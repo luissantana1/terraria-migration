@@ -2803,3 +2803,28 @@ Not ported (critters): 230, 593 (an accumulating `rotation` while falling), 361/
 | `PORTED_DRAW` | 408 | **431** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
+
+## 7c part 5 status (2026-12-07, the THROWS fix in the sweep probe): 35 -> 4 THROWS, 696 stable
+
+**Cause.** The probe's `LoadTextures` call stopped at `Main.instance.waterfallManager.LoadContent()` (AssetInitializer.cs 771; the
+manager is created by `Main.Initialize`, which the probe does not run), so BoneArm, Chain(s), Golem, Probe, PumpkingArm and the other
+tables after it were never set; `GameShaders.Misc` was empty (`DyeInitializer.Load`, also in `Main.Initialize`); and `Main.dust` had
+null slots, so FindFrame's `Dust.NewDust` (23, 60, 151) threw. **Fix** (`DrawRecordProbe.cs`, sweep setup only): the dust slots, a
+`WaterfallManager` before `LoadTextures` (it now runs to its last manager step, after every texture assignment), and `DyeInitializer.Load()`.
+No vanilla code changed. `build-draw-probe.sh`: errors 0.
+
+**Check.** Two vanilla runs (`sweep-d1`, `sweep-d2`, scratch run folder as before): their records are identical, 696 included (it is no
+longer UNSTABLE). Against the old `c1` record, ignoring the global `seq` counter, only the 29 formerly throwing types and 696 differ: no
+passing type's draw changed. The frame rows are identical except 23, 60, 151 (they now run). The port side is
+`scratchpad/sweep7c/check-d.sh` (the d1/d2 logs).
+
+| Measure | Before (`8d6a9c1`) | After |
+|---|---|---|
+| PASS | 432 | **433** (+676) |
+| NO_PORT_PATH | 242 | 260 (+30 formerly throwing or unstable types, now compared) |
+| THROWS | 35 | **4** (422, 493, 507, 517: the pillars' shield draw reads `Filters.Scene[key].GetShader()` and `GameShaders.Misc["ForceField"]` with an immediate-mode batch; not set up in the probe) |
+| UNSTABLE | 1 (696) | **0** |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 431 | **432** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
