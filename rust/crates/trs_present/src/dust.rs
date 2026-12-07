@@ -552,8 +552,23 @@ fn follow_delta(position: Vec2, now: Vec2, old: Vec2) -> Vec2 {
 /// run.
 ///
 /// This is not yet the whole `UpdateDust` and it is not called by the client (plan 69, 7b part 1 status).
+///
+/// It takes the pool and the dust's index, not a lone `&mut Dust`: vanilla's blocks spawn dust in place (`NewDust`
+/// takes the first free slot, which can be this one or a later one), so a block that spawns must reach `Main.dust`.
+/// The blocks up to 269 never spawn; they run in [`update_dust_blocks_to_269`], and the rest in
+/// [`update_dust_blocks_from_159`].
 #[cfg_attr(not(test), allow(dead_code))]
-fn update_dust_blocks_partial(d: &mut Dust, statics: &mut DustStatics, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+fn update_dust_blocks_partial(pool: &mut DustPool, i: usize, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    update_dust_blocks_to_269(pool, i, world, rng);
+    update_dust_blocks_from_159(pool, i, env, world, rng);
+}
+
+/// The head and the type blocks up to 269 (`Dust.cs` 423-1,138). Only the dust at `i` is touched; the statics are
+/// `pool.statics`.
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_blocks_to_269(pool: &mut DustPool, i: usize, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    let DustPool { dust, statics, .. } = pool;
+    let d = &mut dust[i];
     if d.scale > 10f32 {
         d.active = false;
     }
@@ -990,6 +1005,11 @@ fn update_dust_blocks_182_to_269(d: &mut Dust, world: &mut impl DustWorld, rng: 
     }
 }
 
+/// The blocks from 159 (`Dust.cs` 1,139 on), in vanilla's order. They may spawn dust (`NewDust`), so they work on
+/// the pool. Empty until the 159 block is ported.
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_blocks_from_159(_pool: &mut DustPool, _i: usize, _env: &DustEnv, _world: &mut impl DustWorld, _rng: &mut UnifiedRandom) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1123,6 +1143,31 @@ mod tests {
 mod block_tests {
     use super::*;
 
+    fn env() -> DustEnv {
+        DustEnv {
+            game_menu: false,
+            game_paused: false,
+            generating_world: false,
+            server: false,
+            screen_position: Vec2::new(0.0, 0.0),
+            screen_width: 1920,
+            screen_height: 1080,
+            max_dust_to_draw: 6000,
+            child_safety_enabled: false,
+            sandstorm_visuals: false,
+        }
+    }
+
+    /// Runs the per-dust update on a small pool that holds `d` at slot 0, then copies the dust and the statics back.
+    fn run_block(d: &mut Dust, s: &mut DustStatics, w: &mut BlockWorld, rng: &mut UnifiedRandom) {
+        let mut pool = DustPool::new(4);
+        pool.dust[0] = d.clone();
+        pool.statics = *s;
+        update_dust_blocks_partial(&mut pool, 0, &env(), w, rng);
+        *d = pool.dust[0].clone();
+        *s = pool.statics;
+    }
+
     /// A world with one player and one projectile, and a light log.
     #[derive(Default)]
     struct BlockWorld {
@@ -1156,7 +1201,7 @@ mod block_tests {
         let mut s = DustStatics::default();
         let mut d = Dust { scale: 11.0, ..dust(300) };
         d.velocity = Vec2::new(1.0, 2.0);
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert!(!d.active);
         assert_eq!(d.velocity.y, 2.0 - 0.01);
         assert_eq!(d.scale, 11.0 * 0.96);
@@ -1167,7 +1212,7 @@ mod block_tests {
     fn type_35_counts_lava_bubbles() {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
-        update_dust_blocks_partial(&mut dust(35), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut dust(35), &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(s.lava_bubbles, 1);
     }
 
@@ -1176,7 +1221,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = dust(258);
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert!(d.no_gravity);
         assert_eq!(d.scale, 1.0 + 0.015);
     }
@@ -1186,7 +1231,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { color: Color::new(255, 0, 255, 0), position: Vec2::new(33.0, 50.0), ..dust(309) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights, vec![(2, 3, 1.0, 0.0, 1.0)]);
         assert_eq!(d.scale, 0.97);
     }
@@ -1199,7 +1244,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Projectile(0), ..dust(325) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights.len(), 1);
         assert_eq!(d.position, Vec2::new(6.0, 0.0));
     }
@@ -1212,7 +1257,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Player(0), position: Vec2::new(0.0, 0.0), ..dust(263) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.position, Vec2::new(2.0, 0.0));
         assert_eq!(d.custom_data, CustomData::None);
     }
@@ -1225,7 +1270,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { position: Vec2::new(30.0, 0.0), custom_data: CustomData::Player(0), ..dust(230) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         // scale 1.0 + 0.02 after the increment; the distance is 30, so the cap is 30 / 24 - 1 = 0.25
         assert_eq!(d.scale, 30f32 / 24f32 - 1f32);
         // velocity -= (1, 0) * (100 / max(50, 30)) = -2 in x
@@ -1236,7 +1281,7 @@ mod block_tests {
     fn type_172_light_is_blue_and_green_only() {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
-        update_dust_blocks_partial(&mut dust(172), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut dust(172), &mut s, &mut w, &mut UnifiedRandom::new(1));
         // vanilla multiplies the scaled colour by num18 again: num18 * (num18 * 0.25), num18 * (num18 * 1)
         assert_eq!(w.lights, vec![(0, 0, 0.0, 0.5 * (0.5 * 0.25), 0.5 * 0.5)]);
     }
@@ -1246,7 +1291,7 @@ mod block_tests {
         let mut w = BlockWorld { player: PlayerView { position: Vec2::new(10.0, 10.0), old_position: Vec2::new(9.0, 8.0), ..PlayerView::default() }, ..BlockWorld::default() };
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Player(0), ..dust(182) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.rotation, 1.0);
         assert_eq!(d.position, Vec2::new(1.0, 2.0));
         assert_eq!(d.custom_data, CustomData::None);
@@ -1259,13 +1304,13 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { scale: 2.5, rotation: 3.0, ..dust(213) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.rotation, 0.0);
         // num35 = 2.5 / 2.5 * 0.2 = 0.2
         let n = 2.5f32 / 2.5f32 * 0.2f32;
         assert_eq!(w.lights, vec![(0, 0, 1.0 * n, (217f32 / 255f32) * n, (48f32 / 255f32) * n)]);
         let mut w = BlockWorld::default();
-        update_dust_blocks_partial(&mut dust(260), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut dust(260), &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights.len(), 1);
         // scale 1 here: num35 = 1 / 2.5 * 0.2
         let n = 1f32 / 2.5f32 * 0.2f32;
@@ -1279,7 +1324,7 @@ mod block_tests {
         let mut r = UnifiedRandom::new(9);
         let mut expect = UnifiedRandom::new(9);
         let mut d = dust(235);
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut r);
+        run_block(&mut d, &mut s, &mut w, &mut r);
         expect.next_range(-100, 101);
         expect.next_range(-100, 101);
         assert_eq!(r.next_range(0, 1000), expect.next_range(0, 1000));
@@ -1291,7 +1336,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Float(0.5), ..dust(75) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         // num60 = 1 * 1.4, clamped to 1, times the float 0.5
         assert_eq!(w.torches, vec![(0, 0, 8, 1.0 * 0.5)]);
         assert_eq!(d.velocity.y, 0.05);
@@ -1302,7 +1347,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { velocity: Vec2::new(0.0, 5.0), custom_data: CustomData::Vector2(Vec2::new(10.0, 5.0)), ..dust(229) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         // the head moves the dust to (0, 5); then gravity (vy = 5.05); then the target (10, 5) is unit (1, 0) away;
         // velocity = (v * 4 + unit * |v|) / 5
         let vy = 5f32 + 0.05f32;
@@ -1319,7 +1364,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { velocity: Vec2::new(4.0, 4.0), ..dust(306) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.scale, 1.0 - 0.04);
         assert_eq!(d.velocity.y, 4.0 + 0.05);
     }
