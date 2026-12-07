@@ -451,6 +451,27 @@ commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (a
 - **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
   the new code).
 
+### 7b part 1 status, update 4 (2026-12-06, after `29dac19`): UpdateDust ported to `Dust.cs` 1903
+
+- **Done since update 3:** the type blocks 43, 15/57/58/274/292, 204, 110-114, 311-313 (`f495d11`, Dust.cs 1472-1636);
+  66, 267, 20/21/231, 27/45, 55/56/73/74 (`4643cb0`, 1636-1790); 71/72, 76, 270, 271, 268, the chain's final gravity
+  `else if`, and the 5/273 `if` (`64fdf82`, 1805-1903). Tests: `cargo test -p trs_present`: 51 passed.
+- **Chain structure (checked against vanilla):** `if (dust.type == 235)` (line 883) starts the chain that holds the
+  gravity group, 306, 269, 159 ... 268 and the final `else if (!dust.noGravity && type != 41/44/309)`. The types
+  258-174 before it are independent `if`s, so a dust of those types with gravity also gets the final `velocity.Y += 0.1`
+  (type 230 and type 300 in the tests). `in_chain_from_235` lists the types that have a branch in that chain, so the
+  final `else if` does not run for them.
+- **Sandstorm and head counters:** vanilla's head (`Dust.cs` 432-433) resets `lavaBubbles`, `Main.snowDust` and
+  `SandStormCount` and reads `flag = Sandstorm.ShowSandstormVisuals()` once per pass. The flag is
+  `DustEnv::sandstorm_visuals` (type 268 reads it, with its SandStormCount++). `begin_update` resets the three counters;
+  no pass calls it yet (the per-pass `update_dust` is not written).
+- **Resume point:** `Dust.cs` line 1904 (`if (dust.type == 308 || dust.type == 33 || ...)`, the group that calls
+  `SolidCollision` and `WetCollision` for the sand/grass/dust bits), then the tail to ~2,496 (the rest of the per-dust
+  block, the `i >= maxDustToDraw` branch and the dCount tail). `update_dust_blocks_partial` still runs the blocks
+  up to 1903 only.
+- **Known differences and gaps:** unchanged from update 3 (`cs_sign` for NaN; `ChildSafety` off). No C# changed; no
+  smoke or oracle run (nothing in the game calls the new code).
+
 ### 7b part 1 status, update 3 (2026-12-06, after `2cbaf3b`): UpdateDust ported to `Dust.cs` 1471
 
 - **Refactor (`510f3f9`):** the per-dust update takes `(pool, i, env, world, rng)`. `update_dust_blocks_partial` runs
