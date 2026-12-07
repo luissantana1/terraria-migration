@@ -560,7 +560,7 @@ internal sealed class DrawProbeGame : Main
 		// 0 to 44: the thresholds of 9 and of 15 at NPCID.Sets.AttackTime), `ai[2]` (a ramp -0.5 to 0.475: GetShootingFrame's
 		// thresholds) and `direction`. The lines are `[frame-seq]` with `scen=<name>` and the effects of the call: `fxdust`
 		// (the new active dust of types 139-142 and 216), `fxgore` (580-582) and `fxemote` (`<id>,<time>` or `-`).
-		string[] scenNames = { "tail", "a2", "a5", "a6", "a9", "a10", "a11", "a12", "a14", "a15", "a18", "a24", "a25", "a1001" };
+		string[] scenNames = { "tail", "a2", "a5", "a6", "a9", "a10", "a11", "a12", "a14", "a15", "a18", "a20", "a21", "a22", "a23", "a24", "a25", "a1001" };
 		int[] plainTypes = { 17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663 };
 		var fic2 = System.Globalization.CultureInfo.InvariantCulture;
 		// The gore pool: vanilla's NewGore reads each slot's `active`, so every slot needs an object (a 1 in 30 gore spawn of ai[0] 11).
@@ -592,6 +592,7 @@ internal sealed class DrawProbeGame : Main
 					{
 						pn.ai[0] = scen == "a2" ? 2f : scen == "a5" ? 5f : scen == "a6" ? 6f : scen == "a9" ? 9f : scen == "a10" ? 10f
 							: scen == "a11" ? 11f : scen == "a12" ? 12f : scen == "a14" ? 14f : scen == "a15" ? 15f : scen == "a18" ? 18f
+							: scen == "a20" ? 20f : scen == "a21" ? 21f : scen == "a22" ? 22f : scen == "a23" ? 23f
 							: scen == "a24" ? 24f : scen == "a25" ? 25f : 1001f;
 					}
 					pn.ai[1] = tk % 45;

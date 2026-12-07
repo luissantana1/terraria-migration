@@ -128,8 +128,7 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
 /// `num59` (`ExtraFramesCount`) counts only for the town-like types (`isLikeATownNPC`, `talk_row`).
 ///
 /// `ai[0]` 3/4 and 16/17 (CanTalk: the emote exchange, `NewBubbleNPC`) and 7/19 (`NewBubbleNPC` at frameCounter 16 and 160)
-/// need `PickNPCEmote`, which is not ported: those states leave the frame alone and are not handled. `ai[0]` 20 to 23 are
-/// not in this step either.
+/// need `PickNPCEmote`, which is not ported: those states leave the frame alone and are not handled.
 const TOWN_PLAIN_GROUP: [i32; 59] = [17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
@@ -227,13 +226,13 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
 }
 
 /// Whether the plain group's `ai[0]` value has a branch ported here. The branches 6, 11 and 24 spawn effects, so they need
-/// the effects (`advance_fx`); `ai[0]` 7/19 and 3/4 and 16/17 need `PickNPCEmote`, and 20 to 23 are not in this step.
+/// the effects (`advance_fx`); `ai[0]` 7/19 and 3/4 and 16/17 need `PickNPCEmote`.
 fn plain_ai0_handled(ai0: f32, with_effects: bool) -> bool {
     if ai0.fract() != 0.0 {
         return false;
     }
     match ai0 as i32 {
-        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 25 | 1001 => true,
+        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 20 | 21 | 22 | 23 | 25 | 1001 => true,
         6 | 11 | 24 => with_effects,
         _ => false,
     }
@@ -486,6 +485,28 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
                 state.frame = 0;
             }
         }
+        return;
+    }
+    if ai0 == 20.0 || ai0 == 21.0 || ai0 == 22.0 {
+        // NPC.cs 69556-70380: the 20-22 cycles are for the slimes (`IsTownSlime`), 656, 637 and 638 only. A plain type
+        // breaks out of the switch, and `frame.Y = num64 * num` writes its own frame back: the state stays as it is.
+        return;
+    }
+    if ai0 == 23.0 {
+        // NPC.cs 69540-69556: `num60` - 5 while `frameCounter` is below 6 (and always when `ai[1]` is below 6), else
+        // `num60` - 4. The frame is reset to 0 first when it is not `num60` - 1, `num60` - 2, `num60` - 4 or `num60` - 5
+        // (and not 0).
+        state.frame_counter += 1.0;
+        let num61 = state.frame;
+        if !matches!(num60 - num61, 1 | 2 | 4 | 5) && num61 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let mut num63 = if state.frame_counter < 6.0 { num60 - 5 } else { num60 - 4 };
+        if input.ai1 < 6.0 {
+            num63 = num60 - 5;
+        }
+        state.frame = num63;
         return;
     }
     if ai0 == 1001.0 {
@@ -977,9 +998,9 @@ mod tests {
     fn town_plain_leaves_unported_states_alone() {
         let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
         let before = st;
-        // 6, 11 and 24 (the spawns, without effects), 7, 19 (NewBubbleNPC), 3/4 and 16/17 (CanTalk), 20 are not handled:
+        // 6, 11 and 24 (the spawns, without effects), 7, 19 (NewBubbleNPC), 3/4 and 16/17 (CanTalk) are not handled:
         // false, and the state is left alone.
-        for ai0 in [6.0, 11.0, 24.0, 7.0, 19.0, 3.0, 4.0, 16.0, 17.0, 20.0] {
+        for ai0 in [6.0, 11.0, 24.0, 7.0, 19.0, 3.0, 4.0, 16.0, 17.0] {
             assert!(!advance(&town(22, ai0, 1.0, 0.0, 1), &mut st));
             assert_eq!(st, before);
         }
