@@ -333,3 +333,61 @@ rewriter change (it is the one known gap).
 - **Decisions for the user:** none open for 7a. Open for later steps: whether 7c-7e may use the draw record as the gate for the
   cases in the table (the record is vanilla's own draw calls under the lighting stub, so it is one; the stub must be the same
   on both sides).
+
+## 7b status (2026-12-06): read-back audit done; the port, data check, draw and client are not started
+
+**Done:** part 5 (the dust read-back audit, plan 69 Risk 4), by reading the vanilla source (`pristine/Terraria`, read only).
+No code was changed for 7b and no Rust crate was touched, so no smoke test or oracle run was needed for this commit.
+
+**State of dust and gore today.** The C# host (`host/Terraria/Dust.cs`, `Gore.cs`) still runs vanilla's `NewDust`,
+`UpdateDust` (`Main.cs` 18,254, in the update) and `Gore.Update` on `Main.dust` / `Main.gore`. Inline spawns in the NPC,
+projectile, player and item code are not yet routed through the effect queue. Only the effects that are already deferred
+(plan 63) spawn dust on the presentation side. So 7b's port moves the spawns and the update, not just the draw.
+
+**Read-back audit (`Main.dust[...]` in vanilla: 4,289 textual uses in 18 files).** Counted with a regex over the
+simulation files (`NPC.cs`, `Projectile.cs`, `Player.cs`, `WorldItem.cs`, `Mount.cs`, `WorldGen.cs`, `DelegateMethods.cs`,
+`Main.cs`): the field reads, by kind. Not every site was read by hand. The classification below rests on the sampled
+sites and on the field-level grep; the site-by-site pass is still to do with the port.
+
+| Kind | Where (examples) | Class | Handling for 7b |
+|---|---|---|---|
+| Spawn tweaks right after `NewDust` (`dust.noGravity = true`, `scale`, `fadeIn`, `shader`, `customData`) | almost all sites in `NPC.cs`, `Projectile.cs`, `Player.cs`, `WorldItem.cs`, `WorldGen.cs` | presentation-only | becomes the effect payload (the spawn record carries these fields) |
+| Read-modify-write of dust fields (`velocity.X = velocity.X * 0.2f`, `position += velocity`, `velocity *= ...`, `velocity /= scale`) | `Player.cs` 20376-20420, `TileDrawing.cs` 6876, `ParticleOrchestrator.cs` 828-837 | presentation-only | move into the spawn's payload or the presentation update |
+| Read of a dust field that decides a dust-only branch (`if (Main.dust[n].scale > 1f) noGravity = true`) | `NPC.cs` 20935, 21012; `WorldItem.cs` 1232; `Projectile.cs` 26260 (`noGravity`) | presentation-only | the branch runs in the presentation spawn with the same inputs (the spawn's scale is in the payload) |
+| Copy of a freshly spawned dust's random velocity, then written back to that dust | `Projectile.cs` 35232-35262 (`vector137`), 78170-78190, 78282-78550 | presentation-only (the value only feeds dust state) | the random draw moves to the presentation stream (announced); the copy becomes the payload's velocity |
+| Read of a dust position to pick a tile, then a dust flag | `Projectile.cs` 43646 (`WorldGen.SolidTile` then `noLight`) | presentation-only (writes only `noLight`) | runs in the presentation spawn; reads the tile grid after the tick |
+| Dust `customData` read at update (`Player` / `Projectile` `position - oldPosition`) | `Dust.cs` 511-520, 573-580, 592-594, 632-640 | presentation-only (reads entity state, writes dust position; `customData = null` clears dust only) | the presentation update reads the entity snapshot (`EntitySnap` already has `position` and `old` position) |
+| Dummy index 6000 (pool full, gamemenu, `netMode 2`) | every `NewDust` caller | presentation-only | the effect queue drops the spawn when the pool is full, as vanilla does |
+
+**Gameplay findings: none.** No sampled site writes to an NPC, projectile, player, item or tile from a dust value, and no
+code reads `dust.active` (grep: 0). The `Dust.cs` and `Gore.cs` updates write gameplay state only through `customData`
+reads (read-only on the entity). Gore reads `Main.tile` (29 reads) and `Main.player` (write-free) for its collision:
+presentation-side reads of the tile grid after the tick.
+
+**The one sim-side effect that does change: random draws.** `NewDust` draws `Main.rand` 3-8 times per spawn (the
+pool-density rolls, the offsets, the velocity, the frame, the scale). Once the spawns move to the presentation stream, the
+simulation's random sequence changes. That is already announced for the presentation effects (VALIDATION_RULES.md,
+2026-12-03), and this step adds no new row for it. The random draws in the update (`UpdateDust` has 51 `Main.rand`
+reads) also move to the presentation stream, under the same entry.
+
+**What remains for 7b (in order; each part gets its own commit):**
+1. Port `NewDust` / `NewDustPerfect` / `NewDustDirect` / `CloneDust` and the per-type spawn tweaks (the lists at
+   `Dust.cs` 75-258) into `trs_present`; port `UpdateDust` (`Dust.cs` 423-~2,496, type by type; `Lighting` 96 reads,
+   `Collision` 13, `Main.player` 7) and `Gore.NewGore` / `Gore.Update` (`Gore.cs` 313-1,156); pools sized from the
+   registry (6,001 / 601 as the vanilla default). Extension slot on each record. Spawns from `sim/effect.rs` (every dust and
+   gore kind the 1d-1f effects use: the `Dust.NewDust*` and `Gore.NewGore*` call sites in NPC, Projectile, Player, Mount,
+   WorldItem, WorldGen, DelegateMethods, ParticleOrchestrator).
+2. Headless data check: the 7a probe (`csharp/spike/headless/`, `tools/build-draw-probe.sh`) gets a dust-update mode
+   (`DUST_DUMP`, the same method as `WORLD_LIGHT_DUMP`): seeded sets of several types (noGravity, noLight, the switch
+   types), a few gores, N ticks, fixed light, tile and wind inputs; dump position, velocity, scale, alpha and active per
+   tick; the port fed the same seed and state; compare. Expect exact equality for the integer and the single-precision
+   steps; if a tolerance is needed, state it and why.
+3. Draw: `Main.DrawDust` (`Main.cs` 39,679-39,897) and the gore draw as `Sprite`s; compare with the 7a record (the
+   `Images/Dust` draws of the seeded set, same lighting stub).
+4. Client: `TRS_DUST=1` draws the pools; checked by headless frame readback only.
+5. Also before part 1: the effect queue must carry the dust/gore spawn payload (fields that are read after spawn: noGravity,
+   scale, fadeIn, alpha, color, shader, customData, velocity, position, frame, noLight, firstFrame) and the dummy-index rule.
+
+**Not in 7b (for later):** `FindFrame`'s dust and gore (7c), the projectile draw's dust (7d), the light from dust
+(`Lighting.AddLight` inside `UpdateDust`: 94 `AddLight` calls in `Dust.cs`, which feed the light map; these are read by
+plan 68's scan as fixed values, and move with 7g).
