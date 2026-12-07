@@ -2043,8 +2043,8 @@ plus 668 and 677.
 - **The dump's trail table (`SimHost.WriteDump`, `decode_dump`).** After the rows: a u32 row count, a u32 point count, the
   packed trail rows and points. A dump without the table (written before) still reads, with empty trails. The version
   stays 4.
-- **Clocks.** The glows of 668 (`GlobalTimeWrappedHourly`) and 677 (`timeForVisualEffects`) use the client's tick count.
-  Recorded in `VALIDATION_RULES.md` (expected engine-design differences).
+- **Clocks.** The glows of 668 (`GlobalTimeWrappedHourly`) and 677 (`timeForVisualEffects`) used the client's tick count
+  (a recorded difference, since removed: fixed 2026-12-07, see "7c part 4 status (2026-12-07, the clocks)").
 
 **Draw check with the engine light (step 3).** The NPC probe (`DRAW_LIGHT=1`, `DrawRecordProbe.cs`) lights the window with
 vanilla's own path: `AddLight` at each case's centre (four levels, the colour from its slot), `LightTiles` once per frame
@@ -2109,3 +2109,88 @@ clock moves into the snapshot.
   4. The visual validation on the quiet machine (waits for the user).
 - **Decisions for the user:** the glow clock row (the user may object: then it is a bug to fix, step 3 above).
 
+## 7c part 4 status (2026-12-07, the clocks): the glows follow vanilla's visual clocks; the VALIDATION_RULES row is removed
+
+The user decided (2026-12-07) to fix the glow clock, not to keep it as a recorded difference.
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Snapshot version 5: `WorldSnap` carries `timeForVisualEffects` (f64) and `GlobalTimeWrappedHourly` (f32). `SimHost.PublishSnapshot` packs them at the end of the tick; the sweep compares them bit for bit; the dump writer is unchanged (it writes the struct); `decode_dump` reads version 4 dumps too (`has_clocks` false) | done | `76707a3` |
+| 2. Client: the held dump's clocks advance by the layer's ticks (see below); 668 and 677 read them; 683's `GetAlpha` reads `timeForVisualEffects` (`NpcDraw::visual_time`), so 683 is in the draw check | done | `c796e11` |
+| 3. Probe: each NPC case drawn at four clock sets, `gt` in the state line; the draw check; negative controls; headless renders | done (numbers below) | `298cb92` |
+| 4. This section, the Handoff, the VALIDATION_RULES row removed, the CLAUDE.md pointer | this commit | this commit |
+
+**The clocks and where vanilla reads them.**
+- `Main.timeForVisualEffects` (double): one `++` per `DoUpdate` (Main.cs 17356), wrapped to 0 at 216000. Read by the Faeling's
+  hue and sine terms (`DrawNPCDirect_Faeling`, 26837-26880) and by `GetAlpha` of 683 and 687 (NPC.cs 94961-94970 region).
+- `Main.GlobalTimeWrappedHourly` (float): set in `DoUpdate` from `gameTime.TotalGameTime % 3600` (Main.cs 17024, 17033), not in
+  `Draw`. Read by the Deerclops' glow (26778, 26804-26818) and by many other draws (not ported yet).
+- Both change once per update, never per draw frame, so a draw reads the value of the last update.
+
+**How the client derives the per-frame value.** The dump holds one tick, with the clocks after that tick's update (`v0`,
+`g0`). The layer adds one step for each fixed tick it counts from its start: `tfve = (v0 + ticks) mod 216000` and
+`gt = (g0 + ticks / 60) mod 3600`, cast to f32 for `gt`. Between ticks the value is held, as vanilla's is. At every tick
+boundary this equals vanilla's value at that simulation tick: exactly for `tfve`; for `gt` within one float step (vanilla
+computes the float from the TimeSpan, the port adds 1/60 in f64 and casts). A version 4 dump has no clocks, and the layer
+keeps its own tick count (the pre-fix behaviour, only for those dumps). Known limit: vanilla's `GlobalTimerPaused` freezes
+`gt`; the layer does not see the pause (no native client path pauses the global timer).
+
+**Checks (2026-12-07).**
+- **Snapshot sweep:** oracle slot 1 (`ORACLE_SLOT=1`, `SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1`, 600 ticks,
+  `reports/run-server-243490.log`): `snapshot sweep: ticks 718, rows 5784, trail rows 0, trail points 0, mismatches 0`;
+  `layout ok: ... world=34/34`. **The server build never runs `DoUpdate` (dedicated-server loop), so its clocks are 0 and
+  frozen in this run:** the sweep compares zeros. The non-zero round trip is checked by `sim::tests::a_tick_through_the_ffi`
+  (1234.0 and 7.5 through the FFI) and by the dump tests (`the_visual_clocks_are_carried_...`).
+- **Builds and tests:** `build-server.sh` and `build-host.sh`: errors=0; `cargo test --release -p terraria_rs`: 1539 passed;
+  `cargo test --release -p trs_present -p trs_client`: 163 and 19 passed (the npc tests included).
+- **Draw check (step 3):** `tools/build-draw-probe.sh` (errors=0); the probe run in `<scratchpad>/probe7c10` (a copy of
+  `probe7c9`, the new `Terraria.exe`/`.pdb`, offscreen, `DRAW_LIGHT=1`, `DRAW_RECORD=<run>/record-1.jsonl`), `[draw-probe] done`.
+  Clock sets: tfve 0, 1234, 215999, 77777 with gt 0, 45.5, 3599.75, 1800.25. `npc_draw_check` piped to
+  `tools/npc-draw-compare.py`: **940 of 976 lines match exactly (0 mismatches, 0 count differences).** 668 (4 sets, 1 draw),
+  668h (4 sets, 10 draws, the glow on), 677 (4 sets, 22 draws) and 683 (3 cases, 4 sets, 1 draw each): **0 mismatches**,
+  glow colour and alpha included. The 36 non-matching lines are the known unported types: 124 (headgear), 140 (afterimage)
+  and 681 (portrait shader), 12 each. 120 and 160 fail inside vanilla's draw in the probe (as before) and match at 0 draws.
+- **Negative controls** (the same probe log with the clocks shifted in the port's input only). Control 1 (`gt` +1.0,
+  `tfve` +1 at set 1): 677@1 gets 17 `dst`, 2 `scale` and 9 `colour` mismatches. Control 2 (`tfve` +66, `gt` +854.75 at set
+  1): 668h@1 gets 9 `dst` mismatches; 683f0@1 and 683fm@1 get a `colour` mismatch each. The check is sensitive to both clocks.
+- **Headless (offscreen, `world_snapshot`, one process at a time):** flag off (`TRS_NPCS` unset) PNG **byte-identical** to a
+  baseline build of `2b0f36d` (own target directory, worktree removed) for The_Dope_Base at 2090,236 and Kingdom_of_Hoodlums
+  at 2202,224 (960x540). Flag on: `TRS_NPCS=1 TRS_NPCS_LOG=1` with a scratch dump (the v5 dump of the oracle run, with a
+  Deerclops row (668, `localAI[3]` 10) and three clock sets) renders the Deerclops at 740,231 (viewed). The pictures are not
+  reproducible at the pixel level: the example advances one tick per loop pass until its textures arrive, so the held clock
+  plus the ticks varies between runs (repeating one render changes 224 pixels); the clock is checked by the probe, not by these
+  pictures.
+
+**Not done, and open.**
+- The emotes of `ai[0]` 3/4, 7/19, 16/17 (`PickNPCEmote`): still open (step 1 of the 7c part 4 Handoff).
+- 120, 124, 140, 160 (their second draws), 681 and 676 (the shader portrait), 687: not ported, not enabled. 683 is checked
+  but not enabled (the client's `PORTED_DRAW` does not list it, so it is still a stand-in box).
+- The headless tick loop (`world_snapshot`) advances one tick per pass until the textures arrive: a fixed tick count would make
+  the flag-on pictures reproducible. Not changed here.
+- The visual validation on the quiet machine: not run (the user's call).
+
+**Decisions for the user.** None new. The 2026-12-07 decision (fix the glow clock, remove the row) is carried out.
+
+## Handoff (2026-12-07, after the glow clock)
+
+- **Done:** `76707a3` (snapshot v5, sweep, dump), `c796e11` (client clocks, 683 `GetAlpha`, the draw check's inputs),
+  `298cb92` (probe at four clock sets), and this commit (the VALIDATION_RULES row removed, the CLAUDE.md pointer).
+- **Commands:** from `terraria-migration/`, with `DOTNET_ROOT=$HOME/.dotnet`: `bash tools/build-server.sh`, `bash tools/build-host.sh`,
+  `bash tools/build-draw-probe.sh`; in `rust/`: `cargo build --release -p terraria_rs` (the oracle's library),
+  `cargo test --release -p terraria_rs -p trs_present -p trs_client`. Probe: a scratch copy of the last run folder, the new
+  `reports/draw-probe/Terraria.exe` and `.pdb`, offscreen with `DRAW_LIGHT=1 DRAW_RECORD=<run>/record-N.jsonl` (the XDG
+  paths in the run folder). Check: `cargo run --release -p trs_present --example npc_draw_check -- <run.out> > <port.jsonl>`,
+  then `python3 tools/npc-draw-compare.py <record.jsonl> <port.jsonl>`.
+- **Lesson (cost time):** a baseline build in a git worktree must not share the `CARGO_TARGET_DIR` of the main tree: cargo
+  reused stale `terraria_rs`/`trs_client` artifacts and the current build failed until the changed crates were cleaned
+  (`cargo clean -p terraria_rs -p trs_client -p trs_present --release`). Give the baseline its own target directory.
+- **Open, in order:**
+  1. The emotes of `ai[0]` 3/4, 7/19 and 16/17 (`PickNPCEmote`): still the next change that alters what the client shows.
+  2. 120, 124, 140, 160, 681, 676 and 687 (not ported; 683 is checked but not enabled).
+  3. The headless `world_snapshot` tick count (fixed, to make the flag-on pictures reproducible).
+  4. The visual validation on the quiet machine (waits for the user).
+- **Rules that held:** offscreen only, one process at a time; the scratch folder under the scratchpad with its own XDG paths; the
+  real saves and the sandbox not touched (worlds copied from the oracle's slot copy into the scratchpad; the slot's runs
+  ran on slot 1); no push; staging by explicit path; nothing from `server/`, `host/`, `pristine/`, `terraria-reference` or
+  `reports/` staged.
+- **Decisions for the user:** none new.
