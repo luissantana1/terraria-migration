@@ -132,9 +132,15 @@ impl Row {
     }
 }
 
-/// The emote counters of a row: the snapshot's `localAI[2]` and `localAI[3]` (vanilla's ints, carried as floats).
+/// The emote counters of a row on entry to its `FindFrame` (the snapshot's `emote_pre[0]`, `[1]`: vanilla's ints, carried as
+/// floats), and the neighbour's counters on that call (`emote_pre[2]`, `[3]`).
 fn counters_of(r: &Row) -> [i32; 2] {
-    [r.snap.local_ai[2] as i32, r.snap.local_ai[3] as i32]
+    [r.snap.emote_pre[0] as i32, r.snap.emote_pre[1] as i32]
+}
+
+/// The neighbour's emote counters on the row's `FindFrame` call (`emote_pre[2]`, `[3]`).
+fn neighbour_counters_of(r: &Row) -> [i32; 2] {
+    [r.snap.emote_pre[2] as i32, r.snap.emote_pre[3] as i32]
 }
 
 /// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
@@ -358,8 +364,8 @@ impl Npcs {
                 if self.slots.len() <= r.index {
                     self.slots.resize(r.index + 1, Slot::default());
                 }
-                // The emote counters are the snapshot's (`localAI[2]`, `localAI[3]`, as the simulation left them): read here,
-                // never written by the presentation.
+                // The emote counters are the snapshot's pre-call values (`emote_pre`: the ones vanilla's `FindFrame` read on
+                // entry, before its own increments): read here, never written by the presentation.
                 let talk_state = matches!(r.ai[0], 3.0 | 4.0 | 16.0 | 17.0);
                 let nb_index = if talk_state { Some(r.ai[2] as usize) } else { None };
                 let nb_row = nb_index.and_then(|i| self.rows.iter().find(|x| x.index == i));
@@ -369,7 +375,7 @@ impl Npcs {
                     neighbour: nb_row.map(|x| Neighbour {
                         npc_type: x.type_,
                         can_talk: cantalk::can_talk(x.type_, x.snap.ai_style, x.velocity[1]),
-                        local_ai: counters_of(x),
+                        local_ai: neighbour_counters_of(r),
                     }),
                 };
                 let slot = &mut self.slots[r.index];
@@ -701,11 +707,12 @@ mod tests {
     fn the_pair_reads_the_snapshot_counters_and_never_writes_them() {
         // The counters are the rows' (the simulation's); the layer makes the pairs from them and leaves them as they are.
         let mut pair = pair_rows(16.0);
-        pair[1].snap.local_ai[2] = 2.0;
-        pair[1].snap.local_ai[3] = 1.0;
-        pair[0].snap.local_ai[3] = 3.0;
+        pair[1].snap.emote_pre[0] = 2.0;
+        pair[1].snap.emote_pre[1] = 1.0;
+        pair[0].snap.emote_pre[3] = 3.0;
         assert_eq!(counters_of(&pair[1]), [2, 1]);
-        let before: Vec<[f32; 4]> = pair.iter().map(|r| r.snap.local_ai).collect();
+        assert_eq!(neighbour_counters_of(&pair[0]), [0, 3]);
+        let before: Vec<[f32; 4]> = pair.iter().map(|r| r.snap.emote_pre).collect();
         let mut n = Npcs::new(pair);
         n.tex.insert(22, (TextureId::WHITE, (34, 54)));
         let tick = Duration::from_secs_f64(1.0 / 60.0);
@@ -716,7 +723,7 @@ mod tests {
             }
         }
         assert_eq!(pairs, 3, "the emote pairs at 40, 100 and 160");
-        let after: Vec<[f32; 4]> = n.rows.iter().map(|r| r.snap.local_ai).collect();
+        let after: Vec<[f32; 4]> = n.rows.iter().map(|r| r.snap.emote_pre).collect();
         assert_eq!(before, after, "the presentation does not write the counters");
     }
 

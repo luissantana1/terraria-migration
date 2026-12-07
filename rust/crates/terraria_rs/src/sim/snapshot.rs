@@ -64,6 +64,10 @@ pub struct EntitySnap {
     pub held_type: i32,
     /// Version 7. A player's `statLifeMax2`; 0 for other kinds.
     pub life_max: i32,
+    /// Version 8. An NPC's emote counters just before its `FindFrame` call of this tick: `localAI[2]`, `localAI[3]` of
+    /// the NPC, then of its neighbour `Main.npc[ai[2]]` (the values the `ai[0]` 16 branch reads on entry, before its own
+    /// increments). Set for the NPCs whose `FindFrame` ran this tick; 0 otherwise and for other kinds.
+    pub emote_pre: [f32; 4],
 }
 
 /// `EntitySnap::status` bits (version 7). A player: the zone flags of `Player.Zone*`, `onFire`, `onFire2`, `poisoned`.
@@ -101,9 +105,9 @@ pub const SNAP_EVENT_DD2_DOWNED_ANY: u64 = 1 << 10;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 7;
+pub const SNAP_VERSION: u32 = 8;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

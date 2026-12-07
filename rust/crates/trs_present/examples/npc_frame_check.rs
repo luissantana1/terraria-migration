@@ -7,7 +7,7 @@
 //! runs the port on the same inputs per NPC (and per scenario, `scen=`), and prints the mismatches per key and field.
 //! Lines without `scen=` are the earlier scripts and keep their type as the key.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
 
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState, Neighbour, Talk};
@@ -38,6 +38,10 @@ struct Counts {
     pair: u32,
     /// Ticks where vanilla wrote this NPC's own localAI[2] or [3] (must be none).
     self_written: u32,
+    /// `ai[0]` 16 pairs compared (vanilla's side and id ranges against the port's outcomes from the same entry counters).
+    pair_checked: u32,
+    /// Pairs whose side or id range (33-35 or 36-38, for each bubble) is not one the port's rule makes from those counters.
+    pair_side: u32,
 }
 
 /// The slots of the scenario NPC and its neighbour in the probe (`DrawRecordProbe.cs`, the `n` scenarios).
@@ -72,10 +76,12 @@ fn main() {
         // counters are the ones vanilla's FindFrame left on the line (`sl`, `nbl`: this NPC's and the neighbour's localAI[2],
         // [3] after the call), which is what a snapshot row carries for the tick (plan 69, 7c part 4, the counters are the sim's).
         let nb_type: i32 = kv.get("nbt").map_or(-1, |v| v.parse().unwrap());
+        // The counters on entry to vanilla's FindFrame (`slp`, `nblp`: the probe's values just before the call, which is what
+        // the snapshot's `emote_pre` carries). `PAIR_CONTROL=post` feeds the after-call values instead, as a control.
         let talk = Talk {
             can_talk: kv.get("ct") == Some(&"1"),
-            local_ai: counters(kv.get("sl")),
-            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: counters(kv.get("nbl")) }),
+            local_ai: counters(kv.get("slp")),
+            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: counters(kv.get("nblp")) }),
         };
         let input = FrameInput {
             npc_type,
@@ -94,6 +100,45 @@ fn main() {
         if first {
             // The slot's spriteDirection before the first call (the probe's NPC): the port's state is seeded from it.
             state.sprite_direction = pre;
+        }
+        // The pair check: vanilla's side and id ranges (from the counter delta and the bubbles) against the port's outcomes
+        // from the same entry state over 64 random streams. The port's rule is deterministic in its counters, so a vanilla
+        // outcome outside that set is a difference of the rule itself.
+        let self_slot_pc = if nb_type >= 0 { SELF_SLOT } else { 0 };
+        let pair_vanilla = if nb_type >= 0 && kv.get("ai0") == Some(&"16") && kv.get("fxb").is_some_and(|b| *b != "-") {
+            let pre_nb = counters(kv.get("nblp"));
+            let post_nb = counters(kv.get("nbl"));
+            // num106 == 0 increments the neighbour's localAI[3], num106 == 1 its localAI[2] (NPC.cs 70342, 70347).
+            let side = if post_nb[1] == pre_nb[1] + 1 { 0 } else if post_nb[0] == pre_nb[0] + 1 { 1 } else { 2 };
+            let (mut this_low, mut nb_low) = (None, None);
+            let bubbles: Vec<&str> = kv["fxb"].split(';').collect();
+            let ids: Vec<&str> = kv["fxe"].split(';').collect();
+            for (b, id) in bubbles.iter().zip(ids.iter()) {
+                let anc: i32 = b.split_once('@').unwrap().1.parse().unwrap();
+                let low = id.parse::<i32>().unwrap() < 36;
+                if anc == self_slot_pc { this_low = Some(low); } else if anc == NB_SLOT { nb_low = Some(low); }
+            }
+            this_low.zip(nb_low).map(|(a, b)| (side, a, b))
+        } else {
+            None
+        };
+        let mut pair_set: HashSet<(i32, bool, bool)> = HashSet::new();
+        if pair_vanilla.is_some() {
+            let mut entry = input;
+            if std::env::var("PAIR_CONTROL").as_deref() == Ok("post") {
+                entry.talk.local_ai = counters(kv.get("sl"));
+                if let Some(n) = entry.talk.neighbour.as_mut() { n.local_ai = counters(kv.get("nbl")); }
+            }
+            for seed in 0..64 {
+                let mut st = *state;
+                let mut r = UnifiedRandom::new(seed);
+                let mut f = FrameEffects::default();
+                advance_fx(&entry, &mut st, &mut r, &mut f);
+                if let Some(p) = f.pair {
+                    pair_set.insert((p.side, p.this < 36, p.neighbour < 36));
+                }
+            }
+            c_pair_mark(&mut counts, &key_for_reset(npc_type, &kv), pair_vanilla, &pair_set);
         }
         let mut fx = FrameEffects::default();
         let handled = advance_fx(&input, state, &mut rng, &mut fx);
@@ -197,8 +242,9 @@ fn main() {
                 c.emote += 1;
             }
         }
-        // vanilla never writes this NPC's own localAI[2] and [3] in the emote exchange (only the neighbour's).
-        if kv.get("sl") != Some(&"0,0") && nb_type >= 0 {
+        // vanilla never writes this NPC's own localAI[2] and [3] in the emote exchange (only the neighbour's): after the call
+        // they equal the entry values (`slp`).
+        if kv.get("sl") != kv.get("slp") && nb_type >= 0 {
             c.self_written += 1;
         }
     }
@@ -210,6 +256,7 @@ fn main() {
     let mut bubbles_total = 0u32;
     let mut anchor_total = 0u32;
     let (mut pair_total, mut self_total) = (0u32, 0u32);
+    let (mut pair_checked, mut pair_side_total) = (0u32, 0u32);
     let (mut gore_v, mut gore_p) = (0u32, 0u32);
     for k in &keys {
         let c = &counts[k];
@@ -233,6 +280,8 @@ fn main() {
         anchor_total += c.anchor;
         pair_total += c.pair;
         self_total += c.self_written;
+        pair_checked += c.pair_checked;
+        pair_side_total += c.pair_side;
     }
     println!(
         "TOTAL keys {} ticks {} index {} counter {} spriteDirection {} not handled {} dust {} gore {} emote {}",
@@ -242,6 +291,7 @@ fn main() {
     println!("bubbles (ai[0] 7/19 and others, time compared, emote id by emote_pick_check): {bubbles_total}");
     println!("bubble sets (all bubbles per tick): anchor-only mismatches {anchor_total} (the emote total above also counts time mismatches)");
     println!("pair emote ids out of the fixed set: {pair_total}; vanilla writes to the NPC's own counters: {self_total}");
+    println!("pairs (ai[0] 16): side or id range outside the port's outcomes from the entry counters: {pair_side_total} of {pair_checked} checked (PAIR_CONTROL={})", std::env::var("PAIR_CONTROL").unwrap_or_else(|_| "pre".into()));
     println!("gore spawns in ai[0] 11 bursts (random, not compared): vanilla {gore_v}, port {gore_p}");
 }
 
@@ -250,6 +300,16 @@ fn counters(v: Option<&&str>) -> [i32; 2] {
     match v.and_then(|x| x.split_once(',')) {
         Some((a, b)) => [a.parse::<f32>().unwrap() as i32, b.parse::<f32>().unwrap() as i32],
         None => [0, 0],
+    }
+}
+
+/// Counts one pair check: vanilla's outcome must be one the port makes from the same entry state.
+fn c_pair_mark(counts: &mut HashMap<String, Counts>, key: &str, vanilla: Option<(i32, bool, bool)>, port: &HashSet<(i32, bool, bool)>) {
+    let Some(v) = vanilla else { return };
+    let c = counts.entry(key.to_string()).or_default();
+    c.pair_checked += 1;
+    if !port.contains(&v) {
+        c.pair_side += 1;
     }
 }
 

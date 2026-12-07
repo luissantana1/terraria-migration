@@ -791,7 +791,9 @@ internal sealed class DrawProbeGame : Main
 			// Plan 69, 7c part 4 step 1 (2026-12-07): the emote exchange of ai[0] 3 and 4 with a neighbour in Main.npc[NB_SLOT]
 			// (`n` scenarios: "a3n22" is ai[0] 3 with a Guide neighbour, "a3n1" with a blue slime that cannot talk). The scenario
 			// NPC sits in Main.npc[SELF_SLOT] and its ai[2] is the neighbour's slot.
-			string[] nbScen = { "a3n22", "a4n22", "a3n1", "a16n22", "a17n22", "a16n1" };
+			// Plan 69, 7c part 4 side fix: "k16n22" and "m16n22" are ai[0] 16 pairs whose speaker starts with localAI[2] = 1 (k)
+			// or localAI[3] = 1 (m): the side rule then has a side each way, so the counters on entry decide the pick.
+			string[] nbScen = { "a3n22", "a4n22", "a3n1", "a16n22", "a17n22", "a16n1", "k16n22", "m16n22" };
 			string[] withNb = new string[scenList.Length + nbScen.Length];
 			scenList.CopyTo(withNb, 0);
 			nbScen.CopyTo(withNb, scenList.Length);
@@ -805,6 +807,8 @@ internal sealed class DrawProbeGame : Main
 				pn.position = new Vector2(6400f, 4900f);
 				pn.direction = 1;
 				pn.spriteDirection = 1;
+				if (scen.StartsWith("k")) pn.localAI[2] = 1f;
+				if (scen.StartsWith("m")) pn.localAI[3] = 1f;
 				NPC nbNpc = null;
 				if (scen.Contains("n"))
 				{
@@ -846,6 +850,9 @@ internal sealed class DrawProbeGame : Main
 					var emoteIds = new HashSet<int>(EmoteBubble.byID.Keys);
 					// The fixture slots are placed before each call: the probe's neighbour must be the object `Main.npc[ai[2]]` reads.
 					if (nbNpc != null) { Main.npc[NB_SLOT] = nbNpc; Main.npc[SELF_SLOT] = pn; }
+					// The counters on entry to FindFrame (`slp`, `nblp`): what the snapshot's `emote_pre` carries (plan 69, 7c part 4).
+					string slPre = pn.localAI[2].ToString("R", fic2) + "," + pn.localAI[3].ToString("R", fic2);
+					string nblPre = nbNpc != null ? nbNpc.localAI[2].ToString("R", fic2) + "," + nbNpc.localAI[3].ToString("R", fic2) : "-";
 					pn.FindFrame();
 					int dustNew = CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustBefore;
 					int goreNew = CountActiveGore(580, 582) - goreBefore;
@@ -865,7 +872,7 @@ internal sealed class DrawProbeGame : Main
 						}
 					string fxb = newBubbles.Count == 0 ? "-" : string.Join(";", newBubbles);
 					string fxe = newIds.Count == 0 ? "-" : string.Join(";", newIds);
-					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText + " ct=" + (pn.CanTalk ? 1 : 0) + " nbt=" + (nbNpc != null ? nbNpc.type : -1) + " nbct=" + (nbNpc != null && nbNpc.CanTalk ? 1 : 0) + " fxanc=" + ancText + " fxb=" + fxb + " fxe=" + fxe + " sl=" + pn.localAI[2].ToString("R", fic2) + "," + pn.localAI[3].ToString("R", fic2) + " nbl=" + (nbNpc != null ? nbNpc.localAI[2].ToString("R", fic2) + "," + nbNpc.localAI[3].ToString("R", fic2) : "-"));
+					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText + " ct=" + (pn.CanTalk ? 1 : 0) + " nbt=" + (nbNpc != null ? nbNpc.type : -1) + " nbct=" + (nbNpc != null && nbNpc.CanTalk ? 1 : 0) + " fxanc=" + ancText + " fxb=" + fxb + " fxe=" + fxe + " slp=" + slPre + " nblp=" + nblPre + " sl=" + pn.localAI[2].ToString("R", fic2) + "," + pn.localAI[3].ToString("R", fic2) + " nbl=" + (nbNpc != null ? nbNpc.localAI[2].ToString("R", fic2) + "," + nbNpc.localAI[3].ToString("R", fic2) : "-"));
 					if (nbNpc != null)
 					{
 						// Restore the slots: empty NPCs, as the other scenarios see them.

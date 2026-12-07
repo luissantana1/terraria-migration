@@ -80,6 +80,9 @@ internal static unsafe class SimHost
 		public uint Status;
 		public int HeldType;
 		public int LifeMax;
+		// Snapshot version 8 (plan 69, 7c part 4, side fix): the emote counters on entry to this tick's FindFrame: the NPC's
+		// localAI[2], localAI[3], then its neighbour's (Main.npc[ai[2]]). Zero for other rows and for NPCs whose FindFrame did not run.
+		public fixed float EmotePre[4];
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -137,7 +140,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 7;
+	internal const uint SnapVersion = 8;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -272,6 +275,7 @@ internal static unsafe class SimHost
 		PackTrails(out nt, out np);
 		fixed (NativeTrailRow* pr = _trailRows) fixed (NativeTrailPoint* pp = _trailPoints) trs_sim_snapshot_push_trails(pr, nt, pp, np);
 		trs_sim_snapshot_publish();
+		Array.Clear(_emotePre, 0, _emotePre.Length);
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np);
 	}
@@ -485,7 +489,28 @@ internal static unsafe class SimHost
 		r.AiAction = n.aiAction;
 		r.AiStyle = n.aiStyle;
 		r.Status = NpcStatus(n);
+		if (i * 4 + 3 < _emotePre.Length) for (int k = 0; k < 4; k++) r.EmotePre[k] = _emotePre[i * 4 + k];
 		return r;
+	}
+
+	// Snapshot version 8 (plan 69, 7c part 4, side fix). The `ai[0]` 16 branch of FindFrame reads the counters before its own
+	// increments (NPC.cs 70297-70300), and nothing before that branch writes them, so the values on entry are the ones the
+	// branch reads. NpcUpdateBridge records them before each FindFrame (CaptureEmotePre); the rows carry them; cleared per publish.
+	private static readonly float[] _emotePre = new float[256 * 4];
+
+	internal static void CaptureEmotePre(NPC n)
+	{
+		if (!On) return;
+		int b = n.whoAmI * 4;
+		if (b < 0 || b + 3 >= _emotePre.Length || (n.ai[0] != 16f && n.ai[0] != 17f)) return;
+		_emotePre[b] = n.localAI[2];
+		_emotePre[b + 1] = n.localAI[3];
+		int nb = (int)n.ai[2];
+		if (nb >= 0 && nb < Main.maxNPCs)
+		{
+			_emotePre[b + 2] = Main.npc[nb].localAI[2];
+			_emotePre[b + 3] = Main.npc[nb].localAI[3];
+		}
 	}
 
 	// Snapshot version 2: the frame as an index. On a server `num` is 1 (FindFrame, NPC.cs 67551), so `frame.Y` already is

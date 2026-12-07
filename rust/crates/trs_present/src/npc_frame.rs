@@ -66,6 +66,9 @@ pub struct EmotePair {
     pub this: i32,
     pub neighbour: i32,
     pub time: i32,
+    /// The side the call took (vanilla's `num106`): 0 when the neighbour's `localAI[3]` moved, 1 for `localAI[2]`, 2 for
+    /// neither (the emote draws only). A diagnostic for the probe check; the presentation does not read it.
+    pub side: i32,
 }
 
 /// `ai[0]` 6's burst of eight dust (NPC.cs 69880-69892). The caller spawns them as vanilla does, per dust `i`:
@@ -374,7 +377,7 @@ fn talk_pair(input: &FrameInput, state: &mut FrameState, num60: i32, rng: &mut U
                 num109 -= 3;
             }
         }
-        fx.pair = Some(EmotePair { this: num108, neighbour: num109, time });
+        fx.pair = Some(EmotePair { this: num108, neighbour: num109, time, side: num106 });
     }
     state.frame = index;
     if state.frame_counter >= 420.0 {

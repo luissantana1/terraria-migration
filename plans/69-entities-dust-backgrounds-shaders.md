@@ -2353,7 +2353,7 @@ rule (vanilla does the same within one call). The presentation writes no counter
   stay as the dump has them: the side rule of a pair does not see the bumps of earlier pairs. The counters move only with a
   live per-tick snapshot (the netcode step). The overlay had let the client's counters move; that is given up on purpose
   (the coordinator's decision), and the emote ids of the client's pairs follow the dump's counters until the live feed.
-- **Post-tick, not pre-tick, counters.** The row carries the counters after the sim's tick, so the side rule reads one
+- **Post-tick, not pre-tick, counters (resolved 2026-12-07: snapshot v8 carries the entry counters; see the pre-call counters section).** The row carried the counters after the sim's tick, so the side rule read one
   bump ahead of vanilla's in-call input (vanilla reads the counters before the call). The effect is on the emote ids
   only (which of 36-38 or 33-35 is said, and the presentation stream's draws): the time, the anchor, the frame and the
   bubble count do not change, and the probe checks those, not the ids. Decide before the live feed: keep it (a random
@@ -2374,3 +2374,51 @@ order: the step-13 items (netMode of the bubbles, the pre-call counter question,
 managed FindFrame retirement for the town types moves the 16/17 bumps into frame_sim (the note above) before NPC_FRAME_SIM
 covers them; the neighbour-slot probe oddity stays open. Commits: this one (the overlay removal, the probe checker, the
 plan and the CLAUDE.md pointer).
+
+## 7c part 4 status (2026-12-07, the pre-call counters): the 16/17 side reads vanilla's counters on entry; the one-bump-ahead difference is fixed
+
+**Option (a), as a per-row capture.** The side rule of `ai[0]` 16 reads the counters before the branch's own increments
+(NPC.cs 70297-70300). Between `FindFrame`'s entry (NPC.cs 67547) and that branch nothing writes `localAI[2]`/`[3]` of this
+NPC or of `Main.npc[ai[2]]` (checked by grep over 67547-70420: the only other `localAI` write there is `[0]`, at 67693). So
+the values on entry are the values the branch reads. The sim records them in `NpcUpdateBridge` just before each
+`FindFrame` (`SimHost.CaptureEmotePre`: this NPC's `localAI[2]`, `[3]`, then the neighbour's, for `ai[0]` 16 and 17), the
+rows carry them as `EntitySnap.emote_pre` (snapshot version 8), and the buffer is cleared after each publish.
+
+Why (a) and not the others: (b) (a side fact per row) is not enough, because the 33-35 check reads the in-call counters too,
+so the counters would still have to be carried. (c) is not exact: a post-tick value `k` can come from `k-1` plus a bump or
+from `k` with no bump, and the own counters can also move with another speaker's bump, so the entry values cannot be
+derived from the post-tick ones.
+
+**Change.** `snapshot.rs` (`emote_pre`, `SNAP_VERSION` 8); `SimHost.cs` (`SnapVersion` 8, `NativeEntitySnap.EmotePre`, the
+capture and the clear); `NpcUpdateBridge.cs` (the capture before `FindFrame`); `npcs.rs` (the speaker's counters and the
+neighbour's come from `emote_pre`, nothing is written); `npc_frame.rs` (`EmotePair.side`, the side the call took, a
+diagnostic for the probe); `DrawRecordProbe.cs` (`slp`/`nblp`, the entry counters on each `[frame-seq]` line; scenarios
+`k16n22` and `m16n22`: the speaker starts with `localAI[2]` = 1 or `[3]` = 1, so the side rule has a side each way);
+`npc_frame_check.rs` (the pair check below; the own-counter check now compares with the entry values).
+
+| Step | State | Check |
+|---|---|---|
+| 1. Snapshot v8 and the sim capture (`emote_pre`, `CaptureEmotePre`, the clear per publish) | done | `build-server.sh` and `build-host.sh`: errors=0; `cargo test --release -p terraria_rs -p trs_present -p trs_client`: 1539, 25 and 176 passed |
+| 2. Presentation reads the entry counters (`npcs.rs`), the side on `EmotePair` | done | the `trs_client` test `the_pair_reads_the_snapshot_counters_and_never_writes_them` (updated to `emote_pre`) |
+| 3. Probe pair check: vanilla's side (from the counter delta) and its id ranges (33-35 or 36-38 for each bubble) must be among the port's outcomes from the same entry counters over 64 streams | done: **0 of 348 pairs mismatch** with the entry counters; control (`PAIR_CONTROL=post`, the after-call counters, the old behaviour): **6 of 348** | `scratchpad/probe7c12` (the run), `check-pre.txt`, `check-post.txt`; `npc_frame_check` TOTAL: 0 index, 0 counter, 0 spriteDirection, 0 emote, 0 pair-id out of set, 0 own-counter writes |
+| 4. Snapshot sweep on slot 1 (`ORACLE_SLOT=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1`, 600 ticks, The_Dope_Base, `SIM_SNAPSHOT_DUMP`) | done: layout ok (entity 160/160), `snapshot sweep: ticks 718, rows 13348, mismatches 0` (the first run used the stale cdylib and reported v7: rerun after `cargo build --release -p terraria_rs`) | `reports/run-server-*.log`; the dump `scratchpad/sweep8/dump8.bin` |
+| 5. Headless pair: the v8 dump with slot 1 a Guide (`ai[0]` 16, `ai[2]` 2, `ai_style` 7), slot 2 a Guide 40 px to the right, the player row kept (a temporary Python edit of the dump, not kept; `scratchpad/pair8/pair8.bin`); `TRS_NPCS=1 TRS_DUST=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump> world_snapshot` (960x540) | done: `emotes 6` (three pairs at 40, 100, 160), both Guides show a bubble (viewed) | `scratchpad/pair8/on8.png` |
+| 6. Flag off: PNG byte-identical to the 42691b0 build (a scratch worktree with its own target, removed) at 2145,274 and 2202,224 | done | `cmp` |
+| 7. Light and frame checks: `light_compare` (Kingdom copy, `light-kingdom.bin`): PASS, 0 differ; `sky_compare` with `SKY_ATMO=0` on the 7a sky dump (`sky-7a.txt`, not regenerated; the sky code is unchanged): 1,044 times, 0 differ; `cargo test -p trs_render_vk --test light`: ok; `frame_compare` (Kingdom copy, `frames.bin`): 0 frames, 0 walls, 0 type/active differences | done | as listed |
+
+**Result.** The one-bump-ahead side rule is fixed: the probe's pairs take the side and id ranges vanilla's pairs took, given
+the same entry counters (0 of 348; the old rule gives 6 of 348 on the same run). VALIDATION_RULES is unchanged: this removes a
+difference from vanilla, and no expected-difference row is added.
+
+**Limits (open, recorded).**
+1. The sim's capture is not exercised live. The 600-tick slot run has no `ai[0]` 16/17 NPC, and `NPC_FRAME_FIXTURE` spawns no
+   town talkers, so the sweep checks the packing of `emote_pre`, not that the sim's capture equals vanilla's entry counters.
+   Next: a sim run with a Guide pair (a census or a fixture with a town talker), comparing the rows' `emote_pre` with the
+   probe's `slp`/`nblp` for the same tick.
+2. The slot run's `[RUST] liquid` shadow line reports 2,122 mismatches (C# live). Not investigated here and not checked against
+   the 42691b0 baseline; it is outside the NPC path.
+3. The netMode row (step 13) and the probe's neighbour-slot oddity are unchanged.
+
+**Handoff (2026-12-07, after the pre-call counters).** Next: limit 1 (a live pair in the sim), then limit 2 (the liquid shadow
+line against the baseline). The client's counters are one dump until the live feed (the earlier limit, unchanged).
+
