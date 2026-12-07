@@ -9,3 +9,7 @@ publish.workspace = true
 [dependencies]
 trs_render = { path = "../trs_render" }
 trs_world = { path = "../trs_world" }
+
+# The gore check (examples/gore_check.rs) runs the port's collision on the native tile grid (plan 69, 7b).
+[dev-dependencies]
+terraria_rs = { path = "../terraria_rs" }
