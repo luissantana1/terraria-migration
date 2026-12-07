@@ -451,6 +451,21 @@ commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (a
 - **Checks:** `cargo test -p trs_present`: 23 passed. No C# changed; no smoke or oracle run (nothing in the game calls
   the new code).
 
+### 7b part 1 status, update 3 (2026-12-06, after `2cbaf3b`): UpdateDust ported to `Dust.cs` 1471
+
+- **Refactor (`510f3f9`):** the per-dust update takes `(pool, i, env, world, rng)`. `update_dust_blocks_partial` runs
+  `update_dust_blocks_to_269` (the head and 258-269, on `pool.dust[i]` and `pool.statics`) and then
+  `update_dust_blocks_from_159`. Block tests go through a one-slot pool (`run_block`). No behaviour change.
+- **Done since update 2:** 159, 164, 173, 304, 184, 160/162 (`e30d1a8`, Dust.cs 1139-1304); 168, 139-143, the 326 group
+  (31 with its float and NPC branches, 303), 32, 244-247 (`2cbaf3b`, Dust.cs 1304-1471). Spawns (`spawn_child`) go
+  through `new_dust` with the pool; after a spawn the block reads `pool.dust[i]` again, so a spawn into the dust's own
+  slot is seen as vanilla's `Main.dust[i]` alias shows it. `NpcView` gained `old_position` (`npc.oldPosition`, which
+  type 31 reads; `old_position_1` is `oldPos[1]`, used by 229/228/279). `cargo test -p trs_present`: 37 passed.
+- **Resume point:** `Dust.cs` line 1472 (`else if (dust.type == 43)`), then 15/57/58/274/292, 204, and on to ~1903.
+- **Known differences and gaps:** `cs_sign` (type 269) returns 0 for NaN where `Math.Sign` throws (no test depends on
+  it). The 160/162 spawn and the 164/159/173 spawns read the dust's scale after `NewDust`, as vanilla does. The
+  `ChildSafety` path is still off (the default), so its block is not run. No C# changed; no smoke or oracle run.
+
 ### 7b part 1 status, update 2 (2026-12-06, after `28dc26a`): UpdateDust ported to `Dust.cs` 1138
 
 - **Done since update 1:** the type blocks 182, 261, 254, 255, 211, 284, 213/260, 157, 206, 163, 205, 170, 156, 234,
