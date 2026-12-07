@@ -750,9 +750,37 @@ pub fn update_gore_slot(
                 g.frame.current_row = num15 * 4;
             }
         }
+    } else if (907..=909).contains(&kind) {
+        // Gore.cs 662-684 (the chain's SpecialAI-not-1-or-2 group): the rising smoke of the 907 group.
+        let g = &mut pool.gore[i];
+        g.rotation = 0.0;
+        g.velocity.x *= 0.98;
+        if g.velocity.y > 0.0 && g.velocity.y < 0.001 {
+            g.velocity.y = -0.5 + rng.next_float() * -3.0;
+        }
+        if g.velocity.y > -1.0 {
+            g.velocity.y -= 0.1;
+        }
+        if g.scale < 1.0 {
+            g.scale += 0.1;
+        }
+        g.frame_counter = g.frame_counter.wrapping_add(1);
+        if g.frame_counter >= 8 {
+            g.frame_counter = 0;
+            g.frame.current_row = g.frame.current_row.wrapping_add(1);
+            if g.frame.current_row >= 3 {
+                g.frame.current_row = 0;
+            }
+        }
     }
-    // The rest of the chain (the SpecialAI 1/2 exclusion and the 907-909 and 1218 arms, Gore.cs 662 on) is ported in
-    // the next blocks.
+    // Gore.cs 580-582: these three keep still and stop turning.
+    if (580..=582).contains(&kind) {
+        let g = &mut pool.gore[i];
+        g.rotation = 0.0;
+        g.velocity.x *= 0.95;
+    }
+    // The rest (the 1218 arm, the 411-430 group and the rotation tail, Gore.cs 686-694, then the SpecialAI 2 alpha
+    // tail from Gore.cs 697 on, through 1156) is ported in the next blocks; see plan 69 "7b gore update 2".
 }
 
 /// The `type == 1208` branch of `Gore.Update` (Gore.cs 595-645): a bubble that a liquid carries to the surface. In
@@ -1581,5 +1609,42 @@ mod update_tests {
         });
         update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!((pool.gore[0].frame_counter, pool.gore[0].frame.current_row), (8, 0));
+    }
+
+    #[test]
+    fn rising_smoke_907_climbs_and_cycles_its_rows() {
+        // Vanilla draws NextFloat only when the falling speed is in (0, 0.001); the port draws the same way.
+        let mut pool = one(907, |g| {
+            g.velocity = Vec2::new(1.0, 0.0005);
+            g.scale = 0.5;
+            g.frame_counter = 7;
+            g.frame.current_row = 2;
+            g.frame = GoreFrame::new(1, 3);
+            g.frame.current_row = 2;
+            g.rotation = 1.0;
+        });
+        let mut expect = UnifiedRandom::new(1);
+        let mut vy = -0.5 + expect.next_float() * -3.0;
+        if vy > -1.0 {
+            vy -= 0.1;
+        }
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.rotation, 0.0);
+        assert!((g.velocity.x - 0.98).abs() < 1e-6);
+        assert_eq!(g.velocity.y, vy);
+        assert!((g.scale - 0.6).abs() < 1e-6);
+        assert_eq!((g.frame_counter, g.frame.current_row), (0, 0));
+    }
+
+    #[test]
+    fn still_gores_580_to_582_stop_turning() {
+        let mut pool = one(581, |g| {
+            g.velocity = Vec2::new(2.0, 0.0);
+            g.rotation = 3.0;
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0].rotation, 0.0);
+        assert!((pool.gore[0].velocity.x - 1.9).abs() < 1e-6);
     }
 }
