@@ -28,6 +28,9 @@ use crate::npc_frame_count::frame_count;
 pub struct FrameState {
     pub frame: i32,
     pub frame_counter: f64,
+    /// `spriteDirection` of the fighter group (draw-only there). The caller seeds it from the NPC's `spriteDirection` when
+    /// the slot gets the NPC; the other groups leave it alone.
+    pub sprite_direction: i32,
 }
 
 /// What the frame selection reads.
@@ -37,6 +40,8 @@ pub struct FrameInput {
     /// `aiAction` (0 normal, 1 for the slime jump in AI_001_Slimes).
     pub ai_action: i32,
     pub velocity: [f32; 2],
+    /// `direction` (-1, 0 or 1): the fighter group turns its `spriteDirection` from it.
+    pub direction: i32,
     /// `TextureAssets.Npc[type].IsLoaded`. Vanilla returns before any frame change while the sheet is not loaded.
     pub texture_loaded: bool,
 }
@@ -44,6 +49,12 @@ pub struct FrameInput {
 /// The walk group of vanilla's `case 1:` (types that take the walk frames of `num2`).
 const WALK_GROUP: [i32; 21] = [
     1, 16, 59, 71, 81, 138, 147, 183, 184, 204, 225, 333, 334, 335, 336, 535, 537, 658, 659, 667, 676,
+];
+
+/// The fighter group of vanilla's `case 3:` (NPC.cs 77275-77320): the walk frames of the fighter types, with the
+/// `spriteDirection` writes of the group (draw-only: no AI reads them in this group; see the plan's 7c part 3 status).
+const FIGHTER_GROUP: [i32; 23] = [
+    3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691,
 ];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
@@ -83,7 +94,52 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         }
         return true;
     }
+    if FIGHTER_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            fighter_group(input, state);
+        }
+        return true;
+    }
     false
+}
+
+/// NPC.cs 77275-77320 (`case 3:` fighter group). Frame 0 standing, 1 and 3 the walk cycle (8-unit steps by |velocity.X|),
+/// 2 while airborne or turning; the `spriteDirection` follows `direction` while grounded.
+fn fighter_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+    }
+    let vx = input.velocity[0];
+    if input.velocity[1] != 0.0
+        || (input.direction == -1 && vx > 0.0)
+        || (input.direction == 1 && vx < 0.0)
+    {
+        state.frame_counter = 0.0;
+        state.frame = 2;
+        return;
+    }
+    if vx == 0.0 {
+        state.frame_counter = 0.0;
+        state.frame = 0;
+        return;
+    }
+    state.frame_counter += f64::from(vx.abs());
+    if state.frame_counter < 8.0 {
+        state.frame = 0;
+    } else if state.frame_counter < 16.0 {
+        state.frame = 1;
+    } else if state.frame_counter < 24.0 {
+        state.frame = 2;
+    } else if state.frame_counter < 32.0 {
+        state.frame = 1;
+    } else {
+        state.frame_counter = 0.0;
+    }
 }
 
 /// NPC.cs 71715-71760 (`case 1:` walk group).
@@ -122,7 +178,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], texture_loaded: true }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, texture_loaded: true }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -167,11 +223,49 @@ mod tests {
 
     #[test]
     fn unlisted_type_and_unloaded_sheet_leave_the_state_alone() {
-        let mut st = FrameState { frame: 1, frame_counter: 3.0 };
+        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
         assert!(!advance(&input(9999, 0, 1.0, 0.0), &mut st));
-        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0 });
+        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 });
         let unloaded = FrameInput { texture_loaded: false, ..input(2, 0, 0.0, 0.0) };
         assert!(advance(&unloaded, &mut st));
-        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0 });
+        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 });
+    }
+
+    fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, texture_loaded: true }
+    }
+
+    #[test]
+    fn fighter_walks_through_the_cycle_and_is_airborne_on_frame_two() {
+        // 1.5 per tick, moving with its direction: 0 until 8 units, 1 until 16, 2 until 24, 1 until 32, then reset.
+        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1 };
+        let f: Vec<i32> = (0..24)
+            .map(|_| {
+                advance(&fighter(1.5, 0.0, 1), &mut st);
+                st.frame
+            })
+            .collect();
+        assert_eq!(f[4], 0); // 6 units
+        assert_eq!(f[5], 1); // 9 units
+        assert_eq!(f[10], 2); // 16.5 units
+        assert_eq!(f[21], 1); // 33 units: the counter resets and the frame is held at 1 (31.5 units before)
+        // Airborne (vy != 0) and turning (direction -1 moving right) both give frame 2 and reset the counter.
+        advance(&fighter(1.5, -2.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (2, 0.0));
+        advance(&fighter(1.5, 0.0, -1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (2, 0.0));
+    }
+
+    #[test]
+    fn fighter_faces_its_direction_only_while_grounded() {
+        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1 };
+        advance(&fighter(0.0, 0.0, -1), &mut st);
+        assert_eq!(st.sprite_direction, -1);
+        advance(&fighter(0.0, 1.0, 1), &mut st); // airborne: unchanged
+        assert_eq!(st.sprite_direction, -1);
+        advance(&fighter(0.0, 0.0, 0), &mut st); // direction 0: unchanged
+        assert_eq!(st.sprite_direction, -1);
+        advance(&fighter(0.0, 0.0, 0), &mut st);
+        assert_eq!(st.frame, 0);
     }
 }

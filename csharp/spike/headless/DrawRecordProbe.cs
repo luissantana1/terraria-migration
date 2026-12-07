@@ -314,7 +314,9 @@ internal sealed class DrawProbeGame : Main
 		// rectangle), NPC 668 (Deerclops) and 677 (Faeling) have special draws; projectile 408 (MiniSharkron, a trail: oldPos is
 		// filled here with a straight trail, as the projectile's own AI would), 466 (CultistBossLightningOrbArc: its trail draws
 		// through DelegateMethods, outside the shim, so it records nothing), 982 (DrawProj_Excalibur, a special draw).
-		int[] npcTypes = { 1, 2, 668, 677, 16, 169 };
+		// Plan 69 (7c part 3 step 5): the fighter group of FindFrame's case 3 (types 3, 52, 132, 186) are drawn too; they get
+		// one FindFrame at 20 units/tick, facing right, so their frame is not the seed's 0.
+		int[] npcTypes = { 1, 2, 668, 677, 16, 169, 3, 52, 132, 186 };
 		int[] projTypes = { 9, 408, 466, 982 };
 		gameMenu = false;
 		for (int i = 0; i < npcTypes.Length; i++)
@@ -325,6 +327,12 @@ internal sealed class DrawProbeGame : Main
 			n.position = new Vector2(6400f + 96f * i, 4800f);
 			n.active = true;
 			if (npcTypes[i] == 2) n.FindFrame();
+			if (npcTypes[i] == 3 || npcTypes[i] == 52 || npcTypes[i] == 132 || npcTypes[i] == 186)
+			{
+				n.velocity = new Vector2(20f, 0f);
+				n.direction = 1;
+				n.FindFrame();
+			}
 			npc[i] = n;
 		}
 		for (int i = 0; i < projTypes.Length; i++)
@@ -346,7 +354,9 @@ internal sealed class DrawProbeGame : Main
 		// and aiAction set before each call; nothing else changes). The walk group (type 1) and the flyer group (type 2).
 		// Each tick prints the frame index (frame.Y / frame.Height) and frameCounter; the port's npc_frame::advance is run on
 		// the same inputs by examples/npc_frame_check.
-		foreach (int ft in new[] { 1, 2 })
+		// The fighter group (types 3, 52, 132, 186) also gets a scripted `direction` (it flips every 25 ticks, so the walk
+		// turns against the velocity at times) and prints `spriteDirection` before and after each call (`pre`, `dir`).
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -356,8 +366,10 @@ internal sealed class DrawProbeGame : Main
 			{
 				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
 				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
+				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
+				int pre = fn.spriteDirection;
 				fn.FindFrame();
-				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " counter=" + fn.frameCounter.ToString("R", fic));
+				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " counter=" + fn.frameCounter.ToString("R", fic));
 			}
 		}
 
