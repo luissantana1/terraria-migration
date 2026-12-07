@@ -60,6 +60,10 @@ const FIGHTER_GROUP: [i32; 23] = [
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
 
+/// Faeling (677), its own `case 677:` (NPC.cs 73655-73666): the 4x5 sheet's cell row `frame.Y` (0..4, not pixels) and the
+/// `spriteDirection` from `direction`. Draw-only (no AI reads its frame; see the plan's 7c part 3 status).
+const FAELING_GROUP: [i32; 1] = [677];
+
 /// The frame index for `num2` (NPC.cs 67560-67574): the walk cycle's motion state.
 fn motion_state(input: &FrameInput) -> i32 {
     if input.ai_action == 0 {
@@ -100,7 +104,27 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         }
         return true;
     }
+    if FAELING_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            faeling_group(input, state);
+        }
+        return true;
+    }
     false
+}
+
+/// NPC.cs 73655-73666 (`case 677:`): `spriteDirection = direction`, then `frameCounter` goes up by 2 a tick and at 6 it
+/// resets and `frame.Y` moves to the next of the 5 cell rows (wrapping at 5).
+fn faeling_group(input: &FrameInput, state: &mut FrameState) {
+    state.sprite_direction = input.direction;
+    state.frame_counter += 2.0;
+    if state.frame_counter >= 6.0 {
+        state.frame_counter = 0.0;
+        state.frame += 1;
+        if state.frame >= 5 {
+            state.frame = 0;
+        }
+    }
 }
 
 /// NPC.cs 77275-77320 (`case 3:` fighter group). Frame 0 standing, 1 and 3 the walk cycle (8-unit steps by |velocity.X|),
@@ -254,6 +278,23 @@ mod tests {
         assert_eq!((st.frame, st.frame_counter), (2, 0.0));
         advance(&fighter(1.5, 0.0, -1), &mut st);
         assert_eq!((st.frame, st.frame_counter), (2, 0.0));
+    }
+
+    #[test]
+    fn faeling_steps_its_cell_row_every_three_ticks() {
+        // frameCounter goes up by 2 a tick: the row changes at tick 3, then every 3 ticks, wrapping at 5.
+        let mut st = FrameState::default();
+        let rows: Vec<i32> = (0..16)
+            .map(|_| {
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, texture_loaded: true }, &mut st);
+                st.frame
+            })
+            .collect();
+        assert_eq!(rows[1], 0);
+        assert_eq!(rows[2], 1);
+        assert_eq!(rows[5], 2);
+        assert_eq!(rows[14], 0); // 15 ticks: five rows, back at 0
+        assert_eq!(st.sprite_direction, 1);
     }
 
     #[test]

@@ -327,6 +327,10 @@ internal sealed class DrawProbeGame : Main
 			n.position = new Vector2(6400f + 96f * i, 4800f);
 			n.active = true;
 			if (npcTypes[i] == 2) n.FindFrame();
+			// Plan 69 (7c part 3 step 6): Faeling's trail is oldPos (60 entries, TrailCacheLength[677]), which its draw reads
+			// relative to the position. A fresh NPC has zeros there, so the trail landed far off screen (the 7a note). The
+			// fixture fills it with a straight trail behind the NPC, as for projectile 408; the AI would fill it in play.
+			if (npcTypes[i] == 677) for (int t = 0; t < n.oldPos.Length; t++) n.oldPos[t] = n.position - new Vector2(3f * t, 0f);
 			if (npcTypes[i] == 3 || npcTypes[i] == 52 || npcTypes[i] == 132 || npcTypes[i] == 186)
 			{
 				n.velocity = new Vector2(20f, 0f);
@@ -356,7 +360,8 @@ internal sealed class DrawProbeGame : Main
 		// the same inputs by examples/npc_frame_check.
 		// The fighter group (types 3, 52, 132, 186) also gets a scripted `direction` (it flips every 25 ticks, so the walk
 		// turns against the velocity at times) and prints `spriteDirection` before and after each call (`pre`, `dir`).
-		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186 })
+		// Faeling (677) is in the list too: its frame.Y is the cell row (0..4), printed raw (not as pixels).
+		foreach (int ft in new[] { 1, 2, 3, 52, 132, 186, 677 })
 		{
 			NPC fn = new NPC();
 			fn.SetDefaults(ft);
@@ -369,7 +374,7 @@ internal sealed class DrawProbeGame : Main
 				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
 				int pre = fn.spriteDirection;
 				fn.FindFrame();
-				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " counter=" + fn.frameCounter.ToString("R", fic));
+				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (ft == 677 ? fn.frame.Y : (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1)) + " counter=" + fn.frameCounter.ToString("R", fic));
 			}
 		}
 
@@ -419,7 +424,10 @@ internal sealed class DrawProbeGame : Main
 						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
 						+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic)
 						+ " ai0=" + dn.ai[0].ToString("R", ic) + " ai1=" + dn.ai[1].ToString("R", ic)
-						+ " localAI3=" + dn.localAI[3].ToString("R", ic));
+						+ " localAI3=" + dn.localAI[3].ToString("R", ic)
+						+ " whoAmI=" + dn.whoAmI
+						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic)
+						+ " oldpos=" + string.Join(";", Array.ConvertAll(dn.oldPos, v => v.X.ToString("R", ic) + ":" + v.Y.ToString("R", ic))));
 				}
 				DrawNPCDirect(spriteBatch, npc[i], false, screenPosition);
 			}

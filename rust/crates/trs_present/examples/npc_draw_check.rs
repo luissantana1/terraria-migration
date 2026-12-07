@@ -8,7 +8,9 @@
 
 use std::io::BufRead;
 
-use trs_present::npc_draw::{deerclops_draw, generic_draw, npc_add_height, DeerclopsState, NpcDraw};
+use trs_present::npc_draw::{
+    deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw,
+};
 use trs_render::TextureId;
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
@@ -39,12 +41,6 @@ fn main() {
             }
         }
         let npc_type: i32 = kv["type"].parse().unwrap();
-        if npc_type == 677 {
-            println!(
-                "{{\"skip\":\"npc {case}\",\"why\":\"special draw (Faeling), not ported yet\"}}"
-            );
-            continue;
-        }
         let (px, py): (f32, f32) = pair(&kv["pos"]);
         let (sx, sy): (f32, f32) = pair(&kv["screen"]);
         let (w, h): (i32, i32) = pair(&kv["size"]);
@@ -75,7 +71,25 @@ fn main() {
             ai3: 0.0,
         };
         let mut out = Vec::new();
-        if npc_type == 668 {
+        if npc_type == 677 {
+            // Faeling (plan 69, 7c part 3 step 6): its own draw. The frame index is `frame.Y` (the cell row), the trail is
+            // `oldPos` ("x:y;..."), and the time is `Main.timeForVisualEffects`.
+            let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
+            let trail: Vec<[f32; 2]> = kv["oldpos"]
+                .split(';')
+                .map(|e| {
+                    let (x, y) = e.split_once(':').expect("trail entry");
+                    [x.parse().unwrap(), y.parse().unwrap()]
+                })
+                .collect();
+            let st = FaelingState {
+                who_am_i: kv["whoAmI"].parse().unwrap(),
+                frame_index: frame_y,
+                time: kv["tfve"].parse().unwrap(),
+                trail,
+            };
+            faeling_draw(&n, &st, TextureId(npc_type as u32), (tw, th), &mut out);
+        } else if npc_type == 668 {
             // Deerclops (plan 69, 7c part 3 step 5): its own draw. The frame index is `frame.Y` (the probe's `frame=`
             // field, the second value), and the AI fields come from the probe's dump.
             let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
@@ -106,7 +120,8 @@ fn main() {
                 s.rot,
                 s.origin[0],
                 s.origin[1],
-                n.scale,
+                // The sprite's own scale: its drawn width over the source width (Faeling's trail scales per sprite).
+                s.dst[2] / s.src[2],
                 c[0],
                 c[1],
                 c[2],

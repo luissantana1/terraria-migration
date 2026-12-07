@@ -538,6 +538,163 @@ pub fn deerclops_leg(
     ));
 }
 
+/// `Main.hslToRgb(hue, saturation, luminosity)` with alpha 255 (pristine Main.cs 48995-49050). Bytes are rounded with
+/// `Math.Round` (ties to even), as vanilla does.
+pub fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> Rgba {
+    fn round_even(v: f64) -> u8 {
+        v.round_ties_even() as u8
+    }
+    fn hue2rgb(mut c: f64, t1: f64, t2: f64) -> f64 {
+        if c < 0.0 {
+            c += 1.0;
+        }
+        if c > 1.0 {
+            c -= 1.0;
+        }
+        if 6.0 * c < 1.0 {
+            return t1 + (t2 - t1) * 6.0 * c;
+        }
+        if 2.0 * c < 1.0 {
+            return t2;
+        }
+        if 3.0 * c < 2.0 {
+            return t1 + (t2 - t1) * (2.0 / 3.0 - c) * 6.0;
+        }
+        t1
+    }
+    let l = luminosity as f64;
+    if saturation == 0f32 {
+        let v = round_even(l * 255.0);
+        return [v, v, v, 255];
+    }
+    let num = hue as f64;
+    let s = saturation as f64;
+    let q = if l < 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let t = 2.0 * l - q;
+    let c = hue2rgb(num + 1.0 / 3.0, t, q);
+    let c2 = hue2rgb(num, t, q);
+    let c3 = hue2rgb(num - 1.0 / 3.0, t, q);
+    [round_even(c * 255.0), round_even(c2 * 255.0), round_even(c3 * 255.0), 255]
+}
+
+/// What `DrawNPCDirect_Faeling` (pristine Main.cs 26831-26880) reads beyond the generic [`NpcDraw`] fields: the NPC's
+/// `whoAmI` (its slot), `Main.timeForVisualEffects` (`time`) and `oldPos` (the trail, `trail`, newest first; the length
+/// is `TrailCacheLength[677]`, 60). The frame index is `frame.Y` (the cell row, not pixels).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FaelingState {
+    pub who_am_i: i32,
+    pub frame_index: i32,
+    pub time: f64,
+    pub trail: Vec<[f32; 2]>,
+}
+
+/// `Main.DrawNPCDirect_Faeling` (pristine Main.cs 26831-26880): a 4x5 sheet (`Images/NPC_677`, 22x22 cells). The trail
+/// of 17 spinning sprites (`oldPos` from `Length - 6` down to 5, every 3rd entry), the body, a half-alpha glow of the
+/// cell row `frame.Y`, and two pulsing glows (cells (3, whoAmI % 5) and (3, 1)) drawn with no flip. The body's colour is
+/// an hsl hue that moves with the time and the slot, not with the lighting.
+pub fn faeling_draw(n: &NpcDraw, st: &FaelingState, tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
+    let (tw, th) = tex_size;
+    let (hf, vf) = (4i32, 5i32);
+    let (cw, ch) = (tw / hf, th / vf);
+    let cell = |x: i32, y: i32| -> [f32; 4] {
+        [(cw * x) as f32, (ch * y) as f32, cw as f32, ch as f32]
+    };
+    let flip = n.sprite_direction == 1;
+    let rot = n.rotation;
+    let scale = n.scale;
+    // vector = Center - screenPos; Center = position + (width, height) / 2.
+    let center = [
+        n.position[0] + n.width as f32 / 2f32,
+        n.position[1] + n.height as f32 / 2f32,
+    ];
+    let vector = [center[0] - n.screen[0], center[1] - n.screen[1]];
+    let time = st.time;
+    let who = st.who_am_i;
+    let num2 = ((who as f32) * 0.11f32 + (time as f32) / 360f32) % 1f32;
+    let mut color = hsl_to_rgb(num2, 1f32, 0.65f32);
+    color[3] /= 2;
+    let rectangle = cell(0, st.frame_index);
+    let origin = [rectangle[2] / 2f32, rectangle[3] / 2f32];
+    let value2 = cell(2, 0);
+    let color2: Rgba = [255, 255, 255, 0];
+    let num3 = st.trail.len() as i32;
+    let num4 = num3 - 1 - 5;
+    let num5 = 5i32;
+    let num6 = 3i32;
+    let mut num7 = 32f32;
+    let mut num8 = 16f32;
+    let from_max = (32f32 * 32f32 + 16f32 * 16f32).sqrt();
+    let mut num9 = if num4 >= 0 && (num4 as usize) < st.trail.len() {
+        let d = st.trail[num4 as usize];
+        let dx = d[0] - n.position[0];
+        let dy = d[1] - n.position[1];
+        remap((dx * dx + dy * dy).sqrt(), 0f32, from_max, 0f32, 100f32)
+    } else {
+        0f32
+    };
+    num9 = ((num9 as i32) / 5) as f32;
+    num9 *= 5f32;
+    num9 /= 100f32;
+    num8 *= num9;
+    num7 *= num9;
+    let num10 = 9f64;
+    let num11 = 0.5f32;
+    let num12 = std::f32::consts::PI;
+    let mut num13 = num4;
+    while num13 >= num5 {
+        let old = st.trail[num13 as usize];
+        let v2 = [old[0] - n.position[0], old[1] - n.position[1]];
+        let num14 = remap(num13 as f32, 0f32, num3 as f32, 1f32, 0f32);
+        let num15 = 1f32 - num14;
+        let sin_arg = (who as f32 / 17f32) as f64
+            + time / num10
+            + (num14 * 2f32 * (std::f32::consts::PI * 2f32)) as f64;
+        let sp = [(sin_arg.sin() as f32) * num8 * num15, -num7 * num15];
+        let spun = rotated(sp[0], sp[1], num12);
+        let v = [v2[0] + spun[0], v2[1] + spun[1]];
+        let color3h = hsl_to_rgb((num2 + num15 * num11) % 1f32, 1f32, 0.5f32);
+        let color3: Rgba = [color3h[0], color3h[1], color3h[2], 0];
+        let c = cmul(cmul(color3, num14), 0.16f32);
+        let trail_scale = scale * remap(num14 * num14, 0f32, 1f32, 0f32, 2.5f32);
+        out.push(sprite(
+            tex,
+            value2,
+            [vector[0] + v[0], vector[1] + v[1]],
+            c,
+            rot,
+            origin,
+            trail_scale,
+            flip,
+        ));
+        num13 -= num6;
+    }
+    out.push(sprite(tex, value2, vector, color2, rot, origin, scale, flip));
+    // The half-alpha cell row (1, frame.Y): white at alpha 127.
+    out.push(sprite(
+        tex,
+        cell(1, st.frame_index),
+        vector,
+        [255, 255, 255, 127],
+        rot,
+        origin,
+        scale,
+        flip,
+    ));
+    out.push(sprite(tex, rectangle, vector, color, rot, origin, scale, flip));
+    let num16 = (((time / 60.0).sin() as f32) * 0.3f32 + 0.3f32).clamp(0f32, 1f32);
+    let num17 = 0.8f32 + ((time / 15.0 * 6.2831854820251465f64).sin() as f32) * 0.3f32;
+    let lerped = clerp(color, COLOR_WHITE_ALPHA0, 0.5f32);
+    let color4 = cmul(lerped, num16);
+    let value4 = cell(3, who % vf);
+    out.push(sprite(tex, value4, vector, color4, rot, origin, scale * num17, false));
+    let value5 = cell(3, 1);
+    let color5 = cmul(lerped, num16);
+    out.push(sprite(tex, value5, vector, color5, rot, origin, scale * num17, false));
+}
+
+/// `Color(255, 255, 255, 0)`: the colour `Color.Lerp` moves the Faeling's body colour toward.
+const COLOR_WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
+
 #[cfg(test)]
 mod tests {
     use super::*;

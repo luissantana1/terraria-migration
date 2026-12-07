@@ -58,7 +58,7 @@ fn main() {
             entry.1 += 1;
         }
         // spriteDirection is compared for the fighter group only (the walk and flyer groups' writes are not ported yet).
-        if [3, 52, 132, 186].contains(&npc_type) && state.sprite_direction != dir {
+        if [3, 52, 132, 186, 677].contains(&npc_type) && state.sprite_direction != dir {
             entry.3 += 1;
         }
     }
