@@ -96,6 +96,7 @@ fn main() {
             host: None,
             ai3: 0.0,
             local_ai0: 0.0,
+            local_ai2: 0.0,
 
             local_ai3: 0.0,
         };

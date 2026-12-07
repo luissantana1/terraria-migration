@@ -399,6 +399,7 @@ impl Npcs {
                     host,
                     ai3: r.ai[3],
                     local_ai0: r.snap.local_ai[0],
+                    local_ai2: r.snap.local_ai[2],
 
                     local_ai3: r.local_ai3,
                 };
@@ -661,6 +662,7 @@ mod tests {
                 host: None,
                 ai3: 0.0,
                 local_ai0: 0.0,
+                local_ai2: 0.0,
 
                 local_ai3: 0.0,
             };

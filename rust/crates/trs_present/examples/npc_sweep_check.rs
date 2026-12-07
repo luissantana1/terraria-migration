@@ -120,7 +120,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (1_000_100..=1_000_999).contains(&s.texture.0) {
+            } else if (1_000_000..=1_000_999).contains(&s.texture.0) {
                 format!("Images/Glow_{}", s.texture.0 - 1_000_000)
             } else {
                 format!("Images/NPC_{npc_type}")
@@ -179,6 +179,7 @@ fn main() {
                 host: None,
                 ai3: kv.get("ai3").map_or(0.0, |v| v.parse().unwrap()),
                 local_ai0: kv.get("lai0").map_or(0.0, |v| v.parse().unwrap()),
+                local_ai2: kv.get("lai2").map_or(0.0, |v| v.parse().unwrap()),
 
                 local_ai3: kv.get("lai3").map_or(0.0, |v| v.parse().unwrap()),
             };

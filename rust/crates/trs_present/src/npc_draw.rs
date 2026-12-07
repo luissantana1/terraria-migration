@@ -144,6 +144,8 @@ pub enum GlowColor {
     Plain,
     /// `rCurrentNPC.GetAlpha(Color.White)`.
     Alpha,
+    /// A constant colour.
+    Fixed([u8; 4]),
 }
 
 /// The single glow mask of a type: one sprite after its body, at the body's place with its frame, origin and rotation
@@ -165,6 +167,19 @@ pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
         24 => (360, GlowColor::Alpha),
         639..=645 => (286, GlowColor::Alpha),
         646..=652 => (287, GlowColor::Alpha),
+        // Main.cs 26352-26372 (386, 388, 389: `Color(255, 255, 255, 0)`), 26512-26518 (407 full, 405 and 406 dim), 26637 (344:
+        // `Color(200, 200, 200, 100) * 0.5f`), 26669 (533), 26449 (472), 26098-26102 (654, 653).
+        386 => (31, GlowColor::Fixed([255, 255, 255, 0])),
+        388 => (33, GlowColor::Fixed([255, 255, 255, 0])),
+        389 => (34, GlowColor::Fixed([255, 255, 255, 0])),
+        405 => (141, GlowColor::Dim),
+        406 => (142, GlowColor::Dim),
+        407 => (139, GlowColor::Full),
+        344 => (253, GlowColor::Fixed([100, 100, 100, 50])),
+        533 => (172, GlowColor::Fixed([255, 255, 255, 100])),
+        472 => (110, GlowColor::Plain),
+        653 => (288, GlowColor::Fixed([255, 255, 255, 0])),
+        654 => (290, GlowColor::Fixed([255, 255, 255, 0])),
         _ => return None,
     })
 }
@@ -178,6 +193,7 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
         GlowColor::Dim => [c(128 - a / 2), c(128 - a / 2), c(128 - a / 2), 0],
         GlowColor::Plain => [c(255 - a), c(255 - a), c(255 - a), 0],
         GlowColor::Alpha => get_alpha(n, COLOR_WHITE),
+        GlowColor::Fixed(c) => c,
     };
     glow_sprite(n, glow_tex, tex_size, color, out);
 }
@@ -185,7 +201,15 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
 fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u8; 4], out: &mut Vec<Sprite>) {
     let frames = frame_count(n.npc_type).max(1);
     let half = [(tex_size.0 / 2) as f32, ((tex_size.1 / frames) / 2) as f32];
-    let [x, y] = body_place(n, tex_size, half);
+    let [x, mut y] = body_place(n, tex_size, half);
+    // 472, 653 and 654 place their glow without `num46` and `gfxOffY` (Main.cs 26449, 26098-26102), and 653 at `+ 3f` for the
+    // body's `+ 4f`.
+    if matches!(n.npc_type, 472 | 653 | 654) {
+        y -= n.num46 + n.gfx_offset_y;
+        if n.npc_type == 653 {
+            y -= 1f32;
+        }
+    }
     let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
     out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
 }

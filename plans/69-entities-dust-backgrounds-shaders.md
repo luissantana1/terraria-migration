@@ -2846,3 +2846,23 @@ velocity.X * 0.15f` in `frame_rotation`); 533 and 490 still have their own draws
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical. Probe unchanged
 (the vanilla side is `sweep-d1`/`d2`; port side `scratchpad/sweep7c/check-d.sh`).
+
+## 7c part 5 status (2026-12-07, single glow masks batch 2): 459 PASS
+
+**Port.** `npc_draw.rs`: `GlowColor::Fixed` and `glow_mask_of` entries for 386, 388, 389 (`Color(255, 255, 255, 0)`), 405/406 (dim),
+407 (full), 344 (`Color(200, 200, 200, 100) * 0.5f`), 533 (`Color(255, 255, 255, 100)`), 472 (plain), 653, 654 (`Color(255, 255, 255, 0)`);
+472, 653 and 654 place the glow without `num46`/`gfxOffY`, 653 one pixel higher (Main.cs 26449, 26098-26102). `npc_frame_singles.rs`: frames
+of 405/406, 407, 472 (its `direction`/`rotation` are `frame_sim`'s), 344, 653 (444's block, with its rotation), 355/358/654 (`localAI[2]`:
+`FrameInput.local_ai2`, from the row). The sweep checker names every `1_000_000..999` texture `Images/Glow_N` (indices under 100 were
+named as the body). Not ported: 387's glow (it reads `ai[0]`, which `NpcDraw` does not carry), 383 (its second draw reads another NPC),
+355/358 (Firefly/LightningBug textures), 160/209 (`townNpcVariationIndex` picks the glow).
+
+| Measure | Before (`cf03076`) | After |
+|---|---|---|
+| PASS | 448 | **459** (+344, 386, 388, 389, 405, 406, 407, 472, 533, 653, 654) |
+| NO_PORT_PATH | 245 | 234 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 447 | **458** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.

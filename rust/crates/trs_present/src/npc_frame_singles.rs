@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 204] = [
+pub const SINGLES: [i32; 213] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -27,7 +27,7 @@ pub const SINGLES: [i32; 204] = [
     155, 329, 86, 152, 158, 226, 48, 49, 51, 93, 210, 211, 316, 664, 330, 42, 231, 232, 233, 234, 235, 205, 176, 115,
     299, 538, 539, 639, 640, 641, 642, 643, 644, 645, 300, 447, 610, 366, 367, 5, 6, 173, 94, 29, 32, 45, 172, 281, 282, 283, 284, // batch 4
     285, 286, 693, 302, 304,
-    24, 533, 490, // batch 5
+    24, 533, 490, 405, 406, 407, 472, 344, 653, 355, 358, 654, // batch 5
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1255,7 +1255,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
             *frame = *fc as i32 / num193;
         }
-        444 => {
+        444 | 653 => {
             // `rotation = velocity.X * 0.3f`: see `npc_frame::frame_rotation`.
             let num144 = 7;
             *facing = dir;
@@ -2009,6 +2009,58 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 *frame = 0;
             }
         }
+        405 | 406 | 407 => {
+            *fc += 1.0;
+            if *fc >= if t == 407 { 6.0 } else { 4.0 } {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        472 => {
+            // The `direction` and `rotation` writes are the simulation's (`frame_sim`, aiStyle 86 facing); the snapshot's
+            // `direction` is the one after them.
+            face(dir, facing);
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 6 {
+                *frame = 0;
+            }
+        }
+        344 => {
+            if vx == 0.0 {
+                *fc += 1.0;
+            } else {
+                *fc += f64::from(1f32.max(vx.abs() * 0.75));
+            }
+            if *fc > 5.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame > 9 {
+                *frame = 0;
+            }
+        }
+        355 | 358 | 654 => {
+            *facing = dir;
+            *fc += 1.0;
+            if *fc < 4.0 {
+                *frame = 0;
+            } else {
+                *frame = 1;
+                if *fc >= 7.0 {
+                    *fc = 0.0;
+                }
+            }
+            if input.local_ai2 <= 0.0 {
+                *frame += 2;
+            }
+        }
         _ => return false,
     }
     true
@@ -2020,7 +2072,7 @@ mod tests {
     use crate::npc_frame::Talk;
 
     fn input(npc_type: i32, vx: f32, vy: f32, ai2: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai3: 0.0 }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0 }
     }
 
     #[test]
