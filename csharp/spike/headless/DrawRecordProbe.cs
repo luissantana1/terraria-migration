@@ -191,24 +191,41 @@ internal sealed class DrawProbeGame : Main
 		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
 		for (int i = 0; i < dust.Length; i++) if (dust[i] == null) dust[i] = new Dust();
 
-		// Seeded instances: one NPC type (1, blue slime) at a fixed frame; projectile 9; a seeded dust set.
-		var npcSeed = new NPC();
-		npcSeed.SetDefaults(1);
-		npcSeed.whoAmI = 0;
-		npcSeed.position = new Vector2(6400f, 4800f);
-		npcSeed.active = true;
-		npc[0] = npcSeed;
-
-		var projSeed = new Projectile();
-		projSeed.SetDefaults(9);
-		projSeed.whoAmI = 0;
-		projSeed.position = new Vector2(6464f, 4800f);
-		projSeed.owner = 0;
-		projSeed.active = true;
-		projectile[0] = projSeed;
+		// Seeded instances. Each case is one entity at its own spot, drawn in its own Begin/End with a mark line in the record
+		// (DrawRecorder.Mark). NPC slots are 0.., projectile slots are 0.. (vanilla's arrays, the others stay inactive).
+		// NPC 1 (blue slime, the first case) and projectile 9 are the baseline. NPC 2 (multi-frame: FindFrame sets the frame
+		// rectangle), NPC 668 (Deerclops) and 677 (Faeling) have special draws; projectile 408 (MiniSharkron, a trail: oldPos is
+		// filled here with a straight trail, as the projectile's own AI would), 466 (CultistBossLightningOrbArc: its trail draws
+		// through DelegateMethods, outside the shim, so it records nothing), 982 (DrawProj_Excalibur, a special draw).
+		int[] npcTypes = { 1, 2, 668, 677 };
+		int[] projTypes = { 9, 408, 466, 982 };
+		gameMenu = false;
+		for (int i = 0; i < npcTypes.Length; i++)
+		{
+			var n = new NPC();
+			n.SetDefaults(npcTypes[i]);
+			n.whoAmI = i;
+			n.position = new Vector2(6400f + 96f * i, 4800f);
+			n.active = true;
+			if (npcTypes[i] == 2) n.FindFrame();
+			npc[i] = n;
+		}
+		for (int i = 0; i < projTypes.Length; i++)
+		{
+			var p = new Projectile();
+			p.SetDefaults(projTypes[i]);
+			p.whoAmI = i;
+			p.position = new Vector2(6400f + 96f * i, 4900f);
+			p.owner = 0;
+			p.active = true;
+			for (int t = 0; t < p.oldPos.Length; t++) p.oldPos[t] = p.position - new Vector2(3f * t, 0f);
+			// DrawProj_Excalibur's swing state: ai[1] is the swing length and localAI[0] the swing time (its progress is their
+			// ratio: 0/0 gave NaN geometry in the first run). ai[0] is the swing direction (1: not flipped). A seeded state.
+			if (projTypes[i] == 982) { p.ai[0] = 1f; p.ai[1] = 30f; p.localAI[0] = 15f; }
+			projectile[i] = p;
+		}
 
 		// Dust.NewDust does nothing on the menu; the probe is in the world state (the menu is not run).
-		gameMenu = false;
 		var saved = rand;
 		rand = new UnifiedRandom(20261206);
 		try
@@ -224,23 +241,36 @@ internal sealed class DrawProbeGame : Main
 			rand = saved;
 		}
 
-		// The vanilla draw calls. The NPC and the projectile run in the Begin/End vanilla's loops use; the dust draws
-		// with its own Begin/End.
-		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
-		DrawNPCDirect(spriteBatch, npcSeed, false, screenPosition);
-		spriteBatch.End();
-
-		// The projectile path is guarded: a failure inside vanilla's DrawProjDirect is recorded, and the dust still runs.
-		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
-		try
+		// The vanilla draw calls, one Begin/End per entity (vanilla's loops use one Begin/End for each list). A failure inside
+		// vanilla's draw of one case is recorded, and the next case still runs.
+		for (int i = 0; i < npcTypes.Length; i++)
 		{
-			DrawProjDirect(projSeed);
+			DrawRecorder.Mark("npc " + npcTypes[i]);
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+			try
+			{
+				DrawNPCDirect(spriteBatch, npc[i], false, screenPosition);
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine("[draw-probe] npc " + npcTypes[i] + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
+			}
+			spriteBatch.End();
 		}
-		catch (Exception e)
+		for (int i = 0; i < projTypes.Length; i++)
 		{
-			Console.WriteLine("[draw-probe] projectile draw failed: " + e.GetType().Name + " at " + FirstFrames(e) + " (the dust draw still runs)");
+			DrawRecorder.Mark("proj " + projTypes[i]);
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+			try
+			{
+				DrawProjDirect(projectile[i]);
+			}
+			catch (Exception e)
+			{
+				Console.WriteLine("[draw-probe] proj " + projTypes[i] + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
+			}
+			spriteBatch.End();
 		}
-		spriteBatch.End();
 
 		int active = 0;
 		for (int i = 0; i < dust.Length; i++) if (dust[i] != null && dust[i].active) active++;

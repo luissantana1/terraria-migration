@@ -32,6 +32,22 @@ public static class DrawRecorder
 	private static string RN(Rectangle? r) => r.HasValue ? R(r.Value) : "null";
 	private static string C(Color c) => "[" + c.R + "," + c.G + "," + c.B + "," + c.A + "]";
 
+	/// Writes a case marker line, {"mark":"<label>"}, before one entity's draws (the probe calls it per case). Nothing is written
+	/// with DRAW_RECORD unset, and marks do not take a seq number.
+	public static void Mark(string label)
+	{
+		if (!On) return;
+		try
+		{
+			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
+			_writer.WriteLine("{\"mark\":\"" + label + "\"}");
+		}
+		catch (Exception e)
+		{
+			Console.Error.WriteLine("[DRAW_RECORD] write failed: " + e.Message);
+		}
+	}
+
 	private static void Line(string caller, string shape, Texture2D texture, string dst, Rectangle? src, Color color,
 		float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float depth)
 	{
