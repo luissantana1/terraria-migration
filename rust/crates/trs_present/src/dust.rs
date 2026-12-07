@@ -182,8 +182,10 @@ pub struct TileFlags {
     pub solid: bool,
     pub solid_top: bool,
     pub half_brick: bool,
-    /// `slope()`: 0 for no slope (`WorldGen.SolidTile` needs it).
+    /// `slope()`: 0 for no slope (`WorldGen.SolidTile` and `WetCollision` read it).
     pub slope: u8,
+    /// `Tile.liquid` (0-255); `WetCollision` reads it.
+    pub liquid: u8,
 }
 
 /// The read side of the world for dust: tiles, the light map (`Lighting.GetColor`), the entities that dust follows
@@ -195,8 +197,11 @@ pub trait DustWorld {
     fn tile(&self, x: i32, y: i32) -> Option<TileFlags>;
     /// `Lighting.GetColor(x, y)`.
     fn light_color(&self, x: i32, y: i32) -> Color;
-    /// `Collision.WetCollision(position, width, height)`.
-    fn wet_collision(&mut self, position: Vec2, width: i32, height: i32) -> bool;
+    /// `Collision.WetCollision(position, width, height)`. The default is [`wet_collision_on_tiles`] over this trait's
+    /// tiles (a port of vanilla's function); an implementation may override it.
+    fn wet_collision(&mut self, position: Vec2, width: i32, height: i32) -> bool {
+        wet_collision_on_tiles(&*self, position, width, height)
+    }
     /// `Main.myPlayer`.
     fn my_player(&self) -> usize;
     /// `Main.player[i]`: (position, oldPosition, velocity, center, wet).
@@ -289,6 +294,69 @@ impl DustPool {
     pub fn dummy_index(&self) -> usize {
         self.capacity
     }
+}
+
+/// `Collision.WetCollision(Position, Width, Height)` (`Collision.cs` 1575), the boolean result: does the box touch a
+/// liquid surface, either a tile with `liquid > 0` (its surface from `(256 - liquid) / 32` down) or the liquid of the
+/// tile above a sloped, active tile. The honey and shimmer flags vanilla sets on its statics are not read by dust.
+/// Ported from vanilla, not shared with `terraria_rs::tile_grid::wet_collision` (trs_present does not depend on it).
+pub fn wet_collision_on_tiles<W: DustWorld + ?Sized>(world: &W, position: Vec2, width: i32, height: i32) -> bool {
+    // the sample box: 10 wide (at most the width), half the height (at most the height), centred
+    let mut num = 10;
+    let mut num2 = height / 2;
+    if num > width {
+        num = width;
+    }
+    if num2 > height {
+        num2 = height;
+    }
+    let sample_x = position.x + (width / 2) as f32 - (num / 2) as f32;
+    let sample_y = position.y + (height / 2) as f32 - (num2 / 2) as f32;
+    let value = (position.x / 16f32) as i32 - 1;
+    let value2 = ((position.x + width as f32) / 16f32) as i32 + 2;
+    let value3 = (position.y / 16f32) as i32 - 1;
+    let value4 = ((position.y + height as f32) / 16f32) as i32 + 2;
+    let x0 = value.clamp(0, world.max_tiles_x() - 1);
+    let x1 = value2.clamp(0, world.max_tiles_x() - 1);
+    let y0 = value3.clamp(0, world.max_tiles_y() - 40);
+    let y1 = value4.clamp(0, world.max_tiles_y() - 40);
+    for i in x0..x1 {
+        for j in y0..y1 {
+            let Some(t) = world.tile(i, j) else { continue };
+            if t.liquid > 0 {
+                let mut top = (j * 16) as f32;
+                let num5 = (256 - t.liquid as i32) as f32 / 32f32;
+                top += num5 * 2f32;
+                let num4 = 16 - (num5 * 2f32) as i32;
+                let left = (i * 16) as f32;
+                if sample_x + num as f32 > left
+                    && sample_x < left + 16f32
+                    && sample_y + num2 as f32 > top
+                    && sample_y < top + num4 as f32
+                {
+                    return true;
+                }
+            } else {
+                if !t.active || t.slope == 0 || j <= 0 {
+                    continue;
+                }
+                let Some(above) = world.tile(i, j - 1) else { continue };
+                if above.liquid <= 0 {
+                    continue;
+                }
+                let left = (i * 16) as f32;
+                let top = (j * 16) as f32;
+                if sample_x + num as f32 > left
+                    && sample_x < left + 16f32
+                    && sample_y + num2 as f32 > top
+                    && sample_y < top + 16f32
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// `Dust.NewDust` arguments (vanilla's parameter names).
@@ -3179,5 +3247,55 @@ mod block_tests {
         let n = clone_dust(&mut pool, &env(), &mut w, &mut UnifiedRandom::new(1), 0);
         assert_eq!(n, pool.dummy_index());
         assert_eq!(pool.dust[n].scale, 0.5);
+    }
+
+    fn tiles_world(tiles: Vec<((i32, i32), TileFlags)>) -> BlockWorld {
+        BlockWorld { tiles, ..BlockWorld::default() }
+    }
+
+    #[test]
+    fn wet_collision_sees_a_liquid_surface_and_the_liquid_above_a_slope() {
+        let liquid = TileFlags { liquid: 254, ..TileFlags::default() };
+        let sloped = TileFlags { active: true, slope: 1, ..TileFlags::default() };
+        // the liquid tile (12, 20) has its surface at y 320.125; the slope tile (12, 21) is under it
+        let w = tiles_world(vec![((12, 20), liquid), ((12, 21), sloped)]);
+        assert!(wet_collision_on_tiles(&w, Vec2::new(192.0, 336.0), 16, 16));
+        // without the slope the tile is not sampled
+        let w = tiles_world(vec![((12, 20), liquid), ((12, 21), TileFlags { slope: 0, ..sloped })]);
+        assert!(!wet_collision_on_tiles(&w, Vec2::new(192.0, 336.0), 16, 16));
+        let w = tiles_world(vec![((12, 20), liquid), ((12, 21), TileFlags { active: false, ..sloped })]);
+        assert!(!wet_collision_on_tiles(&w, Vec2::new(192.0, 336.0), 16, 16));
+    }
+
+    #[test]
+    fn wet_collision_uses_the_surface_height_of_a_liquid_tile() {
+        // a full tile (liquid 255): the surface is at 320 + 1/16 and the sample (y 314..322) reaches it
+        let w = tiles_world(vec![((12, 20), TileFlags { liquid: 255, ..TileFlags::default() })]);
+        assert!(wet_collision_on_tiles(&w, Vec2::new(192.0, 310.0), 16, 16));
+        // the same tile, with the box higher: its sample (y 304..312) does not reach the surface
+        assert!(!wet_collision_on_tiles(&w, Vec2::new(192.0, 300.0), 16, 16));
+        // an empty world is never wet
+        assert!(!wet_collision_on_tiles(&tiles_world(vec![]), Vec2::new(192.0, 310.0), 16, 16));
+    }
+
+    #[test]
+    fn wet_collision_default_method_goes_through_the_tiles() {
+        // the default trait method, on a world with no override (the Grid in these tests has none; BlockWorld does)
+        struct Plain(BlockWorld);
+        impl DustWorld for Plain {
+            fn max_tiles_x(&self) -> i32 { self.0.max_tiles_x() }
+            fn max_tiles_y(&self) -> i32 { self.0.max_tiles_y() }
+            fn tile(&self, x: i32, y: i32) -> Option<TileFlags> { self.0.tile(x, y) }
+            fn light_color(&self, x: i32, y: i32) -> Color { self.0.light_color(x, y) }
+            fn my_player(&self) -> usize { 0 }
+            fn player(&self, i: usize) -> PlayerView { self.0.player(i) }
+            fn projectile(&self, i: usize) -> ProjectileView { self.0.projectile(i) }
+            fn npc(&self, i: usize) -> NpcView { self.0.npc(i) }
+            fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.0.add_light(i, j, r, g, b) }
+            fn add_light_torch(&mut self, i: i32, j: i32, t: i32, a: f32) { self.0.add_light_torch(i, j, t, a) }
+        }
+        let mut p = Plain(tiles_world(vec![((12, 20), TileFlags { liquid: 255, ..TileFlags::default() })]));
+        assert!(p.wet_collision(Vec2::new(192.0, 310.0), 16, 16));
+        assert!(!p.wet_collision(Vec2::new(192.0, 300.0), 16, 16));
     }
 }
