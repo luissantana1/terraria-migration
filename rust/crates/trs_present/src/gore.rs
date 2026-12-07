@@ -158,6 +158,12 @@ pub trait GoreWorld: DustWorld {
     /// `Collision.SlopeCollision(position, velocity, width, height, gravity, fall)` (Collision.cs 1796). Vanilla's
     /// `Vector4` is `(X, Y, Z, W)`: the position and the velocity, returned here as a pair.
     fn slope_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32, gravity: f32, fall: bool) -> (Vec2, Vec2);
+    /// `SoundEngine.PlaySound(sound, x, y, style)`. The presentation plays it; the port only records the call.
+    fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32);
+    /// `Filters.Scene["WaterDistortion"].GetShader().QueueRipple(position)`. Presentation-only.
+    fn queue_ripple(&mut self, position: Vec2);
+    /// `LiquidRenderer.GetShimmerBaseColor(x, y)` (the `Vector4` as `[X, Y, Z, W]`), read by the shimmer drips (716, 1383).
+    fn shimmer_base_color(&self, x: i32, y: i32) -> [f32; 4];
 }
 
 /// The scalar state vanilla reads from `Main`, `WorldGen` and `ChildSafety` for gore.
@@ -224,6 +230,17 @@ pub fn disappear_speed(kind: i32) -> i32 {
         1007 => 3,
         1008 => 10,
         1024..=1026 => 7,
+        _ => 1,
+    }
+}
+
+/// `GoreID.Sets.DisappearSpeedAlpha` (ID/GoreID.cs 13): how much `alpha` rises per tick in the fade (default 1).
+pub fn disappear_speed_alpha(kind: i32) -> i32 {
+    match kind {
+        1007 => 3,
+        1008 => 10,
+        1024..=1026 => 7,
+        1218 => 3,
         _ => 1,
     }
 }
@@ -693,8 +710,6 @@ pub fn update_gore_slot(
             g.frame.current_row = rng.next_max(3) as u8;
         }
     }
-    let flag = (1024..=1026).contains(&kind);
-    let _ = flag; // read by the chain's 1024-1026 branch (ported with it)
     if (276..=282).contains(&kind) {
         let g = &mut pool.gore[i];
         g.velocity.x *= 0.98;
@@ -811,9 +826,185 @@ pub fn update_gore_slot(
     }
     if (411..=430).contains(&kind) {
         update_gore_411(pool, i, dust_pool, dust_env, world, rng);
+    } else if special_ai(kind) != 3 && special_ai(kind) != 1 {
+        update_gore_929(pool, i, world, rng);
     }
-    // The rest (the 929 chain, Gore.cs 929-1097, the 907-909 slope block at 1098, and the tail to 1156) is ported in the
-    // next blocks; see plan 69 "7b gore update 2".
+    update_gore_tail(pool, i, world);
+}
+
+/// The frame factor of the shimmer drips (Gore.cs 929-1097): the brightness by row, 0 past row 14.
+fn drip_frame_factor(frame: u8) -> f32 {
+    match frame {
+        0 => 0.1,
+        1 => 0.2,
+        2 => 0.3,
+        3 => 0.4,
+        4 => 0.5,
+        5 => 0.4,
+        6 => 0.2,
+        7..=10 => 0.5,
+        11 => 0.4,
+        12 => 0.3,
+        13 => 0.2,
+        14 => 0.1,
+        _ => 0.0,
+    }
+}
+
+/// The `else if (SpecialAI != 3 && SpecialAI != 1)` arm of `Gore.Update` (Gore.cs 929-1097): the drip collision, the
+/// sticky collision and the plain fade. It is the else of the 411-430 block, so 411-430 never reach it.
+fn update_gore_929(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld, rng: &mut UnifiedRandom) {
+    let kind = pool.gore[i].kind;
+    if (0..GORE_ID_COUNT).contains(&kind) && is_drip(kind) {
+        update_drip_collision(pool, i, world, rng);
+    } else if pool.gore[i].sticky {
+        update_sticky_collision(pool, i, world);
+    } else {
+        pool.gore[i].alpha += 2 * disappear_speed_alpha(kind);
+    }
+}
+
+/// The drip arm (Gore.cs 929-1097): the shimmer light of 716 and 1383, the tile collision, the splash sound and the
+/// water ripple, and the drip that sinks into a liquid.
+fn update_drip_collision(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld, rng: &mut UnifiedRandom) {
+    let kind = pool.gore[i].kind;
+    if kind == 716 || kind == 1383 {
+        let (r, g, b, a) = if kind == 716 {
+            (1.0f32, 0.5f32, 0.1f32, 0.6f32)
+        } else {
+            let (tx, ty) = to_tile_coordinates(pool.gore[i].position);
+            let c = world.shimmer_base_color(tx, ty);
+            (c[0], c[1], c[2], 0.7f32)
+        };
+        let a = a * drip_frame_factor(pool.gore[i].frame.current_row);
+        let (r, g, b) = (r * a, g * a, b * a);
+        let light = pool.gore[i].position + Vec2::new(8.0, 8.0);
+        world.add_light((light.x / 16.0) as i32, (light.y / 16.0) as i32, r, g, b);
+    }
+    // vanilla's flag4: the splash sound is silent for 716, 717, 943 and 1160-1162.
+    let kind_silent = kind == 716 || kind == 717 || kind == 943 || (1160..=1162).contains(&kind);
+    let position = pool.gore[i].position;
+    let before = pool.gore[i].velocity;
+    let after = world.tile_collision(position, before, 16, 14, false, false, 1);
+    pool.gore[i].velocity = after;
+    if after != before {
+        if pool.gore[i].frame.current_row < 10 {
+            pool.gore[i].frame.current_row = 10;
+            pool.gore[i].frame_counter = 0;
+            if !kind_silent {
+                let style = rng.next_max(2);
+                world.play_sound(39, position.x as i32 + 8, position.y as i32 + 8, style);
+            }
+        }
+    } else if world.wet_collision(position + after, 16, 14) {
+        if pool.gore[i].frame.current_row < 10 {
+            pool.gore[i].frame.current_row = 10;
+            pool.gore[i].frame_counter = 0;
+            if !kind_silent {
+                world.play_sound(39, position.x as i32 + 8, position.y as i32 + 8, 2);
+            }
+            world.queue_ripple(position + Vec2::new(8.0, 8.0));
+        }
+        let num34 = (position.x + 8.0) as i32 / 16;
+        let num35 = (position.y + 14.0) as i32 / 16;
+        if let Some(t) = world.tile(num34, num35) {
+            if t.liquid > 0 {
+                let g = &mut pool.gore[i];
+                g.velocity *= 0.0;
+                g.position.y = (num35 * 16 - i32::from(t.liquid) / 16) as f32;
+            }
+        }
+    }
+}
+
+/// The sticky arm (Gore.cs 929-1097): the collision box from the texture (4 for 1024-1026), the velocity damping on
+/// the floor, and the timer or the fade.
+fn update_sticky_collision(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld) {
+    let kind = pool.gore[i].kind;
+    let flag = (1024..=1026).contains(&kind);
+    let mut num36: i32 = 32;
+    if let Some((w, h)) = world.gore_texture_size(kind) {
+        num36 = w;
+        if h < num36 {
+            num36 = h;
+        }
+    }
+    if flag {
+        num36 = 4;
+    }
+    num36 = (num36 as f32 * 0.9) as i32;
+    let scale = pool.gore[i].scale;
+    let size = (num36 as f32 * scale) as i32;
+    let velocity = world.tile_collision(pool.gore[i].position, pool.gore[i].velocity, size, size, false, false, 1);
+    let g = &mut pool.gore[i];
+    g.velocity = velocity;
+    if g.velocity.y == 0.0 {
+        g.velocity.x *= if flag { 0.94 } else { 0.97 };
+        if f64::from(g.velocity.x) > -0.01 && f64::from(g.velocity.x) < 0.01 {
+            g.velocity.x = 0.0;
+        }
+    }
+    if g.time_left > 0 {
+        g.time_left -= disappear_speed(kind);
+    } else {
+        g.alpha += disappear_speed_alpha(kind);
+    }
+}
+
+/// The end of `Gore.Update` (Gore.cs 1098-1155): the slope collision of the 907-909 smoke, the kill at full alpha and the
+/// gore light. The SpecialAI 1 and 3 movement (Gore_UpdateSail and Gore_UpdateLeaf) is not ported yet, so those gores
+/// do not move until block 3; every other type steps by its velocity.
+fn update_gore_tail(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld) {
+    let kind = pool.gore[i].kind;
+    if (907..=909).contains(&kind) {
+        // Gore.cs 1098-1109.
+        let mut num37: i32 = 32;
+        if let Some((w, h)) = world.gore_texture_size(kind) {
+            num37 = w;
+            if h < num37 {
+                num37 = h;
+            }
+        }
+        num37 = (num37 as f32 * 0.9) as i32;
+        let g = &mut pool.gore[i];
+        let (p, v) = world.slope_collision(g.position, g.velocity, num37, num37, 0.0, true);
+        g.position = p;
+        g.velocity = v;
+    }
+    match special_ai(kind) {
+        1 | 3 => {}
+        _ => {
+            let v = pool.gore[i].velocity;
+            pool.gore[i].position += v;
+        }
+    }
+    if pool.gore[i].alpha >= 255 {
+        pool.gore[i].active = false;
+    }
+    let g = &pool.gore[i];
+    if g.light > 0.0 {
+        let mut num38 = g.light * g.scale;
+        let mut num39 = g.light * g.scale;
+        let mut num40 = g.light * g.scale;
+        if kind == 16 {
+            num40 *= 0.3;
+            num39 *= 0.8;
+        } else if kind == 17 {
+            num39 *= 0.6;
+            num38 *= 0.3;
+        }
+        let (x, y) = match world.gore_texture_size(kind) {
+            Some((w, h)) => (
+                ((g.position.x + w as f32 * g.scale / 2.0) / 16.0) as i32,
+                ((g.position.y + h as f32 * g.scale / 2.0) / 16.0) as i32,
+            ),
+            None => (
+                ((g.position.x + 32.0 * g.scale / 2.0) / 16.0) as i32,
+                ((g.position.y + 32.0 * g.scale / 2.0) / 16.0) as i32,
+            ),
+        };
+        world.add_light(x, y, num38, num39, num40);
+    }
 }
 
 /// The gore's box for the texture size (`new Rectangle(X, Y, (int)(Width * scale), (int)(Height * scale))`).
@@ -1301,11 +1492,26 @@ mod tests {
         tex: Option<(i32, i32)>,
         wind: f32,
         lights: Vec<(i32, i32, f32, f32, f32)>,
+        /// Recorded `PlaySound` calls (sound, x, y, style) and `QueueRipple` positions.
+        sounds: Vec<(i32, i32, i32, i32)>,
+        ripples: Vec<Vec2>,
+        /// The fake's `ShimmerBaseColor` and the offset its slope collision adds to the position.
+        shimmer: [f32; 4],
+        slope_shift: Vec2,
     }
 
     impl Default for FakeWorld {
         fn default() -> Self {
-            Self { tile: Some(TileFlags::default()), tex: Some((32, 52)), wind: 0.0, lights: Vec::new() }
+            Self {
+                tile: Some(TileFlags::default()),
+                tex: Some((32, 52)),
+                wind: 0.0,
+                lights: Vec::new(),
+                sounds: Vec::new(),
+                ripples: Vec::new(),
+                shimmer: [1.0, 1.0, 1.0, 1.0],
+                slope_shift: Vec2::ZERO,
+            }
         }
     }
 
@@ -1327,7 +1533,10 @@ mod tests {
         fn wind_for_visuals(&self) -> f32 { self.wind }
         fn world_surface(&self) -> f64 { 100.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
-        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
+        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p + self.slope_shift, v) }
+        fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32) { self.sounds.push((sound, x, y, style)); }
+        fn queue_ripple(&mut self, position: Vec2) { self.ripples.push(position); }
+        fn shimmer_base_color(&self, _x: i32, _y: i32) -> [f32; 4] { self.shimmer }
     }
 
     fn spawn(kind: i32, world: &mut FakeWorld, seed: i32) -> (GorePool, usize) {
@@ -1678,6 +1887,9 @@ mod update_tests {
         fn world_surface(&self) -> f64 { 100.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
+        fn play_sound(&mut self, _sound: i32, _x: i32, _y: i32, _style: i32) {}
+        fn queue_ripple(&mut self, _position: Vec2) {}
+        fn shimmer_base_color(&self, _x: i32, _y: i32) -> [f32; 4] { [1.0, 1.0, 1.0, 1.0] }
     }
 
     fn one(kind: i32, edit: impl FnOnce(&mut Gore)) -> GorePool {
@@ -1814,6 +2026,9 @@ mod update_tests {
         fn world_surface(&self) -> f64 { 100.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
+        fn play_sound(&mut self, _sound: i32, _x: i32, _y: i32, _style: i32) {}
+        fn queue_ripple(&mut self, _position: Vec2) {}
+        fn shimmer_base_color(&self, _x: i32, _y: i32) -> [f32; 4] { [1.0, 1.0, 1.0, 1.0] }
     }
 
     #[test]
@@ -1860,6 +2075,9 @@ mod update_tests {
         for _ in 0..3000 {
             tick(&mut pool, 0, &GoreEnv::default(), &mut Water(160), &mut rng);
             bubbles = pool.gore.iter().filter(|g| g.active && g.kind == 1201).count().max(bubbles);
+            // The water line is at the top of every tile here, so the bubble rises out of the world otherwise
+            // (the position now moves, Gore.cs 1116-1127): hold it at the start, as the alpha and scale are held.
+            pool.gore[0].position = Vec2::new(640.0, 500.0);
             pool.gore[0].alpha = 0;
             pool.gore[0].scale = 1.0;
         }
@@ -1967,7 +2185,8 @@ mod update_tests {
         });
         tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         let g = &pool.gore[0];
-        assert_eq!(g.time_left, 8);
+        // The 1218 arm caps the time at 8; the sticky arm (Gore.cs 960-1000) then takes one step off it.
+        assert_eq!(g.time_left, 7);
         assert_eq!(g.velocity, Vec2::new(0.95, 0.2));
         assert_eq!(g.rotation, 0.0);
     }
@@ -1990,5 +2209,121 @@ mod update_tests {
             }
         }
         panic!("no seed in 0..200 drew the dust");
+    }
+
+    /// A world for the 929-1155 arm: one tile everywhere (`tile`), a shimmer colour, a slope shift, and recorders for
+    /// the light, the sound and the ripple.
+    #[derive(Default)]
+    struct Rec {
+        tile: Option<TileFlags>,
+        shimmer: [f32; 4],
+        slope_shift: Vec2,
+        lights: Vec<(i32, i32, f32, f32, f32)>,
+        sounds: Vec<(i32, i32, i32, i32)>,
+        ripples: Vec<Vec2>,
+    }
+
+    impl DustWorld for Rec {
+        fn max_tiles_x(&self) -> i32 { 4200 }
+        fn max_tiles_y(&self) -> i32 { 1200 }
+        fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { self.tile }
+        fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+        fn my_player(&self) -> usize { 0 }
+        fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+        fn projectile(&self, _i: usize) -> ProjectileView { ProjectileView::default() }
+        fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
+        fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.lights.push((i, j, r, g, b)); }
+        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+    }
+
+    impl GoreWorld for Rec {
+        fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
+        fn wind_for_visuals(&self) -> f32 { 0.0 }
+        fn world_surface(&self) -> f64 { 100.0 }
+        fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
+        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p + self.slope_shift, v) }
+        fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32) { self.sounds.push((sound, x, y, style)); }
+        fn queue_ripple(&mut self, position: Vec2) { self.ripples.push(position); }
+        fn shimmer_base_color(&self, _x: i32, _y: i32) -> [f32; 4] { self.shimmer }
+    }
+
+    fn rec_with(tile: TileFlags) -> Rec {
+        Rec { tile: Some(tile), shimmer: [0.2, 0.4, 0.6, 1.0], ..Rec::default() }
+    }
+
+    #[test]
+    fn sticky_gore_fades_once_its_timer_is_out_and_dies_at_full_alpha() {
+        let mut pool = one(1, |g| {
+            g.time_left = 0;
+            g.alpha = 254;
+        });
+        tick(&mut pool, 0, &GoreEnv::default(), &mut rec_with(TileFlags { active: true, ..TileFlags::default() }), &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0].alpha, 255);
+        assert!(!pool.gore[0].active);
+    }
+
+    #[test]
+    fn slope_collision_moves_the_907_smoke_before_its_step() {
+        let mut world = rec_with(TileFlags::default());
+        world.slope_shift = Vec2::new(5.0, -3.0);
+        let mut pool = one(907, |_| {});
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        // The shift lands first; the velocity (-0.1 in Y, 0 in X) is the step after it.
+        assert!((g.position.x - 645.0).abs() < 1e-6);
+        assert!((g.position.y - 496.9).abs() < 1e-4);
+    }
+
+    #[test]
+    fn gore_light_sits_at_the_texture_centre_in_tile_units() {
+        // Kind 16 (Gore.cs 546-556) shrinks the scale by 0.01 before the light: (640 + 32 * s / 2) / 16 = 41.
+        let mut pool = one(16, |g| g.light = 1.0);
+        let mut world = rec_with(TileFlags::default());
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(1));
+        // The light reads the position after the step (Gore.cs 1128-1155 follows the step).
+        let (px, py) = (pool.gore[0].position.x, pool.gore[0].position.y);
+        let s = pool.gore[0].scale;
+        let (x, y, r, gr, b) = world.lights[0];
+        assert_eq!(x, ((px + 32.0 * s / 2.0) / 16.0) as i32);
+        assert_eq!(y, ((py + 52.0 * s / 2.0) / 16.0) as i32);
+        // Kind 16 is tinted: green 0.8 and blue 0.3 of the light times the scale.
+        assert!((r - s).abs() < 1e-6);
+        assert!((gr - s * 0.8).abs() < 1e-6);
+        assert!((b - s * 0.3).abs() < 1e-6);
+    }
+
+    #[test]
+    fn drip_in_liquid_plays_the_splash_and_queues_the_ripple() {
+        // Kind 1383 (shimmer drip) in liquid 160: the tile collision leaves the velocity, the wet collision hits, so
+        // the splash plays with style 2 and the ripple is queued at the centre; the drip then sits on the water line
+        // (num35 * 16 - liquid / 16 = 30 * 16 - 10 = 470, from y 480) with no velocity.
+        let mut pool = one(1383, |g| g.position = Vec2::new(640.0, 480.0));
+        let mut world = rec_with(TileFlags { active: true, liquid: 160, ..TileFlags::default() });
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(3));
+        assert_eq!(world.sounds, vec![(39, 648, 488, 2)]);
+        assert_eq!(world.ripples, vec![Vec2::new(648.0, 488.0)]);
+        assert_eq!(pool.gore[0].frame.current_row, 10);
+        assert!((pool.gore[0].position.y - 470.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn shimmer_drip_light_uses_the_shimmer_colour_scaled_by_its_row() {
+        let mut pool = one(1383, |g| g.position = Vec2::new(640.0, 480.0));
+        let mut world = rec_with(TileFlags::default());
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(4));
+        // Row 0 of 1383: factor 0.1 times 0.7 of the shimmer base colour; the light is at (648, 488) / 16.
+        let (x, y, r, g, b) = world.lights[0];
+        assert_eq!((x, y), (40, 30));
+        assert!((r - 0.2 * 0.7 * 0.1).abs() < 1e-6);
+        assert!((g - 0.4 * 0.7 * 0.1).abs() < 1e-6);
+        assert!((b - 0.6 * 0.7 * 0.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn drip_frame_factor_table() {
+        assert_eq!(drip_frame_factor(0), 0.1);
+        assert_eq!(drip_frame_factor(10), 0.5);
+        assert_eq!(drip_frame_factor(14), 0.1);
+        assert_eq!(drip_frame_factor(15), 0.0);
     }
 }
