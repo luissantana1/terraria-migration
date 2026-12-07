@@ -1336,3 +1336,43 @@ emission point in `L_FIND_FRAME` (`u1_body.rs`) that reads the record after `app
 step 4: the interaction fixture (a PortDiag hook behind `NPC_FRAME_DUMP`, a spawn next to the scripted player), two
 oracle runs on slot 1 with and without `NPC_FRAME_SIM=1`, same seed, comparing the sim-set fields per tick and the
 gameplay outcome. Step 7's 7c drawing to-do must carry the 620/461 decay (above).
+
+## 7c part 2 status (2026-12-07, after step 4): the minimal simulation frame update is done
+
+**Decision on 656 (coordinator, 2026-12-07).** Type 656 stays on the managed `FindFrame` call even under `NPC_FRAME_SIM=1`.
+Its write (`Main.npc[ai[2]].localAI[2 or 3]++`, NPC.cs 70340-70347) sits inside the shared town-NPC block (case list 637,
+638, 656, 663, 670, 678-684, from 69515); porting it needs the whole block native, so it is not ported now. Keeping the
+managed call is exactly vanilla. `frame_sim::covers` stays false for 656.
+
+**Done**
+- **Step 4, interaction fixture (`NPC_FRAME_FIXTURE=1`, `csharp/common/PortDiag/NpcFrameFixture.cs`, called from
+  `NpcBridge.AiCensusTick`):** from tick 200 (`NPC_FRAME_FIXTURE_START`) it spawns the covered types next to the
+  scripted player, 6 per batch, each batch 300 ticks (`NPC_FRAME_FIXTURE_LIFE`), then despawns everything it spawned
+  and any NPC created meanwhile (worm and boss children). Covered set: 23 types (430-436, 591, 494, 495, 469, 620, 461,
+  586, 472, 521, 576, 577, 668, and the aiStyle 39 types 153, 154, 496, 497). It logs the player and every active NPC per
+  tick to `NPC_FRAME_FIXTURE_LOG`. No types were blocked: all 23 spawned. 494 and 495 were alive for 186 and 179 ticks
+  (they died in the window); the other 21 for the full 300.
+- **Step 4, comparison (`tools/frame-fixture-compare.py`):** NPC_FRAME_DUMP "after" lines, keyed by tick, who and type:
+  direction, spriteDirection, rotation for the 20 types, and frame.Y, frameCounter, frame.Width for 576, 577, 668.
+  Gameplay from the fixture log: player path and life per tick, NPC set and each NPC's position, velocity, life and
+  direction. Both runs slot 1, `PLAYER_CENSUS=1 TILE_GRID_SHADOW=1` + the module flags, 1800 ticks, same world and
+  scripted run, absolute paths in `scratchpad`.
+- **Bug found by the first on/off comparison, and fixed in `frame_sim` (not vanilla):** 27 mismatches of `rotation` for
+  461, from the out-of-water decay. Vanilla decays `rotation` for 620 and 461 out of water (NPC.cs 69371-69381 and
+  76312-76322: wrap above 3.14, zero inside 0.01, else x0.9); the port did not. The next wet turn blends from that value,
+  so the error persisted. Fixed by `out_of_water_decay` in `frame_sim.rs`, called for 620 and 461 out of water, with a
+  unit test. The 7c drawing no longer needs its own decay: the snapshot's `rotation` is already vanilla's.
+- **Result (final ON run `reports/run-server-130505.log`, OFF run `reports/run-server-129683.log`):**
+  frame fields: 19,995 values over 6,665 (tick, who, type) keys, **0 mismatches**, 0 keys only on one side.
+  Gameplay: 1,201 ticks, player path 0 bad (0 px), player life 0 bad (life lost 180 on both), NPC set 0 bad ticks,
+  NPC state 0 bad. **RESULT: PASS.**
+- **Checks:** `tools/build-server.sh` errors=0 (`csc exit=0 errors=0 warnings=709`); `tools/build-host.sh` errors=0;
+  `cargo test -p terraria_rs` 1536 passed, 0 failed (frame_sim 25 passed).
+- **Not rerun:** the 7000-tick scripted gameplay test after the decay fix (the fixture covers 620/461 with flag on and
+  off; the scripted run does not reach them). The last full scripted PASS with the flag is `reports/run-server-127654.log`
+  (before the decay fix).
+
+**Handoff.** 7c part 2 is done (the flag, the frame update, the dump, the fixture, the on/off check). Next: 7c drawing,
+NPC draw at draw time from the snapshot (plan 69, 7c audit): the frames and `frameCounter` of the covered and draw-only
+types are computed at draw time, with the rotation already decayed by the sim as above. 656 remains a managed exception
+until its town-NPC block is ported (the decision above).
