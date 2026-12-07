@@ -2920,3 +2920,19 @@ white light (Main.cs 23368).
 
 Their draws now match but their frames are not ported: 34, 72, 288, 352, 360, 374, 375, 634, 660, 687 (next). Smoke: `cargo test
 --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, frames of the GetAlpha types): 481 PASS
+
+**Port.** `npc_frame_singles.rs`: 34, 72, 288, 352, 360 (359's block), 375, 289 (`ai[3]`), 83/84/179 (`ai[0] == 2`), 583-585 (`rotation =
+velocity.X * 0.1f` in `frame_rotation`). Not ported: 374 (a `localAI[0]` write and an accumulating `rotation`), 660 (a `localAI[0]` write),
+687 (`wet`), 634 (dust from `Main.rand`). 83, 84, 179, 289, 583-585 still have their own draws.
+
+| Measure | Before (`54a1755`) | After |
+|---|---|---|
+| PASS | 475 | **481** (+34, 72, 288, 352, 360, 375) |
+| NO_PORT_PATH | 218 | 212 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 474 | **480** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); flag-off `world_snapshot` (2145,274) byte-identical.

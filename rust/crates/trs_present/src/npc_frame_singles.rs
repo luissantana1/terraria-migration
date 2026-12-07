@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 221] = [
+pub const SINGLES: [i32; 234] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -28,7 +28,7 @@ pub const SINGLES: [i32; 221] = [
     299, 538, 539, 639, 640, 641, 642, 643, 644, 645, 300, 447, 610, 366, 367, 5, 6, 173, 94, 29, 32, 45, 172, 281, 282, 283, 284, // batch 4
     285, 286, 693, 302, 304,
     24, 533, 490, 405, 406, 407, 472, 344, 653, 355, 358, 654, // batch 5
-    4, 125, 126, 266, 467, 477, 264, 268,
+    4, 125, 126, 266, 467, 477, 264, 268, 583, 584, 585, 375, 352, 289, 288, 34, 72, 83, 84, 179, 360,
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1162,7 +1162,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
             *frame = num11;
         }
-        359 => {
+        359 | 360 => {
             if vy > 1.0 {
                 *fc += 1.0;
                 let num50 = 6;
@@ -2130,6 +2130,86 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
             if *frame > 5 {
                 *frame = 0;
+            }
+        }
+        583 | 584 | 585 => {
+            // `rotation = velocity.X * 0.1f`: see `npc_frame::frame_rotation`.
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
+        375 => {
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
+        352 => {
+            *fc += 1.0;
+            if *fc > 3.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame > 5 {
+                *frame = 0;
+            }
+        }
+        289 => {
+            *fc += 1.0;
+            if *fc < 4.0 {
+                *frame = 0;
+            } else if *fc < 8.0 {
+                *frame = 1;
+            } else {
+                *frame = 2;
+                *fc = 0.0;
+            }
+            if input.ai3 == 1.0 {
+                *frame += 3;
+            }
+        }
+        288 | 34 => {
+            *fc += 1.0;
+            if *fc >= if t == 34 { 4.0 } else { 6.0 } {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        72 => {
+            *fc += 1.0;
+            if *fc >= 3.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        83 | 84 | 179 => {
+            if ai0 == 2.0 {
+                *fc = 0.0;
+                *frame = 0;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
             }
         }
         _ => return false,
