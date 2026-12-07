@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent;
+using Terraria.GameContent.Events;
 
 namespace Terraria.PortDiag;
 
@@ -74,6 +75,11 @@ internal static unsafe class SimHost
 		public int AiAction;
 		// Snapshot version 6 (plan 69, 7c part 4): the instance's aiStyle (type 369 writes it at runtime).
 		public int AiStyle;
+		// Snapshot version 7 (plan 69, 7c part 4, emote batch): status bits (SNAP_STATUS_* in snapshot.rs), the held item's type
+		// (players) and statLifeMax2 (players).
+		public uint Status;
+		public int HeldType;
+		public int LifeMax;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -88,6 +94,11 @@ internal static unsafe class SimHost
 		// Snapshot version 5 (plan 69, 7c part 4): the visual clocks, as vanilla holds them after the tick's update.
 		public double TimeForVisualEffects;
 		public float GlobalTimeWrappedHourly;
+		// Snapshot version 7 (plan 69, 7c part 4, emote batch): the world flags the emote probes read (bits SNAP_EVENT_* in
+		// terraria_rs/src/sim/snapshot.rs), and the cloud values (Main.cloudBGActive, Main.cloudAlpha).
+		public ulong EventFlags;
+		public float CloudBGActive;
+		public float CloudAlpha;
 	}
 
 	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
@@ -126,7 +137,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 6;
+	internal const uint SnapVersion = 7;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -246,6 +257,9 @@ internal static unsafe class SimHost
 			Raining = (byte)(Main.raining ? 1 : 0),
 			TimeForVisualEffects = Main.timeForVisualEffects,
 			GlobalTimeWrappedHourly = Main.GlobalTimeWrappedHourly,
+			EventFlags = EventFlags(),
+			CloudBGActive = Main.cloudBGActive,
+			CloudAlpha = Main.cloudAlpha,
 		};
 		trs_sim_snapshot_world(&world);
 		int n = 0;
@@ -364,6 +378,75 @@ internal static unsafe class SimHost
 		};
 	}
 
+	// Snapshot version 7 (plan 69, 7c part 4): the bits of EntitySnap.Status (SNAP_STATUS_* in terraria_rs sim/snapshot.rs).
+	private static uint PlayerStatus(Player p)
+	{
+		uint b = 0;
+		if (p.ZoneSnow) b |= 1u << 0;
+		if (p.ZoneHallow) b |= 1u << 1;
+		if (p.ZoneCorrupt) b |= 1u << 2;
+		if (p.ZoneCrimson) b |= 1u << 3;
+		if (p.ZoneJungle) b |= 1u << 4;
+		if (p.ZoneDesert) b |= 1u << 5;
+		if (p.onFire) b |= 1u << 6;
+		if (p.onFire2) b |= 1u << 7;
+		if (p.poisoned) b |= 1u << 8;
+		return b;
+	}
+
+	private static uint NpcStatus(NPC n)
+	{
+		uint b = 0;
+		if (n.onFire) b |= 1u << 6;
+		if (n.onFire2) b |= 1u << 7;
+		if (n.poisoned) b |= 1u << 8;
+		if (n.boss) b |= 1u << 9;
+		return b;
+	}
+
+	// Snapshot version 7 (plan 69, 7c part 4): the bits of WorldSnap.EventFlags (SNAP_EVENT_* in terraria_rs sim/snapshot.rs).
+	internal static ulong EventFlags()
+	{
+		ulong b = 0;
+		void Set(int bit, bool on) { if (on) b |= 1UL << bit; }
+		Set(0, Main.expertMode);
+		Set(1, Main.bloodMoon);
+		Set(2, Main.eclipse);
+		Set(3, Main.hardMode);
+		Set(4, Main.pumpkinMoon);
+		Set(5, Main.snowMoon);
+		Set(6, WorldGen.crimson);
+		Set(7, WorldGen.spawnMeteor);
+		Set(8, BirthdayParty.PartyIsUp);
+		Set(9, DD2Event.Ongoing);
+		Set(10, DD2Event.DownedInvasionAnyDifficulty);
+		Set(11, NPC.downedBoss1);
+		Set(12, NPC.downedBoss2);
+		Set(13, NPC.downedBoss3);
+		Set(14, NPC.downedQueenBee);
+		Set(15, NPC.downedMechBossAny);
+		Set(16, NPC.downedMechBoss1);
+		Set(17, NPC.downedMechBoss2);
+		Set(18, NPC.downedMechBoss3);
+		Set(19, NPC.downedPlantBoss);
+		Set(20, NPC.downedGolemBoss);
+		Set(21, NPC.downedAncientCultist);
+		Set(22, NPC.downedMoonlord);
+		Set(23, NPC.downedGoblins);
+		Set(24, NPC.downedFrost);
+		Set(25, NPC.downedPirates);
+		Set(26, NPC.downedMartians);
+		Set(27, NPC.downedHalloweenKing);
+		Set(28, NPC.downedHalloweenTree);
+		Set(29, NPC.downedChristmasIceQueen);
+		Set(30, NPC.downedChristmasSantank);
+		Set(31, NPC.downedChristmasTree);
+		Set(32, NPC.downedEmpressOfLight);
+		Set(33, NPC.downedQueenSlime);
+		Set(34, NPC.downedDeerclops);
+		return b;
+	}
+
 	internal static NativeEntitySnap PlayerRow(int i)
 	{
 		Player p = Main.player[i];
@@ -373,6 +456,9 @@ internal static unsafe class SimHost
 		r.Frame = p.bodyFrame.Y;
 		r.Scale = 1f;
 		r.Life = p.statLife;
+		r.Status = PlayerStatus(p);
+		r.HeldType = p.inventory[p.selectedItem].type;
+		r.LifeMax = p.statLifeMax2;
 		return r;
 	}
 
@@ -397,6 +483,7 @@ internal static unsafe class SimHost
 		r.Tint[0] = n.color.R; r.Tint[1] = n.color.G; r.Tint[2] = n.color.B; r.Tint[3] = n.color.A;
 		r.AiAction = n.aiAction;
 		r.AiStyle = n.aiStyle;
+		r.Status = NpcStatus(n);
 		return r;
 	}
 

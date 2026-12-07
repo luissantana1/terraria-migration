@@ -57,13 +57,51 @@ pub struct EntitySnap {
     /// Version 6. `aiStyle` (NPC: the instance's value; type 369 writes it at runtime, NPC.cs 54024, and `CanTalk` reads
     /// it); 0 for other kinds.
     pub ai_style: i32,
+    /// Version 7. Status bits (`SNAP_STATUS_*`): a player's zones and fire and poison flags; an NPC's fire, poison and
+    /// boss flags. 0 for items and projectiles.
+    pub status: u32,
+    /// Version 7. A player's held item type (`inventory[selectedItem].type`); 0 for other kinds.
+    pub held_type: i32,
+    /// Version 7. A player's `statLifeMax2`; 0 for other kinds.
+    pub life_max: i32,
 }
+
+/// `EntitySnap::status` bits (version 7). A player: the zone flags of `Player.Zone*`, `onFire`, `onFire2`, `poisoned`.
+/// An NPC: `onFire`, `onFire2`, `poisoned` and `boss`.
+pub const SNAP_STATUS_ZONE_SNOW: u32 = 1 << 0;
+pub const SNAP_STATUS_ZONE_HALLOW: u32 = 1 << 1;
+pub const SNAP_STATUS_ZONE_CORRUPT: u32 = 1 << 2;
+pub const SNAP_STATUS_ZONE_CRIMSON: u32 = 1 << 3;
+pub const SNAP_STATUS_ZONE_JUNGLE: u32 = 1 << 4;
+pub const SNAP_STATUS_ZONE_DESERT: u32 = 1 << 5;
+pub const SNAP_STATUS_ON_FIRE: u32 = 1 << 6;
+pub const SNAP_STATUS_ON_FIRE2: u32 = 1 << 7;
+pub const SNAP_STATUS_POISONED: u32 = 1 << 8;
+pub const SNAP_STATUS_BOSS: u32 = 1 << 9;
+
+/// `WorldSnap::event_flags` bits (version 7): the world flags of the emote probes (`PickNPCEmote`), in vanilla's names.
+pub const SNAP_EVENT_EXPERT: u64 = 1 << 0;
+pub const SNAP_EVENT_BLOOD_MOON: u64 = 1 << 1;
+pub const SNAP_EVENT_ECLIPSE: u64 = 1 << 2;
+pub const SNAP_EVENT_HARD_MODE: u64 = 1 << 3;
+pub const SNAP_EVENT_PUMPKIN_MOON: u64 = 1 << 4;
+pub const SNAP_EVENT_SNOW_MOON: u64 = 1 << 5;
+pub const SNAP_EVENT_CRIMSON: u64 = 1 << 6;
+pub const SNAP_EVENT_SPAWN_METEOR: u64 = 1 << 7;
+pub const SNAP_EVENT_PARTY_IS_UP: u64 = 1 << 8;
+pub const SNAP_EVENT_DD2_ONGOING: u64 = 1 << 9;
+pub const SNAP_EVENT_DD2_DOWNED_ANY: u64 = 1 << 10;
+/// `NPC.downedX` for the 24 bosses and events from bit 11 up, in this order: `downedBoss1`, `downedBoss2`, `downedBoss3`,
+/// `downedQueenBee`, `downedMechBossAny`, `downedMechBoss1`, `2`, `3`, `downedPlantBoss`, `downedGolemBoss`,
+/// `downedAncientCultist`, `downedMoonlord`, `downedGoblins`, `downedFrost`, `downedPirates`, `downedMartians`,
+/// `downedHalloweenKing`, `downedHalloweenTree`, `downedChristmasIceQueen`, `downedChristmasSantank`,
+/// `downedChristmasTree`, `downedEmpressOfLight`, `downedQueenSlime`, `downedDeerclops` (bit 34).
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 6;
+pub const SNAP_VERSION: u32 = 7;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -123,6 +161,12 @@ pub struct WorldSnap {
     /// Version 5. `Main.GlobalTimeWrappedHourly` as vanilla holds it after the tick's update: the game time in seconds,
     /// wrapped at 3600 (a float, as vanilla keeps it).
     pub global_time_wrapped_hourly: f32,
+    /// Version 7. The world flags of [`SNAP_EVENT_EXPERT`] and the others (bits 0-34).
+    pub event_flags: u64,
+    /// Version 7. `Main.cloudBGActive` (a float, as vanilla keeps it).
+    pub cloud_bg_active: f32,
+    /// Version 7. `Main.cloudAlpha`.
+    pub cloud_alpha: f32,
 }
 
 /// One tick's snapshot.
@@ -244,7 +288,8 @@ mod dump_tests {
 
     #[test]
     fn the_visual_clocks_are_carried_and_a_version_4_dump_still_reads_without_them() {
-        assert_eq!(std::mem::size_of::<WorldSnap>(), WORLD_SNAP_V4_SIZE + 8 + 4);
+        // The v4 part, the two clocks, then the version 7 fields (event flags u64, two f32).
+        assert_eq!(std::mem::size_of::<WorldSnap>(), WORLD_SNAP_V4_SIZE + 8 + 4 + 8 + 4 + 4);
         let world = WorldSnap { tick: 9, time: 2.0, time_for_visual_effects: 215_999.0, global_time_wrapped_hourly: 1234.5, ..WorldSnap::default() };
         let world_bytes = unsafe { std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(world) };
         let mut bytes = Vec::new();

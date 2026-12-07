@@ -40,6 +40,8 @@ internal static unsafe class SimSnapshotSweep
 		if (world.Tick != SimHost.Tick || world.Time != Main.time || (world.DayTime != 0) != Main.dayTime || world.MoonPhase != Main.moonPhase) Miss("world at tick " + SimHost.Tick);
 		// Version 5: the visual clocks, bit for bit (the managed values after the tick's update).
 		if (BitConverter.DoubleToInt64Bits(world.TimeForVisualEffects) != BitConverter.DoubleToInt64Bits(Main.timeForVisualEffects) || BitConverter.SingleToInt32Bits(world.GlobalTimeWrappedHourly) != BitConverter.SingleToInt32Bits(Main.GlobalTimeWrappedHourly)) Miss("visual clocks at tick " + SimHost.Tick);
+		// Version 7: the event flags and the cloud values (bit for bit).
+		if (world.EventFlags != SimHost.EventFlags() || BitConverter.SingleToInt32Bits(world.CloudBGActive) != BitConverter.SingleToInt32Bits(Main.cloudBGActive) || BitConverter.SingleToInt32Bits(world.CloudAlpha) != BitConverter.SingleToInt32Bits(Main.cloudAlpha)) Miss("event flags or clouds at tick " + SimHost.Tick);
 		int expected = 0;
 		for (int i = 0; i < 255; i++) if (Main.player[i].active) expected++;
 		for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active) expected++;
