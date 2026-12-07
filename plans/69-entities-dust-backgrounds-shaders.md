@@ -639,3 +639,28 @@ Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbo
   reproduced (the port reads a null tile as absent); the drip's `active()` on a null tile is read as inactive.
   No C# changed; no smoke or oracle run.
 
+
+### 7b gore update 2 (2026-12-06): Gore.Update 595-679, 680-699, 701-725, 770-774 ported; resume at Gore.cs 726
+
+- **Done (`gore.rs`, commits `5b7bae0` (`UnifiedRandom::next_float_direction`, Utils.cs 1238, with a test),
+  `94cfb9e` (1208 bubble, 331, the SpecialAI 3 frame cycle), `385e5ee` (907-909 rising smoke, 580-582), `2387c85`
+  (comment line references)):** `update_bubble_1208` (Gore.cs 595-679, the liquid push to the water line and the 1201
+  spawn with its two draws, in liquid only), 331 (680-686), SpecialAI 3 (687-699), 907-909 (701-725), 580-582 (770-774).
+  `cargo test -p trs_present`: 102 pass (`update_tests`: 15).
+- **Resume point:** `Gore.cs` line 726 (`else if (type == 1218)`), the 1218 arm (726-759: `NewDust` at
+  `position + (6, 4)`, alpha 255, scale 0.8, velocity zero, through the `dust.rs` `new_dust` with the dust pool), then
+  the 411-430 arm (760 `type < 411 || type > 430`, 765 `SpecialAI != 3` rotation), then 856-1156 (411-430 AI, SpecialAI 2
+  at 775 with its player rectangle, `Main.rand` and `WindForVisuals` reads, the 1098 `907-909` block and the 1120
+  SpecialAI 3 block, which are the tail after the chain, to check), then the `flag` (1024-1026, vanilla `flag` read at
+  about 1062/1071) and the end at 1156.
+- **Needed before the 1218 arm (plumbing, not started):** `update_gore_slot` and `update_gore` take a `DustPool`, a
+  `DustEnv` and a world that is both `GoreWorld` and `DustWorld` (`new_dust` takes `impl DustWorld`); the 411-430
+  and SpecialAI 2 arms read `Main.player[i]` (`active`, `dead`, `position`, `width`, `height`, `velocity`) and
+  `Collision.SolidCollision` (`dust::solid_collision` exists). Decide the signature in the next block: either widen
+  `GoreWorld` with the player view or require `DustWorld` on the gore world (the dust trait already has `player`).
+- **Differences noted:** the 1208 null-tile creation (`Main.tile[x, y] = new Tile()`, vanilla's gore update writes
+  to the world) is not reproduced, because `GoreWorld::tile` is read-only; reads treat a null tile as an empty tile.
+  Consequence: `deactivate_if_outside_of_world` on that tile later reads it as null (vanilla: it exists). Tiles are
+  not null after a world loads, so this should not show; to be checked with the world adapter.
+- **Not done in this block:** Lighting.GetColor through the trait (item 2 of the task), Gore_UpdateLeaf and
+  Gore_UpdateSail (items 3), the public `update_gores` loop (item 4).
