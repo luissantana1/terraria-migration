@@ -1005,10 +1005,193 @@ fn update_dust_blocks_182_to_269(d: &mut Dust, world: &mut impl DustWorld, rng: 
     }
 }
 
-/// The blocks from 159 (`Dust.cs` 1,139 on), in vanilla's order. They may spawn dust (`NewDust`), so they work on
-/// the pool. Empty until the 159 block is ported.
+/// `MathHelper.Lerp(a, b, amount)`.
+fn cs_lerp(a: f32, b: f32, amount: f32) -> f32 {
+    a + (b - a) * amount
+}
+
+/// `Utils.Remap(value, fromMin, fromMax, toMin, toMax)` with the default `clamped: true`.
+fn cs_remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+    let t = if from_min < from_max {
+        if v < from_min {
+            0f32
+        } else if v > from_max {
+            1f32
+        } else {
+            (v - from_min) / (from_max - from_min)
+        }
+    } else if v < from_max {
+        1f32
+    } else if v > from_min {
+        0f32
+    } else {
+        (v - from_min) / (from_max - from_min)
+    };
+    cs_lerp(to_min, to_max, t)
+}
+
+/// The blocks from 159 (`Dust.cs` 1,139 on), in vanilla's `else if` order. They may spawn dust (`NewDust`), so they
+/// work on the pool: a spawn that takes slot `i` itself, or a later one, is visible through `pool.dust[i]` after it,
+/// as vanilla's `dust` reference sees `Main.dust[i]`. Each block reads the dust's fields after its own draws and
+/// spawns, the way the C# does.
 #[cfg_attr(not(test), allow(dead_code))]
-fn update_dust_blocks_from_159(_pool: &mut DustPool, _i: usize, _env: &DustEnv, _world: &mut impl DustWorld, _rng: &mut UnifiedRandom) {}
+fn update_dust_blocks_from_159(pool: &mut DustPool, i: usize, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    let t = pool.dust[i].kind;
+    if t == 159 {
+        let d = &mut pool.dust[i];
+        let mut num62 = d.scale * 1.3f32;
+        if num62 > 1f32 {
+            num62 = 1f32;
+        }
+        add_light_at(world, d.position, num62, num62, num62 * 0.1f32);
+        if d.no_gravity {
+            if d.scale < 0.7f32 {
+                d.velocity *= 1.075f32;
+            } else if rng.next_max(2) == 0 {
+                d.velocity *= -0.95f32;
+            } else {
+                d.velocity *= 1.05f32;
+            }
+            d.scale -= 0.03f32;
+        } else {
+            d.scale += 0.005f32;
+            d.velocity *= 0.9f32;
+            d.velocity.x += rng.next_range(-10, 11) as f32 * 0.02f32;
+            d.velocity.y += rng.next_range(-10, 11) as f32 * 0.02f32;
+            if rng.next_max(5) == 0 {
+                let pos = d.position;
+                spawn_child(pool, i, env, world, rng, pos, 4, 4, t, 2.5f32);
+            }
+        }
+    } else if t == 164 {
+        let d = &mut pool.dust[i];
+        let mut num64 = d.scale;
+        if num64 > 1f32 {
+            num64 = 1f32;
+        }
+        add_light_at(world, d.position, num64, num64 * 0.1f32, num64 * 0.8f32);
+        if d.no_gravity {
+            if d.scale < 0.7f32 {
+                d.velocity *= 1.075f32;
+            } else if rng.next_max(2) == 0 {
+                d.velocity *= -0.95f32;
+            } else {
+                d.velocity *= 1.05f32;
+            }
+            d.scale -= 0.03f32;
+        } else {
+            d.scale -= 0.005f32;
+            d.velocity *= 0.9f32;
+            d.velocity.x += rng.next_range(-10, 11) as f32 * 0.02f32;
+            d.velocity.y += rng.next_range(-10, 11) as f32 * 0.02f32;
+            if rng.next_max(5) == 0 {
+                let pos = d.position;
+                spawn_child(pool, i, env, world, rng, pos, 4, 4, t, 2.5f32);
+            }
+        }
+    } else if t == 173 {
+        let d = &mut pool.dust[i];
+        let mut num66 = d.scale;
+        if num66 > 1f32 {
+            num66 = 1f32;
+        }
+        add_light_at(world, d.position, num66 * 0.4f32, num66 * 0.1f32, num66);
+        if d.no_gravity {
+            d.velocity *= 0.8f32;
+            d.velocity.x += rng.next_range(-20, 21) as f32 * 0.01f32;
+            d.velocity.y += rng.next_range(-20, 21) as f32 * 0.01f32;
+            d.scale -= 0.01f32;
+        } else {
+            d.scale -= 0.015f32;
+            d.velocity *= 0.8f32;
+            d.velocity.x += rng.next_range(-10, 11) as f32 * 0.005f32;
+            d.velocity.y += rng.next_range(-10, 11) as f32 * 0.005f32;
+            // vanilla: Main.rand.Next(10) == 10, which never holds; the draw still happens.
+            if rng.next_max(10) == 10 {
+                let pos = d.position;
+                spawn_child(pool, i, env, world, rng, pos, 4, 4, t, 1f32);
+            }
+        }
+    } else if t == 304 {
+        let d = &mut pool.dust[i];
+        d.velocity.y = (d.rotation as f64).sin() as f32 / 5f32;
+        d.rotation += 0.015f32;
+        if d.scale < 1.15f32 {
+            d.alpha = (d.alpha - 20).max(0);
+            d.scale += 0.0015f32;
+        } else {
+            d.alpha += 6;
+            if d.alpha >= 255 {
+                d.active = false;
+            }
+        }
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            let num68 = cs_remap(d.scale, 1f32, 1.05f32, 1f32, 0f32);
+            if num68 > 0f32 {
+                d.position += pl.velocity * num68;
+            }
+            let num69 = pl.center.x - d.position.x;
+            if num69.abs() > 20f32 {
+                let value = num69 * 0.01f32;
+                d.velocity.x = cs_lerp(d.velocity.x, value, num68 * 0.2f32);
+            }
+        }
+    } else if t == 184 {
+        let d = &mut pool.dust[i];
+        if !d.no_gravity {
+            d.velocity *= 0f32;
+            d.scale -= 0.01f32;
+        }
+    } else if t == 160 || t == 162 {
+        let d = &mut pool.dust[i];
+        let mut num70 = d.scale * 1.3f32;
+        if num70 > 1f32 {
+            num70 = 1f32;
+        }
+        if t == 162 {
+            add_light_at(world, d.position, num70, num70 * 0.7f32, num70 * 0.1f32);
+        } else {
+            add_light_at(world, d.position, num70 * 0.1f32, num70, num70);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.8f32;
+            d.velocity.x += rng.next_range(-20, 21) as f32 * 0.04f32;
+            d.velocity.y += rng.next_range(-20, 21) as f32 * 0.04f32;
+            d.scale -= 0.1f32;
+        } else {
+            d.scale -= 0.1f32;
+            d.velocity.x += rng.next_range(-10, 11) as f32 * 0.02f32;
+            d.velocity.y += rng.next_range(-10, 11) as f32 * 0.02f32;
+            if (d.scale as f64) > 0.3 && rng.next_max(50) == 0 {
+                let pos = Vec2::new(d.position.x - 4f32, d.position.y - 4f32);
+                spawn_child(pool, i, env, world, rng, pos, 1, 1, t, 1.5f32);
+            }
+        }
+    }
+}
+
+/// `int n = NewDust(pos, width, height, type); Main.dust[n].noGravity = true; Main.dust[n].scale = dust.scale * factor;`, where `dust` is `Main.dust[i]` read after the spawn (so a spawn into slot `i` is seen, as
+/// in vanilla).
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(test), allow(dead_code))]
+fn spawn_child(
+    pool: &mut DustPool,
+    i: usize,
+    env: &DustEnv,
+    world: &mut impl DustWorld,
+    rng: &mut UnifiedRandom,
+    pos: Vec2,
+    width: i32,
+    height: i32,
+    kind: i32,
+    factor: f32,
+) {
+    let spawn = Spawn { width, height, ..Spawn::at(pos, kind) };
+    let n = new_dust(pool, env, world, rng, spawn);
+    pool.dust[n].no_gravity = true;
+    pool.dust[n].scale = pool.dust[i].scale * factor;
+}
 
 #[cfg(test)]
 mod tests {
@@ -1367,5 +1550,74 @@ mod block_tests {
         run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.scale, 1.0 - 0.04);
         assert_eq!(d.velocity.y, 4.0 + 0.05);
+    }
+
+    #[test]
+    fn type_159_killed_dust_spawns_into_its_own_slot_and_reads_the_new_scale() {
+        // scale 11 is killed by the head (active = false); the spawn then takes slot 0, the first free slot, which
+        // is the dust being updated. vanilla's `dust.scale * 2.5f` reads the new dust's scale.
+        let mut spawned = 0;
+        for seed in 1..200 {
+            let mut pool = DustPool::new(8);
+            pool.dust[0] = Dust { kind: 159, scale: 11.0, active: true, position: Vec2::new(200.0, 200.0), ..Dust::default() };
+            let mut w = BlockWorld::default();
+            update_dust_blocks_partial(&mut pool, 0, &env(), &mut w, &mut UnifiedRandom::new(seed));
+            let d = &pool.dust[0];
+            if d.active && d.no_gravity {
+                spawned += 1;
+                assert_eq!(d.kind, 159);
+                // NewDust's scale is 1 + Next(-20, 21) * 0.01, in [0.8, 1.2]; the copy is 2.5 times that.
+                let base = d.scale / 2.5;
+                assert!((0.8..=1.2).contains(&base), "seed {seed}: base {base}");
+            }
+        }
+        assert!(spawned > 0, "no seed in 1..200 spawned");
+    }
+
+    #[test]
+    fn type_164_and_173_are_the_same_shape_as_159() {
+        // no spawn needed: scale 0.5 keeps the dust alive, and the light is the scale-based colour
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = dust(164);
+        d.scale = 0.5;
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(w.lights, vec![(0, 0, 0.5, 0.5 * 0.1, 0.5 * 0.8)]);
+        assert!(d.scale < 0.5 && d.active);
+    }
+
+    #[test]
+    fn type_184_stops_a_dust_that_has_gravity() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(3.0, 3.0), ..dust(184) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // the head adds the velocity to the position first; the block then zeroes the velocity
+        assert_eq!(d.velocity, Vec2::ZERO);
+        assert_eq!(d.scale, 1.0 - 0.01);
+    }
+
+    #[test]
+    fn type_304_fades_in_while_small_and_out_when_large() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { alpha: 50, scale: 1.0, ..dust(304) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.alpha, 30);
+        assert_eq!(d.scale, 1.0 + 0.0015);
+        let mut d = Dust { alpha: 250, scale: 1.2, ..dust(304) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.alpha, 256); // vanilla adds 6 with no cap; the kill is at >= 255
+        assert!(!d.active);
+    }
+
+    #[test]
+    fn type_160_light_is_cyan_and_162_is_orange() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        run_block(&mut dust(160), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut dust(162), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // scale 1 * 1.3 clamped to 1 (the scale is then drawn down by 0.1 in the block, after the light)
+        assert_eq!(w.lights, vec![(0, 0, 0.1, 1.0, 1.0), (0, 0, 1.0, 0.7, 0.1)]);
     }
 }
