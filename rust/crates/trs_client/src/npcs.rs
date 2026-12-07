@@ -40,9 +40,23 @@ const MAX_TICKS_PER_FRAME: u32 = 8;
 /// The presentation stream's seed for the frame effects (fixed, so headless runs repeat; the effects use 1).
 const SEED: i32 = 2;
 
-/// The types with a ported draw path: the frame group and the generic draw, checked against vanilla's draw record and
-/// frame sequence (plan 69, 7c part 3 steps 3a and 3b): the walk group (1, 16) and the flyer group (2, 169).
-pub const PORTED_DRAW: [i32; 4] = [1, 2, 16, 169];
+/// The types with a ported draw path (the one dispatch point; plan 69, 7c part 4): the generic draw (`generic_draw`) and
+/// the frame group, both checked against vanilla. The draw record (`tools/npc-draw-compare.py`, the probe's DRAW_RECORD)
+/// and the frame sequence (`npc_frame_check`) agree for every type here.
+/// - the walk group (1, 16) and the flyer group (2, 169);
+/// - the fighter group (3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342,
+///   536, 590, 691), the armed zombies (430-436, 591) and the skeleton group (21, 31, 73).
+///
+/// Not here, and why (plan 69, 7c part 4 status): the town block (its frames spawn dust bursts, emotes and gore that the
+/// client does not make yet, so a town NPC would lose them); 668 and 677 (their own draws, which the client does not
+/// call: 677 needs the trail rows, which the dump does not carry); 120, 124, 140, 160 (trail, headgear, afterimage and
+/// glow-mask draws not ported); 681 and 683 (portrait shader and the time-dependent GetAlpha).
+pub const PORTED_DRAW: [i32; 38] = [
+    1, 2, 16, 169, //
+    3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691, //
+    430, 431, 432, 433, 434, 435, 436, 591, //
+    21, 31, 73,
+];
 
 /// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
 /// keeps the stand-in. 8 is listed without the `Main.getGoodWorld` test (the layer cannot read it): stand-in for 8 always.
@@ -360,6 +374,41 @@ mod tests {
         assert!(!ported(&Row::of(&r)));
         r.ai[1] = 12.0;
         assert!(ported(&Row::of(&r)));
+    }
+
+    #[test]
+    fn every_enabled_type_has_a_frame_group_and_no_town_effects() {
+        // Plan 69, 7c part 4: a type is enabled only when its frame group runs (the call returns true for a loaded
+        // sheet) and when it is not a town-block type (the town frames spawn dust bursts, emotes and gore that the layer
+        // does not make yet).
+        let mut rng = UnifiedRandom::new(SEED);
+        for &t in PORTED_DRAW.iter() {
+            // The skeleton types (21, 31, 73) are in the town table, but their AI sets only ai[0] 0 and 1000-1299, which
+            // carry no effect (checked below); every other town-block type is excluded.
+            let skeleton = [21, 31, 73].contains(&t);
+            assert!(!skeleton || trs_present::npc_town_sets::town_row(t).is_some());
+            assert!(skeleton || trs_present::npc_town_sets::town_row(t).is_none(), "type {t} is a town-block type");
+            let input = FrameInput {
+                npc_type: t,
+                ai_action: 0,
+                velocity: [0.0, 0.0],
+                direction: 1,
+                ai2: 0.0,
+                ai0: 0.0,
+                ai1: 0.0,
+                texture_loaded: true,
+            };
+            let mut state = FrameState::default();
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&input, &mut state, &mut rng, &mut fx), "type {t} has no frame group");
+            assert_eq!(fx, FrameEffects::default(), "type {t} spawns effects at idle");
+            if skeleton {
+                let hold = FrameInput { ai0: 1001.0, ..input };
+                let mut fx = FrameEffects::default();
+                advance_fx(&hold, &mut state, &mut rng, &mut fx);
+                assert_eq!(fx, FrameEffects::default(), "skeleton {t} spawns effects at its hold");
+            }
+        }
     }
 
     #[test]
