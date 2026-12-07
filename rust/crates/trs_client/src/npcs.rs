@@ -488,7 +488,7 @@ impl Npcs {
                 width: r.width,
                 height: r.height,
                 scale: r.scale,
-                rotation: frame_rotation(r.type_, r.ai[0], r.rotation),
+                rotation: frame_rotation(r.type_, r.ai, r.velocity, r.rotation),
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
                 sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,

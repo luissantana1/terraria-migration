@@ -2734,3 +2734,28 @@ branch writes `direction` and reads `wet`, which the snapshot does not carry; th
 290, 480/482's `ai[2] < 0`), 466's `ai[2] < 0`, 471's `ai[3]`, 387's `ai[0]` and 168/470's `localAI[0]` rows are ported from the code and
 not compared yet. Smoke: `cargo test --release -p trs_present -p trs_client` (25, 178); flag-off `world_snapshot` (2145,274)
 byte-identical to `scratchpad/flagoff-base.png`; `gen-npc-ported-draw.py --check` ok. Probe unchanged.
+
+## 7c part 5 status (2026-12-07, frame-only blocks of the other aiStyles, batch 2): 360 PASS
+
+**Port.** `npc_frame_singles.rs` takes 52 more types, each block literally: 604/605, 669, 619, 566/567, 496/497, 509, 377/446, 378, 376,
+473-476 (the mimics, all `ai[0]` states), 479, 390, 438, 359, 347, 263, 244, 595-601, 444, 250, 141, 222 (`localAI[0]`), 165/237/238/240/531,
+174, 177, 143, 145, 170/171/180, 148/149 (the 168 block), 469 (its `ai[2] == 1` `direction` write and `rotation` are `frame_sim`'s; the
+draw side uses the snapshot's `direction`, which is the one after that write), and the aiStyle 39 tail after the switch (NPC.cs 78244-78320)
+for 153, 154, 496, 497 (vanilla runs it after the `case`, so 496/497 count their walk twice while falling; found by the sweep).
+`npc_frame::frame_rotation` now takes `ai` and `velocity`: 473-476 `rotation = 0` in their states, 444 `velocity.X * 0.3f` (the client passes
+the row's). 263's `frame.Y < 2` is in pixels in vanilla's client (only the first row): ported as `frame <= 0`.
+
+Not ported (frame-only list): 357, 448, 485-487 (tile slope reads, `localAI[0]` writes and an accumulating `rotation`), 144 (a
+`localAI[3]` counter), 589 (`Main.rand` frame waits and dust), 461 and 586 (`wet`), 302/304 (walk group with facing), 121 (flyer with a
+`localAI` write), and the rest of the list below.
+
+| Measure | Before (`508420e`) | After |
+|---|---|---|
+| PASS | 308 | **360** (+52) |
+| NO_PORT_PATH | 366 | 314 |
+| THROWS / UNSTABLE | 35 / 1 | 35 / 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 307 | **359** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
+Probe unchanged. The sweep's `ai[]` at 0 limit applies (the mimics' states 1-8, 145's `ai[1] >= 3`, 390/438's `ai[]` reads are not compared).

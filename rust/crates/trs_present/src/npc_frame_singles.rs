@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 65] = [
+pub const SINGLES: [i32; 117] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -21,6 +21,9 @@ pub const SINGLES: [i32; 65] = [
     168, 470, // 77345
     46, 47, 303, 337, 443, 464, 540, 614, 646, 647, 648, 649, 650, 651, 652, // 77803
     624, // 78018
+    153, 154, // no case: the aiStyle 39 tail only
+    604, 605, 669, 619, 566, 567, 496, 497, 509, 377, 446, 378, 376, 473, 474, 475, 476, 479, 390, 438, 359, 347, 263, 244, // batch 2
+    595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -52,6 +55,59 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         return true;
     }
     let n = frame_count(t);
+    if !switch_case(input, state, n) {
+        return false;
+    }
+    if AISTYLE_39_TAIL.contains(&t) {
+        aistyle_39_tail(input, state);
+    }
+    true
+}
+
+/// The aiStyle 39 types other than 417: vanilla runs this block after the `switch` (NPC.cs 78244-78320). Its `rotation` and
+/// `spriteDirection` writes are also the simulation's (`frame_sim`), so the snapshot's rotation is already right; the frame
+/// and `frameCounter` writes are draw-only and run here.
+const AISTYLE_39_TAIL: [i32; 4] = [153, 154, 496, 497];
+
+fn aistyle_39_tail(input: &FrameInput, state: &mut FrameState) {
+    let fc = &mut state.frame_counter;
+    let frame = &mut state.frame;
+    let (vx, vy, ai0, ai1) = (input.velocity[0], input.velocity[1], input.ai0, input.ai1);
+    if ai0 == 0.0 {
+        if vy == 0.0 {
+            state.sprite_direction = input.direction;
+        } else if vy < 0.0 {
+            *fc = 0.0;
+        }
+        *fc += f64::from(vx.abs() * 1.1);
+        if *fc < 6.0 {
+            *frame = 0;
+        } else if *fc < 12.0 {
+            *frame = 1;
+        } else if *fc < 18.0 {
+            *frame = 2;
+        } else if *fc < 24.0 {
+            *frame = 3;
+        } else if *fc < 32.0 {
+            *frame = 4;
+        } else {
+            *fc = 0.0;
+        }
+    } else if ai0 == 1.0 {
+        *fc = 0.0;
+        *frame = if ai1 < 10.0 { 5 } else if ai1 < 20.0 { 6 } else { 7 };
+    } else if ai0 == 5.0 {
+        *fc = 0.0;
+        *frame = if ai1 < 10.0 { 7 } else if ai1 < 20.0 { 6 } else { 5 };
+    } else {
+        *fc = 0.0;
+        *frame = 7;
+    }
+}
+
+/// The type's `case` block. `false` for a type with no block here and not in the tail.
+fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
+    let t = input.npc_type;
     let vx = input.velocity[0];
     let vy = input.velocity[1];
     let dir = input.direction;
@@ -62,6 +118,7 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
     let frame = &mut state.frame;
     let facing = &mut state.sprite_direction;
     match t {
+        153 | 154 => {}
         379 | 380 => {
             if vy == 0.0 {
                 face(dir, facing);
@@ -747,7 +804,7 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
                 *frame = 0;
             }
         }
-        168 | 470 => {
+        148 | 149 | 168 | 470 => {
             let la0 = input.local_ai0;
             let mut num42 = 0;
             if la0 == 2.0 {
@@ -837,6 +894,547 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
                 *frame = num46;
             }
         }
+        604 | 605 | 669 => {
+            *facing = dir;
+            let num139 = 2;
+            let num140 = 4;
+            if vx != 0.0 || vy != 0.0 {
+                *fc += 1.0;
+                if *fc >= f64::from(num140 * num139) {
+                    *fc = 0.0;
+                }
+            }
+            if vy == 0.0 {
+                *frame = *fc as i32 / num139;
+            } else {
+                *frame = 4 + *fc as i32 / num139;
+            }
+        }
+        619 => {
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        566 | 567 => {
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            if vy != 0.0 || (dir == -1 && vx > 0.0) || (dir == 1 && vx < 0.0) {
+                *fc = 0.0;
+                *frame = 8;
+                return true;
+            }
+            if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+                return true;
+            }
+            *fc += f64::from(vx.abs());
+            if *fc >= 64.0 || *fc < 0.0 {
+                *fc = 0.0;
+            }
+            *frame = (*fc / 8.0) as i32;
+        }
+        496 | 497 => {
+            // `rotation = 0` at `ai[0]` 0: the simulation's (`frame_sim` runs the aiStyle 39 tail, which writes it too).
+            if ai0 == 0.0 {
+                if vy == 0.0 {
+                    *facing = dir;
+                } else if vy < 0.0 {
+                    *fc = 0.0;
+                }
+                *fc += f64::from(vx.abs() * 1.1);
+                if *fc < 6.0 {
+                    *frame = 0;
+                } else if *fc < 12.0 {
+                    *frame = 1;
+                } else if *fc < 18.0 {
+                    *frame = 2;
+                } else if *fc < 24.0 {
+                    *frame = 3;
+                } else {
+                    *fc = 0.0;
+                }
+            } else if ai0 == 1.0 {
+                *fc = 0.0;
+                *frame = if ai1 < 10.0 { 4 } else if ai1 < 20.0 { 5 } else { 6 };
+            } else if ai0 == 5.0 {
+                *fc = 0.0;
+                *frame = if ai1 < 10.0 { 10 } else if ai1 < 20.0 { 11 } else { 3 };
+            } else {
+                *fc = 0.0;
+                *frame = 7;
+            }
+        }
+        509 => {
+            if (vx > 0.0 && dir > 0) || (vx < 0.0 && dir < 0) {
+                *facing = dir;
+            }
+            *fc += 1.0;
+            if *fc >= 3.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        377 | 446 => {
+            // `IsABestiaryIconDummy` is false for the layer's NPCs.
+            *frame = if vy != 0.0 { 1 } else { 0 };
+            *facing = dir;
+        }
+        378 => {
+            if vy != 0.0 && *frame < 2 {
+                *frame += 2;
+            }
+            if vy == 0.0 && *frame > 2 {
+                *frame -= 2;
+            }
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if vy != 0.0 && *frame >= 4 {
+                    *frame = 2;
+                }
+                if vy == 0.0 && *frame >= 2 {
+                    *frame = 0;
+                }
+            }
+        }
+        376 => {
+            *fc += 1.0;
+            if *fc > 30.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= 2 {
+                    *frame = 0;
+                }
+            }
+        }
+        473 | 474 | 475 | 476 => {
+            // The `rotation = 0` writes: see `npc_frame::frame_rotation`.
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            if ai0 == 0.0 || ai0 == 7.0 {
+                *fc = 0.0;
+                *frame = 0;
+            } else if ai0 == 1.0 {
+                *fc = 0.0;
+                let num14 = 6.0;
+                *frame = if ai1 < num14 {
+                    1
+                } else if ai1 < num14 * 2.0 {
+                    2
+                } else if ai1 < num14 * 3.0 {
+                    3
+                } else if ai1 < num14 * 4.0 {
+                    4
+                } else if ai1 < num14 * 5.0 {
+                    5
+                } else {
+                    6
+                };
+            } else if ai0 == 8.0 {
+                *fc += 1.0;
+                if *fc >= 24.0 {
+                    *fc = 0.0;
+                }
+                *frame = 6.min(3.max(3 + *fc as i32 / 6));
+            } else if ai0 == 2.0 || ai0 == 6.0 {
+                if vy == 0.0 {
+                    let num15 = 6;
+                    *fc += 1.0;
+                    if *frame < 7 {
+                        *frame = 12;
+                    }
+                    if *frame < 10 {
+                        if *fc > 8.0 {
+                            *frame += 1;
+                            *fc = 0.0;
+                            if *frame == 10 {
+                                *fc = f64::from(num15 * 2);
+                            }
+                        }
+                    } else if *fc < f64::from(num15) {
+                        *frame = 12;
+                    } else if *fc < f64::from(num15 * 2) {
+                        *frame = 11;
+                    } else if *fc < f64::from(num15 * 3) {
+                        *frame = 10;
+                    } else {
+                        *frame = 11;
+                        if *fc >= f64::from(num15 * 4 - 1) {
+                            *fc = 0.0;
+                        }
+                    }
+                } else {
+                    *frame = 13;
+                    *fc = 0.0;
+                }
+            } else if ai0 == 3.0 {
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *fc = 0.0;
+                    if *frame > 7 {
+                        *frame -= 1;
+                    }
+                }
+            } else if ai0 == 4.0 || ai0 == 5.0 {
+                *frame = 13;
+                *fc = 0.0;
+            } else {
+                if ai0 != 4.1 {
+                    return true;
+                }
+                if *frame > 6 {
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                let num16 = 4;
+                let k = |m: i32| f64::from(num16 * m);
+                if *fc < k(1) {
+                    *frame = 6;
+                } else if *fc < k(2) {
+                    *frame = 5;
+                } else if *fc < k(3) {
+                    *frame = 4;
+                } else if *fc < k(4) {
+                    *frame = 3;
+                } else if *fc < k(5) {
+                    *frame = 4;
+                } else {
+                    *frame = 5;
+                    if *fc >= f64::from(num16 * 6 - 1) {
+                        *fc = 0.0;
+                    }
+                }
+            }
+        }
+        479 => {
+            *fc += 1.0;
+            let num10 = 4;
+            let k = |m: i32| f64::from(num10 * m);
+            if *fc < k(1) {
+                *frame = 0;
+            } else if *fc < k(2) {
+                *frame = 1;
+            } else if *fc < k(3) {
+                *frame = 2;
+            } else if *fc < f64::from(num10 * 4 - 1) {
+                *frame = 1;
+            } else {
+                *fc = 0.0;
+            }
+        }
+        390 => {
+            // The `IsABestiaryIconDummy` branch (it steps `localAI[3]`) is not for the layer's NPCs.
+            if dir != 0 {
+                *facing = -dir;
+            }
+            *frame = if ai2 > 0.0 { ai2 as i32 - 1 } else { 2 };
+        }
+        438 => {
+            *fc += 1.0;
+            if ai1 == 1.0 {
+                *fc += 1.0;
+            }
+            if *fc >= 49.0 {
+                *fc = 0.0;
+            }
+            let mut num11 = *fc as i32 % 49;
+            num11 /= 7;
+            if num11 >= 4 {
+                num11 = 6 - num11;
+            }
+            *frame = num11;
+        }
+        359 => {
+            if vy > 1.0 {
+                *fc += 1.0;
+                let num50 = 6;
+                if *fc < f64::from(num50) {
+                    *frame = 4;
+                    return true;
+                }
+                *frame = 5;
+                if *fc >= f64::from(num50 * 2 - 1) {
+                    *fc = 0.0;
+                }
+            } else {
+                if vx == 0.0 && vy == 0.0 {
+                    return true;
+                }
+                *fc += 1.0;
+                let num51 = 10;
+                let k = |m: i32| f64::from(num51 * m);
+                if *fc < k(1) {
+                    *frame = 0;
+                } else if *fc < k(2) {
+                    *frame = 1;
+                } else if *fc < k(3) {
+                    *frame = 2;
+                } else if *fc < k(4) {
+                    *frame = 3;
+                } else if *fc < k(5) {
+                    *frame = 2;
+                } else {
+                    *frame = 1;
+                    if *fc >= f64::from(num51 * 6 - 1) {
+                        *fc = 0.0;
+                    }
+                }
+            }
+        }
+        347 => {
+            *fc += 1.0;
+            if *fc > 1.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame > 3 {
+                *frame = 0;
+            }
+        }
+        263 => {
+            if vx == 0.0 && vy == 0.0 {
+                if *frame > 0 {
+                    *fc += 1.0;
+                    if *fc > 4.0 {
+                        *fc = 0.0;
+                        *frame -= 1;
+                    }
+                }
+            } else if *frame <= 0 {
+                // `frame.Y < 2` in pixels: only the first row (the client's `num` is the frame height).
+                *fc += 1.0;
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+            }
+        }
+        244 => {
+            let num2 = crate::npc_frame::motion_state(input);
+            *fc += 1.0;
+            if num2 > 0 {
+                *fc += 1.0;
+            }
+            if num2 == 4 {
+                *fc += 1.0;
+            }
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        595 | 596 | 597 | 598 | 599 | 600 | 601 => {
+            *facing = dir;
+            let num193 = 3;
+            *fc += 1.0;
+            if *fc >= f64::from(n * num193) {
+                *fc = 0.0;
+            }
+            *frame = *fc as i32 / num193;
+        }
+        444 => {
+            // `rotation = velocity.X * 0.3f`: see `npc_frame::frame_rotation`.
+            let num144 = 7;
+            *facing = dir;
+            *fc = *fc + 1.0 + f64::from((vx.abs() + vy.abs()) / 2.0);
+            let k = |m: i32| f64::from(num144 * m);
+            if *fc < k(1) {
+                *frame = 0;
+            } else if *fc < k(2) {
+                *frame = 1;
+            } else if *fc < k(3) {
+                *frame = 2;
+            } else {
+                *frame = 1;
+                if *fc >= f64::from(num144 * 4 - 1) {
+                    *fc = 0.0;
+                }
+            }
+        }
+        250 => {
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        141 => {
+            *facing = dir;
+            if vy != 0.0 {
+                *frame = 2;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame > 1 {
+                *frame = 0;
+            }
+        }
+        222 => {
+            *fc += 1.0;
+            if input.local_ai0 == 1.0 {
+                if *fc > 4.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+                return true;
+            }
+            if *fc > 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame < 4 {
+                *frame = 4;
+            }
+            if *frame >= 12 {
+                *frame = 4;
+            }
+        }
+        165 | 237 | 238 | 240 | 531 => {
+            let num197: f32 = if t == 531 { 0.4 } else { 0.5 };
+            *fc += f64::from((vx.abs() + vy.abs()) * num197);
+            if *fc < 6.0 {
+                *frame = 0;
+            } else if *fc < 12.0 {
+                *frame = 1;
+            } else if *fc < 18.0 {
+                *frame = 2;
+            } else if *fc < 24.0 {
+                *frame = 3;
+            } else {
+                *fc = 0.0;
+            }
+        }
+        174 => {
+            // `IsABestiaryIconDummy` is false for the layer's NPCs.
+            *frame = if vy == 0.0 {
+                0
+            } else if f64::from(vy) < -1.5 {
+                1
+            } else if f64::from(vy) > 1.5 {
+                3
+            } else {
+                2
+            };
+        }
+        177 => {
+            if vy == 0.0 {
+                *fc += 1.0;
+                if *fc >= 10.0 {
+                    *fc = 30.0;
+                    *frame = 0;
+                } else {
+                    *frame = 1;
+                }
+            } else if vy < 0.0 {
+                *frame = 2;
+            } else {
+                *fc = 0.0;
+                *frame = 2;
+            }
+        }
+        143 | 145 => {
+            let base = if t == 143 { 1 } else { 4 };
+            if t == 145 && vy == 0.0 && ai1 >= 3.0 {
+                *frame = 0.max(3.min((ai2 / 4.0) as i32));
+                return true;
+            }
+            if vy > 0.0 {
+                *fc += 1.0;
+            } else if vy < 0.0 {
+                *fc -= 1.0;
+            }
+            if *fc < 6.0 {
+                *frame = base;
+            } else if *fc < 12.0 {
+                *frame = base + 1;
+            } else if *fc < 18.0 {
+                *frame = base + 2;
+            }
+            if *fc < 0.0 {
+                *fc = 0.0;
+            }
+            if *fc > 17.0 {
+                *fc = 17.0;
+            }
+        }
+        170 | 171 | 180 => {
+            *facing = dir;
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 14 {
+                *frame = 0;
+            }
+        }
+        469 => {
+            // `rotation` and the `ai[2] == 1` `direction` write are the simulation's (`frame_sim`); the snapshot's `direction`
+            // is the one after that write.
+            if ai2 == 1.0 {
+                *facing = dir;
+                *fc += f64::from(length(input.velocity).abs());
+                if *fc > 11.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 5 {
+                    *frame = 2;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                return true;
+            }
+            if vy == 0.0 {
+                face(dir, facing);
+                if vx == 0.0 {
+                    *fc = 0.0;
+                    *frame = 0;
+                    return true;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 9.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 11 {
+                    *frame = 6;
+                }
+                if *frame < 6 {
+                    *frame = 6;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 1;
+            }
+        }
         _ => return false,
     }
     true
@@ -870,5 +1468,9 @@ mod tests {
         // 471: ai[3] 1 holds frame 16.
         assert!(advance(&FrameInput { ai3: 1.0, ..input(471, 1.0, 0.0, 0.0) }, &mut st));
         assert_eq!(st.frame, 16);
+        // 496 (aiStyle 39): its case and the tail after the switch both add 1.1 |vx| while falling.
+        let mut st = FrameState::default();
+        assert!(advance(&input(496, 1.5, 2.0, 0.0), &mut st));
+        assert_eq!(st.frame_counter, 2.0 * f64::from(1.5f32 * 1.1));
     }
 }
