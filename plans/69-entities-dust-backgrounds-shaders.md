@@ -199,10 +199,68 @@ Order and flexibility:
 5, 6. Not answered yet: the crate name (`trs_present` is used as a working name) and the shader thresholds (set per pass
    family in 7g, shown to the user first).
 
-## Handoff
+## 7a status (2026-12-06)
 
-Nothing is implemented. This plan is the design and the measurements, written on 2026-12-06 from `pristine/Terraria`,
-the Steam install's `Content/` shader files (read only) and the port's crates at `ac58a02`. Next: the user's decisions
-above (1-3 before 7a starts), then 7a. The 7a spike result goes into this file before any sub-step after it begins. Plan
-68's Handoff still holds the lighting state, and the lighting checks (`light_compare`, `sky_compare`,
-`trs_render_vk --test light`) must keep passing after any change to `Sprite` or the draw list.
+| Part | State | Commit |
+|---|---|---|
+| (i) `Sprite`: rotation, origin, flips, blend (`Alpha`, `Additive`) | done | `8fda0e4` |
+| (ii) snapshot fields: `EntitySnap` additions, version bump, layout check | **not done** (needs a C# change in `csharp/common/PortDiag/SimHost.cs` and the server and host rebuilds; the Rust `EntitySnap` cannot change alone without breaking the layout check) | - |
+| (iii) `trs_present` skeleton: draw list, interpolation, dispatch with pre/instead/post; stand-ins behind `TRS_ENTITIES=1` | done | `c4cb94b` |
+| (iv) headless draw-recording spike | **not run** (see the spike result below) | - |
+
+**Checks (part i).** The world snapshots (`world_snapshot`, The_Dope_Base at dusk, Kingdom_of_Hoodlums at noon, the
+sprite `snapshot` example) are byte-identical to a clean export of HEAD built on its own (same PNG hash). `light_compare`:
+0 differences (3 areas). `sky_compare` with `SKY_ATMO=0`: 1044 times, 0 differ (without the flag: 44 differ at HEAD
+too; the atmosphere flag is the state plan 68 left). `frame_compare`: 0 differences. `cargo test`: `trs_render_vk`
+(incl. the new headless test for flips, a quarter turn and additive blending, validation clean), `trs_render`,
+`trs_world`, `trs_client`, `trs_present` (9 unit tests) all pass. The Vulkan light test (`--test light`) passes.
+
+**Checks (part iii).** `cargo run -p trs_client --example entities`: the stand-in box lands at the interpolated x for
+alphas 0, 0.5 and 1, an invisible entity draws nothing, validation 0 and 0. The client binary is built but not run
+(it opens a window; the on-screen check waits for the user's quiet machine).
+
+**Sprite contract (for 7b-7g).** `Sprite.dst` is where the origin lands; with origin (0, 0) and rot 0 it is the top
+left, as before. `origin` is in source pixels; the Vulkan side scales it by dst/src. Flips mirror the texture
+coordinates and keep the geometry and its corner tints. Blend is one pipeline per mode in `trs_render_vk`; vanilla's
+`NonPremultiplied` is not added yet (no caller in the 7a scope needs it; add it with the first caller).
+
+**Snapshot note for part (ii).** Current `EntitySnap` (Rust, `sim/snapshot.rs`) has no `localAI`, frame size, `hide`,
+`gfxOffY`, colour or shimmer fields, and the player draw info is missing: plan 69's list above still stands for 7c-7e.
+
+### 7a spike result (2026-12-06): not run
+
+Environment checked (read only): `/usr/bin/dotnet` exists, the Steam install has `FNA.dll` (`~/.local/share/Steam/
+steamapps/common/Terraria/`), and `pristine/Terraria` has the draw code (`Main.DrawNPCDirect` at 22,742 and
+`DrawProjDirect`). No game process was started and no draw code was run.
+
+The smallest path (one NPC type, one projectile, `DrawDust`) is blocked on three things, none tried yet:
+1. **Recording.** Vanilla calls `SpriteBatch.Draw` directly; a recording shim needs the client's C# rewritten through
+   `tools/rewriter` so those calls go through a pass-through that logs texture, source, destination, rotation, origin,
+   colour and effects. Whether `SpriteBatch` can be wrapped depends on its FNA declaration (not checked).
+2. **A device without a window.** `GraphicsDevice` comes from FNA's game loop (SDL plus FNA3D). The no-window variant
+   (a dummy SDL video driver, and a surfaceless or headless FNA3D backend) is unverified on this machine. It must be
+   tried with the hidden-window rule in force: no visible window, ever.
+3. **Textures.** `TextureAssets.*` are filled by the content loader, which needs the device (the same device as 2).
+   The server (`TerrariaServer`) has no device and no draw path, so the spike cannot run in the oracle server process.
+
+Result: **no** (blocked; the first attempt is step 2 on a quiet check of the device). Until it works, 7c-7g use the
+fallback in Risk 1: the data vanilla's non-draw code computes (frames, source rectangles from dumped texture tables,
+alpha, scale), and the draw order read from the code.
+
+## Handoff (2026-12-06)
+
+- **Done:** 7a part (i) `8fda0e4` (Sprite fields and blend), part (iii) `c4cb94b` (`trs_present`, stand-ins behind
+  `TRS_ENTITIES=1`, its headless example). Nothing else of 7a.
+- **Remaining in 7a:** (ii) the snapshot additions, which need the C# packer and the server and host rebuilds
+  (`tools/build-server.sh`, `tools/build-host.sh`, errors=0), a layout check, and a version bump; and (iv) the spike,
+  which is blocked as above and needs its first attempt. 7a is not complete until both are committed.
+- **Not started:** 7b-7g. 7b (dust) can start after (ii) on its own data (it needs no entity type).
+- **Checks to rerun after any change to `Sprite`, the Vulkan path or `trs_present`:** `cargo test --release -p
+  trs_render_vk -p trs_render -p trs_present -p trs_client -p trs_world`; the world snapshots and the plan 68 checks
+  (`light_compare` 0 differences, `sky_compare` with `SKY_ATMO=0`, `trs_render_vk --test light`) and plan 67's
+  `frame_compare` (0 differences). Their commands are in plans 67 and 68.
+- **The oracle runs for these checks** must have `WORLD_LIGHT_DUMP` set for the sky dump to run (the sky code returns
+  early without it), and absolute paths for the dumps.
+- **Rules that held:** no visible window was opened (the client binary was built, not run); no C# was touched.
+- **Next decisions for the user:** the spike's first attempt needs a go-ahead for the rewriter shim (a C# change in
+  `server/` or `host/` through `tools/rewriter`), and the device test with a dummy SDL driver.
