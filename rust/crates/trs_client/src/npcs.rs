@@ -25,7 +25,7 @@ use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, Wor
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
-use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
@@ -176,6 +176,8 @@ pub struct Npcs {
     tex: BTreeMap<i32, (TextureId, (i32, i32))>,
     /// The Deerclops' glow sheet (`Extra_245`), once loaded.
     glow: Option<(TextureId, (i32, i32))>,
+    /// The ghouls' glow sheets (`GlowMask` 169-171 for types 525-527), once loaded.
+    ghoul_glow: [Option<TextureId>; 3],
     /// The visual clocks of the held snapshot tick (`timeForVisualEffects`, `GlobalTimeWrappedHourly`), or `None` for a
     /// version 4 dump, which has none (the layer then counts its own ticks, as before).
     clock: Option<(f64, f32)>,
@@ -276,6 +278,7 @@ impl Npcs {
             ticks: 0,
             tex: BTreeMap::new(),
             glow: None,
+            ghoul_glow: [None; 3],
             clock: None,
             snap_world: None,
             snap_rows: Vec::new(),
@@ -310,6 +313,11 @@ impl Npcs {
                 if let Some((w, h)) = size_of(id) {
                     self.tex.insert(t, (id, (w as i32, h as i32)));
                 }
+            }
+        }
+        for (i, slot) in self.ghoul_glow.iter_mut().enumerate() {
+            if slot.is_none() && self.rows.iter().any(|r| r.type_ == 525 + i as i32) {
+                *slot = content.texture(&format!("Images/Glow_{}", 169 + i), renderer);
             }
         }
         if self.glow.is_none() && self.rows.iter().any(|r| r.type_ == 668) {
@@ -425,6 +433,10 @@ impl Npcs {
                 frame.waiting += 1;
                 continue;
             }
+            if (525..=527).contains(&r.type_) && self.ghoul_glow[(r.type_ - 525) as usize].is_none() {
+                frame.waiting += 1;
+                continue;
+            }
             let frames = frame_count(r.type_).max(1);
             let frame_h = th / frames;
             let state = self.slots.get(r.index).map_or(FrameState::default(), |s| s.state);
@@ -472,6 +484,13 @@ impl Npcs {
                     let trail = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     let st = FaelingState { who_am_i: r.index as i32, frame_index: state.frame, time: time_for_visual_effects, trail };
                     faeling_draw(&n, &st, tex, (tw, th), &mut local);
+                }
+                // The corruption, crimson and hallow ghouls: the body and their glow mask (`GlowMask[169 + type - 525]`).
+                525..=527 => {
+                    generic_draw(&n, tex, (tw, th), &mut local);
+                    if let Some(glow) = self.ghoul_glow[(r.type_ - 525) as usize] {
+                        ghoul_glow_draw(&n, glow, (tw, th), &mut local);
+                    }
                 }
                 _ => generic_draw(&n, tex, (tw, th), &mut local),
             }

@@ -2552,3 +2552,24 @@ block (NPC.cs line of the `case`, body length): Salamanders 498-506 (70763, 50 l
 vortex and stardust group 409-429 (71034-71598), and the singles 243, 163-164, 236, 239, 530, 166, 199, 214-220, 290-293, 343,
 351, 348-350, 257-258, 110-111, 206, 461, 466, 469, 471, 480-482, 586, 624, 631, 635. Commands: `scratchpad/sweep7c/check.sh`
 (port side only) after `scratchpad/sweep7c/run-probe.sh <label>` (vanilla side, two runs for UNSTABLE).
+
+## 7c part 5 status (2026-12-07, aiStyle 3, batch 2: salamanders, desert, walkers, the ghoul glow): 237 PASS
+
+**Port.** `npc_frame.rs`: `SALAMANDER_GROUP` (498-506, NPC.cs 70763-70800; `ai[2]` above 0 holds frames 8/9 by `ai[1]`), `DESERT_GHOUL_GROUP`
+(524-527, 70826-70859), `DESERT_LAMIA_GROUP` (528-529, 70860-70890), `WALKER_GROUP` (508, 532, 580, 582, 70981-71015). `npc_draw.rs`:
+`ghoul_glow_draw` (types 525-527: after the body, `GlowMask[169 + type - 525]` at the body's place, colour (200, 200, 200, 100), Main.cs
+26640-26655); the body's placement is factored into `body_place`. Client: `npcs.rs` loads `Images/Glow_169`-`171` for those types
+and waits for them (as the Deerclops' glow); the sweep checker names them `Images/Glow_N`.
+
+**Not covered by the sweep.** The sweep runs `ai[0]` 0 with `ai[1]`/`ai[2]` at 0: the salamanders' attack frames (`ai[2]` above 0)
+are ported from the code but not compared. Stated, not verified.
+
+| Measure | Before (armored bones commit `ac7f69b`) | After |
+|---|---|---|
+| PASS | 218 | **237** (+498-506, 524, 528, 529, 508, 532, 525-527, 580, 582) |
+| NO_PORT_PATH (incl. with THROWS / UNSTABLE) | 456 | 437 |
+| THROWS | 23 (+12) | 23 (+12) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 217 | 236 |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to `flagoff-base.png`.

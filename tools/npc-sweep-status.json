@@ -182,18 +182,37 @@
   463,
   489,
   492,
+  498,
+  499,
+  500,
+  501,
+  502,
+  503,
+  504,
+  505,
+  506,
+  508,
   510,
   511,
   512,
   513,
   514,
   515,
+  524,
+  525,
+  526,
+  527,
+  528,
+  529,
+  532,
   534,
   535,
   536,
   547,
   550,
   579,
+  580,
+  582,
   588,
   590,
   591,
@@ -1727,37 +1746,37 @@
    "NO_PORT_PATH"
   ],
   "498": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "499": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "500": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "501": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "502": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "503": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "504": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "505": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "506": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "507": [
    "THROWS"
   ],
   "508": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "509": [
    "NO_PORT_PATH"
@@ -1805,22 +1824,22 @@
    "NO_PORT_PATH"
   ],
   "524": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "525": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "526": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "527": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "528": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "529": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "530": [
    "NO_PORT_PATH"
@@ -1829,7 +1848,7 @@
    "NO_PORT_PATH"
   ],
   "532": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "533": [
    "NO_PORT_PATH"
@@ -1973,13 +1992,13 @@
    "PASS"
   ],
   "580": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "581": [
    "NO_PORT_PATH"
   ],
   "582": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "583": [
    "NO_PORT_PATH"

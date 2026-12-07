@@ -72,15 +72,7 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     let half = [(tex_w / 2) as f32, ((tex_h / frames) / 2) as f32];
     let flip = n.sprite_direction == 1;
     // vanilla's `position27`, in the same operation order as the C# expression (float, left to right).
-    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32
-        + half[0] * n.scale
-        + n.num45;
-    let y = n.position[1] - n.screen[1] + n.height as f32 - tex_h as f32 * n.scale / frames as f32
-        + 4f32
-        + half[1] * n.scale
-        + n.num47
-        + n.num46
-        + n.gfx_offset_y;
+    let [x, y] = body_place(n, tex_size, half);
     let src = [
         n.frame[0] as f32,
         n.frame[1] as f32,
@@ -118,6 +110,33 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
             flip,
         ));
     }
+}
+
+/// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
+fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
+    let (tex_w, tex_h) = tex_size;
+    let frames = frame_count(n.npc_type).max(1);
+    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32
+        + half[0] * n.scale
+        + n.num45;
+    let y = n.position[1] - n.screen[1] + n.height as f32 - tex_h as f32 * n.scale / frames as f32
+        + 4f32
+        + half[1] * n.scale
+        + n.num47
+        + n.num46
+        + n.gfx_offset_y;
+    [x, y]
+}
+
+/// The glow mask of the corruption, crimson and hallow ghouls (types 525-527, `GlowMask[169 + type - 525]`): one more sprite
+/// after the body, at the body's place with its frame, origin and rotation, the colour (200, 200, 200, 100) (Main.cs
+/// 26640-26655, the DrawNPCDirect switch). `glow_tex` is the glow sheet of the type. Not for other types.
+pub fn ghoul_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
+    let frames = frame_count(n.npc_type).max(1);
+    let half = [(tex_size.0 / 2) as f32, ((tex_size.1 / frames) / 2) as f32];
+    let [x, y] = body_place(n, tex_size, half);
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    out.push(sprite(glow_tex, src, [x, y], [200, 200, 200, 100], n.rotation, half, n.scale, n.sprite_direction == 1));
 }
 
 /// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-94995). The generic case: the light scaled by the alpha, then the

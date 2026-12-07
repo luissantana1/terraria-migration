@@ -154,6 +154,19 @@ const FIGHTER_GROUP: [i32; 23] = [
 /// own walk cycle (2 to the last frame, wrapping to 2; step at more than 6 with `|vx|` 2 + 1), frame 0 standing and airborne.
 const ARMORED_BONES_GROUP: [i32; 12] = [269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280];
 
+/// The salamanders (NPC.cs 70763-70800, `case 498:` ... `case 506:`): the walk cycle of frames 0 to 7, and the attack frames 8
+/// and 9 while `ai[2]` is above 0 (their `ai[1]` picks 9 between 12 and 34).
+const SALAMANDER_GROUP: [i32; 9] = [498, 499, 500, 501, 502, 503, 504, 505, 506];
+
+/// The desert ghouls (NPC.cs 70822-70859, `case 524:` ... `case 527:`) and the desert lamias (70860-70890, `case 528:` and
+/// `case 529:`): their own walk cycles, frame 2 on for the ghouls and frame 1 to the last but one for the lamias.
+const DESERT_GHOUL_GROUP: [i32; 4] = [524, 525, 526, 527];
+const DESERT_LAMIA_GROUP: [i32; 2] = [528, 529];
+
+/// The fast walkers (NPC.cs 70981-71015, `case 508:`, `532`, `580`, `582`): frame 1 in the air, 0 standing, a walk cycle from
+/// frame 2 that steps at more than 6 with `1 + |vx| / 2`.
+const WALKER_GROUP: [i32; 4] = [508, 532, 580, 582];
+
 /// The armed zombies (NPC.cs 71793-71865 `case 430:` ... `case 591:`): the fighter's walk frames, after a swing check on
 /// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
 const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
@@ -496,6 +509,20 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if ZOMBIE_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             zombie_group(input, state);
+        }
+        return true;
+    }
+    if SALAMANDER_GROUP.contains(&input.npc_type) || DESERT_GHOUL_GROUP.contains(&input.npc_type) || DESERT_LAMIA_GROUP.contains(&input.npc_type) || WALKER_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            if SALAMANDER_GROUP.contains(&input.npc_type) {
+                salamander_group(input, state);
+            } else if DESERT_GHOUL_GROUP.contains(&input.npc_type) {
+                desert_ghoul_group(input, state);
+            } else if DESERT_LAMIA_GROUP.contains(&input.npc_type) {
+                desert_lamia_group(input, state);
+            } else {
+                walker_group(input, state);
+            }
         }
         return true;
     }
@@ -1329,6 +1356,136 @@ fn armored_bones_group(input: &FrameInput, state: &mut FrameState) {
     } else {
         state.frame_counter = 0.0;
         state.frame = 0;
+    }
+}
+
+/// NPC.cs 70763-70800 (`case 498:` ... `case 506:`, the salamanders). Grounded: the facing follows `direction`; while `ai[2]` is
+/// above 0 the attack frame is 8 (9 for `ai[1]` 12 to 34) and the counter is 0; standing (`vx` 0) is frame 0; walking steps
+/// the frame at more than 4 with `|vx|` a tick and wraps to 0 past frame 7. Airborne: frame 10. Draw-only.
+fn salamander_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+        if input.ai2 > 0.0 {
+            state.sprite_direction = input.direction;
+            state.frame = if input.ai1 < 12.0 {
+                8
+            } else if input.ai1 < 34.0 {
+                9
+            } else {
+                8
+            };
+            state.frame_counter = 0.0;
+            return;
+        }
+        if input.velocity[0] == 0.0 {
+            state.frame = 0;
+            return;
+        }
+        state.frame_counter += f64::from(input.velocity[0].abs());
+        if state.frame_counter > 4.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame > 7 {
+            state.frame = 0;
+        }
+    } else {
+        state.frame_counter = 0.0;
+        state.frame = 10;
+    }
+}
+
+/// NPC.cs 70826-70859 (`case 524:` ... `case 527:`, the desert ghouls). Grounded: the facing follows `direction` when it is
+/// not 0; standing is frame 0; a walk from frame 2 (1 and 0 move up to it) steps at more than 9 with `|vx|` + 1 a tick and
+/// wraps to 2. Airborne: frame 1. Draw-only.
+fn desert_ghoul_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction != 0 {
+            state.sprite_direction = input.direction;
+        }
+        if input.velocity[0] == 0.0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+            return;
+        }
+        if state.frame <= 1 {
+            state.frame = 2;
+        }
+        state.frame_counter += f64::from(input.velocity[0].abs());
+        state.frame_counter += 1.0;
+        if state.frame_counter > 9.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame >= frame_count(input.npc_type) {
+            state.frame = 2;
+        }
+    } else {
+        state.frame = 1;
+        state.frame_counter = 0.0;
+    }
+}
+
+/// NPC.cs 70860-70890 (`case 528:` and `case 529:`, the desert lamias). As the ghouls, but the walk wraps to frame 1 at the
+/// last but one frame, and the air frame is the last one.
+fn desert_lamia_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction != 0 {
+            state.sprite_direction = input.direction;
+        }
+        if input.velocity[0] == 0.0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+            return;
+        }
+        state.frame_counter += f64::from(input.velocity[0].abs());
+        state.frame_counter += 1.0;
+        if state.frame_counter > 9.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame >= frame_count(input.npc_type) - 1 {
+            state.frame = 1;
+        }
+    } else {
+        state.frame = frame_count(input.npc_type) - 1;
+        state.frame_counter = 0.0;
+    }
+}
+
+/// NPC.cs 70981-71015 (`case 508:`, `532`, `580`, `582`). Airborne: frame 1; standing: frame 0. Grounded: the facing turns
+/// with the walk's direction when `direction` and `vx` agree; a walk from frame 2 steps at more than 6 with `1 + |vx| / 2`.
+fn walker_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] != 0.0 {
+        state.frame = 1;
+        return;
+    }
+    if input.velocity[0] == 0.0 {
+        state.frame = 0;
+        return;
+    }
+    if input.direction < 0 && input.velocity[0] < 0.0 {
+        state.sprite_direction = -1;
+    }
+    if input.direction > 0 && input.velocity[0] > 0.0 {
+        state.sprite_direction = 1;
+    }
+    if state.frame < 2 {
+        state.frame = 2;
+    }
+    let step = 1.0f32 + input.velocity[0].abs() / 2.0f32;
+    state.frame_counter += f64::from(step);
+    if state.frame_counter > 6.0 {
+        state.frame += 1;
+        state.frame_counter = 0.0;
+    }
+    if state.frame >= frame_count(input.npc_type) {
+        state.frame = 2;
     }
 }
 

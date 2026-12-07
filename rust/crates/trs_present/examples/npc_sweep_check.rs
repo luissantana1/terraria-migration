@@ -12,7 +12,7 @@ use std::io::BufRead;
 use std::collections::HashMap;
 
 use terraria_rs::sim::snapshot::{trail_of, TrailPoint, TrailRow};
-use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
@@ -105,6 +105,9 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         deerclops_draw(&n, &st, TextureId(npc_type as u32), (tw, th), TextureId(1_000_245), &mut out);
     } else {
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        if (525..=527).contains(&npc_type) {
+            ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
+        }
     }
     println!("{{\"mark\":\"npc {label}\"}}");
     for (seq, s) in out.iter().enumerate() {
@@ -112,7 +115,13 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         println!(
             "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
             seq + 1,
-            if s.texture == TextureId(1_000_245) { "Images/Extra_245".to_string() } else { format!("Images/NPC_{npc_type}") },
+            if s.texture == TextureId(1_000_245) {
+                "Images/Extra_245".to_string()
+            } else if (1_000_169..=1_000_171).contains(&s.texture.0) {
+                format!("Images/Glow_{}", s.texture.0 - 1_000_000)
+            } else {
+                format!("Images/NPC_{npc_type}")
+            },
             s.src[0],
             s.src[1],
             s.src[2],
