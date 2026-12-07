@@ -128,8 +128,15 @@ internal sealed class DrawProbeGame : Main
 		for (int j = 0; j < TextureAssets.Npc.Length; j++) TextureAssets.Npc[j] = Assets.Request<Texture2D>("Images/NPC_" + j, (AssetRequestMode)1);
 		for (int k = 0; k < TextureAssets.Projectile.Length; k++) TextureAssets.Projectile[k] = Assets.Request<Texture2D>("Images/Projectile_" + k, (AssetRequestMode)1);
 		TextureAssets.Dust = Assets.Request<Texture2D>("Images\\Dust", (AssetRequestMode)1);
+		// The extra textures: vanilla's AssetInitializer loads Images\Extra_0..ExtrasID.Count-1 (the same names). Projectile 9's
+		// draw reads TextureAssets.Extra[91] (DrawProjDirect, its type 9 branch); without it the draw throws a
+		// NullReferenceException at the first use of that texture (IL 0x0f19b, Main.cs line 32098 of the host build).
+		for (int e = 0; e < TextureAssets.Extra.Length; e++) TextureAssets.Extra[e] = Assets.Request<Texture2D>("Images\\Extra_" + e, (AssetRequestMode)1);
 		// The shader set LoadContent builds (the dye and effect paths of the entity draws read it).
 		Typed("LoadContent_Shaders");
+		// vanilla's static tables that the draw code reads: projFrames (animation frame counts per projectile type) and the
+		// tile glow masks, set by Initialize_TileAndNPCData1 at the start of Main.Initialize. Pure table fills.
+		typeof(Main).GetMethod("Initialize_TileAndNPCData1", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
 	}
 
 	private void Typed(string method)
