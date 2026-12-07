@@ -14,6 +14,7 @@
 use trs_render::{Blend, Sprite, TextureId};
 
 use crate::dust::Vec2;
+use crate::emote_pick::{pick_npc_emote, EmoteContext, EmoteGate};
 use crate::draw_list::{DrawList, SortKey};
 
 /// `EmoteBubble.EMOTE_SHEET_HORIZONTAL_FRAMES`.
@@ -305,9 +306,32 @@ fn draw_bubble(
     }
 }
 
+/// `EmoteBubble.NewBubbleNPC(bubbleAnchor, time)` on a client or single player (`Main.netMode` 0, vanilla NPC.cs and
+/// EmoteBubble.cs 134-147 without the server's net send): a new bubble whose emote is `PickNPCEmote` over `ctx` (no
+/// other anchor), or 0 when the candidate list is empty. The gate is the presentation stream. Returns the ID.
+pub fn new_bubble_npc<G: EmoteGate>(pool: &mut EmotePool, ctx: &EmoteContext, gate: &mut G, anchor: Anchor, time: i32) -> i32 {
+    let emote = pick_npc_emote(ctx, gate).unwrap_or(0);
+    pool.new_bubble(emote, anchor, time)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_bubble_npc_takes_the_picked_emote_and_its_time() {
+        use trs_world::rng::UnifiedRandom;
+        let ctx = EmoteContext::default();
+        let mut pool = EmotePool::new(151);
+        let mut gate = UnifiedRandom::new(11);
+        let mut probe = gate.clone();
+        let want = crate::emote_pick::pick_npc_emote(&ctx, &mut probe).unwrap_or(0);
+        let id = new_bubble_npc(&mut pool, &ctx, &mut gate, Anchor::Screen, 112);
+        assert_eq!(id, 0);
+        assert_eq!(pool.bubbles[0].emote, want);
+        assert_eq!(pool.bubbles[0].life_time, 112);
+        assert_eq!(gate.next_max(1000), probe.next_max(1000), "the gate advanced exactly as the pick did");
+    }
 
     fn sheet() -> EmoteSheet {
         // The real sheet is 272 x 1092 (8 columns, 39 rows): cells 34 x 28.

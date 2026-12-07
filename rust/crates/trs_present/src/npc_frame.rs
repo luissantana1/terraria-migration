@@ -41,6 +41,10 @@ pub struct FrameEffects {
     pub emote: Option<(i32, i32)>,
     /// `ai[0]` 6's dust burst this tick (NPC.cs 69884-69891), if any.
     pub burst: Option<DustBurst>,
+    /// `EmoteBubble.NewBubbleNPC(anchor = this NPC, time)` this tick, with the emote picked by `PickNPCEmote` (no other
+    /// anchor): the time (112 or 60). `ai[0]` 7/19 (NPC.cs 69898-69932) at frameCounter 16 and 160. The caller picks the
+    /// emote with `emote::new_bubble_npc` right after the call (no other draw of this NPC comes between).
+    pub pick_bubble: Option<i32>,
 }
 
 /// `ai[0]` 6's burst of eight dust (NPC.cs 69880-69892). The caller spawns them as vanilla does, per dust `i`:
@@ -265,7 +269,7 @@ fn plain_ai0_handled(ai0: f32, with_effects: bool) -> bool {
         return false;
     }
     match ai0 as i32 {
-        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 20 | 21 | 22 | 23 | 25 | 1001 => true,
+        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 20 | 21 | 22 | 23 | 25 | 1001 | 7 | 19 => true,
         6 | 11 | 24 => with_effects,
         _ => false,
     }
@@ -354,6 +358,37 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         // NPC.cs 69857-69865: 637 holds frame 19.
         state.frame = if t == 637 { 19 } else { num60 - 3 };
         state.frame_counter = 0.0;
+        return;
+    }
+    if (ai0 == 7.0 || ai0 == 19.0) && !talk_row(t).is_some_and(|r| r.is_town_pet) {
+        // NPC.cs 69898-69932: the frame counter's walk-and-pause cycle; the bubbles at 16 (112) and 160 (60) are picked by
+        // PickNPCEmote when the caller has the effects (`advance_fx`); the frame part runs either way.
+        state.frame_counter += 1.0;
+        let num73 = state.frame;
+        let num62 = num60 - num73;
+        if !matches!(num62, 1 | 2) && !matches!(num62, 4 | 5) && num73 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let fc = state.frame_counter;
+        let mut num74 = 0;
+        if fc < 16.0 {
+        } else if fc == 16.0 {
+            if let Some((_, fx)) = effects.as_mut() {
+                fx.pick_bubble = Some(112);
+            }
+        } else if fc < 128.0 {
+            num74 = if fc % 16.0 < 8.0 { num60 - 2 } else { 0 };
+        } else if fc < 160.0 {
+        } else if fc != 160.0 {
+            num74 = if fc < 220.0 { if fc % 12.0 < 6.0 { num60 - 2 } else { 0 } } else { 0 };
+        } else if let Some((_, fx)) = effects.as_mut() {
+            fx.pick_bubble = Some(60);
+        }
+        state.frame = num74;
+        if state.frame_counter >= 220.0 {
+            state.frame_counter = 0.0;
+        }
         return;
     }
     if ai0 == 11.0 {
@@ -1325,12 +1360,39 @@ mod tests {
     }
 
     #[test]
+    fn town_grounded_ai0_7_pauses_and_bubbles_at_16_and_160() {
+        // Type 22 (the Guide, not a pet): frameCounter 16 asks for the bubble of 112, 160 for the bubble of 60.
+        let mut rng = UnifiedRandom::new(3);
+        let mut st = FrameState::default();
+        let i = town(22, 7.0, 0.0, 0.0, 1);
+        let num60 = frame_count(22) - town_row(22).expect("row").attack_frame_count;
+        let (mut at, mut times) = (Vec::new(), Vec::new());
+        for tk in 1..=440 {
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
+            assert!((0..num60).contains(&st.frame), "frame {} in range (tick {tk})", st.frame);
+            if let Some(t) = fx.pick_bubble {
+                at.push(tk);
+                times.push(t);
+            }
+        }
+        assert_eq!(times, vec![112, 60, 112, 60], "two bubbles per cycle of 220 ticks");
+        assert_eq!(at, vec![16, 160, 236, 380]);
+        // Without effects the frame still runs, and no bubble is asked for.
+        let mut st2 = FrameState::default();
+        for _ in 0..20 {
+            assert!(advance(&i, &mut st2));
+        }
+        assert_eq!(st2.frame_counter, 20.0, "the counter runs without effects");
+    }
+
+    #[test]
     fn town_plain_leaves_unported_states_alone() {
         let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
         let before = st;
-        // 6, 11 and 24 (the spawns, without effects), 7, 19 (NewBubbleNPC), 3/4 and 16/17 (CanTalk) are not handled:
-        // false, and the state is left alone.
-        for ai0 in [6.0, 11.0, 24.0, 7.0, 19.0, 3.0, 4.0, 16.0, 17.0] {
+        // 6, 11 and 24 (the spawns, without effects), 3/4 and 16/17 (CanTalk) are not handled: false, and the state is
+        // left alone. (7 and 19 are handled without effects; only their bubble needs `advance_fx`.)
+        for ai0 in [6.0, 11.0, 24.0, 3.0, 4.0, 16.0, 17.0] {
             assert!(!advance(&town(22, ai0, 1.0, 0.0, 1), &mut st));
             assert_eq!(st, before);
         }
