@@ -2695,3 +2695,17 @@ and `sweep-c2.out` (the port side was rerun first: 255 PASS reproduced).
 168, 464, 520. Procedure: `scratchpad/sweep7c/check.sh <label>`, then `cp scratchpad/probe-sweep/status-<label>.json
 tools/npc-sweep-status.json`, `tools/gen-npc-ported-draw.py`, the flag-off `world_snapshot` cmp (default args `2145,274`, world
 `scratchpad/ws-world.wld`), `cargo test -p trs_present -p trs_client`.
+
+## 7c part 5 status (2026-12-07, aiStyle 3 singles, 520): frame ported, draw not (257 PASS)
+
+**Port.** `npc_frame.rs`: `LAND_WALK_520_GROUP` and `land_walk_520_group` (NPC.cs 72830-72858): the grounded walk (counter += |vx|,
+past 6 the frame steps, or resets to 0 under |vx| 0.2; wrap to 1 at the last frame; still is frame 0), airborne frame 1. The sweep's
+frame ticks for 520 now match (the "frame ticks without a port path 115" note is gone).
+
+**Not passing:** 520 stays NO_PORT_PATH with 9 draw mismatches. Vanilla's draw (Main.cs 26327-26345, `type == 520`) adds
+`GlowMask[164]` (colour (255, 255, 255, 0) with the body's place) and a sparkle (`Extra[56]`, `localAI[3]` as its angle, Main.cs
+26340-26350): not a small special draw, so it is listed, not ported. The type is not in `PORTED_DRAW`.
+
+Sweep: 257 PASS, 417 NO_PORT_PATH, 35 THROWS, 1 UNSTABLE, DRAW / FRAME mismatches 0 / 0 (unchanged: 520 was not passing before).
+Smoke: the flag-off `world_snapshot` and `cargo test` are as in the 468/481 section (the code change is in a draw-time path that
+only runs for types in `PORTED_DRAW`; the flag-off cmp is repeated in the commit).

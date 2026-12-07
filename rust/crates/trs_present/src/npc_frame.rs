@@ -182,6 +182,7 @@ const CRAWDAD_GROUP: [i32; 2] = [494, 495];
 /// The bone throwers (NPC.cs 72315-72381, `case 449:` ... `case 452:`).
 const BONE_THROWER_GROUP: [i32; 4] = [449, 450, 451, 452];
 const THROWER_WALK_GROUP: [i32; 2] = [468, 481];
+const LAND_WALK_520_GROUP: [i32; 1] = [520];
 
 /// The frame cycle of the emote exchange's `ai[0]` 3 (`num92`) and its bubble events at `frameCounter` 216 (this NPC, time
 /// 70), 320 (this NPC, time 100). Returns the frame index and the bubble, if any (NPC.cs 70095-70131, 70133-70150 with
@@ -559,6 +560,12 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if BONE_THROWER_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             bone_thrower_group(input, state);
+        }
+        return true;
+    }
+    if LAND_WALK_520_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            land_walk_520_group(input, state);
         }
         return true;
     }
@@ -1516,6 +1523,34 @@ fn thrower_walk_group(input: &FrameInput, state: &mut FrameState) {
     } else {
         state.frame_counter = 0.0;
         state.frame = if is_481 { 0 } else { 1 };
+    }
+}
+
+/// NPC.cs 72830-72858 (`case 520:`). Grounded: the facing follows `direction`; the counter goes up by |vx| a tick, and past
+/// 6 the frame steps by one (to 0 when |vx| is under 0.2); at the last frame it wraps to 1; standing still is frame 0.
+/// Airborne: the counter resets and the frame is 1. Draw-only.
+fn land_walk_520_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        state.sprite_direction = input.direction;
+        let vx = input.velocity[0];
+        state.frame_counter += f64::from(vx.abs());
+        if state.frame_counter > 6.0 {
+            if vx.abs() < 0.2 {
+                state.frame = 0;
+            } else {
+                state.frame += 1;
+            }
+            state.frame_counter = 0.0;
+        }
+        if state.frame >= frame_count(input.npc_type) {
+            state.frame = 1;
+        }
+        if vx == 0.0 {
+            state.frame = 0;
+        }
+    } else {
+        state.frame_counter = 0.0;
+        state.frame = 1;
     }
 }
 
