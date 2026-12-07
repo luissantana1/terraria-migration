@@ -262,9 +262,17 @@ impl Effects {
             }
             // `ai[0]` 7/19 (`NewBubbleNPC`): the emote is `PickNPCEmote` over the tick's context, drawn from the
             // presentation stream (the context is `None` when the NPC row is not in the snapshot: no bubble then).
-            if let (Some(time), Some(ctx)) = (p.fx.pick_bubble, p.pick.as_ref()) {
-                self.made[3] += 1;
-                new_bubble_npc(&mut self.emotes, ctx, &mut self.rng, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);
+            if let (Some(pb), Some(ctx)) = (p.fx.pick_bubble, p.pick.as_ref()) {
+                if let Some(index) = if pb.on_neighbour { p.neighbour } else { Some(p.index) } {
+                    self.made[3] += 1;
+                    new_bubble_npc(&mut self.emotes, ctx, &mut self.rng, Anchor::Entity { kind: EntityKind::Npc, index }, pb.time);
+                }
+            }
+            // `ai[0]` 16 (two `NewBubble`s, the NPC's then its neighbour's; fixed emotes).
+            if let (Some(pair), Some(nb)) = (p.fx.pair, p.neighbour) {
+                self.made[3] += 2;
+                self.emotes.new_bubble(pair.this, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, pair.time);
+                self.emotes.new_bubble(pair.neighbour, Anchor::Entity { kind: EntityKind::Npc, index: nb }, pair.time);
             }
         }
         self.gore_sizes = std::mem::take(&mut nw.gore_sizes);

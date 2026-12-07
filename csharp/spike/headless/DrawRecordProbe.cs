@@ -740,6 +740,8 @@ internal sealed class DrawProbeGame : Main
 		// 0 to 44: the thresholds of 9 and of 15 at NPCID.Sets.AttackTime), `ai[2]` (a ramp -0.5 to 0.475: GetShootingFrame's
 		// thresholds) and `direction`. The lines are `[frame-seq]` with `scen=<name>` and the effects of the call: `fxdust`
 		// (the new active dust of types 139-142 and 216), `fxgore` (580-582) and `fxemote` (`<id>,<time>` or `-`).
+		const int NB_SLOT = 190;
+		const int SELF_SLOT = 191;
 		string[] scenNames = { "tail", "a2", "a5", "a6", "a9", "a10", "a11", "a12", "a14", "a15", "a18", "a20", "a21", "a22", "a23", "a24", "a25", "a1001" };
 		int[] plainTypes = { 17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663 };
 		var fic2 = System.Globalization.CultureInfo.InvariantCulture;
@@ -786,15 +788,38 @@ internal sealed class DrawProbeGame : Main
 				scenNames.CopyTo(scenList, 0);
 				ex.CopyTo(scenList, scenNames.Length);
 			}
+			// Plan 69, 7c part 4 step 1 (2026-12-07): the emote exchange of ai[0] 3 and 4 with a neighbour in Main.npc[NB_SLOT]
+			// (`n` scenarios: "a3n22" is ai[0] 3 with a Guide neighbour, "a3n1" with a blue slime that cannot talk). The scenario
+			// NPC sits in Main.npc[SELF_SLOT] and its ai[2] is the neighbour's slot.
+			string[] nbScen = { "a3n22", "a4n22", "a3n1" };
+			string[] withNb = new string[scenList.Length + nbScen.Length];
+			scenList.CopyTo(withNb, 0);
+			nbScen.CopyTo(withNb, scenList.Length);
+			scenList = withNb;
 			foreach (string scen in scenList)
 			{
-				int ticks = (scen == "a6" || scen == "a24" || scen == "a7" || scen == "a19") ? 320 : 120;
+				int ticks = (scen == "a6" || scen == "a24" || scen == "a7" || scen == "a19" || scen.Contains("n")) ? 320 : 120;
 				NPC pn = new NPC();
 				pn.SetDefaults(ft);
 				pn.SetFrameSize();
 				pn.position = new Vector2(6400f, 4900f);
 				pn.direction = 1;
 				pn.spriteDirection = 1;
+				NPC nbNpc = null;
+				if (scen.Contains("n"))
+				{
+					int nbType = int.Parse(scen.Substring(scen.IndexOf('n') + 1), System.Globalization.CultureInfo.InvariantCulture);
+					nbNpc = new NPC();
+					nbNpc.SetDefaults(nbType);
+					nbNpc.SetFrameSize();
+					nbNpc.position = new Vector2(6400f, 4900f);
+					nbNpc.whoAmI = NB_SLOT;
+					nbNpc.active = true;
+					Main.npc[NB_SLOT] = nbNpc;
+					pn.whoAmI = SELF_SLOT;
+					pn.active = true;
+					Main.npc[SELF_SLOT] = pn;
+				}
 				for (int tk = 0; tk < ticks; tk++)
 				{
 					float vxs = tk % 40 < 20 ? 1.5f : 0f;
@@ -810,21 +835,35 @@ internal sealed class DrawProbeGame : Main
 					else
 					{
 						// The scenario name is "a" and the ai[0] value (a1001 is the ai[0] 1001 hold).
-						pn.ai[0] = float.Parse(scen.Substring(1), System.Globalization.CultureInfo.InvariantCulture);
+						pn.ai[0] = float.Parse(scen.Substring(1).Split('n')[0], System.Globalization.CultureInfo.InvariantCulture);
 					}
 					pn.ai[1] = tk % 45;
 					pn.ai[2] = ((tk % 40) - 20) / 40f;
+					if (nbNpc != null) pn.ai[2] = NB_SLOT;
 					int pre = pn.spriteDirection;
 					int dustBefore = CountActiveDust(139, 142) + CountActiveDust(216, 216);
 					int goreBefore = CountActiveGore(580, 582);
 					var emoteIds = new HashSet<int>(EmoteBubble.byID.Keys);
+					// The fixture slots are placed before each call: the probe's neighbour must be the object `Main.npc[ai[2]]` reads.
+					if (nbNpc != null) { Main.npc[NB_SLOT] = nbNpc; Main.npc[SELF_SLOT] = pn; }
 					pn.FindFrame();
 					int dustNew = CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustBefore;
 					int goreNew = CountActiveGore(580, 582) - goreBefore;
 					string emoteText = "-";
+					string ancText = "-1";
 					foreach (var kv in EmoteBubble.byID)
-						if (!emoteIds.Contains(kv.Key)) emoteText = kv.Value.emote + "," + kv.Value.lifeTime;
-					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText);
+						if (!emoteIds.Contains(kv.Key))
+						{
+							emoteText = kv.Value.emote + "," + kv.Value.lifeTime;
+							ancText = ((kv.Value.anchor.entity as NPC) != null ? (kv.Value.anchor.entity as NPC).whoAmI : -1).ToString();
+						}
+					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText + " ct=" + (pn.CanTalk ? 1 : 0) + " nbt=" + (nbNpc != null ? nbNpc.type : -1) + " nbct=" + (nbNpc != null && nbNpc.CanTalk ? 1 : 0) + " fxanc=" + ancText);
+					if (nbNpc != null)
+					{
+						// Restore the slots: empty NPCs, as the other scenarios see them.
+						Main.npc[NB_SLOT] = new NPC();
+						Main.npc[SELF_SLOT] = new NPC();
+					}
 				}
 			}
 		}

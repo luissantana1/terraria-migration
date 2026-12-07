@@ -44,7 +44,31 @@ pub struct FrameEffects {
     /// `EmoteBubble.NewBubbleNPC(anchor = this NPC, time)` this tick, with the emote picked by `PickNPCEmote` (no other
     /// anchor): the time (112 or 60). `ai[0]` 7/19 (NPC.cs 69898-69932) at frameCounter 16 and 160. The caller picks the
     /// emote with `emote::new_bubble_npc` right after the call (no other draw of this NPC comes between).
-    pub pick_bubble: Option<i32>,
+    pub pick_bubble: Option<PickBubble>,
+    /// `EmoteBubble.NewBubble` x2 of `ai[0]` 16 (NPC.cs 70366-70367, 70374-70375): the emote of the NPC itself and the
+    /// neighbour's emote, both at `time` (45 or 75). The emotes are fixed (36-38, 33-35 at the 160 frame), not picked.
+    pub pair: Option<EmotePair>,
+    /// The neighbour's counter the `ai[0]` 16 branch increments this tick: `Some(0)` for `localAI[2]`, `Some(1)` for
+    /// `localAI[3]` (the neighbour's, in `FrameInput::talk.local_ai` order). The caller applies it to its overlay.
+    pub neighbour_bump: Option<usize>,
+}
+
+/// A `NewBubbleNPC` call of the `ai[0]` 3/4 exchange or the 7/19 branch: its time, the anchor (the neighbour when
+/// `on_neighbour`, else the NPC) and whether it has the other anchor (the NPC on the other side; the emote is picked with
+/// that anchor's type, `PickNPCEmote(other)`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PickBubble {
+    pub time: i32,
+    pub on_neighbour: bool,
+    pub with_other: bool,
+}
+
+/// The two fixed emotes of `ai[0]` 16 (`NewBubble`): `this` on the NPC and `neighbour` on the neighbour, both for `time`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EmotePair {
+    pub this: i32,
+    pub neighbour: i32,
+    pub time: i32,
 }
 
 /// `ai[0]` 6's burst of eight dust (NPC.cs 69880-69892). The caller spawns them as vanilla does, per dust `i`:
@@ -92,6 +116,26 @@ pub struct FrameInput {
     pub ai1: f32,
     /// `TextureAssets.Npc[type].IsLoaded`. Vanilla returns before any frame change while the sheet is not loaded.
     pub texture_loaded: bool,
+    /// The emote exchange's inputs (`ai[0]` 3, 4, 16, 17 with `CanTalk`); see [`Talk`].
+    pub talk: Talk,
+}
+
+/// What the emote exchange of `ai[0]` 3/4 and 16/17 reads (NPC.cs 70095-70400). `can_talk` is `NPC.CanTalk` of this NPC
+/// (`cantalk::can_talk` with its `aiStyle` and `velocity.Y`). `local_ai` is the presentation overlay of this slot's
+/// `localAI[2]` and `localAI[3]` (the emote counters; reset with the slot). `neighbour` is `Main.npc[ai[2]]`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Talk {
+    pub can_talk: bool,
+    pub local_ai: [i32; 2],
+    pub neighbour: Option<Neighbour>,
+}
+
+/// `Main.npc[ai[2]]` for the emote exchange: its type, its `CanTalk`, and its overlay counters (`localAI[2]`, `localAI[3]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Neighbour {
+    pub npc_type: i32,
+    pub can_talk: bool,
+    pub local_ai: [i32; 2],
 }
 
 /// The walk group of vanilla's `case 1:` (types that take the walk frames of `num2`).
@@ -108,6 +152,239 @@ const FIGHTER_GROUP: [i32; 23] = [
 /// The armed zombies (NPC.cs 71793-71865 `case 430:` ... `case 591:`): the fighter's walk frames, after a swing check on
 /// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
 const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
+
+/// The frame cycle of the emote exchange's `ai[0]` 3 (`num92`) and its bubble events at `frameCounter` 216 (this NPC, time
+/// 70), 320 (this NPC, time 100). Returns the frame index and the bubble, if any (NPC.cs 70095-70131, 70133-70150 with
+/// the netMode 0 branches).
+fn exchange_frames_3(fc: f64, n: i32) -> (i32, Option<i32>) {
+    if fc < 10.0 {
+        (0, None)
+    } else if fc < 16.0 {
+        (n - 5, None)
+    } else if fc < 46.0 {
+        (n - 4, None)
+    } else if fc < 60.0 {
+        (n - 5, None)
+    } else if fc < 216.0 {
+        (0, None)
+    } else if fc == 216.0 {
+        (0, Some(70))
+    } else if fc < 286.0 {
+        (if fc % 12.0 < 6.0 { n - 2 } else { 0 }, None)
+    } else if fc < 320.0 {
+        (0, None)
+    } else if fc != 320.0 {
+        (if fc < 420.0 && fc % 16.0 < 8.0 { n - 2 } else { 0 }, None)
+    } else {
+        (0, Some(100))
+    }
+}
+
+/// The frame cycle of `ai[0]` 4 (`num93`), and the neighbour's bubble of `ai[0]` 3 at `frameCounter` 70 (`num95`, time 90):
+/// returns the frame index and that bubble's time. `ai[0]` 4 spawns no bubble (NPC.cs `if (flag5)`).
+fn exchange_frames_4(fc: f64, n: i32) -> (i32, Option<i32>) {
+    if fc < 70.0 {
+        (0, None)
+    } else if fc == 70.0 {
+        (0, Some(90))
+    } else if fc < 160.0 {
+        (if fc % 16.0 < 8.0 { n - 2 } else { 0 }, None)
+    } else if fc < 166.0 {
+        (n - 5, None)
+    } else if fc < 186.0 {
+        (n - 4, None)
+    } else if fc < 200.0 {
+        (n - 5, None)
+    } else if fc < 320.0 {
+        (0, None)
+    } else if fc < 326.0 {
+        (n - 1, None)
+    } else {
+        (0, None)
+    }
+}
+
+/// NPC.cs 70095-70190: the emote exchange of `ai[0]` 3 (the NPC says the emote, its neighbour answers) and 4 (the same
+/// cycle, no bubbles), with `CanTalk`. The bubbles are `NewBubbleNPC` with the other anchor (`PickBubble::with_other`).
+fn talk_exchange(input: &FrameInput, state: &mut FrameState, num60: i32, fx: &mut FrameEffects) {
+    state.frame_counter += 1.0;
+    let num91 = state.frame;
+    let num62 = num60 - num91;
+    if !matches!(num62, 1 | 2) && !matches!(num62, 4 | 5) && num91 != 0 {
+        state.frame = 0;
+        state.frame_counter = 0.0;
+    }
+    let fc = state.frame_counter;
+    let is3 = input.ai0 == 3.0;
+    let (index, this_time, neighbour_time) = if is3 {
+        let (i, t) = exchange_frames_3(fc, num60);
+        let (_, nt) = exchange_frames_4(fc, num60);
+        (i, t, nt)
+    } else {
+        (exchange_frames_4(fc, num60).0, None, None)
+    };
+    if is3 {
+        if let Some(time) = this_time {
+            fx.pick_bubble = Some(PickBubble { time, on_neighbour: false, with_other: true });
+        }
+        if let (Some(time), Some(nb)) = (neighbour_time, input.talk.neighbour) {
+            if nb.can_talk {
+                fx.pick_bubble = Some(PickBubble { time, on_neighbour: true, with_other: true });
+            }
+        }
+    }
+    state.frame = index;
+    if state.frame_counter >= 420.0 {
+        state.frame_counter = 0.0;
+    }
+}
+
+/// The frame cycle of `ai[0]` 16 and 17 (`num97`) and the emote times at `frameCounter` 40 and 100 (45) and 160 (75).
+fn pair_frames(fc: f64, n: i32) -> (i32, Option<i32>) {
+    let idx = if fc < 10.0 {
+        0
+    } else if fc < 16.0 {
+        n - 5
+    } else if fc < 22.0 {
+        n - 4
+    } else if fc < 28.0 {
+        n - 5
+    } else if fc < 34.0 {
+        n - 4
+    } else if fc < 40.0 {
+        n - 5
+    } else if fc == 40.0 {
+        return (0, Some(45));
+    } else if fc < 70.0 {
+        n - 4
+    } else if fc < 76.0 {
+        n - 5
+    } else if fc < 82.0 {
+        n - 4
+    } else if fc < 88.0 {
+        n - 5
+    } else if fc < 94.0 {
+        n - 4
+    } else if fc < 100.0 {
+        n - 5
+    } else if fc == 100.0 {
+        return (0, Some(45));
+    } else if fc < 130.0 {
+        n - 4
+    } else if fc < 136.0 {
+        n - 5
+    } else if fc < 142.0 {
+        n - 4
+    } else if fc < 148.0 {
+        n - 5
+    } else if fc < 154.0 {
+        n - 4
+    } else if fc < 160.0 {
+        n - 5
+    } else if fc == 160.0 {
+        return (0, Some(75));
+    } else if fc < 220.0 {
+        n - 4
+    } else if fc < 226.0 {
+        n - 5
+    } else {
+        0
+    };
+    (idx, None)
+}
+
+/// NPC.cs 70195-70400: `ai[0]` 16 (the two NPCs say a fixed emote, 36-38, each to the other's bubble, the picks by the
+/// `localAI[2]`/`localAI[3]` counters of the pair) and 17 (the frame cycle only), with `CanTalk`. The neighbour's counter that
+/// vanilla increments is reported in `fx.neighbour_bump` (vanilla writes `Main.npc[ai[2]].localAI`, never this NPC's).
+fn talk_pair(input: &FrameInput, state: &mut FrameState, num60: i32, rng: &mut UnifiedRandom, fx: &mut FrameEffects) {
+    state.frame_counter += 1.0;
+    let num96 = state.frame;
+    let num62 = num60 - num96;
+    if !matches!(num62, 1 | 2) && !matches!(num62, 4 | 5) && num96 != 0 {
+        state.frame = 0;
+        state.frame_counter = 0.0;
+    }
+    let fc = state.frame_counter;
+    let (index, time) = pair_frames(fc, num60);
+    if let (true, Some(time), Some(nb)) = (input.ai0 == 16.0, time, input.talk.neighbour) {
+        // num99/num100: this NPC's localAI[2]/[3]; num102/num101: the neighbour's localAI[2]/[3].
+        let num99 = input.talk.local_ai[0];
+        let num100 = input.talk.local_ai[1];
+        let mut num102 = nb.local_ai[0];
+        let mut num101 = nb.local_ai[1];
+        let num103 = 3 - num99 - num100;
+        let num104 = if fc == 40.0 {
+            1
+        } else if fc == 100.0 {
+            2
+        } else if fc == 160.0 {
+            3
+        } else {
+            0
+        };
+        let num105 = 3 - num104;
+        let mut num106: i32 = -1;
+        let mut tries = 0;
+        while num106 < 0 {
+            tries += 1;
+            if tries >= 100 {
+                break;
+            }
+            num106 = rng.next_max(2);
+            if num106 == 0 && num102 >= num100 {
+                num106 = -1;
+            }
+            if num106 == 1 && num101 >= num99 {
+                num106 = -1;
+            }
+            if num106 == -1 && num105 <= num103 {
+                num106 = 2;
+            }
+        }
+        let mut bump = None;
+        if num106 == 0 {
+            num101 += 1;
+            bump = Some(1);
+        }
+        if num106 == 1 {
+            num102 += 1;
+            bump = Some(0);
+        }
+        let mut num108 = [38, 37, 36][rng.next_max(3) as usize];
+        let mut num109 = num108;
+        match num106 {
+            0 => {
+                num109 = match num108 {
+                    38 => 37,
+                    37 => 36,
+                    _ => 38,
+                }
+            }
+            1 => {
+                num109 = match num108 {
+                    38 => 36,
+                    37 => 38,
+                    _ => 37,
+                }
+            }
+            _ => {}
+        }
+        if num105 == 0 {
+            if num101 >= 2 {
+                num108 -= 3;
+            }
+            if num102 >= 2 {
+                num109 -= 3;
+            }
+        }
+        fx.pair = Some(EmotePair { this: num108, neighbour: num109, time });
+        fx.neighbour_bump = bump;
+    }
+    state.frame = index;
+    if state.frame_counter >= 420.0 {
+        state.frame_counter = 0.0;
+    }
+}
 
 /// The town block's branch for types 21, 31 and 73 (NPC.cs 69425-70570: the `case 21:`/`31:`/`73:` labels share the
 /// block's body; these types take the grounded `velocity.X` branches and the airborne tail, and the `ai[0] == 1001`
@@ -226,7 +503,7 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         return true;
     }
     if TOWN_PLAIN_GROUP.contains(&input.npc_type) || TOWN_PET_SLIME_GROUP.contains(&input.npc_type) || TOWN_EXTRA_GROUP.contains(&input.npc_type) {
-        if !town_ai0_handled(input.npc_type, input.ai0, effects.is_some()) {
+        if !town_ai0_handled(input, effects.is_some()) {
             return false;
         }
         if input.texture_loaded {
@@ -251,12 +528,14 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
 
 /// Whether the town block's `ai[0]` value is handled for a plain type, a pet or a slime. Pets and slimes take the grounded
 /// tail for `ai[0]` 3, 4, 7, 16, 17 and 19 (`CanTalk` and the 7/19 branch both leave them out), so those are handled.
-fn town_ai0_handled(npc_type: i32, ai0: f32, with_effects: bool) -> bool {
-    if ai0.fract() == 0.0 && TOWN_PET_SLIME_GROUP.contains(&npc_type) && matches!(ai0 as i32, 3 | 4 | 7 | 16 | 17 | 19) {
-        return true;
+fn town_ai0_handled(input: &FrameInput, with_effects: bool) -> bool {
+    let ai0 = input.ai0;
+    let npc_type = input.npc_type;
+    if ai0.fract() == 0.0 && matches!(ai0 as i32, 3 | 4 | 16 | 17) {
+        // With `CanTalk` the emote exchange runs (it draws emotes and needs the neighbour); without it the tail runs.
+        return if input.talk.can_talk { with_effects && input.talk.neighbour.is_some() } else { true };
     }
-    // Not town-like (no `CanTalk`): ai[0] 3, 4, 16 and 17 take the tail. 633 is town-like and needs the emote.
-    if ai0.fract() == 0.0 && TOWN_EXTRA_GROUP.contains(&npc_type) && matches!(ai0 as i32, 3 | 4 | 16 | 17) && talk_row(npc_type).is_none() {
+    if ai0.fract() == 0.0 && TOWN_PET_SLIME_GROUP.contains(&npc_type) && matches!(ai0 as i32, 7 | 19) {
         return true;
     }
     plain_ai0_handled(ai0, with_effects)
@@ -375,7 +654,7 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         if fc < 16.0 {
         } else if fc == 16.0 {
             if let Some((_, fx)) = effects.as_mut() {
-                fx.pick_bubble = Some(112);
+                fx.pick_bubble = Some(PickBubble { time: 112, on_neighbour: false, with_other: false });
             }
         } else if fc < 128.0 {
             num74 = if fc % 16.0 < 8.0 { num60 - 2 } else { 0 };
@@ -383,11 +662,25 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         } else if fc != 160.0 {
             num74 = if fc < 220.0 { if fc % 12.0 < 6.0 { num60 - 2 } else { 0 } } else { 0 };
         } else if let Some((_, fx)) = effects.as_mut() {
-            fx.pick_bubble = Some(60);
+            fx.pick_bubble = Some(PickBubble { time: 60, on_neighbour: false, with_other: false });
         }
         state.frame = num74;
         if state.frame_counter >= 220.0 {
             state.frame_counter = 0.0;
+        }
+        return;
+    }
+    if input.talk.can_talk && (ai0 == 3.0 || ai0 == 4.0) {
+        // NPC.cs 70095-70190 (`CanTalk`). The gate guarantees the effects and the neighbour.
+        if let Some((_, fx)) = effects.as_mut() {
+            talk_exchange(input, state, num60, fx);
+        }
+        return;
+    }
+    if input.talk.can_talk && (ai0 == 16.0 || ai0 == 17.0) {
+        // NPC.cs 70195-70400 (`CanTalk`): the random draws come from the presentation stream.
+        if let Some((rng, fx)) = effects {
+            talk_pair(input, state, num60, rng, fx);
         }
         return;
     }
@@ -1071,7 +1364,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -1125,7 +1418,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
     }
 
     #[test]
@@ -1155,7 +1448,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }, &mut st);
                 st.frame
             })
             .collect();
@@ -1169,7 +1462,7 @@ mod tests {
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
         let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
-        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
         advance(&swing(9.0), &mut st);
@@ -1197,7 +1490,7 @@ mod tests {
     }
 
     fn skeleton(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
     }
 
     #[test]
@@ -1244,7 +1537,7 @@ mod tests {
     }
 
     fn town(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
     }
 
     #[test]
@@ -1355,7 +1648,7 @@ mod tests {
             assert!(advance(&town(t, 0.0, 0.0, 0.0, 1), &mut st), "type {t} is handled for ai[0] 0");
             let mut st2 = FrameState::default();
             assert!(advance(&town(t, 2.0, 0.0, 0.0, 1), &mut st2), "type {t} is handled for ai[0] 2");
-            assert!(!advance(&town(t, 3.0, 0.0, 0.0, 1), &mut st2), "ai[0] 3 (CanTalk) is not ported");
+            assert!(advance(&town(t, 3.0, 0.0, 0.0, 1), &mut st2), "ai[0] 3 without CanTalk takes the tail");
         }
     }
 
@@ -1371,7 +1664,7 @@ mod tests {
             let mut fx = FrameEffects::default();
             assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
             assert!((0..num60).contains(&st.frame), "frame {} in range (tick {tk})", st.frame);
-            if let Some(t) = fx.pick_bubble {
+            if let Some(PickBubble { time: t, .. }) = fx.pick_bubble {
                 at.push(tk);
                 times.push(t);
             }
@@ -1390,11 +1683,95 @@ mod tests {
     fn town_plain_leaves_unported_states_alone() {
         let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
         let before = st;
-        // 6, 11 and 24 (the spawns, without effects), 3/4 and 16/17 (CanTalk) are not handled: false, and the state is
-        // left alone. (7 and 19 are handled without effects; only their bubble needs `advance_fx`.)
-        for ai0 in [6.0, 11.0, 24.0, 3.0, 4.0, 16.0, 17.0] {
+        // 6, 11 and 24 (the spawns, without effects) are not handled: false, and the state is left alone. (7 and 19 are
+        // handled without effects; only their bubble needs `advance_fx`.) 3/4 and 16/17 without CanTalk take the tail.
+        for ai0 in [6.0, 11.0, 24.0] {
             assert!(!advance(&town(22, ai0, 1.0, 0.0, 1), &mut st));
             assert_eq!(st, before);
         }
+    }
+
+    fn talking(ai0: f32, nb_can_talk: bool) -> FrameInput {
+        let talk = Talk {
+            can_talk: true,
+            local_ai: [0, 0],
+            neighbour: Some(Neighbour { npc_type: 22, can_talk: nb_can_talk, local_ai: [0, 0] }),
+        };
+        FrameInput { talk, ..town(22, ai0, 0.0, 0.0, 1) }
+    }
+
+    #[test]
+    fn talk_exchange_3_says_at_216_and_320_and_the_neighbour_answers_at_70() {
+        let mut rng = UnifiedRandom::new(5);
+        let mut st = FrameState::default();
+        let i = talking(3.0, true);
+        let mut got = Vec::new();
+        for tk in 1..=320 {
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
+            assert!((0..(frame_count(22) - town_row(22).expect("row").attack_frame_count)).contains(&st.frame));
+            if let Some(b) = fx.pick_bubble {
+                got.push((tk, b));
+            }
+        }
+        let b = |time, on_neighbour| PickBubble { time, on_neighbour, with_other: true };
+        assert_eq!(got, vec![(70, b(90, true)), (216, b(70, false)), (320, b(100, false))]);
+    }
+
+    #[test]
+    fn talk_exchange_neighbour_that_cannot_talk_gets_no_bubble_and_ai0_4_none() {
+        let mut rng = UnifiedRandom::new(6);
+        for ai0 in [3.0, 4.0] {
+            let i = talking(ai0, false);
+            let mut st2 = FrameState::default();
+            for _ in 0..320 {
+                let mut fx = FrameEffects::default();
+                advance_fx(&i, &mut st2, &mut rng, &mut fx);
+                if ai0 == 4.0 {
+                    assert!(fx.pick_bubble.is_none(), "ai[0] 4 spawns no bubble");
+                }
+                if let Some(b) = fx.pick_bubble {
+                    assert!(!b.on_neighbour && b.time != 90, "a non-talking neighbour does not answer");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn talk_pair_16_says_fixed_emotes_at_40_100_160_and_17_says_nothing() {
+        let mut rng = UnifiedRandom::new(7);
+        let mut st = FrameState::default();
+        let i = talking(16.0, true);
+        let mut got = Vec::new();
+        for tk in 1..=320 {
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
+            if let Some(p) = fx.pair {
+                got.push((tk, p.time));
+                assert!([36, 37, 38, 33, 34, 35].contains(&p.this) && [36, 37, 38, 33, 34, 35].contains(&p.neighbour));
+            }
+            if fx.neighbour_bump.is_some() {
+                assert!(fx.pair.is_some(), "the counter moves only with the pair");
+            }
+        }
+        assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), vec![40, 100, 160]);
+        assert_eq!(got.iter().map(|g| g.1).collect::<Vec<_>>(), vec![45, 45, 75]);
+        let mut st17 = FrameState::default();
+        let j = talking(17.0, true);
+        for _ in 0..320 {
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&j, &mut st17, &mut rng, &mut fx));
+            assert!(fx.pair.is_none() && fx.neighbour_bump.is_none() && fx.pick_bubble.is_none());
+        }
+    }
+
+    #[test]
+    fn talk_pair_needs_the_effects_and_the_neighbour_when_it_talks() {
+        let mut st = FrameState::default();
+        let mut rng = UnifiedRandom::new(8);
+        assert!(!advance(&talking(16.0, true), &mut st), "CanTalk without effects is not handled");
+        let no_nb = FrameInput { talk: Talk { neighbour: None, ..talking(3.0, true).talk }, ..talking(3.0, true) };
+        let mut fx = FrameEffects::default();
+        assert!(!advance_fx(&no_nb, &mut st, &mut rng, &mut fx), "no neighbour, no frame");
     }
 }

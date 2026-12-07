@@ -29,7 +29,8 @@ use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_
 use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
-use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
+use trs_present::cantalk;
+use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -147,6 +148,8 @@ pub struct PendingEffect {
     /// The `PickNPCEmote` context of this tick's `pick_bubble` (`ai[0]` 7/19), filled by
     /// [`Npcs::attach_emote_contexts`]; `None` when the tick has no such bubble.
     pub pick: Option<EmoteContext>,
+    /// `Main.npc[ai[2]]`'s slot for the emote exchange (`ai[0]` 3/4/16/17), `None` for the other states.
+    pub neighbour: Option<usize>,
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -164,6 +167,9 @@ pub struct Counts {
 struct Slot {
     npc_type: i32,
     state: FrameState,
+    /// The presentation overlay of `localAI[2]` and `localAI[3]` (the emote counters of `ai[0]` 16). Vanilla writes them
+    /// on the NPC and its neighbour; the simulation's own `localAI` is not written here. Reset with the slot.
+    local_ai: [i32; 2],
 }
 
 /// The NPC layer of the client.
@@ -250,10 +256,15 @@ impl Npcs {
     pub fn attach_emote_contexts(&self, pending: &mut [PendingEffect], world: &World) {
         let geo = WorldGeo::of(world);
         let snap_world = self.snap_world.unwrap_or_default();
+        let row_of = |i: usize| self.snap_rows.iter().find(|r| r.kind == SNAP_NPC && r.index == i as i32);
         for p in pending.iter_mut().filter(|p| p.fx.pick_bubble.is_some()) {
-            let Some(npc) = self.snap_rows.iter().find(|r| r.kind == SNAP_NPC && r.index == p.index as i32) else { continue };
+            let Some(pb) = p.fx.pick_bubble else { continue };
+            // The bubble's NPC is this one, or the neighbour (`NewBubbleNPC(nPC, ..., this)`); the other anchor is the other NPC.
+            let (own, other) = if pb.on_neighbour { (p.neighbour, Some(p.index)) } else { (Some(p.index), p.neighbour) };
+            let Some(npc) = own.and_then(row_of) else { continue };
+            let other_row = if pb.with_other { other.and_then(row_of) } else { None };
             let player = nearest_player(&self.snap_rows, center_of(npc)).unwrap_or_default();
-            p.pick = Some(emote_ctx::context(&snap_world, &geo, npc, &player, None, &self.snap_rows));
+            p.pick = Some(emote_ctx::context(&snap_world, &geo, npc, &player, other_row.map(|r| r.type_), &self.snap_rows));
         }
     }
 
@@ -342,9 +353,26 @@ impl Npcs {
                 if self.slots.len() <= r.index {
                     self.slots.resize(r.index + 1, Slot::default());
                 }
+                if self.slots.len() <= r.index {
+                    self.slots.resize(r.index + 1, Slot::default());
+                }
+                let talk_state = matches!(r.ai[0], 3.0 | 4.0 | 16.0 | 17.0);
+                let nb_index = if talk_state { Some(r.ai[2] as usize) } else { None };
+                let nb_row = nb_index.and_then(|i| self.rows.iter().find(|x| x.index == i));
+                let nb_local = nb_index.and_then(|i| self.slots.get(i)).map_or([0, 0], |s| s.local_ai);
+                let talk = Talk {
+                    can_talk: cantalk::can_talk(r.type_, r.snap.ai_style, r.velocity[1]),
+                    local_ai: self.slots[r.index].local_ai,
+                    neighbour: nb_row.map(|x| Neighbour {
+                        npc_type: x.type_,
+                        can_talk: cantalk::can_talk(x.type_, x.snap.ai_style, x.velocity[1]),
+                        local_ai: nb_local,
+                    }),
+                };
+                let neighbour = nb_row.map(|x| x.index);
                 let slot = &mut self.slots[r.index];
                 if slot.npc_type != r.type_ {
-                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() } };
+                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() }, local_ai: [0, 0] };
                 }
                 let input = FrameInput {
                     npc_type: r.type_,
@@ -355,12 +383,20 @@ impl Npcs {
                     ai0: r.ai[0],
                     ai1: r.ai[1],
                     texture_loaded: self.tex.contains_key(&r.type_),
+                    talk,
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
+                if let (Some(k), Some(nb)) = (fx.neighbour_bump, neighbour) {
+                    // vanilla's `Main.npc[ai[2]].localAI[2 or 3]++`: the neighbour's overlay counter.
+                    if self.slots.len() <= nb {
+                        self.slots.resize(nb + 1, Slot::default());
+                    }
+                    self.slots[nb].local_ai[k] += 1;
+                }
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour });
                 }
             }
         }
@@ -501,7 +537,7 @@ impl Npcs {
 pub fn unwired_without_effects(pending: &[PendingEffect]) -> u32 {
     pending
         .iter()
-        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.pick_bubble.is_some()) + u32::from(p.fx.burst.is_some()))
+        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.pick_bubble.is_some()) + u32::from(p.fx.pair.is_some()) + u32::from(p.fx.burst.is_some()))
         .sum()
 }
 
@@ -520,10 +556,10 @@ mod tests {
         n.snap_rows = vec![player, dead, town];
         n.snap_world = Some(WorldSnap { day_time: 1, ..WorldSnap::default() });
         let world = World::new(8, 8);
-        let fx = FrameEffects { pick_bubble: Some(112), ..FrameEffects::default() };
+        let fx = FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() };
         let mut pending = vec![
-            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None },
-            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None },
+            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None },
+            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None },
         ];
         n.attach_emote_contexts(&mut pending, &world);
         let ctx = pending[0].pick.as_ref().expect("the NPC row is in the snapshot");
@@ -574,6 +610,7 @@ mod tests {
                 ai0: 0.0,
                 ai1: 0.0,
                 texture_loaded: true,
+                talk: Default::default(),
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();
@@ -636,6 +673,51 @@ mod tests {
     }
 
     #[test]
+    fn a_talking_pair_makes_the_exchange_on_both_sides_and_counts_the_neighbour() {
+        // Slot 0 is the speaker (ai[0] given), slot 1 its neighbour (ai[2] of slot 0); both are town-like and grounded.
+        let town = |index: i32, ai0: f32, ai2: f32| EntitySnap { ai: [ai0, 0.0, ai2, 0.0], ai_style: 7, ..row(index, 22) };
+        let mut n = Npcs::new(vec![Row::of(&town(0, 3.0, 1.0)), Row::of(&town(1, 0.0, 0.0))]);
+        n.tex.insert(22, (TextureId::WHITE, (34, 54)));
+        let tick = Duration::from_secs_f64(1.0 / 60.0);
+        let (mut at_70, mut at_216) = (None, None);
+        for t in 1..=320 {
+            for p in n.advance(tick) {
+                if let Some(pb) = p.fx.pick_bubble {
+                    if t == 70 {
+                        at_70 = Some((p.index, p.neighbour, pb));
+                    }
+                    if t == 216 {
+                        at_216 = Some((p.index, p.neighbour, pb));
+                    }
+                }
+            }
+        }
+        // The neighbour answers at 70 (its bubble, with this NPC as the other anchor); this NPC says at 216 and 320.
+        let want = |on_neighbour: bool, time: i32| PickBubble { time, on_neighbour, with_other: true };
+        assert_eq!(at_216, Some((0, Some(1), want(false, 70))));
+        assert_eq!(at_70, Some((0, Some(1), want(true, 90))), "70: the neighbour's bubble at 90");
+    }
+
+    #[test]
+    fn the_neighbour_counter_of_the_pair_is_the_overlay_and_resets_with_the_slot() {
+        let pair = |ai0: f32| vec![Row::of(&EntitySnap { ai: [ai0, 0.0, 1.0, 0.0], ai_style: 7, ..row(0, 22) }), Row::of(&EntitySnap { ai_style: 7, ..row(1, 22) })];
+        let mut n = Npcs::new(pair(16.0));
+        n.tex.insert(22, (TextureId::WHITE, (34, 54)));
+        let tick = Duration::from_secs_f64(1.0 / 60.0);
+        let mut bumps = 0;
+        let mut pairs = 0;
+        for _ in 0..330 {
+            for p in n.advance(tick) {
+                bumps += usize::from(p.fx.neighbour_bump.is_some());
+                pairs += usize::from(p.fx.pair.is_some());
+            }
+        }
+        assert_eq!(pairs, 3, "the emote pairs at 40, 100 and 160");
+        assert_eq!(n.slots[1].local_ai.iter().sum::<i32>(), bumps as i32, "every bump is in the neighbour's overlay");
+        assert_eq!(n.slots[0].local_ai, [0, 0], "vanilla writes only the neighbour's counters");
+    }
+
+    #[test]
     fn an_emote_anchor_is_the_npc_top_at_the_frame_position() {
         // Entity.Top is (position.x + width / 2, position.y); VisualPosition is the position (emote anchors read both).
         let n = Npcs::new(vec![Row::of(&EntitySnap { x: 100.0, y: 50.0, prev_x: 90.0, prev_y: 50.0, direction: -1, ..row(4, 637) })]);
@@ -665,11 +747,12 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, neighbour_bump: None },
             pick: None,
+            neighbour: None,
         };
         assert_eq!(unwired_without_effects(&[p.clone()]), 4);
-        let bubble = PendingEffect { fx: FrameEffects { pick_bubble: Some(112), ..FrameEffects::default() }, ..p };
+        let bubble = PendingEffect { fx: FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() }, ..p };
         assert_eq!(unwired_without_effects(&[bubble]), 1, "a picked bubble is one spawn");
     }
 }
