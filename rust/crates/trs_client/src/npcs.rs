@@ -5,7 +5,7 @@
 //! (`Main.timeForVisualEffects`, `Main.GlobalTimeWrappedHourly`) are held the same way: the dump's values, advanced by one
 //! step per fixed tick that the layer counts (vanilla's per-update steps), see [`Npcs::visual_clocks`]. Each fixed tick
 //! (60 a second, the effects' accumulator rule) advances the draw-time frame of every row whose type is in
-//! [`PORTED_DRAW`] with `npc_frame::advance_fx`. The presentation state (`FrameState`) is kept per slot and reset when
+//! [`PORTED_DRAW`] (generated, see `npc_ported_draw`) with `npc_frame::advance_fx`. The presentation state (`FrameState`) is kept per slot and reset when
 //! the slot's type changes; a spawn that keeps the type cannot be seen in one held tick.
 //!
 //! Drawing: `npc_draw::generic_draw` at the interpolated position (`mix(prev, cur, alpha)`), the light at the NPC's centre
@@ -36,6 +36,7 @@ use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
 
 use crate::content::Content;
+use crate::npc_ported_draw::{is_ported, PORTED_DRAW};
 use crate::effects::{zoomed, Effects};
 use crate::entities::view_of;
 use crate::emote_ctx::{self, center_of, nearest_player, WorldGeo};
@@ -49,34 +50,15 @@ const MAX_TICKS_PER_FRAME: u32 = 8;
 /// The presentation stream's seed for the frame effects (fixed, so headless runs repeat; the effects use 1).
 const SEED: i32 = 2;
 
-/// The types with a ported draw path (the one dispatch point; plan 69, 7c part 4): the generic draw (`generic_draw`) and
-/// the frame group, both checked against vanilla. The draw record (`tools/npc-draw-compare.py`, the probe's DRAW_RECORD)
-/// and the frame sequence (`npc_frame_check`) agree for every type here.
-/// - the walk group (1, 16) and the flyer group (2, 169);
-/// - the fighter group (3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342,
-///   536, 590, 691), the armed zombies (430-436, 591) and the skeleton group (21, 31, 73);
-/// - the town block's plain group and its pets and slimes (plan 69, 7c part 4, step 1): 17, 18, 19, 20, 22, 26, 27, 28,
-///   37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353, 368, 462, 489, 534, 550, 588,
-///   632, 633, 637, 638, 656, 670, 678, 679, 680, 682, 684, 44, 77. Their dust bursts, gore and emotes are spawned by
-///   [`Effects::spawn_npc_effects`]; the emotes of `ai[0]` 3/4, 7/19 and 16/17 (`PickNPCEmote`) are not made yet.
+/// The types with a ported draw path are `npc_ported_draw::PORTED_DRAW` (generated from the all-types sweep, plan 69 7c part
+/// 5: `tools/gen-npc-ported-draw.py`); [`ported`] is the one dispatch point. Each enabled type has its draw and its frame
+/// checked against vanilla by the sweep (`tools/npc-sweep-compare.py`). The frame of a type with no frame group is the
+/// static frame (checked the same way). 668 (the Deerclops) and 677 (the Faeling) have their own draws
+/// (`deerclops_draw`, `faeling_draw`); 668's frame is the simulation's (the snapshot's `frame`, from `frame_sim`), and 677
+/// reads its trail from the dump's trail table (without that table the layer keeps its stand-in box).
 ///
-/// 668 (the Deerclops) and 677 (the Faeling) have their own draws (`deerclops_draw`, `faeling_draw`): the layer calls them.
-/// 668's frame is the simulation's (the snapshot's `frame`, from `frame_sim`), so it has no frame group here. 677 reads its
-/// trail from the dump's trail table; without that table the layer keeps its stand-in box.
-///
-/// Not here, and why (plan 69, 7c part 4 status): 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask draws not
-/// ported); 681 (portrait shader) and 683 and 687 (the time-dependent GetAlpha); 676 (the same portrait shader).
-pub const PORTED_DRAW: [i32; 85] = [
-    1, 2, 16, 169, //
-    3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691, //
-    430, 431, 432, 433, 434, 435, 436, 591, //
-    21, 31, 73, //
-    17, 18, 19, 20, 22, 26, 27, 28, 37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353,
-    368, 462, 489, 534, 550, 588, 632, 633, //
-    637, 638, 656, 670, 678, 679, 680, 682, 684, //
-    44, 77, //
-    668, 677,
-];
+/// Not drawn by the layer, and why (plan 69, 7c part 4 status): 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask
+/// draws not ported); 681 (portrait shader) and 683 and 687 (the time-dependent GetAlpha); 676 (the same portrait shader).
 
 /// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
 /// keeps the stand-in. 8 is listed without the `Main.getGoodWorld` test (the layer cannot read it): stand-in for 8 always.
@@ -145,7 +127,7 @@ fn neighbour_counters_of(r: &Row) -> [i32; 2] {
 
 /// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
 pub fn ported(r: &Row) -> bool {
-    PORTED_DRAW.contains(&r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
+    is_ported(r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
 }
 
 /// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick, and
@@ -462,7 +444,8 @@ impl Npcs {
                 height: r.height,
                 scale: r.scale,
                 rotation: r.rotation,
-                sprite_direction: r.sprite_direction,
+                // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
+                sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,
                 alpha: r.alpha,
                 color: r.color,
@@ -619,7 +602,11 @@ mod tests {
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();
-            assert!(advance_fx(&input, &mut state, &mut rng, &mut fx), "type {t} has no frame group");
+            // A type with no frame group keeps its static frame: the all-types sweep (tools/npc-sweep-compare.py) checks that
+            // vanilla's frame for it is that static one, so it has nothing to test here.
+            if !advance_fx(&input, &mut state, &mut rng, &mut fx) {
+                continue;
+            }
             assert_eq!(fx, FrameEffects::default(), "type {t} spawns effects at idle");
             if skeleton {
                 let hold = FrameInput { ai0: 1001.0, ..input };
