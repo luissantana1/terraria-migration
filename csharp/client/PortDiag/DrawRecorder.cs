@@ -65,4 +65,11 @@ public static class DrawRecorder
 		if (On) Line(caller, "pos+src+rot+origin+fscale", texture, V(position), sourceRectangle, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth);
 		sb.Draw(texture, position, sourceRectangle, color, rotation, origin, scale, effects, layerDepth);
 	}
+
+	public static void Draw(SpriteBatch sb, Texture2D texture, Rectangle destinationRectangle, Rectangle? sourceRectangle, Color color,
+		float rotation, Vector2 origin, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
+	{
+		if (On) Line(caller, "dstrect+src+rot+origin", texture, R(destinationRectangle), sourceRectangle, color, rotation, origin, Vector2.One, effects, layerDepth);
+		sb.Draw(texture, destinationRectangle, sourceRectangle, color, rotation, origin, effects, layerDepth);
+	}
 }

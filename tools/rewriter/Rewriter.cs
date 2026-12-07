@@ -3599,12 +3599,13 @@ internal static class Program
 	{
 		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, float, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
 		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
 	};
 
 	private static bool IsDrawRecordMethod(string name) =>
 		name == "DrawNPC" || name.StartsWith("DrawNPC", StringComparison.Ordinal)
 		|| name == "DrawProj" || name.StartsWith("DrawProjDirect", StringComparison.Ordinal)
-		|| name == "DrawDust";
+		|| name == "DrawDust" || name == "EntitySpriteDraw";
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
@@ -3631,9 +3632,10 @@ internal static class Program
 				return base.VisitInvocationExpression(node);
 
 			var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
-			var cls = node.Ancestors().OfType<ClassDeclarationSyntax>().FirstOrDefault();
-			if (method == null || cls == null || cls.Identifier.ValueText != "Main" || !IsDrawRecordMethod(method.Identifier.ValueText))
-				return base.VisitInvocationExpression(node);
+			var cls = node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+			bool inScope = method != null && cls != null && ((cls.Identifier.ValueText == "Main" && IsDrawRecordMethod(method.Identifier.ValueText))
+				|| (cls.Identifier.ValueText == "DrawData" && method.Identifier.ValueText == "Draw"));
+			if (!inScope) return base.VisitInvocationExpression(node);
 
 			string key = string.Join(", ", sym.Parameters.Select(p => p.Type.ToDisplayString()));
 			string where = _file + " " + method.Identifier.ValueText + " line " + (node.GetLocation().GetLineSpan().StartLinePosition.Line + 1);
@@ -3664,15 +3666,24 @@ internal static class Program
 	{
 		var spriteBatch = compilation.GetTypeByMetadataName("Microsoft.Xna.Framework.Graphics.SpriteBatch");
 		if (spriteBatch == null) { Console.Error.WriteLine("draw-record: SpriteBatch not found in the compilation; nothing written"); return 3; }
-		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/Main.cs"));
-		if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one Terraria/Main.cs; nothing written"); return 4; }
-		var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, Rel(tree.FilePath));
-		var output = rewriter.Visit(tree.GetRoot()).ToFullString();
-		foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);
-		foreach (var m in rewriter.Manual) Console.Error.WriteLine("  MANUAL (not rewritten): " + m);
-		if (rewriter.Manual.Count > 0 && apply) { Console.Error.WriteLine("draw-record: " + rewriter.Manual.Count + " MANUAL site(s); refusing to apply"); return 4; }
-		if (apply && rewriter.Edits > 0) File.WriteAllText(tree.FilePath, output);
-		Console.WriteLine("draw-record " + (apply ? "applied" : "would apply") + ": " + rewriter.Edits + " edit(s) in " + (rewriter.Edits > 0 ? 1 : 0) + " file(s), " + rewriter.Manual.Count + " manual");
+		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
+		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs" };
+		int edits = 0, manual = 0, files = 0;
+		foreach (var suffix in targets)
+		{
+			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
+			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, Rel(tree.FilePath));
+			var output = rewriter.Visit(tree.GetRoot()).ToFullString();
+			foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);
+			foreach (var m in rewriter.Manual) Console.Error.WriteLine("  MANUAL (not rewritten): " + m);
+			manual += rewriter.Manual.Count;
+			if (rewriter.Manual.Count > 0 && apply) { Console.Error.WriteLine("draw-record: " + rewriter.Manual.Count + " MANUAL site(s) in " + suffix + "; refusing to apply"); return 4; }
+			if (apply && rewriter.Edits > 0) File.WriteAllText(tree.FilePath, output);
+			edits += rewriter.Edits;
+			if (rewriter.Edits > 0) files++;
+		}
+		Console.WriteLine("draw-record " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + files + " file(s), " + manual + " manual");
 		return 0;
 	}
 
