@@ -510,6 +510,8 @@ impl Npcs {
                 num46: offsets[1],
                 num47: offsets[2],
                 screen: [cam.x, cam.y],
+                ai0: r.ai[0],
+                ai1: r.ai[1],
                 ai3: r.ai[3],
                 visual_time: time_for_visual_effects,
             };
@@ -666,6 +668,8 @@ mod tests {
                 texture_loaded: true,
                 talk: Default::default(),
                 host: None,
+                ai0: 0.0,
+                ai1: 0.0,
                 ai3: 0.0,
                 local_ai0: 0.0,
                 local_ai2: 0.0,

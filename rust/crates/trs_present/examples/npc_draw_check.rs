@@ -76,6 +76,8 @@ fn main() {
                 kv["townSlime"] == "1",
             ),
             screen: [sx, sy],
+            ai0: kv["ai0"].parse().unwrap(),
+            ai1: kv["ai1"].parse().unwrap(),
             ai3: 0.0,
             visual_time: kv["tfve"].parse().unwrap(),
         };

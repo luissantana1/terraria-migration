@@ -2900,3 +2900,23 @@ Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `wor
 | `PORTED_DRAW` | 465 | **471** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, GetAlpha in full and the aiStyle 10 white light): 475 PASS
+
+**Port.** `npc_draw.rs` `get_alpha` is now vanilla's whole method in its order (NPC.cs 94730-95007): type 1's `ai[1]` cases, 147/184 at
+`ai[1]` 1103/593, 402, 484, the 542-545 doubling, 681, 683/687, 658-660, 662, 454-459/521, 636, 583-585, 516, 522/523, 395/519, 370
+(`ai[0]`), 30/665, 25/59/60, 360, 655, 352, 72, 288, 289, 254-261 and 374/375/634/635, 549, 63/64/75/103/400. `NpcDraw` gains `ai0`/`ai1`
+(the client passes the row's; 147 and 184 were enabled without their `ai[1]` cases before). Not ported: type 1's `ai[1] == 8 &&
+Main.getGoodWorld` and 440's `Main.expertMode` (world flags; 440 is not enabled). `generic_draw` draws 34, 289 (aiStyle 10) and 72 with
+white light (Main.cs 23368).
+
+| Measure | Before (`6b82749`) | After |
+|---|---|---|
+| PASS | 472 | **475** (+635, 658, 659) |
+| NO_PORT_PATH | 221 | 218 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 471 | **474** |
+
+Their draws now match but their frames are not ported: 34, 72, 288, 352, 360, 374, 375, 634, 660, 687 (next). Smoke: `cargo test
+--release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.

@@ -57,6 +57,9 @@ pub struct NpcDraw {
     pub num47: f32,
     /// The screen position (`screenPos`).
     pub screen: [f32; 2],
+    /// `ai[0]` and `ai[1]`: GetAlpha's 370 and 147/184 exceptions read them.
+    pub ai0: f32,
+    pub ai1: f32,
     /// `ai[3]`: read by GetAlpha of type 694 only (0 for every other type).
     pub ai3: f32,
     /// `Main.timeForVisualEffects` (plan 69, 7c part 4): read by GetAlpha of type 683 (the town glow's yellow pulse).
@@ -84,6 +87,11 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     if (277..=280).contains(&n.npc_type) {
         light[0] = light[0].max(255);
         light[1] = light[1].max(175);
+    }
+    // Main.cs 23368-23371: `(aiStyle == 10 && type != 694) || type == 72` draws with white. aiStyle 10 is the SetDefaults
+    // style of 34, 289 and 694 (no AI changes it).
+    if matches!(n.npc_type, 34 | 289 | 72) {
+        light = COLOR_WHITE;
     }
     let alpha = get_alpha(n, light);
     out.push(sprite(
@@ -212,41 +220,53 @@ fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u
     out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
 }
 
-/// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-94995). The generic case: the light scaled by the alpha, then the
-/// shimmer. The type exceptions that return before the generic tail are here for the types the 7c part 3 step 5 batch
-/// lists: 694 (`ai[3]` and `frame.Y`), 402, 484, 681, 25, 59, 60 and 30 (and its twin 665, in the same branch), and the
-/// 542-545 doubling, which falls through to the generic tail. Not here yet: the other GetAlpha exceptions (types 1 (`ai[1]`
-/// cases), 147, 184, 454-459, 521, 636, 440, 583-585, 516, 522, 523, 395, 519, 370, 658-660, 662, 687, 360, 655, 352,
-/// 72, 288, 289, 254-261, 374, 375, 634, 635 and the rest, to 995). A type that has one is not in the generic path yet.
+/// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-95007): the light scaled by the alpha with the type exceptions, then
+/// the shimmer.
 pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
+    // NPC.cs 94730-95007, in vanilla's order. `IsABestiaryIconDummy` is false for the layer's NPCs. Not here: type 1's
+    // `ai[1] == 8 && Main.getGoodWorld` and 440's `Main.expertMode` (world flags the draw input does not carry; 440 is not
+    // drawn by the layer, and type 1's `ai[1]` cases are left out by the client's `ported`).
     let opacity = 1f32 - n.alpha as f32 / 255f32;
-    match n.npc_type {
-        694 => {
-            // ai[3] 3: the colour as is; 4: lerped to white by frame.Y / 40 / 17 (clamped); otherwise white.
-            if n.ai3 == 3f32 {
-                return new_color;
-            }
-            if n.ai3 == 4f32 {
-                let amount = (n.frame[1] as f32 / 40f32 / 17f32).clamp(0f32, 1f32);
-                return clerp(new_color, COLOR_WHITE, amount);
-            }
-            return COLOR_WHITE;
-        }
-        402 => return [255, 255, 255, 255],
-        484 => return [250, 250, 250, 200],
-        681 => return cmul(clerp(new_color, COLOR_WHITE, 0.4f32), opacity),
-        30 | 665 => return [250, 250, 250, 100],
-        25 | 59 | 60 => return [200, 200, 200, 0],
-        _ => {}
-    }
+    let t = n.npc_type;
     let f = (255 - n.alpha) as f32 / 255f32;
     let mut r = (new_color[0] as i32 as f32 * f) as i32;
     let mut g = (new_color[1] as i32 as f32 * f) as i32;
     let mut b = (new_color[2] as i32 as f32 * f) as i32;
     let mut a = new_color[3] as i32 - n.alpha;
-    if n.npc_type == 683 {
-        // NPC.cs 94961-94970 (GetAlpha, type 683 and 687): the pulse of `timeForVisualEffects` (a float, as vanilla casts
-        // it) lerps the colour to a yellow; the blue is at least the alpha-scaled blue, and the result is `* Opacity`.
+    if t == 694 {
+        // ai[3] 3: the colour as is; 4: lerped to white by frame.Y / 40 / 17 (clamped); otherwise white.
+        if n.ai3 == 3f32 {
+            return new_color;
+        }
+        if n.ai3 == 4f32 {
+            let amount = (n.frame[1] as f32 / 40f32 / 17f32).clamp(0f32, 1f32);
+            return clerp(new_color, COLOR_WHITE, amount);
+        }
+        return COLOR_WHITE;
+    }
+    if t == 1 && [364f32, 1104f32, 365f32, 1105f32, 366f32, 1106f32].contains(&n.ai1) {
+        return n.color;
+    }
+    if (t == 147 || t == 184) && (n.ai1 == 1103f32 || n.ai1 == 593f32) {
+        return [200, 200, 200, 100];
+    }
+    if t == 402 {
+        return [255, 255, 255, 255];
+    }
+    if t == 484 {
+        return [250, 250, 250, 200];
+    }
+    if (542..=545).contains(&t) && r + g + b > 10 && r + g + b >= 60 {
+        r = (r * 2).min(255);
+        g = (g * 2).min(255);
+        b = (b * 2).min(255);
+    }
+    if t == 681 {
+        return cmul(clerp(new_color, COLOR_WHITE, 0.4f32), opacity);
+    }
+    if t == 683 || t == 687 {
+        // The pulse of `timeForVisualEffects` (a float, as vanilla casts it) lerps the colour to a yellow; the blue is at least
+        // the alpha-scaled blue, and the result is `* Opacity`.
         let pulse = remap(wrapped_lerp(0.75, 1.0, (n.visual_time as f32 % 120f32) / 120f32), 0.0, 1.0, 0.5, 1.0);
         let mut result = cmul(clerp(new_color, [255, 255, 100, 255], 0.4f32 * pulse), opacity);
         if (result[2] as i32) < b {
@@ -254,16 +274,81 @@ pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
         }
         return result;
     }
-    if (254..=261).contains(&n.npc_type) {
-        // NPC.cs 94940-94946: the blue is 255, the red at least 100 and the green at least 150 (plan 69, 7c part 4 step 1).
-        b = 255;
-        r = r.max(100);
-        g = g.max(150);
+    if t == 658 || t == 659 || t == 660 {
+        return cmul(clerp(new_color, COLOR_WHITE, 0.4f32), opacity);
     }
-    if (542..=545).contains(&n.npc_type) && r + g + b > 10 && r + g + b >= 60 {
-        r = (r * 2).min(255);
-        g = (g * 2).min(255);
-        b = (b * 2).min(255);
+    if t == 662 {
+        let mut c = clerp(COLOR_WHITE, [0, 255, 255, 255], 0.5f32);
+        c[3] /= 4;
+        return cmul(c, opacity);
+    }
+    if (454..=459).contains(&t) || t == 521 {
+        let mut c = clerp(new_color, COLOR_WHITE, 0.4f32);
+        c[3] = 150;
+        return cmul(c, a as f32 / 255f32);
+    }
+    if t == 636 {
+        return cmul(clerp(new_color, COLOR_WHITE, 0.25f32), opacity);
+    }
+    if t == 583 || t == 584 || t == 585 {
+        return clerp(new_color, COLOR_WHITE, 0.5f32);
+    }
+    if t == 516 {
+        let v = n.alpha as u8;
+        return [v, v, v, v];
+    }
+    if t == 522 || t == 523 {
+        let v = (255 - n.alpha) as u8;
+        return [v, v, v, v];
+    }
+    if t == 395 || t == 519 {
+        return clerp(new_color, COLOR_WHITE, 0.4f32);
+    }
+    if t == 370 && n.ai0 != -1f32 && n.ai0 < 9f32 {
+        let num9 = (f + (1f32 - f) * 0.25f32).min(1f32);
+        b = (new_color[2] as i32 as f32 * num9) as i32;
+    }
+    if t == 30 || t == 665 {
+        return [250, 250, 250, 100];
+    }
+    if t == 25 || t == 30 || t == 665 || t == 59 || t == 60 {
+        return [200, 200, 200, 0];
+    }
+    if t == 360 {
+        return [new_color[0].max(75), new_color[1].max(175), 255, 255];
+    }
+    if t == 655 {
+        return [255, new_color[1].max(100), new_color[2].max(50), 255];
+    }
+    if t == 352 {
+        return [255, 255, 255, 200];
+    }
+    if t == 72 {
+        r = new_color[0] as i32;
+        g = new_color[1] as i32;
+        b = new_color[2] as i32;
+    } else {
+        if t == 288 {
+            return [200, 200, 200, 0];
+        }
+        if t == 289 {
+            return [250, 250, 250, 50];
+        }
+        if (254..=261).contains(&t) || t == 374 || t == 375 || t == 634 || t == 635 {
+            b = 255;
+            r = r.max(100);
+            g = g.max(150);
+        } else {
+            if t == 549 {
+                let c = clerp(new_color, COLOR_WHITE, 0.4f32);
+                return cmul(c, a as f32 / 255f32);
+            }
+            if t == 64 || t == 63 || t == 75 || t == 103 || t == 400 {
+                r = ((new_color[0] as i32 as f64 * 1.5) as i32).min(255);
+                g = ((new_color[1] as i32 as f64 * 1.5) as i32).min(255);
+                b = ((new_color[2] as i32 as f64 * 1.5) as i32).min(255);
+            }
+        }
     }
     if n.shimmer > 0f32 {
         let k = 1f32 - n.shimmer;
@@ -941,6 +1026,8 @@ mod tests {
             num46: 0.0,
             num47: 0.0,
             screen: [90.0, 190.0],
+            ai0: 0.0,
+            ai1: 0.0,
             ai3: 0.0,
             visual_time: 0.0,
         }
@@ -1018,6 +1105,8 @@ mod deerclops_tests {
             num46: 0.0,
             num47: 0.0,
             screen: [6000.0, 4500.0],
+            ai0: 0.0,
+            ai1: 0.0,
             ai3: 0.0,
             visual_time: 0.0,
         }
@@ -1097,6 +1186,8 @@ mod get_alpha_tests {
             num46: 0.0,
             num47: 0.0,
             screen: [0.0, 0.0],
+            ai0: 0.0,
+            ai1: 0.0,
             ai3,
             visual_time: 0.0,
         }

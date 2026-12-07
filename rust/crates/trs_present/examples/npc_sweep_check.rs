@@ -74,6 +74,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         num46: offsets[1],
         num47: offsets[2],
         screen: [sx, sy],
+        ai0: kv["ai0"].parse().unwrap(),
+        ai1: kv["ai1"].parse().unwrap(),
         ai3: 0.0,
         visual_time: kv["tfve"].parse().unwrap(),
     };
