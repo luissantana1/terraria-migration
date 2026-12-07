@@ -20,9 +20,9 @@
 //! * aiStyle 39 tail (78244-78277), for 153 ShadowFlame and 154 IceTortoise and every other aiStyle 39 type except
 //!   417: `rotation` and `spriteDirection` (the frame and `frameCounter` writes are draw-only).
 //!
-//! Not ported yet (the next part of 7c part 2): 576/577 DD2 ogres (the `frame.Y` state machine, 68460-68587), 668
-//! Deerclops (`frame.Y`, `frame.Width` 180, the attack helpers, 67649-67721) and 656 (the cross-NPC `localAI` write,
-//! 69502-). The draw-only frame writes of the types above are not ported (not read by gameplay).
+//! 576/577 DD2 ogres (`frame.Y` state machine and `frame.Width` 80, 68460-68587) and 668 Deerclops (`frame.Y`,
+//! `frame.Width` 180, the attack helpers, 67649-67721) are ported too. Not ported yet: 656 (the cross-NPC `localAI`
+//! write, 69502-). The draw-only frame writes of the types above are not ported (not read by gameplay).
 //!
 //! The `frame` fields of the record are not written here. A mod adds a case by adding a function and one arm in [`apply`].
 
@@ -78,9 +78,10 @@ fn sequence_frame(frames: &[i32], sequence: i32) -> i32 {
 }
 
 /// 576, 577 DD2 ogres (NPC.cs 68460-68587). `frame.Y` is an index; its state machine advances from its own value.
-/// `frame.Width = 80` is draw-only and not written here. With `ai[0] > 0` the state is `ai[1]`: 0, 2 and 1 are the three
-/// attack animations; anything else (`ai[0] <= 0`, or an `ai[1]` not listed) is the walk/idle state.
+/// `frame.Width = 80` is written first, as vanilla does (read by `HoverOverNPCs`). With `ai[0] > 0` the state is `ai[1]`:
+/// 0, 2 and 1 are the three attack animations; anything else (`ai[0] <= 0`, or an `ai[1]` not listed) is the walk/idle state.
 fn dd2_ogre(r: &mut NpcRecord) {
+    r.frame_width = 80;
     let mut n = r.frame_y;
     if r.ai[0] > 0.0 && r.ai[1] == 0.0 {
         r.sprite_direction = r.direction;
@@ -525,6 +526,18 @@ mod tests {
         r.sprite_direction = -1;
         apply(&mut r);
         assert_eq!({ r.sprite_direction }, -1);
+    }
+
+    #[test]
+    fn ogre_sets_frame_width_80_on_every_state() {
+        for (ai0, ai1) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)] {
+            let mut r = rec(576);
+            r.ai[0] = ai0;
+            r.ai[1] = ai1;
+            r.frame_width = 0;
+            apply(&mut r);
+            assert_eq!({ r.frame_width }, 80, "ai={ai0},{ai1}");
+        }
     }
 
     #[test]
