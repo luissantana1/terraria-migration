@@ -2256,3 +2256,35 @@ shows none. Decide in step 13 how the port's client shows the bubble (the server
 probe's `ai_style` on the scenario NPC), the neighbour's `ai[2]` slot and its `can_talk` (a neighbour fixture in the
 probe, slot k with `ai[2] = k`), and the port's `town_plain_group` to take the `CanTalk` branch for the plain types
 (today `town_ai0_handled` returns false for 3/4 on the plain group). Then the same probe/checker pattern as step 1.
+
+## 7c part 4 status (2026-12-07, emote batch: steps 1, 2 done; 3, 4 not)
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Snapshot v7 and the `EmoteContext` fields. Source per field: **player** (nearest, from the player rows): position and centre from the row (`x`, `y`, `width`/2, `height`/2), zones, `onFire`, `onFire2`, `poisoned`, `dead` from `EntitySnap.status` (v7 bits `SNAP_STATUS_*`), `selectedItem` type from `held_type` (v7), `statLife` from `life`, `statLifeMax2` from `life_max` (v7). **NPC** (anchored): type, centre, `position.Y`, fire and poison from the row and `status`. **World**: `day_time`, `time` and the clouds from `WorldSnap` (clouds are v7); the flags (expert, blood moon, eclipse, hard mode, pumpkin and snow moon, crimson, spawn meteor, party, DD2 ongoing and downed, the 24 `NPC.downedX`) from `WorldSnap.event_flags` (v7, bits `SNAP_EVENT_*`); max tiles, world surface and rock layer from the loaded `World` (`WorldGeo`). **Active NPC types** and **boss flag**: from the NPC rows (`status` bit 9). **other anchor**: not from the client yet (caller passes `None`; the 3/4 exchange needs it). Sweep: `SimSnapshotSweep` compares the world's new fields bit for bit and every row byte for byte. | done | `f3cabe2`, `031769a` |
+| 2. The client's NPC layer: `pick_bubble` (ai[0] 7/19) builds the context (`Npcs::attach_emote_contexts`) and calls `emote::new_bubble_npc` with the presentation stream; the fixed emote of ai[0] 11 (`fx.emote`) was already drawn by `Effects` (no change). Checks: see the commit message (the headless run, flag-off byte identity, light, sky, framing, tests). | done | `e3bcba5`, `7ab47a8` |
+| 3.1. 3/4 exchange (NPC.cs ~70095-70190): `CanTalk` of this NPC (`ai_style`, v6), `Main.npc[ai[2]]` (the neighbour's row, by slot from the rows), `CanTalk` of the neighbour, `PickNPCEmote` with the other anchor (`EmoteContext.other_type`, which step 1 leaves `None`) | not started | |
+| 3.2. 16/17 (NPC.cs 70195-70400): the fixed emotes 36-38 with times 45/75; `localAI[2]`/`[3]` written on the neighbour and on itself: needs a presentation-side overlay keyed by slot first (decide before coding) | not started | |
+| 3.3. 633's `ai[0]` 3/4/16/17 variants (same as 3.1 and 3.2) | not started | |
+| 4. Plan status (this section), Handoff, CLAUDE.md pointer | this section (partial) | this commit |
+
+**Limits of what is checked.** The sweep proves the packing is the same on both sides (same bytes, the sweep's
+`Same()` is bytewise), not that each bit means what the name says: the bits were checked by reading the code, and the
+headless bubble check used a scripted dump, not a live zone or event state. The emote ids of the client's bubbles are
+picked by `PickNPCEmote` and are not compared in the headless run (`emote_pick_check` covers the pick).
+
+**Found on the way (not fixed here, out of scope):** the `trs_client` test target did not compile at 2c1c057
+(`FrameEffects.pick_bubble` missing in a test literal), fixed in `031769a`; the `PendingEffect` test literal was fixed in `7ab47a8`. The snapshot
+decoder still accepts version 4 dumps with the current row size, which is wrong since v6 (row size changed); no
+caller uses them.
+
+**Decision still open (netcode, step 13).** The `netMode` question from the 2026-12-07 status above is unchanged: the
+client takes the netMode 0 branch (one bubble, on the client that draws the NPC).
+
+**Handoff (2026-12-07, after emote steps 1-2).** Next: 3.1 (the exchange). Needs: `other_type` from the neighbour row
+(`ai[2]` of this NPC's row is in the snapshot for every NPC row, see step 1 of 7c part 3), `can_talk` of both with their
+`ai_style` (rows carry it), the probe fixture with a neighbour (`csharp/spike/headless/DrawRecordProbe.cs`, the same
+pattern as the 7/19 check: `[frame-seq]` lines and `npc_frame_check`), and the `town_plain_group` branch for 3/4 (today
+`town_ai0_handled` returns false for 3/4 on the plain group). Then 3.2 with the overlay decided first. 633 last.
+Commands and the fixture: the headless bubble check is in the commit message of `7ab47a8`; the scripted dump was made
+from an oracle run (`SIM_SNAPSHOT_DUMP`, `NPC_FRAME_FIXTURE=1`, `ORACLE_SLOT=1`) and patched (ai[0], direction, velocity).
