@@ -311,6 +311,8 @@ fn main() {
                 half_brick: line.get("half_brick").boolean(),
                 slope: line.get("slope").int() as u8,
                 liquid: line.get("liquid").int() as u8,
+                honey: false,
+                lava: false,
             };
             tiles.insert((t[0].int() as i32, t[1].int() as i32), flags);
         } else if line.has("player") {

@@ -829,7 +829,7 @@ pub fn update_gore_slot(
     } else if special_ai(kind) != 3 && special_ai(kind) != 1 {
         update_gore_929(pool, i, world, rng);
     }
-    update_gore_tail(pool, i, world);
+    update_gore_tail(pool, i, dust_pool, dust_env, world, rng);
 }
 
 /// The frame factor of the shimmer drips (Gore.cs 929-1097): the brightness by row, 0 past row 14.
@@ -951,10 +951,27 @@ fn update_sticky_collision(pool: &mut GorePool, i: usize, world: &mut impl GoreW
     }
 }
 
-/// The end of `Gore.Update` (Gore.cs 1098-1155): the slope collision of the 907-909 smoke, the kill at full alpha and the
-/// gore light. The SpecialAI 1 and 3 movement (Gore_UpdateSail and Gore_UpdateLeaf) is not ported yet, so those gores
-/// do not move until block 3; every other type steps by its velocity.
-fn update_gore_tail(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld) {
+/// `Vector2.UnitY.RotatedBy(angle)` (FNA: the double `Math.Cos`/`Math.Sin`, then the float components).
+fn unit_y_rotated_by(angle: f32) -> Vec2 {
+    let (sin, cos) = (f64::from(angle).sin(), f64::from(angle).cos());
+    Vec2::new((cos * 0.0 - sin * 1.0) as f32, (sin * 0.0 + cos * 1.0) as f32)
+}
+
+/// `Vector2.ToRotation()`: `(float)Math.Atan2(Y, X)`.
+fn to_rotation(v: Vec2) -> f32 {
+    f64::from(v.y).atan2(f64::from(v.x)) as f32
+}
+
+/// The end of `Gore.Update` (Gore.cs 1098-1155): the slope collision of the 907-909 smoke, the SpecialAI 1 and 3 steps
+/// (sail and leaf), the kill at full alpha and the gore light. Every other type steps by its velocity.
+fn update_gore_tail(
+    pool: &mut GorePool,
+    i: usize,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
     let kind = pool.gore[i].kind;
     if (907..=909).contains(&kind) {
         // Gore.cs 1098-1109.
@@ -972,7 +989,8 @@ fn update_gore_tail(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld) {
         g.velocity = v;
     }
     match special_ai(kind) {
-        1 | 3 => {}
+        1 => update_gore_sail(pool, i, world),
+        3 => update_gore_leaf(pool, i, dust_pool, dust_env, world, rng),
         _ => {
             let v = pool.gore[i].velocity;
             pool.gore[i].position += v;
@@ -1020,6 +1038,182 @@ fn gore_box(g: &Gore, size: (i32, i32)) -> Rect {
 /// `new Rectangle((int)Main.player[i].position.X, (int)...Y, width, height)`.
 fn player_box(p: &PlayerView) -> Rect {
     Rect { x: p.position.x as i32, y: p.position.y as i32, width: p.width, height: p.height }
+}
+
+/// `Gore_UpdateSail` (Gore.cs 1285-1346): the sail falls with a sway, or drifts along the floor while it is falling.
+fn update_gore_sail(pool: &mut GorePool, i: usize, world: &mut impl GoreWorld) {
+    let kind = pool.gore[i].kind;
+    let texture_side = |world: &dyn GoreWorld| -> i32 {
+        let mut num: i32 = 32;
+        if let Some((w, h)) = world.gore_texture_size(kind) {
+            num = w;
+            if h < num {
+                num = h;
+            }
+        }
+        num
+    };
+    if pool.gore[i].velocity.y < 0.0 {
+        let num = (texture_side(&*world) as f32 * 0.9) as i32;
+        let scale = pool.gore[i].scale;
+        let g = &mut pool.gore[i];
+        let mut v = Vec2::new(g.velocity.x, 0.6);
+        let size = (num as f32 * scale) as i32;
+        v = world.tile_collision(g.position, v, size, size, false, false, 1);
+        v.x *= 0.97;
+        if f64::from(v.x) > -0.01 && f64::from(v.x) < 0.01 {
+            v.x = 0.0;
+        }
+        if g.time_left > 0 {
+            g.time_left -= 1;
+        } else {
+            g.alpha += 1;
+        }
+        g.velocity.x = v.x;
+        return;
+    }
+    let g = &mut pool.gore[i];
+    g.velocity.y += std::f32::consts::PI / 60.0;
+    let unit = unit_y_rotated_by(g.velocity.y);
+    let mut v = Vec2::new(unit.x * 2.0, unit.y.abs() * 3.0);
+    v *= 2.0;
+    let num2 = texture_side(&*world);
+    let size = (num2 as f32 * g.scale) as i32;
+    let before = v;
+    v = world.tile_collision(g.position, v, size, size, false, false, 1);
+    if v != before {
+        g.velocity.y = -1.0;
+    }
+    g.position += v;
+    g.rotation = to_rotation(v) + std::f32::consts::PI;
+    if g.time_left > 0 {
+        g.time_left -= 1;
+    } else {
+        g.alpha += 1;
+    }
+}
+
+/// `Gore_UpdateLeaf` (Gore.cs 1158-1284): a leaf that rides the water's surface when it is in liquid, and otherwise
+/// drifts and tumbles on the wind, with the tile and slope collision of its small box.
+fn update_gore_leaf(
+    pool: &mut GorePool,
+    i: usize,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    let kind = pool.gore[i].kind;
+    let position = pool.gore[i].position;
+    let vector = position + Vec2::new(6.0, 6.0) - Vec2::new(2.0, 2.0);
+    let vector = Vec2::new(vector.x, vector.y - 4.0);
+    let vector2 = position - vector;
+    if pool.gore[i].velocity.y < 0.0 {
+        let mut vector3 = Vec2::new(pool.gore[i].velocity.x, -0.2);
+        let num: i32 = (4f32 * 0.9) as i32;
+        let point = to_tile_coordinates(Vec2::new(num as f32 / 2.0, num as f32 / 2.0) + vector);
+        if !in_world(world, point.0, point.1) {
+            pool.gore[i].active = false;
+            return;
+        }
+        let Some(tile) = world.tile(point.0, point.1) else {
+            pool.gore[i].active = false;
+            return;
+        };
+        let num2 = 6;
+        let rectangle = Rect {
+            x: point.0 * 16,
+            y: point.1 * 16 + i32::from(tile.liquid) / 16,
+            width: 16,
+            height: 16 - i32::from(tile.liquid) / 16,
+        };
+        let value = Rect { x: vector.x as i32, y: vector.y as i32 + num2, width: num, height: num };
+        let flag = tile.liquid > 0 && rectangle.intersects(&value);
+        if flag {
+            if tile.honey {
+                vector3.x = 0.0;
+            } else if tile.lava {
+                pool.gore[i].active = false;
+                for _ in 0..5 {
+                    let spawn = Spawn { width: num, height: num, speed_y: -0.2, ..Spawn::at(position, 31) };
+                    new_dust(dust_pool, dust_env, world, rng, spawn);
+                }
+            } else {
+                vector3.x = world.wind_for_visuals();
+            }
+            if f64::from(pool.gore[i].position.y) > world.world_surface() * 16.0 {
+                vector3.x = 0.0;
+            }
+        }
+        if !solid_tile(world.tile(point.0, point.1 + 1)) && !flag {
+            let g = &mut pool.gore[i];
+            g.velocity.y = 0.1;
+            g.time_left = 0;
+            g.alpha += 20;
+        }
+        vector3 = world.tile_collision(vector, vector3, num, num, false, false, 1);
+        let g = &mut pool.gore[i];
+        if flag {
+            g.rotation = to_rotation(vector3) + std::f32::consts::PI / 2.0;
+        }
+        vector3.x *= 0.94;
+        if !flag || (f64::from(vector3.x) > -0.01 && f64::from(vector3.x) < 0.01) {
+            vector3.x = 0.0;
+        }
+        if g.time_left > 0 {
+            g.time_left -= disappear_speed(kind);
+        } else {
+            g.alpha += disappear_speed_alpha(kind);
+        }
+        g.velocity.x = vector3.x;
+        g.position.x += g.velocity.x;
+        return;
+    }
+    let g = &mut pool.gore[i];
+    g.velocity.y += std::f32::consts::PI / 180.0;
+    let unit = unit_y_rotated_by(g.velocity.y);
+    let mut vector4 = Vec2::new(unit.x * 1.0, unit.y.abs() * 1.0);
+    let num3 = 4;
+    if f64::from(g.position.y) < world.world_surface() * 16.0 {
+        vector4.x += world.wind_for_visuals() * 4.0;
+    }
+    let vector5 = vector4;
+    vector4 = world.tile_collision(vector, vector4, num3, num3, false, false, 1);
+    let (slope_pos, slope_vel) = world.slope_collision(vector, vector4, num3, num3, 1.0, false);
+    g.position = slope_pos;
+    vector4 = slope_vel;
+    g.position += vector2;
+    if vector4 != vector5 {
+        g.velocity.y = -1.0;
+    }
+    let size = Vec2::new(g.width(&*world), g.height(&*world));
+    let point2 = to_tile_coordinates(size * 0.5 + g.position);
+    if !in_world(world, point2.0, point2.1) {
+        g.active = false;
+        return;
+    }
+    let Some(tile2) = world.tile(point2.0, point2.1) else {
+        g.active = false;
+        return;
+    };
+    let num4 = 6;
+    let rectangle2 = Rect {
+        x: point2.0 * 16,
+        y: point2.1 * 16 + i32::from(tile2.liquid) / 16,
+        width: 16,
+        height: 16 - i32::from(tile2.liquid) / 16,
+    };
+    let value2 = Rect { x: vector.x as i32, y: vector.y as i32 + num4, width: num3, height: num3 };
+    if tile2.liquid > 0 && rectangle2.intersects(&value2) {
+        g.velocity.y = -1.0;
+    }
+    g.position += vector4;
+    g.rotation = to_rotation(vector4) + std::f32::consts::PI / 2.0;
+    if g.time_left > 0 {
+        g.time_left -= disappear_speed(kind);
+    } else {
+        g.alpha += disappear_speed_alpha(kind);
+    }
 }
 
 /// The `timeLeft` draws of the fading branches (Gore.cs 827-832 and 954-959): `Next(2)`, `Next(50)` and `Next(100)`.
@@ -2325,5 +2519,66 @@ mod update_tests {
         assert_eq!(drip_frame_factor(10), 0.5);
         assert_eq!(drip_frame_factor(14), 0.1);
         assert_eq!(drip_frame_factor(15), 0.0);
+    }
+
+    #[test]
+    fn leaf_falling_drifts_by_its_unit_y_and_turns() {
+        // Kind 910 (SpecialAI 3), velocity 0: Y gains pi / 180, the step is (-sin, cos) of it (the wind is 0), and the
+        // rotation is its angle plus pi / 2.
+        let mut pool = one(910, |_| {});
+        let mut world = rec_with(TileFlags::default());
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(1));
+        let a = std::f32::consts::PI / 180.0;
+        let g = &pool.gore[0];
+        assert!((g.velocity.y - a).abs() < 1e-7);
+        assert!((g.position.x - (640.0 - a.sin())).abs() < 1e-4);
+        assert!((g.position.y - (500.0 + a.cos())).abs() < 1e-4);
+        let r = (a.cos()).atan2(-a.sin()) + std::f32::consts::PI / 2.0;
+        assert!((g.rotation - r).abs() < 1e-4);
+    }
+
+    #[test]
+    fn leaf_rising_out_of_the_air_falls_and_fades() {
+        // Kind 910 with velocity.Y < 0 in air: the drop speed 0.1, the timer is out so the fade takes its step (1), and
+        // the sideways speed decays to zero (no liquid, so no wind).
+        let mut pool = one(910, |g| {
+            g.velocity = Vec2::new(2.0, -1.0);
+            g.time_left = 0;
+        });
+        tick(&mut pool, 0, &GoreEnv::default(), &mut rec_with(TileFlags::default()), &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.velocity.y, 0.1);
+        assert_eq!(g.velocity.x, 0.0);
+        assert_eq!(g.alpha, 21);
+        assert_eq!(g.position, Vec2::new(640.0, 500.0));
+    }
+
+    #[test]
+    fn leaf_in_lava_dies_and_throws_five_dust() {
+        let mut dust = DustPool::new(6000);
+        let mut pool = one(910, |g| {
+            g.velocity = Vec2::new(0.0, -1.0);
+            g.position = Vec2::new(640.0, 480.0);
+        });
+        let mut world = rec_with(TileFlags { active: true, liquid: 100, lava: true, ..TileFlags::default() });
+        let before = dust.dust.iter().filter(|d| d.active).count();
+        update_gore_slot(&mut pool, &mut dust, &dust_env(), 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(2));
+        assert!(!pool.gore[0].active);
+        assert_eq!(dust.dust.iter().filter(|d| d.active).count(), before + 5);
+    }
+
+    #[test]
+    fn sail_falling_steps_by_its_double_unit_vector() {
+        // Kind 860 (SpecialAI 1), velocity 0: Y gains pi / 60; the step is 2 * (2 sin, 3 |cos|) of it times 2 (the
+        // 2 and the 2 of vanilla's `*= 2f`), and the timer takes one step.
+        let mut pool = one(860, |_| {});
+        let mut world = rec_with(TileFlags::default());
+        tick(&mut pool, 0, &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(1));
+        let a = std::f32::consts::PI / 60.0;
+        let g = &pool.gore[0];
+        assert!((g.velocity.y - a).abs() < 1e-7);
+        assert!((g.position.x - (640.0 - a.sin() * 4.0)).abs() < 1e-3);
+        assert!((g.position.y - (500.0 + a.cos().abs() * 6.0)).abs() < 1e-3);
+        assert_eq!(g.time_left, GORE_TIME - 1);
     }
 }

@@ -186,6 +186,10 @@ pub struct TileFlags {
     pub slope: u8,
     /// `Tile.liquid` (0-255); `WetCollision` reads it.
     pub liquid: u8,
+    /// `Tile.honey()` (the liquid type is honey); the leaf gore reads it.
+    pub honey: bool,
+    /// `Tile.lava()` (the liquid type is lava); the leaf gore reads it.
+    pub lava: bool,
 }
 
 /// The read side of the world for dust: tiles, the light map (`Lighting.GetColor`), the entities that dust follows
