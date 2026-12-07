@@ -28,8 +28,19 @@
 
 use super::NpcRecord;
 
+/// `DeerclopsStep` is emitted as presentation `npc_family_id(123, 7)` (aiStyle 123 is Deerclops; the managed side plays
+/// `SoundID.DeerclopsStep` at `Bottom` in `NpcStyle123.cs`).
+pub const P_DEERCLOPS_STEP: i32 = super::npc_family_id(123, 7);
+
+/// The frame of the Deerclops walk, the attack sequences and the 668 `frame.Y` index (NPC.cs 6617-6633).
+const DEERCLOPS_ATTACK1: [i32; 12] = [12, 13, 14, 13, 14, 13, 14, 13, 14, 15, 16, 17];
+const DEERCLOPS_ATTACK2: [i32; 13] = [12, 15, 16, 17, 17, 17, 17, 13, 18, 18, 18, 18, 12];
+const DEERCLOPS_ATTACK3: [i32; 16] = [19, 20, 21, 22, 21, 22, 21, 22, 23, 24, 23, 24, 23, 24, 20, 19];
+
 /// The vanilla `FindFrame` cases that the simulation runs, as (type list, function). One dispatch point (§10 rule 3).
-pub fn apply(r: &mut NpcRecord) {
+/// Returns `true` when 668 takes a walk step (vanilla plays `SoundID.DeerclopsStep`); the caller emits the sound.
+pub fn apply(r: &mut NpcRecord) -> bool {
+    let mut step_sound = false;
     match r.npc_type {
         430..=436 | 591 | 494 | 495 => armed_facing(r),
         469 => possessed(r),
@@ -37,11 +48,171 @@ pub fn apply(r: &mut NpcRecord) {
         461 => creature_from_the_deep(r),
         586 => zombie_merman(r),
         472 | 521 => aistyle86_facing(r),
+        576 | 577 => dd2_ogre(r),
+        668 => step_sound = deerclops(r),
         _ => {}
     }
     if r.ai_style == 39 && r.npc_type != 417 {
         aistyle39_tail(r);
     }
+    step_sound
+}
+
+/// Whether [`apply`] runs for this record (the types and the aiStyle 39 tail). The caller skips the managed
+/// `FindFrame` for these only; every other type keeps the managed call.
+pub fn covers(npc_type: i32, ai_style: i32) -> bool {
+    matches!(npc_type, 430..=436 | 591 | 494 | 495 | 469 | 620 | 461 | 586 | 472 | 521 | 576 | 577 | 668)
+        || (ai_style == 39 && npc_type != 417)
+}
+
+/// `NPC_FRAME_SIM=1` turns the simulation frame update on (read once per process).
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("NPC_FRAME_SIM").as_deref() == Ok("1"))
+}
+
+/// `FindFrame_FromSequence`: the index clamped to the last entry. A negative index (C# would throw) is clamped to 0.
+fn sequence_frame(frames: &[i32], sequence: i32) -> i32 {
+    let n = (sequence.max(0) as usize).min(frames.len() - 1);
+    frames[n]
+}
+
+/// 576, 577 DD2 ogres (NPC.cs 68460-68587). `frame.Y` is an index; its state machine advances from its own value.
+/// `frame.Width = 80` is draw-only and not written here. With `ai[0] > 0` the state is `ai[1]`: 0, 2 and 1 are the three
+/// attack animations; anything else (`ai[0] <= 0`, or an `ai[1]` not listed) is the walk/idle state.
+fn dd2_ogre(r: &mut NpcRecord) {
+    let mut n = r.frame_y;
+    if r.ai[0] > 0.0 && r.ai[1] == 0.0 {
+        r.sprite_direction = r.direction;
+        if n < 11 || n > 20 {
+            n = 11;
+            r.frame_counter = 0.0;
+        }
+        let num146 = if n == 13 || n == 19 {
+            8.0
+        } else if n == 14 || n == 18 {
+            2.0
+        } else {
+            4.0
+        };
+        r.frame_counter += 1.0;
+        if r.frame_counter >= num146 && n < 20 {
+            r.frame_counter = 0.0;
+            n += 1;
+        }
+    } else if r.ai[0] > 0.0 && r.ai[1] == 2.0 {
+        r.sprite_direction = r.direction;
+        if n < 37 || n > 47 {
+            n = 39;
+            r.frame_counter = 0.0;
+        }
+        let num147 = match n {
+            42 => 6.0,
+            45 => 8.0,
+            46 => 4.0,
+            47 => 26.0,
+            37 | 38 => 7.0,
+            _ => 5.0,
+        };
+        let mut count = true;
+        if n == 46 && r.velocity_y != 0.0 {
+            count = false;
+        }
+        if n == 38 {
+            count = false;
+        }
+        if count {
+            r.frame_counter += 1.0;
+        }
+        if r.frame_counter >= num147 {
+            if n < 47 {
+                r.frame_counter = 0.0;
+                n += 1;
+            } else {
+                n = 37;
+                r.frame_counter = 0.0;
+            }
+        }
+    } else if r.ai[0] > 0.0 && r.ai[1] == 1.0 {
+        r.sprite_direction = r.direction;
+        if n < 21 || n > 38 {
+            n = 21;
+            r.frame_counter = 0.0;
+        }
+        r.frame_counter += 1.0;
+        if r.frame_counter >= 5.0 && n < 38 {
+            r.frame_counter = 0.0;
+            n += 1;
+        }
+    } else {
+        if r.velocity_y == 0.0 {
+            r.sprite_direction = r.direction;
+        }
+        if r.velocity_y != 0.0 {
+            r.frame_counter = 0.0;
+            n = 43;
+        } else if r.velocity_x == 0.0 {
+            r.frame_counter = 0.0;
+            n = 0;
+        } else {
+            r.frame_counter += r.velocity_x.abs() as f64;
+            if r.frame_counter >= 60.0 || r.frame_counter < 0.0 {
+                r.frame_counter = 0.0;
+            }
+            n = 1 + (r.frame_counter / 6.0) as i32;
+        }
+    }
+    r.frame_y = n;
+}
+
+/// 668 Deerclops (NPC.cs 67649-67721). `frame.Y` is the index from the attack sequences or the walk; `frame.Width = 180`
+/// (read by `HoverOverNPCs`). Returns `true` for a walk step that changes `frame.Y` to 4 or 9 (the step sound). The
+/// bestiary dummy check of vanilla is not here: dummies are not simulated.
+fn deerclops(r: &mut NpcRecord) -> bool {
+    let before = r.frame_y;
+    let mut y = r.frame_y;
+    let mut step_sound = false;
+    r.frame_width = 180;
+    let ai0 = r.ai[0];
+    if ai0 == 1.0 || ai0 == 4.0 {
+        r.sprite_direction = r.direction;
+        r.frame_counter = r.ai[1] as f64;
+        y = sequence_frame(&DEERCLOPS_ATTACK1, (r.frame_counter as i32) / 4);
+    } else if ai0 == 2.0 {
+        r.sprite_direction = r.direction;
+        r.frame_counter = r.ai[1] as f64;
+        y = sequence_frame(&DEERCLOPS_ATTACK2, (r.frame_counter as i32) / 4);
+        r.sprite_direction = r.direction;
+    } else if ai0 == 3.0 || ai0 == 5.0 || ai0 == 7.0 || ai0 == 8.0 {
+        r.sprite_direction = r.direction;
+        r.frame_counter = r.ai[1] as f64;
+        y = sequence_frame(&DEERCLOPS_ATTACK3, (r.frame_counter as i32) / 4);
+        if y == 21 {
+            r.sprite_direction = r.direction;
+        }
+    } else {
+        if r.velocity_y == 0.0 {
+            r.sprite_direction = r.direction;
+        }
+        if r.velocity_y > 0.0 || r.local_ai[0] == 1.0 {
+            r.frame_counter = 0.0;
+            y = 1;
+        } else if r.velocity_x == 0.0 {
+            r.frame_counter = 0.0;
+            y = 0;
+        } else {
+            r.frame_counter += r.velocity_x.abs() as f64;
+            if r.frame_counter >= 150.0 || r.frame_counter < 0.0 {
+                r.frame_counter = 0.0;
+            }
+            y = 2 + (r.frame_counter / 15.0) as i32;
+            if before != y && (y == 4 || y == 9) {
+                step_sound = true;
+            }
+        }
+    }
+    r.frame_y = y;
+    step_sound
 }
 
 /// Vanilla's `direction` from `velocity.X` with the `if (x < 0) ... if (x > 0) ...` pair: an exact zero keeps it.
@@ -354,5 +525,94 @@ mod tests {
         r.sprite_direction = -1;
         apply(&mut r);
         assert_eq!({ r.sprite_direction }, -1);
+    }
+
+    #[test]
+    fn ogre_out_of_range_frame_resets_to_the_first_attack_frame() {
+        // ai[0] > 0, ai[1] == 0: frame 5 is outside 11..=20, so it becomes 11; frameCounter 0 -> 1 (< 4), no step.
+        let mut r = rec(576);
+        r.ai[0] = 1.0;
+        r.frame_y = 5;
+        apply(&mut r);
+        assert_eq!(({ r.frame_y }, { r.frame_counter }), (11, 1.0));
+    }
+
+    #[test]
+    fn ogre_attack_steps_when_the_counter_reaches_its_length() {
+        // frame 11 (length 4): counter 3 -> 4 >= 4 and 11 < 20, so frame 12 and the counter restarts at 0.
+        let mut r = rec(577);
+        r.ai[0] = 1.0;
+        r.frame_y = 11;
+        r.frame_counter = 3.0;
+        apply(&mut r);
+        assert_eq!(({ r.frame_y }, { r.frame_counter }), (12, 0.0));
+    }
+
+    #[test]
+    fn ogre_walk_frame_follows_the_velocity_and_wraps_at_60() {
+        let mut r = rec(576);
+        r.velocity_x = 3.0;
+        r.frame_counter = 57.0;
+        apply(&mut r);
+        // 57 + 3 = 60 >= 60: the counter resets; frame = 1 + 0 / 6 = 1.
+        assert_eq!(({ r.frame_y }, { r.frame_counter }), (1, 0.0));
+    }
+
+    #[test]
+    fn ogre_airborne_uses_the_fall_frame() {
+        let mut r = rec(576);
+        r.velocity_y = -1.0;
+        r.frame_counter = 7.0;
+        r.direction = 1;
+        apply(&mut r);
+        assert_eq!(({ r.frame_y }, { r.frame_counter }), (43, 0.0));
+    }
+
+    #[test]
+    fn deerclops_attack_frame_is_the_sequence_entry() {
+        let mut r = rec(668);
+        r.ai[0] = 1.0;
+        r.ai[1] = 8.0;
+        r.direction = -1;
+        let sound = apply(&mut r);
+        // ai[1] 8 / 4 = sequence 2 of attack 1 = 14; the width is 180 and there is no step sound.
+        assert_eq!(({ r.frame_y }, { r.frame_width }, { r.sprite_direction }, sound), (14, 180, -1, false));
+    }
+
+    #[test]
+    fn deerclops_attack_sequence_clamps_to_the_last_frame() {
+        let mut r = rec(668);
+        r.ai[0] = 3.0;
+        r.ai[1] = 400.0;
+        apply(&mut r);
+        assert_eq!({ r.frame_y }, 19, "attack 3 past its end holds the last entry");
+    }
+
+    #[test]
+    fn deerclops_walk_steps_and_flags_the_sound_on_frame_4() {
+        let mut r = rec(668);
+        r.velocity_x = 30.0;
+        r.frame_y = 3;
+        let sound = apply(&mut r);
+        // counter 30 -> frame 2 + 30 / 15 = 4: a step.
+        assert_eq!(({ r.frame_y }, sound), (4, true));
+    }
+
+    #[test]
+    fn deerclops_idle_and_airborne_frames() {
+        let mut idle = rec(668);
+        idle.local_ai[0] = 1.0;
+        apply(&mut idle);
+        assert_eq!({ idle.frame_y }, 1);
+        let mut still = rec(668);
+        assert!(!apply(&mut still));
+        assert_eq!({ still.frame_y }, 0);
+    }
+
+    #[test]
+    fn covers_matches_the_dispatch_list() {
+        assert!(covers(668, 123) && covers(576, 107) && covers(430, 3) && covers(153, 39));
+        assert!(!covers(417, 39), "417 is excluded from the aiStyle 39 tail");
+        assert!(!covers(656, 22), "656 keeps the managed FindFrame (its cross-NPC write is not ported)");
     }
 }
