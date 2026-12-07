@@ -1192,3 +1192,33 @@ Rows that are "sim needed" so far (for step 3, before the dump): 576, 577 (`fram
 472, 521) and the 656 cross-write wait for step 2.
 
 Step 2 (active fixture) and step 3 (`npc/frame_sim.rs`) are not started in this step.
+
+### 7c part 2 status (2026-12-07, after `f967c81`): frame_sim part 1 done; the rest of the set and the flag are not
+
+**Done**
+- `npc/frame_sim.rs` (new, `f967c81`): `apply(&mut NpcRecord)` is the one dispatch point; ported with the vanilla
+  control flow: facing and direction for 430-436, 591, 494, 495 (armed zombies: the `ai[2] > 0` branch keeps facing),
+  469 (ThePossessed), 620 and 461 (the wet turn and the grounded facing), 586 (wet and grounded), 472 and 521 (aiStyle 86
+  direction, with the `spriteDirection` and `rotation` they set from it), and the aiStyle 39 tail for every aiStyle 39
+  type except 417 (`rotation` and `spriteDirection` only). 14 Rust tests, hand-traced; `cargo test -p terraria_rs` 1525
+  passed.
+- Inclusive choices beyond the coordinator's list: the `spriteDirection` and `rotation` writes that sit in the same
+  branch as a direction write (620, 461, 469, 472, 521) are ported too.
+
+**Not done (exact)**
+1. 576, 577 (DD2 ogres, pristine 68460-68587): the `frame.Y` state machine advancing from its own value, and
+   `frame.Y` at the attack frames. The hit box reads `frame.Y` (`GetMeleeCollisionData` 96686-96723).
+2. 668 Deerclops (67649-67721): `frame.Y`, `frame.Width = 180` (read by `HoverOverNPCs`), and the attack helpers
+   `FindFrame_Deerclops_GetAttack1/2/3Frame` and the state branches.
+3. 656 (69502-): the cross-NPC write `Main.npc[ai[2]].localAI[2 or 3]++` (70340-70347).
+4. Not ported on purpose (draw-only in the audit): the frame and `frameCounter` writes of all the types above, the
+   620/461 out-of-water rotation decay (the `rotation` writes outside the wet branch: 620 at 69371-69381, 461 at
+   76312-76322; not a direction write; the dump step should say whether AI reads that `rotation`).
+5. The `NPC_FRAME_SIM` flag is not wired: `npc/update/u1_body.rs` `L_FIND_FRAME` still yields `NPC_CALL_FIND_FRAME`.
+   Wiring must wait for items 1-3, or flag-on would drop their frames.
+6. Checks (part 3) not run: the server and host builds, the oracle run with the flag, the per-type `NPC_FRAME_DUMP`
+   comparison, the gameplay test against `reports/gameplay-vanilla/`.
+
+**Handoff.** Next: port 576/577, 668 and 656 into `frame_sim.rs` (same pattern, one arm each in `apply`), with their tests.
+Then wire the flag in `L_FIND_FRAME` (no yield when `NPC_FRAME_SIM=1`; `apply(&mut state.record)`; flag off unchanged),
+then run the checks in item 6 and record the results here. Source for the cases: `pristine/Terraria/NPC.cs`.
