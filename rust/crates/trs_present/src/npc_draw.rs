@@ -57,6 +57,8 @@ pub struct NpcDraw {
     pub num47: f32,
     /// The screen position (`screenPos`).
     pub screen: [f32; 2],
+    /// `ai[3]`: read by GetAlpha of type 694 only (0 for every other type).
+    pub ai3: f32,
 }
 
 /// `Main.DrawNPCDirect`'s generic draw: the texture, the frame's source rectangle and vanilla's call order (the alpha
@@ -109,15 +111,43 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     }
 }
 
-/// `NPC.GetAlpha(newColor)` for the generic case: the light scaled by the alpha, then the shimmer. The type-specific
-/// returns of `GetAlpha` (types 25, 30, 59, 60, 402, 484, 542-545, 681, 694 and the type 1 `ai[1]` cases) are not in
-/// this step: the covered types do not reach them with their `ai` values (a probe check of the seeded state, plan 69).
+/// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-94995). The generic case: the light scaled by the alpha, then the
+/// shimmer. The type exceptions that return before the generic tail are here for the types the 7c part 3 step 5 batch
+/// lists: 694 (`ai[3]` and `frame.Y`), 402, 484, 681, 25, 59, 60 and 30 (and its twin 665, in the same branch), and the
+/// 542-545 doubling, which falls through to the generic tail. Not here yet: the other GetAlpha exceptions (types 1 (`ai[1]`
+/// cases), 147, 184, 454-459, 521, 636, 440, 583-585, 516, 522, 523, 395, 519, 370, 658-660, 662, 683, 687, 360, 655, 352,
+/// 72, 288, 289, 254-261, 374, 375, 634, 635 and the rest, to 995). A type that has one is not in the generic path yet.
 pub fn get_alpha(n: &NpcDraw, new_color: Rgba) -> Rgba {
+    let opacity = 1f32 - n.alpha as f32 / 255f32;
+    match n.npc_type {
+        694 => {
+            // ai[3] 3: the colour as is; 4: lerped to white by frame.Y / 40 / 17 (clamped); otherwise white.
+            if n.ai3 == 3f32 {
+                return new_color;
+            }
+            if n.ai3 == 4f32 {
+                let amount = (n.frame[1] as f32 / 40f32 / 17f32).clamp(0f32, 1f32);
+                return clerp(new_color, COLOR_WHITE, amount);
+            }
+            return COLOR_WHITE;
+        }
+        402 => return [255, 255, 255, 255],
+        484 => return [250, 250, 250, 200],
+        681 => return cmul(clerp(new_color, COLOR_WHITE, 0.4f32), opacity),
+        30 | 665 => return [250, 250, 250, 100],
+        25 | 59 | 60 => return [200, 200, 200, 0],
+        _ => {}
+    }
     let f = (255 - n.alpha) as f32 / 255f32;
     let mut r = (new_color[0] as i32 as f32 * f) as i32;
     let mut g = (new_color[1] as i32 as f32 * f) as i32;
     let mut b = (new_color[2] as i32 as f32 * f) as i32;
     let mut a = new_color[3] as i32 - n.alpha;
+    if (542..=545).contains(&n.npc_type) && r + g + b > 10 && r + g + b >= 60 {
+        r = (r * 2).min(255);
+        g = (g * 2).min(255);
+        b = (b * 2).min(255);
+    }
     if n.shimmer > 0f32 {
         let k = 1f32 - n.shimmer;
         r = (r as f32 * k) as u8 as i32;
@@ -531,6 +561,7 @@ mod tests {
             num46: 0.0,
             num47: 0.0,
             screen: [90.0, 190.0],
+            ai3: 0.0,
         }
     }
 
@@ -606,6 +637,7 @@ mod deerclops_tests {
             num46: 0.0,
             num47: 0.0,
             screen: [6000.0, 4500.0],
+            ai3: 0.0,
         }
     }
 
@@ -657,5 +689,80 @@ mod deerclops_tests {
         let mut out = Vec::new();
         deerclops_draw(&deer(-1), &st, TextureId(668), (1090, 1200), TextureId(245), &mut out);
         assert_eq!(out.len(), 6);
+    }
+}
+
+#[cfg(test)]
+mod get_alpha_tests {
+    use super::*;
+
+    fn of(npc_type: i32, alpha: i32, ai3: f32, frame_y: i32) -> NpcDraw {
+        NpcDraw {
+            npc_type,
+            position: [0.0, 0.0],
+            width: 10,
+            height: 10,
+            scale: 1.0,
+            rotation: 0.0,
+            sprite_direction: 1,
+            gfx_offset_y: 0.0,
+            alpha,
+            color: [0, 0, 0, 0],
+            frame: [0, frame_y, 10, 10],
+            light: [0, 0, 0, 255],
+            shimmer: 0.0,
+            num45: 0.0,
+            num46: 0.0,
+            num47: 0.0,
+            screen: [0.0, 0.0],
+            ai3,
+        }
+    }
+
+    #[test]
+    fn fixed_colours_ignore_the_light() {
+        let c = [90, 120, 30, 200];
+        assert_eq!(get_alpha(&of(402, 0, 0.0, 0), c), [255, 255, 255, 255]);
+        assert_eq!(get_alpha(&of(484, 0, 0.0, 0), c), [250, 250, 250, 200]);
+        assert_eq!(get_alpha(&of(30, 0, 0.0, 0), c), [250, 250, 250, 100]);
+        assert_eq!(get_alpha(&of(665, 0, 0.0, 0), c), [250, 250, 250, 100]);
+        assert_eq!(get_alpha(&of(25, 0, 0.0, 0), c), [200, 200, 200, 0]);
+        assert_eq!(get_alpha(&of(59, 77, 0.0, 0), c), [200, 200, 200, 0]);
+        assert_eq!(get_alpha(&of(60, 0, 0.0, 0), c), [200, 200, 200, 0]);
+    }
+
+    #[test]
+    fn type_681_lerps_to_white_then_scales_by_opacity() {
+        // Lerp(c, White, 0.4) with c = (100, 0, 0, 255), then * Opacity (alpha 51: 0.8): R = 0.4*155 + 100*... by hand:
+        // (100 + 155 * 0.4) = 162 -> 162 * 0.8 = 129.6 -> 129; G = 0 + 255 * 0.4 = 102 -> 81.6 -> 81.
+        let out = get_alpha(&of(681, 51, 0.0, 0), [100, 0, 0, 255]);
+        assert_eq!(out[0], 129);
+        assert_eq!(out[1], 81);
+    }
+
+    #[test]
+    fn type_694_follows_ai3() {
+        let c = [40, 80, 120, 255];
+        assert_eq!(get_alpha(&of(694, 0, 3.0, 0), c), c);
+        assert_eq!(get_alpha(&of(694, 0, 1.0, 0), c), [255, 255, 255, 255]);
+        // ai3 4: frame.Y 40 -> 1/17 of the way to white: 40 + 215/17 = 52.6 -> 52.
+        let out = get_alpha(&of(694, 0, 4.0, 40), c);
+        assert_eq!(out[0], 52);
+        // frame.Y 680 is clamped to 1 (all white).
+        assert_eq!(get_alpha(&of(694, 0, 4.0, 680), c), [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn types_542_to_545_double_a_bright_enough_colour_and_keep_the_alpha() {
+        // The light (100, 20, 10) at alpha 0: sum 130 >= 60, so it doubles: (200, 40, 20, 255).
+        let out = get_alpha(&of(543, 0, 0.0, 0), [100, 20, 10, 255]);
+        assert_eq!(out, [200, 40, 20, 255]);
+        // Dark light: sum 15 < 60, no doubling.
+        let dark = get_alpha(&of(543, 0, 0.0, 0), [10, 3, 2, 255]);
+        assert_eq!(dark, [10, 3, 2, 255]);
+        // Doubling clamps at 255.
+        assert_eq!(get_alpha(&of(544, 0, 0.0, 0), [200, 100, 10, 255])[0], 255);
+        // Other types are not doubled.
+        assert_eq!(get_alpha(&of(541, 0, 0.0, 0), [100, 20, 10, 255]), [100, 20, 10, 255]);
     }
 }

@@ -72,6 +72,7 @@ fn main() {
             num46: 0.0,
             num47: npc_add_height(npc_type, kv["scale"].parse().unwrap(), false, false),
             screen: [sx, sy],
+            ai3: 0.0,
         };
         let mut out = Vec::new();
         if npc_type == 668 {
