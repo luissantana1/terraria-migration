@@ -541,7 +541,8 @@ fn gravity_group(t: i32) -> bool {
     )
 }
 
-/// Whether vanilla's `if (dust.type == 235)` chain (`Dust.cs` 1,002-1,870, the `else if` after it) has a branch for `t`.
+/// Whether vanilla's `if (dust.type == 235)` chain (`Dust.cs` 883, and the `else if`s after it to 1,889) has a branch
+/// for `t`.
 /// Types 258-174 are independent `if`s in vanilla and are not in it, so a dust of those types with gravity also gets
 /// the chain's final `else if (!dust.noGravity ...)` (`velocity.Y += 0.1`).
 fn in_chain_from_235(t: i32) -> bool {
