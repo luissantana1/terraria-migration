@@ -4,7 +4,7 @@
   gameplay and visual output as vanilla, unless the user decided the difference. Oracle hashes are not a gate any
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. The current one
-  is plan 69 (entities, dust, backgrounds, shaders, platform step 7; 7a is done, 7b is started (its read-back audit is done; the dust and gore port is not: see plan 69 "7b status"); 7a was (plumbing and the headless draw-recording spike: NPC, projectile and dust draws are recorded; the one gap, projectile 466 through `DelegateMethods`, goes to 7c-7e; see the 7a spike result and the Handoff in plan 69).
+  is plan 69 (entities, dust, backgrounds, shaders, platform step 7; 7a is done, 7b is started (read-back audit done; part 1 has NewDust and SolidCollision ported, UpdateDust and the data check are not: see plan 69 "7b part 1 status"); 7a was (plumbing and the headless draw-recording spike: NPC, projectile and dust draws are recorded; the one gap, projectile 466 through `DelegateMethods`, goes to 7c-7e; see the 7a spike result and the Handoff in plan 69).
   Plan 68 (lighting, step 6) keeps its "Handoff" section, which says where the lighting work stands. Plan 67 is world
   layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation interface.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with

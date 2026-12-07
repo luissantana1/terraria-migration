@@ -391,3 +391,46 @@ reads) also move to the presentation stream, under the same entry.
 **Not in 7b (for later):** `FindFrame`'s dust and gore (7c), the projectile draw's dust (7d), the light from dust
 (`Lighting.AddLight` inside `UpdateDust`: 94 `AddLight` calls in `Dust.cs`, which feed the light map; these are read by
 plan 68's scan as fixed values, and move with 7g).
+
+## 7b part 1 status (2026-12-06): NewDust and the collision helper ported; UpdateDust, the data check and the draw are not
+
+**Done (commits `ab7cfb8`, `e4ffc38`, in `rust/crates/trs_present/src/dust.rs`; `cargo test -p trs_present`: 15 passed):**
+- `Dust` record: every field vanilla uses (`kind` for `type`, `shader` as `Option<u32>`, `custom_data` as `CustomData`),
+  plus the extension slot `DustExt` (rule 5, four `i64`, never read by vanilla logic, copied by clone is not yet written).
+- `DustPool::new(capacity)`: `capacity` usable slots plus the dummy at `capacity` (6,000 + dummy); the capacity is a
+  parameter from the registry (rule 1), not a constant.
+- `DustWorld` trait (tiles, `Lighting.GetColor`, `WetCollision`, `Main.player` / `projectile` / `npc` reads, the two
+  `AddLight` forms) and `DustEnv` (the scalar `Main` state). The random draws come from `trs_world::rng::UnifiedRandom`
+  (the same algorithm as vanilla's, `Next(max)`/`Next(min, max)` as `next_max`/`next_range`).
+- `new_dust` (vanilla `NewDust`, `Dust.cs` 75-258): pool-density rolls, offsets, velocity, frame, scale, the per-type
+  spawn tweaks (including type 34's `WetCollision` deactivation, through the world).
+- `solid_collision` (vanilla `Collision.SolidCollision`, `Collision.cs` 2713): the three-argument overload, with the
+  half-brick rule. Two tests (full block, half block).
+
+**Not done, in this order (the rest of 7b part 1):**
+1. `UpdateDust` (`Dust.cs` 423-~2,496): the head (`dCount`, the `scale > 10` kill, the child-safety block, the 299-305 and
+   35 cases, `position += velocity`), then the type blocks in vanilla's order. Read so far (by hand, not yet ported):
+   lines 423-1200 (types 258, 309, 325, 86-92, 286, 262, 240, 329, 259/6/158/135, 263/264, 230, 154/218, 172, 182, 261,
+   254, 255, 211, 284, 213/260, 157, 206, 163, 205, 170, 156, 234, 175, 174, 235, the "gravity" group 228/279/229/6/242/
+   135/127/187/75/169/29/59-65/158/293-298/302/307/310 with their lights, 306, 269, 159, 164, 173 ...). Lines 1200-~2,380
+   (types from 173 on, and the generic movement at ~1904) and the tail (~2,380-2,496: the `dCount` banding and the
+   fade-out rules) are not read in detail yet.
+2. `CloneDust` and `QuickDust` / `QuickDustSmall` / `QuickDustLine` (`Dust.cs` 260-404): small; not written.
+3. The ChildSafety path (`Dust.cs` 191-212 and in `UpdateDust`): off in vanilla by default (`ChildSafety.Disabled = true`);
+   `new_dust` asserts it is off until the path is ported.
+4. `DUST_DUMP` in the 7a probe (`csharp/spike/headless`, `tools/build-draw-probe.sh`): not built. Needs: a tile fixture
+   (dirt blocks; the Rust `solid_collision` mirrors vanilla's three-argument overload), a light fixture (`GetColor`
+   constant; `AddLight` writes do not change what `GetColor` returns within one update, but the probe cannot record
+   the `AddLight` calls, so their arguments are not compared by this check), and the seeded `Main.rand`.
+5. The draw (`Main.DrawDust`, `Main.cs` 39,679-39,897) and the client switch (`TRS_DUST=1`): not started.
+
+**Numbers:** none yet. No data check has run, so no mismatch counts exist for any type. The only checks are the unit
+tests above (they test the port against the C# logic by reading, not against vanilla output).
+
+**Checks:** `cargo test -p trs_present`: 15 passed. No C# changed; `tools/build-host.sh` and the probe were not run (the
+probe is unchanged). No oracle run, no smoke run.
+
+**Handoff:** resume at 1 above: read `Dust.cs` 1200-2,496 in blocks, port each block into `dust.rs` with its own test,
+commit per block. The `UpdateDust` port needs `CustomData::Npc` and `NpcView` (already in the trait), `wet_collision`
+(in the trait; the implementation for the native world does not exist yet), and `Sandstorm.ShowSandstormVisuals` (a
+`DustEnv` input, not yet used). Then 2-4.
