@@ -1963,3 +1963,52 @@ read from vanilla's code; they are draw-only (`spriteDirection`, `frame`), so no
 - **Decisions:** none new. The NPC draw at draw time and the interpolation are the recorded 2026-12-06 and 2026-12-07 rows of
   `VALIDATION_RULES.md`; the frame's dust at draw time is the 2026-12-07 row. The type 1 stand-in is a not-yet-ported state,
   not a difference to record (the layer is off by default).
+
+## 7c part 4 status (2026-12-07): draw record for 69 more types; the client draws 38 of them
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Probe batch: 53 types (the fighter group, the armed zombies 431-436, the town block's plain, pet, slime and type-test samples, 681, 683) in three frames each (frame 0 facing right, the middle frame facing left, the last frame facing right); the draw state dumps `townNPC` and `townSlime`; the frame sequence covers the whole fighter group. Fix: GetAlpha floors for 254-261 (NPC.cs 94940-94946), with a unit test | done | `e6b79d6` |
+| 2. Client dispatch: `PORTED_DRAW` (trs_client::npcs) lists the 38 types that pass; a test checks each has a frame group, no effect at idle, and is not a town-block type (the skeletons excepted: their ai[0] 1001 hold has no effect) | done | `0bb5d71` |
+| 3. Headless client checks (below) | done, no code change | - |
+| 4. This status, the Handoff, the CLAUDE.md pointer | this section | this commit |
+
+**Draw check (probe run 2, `npc_draw_check` vs `DRAW_RECORD`, `tools/npc-draw-compare.py`; the record of 244 states, 3 frames each).**
+- **Clean, the record complete (85 types, 0 mismatches):** 1, 2, 16, 169 (earlier); the fighter group 3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691; the armed zombies 430-436, 591; the skeletons 21, 31, 73; the special draws 668 (Deerclops) and 677 (Faeling, trail from the probe's fixture); the town types 17, 18, 19, 20, 22, 26, 27, 28, 37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353, 368, 462, 489, 534, 550, 588, 632, 633; the pets 637, 638, 656; the slimes 670, 678, 679, 680, 682, 684; 44, 77.
+- **Fixed:** 254 and 255 (the colour: GetAlpha floors, now in `get_alpha`; the record gave (100, 150, 255, 255) for light 0).
+- **Not drawable yet (mismatch or no complete record):**
+  - 124 (a town NPC): vanilla draws the headgear (Projectile 582, or Extra 263 for variation 1, at `OffsetsPlayerHeadgear`, Main.cs 23377-) before the body, and `num46` 2 (the per-type chain from Main.cs 23241). The port's generic draw has no headgear and `num46` is an input the layer passes as 0: 1 extra record draw and a 2 px y offset in every frame.
+  - 140: five afterimage draws (`oldPos` 9, 7, 5, 3, 1 at alpha 1/20 steps, Main.cs 25501-25520) before the body. Same family as 125-131, 139, 417 (not in this batch).
+  - 683 (and 687): `GetAlpha` depends on `Main.timeForVisualEffects` (NPC.cs 94801-94811); the draw input does not carry it yet. Colour mismatch in every frame (the record's (89, 89, 35)).
+  - 681 (and 676): the portrait and bestiary branch draws through `GameShaders.Misc["RainbowTownSlime"]`; the probe has no such shader, so vanilla's draw throws (the record has 0 draws). Not ported.
+  - 120 and 160: vanilla's draw throws in the probe (120: its trail draw's textures are not loaded; 160: `GlowMask[166]`/`[352]` not loaded), so the record is one draw short and says nothing. Both need their second draw ported (120 the trail, Main.cs 26030-; 160 the glow mask, Main.cs 26671-) before a check.
+- **Limits of the check.** The probe lights every NPC with `Lighting.GetColor` = (0, 0, 0, 255) (no lights), so the light path of `GetAlpha` and `GetColor` is checked at 0 only; the tint and shimmer inputs are 0 (no buffs, no shimmer in the rows). The three frames per type are the seeded frames, not a walk.
+
+**Frame sequence (`npc_frame_check`, 1761 keys, 246,520 ticks).** 0 index, 0 frameCounter, 0 spriteDirection, 0 not-handled over all keys, including the fighter types added to the sequence (53, 161, 187-189, 200, 223, 251, 254, 255, 319-321, 331, 332, 342, 536, 590, 691). The effect bounds are unchanged (the town block's dust bursts are counted, not compared; the emote for `ai[0]` 11 and 24 is exact).
+
+**Which types are on in the client, and why the rest are not.**
+- **On (`PORTED_DRAW`, 38):** 1, 2, 16, 169; the fighter group (23 types); the armed zombies (8); the skeletons 21, 31, 73. None of them spawns an effect the layer does not make: the fighter, zombie and skeleton frames run with no dust, gore or emote in any state their AI sets (the skeletons' `ai[0]` 1001 hold included).
+- **Off, the town block (every other type that passed):** every town-block type spawns something in some state of its frame: `ai[0]` 6 (a dust burst), 11 (a dust burst, gore and an emote), 24 (an emote), and 7/19, 3/4, 16/17 (emotes, not handled yet). The layer does not make the bursts, the gore or the emotes yet (`effect spawns not made` counts them), so enabling the draw would drop them. These types stay stand-ins until those spawns are wired. This is the one place the enable list is narrower than the draw check: it is a gap in the presentation spawns, not in the draw.
+- **Off, 668 and 677:** the draws pass, but the layer does not call `deerclops_draw` or `faeling_draw`, and 668's frame is not in the layer's advance. 677 needs its trail rows, which the snapshot dump does not carry (the live trail table is still unread by the client).
+- **Off, 120, 124, 140, 160, 681, 683:** the list above.
+
+**Headless client checks (2026-12-07; offscreen, `world_snapshot`; one process at a time; a copy of The_Dope_Base and Kingdom_of_Hoodlums in the scratchpad).**
+- **Unset flag:** `TRS_NPCS` unset: the PNG of HEAD `e6b79d6` (baseline built in a scratch worktree, removed after) and of `0bb5d71` are **byte-identical** (2,074,363 bytes, 3,415 sprites).
+- **Dump with newly enabled types:** an oracle run on slot 1 (`ORACLE_SLOT=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_DUMP=... PLAYER_CENSUS=1 NPC_FRAME_FIXTURE=1 NPC_FRAME_FIXTURE_START=100`, 600 ticks, `[run-config]` as expected, `layout ok ... entity=128/128`). The dump holds 8 NPC rows: the armed zombies 434, 435, 436 (ported) and five stand-in types. `TRS_NPCS=1 TRS_NPCS_LOG=1` at the view `2202,224` (960x540): the three zombies are drawn (`[npc]` lines at screen (471.9, 271.1), (519.9, 256.0) and (567.9, 256.0), 88x68 quads); against the same view with the flag unset, 2,740 pixels differ, in one region x 460-597, y 240-302 (the three sprites, plus the stand-in boxes of the five other rows at x 504-511, y 242-252). The PNG shows the three armed zombies. Counts: 277 ticks, drawn 4, waiting for a texture 827 (row-frames while the sheets stream in), stand-in boxes 1,385, effect spawns not made 0.
+- **Lighting and framing:** `trs_render_vk --test light`: ok. `light_compare` (Kingdom_of_Hoodlums, `light-kingdom.bin`): 0 cells differ, RESULT PASS. `frame_compare` (Kingdom_of_Hoodlums, `frames.bin`): 0 type/active differences, no frame differences by type.
+- **Tests:** `cargo test --release -p trs_present` (161 passed, with the GetAlpha test), `cargo test --release -p trs_client` (16 passed, with the enabled-type test), `cargo test --release -p trs_render_vk --test light` ok. `tools/build-draw-probe.sh`: errors=0 (both probe changes).
+- **Not run:** the other 35 enabled types on screen (the dump has zombies only); the server and host builds (no server or host change; the probe is the only C# change and it builds with errors=0).
+
+**Expected engine-design differences and decisions.** None new. The draw inputs are the 2026-12-06 and 2026-12-07 rows (the draw at draw time from the snapshot, the frames draw-only, the presentation spawns at draw time); the enable list is the same rows.
+
+## Handoff (2026-12-07, after 7c part 4)
+
+- **Done:** the probe batch and the three-frame draw record (`e6b79d6`), the GetAlpha floors for 254-261 with a test, the client's 38-type dispatch with its test (`0bb5d71`), the headless checks above, this status.
+- **Commands:** `bash tools/build-draw-probe.sh`; in `rust/`: `cargo test --release -p trs_present -p trs_client`, `cargo run --release -p trs_present --example npc_draw_check -- <run.out>` piped to `python3 tools/npc-draw-compare.py <DRAW_RECORD jsonl> <output>` (no marks: all `npc *` marks), `cargo run --release -p trs_present --example npc_frame_check -- <run.out>`. Probe run as in 7a from a scratch folder with `XDG_*` and `SavePath` in it (`probe7c8`: `cp -a` of the previous folder, the new `Terraria.exe`/`.pdb`, `record-N.jsonl`). Headless: `world_snapshot <world.wld> <out.png> <x,y> [WxH]` with `TRS_NPCS=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump>` (the zsh rule: each variable on its own `env` assignment, no `$VAR` holding several).
+- **Open, in order:**
+  1. The town block's presentation spawns in the client: the dust burst (`ai[0]` 6, 11), gore (11) and emotes (11, 24, and the `PickNPCEmote` batch for 3/4, 7/19, 16/17). Then the town types can join `PORTED_DRAW`. The emote pool exists in `trs_present`; the layer does not create it.
+  2. The draws not ported: 124 (headgear and `num46`), 140 and the afterimage family (125-131, 139, 417: `oldPos` draws), 120 (trail) and 160 (glow mask), 681 and 676 (the shader portrait), 683 and 687 (`Main.timeForVisualEffects` in `GetAlpha`: a draw input). Each needs its check first; 120 and 160 need the probe to load their textures so vanilla's record completes.
+  3. 668 and 677 in the client: call `deerclops_draw` and `faeling_draw`, which needs 668's frame in the layer and the trail rows of 677 in the dump (the trail table is in the snapshot but not in `SIM_SNAPSHOT_DUMP`).
+  4. The light path of the draw (`GetAlpha` and `GetColor` with a non-zero light) is checked only at light 0; a probe with lights would cover it.
+  5. The skeleton hold (`ai[0]` 1001) and the other fighter types are checked in the sequence but only zombies are on screen in the headless dump; a dump with fighters would show them.
+- **Decisions for the user:** none taken in this part. The question the enable list raises is the one in item 1: the town block's emotes and bursts must be made before those types are drawn, or the user may decide that the stand-ins stay for them.
