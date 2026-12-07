@@ -2617,3 +2617,56 @@ its own block), then 379-391, the singles.
 Procedure unchanged: port in `npc_frame.rs` (a const group and a `fn`, dispatched in `advance_with`), `scratchpad/sweep7c/check.sh <label>`
 (the vanilla sweep logs in `scratchpad/probe-sweep` are reused), then `cp` the `status-<label>.json` to `tools/npc-sweep-status.json`,
 `tools/gen-npc-ported-draw.py --check`, the flag-off `world_snapshot` cmp (default args `2145,274`), `cargo test -p trs_present -p trs_client`.
+
+## 7c part 5 status (2026-12-07, aiStyle 3, the vortex and stardust group 409-429): FindFrame ported for 17 types; 7 more types PASS
+
+**Port.** `npc_frame.rs`: `VORTEX_GROUP` (409, 410, 411, 415-421, 423-429; 412-414 have no FindFrame case and 422 throws in vanilla's
+setup), `vortex_group` (NPC.cs 71034-71672, each `case` literally; `frame` as an index, `return` for `break`). 416 takes the frame of
+`Main.npc[ai[0]]` (415) through `FrameInput.host` (`Host`: its type, its sheet's `IsLoaded`, its draw-time frame), filled by
+`Npcs::host_of` in `trs_client/src/npcs.rs` from the slot of the row at index `ai[0]`. `frame_rotation`: 417 at `ai[0]` 0 is upright
+(NPC.cs 71113, `rotation = 0`), applied where the client builds the draw. `npc_draw.rs`: `glow_mask_of` and `mask_glow_draw` (the
+single glow mask after the body, at the body's place with its frame; colour rules `Full`, `Dim`, `Plain` from Main.cs 26480-26570):
+409 (138), 410 (137), 411 (136), 412 (157), 413 (158), 420 (147), 421 (146), 423 (145), 424 (144), 429 (151). The client loads these
+sheets (`mask_glow`) and waits for them, as for the ghouls. The sweep checker names glow sheets `Images/Glow_N` for any `1_000_100..999`.
+
+| Measure | Before (`28e42d6`/`162c02d`, sweep 248 PASS) | After |
+|---|---|---|
+| PASS | 248 | **255** (+409, 410, 411, 412, 413, 428, 429) |
+| NO_PORT_PATH | 426 | 419 |
+| THROWS | 35 | 35 (422 is one of them) |
+| UNSTABLE | 1 (696) | 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 247 | **254** (generated from the 255 PASS, type 0 excluded) |
+
+Frame ticks of the ported but not passing types (415-421, 423-427) match vanilla in the sweep (no FRAME note); their draws still
+mismatch (below). Smoke: `cargo test --release -p trs_present -p trs_client` passes (177 and 176, incl. the new
+`vortex_crystal_takes_the_vortexian_frame_and_stardust_branches_follow_ai0`); flag-off `world_snapshot` (2145,274) byte-identical to
+`scratchpad/flagoff-base.png`; flag-on `world_snapshot` (`TRS_NPCS=1`) runs with 0 errors (this world has no NPC rows, so the layer
+draws nothing there). The probe is unchanged (no `build-draw-probe.sh` run). Vanilla side: the two-run logs in `scratchpad/probe-sweep`.
+
+**Not passing, and why (the group's remaining list, for the next step):**
+- 414: the glow's colour tint from `localAI[2]` (Main.cs 26530-26570 `type == 414` branch).
+- 415, 416, 417, 418, 419: several glow sprites, some in loops with `GetAlpha`-dependent offsets and alpha (415: 1 + 4; 417: 1 + 4; 419:
+  1 + 4 or the `ai[2] < -6` branch; 418: 1 + 4 with a 64-grey pass and one 161 pass; 416: see Main.cs 26578-26586 and the 416 case).
+- 420, 421, 423, 424: the body is drawn 3 times in vanilla (echo draws, colour (0, 51, 51, 50) in the record) before the glow; not read.
+- 425: the glow plus `DrawPrettyStarSparkle` (`ai[3]`), not ported.
+- 426, 427: their glows (GlowMask 153, 152) are drawn outside the switch (Main.cs ~23679-23682 area: to confirm when read).
+- 422: THROWS in vanilla's setup (the sweep does not compare it).
+
+**Limits and open points (say these before enabling):**
+- The sweep runs `ai[0]` 0 with `ai[1]`/`ai[2]` 0, so the branches with `ai[2] < 0` (415, 419), `ai[2] > 0` (424), `ai[2] == 1` (423, 425),
+  `ai[1]` gates (409, 411, 423, 426), the 417 states `ai[0]` 1/5/else, 418's `ai[0]` 2/-2, and 421's `ai[0] == 5` are ported from the code,
+  not compared.
+- Facing: the group writes `spriteDirection` (draw-only). As for the fighter and zombie groups, the client draws a non-flyer's facing
+  from the snapshot, not from the frame state (`flyer_turns` only). If the snapshot's facing is stale for these types, the sprite flips
+  wrongly in the client. Not checked in the client (no play test): open point for the user's client run.
+- 416's `IsABestiaryIconDummy` branch (the bestiary icon's own counter) is not ported: the layer never draws bestiary dummies.
+- 416 reads 415's slot frame in row order: a vortexian drawn after its crystal shows its previous tick's frame. Vanilla reads the live
+  frame in draw order, so a one-tick offset is possible when both move in the same tick.
+
+**Handoff (2026-12-07, after the vortex group).** Commits: this group's commit (see git log). Sweep 255 PASS, 419 NO_PORT_PATH,
+`PORTED_DRAW` 254. Remaining in 409-429: 414, 415-421 (glows, echoes), 422 (throws), 423-427 (draws as listed), 425 (sparkle). Remaining
+aiStyle 3 singles and blocks (from the list in the batch 2 handoff): 379-391 (72495-72663), 243, 163-164, 236, 239, 530, 166, 199,
+214-220, 290-293, 343, 351, 348-350, 257-258, 110-111, 206, 461, 466, 469, 471, 480-482, 586, 624, 631, 635; and 47, 67, 109, 140,
+168, 464, 468, 520 (listed in the sweep status file). Procedure unchanged (`scratchpad/sweep7c/check.sh <label>`, then the status copy,
+`tools/gen-npc-ported-draw.py --check`, the flag-off cmp, `cargo test`).

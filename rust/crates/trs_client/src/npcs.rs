@@ -25,12 +25,12 @@ use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, Wor
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
-use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
 use trs_present::cantalk;
-use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState, Neighbour, PickBubble, Talk};
+use trs_present::npc_frame::{advance_fx, frame_rotation, FrameEffects, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -178,6 +178,8 @@ pub struct Npcs {
     glow: Option<(TextureId, (i32, i32))>,
     /// The ghouls' glow sheets (`GlowMask` 169-171 for types 525-527), once loaded.
     ghoul_glow: [Option<TextureId>; 3],
+    /// The single glow masks of [`glow_mask_of`] (by type), once loaded.
+    mask_glow: BTreeMap<i32, TextureId>,
     /// The visual clocks of the held snapshot tick (`timeForVisualEffects`, `GlobalTimeWrappedHourly`), or `None` for a
     /// version 4 dump, which has none (the layer then counts its own ticks, as before).
     clock: Option<(f64, f32)>,
@@ -279,6 +281,7 @@ impl Npcs {
             tex: BTreeMap::new(),
             glow: None,
             ghoul_glow: [None; 3],
+            mask_glow: BTreeMap::new(),
             clock: None,
             snap_world: None,
             snap_rows: Vec::new(),
@@ -312,6 +315,15 @@ impl Npcs {
             if let Some(id) = content.texture(&format!("Images/NPC_{t}"), renderer) {
                 if let Some((w, h)) = size_of(id) {
                     self.tex.insert(t, (id, (w as i32, h as i32)));
+                }
+            }
+        }
+        for r in &self.rows {
+            if let (true, Some((g, _))) = (ported(r), glow_mask_of(r.type_)) {
+                if !self.mask_glow.contains_key(&r.type_) {
+                    if let Some(id) = content.texture(&format!("Images/Glow_{g}"), renderer) {
+                        self.mask_glow.insert(r.type_, id);
+                    }
                 }
             }
         }
@@ -368,6 +380,8 @@ impl Npcs {
                         local_ai: neighbour_counters_of(r),
                     }),
                 };
+                // 416 (the vortexian's crystal) reads the frame of `Main.npc[ai[0]]` (415) from its slot, as vanilla's `FindFrame` does.
+                let host = if r.type_ == 416 { self.host_of(r.ai[0]) } else { None };
                 let slot = &mut self.slots[r.index];
                 if slot.npc_type != r.type_ {
                     *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() } };
@@ -382,6 +396,7 @@ impl Npcs {
                     ai1: r.ai[1],
                     texture_loaded: self.tex.contains_key(&r.type_),
                     talk,
+                    host,
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
@@ -392,6 +407,18 @@ impl Npcs {
             }
         }
         out
+    }
+
+    /// `Main.npc[ai[0]]` for the vortexian's crystal (416): the row at that index and its slot's draw-time frame. `None` when no
+    /// row has that index (vanilla's `Main.npc[..].active`).
+    fn host_of(&self, ai0: f32) -> Option<Host> {
+        if ai0 < 0.0 || ai0.fract() != 0.0 {
+            return None;
+        }
+        let idx = ai0 as usize;
+        let row = self.rows.iter().find(|x| x.index == idx)?;
+        let frame = self.slots.get(idx).map_or(0, |s| if s.npc_type == row.type_ { s.state.frame } else { 0 });
+        Some(Host { npc_type: row.type_, texture_loaded: self.tex.contains_key(&row.type_), frame })
     }
 
     /// Records the effect spawns of this frame that were not made (counted by [`unwired_without_effects`] when the
@@ -433,6 +460,10 @@ impl Npcs {
                 frame.waiting += 1;
                 continue;
             }
+            if glow_mask_of(r.type_).is_some() && !self.mask_glow.contains_key(&r.type_) {
+                frame.waiting += 1;
+                continue;
+            }
             if (525..=527).contains(&r.type_) && self.ghoul_glow[(r.type_ - 525) as usize].is_none() {
                 frame.waiting += 1;
                 continue;
@@ -455,7 +486,7 @@ impl Npcs {
                 width: r.width,
                 height: r.height,
                 scale: r.scale,
-                rotation: r.rotation,
+                rotation: frame_rotation(r.type_, r.ai[0], r.rotation),
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
                 sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,
@@ -492,7 +523,12 @@ impl Npcs {
                         ghoul_glow_draw(&n, glow, (tw, th), &mut local);
                     }
                 }
-                _ => generic_draw(&n, tex, (tw, th), &mut local),
+                _ => {
+                    generic_draw(&n, tex, (tw, th), &mut local);
+                    if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_), self.mask_glow.get(&r.type_)) {
+                        mask_glow_draw(&n, glow, (tw, th), rule, &mut local);
+                    }
+                }
             }
             let sprites = zoomed(local, v.zoom);
             if self.log {
@@ -618,6 +654,7 @@ mod tests {
                 ai1: 0.0,
                 texture_loaded: true,
                 talk: Default::default(),
+                host: None,
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();

@@ -132,11 +132,55 @@ fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
 /// after the body, at the body's place with its frame, origin and rotation, the colour (200, 200, 200, 100) (Main.cs
 /// 26640-26655, the DrawNPCDirect switch). `glow_tex` is the glow sheet of the type. Not for other types.
 pub fn ghoul_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
+    glow_sprite(n, glow_tex, tex_size, [200, 200, 200, 100], out);
+}
+
+/// The colour rule of a single glow mask (the DrawNPCDirect switch, Main.cs 26480-26570): `Full` is (255 - alpha) on all four
+/// channels, `Dim` is (128 - alpha / 2) on the colour with alpha 0, `Plain` is (255 - alpha) on the colour with alpha 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum GlowColor {
+    Full,
+    Dim,
+    Plain,
+}
+
+/// The single glow mask of a type: one sprite after its body, at the body's place with its frame, origin and rotation
+/// (`GlowMask[index]`). Types with several glow sprites (415, 417, 418, 419), a sparkle (425), a tinted glow (414), or a glow
+/// in another part of the draw (426, 427) are not here: they are not drawn yet (plan 69, 7c part 5).
+pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
+    Some(match npc_type {
+        409 => (138, GlowColor::Full),
+        410 => (137, GlowColor::Full),
+        411 => (136, GlowColor::Dim),
+        412 => (157, GlowColor::Plain),
+        413 => (158, GlowColor::Plain),
+        420 => (147, GlowColor::Dim),
+        421 => (146, GlowColor::Dim),
+        423 => (145, GlowColor::Dim),
+        424 => (144, GlowColor::Dim),
+        429 => (151, GlowColor::Dim),
+        _ => return None,
+    })
+}
+
+/// The glow mask of [`glow_mask_of`] for the type: the sprite after the body, in the rule's colour.
+pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), rule: GlowColor, out: &mut Vec<Sprite>) {
+    let a = n.alpha;
+    let c = |v: i32| v.clamp(0, 255) as u8;
+    let color = match rule {
+        GlowColor::Full => [c(255 - a), c(255 - a), c(255 - a), c(255 - a)],
+        GlowColor::Dim => [c(128 - a / 2), c(128 - a / 2), c(128 - a / 2), 0],
+        GlowColor::Plain => [c(255 - a), c(255 - a), c(255 - a), 0],
+    };
+    glow_sprite(n, glow_tex, tex_size, color, out);
+}
+
+fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u8; 4], out: &mut Vec<Sprite>) {
     let frames = frame_count(n.npc_type).max(1);
     let half = [(tex_size.0 / 2) as f32, ((tex_size.1 / frames) / 2) as f32];
     let [x, y] = body_place(n, tex_size, half);
     let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
-    out.push(sprite(glow_tex, src, [x, y], [200, 200, 200, 100], n.rotation, half, n.scale, n.sprite_direction == 1));
+    out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
 }
 
 /// `NPC.GetAlpha(newColor)` (pristine NPC.cs 94730-94995). The generic case: the light scaled by the alpha, then the

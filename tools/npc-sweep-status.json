@@ -173,6 +173,13 @@
   403,
   404,
   408,
+  409,
+  410,
+  411,
+  412,
+  413,
+  428,
+  429,
   430,
   431,
   432,
@@ -1490,19 +1497,19 @@
    "PASS"
   ],
   "409": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "410": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "411": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "412": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "413": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "414": [
    "NO_PORT_PATH"
@@ -1547,10 +1554,10 @@
    "NO_PORT_PATH"
   ],
   "428": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "429": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "430": [
    "PASS"

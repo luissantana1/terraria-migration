@@ -93,6 +93,7 @@ fn main() {
             ai1: kv.get("ai1").map_or(0.0, |v| v.parse().unwrap()),
             texture_loaded: true,
             talk,
+            host: None,
         };
         let pre: i32 = kv["pre"].parse().unwrap();
         let first = !counts.contains_key(&key);

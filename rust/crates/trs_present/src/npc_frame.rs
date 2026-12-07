@@ -118,6 +118,8 @@ pub struct FrameInput {
     pub texture_loaded: bool,
     /// The emote exchange's inputs (`ai[0]` 3, 4, 16, 17 with `CanTalk`); see [`Talk`].
     pub talk: Talk,
+    /// `Main.npc[ai[0]]` for 416 (the vortexian's crystal); `None` for the other types and when there is no such NPC.
+    pub host: Option<Host>,
 }
 
 /// What the emote exchange of `ai[0]` 3/4 and 16/17 reads (NPC.cs 70095-70400). `can_talk` is `NPC.CanTalk` of this NPC
@@ -556,6 +558,12 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     if BONE_THROWER_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
             bone_thrower_group(input, state);
+        }
+        return true;
+    }
+    if VORTEX_GROUP.contains(&input.npc_type) {
+        if input.texture_loaded {
+            vortex_group(input, state);
         }
         return true;
     }
@@ -1453,6 +1461,472 @@ fn bone_thrower_group(input: &FrameInput, state: &mut FrameState) {
     }
 }
 
+/// The vortex and stardust types (NPC.cs 71034-71672, `case 409:` ... `case 429:`, without 412-414 (no case in FindFrame) and
+/// 422 (throws in vanilla's setup)). 416 (the vortexian's crystal) takes the frame of `Main.npc[ai[0]]` (type 415, the
+/// vortexian): see [`Host`]. The `ai[]` branches are ported as written; the sweep covers `ai[0]` 0 with `ai[1]`/`ai[2]` 0 only.
+const VORTEX_GROUP: [i32; 17] = [409, 410, 411, 415, 416, 417, 418, 419, 420, 421, 423, 424, 425, 426, 427, 428, 429];
+
+/// `Main.npc[ai[0]]` for 416: the vortexian's slot. `texture_loaded` is `TextureAssets.Npc[type].IsLoaded` of that type; `frame`
+/// is its frame index (its draw-time frame, `frame.Y / (Height / frameCount)`). `None` when there is no such active NPC.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Host {
+    pub npc_type: i32,
+    pub texture_loaded: bool,
+    pub frame: i32,
+}
+
+/// The vortex and stardust group (see [`VORTEX_GROUP`]). Frames are indices (vanilla's `frame.Y / num`); `return` is vanilla's
+/// `break` (nothing follows the switch). Draw-only: no AI reads these states.
+fn vortex_group(input: &FrameInput, state: &mut FrameState) {
+    let n = frame_count(input.npc_type);
+    let vx = input.velocity[0];
+    let vy = input.velocity[1];
+    let dir = input.direction;
+    let ai0 = input.ai0;
+    let ai1 = input.ai1;
+    let fc = &mut state.frame_counter;
+    let frame = &mut state.frame;
+    let facing = &mut state.sprite_direction;
+    match input.npc_type {
+        415 => {
+            if input.ai2 < 0.0 {
+                if *frame != 8 && *frame != 9 && *frame != 0 {
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                let mut num128 = 0;
+                if *fc > 10.0 {
+                    num128 = 8 + (*fc as i32) / 4 % 2;
+                }
+                if *fc > 42.0 {
+                    num128 = 0;
+                    *fc = 0.0;
+                }
+                *frame = num128;
+            } else if vy == 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs() * 0.5);
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n - 2 {
+                    *frame = 2;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 1;
+            }
+        }
+        416 => {
+            // Vanilla's client branch: the vortexian's frame, when that NPC is active and its sheet is loaded.
+            if let Some(h) = input.host {
+                if h.texture_loaded && h.npc_type == 415 {
+                    *frame = h.frame;
+                }
+            }
+        }
+        417 => {
+            if ai0 == 0.0 {
+                if vy == 0.0 {
+                    *facing = dir;
+                } else if vy < 0.0 {
+                    *fc = 0.0;
+                }
+                *fc += f64::from(vx.abs() * 1.1_f32);
+                *frame = (*fc / 6.0) as i32;
+                if *fc >= 48.0 {
+                    *fc = 0.0;
+                }
+            } else if ai0 == 1.0 {
+                *fc = 0.0;
+                *frame = 9 + (ai1 / 6.0) as i32;
+            } else if ai0 == 5.0 {
+                *fc = 0.0;
+                *frame = 13 - (ai1 / 6.0) as i32;
+            } else {
+                *fc = 0.0;
+                *frame = 14;
+            }
+        }
+        418 => {
+            if ai0 == 0.0 || ai0 == 1.0 || ai0 == -1.0 {
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 4 {
+                    *frame = 0;
+                }
+            } else if ai0 == 2.0 {
+                *frame = if ai1 < 10.0 {
+                    5
+                } else if ai1 < 20.0 {
+                    6
+                } else {
+                    7
+                };
+            } else if ai0 == -2.0 {
+                *fc += 1.0;
+                if *fc > 12.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 7 {
+                    *frame = 5;
+                }
+            }
+        }
+        419 => {
+            if input.ai2 < 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if *frame >= 9 {
+                    *frame = 2;
+                    *fc = 0.0;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                if *fc >= 10.0 {
+                    *fc = 8.0;
+                }
+                *frame = if *fc < 6.0 { (2.0 + *fc / 3.0) as i32 } else { (4.0 + (*fc - 6.0)) as i32 };
+            } else if vy == 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 9;
+                }
+                if *frame < 9 {
+                    *frame = 9;
+                }
+            } else {
+                *frame = 1;
+                *fc = 0.0;
+            }
+        }
+        420 => {
+            *fc += 1.0;
+            if *fc >= 5.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        421 => {
+            if ai0 == 5.0 {
+                *fc += 1.0;
+            }
+            *fc += 1.0;
+            if *fc >= 5.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        423 => {
+            if input.ai2 == 1.0 {
+                let num41 = if ai1 >= 30.0 && ai1 < 45.0 { 3 } else { 2 };
+                *frame = num41;
+                return;
+            }
+            if vy != 0.0 {
+                *frame = 1;
+                return;
+            }
+            if vx == 0.0 {
+                *frame = 0;
+                return;
+            }
+            *facing = if -vx > 0.0 { 1 } else { -1 };
+            if *frame < 4 {
+                *frame = 4;
+            }
+            *fc += f64::from(1.0 + vx.abs() / 2.0);
+            if *fc > 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 4;
+            }
+        }
+        424 => {
+            if vy == 0.0 {
+                if dir != 0 {
+                    *facing = -dir;
+                }
+                if input.ai2 > 0.0 {
+                    *frame = if ai1 > 90.0 { n - 2 } else { n - 1 };
+                    *fc = 0.0;
+                    return;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    return;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs());
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n - 2 {
+                    *frame = 2;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 1;
+            }
+        }
+        425 => {
+            if dir != 0 {
+                *facing = -dir;
+            }
+            if input.ai2 == 1.0 {
+                *fc += 1.0;
+                if *fc >= 3.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 12 || *frame < 10 {
+                    *frame = 10;
+                }
+            } else if vy != 0.0 {
+                *fc = 0.0;
+                *frame = 1;
+            } else if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+            } else {
+                *fc += f64::from(vx.abs());
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 9 || *frame < 2 {
+                    *frame = 2;
+                }
+            }
+        }
+        426 => {
+            if dir != 0 {
+                *facing = dir;
+            }
+            if ai1 >= 45.0 {
+                if vy == 0.0 {
+                    *frame = 8;
+                    return;
+                }
+                *fc += 1.0;
+                if *fc >= 2.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= 15 || *frame < 12 {
+                    *frame = 12;
+                }
+            } else if vy != 0.0 {
+                *fc += 1.0;
+                if *fc >= 2.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= 12 || *frame < 9 {
+                    *frame = 9;
+                }
+            } else if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+            } else {
+                *fc += f64::from(vx.abs());
+                if *fc >= 10.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 7 || *frame < 1 {
+                    *frame = 1;
+                }
+            }
+        }
+        427 => {
+            if dir != 0 {
+                *facing = dir;
+            }
+            if vy != 0.0 {
+                *fc += 1.0;
+                if *fc >= 2.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= 9 || *frame < 6 {
+                    *frame = 6;
+                }
+            } else if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+            } else {
+                *fc += f64::from(vx.abs());
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 5 || *frame < 1 {
+                    *frame = 1;
+                }
+            }
+        }
+        428 => {
+            if vy == 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 10.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n - 1 {
+                    *frame = 0;
+                }
+            } else if *frame != 4 {
+                if *fc > 0.0 {
+                    *fc = 0.0;
+                }
+                *fc -= 1.0;
+                if *fc < -10.0 || vy > 0.6 {
+                    *frame = 4;
+                    *fc = 0.0;
+                }
+            }
+        }
+        429 => {
+            if vy == 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 2;
+                }
+            } else {
+                *frame = 1;
+                *fc = 0.0;
+            }
+        }
+        409 => {
+            if vy == 0.0 && ai1 <= 30.0 && ai1 > 0.0 {
+                *frame = n - 1;
+                *fc = 0.0;
+                return;
+            }
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n - 2 {
+                    *frame = 0;
+                }
+            }
+        }
+        410 => {
+            *fc += f64::from(vx.abs());
+            if *fc >= 10.0 {
+                *fc -= 10.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        411 => {
+            if ai1 >= 120.0 && ai1 < 240.0 {
+                *facing = -dir;
+                *frame = n - 1;
+                *fc = 0.0;
+            } else if vy == 0.0 {
+                if dir != 0 {
+                    *facing = -dir;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n - 1 {
+                    *frame = 2;
+                }
+            } else {
+                *frame = 1;
+                *fc = 0.0;
+            }
+        }
+        _ => {}
+    }
+}
+
 /// NPC.cs 73527-73550 (`case 305:` ... `case 309:`, the scarecrows): `spriteDirection = direction` while standing; the frame is
 /// 5 for `velocity.Y` below -3, 0 for -3 up to 0, 3 for 0 up to 2 and 1 from 2 up. `rotation` is the snapshot's (drawn).
 fn scarecrow_group(input: &FrameInput, state: &mut FrameState) {
@@ -1715,6 +2189,12 @@ fn flyer_group(input: &FrameInput, state: &mut FrameState) {
     }
 }
 
+/// `rotation` as the frame layer sets it: the SolarSroller (417) is upright at `ai[0]` 0 (NPC.cs 71113, `rotation = 0`); the
+/// other types keep the snapshot's (drawn).
+pub fn frame_rotation(npc_type: i32, ai0: f32, rotation: f32) -> f32 {
+    if npc_type == 417 && ai0 == 0.0 { 0.0 } else { rotation }
+}
+
 /// The flyers whose facing the frame layer owns (vanilla's first `case 2:` branch, NPC.cs 75001-75006): the client draws
 /// their `spriteDirection` from the frame state, not the snapshot.
 pub fn flyer_turns(npc_type: i32) -> bool {
@@ -1728,7 +2208,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -1782,7 +2262,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
     }
 
     #[test]
@@ -1812,7 +2292,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }, &mut st);
                 st.frame
             })
             .collect();
@@ -1826,7 +2306,7 @@ mod tests {
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
         let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
-        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default() };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
         advance(&swing(9.0), &mut st);
@@ -1854,7 +2334,7 @@ mod tests {
     }
 
     fn skeleton(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
     }
 
     #[test]
@@ -1901,7 +2381,7 @@ mod tests {
     }
 
     fn town(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default() }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None }
     }
 
     #[test]
@@ -2153,5 +2633,33 @@ mod tests {
         let no_nb = FrameInput { talk: Talk { neighbour: None, ..talking(3.0, true).talk }, ..talking(3.0, true) };
         let mut fx = FrameEffects::default();
         assert!(!advance_fx(&no_nb, &mut st, &mut rng, &mut fx), "no neighbour, no frame");
+    }
+
+    #[test]
+    fn vortex_crystal_takes_the_vortexian_frame_and_stardust_branches_follow_ai0() {
+        let base = |t: i32, ai0: f32| FrameInput {
+            npc_type: t,
+            ai_action: 0,
+            velocity: [0.0, 0.0],
+            direction: 1,
+            ai2: 0.0,
+            ai0,
+            ai1: 0.0,
+            texture_loaded: true,
+            talk: Talk::default(),
+            host: None,
+        };
+        let mut st = FrameState { frame: 3, ..Default::default() };
+        advance(&FrameInput { host: Some(Host { npc_type: 415, texture_loaded: true, frame: 5 }), ..base(416, 0.0) }, &mut st);
+        assert_eq!(st.frame, 5);
+        let mut st = FrameState { frame: 3, ..Default::default() };
+        advance(&base(416, 0.0), &mut st);
+        assert_eq!(st.frame, 3, "no vortexian: the frame stays");
+        let mut st = FrameState::default();
+        advance(&base(417, 2.0), &mut st);
+        assert_eq!(st.frame, 14);
+        let mut st = FrameState::default();
+        advance(&FrameInput { ai1: 12.0, ..base(417, 1.0) }, &mut st);
+        assert_eq!(st.frame, 9 + 2);
     }
 }
