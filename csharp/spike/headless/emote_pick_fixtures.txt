@@ -1,0 +1,54 @@
+# Plan 69, 7c part 4: the PickNPCEmote fixtures (EMOTE_PICK in DrawRecordProbe.cs; rust/crates/trs_present/examples/emote_pick_check.rs).
+# One fixture per line: name key=value ... Missing keys are 0. Common world: maxx=4200 maxy=1200 surface=300 rock=400. Player 20x42 (Center = px+10, py+21).
+guide_day maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+guide_night maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+guide_blood maxx=4200 maxy=1200 surface=300 rock=400 blood=1 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+guide_noclouds maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=0 cloud_bg=1
+guide_underground maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=20000 npc=22 cx=2000 cy=7000 ptop=6984 px=1990 py=6984 life=400 life_max2=400 cloud_alpha=0.5 zones=snow
+guide_hell maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=1000 npc=22 cx=2000 cy=17000 ptop=16984 px=1990 py=17000 life=400 life_max2=400 cloud_alpha=1
+guide_cavern maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=30000 npc=22 cx=2000 cy=6560 ptop=6544 px=1990 py=6560 life=400 life_max2=400 cloud_alpha=1
+biome_jungle maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=jungle
+biome_hallow maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=hallow
+biome_corrupt maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=corrupt
+biome_crimson maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=crimson crimson=1
+biome_snow maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=snow
+biome_desert maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=2400 ptop=2384 px=1990 py=2400 life=400 life_max2=400 cloud_alpha=1 zones=desert
+biome_edge maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=5000 cy=2400 ptop=2384 px=4990 py=2400 life=400 life_max2=400 cloud_alpha=1
+npc19_with_guide maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=19 other=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc19_alone_night maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=19 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc22_with_19 maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 other=19 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc22_with_18_night maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 other=18 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc20_list121 maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=20 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 zones=snow
+npc107_with124 maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=107 other=124 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1
+npc107_alone_blood maxx=4200 maxy=1200 surface=300 rock=400 blood=1 day=0 time=0 npc=107 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc124_with107 maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=124 other=107 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 crimson=1
+npc124_alone_hard maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=124 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 downedBoss3=1
+npc124_alone_pre maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=124 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 downedQueenBee=1
+npc54_blood maxx=4200 maxy=1200 surface=300 rock=400 blood=1 day=0 time=0 npc=54 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc54_normal maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=54 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc369_surface maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=369 cx=2000 cy=1600 ptop=200 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc369_deep maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=369 cx=2000 cy=1600 ptop=5000 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc38_blood maxx=4200 maxy=1200 surface=300 rock=400 blood=1 day=0 time=0 npc=38 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc38_normal maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=38 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc17_neighbours maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=17 others=18+22+37+38+107+208 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc108_plain maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=108 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1
+npc441_day maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=441 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+npc453_with_others maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=453 others=17+22+18 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+boss_alive maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 bosses=4 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+tier1 maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 downedBoss1=1
+tier2 maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 downedBoss2=1 meteor=1
+tier3 maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 downedBoss3=1 downedGoblins=1 downedPirates=1 downedFrost=1 downedMartians=1
+tier4_hard maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 eclipse=1
+tier5_mech maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 downedMechBossAny=1 downedMechBoss1=1 downedMechBoss3=1
+tier6_plant maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 downedMechBossAny=1 downedPlantBoss=1 downedMoonlord=1
+tier7_golem_ms maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=0 hard=1 downedGolemBoss=1 downedMoonlord=1 downedEmpressOfLight=1 downedQueenSlime=1 downedDeerclops=1
+tier8_cultist maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 hard=1 downedAncientCultist=1 downedChristmasTree=1 downedChristmasSantank=1 downedChristmasIceQueen=1 downedHalloweenKing=1 downedHalloweenTree=1
+events_pumpkin_snow maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 pumpkin=1 snow=1 dd2=1
+debuffs_fire maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 pfire=1 npcpoison=1 item=215
+items_low_life maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=100 life_max2=400 cloud_alpha=1 pfire2=1 ppoison=1 item=3
+items_full_life_deep maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=20000 npc=22 cx=2000 cy=7000 ptop=6984 px=1990 py=6984 life=400 life_max2=400 cloud_alpha=0 zones=jungle item=3
+critters_day maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 downedGoblins=1 downedFrost=1 downedMartians=1 crimson=1
+critters_deep maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=40000 npc=22 cx=2000 cy=7000 ptop=6984 px=1990 py=6984 life=400 life_max2=400 cloud_alpha=1 downedPirates=1 crimson=1
+critters_day_late maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=50000 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1
+weather_rain maxx=4200 maxy=1200 surface=300 rock=400 day=0 time=0 npc=22 cx=2000 cy=1600 ptop=1584 px=1990 py=1584 life=400 life_max2=400 cloud_alpha=1 cloud_bg=1
+weather_edge_west maxx=4200 maxy=1200 surface=300 rock=400 day=1 time=13500 npc=22 cx=2000 cy=1600 ptop=1584 px=1000 py=1584 life=400 life_max2=400 cloud_alpha=0.3

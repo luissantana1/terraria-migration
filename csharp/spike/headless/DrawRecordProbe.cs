@@ -158,6 +158,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("GORE_DUMP") != null) ProbeGore();
 			else if (Environment.GetEnvironmentVariable("DRAW_CHECK") != null) ProbeDrawCheck();
 			else if (Environment.GetEnvironmentVariable("EMOTE_CHECK") != null) ProbeEmoteCheck();
+			else if (Environment.GetEnvironmentVariable("EMOTE_PICK") != null) ProbeEmotePick();
 			else if (Environment.GetEnvironmentVariable("NPC_DEFAULTS") != null) ProbeNpcDefaults();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
@@ -283,6 +284,156 @@ internal sealed class DrawProbeGame : Main
 		catch (Exception e) { Console.WriteLine("[draw-check] gore behind draw failed: " + e.GetType().Name + " at " + FirstFrames(e)); }
 		spriteBatch.End();
 		Console.WriteLine("[draw-check] dust " + typeCount * 2 + " spawned, gore types " + goreTypes + ", dir " + dir);
+	}
+
+	// Plan 69, 7c part 4 (EMOTE_PICK=<spec>, EMOTE_PICK_OUT=<file>, EMOTE_PICK_SEEDS, default 300): vanilla's NewBubbleNPC
+	// (which runs PickNPCEmote) on each fixture of <spec> (csharp/spike/headless/emote_pick_fixtures.txt: one fixture per line,
+	// `name key=value ...`; missing keys are 0). Each fixture runs with Main.rand = new UnifiedRandom(seed) for seed 1..N.
+	// Output line: `name seed emote next`, where emote is the bubble's emote (0 when the list is empty) and next is Main.rand.Next()
+	// after the call (the random stream's position). Only the fixture's keys are set; the downed flags are reset first.
+	private void ProbeEmotePick()
+	{
+		string spec = Environment.GetEnvironmentVariable("EMOTE_PICK");
+		string outPath = Environment.GetEnvironmentVariable("EMOTE_PICK_OUT");
+		int seeds = int.TryParse(Environment.GetEnvironmentVariable("EMOTE_PICK_SEEDS"), out int sd) ? sd : 300;
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < player.Length; i++) player[i].active = false;
+		using (var h = new StreamWriter(outPath))
+		{
+			foreach (string raw in File.ReadAllLines(spec))
+			{
+				string line = raw.Trim();
+				if (line.Length == 0 || line.StartsWith("#")) continue;
+				string[] parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+				string name = parts[0];
+				var kv = new Dictionary<string, string>();
+				for (int k = 1; k < parts.Length; k++)
+				{
+					int eq = parts[k].IndexOf('=');
+					kv[parts[k].Substring(0, eq)] = parts[k].Substring(eq + 1);
+				}
+				SetupEmotePickFixture(kv);
+				WorldUIAnchor other = kv.ContainsKey("other") ? new WorldUIAnchor(npc[1]) : null;
+				for (int s = 1; s <= seeds; s++)
+				{
+					rand = new UnifiedRandom(s);
+					int id = EmoteBubble.NewBubbleNPC(new WorldUIAnchor(npc[0]), 180, other);
+					int emote = EmoteBubble.byID[id].emote;
+					h.WriteLine(name + " " + s + " " + emote + " " + rand.Next());
+				}
+			}
+		}
+	}
+
+	private static int EPI(Dictionary<string, string> kv, string k)
+	{
+		return kv.TryGetValue(k, out string v) ? int.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : 0;
+	}
+
+	private static double EPD(Dictionary<string, string> kv, string k)
+	{
+		return kv.TryGetValue(k, out string v) ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : 0.0;
+	}
+
+	private static string[] EPL(Dictionary<string, string> kv, string k)
+	{
+		return kv.TryGetValue(k, out string v) ? v.Split('+') : new string[0];
+	}
+
+	private void SetupEmotePickFixture(Dictionary<string, string> kv)
+	{
+		Main.dayTime = EPI(kv, "day") != 0;
+		Main.time = EPD(kv, "time");
+		Main.bloodMoon = EPI(kv, "blood") != 0;
+		Main.eclipse = EPI(kv, "eclipse") != 0;
+		Main.hardMode = EPI(kv, "hard") != 0;
+		Main.pumpkinMoon = EPI(kv, "pumpkin") != 0;
+		Main.snowMoon = EPI(kv, "snow") != 0;
+		WorldGen.crimson = EPI(kv, "crimson") != 0;
+		WorldGen.spawnMeteor = EPI(kv, "meteor") != 0;
+		DD2Event.Ongoing = EPI(kv, "dd2") != 0;
+		Main.worldSurface = EPD(kv, "surface");
+		Main.rockLayer = EPD(kv, "rock");
+		Main.maxTilesX = EPI(kv, "maxx");
+		Main.maxTilesY = EPI(kv, "maxy");
+		Main.cloudAlpha = (float)EPD(kv, "cloud_alpha");
+		Main.cloudBGActive = (float)EPD(kv, "cloud_bg");
+		foreach (FieldInfo f in typeof(NPC).GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+		{
+			if (f.FieldType == typeof(bool) && f.Name.StartsWith("downed")) f.SetValue(null, false);
+		}
+		foreach (string n in kv.Keys)
+		{
+			if (!n.StartsWith("downed")) continue;
+			FieldInfo f = typeof(NPC).GetField(n, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+			if (f == null) throw new Exception("no NPC static field " + n);
+			f.SetValue(null, EPI(kv, n) != 0);
+		}
+		Player pl = player[myPlayer];
+		pl.active = true;
+		pl.width = 20;
+		pl.height = 42;
+		pl.position = new Vector2((float)EPD(kv, "px"), (float)EPD(kv, "py"));
+		pl.zone1 = (byte)0;
+		pl.zone2 = (byte)0;
+		foreach (string z in EPL(kv, "zones"))
+		{
+			switch (z)
+			{
+				case "snow": pl.zone1[5] = true; break;
+				case "hallow": pl.zone1[2] = true; break;
+				case "corrupt": pl.zone1[1] = true; break;
+				case "crimson": pl.zone1[6] = true; break;
+				case "jungle": pl.zone1[4] = true; break;
+				case "desert": pl.zone2[5] = true; break;
+				case "": break;
+				default: throw new Exception("zone " + z);
+			}
+		}
+		pl.onFire = EPI(kv, "pfire") != 0;
+		pl.onFire2 = EPI(kv, "pfire2") != 0;
+		pl.poisoned = EPI(kv, "ppoison") != 0;
+		pl.statLife = EPI(kv, "life");
+		pl.statLifeMax2 = EPI(kv, "life_max2");
+		if (pl.inventory[pl.selectedItem] == null) pl.inventory[pl.selectedItem] = new Item();
+		pl.inventory[pl.selectedItem].type = EPI(kv, "item");
+
+		for (int i = 0; i < npc.Length; i++) npc[i].active = false;
+		SetEmotePickNpc(0, EPI(kv, "npc"), EPD(kv, "cx"), EPD(kv, "cy"), kv.ContainsKey("ptop") ? EPD(kv, "ptop") : double.NaN, false);
+		npc[0].onFire = EPI(kv, "npcfire") != 0;
+		npc[0].poisoned = EPI(kv, "npcpoison") != 0;
+		if (kv.ContainsKey("other")) SetEmotePickNpc(1, EPI(kv, "other"), 100.0, 100.0, double.NaN, false);
+		int slot = 2;
+		foreach (string t in EPL(kv, "others"))
+		{
+			if (t.Length == 0) continue;
+			SetEmotePickNpc(slot++, int.Parse(t), 100.0, 100.0, double.NaN, false);
+		}
+		foreach (string t in EPL(kv, "bosses"))
+		{
+			if (t.Length == 0) continue;
+			SetEmotePickNpc(slot++, int.Parse(t), 100.0, 100.0, double.NaN, true);
+		}
+	}
+
+	// An active NPC slot of type `type` whose Center is (cx, cy). For the anchored NPC `ptop` (position.Y) sets the top edge
+	// and the height is 2 * (cy - ptop), so the Center stays (cx, cy) and position.Y is the fixture's value.
+	private void SetEmotePickNpc(int slot, int type, double cx, double cy, double ptop, bool boss)
+	{
+		NPC n = npc[slot];
+		n.SetDefaults(type);
+		n.active = true;
+		n.boss = boss;
+		if (!double.IsNaN(ptop))
+		{
+			n.height = (int)(2 * (cy - ptop));
+			n.position = new Vector2((float)(cx - n.width / 2), (float)ptop);
+		}
+		else
+		{
+			n.position = new Vector2((float)(cx - n.width / 2), (float)(cy - n.height / 2));
+		}
 	}
 
 	// Plan 69, 7c part 3 (EMOTE_CHECK=<dir>): vanilla's EmoteBubble (NewBubble, UpdateAll, DrawAll) on a fixed set of
