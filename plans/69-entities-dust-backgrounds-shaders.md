@@ -505,6 +505,36 @@ Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbo
 5. **Native adapter:** the world (`DustWorld` over the native tile grid and light map), `Dust` in the snapshot and the effect
    queue are not written yet. This check runs the port on test values, not on the client's world.
 
+### 7b gore (2026-12-06): NewGore and the cloud, spark and water helpers ported; Update, the probe and the check not started
+
+**Done (`rust/crates/trs_present/src/gore.rs`, `b62d9c2` and `1cf397b`):**
+- The `Gore` record (`GoreFrame` = `SpriteFrame`, with its padding of 2), `GoreExt` (rule 5), `GorePool` sized by a
+  parameter (600 usable + the dummy at 600, rule 1), `GoreEnv` (`goreTime`, server, paused, generating, ChildSafety
+  refused as in dust).
+- `GoreWorld` is a separate trait, not an extension of `DustWorld`: the gore reads are tiles, `AddLight(i, j, r, g, b)`,
+  the gore texture sizes (`TextureAssets.Gore[type]`) and `Main.WindForVisuals`. Dust's entity reads (players,
+  projectiles, NPCs) are not needed by gore, so they stay out. Both traits share `TileFlags` and `Vec2`/`Color` from
+  `dust.rs`.
+- `new_gore` (Gore.cs 1360-1580, every branch of the type table: the sticky and timer cases, drips, 16/17, 375-377,
+  570-572, 1201/1208, 1217/1218, 1225, SpecialAI 1-7, 411-430, 907-909), `new_gore_perfect`, `new_gore_direct`,
+  `get_alpha` (1380-1460), `deactivate_if_outside_of_world`, `width`/`height`.
+- The tables `special_ai`, `disappear_speed`, `is_drip` (GoreID.cs 5-15), `solid_tile` (WorldGen.cs 70732).
+- `update_ambient_floor_cloud`, `update_ambient_airborne_cloud`, `update_fog_machine_cloud`,
+  `update_lightning_bunny_sparks`, `chum_floating_chunk_get_water_line` (Gore.cs 111-295).
+- `UnifiedRandom::next_double` and `next_float` (`trs_world/src/rng.rs`; `Utils.NextFloat` is `(float)NextDouble`).
+- Tests: 26 gore unit tests (spawn refusals draw nothing, first free slot, full pool, every spawn branch's range, the
+  texture-dependent branches with and without a texture, the clouds and sparks, water line, GetAlpha, tables). `cargo test
+  -p trs_present`: 87 pass. Clippy: no warnings in gore.rs. `build-draw-probe.sh` and `build-host.sh`: errors=0.
+
+**Not done (remaining, in order):**
+1. `Gore.Update()` (Gore.cs 313-1156): the per-type blocks, the sticky and drip logic, the light and liquid reads. Not
+   started. The helpers it calls (`UpdateAmbient*`, `UpdateLightningBunnySparks`, `DeactivateIfOutsideOfWorld`) are ported.
+2. `Gore_UpdateLeaf` (Gore.cs 1158-1284) and `Gore_UpdateSail` (1285-1346). Not started.
+3. Gore.cs `Update` also needs `GoreID.Sets.DisappearSpeedAlpha` (not transcribed yet; add it with its first caller).
+4. Probe `GORE_DUMP` (in `csharp/spike/headless/DrawRecordProbe.cs`, same fixture as `DUST_DUMP`, plus a NewGore spawn
+   set and vanilla's `Main.UpdateGores` per tick) and `examples/gore_check.rs`: not started.
+5. Commit note: block 1 (`b62d9c2`) was committed without the attribution trailer; block 2 (`1cf397b`) has it.
+
 ### 7b part 1 status, update 5 (2026-12-06, after `3311718`): UpdateDust complete, `update_dust` written
 
 - **Done:** `Dust.cs` 1904-2496 (the 308/33 group, the 35/152/67/92/185/107/34 chain, 68, 70, the 41/44 chain, 322,
