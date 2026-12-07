@@ -832,6 +832,25 @@ pub fn update_gore_slot(
     update_gore_tail(pool, i, dust_pool, dust_env, world, rng);
 }
 
+/// `Main.UpdateWorld_Gores` (the `UpdateGores` pass, Main.cs): every usable slot in order, `Gore.Update` on each, and
+/// nothing on a server. Vanilla's `try`/`catch` (it resets a slot that throws when `ignoreErrors` is set) has no port:
+/// the update does not throw.
+pub fn update_gores(
+    pool: &mut GorePool,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    if env.server {
+        return;
+    }
+    for i in 0..pool.capacity() {
+        update_gore_slot(pool, dust_pool, dust_env, i, env, world, rng);
+    }
+}
+
 /// The frame factor of the shimmer drips (Gore.cs 929-1097): the brightness by row, 0 past row 14.
 fn drip_frame_factor(frame: u8) -> f32 {
     match frame {
@@ -2580,5 +2599,27 @@ mod update_tests {
         assert!((g.position.x - (640.0 - a.sin() * 4.0)).abs() < 1e-3);
         assert!((g.position.y - (500.0 + a.cos().abs() * 6.0)).abs() < 1e-3);
         assert_eq!(g.time_left, GORE_TIME - 1);
+    }
+
+    #[test]
+    fn update_gores_walks_every_slot_in_order_and_not_on_a_server() {
+        let mut pool = GorePool::new(600);
+        for i in [0usize, 5, 599] {
+            pool.gore[i].active = true;
+            pool.gore[i].kind = 1;
+            pool.gore[i].position = Vec2::new(640.0, 480.0);
+            pool.gore[i].scale = 1.0;
+        }
+        let mut dust = DustPool::new(6000);
+        let mut world = rec_with(TileFlags::default());
+        update_gores(&mut pool, &mut dust, &dust_env(), &GoreEnv::default(), &mut world, &mut UnifiedRandom::new(1));
+        for i in [0usize, 5, 599] {
+            assert!(pool.gore[i].position.y > 480.0, "slot {i} did not move");
+        }
+        assert_eq!(pool.gore[1].position, Vec2::ZERO);
+        let before = pool.clone();
+        let server = GoreEnv { server: true, ..GoreEnv::default() };
+        update_gores(&mut pool, &mut dust, &dust_env(), &server, &mut world, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore, before.gore);
     }
 }
