@@ -12,7 +12,7 @@ namespace Terraria.PortDiag;
 // private helpers (spikes, rubble, passive shadow hands) are copied here verbatim since they are not reachable.
 internal static unsafe partial class NpcBridge
 {
-	private const int Style123PresentationEnrageDust = 12300, Style123PresentationNet = 12301, Style123PresentationScream = 12302, Style123PresentationRubbleSound = 12303, Style123PresentationPunch = 12304, Style123PresentationFrost = 12305, Style123PresentationHitEffect = 12306;
+	private const int Style123PresentationEnrageDust = 12300, Style123PresentationNet = 12301, Style123PresentationScream = 12302, Style123PresentationRubbleSound = 12303, Style123PresentationPunch = 12304, Style123PresentationFrost = 12305, Style123PresentationHitEffect = 12306, Style123PresentationDeerclopsStep = 12307;
 	private const int Style123ServiceStart = 12300, Style123ServiceHands = 12301, Style123ServiceSnow = 12302, Style123ServiceFreezable = 12303, Style123ServiceSpikesForward = 12304, Style123ServiceSpikesBoth = 12305, Style123ServiceRubble = 12306, Style123ServiceShadows = 12307;
 
 	static partial void PresentationStyle123(NPC npc, ref NativeNpcCommand c, ref bool handled)
@@ -64,6 +64,9 @@ internal static unsafe partial class NpcBridge
 				break;
 			case Style123PresentationHitEffect:
 				npc.HitEffect();
+				break;
+			case Style123PresentationDeerclopsStep:
+				SoundEngine.PlaySound(SoundID.DeerclopsStep, npc.Bottom);
 				break;
 			default:
 				return;

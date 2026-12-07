@@ -531,7 +531,21 @@ fn update_npc(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCon
                 at = L_DIALOGUE;
             }
             L_DIALOGUE => return yield_call(state, L_FIND_FRAME, NPC_CALL_CHECK_DIALOGUE, 0),
-            L_FIND_FRAME => return yield_call(state, L_TRAILS, NPC_CALL_FIND_FRAME, 0),
+            L_FIND_FRAME => {
+                // NPC_FRAME_SIM=1: the types of frame_sim (the gameplay part of FindFrame) run natively; every other type,
+                // and 656 (its cross-NPC localAI write is not ported), keeps the managed FindFrame call.
+                let (npc_type, ai_style) = (state.record.npc_type, state.record.ai_style);
+                if crate::npc::frame_sim::enabled() && crate::npc::frame_sim::covers(npc_type, ai_style) {
+                    if crate::npc::frame_sim::apply(&mut state.record) {
+                        let mut c = NpcCommand::new(NPC_CMD_PRESENTATION);
+                        c.ints[0] = crate::npc::frame_sim::P_DEERCLOPS_STEP;
+                        return yield_cmd(state, L_TRAILS, c);
+                    }
+                    at = L_TRAILS;
+                } else {
+                    return yield_call(state, L_TRAILS, NPC_CALL_FIND_FRAME, 0);
+                }
+            }
             L_TRAILS => return yield_call(state, L_NET, NPC_CALL_UPDATE_TRAILS, 0),
             L_NET => return yield_call(state, L_CHECK_ACTIVE, NPC_CALL_UPDATE_NETWORK_CODE, i),
             L_CHECK_ACTIVE => return yield_call(state, L_FINISH, NPC_CALL_CHECK_ACTIVE, 0),
