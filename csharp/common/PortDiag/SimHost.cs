@@ -391,6 +391,7 @@ internal static unsafe class SimHost
 		if (p.onFire) b |= 1u << 6;
 		if (p.onFire2) b |= 1u << 7;
 		if (p.poisoned) b |= 1u << 8;
+		if (p.dead) b |= 1u << 10;
 		return b;
 	}
 

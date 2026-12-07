@@ -67,7 +67,7 @@ pub struct EntitySnap {
 }
 
 /// `EntitySnap::status` bits (version 7). A player: the zone flags of `Player.Zone*`, `onFire`, `onFire2`, `poisoned`.
-/// An NPC: `onFire`, `onFire2`, `poisoned` and `boss`.
+/// An NPC: `onFire`, `onFire2`, `poisoned` and `boss`. Bit 10 is a player's `dead`.
 pub const SNAP_STATUS_ZONE_SNOW: u32 = 1 << 0;
 pub const SNAP_STATUS_ZONE_HALLOW: u32 = 1 << 1;
 pub const SNAP_STATUS_ZONE_CORRUPT: u32 = 1 << 2;
@@ -78,6 +78,8 @@ pub const SNAP_STATUS_ON_FIRE: u32 = 1 << 6;
 pub const SNAP_STATUS_ON_FIRE2: u32 = 1 << 7;
 pub const SNAP_STATUS_POISONED: u32 = 1 << 8;
 pub const SNAP_STATUS_BOSS: u32 = 1 << 9;
+/// A player's `dead` (`FindClosest` skips the dead).
+pub const SNAP_STATUS_DEAD: u32 = 1 << 10;
 
 /// `WorldSnap::event_flags` bits (version 7): the world flags of the emote probes (`PickNPCEmote`), in vanilla's names.
 pub const SNAP_EVENT_EXPERT: u64 = 1 << 0;
