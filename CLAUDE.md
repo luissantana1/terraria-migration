@@ -5,7 +5,7 @@
   more; every change gets a smoke test, and the automated gameplay and visual tests are the checks.
 - **Plans:** `PLATFORM_ARCHITECTURE.md` §11 gives the order of work; `plans/` has one document per step. The current one
   is plan 69 (entities, dust, backgrounds, shaders: platform step 7). 7a and 7b are done (7b: dust and gore in
-  `trs_present` and the native client behind `TRS_DUST=1`); 7c part 2 is done (plan 69, "7c part 2 status (2026-12-07, after step 4)"); next: 7c drawing (NPC draw at draw time).
+  `trs_present` and the native client behind `TRS_DUST=1`); 7c part 2 is done; 7c part 3 has the design and the first draw-time frame batch (plan 69, "7c part 3 status (2026-12-07)"); next: the snapshot `ai_action` (v3), the NPC draw path and the probe checks.
   Plan 68 (lighting, step 6) keeps its "Handoff" section, which says where the lighting work stands. Plan 67 is world
   layers (step 5), 66 assets, 65 the window and Vulkan renderer, 64 the gameplay test, 63 the simulation interface.
 - **Code:** never hand-edit `server/` or `host/`; change them only through `tools/rewriter`. Commit locally with

@@ -1376,3 +1376,43 @@ managed call is exactly vanilla. `frame_sim::covers` stays false for 656.
 NPC draw at draw time from the snapshot (plan 69, 7c audit): the frames and `frameCounter` of the covered and draw-only
 types are computed at draw time, with the rotation already decayed by the sim as above. 656 remains a managed exception
 until its town-NPC block is ported (the decision above).
+
+## 7c part 3 status (2026-12-07): design and the first frame batch; the draw path, the probe checks and the rest not done
+
+**Design (decided here; no decision of the user changes).**
+- **Where draw-time `FindFrame` lives:** `trs_present::npc_frame` (presentation), one `advance(input, state)` with a case
+  group per arm, the vanilla type lists as the keys (mod-readiness rule 3). Groups not yet ported return `false`, so the
+  caller keeps the old path for them. The frame counts come from `trs_present::npc_frame_count`, generated from pristine
+  `Main.cs` `npcFrameCount` by `tools/gen-npc-frame-count.py` (697 types, `--check` mode).
+- **Presentation state per NPC:** `FrameState { frame (index), frame_counter }` in a table keyed by NPC slot; it is reset
+  when the slot's NPC changes (spawn, or another type in the slot). Index units (`num` = 1), as in `frame_sim`.
+- **Snapshot reads:** `velocity` (v2, present) and `ai_action` for the walk group. `ai_action` is **not** in
+  `EntitySnap` v2: `AI_001_Slimes` sets it (NPC.cs 61035-, `aiAction = 1` at 62419), so the slime's frame needs it. Adding
+  it is a snapshot layout change: version 3 in `sim/snapshot.rs` and the C# packer (`SimHost` in `host/`, through
+  `tools/rewriter`). **Not done in this step**; the check below passes it from the record instead.
+- **Frame_sim fields:** the gameplay-read fields (the audited 6 direction types, 576/577/668 hit frame and width, the
+  aiStyle 39 tail) keep coming from the snapshot's simulated values; the draw-time code does not recompute them. Draw-only
+  fields (`frame`, `frame_counter` of the types in `advance`) are computed here.
+
+**Done**
+- `tools/gen-npc-frame-count.py` and `trs_present/src/npc_frame_count.rs` (697 entries; `--check` up to date).
+- `trs_present/src/npc_frame.rs`: the walk group of `case 1:` (21 types: 1, 16, 59, 71, 81, 138, 147, 183, 184, 204, 225,
+  333-336, 535, 537, 658, 659, 667, 676) and the flyer frame of `case 2:` (9 types: 2, 169, 190-194, 317, 318). Four unit
+  tests (slime wrap at 8 ticks, walk and jump step counts, flyer step, unlisted type and unloaded sheet).
+- `cargo test -p trs_present`: 122 passed, 0 failed.
+
+**Not done (the rest of 7c part 3), in order**
+1. `EntitySnap` v3 with `ai_action` (and the frame-count check of the layout), `SimHost` packer through the rewriter; the
+   version check in `sim/snapshot.rs`.
+2. Draw path: `DrawNPCDirect`'s general path into `trs_present` (texture `Images/NPC_<type>`, source rect from the frame,
+   origin, scale, rotation, `spriteDirection` flip, colour from `Lighting.GetColor`, `GetAlpha`/`GetColor`, `gfxOffY`).
+   The vanilla path is per type inside one `switch` (Main.cs 23228-26700): the generic draw is `default:` of the big
+   switch at 24380-; NPC 1 is in the `GetAlpha` + `GetColor` double draw (25840-25843). Not mapped beyond that.
+3. The record check: NPC 1, 2, 668, 677 are recorded in `DRAW_RECORD` (7a); the port's draw list is not produced yet, so
+   no comparison exists. The probe needs a state dump for NPCs (as `DRAW_CHECK` does for dust), and the aiStyle 1/2/3
+   cases added to `npcTypes`.
+4. The frame-sequence check: vanilla's `FindFrame` for N ticks from a seeded state in the probe, the port's `advance` on
+   the same sequence (frame index, `frameCounter`), per type. Not run.
+5. 668 (Deerclops) and 677 (Faeling) special draws; the fighter (case 3) group and the other aiStyle groups.
+
+**Numbers:** unit tests only. Draw-list mismatches: not measured (no draw list). Frame-sequence mismatches: not measured.
