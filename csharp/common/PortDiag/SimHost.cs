@@ -406,6 +406,7 @@ internal static unsafe class SimHost
 		if (n.onFire2) b |= 1u << 7;
 		if (n.poisoned) b |= 1u << 8;
 		if (n.boss) b |= 1u << 9;
+		if (n.wet) b |= 1u << 11; // plan 69 (7c part 5): the swimmers' FindFrame and draw offsets read it
 		return b;
 	}
 

@@ -594,9 +594,11 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] type " + t + " setup " + e.GetType().Name + " at " + FirstFrames(e));
 				continue;
 			}
-			for (int v = 0; v < 3; v++)
+			// Four draw states: frame 0 facing right, the middle frame facing left, the last frame facing right, and `fw`: frame 0
+			// facing right while `wet` (626, 627 and 692 read it in the draw).
+			for (int v = 0; v < 4; v++)
 			{
-				string label = t + "f" + "0ml"[v];
+				string label = t + "f" + "0mlw"[v];
 				NPC s = new NPC();
 				try
 				{
@@ -605,7 +607,8 @@ internal sealed class DrawProbeGame : Main
 					s.whoAmI = t;
 					s.active = true;
 					s.position = pos;
-					int k = v == 0 ? 0 : (v == 1 ? frames / 2 : frames - 1);
+					int k = v == 0 || v == 3 ? 0 : (v == 1 ? frames / 2 : frames - 1);
+					s.wet = v == 3;
 					s.frame.Y = k * s.frame.Height;
 					s.spriteDirection = v == 1 ? -1 : 1;
 					s.direction = s.spriteDirection;
@@ -636,7 +639,7 @@ internal sealed class DrawProbeGame : Main
 						+ " npcFrameCount=" + frames
 						+ " tex=" + TextureAssets.Npc[t].Width() + "x" + TextureAssets.Npc[t].Height()
 						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
-						+ " shimmer=" + s.shimmerTransparency.ToString("R", ic)
+						+ " shimmer=" + s.shimmerTransparency.ToString("R", ic) + " wet=" + (s.wet ? 1 : 0)
 						+ " ai0=" + s.ai[0].ToString("R", ic) + " ai1=" + s.ai[1].ToString("R", ic)
 						+ " localAI3=" + s.localAI[3].ToString("R", ic)
 						+ " whoAmI=" + s.whoAmI
@@ -683,21 +686,22 @@ internal sealed class DrawProbeGame : Main
 					Console.WriteLine("[sweep-throw] type " + t + " frame tk " + tk + " " + e.GetType().Name + " at " + FirstFrames(e));
 					break;
 				}
-				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic)
+				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic) + " wet=0"
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 			if (frameThrewAt >= 0) continue;
-			// The AI-state phase (ticks 120-359, `ph=ai`): eight 30-tick segments with one AI field set each tick (the rest 0),
+			// The AI-state phase (ticks 120-389, `ph=ai`): nine 30-tick segments with one AI field set each tick (the rest 0),
 			// mostly grounded, so the attack, throw and state frames run: 0 ai[2] = 1..30; 1 ai[2] = -1..-30; 2 ai[2] = 5 and
 			// ai[1] = 0, 2, ..58; 3, 4, 5 ai[0] = 1, 2, 5 with ai[1] = 0..29; 6 ai[3] = 1 then -1; 7 localAI[0] = 2, 3, 4 with
-			// localAI[2] = localAI[3] = 1. A throw here is listed as [sweep-throw-ai] and ends the phase for the type.
-			for (int tk = 120; tk < 360; tk++)
+			// localAI[2] = localAI[3] = 1; 8 `wet` (ai[] 0). A throw here is listed as [sweep-throw-ai] and ends the phase for the type.
+			for (int tk = 120; tk < 390; tk++)
 			{
 				int seg = (tk - 120) / 30, k = (tk - 120) % 30;
 				fn.velocity = new Vector2(k % 20 < 14 ? 1.5f : 0f, k / 10 == 2 ? -2f : 0f);
 				fn.aiAction = 0;
 				fn.direction = (k / 15) % 2 == 0 ? 1 : -1;
 				for (int q = 0; q < 4; q++) { fn.ai[q] = 0f; fn.localAI[q] = 0f; }
+				fn.wet = seg == 8;
 				switch (seg)
 				{
 					case 0: fn.ai[2] = k + 1; break;
@@ -707,6 +711,7 @@ internal sealed class DrawProbeGame : Main
 					case 4: fn.ai[0] = 2f; fn.ai[1] = k; break;
 					case 5: fn.ai[0] = 5f; fn.ai[1] = k; break;
 					case 6: fn.ai[3] = k < 15 ? 1f : -1f; break;
+					case 8: break;
 					default: fn.localAI[0] = 2 + k / 10; fn.localAI[2] = 1f; fn.localAI[3] = 1f; break;
 				}
 				float a0 = fn.ai[0], a1 = fn.ai[1], a2 = fn.ai[2], a3 = fn.ai[3], l0 = fn.localAI[0], l2 = fn.localAI[2], l3 = fn.localAI[3];
@@ -722,7 +727,7 @@ internal sealed class DrawProbeGame : Main
 					break;
 				}
 				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " ph=ai vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic)
-					+ " ai0=" + a0.ToString("R", ic) + " ai1=" + a1.ToString("R", ic) + " ai2=" + a2.ToString("R", ic) + " ai3=" + a3.ToString("R", ic) + " lai0=" + l0.ToString("R", ic) + " lai2=" + l2.ToString("R", ic) + " lai3=" + l3.ToString("R", ic)
+					+ " ai0=" + a0.ToString("R", ic) + " ai1=" + a1.ToString("R", ic) + " ai2=" + a2.ToString("R", ic) + " ai3=" + a3.ToString("R", ic) + " lai0=" + l0.ToString("R", ic) + " lai2=" + l2.ToString("R", ic) + " lai3=" + l3.ToString("R", ic) + " wet=" + (seg == 8 ? 1 : 0)
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 		}

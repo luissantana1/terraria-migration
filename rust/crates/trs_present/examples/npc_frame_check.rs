@@ -99,6 +99,7 @@ fn main() {
             local_ai2: 0.0,
 
             local_ai3: 0.0,
+            wet: false,
         };
         let pre: i32 = kv["pre"].parse().unwrap();
         let first = !counts.contains_key(&key);

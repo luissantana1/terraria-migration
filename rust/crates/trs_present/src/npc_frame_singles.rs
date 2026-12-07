@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 234] = [
+pub const SINGLES: [i32; 261] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -30,6 +30,8 @@ pub const SINGLES: [i32; 234] = [
     24, 533, 490, 405, 406, 407, 472, 344, 653, 355, 358, 654, // batch 5
     4, 125, 126, 266, 467, 477, 264, 268, 583, 584, 585, 375, 352, 289, 288, 34, 72, 83, 84, 179, 360,
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
+    363, 365, 609, 603, 157, 55, 57, 58, 102, 241, 465, 592, 607, 615, 688, 65, 692, 461, 586, 361, 445, 687, 616, 617, 625, 626, // the wet group
+    627,
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -1701,9 +1703,8 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
         }
         86 => {
-            // `velocity.Y == 0f || wet`: the snapshot does not carry `wet`, so the facing write while swimming airborne is not
-            // made here; the client draws this type's facing from the snapshot, not from this state.
-            if vy == 0.0 {
+            // `velocity.Y == 0f || wet`.
+            if vy == 0.0 || input.wet {
                 *facing = if vx < -2.0 {
                     -1
                 } else if vx > 2.0 {
@@ -2212,6 +2213,430 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 }
             }
         }
+        // The wet group (plan 69, 7c part 5): the blocks that read `wet` (the snapshot's `SNAP_STATUS_WET`).
+        // 363, 365, 609 (NPC.cs 74719) and 603 (74789); their `rotation` writes are in `frame_rotation`.
+        363 | 365 | 609 | 603 => {
+            *facing = dir;
+            if input.wet {
+                *fc += 1.0;
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 2 {
+                    *frame = 1;
+                }
+                if *frame < 1 {
+                    *frame = 1;
+                }
+            } else if vx == 0.0 && vy == 0.0 {
+                *frame = 1;
+                *fc = 0.0;
+            } else {
+                *fc += 1.0;
+                if *fc >= 4.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 11;
+                }
+                if *frame < 11 {
+                    *frame = 11;
+                }
+            }
+        }
+        // 157 (NPC.cs 75081).
+        157 => {
+            *facing = dir;
+            *fc += 1.0;
+            if !input.wet {
+                *fc += 1.0;
+            }
+            let num52 = 5.0;
+            *frame = if *fc < num52 {
+                0
+            } else if *fc < num52 * 2.0 {
+                1
+            } else if *fc < num52 * 3.0 {
+                2
+            } else if *fc < num52 * 4.0 {
+                1
+            } else if *fc < num52 * 5.0 {
+                3
+            } else if *fc < num52 * 6.0 {
+                4
+            } else if *fc < num52 * 7.0 {
+                5
+            } else if *fc < num52 * 8.0 {
+                4
+            } else {
+                *fc = 0.0;
+                *frame
+            };
+        }
+        // 55, 57, 58, 102, 241, 465, 592, 607 (NPC.cs 75128).
+        55 | 57 | 58 | 102 | 241 | 465 | 592 | 607 => {
+            *facing = dir;
+            *fc += 1.0;
+            if input.wet {
+                if *fc < 6.0 {
+                    *frame = 0;
+                } else if *fc < 12.0 {
+                    *frame = 1;
+                } else if *fc < 18.0 {
+                    *frame = 2;
+                } else if *fc < 24.0 {
+                    *frame = 3;
+                } else {
+                    *fc = 0.0;
+                }
+            } else if *fc < 6.0 {
+                *frame = 4;
+            } else if *fc < 12.0 {
+                *frame = 5;
+            } else {
+                *fc = 0.0;
+            }
+        }
+        // 615 (NPC.cs 75174).
+        615 => {
+            *facing = dir;
+            if !input.wet && ai2 == 1.0 {
+                *frame = 4;
+                return true;
+            }
+            if !input.wet {
+                *fc += 1.0;
+            }
+            *fc += 1.0;
+            if *fc >= f64::from(7 * (n - 1)) {
+                *fc = 0.0;
+            }
+            *frame = (*fc / 7.0) as i32;
+        }
+        // 688 (NPC.cs 75191).
+        688 => {
+            *facing = dir;
+            if ai2 == 1.0 {
+                if *frame != 5 {
+                    *fc += 1.0;
+                    if *fc >= 6.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                    }
+                }
+                if *frame < 4 || *frame > 5 {
+                    *frame = 4;
+                }
+            } else if !input.wet {
+                *fc += 1.0;
+                if *fc >= 12.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame < 4 || *frame > 5 {
+                    *frame = 4;
+                }
+            } else {
+                *fc += 1.0;
+                if *fc >= 8.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 3 {
+                    *frame = 0;
+                }
+            }
+        }
+        // 65 (NPC.cs 75601): only the wet swim changes the frame.
+        65 => {
+            *facing = dir;
+            *fc += 1.0;
+            if input.wet {
+                if *fc < 6.0 {
+                    *frame = 0;
+                } else if *fc < 12.0 {
+                    *frame = 1;
+                } else if *fc < 18.0 {
+                    *frame = 2;
+                } else if *fc < 24.0 {
+                    *frame = 3;
+                } else {
+                    *fc = 0.0;
+                }
+            }
+        }
+        // 692 (NPC.cs 75640); not the bestiary dummy.
+        692 => {
+            *facing = -dir;
+            let num35 = n / 2;
+            let num36 = *frame;
+            let mut num37 = num36 % num35;
+            let flag3 = ai0 == 0.0;
+            let num38 = if flag3 { 5.0 } else { 7.0 };
+            if input.wet {
+                *fc += 1.0;
+                if *fc >= num38 {
+                    num37 += 1;
+                    if num37 >= num35 {
+                        num37 = 0;
+                    }
+                    *fc = 0.0;
+                }
+            } else {
+                let num39 = if vy > 0.0 {
+                    7
+                } else if vy < 0.0 {
+                    3
+                } else {
+                    1
+                };
+                if num37 != num39 {
+                    *fc += 1.0;
+                    if *fc >= 4.0 {
+                        if num37 < num39 {
+                            num37 += 1;
+                        } else if num37 > num39 {
+                            num37 -= 1;
+                        }
+                        if num37 == num35 {
+                            num37 = num39;
+                        }
+                        *fc = 0.0;
+                    }
+                }
+            }
+            if flag3 {
+                num37 += num35;
+            }
+            if num37 != num36 {
+                *frame = num37;
+            }
+        }
+        // 461 (NPC.cs 76266). Its `direction` (in water) and `rotation` are `frame_sim`'s; the wet branch's facing comes from the
+        // velocity as vanilla's `direction` write gives it (the snapshot's `direction` is already that value).
+        461 => {
+            if input.wet {
+                let mut d = dir;
+                if vx < 0.0 {
+                    d = -1;
+                }
+                if vx > 0.0 {
+                    d = 1;
+                }
+                *facing = d;
+                *fc += f64::from(length(input.velocity).abs());
+                *fc += 1.0;
+                if *fc > 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 20 {
+                    *frame = 16;
+                } else if *frame < 16 {
+                    *frame = 19;
+                }
+                return true;
+            }
+            if vy == 0.0 {
+                face(dir, facing);
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return true;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs() * 2.0);
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 15 {
+                    *frame = 2;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 1;
+            }
+        }
+        // 586 (NPC.cs 76362); `direction` in water is `frame_sim`'s, as for 461.
+        586 => {
+            if input.wet {
+                let mut d = dir;
+                if vx < 0.0 {
+                    d = -1;
+                }
+                if vx > 0.0 {
+                    d = 1;
+                }
+                *facing = d;
+                *fc += f64::from(length(input.velocity).abs());
+                *fc += 1.0;
+                if *fc > 60.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 1 || *frame < 0 {
+                    *frame = 0;
+                }
+                return true;
+            }
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            if vx == 0.0 {
+                *frame = 1;
+                *fc = 0.0;
+                return true;
+            }
+            *fc += f64::from(vx.abs() * 1.0);
+            *fc += 0.5;
+            if *fc > 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        // 361, 445, 687 (NPC.cs 77569).
+        361 | 445 | 687 => {
+            *facing = dir;
+            if input.wet {
+                *fc = 0.0;
+                *frame = if vx > 0.25 || vx < -0.25 {
+                    10
+                } else if vx > 0.15 || vx < -0.15 {
+                    11
+                } else {
+                    12
+                };
+            } else if vy == 0.0 {
+                if vx == 0.0 {
+                    *fc += 1.0;
+                    if *fc > 6.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                    }
+                    if *frame > 5 {
+                        *frame = 0;
+                    }
+                    return true;
+                }
+                *fc += 1.0;
+                let num199 = 6.0;
+                if *fc < num199 {
+                    *frame = 0;
+                    return true;
+                }
+                if *fc < num199 * 2.0 {
+                    *frame = 6;
+                    return true;
+                }
+                if *fc < num199 * 3.0 {
+                    *frame = 8;
+                    return true;
+                }
+                *frame = 9;
+                if *fc >= num199 * 4.0 - 1.0 {
+                    *fc = 0.0;
+                }
+            } else if vy > 0.0 {
+                *frame = 9;
+            } else {
+                *frame = 8;
+            }
+        }
+        // 616, 617 (NPC.cs 77637).
+        616 | 617 => {
+            let num195 = 8.0;
+            let num196 = if vx == 0.0 { 10.0 } else { 5.0 };
+            *facing = dir;
+            if input.wet {
+                *fc += 1.0;
+                if *fc > num196 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame > 13 {
+                        *frame = 8;
+                    }
+                }
+                return true;
+            }
+            *fc += 1.0;
+            if *fc > num195 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame > 7 {
+                    *frame = 0;
+                }
+            }
+            if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+            }
+            if vy != 0.0 {
+                *fc = 0.0;
+                *frame = 8;
+            }
+        }
+        // 625 (NPC.cs 77683).
+        625 => {
+            let num186 = 7.0;
+            let num187 = if vx == 0.0 { 8.0 } else { 4.0 };
+            *facing = dir;
+            if input.wet {
+                if *frame < 6 {
+                    *frame = 6;
+                }
+                *fc += 1.0;
+                if *fc > num187 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame > 11 {
+                        *frame = 6;
+                    }
+                }
+                return true;
+            }
+            if *frame > 5 {
+                *frame = 0;
+            }
+            *fc += 1.0;
+            if *fc > num186 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame > 5 {
+                    *frame = 0;
+                }
+            }
+            if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+            }
+        }
+        // 626, 627 (NPC.cs 77731); not the bestiary dummy. Their facing follows the velocity (`flyer_turns`).
+        626 | 627 => {
+            if vx != 0.0 {
+                *facing = if vx < 0.0 { -1 } else { 1 };
+            }
+            let len = length(input.velocity);
+            *frame = if !input.wet {
+                0
+            } else if len > 0.15 {
+                3
+            } else if len > 0.05 {
+                2
+            } else if len > 0.025 {
+                1
+            } else {
+                0
+            };
+        }
         _ => return false,
     }
     true
@@ -2223,7 +2648,7 @@ mod tests {
     use crate::npc_frame::Talk;
 
     fn input(npc_type: i32, vx: f32, vy: f32, ai2: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0 }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0, wet: false }
     }
 
     #[test]

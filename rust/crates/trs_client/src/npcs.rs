@@ -21,7 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, WorldSnap, SNAP_NPC};
+use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, WorldSnap, SNAP_NPC, SNAP_STATUS_WET};
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
@@ -111,6 +111,13 @@ impl Row {
             ai_action: r.ai_action,
             local_ai3: r.local_ai[3],
         }
+    }
+}
+
+impl Row {
+    /// The NPC's `wet` (`SNAP_STATUS_WET`).
+    fn wet(&self) -> bool {
+        self.snap.status & SNAP_STATUS_WET != 0
     }
 }
 
@@ -400,8 +407,8 @@ impl Npcs {
                     ai3: r.ai[3],
                     local_ai0: r.snap.local_ai[0],
                     local_ai2: r.snap.local_ai[2],
-
                     local_ai3: r.local_ai3,
+                    wet: r.wet(),
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
@@ -487,7 +494,7 @@ impl Npcs {
             };
             // vanilla's per-type offset switch (Main.cs 23237-23370), on the row's state and the frame the layer draws.
             let offsets = type_offsets(
-                &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y: state.frame * frame_h, direction: r.direction },
+                &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y: state.frame * frame_h, direction: r.direction, wet: r.wet() },
                 npc_add_height(r.type_, r.scale, false, false),
                 r.scale,
             );
@@ -497,7 +504,7 @@ impl Npcs {
                 width: r.width,
                 height: r.height,
                 scale: r.scale,
-                rotation: frame_rotation(r.type_, r.ai, r.velocity, r.rotation),
+                rotation: frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()),
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
                 sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,
@@ -514,6 +521,7 @@ impl Npcs {
                 ai1: r.ai[1],
                 ai3: r.ai[3],
                 visual_time: time_for_visual_effects,
+                wet: r.wet(),
             };
             let mut local = Vec::new();
             match r.type_ {
@@ -671,8 +679,8 @@ mod tests {
                 ai3: 0.0,
                 local_ai0: 0.0,
                 local_ai2: 0.0,
-
                 local_ai3: 0.0,
+                wet: false,
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();

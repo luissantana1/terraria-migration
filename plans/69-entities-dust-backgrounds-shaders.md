@@ -2954,3 +2954,30 @@ The default `--ported-draw` is now `npc_ported_draw.rs` (it still named `npcs.rs
 THROWS 4, UNSTABLE 0, DRAW/FRAME 0/0, the same statuses as the committed `tools/npc-sweep-status.json`. Every handled AI-state tick matches
 vanilla. 94 PASS types have AI-state ticks the port does not handle (the town types at `ai[0]` 1, the fighter holds of 21/31/73, 35, 85,
 135, 341, 492, 629, 695 ...: the compare output lists them).
+
+## 7c part 5 status (2026-12-07, the wet group): 508 PASS
+
+**Snapshot.** `SNAP_STATUS_WET` (bit 11 of `EntitySnap::status`, an NPC's `wet`; `SimHost.NpcStatus` sets it). No layout or version
+change (the status word is version 7's). `FrameInput.wet`, `NpcDraw.wet` and `OffsetInput.wet` carry it; the client reads it from the row.
+
+**Port.** `npc_frame_singles.rs`, each block literally: 363/365/609 and 603 (their `rotation` in `frame_rotation`, which takes `wet`), 157,
+55/57/58/102/241/465/592/607, 615 (`ai[2]`), 688 (`ai[2]`), 65, 692 (`ai[0]`; `spriteDirection = -direction`), 461 and 586 (their wet `direction`
+write is `frame_sim`'s; the frame layer's facing takes the same velocity rule, so it equals the snapshot's), 361/445/687, 616/617, 625,
+626/627 (facing from the velocity: `flyer_turns` now includes them, so the client draws their facing from the frame state); 86's facing
+write now also runs while `wet`. `npc_draw.rs`: `type_offsets` 626/627 (`num46` -2 wet, 2 dry) and 692 (6 / 10); `half_size` 626/627 while
+wet (`frame.Size() * 0.5 + (0, -4)`).
+
+**Probe and compare.** A fourth draw state `<t>fw` (frame 0, facing right, `wet`) and a ninth AI segment (ticks 360-389, `wet`, `ai[]` 0); the
+rows carry `wet=`. The compare reads the `fw` marks. Two vanilla runs `f1`/`f2`: the records differ only at type 696 (a 1-px jitter in its
+`f0` draw; it is NO_PORT_PATH anyway and is listed UNSTABLE again). `build-draw-probe.sh` errors 0.
+
+| Measure | Before (`e292326`) | After |
+|---|---|---|
+| PASS | 481 | **508** (+55, 57, 58, 65, 102, 157, 241, 361, 363, 365, 445, 461, 465, 586, 592, 603, 607, 609, 615, 616, 617, 625, 626, 627, 687, 688, 692) |
+| NO_PORT_PATH | 212 | 185 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 1 (696, also NO_PORT_PATH) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 480 | **507** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); `build-host.sh` and `build-server.sh` errors 0; flag-off
+`world_snapshot` (The_Dope_Base, 2145,274) byte-identical to the one built at `e292326`.

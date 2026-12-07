@@ -4,16 +4,16 @@
 usage: npc-sweep-compare.py <sweep log> <DRAW_RECORD jsonl> <port output> [--json OUT] [--ported-draw RS]
 
 <sweep log>: the probe's stdout with NPC_SWEEP_ALL=1 (`[draw-state]`, `[frame-seq]`, `[sweep-throw]` lines).
-<DRAW_RECORD jsonl>: vanilla's draws of the same run (marks `npc <type>f0|fm|fl`).
+<DRAW_RECORD jsonl>: vanilla's draws of the same run (marks `npc <type>f0|fm|fl|fw`; fw is frame 0 while wet).
 <port output>: `examples/npc_sweep_check` on the sweep log (draw JSON lines under `npc` marks, frame JSON lines).
 
 Per type (every type in the sweep), the statuses it can take:
 - THROWS: vanilla threw in the setup, a draw or a FindFrame (`[sweep-throw]`); not compared, listed with the exception.
-- DRAW: a draw of one of the three states differs from vanilla (fields as tools/npc-draw-compare.py; the draw count too),
+- DRAW: a draw of one of the four states differs from vanilla (fields as tools/npc-draw-compare.py; the draw count too),
   and the type is in the port's draw tables (PORTED_DRAW, or 668 and 677 with their own draws).
 - NO_PORT_PATH: a draw differs for a type outside the port's draw tables (the generic draw is not vanilla's for it), or a
   tick's frame differs while the port's `advance_fx` did not handle that tick (no frame path for that state).
-- The frame rows carry two phases: ticks 0-119 at ai[] 0 and the AI-state phase (`ph=ai`, ticks 120-359). In the AI-state
+- The frame rows carry two phases: ticks 0-119 at ai[] 0 and the AI-state phase (`ph=ai`, ticks 120-389, the last 30 `wet`). In the AI-state
   phase a tick the port does not handle is noted ("AI-state ticks without a port path") and does not change the status; a
   handled tick that differs is FRAME, as in the first phase.
 - FRAME: a tick's frame index, spriteDirection, frameCounter or spawned effects (dust, gore, bubbles) differ while the port
@@ -136,7 +136,7 @@ def main(argv):
         for t in types:
             if frames.get(t) != frames2.get(t):
                 unstable.add(t)
-            for suffix in ("f0", "fm", "fl"):
+            for suffix in ("f0", "fm", "fl", "fw"):
                 mark = "npc %df%s" % (t, suffix[1])
                 a, b = record.get(mark), record2.get(mark)
                 if a is None or b is None:
@@ -157,7 +157,7 @@ def main(argv):
             status.add("THROWS")
             notes.append("; ".join(sorted(set(re.sub(r" at .*", "", x) for x in throws[t]))))
         draw_bad = 0
-        for suffix in ("f0", "fm", "fl"):
+        for suffix in ("f0", "fm", "fl", "fw"):
             mark = "npc %df%s" % (t, suffix[1])
             if mark in throw_labels:
                 continue  # vanilla threw in this draw (listed under THROWS)

@@ -49,10 +49,11 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
     };
     let color: Vec<u8> = kv["color"].split(',').map(|x| x.parse().unwrap()).collect();
     let scale: f32 = kv["scale"].parse().unwrap();
+    let wet = kv.get("wet").is_some_and(|v| v == "1");
     let add_height = npc_add_height(npc_type, scale, kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0, kv["townSlime"] == "1");
     // The probe sets `direction = spriteDirection`; `ai[2]`, `ai[3]` and `localAI[0]` are SetDefaults' (0) in the sweep.
     let offsets = type_offsets(
-        &OffsetInput { npc_type, ai2: 0.0, ai3: 0.0, local_ai0: 0.0, frame_y: quad(&kv["frame"])[1], direction: kv["dir"].parse().unwrap() },
+        &OffsetInput { npc_type, ai2: 0.0, ai3: 0.0, local_ai0: 0.0, frame_y: quad(&kv["frame"])[1], direction: kv["dir"].parse().unwrap(), wet },
         add_height,
         scale,
     );
@@ -78,6 +79,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         ai1: kv["ai1"].parse().unwrap(),
         ai3: 0.0,
         visual_time: kv["tfve"].parse().unwrap(),
+        wet,
     };
     let mut out = Vec::new();
     if npc_type == 677 {
@@ -185,8 +187,8 @@ fn main() {
                 ai3: kv.get("ai3").map_or(0.0, |v| v.parse().unwrap()),
                 local_ai0: kv.get("lai0").map_or(0.0, |v| v.parse().unwrap()),
                 local_ai2: kv.get("lai2").map_or(0.0, |v| v.parse().unwrap()),
-
                 local_ai3: kv.get("lai3").map_or(0.0, |v| v.parse().unwrap()),
+                wet: kv.get("wet").is_some_and(|v| v == "1"),
             };
             let mut fx = FrameEffects::default();
             let handled = advance_fx(&input, &mut entry.0, &mut entry.1, &mut fx);
