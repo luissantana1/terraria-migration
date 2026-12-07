@@ -516,19 +516,44 @@ fn add_light_at(world: &mut impl DustWorld, position: Vec2, r: f32, g: f32, b: f
     world.add_light((position.x / 16f32) as i32, (position.y / 16f32) as i32, r, g, b);
 }
 
+/// `Lighting.AddLight(int i, int j, int torchID, float lightAmount)` at the tile under `position`.
+fn add_torch_at(world: &mut impl DustWorld, position: Vec2, torch_id: i32, amount: f32) {
+    world.add_light_torch((position.x / 16f32) as i32, (position.y / 16f32) as i32, torch_id, amount);
+}
+
+/// `if (num > max) num = max;` (the C# comparison: a NaN is left as it is).
+fn clamp_to(x: f32, max: f32) -> f32 {
+    if x > max { max } else { x }
+}
+
+/// `Math.Sign(float)` as a float. Vanilla throws on NaN; this returns 0 for it (a known difference, see the plan).
+fn cs_sign(x: f32) -> f32 {
+    if x > 0f32 { 1f32 } else if x < 0f32 { -1f32 } else { 0f32 }
+}
+
+/// The types of the gravity group in vanilla's `UpdateDust` (`Dust.cs` ~ 1,010-1,015 "else if (dust.type == 228 || ...)").
+fn gravity_group(t: i32) -> bool {
+    matches!(
+        t,
+        228 | 279 | 229 | 6 | 242 | 135 | 127 | 187 | 75 | 169 | 29 | 59..=65 | 158 | 293..=298 | 302 | 307 | 310
+    )
+}
+
 /// `dust.position += other.position - other.oldPosition` (the entity-follow step of several type blocks).
 fn follow_delta(position: Vec2, now: Vec2, old: Vec2) -> Vec2 {
     position + (now - old)
 }
 
 /// The per-dust part of vanilla's `UpdateDust` loop, for the blocks ported so far, in vanilla's order (`Dust.cs`
-/// 423-684: the head, then the type blocks 258, 309, 325, 86-92/286, 262, 240, 329, 259/6/158/135, 263/264, 230,
-/// 154/218 and 172). The next block is 182 (`Dust.cs` 685). Draws no random numbers; the scale kill runs before the
-/// head's type blocks, as in vanilla. `ChildSafety` is off (see the module doc), so its block is not run.
+/// 423-~1,138: the head, then the type blocks 258, 309, 325, 86-92/286, 262, 240, 329, 259/6/158/135, 263/264, 230,
+/// 154/218, 172, 182 to 269, with the gravity group's light). The next block is 159 (`Dust.cs` ~1,139). Draws the
+/// random numbers of vanilla's `Main.rand` calls (type 235 draws two, `Next(-100, 101)`), from `rng`; the scale kill
+/// runs before the head's type blocks, as in vanilla. `ChildSafety` is off (see the module doc), so its block is not
+/// run.
 ///
 /// This is not yet the whole `UpdateDust` and it is not called by the client (plan 69, 7b part 1 status).
 #[cfg_attr(not(test), allow(dead_code))]
-fn update_dust_blocks_partial(d: &mut Dust, statics: &mut DustStatics, world: &mut impl DustWorld) {
+fn update_dust_blocks_partial(d: &mut Dust, statics: &mut DustStatics, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
     if d.scale > 10f32 {
         d.active = false;
     }
@@ -719,6 +744,250 @@ fn update_dust_blocks_partial(d: &mut Dust, statics: &mut DustStatics, world: &m
         let num21 = num18 * 1f32;
         world.add_light((d.position.x / 16f32) as i32, (d.position.y / 16f32) as i32, num18 * num19, num18 * num20, num18 * num21);
     }
+    update_dust_blocks_182_to_269(d, world, rng);
+}
+
+/// The type blocks 182 to 269 (`Dust.cs` 685-1,138), in vanilla's order. Continues [`update_dust_blocks_partial`].
+fn update_dust_blocks_182_to_269(d: &mut Dust, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    let t = d.kind;
+    if t == 182 {
+        d.rotation += 1f32;
+        if !d.no_light {
+            let num22 = clamp_to(d.scale * 0.25f32, 1f32);
+            let num23 = num22 * 1f32;
+            let num24 = num22 * 0.2f32;
+            let num25 = num22 * 0.1f32;
+            add_light_at(world, d.position, num22 * num23, num22 * num24, num22 * num25);
+        }
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            d.position = follow_delta(d.position, pl.position, pl.old_position);
+            d.custom_data = CustomData::None;
+        }
+    }
+    if t == 261 {
+        if !d.no_light && !d.no_light_emittance {
+            let num26 = clamp_to(d.scale * 0.3f32, 1f32);
+            add_light_at(world, d.position, 0.4f32 * num26, 0.6f32 * num26, 0.7f32 * num26);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        }
+        d.velocity.x *= 0.97f32;
+        d.velocity.y *= 0.99f32;
+        d.scale -= 0.0025f32;
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            d.position = follow_delta(d.position, pl.position, pl.old_position);
+        }
+    }
+    if t == 254 {
+        let num27 = clamp_to(d.scale * 0.35f32, 1f32);
+        let num28 = num27 * 0.9f32;
+        let num29 = num27 * 0.1f32;
+        let num30 = num27 * 0.75f32;
+        add_light_at(world, d.position, num27 * num28, num27 * num29, num27 * num30);
+    }
+    if t == 255 {
+        let num31 = clamp_to(d.scale * 0.25f32, 1f32);
+        let num32 = num31 * 0.9f32;
+        let num33 = num31 * 0.1f32;
+        let num34 = num31 * 0.75f32;
+        add_light_at(world, d.position, num31 * num32, num31 * num33, num31 * num34);
+    }
+    if t == 211 && d.no_light && solid_collision(&*world, d.position, 4, 4) {
+        d.active = false;
+    }
+    if t == 284 && solid_collision(&*world, d.position - Vec2::new(4f32, 4f32), 8, 8) && d.fade_in == 0f32 {
+        d.velocity *= 0.25f32;
+    }
+    if t == 213 || t == 260 {
+        d.rotation = 0f32;
+        let mut num35 = d.scale / 2.5f32 * 0.2f32;
+        let (mut x, mut y, mut z) = match t {
+            213 => (255f32, 217f32, 48f32),
+            260 => (255f32, 48f32, 48f32),
+            _ => (0f32, 0f32, 0f32),
+        };
+        x /= 255f32;
+        y /= 255f32;
+        z /= 255f32;
+        num35 = clamp_to(num35, 1f32);
+        x *= num35;
+        y *= num35;
+        z *= num35;
+        add_light_at(world, d.position, x, y, z);
+    }
+    if t == 157 {
+        let num36 = d.scale * 0.2f32;
+        add_light_at(world, d.position, num36 * (num36 * 0.25f32), num36 * (num36 * 1f32), num36 * (num36 * 0.5f32));
+    }
+    if t == 206 {
+        d.scale -= 0.1f32;
+        let num40 = d.scale * 0.4f32;
+        add_light_at(world, d.position, num40 * (num40 * 0.1f32), num40 * (num40 * 0.6f32), num40 * (num40 * 1f32));
+    }
+    if t == 163 {
+        let num44 = d.scale * 0.25f32;
+        add_light_at(world, d.position, num44 * (num44 * 0.25f32), num44 * (num44 * 1f32), num44 * (num44 * 0.05f32));
+    }
+    if t == 205 {
+        let num48 = d.scale * 0.25f32;
+        add_light_at(world, d.position, num48 * (num48 * 1f32), num48 * (num48 * 0.05f32), num48 * (num48 * 1f32));
+    }
+    if t == 170 {
+        let num52 = d.scale * 0.5f32;
+        add_light_at(world, d.position, num52 * (num52 * 1f32), num52 * (num52 * 1f32), num52 * (num52 * 0.05f32));
+    }
+    if t == 156 {
+        let num56 = d.scale * 0.6f32;
+        add_torch_at(world, d.position, 12, num56);
+    }
+    if t == 234 && !d.no_light_emittance {
+        let light_amount = d.scale * 0.6f32;
+        add_torch_at(world, d.position, 13, light_amount);
+    }
+    if t == 175 {
+        d.scale -= 0.05f32;
+    }
+    if t == 174 {
+        d.scale -= 0.01f32;
+        let num59 = clamp_to(d.scale * 1f32, 0.6f32);
+        add_light_at(world, d.position, num59, num59 * 0.4f32, 0f32);
+    }
+    if t == 235 {
+        // vanilla builds a random vector from two Main.rand.Next(-100, 101) draws, normalizes it and scales it by 15;
+        // the result is never read, so only the draws matter.
+        let _x = rng.next_range(-100, 101);
+        let _y = rng.next_range(-100, 101);
+        d.scale -= 0.01f32;
+    } else if gravity_group(t) {
+        if !d.no_gravity {
+            d.velocity.y += 0.05f32;
+        }
+        if t == 229 || t == 228 || t == 279 {
+            match d.custom_data {
+                CustomData::Npc(n) => {
+                    let npc = world.npc(n);
+                    d.position = follow_delta(d.position, npc.position, npc.old_position_1);
+                }
+                CustomData::Player(p) => {
+                    let pl = world.player(p);
+                    d.position = follow_delta(d.position, pl.position, pl.old_position);
+                }
+                CustomData::Vector2(target) => {
+                    let mut v4 = target - d.position;
+                    if v4 != Vec2::ZERO {
+                        v4.normalize();
+                    }
+                    let mut nv = d.velocity * 4f32 + v4 * d.velocity.length();
+                    nv /= 5f32;
+                    d.velocity = nv;
+                }
+                _ => {}
+            }
+        }
+        if !d.no_light && !d.no_light_emittance {
+            let mut num60 = d.scale * 1.4f32;
+            match t {
+                29 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_light_at(world, d.position, num60 * 0.1f32, num60 * 0.4f32, num60);
+                }
+                75 => {
+                    num60 = clamp_to(num60, 1f32);
+                    match d.custom_data {
+                        CustomData::Float(f) => add_torch_at(world, d.position, 8, num60 * f),
+                        _ => add_torch_at(world, d.position, 8, num60),
+                    }
+                }
+                169 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_torch_at(world, d.position, 11, num60);
+                }
+                135 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_torch_at(world, d.position, 9, num60);
+                }
+                158 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_torch_at(world, d.position, 10, num60);
+                }
+                228 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_light_at(world, d.position, num60 * 0.7f32, num60 * 0.65f32, num60 * 0.3f32);
+                }
+                229 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_light_at(world, d.position, num60 * 0.3f32, num60 * 0.65f32, num60 * 0.7f32);
+                }
+                242 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_torch_at(world, d.position, 15, num60);
+                }
+                293 => {
+                    num60 = clamp_to(num60, 1f32);
+                    num60 *= 0.95f32;
+                    add_torch_at(world, d.position, 16, num60);
+                }
+                294 => {
+                    num60 = clamp_to(num60, 1f32);
+                    add_torch_at(world, d.position, 17, num60);
+                }
+                59..=65 => {
+                    num60 = clamp_to(num60, 0.8f32);
+                    add_torch_at(world, d.position, 1 + t - 59, num60);
+                }
+                127 => {
+                    num60 *= 1.3f32;
+                    num60 = clamp_to(num60, 1f32);
+                    add_light_at(world, d.position, num60, num60 * 0.45f32, num60 * 0.2f32);
+                }
+                187 => {
+                    num60 *= 1.3f32;
+                    num60 = clamp_to(num60, 1f32);
+                    add_light_at(world, d.position, num60 * 0.2f32, num60 * 0.45f32, num60);
+                }
+                295 | 296 | 297 | 298 | 307 | 310 => {
+                    num60 = clamp_to(num60, 1f32);
+                    let torch_id = match t {
+                        295 => 18,
+                        296 => 19,
+                        297 => 20,
+                        298 => 21,
+                        307 => 22,
+                        _ => 23,
+                    };
+                    add_torch_at(world, d.position, torch_id, num60);
+                }
+                _ => {
+                    num60 = clamp_to(num60, 0.6f32);
+                    add_light_at(world, d.position, num60, num60 * 0.65f32, num60 * 0.4f32);
+                }
+            }
+        }
+    } else if t == 306 {
+        if !d.no_gravity {
+            d.velocity.y += 0.05f32;
+        }
+        d.scale -= 0.04f32;
+        if solid_collision(&*world, d.position - Vec2::new(5f32, 5f32), 10, 10) && d.fade_in == 0f32 {
+            d.scale *= 0.9f32;
+            d.velocity *= 0.25f32;
+        }
+    } else if t == 269 {
+        if !d.no_light {
+            let num61 = clamp_to(d.scale * 1.4f32, 1f32);
+            add_light_at(world, d.position, 0.7f32 * num61, 0.65f32 * num61, 0.3f32 * num61);
+        }
+        if let CustomData::Vector2(target) = d.custom_data {
+            let v5 = target - d.position;
+            d.velocity.x += 1f32 * cs_sign(v5.x) * d.scale;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -858,6 +1127,7 @@ mod block_tests {
     #[derive(Default)]
     struct BlockWorld {
         lights: Vec<(i32, i32, f32, f32, f32)>,
+        torches: Vec<(i32, i32, i32, f32)>,
         player: PlayerView,
         projectile: ProjectileView,
     }
@@ -873,7 +1143,7 @@ mod block_tests {
         fn projectile(&self, _i: usize) -> ProjectileView { self.projectile }
         fn npc(&self, _i: usize) -> NpcView { NpcView::default() }
         fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.lights.push((i, j, r, g, b)); }
-        fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+        fn add_light_torch(&mut self, i: i32, j: i32, t: i32, a: f32) { self.torches.push((i, j, t, a)); }
     }
 
     fn dust(kind: i32) -> Dust {
@@ -886,7 +1156,7 @@ mod block_tests {
         let mut s = DustStatics::default();
         let mut d = Dust { scale: 11.0, ..dust(300) };
         d.velocity = Vec2::new(1.0, 2.0);
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert!(!d.active);
         assert_eq!(d.velocity.y, 2.0 - 0.01);
         assert_eq!(d.scale, 11.0 * 0.96);
@@ -897,7 +1167,7 @@ mod block_tests {
     fn type_35_counts_lava_bubbles() {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
-        update_dust_blocks_partial(&mut dust(35), &mut s, &mut w);
+        update_dust_blocks_partial(&mut dust(35), &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(s.lava_bubbles, 1);
     }
 
@@ -906,7 +1176,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = dust(258);
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert!(d.no_gravity);
         assert_eq!(d.scale, 1.0 + 0.015);
     }
@@ -916,7 +1186,7 @@ mod block_tests {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
         let mut d = Dust { color: Color::new(255, 0, 255, 0), position: Vec2::new(33.0, 50.0), ..dust(309) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights, vec![(2, 3, 1.0, 0.0, 1.0)]);
         assert_eq!(d.scale, 0.97);
     }
@@ -929,7 +1199,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Projectile(0), ..dust(325) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights.len(), 1);
         assert_eq!(d.position, Vec2::new(6.0, 0.0));
     }
@@ -942,7 +1212,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { custom_data: CustomData::Player(0), position: Vec2::new(0.0, 0.0), ..dust(263) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(d.position, Vec2::new(2.0, 0.0));
         assert_eq!(d.custom_data, CustomData::None);
     }
@@ -955,7 +1225,7 @@ mod block_tests {
         };
         let mut s = DustStatics::default();
         let mut d = Dust { position: Vec2::new(30.0, 0.0), custom_data: CustomData::Player(0), ..dust(230) };
-        update_dust_blocks_partial(&mut d, &mut s, &mut w);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         // scale 1.0 + 0.02 after the increment; the distance is 30, so the cap is 30 / 24 - 1 = 0.25
         assert_eq!(d.scale, 30f32 / 24f32 - 1f32);
         // velocity -= (1, 0) * (100 / max(50, 30)) = -2 in x
@@ -966,8 +1236,91 @@ mod block_tests {
     fn type_172_light_is_blue_and_green_only() {
         let mut w = BlockWorld::default();
         let mut s = DustStatics::default();
-        update_dust_blocks_partial(&mut dust(172), &mut s, &mut w);
+        update_dust_blocks_partial(&mut dust(172), &mut s, &mut w, &mut UnifiedRandom::new(1));
         // vanilla multiplies the scaled colour by num18 again: num18 * (num18 * 0.25), num18 * (num18 * 1)
         assert_eq!(w.lights, vec![(0, 0, 0.0, 0.5 * (0.5 * 0.25), 0.5 * 0.5)]);
+    }
+
+    #[test]
+    fn type_182_turns_and_follows_its_player_once() {
+        let mut w = BlockWorld { player: PlayerView { position: Vec2::new(10.0, 10.0), old_position: Vec2::new(9.0, 8.0), ..PlayerView::default() }, ..BlockWorld::default() };
+        let mut s = DustStatics::default();
+        let mut d = Dust { custom_data: CustomData::Player(0), ..dust(182) };
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.rotation, 1.0);
+        assert_eq!(d.position, Vec2::new(1.0, 2.0));
+        assert_eq!(d.custom_data, CustomData::None);
+        // scale 1: num22 = 0.25, light (0.25*0.25, 0.25*0.05, 0.25*0.025)
+        assert_eq!(w.lights, vec![(0, 0, 0.25 * (0.25 * 1.0), 0.25 * (0.25 * 0.2), 0.25 * (0.25 * 0.1))]);
+    }
+
+    #[test]
+    fn type_213_and_260_light_is_their_colour_scaled() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { scale: 2.5, rotation: 3.0, ..dust(213) };
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.rotation, 0.0);
+        // num35 = 2.5 / 2.5 * 0.2 = 0.2
+        let n = 2.5f32 / 2.5f32 * 0.2f32;
+        assert_eq!(w.lights, vec![(0, 0, 1.0 * n, (217f32 / 255f32) * n, (48f32 / 255f32) * n)]);
+        let mut w = BlockWorld::default();
+        update_dust_blocks_partial(&mut dust(260), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(w.lights.len(), 1);
+        // scale 1 here: num35 = 1 / 2.5 * 0.2
+        let n = 1f32 / 2.5f32 * 0.2f32;
+        assert_eq!(w.lights, vec![(0, 0, 1.0 * n, (48f32 / 255f32) * n, (48f32 / 255f32) * n)]);
+    }
+
+    #[test]
+    fn type_235_draws_two_numbers_from_the_stream_and_shrinks() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut r = UnifiedRandom::new(9);
+        let mut expect = UnifiedRandom::new(9);
+        let mut d = dust(235);
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut r);
+        expect.next_range(-100, 101);
+        expect.next_range(-100, 101);
+        assert_eq!(r.next_range(0, 1000), expect.next_range(0, 1000));
+        assert_eq!(d.scale, 1.0 - 0.01);
+    }
+
+    #[test]
+    fn type_75_float_custom_data_scales_its_torch_light() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { custom_data: CustomData::Float(0.5), ..dust(75) };
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // num60 = 1 * 1.4, clamped to 1, times the float 0.5
+        assert_eq!(w.torches, vec![(0, 0, 8, 1.0 * 0.5)]);
+        assert_eq!(d.velocity.y, 0.05);
+    }
+
+    #[test]
+    fn type_229_steers_its_velocity_toward_a_point_and_lights_its_own_colour() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(0.0, 5.0), custom_data: CustomData::Vector2(Vec2::new(10.0, 5.0)), ..dust(229) };
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // the head moves the dust to (0, 5); then gravity (vy = 5.05); then the target (10, 5) is unit (1, 0) away;
+        // velocity = (v * 4 + unit * |v|) / 5
+        let vy = 5f32 + 0.05f32;
+        let len = vy;
+        let mut expect = Vec2::new(0.0, vy) * 4f32 + Vec2::new(1.0, 0.0) * len;
+        expect /= 5f32;
+        assert_eq!(d.velocity, expect);
+        // light: num60 = 1.4 clamped to 1; type 229 branch: (0.3, 0.65, 0.7)
+        assert_eq!(w.lights, vec![(0, 0, 0.3, 0.65, 0.7)]);
+    }
+
+    #[test]
+    fn type_306_gains_gravity_and_sinks_its_scale() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(4.0, 4.0), ..dust(306) };
+        update_dust_blocks_partial(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.scale, 1.0 - 0.04);
+        assert_eq!(d.velocity.y, 4.0 + 0.05);
     }
 }
