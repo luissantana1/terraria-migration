@@ -3,5 +3,6 @@
 
 pub mod content;
 pub mod entities;
+pub mod native_world;
 pub mod png;
 pub mod world_view;
