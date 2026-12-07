@@ -1,0 +1,103 @@
+//! Plan 69 (7c part 3 step 3a): the port's generic NPC draw for the states the draw probe dumped.
+//!
+//! `cargo run --release -p trs_present --example npc_draw_check -- <probe run log>`: reads the probe's `[draw-state]`
+//! lines (the NPC state each draw read, under the no-lights stub), runs [`npc_draw::generic_draw`] on each, and prints
+//! the draws as JSON lines in the same shape as `DRAW_RECORD` (a `{"mark":...}` line, then one line per draw), so
+//! `tools/npc-draw-compare.py` can compare them field by field. Cases the generic path does not cover (668 and 677 have
+//! their own draw functions) print a `{"skip":...}` line instead.
+
+use std::io::BufRead;
+
+use trs_present::npc_draw::{generic_draw, npc_add_height, NpcDraw};
+use trs_render::TextureId;
+
+fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
+    let (a, b) = s.split_once(',').expect("pair");
+    (a.parse().ok().expect("a"), b.parse().ok().expect("b"))
+}
+
+fn quad(s: &str) -> [i32; 4] {
+    let v: Vec<i32> = s.split(',').map(|x| x.parse().expect("int")).collect();
+    [v[0], v[1], v[2], v[3]]
+}
+
+fn main() {
+    let path = std::env::args()
+        .nth(1)
+        .expect("usage: npc_draw_check <probe run log>");
+    let file = std::fs::File::open(&path).expect("open log");
+    for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
+        let Some(rest) = line.strip_prefix("[draw-state] npc ") else {
+            continue;
+        };
+        let mut tokens = rest.split(' ');
+        let case: i32 = tokens.next().unwrap().parse().unwrap();
+        let mut kv = std::collections::HashMap::new();
+        for t in tokens {
+            if let Some((k, v)) = t.split_once('=') {
+                kv.insert(k.to_string(), v.to_string());
+            }
+        }
+        let npc_type: i32 = kv["type"].parse().unwrap();
+        if npc_type == 668 || npc_type == 677 {
+            println!(
+                "{{\"skip\":\"npc {case}\",\"why\":\"special draw, not in the generic path\"}}"
+            );
+            continue;
+        }
+        let (px, py): (f32, f32) = pair(&kv["pos"]);
+        let (sx, sy): (f32, f32) = pair(&kv["screen"]);
+        let (w, h): (i32, i32) = pair(&kv["size"]);
+        let (tw, th): (i32, i32) = pair(&kv["tex"].replace('x', ","));
+        let (lr, lg, lb, la): (i32, i32, i32, i32) = {
+            let v: Vec<i32> = kv["light"].split(',').map(|x| x.parse().unwrap()).collect();
+            (v[0], v[1], v[2], v[3])
+        };
+        let color: Vec<u8> = kv["color"].split(',').map(|x| x.parse().unwrap()).collect();
+        let n = NpcDraw {
+            npc_type,
+            position: [px, py],
+            width: w,
+            height: h,
+            scale: kv["scale"].parse().unwrap(),
+            rotation: kv["rot"].parse().unwrap(),
+            sprite_direction: kv["dir"].parse().unwrap(),
+            gfx_offset_y: kv["gfxOffY"].parse().unwrap(),
+            alpha: kv["alpha"].parse().unwrap(),
+            color: [color[0], color[1], color[2], color[3]],
+            frame: quad(&kv["frame"]),
+            light: [lr as u8, lg as u8, lb as u8, la as u8],
+            shimmer: kv["shimmer"].parse().unwrap(),
+            num45: 0.0,
+            num46: 0.0,
+            num47: npc_add_height(npc_type, kv["scale"].parse().unwrap(), false, false),
+            screen: [sx, sy],
+        };
+        let mut out = Vec::new();
+        generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        println!("{{\"mark\":\"npc {case}\"}}");
+        for (seq, s) in out.iter().enumerate() {
+            let c: Vec<i32> = s.color.iter().map(|v| (v * 255.0).round() as i32).collect();
+            println!(
+                "{{\"seq\":{},\"tex_type\":{},\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
+                seq + 1,
+                npc_type,
+                s.src[0],
+                s.src[1],
+                s.src[2],
+                s.src[3],
+                s.dst[0],
+                s.dst[1],
+                s.rot,
+                s.origin[0],
+                s.origin[1],
+                n.scale,
+                c[0],
+                c[1],
+                c[2],
+                c[3],
+                if s.flip_x { 1 } else { 0 }
+            );
+        }
+    }
+}

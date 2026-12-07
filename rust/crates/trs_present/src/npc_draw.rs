@@ -66,18 +66,44 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     let half = [(tex_w / 2) as f32, ((tex_h / frames) / 2) as f32];
     let flip = n.sprite_direction == 1;
     // vanilla's `position27`, in the same operation order as the C# expression (float, left to right).
-    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32 + half[0] * n.scale + n.num45;
-    let y = n.position[1] - n.screen[1] + n.height as f32 - tex_h as f32 * n.scale / frames as f32 + 4f32
+    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32
+        + half[0] * n.scale
+        + n.num45;
+    let y = n.position[1] - n.screen[1] + n.height as f32 - tex_h as f32 * n.scale / frames as f32
+        + 4f32
         + half[1] * n.scale
         + n.num47
         + n.num46
         + n.gfx_offset_y;
-    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    let src = [
+        n.frame[0] as f32,
+        n.frame[1] as f32,
+        n.frame[2] as f32,
+        n.frame[3] as f32,
+    ];
     let alpha = get_alpha(n, n.light);
-    out.push(sprite(tex, src, [x, y], alpha, n.rotation, half, n.scale, flip));
+    out.push(sprite(
+        tex,
+        src,
+        [x, y],
+        alpha,
+        n.rotation,
+        half,
+        n.scale,
+        flip,
+    ));
     if n.color != [0, 0, 0, 0] {
         let tint = get_color(n, n.light);
-        out.push(sprite(tex, src, [x, y], tint, n.rotation, half, n.scale, flip));
+        out.push(sprite(
+            tex,
+            src,
+            [x, y],
+            tint,
+            n.rotation,
+            half,
+            n.scale,
+            flip,
+        ));
     }
 }
 
@@ -156,7 +182,12 @@ fn sprite(
         texture: tex,
         src,
         dst: [pos[0], pos[1], src[2] * scale, src[3] * scale],
-        color: [color[0] as f32 / 255f32, color[1] as f32 / 255f32, color[2] as f32 / 255f32, color[3] as f32 / 255f32],
+        color: [
+            color[0] as f32 / 255f32,
+            color[1] as f32 / 255f32,
+            color[2] as f32 / 255f32,
+            color[3] as f32 / 255f32,
+        ],
         corners: None,
         rot,
         origin,
@@ -164,6 +195,109 @@ fn sprite(
         flip_y: false,
         blend: Blend::Alpha,
     }
+}
+
+/// `Main.NPCAddHeight(theNPC)` (pristine Main.cs 22227-22413), the per-type height offset of the NPC draw (`num47`),
+/// times the scale. `town_ai5` is `townNPC && ai[0] == 5` and `town_slime` is `NPCID.Sets.IsTownSlime[type]`: the
+/// two town-NPC inputs of the tail (the snapshot has no town state yet).
+pub fn npc_add_height(t: i32, scale: f32, town_ai5: bool, town_slime: bool) -> f32 {
+    let mut num = 0f32;
+    if t == 125 {
+        num = 30f32;
+    } else if t == 54 {
+        num = 2f32;
+    } else if t == 205 {
+        num = 8f32;
+    } else if t == 182 {
+        num = 24f32;
+    } else if t == 178 {
+        num = 2f32;
+    } else if t == 126 {
+        num = 30f32;
+    } else if t == 6 || t == 173 {
+        num = 26f32;
+    } else if t == 94 {
+        num = 14f32;
+    } else if t == 7 || t == 8 || t == 9 {
+        num = 13f32;
+    } else if t == 98 || t == 99 || t == 100 {
+        num = 13f32;
+    } else if t == 95 || t == 96 || t == 97 {
+        num = 13f32;
+    } else if t == 10 || t == 11 || t == 12 {
+        num = 8f32;
+    } else if t == 13 || t == 14 || t == 15 {
+        num = 26f32;
+    } else if t == 175 {
+        num = 4f32;
+    } else if t == 520 {
+        num = 2f32;
+    } else if t >= 412 && t <= 414 {
+        num = 18f32;
+    } else if t == 48 {
+        num = 32f32;
+    } else if t == 49 || t == 51 {
+        num = 4f32;
+    } else if t == 60 {
+        num = 10f32;
+    } else if t == 62 || t == 66 || t == 156 {
+        num = 14f32;
+    } else if t == 63 || t == 64 || t == 103 {
+        num = 4f32;
+    } else if t == 65 {
+        num = 5f32;
+    } else if t == 69 {
+        num = 4f32;
+    } else if t == 70 {
+        num = -4f32;
+    } else if t == 72 {
+        num = -2f32;
+    } else if t == 83 || t == 84 {
+        num = 20f32;
+    } else if t == 150 || t == 151 || t == 158 {
+        num = 10f32;
+    } else if t == 152 {
+        num = 6f32;
+    } else if t == 153 || t == 154 {
+        num = 2f32;
+    } else if t == 165 || t == 237 || t == 238 || t == 240 || t == 531 {
+        num = 10f32;
+    } else if t == 39 || t == 40 || t == 41 {
+        num = 26f32;
+    } else if t >= 87 && t <= 92 {
+        num = 56f32;
+    } else if t >= 134 && t <= 136 {
+        num = 30f32;
+    } else if t == 169 {
+        num = 8f32;
+    } else if t == 174 {
+        num = 6f32;
+    } else if t == 369 {
+        num = 2f32;
+    } else if t == 376 {
+        num = 6f32;
+    } else if t == 579 {
+        num = -2f32;
+    } else if t == 613 || t == 612 {
+        num = 2f32;
+    }
+    match t {
+        269 | 270 | 271 | 274 | 277 => num -= 2f32,
+        _ => {}
+    }
+    if town_ai5 {
+        num -= 4f32;
+        if t == 124 {
+            num -= 2f32;
+        }
+        if t == 637 || t == 656 || town_slime {
+            num -= 10f32;
+        }
+    }
+    if t == 671 || t == 672 || t == 673 || t == 674 || t == 675 {
+        num += 10f32;
+    }
+    num * scale
 }
 
 #[cfg(test)]
@@ -208,10 +342,30 @@ mod tests {
     #[test]
     fn a_set_color_adds_the_second_draw_and_alpha_fades_the_light() {
         let n = slime(255, [10, 20, 30, 255]);
-        assert_eq!(get_alpha(&n, [200, 200, 200, 255]), [0, 0, 0, 0], "alpha 255 is invisible");
+        assert_eq!(
+            get_alpha(&n, [200, 200, 200, 255]),
+            [0, 0, 0, 0],
+            "alpha 255 is invisible"
+        );
         let mut out = Vec::new();
         generic_draw(&n, TextureId(7), (32, 52), &mut out);
         assert_eq!(out.len(), 2);
+    }
+
+    #[test]
+    fn add_height_follows_the_table_and_the_scale() {
+        assert_eq!(npc_add_height(169, 1.0, false, false), 8.0);
+        assert_eq!(npc_add_height(125, 2.0, false, false), 60.0);
+        assert_eq!(
+            npc_add_height(1, 1.0, false, false),
+            0.0,
+            "not in the table"
+        );
+        assert_eq!(
+            npc_add_height(269, 1.0, false, false),
+            -2.0,
+            "the switch's -2"
+        );
     }
 
     #[test]

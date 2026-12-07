@@ -314,7 +314,7 @@ internal sealed class DrawProbeGame : Main
 		// rectangle), NPC 668 (Deerclops) and 677 (Faeling) have special draws; projectile 408 (MiniSharkron, a trail: oldPos is
 		// filled here with a straight trail, as the projectile's own AI would), 466 (CultistBossLightningOrbArc: its trail draws
 		// through DelegateMethods, outside the shim, so it records nothing), 982 (DrawProj_Excalibur, a special draw).
-		int[] npcTypes = { 1, 2, 668, 677 };
+		int[] npcTypes = { 1, 2, 668, 677, 16, 169 };
 		int[] projTypes = { 9, 408, 466, 982 };
 		gameMenu = false;
 		for (int i = 0; i < npcTypes.Length; i++)
@@ -366,6 +366,28 @@ internal sealed class DrawProbeGame : Main
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
 			try
 			{
+				// Plan 69 (7c part 3 step 3): the state this draw reads, for the port's check (the same fields, the light
+				// at the centre as DrawNPCDirect takes it, the screen position). Read before the draw; nothing is written.
+				{
+					NPC dn = npc[i];
+					dn.SetFrameSize(); // DrawNPCDirect's first step (idempotent): the frame the draw reads
+					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
+					var ic = System.Globalization.CultureInfo.InvariantCulture;
+					Console.WriteLine("[draw-state] npc " + npcTypes[i]
+						+ " type=" + dn.type + " aiStyle=" + dn.aiStyle
+						+ " pos=" + dn.position.X.ToString("R", ic) + "," + dn.position.Y.ToString("R", ic)
+						+ " size=" + dn.width + "," + dn.height
+						+ " scale=" + dn.scale.ToString("R", ic) + " rot=" + dn.rotation.ToString("R", ic)
+						+ " dir=" + dn.spriteDirection + " gfxOffY=" + dn.gfxOffY.ToString("R", ic)
+						+ " alpha=" + dn.alpha
+						+ " color=" + dn.color.R + "," + dn.color.G + "," + dn.color.B + "," + dn.color.A
+						+ " frame=" + dn.frame.X + "," + dn.frame.Y + "," + dn.frame.Width + "," + dn.frame.Height
+						+ " light=" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A
+						+ " npcFrameCount=" + Main.npcFrameCount[npcTypes[i]]
+						+ " tex=" + TextureAssets.Npc[npcTypes[i]].Width() + "x" + TextureAssets.Npc[npcTypes[i]].Height()
+						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
+						+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic));
+				}
 				DrawNPCDirect(spriteBatch, npc[i], false, screenPosition);
 			}
 			catch (Exception e)
