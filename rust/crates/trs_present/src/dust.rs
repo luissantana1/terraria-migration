@@ -5,9 +5,8 @@
 //! [`DustWorld`]; the scalar frame state (screen, pause, max dust to draw) through [`DustEnv`]; the random draws from
 //! an injected [`UnifiedRandom`] (the presentation stream in production, VALIDATION_RULES.md).
 //!
-//! Not ported yet (the update is ported block by block, in the order of vanilla's `UpdateDust`; see the plan's 7b
-//! status for the list): the `ChildSafety` path (vanilla's default is `Disabled = true`, so the path is off and
-//! [`new_dust`] refuses to run with it on), and the type blocks after the last one in [`update_dust`].
+//! `UpdateDust` is ported in full ([`update_dust`]); the one path not ported is `ChildSafety` (vanilla's default is
+//! `Disabled = true`, so the path is off, and [`new_dust`] and [`update_dust`] refuse to run with it on).
 
 use trs_world::rng::UnifiedRandom;
 
@@ -31,11 +30,12 @@ impl Vec2 {
         (self.x * self.x + self.y * self.y).sqrt()
     }
 
-    /// `Vector2.Normalize()`: divides by the length (zero gives NaN, as in the C# code).
+    /// `Vector2.Normalize()` (XNA/FNA): `1f / (float)Math.Sqrt(X*X + Y*Y)`, then each component is multiplied by it. A
+    /// zero vector gives NaN, as in the C# code.
     pub fn normalize(&mut self) {
-        let n = (self.x * self.x + self.y * self.y).sqrt();
-        self.x /= n;
-        self.y /= n;
+        let factor = 1f32 / (self.x * self.x + self.y * self.y).sqrt();
+        self.x *= factor;
+        self.y *= factor;
     }
 }
 
@@ -134,6 +134,8 @@ pub enum CustomData {
     Vector2(Vec2),
     Float(f32),
     Int(i32),
+    /// `Color` (type 226 reads it for its light).
+    Color(Color),
     /// Any other object: no vanilla update reads it.
     Other,
 }
@@ -180,6 +182,8 @@ pub struct TileFlags {
     pub solid: bool,
     pub solid_top: bool,
     pub half_brick: bool,
+    /// `slope()`: 0 for no slope (`WorldGen.SolidTile` needs it).
+    pub slope: u8,
 }
 
 /// The read side of the world for dust: tiles, the light map (`Lighting.GetColor`), the entities that dust follows
@@ -580,7 +584,7 @@ fn follow_delta(position: Vec2, now: Vec2, old: Vec2) -> Vec2 {
 /// runs before the head's type blocks, as in vanilla. `ChildSafety` is off (see the module doc), so its block is not
 /// run.
 ///
-/// This is not yet the whole `UpdateDust` and it is not called by the client (plan 69, 7b part 1 status).
+/// The head and the blocks up to 1,903 of vanilla's `UpdateDust` body; [`update_dust_slot`] runs the rest after it.
 ///
 /// It takes the pool and the dust's index, not a lone `&mut Dust`: vanilla's blocks spawn dust in place (`NewDust`
 /// takes the first free slot, which can be this one or a later one), so a block that spawns must reach `Main.dust`.
@@ -1615,6 +1619,537 @@ fn update_dust_blocks_from_159(pool: &mut DustPool, i: usize, env: &DustEnv, wor
     }
 }
 
+/// The type blocks 308 to 70 (`Dust.cs` 1904-2077), in vanilla's order: the sand/grass group, the chain of 35/152/
+/// 67/92/185/107/34, and the standalone lights of 68 and 70. Continues [`update_dust_blocks_from_159`].
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_blocks_308_to_70(d: &mut Dust, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    let t = d.kind;
+    if matches!(t, 308 | 33 | 52 | 266 | 98..=105 | 123 | 288) {
+        if d.velocity.x == 0f32 {
+            if solid_collision(&*world, d.position, 2, 2) {
+                d.scale = 0f32;
+            }
+            d.rotation += 0.5f32;
+            d.scale -= 0.01f32;
+        }
+        if world.wet_collision(Vec2::new(d.position.x, d.position.y), 4, 4) {
+            d.alpha += 20;
+            d.scale -= 0.1f32;
+        }
+        d.alpha += 2;
+        d.scale -= 0.005f32;
+        if d.alpha > 255 {
+            d.scale = 0f32;
+        }
+        if d.velocity.y > 4f32 {
+            d.velocity.y = 4f32;
+        }
+        if d.no_gravity {
+            if d.velocity.x < 0f32 {
+                d.rotation -= 0.2f32;
+            } else {
+                d.rotation += 0.2f32;
+            }
+            d.scale += 0.03f32;
+            d.velocity.x *= 1.05f32;
+            d.velocity.y += 0.15f32;
+        }
+    }
+    if t == 35 && d.no_gravity {
+        d.scale += 0.03f32;
+        if d.scale < 1f32 {
+            d.velocity.y += 0.075f32;
+        }
+        d.velocity.x *= 1.08f32;
+        if d.velocity.x > 0f32 {
+            d.rotation += 0.01f32;
+        } else {
+            d.rotation -= 0.01f32;
+        }
+        let mut num99 = d.scale * 0.6f32;
+        if num99 > 1f32 {
+            num99 = 1f32;
+        }
+        world.add_light(
+            (d.position.x / 16f32) as i32,
+            (d.position.y / 16f32 + 1f32) as i32,
+            num99,
+            num99 * 0.3f32,
+            num99 * 0.1f32,
+        );
+    } else if t == 152 && d.no_gravity {
+        d.scale += 0.03f32;
+        if d.scale < 1f32 {
+            d.velocity.y += 0.075f32;
+        }
+        d.velocity.x *= 1.08f32;
+        if d.velocity.x > 0f32 {
+            d.rotation += 0.01f32;
+        } else {
+            d.rotation -= 0.01f32;
+        }
+    } else if t == 67 || t == 92 {
+        let mut num100 = d.scale;
+        if num100 > 1f32 {
+            num100 = 1f32;
+        }
+        if d.no_light {
+            num100 *= 0.1f32;
+        }
+        add_light_at(world, d.position, 0f32, num100 * 0.8f32, num100);
+    } else if t == 185 {
+        let mut num101 = d.scale;
+        if num101 > 1f32 {
+            num101 = 1f32;
+        }
+        if d.no_light {
+            num101 *= 0.1f32;
+        }
+        add_light_at(world, d.position, num101 * 0.1f32, num101 * 0.7f32, num101);
+    } else if t == 107 {
+        let mut num102 = d.scale * 0.5f32;
+        if num102 > 1f32 {
+            num102 = 1f32;
+        }
+        if !d.no_light_emittance {
+            add_light_at(world, d.position, num102 * 0.1f32, num102, num102 * 0.4f32);
+        }
+    } else if t == 34 || t == 35 || t == 152 {
+        if !world.wet_collision(Vec2::new(d.position.x, d.position.y - 8f32), 4, 4) {
+            d.scale = 0f32;
+        } else {
+            d.alpha += rng.next_max(2);
+            if d.alpha > 255 {
+                d.scale = 0f32;
+            }
+            d.velocity.y = -0.5f32;
+            if t == 34 {
+                d.scale += 0.005f32;
+            } else {
+                d.alpha += 1;
+                d.scale -= 0.01f32;
+                d.velocity.y = -0.2f32;
+            }
+            d.velocity.x += rng.next_range(-10, 10) as f32 * 0.002f32;
+            if (d.velocity.x as f64) < -0.25 {
+                d.velocity.x = -0.25f32;
+            }
+            if (d.velocity.x as f64) > 0.25 {
+                d.velocity.x = 0.25f32;
+            }
+        }
+        if t == 35 {
+            let mut num103 = d.scale * 0.3f32 + 0.4f32;
+            if num103 > 1f32 {
+                num103 = 1f32;
+            }
+            add_light_at(world, d.position, num103, num103 * 0.5f32, num103 * 0.3f32);
+        }
+    }
+    if t == 68 {
+        let mut num104 = d.scale * 0.3f32;
+        if num104 > 1f32 {
+            num104 = 1f32;
+        }
+        add_light_at(world, d.position, num104 * 0.1f32, num104 * 0.2f32, num104);
+    }
+    if t == 70 {
+        let mut num105 = d.scale * 0.3f32;
+        if num105 > 1f32 {
+            num105 = 1f32;
+        }
+        add_light_at(world, d.position, num105 * 0.5f32, 0f32, num105);
+    }
+}
+
+/// The type blocks 41 to the fade-in (`Dust.cs` 2078-2199): the 41/44 velocity jitter, the 322 shrink, the spin, and
+/// the `fadeIn` step (the 235 pull towards its player, the 46/213/260 steps). Continues [`update_dust_blocks_308_to_70`].
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_blocks_41_to_fade(d: &mut Dust, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    let t = d.kind;
+    if t == 41 {
+        d.velocity.x += rng.next_range(-10, 11) as f32 * 0.01f32;
+        d.velocity.y += rng.next_range(-10, 11) as f32 * 0.01f32;
+        if (d.velocity.x as f64) > 0.75 {
+            d.velocity.x = 0.75f32;
+        }
+        if (d.velocity.x as f64) < -0.75 {
+            d.velocity.x = -0.75f32;
+        }
+        if (d.velocity.y as f64) > 0.75 {
+            d.velocity.y = 0.75f32;
+        }
+        if (d.velocity.y as f64) < -0.75 {
+            d.velocity.y = -0.75f32;
+        }
+        d.scale += 0.007f32;
+        let mut num106 = d.scale * 0.7f32;
+        if num106 > 1f32 {
+            num106 = 1f32;
+        }
+        add_light_at(world, d.position, num106 * 0.4f32, num106 * 0.9f32, num106);
+    } else if t == 44 {
+        d.velocity.x += rng.next_range(-10, 11) as f32 * 0.003f32;
+        d.velocity.y += rng.next_range(-10, 11) as f32 * 0.003f32;
+        if (d.velocity.x as f64) > 0.35 {
+            d.velocity.x = 0.35f32;
+        }
+        if (d.velocity.x as f64) < -0.35 {
+            d.velocity.x = -0.35f32;
+        }
+        if (d.velocity.y as f64) > 0.35 {
+            d.velocity.y = 0.35f32;
+        }
+        if (d.velocity.y as f64) < -0.35 {
+            d.velocity.y = -0.35f32;
+        }
+        d.scale += 0.0085f32;
+        let mut num107 = d.scale * 0.7f32;
+        if num107 > 1f32 {
+            num107 = 1f32;
+        }
+        add_light_at(world, d.position, num107 * 0.7f32, num107, num107 * 0.8f32);
+    } else if t != 304 {
+        d.velocity.x *= 0.99f32;
+    }
+    if t == 322 && !d.no_gravity {
+        d.scale *= 0.98f32;
+    }
+    if t != 79 && t != 268 && t != 304 {
+        d.rotation += d.velocity.x * 0.5f32;
+    }
+    if d.fade_in > 0f32 && d.fade_in < 100f32 {
+        if t == 235 {
+            d.scale += 0.007f32;
+            let num108 = d.fade_in as i32 - 1;
+            if (0..=255).contains(&num108) {
+                let center = world.player(num108 as usize).center;
+                let mut v = d.position - center;
+                let mut num109 = v.length();
+                num109 = 100f32 - num109;
+                if num109 > 0f32 {
+                    d.scale -= num109 * 0.0015f32;
+                }
+                v.normalize();
+                let num110 = (1f32 - d.scale) * 20f32;
+                let s = 0f32 - num110;
+                v *= s;
+                // `(dust.velocity * 4f + vector6) / 5f`, per component
+                d.velocity = Vec2::new((d.velocity.x * 4f32 + v.x) / 5f32, (d.velocity.y * 4f32 + v.y) / 5f32);
+            }
+        } else if t == 46 {
+            d.scale += 0.1f32;
+        } else if t == 213 || t == 260 {
+            d.scale += 0.1f32;
+        } else {
+            d.scale += 0.03f32;
+        }
+        if d.scale > d.fade_in {
+            d.fade_in = 0f32;
+        }
+    } else if t != 304 {
+        if t == 213 || t == 260 {
+            d.scale -= 0.2f32;
+        } else {
+            d.scale -= 0.01f32;
+        }
+    }
+}
+
+/// `Dust.cs` 2200-2370: the chain that starts at the 130-134 block and holds 278, 219-223, 226, 331 and 272, and its
+/// final `else if (type != 304 && noGravity)`. Continues [`update_dust_blocks_41_to_fade`].
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_blocks_130_to_272(d: &mut Dust, world: &mut impl DustWorld, _rng: &mut UnifiedRandom) {
+    let t = d.kind;
+    if (130..=134).contains(&t) {
+        let mut num111 = d.scale;
+        if num111 > 1f32 {
+            num111 = 1f32;
+        }
+        if t == 130 {
+            add_light_at(world, d.position, num111 * 1f32, num111 * 0.5f32, num111 * 0.4f32);
+        }
+        if t == 131 {
+            add_light_at(world, d.position, num111 * 0.4f32, num111 * 1f32, num111 * 0.6f32);
+        }
+        if t == 132 {
+            add_light_at(world, d.position, num111 * 0.3f32, num111 * 0.5f32, num111 * 1f32);
+        }
+        if t == 133 {
+            add_light_at(world, d.position, num111 * 0.9f32, num111 * 0.9f32, num111 * 0.3f32);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        } else if t == 131 {
+            d.velocity *= 0.98f32;
+            d.velocity.y -= 0.1f32;
+            d.scale += 0.0025f32;
+        } else {
+            d.velocity *= 0.95f32;
+            d.scale -= 0.0025f32;
+        }
+    } else if t == 278 {
+        let mut num112 = d.scale;
+        if num112 > 1f32 {
+            num112 = 1f32;
+        }
+        if !d.no_light && !d.no_light_emittance {
+            let c = d.color;
+            let r = c.r as f32 / 255f32 * num112;
+            let g = c.g as f32 / 255f32 * num112;
+            let b = c.b as f32 / 255f32 * num112;
+            add_light_at(world, d.position, r, g, b);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        } else {
+            d.velocity *= 0.95f32;
+            d.scale -= 0.0025f32;
+        }
+        if world_solid_tile_safely(&*world, d.position) && d.fade_in == 0f32 && !d.no_gravity {
+            d.scale *= 0.9f32;
+            d.velocity *= 0.25f32;
+        }
+    } else if (219..=223).contains(&t) {
+        let mut num113 = d.scale;
+        if num113 > 1f32 {
+            num113 = 1f32;
+        }
+        if !d.no_light {
+            match t {
+                219 => add_light_at(world, d.position, num113 * 1f32, num113 * 0.5f32, num113 * 0.4f32),
+                220 => add_light_at(world, d.position, num113 * 0.4f32, num113 * 1f32, num113 * 0.6f32),
+                221 => add_light_at(world, d.position, num113 * 0.3f32, num113 * 0.5f32, num113 * 1f32),
+                222 => add_light_at(world, d.position, num113 * 0.9f32, num113 * 0.9f32, num113 * 0.3f32),
+                _ => {}
+            }
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        }
+        d.velocity.x *= 0.97f32;
+        d.velocity.y *= 0.99f32;
+        d.scale -= 0.0025f32;
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            d.position = follow_delta(d.position, pl.position, pl.old_position);
+        }
+    } else if t == 226 {
+        let mut num114 = d.scale;
+        if num114 > 1f32 {
+            num114 = 1f32;
+        }
+        if !d.no_light {
+            add_light_at(world, d.position, num114 * 0.2f32, num114 * 0.7f32, num114 * 1f32);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        }
+        d.velocity.x *= 0.97f32;
+        d.velocity.y *= 0.99f32;
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            d.position = follow_delta(d.position, pl.position, pl.old_position);
+        }
+        if let CustomData::Color(c) = d.custom_data {
+            if !d.no_light_emittance {
+                add_light_at(
+                    world,
+                    d.position,
+                    num114 * c.r as f32 / 255f32,
+                    num114 * c.g as f32 / 255f32,
+                    num114 * c.b as f32 / 255f32,
+                );
+            }
+        }
+        d.scale -= 0.01f32;
+    } else if t == 331 {
+        let mut num115 = d.scale;
+        if num115 > 1f32 {
+            num115 = 1f32;
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        }
+        d.velocity.x *= 0.97f32;
+        d.velocity.y *= 0.99f32;
+        let c = d.color;
+        if !d.no_light_emittance {
+            add_light_at(
+                world,
+                d.position,
+                num115 * c.r as f32 / 255f32,
+                num115 * c.g as f32 / 255f32,
+                num115 * c.b as f32 / 255f32,
+            );
+        }
+        d.scale -= 0.01f32;
+    } else if t == 272 {
+        let mut num116 = d.scale;
+        if num116 > 1f32 {
+            num116 = 1f32;
+        }
+        if !d.no_light {
+            add_light_at(world, d.position, num116 * 0.5f32, num116 * 0.2f32, num116 * 0.8f32);
+        }
+        if d.no_gravity {
+            d.velocity *= 0.93f32;
+            if d.fade_in == 0f32 {
+                d.scale += 0.0025f32;
+            }
+        }
+        d.velocity.x *= 0.97f32;
+        d.velocity.y *= 0.99f32;
+        match d.custom_data {
+            CustomData::Player(p) => {
+                let pl = world.player(p);
+                d.position = follow_delta(d.position, pl.position, pl.old_position);
+            }
+            CustomData::Npc(n) => {
+                let npc = world.npc(n);
+                d.position = follow_delta(d.position, npc.position, npc.old_position);
+            }
+            _ => {}
+        }
+        d.scale -= 0.01f32;
+    } else if t != 304 && d.no_gravity {
+        d.velocity *= 0.92f32;
+        if d.fade_in == 0f32 {
+            d.scale -= 0.04f32;
+        }
+    }
+}
+
+/// `Framing.GetTileSafely(position)` read by `WorldGen.SolidTile`: an out-of-world position reads an empty tile.
+fn world_solid_tile_safely(world: &impl DustWorld, position: Vec2) -> bool {
+    let x = (position.x / 16f32) as i32;
+    let y = (position.y / 16f32) as i32;
+    let t = if x < 0 || y < 0 || x >= world.max_tiles_x() || y >= world.max_tiles_y() {
+        TileFlags::default()
+    } else {
+        world.tile(x, y).unwrap_or_default()
+    };
+    // WorldGen.SolidTile(Tile): nactive && tileSolid && !tileSolidTop && !halfBrick && slope == 0
+    t.active && !t.in_active && t.solid && !t.solid_top && !t.half_brick && t.slope == 0
+}
+
+/// The end of vanilla's per-dust body (`Dust.cs` 2420-2460): the fall-off below the screen, the scale steps and the
+/// threshold kill for the `dCount` levels. `d_count` is `dCount` as it stands in the pass (a float, compared as a
+/// double against the double literals, as in the C#). Continues [`update_dust_blocks_130_to_272`].
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_tail(d: &mut Dust, env: &DustEnv, d_count: f32) {
+    if d.position.y > env.screen_position.y + env.screen_height as f32 {
+        d.active = false;
+    }
+    let mut num117 = 0.1f32;
+    let dc = d_count as f64;
+    if dc == 0.5 {
+        d.scale -= 0.001f32;
+    }
+    if dc == 0.6 {
+        d.scale -= 0.0025f32;
+    }
+    if dc == 0.7 {
+        d.scale -= 0.005f32;
+    }
+    if dc == 0.8 {
+        d.scale -= 0.01f32;
+    }
+    if dc == 0.9 {
+        d.scale -= 0.02f32;
+    }
+    if dc == 0.5 {
+        num117 = 0.11f32;
+    }
+    if dc == 0.6 {
+        num117 = 0.13f32;
+    }
+    if dc == 0.7 {
+        num117 = 0.16f32;
+    }
+    if dc == 0.8 {
+        num117 = 0.22f32;
+    }
+    if dc == 0.9 {
+        num117 = 0.25f32;
+    }
+    if d.scale < num117 {
+        d.active = false;
+    }
+}
+
+/// One active slot of the pass: the blocks ported so far, in vanilla's order, then the body's tail.
+#[cfg_attr(not(test), allow(dead_code))]
+fn update_dust_slot(pool: &mut DustPool, i: usize, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    update_dust_blocks_partial(pool, i, env, world, rng);
+    let d_count = pool.statics.d_count;
+    let d = &mut pool.dust[i];
+    update_dust_blocks_308_to_70(d, world, rng);
+    update_dust_blocks_41_to_fade(d, world, rng);
+    update_dust_blocks_130_to_272(d, world, rng);
+    update_dust_tail(d, env, d_count);
+}
+
+/// Vanilla's `UpdateDust` (`Dust.cs` 423-2,496): one pass over the pool. Does nothing on a server (`Main.netMode == 2`).
+/// Resets the head counters, then for each slot below `Main.maxDustToDraw` skips the inactive ones, counts the active
+/// ones into `dCount` and runs the body; the slots at or above it are switched off. Then `dCount` is set from the
+/// count `num`, which vanilla never increments, so it is 0 after every pass (unless `maxDustToDraw` is negative).
+///
+/// The dummy slot (index `capacity`) is never visited, as in vanilla (the loop runs to 6,000).
+/// `ChildSafety` is off (vanilla's default); the path is not ported, so an enabled `ChildSafety` panics here as in
+/// [`new_dust`].
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn update_dust(pool: &mut DustPool, env: &DustEnv, world: &mut impl DustWorld, rng: &mut UnifiedRandom) {
+    if env.server {
+        return;
+    }
+    assert!(!env.child_safety_enabled, "dust: the ChildSafety path is not ported");
+    begin_update(&mut pool.statics);
+    for i in 0..pool.capacity() {
+        if (i as i64) < env.max_dust_to_draw as i64 {
+            if !pool.dust[i].active {
+                continue;
+            }
+            pool.statics.d_count += 1f32;
+            update_dust_slot(pool, i, env, world, rng);
+        } else {
+            pool.dust[i].active = false;
+        }
+    }
+    // `int num = 0` at the head, never incremented in vanilla's UpdateDust (`num118 = num`).
+    let num118 = 0i32;
+    let max = env.max_dust_to_draw as f64;
+    pool.statics.d_count = if num118 as f64 > max * 0.9 {
+        0.9
+    } else if num118 as f64 > max * 0.8 {
+        0.8
+    } else if num118 as f64 > max * 0.7 {
+        0.7
+    } else if num118 as f64 > max * 0.6 {
+        0.6
+    } else if num118 as f64 > max * 0.5 {
+        0.5
+    } else {
+        0.0
+    };
+}
+
+
 /// `int n = NewDust(pos, width, height, type); Main.dust[n].noGravity = true; Main.dust[n].scale = dust.scale * factor;`, where `dust` is `Main.dust[i]` read after the spawn (so a spawn into slot `i` is seen, as
 /// in vanilla).
 #[allow(clippy::too_many_arguments)]
@@ -1795,6 +2330,18 @@ mod block_tests {
         *s = pool.statics;
     }
 
+    /// Runs one slot through the whole per-dust body (the blocks ported so far and the tail), on a small pool.
+    fn run_slot(d: &mut Dust, w: &mut BlockWorld, rng: &mut UnifiedRandom) {
+        let mut pool = DustPool::new(4);
+        pool.dust[0] = d.clone();
+        update_dust_slot(&mut pool, 0, &env(), w, rng);
+        *d = pool.dust[0].clone();
+    }
+
+    fn near(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-5
+    }
+
     /// A world with one player and one projectile, and a light log.
     #[derive(Default)]
     struct BlockWorld {
@@ -1804,14 +2351,19 @@ mod block_tests {
         light: Color,
         player: PlayerView,
         projectile: ProjectileView,
+        /// What `Collision.WetCollision` returns.
+        wet: bool,
+        tiles: Vec<((i32, i32), TileFlags)>,
     }
 
     impl DustWorld for BlockWorld {
         fn max_tiles_x(&self) -> i32 { 4200 }
         fn max_tiles_y(&self) -> i32 { 1200 }
-        fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { Some(TileFlags::default()) }
+        fn tile(&self, x: i32, y: i32) -> Option<TileFlags> {
+            Some(self.tiles.iter().find(|(p, _)| *p == (x, y)).map(|(_, f)| *f).unwrap_or_default())
+        }
         fn light_color(&self, _x: i32, _y: i32) -> Color { self.light }
-        fn wet_collision(&mut self, _p: Vec2, _w: i32, _h: i32) -> bool { false }
+        fn wet_collision(&mut self, _p: Vec2, _w: i32, _h: i32) -> bool { self.wet }
         fn my_player(&self) -> usize { 0 }
         fn player(&self, _i: usize) -> PlayerView { self.player }
         fn projectile(&self, _i: usize) -> ProjectileView { self.projectile }
@@ -2288,5 +2840,163 @@ mod block_tests {
         update_dust_blocks_partial(&mut pool, 0, &e, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(pool.statics.sandstorm_count, 1);
         assert_eq!(pool.dust[0].scale, 1f32 + 0.01f32);
+    }
+
+    #[test]
+    fn sand_group_fades_faster_in_liquid() {
+        let mut w = BlockWorld { wet: true, ..BlockWorld::default() };
+        let mut d = Dust { velocity: Vec2::new(1.0, 0.0), ..dust(33) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // wet: alpha +20 and scale -0.1; then alpha +2 and scale -0.005; then the body's fade-out scale -0.01
+        assert_eq!(d.alpha, 22);
+        assert!(near(d.scale, 1.0 - 0.1 - 0.005 - 0.01), "scale {}", d.scale);
+    }
+
+    #[test]
+    fn type_34_dies_outside_liquid_and_lives_in_it() {
+        let mut w = BlockWorld::default();
+        let mut d = dust(34);
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // not wet: scale = 0, then the body's -0.01
+        assert!(!d.active);
+        assert!(near(d.scale, -0.01), "scale {}", d.scale);
+
+        let mut w = BlockWorld { wet: true, ..BlockWorld::default() };
+        let mut d = dust(34);
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // wet: scale +0.005, then the body's -0.01
+        assert!(d.active);
+        assert!(near(d.scale, 1.0 + 0.005 - 0.01), "scale {}", d.scale);
+    }
+
+    #[test]
+    fn type_41_clamps_its_velocity_and_lights_the_tile() {
+        let mut w = BlockWorld::default();
+        let mut d = Dust { velocity: Vec2::new(0.9, -0.9), ..dust(41) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(5));
+        // the jitter is within +-0.1, so both components end at the clamp
+        assert_eq!(d.velocity, Vec2::new(0.75, -0.75));
+        assert!(near(d.scale, 1.0 + 0.007 - 0.01), "scale {}", d.scale);
+        assert_eq!(w.lights.len(), 1);
+        assert_eq!((w.lights[0].0, w.lights[0].1), (0, 0));
+    }
+
+    #[test]
+    fn type_130_without_gravity_drifts_and_grows_a_little() {
+        let mut w = BlockWorld::default();
+        let mut d = Dust { velocity: Vec2::new(1.0, 2.0), no_gravity: true, ..dust(130) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // the 41/44 chain's `velocity.X *= 0.99` runs first (the dust is not 41, 44 or 304), then the block's 0.93
+        assert!(near(d.velocity.x, 0.99 * 0.93) && near(d.velocity.y, 1.86), "velocity {:?}", d.velocity);
+        // the fade-in block's -0.01 comes before the 130 chain, then the block's +0.0025
+        assert!(near(d.scale, 1.0 - 0.01 + 0.0025), "scale {}", d.scale);
+        assert_eq!(w.lights.len(), 1);
+    }
+
+    #[test]
+    fn type_226_lights_by_its_color_custom_data() {
+        let mut w = BlockWorld::default();
+        let mut d = Dust {
+            position: Vec2::new(32.0, 16.0),
+            custom_data: CustomData::Color(Color::new(255, 0, 0, 255)),
+            ..dust(226)
+        };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // the fade-in block's -0.01 runs first (scale 0.99), then the tile light (0.2, 0.7, 1.0) and the colour
+        // light (scale * 255 / 255, 0, 0) at the same tile (2, 1)
+        assert!(w.lights.contains(&(2, 1, 0.99, 0.0, 0.0)), "{:?}", w.lights);
+        assert!(near(d.scale, 1.0 - 0.01 - 0.01), "scale {}", d.scale);
+    }
+
+    #[test]
+    fn type_278_shrinks_faster_on_a_solid_tile() {
+        let mut w = BlockWorld { tiles: vec![((2, 1), TileFlags { active: true, solid: true, ..TileFlags::default() })], ..BlockWorld::default() };
+        let mut d = Dust { position: Vec2::new(32.0, 16.0), ..dust(278) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // the fade-in block's -0.01, then the 278 block's -0.0025 and the solid tile's * 0.9
+        assert!(near(d.scale, (1.0 - 0.01 - 0.0025) * 0.9), "scale {}", d.scale);
+
+        let mut w = BlockWorld::default();
+        let mut d = Dust { position: Vec2::new(32.0, 16.0), ..dust(278) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        assert!(near(d.scale, 1.0 - 0.01 - 0.0025), "scale {}", d.scale);
+    }
+
+    #[test]
+    fn type_235_pulls_towards_its_player_while_fading_in() {
+        let mut w = BlockWorld {
+            player: PlayerView { center: Vec2::new(100.0, 100.0), ..PlayerView::default() },
+            ..BlockWorld::default()
+        };
+        // fadeIn 1 names player 0; the dust is 50 below the player's centre
+        let mut d = Dust { position: Vec2::new(100.0, 150.0), fade_in: 1.0, ..dust(235) };
+        run_slot(&mut d, &mut w, &mut UnifiedRandom::new(1));
+        // the 235 block's -0.01 (scale 0.99), then +0.007 and the pull (100 - 50) * 0.0015; then the pull:
+        // v = (0, 1) * -((1 - s) * 20), velocity = (v*4 + pull) / 5 with the velocity 0 before
+        let s = 1.0f32 - 0.01 + 0.007 - (100.0 - 50.0) * 0.0015;
+        let v = -((1.0 - s) * 20.0);
+        assert!(near(d.scale, s), "scale {}", d.scale);
+        assert!(near(d.velocity.y, (0.0 * 4.0 + v) / 5.0), "velocity {:?}", d.velocity);
+    }
+
+    #[test]
+    fn dust_count_steps_adjust_the_threshold_for_the_body_tail() {
+        let env = env();
+        // at dCount 0.5 the scale steps by -0.001 and the kill threshold is 0.11
+        let mut d = Dust { scale: 0.105, active: true, ..Dust::default() };
+        update_dust_tail(&mut d, &env, 0.5);
+        assert!(!d.active);
+        // 0.6 as a float is not the double literal 0.6, so the C# `(double)dCount == 0.6` never matches
+        let mut d = Dust { scale: 0.105, active: true, ..Dust::default() };
+        update_dust_tail(&mut d, &env, 0.6);
+        assert!(d.active);
+        assert_eq!(d.scale, 0.105);
+    }
+
+    #[test]
+    fn dust_below_the_screen_is_switched_off() {
+        let mut e = env();
+        e.screen_position = Vec2::new(0.0, 0.0);
+        e.screen_height = 100;
+        let mut d = Dust { position: Vec2::new(0.0, 101.0), active: true, scale: 1.0, ..Dust::default() };
+        update_dust_tail(&mut d, &e, 0.0);
+        assert!(!d.active);
+    }
+
+    #[test]
+    fn update_dust_runs_a_small_pool_over_several_ticks() {
+        let mut w = BlockWorld::default();
+        let mut e = env();
+        e.max_dust_to_draw = 2;
+        let mut pool = DustPool::new(4);
+        // slot 0: a plain dust, shrinking 0.01 a tick; slot 1: too small, so killed in the first pass;
+        // slot 2: above maxDustToDraw, so switched off; slot 3: inactive and never touched
+        pool.dust[0] = dust(1);
+        pool.dust[1] = Dust { scale: 0.05, ..dust(1) };
+        pool.dust[2] = dust(1);
+        pool.dust[3] = Dust { active: false, ..dust(1) };
+        let mut rng = UnifiedRandom::new(9);
+        for _ in 0..3 {
+            update_dust(&mut pool, &e, &mut w, &mut rng);
+        }
+        assert!(pool.dust[0].active);
+        assert!(near(pool.dust[0].scale, 0.97), "scale {}", pool.dust[0].scale);
+        assert!(!pool.dust[1].active);
+        assert!(!pool.dust[2].active);
+        assert!(!pool.dust[3].active);
+        // after the pass dCount is 0 (num is never incremented in vanilla)
+        assert_eq!(pool.statics.d_count, 0.0);
+    }
+
+    #[test]
+    fn update_dust_does_nothing_on_a_server() {
+        let mut w = BlockWorld::default();
+        let mut e = env();
+        e.server = true;
+        let mut pool = DustPool::new(2);
+        pool.dust[0] = dust(1);
+        let before = pool.dust[0].clone();
+        update_dust(&mut pool, &e, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.dust[0], before);
     }
 }
