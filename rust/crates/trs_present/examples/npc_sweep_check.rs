@@ -37,7 +37,7 @@ fn kvs(tokens: std::str::SplitWhitespace) -> HashMap<String, String> {
     kv
 }
 
-fn draw_state(label: &str, kv: &HashMap<String, String>) {
+fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String, (i32, i32)>) {
     let npc_type: i32 = kv["type"].parse().unwrap();
     let (px, py): (f32, f32) = pair(&kv["pos"]);
     let (sx, sy): (f32, f32) = pair(&kv["screen"]);
@@ -51,9 +51,10 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
     let scale: f32 = kv["scale"].parse().unwrap();
     let wet = kv.get("wet").is_some_and(|v| v == "1");
     let add_height = npc_add_height(npc_type, scale, kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0, kv["townSlime"] == "1");
-    // The probe sets `direction = spriteDirection`; `ai[2]`, `ai[3]` and `localAI[0]` are SetDefaults' (0) in the sweep.
+    // The probe sets `direction = spriteDirection`; `ai[2]`, `ai[3]` and `localAI[]` are the row's (0 in the first four states).
+    let f = |k: &str| kv.get(k).map_or(0.0f32, |v| v.parse().unwrap());
     let offsets = type_offsets(
-        &OffsetInput { npc_type, ai2: 0.0, ai3: 0.0, local_ai0: 0.0, frame_y: quad(&kv["frame"])[1], direction: kv["dir"].parse().unwrap(), wet },
+        &OffsetInput { npc_type, ai2: f("ai2"), ai3: f("ai3"), local_ai0: f("localAI0"), frame_y: quad(&kv["frame"])[1], direction: kv["dir"].parse().unwrap(), wet },
         add_height,
         scale,
     );
@@ -77,9 +78,13 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
         screen: [sx, sy],
         ai0: kv["ai0"].parse().unwrap(),
         ai1: kv["ai1"].parse().unwrap(),
-        ai3: 0.0,
+        ai3: f("ai3"),
         visual_time: kv["tfve"].parse().unwrap(),
         wet,
+        ai2: f("ai2"),
+        local_ai: [f("localAI0"), f("localAI1"), f("localAI2"), f("localAI3")],
+        velocity: [0.0, 0.0],
+        global_time: kv["gt"].parse().unwrap(),
     };
     let mut out = Vec::new();
     if npc_type == 677 {
@@ -110,6 +115,17 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
             global_time: kv["gt"].parse().unwrap(),
         };
         deerclops_draw(&n, &st, TextureId(npc_type as u32), (tw, th), TextureId(1_000_245), &mut out);
+    } else if trs_present::npc_draw_echo::covers(npc_type) {
+        // The named textures: `Images/Glow_N` as 1_000_000 + N, `Images/Extra_N` as 2_000_000 + N, sizes from the probe.
+        let named = |name: &str| -> Option<(TextureId, (i32, i32))> {
+            let size = *sizes.get(name)?;
+            if let Some(g) = name.strip_prefix("Images/Glow_") {
+                return Some((TextureId(1_000_000 + g.parse::<u32>().ok()?), size));
+            }
+            let e = name.strip_prefix("Images/Extra_")?;
+            Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
+        };
+        trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &named, &mut out);
     } else {
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
         if (525..=527).contains(&npc_type) {
@@ -127,6 +143,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>) {
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
+            } else if (2_000_000..=2_000_999).contains(&s.texture.0) {
+                format!("Images/Extra_{}", s.texture.0 - 2_000_000)
             } else if (1_000_000..=1_000_999).contains(&s.texture.0) {
                 format!("Images/Glow_{}", s.texture.0 - 1_000_000)
             } else {
@@ -155,12 +173,19 @@ fn main() {
     let path = std::env::args().nth(1).expect("usage: npc_sweep_check <sweep run log>");
     let file = std::fs::File::open(&path).expect("open log");
     let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
+    let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
     for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
-        if let Some(rest) = line.strip_prefix("[draw-state] npc ") {
+        if let Some(rest) = line.strip_prefix("[tex-size] ") {
+            // `[tex-size] Images/Extra_89 WxH`: the sizes of the extra and glow sheets (the echo draws read them).
+            let mut it = rest.split_whitespace();
+            let (name, wh) = (it.next().unwrap(), it.next().unwrap());
+            let (w, h) = wh.split_once('x').unwrap();
+            sizes.insert(name.to_string(), (w.parse().unwrap(), h.parse().unwrap()));
+        } else if let Some(rest) = line.strip_prefix("[draw-state] npc ") {
             let mut tokens = rest.split_whitespace();
             let label = tokens.next().unwrap().to_string();
             let kv = kvs(tokens);
-            draw_state(&label, &kv);
+            draw_state(&label, &kv, &sizes);
         } else if let Some(rest) = line.strip_prefix("[frame-seq] npc ") {
             // `<type> t=<tick> ...` (the sweep's frame lines carry no `scen=`).
             let mut tokens = rest.split_whitespace();

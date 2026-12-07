@@ -422,8 +422,24 @@
   540,
   547,
   550,
+  552,
+  553,
+  554,
+  555,
+  556,
+  557,
+  561,
+  562,
+  563,
   566,
   567,
+  568,
+  569,
+  570,
+  571,
+  572,
+  573,
+  578,
   579,
   580,
   582,
@@ -2168,22 +2184,22 @@
    "NO_PORT_PATH"
   ],
   "552": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "553": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "554": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "555": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "556": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "557": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "558": [
    "NO_PORT_PATH"
@@ -2195,13 +2211,13 @@
    "NO_PORT_PATH"
   ],
   "561": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "562": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "563": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "564": [
    "NO_PORT_PATH"
@@ -2216,22 +2232,22 @@
    "PASS"
   ],
   "568": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "569": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "570": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "571": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "572": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "573": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "574": [
    "NO_PORT_PATH"
@@ -2246,7 +2262,7 @@
    "NO_PORT_PATH"
   ],
   "578": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "579": [
    "PASS"

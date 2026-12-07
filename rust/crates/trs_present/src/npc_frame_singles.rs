@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 261] = [
+pub const SINGLES: [i32; 277] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -32,6 +32,7 @@ pub const SINGLES: [i32; 261] = [
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
     363, 365, 609, 603, 157, 55, 57, 58, 102, 241, 465, 592, 607, 615, 688, 65, 692, 461, 586, 361, 445, 687, 616, 617, 625, 626, // the wet group
     627,
+    552, 553, 554, 561, 562, 563, 555, 556, 557, 570, 571, 572, 573, 568, 569, 578, // the DD2 ground troops
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -53,8 +54,32 @@ fn face(dir: i32, facing: &mut i32) {
     }
 }
 
+/// The DD2 troops' walk tail: facing on the ground; `air` while airborne or turning against the velocity, `idle` when
+/// still; else the counter runs on `|velocity.X|` and wraps at `wrap` (or below 0), and the frame is `counter / 8 + add`.
+#[allow(clippy::too_many_arguments)]
+fn dd2_walk(vx: f32, vy: f32, dir: i32, fc: &mut f64, frame: &mut i32, facing: &mut i32, air: i32, idle: i32, wrap: f64, add: i32) {
+    if vy == 0.0 {
+        *facing = dir;
+    }
+    if vy != 0.0 || (dir == -1 && vx > 0.0) || (dir == 1 && vx < 0.0) {
+        *fc = 0.0;
+        *frame = air;
+        return;
+    }
+    if vx == 0.0 {
+        *fc = 0.0;
+        *frame = idle;
+        return;
+    }
+    *fc += f64::from(vx.abs());
+    if *fc >= wrap || *fc < 0.0 {
+        *fc = 0.0;
+    }
+    *frame = (*fc / 8.0) as i32 + add;
+}
+
 /// One draw tick of the type's block. `false` when the state is not ported (see the module notes).
-pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
+pub fn advance(input: &FrameInput, state: &mut FrameState, fx: Option<&mut crate::npc_frame::FrameEffects>) -> bool {
     let t = input.npc_type;
     if t == 631 && input.ai2 != 0.0 && input.ai2 < 100.0 {
         return false;
@@ -63,7 +88,7 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         return true;
     }
     let n = frame_count(t);
-    if !switch_case(input, state, n) {
+    if !switch_case(input, state, n, fx) {
         return false;
     }
     if AISTYLE_39_TAIL.contains(&t) {
@@ -114,7 +139,7 @@ fn aistyle_39_tail(input: &FrameInput, state: &mut FrameState) {
 }
 
 /// The type's `case` block. `false` for a type with no block here and not in the tail.
-fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
+fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&mut crate::npc_frame::FrameEffects>) -> bool {
     let t = input.npc_type;
     let vx = input.velocity[0];
     let vy = input.velocity[1];
@@ -2637,6 +2662,131 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 0
             };
         }
+        // The DD2 ground troops (plan 69, 7c part 5; NPC.cs 67899-68760). The walk tail is `dd2_walk`.
+        552 | 553 | 554 => {
+            if ai0 > 0.0 {
+                *facing = dir;
+                if *frame < 10 || *frame > 13 || ai1 == 29.0 {
+                    *frame = 10;
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                if *fc >= 6.0 && *frame < 13 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                return true;
+            }
+            dd2_walk(vx, vy, dir, fc, frame, facing, 8, 9, 64.0, 0);
+        }
+        561 | 562 | 563 => {
+            if ai1 > 0.0 && ai0 > 0.0 {
+                *facing = dir;
+                if *frame < 10 || *frame > 13 || ai1 == 89.0 {
+                    *frame = 10;
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                if *fc >= 6.0 && *frame < 13 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                return true;
+            }
+            dd2_walk(vx, vy, dir, fc, frame, facing, 8, 9, 64.0, 0);
+        }
+        555 | 556 | 557 => {
+            if ai1 > 0.0 && ai0 > 0.0 {
+                *facing = dir;
+                if *frame < 10 || *frame > 16 || ai1 == 41.0 {
+                    *frame = 10;
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                if *fc >= 6.0 && *frame < 16 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                return true;
+            }
+            dd2_walk(vx, vy, dir, fc, frame, facing, 1, 0, 64.0, 2);
+        }
+        570 | 571 => {
+            if ai1 > 0.0 && ai0 > 0.0 {
+                *facing = dir;
+                if *frame < 10 || *frame > 15 || ai1 == 59.0 {
+                    *frame = 10;
+                    *fc = 0.0;
+                }
+                let num190 = if *frame == 14 { 35.0 } else { 5.0 };
+                *fc += 1.0;
+                if *fc >= num190 && *frame < 15 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                return true;
+            }
+            // `(int)(frameCounter / 8.0 + 2.0)`: the same as `(int)(frameCounter / 8.0) + 2` for the counter's range [0, 64).
+            dd2_walk(vx, vy, dir, fc, frame, facing, 1, 9, 64.0, 2);
+        }
+        572 | 573 => {
+            if ai0 > 0.0 && ai1 == 0.0 {
+                *facing = dir;
+                if *frame != 8 || *fc > 2.0 {
+                    *frame = 8;
+                    *fc = 0.0;
+                }
+                if *fc == 0.0 {
+                    *fc = 1.0;
+                    // `EmoteBubble.NewBubble(3, new WorldUIAnchor(this), 60)`.
+                    if let Some(fx) = fx {
+                        fx.emote = Some((3, 60));
+                    }
+                }
+                return true;
+            }
+            if ai1 == 1.0 {
+                dd2_walk(vx, vy, dir, fc, frame, facing, 17, 8, 64.0, 8);
+                return true;
+            }
+            dd2_walk(vx, vy, dir, fc, frame, facing, 16, 0, 64.0, 0);
+        }
+        568 | 569 => {
+            if ai0 > 0.0 {
+                let mut num157 = *frame;
+                *facing = dir;
+                if !(5..=16).contains(&num157) {
+                    *fc = 0.0;
+                }
+                num157 = 7;
+                *fc += 1.0;
+                // The cascade of `frameCounter >= 5 * k` for k = 1..27 (NPC.cs 67911-68100).
+                const STEPS: [i32; 27] = [8, 9, 10, 7, 8, 9, 10, 7, 8, 9, 10, 7, 8, 9, 10, 7, 8, 9, 10, 7, 8, 9, 10, 11, 12, 13, 14];
+                for (k, f) in STEPS.iter().enumerate() {
+                    if *fc >= f64::from(5 * (k as i32 + 1)) {
+                        num157 = *f;
+                    }
+                }
+                if *fc >= 270.0 {
+                    num157 = 14;
+                    *fc -= 10.0;
+                }
+                *frame = num157;
+                return true;
+            }
+            dd2_walk(vx, vy, dir, fc, frame, facing, 4, 6, 56.0, 0);
+        }
+        // 578 (NPC.cs 68752); its `rotation` is in `frame_rotation`.
+        578 => {
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
         _ => return false,
     }
     true
@@ -2655,24 +2805,24 @@ mod tests {
     fn singles_follow_their_blocks_and_leave_the_target_states_alone() {
         // 379: the attack frame from ai[2] (NPC.cs 72507-72512), then the walk from frame 7.
         let mut st = FrameState::default();
-        assert!(advance(&input(379, 1.5, 0.0, 3.0), &mut st));
+        assert!(advance(&input(379, 1.5, 0.0, 3.0), &mut st, None));
         assert_eq!(st.frame, 4);
-        assert!(advance(&input(379, 1.5, 0.0, 0.0), &mut st));
+        assert!(advance(&input(379, 1.5, 0.0, 0.0), &mut st, None));
         assert_eq!(st.frame, 7);
         // 631 reads the target player while ai[2] is in (0, 100): not handled, the state untouched.
         let mut st = FrameState { frame: 3, ..FrameState::default() };
-        assert!(!advance(&input(631, 1.5, 0.0, 50.0), &mut st));
+        assert!(!advance(&input(631, 1.5, 0.0, 50.0), &mut st, None));
         assert_eq!(st.frame, 3);
         // 168: localAI[0] 3 shifts the row by 6.
         let mut st = FrameState::default();
-        assert!(advance(&FrameInput { local_ai0: 3.0, ..input(168, 0.0, 0.0, 0.0) }, &mut st));
+        assert!(advance(&FrameInput { local_ai0: 3.0, ..input(168, 0.0, 0.0, 0.0) }, &mut st, None));
         assert_eq!(st.frame, 6);
         // 471: ai[3] 1 holds frame 16.
-        assert!(advance(&FrameInput { ai3: 1.0, ..input(471, 1.0, 0.0, 0.0) }, &mut st));
+        assert!(advance(&FrameInput { ai3: 1.0, ..input(471, 1.0, 0.0, 0.0) }, &mut st, None));
         assert_eq!(st.frame, 16);
         // 496 (aiStyle 39): its case and the tail after the switch both add 1.1 |vx| while falling.
         let mut st = FrameState::default();
-        assert!(advance(&input(496, 1.5, 2.0, 0.0), &mut st));
+        assert!(advance(&input(496, 1.5, 2.0, 0.0), &mut st, None));
         assert_eq!(st.frame_counter, 2.0 * f64::from(1.5f32 * 1.1));
     }
 }

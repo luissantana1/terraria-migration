@@ -66,6 +66,12 @@ pub struct NpcDraw {
     pub visual_time: f64,
     /// `wet`: 626/627's `halfSize` reads it (plan 69, 7c part 5, the wet group).
     pub wet: bool,
+    /// `ai[2]`, `localAI[0..3]`, `velocity` and `Main.GlobalTimeWrappedHourly`: the echo draws read them (plan 69, 7c part 5,
+    /// [`crate::npc_draw_echo`]).
+    pub ai2: f32,
+    pub local_ai: [f32; 4],
+    pub velocity: [f32; 2],
+    pub global_time: f32,
 }
 
 /// `Main.DrawNPCDirect`'s generic draw: the texture, the frame's source rectangle and vanilla's call order (the alpha
@@ -404,7 +410,7 @@ fn bytes(c: [i32; 4]) -> Rgba {
 
 /// One sprite of the generic draw: the source rectangle at `pos` (where the origin lands), scaled, with the colour as
 /// unpremultiplied bytes converted to 0..1 (the same convention as the gore draw).
-fn sprite(
+pub(crate) fn sprite(
     tex: TextureId,
     src: [f32; 4],
     pos: [f32; 2],
@@ -650,12 +656,12 @@ fn from_c(c: Color) -> Rgba {
 }
 
 /// `Color * float` (XNA), as `dust_draw::mul`.
-fn cmul(c: Rgba, s: f32) -> Rgba {
+pub(crate) fn cmul(c: Rgba, s: f32) -> Rgba {
     from_c(dust_draw::mul(to_c(c), s))
 }
 
 /// `Color.Lerp(a, b, amount)` (XNA), as `dust_draw::lerp`.
-fn clerp(a: Rgba, b: Rgba, amount: f32) -> Rgba {
+pub(crate) fn clerp(a: Rgba, b: Rgba, amount: f32) -> Rgba {
     from_c(dust_draw::lerp(to_c(a), to_c(b), amount))
 }
 
@@ -1037,6 +1043,10 @@ mod tests {
             ai3: 0.0,
             visual_time: 0.0,
             wet: false,
+            ai2: 0.0,
+            local_ai: [0.0; 4],
+            velocity: [0.0; 2],
+            global_time: 0.0,
         }
     }
 
@@ -1117,6 +1127,10 @@ mod deerclops_tests {
             ai3: 0.0,
             visual_time: 0.0,
             wet: false,
+            ai2: 0.0,
+            local_ai: [0.0; 4],
+            velocity: [0.0; 2],
+            global_time: 0.0,
         }
     }
 
@@ -1199,6 +1213,10 @@ mod get_alpha_tests {
             ai3,
             visual_time: 0.0,
             wet: false,
+            ai2: 0.0,
+            local_ai: [0.0; 4],
+            velocity: [0.0; 2],
+            global_time: 0.0,
         }
     }
 

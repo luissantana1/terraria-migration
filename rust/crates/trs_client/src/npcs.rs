@@ -187,6 +187,8 @@ pub struct Npcs {
     ghoul_glow: [Option<TextureId>; 3],
     /// The single glow masks of [`glow_mask_of`] (by type), once loaded.
     mask_glow: BTreeMap<i32, TextureId>,
+    /// The other textures of the echo draws (`npc_draw_echo::textures_of`), by asset name, once loaded.
+    named: BTreeMap<String, (TextureId, (i32, i32))>,
     /// The visual clocks of the held snapshot tick (`timeForVisualEffects`, `GlobalTimeWrappedHourly`), or `None` for a
     /// version 4 dump, which has none (the layer then counts its own ticks, as before).
     clock: Option<(f64, f32)>,
@@ -289,6 +291,7 @@ impl Npcs {
             glow: None,
             ghoul_glow: [None; 3],
             mask_glow: BTreeMap::new(),
+            named: BTreeMap::new(),
             clock: None,
             snap_world: None,
             snap_rows: Vec::new(),
@@ -330,6 +333,20 @@ impl Npcs {
                 if !self.mask_glow.contains_key(&r.type_) {
                     if let Some(id) = content.texture(&format!("Images/Glow_{g}"), renderer) {
                         self.mask_glow.insert(r.type_, id);
+                    }
+                }
+            }
+        }
+        for r in &self.rows {
+            if !ported(r) {
+                continue;
+            }
+            for name in trs_present::npc_draw_echo::textures_of(r.type_) {
+                if !self.named.contains_key(*name) {
+                    if let Some(id) = content.texture(name, renderer) {
+                        if let Some((w, h)) = size_of(id) {
+                            self.named.insert((*name).to_string(), (id, (w as i32, h as i32)));
+                        }
                     }
                 }
             }
@@ -522,6 +539,10 @@ impl Npcs {
                 ai3: r.ai[3],
                 visual_time: time_for_visual_effects,
                 wet: r.wet(),
+                ai2: r.ai[2],
+                local_ai: r.snap.local_ai,
+                velocity: r.velocity,
+                global_time,
             };
             let mut local = Vec::new();
             match r.type_ {
@@ -543,6 +564,11 @@ impl Npcs {
                     if let Some(glow) = self.ghoul_glow[(r.type_ - 525) as usize] {
                         ghoul_glow_draw(&n, glow, (tw, th), &mut local);
                     }
+                }
+                // The echo block (Main.cs 23415-23808): the DD2 ground troops (plan 69, 7c part 5).
+                t if trs_present::npc_draw_echo::covers(t) => {
+                    let named = &self.named;
+                    trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &|name: &str| named.get(name).copied(), &mut local);
                 }
                 _ => {
                     generic_draw(&n, tex, (tw, th), &mut local);

@@ -65,7 +65,8 @@ def norm(row, side):
     if side == "record":
         return {
             "tex": row["tex"],
-            "src": row["src"],
+            # A null source rectangle is the whole texture (SpriteBatch.Draw with `null`).
+            "src": row["src"] if row["src"] is not None else [0, 0, row["tex_size"][0], row["tex_size"][1]],
             "dst": row["dst"],
             "rot": row["rot"],
             "origin": row["origin"],

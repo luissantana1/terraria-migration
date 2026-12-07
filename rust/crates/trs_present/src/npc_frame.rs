@@ -510,7 +510,7 @@ pub fn advance_fx(input: &FrameInput, state: &mut FrameState, rng: &mut UnifiedR
 
 fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) -> bool {
     if crate::npc_frame_singles::covers(input.npc_type) {
-        return crate::npc_frame_singles::advance(input, state);
+        return crate::npc_frame_singles::advance(input, state, effects.map(|(_, fx)| fx));
     }
     if WALK_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
@@ -2313,7 +2313,7 @@ pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation:
         417 if ai0 == 0.0 => 0.0,
         473..=476 if [0.0, 7.0, 1.0, 8.0, 2.0, 6.0, 3.0, 4.1].contains(&ai0) || (ai0 == 4.0 && ai[2] == 1.0) => 0.0,
         444 | 653 => velocity[0] * 0.3,
-        583 | 584 | 585 | 61 | 252 | 301 | 74 | 297 | 298 | 442 | 671..=675 | 62 | 66 | 156 | 75 | 152 | 158 | 226 | 48 | 49 | 51 | 93 | 316 | 664 => velocity[0] * 0.1,
+        578 | 583 | 584 | 585 | 61 | 252 | 301 | 74 | 297 | 298 | 442 | 671..=675 | 62 | 66 | 156 | 75 | 152 | 158 | 226 | 48 | 49 | 51 | 93 | 316 | 664 => velocity[0] * 0.1,
         210 | 211 => velocity[0] * 0.2,
         122 => velocity[0] * 0.05,
         330 | 490 => velocity[0] * 0.15,

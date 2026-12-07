@@ -572,6 +572,15 @@ internal sealed class DrawProbeGame : Main
 		{
 			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 		}
+		// The sizes of the extra and glow sheets, for the port's special draws (`[tex-size] Images/Extra_N WxH`).
+		for (int q = 0; q < TextureAssets.Extra.Length; q++)
+		{
+			try { if (TextureAssets.Extra[q] != null && TextureAssets.Extra[q].Value != null) Console.WriteLine("[tex-size] Images/Extra_" + q + " " + TextureAssets.Extra[q].Width() + "x" + TextureAssets.Extra[q].Height()); } catch (Exception) { }
+		}
+		for (int q = 0; q < TextureAssets.GlowMask.Length; q++)
+		{
+			try { if (TextureAssets.GlowMask[q] != null && TextureAssets.GlowMask[q].Value != null) Console.WriteLine("[tex-size] Images/Glow_" + q + " " + TextureAssets.GlowMask[q].Width() + "x" + TextureAssets.GlowMask[q].Height()); } catch (Exception) { }
+		}
 		Main.timeForVisualEffects = 1234.0;
 		Main.GlobalTimeWrappedHourly = 45.5f;
 		int setupThrows = 0, drawThrows = 0, frameThrows = 0;
@@ -594,11 +603,13 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] type " + t + " setup " + e.GetType().Name + " at " + FirstFrames(e));
 				continue;
 			}
-			// Four draw states: frame 0 facing right, the middle frame facing left, the last frame facing right, and `fw`: frame 0
-			// facing right while `wet` (626, 627 and 692 read it in the draw).
-			for (int v = 0; v < 4; v++)
+			// Six draw states: frame 0 facing right, the middle frame facing left, the last frame facing right, `fw`: frame 0
+			// facing right while `wet` (626, 627 and 692 read it in the draw), and two AI draw states: `fa` (the middle frame,
+			// left, ai[] = 2, 30, 30, 0, localAI[0] = 30, localAI[3] = 30) and `fb` (the last frame, right, ai[] = 1, 10, 0, 0,
+			// localAI[0] = 90, localAI[3] = 120). The compare notes the AI draw states' mismatches without a status.
+			for (int v = 0; v < 6; v++)
 			{
-				string label = t + "f" + "0mlw"[v];
+				string label = t + "f" + "0mlwab"[v];
 				NPC s = new NPC();
 				try
 				{
@@ -607,10 +618,12 @@ internal sealed class DrawProbeGame : Main
 					s.whoAmI = t;
 					s.active = true;
 					s.position = pos;
-					int k = v == 0 || v == 3 ? 0 : (v == 1 ? frames / 2 : frames - 1);
+					int k = v == 0 || v == 3 ? 0 : (v == 1 || v == 4 ? frames / 2 : frames - 1);
 					s.wet = v == 3;
+					if (v == 4) { s.ai[0] = 2f; s.ai[1] = 30f; s.ai[2] = 30f; s.localAI[0] = 30f; s.localAI[3] = 30f; }
+					if (v == 5) { s.ai[0] = 1f; s.ai[1] = 10f; s.localAI[0] = 90f; s.localAI[3] = 120f; }
 					s.frame.Y = k * s.frame.Height;
-					s.spriteDirection = v == 1 ? -1 : 1;
+					s.spriteDirection = v == 1 || v == 4 ? -1 : 1;
 					s.direction = s.spriteDirection;
 					for (int q = 0; q < s.oldPos.Length; q++) s.oldPos[q] = pos - new Vector2(3f * q, 0f);
 				}
@@ -642,6 +655,8 @@ internal sealed class DrawProbeGame : Main
 						+ " shimmer=" + s.shimmerTransparency.ToString("R", ic) + " wet=" + (s.wet ? 1 : 0)
 						+ " ai0=" + s.ai[0].ToString("R", ic) + " ai1=" + s.ai[1].ToString("R", ic)
 						+ " localAI3=" + s.localAI[3].ToString("R", ic)
+						+ " ai2=" + s.ai[2].ToString("R", ic) + " ai3=" + s.ai[3].ToString("R", ic) + " localAI0=" + s.localAI[0].ToString("R", ic)
+						+ " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
 						+ " whoAmI=" + s.whoAmI
 						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)

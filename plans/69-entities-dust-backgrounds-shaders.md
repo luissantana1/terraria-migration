@@ -2981,3 +2981,37 @@ rows carry `wet=`. The compare reads the `fw` marks. Two vanilla runs `f1`/`f2`:
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); `build-host.sh` and `build-server.sh` errors 0; flag-off
 `world_snapshot` (The_Dope_Base, 2145,274) byte-identical to the one built at `e292326`.
+
+## 7c part 5 status (2026-12-07, the DD2 ground troops and the echo block): 524 PASS
+
+**Draw.** `npc_draw_echo.rs` (new): the echo block of `DrawNPCDirect` (Main.cs 23415-23808) for 552-557, 561-563, 566-573 and 578: the
+per-type `num47`, the 568/569 and 570/571 flip, the spawn fade ring (`localAI[3] < 60`: three copies at `8 * num58`, the body lerped from
+transparent), 568/569's pink ring, their `GlowMask[224]` ring and the 16 `Extra_89` circles (`localAI[0] > 0`), 566/567's `Extra_80` flame
+(`localAI[3] >= 115`), the body at the centre. `NpcDraw` gains `ai2`, `local_ai`, `velocity`, `global_time`; `textures_of` lists the extra
+sheets, which the client loads by name (`Npcs::named`). The other types of the block (426-428, 521, 523, 541-546, 558-560, 574, 575, 581,
+583-585, 618, 620, 661: afterimages from `oldPos`, glows) are not ported yet.
+
+**Frames.** `npc_frame_singles.rs`: 552-554, 555-557, 561-563, 568/569 (the 27-step attack cascade), 570/571, 572/573 (the attack frame and
+its emote bubble 3 for 60 ticks: `singles::advance` now takes the effects), 578 (`rotation` in `frame_rotation`), with the shared walk
+tail `dd2_walk`.
+
+**Probe and compare.** Two AI draw states per type: `fa` (middle frame, left, `ai[]` 2/30/30/0, `localAI[0]` 30, `localAI[3]` 30) and `fb`
+(last frame, right, `ai[]` 1/10/0/0, `localAI[0]` 90, `localAI[3]` 120); the draw-state lines carry `ai2`, `ai3`, `localAI0`-`localAI2`;
+`[tex-size]` lines give the extra and glow sheet sizes. As the AI-state frame ticks, the AI draw states' mismatches are noted ("AI-state
+draw mismatches") without a status. `tools/npc-draw-compare.py` reads a null `src` as the whole texture. Two vanilla runs `g1`/`g2`: the
+records differ only at 696, as before.
+
+| Measure | Before (`d14c0ad`) | After |
+|---|---|---|
+| PASS | 508 | **524** (+552-557, 561-563, 568-573, 578) |
+| NO_PORT_PATH | 185 | 169 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 507 | **523** |
+
+The DD2 types handle every AI-state frame tick and match both AI draw states. Six older PASS types differ in the AI draw states: 1, 59,
+147, 184, 537 (the slimes' held item, `DrawNPC_SlimeItem` at `ai[1] > 0`, not ported) and 695 (2 draws); 94 older PASS types have
+AI-state frame ticks without a port path (the town `ai[0]` 1 and others).
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); flag-off `world_snapshot` byte-identical to `e292326`'s;
+`build-draw-probe.sh` errors 0.

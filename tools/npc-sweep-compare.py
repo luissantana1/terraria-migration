@@ -4,7 +4,8 @@
 usage: npc-sweep-compare.py <sweep log> <DRAW_RECORD jsonl> <port output> [--json OUT] [--ported-draw RS]
 
 <sweep log>: the probe's stdout with NPC_SWEEP_ALL=1 (`[draw-state]`, `[frame-seq]`, `[sweep-throw]` lines).
-<DRAW_RECORD jsonl>: vanilla's draws of the same run (marks `npc <type>f0|fm|fl|fw`; fw is frame 0 while wet).
+<DRAW_RECORD jsonl>: vanilla's draws of the same run (marks `npc <type>f0|fm|fl|fw|fa|fb`; fw is frame 0 while wet; fa and fb
+  are the AI draw states, whose mismatches are noted ("AI-state draw mismatches") without changing the status).
 <port output>: `examples/npc_sweep_check` on the sweep log (draw JSON lines under `npc` marks, frame JSON lines).
 
 Per type (every type in the sweep), the statuses it can take:
@@ -157,7 +158,8 @@ def main(argv):
             status.add("THROWS")
             notes.append("; ".join(sorted(set(re.sub(r" at .*", "", x) for x in throws[t]))))
         draw_bad = 0
-        for suffix in ("f0", "fm", "fl", "fw"):
+        ai_draw_bad = 0
+        for suffix in ("f0", "fm", "fl", "fw", "fa", "fb"):
             mark = "npc %df%s" % (t, suffix[1])
             if mark in throw_labels:
                 continue  # vanilla threw in this draw (listed under THROWS)
@@ -166,7 +168,10 @@ def main(argv):
             if want is None:
                 continue
             if got is None:
-                draw_bad += len(want) or 1
+                if suffix in ("fa", "fb"):
+                    ai_draw_bad += len(want) or 1
+                else:
+                    draw_bad += len(want) or 1
                 continue
             bad = abs(len(want) - len(got))
             for w_row, g_row in zip(want, got):
@@ -175,7 +180,12 @@ def main(argv):
                 for f in ndc.FIELDS:
                     if not ndc.same(f, w[f], g[f]):
                         bad += 1
-            draw_bad += bad
+            if suffix in ("fa", "fb"):
+                ai_draw_bad += bad  # an AI draw state: noted only, as the AI-state frame ticks
+            else:
+                draw_bad += bad
+        if ai_draw_bad:
+            notes.append("AI-state draw mismatches %d" % ai_draw_bad)
         if draw_bad:
             if t in enabled or t in SPECIAL_DRAW:
                 status.add("DRAW")
@@ -234,12 +244,16 @@ def main(argv):
 
     print("%-5s %-22s %s" % ("type", "status", "notes"))
     ai_gaps = 0
+    ai_draw_gaps = 0
     for t, status, note in rows:
         if status != ["PASS"] or note:
             print("%-5d %-22s %s" % (t, ",".join(status), note))
-        if status == ["PASS"] and "AI-state" in note:
+        if status == ["PASS"] and "AI-state ticks" in note:
             ai_gaps += 1
+        if status == ["PASS"] and "AI-state draw" in note:
+            ai_draw_gaps += 1
     print("PASS types with AI-state ticks the port does not handle: %d" % ai_gaps)
+    print("PASS types with AI-state draw mismatches: %d" % ai_draw_gaps)
     print("types %d; PASS %d; counts %s" % (len(rows), len(passing), counts))
     if json_out:
         with open(json_out, "w", encoding="utf-8") as f:

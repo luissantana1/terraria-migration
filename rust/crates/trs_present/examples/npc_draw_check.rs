@@ -81,6 +81,10 @@ fn main() {
             ai3: 0.0,
             visual_time: kv["tfve"].parse().unwrap(),
             wet: false,
+            ai2: 0.0,
+            local_ai: [0.0; 4],
+            velocity: [0.0; 2],
+            global_time: 0.0,
         };
         let mut out = Vec::new();
         if npc_type == 677 {
