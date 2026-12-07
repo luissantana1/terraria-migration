@@ -1311,6 +1311,8 @@ mod ai_125;
 mod ai_126;
 mod ai_127;
 
+// Plan 69 (7c part 2): the simulation's minimal FindFrame (frame state the AI and the melee boxes read).
+pub mod frame_sim;
 // ABI 30: the update / strike / death / contact pump and its units (ABI 31: and the spawn units).
 pub mod hooks;
 pub mod update;
