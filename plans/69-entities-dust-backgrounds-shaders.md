@@ -922,6 +922,13 @@ lighting work. Start 7c from `plans/69` "Sub-steps" 7c (`FindFrame` and the `npc
 
 ## 7c audit (frame reads) (2026-12-06): what the simulation reads from FindFrame
 
+**The user's answer (2026-12-07): option 2, the minimal simulation frame update.** Drawing keeps computing frames at
+draw time. The parts of `FindFrame` that gameplay reads run in the simulation: direction for the 6 types it alone
+turns (B1, B2), the hit frame (`frame.Y`) and `frame.Width` for 576, 577 and 668 (B4), the armed zombies' facing for
+the melee box (B3), the aiStyle 39 tail (B6), and the localAI writes of the B5 types that the audit's per-tick dump
+shows are read by their AI. The decision row in `VALIDATION_RULES.md` is updated to match.
+
+
 Analysis only; no code and no decision changed. Source: `pristine/Terraria/Terraria/NPC.cs`, `FindFrame` at 67547-78323,
 called once in `UpdateNPC` (91791), after AI, collision and the trails, before `UpdateNetworkCode`. Counts are from
 regex scans (scripts in the scratchpad, `writes2.py`, `encl.py`); "~" marks approximate counts. Done in one pass; the
