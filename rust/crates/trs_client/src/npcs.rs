@@ -668,8 +668,6 @@ mod tests {
                 texture_loaded: true,
                 talk: Default::default(),
                 host: None,
-                ai0: 0.0,
-                ai1: 0.0,
                 ai3: 0.0,
                 local_ai0: 0.0,
                 local_ai2: 0.0,
