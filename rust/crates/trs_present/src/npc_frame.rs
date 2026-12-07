@@ -455,4 +455,24 @@ mod tests {
         assert_eq!(st, before);
     }
 
+    #[test]
+    fn town_block_sets_known_values() {
+        use crate::npc_town_sets::is_town_block;
+        use terraria_rs::content_sets::npc::{ATTACK_FRAME_COUNT, EXTRA_FRAMES_COUNT, IS_TOWN_PET, IS_TOWN_SLIME};
+        // Membership of the block (NPC.cs FindFrame case labels).
+        assert!(is_town_block(17) && is_town_block(22) && is_town_block(637) && is_town_block(684));
+        assert!(!is_town_block(1) && !is_town_block(-1) && !is_town_block(9999));
+        // Per-type sets (pristine NPCID.Sets, generated into content_sets by tools/gen-content-sets.py).
+        assert_eq!(ATTACK_FRAME_COUNT.get(22), 5);
+        assert_eq!(EXTRA_FRAMES_COUNT.get(22), 10);
+        assert_eq!(ATTACK_FRAME_COUNT.get(637), 0);
+        assert_eq!(EXTRA_FRAMES_COUNT.get(637), 18);
+        assert_eq!(ATTACK_FRAME_COUNT.get(1), 0); // not in the set: the default
+        assert_eq!(EXTRA_FRAMES_COUNT.get(1), 0);
+        assert_eq!(IS_TOWN_PET.get(637), 1);
+        assert_eq!(IS_TOWN_PET.get(22), 0);
+        assert_eq!(IS_TOWN_SLIME.get(670), 1);
+        assert_eq!(IS_TOWN_SLIME.get(637), 0); // a pet, not a slime
+        assert_eq!(frame_count(22), 26);
+    }
 }
