@@ -1491,3 +1491,42 @@ until its town-NPC block is ported (the decision above).
 - **Rules that held:** offscreen only, one process at a time, the scratch run folder with its own XDG paths, no real save or sandbox touched. No push. Staging by explicit path (`rust/crates/trs_present`, `csharp/spike/headless/DrawRecordProbe.cs`, this plan, CLAUDE.md).
 - **Open:** Faeling, the fighter types 21/31/73 and the armed zombies, the Deerclops hit and attack fixture, the other special draws and GetAlpha exceptions, the snapshot inputs (see the status above).
 - **Decisions for the user:** none new.
+
+## 7c part 3 status (2026-12-07, after the batch: Faeling, the second Deerclops, the armed zombies)
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Faeling (677): the probe's trail fixture fixed (oldPos was zero, so the draws landed far off screen; now a straight trail behind the NPC); `faeling_draw` (DrawNPCDirect_Faeling, Main.cs 26831-26880) with `hsl_to_rgb`; the frame part (`case 677`, NPC.cs 73655-73666, cell row every 3 ticks, draw-only) | done | `3f6c512` |
+| 2. Armed zombies 430-436, 591: the swing frames (`ai[2]` > 0, frame 3-6) and then the fighter's walk code (NPC.cs 71793-71865); facing from the snapshot as `frame_sim` owns it. Probe: drawn (430, 591) and frame-sequenced (all 8, `ai[2]` 1-20 scripted) | done for the zombies; **types 21, 31, 73 not done** | `24bc724` |
+| 3. Second Deerclops fixture `668h`: hit flash (`localAI[3]` 10), attack with echoes (`ai[0]` 7, `ai[1]` 40), frame index 7 | done | `24bc724` |
+| 4. This status, the Handoff, the CLAUDE.md pointer | done | (this commit) |
+
+(The commit subjects say "step 6" for Faeling and "checks 2-3" for the rest; this table is the batch's numbering.)
+
+**Numbers (2026-12-07, probe runs 7-9 in `<scratchpad>/probe7c3`, offscreen, one process at a time; each run `[draw-probe] done`, no draw failure).**
+- Draw list (`npc_draw_check` vs `DRAW_RECORD`, `tools/npc-draw-compare.py`): npc 1, 2, 16, 169, 3, 52, 132, 186, 668 (as before), **677 (22 draws), 668h (10 draws), 430 and 591 (1 each): 0 mismatches over 38 draws**. The earlier run's count was 11 draws; the Faeling trail and the Deerclops fixture add the rest.
+- Frame sequence (`npc_frame_check`): types 1, 2, 3, 52, 132, 186 (as before), **677 and the zombies 430-436, 591 (120 ticks each): 1800 ticks, 0 index, 0 frameCounter, 0 spriteDirection mismatches, 0 not handled**. The zombies' index changes in the swing (ticks 60-79) and the Faeling's cell row cycles 0-4.
+- Unit tests: `cargo test -p trs_present`: 139 passed, 0 failed (the Faeling and zombie groups, the hsl helper is covered by the draw check).
+- Builds: `tools/build-draw-probe.sh` errors=0 after each probe change. `tools/build-host.sh` not run (no host or server change).
+- Not run: the oracle and the snapshot sweep (no server or snapshot change).
+
+**What the checks do not show.**
+- **Faeling's trail (`oldPos`, 60 entries, `TrailingMode` 7):** the port's draw takes it as an input. The simulation keeps `oldPos` (NPC.cs 92076-, the trail update), and the snapshot does not carry it, so the live client cannot draw Faeling through `faeling_draw` yet. The probe's trail is a straight line (the AI's real trail is not in the fixture). Client wiring of 677 needs an `oldPos` snapshot field (variable length, 60 for 677) or a presentation-side history per slot; that is a layout decision, not made here.
+- **Faeling's frame index** is checked at its seed (cell row 0) in the draw list and over 120 ticks in the frame sequence; no draw fixture at another row.
+- **Deerclops 668h:** the state is one fixture (hit and attack both set, frame 7). A hit-only or attack-only fixture is not separately recorded.
+- **Zombies:** the swing is checked at the seeded `ai[2]` 7 in the draw list, and over 1-20 in the frame sequence. The live path needs `ai[2]` in the snapshot (it is not in `EntitySnap` v3); until then the group is not wired.
+
+**Not done (in order).**
+1. **Types 21, 31, 73 (and the other types of the NPC.cs 69425-69800 block: the town NPCs, `isLikeATownNPC`).** This block is not a fighter group. It has ai-dependent frames (`ai[0]` 2, 5, 6, 7/19, 11, 20-23, the per-type `num64` switch for 637, 638, 656 and others, `ai[1]` > 30 and > 40 thresholds) and it spawns presentation inside FindFrame: `Dust.NewDust` and `Gore.NewGore` with `Main.rand` (`ai[0]` 6 and 11), `EmoteBubble.NewBubble` (`ai[0]` 11). Those spawns use the simulation's random stream if FindFrame stays in the simulation, and they are visual effects that would need the presentation stream if they move to draw time. A design decision is needed before the port: either the spawns move to the presentation stream with the frame at draw time, or the block stays in the simulation for the types that spawn. Not decided here; no change made to 21/31/73.
+2. The snapshot inputs for the zombie group (`ai[2]`) and for the Faeling trail (`oldPos`): layout changes, version bump in `sim/snapshot.rs` and the C# packer through `tools/rewriter`.
+3. The remaining special draws and GetAlpha exceptions (the list in "7c part 3 status (after step 3b)"), the glow-mask group (about 40 types), the `aiStyle` 13 chains, and the snapshot inputs (`shimmer`, `light`, buff flags, town flags).
+
+**Expected engine-design differences and decisions.** None new. The draw-time frames of the new groups (the Faeling cell row, the zombie swing and walk, the spriteDirection of the first two) are the 2026-12-07 decision (draw-only fields); the open question about whether any AI reads the zombies' or the Faeling's `spriteDirection` or frame is still not classified (the 7c audit's "spriteDirection reads, unclassified" list).
+
+## Handoff (2026-12-07, after the 7c part 3 batch: Faeling, Deerclops 668h, zombies)
+
+- **Done:** Faeling draw and frame (`3f6c512`), the zombie swing group, the 668h fixture and the zombie cases (`24bc724`), this status.
+- **Commands:** `tools/build-draw-probe.sh` after any probe change; `cargo test -p trs_present` (139 passed); the probe run: copy `reports/draw-probe/Terraria.exe` and `Terraria.pdb` into the scratch run folder, then the offscreen run as in plan 69 (7a) with `DRAW_RECORD=<run>/record-N.jsonl`; checks: `cargo run --release -p trs_present --example npc_draw_check -- <run log>` piped to `tools/npc-draw-compare.py <record> <output> "npc 1" ... "npc 430" "npc 591" "npc 668h" "npc 677"`; `cargo run --release -p trs_present --example npc_frame_check -- <run log>`.
+- **Rules that held:** offscreen only, one process at a time, the scratch run folder with its own XDG paths and `save`, no real save or sandbox touched, the game processes listed by PID before and after (none left). No push. Staging by explicit path.
+- **Open:** types 21, 31, 73 and the town-NPC block (a design decision first: the FindFrame spawns); the snapshot fields `ai[2]` and `oldPos`; the client wiring of 677 and the zombies; the remaining special draws, GetAlpha exceptions and glow-mask batch (see the status above).
+- **Decisions for the user:** none taken in this batch. The question for the user is the one in "Not done" 1 (where the town block's presentation spawns run).
