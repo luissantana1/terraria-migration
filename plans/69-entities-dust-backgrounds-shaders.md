@@ -3015,3 +3015,23 @@ AI-state frame ticks without a port path (the town `ai[0]` 1 and others).
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes (25, 178); flag-off `world_snapshot` byte-identical to `e292326`'s;
 `build-draw-probe.sh` errors 0.
+
+## 7c part 5 status (2026-12-07, the echo block's afterimage types): 536 PASS
+
+**Draw.** `npc_draw_echo.rs` takes 426, 427, 428, 541, 542-545, 546, 581, 583-585: the afterimages (`oldPos[k]` for `k` = 1, 1 + `num53`, ..
+below `num52`, fading by `(num52 - k) / num55`; the trail comes from the snapshot's trail table in the client and from the probe's `oldpos`
+in the checker), 426's turquoise ring, 541's gold ring and its `GlowMask[216]` ring and glow, the 427/426 glow masks (152, 153, placed from
+`Bottom`), 546's `Extra_76` (rotation from `velocity.X`). `echo_draw` takes the trail. Frames (`npc_frame_singles.rs`): 541 (its `ai[0]`
+attack rows), 542-545, 581. Not ported in the block: 521, 523, 558-560, 574, 575, 618, 620, 661 (their frames read `rotation`
+accumulation, `Main.rand` dust or the `ai[0]` 2 trails; next).
+
+| Measure | Before (`007d6c7`) | After |
+|---|---|---|
+| PASS | 524 | **536** (+426, 427, 541-546, 581, 583-585) |
+| NO_PORT_PATH | 169 | 157 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 523 | **535** |
+
+The new types match both AI draw states and handle every AI-state frame tick. Probe unchanged (vanilla side `g1`/`g2`). Smoke: `cargo test
+--release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.

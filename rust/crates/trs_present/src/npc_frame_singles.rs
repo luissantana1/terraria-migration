@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 277] = [
+pub const SINGLES: [i32; 283] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -33,6 +33,7 @@ pub const SINGLES: [i32; 277] = [
     363, 365, 609, 603, 157, 55, 57, 58, 102, 241, 465, 592, 607, 615, 688, 65, 692, 461, 586, 361, 445, 687, 616, 617, 625, 626, // the wet group
     627,
     552, 553, 554, 561, 562, 563, 555, 556, 557, 570, 571, 572, 573, 568, 569, 578, // the DD2 ground troops
+    542, 543, 544, 545, 581, 541, // the echo block's afterimage types
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -2782,6 +2783,55 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             if *fc >= 4.0 {
                 *frame += 1;
                 *fc = 0.0;
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
+        // 542-545 (NPC.cs 75627).
+        542 | 543 | 544 | 545 => {
+            *facing = dir;
+            *fc += 1.0;
+            if *fc >= 16.0 {
+                *fc = 0.0;
+            }
+            *frame = (*fc / 4.0) as i32;
+        }
+        // 581 (NPC.cs 71019).
+        581 => {
+            if (vx > 0.0 && dir > 0) || (vx < 0.0 && dir < 0) {
+                *facing = dir;
+            }
+            *fc += 1.0;
+            if *fc >= 3.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        // 541 (NPC.cs 70648, shared with 415).
+        541 => {
+            if ai0 > 0.0 {
+                let num138 = ai0;
+                *frame = if num138 < 6.0 {
+                    4
+                } else if num138 < 105.0 {
+                    (num138 / 8.0 % 4.0 + 5.0) as i32
+                } else if num138 < 114.0 {
+                    9
+                } else if num138 < 135.0 {
+                    ((num138 - 99.0 - 15.0) / 7.0 + 10.0) as i32
+                } else {
+                    1
+                };
+            } else {
+                *fc = *fc + f64::from(length(input.velocity) * 0.1) + 1.0;
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
                 if *frame >= 4 {
                     *frame = 0;
                 }

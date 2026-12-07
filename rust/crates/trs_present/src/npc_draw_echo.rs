@@ -3,9 +3,10 @@
 //! extras after it. Plan 69, 7c part 5 (the DD2 group).
 //!
 //! Ported here: the Old One's Army ground troops 552-557, 561-563, 566-573 and 578 (no afterimages: their `num52` is 0), with
-//! the 568/569 glow ring (`GlowMask[224]`) and the `Extra_89` circle, and the 566/567 `Extra_80` flame. The other types of the
-//! block (426-428, 521, 523, 541-546, 558-560, 574, 575, 581, 583-585, 618, 620, 661) are not: [`echo_draw`] returns `false`
-//! for them and the caller keeps its fallback.
+//! the 568/569 glow ring (`GlowMask[224]`) and the `Extra_89` circle, and the 566/567 `Extra_80` flame; and 426, 427, 428, 541,
+//! 542-545, 546, 581, 583-585 (afterimages from the trail, the 426/427 glow masks 153/152, 541's `GlowMask[216]` ring, 546's
+//! `Extra_76`). The other types of the block (521, 523, 558-560, 574, 575, 618, 620, 661) are not: [`echo_draw`] returns
+//! `false` for them and the caller keeps its fallback.
 
 use trs_render::{Sprite, TextureId};
 
@@ -14,7 +15,7 @@ use crate::npc_frame_count::frame_count;
 
 /// The types [`echo_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 552..=557 | 561..=563 | 566..=573 | 578)
+    matches!(npc_type, 552..=557 | 561..=563 | 566..=573 | 578 | 426..=428 | 541..=546 | 581 | 583..=585)
 }
 
 /// The other textures the type's echo draw reads (asset names), for the caller to load.
@@ -22,6 +23,10 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
     match npc_type {
         568 | 569 => &["Images/Glow_224", "Images/Extra_89"],
         566 | 567 => &["Images/Extra_80"],
+        426 => &["Images/Glow_153"],
+        427 => &["Images/Glow_152"],
+        541 => &["Images/Glow_216"],
+        546 => &["Images/Extra_76"],
         _ => &[],
     }
 }
@@ -44,6 +49,10 @@ fn multiply_rgba(a: Rgba, b: Rgba) -> Rgba {
     [m(a[0], b[0]), m(a[1], b[1]), m(a[2], b[2]), m(a[3], b[3])]
 }
 
+fn src_of(n: &NpcDraw) -> [f32; 4] {
+    [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32]
+}
+
 /// `Center + offset - screenPos - (texW, texH / frames) * scale / 2 + (halfSize * scale + (0, num46 + num47 + gfxOffY))`, in
 /// vanilla's operation order.
 fn place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2], num47: f32, offset: [f32; 2]) -> [f32; 2] {
@@ -57,8 +66,9 @@ fn place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2], num47: f32, offset: 
 }
 
 /// The echo block for the covered types (see the module notes); `false` (and nothing drawn) for the others. `npc_color` is
-/// vanilla's `npcColor` (the light the generic draw would use).
-pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: Rgba, named: Named, out: &mut Vec<Sprite>) -> bool {
+/// vanilla's `npcColor` (the light the generic draw would use); `trail` is `oldPos` (newest first: the snapshot's trail row),
+/// read by the afterimages (a point the trail does not have is not drawn).
+pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: Rgba, trail: &[[f32; 2]], named: Named, out: &mut Vec<Sprite>) -> bool {
     let t = n.npc_type;
     if !covers(t) {
         return false;
@@ -70,6 +80,12 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
     let mut amount = 0f32;
     let mut amount2 = 0f32;
     let mut num57 = 0i32;
+    let mut num52 = 0i32;
+    let mut num53 = 0i32;
+    let num54 = 1i32;
+    let mut num55 = 15i32;
+    let scale2 = n.scale;
+    let value4 = n.scale;
     let mut num58 = 0f32;
     let mut num59 = 0f32;
     let num60 = 0f32;
@@ -77,6 +93,39 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
     let origin = half;
     match t {
         566 | 567 | 578 => num47 = -2f32,
+        541 => {
+            num57 = 4;
+            num59 = 6f32;
+            num58 = ((n.global_time % 2.4f32 / 2.4f32 * TWO_PI) as f64).cos() as f32 / 2f32 + 0.5f32;
+            color10 = [255, 215, 0, 255];
+            amount = 0.5f32;
+        }
+        426 => {
+            num57 = 4;
+            num59 = 4f32;
+            num58 = ((n.global_time % 1.2f32 / 1.2f32 * TWO_PI) as f64).cos() as f32 / 2f32 + 0.5f32;
+            color10 = [64, 224, 208, 255];
+            amount = 0.5f32;
+            num52 = 6;
+            num53 = 2;
+            num55 = num52;
+        }
+        427 | 546 => {
+            num52 = 8;
+            num53 = 2;
+            num55 = num52 * 3;
+        }
+        542..=545 => {
+            num52 = 6;
+            num53 = 3;
+            num55 = num52 * 2;
+        }
+        581 => {
+            num52 = 6;
+            num53 = 2;
+            num55 = num52 * 3;
+        }
+        428 | 583..=585 => {}
         _ => {
             if (561..=563).contains(&t) {
                 num47 = -8f32;
@@ -111,8 +160,24 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
             }
         }
     }
-    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
-    // The ring of copies (num52 is 0 for these types: no afterimages).
+    let src = src_of(n);
+    // The afterimages (`oldPos[k]`, k = num54, num54 + num53, .. below num52).
+    let mut k = num54;
+    while k < num52 {
+        if let Some(old) = trail.get(k as usize) {
+            let mut c = clerp(color11, color10, amount);
+            c = get_alpha(n, c);
+            c = cmul(c, (num52 - k) as f32 / num55 as f32);
+            let scale3 = scale2 + (value4 - scale2) * (1f32 - (num52 - k) as f32 / num55 as f32);
+            let mut p = [old[0] + n.width as f32 / 2f32 - n.screen[0], old[1] + n.height as f32 / 2f32 - n.screen[1]];
+            let frames = frame_count(t).max(1);
+            p = [p[0] - tex_size.0 as f32 * n.scale / 2f32, p[1] - (tex_size.1 / frames) as f32 * n.scale / 2f32];
+            p = [p[0] + (half[0] * n.scale + 0f32), p[1] + (half[1] * n.scale + (n.num46 + num47 + n.gfx_offset_y))];
+            out.push(sprite(tex, src_of(n), p, c, n.rotation, half, scale3, flip));
+        }
+        k += num53;
+    }
+    // The ring of copies.
     for i in 0..num57 {
         let mut c = clerp(npc_color, color10, amount);
         c = get_alpha(n, c);
@@ -124,6 +189,40 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
     }
     let body = place(n, tex_size, half, num47, [0f32, 0f32]);
     out.push(sprite(tex, src, body, get_alpha(n, color11), n.rotation, origin, n.scale, flip));
+    if t == 427 || t == 426 {
+        // `Bottom - screenPos + (-texW * scale / 2 + halfSize.X * scale, -texH * scale / frames + 4 + halfSize.Y * scale + num47 + gfxOffY)`.
+        let name = if t == 427 { "Images/Glow_152" } else { "Images/Glow_153" };
+        if let Some((glow, _)) = named(name) {
+            let frames = frame_count(t).max(1);
+            let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
+            let off = [
+                -(tex_size.0 as f32) * n.scale / 2f32 + half[0] * n.scale,
+                -(tex_size.1 as f32) * n.scale / frames as f32 + 4f32 + half[1] * n.scale + num47 + n.gfx_offset_y,
+            ];
+            let pos = [bottom[0] - n.screen[0] + off[0], bottom[1] - n.screen[1] + off[1]];
+            let c = |v: i32| v.clamp(0, 255) as u8;
+            let col = if t == 427 {
+                [c(255 - n.alpha), c(255 - n.alpha), c(255 - n.alpha), 0]
+            } else {
+                [c(128 - n.alpha / 2), c(128 - n.alpha / 2), c(128 - n.alpha / 2), 0]
+            };
+            out.push(sprite(glow, src, pos, col, n.rotation, half, n.scale, flip));
+        }
+    }
+    if t == 541 {
+        let a = 127 - n.alpha;
+        let c = |v: i32| v.clamp(0, 255) as u8;
+        let color12 = multiply_rgba([c(a), c(a), c(a), 0], [255, 215, 0, 255]);
+        if let Some((glow, _)) = named("Images/Glow_216") {
+            for i in 0..num57 {
+                let col = cmul(get_alpha(n, color12), 1f32 - num58);
+                let v = rot_vec(i as f32 / num57 as f32 * TWO_PI + n.rotation + num60);
+                let r = 4f32 * num58 + 2f32;
+                out.push(sprite(glow, src, place(n, tex_size, half, num47, [v[0] * r, v[1] * r]), col, n.rotation, half, n.scale, flip));
+            }
+            out.push(sprite(glow, src, body, color12, n.rotation, half, n.scale, flip));
+        }
+    }
     if (t == 568 || t == 569) && n.local_ai[3] >= 60f32 {
         let a = 127 - n.alpha;
         let c = |v: i32| v.clamp(0, 255) as u8;
@@ -167,6 +266,12 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
                     k += 1f32;
                 }
             }
+        }
+    }
+    if t == 546 {
+        if let Some((glow, _)) = named("Images/Extra_76") {
+            let rot = (n.velocity[0] * 0.1f32).clamp(-std::f32::consts::PI / 8f32, std::f32::consts::PI / 8f32);
+            out.push(sprite(glow, src, body, [255, 255, 255, 200], rot, half, n.scale, flip));
         }
     }
     if (t == 566 || t == 567) && n.local_ai[3] >= 115f32 {

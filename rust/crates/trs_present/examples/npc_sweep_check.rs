@@ -125,7 +125,14 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             let e = name.strip_prefix("Images/Extra_")?;
             Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
         };
-        trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &named, &mut out);
+        let trail: Vec<[f32; 2]> = kv["oldpos"]
+            .split(';')
+            .map(|e| {
+                let (x, y) = e.split_once(':').expect("trail entry");
+                [x.parse().unwrap(), y.parse().unwrap()]
+            })
+            .collect();
+        trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &named, &mut out);
     } else {
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
         if (525..=527).contains(&npc_type) {

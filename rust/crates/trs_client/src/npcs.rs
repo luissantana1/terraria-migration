@@ -568,7 +568,8 @@ impl Npcs {
                 // The echo block (Main.cs 23415-23808): the DD2 ground troops (plan 69, 7c part 5).
                 t if trs_present::npc_draw_echo::covers(t) => {
                     let named = &self.named;
-                    trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &|name: &str| named.get(name).copied(), &mut local);
+                    let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
+                    trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &trail, &|name: &str| named.get(name).copied(), &mut local);
                 }
                 _ => {
                     generic_draw(&n, tex, (tw, th), &mut local);
