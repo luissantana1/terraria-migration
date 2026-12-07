@@ -85,7 +85,7 @@ internal static unsafe class SimHost
 		public byte Raining;
 	}
 
-	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in TrailReaderTypes; its
+	// Snapshot version 4 (plan 69, 7c part 3): the trail side table. A row per NPC of the types in NpcTrailReaders.Types; its
 	// points (oldPos, oldRot) are in one pool, in row order.
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
 	internal struct NativeTrailRow
@@ -99,20 +99,8 @@ internal static unsafe class SimHost
 		public float X, Y, Rot;
 	}
 
-	// The NPC types whose draw reads oldPos or oldRot (pristine Main.cs, DrawNPCDirect 22742- and DrawNPCDirect_Faeling
-	// 26831-): 402 (24600), 519 (24643), 522 (24666), 370/372/373 (24691, 24749-24854), 439/440 (24874), 94 (25487), the
-	// 125-131/139/140 group (25501), 417 (25514), 419 (25527), 418 (25550), 516 (25582), 685 (25813), 131 and 137/138
-	// (26026-26045), 4 (26374), 471 (26394), 477 (26407), 479 (26427), 472 (26447), the aiStyle 87 types 473-476 (26451),
-	// 551 (23809), 657 (23907), the 23415 list (427, 426, 428, 581, 521, 523, 541-545, 546, 552-563, 566-575, 578, 583-585,
-	// 618, 620, 661: the shared oldPos loop at 23642), and 677 (DrawNPCDirect_Faeling). Types outside this set are not
-	// given a row. Length of a row: NPCID.Sets.TrailCacheLength[type] (10 for the types the set does not list).
-	internal static readonly HashSet<int> TrailReaderTypes = new HashSet<int>
-	{
-		4, 94, 125, 126, 127, 128, 129, 130, 131, 137, 138, 139, 140, 370, 372, 373, 402, 417, 418, 419, 426, 427, 428,
-		439, 440, 471, 472, 473, 474, 475, 476, 477, 479, 516, 519, 521, 522, 523, 541, 542, 543, 544, 545, 546, 551,
-		552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575,
-		578, 581, 583, 584, 585, 618, 620, 657, 661, 677, 685,
-	};
+	// The NPC types whose draw reads oldPos or oldRot: NpcTrailReaders.Types, generated from pristine Main.cs by
+	// tools/gen-npc-trail-readers.py (plan 69, 7c part 3).
 
 	internal const byte SnapPlayer = 0, SnapNpc = 1, SnapProjectile = 2, SnapItem = 3;
 
@@ -267,7 +255,7 @@ internal static unsafe class SimHost
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n);
 	}
 
-	// Version 4: the trail side table, from the NPCs in TrailReaderTypes (slot order). Each row's length is the set's
+	// Version 4: the trail side table, from the NPCs in NpcTrailReaders.Types (slot order). Each row's length is the set's
 	// TrailCacheLength for its type; the points are oldPos[k] and oldRot[k] for k below that length.
 	private static NativeTrailRow[] _trailRows = new NativeTrailRow[256];
 	private static NativeTrailPoint[] _trailPoints = new NativeTrailPoint[1024];
@@ -276,7 +264,7 @@ internal static unsafe class SimHost
 	{
 		NPC n = Main.npc[i];
 		row = default;
-		if (!n.active || !TrailReaderTypes.Contains(n.type)) return false;
+		if (!n.active || !NpcTrailReaders.Types.Contains(n.type)) return false;
 		row = new NativeTrailRow { Index = i, Type = n.type, Len = Terraria.ID.NPCID.Sets.TrailCacheLength[n.type] };
 		return true;
 	}

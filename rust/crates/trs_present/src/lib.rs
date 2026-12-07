@@ -18,5 +18,6 @@ pub mod interp;
 pub mod npc_draw;
 pub mod npc_frame;
 pub mod npc_frame_count;
+pub mod npc_trail_readers;
 
 pub use draw_list::{DrawList, SortKey};

@@ -60,7 +60,7 @@ internal static unsafe class SimSnapshotSweep
 		CheckTrails();
 	}
 
-	// Version 4: the trail side table. Every NPC of a TrailReaderTypes type has one row, in slot order, with its points
+	// Version 4: the trail side table. Every NPC of a NpcTrailReaders.Types type has one row, in slot order, with its points
 	// (oldPos, oldRot) in the pool; each row and each point is compared with the managed NPC.
 	private static void CheckTrails()
 	{
