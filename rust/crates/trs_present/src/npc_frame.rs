@@ -44,6 +44,9 @@ pub struct FrameInput {
     pub direction: i32,
     /// `ai[2]`: the armed zombies' swing timer (the zombie group shows the swing frames while it is above 0).
     pub ai2: f32,
+    /// `ai[0]`: the fighter AI's state (0, or 1000 and up while the fighter holds its attack; plan 69 7c part 3, types 21,
+    /// 31, 73).
+    pub ai0: f32,
     /// `TextureAssets.Npc[type].IsLoaded`. Vanilla returns before any frame change while the sheet is not loaded.
     pub texture_loaded: bool,
 }
@@ -62,6 +65,20 @@ const FIGHTER_GROUP: [i32; 23] = [
 /// The armed zombies (NPC.cs 71793-71865 `case 430:` ... `case 591:`): the fighter's walk frames, after a swing check on
 /// `ai[2]`. Their facing comes from the snapshot (`frame_sim` owns it), the frame part is draw-only.
 const ZOMBIE_GROUP: [i32; 8] = [430, 431, 432, 433, 434, 435, 436, 591];
+
+/// The town block's branch for types 21, 31 and 73 (NPC.cs 69425-70570: the `case 21:`/`31:`/`73:` labels share the
+/// block's body; these types take the grounded `velocity.X` branches and the airborne tail, and the `ai[0] == 1001`
+/// hold). Their `ai[0]` is 0 or 1000-1299 under the fighter AI (AI_003_Fighters). Not town NPCs, so `CanTalk` is false.
+const SKELETON_GROUP: [i32; 3] = [21, 31, 73];
+
+/// The `ai[0]` values with their own branch in the town block (NPC.cs 69540-70194, 70403). 1001 is ported; the others
+/// are not reached by these types under the fighter AI, so the group leaves them alone and reports them as not handled.
+fn ai0_has_own_branch(ai0: f32) -> bool {
+    matches!(
+        ai0 as i32,
+        2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25
+    ) && ai0.fract() == 0.0
+}
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
@@ -122,7 +139,58 @@ pub fn advance(input: &FrameInput, state: &mut FrameState) -> bool {
         }
         return true;
     }
+    if SKELETON_GROUP.contains(&input.npc_type) {
+        if ai0_has_own_branch(input.ai0) {
+            return false;
+        }
+        if input.texture_loaded {
+            skeleton_group(input, state);
+        }
+        return true;
+    }
     false
+}
+
+/// NPC.cs 69527-69534 (the grounded facing), 70089-70093 (the `ai[0] == 1001` hold: frame `num60 - 1`, the last frame, with
+/// `num60` = `npcFrameCount` less `AttackFrameCount`, 0 for these types), 70403-70434 (idle: frame 0), 70435-70499 (walk:
+/// `frameCounter` += 2 |vx| + 1, frame from 2 to the last, wrapping to 2; step at more than 6), and the airborne tail
+/// 70502-70561 (frame 1, and 0 for 21 and 31). Draw-only: none of these writes is read by the AI, and none of the branches
+/// spawns dust, gore or an emote (those are the `ai[0]` 6 and 11 branches, not taken here).
+fn skeleton_group(input: &FrameInput, state: &mut FrameState) {
+    if input.velocity[1] == 0.0 {
+        if input.direction == 1 {
+            state.sprite_direction = 1;
+        }
+        if input.direction == -1 {
+            state.sprite_direction = -1;
+        }
+        let last = frame_count(input.npc_type) - 1;
+        if input.ai0 == 1001.0 {
+            state.frame = last;
+            state.frame_counter = 0.0;
+            return;
+        }
+        let vx = input.velocity[0];
+        if vx == 0.0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+            return;
+        }
+        state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
+        if state.frame < 2 {
+            state.frame = 2;
+        }
+        if state.frame_counter > 6.0 {
+            state.frame += 1;
+            state.frame_counter = 0.0;
+        }
+        if state.frame > last {
+            state.frame = 2;
+        }
+        return;
+    }
+    state.frame_counter = 0.0;
+    state.frame = if input.npc_type == 73 { 1 } else { 0 };
 }
 
 /// NPC.cs 71801-71820: while `ai[2]` is above 0 the swing frame is 3 (below 5), 4 (below 10), 5 (below 15) or 6, and the
@@ -233,7 +301,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, texture_loaded: true }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, texture_loaded: true }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -287,7 +355,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, texture_loaded: true }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, texture_loaded: true }
     }
 
     #[test]
@@ -317,7 +385,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, texture_loaded: true }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, texture_loaded: true }, &mut st);
                 st.frame
             })
             .collect();
@@ -331,7 +399,7 @@ mod tests {
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
         let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
-        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, texture_loaded: true };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, texture_loaded: true };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
         advance(&swing(9.0), &mut st);
@@ -357,4 +425,34 @@ mod tests {
         advance(&fighter(0.0, 0.0, 0), &mut st);
         assert_eq!(st.frame, 0);
     }
+
+    fn skeleton(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, texture_loaded: true }
+    }
+
+    #[test]
+    fn skeleton_hold_airborne_and_walk_follow_the_town_block() {
+        // 21 (15 frames): the airborne tail sets frame 0 (21 and 31 are the only ones with `frame.Y = 0`); 73 sets 1.
+        let mut st = FrameState::default();
+        assert!(advance(&skeleton(21, 0.0, 0.0, -3.0, 1), &mut st));
+        assert_eq!(st.frame, 0);
+        assert!(advance(&skeleton(73, 0.0, 0.0, -3.0, 1), &mut st));
+        assert_eq!(st.frame, 1);
+        // The ai[0] 1001 hold (grounded): the last frame, the counter cleared.
+        assert!(advance(&skeleton(21, 1001.0, 2.0, 0.0, 1), &mut st));
+        assert_eq!((st.frame, st.frame_counter), (14, 0.0));
+        // Walking adds 2|vx| + 1 per tick (3 at vx 1), steps at more than 6, and wraps to frame 2 past the last frame.
+        let mut st = FrameState::default();
+        for _ in 0..2 {
+            advance(&skeleton(31, 0.0, 1.0, 0.0, 1), &mut st);
+        }
+        assert_eq!((st.frame, st.frame_counter), (2, 6.0));
+        advance(&skeleton(31, 0.0, 1.0, 0.0, 1), &mut st);
+        assert_eq!((st.frame, st.frame_counter), (3, 0.0));
+        // An ai[0] value with its own branch (5, the 5 hold) is not handled and leaves the state alone.
+        let before = st;
+        assert!(!advance(&skeleton(31, 5.0, 1.0, 0.0, 1), &mut st));
+        assert_eq!(st, before);
+    }
+
 }

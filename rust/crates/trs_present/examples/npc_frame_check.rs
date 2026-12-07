@@ -34,6 +34,7 @@ fn main() {
             velocity,
             direction: kv["dirIn"].parse().unwrap(),
             ai2: kv.get("ai2").map_or(0.0, |v| v.parse().unwrap()),
+            ai0: kv.get("ai0").map_or(0.0, |v| v.parse().unwrap()),
             texture_loaded: true,
         };
         let pre: i32 = kv["pre"].parse().unwrap();
