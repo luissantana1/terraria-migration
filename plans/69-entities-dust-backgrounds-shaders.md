@@ -676,3 +676,40 @@ Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbo
   2026-12-06): vanilla's fresh `new Tile()` is inactive with no liquid, so reading a missing tile as empty gives the same
   result, and the trait stays read-only.
 - **Superseded:** the "not done" list of the earlier block is replaced by the resume point above.
+
+
+### 7b gore update 3 (2026-12-06): Gore.Update 929-1155, Gore_UpdateLeaf, Gore_UpdateSail and `update_gores` ported
+
+- **Commits:** `85d66f3` (block 1: `GoreWorld::tile_collision` and `slope_collision`), `3648aea` (block 2: Gore.cs
+  929-1155 and the sound, ripple and shimmer hooks), `214e907` (block 3: Leaf, Sail, `TileFlags` gains `honey` and
+  `lava`), `3aed5ff` (block 4: `update_gores`, the `Main.UpdateWorld_Gores` pass). `cargo test -p trs_present`: 115 pass.
+- **The update is now the whole of `Gore.Update` (Gore.cs 313-1156).** The 929 arm is `update_gore_929` (drip collision,
+  sticky collision, plain fade); the 907-909 slope, the SpecialAI 1 and 3 dispatch, the kill at `alpha >= 255` and the
+  gore light are `update_gore_tail`. `update_gores` loops the 600 usable slots in order and returns on a server, as
+  `UpdateWorld_Gores` does. Vanilla's `try`/`catch` with `ignoreErrors` has no port (the update does not throw).
+- **GoreWorld hooks the native world adapter must implement** (all in `gore.rs`, the tests use fakes that record them):
+  - `tile_collision(pos, vel, w, h, fall_through, fall2, grav_dir) -> vel` (`Collision.TileCollision`, Collision.cs 2299,
+    with the default `ignoreDoors`, `ignoreAetheriumPlatforms`, `hoik`).
+  - `slope_collision(pos, vel, w, h, gravity, fall) -> (pos, vel)` (`Collision.SlopeCollision`, Collision.cs 1796).
+  - `play_sound(sound, x, y, style)` (`SoundEngine.PlaySound`; gore uses sound 39, style 0 or 1 from `Main.rand` or 2).
+  - `queue_ripple(pos)` (`Filters.Scene["WaterDistortion"]`, `QueueRipple`).
+  - `shimmer_base_color(x, y) -> [f32; 4]` (`LiquidRenderer.GetShimmerBaseColor`; used by 716 and 1383 only).
+  - Also `DustWorld::wet_collision` (already a trait method; the default is the `trs_present` port).
+- **Native functions the adapter will call (not wired; no adapter yet):**
+  - `tile_collision` and `slope_collision`: `rust/crates/terraria_rs/src/tile_grid.rs` (`tile_collision` at 2896,
+    `slope_collision` at 3327), and `wet_collision` at 2358. These are `pub(crate)` and take the grid and a mode, not a
+    box, so the adapter needs an exported wrapper in `terraria_rs` (a gore/box entry point). The `npc.rs` (1129, 1135)
+    and `player.rs` (2357, 2377) variants take entity records, so they do not fit gore directly.
+  - `shimmer_base_color`: no native port was found (grep for `GetShimmerBaseColor` finds only the pristine sources),
+    so it is a new port to write with the adapter.
+  - `play_sound` and `queue_ripple`: presentation-side, not ported; the presentation plays them.
+- **Differences noted:** the null tile in 1208 (see the update 2 section) is still read as empty. The `Gore.cs` leaf's
+  `Tile.honey()` and `Tile.lava()` come in as `TileFlags::honey` and `::lava` (`Tile.cs` 347, 364: liquid types 1 and 2).
+- **Tests added (block 2 to 4):** sticky fade and kill, the 907 slope shift, the gore light position and tint, the splash
+  sound and ripple (style 2, on the water line), the shimmer light, the frame table, the leaf falling, rising and in lava
+  (five dust), the sail falling, and `update_gores` order and the server return.
+- **Not done (next, in order):** the native world adapter (the `GoreWorld` impl over the live tile grid, with the
+  collision and shimmer wrappers above); the `GORE_DUMP` probe and `examples/gore_check` (vanilla's `Gore.Update` on
+  seeded gore sets, every field per tick, as `DUST_DUMP`); the draw path (7b draw part). The `Gore.cs` 929 "resume
+  point" in the update 2 section above is superseded by this section.
+
