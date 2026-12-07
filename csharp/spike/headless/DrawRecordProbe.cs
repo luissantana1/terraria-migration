@@ -342,6 +342,25 @@ internal sealed class DrawProbeGame : Main
 			projectile[i] = p;
 		}
 
+		// Plan 69 (7c part 3 step 3b): vanilla's FindFrame for 120 ticks from a fresh NPC, with scripted inputs (velocity
+		// and aiAction set before each call; nothing else changes). The walk group (type 1) and the flyer group (type 2).
+		// Each tick prints the frame index (frame.Y / frame.Height) and frameCounter; the port's npc_frame::advance is run on
+		// the same inputs by examples/npc_frame_check.
+		foreach (int ft in new[] { 1, 2 })
+		{
+			NPC fn = new NPC();
+			fn.SetDefaults(ft);
+			fn.SetFrameSize();
+			var fic = System.Globalization.CultureInfo.InvariantCulture;
+			for (int tk = 0; tk < 120; tk++)
+			{
+				fn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
+				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
+				fn.FindFrame();
+				Console.WriteLine("[frame-seq] npc " + ft + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", fic) + " vy=" + fn.velocity.Y.ToString("R", fic) + " ai=" + fn.aiAction + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " counter=" + fn.frameCounter.ToString("R", fic));
+			}
+		}
+
 		// Dust.NewDust does nothing on the menu; the probe is in the world state (the menu is not run).
 		var saved = rand;
 		rand = new UnifiedRandom(20261206);
