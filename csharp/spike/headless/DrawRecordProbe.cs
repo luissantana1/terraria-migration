@@ -1,0 +1,249 @@
+// Plan 69, 7a spike, question (3): vanilla's NPC, projectile and dust draw methods, run headless with the recording
+// shim. Not part of the game build: tools/build-draw-probe.sh compiles it with the host sources and makes it the entry
+// point (-main), so the Terraria.exe built for the probe runs this instead of the game. Nothing is shown on screen: run
+// with SDL_VIDEODRIVER=offscreen. The recorded calls go to DRAW_RECORD (JSON lines, see DrawRecorder.cs).
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Win32;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using ReLogic.Content;
+using ReLogic.Content.Sources;
+using ReLogic.Graphics;
+using ReLogic.Localization.IME;
+using ReLogic.OS;
+using ReLogic.Peripherals.RGB;
+using ReLogic.Threading;
+using ReLogic.Utilities;
+using SDL3;
+using Terraria.Achievements;
+using Terraria.Audio;
+using Terraria.Chat;
+using Terraria.Cinematics;
+using Terraria.DataStructures;
+using Terraria.Enums;
+using Terraria.GameContent;
+using Terraria.GameContent.Achievements;
+using Terraria.GameContent.Ambience;
+using Terraria.GameContent.Animations;
+using Terraria.GameContent.Bestiary;
+using Terraria.GameContent.Creative;
+using Terraria.GameContent.Drawing;
+using Terraria.GameContent.Events;
+using Terraria.GameContent.FishDropRules;
+using Terraria.GameContent.Golf;
+using Terraria.GameContent.ItemDropRules;
+using Terraria.GameContent.Liquid;
+using Terraria.GameContent.NetModules;
+using Terraria.GameContent.Shaders;
+using Terraria.GameContent.Skies;
+using Terraria.GameContent.UI;
+using Terraria.GameContent.UI.BigProgressBar;
+using Terraria.GameContent.UI.Chat;
+using Terraria.GameContent.UI.Minimap;
+using Terraria.GameContent.UI.ResourceSets;
+using Terraria.GameContent.UI.States;
+using Terraria.GameInput;
+using Terraria.Graphics;
+using Terraria.Graphics.CameraModifiers;
+using Terraria.Graphics.Capture;
+using Terraria.Graphics.Effects;
+using Terraria.Graphics.Light;
+using Terraria.Graphics.Renderers;
+using Terraria.Graphics.Shaders;
+using Terraria.ID;
+using Terraria.IO;
+using Terraria.Initializers;
+using Terraria.Localization;
+using Terraria.Map;
+using Terraria.Net;
+using Terraria.ObjectData;
+using Terraria.Physics;
+using Terraria.Social;
+using Terraria.Social.Base;
+using Terraria.Testing;
+using Terraria.UI;
+using Terraria.UI.Chat;
+using Terraria.UI.Gamepad;
+using Terraria.Utilities;
+using Terraria.WorldBuilding;
+
+namespace Terraria.PortDiag;
+
+public static class DrawProbeProgram
+{
+	[STAThread]
+	private static void Main()
+	{
+		// The save folder is a scratch directory under the run folder, never the player's saves.
+		string save = Path.Combine(Environment.CurrentDirectory, "save");
+		Directory.CreateDirectory(save);
+		Program.SavePath = save;
+		using (var game = new DrawProbeGame()) game.Run();
+	}
+}
+
+// Main with no menu, no world and no simulation. Initialize sets up what the draw path reads, in the order vanilla's
+// LoadContent sets it, minus two steps: UseResourcePacks (reads the save folder's packs; packs are not on the draw path)
+// and Main.Initialize (starts the RGB peripheral SDKs, which need native libraries this run does not have). The first
+// Draw calls the vanilla draw methods, then exits.
+internal sealed class DrawProbeGame : Main
+{
+	private bool _done;
+
+	protected override void Initialize()
+	{
+		if (rand == null) rand = new UnifiedRandom(20261206);
+		AssetInitializer.CreateAssetServices(Services);
+		Assets = XnaExtensions.Get<IAssetRepository>((IServiceProvider)Services);
+		spriteBatch = new SpriteBatch(GraphicsDevice);
+		spriteBuffer = new SpriteDrawBuffer(GraphicsDevice);
+		tileBatch = new TileBatch(GraphicsDevice);
+		DebugDrawer = new BasicDebugDrawer(GraphicsDevice);
+		GameViewMatrix = new SpriteViewMatrix(GraphicsDevice);
+		BackgroundViewMatrix = new SpriteViewMatrix(GraphicsDevice);
+		AssetSourceController = new AssetSourceController(Assets, new IContentSource[1] { new XnaContentSource(Content.RootDirectory) });
+		VanillaContentValidator.Instance = new VanillaContentValidator("Terraria.IO.Data.ResourcePacksDefaultInfo.tsv");
+		// The content source the asset repository reads from, with the mode UseResourcePacks passes. Only the sources are
+		// set here; UseResourcePacks also drives the language and audio sources.
+		Assets.SetSources(new IContentSource[1] { new XnaContentSource(Content.RootDirectory) }, (AssetRequestMode)1);
+		// The texture tables the draw path reads, loaded as vanilla's LoadTextures loads them (same names, same request mode).
+		// LoadTextures itself is not run: it also needs Main's managers (waterfall, resource sets, minimap, achievements).
+		for (int j = 0; j < TextureAssets.Npc.Length; j++) TextureAssets.Npc[j] = Assets.Request<Texture2D>("Images/NPC_" + j, (AssetRequestMode)1);
+		for (int k = 0; k < TextureAssets.Projectile.Length; k++) TextureAssets.Projectile[k] = Assets.Request<Texture2D>("Images/Projectile_" + k, (AssetRequestMode)1);
+		TextureAssets.Dust = Assets.Request<Texture2D>("Images\\Dust", (AssetRequestMode)1);
+		// The shader set LoadContent builds (the dye and effect paths of the entity draws read it).
+		Typed("LoadContent_Shaders");
+	}
+
+	private void Typed(string method)
+	{
+		typeof(Main).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(this, null);
+	}
+
+	protected override void Update(GameTime gameTime)
+	{
+	}
+
+	protected override void Draw(GameTime gameTime)
+	{
+		if (_done) return;
+		_done = true;
+		try
+		{
+			Probe();
+			Console.WriteLine("[draw-probe] done");
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[draw-probe] FAIL " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
+			Environment.ExitCode = 1;
+		}
+		// Environment.Exit, not Exit(): vanilla's Main_Exiting teardown fails on this partly set-up state.
+		Environment.Exit(Environment.ExitCode);
+	}
+
+	private void Probe()
+	{
+		LoadNPC(1);
+		LoadProjectile(9);
+		DrawRecorder.Name(TextureAssets.Npc[1].Value, "Images/NPC_1");
+		DrawRecorder.Name(TextureAssets.Projectile[9].Value, "Images/Projectile_9");
+		DrawRecorder.Name(TextureAssets.Dust.Value, "Images/Dust");
+
+		// Screen: a fixed view; the entities sit inside it.
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+
+		// Tiles and lighting: a window of air around the entities, and vanilla's lighting initialised with no light sources.
+		for (int x = 380; x < 420; x++)
+			for (int y = 280; y < 320; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		Lighting.Initialize();
+
+		// Arrays: vanilla's element objects, all inactive except the seeded entities.
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
+		for (int i = 0; i < dust.Length; i++) if (dust[i] == null) dust[i] = new Dust();
+
+		// Seeded instances: one NPC type (1, blue slime) at a fixed frame; projectile 9; a seeded dust set.
+		var npcSeed = new NPC();
+		npcSeed.SetDefaults(1);
+		npcSeed.whoAmI = 0;
+		npcSeed.position = new Vector2(6400f, 4800f);
+		npcSeed.active = true;
+		npc[0] = npcSeed;
+
+		var projSeed = new Projectile();
+		projSeed.SetDefaults(9);
+		projSeed.whoAmI = 0;
+		projSeed.position = new Vector2(6464f, 4800f);
+		projSeed.owner = 0;
+		projSeed.active = true;
+		projectile[0] = projSeed;
+
+		// Dust.NewDust does nothing on the menu; the probe is in the world state (the menu is not run).
+		gameMenu = false;
+		var saved = rand;
+		rand = new UnifiedRandom(20261206);
+		try
+		{
+			for (int k = 0; k < 24; k++)
+			{
+				Vector2 at = new Vector2(6000f + rand.Next(0, 400), 4500f + rand.Next(0, 300));
+				Dust.NewDust(at, 4, 4, 6, 0f, 0f, 0, default(Microsoft.Xna.Framework.Color), 1f);
+			}
+		}
+		finally
+		{
+			rand = saved;
+		}
+
+		// The vanilla draw calls. The NPC and the projectile run in the Begin/End vanilla's loops use; the dust draws
+		// with its own Begin/End.
+		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+		DrawNPCDirect(spriteBatch, npcSeed, false, screenPosition);
+		spriteBatch.End();
+
+		// The projectile path is guarded: a failure inside vanilla's DrawProjDirect is recorded, and the dust still runs.
+		spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+		try
+		{
+			DrawProjDirect(projSeed);
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[draw-probe] projectile draw failed: " + e.GetType().Name + " at " + FirstFrames(e) + " (the dust draw still runs)");
+		}
+		spriteBatch.End();
+
+		int active = 0;
+		for (int i = 0; i < dust.Length; i++) if (dust[i] != null && dust[i].active) active++;
+		Console.WriteLine("[draw-probe] active dust before DrawDust: " + active + ", maxDustToDraw " + maxDustToDraw);
+		DrawDust();
+	}
+
+	private static string FirstFrames(Exception e)
+	{
+		string[] lines = e.StackTrace.Split('\n');
+		return lines.Length > 1 ? lines[1].Trim() : lines[0].Trim();
+	}
+}
