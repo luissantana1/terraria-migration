@@ -617,3 +617,25 @@ Run 2026-12-06: no run touched `~/.local/share/Terraria` or `~/.cache/ref-sandbo
   writing the 159 block; it touches the tests.
 - **Known difference (flag):** `cs_sign` (type 269) returns 0 for NaN where `Math.Sign` throws. No test depends on it.
 - **Checks:** `cargo test -p trs_present`: 29 passed. No C# changed; no smoke or oracle run.
+
+### 7b gore update 1 (2026-12-06): Gore.Update blocks 313-594 ported; resume at Gore.cs 595
+
+- **Done (`gore.rs`, commits `57d4f5b`, `f402747`; the first two gore blocks are `b62d9c2`, `1cf397b`):**
+  `update_gore_slot(pool, i, env, world, rng)` (Gore.cs 313-334 head and sticky clamp, the cloud/spark AIs 4-7 with
+  return, 1217/1218 row pick, 276-282, 570-572), `update_drip_gore` (357-534, the whole drip branch with its frame
+  spawn at frame 5 through `new_gore`), the 11-group, 16/17 (535-556) and `update_bubble_1201` (557-594).
+  `GoreWorld` gained `world_surface()` (`Main.worldSurface`). `tile_active` reads a null tile as inactive.
+  Tests: `cargo test -p trs_present`: 95 pass (`update_tests` module: 9 tests).
+- **Resume point:** `Gore.cs` line 595 (`else if (type == 1208)`), then 331, the SpecialAI 3 frame cycle, the 907-909
+  and 1218 branches, the 1225-1232 chain tail, 580-582, the SpecialAI 2 alpha tail (line ~690 on), through 1156.
+  In `update_gore_slot`, the chain is an `if`/`else if` ladder ending at the `// The rest of the chain` comment; add the
+  next branches as `else if` arms there, in vanilla order. Vanilla's `flag` (1024-1026) is read at 1062/1071: add it
+  with that branch (the port has `let flag` with an `_ =` placeholder; delete the placeholder when it is used).
+- **Needed later in the block (not in the trait yet):** `Random.NextFloatDirection()` (used by 1201's sibling 1208 at
+  ~608, not present in `trs_world::rng`; the vanilla source is not in pristine, so its formula needs a check first) and
+  `Lighting.GetColor`-style light reads (the 1208 and 1225 paths). `Dust.NewDust` for the 1218 dust goes through the
+  existing `dust::new_dust` with the dust pool (the update will take `DustPool` then).
+- **Differences noted so far:** `Main.tile[x,y] == null` writes in vanilla (1208 creates `new Tile()`) are not
+  reproduced (the port reads a null tile as absent); the drip's `active()` on a null tile is read as inactive.
+  No C# changed; no smoke or oracle run.
+
