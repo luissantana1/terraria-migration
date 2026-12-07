@@ -813,3 +813,57 @@ and `GoreWorld`.
 
 **Handoff.** The adapter is the only part of 7b that is in the client; the port's dust and gore data checks (above)
 still run on the probe's fixtures, not on the client's world. Start part 2 from `Main.cs` 39,679 (`DrawDust`).
+
+## 7b part 2 status (2026-12-06, after `6036df4`): dust and gore draw ported and checked against the draw record
+
+**Done.**
+- **Port.** `trs_present::dust_draw`: `Main.DrawDust` (pristine `Main.cs` 39679-39897), `Dust.GetAlpha` and `GetColor`
+  as `DustSprite { sprite, shader }` in vanilla's order (the dye of each dust is recorded for 7g; `DrawDust`'s batch
+  switches are not modelled, only the draws). Dust outside the budget rectangle, and black ones, are deactivated as
+  vanilla does (`pool.dust[i].active`). `trs_present::gore_draw`: `Main.DrawGore` and `DrawGoreBehind` (Main.cs 22249-22330),
+  with `drawBackGore` returned. A dust's position is `dst` (where the origin lands) and its size is the source size times
+  the scale, as the `Sprite` contract says.
+- **Recorder.** `tools/rewriter --mode draw-record` now also covers `DrawGore` and `DrawGoreBehind` (4 sites, applied to
+  `host/`, which is not committed; `build-host.sh` errors=0). Without `DRAW_RECORD` the recorder only forwards.
+- **Probe.** `DRAW_CHECK=<dir>` (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbeDrawCheck`): two dust per type (all 332
+  types, the second with alpha 100 and scale 1.7), one gore per gore type whose sheet loaded (1,407 types; the 600
+  slots fill with the drip types first, and the even drips are moved to row 0 so that `DrawGoreBehind` draws 18).
+  `DRAW_LIGHT=1` keeps vanilla's engine light and writes `light.jsonl` (x 360-419, y 270-344) for the port to read;
+  without it the constant white of `Main.gameMenu` is used. Marks: `dust`, `gore`, `gore behind`.
+- **Check.** `cargo run -p trs_present --example dust_draw_check -- <check dir> <record.jsonl>`: the state dump is read
+  into the pools, the port draws, and the draw list is compared with the record field by field: texture, source,
+  position, size (source times scale, exact), rotation, origin, colour (bytes), effects, and the order (index).
+
+**Numbers** (`Images/Dust`, `Images/Gore_N`; record from `DRAW_RECORD`, probe run in `<scratchpad>/probe7b`):
+
+| Light | Dust draws (record / port) | Dust mismatches | Active flags after the draw | Gore draws (DrawGore / DrawGoreBehind) | Gore mismatches |
+|---|---|---|---|---|---|
+| white (gameMenu) | 1533 / 1533 | 0 | 662 / 662, 0 differ | 582 / 0 and 18 / 18 (`drawBackGore` true) | 0 |
+| engine (`DRAW_LIGHT`) | 1503 / 1503 | 0 | 462 / 462, 0 differ | 582 / 582 and 18 / 18 | 0 |
+
+The gore light lookups outside the dump are reported as 0 (the window was widened to y 344 after a first run had 5).
+Dust with a dye (`shader`): 0 in these runs (the probe does not set one; 7g needs its own case).
+
+**Colour conversions, decided by the record** (mutation tests, engine light, the fixture above):
+- XNA's `Color(int, int, int, int)` **clamps** to 0..255: wrapping to the low byte gives 531 mismatches (type 264:
+  G + 127 = 343).
+- `Color.Lerp` **truncates** (`(int)(a + (b - a) * t)`): rounding gives 85 mismatches (types 219-223, 226, 228, 229, 269, 272, 279).
+- `Color * float` **truncates** each channel: rounding gives 38 mismatches (types 264, 279, 324 and others).
+- `Color(Vector3)` / `Color(Vector4)` (types 278 and 284): rounding and truncation both give 0 mismatches on this
+  fixture, so **not decided**. The port truncates and clamps (`unit_byte`); the check that decides it needs a dust of
+  type 278 or 284 whose product lies on a rounding boundary, with a non-white light.
+
+**Not covered, and what remains:**
+- The dye (shader) path: no dust with a shader in the probe. 7g adds a case (a dye on a dust, `DrawDust`'s immediate
+  batch) and compares the `shader` field.
+- Type 327 at night draws from `Main.rand` (the presentation stream in the port, injected as `rng`); the probe runs by
+  day (`Main.dayTime` true), so it is unchecked.
+- `Color(Vector3)` rounding (above).
+- Gore sheets that did not load are skipped in the probe and in the port (`sizes` is `None`); vanilla's `LoadGore` loads
+  them on demand. No such gore is drawn in the probe.
+- The draws are not yet called from the client: `trs_client` does not emit the dust and gore lists, and the light comes
+  from the snapshot's map only in the check. That is 7b part 3 (client), next.
+
+**Rules that held.** One probe process at a time, offscreen, in `<scratchpad>/probe7b` with the XDG paths in the run
+folder (the probe sets `SavePath` to the run folder too). `cargo test -p trs_present` 118 passed. `build-draw-probe.sh`
+and `build-host.sh` errors=0. No oracle run (the server is not touched) and no visible window.
