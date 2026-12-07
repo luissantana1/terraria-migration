@@ -155,6 +155,7 @@ internal sealed class DrawProbeGame : Main
 		try
 		{
 			if (Environment.GetEnvironmentVariable("DUST_DUMP") != null) ProbeDust();
+			else if (Environment.GetEnvironmentVariable("GORE_DUMP") != null) ProbeGore();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -294,36 +295,7 @@ internal sealed class DrawProbeGame : Main
 		const int SeedSpawn = 20261206;
 		const int SeedUpdate = 20261207;
 
-		// Tiles: a window of 80 x 70 tiles around the screen (tiles x 360..439, y 265..334). A dirt floor at y 300, a ledge, a
-		// half brick, a slope, a water pool (x 395..405, y 292..299), a lava pool (x 412..416, y 297..299), sand, a honey pool
-		// (x 426..430) and a shimmer pool (x 432..436).
-		gameMenu = false;
-		screenWidth = 800;
-		screenHeight = 600;
-		screenPosition = new Vector2(6000f, 4500f);
-		TorchID.Initialize();
-		Lighting.Initialize();
-		for (int x = 360; x < 440; x++)
-			for (int y = 265; y < 335; y++)
-				Main.tile[x, y] = new Tile();
-		for (int x = 360; x < 440; x++)
-			for (int y = 300; y < 335; y++)
-				Main.tile[x, y].ResetToType(0);
-		for (int x = 375; x < 386; x++) { Main.tile[x, 286].ResetToType(0); Main.tile[x, 287].ResetToType(0); }
-		Main.tile[390, 299].ResetToType(0);
-		Main.tile[390, 299].halfBrick(true);
-		Main.tile[386, 285].ResetToType(0);
-		Main.tile[386, 285].slope(1);
-		for (int x = 395; x <= 405; x++)
-			for (int y = 292; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(0); }
-		for (int x = 412; x <= 416; x++)
-			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(1); }
-		for (int x = 420; x <= 424; x++)
-			for (int y = 296; y <= 299; y++) Main.tile[x, y].ResetToType(53);
-		for (int x = 426; x <= 430; x++)
-			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(2); }
-		for (int x = 432; x <= 436; x++)
-			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(3); }
+		SetupDustWindow();
 
 		using (var f = new StreamWriter(Path.Combine(dir, "fixture.jsonl")))
 		{
@@ -436,6 +408,215 @@ internal sealed class DrawProbeGame : Main
 		}
 		Console.WriteLine("[dust-dump] types " + typeCount + ", spawns " + tweakRecords.Count + ", ticks " + ticks
 			+ ", slots seen " + seen.Count + ", dir " + dir);
+	}
+
+	// The dust and gore fixture's tiles, screen and lighting (plan 69, 7b): the same window for DUST_DUMP and GORE_DUMP.
+	private void SetupDustWindow()
+	{
+		// Tiles: a window of 80 x 70 tiles around the screen (tiles x 360..439, y 265..334). A dirt floor at y 300, a ledge, a
+		// half brick, a slope, a water pool (x 395..405, y 292..299), a lava pool (x 412..416, y 297..299), sand, a honey pool
+		// (x 426..430) and a shimmer pool (x 432..436).
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+		TorchID.Initialize();
+		Lighting.Initialize();
+		for (int x = 360; x < 440; x++)
+			for (int y = 265; y < 335; y++)
+				Main.tile[x, y] = new Tile();
+		for (int x = 360; x < 440; x++)
+			for (int y = 300; y < 335; y++)
+				Main.tile[x, y].ResetToType(0);
+		for (int x = 375; x < 386; x++) { Main.tile[x, 286].ResetToType(0); Main.tile[x, 287].ResetToType(0); }
+		Main.tile[390, 299].ResetToType(0);
+		Main.tile[390, 299].halfBrick(true);
+		Main.tile[386, 285].ResetToType(0);
+		Main.tile[386, 285].slope(1);
+		for (int x = 395; x <= 405; x++)
+			for (int y = 292; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(0); }
+		for (int x = 412; x <= 416; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(1); }
+		for (int x = 420; x <= 424; x++)
+			for (int y = 296; y <= 299; y++) Main.tile[x, y].ResetToType(53);
+		for (int x = 426; x <= 430; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(2); }
+		for (int x = 432; x <= 436; x++)
+			for (int y = 297; y <= 299; y++) { Main.tile[x, y].liquid = 255; Main.tile[x, y].liquidType(3); }
+	}
+
+	// Plan 69, 7b gore data check (GORE_DUMP=<dir>). Vanilla's NewGore, NewGoreDirect, NewGorePerfect and Gore.Update run on
+	// the dust fixture's tiles (SetupDustWindow), with one random stream (seed 20261207), and are written in order to two
+	// JSON-lines files: fixture.jsonl (header, texture sizes per gore type, tile window, tables, light per tile, player)
+	// and run.jsonl (every event in order: spawn, clear, error, then per tick the gore slots that are or were active and the
+	// dust slots that changed). Floats are written as IEEE bits. Waves: 600 types at tick 0 (plus 3 spawns into the full
+	// pool, which return the dummy 600), types 600-1199 at tick 60 and 1200-1406 at tick 100, each after clearing the
+	// active gores (the fixture's own action, mirrored by the check). GORE_TICKS (120), GORE_MAX_DUST (6000), GORE_MENU (0:
+	// Main.gameMenu off, so NewDust runs and the light is the engine's; 1: the menu's constant white light).
+	private void ProbeGore()
+	{
+		string dir = Environment.GetEnvironmentVariable("GORE_DUMP");
+		Directory.CreateDirectory(dir);
+		int ticks = EnvInt("GORE_TICKS", 120);
+		int maxDraw = EnvInt("GORE_MAX_DUST", 6000);
+		bool menu = EnvInt("GORE_MENU", 0) != 0;
+		const int Seed = 20261207;
+		const int Capacity = 600;
+
+		SetupDustWindow();
+		gameMenu = menu;
+		maxDustToDraw = maxDraw;
+		worldSurface = 280.0;
+		windSpeedCurrent = 0.25f;
+		for (int l = 0; l < TextureAssets.Gore.Length; l++) TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)1);
+		for (int i = 0; i < gore.Length; i++) if (gore[i] == null) gore[i] = new Gore();
+		for (int i = 0; i < Main.dust.Length; i++) Main.dust[i] = new Dust();
+		Dust.dCount = 0f;
+		Dust.lavaBubbles = 0;
+		Main.snowDust = 0;
+		Dust.SandStormCount = 0;
+		var wasActive = new bool[Capacity];
+
+		using (var f = new StreamWriter(Path.Combine(dir, "fixture.jsonl")))
+		{
+			int gt = TextureAssets.Gore.Length;
+			f.WriteLine("{\"header\":{\"seed\":" + Seed + ",\"ticks\":" + ticks + ",\"capacity\":" + Capacity + ",\"max_dust_to_draw\":" + maxDraw
+				+ ",\"screen_position\":[" + Fb(6000f) + "," + Fb(4500f) + "],\"game_menu\":" + B(gameMenu) + ",\"game_paused\":false,\"generating_world\":false"
+				+ ",\"server\":false,\"child_safety\":false,\"max_tiles_x\":" + Main.maxTilesX + ",\"max_tiles_y\":" + Main.maxTilesY
+				+ ",\"world_surface_bits\":\"" + BitConverter.DoubleToInt64Bits(worldSurface) + "\""
+				+ ",\"wind\":" + Fb(WindForVisuals) + ",\"gore_time\":" + Gore.goreTime + ",\"gore_types\":" + gt + ",\"tile_types\":" + Main.tileSolid.Length + "}}");
+			for (int t = 0; t < gt; t++)
+			{
+				Texture2D tex = TextureAssets.Gore[t].Value;
+				bool loaded = TextureAssets.Gore[t].IsLoaded;
+				f.WriteLine("{\"tex\":" + t + ",\"size\":" + (loaded ? "[" + tex.Width + "," + tex.Height + "]" : "null") + "}");
+			}
+			for (int t = 0; t < Main.tileSolid.Length; t++)
+				f.WriteLine("{\"table\":" + t + ",\"solid\":" + B(Main.tileSolid[t]) + ",\"solid_top\":" + B(Main.tileSolidTop[t]) + "}");
+			for (int x = 360; x < 440; x++)
+				for (int y = 265; y < 335; y++)
+				{
+					Tile t = Main.tile[x, y];
+					bool act = t.active();
+					f.WriteLine("{\"tile\":[" + x + "," + y + "],\"active\":" + B(act) + ",\"in_active\":" + B(t.inActive())
+						+ ",\"half_brick\":" + B(t.halfBrick()) + ",\"slope\":" + t.slope() + ",\"liquid\":" + t.liquid
+						+ ",\"liquid_type\":" + t.liquidType() + ",\"lava\":" + B(t.lava()) + ",\"honey\":" + B(t.honey())
+						+ ",\"type\":" + t.type + ",\"wall\":" + t.wall + ",\"frame_x\":" + t.frameX + ",\"frame_y\":" + t.frameY
+						+ "}");
+				}
+			for (int x = 360; x < 440; x++)
+				for (int y = 265; y < 335; y++)
+				{
+					Microsoft.Xna.Framework.Color c = Lighting.GetColor(x, y);
+					f.WriteLine("{\"light\":[" + x + "," + y + "],\"color\":[" + c.R + "," + c.G + "," + c.B + "," + c.A + "]}");
+				}
+			var pl = new Player();
+			pl.position = new Vector2(6400f, 4640f);
+			pl.oldPosition = pl.position;
+			Main.player[Main.myPlayer] = pl;
+			f.WriteLine("{\"player\":{\"position\":[" + Fb(pl.position.X) + "," + Fb(pl.position.Y) + "],\"old_position\":["
+				+ Fb(pl.oldPosition.X) + "," + Fb(pl.oldPosition.Y) + "],\"velocity\":[" + Fb(pl.velocity.X) + "," + Fb(pl.velocity.Y)
+				+ "],\"center\":[" + Fb(pl.Center.X) + "," + Fb(pl.Center.Y) + "],\"wet\":" + B(pl.wet) + "}}");
+		}
+
+		rand = new UnifiedRandom(Seed);
+		// The dust state before the first dump: inactive slots are not written until they change.
+		var lastDust = new Dictionary<int, string>();
+		for (int i = 0; i < 6000; i++) lastDust[i] = DustJson(i, Main.dust[i]);
+		using (var r = new StreamWriter(Path.Combine(dir, "run.jsonl")))
+		{
+			int call = 0;
+			// The spawns of one wave. The kind is chosen by the type: NewGoreDirect for every third type, NewGorePerfect for
+			// every fifth (the others NewGore); the position and velocity vary with the type.
+			Func<int, int, int> spawnWave = (lo, hi) =>
+			{
+				int n = 0;
+				for (int t = lo; t < hi; t++)
+				{
+					Vector2 pos = new Vector2(16f * (376 + (t * 13) % 49) + (t % 8) * 2f, 16f * (282 + (t * 7) % 35) + (t % 5) * 3f);
+					Vector2 vel = new Vector2(((t * 3) % 9 - 4) * 0.5f, ((t) % 7 - 3) * 0.6f);
+					float scale = 0.6f + (t % 6) * 0.25f;
+					string how = t % 5 == 0 ? "perfect" : t % 3 == 0 ? "direct" : "new";
+					int ret;
+					if (how == "perfect") { Gore g = Gore.NewGorePerfect(pos, vel, t, scale); ret = IndexOf(g); }
+					else if (how == "direct") { Gore g = Gore.NewGoreDirect(pos, vel, t, scale); ret = IndexOf(g); }
+					else ret = Gore.NewGore(pos, vel, t, scale);
+					r.WriteLine("{\"ev\":\"spawn\",\"call\":" + call + ",\"how\":\"" + how + "\",\"type\":" + t + ",\"args\":{\"position\":[" + Fb(pos.X) + ","
+						+ Fb(pos.Y) + "],\"velocity\":[" + Fb(vel.X) + "," + Fb(vel.Y) + "],\"scale\":" + Fb(scale) + "},\"ret\":" + ret
+						+ ",\"slot\":" + GoreJson(ret, gore[ret]) + "}");
+					call++;
+					n++;
+				}
+				return n;
+			};
+			// Wave 1: the pool's 600 slots, then three spawns into the full pool (the dummy 600).
+			spawnWave(0, 600);
+			for (int t = 1; t <= 3; t++)
+			{
+				int ret = Gore.NewGore(new Vector2(6400f, 4640f), Vector2.Zero, t, 1f);
+				r.WriteLine("{\"ev\":\"spawn\",\"call\":" + call + ",\"how\":\"new\",\"type\":" + t + ",\"args\":{\"position\":[" + Fb(6400f) + "," + Fb(4640f)
+					+ "],\"velocity\":[" + Fb(0f) + "," + Fb(0f) + "],\"scale\":" + Fb(1f) + "},\"ret\":" + ret + ",\"slot\":" + GoreJson(ret, gore[ret]) + "}");
+				call++;
+			}
+			for (int tick = 0; tick <= ticks; tick++)
+			{
+				if (tick == 60 || tick == 100)
+				{
+					// The fixture's clear: every active gore goes inactive (vanilla's state is otherwise kept).
+					for (int i = 0; i < Capacity; i++) gore[i].active = false;
+					r.WriteLine("{\"ev\":\"clear\",\"tick\":" + tick + "}");
+					if (tick == 60) spawnWave(600, 1200); else spawnWave(1200, 1407);
+				}
+				if (tick > 0)
+				{
+					for (int i = 0; i < Capacity; i++)
+					{
+						try
+						{
+							gore[i].Update();
+						}
+						catch (Exception e)
+						{
+							r.WriteLine("{\"ev\":\"error\",\"tick\":" + tick + ",\"i\":" + i + ",\"msg\":\"" + e.GetType().Name + "\"}");
+						}
+					}
+				}
+				// Gores: every slot that is active now or was active at the previous dump.
+				for (int i = 0; i < Capacity; i++)
+				{
+					if (gore[i].active || wasActive[i]) r.WriteLine("{\"ev\":\"gore\",\"tick\":" + tick + "," + GoreJson(i, gore[i]).Substring(1));
+					wasActive[i] = gore[i].active;
+				}
+				// Dust: the slots whose state changed since the previous dump (dust is only spawned here, never updated).
+				for (int i = 0; i < 6000; i++)
+				{
+					string j = DustJson(i, Main.dust[i]);
+					string prev;
+					if (!lastDust.TryGetValue(i, out prev) || prev != j)
+					{
+						lastDust[i] = j;
+						r.WriteLine("{\"ev\":\"dust\",\"tick\":" + tick + "," + j.Substring(1));
+					}
+				}
+			}
+		}
+		Console.WriteLine("[gore-dump] types " + TextureAssets.Gore.Length + ", ticks " + ticks + ", dir " + dir);
+	}
+
+	private static int IndexOf(Gore g)
+	{
+		for (int i = 0; i <= 600; i++) if (ReferenceEquals(gore[i], g)) return i;
+		return -1;
+	}
+
+	// One gore slot as a JSON object (the field names are the port's, see rust/crates/trs_present/src/gore.rs).
+	private static string GoreJson(int i, Gore g)
+	{
+		return "{\"i\":" + i + ",\"active\":" + B(g.active) + ",\"type\":" + g.type + ",\"px\":" + Fb(g.position.X) + ",\"py\":" + Fb(g.position.Y)
+			+ ",\"vx\":" + Fb(g.velocity.X) + ",\"vy\":" + Fb(g.velocity.Y) + ",\"rotation\":" + Fb(g.rotation) + ",\"scale\":" + Fb(g.scale)
+			+ ",\"alpha\":" + g.alpha + ",\"light\":" + Fb(g.light) + ",\"sticky\":" + B(g.sticky) + ",\"time_left\":" + g.timeLeft
+			+ ",\"behind_tiles\":" + B(g.behindTiles) + ",\"frame_counter\":" + g.frameCounter + ",\"frame\":[" + g.Frame.ColumnCount + ","
+			+ g.Frame.RowCount + "," + g.Frame.CurrentColumn + "," + g.Frame.CurrentRow + "," + g.Frame.PaddingX + "," + g.Frame.PaddingY + "]}";
 	}
 
 	private static int EnvInt(string name, int fallback)
