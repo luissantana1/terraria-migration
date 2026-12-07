@@ -732,14 +732,14 @@ pub fn update_gore_slot(
     } else if kind == 1208 {
         update_bubble_1208(pool, i, env, world, rng);
     } else if kind == 331 {
-        // Gore.cs 646-651.
+        // Gore.cs 680-686.
         let g = &mut pool.gore[i];
         g.alpha += 5;
         g.velocity.y *= 0.95;
         g.velocity.x *= 0.95;
         g.rotation = g.velocity.x * 0.1;
     } else if special_ai(kind) == 3 {
-        // Gore.cs 652-661: the frame cycle of the sheet gores (four rows per band, advanced while they fall).
+        // Gore.cs 687-699: the frame cycle of the sheet gores (four rows per band, advanced while they fall).
         let g = &mut pool.gore[i];
         g.frame_counter = g.frame_counter.wrapping_add(1);
         if g.frame_counter >= 8 && g.velocity.y > 0.2 {
@@ -751,7 +751,7 @@ pub fn update_gore_slot(
             }
         }
     } else if (907..=909).contains(&kind) {
-        // Gore.cs 662-684 (the chain's SpecialAI-not-1-or-2 group): the rising smoke of the 907 group.
+        // Gore.cs 701-725: the rising smoke of the 907 group.
         let g = &mut pool.gore[i];
         g.rotation = 0.0;
         g.velocity.x *= 0.98;
@@ -773,7 +773,7 @@ pub fn update_gore_slot(
             }
         }
     }
-    // Gore.cs 580-582: these three keep still and stop turning.
+    // Gore.cs 770-774: these three keep still and stop turning.
     if (580..=582).contains(&kind) {
         let g = &mut pool.gore[i];
         g.rotation = 0.0;
@@ -783,10 +783,10 @@ pub fn update_gore_slot(
     // tail from Gore.cs 697 on, through 1156) is ported in the next blocks; see plan 69 "7b gore update 2".
 }
 
-/// The `type == 1208` branch of `Gore.Update` (Gore.cs 595-645): a bubble that a liquid carries to the surface. In
+/// The `type == 1208` branch of `Gore.Update` (Gore.cs 595-679): a bubble that a liquid carries to the surface. In
 /// liquid it is pushed to the water line, and each few ticks it sheds a 1201 bubble. In air it falls to 15.9.
 ///
-/// Vanilla creates an empty `Tile` where `Main.tile[x, y]` is null (Gore.cs 618-625). The port's tile reads take a
+/// Vanilla creates an empty `Tile` where `Main.tile[x, y]` is null (inside the 1208 branch). The port's tile reads take a
 /// null tile as an empty tile (no liquid, inactive), which is what the created tile holds; the creation itself is not
 /// reproduced because [`GoreWorld::tile`] is read-only (see plan 69, "7b gore update 2").
 fn update_bubble_1208(
@@ -868,7 +868,7 @@ fn update_bubble_1208(
             1201,
             scale * 0.7,
         );
-        // Gore.cs 634-641: in liquid the bubble gets a sideways push and an upward speed (two draws, in this order).
+        // The liquid branch: the bubble gets a sideways push and an upward speed (two draws, in this order).
         if flag2 {
             let direction = rng.next_float_direction();
             let up = rng.next_float();
