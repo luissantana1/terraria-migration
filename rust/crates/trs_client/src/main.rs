@@ -224,11 +224,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let pending = n.advance(elapsed);
-                let unwired = match &mut effects {
+                match &mut effects {
                     Some(fx) => fx.spawn_npc_effects(v, (dw, dh), &pending),
-                    None => npcs::unwired_without_effects(&pending),
-                };
-                n.note_unwired(unwired);
+                    None => n.note_unwired(npcs::unwired_without_effects(&pending)),
+                }
             }
             let t0 = Instant::now();
             if light_gpu {
@@ -248,6 +247,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(fx) = &mut effects {
                 fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);
+                let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
+                fx.bubbles(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
             }
             let dt = t0.elapsed();
             world_cpu += dt;

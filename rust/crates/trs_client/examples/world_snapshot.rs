@@ -46,9 +46,11 @@ fn main() {
     });
     let mut npcs = Npcs::from_env();
     let entity_alpha: f32 = std::env::var("TRS_ENTITY_ALPHA").ok().and_then(|s| s.parse().ok()).unwrap_or(0.5);
-    // Dust, gore and NPCs need this many ticks before the frame is taken; each loop pass is one tick.
+    // Dust, gore and NPCs need this many ticks after every texture has loaded before the frame is taken (an NPC frame
+    // advances only once its sheet is loaded, so the ticks are counted from then; each loop pass is one tick).
     let ticks_needed = if effects.is_some() || npcs.is_some() { 180 } else { 0 };
     let mut ticks = 0;
+    let mut ready_ticks = 0;
     let tick = Duration::from_secs_f64(1.0 / 60.0);
     // Draw until every texture the view needs has arrived and uploaded.
     loop {
@@ -64,24 +66,28 @@ fn main() {
         view.draw((w, h), &mut content, &renderer, &mut sprites);
         if let Some(n) = &mut npcs {
             let pending = n.advance(tick);
-            let unwired = match &mut effects {
+            match &mut effects {
                 Some(fx) => fx.spawn_npc_effects(&view, (w, h), &pending),
-                None => npcs::unwired_without_effects(&pending),
-            };
-            n.note_unwired(unwired);
+                None => n.note_unwired(npcs::unwired_without_effects(&pending)),
+            }
             n.draw(&view, (w, h), entity_alpha, &mut sprites);
             let boxes = n.stand_in_views();
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }
         if let Some(fx) = &mut effects {
             fx.front(&view, (w, h), &mut content, &renderer, &mut sprites);
+            let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
+            fx.bubbles(&view, (w, h), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
         }
         let sky = view.sky_color.map(|v| v as f32 / 255.0);
         renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
         ticks += 1;
         let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
         let npc_waiting = npcs.as_ref().map_or(0, |n| n.frame.waiting as usize);
-        if view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0 && ticks >= ticks_needed {
+        if view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0 {
+            ready_ticks += 1;
+        }
+        if ready_ticks >= ticks_needed {
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());
@@ -99,6 +105,9 @@ fn main() {
     );
     if let Some(n) = &npcs {
         eprintln!("[client] {}", n.report());
+    }
+    if let Some(fx) = &effects {
+        eprintln!("[client] {}", fx.summary());
     }
     trs_client::png::write(out, w, h, &px);
 }

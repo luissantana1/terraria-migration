@@ -1213,6 +1213,26 @@ mod tests {
     }
 
     #[test]
+    fn town_sway_bursts_once_per_cycle_for_a_plain_type() {
+        // NPC.cs 69880-69892: `ai[0]` 6 spawns the eight-dust burst when the sway passes from frame num60-5 to num60-4
+        // (frameCounter 16 of each 300-tick cycle, from the start at frame 0). A plain type with a loaded sheet gets one.
+        let mut rng = UnifiedRandom::new(7);
+        let mut state = FrameState::default();
+        let input = FrameInput { ai0: 6.0, ..town(37, 6.0, 0.0, 0.0, 1) };
+        let mut bursts = 0;
+        for _ in 0..60 {
+            let mut fx = FrameEffects::default();
+            assert!(advance_fx(&input, &mut state, &mut rng, &mut fx));
+            if let Some(b) = fx.burst {
+                assert_eq!(b.kinds.len(), 8);
+                assert!(b.kinds.iter().all(|k| (139..143).contains(k)));
+                bursts += 1;
+            }
+        }
+        assert!(bursts >= 1, "no burst in 60 ticks");
+    }
+
+    #[test]
     fn town_plain_ai2_holds_the_last_frame_then_the_first() {
         // 22 (26 frames, attack 5): num60 = 21. From frame 0, the counter reaches 40 at the 40th tick: frame 20 (the last).
         let mut st = FrameState::default();

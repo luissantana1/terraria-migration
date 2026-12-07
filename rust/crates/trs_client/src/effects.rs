@@ -18,9 +18,12 @@ use std::time::Duration;
 
 use trs_present::dust::{DustPool, DustWorld, Spawn, Vec2};
 use trs_present::dust_draw::{draw_dust, DrawEnv, DustSprite};
-use trs_present::gore::{new_gore_perfect, update_gores, GoreEnv, GorePool, GORE_ID_COUNT};
+use trs_present::draw_list::DrawList;
+use trs_present::emote::{Anchor, EmoteEnv, EmotePool, EmoteSheet, EntityKind, EntityPose};
+use trs_present::gore::{new_gore, new_gore_perfect, update_gores, GoreEnv, GorePool, GORE_ID_COUNT};
 use trs_present::gore_draw::{draw_gore, draw_gore_behind, GoreDrawEnv};
 use trs_present::dust::{new_dust, update_dust, DustEnv};
+use trs_present::npc_frame::DustBurst;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::light::{torch_light, Engine};
 use trs_world::rng::UnifiedRandom;
@@ -28,6 +31,7 @@ use trs_world::World;
 
 use crate::content::Content;
 use crate::native_world::{load_collision_grid, LightCall, NativeWorld};
+use crate::npcs::PendingEffect;
 use crate::world_view::WorldView;
 
 /// Vanilla's tick rate: `Main.Update` runs 60 times a second.
@@ -41,6 +45,9 @@ const SEED: i32 = 1;
 const DUST_TEXTURE: &str = "Images/Dust";
 /// The dust kind of the NPC frame effects (NPC.cs `ai[0]` 11: `Dust.NewDust(..., 216, ...)`).
 const NPC_DUST_KIND: i32 = 216;
+/// The emote sheet (`TextureAssets.Extra[48]`, `EmoteBubble`'s sheet) and `EmoteID.Count`.
+const EMOTE_SHEET: &str = "Images/Extra_48";
+const EMOTE_COUNT: i32 = 151;
 
 /// A test emitter at a tile: where, what, and how often.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,14 +79,22 @@ pub struct Effects {
     gore_sizes: Vec<Option<(i32, i32)>>,
     /// `drawBackGore`: set by the last front gore pass, taken by the next behind pass.
     draw_back_gore: bool,
+    /// The emote bubbles of the NPC effects (`EmoteBubble.byID`), updated once per tick.
+    emotes: EmotePool,
+    /// NPC effects of the frames that ran before the view had a presented light; spawned when it has one.
+    queued: Vec<PendingEffect>,
+    /// The NPC effects made so far: dust, gore, burst dust and emotes (for the exit report).
+    made: [u32; 4],
     /// Textures still loading after the last call (dust and the gore sheets requested).
     pub waiting: usize,
 }
 
 impl Effects {
     /// The layer when `TRS_DUST=1`, else `None` (the frame is then exactly as before).
+    /// The NPC layer's effects (its dust, gore, burst and emotes) need this layer too, so `TRS_NPCS=1` turns it on.
     pub fn from_env() -> Option<Self> {
-        if std::env::var("TRS_DUST").ok().as_deref() != Some("1") {
+        let on = |name: &str| std::env::var(name).ok().as_deref() == Some("1");
+        if !on("TRS_DUST") && !on("TRS_NPCS") {
             return None;
         }
         let emitter = |name: &str| {
@@ -94,7 +109,7 @@ impl Effects {
         if let Some(g) = fx.gore_emitter {
             fx.request_gore(g.kind);
         }
-        eprintln!("[client] dust and gore on (TRS_DUST=1); emitters: dust {:?}, gore {:?}", fx.dust_emitter, fx.gore_emitter);
+        eprintln!("[client] dust, gore and emotes on (TRS_DUST=1 or TRS_NPCS=1); emitters: dust {:?}, gore {:?}", fx.dust_emitter, fx.gore_emitter);
         Some(fx)
     }
 
@@ -110,6 +125,9 @@ impl Effects {
             gore_req: BTreeMap::new(),
             gore_sizes: vec![None; GORE_ID_COUNT as usize + 1],
             draw_back_gore: false,
+            emotes: EmotePool::new(EMOTE_COUNT),
+            queued: Vec::new(),
+            made: [0; 4],
             waiting: 0,
         }
     }
@@ -194,37 +212,96 @@ impl Effects {
                 update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
                 update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);
                 self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+                self.emotes.update_all();
                 std::mem::take(&mut nw.light_calls)
             };
             forward_lights(v.lighting.as_mut(), &v.env, calls);
         }
     }
 
-    /// Spawns the dust of the NPC frame effects of this frame (`FrameEffects.dust`, NPC.cs `ai[0]` 11: size 3x6 at the
-    /// centre plus `(-direction * 8 - 5, 3)`, speed `-direction` halved, scale 0.8, kind 216). Returns the spawns it does
-    /// not make: the gore, emote and burst of the effects (see `npcs::other_spawns`), and all dust when the view has no
-    /// presented light.
-    pub fn spawn_npc_effects(&mut self, v: &WorldView, px: (u32, u32), pending: &[crate::npcs::PendingEffect]) -> u32 {
-        let Some(light) = v.env.light.clone() else {
-            return crate::npcs::unwired_without_effects(pending);
-        };
+    /// Spawns the effects of the NPC frames (`FrameEffects`): the dust (NPC.cs `ai[0]` 11: size 3x6 at the centre plus
+    /// `(-direction * 8 - 5, 3)`, speed `(-direction, 1)` halved, scale 0.8, kind 216), the gore (`ai[0]` 11: `NewGore` at
+    /// the centre minus `direction * 8` in x, velocity halved with `Y = |Y|` and `X = -|X| * direction`), the dust burst
+    /// (`ai[0]` 6) and the emote bubble (anchored to the NPC). Effects of frames before the view has a presented light wait
+    /// in a queue. The NPC layer calls this once per frame with the ticks that frame ran.
+    pub fn spawn_npc_effects(&mut self, v: &WorldView, px: (u32, u32), pending: &[PendingEffect]) {
+        self.queued.extend_from_slice(pending);
+        let Some(light) = v.env.light.clone() else { return };
+        let queued = std::mem::take(&mut self.queued);
         let (cam, sw, sh) = Self::screen(v, px);
         let denv = dust_env(cam, sw, sh);
+        let genv = GoreEnv::default();
         let mut nw = NativeWorld::new(&v.world, light);
-        let mut unwired = 0;
-        for p in pending {
+        nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
+        for p in &queued {
             let dir = p.direction as f32;
+            self.made[0] += p.fx.dust;
             for _ in 0..p.fx.dust {
                 let position = Vec2::new(p.center[0] - dir * 8.0 - 5.0, p.center[1] + 3.0);
-                let spawn = Spawn { width: 3, height: 6, speed_x: -dir, ..Spawn::at(position, NPC_DUST_KIND) };
+                let spawn = Spawn { width: 3, height: 6, speed_x: -dir, speed_y: 1.0, ..Spawn::at(position, NPC_DUST_KIND) };
                 let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, spawn);
                 let d = &mut self.dust.dust[i];
                 d.velocity = Vec2::new(d.velocity.x * 0.5, d.velocity.y * 0.5);
                 d.scale = 0.8;
             }
-            unwired += crate::npcs::other_spawns(p);
+            if let Some(kind) = p.fx.gore_type {
+                self.made[2] += 1;
+                let position = Vec2::new(p.center[0] - dir * 8.0, p.center[1]);
+                let i = new_gore(&mut self.gore, &genv, &mut nw, &mut self.rng, position, Vec2::new(0.0, 0.0), kind, 1.0);
+                let g = &mut self.gore.gore[i];
+                let halved = Vec2::new(g.velocity.x / 2.0, g.velocity.y / 2.0);
+                g.velocity = Vec2::new(-halved.x.abs() * dir, halved.y.abs());
+            }
+            if let Some(b) = p.fx.burst {
+                self.made[1] += 8;
+                burst_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, p.center, &b);
+            }
+            if let Some((emote, time)) = p.fx.emote {
+                self.made[3] += 1;
+                self.emotes.new_bubble(emote, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);
+            }
         }
-        unwired
+        self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+    }
+
+    /// The emote bubbles (`EmoteBubble.DrawAll`, drawn after the world and the NPCs): `pose` gives an anchored NPC's pose
+    /// (none drops the bubble). Waits for the sheet `Images/Extra_48`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn bubbles(
+        &mut self,
+        v: &WorldView,
+        px: (u32, u32),
+        content: &mut Content,
+        renderer: &dyn Renderer,
+        size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>,
+        pose: &dyn Fn(EntityKind, usize) -> Option<EntityPose>,
+        out: &mut Vec<Sprite>,
+    ) {
+        if self.emotes.bubbles.is_empty() {
+            return;
+        }
+        let Some(texture) = content.texture(EMOTE_SHEET, renderer) else { return };
+        let Some((w, h)) = size_of(texture) else { return };
+        let (cam, sw, sh) = Self::screen(v, px);
+        let env = EmoteEnv { screen_position: cam, screen_width: sw, screen_height: sh, reverse_gravity: false };
+        let sheet = EmoteSheet { texture, width: w as i32, height: h as i32 };
+        let mut list = DrawList::default();
+        self.emotes.draw_all(&mut list, 0, &env, &sheet, pose, &|_| None);
+        let mut sprites = Vec::new();
+        list.append_sorted(&mut sprites);
+        out.extend(zoomed(sprites, v.zoom));
+    }
+
+    /// The live effects, for the exit report: dust, gore and emote bubbles, and the NPC effects queued (no light yet).
+    pub fn summary(&self) -> String {
+        let dust = self.dust.dust.iter().filter(|d| d.active).count();
+        let gore = self.gore.gore.iter().filter(|g| g.active).count();
+        let [d, b, g, e] = self.made;
+        format!(
+            "effects: live dust {dust}, gore {gore}, emote bubbles {}; made: dust {d}, burst dust {b}, gore {g}, emotes {e}; queued NPC effects {}",
+            self.emotes.bubbles.len(),
+            self.queued.len()
+        )
     }
 
     /// The gore behind the walls (`DrawBackGore`): drawn when the last front gore pass saw a drip out of frame.
@@ -284,6 +361,21 @@ impl Effects {
         }
         out.extend(zoomed(gore_out, v.zoom));
         out.extend(zoomed(dust_out.into_iter().map(|d| d.sprite).collect(), v.zoom));
+    }
+}
+
+/// `ai[0]` 6's dust burst (NPC.cs 69880-69892): eight dust at `center + offset`, each with its kind and speed, velocity
+/// `+ direction * 1.5` in x, position minus 4, velocity doubled and the scale the caller drew.
+fn burst_dust(pool: &mut DustPool, denv: &DustEnv, nw: &mut NativeWorld, rng: &mut UnifiedRandom, center: [f32; 2], b: &DustBurst) {
+    let at = Vec2::new(center[0] + b.offset[0], center[1] + b.offset[1]);
+    for l in 0..8 {
+        let spawn = Spawn { scale: 1.2, speed_x: b.speed[0], speed_y: b.speed[1], ..Spawn::at(at, b.kinds[l]) };
+        let i = new_dust(pool, denv, nw, rng, spawn);
+        let d = &mut pool.dust[i];
+        d.velocity.x += b.direction as f32 * 1.5;
+        d.position = Vec2::new(d.position.x - 4.0, d.position.y - 4.0);
+        d.velocity = Vec2::new(d.velocity.x * 2.0, d.velocity.y * 2.0);
+        d.scale = b.scales[l];
     }
 }
 

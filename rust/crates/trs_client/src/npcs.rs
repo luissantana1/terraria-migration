@@ -11,8 +11,9 @@
 //! texture. An NPC of another type, or one of a ported type that the draw does not cover (type 1 with the `ai[1]` cases
 //! of `GetAlpha`), keeps the entity stand-in box ([`Npcs::stand_in_views`]).
 //!
-//! The effects of the frame (`FrameEffects`) reach the dust pool through [`Effects::spawn_npc_effects`]; the gore, the
-//! emote and the dust burst are counted as not spawned yet (no ported type makes them).
+//! The effects of the frame (`FrameEffects`: dust, gore, the dust burst and the emote) reach the presentation pools through
+//! [`Effects::spawn_npc_effects`]. The emotes that need `PickNPCEmote` (`ai[0]` 3/4, 7/19, 16/17) are not made: those
+//! states are not handled by the frame, so the layer keeps the frame and spawns nothing there (plan 69, 7c part 4).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -22,6 +23,7 @@ use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
 use trs_present::npc_draw::{generic_draw, npc_add_height, NpcDraw};
+use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
@@ -45,17 +47,24 @@ const SEED: i32 = 2;
 /// and the frame sequence (`npc_frame_check`) agree for every type here.
 /// - the walk group (1, 16) and the flyer group (2, 169);
 /// - the fighter group (3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342,
-///   536, 590, 691), the armed zombies (430-436, 591) and the skeleton group (21, 31, 73).
+///   536, 590, 691), the armed zombies (430-436, 591) and the skeleton group (21, 31, 73);
+/// - the town block's plain group and its pets and slimes (plan 69, 7c part 4, step 1): 17, 18, 19, 20, 22, 26, 27, 28,
+///   37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353, 368, 462, 489, 534, 550, 588,
+///   632, 633, 637, 638, 656, 670, 678, 679, 680, 682, 684, 44, 77. Their dust bursts, gore and emotes are spawned by
+///   [`Effects::spawn_npc_effects`]; the emotes of `ai[0]` 3/4, 7/19 and 16/17 (`PickNPCEmote`) are not made yet.
 ///
-/// Not here, and why (plan 69, 7c part 4 status): the town block (its frames spawn dust bursts, emotes and gore that the
-/// client does not make yet, so a town NPC would lose them); 668 and 677 (their own draws, which the client does not
-/// call: 677 needs the trail rows, which the dump does not carry); 120, 124, 140, 160 (trail, headgear, afterimage and
-/// glow-mask draws not ported); 681 and 683 (portrait shader and the time-dependent GetAlpha).
-pub const PORTED_DRAW: [i32; 38] = [
+/// Not here, and why (plan 69, 7c part 4 status): 668 and 677 (their own draws, which the layer does not call yet);
+/// 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask draws not ported); 681 (portrait shader) and 683 and 687
+/// (the time-dependent GetAlpha); 676 (the same portrait shader).
+pub const PORTED_DRAW: [i32; 83] = [
     1, 2, 16, 169, //
     3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691, //
     430, 431, 432, 433, 434, 435, 436, 591, //
-    21, 31, 73,
+    21, 31, 73, //
+    17, 18, 19, 20, 22, 26, 27, 28, 37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353,
+    368, 462, 489, 534, 550, 588, 632, 633, //
+    637, 638, 656, 670, 678, 679, 680, 682, 684, //
+    44, 77,
 ];
 
 /// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
@@ -115,17 +124,14 @@ pub fn ported(r: &Row) -> bool {
     PORTED_DRAW.contains(&r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
 }
 
-/// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick.
+/// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick, and
+/// `index` the NPC's slot (an emote is anchored to it).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PendingEffect {
+    pub index: usize,
     pub center: [f32; 2],
     pub direction: i32,
     pub fx: FrameEffects,
-}
-
-/// The effect spawns that this layer does not make yet: gore, emotes and the dust burst (no ported type makes them).
-pub fn other_spawns(p: &PendingEffect) -> u32 {
-    u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.burst.is_some())
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -246,18 +252,29 @@ impl Npcs {
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                    out.push(PendingEffect { center, direction: r.direction, fx });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx });
                 }
             }
         }
         out
     }
 
-    /// Records the effect spawns of this frame that were not made (from [`Effects::spawn_npc_effects`], or counted here
-    /// when the effects layer is off).
+    /// Records the effect spawns of this frame that were not made (counted by [`unwired_without_effects`] when the
+    /// effects layer is off).
     pub fn note_unwired(&mut self, n: u32) {
         self.frame.unwired += n;
         self.total.unwired += n;
+    }
+
+    /// The pose of the NPC in slot `index` at the frame's interpolation `alpha`: the anchor of its emote bubbles.
+    pub fn pose(&self, kind: EntityKind, index: usize, alpha: f32) -> Option<EntityPose> {
+        if kind != EntityKind::Npc {
+            return None;
+        }
+        let r = self.rows.iter().find(|r| r.index == index)?;
+        let p = interp::position(r.prev, r.cur, alpha);
+        // Entity.Top: the position's x plus half the width; VisualPosition is the position.
+        Some(EntityPose { top_x: p[0] + r.width as f32 / 2.0, visual_y: p[1], direction: r.direction, width: r.width })
     }
 
     /// Appends the NPCs of the ported types (in row order) to `out`, at the frame's interpolation `alpha` (0 = the previous
@@ -351,9 +368,12 @@ impl Npcs {
     }
 }
 
-/// The counts a layer-less frame would report for effects it cannot spawn: the dust and the other spawns.
+/// The effect spawns a frame would make without the effects layer (`TRS_DUST` and `TRS_NPCS` both unset): all of them.
 pub fn unwired_without_effects(pending: &[PendingEffect]) -> u32 {
-    pending.iter().map(|p| p.fx.dust + other_spawns(p)).sum()
+    pending
+        .iter()
+        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.burst.is_some()))
+        .sum()
 }
 
 #[cfg(test)]
@@ -368,7 +388,9 @@ mod tests {
     fn ported_types_are_the_checked_ones_and_type_1_skips_its_alpha_cases() {
         assert!(ported(&Row::of(&row(0, 1))));
         assert!(ported(&Row::of(&row(0, 169))));
+        assert!(ported(&Row::of(&row(0, 637))));
         assert!(!ported(&Row::of(&row(0, 5))));
+        assert!(!ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
         assert!(!ported(&Row::of(&r)));
@@ -377,17 +399,13 @@ mod tests {
     }
 
     #[test]
-    fn every_enabled_type_has_a_frame_group_and_no_town_effects() {
+    fn every_enabled_type_has_a_frame_group_and_is_idle_without_effects() {
         // Plan 69, 7c part 4: a type is enabled only when its frame group runs (the call returns true for a loaded
-        // sheet) and when it is not a town-block type (the town frames spawn dust bursts, emotes and gore that the layer
-        // does not make yet).
+        // sheet), and at idle (ai[0] 0) it spawns nothing. The town-block types' effects (ai[0] 6, 11, 24) are spawned by
+        // the effects layer (`spawn_npc_effects`), and their PickNPCEmote states are not handled (not tested here).
         let mut rng = UnifiedRandom::new(SEED);
         for &t in PORTED_DRAW.iter() {
-            // The skeleton types (21, 31, 73) are in the town table, but their AI sets only ai[0] 0 and 1000-1299, which
-            // carry no effect (checked below); every other town-block type is excluded.
             let skeleton = [21, 31, 73].contains(&t);
-            assert!(!skeleton || trs_present::npc_town_sets::town_row(t).is_some());
-            assert!(skeleton || trs_present::npc_town_sets::town_row(t).is_none(), "type {t} is a town-block type");
             let input = FrameInput {
                 npc_type: t,
                 ai_action: 0,
@@ -449,13 +467,23 @@ mod tests {
     }
 
     #[test]
+    fn an_emote_anchor_is_the_npc_top_at_the_frame_position() {
+        // Entity.Top is (position.x + width / 2, position.y); VisualPosition is the position (emote anchors read both).
+        let n = Npcs::new(vec![Row::of(&EntitySnap { x: 100.0, y: 50.0, prev_x: 90.0, prev_y: 50.0, direction: -1, ..row(4, 637) })]);
+        let p = n.pose(EntityKind::Npc, 4, 0.5).expect("the NPC row");
+        assert_eq!((p.top_x, p.visual_y, p.direction, p.width), (95.0 + 8.0, 50.0, -1, 16));
+        assert!(n.pose(EntityKind::Npc, 5, 0.5).is_none());
+        assert!(n.pose(EntityKind::Player, 4, 0.5).is_none());
+    }
+
+    #[test]
     fn unwired_counts_what_the_layer_does_not_spawn() {
         let p = PendingEffect {
+            index: 0,
             center: [0.0, 0.0],
             direction: 1,
             fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None },
         };
-        assert_eq!(other_spawns(&p), 1);
         assert_eq!(unwired_without_effects(&[p]), 4);
     }
 }
