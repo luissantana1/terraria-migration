@@ -141,6 +141,23 @@ pub trait GoreWorld: DustWorld {
     fn wind_for_visuals(&self) -> f32;
     /// `Main.worldSurface` (the ground's tile row; a double in vanilla).
     fn world_surface(&self) -> f64;
+    /// `Collision.TileCollision(position, velocity, width, height, fallThrough, fall2, gravDir)` (Collision.cs 2299) with
+    /// the defaults of the other optional parameters (`ignoreDoors`, `ignoreAetheriumPlatforms` false, `hoik` true). The
+    /// native adapter calls the tile-grid port; gore has no record of its own, so the port takes the box and the
+    /// flags directly.
+    fn tile_collision(
+        &self,
+        position: Vec2,
+        velocity: Vec2,
+        width: i32,
+        height: i32,
+        fall_through: bool,
+        fall2: bool,
+        grav_dir: i32,
+    ) -> Vec2;
+    /// `Collision.SlopeCollision(position, velocity, width, height, gravity, fall)` (Collision.cs 1796). Vanilla's
+    /// `Vector4` is `(X, Y, Z, W)`: the position and the velocity, returned here as a pair.
+    fn slope_collision(&self, position: Vec2, velocity: Vec2, width: i32, height: i32, gravity: f32, fall: bool) -> (Vec2, Vec2);
 }
 
 /// The scalar state vanilla reads from `Main`, `WorldGen` and `ChildSafety` for gore.
@@ -1309,6 +1326,8 @@ mod tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { self.tex }
         fn wind_for_visuals(&self) -> f32 { self.wind }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
+        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
     }
 
     fn spawn(kind: i32, world: &mut FakeWorld, seed: i32) -> (GorePool, usize) {
@@ -1657,6 +1676,8 @@ mod update_tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
+        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
     }
 
     fn one(kind: i32, edit: impl FnOnce(&mut Gore)) -> GorePool {
@@ -1791,6 +1812,8 @@ mod update_tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
+        fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
     }
 
     #[test]
