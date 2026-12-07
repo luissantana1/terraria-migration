@@ -1,0 +1,15 @@
+//! The presentation side (`PLATFORM_ARCHITECTURE.md` §6.3 and §10; `plans/69-entities-dust-backgrounds-shaders.md`,
+//! step 7a). A plain library: no window, no Vulkan, so its checks run headless, as `trs_world`'s do.
+//!
+//! - [`draw_list`]: ordered draw commands, sorted by a layer and an order key before they reach the renderer.
+//! - [`interp`]: the blend between the previous and the current tick, `mix(prev, cur, alpha)` (the user's decision,
+//!   2026-12-06).
+//! - [`dispatch`]: one table per entity kind, by type id, with `pre`, `instead` and `post` hooks (§10).
+//! - [`entity`]: an entity as presentation reads it, and the stand-in draw used until the real draw code is ported.
+
+pub mod dispatch;
+pub mod draw_list;
+pub mod entity;
+pub mod interp;
+
+pub use draw_list::{DrawList, SortKey};

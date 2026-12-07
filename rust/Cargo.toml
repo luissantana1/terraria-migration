@@ -8,6 +8,8 @@ members = [
     "crates/trs_client",
     "crates/trs_assets",
     "crates/trs_world",
+    # The presentation side as a plain library (draw lists, interpolation, dispatch): plans/69, step 7a.
+    "crates/trs_present",
 ]
 # A plain `cargo build` / `cargo test` (the tools/*.sh scripts) still builds only the game library; the client needs
 # `-p trs_client` or `--workspace`.

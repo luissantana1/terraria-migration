@@ -1,0 +1,10 @@
+[package]
+name = "trs_present"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The presentation side as a plain library: draw lists, interpolation and the per-type draw dispatch. No window and no
+# Vulkan, so its checks run headless (PLATFORM_ARCHITECTURE.md §6.3, §10; plans/69-entities-dust-backgrounds-shaders.md).
+[dependencies]
+trs_render = { path = "../trs_render" }

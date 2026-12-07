@@ -460,6 +460,7 @@ version = "0.1.0"
 dependencies = [
  "trs_assets",
  "trs_platform",
+ "trs_present",
  "trs_render",
  "trs_render_vk",
  "trs_world",
@@ -471,6 +472,13 @@ version = "0.1.0"
 dependencies = [
  "ash",
  "sdl3",
+]
+
+[[package]]
+name = "trs_present"
+version = "0.1.0"
+dependencies = [
+ "trs_render",
 ]
 
 [[package]]

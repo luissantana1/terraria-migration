@@ -2,5 +2,6 @@
 //! examples.
 
 pub mod content;
+pub mod entities;
 pub mod png;
 pub mod world_view;

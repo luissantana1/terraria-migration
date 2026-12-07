@@ -10,3 +10,4 @@ trs_render = { path = "../trs_render" }
 trs_render_vk = { path = "../trs_render_vk" }
 trs_assets = { path = "../trs_assets" }
 trs_world = { path = "../trs_world" }
+trs_present = { path = "../trs_present" }

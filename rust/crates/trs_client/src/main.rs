@@ -20,6 +20,8 @@
 //! - `TRS_TIME=hh:mm`            time of day on vanilla's clock (default 12:00)
 //! - `TRS_LIGHTING=0`            draw the world fully lit (no lighting engine)
 //! - `TRS_LIGHT_GPU=0`           blur the light map on the CPU instead of the GPU
+//! - `TRS_ENTITIES=1`            draw the entity stand-ins (coloured boxes from a fixture, plan 69 7a)
+//! - `TRS_ENTITY_ALPHA=a`        their interpolation between the previous and the current tick, 0..1 (default 0.5)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -207,6 +209,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             world_frames += 1;
         } else {
             test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
+        }
+        if env_flag("TRS_ENTITIES", false) {
+            let alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
+            trs_client::entities::stand_ins(&trs_client::entities::fixture(), alpha, &mut sprites);
         }
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
         let (ready, total) = content.progress(&renderer);
