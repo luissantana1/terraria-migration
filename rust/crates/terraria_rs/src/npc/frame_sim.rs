@@ -71,6 +71,62 @@ pub fn enabled() -> bool {
     *ON.get_or_init(|| std::env::var("NPC_FRAME_SIM").as_deref() == Ok("1"))
 }
 
+/// Harness dump (plan 69, 7c part 2, step 3): with `NPC_FRAME_DUMP=<path>` the native path writes the same JSON line
+/// per type as the managed `NpcFrameDump.cs` (before and after [`apply`]), for the types in `NPC_FRAME_DUMP_TYPES`
+/// (the same default list). Writes nothing into the game state.
+pub fn dump_path() -> Option<String> {
+    static PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| std::env::var("NPC_FRAME_DUMP").ok().filter(|p| !p.is_empty())).clone()
+}
+
+fn dump_type_listed(npc_type: i32) -> bool {
+    static LIST: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
+    let list = LIST.get_or_init(|| {
+        let raw = std::env::var("NPC_FRAME_DUMP_TYPES").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| {
+            "620,461,586,469,472,521,430,431,432,433,434,435,436,591,576,577,668,390,488,221,144,374,357,448,484,606,485,486,487,516,121,660,153,154".to_string()
+        });
+        raw.split(',').filter_map(|part| part.trim().parse::<i32>().ok()).collect()
+    });
+    list.contains(&npc_type)
+}
+
+/// Appends one dump line (phase `before` or `after`) when `NPC_FRAME_DUMP` is set and the type is listed.
+pub fn dump(phase: &str, tick: u32, r: &NpcRecord) {
+    let Some(path) = dump_path() else { return };
+    if !dump_type_listed(r.npc_type) {
+        return;
+    }
+    let line = format!(
+        "{{\"tick\":{tick},\"phase\":\"{phase}\",\"who\":{who},\"type\":{ty},\"dir\":{dir},\"sdir\":{sdir},\"rot\":{rot},\"fx\":{fx},\"fy\":{fy},\"fw\":{fw},\"fh\":{fh},\"fc\":{fc},\"la\":[{la0},{la1},{la2},{la3}],\"ai\":[{ai0},{ai1},{ai2},{ai3}],\"px\":{px},\"py\":{py},\"vx\":{vx},\"vy\":{vy}}}\n",
+        who = { r.who_am_i },
+        ty = { r.npc_type },
+        dir = { r.direction },
+        sdir = { r.sprite_direction },
+        rot = { r.rotation },
+        fx = { r.frame_x },
+        fy = { r.frame_y },
+        fw = { r.frame_width },
+        fh = { r.frame_height },
+        fc = { r.frame_counter },
+        la0 = { r.local_ai[0] },
+        la1 = { r.local_ai[1] },
+        la2 = { r.local_ai[2] },
+        la3 = { r.local_ai[3] },
+        ai0 = { r.ai[0] },
+        ai1 = { r.ai[1] },
+        ai2 = { r.ai[2] },
+        ai3 = { r.ai[3] },
+        px = { r.position_x },
+        py = { r.position_y },
+        vx = { r.velocity_x },
+        vy = { r.velocity_y },
+    );
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
 /// `FindFrame_FromSequence`: the index clamped to the last entry. A negative index (C# would throw) is clamped to 0.
 fn sequence_frame(frames: &[i32], sequence: i32) -> i32 {
     let n = (sequence.max(0) as usize).min(frames.len() - 1);

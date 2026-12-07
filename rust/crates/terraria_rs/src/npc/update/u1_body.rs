@@ -536,7 +536,11 @@ fn update_npc(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCon
                 // and 656 (its cross-NPC localAI write is not ported), keeps the managed FindFrame call.
                 let (npc_type, ai_style) = (state.record.npc_type, state.record.ai_style);
                 if crate::npc::frame_sim::enabled() && crate::npc::frame_sim::covers(npc_type, ai_style) {
-                    if crate::npc::frame_sim::apply(&mut state.record) {
+                    let tick = ctx.input.game_update_count;
+                    crate::npc::frame_sim::dump("before", tick, &state.record);
+                    let step = crate::npc::frame_sim::apply(&mut state.record);
+                    crate::npc::frame_sim::dump("after", tick, &state.record);
+                    if step {
                         let mut c = NpcCommand::new(NPC_CMD_PRESENTATION);
                         c.ints[0] = crate::npc::frame_sim::P_DEERCLOPS_STEP;
                         return yield_cmd(state, L_TRAILS, c);
