@@ -131,6 +131,24 @@ impl Gore {
     }
 }
 
+/// `LiquidRenderer.GetShimmerBaseColor(worldPositionX, worldPositionY)` (LiquidRenderer.cs 803-807) at
+/// `Main.timeForVisualEffects` = `time`: the wave of `GetShimmerWave` (LiquidRenderer.cs 761-764, a float sine of the
+/// tile's diagonal position over the time), then `Vector4.Lerp` from (165, 130, 14/15, 1) / 255 to (205, 205, 1, 1) / 255
+/// with amount `0.1 + wave * 0.4`. Float operations as in vanilla (`Vector4.Lerp` is `a + (b - a) * t`, per component).
+pub fn shimmer_base_color(world_x: f32, world_y: f32, time: f64) -> [f32; 4] {
+    // GetShimmerWave: (float)Math.Sin(((double)((x + y / 6f) / 10f) - time / 360.0) * 6.2831854820251465).
+    let phase = f64::from((world_x + world_y / 6.0) / 10.0) - time / 360.0;
+    let wave = (phase * 6.283_185_482_025_146_5).sin() as f32;
+    let t = 0.1 + wave * 0.4;
+    let a = [165.0f32 / 255.0, 130.0 / 255.0, 14.0 / 15.0, 1.0];
+    let b = [205.0f32 / 255.0, 205.0 / 255.0, 1.0, 1.0];
+    let mut out = [0.0f32; 4];
+    for i in 0..4 {
+        out[i] = a[i] + (b[i] - a[i]) * t;
+    }
+    out
+}
+
 /// The world gore reads and writes. It is a [`DustWorld`] too (the same tiles, light map, players and lights): gore that
 /// spawns dust (Gore.cs 726-759) calls `NewDust` on the same world object. This trait adds the gore textures' sizes,
 /// `Main.WindForVisuals` and the world size. Its implementation is the native world adapter.
@@ -162,8 +180,13 @@ pub trait GoreWorld: DustWorld {
     fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32);
     /// `Filters.Scene["WaterDistortion"].GetShader().QueueRipple(position)`. Presentation-only.
     fn queue_ripple(&mut self, position: Vec2);
+    /// `Main.timeForVisualEffects` (a double; vanilla advances it in `Main.Update`).
+    fn time_for_visual_effects(&self) -> f64;
     /// `LiquidRenderer.GetShimmerBaseColor(x, y)` (the `Vector4` as `[X, Y, Z, W]`), read by the shimmer drips (716, 1383).
-    fn shimmer_base_color(&self, x: i32, y: i32) -> [f32; 4];
+    /// The default is the port, [`shimmer_base_color`], at the world's `timeForVisualEffects`.
+    fn shimmer_base_color(&self, x: i32, y: i32) -> [f32; 4] {
+        shimmer_base_color(x as f32, y as f32, self.time_for_visual_effects())
+    }
 }
 
 /// The scalar state vanilla reads from `Main`, `WorldGen` and `ChildSafety` for gore.
@@ -1745,6 +1768,7 @@ mod tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { self.tex }
         fn wind_for_visuals(&self) -> f32 { self.wind }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn time_for_visual_effects(&self) -> f64 { 0.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p + self.slope_shift, v) }
         fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32) { self.sounds.push((sound, x, y, style)); }
@@ -2098,6 +2122,7 @@ mod update_tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn time_for_visual_effects(&self) -> f64 { 0.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
         fn play_sound(&mut self, _sound: i32, _x: i32, _y: i32, _style: i32) {}
@@ -2237,6 +2262,7 @@ mod update_tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn time_for_visual_effects(&self) -> f64 { 0.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
         fn play_sound(&mut self, _sound: i32, _x: i32, _y: i32, _style: i32) {}
@@ -2453,6 +2479,7 @@ mod update_tests {
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
         fn wind_for_visuals(&self) -> f32 { 0.0 }
         fn world_surface(&self) -> f64 { 100.0 }
+        fn time_for_visual_effects(&self) -> f64 { 0.0 }
         fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
         fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p + self.slope_shift, v) }
         fn play_sound(&mut self, sound: i32, x: i32, y: i32, style: i32) { self.sounds.push((sound, x, y, style)); }
@@ -2621,5 +2648,69 @@ mod update_tests {
         let server = GoreEnv { server: true, ..GoreEnv::default() };
         update_gores(&mut pool, &mut dust, &dust_env(), &server, &mut world, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore, before.gore);
+    }
+}
+
+#[cfg(test)]
+mod shimmer_base_colour_tests {
+    use super::*;
+
+    #[test]
+    fn origin_at_time_zero_is_the_tenth_lerp() {
+        // Wave 0 at the origin, so the amount is 0.1: a + (b - a) * 0.1 per component.
+        let c = shimmer_base_color(0.0, 0.0, 0.0);
+        let expect = [0.647_058_8f32 + (0.803_921_6 - 0.647_058_8) * 0.1, 0.509_803_9 + (0.803_921_6 - 0.509_803_9) * 0.1, 0.933_333_3 + (1.0 - 0.933_333_3) * 0.1, 1.0];
+        for i in 0..4 {
+            assert!((c[i] - expect[i]).abs() < 1e-6, "component {i}: {} vs {}", c[i], expect[i]);
+        }
+        assert_eq!(c[3], 1.0);
+    }
+
+    #[test]
+    fn wave_is_bounded_and_the_colour_stays_between_the_end_colours() {
+        for x in -20..20 {
+            for y in -20..20 {
+                for time in [0.0, 17.5, 360.0, 1234.25] {
+                    let c = shimmer_base_color(x as f32, y as f32, time);
+                    // amount in [-0.3, 0.5]: the colour may leave the segment by 0.3 of its span, never more.
+                    for i in 0..3 {
+                        let (a, b) = ([0.647_058_8f32, 0.509_803_9, 0.933_333_3][i], [0.803_921_6f32, 0.803_921_6, 1.0][i]);
+                        let (lo, hi) = (a.min(b) - 0.3 * (a - b).abs(), a.max(b) + 0.3 * (a - b).abs());
+                        assert!(c[i] >= lo - 1e-6 && c[i] <= hi + 1e-6, "({x},{y},{time}) component {i} = {}", c[i]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_world_hook_defaults_to_the_port_at_its_time() {
+        struct Timed;
+        impl DustWorld for Timed {
+            fn max_tiles_x(&self) -> i32 { 4200 }
+            fn max_tiles_y(&self) -> i32 { 1200 }
+            fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { None }
+            fn light_color(&self, _x: i32, _y: i32) -> Color { Color::default() }
+            fn my_player(&self) -> usize { 0 }
+            fn player(&self, _i: usize) -> PlayerView { PlayerView::default() }
+            fn projectile(&self, _i: usize) -> crate::dust::ProjectileView { crate::dust::ProjectileView::default() }
+            fn npc(&self, _i: usize) -> crate::dust::NpcView { crate::dust::NpcView::default() }
+            fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+            fn add_light_torch(&mut self, _i: i32, _j: i32, _t: i32, _a: f32) {}
+        }
+        impl GoreWorld for Timed {
+            fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { None }
+            fn wind_for_visuals(&self) -> f32 { 0.0 }
+            fn world_surface(&self) -> f64 { 100.0 }
+            fn time_for_visual_effects(&self) -> f64 { 90.0 }
+            fn tile_collision(&self, _p: Vec2, v: Vec2, _w: i32, _h: i32, _ft: bool, _f2: bool, _g: i32) -> Vec2 { v }
+            fn slope_collision(&self, p: Vec2, v: Vec2, _w: i32, _h: i32, _g: f32, _f: bool) -> (Vec2, Vec2) { (p, v) }
+            fn play_sound(&mut self, _sound: i32, _x: i32, _y: i32, _style: i32) {}
+            fn queue_ripple(&mut self, _position: Vec2) {}
+        }
+        let w = Timed;
+        assert_eq!(w.shimmer_base_color(7, -3), shimmer_base_color(7.0, -3.0, 90.0));
+        // The time moves the wave: a different time gives a different colour at the same tile.
+        assert_ne!(w.shimmer_base_color(7, -3), shimmer_base_color(7.0, -3.0, 0.0));
     }
 }
