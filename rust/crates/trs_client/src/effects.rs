@@ -1,0 +1,327 @@
+//! Dust and gore in the native client (plan 69, 7b part 3). Behind `TRS_DUST=1`.
+//!
+//! Each tick (60 per second, a fixed-step accumulator on the client's clock) runs `update_dust` and `update_gores` over a
+//! [`NativeWorld`] of the loaded world. The `AddLight` calls those updates make are forwarded to the lighting engine
+//! before the frame's light update, as vanilla's per-frame lights are. Drawing happens after the world's light is
+//! presented: gore behind the walls and before the tiles (`DrawBackGore`, one frame later as vanilla's flag works), the
+//! front gore and the dust after the world (`DrawGore`, `DrawDust`).
+//!
+//! Spawns come from a test emitter only: the native client has no snapshot effect source yet (the snapshot rows carry no
+//! presentation effects). `TRS_DUST_EMITTER=x,y,type` spawns one dust of `type` every few ticks at a tile, and
+//! `TRS_GORE_EMITTER=x,y,type` one gore of `type` every second, once its sheet is loaded.
+//!
+//! Textures: `Images/Dust`, and `Images/Gore_<type>` requested when a gore of that type is first seen (vanilla's
+//! `LoadGore` loads them on demand); the sizes are the loaded textures' sizes.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use trs_present::dust::{DustPool, DustWorld, Spawn, Vec2};
+use trs_present::dust_draw::{draw_dust, DrawEnv, DustSprite};
+use trs_present::gore::{new_gore_perfect, update_gores, GoreEnv, GorePool, GORE_ID_COUNT};
+use trs_present::gore_draw::{draw_gore, draw_gore_behind, GoreDrawEnv};
+use trs_present::dust::{new_dust, update_dust, DustEnv};
+use trs_render::{Renderer, Sprite, TextureId};
+use trs_world::light::{torch_light, Engine};
+use trs_world::rng::UnifiedRandom;
+use trs_world::World;
+
+use crate::content::Content;
+use crate::native_world::{load_collision_grid, LightCall, NativeWorld};
+use crate::world_view::WorldView;
+
+/// Vanilla's tick rate: `Main.Update` runs 60 times a second.
+const TICKS_PER_SECOND: f64 = 60.0;
+/// The most ticks one frame runs, so a long stall does not spiral.
+const MAX_TICKS_PER_FRAME: u32 = 8;
+/// `maxDustToDraw` at `gfxQuality` 1 (`Main.cs` 17254): `(int)(6000 * (1 * 0.7 + 0.3))`.
+const MAX_DUST_TO_DRAW: i32 = 6000;
+/// The presentation stream's seed (fixed, so headless runs repeat).
+const SEED: i32 = 1;
+const DUST_TEXTURE: &str = "Images/Dust";
+
+/// A test emitter at a tile: where, what, and how often.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Emitter {
+    tile: (i32, i32),
+    kind: i32,
+}
+
+/// `TRS_DUST_EMITTER` / `TRS_GORE_EMITTER` value `x,y,type`.
+pub fn parse_emitter(s: &str) -> Option<(i32, i32, i32)> {
+    let mut it = s.split(',').map(|p| p.trim().parse::<i32>().ok());
+    let v = (it.next()??, it.next()??, it.next()??);
+    it.next().is_none().then_some(v)
+}
+
+/// The dust and gore state of the client.
+pub struct Effects {
+    dust: DustPool,
+    gore: GorePool,
+    /// The presentation stream (`Main.rand` for the effects): spawns, updates and the night-time draws of type 327.
+    rng: UnifiedRandom,
+    accumulator: f64,
+    ticks: u64,
+    dust_emitter: Option<Emitter>,
+    gore_emitter: Option<Emitter>,
+    /// `Gore` textures by type: `None` while requested, then the texture and its size.
+    gore_req: BTreeMap<i32, Option<(TextureId, (i32, i32))>>,
+    /// The sizes by type, as [`NativeWorld::gore_sizes`] reads them.
+    gore_sizes: Vec<Option<(i32, i32)>>,
+    /// `drawBackGore`: set by the last front gore pass, taken by the next behind pass.
+    draw_back_gore: bool,
+    /// Textures still loading after the last call (dust and the gore sheets requested).
+    pub waiting: usize,
+}
+
+impl Effects {
+    /// The layer when `TRS_DUST=1`, else `None` (the frame is then exactly as before).
+    pub fn from_env() -> Option<Self> {
+        if std::env::var("TRS_DUST").ok().as_deref() != Some("1") {
+            return None;
+        }
+        let emitter = |name: &str| {
+            let v = std::env::var(name).ok()?;
+            let parsed = parse_emitter(&v);
+            if parsed.is_none() {
+                eprintln!("[client] {name}={v}: expected x,y,type; no emitter");
+            }
+            parsed.map(|(x, y, kind)| Emitter { tile: (x, y), kind })
+        };
+        let mut fx = Self::new(emitter("TRS_DUST_EMITTER"), emitter("TRS_GORE_EMITTER"));
+        if let Some(g) = fx.gore_emitter {
+            fx.request_gore(g.kind);
+        }
+        eprintln!("[client] dust and gore on (TRS_DUST=1); emitters: dust {:?}, gore {:?}", fx.dust_emitter, fx.gore_emitter);
+        Some(fx)
+    }
+
+    fn new(dust_emitter: Option<Emitter>, gore_emitter: Option<Emitter>) -> Self {
+        Self {
+            dust: DustPool::new(6000),
+            gore: GorePool::new(600),
+            rng: UnifiedRandom::new(SEED),
+            accumulator: 0.0,
+            ticks: 0,
+            dust_emitter,
+            gore_emitter,
+            gore_req: BTreeMap::new(),
+            gore_sizes: vec![None; GORE_ID_COUNT as usize + 1],
+            draw_back_gore: false,
+            waiting: 0,
+        }
+    }
+
+    /// Fills the collision grid from the loaded world (once per world load).
+    pub fn load_world(&mut self, world: &World) {
+        if let Err(code) = load_collision_grid(world) {
+            eprintln!("[client] collision grid: error {code}");
+        }
+    }
+
+    /// Requests a gore sheet (`Images/Gore_<kind>`) once; `resolve_gore` picks it up when it is ready.
+    fn request_gore(&mut self, kind: i32) {
+        self.gore_req.entry(kind).or_insert(None);
+    }
+
+    /// Looks up the textures and sizes of the gore types requested or in the pool.
+    fn resolve_gore(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        for g in &self.gore.gore {
+            if g.active && g.kind > 0 {
+                self.gore_req.entry(g.kind).or_insert(None);
+            }
+        }
+        let mut waiting = 0;
+        for (&kind, entry) in self.gore_req.iter_mut() {
+            if entry.is_some() {
+                continue;
+            }
+            match content.texture(&format!("Images/Gore_{kind}"), renderer) {
+                Some(tex) => {
+                    if let Some((w, h)) = size_of(tex) {
+                        *entry = Some((tex, (w as i32, h as i32)));
+                        if let Some(slot) = self.gore_sizes.get_mut(kind as usize) {
+                            *slot = Some((w as i32, h as i32));
+                        }
+                    }
+                }
+                None => waiting += 1,
+            }
+        }
+        self.waiting = waiting;
+    }
+
+    /// The view's dust and gore environment for `view` drawn in `px`: the screen rectangle in world pixels, and the
+    /// floored top left the world is drawn at (`cam`, the screen position).
+    fn screen(v: &WorldView, px: (u32, u32)) -> (Vec2, i32, i32) {
+        let tl = v.top_left(px);
+        let cam = Vec2::new(tl[0].floor(), tl[1].floor());
+        let (w, h) = ((px.0 as f32 / v.zoom) as i32, (px.1 as f32 / v.zoom) as i32);
+        (cam, w, h)
+    }
+
+    /// Advances the ticks due for `elapsed` and forwards the `AddLight` calls they made to the engine. Call before the
+    /// view's light update. Does nothing until the view has a presented light (the first light frame).
+    pub fn advance(&mut self, v: &mut WorldView, px: (u32, u32), elapsed: Duration, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
+        self.resolve_gore(content, renderer, size_of);
+        let Some(light) = v.env.light.clone() else { return };
+        self.accumulator += elapsed.as_secs_f64();
+        let due = (self.accumulator * TICKS_PER_SECOND).floor() as u32;
+        let due = due.min(MAX_TICKS_PER_FRAME);
+        self.accumulator -= f64::from(due) / TICKS_PER_SECOND;
+        if self.accumulator > 1.0 {
+            self.accumulator = 0.0;
+        }
+        let (cam, sw, sh) = Self::screen(v, px);
+        for _ in 0..due {
+            self.ticks += 1;
+            let denv = DustEnv {
+                game_menu: false,
+                game_paused: false,
+                generating_world: false,
+                server: false,
+                screen_position: cam,
+                screen_width: sw,
+                screen_height: sh,
+                max_dust_to_draw: MAX_DUST_TO_DRAW,
+                child_safety_enabled: false,
+                sandstorm_visuals: false,
+            };
+            let genv = GoreEnv::default();
+            let calls = {
+                let mut nw = NativeWorld::new(&v.world, light.clone());
+                nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
+                nw.wind_for_visuals = v.env.wind_for_visuals;
+                if let Some(e) = self.dust_emitter.filter(|_| self.ticks % 4 == 0) {
+                    let pos = Vec2::new(e.tile.0 as f32 * 16.0 + 8.0, e.tile.1 as f32 * 16.0 + 8.0);
+                    new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, Spawn::at(pos, e.kind));
+                }
+                if let Some(e) = self.gore_emitter.filter(|e| self.ticks % 60 == 0 && nw.gore_sizes.get(e.kind as usize).is_some_and(|s| s.is_some())) {
+                    let pos = Vec2::new(e.tile.0 as f32 * 16.0 + 8.0, e.tile.1 as f32 * 16.0 + 8.0);
+                    new_gore_perfect(&mut self.gore, &genv, &mut nw, &mut self.rng, pos, Vec2::new(0.0, -2.0), e.kind, 1.0);
+                }
+                update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
+                update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);
+                self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+                std::mem::take(&mut nw.light_calls)
+            };
+            forward_lights(v.lighting.as_mut(), &v.env, calls);
+        }
+    }
+
+    /// The gore behind the walls (`DrawBackGore`): drawn when the last front gore pass saw a drip out of frame.
+    /// Sets `v.behind`, which the view's next draw takes.
+    pub fn behind(&mut self, v: &mut WorldView, px: (u32, u32)) {
+        let mut out = Vec::new();
+        if self.draw_back_gore {
+            self.draw_back_gore = false;
+            let (cam, _, _) = Self::screen(v, px);
+            let (light, tex) = self.frame_inputs(v);
+            let nw = NativeWorld::new(&v.world, light);
+            let lightf = |x: i32, y: i32| DustWorld::light_color(&nw, x, y);
+            let sizes = |k: i32| tex.get(&k).map(|t| t.1);
+            let texture = |k: i32| tex.get(&k).expect("gore sizes come with a texture").0;
+            draw_gore_behind(&self.gore, &GoreDrawEnv { screen_position: cam }, &lightf, &texture, &sizes, &mut out);
+        }
+        v.behind = zoomed(out, v.zoom);
+    }
+
+    /// The light and the gore textures the draws read this frame.
+    fn frame_inputs(&self, v: &WorldView) -> (trs_world::light::LightView, BTreeMap<i32, (TextureId, (i32, i32))>) {
+        let light = v.env.light.clone().unwrap_or_default();
+        let tex = self.gore_req.iter().filter_map(|(&k, e)| e.map(|e| (k, e))).collect();
+        (light, tex)
+    }
+
+    /// The dust and the front gore, after the world: `DrawGore` (which sets the flag for the next frame's behind pass),
+    /// then `DrawDust`. Appends to `out`.
+    pub fn front(&mut self, v: &WorldView, px: (u32, u32), content: &mut Content, renderer: &dyn Renderer, out: &mut Vec<Sprite>) {
+        if v.env.light.is_none() {
+            return;
+        }
+        let (cam, sw, sh) = Self::screen(v, px);
+        let (light, tex) = self.frame_inputs(v);
+        let nw = NativeWorld::new(&v.world, light);
+        let lightf = |x: i32, y: i32| DustWorld::light_color(&nw, x, y);
+        let sizes = |k: i32| tex.get(&k).map(|t| t.1);
+        let texture = |k: i32| tex.get(&k).expect("gore sizes come with a texture").0;
+        let mut gore_out = Vec::new();
+        let res = draw_gore(&self.gore, &GoreDrawEnv { screen_position: cam }, &lightf, &texture, &sizes, &mut gore_out);
+        self.draw_back_gore = res.draw_back_gore;
+        let mut dust_out: Vec<DustSprite> = Vec::new();
+        if let Some(dust_texture) = content.texture(DUST_TEXTURE, renderer) {
+            let env = DrawEnv {
+                screen_position: cam,
+                screen_width: sw,
+                screen_height: sh,
+                max_dust_to_draw: MAX_DUST_TO_DRAW,
+                mouse_text_color: v.env.anim.mouse_text_color,
+                day_time: v.sky.day_time,
+                disco: v.env.anim.disco,
+                dust_texture,
+            };
+            draw_dust(&mut self.dust, &env, &lightf, &mut self.rng, &mut dust_out);
+        } else {
+            self.waiting += 1;
+        }
+        out.extend(zoomed(gore_out, v.zoom));
+        out.extend(zoomed(dust_out.into_iter().map(|d| d.sprite).collect(), v.zoom));
+    }
+}
+
+/// Scales sprites drawn at 1x about the view's top left to the zoom, as the world's sprites are.
+fn zoomed(mut sprites: Vec<Sprite>, zoom: f32) -> Vec<Sprite> {
+    for s in &mut sprites {
+        s.dst = [s.dst[0] * zoom, s.dst[1] * zoom, s.dst[2] * zoom, s.dst[3] * zoom];
+    }
+    sprites
+}
+
+/// `AddLight` calls as the engine takes them: the colour as given, or the torch's colour times its amount.
+fn forward_lights(engine: Option<&mut Engine>, env: &trs_world::draw::DrawEnv, calls: Vec<LightCall>) {
+    let Some(engine) = engine else { return };
+    for c in calls {
+        match c {
+            LightCall::Rgb(i, j, rgb) => engine.add_light(i, j, rgb),
+            LightCall::Torch(i, j, id, amount) => engine.add_light(i, j, torch_light(env, id, amount)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use trs_render::Blend;
+    use trs_world::light::Engine;
+
+    #[test]
+    fn emitter_values_parse_as_x_y_type() {
+        assert_eq!(parse_emitter("2095,271,6"), Some((2095, 271, 6)));
+        assert_eq!(parse_emitter(" 1 , 2 , 3 "), Some((1, 2, 3)));
+        assert_eq!(parse_emitter("1,2"), None);
+        assert_eq!(parse_emitter("1,2,3,4"), None);
+        assert_eq!(parse_emitter("a,2,3"), None);
+    }
+
+    #[test]
+    fn light_calls_reach_the_engine_as_rgb_or_torch_colour() {
+        let env = trs_world::draw::DrawEnv::default();
+        let mut engine = Engine::new(1, 2, 3);
+        forward_lights(Some(&mut engine), &env, vec![LightCall::Rgb(4, 5, [0.1, 0.2, 0.3]), LightCall::Torch(6, 7, 0, 0.5)]);
+        assert_eq!(engine.per_frame_lights.len(), 2);
+        assert_eq!(engine.per_frame_lights[0], (4, 5, [0.1, 0.2, 0.3]));
+        let torch = torch_light(&env, 0, 0.5);
+        assert_eq!(engine.per_frame_lights[1], (6, 7, torch));
+        assert_eq!(torch, [0.5, 0.95 * 0.5, 0.8 * 0.5]);
+        // Without a view (unlit), nothing is forwarded and nothing panics.
+        forward_lights(None, &env, vec![LightCall::Rgb(0, 0, [1.0; 3])]);
+    }
+
+    #[test]
+    fn zoom_scales_position_and_size_only() {
+        let s = Sprite { rot: 0.0, origin: [1.0, 2.0], flip_x: false, flip_y: false, blend: Blend::Alpha, corners: None, texture: TextureId::WHITE, src: [0.0, 0.0, 4.0, 4.0], dst: [10.0, 20.0, 4.0, 8.0], color: [1.0; 4] };
+        let z = zoomed(vec![s], 2.0);
+        assert_eq!(z[0].dst, [20.0, 40.0, 8.0, 16.0]);
+        assert_eq!(z[0].origin, [1.0, 2.0]);
+    }
+}

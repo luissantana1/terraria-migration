@@ -37,6 +37,9 @@ pub struct WorldView {
     /// `Main.ColorOfTheSkies` for this frame (the clear colour behind the world until backgrounds exist).
     pub sky_color: [u8; 4],
     lit_this_frame: bool,
+    /// Sprites drawn after the walls and before the tiles (vanilla's `DrawBackGore`); the caller fills it before
+    /// [`Self::draw`], which takes it.
+    pub behind: Vec<Sprite>,
 }
 
 impl WorldView {
@@ -60,6 +63,7 @@ impl WorldView {
             sky: SkyInputs::default(),
             sky_color: [255; 4],
             lit_this_frame: false,
+            behind: Vec::new(),
         }
     }
 
@@ -131,7 +135,7 @@ impl WorldView {
     }
 
     /// The world pixel at the zoomed view's top left: the drawn area is `view / zoom` world pixels, centred.
-    fn top_left(&self, view: (u32, u32)) -> [f32; 2] {
+    pub fn top_left(&self, view: (u32, u32)) -> [f32; 2] {
         [self.camera[0] - view.0 as f32 / (2.0 * self.zoom), self.camera[1] - view.1 as f32 / (2.0 * self.zoom)]
     }
 
@@ -197,6 +201,7 @@ impl WorldView {
         // Main's order: background liquid, walls, non-solid tiles, solid tiles (with liquid behind them), liquid.
         draw::draw_liquid(&self.world, &self.env, liquid_area, style, true, &mut self.cmds);
         draw::draw_walls(&self.world, &self.env, area, &mut self.cmds);
+        let after_walls = self.cmds.len();
         draw::draw_tiles(&self.world, &self.env, area, false, style, &mut self.cmds);
         draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
         draw::draw_liquid(&self.world, &self.env, liquid_area, style, false, &mut self.cmds);
@@ -205,7 +210,11 @@ impl WorldView {
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
         let cam = [tl[0].floor(), tl[1].floor()];
         let z = self.zoom;
-        for c in &self.cmds {
+        let mut behind = Some(std::mem::take(&mut self.behind));
+        for (i, c) in self.cmds.iter().enumerate() {
+            if i == after_walls {
+                out.extend(behind.take().unwrap_or_default());
+            }
             let tex = *self.textures.entry(c.tex).or_insert(None);
             let tex = match tex {
                 Some(t) => t,
@@ -227,5 +236,6 @@ impl WorldView {
             let [dw, dh] = c.size.unwrap_or([sw, sh]);
             out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color });
         }
+        out.extend(behind.take().unwrap_or_default());
     }
 }

@@ -2,6 +2,7 @@
 //! examples.
 
 pub mod content;
+pub mod effects;
 pub mod entities;
 pub mod native_world;
 pub mod png;

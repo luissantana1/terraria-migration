@@ -1,10 +1,13 @@
 //! Renders a view of a world headlessly and writes a PNG, to look at the world layers (plans/67-world-layers.md, 5d).
 //! The world is read, never written; the PNG shows game art and stays outside the repository.
 //! `cargo run --release -p trs_client --example world_snapshot -- World.wld out.png [x,y] [WxH] [zoom] [hh:mm|unlit]`
+//! With `TRS_DUST=1` (and `TRS_DUST_EMITTER=x,y,type` / `TRS_GORE_EMITTER`), dust and gore run for 180 ticks first
+//! (plan 69, 7b part 3); the frame is the one after them.
 
 use std::time::{Duration, Instant};
 
 use trs_client::content::Content;
+use trs_client::effects::Effects;
 use trs_client::world_view::WorldView;
 use trs_render::{Renderer, Scene};
 use trs_render_vk::{Options, VulkanRenderer};
@@ -36,14 +39,31 @@ fn main() {
     }
     let mut sprites = Vec::new();
     let start = Instant::now();
+    let mut effects = Effects::from_env().map(|mut fx| {
+        fx.load_world(&view.world);
+        fx
+    });
+    // Dust and gore need this many ticks before the frame is taken; each loop pass is one tick.
+    let ticks_needed = if effects.is_some() { 180 } else { 0 };
+    let mut ticks = 0;
+    let tick = Duration::from_secs_f64(1.0 / 60.0);
     // Draw until every texture the view needs has arrived and uploaded.
     loop {
         content.pump(&mut renderer);
         sprites.clear();
+        if let Some(fx) = &mut effects {
+            fx.advance(&mut view, (w, h), tick, &mut content, &renderer, &|id| renderer.texture_size(id));
+            fx.behind(&mut view, (w, h));
+        }
         view.draw((w, h), &mut content, &renderer, &mut sprites);
+        if let Some(fx) = &mut effects {
+            fx.front(&view, (w, h), &mut content, &renderer, &mut sprites);
+        }
         let sky = view.sky_color.map(|v| v as f32 / 255.0);
         renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
-        if view.waiting == 0 && renderer.pending_uploads() == 0 {
+        ticks += 1;
+        let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
+        if view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && ticks >= ticks_needed {
             break;
         }
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());

@@ -22,6 +22,9 @@
 //! - `TRS_LIGHT_GPU=0`           blur the light map on the CPU instead of the GPU
 //! - `TRS_ENTITIES=1`            draw the entity stand-ins (coloured boxes from a fixture, plan 69 7a)
 //! - `TRS_ENTITY_ALPHA=a`        their interpolation between the previous and the current tick, 0..1 (default 0.5)
+//! - `TRS_DUST=1`                dust and gore, ticked at 60 a second over the world (plan 69, 7b part 3)
+//! - `TRS_DUST_EMITTER=x,y,type` a test emitter of dust at tile x,y, every 4 ticks (needs `TRS_DUST=1`)
+//! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
 //! while loading took longer than the spike budget (33.3 ms, plans/66-assets.md).
@@ -33,6 +36,7 @@ use trs_render::{FrameStats, FrameStatus, Renderer, Scene, Sprite};
 use trs_render_vk::{Options, VulkanRenderer};
 
 use trs_client::content::Content;
+use trs_client::effects::Effects;
 use trs_client::world_view::WorldView;
 
 /// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
@@ -128,6 +132,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         None => None,
     };
+    let mut effects = match &world {
+        Some(v) => Effects::from_env().map(|mut fx| {
+            fx.load_world(&v.world);
+            fx
+        }),
+        None => None,
+    };
+    let mut fx_last = Instant::now();
     let mut held = [false; 4];
     let mut zoom_keys = [false; 2];
     let light_gpu = env_flag("TRS_LIGHT_GPU", true);
@@ -195,6 +207,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
             v.camera[0] += auto_pan;
             v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
+            if let Some(fx) = &mut effects {
+                let elapsed = fx_last.elapsed();
+                fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
+            }
+            fx_last = Instant::now();
             let t0 = Instant::now();
             if light_gpu {
                 let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
@@ -204,7 +221,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 };
                 v.update_light((dw, dh), Some(&mut gpu));
             }
+            if let Some(fx) = &mut effects {
+                fx.behind(v, (dw, dh));
+            }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
+            if let Some(fx) = &mut effects {
+                fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);
+            }
             let dt = t0.elapsed();
             world_cpu += dt;
             world_cpu_max = world_cpu_max.max(dt);

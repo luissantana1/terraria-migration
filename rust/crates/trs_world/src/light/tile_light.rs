@@ -66,6 +66,13 @@ fn light_is_blocked(t: &Tile, le: &LightEnv) -> bool {
     false
 }
 
+/// `Lighting.AddLight(i, j, torchID, lightAmount)`'s colour: `TorchID.TorchColor` times the amount (vanilla's
+/// `Lighting.cs` 149-153), with the scene defaults the scanner uses.
+pub fn torch_light(env: &DrawEnv, torch_id: i32, amount: f32) -> [f32; 3] {
+    let c = torch_color(env, &SCENE_DEFAULTS, torch_id);
+    [c[0] * amount, c[1] * amount, c[2] * amount]
+}
+
 /// `TorchID.TorchColor(torchID, out R, out G, out B)` (the `_lights` table from `TorchID.Initialize`).
 fn torch_color(env: &DrawEnv, vs: &SceneDefaults, torch_id: i32) -> [f32; 3] {
     let dt = vs.demon_torch;
