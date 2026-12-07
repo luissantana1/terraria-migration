@@ -565,9 +565,24 @@ internal sealed class DrawProbeGame : Main
 		var fic2 = System.Globalization.CultureInfo.InvariantCulture;
 		// The gore pool: vanilla's NewGore reads each slot's `active`, so every slot needs an object (a 1 in 30 gore spawn of ai[0] 11).
 		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
-		foreach (int ft in plainTypes)
+		// Plan 69, 7c part 3 (town step 2, 2026-12-07): the pets and the town slimes (IsTownPet: 637, 638, 656, 670, 678-684) take
+		// the same scenarios, and the ai[0] 3, 4, 7, 16, 17 and 19 states too (CanTalk and the 7/19 branch leave them out).
+		int[] petSlimeTypes = { 637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684 };
+		string[] petExtra = { "a3", "a4", "a7", "a16", "a17", "a19" };
+		int[] allTypes = new int[plainTypes.Length + petSlimeTypes.Length];
+		plainTypes.CopyTo(allTypes, 0);
+		petSlimeTypes.CopyTo(allTypes, plainTypes.Length);
+		foreach (int ft in allTypes)
 		{
-			foreach (string scen in scenNames)
+			bool pet = System.Array.IndexOf(petSlimeTypes, ft) >= 0;
+			string[] scenList = scenNames;
+			if (pet)
+			{
+				scenList = new string[scenNames.Length + petExtra.Length];
+				scenNames.CopyTo(scenList, 0);
+				petExtra.CopyTo(scenList, scenNames.Length);
+			}
+			foreach (string scen in scenList)
 			{
 				int ticks = (scen == "a6" || scen == "a24") ? 320 : 120;
 				NPC pn = new NPC();
@@ -590,10 +605,8 @@ internal sealed class DrawProbeGame : Main
 					}
 					else
 					{
-						pn.ai[0] = scen == "a2" ? 2f : scen == "a5" ? 5f : scen == "a6" ? 6f : scen == "a9" ? 9f : scen == "a10" ? 10f
-							: scen == "a11" ? 11f : scen == "a12" ? 12f : scen == "a14" ? 14f : scen == "a15" ? 15f : scen == "a18" ? 18f
-							: scen == "a20" ? 20f : scen == "a21" ? 21f : scen == "a22" ? 22f : scen == "a23" ? 23f
-							: scen == "a24" ? 24f : scen == "a25" ? 25f : 1001f;
+						// The scenario name is "a" and the ai[0] value (a1001 is the ai[0] 1001 hold).
+						pn.ai[0] = float.Parse(scen.Substring(1), System.Globalization.CultureInfo.InvariantCulture);
 					}
 					pn.ai[1] = tk % 45;
 					pn.ai[2] = ((tk % 40) - 20) / 40f;

@@ -131,6 +131,16 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
 /// need `PickNPCEmote`, which is not ported: those states leave the frame alone and are not handled.
 const TOWN_PLAIN_GROUP: [i32; 59] = [17, 18, 22, 38, 107, 19, 20, 26, 27, 28, 37, 54, 78, 79, 80, 104, 108, 124, 142, 160, 162, 178, 181, 185, 196, 198, 203, 207, 208, 209, 212, 213, 227, 228, 229, 287, 310, 311, 312, 313, 314, 322, 323, 324, 338, 339, 340, 353, 368, 369, 441, 453, 460, 463, 550, 588, 630, 635, 663];
 
+/// The town pets and slimes (`NPCID.Sets.IsTownPet`: 637, 638, 656 and the town slimes 670, 678-684; `IsTownSlime` is 670 and
+/// 678-684). They take the block's shared branches with their own frame cycles (`ai[0]` 20-22, 5 for 637), their own tails
+/// and their own airborne frames (plan 69 7c part 3, town step 2). `CanTalk` is false for them (`IsTownPet`), and the
+/// `ai[0]` 7/19 branch skips them, so their `ai[0]` 3, 4, 7, 16, 17 and 19 take the grounded tail.
+const TOWN_PET_SLIME_GROUP: [i32; 11] = [637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684];
+
+/// The town slimes (`NPCID.Sets.IsTownSlime`): their grounded facing flips every tick, and their airborne frames cycle 2 to 3
+/// (rising) and 3 to 6 (falling).
+const TOWN_SLIME_GROUP: [i32; 8] = [670, 678, 679, 680, 681, 682, 683, 684];
+
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
 const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
 
@@ -201,8 +211,8 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         }
         return true;
     }
-    if TOWN_PLAIN_GROUP.contains(&input.npc_type) {
-        if !plain_ai0_handled(input.ai0, effects.is_some()) {
+    if TOWN_PLAIN_GROUP.contains(&input.npc_type) || TOWN_PET_SLIME_GROUP.contains(&input.npc_type) {
+        if !town_ai0_handled(input.npc_type, input.ai0, effects.is_some()) {
             return false;
         }
         if input.texture_loaded {
@@ -223,6 +233,15 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         return true;
     }
     false
+}
+
+/// Whether the town block's `ai[0]` value is handled for a plain type, a pet or a slime. Pets and slimes take the grounded
+/// tail for `ai[0]` 3, 4, 7, 16, 17 and 19 (`CanTalk` and the 7/19 branch both leave them out), so those are handled.
+fn town_ai0_handled(npc_type: i32, ai0: f32, with_effects: bool) -> bool {
+    if TOWN_PET_SLIME_GROUP.contains(&npc_type) && ai0.fract() == 0.0 && matches!(ai0 as i32, 3 | 4 | 7 | 16 | 17 | 19) {
+        return true;
+    }
+    plain_ai0_handled(ai0, with_effects)
 }
 
 /// Whether the plain group's `ai[0]` value has a branch ported here. The branches 6, 11 and 24 spawn effects, so they need
@@ -287,8 +306,7 @@ fn skeleton_group(input: &FrameInput, state: &mut FrameState) {
 fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) {
     let t = input.npc_type;
     if input.velocity[1] != 0.0 {
-        state.frame_counter = 0.0;
-        state.frame = 1;
+        town_airborne(input, state);
         return;
     }
     if input.direction == 1 {
@@ -296,6 +314,10 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
     }
     if input.direction == -1 {
         state.sprite_direction = -1;
+    }
+    // NPC.cs 69535-69537: a town slime's grounded facing flips on every grounded tick (after the direction).
+    if TOWN_SLIME_GROUP.contains(&t) {
+        state.sprite_direction *= -1;
     }
     let row = town_row(t).expect("a town-block type has a row (TOWN_PLAIN_GROUP)");
     let num60 = frame_count(t) - row.attack_frame_count;
@@ -315,7 +337,8 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         return;
     }
     if ai0 == 5.0 {
-        state.frame = num60 - 3;
+        // NPC.cs 69857-69865: 637 holds frame 19.
+        state.frame = if t == 637 { 19 } else { num60 - 3 };
         state.frame_counter = 0.0;
         return;
     }
@@ -488,8 +511,9 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         return;
     }
     if ai0 == 20.0 || ai0 == 21.0 || ai0 == 22.0 {
-        // NPC.cs 69556-70380: the 20-22 cycles are for the slimes (`IsTownSlime`), 656, 637 and 638 only. A plain type
-        // breaks out of the switch, and `frame.Y = num64 * num` writes its own frame back: the state stays as it is.
+        // NPC.cs 69558-69795: the 20-22 cycles are for the slimes (`IsTownSlime`, 20 only), 656, 637 and 638 only. A plain
+        // type breaks out of the switch, and `frame.Y = num64 * num` writes its own frame back: the state stays as it is.
+        cycle_20_to_22(t, ai0 as i32, input.ai1, TOWN_SLIME_GROUP.contains(&t), state);
         return;
     }
     if ai0 == 23.0 {
@@ -515,25 +539,274 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Opt
         state.frame_counter = 0.0;
         return;
     }
-    // ai[0] 0: the idle or walk tail (NPC.cs 70403-70499).
+    // ai[0] 0 and the states that fall through (NPC.cs 70403-70499): the idle and walk tail.
     let vx = input.velocity[0];
     if vx == 0.0 {
+        if t == 638 {
+            // NPC.cs 70405-70423: the 638 idle cycles frames 0 to 7, four ticks per frame.
+            let mut n = state.frame;
+            if n > 7 {
+                n = 0;
+            }
+            state.frame_counter += 1.0;
+            if state.frame_counter > 4.0 {
+                state.frame_counter = 0.0;
+                n += 1;
+                if n > 7 {
+                    n = 0;
+                }
+            }
+            state.frame = n;
+            return;
+        }
         state.frame = 0;
         state.frame_counter = 0.0;
         return;
     }
     let num59 = if talk_row(t).is_some() { row.extra_frames_count } else { 0 };
+    // NPC.cs 70435-70499: the walk's step (`num111`) and the first walk frame (`num112`): 638 has 12 and frame 9, 656 and
+    // the slimes 12 and frame 1, the others 6 and frame 2.
+    let (num111, num112) = match t {
+        638 => (12.0, 9),
+        656 => (12.0, 1),
+        _ if TOWN_SLIME_GROUP.contains(&t) => (12.0, 1),
+        _ => (6.0, 2),
+    };
     state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
-    if state.frame < 2 {
-        state.frame = 2;
+    if state.frame < num112 {
+        state.frame = num112;
     }
-    if state.frame_counter > 6.0 {
+    if state.frame_counter > num111 {
         state.frame += 1;
         state.frame_counter = 0.0;
     }
     if state.frame >= frame_count(t) - num59 {
-        state.frame = 2;
+        state.frame = num112;
     }
+}
+
+/// NPC.cs 70502-70569 (the airborne tail for the block's types): the town slimes cycle their frames by the sign of
+/// `velocity.Y` and face `-direction`; 638 holds frame 8; the others hold frame 1 (`num`). Only the pets and the slimes of
+/// the town block reach this part of the plain group; the plain types' airborne frame is 1.
+fn town_airborne(input: &FrameInput, state: &mut FrameState) {
+    let vy = input.velocity[1];
+    if TOWN_SLIME_GROUP.contains(&input.npc_type) {
+        state.sprite_direction = -input.direction;
+        let mut n = state.frame;
+        if vy < 0.0 {
+            if !(2..=3).contains(&n) {
+                n = 2;
+                state.frame_counter = -1.0;
+            }
+            state.frame_counter += 1.0;
+            if state.frame_counter >= 4.0 {
+                state.frame_counter = 0.0;
+                n += 1;
+                if n >= 3 {
+                    n = 3;
+                }
+            }
+        } else if vy > 0.0 {
+            if !(3..=6).contains(&n) {
+                n = 3;
+                state.frame_counter = -1.0;
+            }
+            state.frame_counter += 1.0;
+            if state.frame_counter >= 4.0 {
+                state.frame_counter = 0.0;
+                n += 1;
+                if n >= 6 {
+                    n = 6;
+                }
+            }
+        }
+        state.frame = n;
+        return;
+    }
+    state.frame_counter = 0.0;
+    state.frame = if input.npc_type == 638 { 8 } else { 1 };
+}
+
+/// NPC.cs 69558-69795 (`ai[0]` 20, 21, 22): the frame cycles of the slimes (20 only), 656, 637 and 638, on the frame index
+/// `num64` and `frameCounter`, with the hold rules of `ai[1]` (above 30, or 40 for 656's 22). A type with no cycle for the
+/// `ai[0]` value leaves the state as it is.
+fn cycle_20_to_22(t: i32, ai0: i32, ai1: f32, slime: bool, state: &mut FrameState) {
+    let mut n = state.frame;
+    let c = &mut state.frame_counter;
+    let num65 = frame_count(t);
+    match ai0 {
+        20 => {
+            if slime {
+                if ai1 > 30.0 && (n < 8 || n > 13) {
+                    n = 8;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c >= 12.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 13 && ai1 > 30.0 {
+                        n = 8;
+                    }
+                    if n > 13 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 656 {
+                if ai1 > 30.0 && (n < 7 || n > 9) {
+                    n = 7;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 8 && ai1 > 30.0 {
+                        n = 8;
+                    }
+                    if n > 9 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 637 {
+                if ai1 > 30.0 && (n < 10 || n > 16) {
+                    n = 10;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 13 && ai1 > 30.0 {
+                        n = 13;
+                    }
+                    if n > 16 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 638 {
+                if ai1 > 30.0 && (n < 23 || n > 27) {
+                    n = 23;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 26 && ai1 > 30.0 {
+                        n = 24;
+                    }
+                    if n > 27 {
+                        n = 0;
+                    }
+                }
+            }
+        }
+        21 => {
+            if t == 656 {
+                if ai1 > 30.0 && (n < 10 || n > 16) {
+                    n = 10;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 13 && ai1 > 30.0 {
+                        n = 13;
+                    }
+                    if n > 16 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 637 {
+                if ai1 > 30.0 && (n < 17 || n > 21) {
+                    n = 17;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 19 && ai1 > 30.0 {
+                        n = 19;
+                    }
+                    if n > 21 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 638 {
+                if ai1 > 30.0 && (n < 17 || n > 22) {
+                    n = 17;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 21 && ai1 > 30.0 {
+                        n = 18;
+                    }
+                    if n > 22 {
+                        n = 0;
+                    }
+                }
+            }
+        }
+        22 => {
+            if t == 656 {
+                if ai1 > 40.0 && (n < 17 || n >= num65) {
+                    n = 17;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 20 && ai1 > 40.0 {
+                        n = 19;
+                    }
+                    if n >= num65 {
+                        n = 0;
+                    }
+                }
+            }
+            if t == 637 {
+                if ai1 > 30.0 && (n < 17 || n > 27) {
+                    n = 17;
+                }
+                if n > 0 {
+                    *c += 1.0;
+                }
+                if *c > 4.0 {
+                    *c = 0.0;
+                    n += 1;
+                    if n > 27 {
+                        n = if ai1 > 30.0 { 22 } else { 20 };
+                    } else if ai1 <= 30.0 && n == 22 {
+                        n = 0;
+                    } else if ai1 > 30.0 && n > 19 && n < 22 {
+                        n = 22;
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    state.frame = n;
 }
 
 /// NPC.cs 69884-69898 (`ai[0]` 6): the frame index for `frameCounter` in the sway, from the cut-points of vanilla's nested
