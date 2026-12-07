@@ -1356,7 +1356,25 @@ fn flyer_group(input: &FrameInput, state: &mut FrameState) {
     if state.frame >= frame_count(input.npc_type) {
         state.frame = 0;
     }
+    // Vanilla's case 2 (NPC.cs 75001-75006): `spriteDirection` from the velocity for 2, 190-194, 317 and 318 (1 to the
+    // right, -1 to the left, unchanged at 0). Found by the all-types sweep (plan 69, 7c part 5): these types' facing was
+    // not in the frame layer. 169 and 121/660 take the other branch and are not changed here.
+    if FLYER_DIR_GROUP.contains(&input.npc_type) {
+        if input.velocity[0] > 0.0 {
+            state.sprite_direction = 1;
+        } else if input.velocity[0] < 0.0 {
+            state.sprite_direction = -1;
+        }
+    }
 }
+
+/// The flyers whose facing the frame layer owns (vanilla's first `case 2:` branch, NPC.cs 75001-75006): the client draws
+/// their `spriteDirection` from the frame state, not the snapshot.
+pub fn flyer_turns(npc_type: i32) -> bool {
+    FLYER_DIR_GROUP.contains(&npc_type)
+}
+
+const FLYER_DIR_GROUP: [i32; 8] = [2, 190, 191, 192, 193, 194, 317, 318];
 
 #[cfg(test)]
 mod tests {

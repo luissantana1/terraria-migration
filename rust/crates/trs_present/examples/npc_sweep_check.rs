@@ -1,0 +1,184 @@
+//! Plan 69 (7c part 5 step 2): the port's NPC draw and frame selection for every type the all-types sweep dumped.
+//!
+//! `cargo run --release -p trs_present --example npc_sweep_check -- <sweep run log>`: reads the probe's `NPC_SWEEP_ALL`
+//! output (`[draw-state] npc <type><f0|fm|fl>` lines and `[frame-seq] npc <type> t=..` lines, the same formats as the
+//! batch's lines; see `tools/npc-sweep-compare.py`). For each draw state it runs [`npc_draw::generic_draw`] (or the
+//! Deerclops and Faeling draws) and prints the sprites as JSON lines in the `DRAW_RECORD` shape under a `{"mark":"npc <label>"}`
+//! line. For each frame tick it runs [`npc_frame::advance_fx`] (one state per type, seeded from the first tick's
+//! `spriteDirection`) and prints `{"frame":T,"t":tk,"index":..,"dir":..,"counter":..,"handled":..,"dust":..,"gore":..,"emote":..}`.
+//! Compared by the Python tool, not here. The parsing copies `npc_draw_check`, which stays as it is.
+
+use std::io::BufRead;
+use std::collections::HashMap;
+
+use terraria_rs::sim::snapshot::{trail_of, TrailPoint, TrailRow};
+use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
+use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
+use trs_render::TextureId;
+use trs_world::rng::UnifiedRandom;
+
+fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
+    let (a, b) = s.split_once(',').expect("pair");
+    (a.parse().ok().expect("a"), b.parse().ok().expect("b"))
+}
+
+fn quad(s: &str) -> [i32; 4] {
+    let v: Vec<i32> = s.split(',').map(|x| x.parse().expect("int")).collect();
+    [v[0], v[1], v[2], v[3]]
+}
+
+fn kvs(tokens: std::str::SplitWhitespace) -> HashMap<String, String> {
+    let mut kv = HashMap::new();
+    for t in tokens {
+        if let Some((k, v)) = t.split_once('=') {
+            kv.insert(k.to_string(), v.to_string());
+        }
+    }
+    kv
+}
+
+fn draw_state(label: &str, kv: &HashMap<String, String>) {
+    let npc_type: i32 = kv["type"].parse().unwrap();
+    let (px, py): (f32, f32) = pair(&kv["pos"]);
+    let (sx, sy): (f32, f32) = pair(&kv["screen"]);
+    let (w, h): (i32, i32) = pair(&kv["size"]);
+    let (tw, th): (i32, i32) = pair(&kv["tex"].replace('x', ","));
+    let (lr, lg, lb, la): (i32, i32, i32, i32) = {
+        let v: Vec<i32> = kv["light"].split(',').map(|x| x.parse().unwrap()).collect();
+        (v[0], v[1], v[2], v[3])
+    };
+    let color: Vec<u8> = kv["color"].split(',').map(|x| x.parse().unwrap()).collect();
+    let n = NpcDraw {
+        npc_type,
+        position: [px, py],
+        width: w,
+        height: h,
+        scale: kv["scale"].parse().unwrap(),
+        rotation: kv["rot"].parse().unwrap(),
+        sprite_direction: kv["dir"].parse().unwrap(),
+        gfx_offset_y: kv["gfxOffY"].parse().unwrap(),
+        alpha: kv["alpha"].parse().unwrap(),
+        color: [color[0], color[1], color[2], color[3]],
+        frame: quad(&kv["frame"]),
+        light: [lr as u8, lg as u8, lb as u8, la as u8],
+        shimmer: kv["shimmer"].parse().unwrap(),
+        num45: 0.0,
+        num46: 0.0,
+        num47: npc_add_height(
+            npc_type,
+            kv["scale"].parse().unwrap(),
+            kv["townNPC"] == "1" && kv["ai0"].parse::<f32>().unwrap() == 5.0,
+            kv["townSlime"] == "1",
+        ),
+        screen: [sx, sy],
+        ai3: 0.0,
+        visual_time: kv["tfve"].parse().unwrap(),
+    };
+    let mut out = Vec::new();
+    if npc_type == 677 {
+        let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
+        let who_am_i: i32 = kv["whoAmI"].parse().unwrap();
+        let points: Vec<TrailPoint> = kv["oldpos"]
+            .split(';')
+            .map(|e| {
+                let (x, y) = e.split_once(':').expect("trail entry");
+                TrailPoint { x: x.parse().unwrap(), y: y.parse().unwrap(), rot: 0.0 }
+            })
+            .collect();
+        let rows = [TrailRow { index: who_am_i, type_: 677, len: points.len() as i32 }];
+        let trail: Vec<[f32; 2]> = trail_of(&rows, &points, who_am_i)
+            .expect("Faeling has a trail row")
+            .iter()
+            .map(|p| [p.x, p.y])
+            .collect();
+        let st = FaelingState { who_am_i, frame_index: frame_y, time: kv["tfve"].parse().unwrap(), trail };
+        faeling_draw(&n, &st, TextureId(npc_type as u32), (tw, th), &mut out);
+    } else if npc_type == 668 {
+        let frame_y: i32 = kv["frame"].split(',').nth(1).unwrap().parse().unwrap();
+        let st = DeerclopsState {
+            frame_index: frame_y,
+            ai0: kv["ai0"].parse().unwrap(),
+            ai1: kv["ai1"].parse().unwrap(),
+            local_ai3: kv["localAI3"].parse().unwrap(),
+            global_time: kv["gt"].parse().unwrap(),
+        };
+        deerclops_draw(&n, &st, TextureId(npc_type as u32), (tw, th), TextureId(1_000_245), &mut out);
+    } else {
+        generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+    }
+    println!("{{\"mark\":\"npc {label}\"}}");
+    for (seq, s) in out.iter().enumerate() {
+        let c: Vec<i32> = s.color.iter().map(|v| (v * 255.0).round() as i32).collect();
+        println!(
+            "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
+            seq + 1,
+            if s.texture == TextureId(1_000_245) { "Images/Extra_245".to_string() } else { format!("Images/NPC_{npc_type}") },
+            s.src[0],
+            s.src[1],
+            s.src[2],
+            s.src[3],
+            s.dst[0],
+            s.dst[1],
+            s.rot,
+            s.origin[0],
+            s.origin[1],
+            s.dst[2] / s.src[2],
+            c[0],
+            c[1],
+            c[2],
+            c[3],
+            if s.flip_x { 1 } else { 0 }
+        );
+    }
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("usage: npc_sweep_check <sweep run log>");
+    let file = std::fs::File::open(&path).expect("open log");
+    let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
+    for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
+        if let Some(rest) = line.strip_prefix("[draw-state] npc ") {
+            let mut tokens = rest.split_whitespace();
+            let label = tokens.next().unwrap().to_string();
+            let kv = kvs(tokens);
+            draw_state(&label, &kv);
+        } else if let Some(rest) = line.strip_prefix("[frame-seq] npc ") {
+            // `<type> t=<tick> ...` (the sweep's frame lines carry no `scen=`).
+            let mut tokens = rest.split_whitespace();
+            let npc_type: i32 = tokens.next().unwrap().parse().unwrap();
+            let kv = kvs(tokens);
+            let tk: i32 = kv["t"].parse().unwrap();
+            let vx: f32 = kv["vx"].parse().unwrap();
+            let vy: f32 = kv["vy"].parse().unwrap();
+            let entry = frames.entry(npc_type).or_insert_with(|| {
+                let st = FrameState { sprite_direction: kv["pre"].parse().unwrap(), ..Default::default() };
+                (st, UnifiedRandom::new(20261207))
+            });
+            let input = FrameInput {
+                npc_type,
+                ai_action: kv["ai"].parse().unwrap(),
+                velocity: [vx, vy],
+                direction: kv["dirIn"].parse().unwrap(),
+                ai2: kv["ai2"].parse().unwrap(),
+                ai0: kv["ai0"].parse().unwrap(),
+                ai1: 0.0,
+                texture_loaded: true,
+                talk: Default::default(),
+            };
+            let mut fx = FrameEffects::default();
+            let handled = advance_fx(&input, &mut entry.0, &mut entry.1, &mut fx);
+            let st = entry.0;
+            println!(
+                "{{\"frame\":{npc_type},\"t\":{tk},\"index\":{},\"dir\":{},\"counter\":{},\"handled\":{},\"dust\":{},\"gore\":{},\"emote\":{}}}",
+                st.frame,
+                st.sprite_direction,
+                st.frame_counter,
+                handled,
+                fx.dust + if fx.burst.is_some() { 8 } else { 0 },
+                if fx.gore_type.is_some() { 1 } else { 0 },
+                // Bubbles: one for `emote`, one for `pick_bubble`, two for the `pair` of 16.
+                (fx.emote.is_some() as u32) + (fx.pick_bubble.is_some() as u32) + if fx.pair.is_some() { 2 } else { 0 },
+            );
+        }
+    }
+}
