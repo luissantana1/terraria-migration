@@ -2759,3 +2759,27 @@ Not ported (frame-only list): 357, 448, 485-487 (tile slope reads, `localAI[0]` 
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
 Probe unchanged. The sweep's `ai[]` at 0 limit applies (the mimics' states 1-8, 145's `ai[1] >= 3`, 390/438's `ai[]` reads are not compared).
+
+## 7c part 5 status (2026-12-07, frame-only blocks batch 3: flyers, fish-free swimmers, bats, critters): 409 PASS
+
+**Port.** `npc_frame_singles.rs` takes 52 more: 113/114, 61, 252/301, 122 (`ai[3]`), 74/297/298/442, 671-675, 362/364/608, 602, 62/66, 156,
+the 63 block (63, 64, 103, 242, 256; its `ai[1] == 1` branch `return`s), 75, 155, 329, 86, 152/158/226, the bat block 48/49/51/93/210/211/316/664,
+330, 42/231-235, 205, 176, 115. `frame_rotation` gains their unconditional `rotation = velocity.X * k` writes (k 0.1, 0.2 for 210/211,
+0.05 for 122, 0.15 for 330). 86: its facing write also runs when `wet`, which the snapshot does not carry; the client draws 86's
+facing from the snapshot, so only the sweep's facing state is affected (the sweep runs dry).
+
+Not ported, with the reason: `wet` (not in the snapshot): 55, 57, 58, 65, 102, 157, 241, 363, 365, 465, 592, 603, 607, 609, 615 (and
+461, 586); `rotation` written only when `velocity.X != 0` (the last write must persist, which the stateless `frame_rotation` cannot
+give): 116, 133 (also `life`), 224, 587; `localAI` writes or tile reads: 221, 357, 448, 485-487, 144; `Main.rand` in the frame: 589, 611,
+689, 150 (dust), 151 (dust); 63/64/103 frames match but their draws do not.
+
+| Measure | Before (`71ad3f2`) | After |
+|---|---|---|
+| PASS | 360 | **409** (+49) |
+| NO_PORT_PATH | 314 | 265 |
+| THROWS / UNSTABLE | 35 / 1 | 35 / 1 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 359 | **408** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical; generated list checked.
+Probe unchanged.

@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 117] = [
+pub const SINGLES: [i32; 169] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -23,6 +23,8 @@ pub const SINGLES: [i32; 117] = [
     624, // 78018
     153, 154, // no case: the aiStyle 39 tail only
     604, 605, 669, 619, 566, 567, 496, 497, 509, 377, 446, 378, 376, 473, 474, 475, 476, 479, 390, 438, 359, 347, 263, 244, // batch 2
+    113, 114, 61, 252, 301, 122, 74, 297, 298, 442, 671, 672, 673, 674, 675, 362, 364, 608, 602, 62, 66, 156, 63, 64, 103, 242, 256, 75, // batch 3
+    155, 329, 86, 152, 158, 226, 48, 49, 51, 93, 210, 211, 316, 664, 330, 42, 231, 232, 233, 234, 235, 205, 176, 115,
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1433,6 +1435,410 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             } else {
                 *fc = 0.0;
                 *frame = 1;
+            }
+        }
+        113 | 114 => {
+            if ai2 == 0.0 {
+                *fc += 1.0;
+                if *fc >= 12.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 0;
+                }
+            } else {
+                *frame = 0;
+                *fc = -60.0;
+            }
+        }
+        61 => {
+            *facing = dir;
+            if vx == 0.0 && vy == 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+                return true;
+            }
+            let (num149, num150) = (5, 5);
+            *fc += 1.0;
+            if *fc >= f64::from(num149 * num150) {
+                *fc = 0.0;
+            }
+            let num151 = (*fc / f64::from(num149)) as i32;
+            *frame = num151 + 1;
+        }
+        252 | 301 => {
+            if t == 301 {
+                if vy == 0.0 {
+                    *facing = -dir;
+                } else {
+                    if f64::from(vx) > 0.5 {
+                        *facing = -1;
+                    }
+                    if f64::from(vx) < -0.5 {
+                        *facing = 1;
+                    }
+                }
+            } else {
+                if f64::from(vx) > 0.5 {
+                    *facing = 1;
+                }
+                if f64::from(vx) < -0.5 {
+                    *facing = -1;
+                }
+            }
+            if vx == 0.0 && vy == 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame > 4 || *frame == 0 {
+                *frame = 1;
+            }
+        }
+        122 => {
+            *facing = dir;
+            let ai3 = input.ai3;
+            if ai3 > 0.0 {
+                let num131 = (ai3 / 8.0) as i32;
+                *fc = 0.0;
+                *frame = num131 + 3;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 3 {
+                *frame = 0;
+            }
+        }
+        74 | 297 | 298 | 442 => {
+            *facing = dir;
+            if vx == 0.0 && vy == 0.0 {
+                *frame = 4;
+                *fc = 0.0;
+                return true;
+            }
+            let num126 = n - 1;
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= num126 {
+                *frame = 0;
+            }
+        }
+        671 | 672 | 673 | 674 | 675 => {
+            *facing = dir;
+            if vx == 0.0 && vy == 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame >= n {
+                *frame = 1;
+            }
+        }
+        362 | 364 | 608 | 602 => {
+            *facing = dir;
+            if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+                return true;
+            }
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 10 {
+                *frame = 3;
+            }
+            if *frame < 3 {
+                *frame = 3;
+            }
+        }
+        62 | 66 => {
+            *facing = dir;
+            let (num6, num7) = (5, 5);
+            *fc += 1.0;
+            if *fc >= f64::from(num6 * num7) {
+                *fc = 0.0;
+            }
+            *frame = (*fc / f64::from(num6)) as i32;
+        }
+        156 => {
+            *facing = dir;
+            *fc += 1.0;
+            if *fc >= 20.0 {
+                *fc = 0.0;
+            }
+            *frame = *fc as i32 / 4;
+        }
+        63 | 64 | 103 | 242 | 256 => {
+            if (t == 63 || t == 64 || t == 103 || t == 242) && ai1 == 1.0 {
+                *fc += 1.0;
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 6 {
+                    *frame = 4;
+                }
+                if *frame < 4 {
+                    *frame = 4;
+                }
+                return true;
+            }
+            *fc += 1.0;
+            if *fc < 6.0 {
+                *frame = 0;
+            } else if *fc < 12.0 {
+                *frame = 1;
+            } else if *fc < 18.0 {
+                *frame = 2;
+            } else {
+                *frame = 3;
+                if *fc >= 23.0 {
+                    *fc = 0.0;
+                }
+            }
+        }
+        75 => {
+            *facing = if vx > 0.0 { 1 } else { -1 };
+            *fc += 1.0;
+            if *fc >= 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        155 => {
+            // `IsABestiaryIconDummy` is false for the layer's NPCs.
+            let mut num288 = *frame;
+            if vy < 0.0 {
+                num288 = 10;
+            } else if vy > 0.0 {
+                num288 = 11;
+            } else if vx == 0.0 {
+                num288 = 0;
+                *fc = 0.0;
+            } else if ((dir > 0 && vx < 0.0) || (dir < 0 && vx > 0.0)) && vx.abs() < 4.0 {
+                *facing = dir;
+                if num288 > 2 {
+                    num288 = 0;
+                    *fc = 0.0;
+                }
+                if num288 < 2 {
+                    *fc += 1.0;
+                    if *fc > 5.0 {
+                        *fc = 0.0;
+                        num288 += 1;
+                    }
+                } else {
+                    *fc = 0.0;
+                }
+            } else {
+                *facing = if !(vx < 0.0) { 1 } else { -1 };
+                *fc += f64::from(vx.abs() * 0.4);
+                if num288 == 10 || num288 == 11 {
+                    num288 = 12;
+                    *fc = 0.0;
+                } else if *fc > 8.0 {
+                    *fc -= 8.0;
+                    num288 += 1;
+                    if num288 > 9 {
+                        num288 = 3;
+                    }
+                }
+            }
+            *frame = num288;
+        }
+        329 => {
+            if vy > 0.0 {
+                *frame = 3;
+                *fc = 0.0;
+                return true;
+            }
+            if vy < 0.0 {
+                *frame = 2;
+                *fc = 0.0;
+                return true;
+            }
+            *facing = dir;
+            *fc += f64::from(vx.abs() * 0.4);
+            if *fc > 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                if *frame > 9 {
+                    *frame = 2;
+                }
+            }
+        }
+        86 => {
+            // `velocity.Y == 0f || wet`: the snapshot does not carry `wet`, so the facing write while swimming airborne is not
+            // made here; the client draws this type's facing from the snapshot, not from this state.
+            if vy == 0.0 {
+                *facing = if vx < -2.0 {
+                    -1
+                } else if vx > 2.0 {
+                    1
+                } else {
+                    dir
+                };
+            }
+            if vy != 0.0 {
+                *frame = 15;
+                *fc = 0.0;
+                return true;
+            }
+            if vx == 0.0 {
+                *fc = 0.0;
+                *frame = 0;
+                return true;
+            }
+            if vx.abs() < 3.0 {
+                *fc += f64::from(vx.abs());
+                if *fc >= 6.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= 9 {
+                        *frame = 1;
+                    }
+                    if *frame <= 0 {
+                        *frame = 1;
+                    }
+                }
+                return true;
+            }
+            *fc += f64::from(vx.abs());
+            if *fc >= 10.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= 15 {
+                    *frame = 9;
+                }
+                if *frame <= 8 {
+                    *frame = 9;
+                }
+            }
+        }
+        152 | 158 | 226 => {
+            // 150 and 151 (dust from `Main.rand` and every tick) are not in this block's port.
+            if vx > 0.0 {
+                *facing = 1;
+            }
+            if vx < 0.0 {
+                *facing = -1;
+            }
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 4 {
+                *frame = 0;
+            }
+        }
+        48 | 49 | 51 | 93 | 210 | 211 | 316 | 664 => {
+            // 60 and 634 (dust) and 82, 137, 182, 253, 662 (own draws) are not in this port.
+            if vx > 0.0 {
+                *facing = 1;
+            }
+            if vx < 0.0 {
+                *facing = -1;
+            }
+            if t == 210 || t == 211 {
+                *fc += 1.0;
+            }
+            *fc += 1.0;
+            let mut num296 = 6;
+            let mut num297 = n;
+            if t == 49 || t == 51 {
+                num297 -= 1;
+            }
+            if t == 48 {
+                num296 = 5;
+            }
+            if *fc >= f64::from(num296) {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= num297 {
+                *frame = 0;
+            }
+        }
+        330 => {
+            if vx > 0.0 {
+                *facing = 1;
+            }
+            if vx < 0.0 {
+                *facing = -1;
+            }
+            *fc += 1.0;
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        42 | 231 | 232 | 233 | 234 | 235 | 205 => {
+            *fc += if t == 205 { 0.5 } else { 1.0 };
+            if *fc < 2.0 {
+                *frame = 0;
+            } else if *fc < 4.0 {
+                *frame = 1;
+            } else if *fc < 6.0 {
+                *frame = 2;
+            } else if *fc < 8.0 {
+                *frame = 1;
+            } else {
+                *fc = 0.0;
+            }
+        }
+        176 => {
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame > 1 {
+                *frame = 0;
+            }
+        }
+        115 => {
+            *fc += 1.0;
+            if *fc < 3.0 {
+                *frame = 0;
+            } else if *fc < 6.0 {
+                *frame = 1;
+            } else if *fc < 12.0 {
+                *frame = 2;
+            } else if *fc < 15.0 {
+                *frame = 1;
+            }
+            if *fc == 15.0 {
+                *fc = 0.0;
             }
         }
         _ => return false,
