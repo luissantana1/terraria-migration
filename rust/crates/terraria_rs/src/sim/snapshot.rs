@@ -125,7 +125,9 @@ pub struct Snapshot {
 /// (u32), the row count (u32), the world part as its packed bytes and the rows as packed bytes, little-endian.
 pub const DUMP_MAGIC: &[u8; 8] = b"TRSSNAP1";
 
-/// Decode a snapshot dump. Fails on a wrong magic, a different version or a short file.
+/// Decode a snapshot dump. Fails on a wrong magic, a different version or a short file. The trail side table follows the
+/// rows (plan 69, 7c part 4): a u32 row count, a u32 point count, the packed [`TrailRow`]s and [`TrailPoint`]s. A dump
+/// that ends at its rows (written before the table) reads with empty trails.
 pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
     let world_size = std::mem::size_of::<WorldSnap>();
     let row_size = std::mem::size_of::<EntitySnap>();
@@ -137,7 +139,8 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         return Err(format!("dump version {version}, this build reads {SNAP_VERSION}"));
     }
     let count = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    if bytes.len() != 16 + world_size + count * row_size {
+    let rows_end = 16 + world_size + count * row_size;
+    if bytes.len() < rows_end {
         return Err(format!("dump length {} does not match {count} rows", bytes.len()));
     }
     // SAFETY: the lengths were checked above, and both types are `repr(C, packed)` plain data (every bit pattern is a
@@ -148,8 +151,35 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_size + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    // The dump carries the entity rows only; the trail side table is read through the FFI (`trs_sim_snapshot_read_trails`).
-    Ok(Snapshot { world, entities, ..Snapshot::default() })
+    let (trail_rows, trail_points) = if bytes.len() == rows_end { (Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
+    Ok(Snapshot { world, entities, trail_rows, trail_points })
+}
+
+/// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points.
+fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>), String> {
+    let (row_size, point_size) = (std::mem::size_of::<TrailRow>(), std::mem::size_of::<TrailPoint>());
+    if bytes.len() < 8 {
+        return Err(format!("dump has {} bytes after the rows, not a trail table", bytes.len()));
+    }
+    let nrows = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+    let npoints = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+    if bytes.len() != 8 + nrows * row_size + npoints * point_size {
+        return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
+    }
+    let mut rows = Vec::with_capacity(nrows);
+    for k in 0..nrows {
+        let at = 8 + k * row_size;
+        // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
+        rows.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const TrailRow) });
+    }
+    let base = 8 + nrows * row_size;
+    let mut points = Vec::with_capacity(npoints);
+    for k in 0..npoints {
+        let at = base + k * point_size;
+        // SAFETY: as above.
+        points.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const TrailPoint) });
+    }
+    Ok((rows, points))
 }
 
 #[cfg(test)]
@@ -186,6 +216,38 @@ mod dump_tests {
         let mut old = bytes.clone();
         old[8] = 1;
         assert!(decode_dump(&old).is_err());
+    }
+
+    #[test]
+    fn a_dump_with_its_trail_table_reads_the_trail_of_each_row() {
+        // The C# host writes the trail table after the rows: a u32 row count, a u32 point count, the packed rows and points.
+        let row = EntitySnap { kind: SNAP_NPC, index: 4, type_: 677, ..EntitySnap::default() };
+        let trail_row = TrailRow { index: 4, type_: 677, len: 2 };
+        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5 }, TrailPoint { x: 3.0, y: 4.0, rot: -0.5 }];
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(unsafe { &std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(WorldSnap::default()) });
+        bytes.extend_from_slice(unsafe { &std::mem::transmute::<EntitySnap, [u8; std::mem::size_of::<EntitySnap>()]>(row) });
+        let without = bytes.clone();
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(unsafe { &std::mem::transmute::<TrailRow, [u8; std::mem::size_of::<TrailRow>()]>(trail_row) });
+        for p in points {
+            bytes.extend_from_slice(unsafe { &std::mem::transmute::<TrailPoint, [u8; std::mem::size_of::<TrailPoint>()]>(p) });
+        }
+        let snap = decode_dump(&bytes).unwrap();
+        assert_eq!(snap.entities, vec![row]);
+        assert_eq!(snap.trail_rows, vec![trail_row]);
+        assert_eq!(snap.trail_points, points.to_vec());
+        assert_eq!(trail_of(&snap.trail_rows, &snap.trail_points, 4).unwrap(), &points[..]);
+        // A dump that ends at its rows reads with no trails; a table that does not match its counts is refused.
+        let old = decode_dump(&without).unwrap();
+        assert!(old.trail_rows.is_empty() && old.trail_points.is_empty());
+        let mut short = bytes.clone();
+        short.pop();
+        assert!(decode_dump(&short).is_err());
     }
 }
 

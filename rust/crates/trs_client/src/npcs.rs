@@ -18,11 +18,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use terraria_rs::sim::snapshot::{EntitySnap, SNAP_NPC};
+use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, SNAP_NPC};
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
-use trs_present::npc_draw::{generic_draw, npc_add_height, NpcDraw};
+use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_present::npc_frame_count::frame_count;
@@ -53,10 +53,13 @@ const SEED: i32 = 2;
 ///   632, 633, 637, 638, 656, 670, 678, 679, 680, 682, 684, 44, 77. Their dust bursts, gore and emotes are spawned by
 ///   [`Effects::spawn_npc_effects`]; the emotes of `ai[0]` 3/4, 7/19 and 16/17 (`PickNPCEmote`) are not made yet.
 ///
-/// Not here, and why (plan 69, 7c part 4 status): 668 and 677 (their own draws, which the layer does not call yet);
-/// 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask draws not ported); 681 (portrait shader) and 683 and 687
-/// (the time-dependent GetAlpha); 676 (the same portrait shader).
-pub const PORTED_DRAW: [i32; 83] = [
+/// 668 (the Deerclops) and 677 (the Faeling) have their own draws (`deerclops_draw`, `faeling_draw`): the layer calls them.
+/// 668's frame is the simulation's (the snapshot's `frame`, from `frame_sim`), so it has no frame group here. 677 reads its
+/// trail from the dump's trail table; without that table the layer keeps its stand-in box.
+///
+/// Not here, and why (plan 69, 7c part 4 status): 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask draws not
+/// ported); 681 (portrait shader) and 683 and 687 (the time-dependent GetAlpha); 676 (the same portrait shader).
+pub const PORTED_DRAW: [i32; 85] = [
     1, 2, 16, 169, //
     3, 52, 53, 132, 161, 186, 187, 188, 189, 200, 223, 251, 254, 255, 319, 320, 321, 331, 332, 342, 536, 590, 691, //
     430, 431, 432, 433, 434, 435, 436, 591, //
@@ -64,7 +67,8 @@ pub const PORTED_DRAW: [i32; 83] = [
     17, 18, 19, 20, 22, 26, 27, 28, 37, 38, 54, 107, 142, 159, 167, 178, 197, 201, 202, 228, 229, 294, 295, 296, 326, 353,
     368, 462, 489, 534, 550, 588, 632, 633, //
     637, 638, 656, 670, 678, 679, 680, 682, 684, //
-    44, 77,
+    44, 77, //
+    668, 677,
 ];
 
 /// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
@@ -92,6 +96,7 @@ pub struct Row {
     pub hide: bool,
     pub ai: [f32; 4],
     pub ai_action: i32,
+    pub local_ai3: f32,
 }
 
 impl Row {
@@ -115,11 +120,12 @@ impl Row {
             hide: r.hide != 0,
             ai: r.ai,
             ai_action: r.ai_action,
+            local_ai3: r.local_ai[3],
         }
     }
 }
 
-/// Whether the layer draws this row (otherwise it is a stand-in).
+/// Whether the layer's dispatch covers this row's type and state (see [`Npcs::drawn_by_layer`] for the rest).
 pub fn ported(r: &Row) -> bool {
     PORTED_DRAW.contains(&r.type_) && !(r.type_ == 1 && r.ai[1].fract() == 0.0 && TYPE1_ALPHA_CASES.contains(&(r.ai[1] as i32)))
 }
@@ -154,12 +160,17 @@ struct Slot {
 /// The NPC layer of the client.
 pub struct Npcs {
     rows: Vec<Row>,
+    /// The trail side table of the dump (the NPCs whose draw reads `oldPos`), see [`trail_of`].
+    trail_rows: Vec<TrailRow>,
+    trail_points: Vec<TrailPoint>,
     slots: Vec<Slot>,
     rng: UnifiedRandom,
     accumulator: f64,
     ticks: u64,
     /// Textures of the ported types that have loaded: the id and the size.
     tex: BTreeMap<i32, (TextureId, (i32, i32))>,
+    /// The Deerclops' glow sheet (`Extra_245`), once loaded.
+    glow: Option<(TextureId, (i32, i32))>,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -173,22 +184,39 @@ impl Npcs {
         if std::env::var("TRS_NPCS").ok().as_deref() != Some("1") {
             return None;
         }
-        let rows: Vec<Row> = crate::entities::source_rows().iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
+        let snap = crate::entities::source_snapshot();
+        let rows: Vec<Row> = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
         let ported_rows = rows.iter().filter(|r| ported(r)).count();
-        eprintln!("[client] NPCs on (TRS_NPCS=1): {} NPC rows, {} with a ported draw {:?}", rows.len(), ported_rows, PORTED_DRAW);
-        let mut n = Self::new(rows);
+        eprintln!(
+            "[client] NPCs on (TRS_NPCS=1): {} NPC rows, {} with a ported draw {:?}, {} trail rows",
+            rows.len(),
+            ported_rows,
+            PORTED_DRAW,
+            snap.trail_rows.len()
+        );
+        let mut n = Self::new(rows).with_trails(snap.trail_rows, snap.trail_points);
         n.log = std::env::var("TRS_NPCS_LOG").ok().as_deref() == Some("1");
         Some(n)
+    }
+
+    /// The trail table of the dump (rows and points, see `terraria_rs::sim::snapshot::trail_of`).
+    pub fn with_trails(mut self, rows: Vec<TrailRow>, points: Vec<TrailPoint>) -> Self {
+        self.trail_rows = rows;
+        self.trail_points = points;
+        self
     }
 
     pub fn new(rows: Vec<Row>) -> Self {
         Self {
             rows,
+            trail_rows: Vec::new(),
+            trail_points: Vec::new(),
             slots: Vec::new(),
             rng: UnifiedRandom::new(SEED),
             accumulator: 0.0,
             ticks: 0,
             tex: BTreeMap::new(),
+            glow: None,
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
@@ -215,6 +243,18 @@ impl Npcs {
                 }
             }
         }
+        if self.glow.is_none() && self.rows.iter().any(|r| r.type_ == 668) {
+            if let Some(id) = content.texture("Images/Extra_245", renderer) {
+                if let Some((w, h)) = size_of(id) {
+                    self.glow = Some((id, (w as i32, h as i32)));
+                }
+            }
+        }
+    }
+
+    /// Whether the layer draws this row: its type is ported, and a 677 has its trail in the dump.
+    fn drawn_by_layer(&self, r: &Row) -> bool {
+        ported(r) && (r.type_ != 677 || trail_of(&self.trail_rows, &self.trail_points, r.index as i32).is_some())
     }
 
     /// Advances the draw-time frames for the ticks due for `elapsed`. Returns the effects those ticks made, for the caller
@@ -283,7 +323,11 @@ impl Npcs {
         let (cam, _, _) = Effects::screen(v, px);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();
-        for r in self.rows.iter().filter(|r| ported(r)) {
+        // The visual clock: `Main.timeForVisualEffects` (one per tick) and `Main.GlobalTimeWrappedHourly` (seconds, wrapped
+        // at an hour). The client counts its own ticks, so the phase of these glows is the client's, not vanilla's.
+        let time_for_visual_effects = self.ticks as f64;
+        let global_time = ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32;
+        for r in self.rows.iter().filter(|r| self.drawn_by_layer(r)) {
             if r.hide {
                 frame.hidden += 1;
                 continue;
@@ -292,6 +336,10 @@ impl Npcs {
                 frame.waiting += 1;
                 continue;
             };
+            if r.type_ == 668 && self.glow.is_none() {
+                frame.waiting += 1;
+                continue;
+            }
             let frames = frame_count(r.type_).max(1);
             let frame_h = th / frames;
             let state = self.slots.get(r.index).map_or(FrameState::default(), |s| s.state);
@@ -325,7 +373,21 @@ impl Npcs {
                 ai3: r.ai[3],
             };
             let mut local = Vec::new();
-            generic_draw(&n, tex, (tw, th), &mut local);
+            match r.type_ {
+                // The Deerclops: its frame is the snapshot's (`frame_sim` keeps it), and its glow sheet is `Extra_245`.
+                668 => {
+                    let st = DeerclopsState { frame_index: r.snap.frame, ai0: r.ai[0], ai1: r.ai[1], local_ai3: r.local_ai3, global_time };
+                    let glow = self.glow.map_or(tex, |g| g.0);
+                    deerclops_draw(&n, &st, tex, (tw, th), glow, &mut local);
+                }
+                // The Faeling: its cell row is the layer's frame, and its trail is the dump's trail table.
+                677 => {
+                    let trail = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
+                    let st = FaelingState { who_am_i: r.index as i32, frame_index: state.frame, time: time_for_visual_effects, trail };
+                    faeling_draw(&n, &st, tex, (tw, th), &mut local);
+                }
+                _ => generic_draw(&n, tex, (tw, th), &mut local),
+            }
             let sprites = zoomed(local, v.zoom);
             if self.log {
                 if let Some(s) = sprites.first() {
@@ -345,7 +407,7 @@ impl Npcs {
 
     /// The stand-in boxes of the NPC rows the layer does not draw (ported rows are drawn by [`Npcs::draw`]).
     pub fn stand_in_views(&mut self) -> Vec<EntityView> {
-        let views: Vec<EntityView> = self.rows.iter().filter(|r| !ported(r)).filter_map(|r| view_of(&r.snap)).collect();
+        let views: Vec<EntityView> = self.rows.iter().filter(|r| !self.drawn_by_layer(r)).filter_map(|r| view_of(&r.snap)).collect();
         self.frame.stand_in = views.len() as u32;
         self.total.stand_in += views.len() as u32;
         views
@@ -390,7 +452,7 @@ mod tests {
         assert!(ported(&Row::of(&row(0, 169))));
         assert!(ported(&Row::of(&row(0, 637))));
         assert!(!ported(&Row::of(&row(0, 5))));
-        assert!(!ported(&Row::of(&row(0, 668))));
+        assert!(ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
         assert!(!ported(&Row::of(&r)));
@@ -405,6 +467,10 @@ mod tests {
         // the effects layer (`spawn_npc_effects`), and their PickNPCEmote states are not handled (not tested here).
         let mut rng = UnifiedRandom::new(SEED);
         for &t in PORTED_DRAW.iter() {
+            // The Deerclops (668) has no frame group here: its frame is the simulation's (the snapshot's `frame`).
+            if t == 668 {
+                continue;
+            }
             let skeleton = [21, 31, 73].contains(&t);
             let input = FrameInput {
                 npc_type: t,
@@ -438,6 +504,16 @@ mod tests {
         assert_eq!(n.slots[3].state.sprite_direction, -1);
         assert_eq!(n.slots[3].state.frame, 0);
         assert_eq!(n.slots[0].npc_type, 0);
+    }
+
+    #[test]
+    fn a_faeling_without_its_trail_row_stays_a_stand_in() {
+        // 677 reads its trail from the dump's trail table: a row with no trail (an older dump) keeps the stand-in box.
+        let mut n = Npcs::new(vec![Row::of(&row(4, 677)), Row::of(&row(5, 677))]);
+        assert_eq!(n.stand_in_views().len(), 2);
+        n = n.with_trails(vec![TrailRow { index: 4, type_: 677, len: 2 }], vec![TrailPoint::default(), TrailPoint::default()]);
+        let views = n.stand_in_views();
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![677]);
     }
 
     #[test]

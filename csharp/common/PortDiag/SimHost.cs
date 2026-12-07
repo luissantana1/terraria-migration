@@ -252,7 +252,7 @@ internal static unsafe class SimHost
 		fixed (NativeTrailRow* pr = _trailRows) fixed (NativeTrailPoint* pp = _trailPoints) trs_sim_snapshot_push_trails(pr, nt, pp, np);
 		trs_sim_snapshot_publish();
 		Entities += n;
-		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n);
+		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np);
 	}
 
 	// Version 4: the trail side table, from the NPCs in NpcTrailReaders.Types (slot order). Each row's length is the set's
@@ -294,10 +294,14 @@ internal static unsafe class SimHost
 	// Rewritten every tick; the file is complete after the run's last tick.
 	internal static readonly string DumpPath = Environment.GetEnvironmentVariable("SIM_SNAPSHOT_DUMP");
 
-	private static void WriteDump(NativeWorldSnap world, int n)
+	// The dump: the header, the world part, the rows, then (plan 69, 7c part 4) the trail side table: a u32 row count, a
+	// u32 point count, the packed trail rows and the packed trail points. Terraria_rs::sim::snapshot::decode_dump reads
+	// a dump with or without the table.
+	private static void WriteDump(NativeWorldSnap world, int n, int nt, int np)
 	{
-		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap);
-		byte[] bytes = new byte[16 + ws + n * rs];
+		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint);
+		int trailAt = 16 + ws + n * rs;
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -310,6 +314,23 @@ internal static unsafe class SimHost
 			byte* pr = (byte*)&row;
 			int at = 16 + ws + k * rs;
 			for (int i = 0; i < rs; i++) bytes[at + i] = pr[i];
+		}
+		WriteU32(bytes, trailAt, (uint)nt);
+		WriteU32(bytes, trailAt + 4, (uint)np);
+		int tat = trailAt + 8;
+		for (int k = 0; k < nt; k++)
+		{
+			NativeTrailRow trow = _trailRows[k];
+			byte* pt = (byte*)&trow;
+			for (int i = 0; i < trs; i++) bytes[tat + i] = pt[i];
+			tat += trs;
+		}
+		for (int k = 0; k < np; k++)
+		{
+			NativeTrailPoint tp = _trailPoints[k];
+			byte* pp = (byte*)&tp;
+			for (int i = 0; i < tps; i++) bytes[tat + i] = pp[i];
+			tat += tps;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}

@@ -49,7 +49,6 @@ fn main() {
     // Dust, gore and NPCs need this many ticks after every texture has loaded before the frame is taken (an NPC frame
     // advances only once its sheet is loaded, so the ticks are counted from then; each loop pass is one tick).
     let ticks_needed = if effects.is_some() || npcs.is_some() { 180 } else { 0 };
-    let mut ticks = 0;
     let mut ready_ticks = 0;
     let tick = Duration::from_secs_f64(1.0 / 60.0);
     // Draw until every texture the view needs has arrived and uploaded.
@@ -81,7 +80,6 @@ fn main() {
         }
         let sky = view.sky_color.map(|v| v as f32 / 255.0);
         renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
-        ticks += 1;
         let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
         let npc_waiting = npcs.as_ref().map_or(0, |n| n.frame.waiting as usize);
         if view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0 {
