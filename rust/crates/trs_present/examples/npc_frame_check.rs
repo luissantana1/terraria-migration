@@ -34,8 +34,10 @@ struct Counts {
     culled: u32,
     /// Bubbles whose anchor (the NPC or its neighbour, `fxanc`) differs from the port's (plan 69, 7c part 4, step 1).
     anchor: u32,
-    /// Ticks whose bubble counts differ: a pair (two bubbles) or a bubble on one side only (`ai[0]` 16, step 2).
+    /// Pairs (`ai[0]` 16) whose emote ids leave the fixed set (36-38, 33-35).
     pair: u32,
+    /// Ticks where vanilla wrote this NPC's own localAI[2] or [3] (must be none).
+    self_written: u32,
 }
 
 /// The slots of the scenario NPC and its neighbour in the probe (`DrawRecordProbe.cs`, the `n` scenarios).
@@ -51,6 +53,8 @@ fn main() {
     let mut prev_counter: HashMap<String, f64> = HashMap::new();
     // The effects' random draws: the port's presentation stream (vanilla's draws differ by design).
     let mut rng = UnifiedRandom::new(20261207);
+    // The presentation overlay of localAI[2], localAI[3] (`ai[0]` 16): per scenario key for the NPC and its neighbour.
+    let mut overlay: HashMap<String, [i32; 2]> = HashMap::new();
     for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
         let Some(rest) = line.strip_prefix("[frame-seq] npc ") else { continue };
         let mut tokens = rest.split(' ');
@@ -69,10 +73,13 @@ fn main() {
         // The emote exchange's inputs (`ct` CanTalk of this NPC, `nbt` the neighbour's type or -1, `nbct` its CanTalk). The
         // probe's neighbour has no local counters at the start, as the port's overlay (reset on spawn).
         let nb_type: i32 = kv.get("nbt").map_or(-1, |v| v.parse().unwrap());
+        let nbkey = format!("{key}/nb");
+        let self_local = overlay.get(&key).copied().unwrap_or([0, 0]);
+        let nb_local = overlay.get(&nbkey).copied().unwrap_or([0, 0]);
         let talk = Talk {
             can_talk: kv.get("ct") == Some(&"1"),
-            local_ai: [0, 0],
-            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: [0, 0] }),
+            local_ai: self_local,
+            neighbour: (nb_type >= 0).then(|| Neighbour { npc_type: nb_type, can_talk: kv.get("nbct") == Some(&"1"), local_ai: nb_local }),
         };
         let input = FrameInput {
             npc_type,
@@ -94,6 +101,9 @@ fn main() {
         }
         let mut fx = FrameEffects::default();
         let handled = advance_fx(&input, state, &mut rng, &mut fx);
+        if let Some(k) = fx.neighbour_bump {
+            overlay.entry(nbkey).or_insert([0, 0])[k] += 1;
+        }
         let index: i32 = kv["index"].parse().unwrap();
         let counter: f64 = kv["counter"].parse().unwrap();
         let dir: i32 = kv["dir"].parse().unwrap();
@@ -145,34 +155,58 @@ fn main() {
             c.gore_vanilla += vanilla;
             c.gore_port += u32::from(fx.gore_type.is_some());
         }
-        if let Some(anc) = kv.get("fxanc") {
-            // The anchor of the bubble (the probe's `fxanc`, -1 for none), compared where the scenario has a neighbour.
-            if nb_type >= 0 {
-                let vanilla_anchor: i32 = anc.parse().unwrap();
-                let port_anchor = fx.pick_bubble.map_or(-1, |pb| if pb.on_neighbour { NB_SLOT } else { SELF_SLOT });
-                if port_anchor != vanilla_anchor {
+        // Bubbles: every bubble of the tick (vanilla's `fxb`: time@anchor) against the port's (the fixed emote of 11 and 24,
+        // the picked bubble of 3/4 and 7/19, the pair of 16). The anchors: the NPC's slot, the neighbour's slot (`n` scenarios)
+        // or 0 (the scenario NPC is not in the array; its whoAmI is 0).
+        let self_slot = if nb_type >= 0 { SELF_SLOT } else { 0 };
+        if let Some(b) = kv.get("fxb") {
+            let mut vanilla: Vec<(i32, i32)> = if *b == "-" {
+                Vec::new()
+            } else {
+                b.split(';').map(|x| {
+                    let (t, a) = x.split_once('@').expect("time@anchor");
+                    (t.parse().unwrap(), a.parse().unwrap())
+                }).collect()
+            };
+            let mut port: Vec<(i32, i32)> = Vec::new();
+            if let Some((_, time)) = fx.emote {
+                port.push((time, self_slot));
+            }
+            if let Some(pb) = fx.pick_bubble {
+                port.push((pb.time, if pb.on_neighbour { NB_SLOT } else { self_slot }));
+            }
+            if let Some(p) = fx.pair {
+                port.push((p.time, self_slot));
+                port.push((p.time, NB_SLOT));
+            }
+            vanilla.sort();
+            port.sort();
+            c.emote_bubbles += vanilla.len() as u32;
+            if vanilla != port {
+                let times_v: Vec<i32> = vanilla.iter().map(|x| x.0).collect();
+                let times_p: Vec<i32> = port.iter().map(|x| x.0).collect();
+                if times_v == times_p {
                     c.anchor += 1;
+                } else {
+                    c.emote += 1;
                 }
             }
         }
-        if let Some(e) = kv.get("fxemote") {
-            // The frame path picks the bubble's time (`pick_bubble`); the emote id is PickNPCEmote's random pick, checked
-            // by emote_pick_check on its own. So: the bubble's presence and time must match vanilla's.
-            if let Some((id, time)) = fx.emote {
-                // ai[0] 11 and 24: the id is fixed, so the whole pair is exact.
-                if *e != format!("{id},{time}") {
-                    c.emote += 1;
-                }
-            } else {
-                let vanilla_time = e.split_once(',').map_or("-".to_string(), |(_, t)| t.to_string());
-                let port_time = fx.pick_bubble.map_or("-".to_string(), |pb| pb.time.to_string());
-                if vanilla_time != port_time {
-                    c.emote += 1;
-                }
-                if vanilla_time != "-" {
-                    c.emote_bubbles += 1;
-                }
+        // The emote ids of a pair are fixed (36-38, or 33-35 at the third counter); vanilla's and the port's must be in the set.
+        if let (Some(ids), true) = (kv.get("fxe"), fx.pair.is_some()) {
+            if *ids != "-" && !ids.split(';').all(|i| (33..=38).contains(&i.parse::<i32>().unwrap())) {
+                c.pair += 1;
             }
+        }
+        // The emote ids of ai[0] 11 and 24 are fixed: the whole pair is exact.
+        if let (Some((id, time)), Some(e)) = (fx.emote, kv.get("fxemote")) {
+            if *e != format!("{id},{time}") {
+                c.emote += 1;
+            }
+        }
+        // vanilla never writes this NPC's own localAI[2] and [3] in the emote exchange (only the neighbour's).
+        if kv.get("sl") != Some(&"0,0") && nb_type >= 0 {
+            c.self_written += 1;
         }
     }
     let mut keys: Vec<String> = counts.keys().cloned().collect();
@@ -182,6 +216,7 @@ fn main() {
     let mut reset_total = 0u32;
     let mut bubbles_total = 0u32;
     let mut anchor_total = 0u32;
+    let (mut pair_total, mut self_total) = (0u32, 0u32);
     let (mut gore_v, mut gore_p) = (0u32, 0u32);
     for k in &keys {
         let c = &counts[k];
@@ -203,6 +238,8 @@ fn main() {
         reset_total += c.random_reset;
         bubbles_total += c.emote_bubbles;
         anchor_total += c.anchor;
+        pair_total += c.pair;
+        self_total += c.self_written;
     }
     println!(
         "TOTAL keys {} ticks {} index {} counter {} spriteDirection {} not handled {} dust {} gore {} emote {}",
@@ -210,7 +247,8 @@ fn main() {
     );
     println!("random reset ticks (ai[0] 11, not compared) {reset_total}; dust candidates dropped by vanilla's NewDust (not compared) {culled_total}");
     println!("bubbles (ai[0] 7/19 and others, time compared, emote id by emote_pick_check): {bubbles_total}");
-    println!("bubble anchors (ai[0] 3/4 neighbour scenarios): mismatches {anchor_total}");
+    println!("bubble sets (all bubbles per tick): anchor-only mismatches {anchor_total} (the emote total above also counts time mismatches)");
+    println!("pair emote ids out of the fixed set: {pair_total}; vanilla writes to the NPC's own counters: {self_total}");
     println!("gore spawns in ai[0] 11 bursts (random, not compared): vanilla {gore_v}, port {gore_p}");
 }
 

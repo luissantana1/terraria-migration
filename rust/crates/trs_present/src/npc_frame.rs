@@ -1766,6 +1766,27 @@ mod tests {
     }
 
     #[test]
+    fn talk_pair_bumps_only_the_neighbours_counter_and_only_when_the_counters_allow() {
+        // With both counters at 0 the pair always picks 2 (no bump), so the probe's fixture never moves them. With this
+        // NPC's localAI[3] at 1 the first draw of 0 is allowed (the neighbour's localAI[2] 0 < 1): the bump is index 1.
+        let mut bumps = Vec::new();
+        for seed in 1..=40 {
+            let mut rng = UnifiedRandom::new(seed);
+            let mut st = FrameState { frame_counter: 39.0, ..FrameState::default() };
+            let mut i = talking(16.0, true);
+            i.talk.local_ai = [0, 1];
+            let mut fx = FrameEffects::default();
+            advance_fx(&i, &mut st, &mut rng, &mut fx);
+            assert!(fx.pair.is_some(), "frameCounter 40 makes the pair");
+            if let Some(k) = fx.neighbour_bump {
+                bumps.push(k);
+            }
+        }
+        assert!(!bumps.is_empty(), "some seed takes the bump");
+        assert!(bumps.iter().all(|&k| k == 1), "the bump is the neighbour's localAI[3] (index 1)");
+    }
+
+    #[test]
     fn talk_pair_needs_the_effects_and_the_neighbour_when_it_talks() {
         let mut st = FrameState::default();
         let mut rng = UnifiedRandom::new(8);

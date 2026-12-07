@@ -791,7 +791,7 @@ internal sealed class DrawProbeGame : Main
 			// Plan 69, 7c part 4 step 1 (2026-12-07): the emote exchange of ai[0] 3 and 4 with a neighbour in Main.npc[NB_SLOT]
 			// (`n` scenarios: "a3n22" is ai[0] 3 with a Guide neighbour, "a3n1" with a blue slime that cannot talk). The scenario
 			// NPC sits in Main.npc[SELF_SLOT] and its ai[2] is the neighbour's slot.
-			string[] nbScen = { "a3n22", "a4n22", "a3n1" };
+			string[] nbScen = { "a3n22", "a4n22", "a3n1", "a16n22", "a17n22", "a16n1" };
 			string[] withNb = new string[scenList.Length + nbScen.Length];
 			scenList.CopyTo(withNb, 0);
 			nbScen.CopyTo(withNb, scenList.Length);
@@ -851,13 +851,21 @@ internal sealed class DrawProbeGame : Main
 					int goreNew = CountActiveGore(580, 582) - goreBefore;
 					string emoteText = "-";
 					string ancText = "-1";
+					// Every new bubble of the tick: `time@anchor` (anchor = the NPC's whoAmI, -1 for none) and its emote id.
+					var newBubbles = new List<string>();
+					var newIds = new List<string>();
 					foreach (var kv in EmoteBubble.byID)
 						if (!emoteIds.Contains(kv.Key))
 						{
 							emoteText = kv.Value.emote + "," + kv.Value.lifeTime;
-							ancText = ((kv.Value.anchor.entity as NPC) != null ? (kv.Value.anchor.entity as NPC).whoAmI : -1).ToString();
+							int anc = (kv.Value.anchor.entity as NPC) != null ? (kv.Value.anchor.entity as NPC).whoAmI : -1;
+							ancText = anc.ToString();
+							newBubbles.Add(kv.Value.lifeTime + "@" + anc);
+							newIds.Add(kv.Value.emote.ToString());
 						}
-					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText + " ct=" + (pn.CanTalk ? 1 : 0) + " nbt=" + (nbNpc != null ? nbNpc.type : -1) + " nbct=" + (nbNpc != null && nbNpc.CanTalk ? 1 : 0) + " fxanc=" + ancText);
+					string fxb = newBubbles.Count == 0 ? "-" : string.Join(";", newBubbles);
+					string fxe = newIds.Count == 0 ? "-" : string.Join(";", newIds);
+					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText + " ct=" + (pn.CanTalk ? 1 : 0) + " nbt=" + (nbNpc != null ? nbNpc.type : -1) + " nbct=" + (nbNpc != null && nbNpc.CanTalk ? 1 : 0) + " fxanc=" + ancText + " fxb=" + fxb + " fxe=" + fxe + " sl=" + pn.localAI[2].ToString("R", fic2) + "," + pn.localAI[3].ToString("R", fic2) + " nbl=" + (nbNpc != null ? nbNpc.localAI[2].ToString("R", fic2) + "," + nbNpc.localAI[3].ToString("R", fic2) : "-"));
 					if (nbNpc != null)
 					{
 						// Restore the slots: empty NPCs, as the other scenarios see them.
