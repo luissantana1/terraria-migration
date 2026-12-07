@@ -1452,3 +1452,42 @@ until its town-NPC block is ported (the decision above).
 - **Rules that held:** offscreen only, one process at a time, scratch run folder with its own XDG paths, oracle on a slot copy (`ORACLE_SLOT=1`), the real save checked by checksum before and after (unchanged). Killed nothing by name. No push. Nothing staged from `server/`, `host/`, `pristine/`, `terraria-reference`, `reports/`.
 - **Open:** Deerclops and Faeling (the draws are not ported), the type batches listed above, the snapshot inputs listed in "Not done" item 5, and the check for `GetAlpha`/`GetColor` type exceptions in a state that reaches them.
 - **Decisions for the user:** none new. The 7c audit's split (the frame's gameplay-read part stays in the simulation) is unchanged.
+
+## 7c part 3 status (2026-12-07, after step 5c): Deerclops, the fighter frame group and the GetAlpha exceptions done; Faeling and the batches not
+
+| Step | State | Commit |
+|---|---|---|
+| 5a. Deerclops (668): `DrawNPCDirect_Deerclops` (pristine Main.cs 26736-26822) in `npc_draw::deerclops_draw`; `DrawNPCDirect_DeerclopsLeg` (26823-26830) in `deerclops_leg` (no caller in pristine: dead code, no visible effect); the probe dumps `ai0`, `ai1`, `localAI3` in `[draw-state]` | done | `0e28b0e` |
+| 5b. Fighter frame group (FindFrame `case 3:`, NPC.cs 77275-77320): frame index and `frameCounter` (draw-only), and `spriteDirection` (draw-only in this group, from `direction` while grounded). Types 3, 52, 53, 132, 161, 186, 187-189, 200, 223, 251, 254, 255, 319-321, 331, 332, 342, 536, 590, 691 | done (4 types checked) | `18420e8` |
+| 5c. GetAlpha type exceptions 25, 30 (and 665, the same branch), 59, 60, 402, 484, 542-545, 681, 694 | done, unit tests only | `3399d28` |
+| 5d. This status, the Handoff, the CLAUDE.md pointer | done | (this commit) |
+
+**Numbers (2026-12-07, probe runs 5 and 6 in `<scratchpad>/probe7c3`, offscreen, one process at a time).**
+- Draw list (`npc_draw_check` vs `DRAW_RECORD`, `tools/npc-draw-compare.py`): npc 1, 2, 16, 169 (5 draws, as before), 668 (1 draw), 3, 52, 132, 186 (1 draw each): **11 draws, 0 mismatches**. Skipped: 677 (Faeling, not ported).
+- Frame sequence (`npc_frame_check` on `[frame-seq]`): types 1, 2 (walk and flyer, as before) and 3, 52, 132, 186 (fighter), 120 ticks each with scripted velocity (airborne, standing, moving), `aiAction` and `direction` (flipped every 25 ticks, so the walk turns against its velocity): **720 ticks, 0 index, 0 frameCounter, 0 spriteDirection mismatches, 0 not handled**. The index varies within the runs (0, 1, 2), so the check is not vacuous.
+- Unit tests: `cargo test -p trs_present`: 137 passed, 0 failed (the Deerclops hit and attack branches, the fighter cycle and turn rules, the GetAlpha exceptions).
+- Builds: `tools/build-draw-probe.sh` errors=0; `tools/build-host.sh` errors=0.
+- Not run this step: the oracle and the snapshot sweep (no server or snapshot change in this step).
+
+**What the checks do not show.**
+- **Deerclops (668):** the record and the check cover the seeded idle state only (`ai[0]` 0, `localAI[3]` 0, frame index 0). The hit flash (`localAI[3] > 0`: the echoes, the `Extra_245` glow), the attack echoes (`ai[0]` 7, 8) and the frame index other than 0 are checked by unit tests only, not against vanilla. A probe fixture with those states would add them (a second 668 mark).
+- **Fighter group:** the frame and `spriteDirection` come from the port's own state, seeded from the probe's NPC once per slot. Whether any AI reads this group's `spriteDirection` is not classified (the 7c audit's "spriteDirection reads, unclassified" list); this step keeps the group's facing draw-only as the 2026-12-07 decision says. The types checked are 3, 52, 132 and 186; the others of the group are ported with the same code but not checked.
+- **Fighter examples not in this batch:** 21, 31 and 73 sit in another FindFrame block (NPC.cs 69425-69700, the `case 17:`-to-`case 470:` group with its own `num137` body); 430 (armed zombies, and 591) is in the `ai[2]` swing block at 71793-71830, whose facing `frame_sim` owns. Both are the next group.
+- **GetAlpha:** the listed exceptions are ported. Other exceptions still missing (the list is in the `get_alpha` doc): type 1's `ai[1]` cases, 147/184, 454-459, 521, 636, 440, 583-585, 516, 522, 523, 395, 519, 370, 658-660, 662, 683, 687, 360, 655, 352, 72, 288, 289, 254-261, 374, 375, 634, 635 and the rest of the function (to NPC.cs 94995). The generic draw must not be used for those types yet. `GetColor` has no exception except type 1 (already in).
+
+**Remaining (in order).**
+1. Faeling (677): `DrawNPCDirect_Faeling` (22 record draws; the probe's positions are off screen, 7a note: fix the fixture first).
+2. Fighter group, types 21, 31, 73 (the 69425 block, frame part only) and the armed zombies 430-436, 591 (the `ai[2]` swing frames; facing from the snapshot, as `frame_sim` owns it).
+3. Deerclops fixture for the hit and attack states (a second 668 mark with `localAI[3]` and `ai[0]` set).
+4. The other special draws and GetAlpha exceptions listed in "7c part 3 status (after step 3b)", and the glow-mask group (about 40 types, the next biggest batch).
+5. Snapshot inputs still not read: `shimmer`, `light` (lighting at the centre from `trs_world::light`), the buff flags (`GetNPCColorTintedByBuffs`), the town flags of `npc_add_height`.
+
+**Expected engine-design differences and decisions.** None new. The draw-time frame of the fighter group is the 2026-12-07 decision (draw-only fields), and its `spriteDirection` is covered by that decision as well; the open question (any AI read of it) is recorded above.
+
+## Handoff (2026-12-07, after 7c part 3 step 5c)
+
+- **Done:** Deerclops draw and its leg (`0e28b0e`), the fighter frame group and the probe's fighter cases (`18420e8`), the GetAlpha exceptions with tests (`3399d28`), this status.
+- **Commands:** as in the previous Handoff, plus `tools/build-draw-probe.sh` after any probe change (`csharp/spike/headless/DrawRecordProbe.cs`). The probe run: copy `reports/draw-probe/Terraria.exe` and `Terraria.pdb` into the scratch run folder, then the run as in plan 69 (7a), with `DRAW_RECORD=<run>/record-N.jsonl`. Checks: `npc_draw_check <run log>` piped to `tools/npc-draw-compare.py <record> <output> "npc 1" ... "npc 186"`; `npc_frame_check <run log>`.
+- **Rules that held:** offscreen only, one process at a time, the scratch run folder with its own XDG paths, no real save or sandbox touched. No push. Staging by explicit path (`rust/crates/trs_present`, `csharp/spike/headless/DrawRecordProbe.cs`, this plan, CLAUDE.md).
+- **Open:** Faeling, the fighter types 21/31/73 and the armed zombies, the Deerclops hit and attack fixture, the other special draws and GetAlpha exceptions, the snapshot inputs (see the status above).
+- **Decisions for the user:** none new.
