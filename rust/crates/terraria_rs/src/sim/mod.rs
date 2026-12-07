@@ -424,7 +424,7 @@ mod tests {
         assert_eq!((ni, ns), (1, 0));
         let e = Effect { source: effect::FX_NPC, entity: 3, kind: 11, ..Effect::default() };
         assert_eq!(trs_sim_push_effect(&e), SIM_OK);
-        let world = WorldSnap { time: 100.0, day_time: 1, ..WorldSnap::default() };
+        let world = WorldSnap { time: 100.0, day_time: 1, time_for_visual_effects: 1234.0, global_time_wrapped_hourly: 7.5, ..WorldSnap::default() };
         assert_eq!(trs_sim_snapshot_world(&world), SIM_OK);
         let rows = [EntitySnap { kind: snapshot::SNAP_NPC, index: 3, ..EntitySnap::default() }; 2];
         assert_eq!(trs_sim_snapshot_push(rows.as_ptr(), 2), SIM_OK);
@@ -445,6 +445,7 @@ mod tests {
         let mut buf = [EntitySnap::default(); 4];
         assert_eq!(trs_sim_snapshot_read(&mut w, buf.as_mut_ptr(), 4, &mut got), SIM_OK);
         assert_eq!(({ w.tick }, { w.time }, got, { buf[1].index }), (7, 100.0, 2, 3));
+        assert_eq!(({ w.time_for_visual_effects }, { w.global_time_wrapped_hourly }), (1234.0, 7.5));
 
         let (mut nr, mut np) = (0, 0);
         let mut tbuf = [TrailRow::default(); 1];
@@ -458,6 +459,6 @@ mod tests {
         let (mut sz_row, mut sz_point) = (0, 0);
         assert_eq!(trs_sim_trail_layout(&mut sz_row, &mut sz_point), SIM_OK);
         assert_eq!((sz_row, sz_point), (12, 12));
-        assert_eq!(trs_sim_snapshot_version(), 4);
+        assert_eq!(trs_sim_snapshot_version(), snapshot::SNAP_VERSION);
     }
 }

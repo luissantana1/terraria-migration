@@ -57,9 +57,16 @@ pub struct EntitySnap {
 }
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
-/// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3). The C#
-/// host packs with the same number, and the layout check compares both.
-pub const SNAP_VERSION: u32 = 4;
+/// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4). The C# host packs with the same number, and the layout check
+/// compares both. Version 4 dumps still read (see [`decode_dump`]).
+pub const SNAP_VERSION: u32 = 5;
+
+/// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
+pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
+
+/// The size of the version-4 world part (the fields of [`WorldSnap`] before the two clocks).
+pub const WORLD_SNAP_V4_SIZE: usize = 22;
 
 /// One NPC's trail (version 4): the slot (`index`), its `type`, and `len` points, the points of all rows in one pool
 /// ([`Snapshot::trail_points`]) in row order. Only the types whose draw reads `oldPos`/`oldRot` have a row; `len` is
@@ -107,6 +114,12 @@ pub struct WorldSnap {
     pub moon_phase: i32,
     pub wind_speed: f32,
     pub raining: u8,
+    /// Version 5. `Main.timeForVisualEffects` as vanilla holds it after the tick's update: one step per tick, wrapped
+    /// at 216000 (the glow phases of the Faeling and the Deerclops' and bats' draws read it).
+    pub time_for_visual_effects: f64,
+    /// Version 5. `Main.GlobalTimeWrappedHourly` as vanilla holds it after the tick's update: the game time in seconds,
+    /// wrapped at 3600 (a float, as vanilla keeps it).
+    pub global_time_wrapped_hourly: f32,
 }
 
 /// One tick's snapshot.
@@ -119,15 +132,19 @@ pub struct Snapshot {
     pub trail_rows: Vec<TrailRow>,
     /// The points of [`Snapshot::trail_rows`], in row order.
     pub trail_points: Vec<TrailPoint>,
+    /// Whether the world part carries the visual clocks (version 5). `false` for a version 4 dump: its clocks are zero
+    /// here and are not vanilla's.
+    pub has_clocks: bool,
 }
 
 /// The magic of a snapshot dump (`SIM_SNAPSHOT_DUMP`, written by the C# host each tick): 8 bytes, then the version
 /// (u32), the row count (u32), the world part as its packed bytes and the rows as packed bytes, little-endian.
 pub const DUMP_MAGIC: &[u8; 8] = b"TRSSNAP1";
 
-/// Decode a snapshot dump. Fails on a wrong magic, a different version or a short file. The trail side table follows the
-/// rows (plan 69, 7c part 4): a u32 row count, a u32 point count, the packed [`TrailRow`]s and [`TrailPoint`]s. A dump
-/// that ends at its rows (written before the table) reads with empty trails.
+/// Decode a snapshot dump. Fails on a wrong magic, an unknown version or a short file. Version 5 carries the visual clocks
+/// in its world part; version 4 (no clocks) still reads, with `has_clocks` false. The trail side table follows the rows
+/// (plan 69, 7c part 4): a u32 row count, a u32 point count, the packed [`TrailRow`]s and [`TrailPoint`]s. A dump that
+/// ends at its rows (written before the table) reads with empty trails.
 pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
     let world_size = std::mem::size_of::<WorldSnap>();
     let row_size = std::mem::size_of::<EntitySnap>();
@@ -135,24 +152,28 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         return Err("not a snapshot dump (magic)".into());
     }
     let version = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
-    if version != SNAP_VERSION {
-        return Err(format!("dump version {version}, this build reads {SNAP_VERSION}"));
+    let has_clocks = version == SNAP_VERSION;
+    if !has_clocks && version != SNAP_VERSION_NO_CLOCKS {
+        return Err(format!("dump version {version}, this build reads {SNAP_VERSION} and {SNAP_VERSION_NO_CLOCKS}"));
     }
+    let world_bytes = if has_clocks { world_size } else { WORLD_SNAP_V4_SIZE };
     let count = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-    let rows_end = 16 + world_size + count * row_size;
+    let rows_end = 16 + world_bytes + count * row_size;
     if bytes.len() < rows_end {
         return Err(format!("dump length {} does not match {count} rows", bytes.len()));
     }
     // SAFETY: the lengths were checked above, and both types are `repr(C, packed)` plain data (every bit pattern is a
-    // valid value), read unaligned.
-    let world = unsafe { std::ptr::read_unaligned(bytes[16..].as_ptr() as *const WorldSnap) };
+    // valid value), read unaligned. A version 4 world part is copied into a zeroed world part (the clocks stay 0).
+    let mut world_buf = [0u8; std::mem::size_of::<WorldSnap>()];
+    world_buf[..world_bytes].copy_from_slice(&bytes[16..16 + world_bytes]);
+    let world = unsafe { std::ptr::read_unaligned(world_buf.as_ptr() as *const WorldSnap) };
     let mut entities = Vec::with_capacity(count);
     for k in 0..count {
-        let at = 16 + world_size + k * row_size;
+        let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
     let (trail_rows, trail_points) = if bytes.len() == rows_end { (Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
-    Ok(Snapshot { world, entities, trail_rows, trail_points })
+    Ok(Snapshot { world, entities, trail_rows, trail_points, has_clocks })
 }
 
 /// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points.
@@ -216,6 +237,34 @@ mod dump_tests {
         let mut old = bytes.clone();
         old[8] = 1;
         assert!(decode_dump(&old).is_err());
+    }
+
+    #[test]
+    fn the_visual_clocks_are_carried_and_a_version_4_dump_still_reads_without_them() {
+        assert_eq!(std::mem::size_of::<WorldSnap>(), WORLD_SNAP_V4_SIZE + 8 + 4);
+        let world = WorldSnap { tick: 9, time: 2.0, time_for_visual_effects: 215_999.0, global_time_wrapped_hourly: 1234.5, ..WorldSnap::default() };
+        let world_bytes = unsafe { std::mem::transmute::<WorldSnap, [u8; std::mem::size_of::<WorldSnap>()]>(world) };
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(DUMP_MAGIC);
+        bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&world_bytes);
+        let snap = decode_dump(&bytes).unwrap();
+        assert!(snap.has_clocks);
+        assert_eq!(snap.world, world);
+        // A version 4 dump is the same bytes without the two clocks, and reads with them absent.
+        let mut v4 = Vec::new();
+        v4.extend_from_slice(DUMP_MAGIC);
+        v4.extend_from_slice(&SNAP_VERSION_NO_CLOCKS.to_le_bytes());
+        v4.extend_from_slice(&0u32.to_le_bytes());
+        v4.extend_from_slice(&world_bytes[..WORLD_SNAP_V4_SIZE]);
+        let old = decode_dump(&v4).unwrap();
+        assert!(!old.has_clocks);
+        assert_eq!((old.world.tick, old.world.time), (9, 2.0));
+        assert_eq!((old.world.time_for_visual_effects, old.world.global_time_wrapped_hourly), (0.0, 0.0));
+        // Version 3 and below are still refused.
+        v4[8] = 3;
+        assert!(decode_dump(&v4).is_err());
     }
 
     #[test]

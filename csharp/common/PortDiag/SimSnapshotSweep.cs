@@ -38,6 +38,8 @@ internal static unsafe class SimSnapshotSweep
 		_ticks++;
 		if (status != 0) { Miss("read status " + status); return; }
 		if (world.Tick != SimHost.Tick || world.Time != Main.time || (world.DayTime != 0) != Main.dayTime || world.MoonPhase != Main.moonPhase) Miss("world at tick " + SimHost.Tick);
+		// Version 5: the visual clocks, bit for bit (the managed values after the tick's update).
+		if (BitConverter.DoubleToInt64Bits(world.TimeForVisualEffects) != BitConverter.DoubleToInt64Bits(Main.timeForVisualEffects) || BitConverter.SingleToInt32Bits(world.GlobalTimeWrappedHourly) != BitConverter.SingleToInt32Bits(Main.GlobalTimeWrappedHourly)) Miss("visual clocks at tick " + SimHost.Tick);
 		int expected = 0;
 		for (int i = 0; i < 255; i++) if (Main.player[i].active) expected++;
 		for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active) expected++;
