@@ -54,13 +54,16 @@ pub struct EntitySnap {
     pub color: [u8; 4],
     /// Version 3. `aiAction` (NPC: the AI's state, e.g. 1 for the slime jump; the walk frames read it); 0 for other kinds.
     pub ai_action: i32,
+    /// Version 6. `aiStyle` (NPC: the instance's value; type 369 writes it at runtime, NPC.cs 54024, and `CanTalk` reads
+    /// it); 0 for other kinds.
+    pub ai_style: i32,
 }
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 5;
+pub const SNAP_VERSION: u32 = 6;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

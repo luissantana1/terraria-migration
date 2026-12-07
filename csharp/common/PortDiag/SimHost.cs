@@ -72,6 +72,8 @@ internal static unsafe class SimHost
 		public fixed byte Tint[4];
 		// Snapshot version 3 (plan 69, 7c part 3): aiAction.
 		public int AiAction;
+		// Snapshot version 6 (plan 69, 7c part 4): the instance's aiStyle (type 369 writes it at runtime).
+		public int AiStyle;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -124,7 +126,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 5;
+	internal const uint SnapVersion = 6;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -394,6 +396,7 @@ internal static unsafe class SimHost
 		r.Hide = (byte)(n.hide ? 1 : 0);
 		r.Tint[0] = n.color.R; r.Tint[1] = n.color.G; r.Tint[2] = n.color.B; r.Tint[3] = n.color.A;
 		r.AiAction = n.aiAction;
+		r.AiStyle = n.aiStyle;
 		return r;
 	}
 
