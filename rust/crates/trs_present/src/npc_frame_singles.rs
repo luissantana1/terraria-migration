@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 213] = [
+pub const SINGLES: [i32; 221] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -28,6 +28,7 @@ pub const SINGLES: [i32; 213] = [
     299, 538, 539, 639, 640, 641, 642, 643, 644, 645, 300, 447, 610, 366, 367, 5, 6, 173, 94, 29, 32, 45, 172, 281, 282, 283, 284, // batch 4
     285, 286, 693, 302, 304,
     24, 533, 490, 405, 406, 407, 472, 344, 653, 355, 358, 654, // batch 5
+    4, 125, 126, 266, 467, 477, 264, 268,
     595, 596, 597, 598, 599, 600, 601, 444, 250, 141, 222, 165, 237, 238, 240, 531, 174, 177, 143, 145, 170, 171, 180, 148, 149, 469,
 ];
 
@@ -1274,7 +1275,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
                 }
             }
         }
-        250 => {
+        250 | 264 | 268 => {
             *fc += 1.0;
             if *fc >= 6.0 {
                 *frame += 1;
@@ -2059,6 +2060,76 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32) -> bool {
             }
             if input.local_ai2 <= 0.0 {
                 *frame += 2;
+            }
+        }
+        4 | 125 | 126 => {
+            *fc += 1.0;
+            if *fc < 7.0 {
+                *frame = 0;
+            } else if *fc < 14.0 {
+                *frame = 1;
+            } else if *fc < 21.0 {
+                *frame = 2;
+            } else {
+                *fc = 0.0;
+                *frame = 0;
+            }
+            if ai0 > 1.0 {
+                *frame += 3;
+            }
+        }
+        266 => {
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if ai0 >= 0.0 && input.local_ai2 == 0.0 {
+                if *frame > 3 {
+                    *frame = 0;
+                }
+                return true;
+            }
+            if *frame < 4 {
+                *frame = 4;
+            }
+            if *frame > 7 {
+                *frame = 4;
+            }
+        }
+        467 => {
+            // `IsABestiaryIconDummy` is false for the layer's NPCs.
+            *fc += 1.0;
+            if ai0 == 1.0 {
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    if *frame < 6 {
+                        *frame += 1;
+                        *fc = 0.0;
+                    }
+                }
+                return true;
+            }
+            if *fc > 4.0 {
+                *fc = 0.0;
+                if *frame > 3 {
+                    *frame = 3;
+                }
+                if *frame > 0 {
+                    *frame -= 1;
+                    *fc = 0.0;
+                }
+            }
+        }
+        477 => {
+            *fc += f64::from(length(input.velocity) / 4.0);
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame > 5 {
+                *frame = 0;
             }
         }
         _ => return false,

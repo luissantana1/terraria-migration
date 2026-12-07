@@ -2884,3 +2884,19 @@ fills `num45`-`num47` from the row (it passed 0 before, so 469 at `ai[2] == 1` a
 | `PORTED_DRAW` | 458 | **465** |
 
 Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
+
+## 7c part 5 status (2026-12-07, frames of the offset types): 472 PASS
+
+**Port.** `npc_frame_singles.rs`: 4/125/126 (NPC.cs 77856, `ai[0] > 1` second phase rows), 266 (`ai[0]`, `localAI[2]`), 264/268 (250's block),
+467 (`ai[0] == 1` opening), 477 (`velocity.Length() / 4f`). Not ported: 262 (reads `life`), 612/613 (`Main.rand`), 625, 688, 692, 626/627
+(`wet`), 483 (an accumulating `rotation` at `ai[0] == -1`), 484/606 (the slope block), 694 (not read yet).
+
+| Measure | Before (`a910d5b`) | After |
+|---|---|---|
+| PASS | 466 | **472** (+4, 264, 266, 268, 467, 477) |
+| NO_PORT_PATH | 227 | 221 |
+| THROWS / UNSTABLE | 4 / 0 | 4 / 0 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 465 | **471** |
+
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` (2145,274) byte-identical.
