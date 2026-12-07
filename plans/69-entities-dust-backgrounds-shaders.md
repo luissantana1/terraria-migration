@@ -1647,3 +1647,32 @@ the seed frame only (frame 0); the frame index is checked in the sequence.
   5. The `spriteDirection` of 21, 31, 73 is written at draw time; the audit's open list ("spriteDirection reads, unclassified") still
      holds for them.
 - **Decisions for the user:** none taken in this part.
+
+## 7c part 3 status (2026-12-07, step 1 and the town-block scope): the trail table is generated; the town block is not ported yet
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Trail-reader table generated (`tools/gen-npc-trail-readers.py --check`): `csharp/common/PortDiag/NpcTrailReaders.g.cs` (the packer's set, `SimHost.PackTrails`) and `rust/crates/trs_present/src/npc_trail_readers.rs` (`is_trail_reader`, with a test). The generator follows the `if` / `else if` / `else` chains and the `switch (type)` case groups of pristine Main.cs `DrawNPCDirect` and `DrawNPCDirect_Faeling` (through its call site at 24466), resolves `rCurrentNPC.aiStyle == K` from pristine NPC.cs `SetDefaults`, and fails on a reader that no type condition restricts | done | `83f8c69` |
+| 2. Town block (NPC.cs 69425-70570) | not ported: scoped below | - |
+
+**Numbers (step 1).** 78 types from 63 readers. Against the hand list it was wrong in two places, now fixed by the generator:
+- **120 (Chaos) was missing.** Its trail reader is the `else if (type == 120)` branch at Main.cs 26019-26030 (the plan's old note put the 131/137/138 readers at 26026-26045 and did not list 120). With no row, a client would have no trail for it. The snapshot now carries its row (no draw check for 120 yet).
+- **472 was extra.** Its `aiStyle` is 86 (NPC.cs 15777-15784), not 87, so the `aiStyle == 87` branch (Main.cs 26445-26452) does not draw it.
+- The rest of the list is the same 77 types.
+
+**Sweep after step 1 (slot 1, the census fixture, `The_Dope_Base`, 600 ticks, `reports/run-server-171620.log`):** `layout ok ... trailRow=12/12 trailPoint=12/12`, `ticks 718, rows 5784, trail rows 0, trail points 0, mismatches 0`. The earlier 199 trail rows (`162772`) were all type 472 (ten points each); with 472 gone, no table type is active in the census run, so this run checks no trail row. The trail rows of the census are therefore not a coverage test any more; the draw probe is the check for trail draws.
+
+**Town block, scoped (what the next step has to do).** The block is one `case` group of about 130 types (NPC.cs 69425-69684, the labels 21 ... 684), whose body branches on `ai[0]` and on `CanTalk` / `IsTownSlime` / `IsTownPet`:
+- grounded (`velocity.Y == 0`): facing (69527-69534; `IsTownSlime` flips it), `num60` = `npcFrameCount - AttackFrameCount`, then the `ai[0]` branches in this order: 23 (69540), 20-22 (69558, the sitting frame sets with `num64` and the 637/638/656 switches), 2 (69796, the `frame 0` / `num60 - 1` cycle), 11 (69815, the emote at `frameCounter` 20 and 50 and the dust and gore at 50: presentation draws), 5 (69857, hold frame `num60 - 3`; 637 uses 19), 6 (69866, the dust and gore branch), 7/19 (69899, not `IsTownPet`), 9 (69940), 18 (69962), 10/13 (69996), 15 (70017), 25 (70043), 12 (70047), 14/24 (70060), 1001 (70089, done for 21/31/73), `CanTalk` 3/4 (70094, the emote exchange with `nPC`, 70178-70185, a read of another NPC's snapshot row), `CanTalk` 16/17 (70194), and the idle and walk tail (70403-70499) and the airborne tail (70502-70561, `type == 462`, `type == 489/21/31/...`, `flag4`, `type == 638`).
+- Needed before any branch can be ported: a generated per-type table for `NPCID.Sets.AttackFrameCount`, `ExtraFramesCount`, `IsTownSlime`, `IsTownPet` (the same pattern as `gen-npc-trail-readers.py`, from `NPCID.cs`), `CanTalk` (town NPC state from the snapshot), and the presentation pool calls for the dust, gore and emote spawns (2026-12-03 row) on the presentation stream.
+- Probe: the 11 branch and the 2 and 5 branches are the first candidates (short, and 11 covers the spawns). Each needs scripted `ai[0]`, `ai[1]`, `velocity` and `frameCounter` per tick in the frame-sequence case.
+
+## Handoff (2026-12-07, after 7c part 3 step 1: the generated trail table)
+
+- **Done:** the generated trail-reader table (`83f8c69`), its Rust twin and the test. The hand list and its drift are gone.
+- **Commands:** `python3 tools/gen-npc-trail-readers.py --check` (the generator writes both files; run it after a pristine change). Build and sweep as in the 2026-12-07 handoff above.
+- **Open:**
+  1. The town block (scoped above): the table of per-type sets and the presentation-side spawns come first; then the 11, 2 and 5 branches with probe cases; then the rest by `ai[0]`.
+  2. The live client still does not read the trail table (the item from the parts 1-2 handoff).
+  3. The census run has no active trail reader now (see the numbers); a trail draw check for 120 is not in the probe.
+- **Decisions for the user:** none taken in this part.
