@@ -20,21 +20,43 @@
 //! packs it) and is not made yet, see the plan's 7c part 3 status. Until then the caller passes `ai_action` from its own
 //! record and the check marks the gap.
 
+use crate::cantalk::talk_row;
 use crate::npc_frame_count::frame_count;
 use crate::npc_town_sets::town_row;
 use trs_world::rng::UnifiedRandom;
 
-/// What the town block's `ai[0] == 11` branch spawns in one call (NPC.cs 69815-69856): the spawns are presentation, made by
-/// the caller from the presentation stream (plan 69, 7c part 3, step 3). The dust and the gore are placed by the caller
-/// (`Center + UnitX * -direction * 8`, and the dust velocity halved); the emote is `EmoteBubble.NewBubble(89, this, 90)`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// What the town block's effect branches spawn in one call (NPC.cs 69815-69856 for `ai[0]` 11, 69884-69891 for 6, 70077-70083
+/// for 24): the spawns are presentation, made by the caller from the presentation stream (plan 69, 7c part 3). The random
+/// draws are made here, from the presentation `rng`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameEffects {
-    /// `Dust.NewDust(..., 216, ...)` calls this tick: 0, or `3 + Main.rand.Next(4)` at `frameCounter` 50.
+    /// `Dust.NewDust(..., 216, ...)` calls this tick: 0, or `3 + Main.rand.Next(4)` at `frameCounter` 50 (`ai[0]` 11). The
+    /// caller places them at `Center + UnitX * -direction * 8 - One * 5 + UnitY * 8`, size 3x6, speed `-direction`, then
+    /// halves the velocity and sets the scale to 0.8.
     pub dust: u32,
-    /// `Gore.NewGore(..., Main.rand.Next(580, 583))` this tick (1 in 30 at `frameCounter` 50).
+    /// `Gore.NewGore(..., Main.rand.Next(580, 583))` this tick (1 in 30 at `frameCounter` 50, `ai[0]` 11).
     pub gore_type: Option<i32>,
-    /// `EmoteBubble.NewBubble(89, ..., 90)` this tick (at `frameCounter` 20 on frame 0).
-    pub emote: bool,
+    /// `EmoteBubble.NewBubble(emote, ..., time)` this tick: `(emote, time)`. `ai[0]` 11 gives (89, 90) at `frameCounter` 20 on
+    /// frame 0; `ai[0]` 24 gives (87, 60) at 60 and (3, 90) at 150. The anchor is the NPC.
+    pub emote: Option<(i32, i32)>,
+    /// `ai[0]` 6's dust burst this tick (NPC.cs 69884-69891), if any.
+    pub burst: Option<DustBurst>,
+}
+
+/// `ai[0]` 6's burst of eight dust (NPC.cs 69880-69892). The caller spawns them as vanilla does, per dust `i`:
+/// `Dust.NewDust(Center + offset, 0, 0, kinds[i], speed[0], speed[1], 0, default, 1.2)`, then `velocity.X += direction * 1.5`,
+/// `position -= 4`, `velocity *= 2`, and `scale = scales[i]` (vanilla's scale write after the call).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DustBurst {
+    /// `new Vector2(10 * direction, -4)`, added to the NPC's `Center`.
+    pub offset: [f32; 2],
+    /// `(velocity.X + direction, velocity.Y - 2.5)`.
+    pub speed: [f32; 2],
+    pub direction: i32,
+    /// `Main.rand.Next(139, 143)` for each of the eight dust.
+    pub kinds: [i32; 8],
+    /// `0.7 + Main.rand.NextFloat() * 0.3` for each of the eight dust.
+    pub scales: [f32; 8],
 }
 
 /// The presentation state of one NPC slot for one type: vanilla's `frame.Y` (index) and `frameCounter`. Reset when the
@@ -62,6 +84,8 @@ pub struct FrameInput {
     /// `ai[0]`: the fighter AI's state (0, or 1000 and up while the fighter holds its attack; plan 69 7c part 3, types 21,
     /// 31, 73).
     pub ai0: f32,
+    /// `ai[1]`: the town block's `ai[0]` 9, 15 and 18 read it (the attack's progress, the swing timer of the town attacks).
+    pub ai1: f32,
     /// `TextureAssets.Npc[type].IsLoaded`. Vanilla returns before any frame change while the sheet is not loaded.
     pub texture_loaded: bool,
 }
@@ -95,12 +119,17 @@ fn ai0_has_own_branch(ai0: f32) -> bool {
     ) && ai0.fract() == 0.0
 }
 
-/// The town block's plain types (NPC.cs 69425-70572): the Merchant (17), the Nurse (18), the Guide (22), the Demolitionist
-/// (38) and the Goblin Tinkerer (107). Their branches have no `type ==` test (checked for 17 and 18 as for the rest: the
-/// grounded `ai[0]` 0, 2, 5 and 11 branches, the idle and walk tail, and the airborne tail, which only zeroes the frame
-/// for the types in its own list, not 17 or 18). `ai[0]` 0, 2 and 5 are handled by [`advance`]; 11 (the emote, dust and
-/// gore spawns) by [`advance_fx`]. 6, 3/4 and 16/17 (CanTalk: the emote exchange, `NewBubbleNPC`) and the rest leave the
-/// state alone.
+/// The town block's plain types (NPC.cs 69425-70572): the types with no `type ==` test in the block's shared path (checked
+/// per type: the `ai[0]` branches 0, 2, 5, 6, 9, 10/13, 11, 12, 14/24, 15, 18, 25 and 1001, the grounded idle and walk tail,
+/// and the airborne tail, whose only type tests are for 21, 31, 44, 77, 120, 140, 159, 167, 197, 201, 202, 294-296, 326,
+/// 462, 489, 534, 632, 633, 637, 638 and 656), and no `IsTownSlime` (`flag4`). The first five are the Merchant (17), the
+/// Nurse (18), the Guide (22), the Demolitionist (38) and the Goblin Tinkerer (107); the rest were added in plan 69 7c part 3
+/// (the batch of 2026-12-07). `GetShootingFrame` (`ai[0]` 12) tests 22, 209, 228, 229 and 368, and is ported with the type.
+/// `num59` (`ExtraFramesCount`) counts only for the town-like types (`isLikeATownNPC`, `talk_row`).
+///
+/// `ai[0]` 3/4 and 16/17 (CanTalk: the emote exchange, `NewBubbleNPC`) and 7/19 (`NewBubbleNPC` at frameCounter 16 and 160)
+/// need `PickNPCEmote`, which is not ported: those states leave the frame alone and are not handled. `ai[0]` 20 to 23 are
+/// not in this step either.
 const TOWN_PLAIN_GROUP: [i32; 5] = [17, 18, 22, 38, 107];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
@@ -174,8 +203,7 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         return true;
     }
     if TOWN_PLAIN_GROUP.contains(&input.npc_type) {
-        let emote_state = input.ai0 == 11.0;
-        if !matches!(input.ai0, x if x == 0.0 || x == 2.0 || x == 5.0) && !(emote_state && effects.is_some()) {
+        if !plain_ai0_handled(input.ai0, effects.is_some()) {
             return false;
         }
         if input.texture_loaded {
@@ -196,6 +224,19 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
         return true;
     }
     false
+}
+
+/// Whether the plain group's `ai[0]` value has a branch ported here. The branches 6, 11 and 24 spawn effects, so they need
+/// the effects (`advance_fx`); `ai[0]` 7/19 and 3/4 and 16/17 need `PickNPCEmote`, and 20 to 23 are not in this step.
+fn plain_ai0_handled(ai0: f32, with_effects: bool) -> bool {
+    if ai0.fract() != 0.0 {
+        return false;
+    }
+    match ai0 as i32 {
+        0 | 2 | 5 | 9 | 10 | 12 | 13 | 14 | 15 | 18 | 25 | 1001 => true,
+        6 | 11 | 24 => with_effects,
+        _ => false,
+    }
 }
 
 /// NPC.cs 69527-69534 (the grounded facing), 70089-70093 (the `ai[0] == 1001` hold: frame `num60 - 1`, the last frame, with
@@ -240,11 +281,11 @@ fn skeleton_group(input: &FrameInput, state: &mut FrameState) {
     state.frame = if input.npc_type == 73 { 1 } else { 0 };
 }
 
-/// NPC.cs 69527-69534 (facing), the `ai[0]` 2 branch (69796-69814), the `ai[0]` 5 branch (69857-69865), the idle and walk
-/// tail (70403-70499, with `num59` = `ExtraFramesCount` and `num111` 6 for these types), and the airborne tail
-/// (70502-70516, 70556-70560: frame 1). `num60` = `npcFrameCount` less `AttackFrameCount`. The `ai[0]` 11 spawns and the
-/// other states are not in this group (see `advance`).
-fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) {
+/// NPC.cs 69527-69534 (facing), the grounded branches of the block's `velocity.Y == 0` chain (69796-70093: `ai[0]` 2, 11, 5,
+/// 6, 9, 18, 10/13, 15, 25, 12, 14/24 and 1001), the idle and walk tail (70403-70499, with `num59` the town-like
+/// `ExtraFramesCount` and the walk's step at more than 6), and the airborne tail (70502-70516, 70556-70560: frame 1).
+/// `num60` = `npcFrameCount` less `AttackFrameCount`. Only the `ai[0]` values of [`plain_ai0_handled`] reach this function.
+fn town_plain_group(input: &FrameInput, state: &mut FrameState, mut effects: Option<(&mut UnifiedRandom, &mut FrameEffects)>) {
     let t = input.npc_type;
     if input.velocity[1] != 0.0 {
         state.frame_counter = 0.0;
@@ -259,7 +300,8 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<
     }
     let row = town_row(t).expect("a town-block type has a row (TOWN_PLAIN_GROUP)");
     let num60 = frame_count(t) - row.attack_frame_count;
-    if input.ai0 == 2.0 {
+    let ai0 = input.ai0;
+    if ai0 == 2.0 {
         state.frame_counter += 1.0;
         if state.frame == num60 - 1 && state.frame_counter >= 5.0 {
             state.frame = 0;
@@ -273,12 +315,12 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<
         }
         return;
     }
-    if input.ai0 == 5.0 {
+    if ai0 == 5.0 {
         state.frame = num60 - 3;
         state.frame_counter = 0.0;
         return;
     }
-    if input.ai0 == 11.0 {
+    if ai0 == 11.0 {
         // NPC.cs 69815-69856. Without effects (`advance`) the state is left alone: the caller uses `advance_fx`.
         let Some((rng, fx)) = effects else { return };
         state.frame_counter += 1.0;
@@ -298,21 +340,168 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<
         } else if state.frame == 0 && state.frame_counter >= 20.0 {
             state.frame = num60 - 1;
             state.frame_counter = 0.0;
-            fx.emote = true;
+            fx.emote = Some((89, 90));
         } else if state.frame != 0 && state.frame != num60 - 1 {
             state.frame = 0;
             state.frame_counter = 0.0;
         }
         return;
     }
-    // ai[0] 0: idle (frame 0) or walk.
+    if ai0 == 6.0 {
+        // NPC.cs 69866-69898: the sway of `frameCounter`, and the dust burst as the sway passes from frame 5 to frame 4.
+        let Some((rng, fx)) = effects else { return };
+        state.frame_counter += 1.0;
+        let num69 = state.frame;
+        if !matches!(num60 - num69, 1 | 2 | 4 | 5) && num69 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let num70 = ai6_frame(state.frame_counter, num60);
+        if num70 == num60 - 4 && num69 == num60 - 5 {
+            fx.burst = Some(dust_burst(input, rng));
+        }
+        state.frame = num70;
+        if state.frame_counter >= 300.0 {
+            state.frame_counter = 0.0;
+        }
+        return;
+    }
+    if ai0 == 9.0 {
+        // NPC.cs 69940-69961.
+        state.frame_counter += 1.0;
+        let num75 = state.frame;
+        if !matches!(num60 - num75, 1 | 2 | 4 | 5) && num75 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let mut num76 = if state.frame_counter < 10.0 {
+            0
+        } else if state.frame_counter < 16.0 {
+            num60 - 5
+        } else {
+            num60 - 4
+        };
+        if input.ai1 < 16.0 {
+            num76 = num60 - 5;
+        }
+        if input.ai1 < 10.0 {
+            num76 = 0;
+        }
+        state.frame = num76;
+        return;
+    }
+    if ai0 == 18.0 {
+        // NPC.cs 69962-69995. The `ai[1]` picks are overwritten by the last assignment (`npcFrameCount - 2`).
+        state.frame_counter += 1.0;
+        let num77 = state.frame;
+        if !matches!(num60 - num77, 1 | 2 | 4 | 5) && num77 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        state.frame = frame_count(t) - 2;
+        return;
+    }
+    if ai0 == 10.0 || ai0 == 13.0 {
+        // NPC.cs 69996-70016 (type 633 uses other lengths: not a plain type).
+        state.frame_counter += 1.0;
+        let num79 = state.frame;
+        if !(0..=3).contains(&(num79 - num60)) && num79 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let fc = state.frame_counter;
+        state.frame = if fc < 10.0 {
+            0
+        } else if fc < 16.0 {
+            num60
+        } else if fc < 22.0 {
+            num60 + 1
+        } else if fc < 28.0 {
+            num60 + 2
+        } else if fc < 34.0 {
+            num60 + 3
+        } else {
+            0
+        };
+        return;
+    }
+    if ai0 == 15.0 {
+        // NPC.cs 70017-70042: the attack's progress `ai[1] / AttackTime`.
+        state.frame_counter += 1.0;
+        let num83 = state.frame;
+        if !(0..=3).contains(&(num83 - num60)) && num83 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let progress = input.ai1 / row.attack_time as f32;
+        state.frame = if progress > 0.65 {
+            num60
+        } else if progress > 0.5 {
+            num60 + 1
+        } else if progress > 0.35 {
+            num60 + 2
+        } else if progress > 0.0 {
+            num60 + 3
+        } else {
+            0
+        };
+        return;
+    }
+    if ai0 == 25.0 {
+        // NPC.cs 70043-70046.
+        state.frame = 1;
+        return;
+    }
+    if ai0 == 12.0 {
+        // NPC.cs 70047-70059: the shooting cycle from `ai[2]`.
+        state.frame_counter += 1.0;
+        let num86 = state.frame;
+        if !(0..=4).contains(&(num86 - num60)) && num86 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        state.frame = num60 + shooting_frame(t, input.ai2);
+        return;
+    }
+    if ai0 == 14.0 || ai0 == 24.0 {
+        // NPC.cs 70060-70088: the two-frame cycle; `ai[0]` 24 also says two lines (87 at 60, 3 at 150) and ends at 240.
+        state.frame_counter += 1.0;
+        let num88 = state.frame;
+        if !(0..=1).contains(&(num88 - num60)) && num88 != 0 {
+            state.frame = 0;
+            state.frame_counter = 0.0;
+        }
+        let fc = state.frame_counter;
+        state.frame = if (fc % 12.0) * 2.0 < 12.0 { num60 } else { num60 + 1 };
+        if ai0 == 24.0 {
+            if let Some((_, fx)) = effects.as_mut() {
+                if fc == 60.0 {
+                    fx.emote = Some((87, 60));
+                }
+                if fc == 150.0 {
+                    fx.emote = Some((3, 90));
+                }
+            }
+            if fc >= 240.0 {
+                state.frame = 0;
+            }
+        }
+        return;
+    }
+    if ai0 == 1001.0 {
+        // NPC.cs 70089-70093: the last frame of the attack, and the counter cleared.
+        state.frame = num60 - 1;
+        state.frame_counter = 0.0;
+        return;
+    }
+    // ai[0] 0: the idle or walk tail (NPC.cs 70403-70499).
     let vx = input.velocity[0];
     if vx == 0.0 {
         state.frame = 0;
         state.frame_counter = 0.0;
         return;
     }
-    let num59 = row.extra_frames_count;
+    let num59 = if talk_row(t).is_some() { row.extra_frames_count } else { 0 };
     state.frame_counter += f64::from(vx.abs()) * 2.0 + 1.0;
     if state.frame < 2 {
         state.frame = 2;
@@ -324,6 +513,88 @@ fn town_plain_group(input: &FrameInput, state: &mut FrameState, effects: Option<
     if state.frame >= frame_count(t) - num59 {
         state.frame = 2;
     }
+}
+
+/// NPC.cs 69884-69898 (`ai[0]` 6): the frame index for `frameCounter` in the sway, from the cut-points of vanilla's nested
+/// conditional (`Some(offset)`: `num60` plus the offset; `None`: frame 0). Above 300 the frame is 0 (the counter wraps after).
+fn ai6_frame(counter: f64, num60: i32) -> i32 {
+    const SWAY: [(f64, Option<i32>); 24] = [
+        (10.0, None),
+        (16.0, Some(-5)),
+        (46.0, Some(-4)),
+        (60.0, Some(-5)),
+        (66.0, None),
+        (72.0, Some(-5)),
+        (102.0, Some(-4)),
+        (108.0, Some(-5)),
+        (114.0, None),
+        (120.0, Some(-5)),
+        (150.0, Some(-4)),
+        (156.0, Some(-5)),
+        (162.0, None),
+        (168.0, Some(-5)),
+        (198.0, Some(-4)),
+        (204.0, Some(-5)),
+        (210.0, None),
+        (216.0, Some(-5)),
+        (246.0, Some(-4)),
+        (252.0, Some(-5)),
+        (258.0, None),
+        (264.0, Some(-5)),
+        (294.0, Some(-4)),
+        (300.0, Some(-5)),
+    ];
+    for (upper, offset) in SWAY {
+        if counter < upper {
+            return offset.map_or(0, |o| num60 + o);
+        }
+    }
+    0
+}
+
+/// NPC.cs 69880-69892: the eight dust of `ai[0]` 6, drawn from the presentation stream in vanilla's order per dust.
+fn dust_burst(input: &FrameInput, rng: &mut UnifiedRandom) -> DustBurst {
+    let direction = input.direction;
+    let mut kinds = [0; 8];
+    let mut scales = [0.0; 8];
+    for l in 0..8 {
+        kinds[l] = rng.next_range(139, 143);
+        scales[l] = 0.7 + rng.next_float() * 0.3;
+    }
+    DustBurst {
+        offset: [10.0 * direction as f32, -4.0],
+        speed: [input.velocity[0] + direction as f32, input.velocity[1] - 2.5],
+        direction,
+        kinds,
+        scales,
+    }
+}
+
+/// NPC.cs 67313-67346 (`GetShootingFrame`): the frame offset of the shooting cycle for `circleY` (`ai[2]`). Types 22, 209,
+/// 228, 229 and 368 shift it by the same rule.
+fn shooting_frame(npc_type: i32, circle_y: f32) -> i32 {
+    let mut num = -4;
+    if circle_y < -0.3 {
+        num = 1;
+    }
+    if circle_y < -0.1 {
+        num = 0;
+    }
+    if circle_y > 0.1 {
+        num = 2;
+    }
+    if circle_y > 0.3 {
+        num = 3;
+    }
+    if matches!(npc_type, 22 | 209 | 228 | 229 | 368) {
+        if num == -4 {
+            num = 1;
+        }
+        if circle_y >= -0.1 {
+            num += 1;
+        }
+    }
+    num
 }
 
 /// NPC.cs 71801-71820: while `ai[2]` is above 0 the swing frame is 3 (below 5), 4 (below 10), 5 (below 15) or 6, and the
@@ -434,7 +705,7 @@ mod tests {
     use super::*;
 
     fn input(npc_type: i32, ai_action: i32, vx: f32, vy: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, texture_loaded: true }
+        FrameInput { npc_type, ai_action, velocity: [vx, vy], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }
     }
 
     /// Runs `ticks` draw ticks and returns the frame index after each one.
@@ -488,7 +759,7 @@ mod tests {
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, texture_loaded: true }
+        FrameInput { npc_type: 3, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }
     }
 
     #[test]
@@ -518,7 +789,7 @@ mod tests {
         let mut st = FrameState::default();
         let rows: Vec<i32> = (0..16)
             .map(|_| {
-                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, texture_loaded: true }, &mut st);
+                advance(&FrameInput { npc_type: 677, ai_action: 0, velocity: [0.0, 0.0], direction: 1, ai2: 0.0, ai0: 0.0, ai1: 0.0, texture_loaded: true }, &mut st);
                 st.frame
             })
             .collect();
@@ -532,7 +803,7 @@ mod tests {
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
         let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
-        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, texture_loaded: true };
+        let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
         advance(&swing(9.0), &mut st);
@@ -560,7 +831,7 @@ mod tests {
     }
 
     fn skeleton(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, texture_loaded: true }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true }
     }
 
     #[test]
@@ -607,7 +878,7 @@ mod tests {
     }
 
     fn town(npc_type: i32, ai0: f32, vx: f32, vy: f32, direction: i32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, texture_loaded: true }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction, ai2: 0.0, ai0, ai1: 0.0, texture_loaded: true }
     }
 
     #[test]
@@ -645,6 +916,13 @@ mod tests {
     }
 
     #[test]
+    fn town_plain_1001_holds_the_last_frame_without_effects() {
+        let mut st = FrameState { frame: 2, frame_counter: 9.0, sprite_direction: 1 };
+        assert!(advance(&town(22, 1001.0, 1.0, 0.0, 1), &mut st));
+        assert_eq!((st.frame, st.frame_counter), (frame_count(22) - 5 - 1, 0.0), "num60 less one: npcFrameCount less AttackFrameCount 5");
+    }
+
+    #[test]
     fn town_emote_without_effects_is_not_handled() {
         let mut st = FrameState::default();
         let i = town(22, 11.0, 0.0, 0.0, 1);
@@ -666,7 +944,7 @@ mod tests {
             for tk in 1..=80 {
                 let mut fx = FrameEffects::default();
                 assert!(advance_fx(&i, &mut st, &mut rng, &mut fx));
-                if fx.emote {
+                if fx.emote.is_some() {
                     emote_at.push(tk);
                     assert_eq!(st.frame, num60 - 1, "the emote holds the last frame (type {t})");
                 }
@@ -699,8 +977,9 @@ mod tests {
     fn town_plain_leaves_unported_states_alone() {
         let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
         let before = st;
-        // 11 (the spawns), 6, 3/4 (CanTalk) and 1001 are not handled: false, and the state is left alone.
-        for ai0 in [11.0, 6.0, 3.0, 4.0, 1001.0, 16.0] {
+        // 6, 11 and 24 (the spawns, without effects), 7, 19 (NewBubbleNPC), 3/4 and 16/17 (CanTalk), 20 are not handled:
+        // false, and the state is left alone.
+        for ai0 in [6.0, 11.0, 24.0, 7.0, 19.0, 3.0, 4.0, 16.0, 17.0, 20.0] {
             assert!(!advance(&town(22, ai0, 1.0, 0.0, 1), &mut st));
             assert_eq!(st, before);
         }

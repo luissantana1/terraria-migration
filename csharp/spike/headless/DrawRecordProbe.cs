@@ -554,6 +554,63 @@ internal sealed class DrawProbeGame : Main
 			}
 		}
 
+		// Plan 69, 7c part 3 (town batch, 2026-12-07): the town block's branches for the plain types (the 2026-12-07 list in
+		// npc_frame::TOWN_PLAIN_GROUP). Each scenario is one branch (`ai[0]` fixed for the scenario, 120 ticks; 320 for 6 and 24,
+		// whose cycles run to 300 and 240) on a fresh NPC, grounded (velocity.Y 0) with scripted velocity.X, `ai[1]` (a ramp
+		// 0 to 44: the thresholds of 9 and of 15 at NPCID.Sets.AttackTime), `ai[2]` (a ramp -0.5 to 0.475: GetShootingFrame's
+		// thresholds) and `direction`. The lines are `[frame-seq]` with `scen=<name>` and the effects of the call: `fxdust`
+		// (the new active dust of types 139-142 and 216), `fxgore` (580-582) and `fxemote` (`<id>,<time>` or `-`).
+		string[] scenNames = { "tail", "a2", "a5", "a6", "a9", "a10", "a11", "a12", "a14", "a15", "a18", "a24", "a25", "a1001" };
+		int[] plainTypes = { 17, 18, 22, 38, 107 };
+		var fic2 = System.Globalization.CultureInfo.InvariantCulture;
+		// The gore pool: vanilla's NewGore reads each slot's `active`, so every slot needs an object (a 1 in 30 gore spawn of ai[0] 11).
+		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
+		foreach (int ft in plainTypes)
+		{
+			foreach (string scen in scenNames)
+			{
+				int ticks = (scen == "a6" || scen == "a24") ? 320 : 120;
+				NPC pn = new NPC();
+				pn.SetDefaults(ft);
+				pn.SetFrameSize();
+				pn.position = new Vector2(6400f, 4900f);
+				pn.direction = 1;
+				pn.spriteDirection = 1;
+				for (int tk = 0; tk < ticks; tk++)
+				{
+					float vxs = tk % 40 < 20 ? 1.5f : 0f;
+					pn.velocity = new Vector2(vxs, 0f);
+					pn.aiAction = 0;
+					pn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
+					pn.ai[0] = 0f;
+					if (scen == "tail")
+					{
+						// The grounded tail with the airborne ticks (velocity.Y -2 and 2 in turn, then 0).
+						pn.velocity = new Vector2(tk % 40 < 20 ? 1.5f : 0f, (tk / 10) % 3 == 0 ? -2f : ((tk / 10) % 3 == 1 ? 2f : 0f));
+					}
+					else
+					{
+						pn.ai[0] = scen == "a2" ? 2f : scen == "a5" ? 5f : scen == "a6" ? 6f : scen == "a9" ? 9f : scen == "a10" ? 10f
+							: scen == "a11" ? 11f : scen == "a12" ? 12f : scen == "a14" ? 14f : scen == "a15" ? 15f : scen == "a18" ? 18f
+							: scen == "a24" ? 24f : scen == "a25" ? 25f : 1001f;
+					}
+					pn.ai[1] = tk % 45;
+					pn.ai[2] = ((tk % 40) - 20) / 40f;
+					int pre = pn.spriteDirection;
+					int dustBefore = CountActiveDust(139, 142) + CountActiveDust(216, 216);
+					int goreBefore = CountActiveGore(580, 582);
+					var emoteIds = new HashSet<int>(EmoteBubble.byID.Keys);
+					pn.FindFrame();
+					int dustNew = CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustBefore;
+					int goreNew = CountActiveGore(580, 582) - goreBefore;
+					string emoteText = "-";
+					foreach (var kv in EmoteBubble.byID)
+						if (!emoteIds.Contains(kv.Key)) emoteText = kv.Value.emote + "," + kv.Value.lifeTime;
+					Console.WriteLine("[frame-seq] npc " + ft + " scen=" + scen + " t=" + tk + " vx=" + pn.velocity.X.ToString("R", fic2) + " vy=" + pn.velocity.Y.ToString("R", fic2) + " ai=0 dirIn=" + pn.direction + " pre=" + pre + " dir=" + pn.spriteDirection + " index=" + (pn.frame.Height > 0 ? pn.frame.Y / pn.frame.Height : -1) + " counter=" + pn.frameCounter.ToString("R", fic2) + " ai2=" + pn.ai[2].ToString("R", fic2) + " ai0=" + pn.ai[0].ToString("R", fic2) + " ai1=" + pn.ai[1].ToString("R", fic2) + " fxdust=" + dustNew + " fxgore=" + goreNew + " fxemote=" + emoteText);
+				}
+			}
+		}
+
 		// Dust.NewDust does nothing on the menu; the probe is in the world state (the menu is not run).
 		var saved = rand;
 		rand = new UnifiedRandom(20261206);
