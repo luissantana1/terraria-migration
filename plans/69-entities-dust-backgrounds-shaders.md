@@ -1676,3 +1676,44 @@ the seed frame only (frame 0); the frame index is checked in the sequence.
   2. The live client still does not read the trail table (the item from the parts 1-2 handoff).
   3. The census run has no active trail reader now (see the numbers); a trail draw check for 120 is not in the probe.
 - **Decisions for the user:** none taken in this part.
+
+## 7c part 3 status (2026-12-07, town steps 1-3): the town-block table, types 22, 38, 107 (ai[0] 0, 2, 5); branch 11 and CanTalk not ported
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Town table (`tools/gen-npc-town-sets.py --check`, `rust/crates/trs_present/src/npc_town_sets.rs`): one row per type the town block draws (91 types, from the case labels before `int num59 = ...`), with `AttackFrameCount`, `ExtraFramesCount`, `IsTownSlime`, `IsTownPet` from pristine `ID/NPCID.cs` | done | `7f2ca82`, `27d3a00` |
+| 2. Snapshot / CanTalk | **not changed.** `CanTalk` = `isLikeATownNPC && aiStyle == 7 && velocity.Y == 0 && !IsTownPet`. `townNPC` and `aiStyle` are per-type constants set in `SetDefaults` (not in the snapshot, which has neither), so the state is derivable from the type with a generated table, or needs a snapshot field (version bump). Only the branches `ai[0]` 3/4 and 16/17 read it; step 3 does not need it. Not done: the choice is for the next CanTalk step | - |
+| 3. Town branches: `ai[0]` 0 (idle, walk), 2, 5 and the airborne tail for types 22 (Guide), 38 (Demolitionist), 107 (Goblin Tinkerer) in `npc_frame::advance` (`TOWN_PLAIN_GROUP`) | done for these three types; `ai[0]` 11 not ported | `27d3a00` |
+
+**What is in the port.** `town_plain_group` (npc_frame.rs): facing (`direction`); `ai[0] == 2`: the counter, the hold at the last frame (`num60 - 1`, back to 0 at 5 ticks), the 40-tick wait on frame 0; `ai[0] == 5`: frame `num60 - 3`; `ai[0] == 0`: idle (frame 0) or walk (counter `+2|vx| + 1`, step above 6, wrap at `npcFrameCount - ExtraFramesCount`); airborne: frame 1. `num60` = `npcFrameCount - AttackFrameCount`. Any other `ai[0]` returns "not handled" and leaves the state alone. These three types have no `type ==` test in those branches (checked against pristine NPC.cs 69513-70572; the tests on 637, 638, 656, 489, 140, 534, 632 and 462 are the ones that exclude a type).
+
+**Why 22, 38, 107 and not 17, 18.** The whitelist is the set whose code paths were checked. 17 and 18 are in the block too (their rows exist), but they were not put in the probe; a type joins `TOWN_PLAIN_GROUP` only after the same check.
+
+**Not ported, and why.**
+- `ai[0] == 11` (NPC.cs 69815-69856): its dust (`Dust.NewDust` 3 to 6 at `frameCounter` 50), its gore (1 in 30, `Gore.NewGore`) and the emote bubble (`EmoteBubble.NewBubble(89, ...)` at `frameCounter` 20). The dust and gore pools exist in `trs_present`; **there is no emote pool**, so the branch would drop a visible emote. It also draws `Main.rand` for the frame reset at `frameCounter` 100 (1 in 20), so the frame after 100 is random, not exact. Needs: an emote presentation pool, the presentation rng for the reset, and the spawn counts checked by counts and types.
+- `ai[0]` 3/4 and 16/17 (`CanTalk`), 6, 7/19, 9, 10/13, 12, 14/24, 15, 18, 25, 1001 (the 1001 hold is the skeleton group's for 21, 31, 73 only): not in this step.
+- The idle and walk tail for the other block types (the 489/140/534/632/638/656/462 special cases and `flag4` slimes).
+
+**Checks (2026-12-07).**
+- `cargo test -p trs_present`: 145 passed, 0 failed (the new town tests: known values from `NPCID.Sets`, the ai[0] 2 hold, the ai[0] 5 frame, idle, walk, the unported states).
+- `tools/gen-npc-town-sets.py --check`: up to date (91 types). `tools/gen-content-sets.py --check`: same (unchanged).
+- `tools/build-draw-probe.sh`: errors=0 (after the probe change).
+- Probe (`csharp/spike/headless/DrawRecordProbe.cs`, frame-seq for 22, 38, 107 with a town script: walk on the ground 0-29, idle 30-49, `ai[0]` 2 on the ground 50-99, `ai[0]` 5 at 100-109, airborne at 110-119; 120 ticks each). Run offscreen in `<scratchpad>/probe7c4`: XDG paths and `SavePath` in the run folder; the real saves and the sandbox untouched; one process. `npc_frame_check` on the 2520 `[frame-seq]` lines (21 types): **0 index, 0 frameCounter, 0 spriteDirection mismatches, 0 not handled.** The 22 column covers the walk wrap (index 2 to 16, then 2), the idle, the `ai[0]` 2 hold (index 20, then 0), `ai[0]` 5 (index 18) and the airborne frame 1. Negative control: one planted index error (22, tick 89) gives 1 mismatch.
+- The earlier town types (21, 31, 73), the walk, flyer, fighter, zombie and Faeling sequences: unchanged, 0 mismatches.
+- Not run: the draw list (no draw changed) and the oracle / snapshot sweep (no snapshot change, no server change).
+
+**What this changes on screen.** Nothing yet: `npc_frame::advance` has no caller outside the example (the live client does not call it), so the frames of 22, 38 and 107 are not changed in the running client.
+
+**Remaining, in order.**
+1. Emote presentation pool (`EmoteBubble` 89 and the other emotes the town block spawns), then `ai[0]` 11 with its dust and gore on the presentation rng, and the `Main.rand` frame reset for 100+ ticks (counts and types checked). Until then 11 is "not handled".
+2. CanTalk: decide the source (a generated per-type flag from `SetDefaults` like the trail table, or a snapshot field with a version bump and an oracle sweep), then `ai[0]` 3/4 (the emote exchange, reads another NPC: needs the neighbour lookup) and 16/17.
+3. The rest of the block by `ai[0]`: 6, 7/19, 9, 10/13, 12, 14/24, 15, 18, 25, 1001 for the other types; then the special types (637, 638, 656, 633, 670+ slimes and pets).
+4. Wire `advance` into the client's draw path (behind its flag), then the live check.
+5. The trail side table's probe for 120 (from the part 1 handoff) and the live client's trail table read (still open).
+
+## Handoff (2026-12-07, after 7c part 3 town steps 1-3)
+
+- **Done:** the town-block row table (`7f2ca82`, `27d3a00`); `ai[0]` 0, 2, 5 and the airborne tail for 22, 38, 107 (`27d3a00`); the probe script and the frame check (0 mismatches on 2520 ticks; negative control caught).
+- **Commands:** `python3 tools/gen-npc-town-sets.py --check`; `tools/build-draw-probe.sh`; the probe in a scratch run folder as in 7a (new folder `probe7c4`: copies of `Terraria.exe`/`.pdb` from `reports/draw-probe`, the launcher copied from `probe7c3`, symlinks as there); `cargo run --release -p trs_present --example npc_frame_check -- <run.out>`.
+- **Open:** item 1 to 5 of "Remaining" above.
+- **Decisions for the user:** none taken. The emote for `ai[0]` 11 is a new presentation effect that is not yet covered by the 2026-12-03 row by name; if the emote is spawned on the presentation side, the row already covers it (presentation effects at draw time), so no new decision is needed. Worth a check when step 1 of "Remaining" lands.
