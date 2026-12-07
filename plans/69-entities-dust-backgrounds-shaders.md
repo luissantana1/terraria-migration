@@ -2462,3 +2462,63 @@ in `PORTED_DRAW`. The glow-mask draw, 124's headgear and 140's afterimages are t
 **Handoff (2026-12-07, after the census).** Next: the quick wins in order of their frame group (the walk and flyer types
 190-194 first, then the town types with no effects), each with its probe case and its two checks. Commands: `python3
 tools/gen-npc-port-status.py --groups`.
+
+## 7c part 5 status (2026-12-07, the all-types sweep and the generated draw list): steps 1-3 done; step 4 not started
+
+**Sweep (step 1, `9e0ecbb`).** `NPC_SWEEP_ALL=1` in `csharp/spike/headless/DrawRecordProbe.cs` (`ProbeNpcSweepAll`): every NPC
+type `0 .. NPCID.Count-1` (697 entries; 0 is not an NPC type). Each type is drawn by vanilla's `DrawNPCDirect` in three states,
+`<t>f0` (frame 0 facing right), `<t>fm` (middle frame, left) and `<t>fl` (last frame, right), under the no-lights stub and
+fixed clocks, and its `FindFrame` runs for 120 ticks with the walk and airborne script (velocity, facing flips every 25 ticks,
+`ai[1]`/`ai[2]` at 0). The probe loads vanilla's texture table through `AssetInitializer.LoadTextures` (reflection, mode 1, as
+`Load(false)`); its minimap step (Main's managers) stops that method after the texture assignments. Draw randomness is reseeded
+per draw. Run: one process, offscreen, scratch run folder (`<scratchpad>/probe-sweep`, XDG paths inside it), two runs, `cmp`
+equal except the `[RUST]` counter line; the record of type 696 differs between runs (see UNSTABLE).
+
+**Checker (step 2, `9ea6ede`).** `rust/crates/trs_present/examples/npc_sweep_check.rs` runs the port on the sweep's inputs:
+`generic_draw` (668 `deerclops_draw`, 677 `faeling_draw`) for the draw states, `advance_fx` for the frame ticks. The comparer
+`tools/npc-sweep-compare.py <sweep log> <record> <port output> --second-log <log> --second-record <record> --json <out>`
+reuses `tools/npc-draw-compare.py`'s field compare and reads the frame rows. Statuses per type: PASS; DRAW (a port draw path
+differs); FRAME (a ticked frame or effect count differs where the port handled the tick); NO_PORT_PATH (a draw differs for a
+type outside the port's draw tables, or a tick the port did not handle differs); THROWS (vanilla threw; listed with the
+exception); UNSTABLE (vanilla differs between the two runs). 668's frame is the simulation's (`frame_sim`), so the sweep does
+not compare it (`SIM_FRAME`). The committed result is `tools/npc-sweep-status.json`.
+
+**The flyers' facing (found by the sweep, `9ea6ede`).** Vanilla's `case 2` sets `spriteDirection` from the velocity for 2, 190-194,
+317 and 318 (NPC.cs 75001-75006). The frame layer did not, so 2, 190-194 and 317-318 mismatched on facing at every tick. `flyer_group`
+now does it (`flyer_turns`), and the client draws those types' facing from the frame state (`95d32bf`). Rotation of the flyers
+is still the snapshot's (not compared by the sweep: the draw states carry vanilla's rotation).
+
+**Generated list (step 3, `95d32bf`).** `tools/gen-npc-ported-draw.py` writes `rust/crates/trs_client/src/npc_ported_draw.rs`
+(`PORTED_DRAW`, `is_ported`) from the PASS types; `--check` fails when stale. The hand list is gone from `npcs.rs`.
+
+| Measure | Before (census, 7c part 5 status) | After |
+|---|---|---|
+| Types swept | 697 (census) | 697: 206 PASS (incl. type 0), 456 NO_PORT_PATH, 35 THROWS, 1 UNSTABLE (696) |
+| Frame mismatches (sweep, draw-time frames) | 2, 190-194, 317, 318 (facing) | 0 |
+| Enabled draw types (`PORTED_DRAW`) | 85 (hand list) | **205** (generated; type 0 excluded from the 206 PASS). All 85 old types are still enabled, 120 are new |
+| Not drawn, frame-ported (the census's 69) | 69 | the flyers 190-194, 317, 318 and the other PASS ones are drawn now; the rest are NO_PORT_PATH (see below) |
+
+Per-type primary statuses after step 3: PASS 206, NO_PORT_PATH 456, THROWS 35 (types 23, 36, 43, 50, 56, 60, 69, 70, 101, 120,
+125, 127-131, 139, 151, 175, 246-249, 259, 260, 327, 328, 422, 493, 507, 517, 636, 657, 676, 681: their draw or FindFrame throws
+in vanilla under this setup, so they are not compared; the exception is in the sweep log, `[sweep-throw]`).
+
+Limits of the sweep (say these before enabling more): (a) the frame is swept at `ai[0]` 0 only, so states with an AI value
+(the town block's `ai[0]`, the fighter's attack hold, the skeleton holds) are checked by the earlier probes, not by the sweep; the
+sweep's effect counts (dust, gore, bubbles) are zero in vanilla for these scripts, so the port's effect checks there are vacuous;
+(b) three draw states per type, one clock set, the no-lights stub only; (c) 35 types are not compared at all; (d) the TextureAssets
+table is loaded through `LoadTextures` up to its minimap step, so a texture that loads after it may be missing for some types (that
+is what the throws are, as far as the probe can tell); (e) 120 of the 205 enabled types have not been run in the client (the play
+test waits for the quiet machine).
+
+**Not done (step 4), in order by the NO_PORT_PATH aiStyle groups (sweep, non-throwing types):** aiStyle 3 (111 types: the fighter
+and town families' frames and draws), 7 (46), 107 (20), 5 (16), 14 (15), 6 (14), 8 (13), 16 (13), 1 (12), 24 (11). Also the
+glow-mask draw (second sprite from `TextureAssets.GlowMask`), 124's headgear, 140's afterimages and 120/160's trails (the
+batch probe's 124, 140 and 160 still mismatch: `npc_draw_check` with `tools/npc-draw-compare.py` on the base probe, and 160's
+base draw throws). 696 (PalworldFoxsparksDistressed) is UNSTABLE: its draw reads a source the probe does not seed; find it before
+it is ported.
+
+**Handoff (2026-12-07, after step 3).** Next: pick one aiStyle group from the sweep's NO_PORT_PATH list, port its frame and draw
+in `npc_frame.rs` / `npc_draw.rs`, rerun the sweep (commands: `DRAW` `NPC_SWEEP_ALL=1` with `DRAW_RECORD`, then
+`cargo run -p trs_present --example npc_sweep_check -- <sweep.out>` and `tools/npc-sweep-compare.py`, with `--second-log` from a
+second run), write `tools/npc-sweep-status.json` from `--json`, and regenerate with `tools/gen-npc-ported-draw.py`. Commit each
+group with its numbers. Check the flag-off world snapshot (cmp with the earlier frame) when the client changes.
