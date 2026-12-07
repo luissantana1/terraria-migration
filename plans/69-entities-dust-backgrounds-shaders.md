@@ -2288,3 +2288,32 @@ pattern as the 7/19 check: `[frame-seq]` lines and `npc_frame_check`), and the `
 `town_ai0_handled` returns false for 3/4 on the plain group). Then 3.2 with the overlay decided first. 633 last.
 Commands and the fixture: the headless bubble check is in the commit message of `7ab47a8`; the scripted dump was made
 from an oracle run (`SIM_SNAPSHOT_DUMP`, `NPC_FRAME_FIXTURE=1`, `ORACLE_SLOT=1`) and patched (ai[0], direction, velocity).
+
+## 7c part 4 status (2026-12-07, emote batch steps 3.1-3.3 and 4-5 partly): the emote exchange, 16/17 and 633 in the frame and the client; probes 0 mismatches; headless and flag-off checks open
+
+| Step | State | Commit |
+|---|---|---|
+| 3.1. `ai[0]` 3/4 exchange (NPC.cs 70095-70190): this NPC's bubbles at frameCounter 216 (time 70) and 320 (time 100), the neighbour's at 70 (time 90, only if its CanTalk); 4 spawns none; `Main.npc[ai[2]]` from the snapshot rows; `other_type` of `EmoteContext` from the other anchor | done | `e0e1f73` |
+| 3.2. `ai[0]` 16/17 (NPC.cs 70195-70400): fixed emotes 36-38 (33-35 at the third counter) with times 45 and 75, one on each NPC; the picks draw `Main.rand.Next(2)` until a side is free, then `SelectRandom`, on the presentation stream. **Correction to the plan's 3.4 note:** vanilla writes only the neighbour's `localAI[2]`/`[3]` (never this NPC's); the bump goes to the neighbour's overlay (`FrameEffects::neighbour_bump`) | done | `17de867` |
+| 3.3. 633's variants: the same branches (no type test in 3/4/16/17); its ai[0] 10/13 cycle was ported before | done | `17de867` |
+| 3.4. Overlay: `Slot::local_ai` (reset with the slot), read as `Talk::local_ai` and the neighbour's; the simulation's own `localAI` is not written by the presentation side (coordinator decision) | done | `e0e1f73`, `17de867` |
+| 4. Client: `Npcs::advance` builds `Talk` (CanTalk of both via `cantalk::can_talk`, the neighbour row by slot, the overlay); `attach_emote_contexts` takes the other anchor; `Effects` spawns the picked bubble on the right NPC and the pair (two `new_bubble`s) | done | `e0e1f73`, `17de867` |
+| 5. Status, Handoff, CLAUDE.md pointer | this section | this commit |
+
+**Checks.**
+- Probe (`csharp/spike/headless/DrawRecordProbe.cs`, run folder `scratchpad/probe7c4s1`, offscreen, one process, scratch XDG and save paths): neighbour scenarios `a3n22`, `a4n22`, `a3n1` (step 1) and `a16n22`, `a17n22`, `a16n1` (step 2) for the 59 plain types, the pets, the slimes and the extra types (633 included). `npc_frame_check`:
+  - step 1 run: 2,143 keys, 373,160 ticks: 0 index, 0 counter, 0 spriteDirection, 0 bubble-time and 0 anchor mismatches; 29 neighbour bubbles and 116 own bubbles compared;
+  - steps 2-3 run: 2,407 keys, 457,640 ticks: 0 index, 0 counter, 0 spriteDirection, 0 bubble mismatches (time and anchor of every bubble, pairs included: 87 vanilla pairs), 0 pair emote ids outside 33-38, 0 writes to the NPC's own counters; `a17n22` spawns nothing on both sides.
+- Limits: the pick's emote ids are not compared (`emote_pick_check` covers the pick); the pair's ids are checked for the set only. With both counters at 0 vanilla always picks 2 (no bump), so the fixture never moves the counters; the bump path is a unit test (`talk_pair_bumps_only_the_neighbours_counter_and_only_when_the_counters_allow`).
+- Unit and layer tests: `cargo test -p trs_present -p trs_client` passes, including `talk_exchange_3_...`, `talk_pair_16_...`, `a_talking_pair_makes_the_exchange_on_both_sides_and_counts_the_neighbour`, `the_neighbour_counter_of_the_pair_is_the_overlay_and_resets_with_the_slot`.
+- Builds: `tools/build-draw-probe.sh` errors=0 (probe only; no game C# changed in this batch).
+
+**Found on the way (open, not explained).** In the probe, the neighbour's `Main.npc` slot is replaced by an empty `NPC` between ticks of the same scenario (the slot's `whoAmI` and `type` change; `NewNPCInstanceInSlot` is the one writer that makes such objects, and the probe does not call it). The fixture now re-places the two objects before each `FindFrame` call. Vanilla's `Main.npc[ai[2]]` read gives no neighbour bubble without the re-placement. The writer is not identified; it does not change the frame sequence, only which object the neighbour read sees.
+
+**Not done in this batch (the next agent).**
+1. Headless check of the talking pair: a v7 snapshot dump with a Guide pair (slot 1 `ai[0]` 3, `ai[2]` 2; slot 2 Guide) on `The_Dope_Base` (`scratchpad/worlds`, view 2145,274, 960x540), `TRS_NPCS=1 TRS_NPCS_LOG=1 TRS_SNAPSHOT_DUMP=<dump>`, expecting a bubble on both NPCs (one at 70 on the neighbour, one at 216 on the speaker) and a flag-off PNG byte check. No v7 dump with a pair exists on disk (the dumps there are older layouts); making one needs the oracle run (`SIM_SNAPSHOT_DUMP`, `NPC_FRAME_FIXTURE=1`, `ORACLE_SLOT=1`, on a slot copy) or a v7 encoder.
+2. Flag-off PNG byte-identical against 00ba2fc (a scratch worktree build of `world_snapshot`): not run. The change is inert with `TRS_NPCS` unset (`Npcs::from_env` returns `None`), but the byte check is the gate.
+3. The netMode question (step 13, unchanged): the client takes the netMode 0 branches, so a multiplayer client would see the 3/4 and 16/17 bubbles where vanilla's client shows none (`NewBubbleNPC` returns on netMode 1). Not a new VALIDATION_RULES row yet.
+4. Gameplay reads of `localAI[2]`/`[3]` in the other AI routines that set `ai[0]` 3/4/16/17: not scanned (AI_007 does not read them; FindFrame's emote branch is the only town frame reader). The overlay is presentation-only, so it cannot change gameplay; it can only differ from vanilla's presentation if vanilla's counters are non-zero from other code.
+
+**Handoff (2026-12-07, after the emote batch steps 3-4).** The emote batch is in the frame and the client for every town branch: 7/19, 3/4, 16/17 and 633 (plus 11 and 24 from before). Next: item 1 above (the headless check), then item 2 (the byte check), then the netMode row. Commits: `e0e1f73` (3.1), `17de867` (3.2-3.3). The NPC emote bug can be marked fixed only after item 1 shows the bubbles in the client.
