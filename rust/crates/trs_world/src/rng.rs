@@ -82,6 +82,11 @@ impl UnifiedRandom {
         self.sample() as f32
     }
 
+    /// `Utils.NextFloatDirection(this UnifiedRandom r)` (`Utils.cs` 1238): `(float)r.NextDouble() * 2f - 1f`, in [-1, 1).
+    pub fn next_float_direction(&mut self) -> f32 {
+        (self.sample() as f32) * 2.0 - 1.0
+    }
+
     /// `Next(min, max)`: min ≤ value < max, for ranges that fit an `i32` (all framing draws).
     pub fn next_range(&mut self, min: i32, max: i32) -> i32 {
         debug_assert!(min <= max && (i64::from(max) - i64::from(min)) <= i64::from(i32::MAX));
@@ -104,5 +109,23 @@ mod tests {
         let mut s = UnifiedRandom::new(42);
         let expect: Vec<i32> = (0..5).map(|_| (s.sample() * 3.0) as i32).collect();
         assert_eq!(got, expect);
+    }
+
+    #[test]
+    fn next_float_and_next_float_direction_follow_next_double() {
+        // NextFloat = (float)NextDouble; NextFloatDirection = (float)NextDouble * 2f - 1f (Utils.cs 1233, 1238).
+        let mut a = UnifiedRandom::new(7);
+        let mut b = UnifiedRandom::new(7);
+        let mut c = UnifiedRandom::new(7);
+        for _ in 0..1000 {
+            let d = a.next_double();
+            assert_eq!(b.next_float(), d as f32);
+            assert_eq!(c.next_float_direction(), (d as f32) * 2.0 - 1.0);
+        }
+        let mut r = UnifiedRandom::new(123);
+        for _ in 0..10_000 {
+            let v = r.next_float_direction();
+            assert!((-1.0..1.0).contains(&v));
+        }
     }
 }
