@@ -225,7 +225,7 @@ impl WorldView {
             let color = c.color.map(|v| v as f32 / 255.0);
             let corners = c.corners.map(|cs| cs.map(|k| k.map(|v| v as f32 / 255.0)));
             let [dw, dh] = c.size.unwrap_or([sw, sh]);
-            out.push(Sprite { corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color });
+            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color });
         }
     }
 }

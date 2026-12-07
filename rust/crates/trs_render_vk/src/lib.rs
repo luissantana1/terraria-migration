@@ -17,7 +17,7 @@ use std::ffi::CString;
 use ash::vk;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 use gpu_allocator::MemoryLocation;
-use trs_render::{FrameStats, FrameStatus, RenderError, Renderer, Scene, Sprite, TextureData, TextureId};
+use trs_render::{Blend, FrameStats, FrameStatus, RenderError, Renderer, Scene, Sprite, TextureData, TextureId};
 
 mod atlas;
 mod context;
@@ -50,8 +50,11 @@ struct Instance {
     src: [f32; 4],
     /// Corner tints: top left, top right, bottom left, bottom right.
     colors: [[f32; 4]; 4],
-    /// x = atlas page; read on the CPU to cut draw runs, padding for the GPU.
+    /// x = atlas page, read on the CPU to cut draw runs; y and z are the flips (1 when mirrored), read by the GPU.
     page: [f32; 4],
+    /// cos and sin of the rotation, then the origin in destination pixels (scaled from the source rectangle). The
+    /// vertex shader turns each corner about the origin.
+    xform: [f32; 4],
 }
 
 /// The offscreen target's format: RGBA bytes in memory order, so `read_pixels` needs no swizzle.
@@ -95,8 +98,19 @@ fn to_instance(atlas: &Atlas, s: &Sprite) -> Option<Instance> {
         dst: s.dst,
         src: [e.x as f32 + s.src[0], e.y as f32 + s.src[1], s.src[2], s.src[3]],
         colors: s.corners.unwrap_or([s.color; 4]),
-        page: [e.page as f32, 0.0, 0.0, 0.0],
+        page: [e.page as f32, s.flip_x as u8 as f32, s.flip_y as u8 as f32, 0.0],
+        xform: transform(s),
     })
+}
+
+/// cos and sin of the rotation, and the origin in destination pixels. A sprite with no rotation and no origin gets
+/// (1, 0, 0, 0), for which the vertex shader computes the corners exactly as it did before rotation existed.
+fn transform(s: &Sprite) -> [f32; 4] {
+    let (sin, cos) = if s.rot == 0.0 { (0.0, 1.0) } else { s.rot.sin_cos() };
+    // A zero-sized source has no scale to apply, so the origin stays unscaled.
+    let scale = |d: f32, src: f32| if src == 0.0 { 1.0 } else { d / src };
+    let (sx, sy) = (scale(s.dst[2], s.src[2]), scale(s.dst[3], s.src[3]));
+    [cos, sin, s.origin[0] * sx, s.origin[1] * sy]
 }
 
 pub(crate) struct Buffer {
@@ -353,10 +367,18 @@ impl Frame {
     }
 }
 
+/// One pipeline per blend mode, indexed by [`blend_index`].
 struct SpritePipeline {
     layout: vk::PipelineLayout,
-    pipeline: vk::Pipeline,
+    pipelines: [vk::Pipeline; 2],
     format: vk::Format,
+}
+
+fn blend_index(blend: Blend) -> usize {
+    match blend {
+        Blend::Alpha => 0,
+        Blend::Additive => 1,
+    }
 }
 
 impl SpritePipeline {
@@ -374,7 +396,7 @@ impl SpritePipeline {
         let vert = shader_module(ctx, SPRITE_VERT);
         let frag = shader_module(ctx, SPRITE_FRAG);
         let made = match (&vert, &frag) {
-            (Ok(v), Ok(f)) => Self::build(ctx, layout, *v, *f, format),
+            (Ok(v), Ok(f)) => Self::build_all(ctx, layout, *v, *f, format),
             (Err(e), _) | (_, Err(e)) => Err(fail(e.0.clone())),
         };
         unsafe {
@@ -383,7 +405,7 @@ impl SpritePipeline {
             }
         }
         match made {
-            Ok(pipeline) => Ok(Self { layout, pipeline, format }),
+            Ok(pipelines) => Ok(Self { layout, pipelines, format }),
             Err(e) => {
                 unsafe { dev.destroy_pipeline_layout(layout, None) };
                 Err(e)
@@ -391,7 +413,18 @@ impl SpritePipeline {
         }
     }
 
-    fn build(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format) -> Result<vk::Pipeline> {
+    fn build_all(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format) -> Result<[vk::Pipeline; 2]> {
+        let alpha = Self::build(ctx, layout, vert, frag, format, Blend::Alpha)?;
+        match Self::build(ctx, layout, vert, frag, format, Blend::Additive) {
+            Ok(additive) => Ok([alpha, additive]),
+            Err(e) => {
+                unsafe { ctx.device.destroy_pipeline(alpha, None) };
+                Err(e)
+            }
+        }
+    }
+
+    fn build(ctx: &Context, layout: vk::PipelineLayout, vert: vk::ShaderModule, frag: vk::ShaderModule, format: vk::Format, blend: Blend) -> Result<vk::Pipeline> {
         let stages = [
             vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(vert).name(c"main"),
             vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::FRAGMENT).module(frag).name(c"main"),
@@ -412,6 +445,8 @@ impl SpritePipeline {
             vk::VertexInputAttributeDescription { location: 4, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 48 },
             vk::VertexInputAttributeDescription { location: 5, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 64 },
             vk::VertexInputAttributeDescription { location: 6, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 80 },
+            vk::VertexInputAttributeDescription { location: 7, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 96 },
+            vk::VertexInputAttributeDescription { location: 8, binding: 1, format: vk::Format::R32G32B32A32_SFLOAT, offset: 112 },
         ];
         let vertex_input = vk::PipelineVertexInputStateCreateInfo::default()
             .vertex_binding_descriptions(&bindings)
@@ -424,14 +459,19 @@ impl SpritePipeline {
             .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
             .line_width(1.0);
         let multisample = vk::PipelineMultisampleStateCreateInfo::default().rasterization_samples(vk::SampleCountFlags::TYPE_1);
-        // Premultiplied alpha over the target: vanilla's BlendState.AlphaBlend (One, InvSrcAlpha).
+        // Premultiplied alpha over the target (vanilla's BlendState.AlphaBlend: One, InvSrcAlpha), or added to it
+        // (BlendState.Additive: One, One).
+        let dst_factor = match blend {
+            Blend::Alpha => vk::BlendFactor::ONE_MINUS_SRC_ALPHA,
+            Blend::Additive => vk::BlendFactor::ONE,
+        };
         let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
             .blend_enable(true)
             .src_color_blend_factor(vk::BlendFactor::ONE)
-            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .dst_color_blend_factor(dst_factor)
             .color_blend_op(vk::BlendOp::ADD)
             .src_alpha_blend_factor(vk::BlendFactor::ONE)
-            .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .dst_alpha_blend_factor(dst_factor)
             .alpha_blend_op(vk::BlendOp::ADD)
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachment);
@@ -457,7 +497,9 @@ impl SpritePipeline {
 
     fn destroy(&mut self, ctx: &Context) {
         unsafe {
-            ctx.device.destroy_pipeline(self.pipeline, None);
+            for p in self.pipelines {
+                ctx.device.destroy_pipeline(p, None);
+            }
             ctx.device.destroy_pipeline_layout(self.layout, None);
         }
     }
@@ -559,7 +601,7 @@ pub struct VulkanRenderer {
     /// This frame's sprites in atlas terms, and its draw runs (page, first instance, count); kept to reuse the
     /// allocations.
     instances: Vec<Instance>,
-    runs: Vec<(u32, u32, u32)>,
+    runs: Vec<(u32, Blend, u32, u32)>,
     size: (u32, u32),
     vsync: bool,
     stats: FrameStats,
@@ -755,13 +797,13 @@ impl VulkanRenderer {
                 };
                 dev.cmd_set_viewport(cmd, 0, &[viewport]);
                 dev.cmd_set_scissor(cmd, 0, &[area]);
-                dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.pipeline);
                 let page = PAGE_SIZE as f32;
                 let push = [target.extent.width as f32, target.extent.height as f32, page, page];
                 let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
                 dev.cmd_push_constants(cmd, self.pipeline.layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
                 dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, self.frames[self.frame].instances.raw], &[0, 0]);
-                for &(page, first, count) in &self.runs {
+                for &(page, blend, first, count) in &self.runs {
+                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.pipelines[blend_index(blend)]);
                     dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline.layout, 0, &[self.atlas.set(page)], &[]);
                     dev.cmd_draw(cmd, 6, count, 0, first);
                 }
@@ -849,10 +891,11 @@ impl VulkanRenderer {
             match to_instance(&self.atlas, s) {
                 Some(i) => {
                     let page = i.page[0] as u32;
+                    let blend = s.blend;
                     let n = self.instances.len() as u32;
                     match self.runs.last_mut() {
-                        Some((p, _, count)) if *p == page => *count += 1,
-                        _ => self.runs.push((page, n, 1)),
+                        Some((p, b, _, count)) if *p == page && *b == blend => *count += 1,
+                        _ => self.runs.push((page, blend, n, 1)),
                     }
                     self.instances.push(i);
                 }
@@ -1037,17 +1080,20 @@ mod tests {
 
     #[test]
     fn instance_layout() {
-        // The layout the vertex shader reads: dst at 0, src at 16, the four corner colours at 32..96, page at 96.
-        assert_eq!(std::mem::size_of::<Instance>(), 112);
+        // The layout the vertex shader reads: dst at 0, src at 16, the four corner colours at 32..96, page at 96,
+        // the transform at 112.
+        assert_eq!(std::mem::size_of::<Instance>(), 128);
         let i = Instance {
             dst: [1.0, 2.0, 3.0, 4.0],
             src: [5.0, 6.0, 7.0, 8.0],
             colors: [[9.0; 4], [10.0; 4], [11.0; 4], [12.0; 4]],
             page: [3.0, 0.0, 0.0, 0.0],
+            xform: [13.0, 14.0, 15.0, 16.0],
         };
-        let floats: [f32; 28] = unsafe { std::mem::transmute(i) };
+        let floats: [f32; 32] = unsafe { std::mem::transmute(i) };
         assert_eq!(&floats[..8], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         assert_eq!((floats[8], floats[12], floats[16], floats[20], floats[24]), (9.0, 10.0, 11.0, 12.0, 3.0));
+        assert_eq!(&floats[28..], &[13.0, 14.0, 15.0, 16.0]);
     }
 
     #[test]

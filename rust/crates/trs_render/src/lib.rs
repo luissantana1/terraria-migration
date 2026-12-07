@@ -21,6 +21,11 @@ impl TextureId {
 }
 
 /// One textured quad.
+///
+/// Drawing follows XNA's `SpriteBatch.Draw(texture, position, source, color, rotation, origin, scale, effects)`: the
+/// quad is the source rectangle scaled to `dst`'s size, turned by `rot` (radians, clockwise on screen) about `origin`
+/// (in source pixels, from the source rectangle's top left), and `dst`'s x, y is the point the origin lands on. With
+/// `origin` at (0, 0) and `rot` at 0, `dst` is the top-left corner, as before these fields existed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sprite {
     pub texture: TextureId,
@@ -33,17 +38,52 @@ pub struct Sprite {
     /// Per-corner tints instead of `color` (top left, top right, bottom left, bottom right), interpolated across the
     /// quad: XNA's `VertexColors` (vanilla's lit walls and slices).
     pub corners: Option<[[f32; 4]; 4]>,
+    /// Rotation in radians, clockwise on screen, about `origin`.
+    pub rot: f32,
+    /// The rotation and scaling centre, in source pixels from the source rectangle's top left.
+    pub origin: [f32; 2],
+    /// XNA's `SpriteEffects`: the texture is mirrored in x or y. The quad's geometry (and its corner tints) stay put.
+    pub flip_x: bool,
+    pub flip_y: bool,
+    /// How the quad is blended onto the target.
+    pub blend: Blend,
+}
+
+/// A sprite's blend mode, as vanilla's `BlendState`s. Each mode is one pipeline in the Vulkan backend.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Blend {
+    /// `BlendState.AlphaBlend`: premultiplied over the target (One, InvSrcAlpha). The default.
+    #[default]
+    Alpha,
+    /// `BlendState.Additive`: added to the target (One, One).
+    Additive,
 }
 
 impl Sprite {
     /// A solid rectangle in a straight (not premultiplied) colour.
     pub fn solid(x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) -> Self {
-        Self { texture: TextureId::WHITE, src: [0.0, 0.0, 1.0, 1.0], dst: [x, y, w, h], color: premultiply(color), corners: None }
+        Self::plain(TextureId::WHITE, [0.0, 0.0, 1.0, 1.0], [x, y, w, h], premultiply(color))
     }
 
     /// The whole of a `w` × `h` texture at (x, y), untinted.
     pub fn image(texture: TextureId, x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { texture, src: [0.0, 0.0, w, h], dst: [x, y, w, h], color: [1.0; 4], corners: None }
+        Self::plain(texture, [0.0, 0.0, w, h], [x, y, w, h], [1.0; 4])
+    }
+
+    /// A quad with no rotation, no flip and alpha blending: the drawing every sprite had before these fields.
+    pub fn plain(texture: TextureId, src: [f32; 4], dst: [f32; 4], color: [f32; 4]) -> Self {
+        Self {
+            texture,
+            src,
+            dst,
+            color,
+            corners: None,
+            rot: 0.0,
+            origin: [0.0, 0.0],
+            flip_x: false,
+            flip_y: false,
+            blend: Blend::Alpha,
+        }
     }
 }
 

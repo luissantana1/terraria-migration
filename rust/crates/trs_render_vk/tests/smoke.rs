@@ -89,9 +89,9 @@ fn textured_sprites_sample_the_right_texels() {
         // The whole texture at 1:1.
         Sprite::image(tex, 0.0, 0.0, 8.0, 8.0),
         // Texel (2, 3) scaled to 8×8, tinted half.
-        Sprite { corners: None, texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [2.0, 3.0, 1.0, 1.0], dst: [16.0, 0.0, 8.0, 8.0], color: [0.5; 4] },
         // Texels (4..8, 0..4) scaled ×4.
-        Sprite { corners: None, texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [4.0, 0.0, 4.0, 4.0], dst: [32.0, 0.0, 16.0, 16.0], color: [1.0; 4] },
         // An unknown texture is skipped, not drawn.
         Sprite::image(TextureId(999), 0.0, 32.0, 8.0, 8.0),
     ];
@@ -121,7 +121,7 @@ fn large_texture_uploads_over_several_frames() {
     let Some(mut r) = renderer(16, 16) else { return };
     // 1500×1500 + padding = 9 MB: more than two frames' budget.
     let tex = r.add_texture(gradient(1500, 1500)).unwrap();
-    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4] }] };
+    let scene = Scene { clear_color: [0.0; 4], sprites: &[Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [10.0, 10.0, 1.0, 1.0], dst: [0.0, 0.0, 16.0, 16.0], color: [1.0; 4] }] };
     let mut frames = 0;
     while !r.texture_ready(tex) {
         r.render(&scene).unwrap();
@@ -146,8 +146,8 @@ fn atlas_grows_by_layers() {
     let b = r.add_texture(gradient(3000, 3000)).unwrap();
     assert_eq!(r.stats().atlas_pages, 2);
     let sprites = [
-        Sprite { corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
-        Sprite { corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: a, src: [1.0, 2.0, 1.0, 1.0], dst: [0.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
+        Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: b, src: [3.0, 1.0, 1.0, 1.0], dst: [4.0, 0.0, 4.0, 8.0], color: [1.0; 4] },
     ];
     let scene = Scene { clear_color: [0.0; 4], sprites: &sprites };
     while !(r.texture_ready(a) && r.texture_ready(b)) {
@@ -230,5 +230,36 @@ fn corner_colours_interpolate() {
     // The middle of the top edge is halfway between red and green.
     let mid = pixel(&px, w, 16, 0);
     assert!((110..=145).contains(&mid[0]) && (110..=145).contains(&mid[1]), "{mid:?}");
+    assert_clean(&r);
+}
+
+#[test]
+fn flips_rotations_and_additive_blending() {
+    let (w, h) = (32, 16);
+    let Some(mut r) = renderer(w, h) else { return };
+    let tex = r.add_texture(gradient(8, 8)).unwrap();
+    // The texel (x, y) is (16x, 16y, 0): a flip moves the texel, a rotation moves the quad.
+    let flip_x = Sprite { flip_x: true, ..Sprite::image(tex, 0.0, 0.0, 8.0, 8.0) };
+    let flip_y = Sprite { flip_y: true, ..Sprite::image(tex, 0.0, 8.0, 8.0, 8.0) };
+    // A quarter turn clockwise about the origin (source pixel (0, 0)), which lands on the destination's (16, 0).
+    let turned = Sprite { rot: std::f32::consts::FRAC_PI_2, ..Sprite::image(tex, 16.0, 0.0, 8.0, 8.0) };
+    let turned = Sprite { dst: [16.0, 0.0, 8.0, 8.0], ..turned };
+    // The additive quad: its premultiplied colour (0.25, 0, 0, 0.5) added to the clear colour (0.2, 0.2, 0.2, 1).
+    let additive = Sprite { blend: trs_render::Blend::Additive, ..Sprite::solid(24.0, 0.0, 8.0, 8.0, [0.5, 0.0, 0.0, 0.5]) };
+    let blended = Sprite::solid(24.0, 8.0, 8.0, 8.0, [0.5, 0.0, 0.0, 0.5]);
+    let scene = Scene { clear_color: [0.2, 0.2, 0.2, 1.0], sprites: &[flip_x, flip_y, turned, additive, blended] };
+    r.render(&scene).unwrap();
+    r.render(&scene).unwrap();
+    let px = r.read_pixels().unwrap().unwrap();
+    // Mirrored in x: pixel (0, 0) shows texel (7, 0); mirrored in y: pixel (0, 8) shows texel (0, 7).
+    assert_eq!(pixel(&px, w, 0, 0), [112, 0, 0, 255], "flip x");
+    assert_eq!(pixel(&px, w, 0, 8), [0, 112, 0, 255], "flip y");
+    // The quarter turn about (16, 0) covers x 8..16, y 0..8; the pixel (12, 2) centre is texel (2, 3).
+    assert_eq!(pixel(&px, w, 12, 2), [32, 48, 0, 255], "quarter turn");
+    assert_eq!(pixel(&px, w, 20, 4), [51, 51, 51, 255], "nothing outside the drawn quads");
+    // Additive: 0.2 + 0.25 = 0.45 in red, the alpha stays 1 (115, 51, 51). Alpha blending gives red 0.35 (89).
+    let near = |got: [u8; 4], want: [u8; 3]| (0..3).all(|c| (got[c] as i32 - want[c] as i32).abs() <= 1) && got[3] == 255;
+    assert!(near(pixel(&px, w, 26, 2), [115, 51, 51]), "additive: {:?}", pixel(&px, w, 26, 2));
+    assert!(near(pixel(&px, w, 26, 10), [89, 25, 25]), "alpha blend: {:?}", pixel(&px, w, 26, 10));
     assert_clean(&r);
 }
