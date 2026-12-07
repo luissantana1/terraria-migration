@@ -1289,3 +1289,54 @@ then run the checks in item 6 and record the results here. Source for the cases:
 
 **Handoff.** Start at item 1. The dump hook is `csharp/common/PortDiag/NpcFrameDump.cs`; the native path needs an
 emission point in `L_FIND_FRAME` (`u1_body.rs`) that reads the record after `apply`. Keep the flag-off path unchanged.
+
+## 7c part 2 status (2026-12-07, after `a1aa951`): steps 1, 3, 5 and 6 done; 656 (step 2) and the on/off fixture (step 4) not
+
+**Done**
+- **Step 1, 576/577 `frame.Width` (`a6c2042`):** `dd2_ogre` writes `frame.Width = 80` first, as vanilla (NPC.cs 68464),
+  so `HoverOverNPCs` (43907-43918) reads the same box under the flag. Test `ogre_sets_frame_width_80_on_every_state`.
+- **Step 3, native dump (`a1aa951`):** with `NPC_FRAME_DUMP=<path>` the native path (`frame_sim::dump`, called from
+  `L_FIND_FRAME` in `u1_body.rs` around `apply`) writes the same JSON line as `NpcFrameDump.cs` (`before` and `after`,
+  same fields, same default type list and `NPC_FRAME_DUMP_TYPES`). Tick = `ctx.input.game_update_count`. So on and off
+  can be compared line by line. The managed "before"/"after" lines are not written for covered types under the flag.
+- **Step 5, 620/461 draw-time rotation decay (7c drawing to-do):** the sim does not apply the out-of-water decay of
+  `rotation` for 620 (NPC.cs 69371-69381) and 461 (76312-76322), because no gameplay code reads it. **The 7c drawing
+  must apply that decay itself**: draw-time `FindFrame` works from the snapshot's un-decayed `rotation`, in water and
+  out of it as vanilla does. Without it the picture of these two types differs from vanilla.
+- **Step 6, checks:** `cargo test -p terraria_rs`: 1535 passed, 0 failed. `tools/build-server.sh` errors=0
+  (`csc exit=0 errors=0 warnings=709`); `tools/build-host.sh` errors=0. `tools/run-oracle-server.sh` now prints
+  `NPC_FRAME_SIM` in `[run-config]` (`cd5f861`, new file + mv).
+
+**Not done (exact)**
+- **Step 2, 656 (not ported; stopped on scope, no pump change needed).** The idle-pet write sits in the `CanTalk &&
+  ai[0] == 16/17` branch (NPC.cs 70194-70360) of the shared town-NPC frame block (case list 637, 638, 656, 663, 670,
+  678-684, from 69515). Dropping 656's managed fallback needs more than the write: every 656 branch of that block that
+  moves `frameCounter`, `frame.Y` or the parent's counters must run natively, or the emote timing changes. The cross-NPC
+  part is doable with the existing pattern: a service pair (read `Main.npc[ai[2]].localAI[2]` and `[3]`, and increment
+  one of them) with host handlers in `csharp/common/PortDiag`, the draws by `rng.next_max` (the same draw order as
+  vanilla: the loop, then `SelectRandom(38, 37, 36)`), and `EmoteBubble` as a presentation. This is a new service
+  family, which is why it is not done in this step. Decision for the next step: port the whole 656 branch of the
+  shared block (it also covers 663 and 670 if they are added later), or keep 656 on the managed call.
+- **Step 4, interaction fixture and on/off comparison (not run).** The census fixture has no player contact, so the
+  fixture hook (spawn each covered type next to the scripted player for a few hundred ticks, on the oracle slot copy),
+  the per-tick comparison of the sim-set fields and the gameplay outcome on vs off are still to do. The native dump
+  from step 3 is the on-side data for it.
+- **`frame.Width` for 668 and the hover box:** already `180` in `deerclops`; no change needed.
+
+**Checks (after `a1aa951`)**
+- **Gameplay test (plan 64): FAIL, not caused by `NPC_FRAME_SIM`.** Port with `TILE_GRID_SHADOW=1 NPC_FRAME_SIM=1` + the
+  module flags, slot 1, 7000 ticks (`reports/gameplay-port/port-7c3on.{jsonl,txt,runlog}`, build 73946628b382, on the
+  rebuilt release library): path 40/6998 (first off at tick 40; worst 33054 px), item use 4850/6998, deaths 0 vs 2,
+  tiles 1/111, damage 200 vs 1877, npcSpawn 22 (vanilla 36..57), npcDeath 17, projSpawn 22, itemSpawn 619. The same
+  flags with `NPC_FRAME_SIM` unset (`port-7c2off`, same build) give the same numbers, so the cause is in the build or
+  the environment, not in the flag. The previous PASS (`port-7c2.jsonl`, build c4c4f668d72e, after b99cc66) still passes
+  with the current comparer, so the baseline is fine. The commits since b99cc66 are `a6c2042` (flag-only), `a1aa951`
+  (env-gated dump) and the docs; the rebuild by `tools/build-server.sh` (errors=0) is the first suspect, then the
+  release library (`rust/target/release`, which the slot copies; it was rebuilt at 02:17). **Not isolated.** Next: build
+  b99cc66 in a clean worktree in the scratchpad and run the same command, to see whether the build or the tree is the cause.
+  Until then 7c part 2 is not verified against the gameplay test.
+
+**Handoff.** First: isolate the gameplay FAIL above (clean worktree at b99cc66). Then step 2 (decide: whole 656 block natively, or 656 on the managed call with the note above). Then
+step 4: the interaction fixture (a PortDiag hook behind `NPC_FRAME_DUMP`, a spawn next to the scripted player), two
+oracle runs on slot 1 with and without `NPC_FRAME_SIM=1`, same seed, comparing the sim-set fields per tick and the
+gameplay outcome. Step 7's 7c drawing to-do must carry the 620/461 decay (above).
