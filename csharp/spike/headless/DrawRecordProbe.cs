@@ -720,47 +720,58 @@ internal sealed class DrawProbeGame : Main
 
 		// The vanilla draw calls, one Begin/End per entity (vanilla's loops use one Begin/End for each list). A failure inside
 		// vanilla's draw of one case is recorded, and the next case still runs.
-		for (int i = 0; i < npcTypes.Length; i++)
+		// Plan 69 (7c part 4 step 6): the visual clocks are draw inputs of 668 (the glow), 677 (the hue) and 683 (the pulse). Each
+		// case is drawn at four clock sets, set here as vanilla's own fields (the update does not run in the probe): the port's
+		// check then covers several clock values. Labels carry the set index (`<case>@<k>`).
+		double[] clockTfve = { 0.0, 1234.0, 215999.0, 77777.0 };
+		float[] clockGt = { 0f, 45.5f, 3599.75f, 1800.25f };
+		for (int ck = 0; ck < clockTfve.Length; ck++)
 		{
-			DrawRecorder.Mark("npc " + npcLabels[i]);
-			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
-			try
+			Main.timeForVisualEffects = clockTfve[ck];
+			Main.GlobalTimeWrappedHourly = clockGt[ck];
+			for (int i = 0; i < npcTypes.Length; i++)
 			{
-				// Plan 69 (7c part 3 step 3): the state this draw reads, for the port's check (the same fields, the light
-				// at the centre as DrawNPCDirect takes it, the screen position). Read before the draw; nothing is written.
+				string label = npcLabels[i] + "@" + ck;
+				DrawRecorder.Mark("npc " + label);
+				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+				try
 				{
-					NPC dn = seeded[i];
-					dn.SetFrameSize(); // DrawNPCDirect's first step (idempotent): the frame the draw reads
-					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
-					var ic = System.Globalization.CultureInfo.InvariantCulture;
-					Console.WriteLine("[draw-state] npc " + npcLabels[i]
-						+ " type=" + dn.type + " aiStyle=" + dn.aiStyle
-						+ " pos=" + dn.position.X.ToString("R", ic) + "," + dn.position.Y.ToString("R", ic)
-						+ " size=" + dn.width + "," + dn.height
-						+ " scale=" + dn.scale.ToString("R", ic) + " rot=" + dn.rotation.ToString("R", ic)
-						+ " dir=" + dn.spriteDirection + " gfxOffY=" + dn.gfxOffY.ToString("R", ic)
-						+ " alpha=" + dn.alpha
-						+ " color=" + dn.color.R + "," + dn.color.G + "," + dn.color.B + "," + dn.color.A
-						+ " frame=" + dn.frame.X + "," + dn.frame.Y + "," + dn.frame.Width + "," + dn.frame.Height
-						+ " light=" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A
-						+ " npcFrameCount=" + Main.npcFrameCount[npcTypes[i]]
-						+ " tex=" + TextureAssets.Npc[npcTypes[i]].Width() + "x" + TextureAssets.Npc[npcTypes[i]].Height()
-						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
-						+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic)
-						+ " ai0=" + dn.ai[0].ToString("R", ic) + " ai1=" + dn.ai[1].ToString("R", ic)
-						+ " localAI3=" + dn.localAI[3].ToString("R", ic)
-						+ " whoAmI=" + dn.whoAmI
-						+ " townNPC=" + (dn.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[npcTypes[i]] ? 1 : 0)
-						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic)
-						+ " oldpos=" + string.Join(";", Array.ConvertAll(dn.oldPos, v => v.X.ToString("R", ic) + ":" + v.Y.ToString("R", ic))));
+					// Plan 69 (7c part 3 step 3): the state this draw reads, for the port's check (the same fields, the light
+					// at the centre as DrawNPCDirect takes it, the screen position). Read before the draw; nothing is written.
+					{
+						NPC dn = seeded[i];
+						dn.SetFrameSize(); // DrawNPCDirect's first step (idempotent): the frame the draw reads
+						Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)dn.position.X + (double)dn.width * 0.5) / 16, (int)(((double)dn.position.Y + (double)dn.height * 0.5) / 16.0));
+						var ic = System.Globalization.CultureInfo.InvariantCulture;
+						Console.WriteLine("[draw-state] npc " + label
+							+ " type=" + dn.type + " aiStyle=" + dn.aiStyle
+							+ " pos=" + dn.position.X.ToString("R", ic) + "," + dn.position.Y.ToString("R", ic)
+							+ " size=" + dn.width + "," + dn.height
+							+ " scale=" + dn.scale.ToString("R", ic) + " rot=" + dn.rotation.ToString("R", ic)
+							+ " dir=" + dn.spriteDirection + " gfxOffY=" + dn.gfxOffY.ToString("R", ic)
+							+ " alpha=" + dn.alpha
+							+ " color=" + dn.color.R + "," + dn.color.G + "," + dn.color.B + "," + dn.color.A
+							+ " frame=" + dn.frame.X + "," + dn.frame.Y + "," + dn.frame.Width + "," + dn.frame.Height
+							+ " light=" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A
+							+ " npcFrameCount=" + Main.npcFrameCount[npcTypes[i]]
+							+ " tex=" + TextureAssets.Npc[npcTypes[i]].Width() + "x" + TextureAssets.Npc[npcTypes[i]].Height()
+							+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
+							+ " shimmer=" + dn.shimmerTransparency.ToString("R", ic)
+							+ " ai0=" + dn.ai[0].ToString("R", ic) + " ai1=" + dn.ai[1].ToString("R", ic)
+							+ " localAI3=" + dn.localAI[3].ToString("R", ic)
+							+ " whoAmI=" + dn.whoAmI
+							+ " townNPC=" + (dn.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[npcTypes[i]] ? 1 : 0)
+							+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)
+							+ " oldpos=" + string.Join(";", Array.ConvertAll(dn.oldPos, v => v.X.ToString("R", ic) + ":" + v.Y.ToString("R", ic))));
+					}
+					DrawNPCDirect(spriteBatch, seeded[i], false, screenPosition);
 				}
-				DrawNPCDirect(spriteBatch, seeded[i], false, screenPosition);
+				catch (Exception e)
+				{
+					Console.WriteLine("[draw-probe] npc " + label + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
+				}
+				spriteBatch.End();
 			}
-			catch (Exception e)
-			{
-				Console.WriteLine("[draw-probe] npc " + npcLabels[i] + " draw failed: " + e.GetType().Name + " at " + FirstFrames(e));
-			}
-			spriteBatch.End();
 		}
 		for (int i = 0; i < projTypes.Length; i++)
 		{
