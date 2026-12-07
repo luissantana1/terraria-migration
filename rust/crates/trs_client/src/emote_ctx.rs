@@ -7,7 +7,7 @@ use terraria_rs::sim::snapshot::{
     SNAP_EVENT_ECLIPSE, SNAP_EVENT_EXPERT, SNAP_EVENT_HARD_MODE, SNAP_EVENT_PARTY_IS_UP, SNAP_EVENT_PUMPKIN_MOON,
     SNAP_EVENT_SNOW_MOON, SNAP_EVENT_SPAWN_METEOR, SNAP_STATUS_BOSS, SNAP_STATUS_ON_FIRE, SNAP_STATUS_ON_FIRE2,
     SNAP_STATUS_POISONED, SNAP_STATUS_ZONE_CORRUPT, SNAP_STATUS_ZONE_CRIMSON, SNAP_STATUS_ZONE_DESERT,
-    SNAP_STATUS_ZONE_HALLOW, SNAP_STATUS_ZONE_JUNGLE, SNAP_STATUS_ZONE_SNOW, SNAP_NPC,
+    SNAP_STATUS_ZONE_HALLOW, SNAP_STATUS_ZONE_JUNGLE, SNAP_STATUS_ZONE_SNOW, SNAP_NPC, SNAP_PLAYER, SNAP_STATUS_DEAD,
 };
 use trs_present::emote_pick::{EmoteContext, EmoteNpc, EmotePlayer, EmoteWorld};
 use trs_world::World;
@@ -36,6 +36,20 @@ impl WorldGeo {
 /// `Entity.Center` of a row: `position + size / 2` (the row's top-left and its width and height).
 pub fn center_of(r: &EntitySnap) -> [f32; 2] {
     [r.x + r.width as f32 / 2.0, r.y + r.height as f32 / 2.0]
+}
+
+/// `Player.FindClosest(position, 0, 0)` over the snapshot's player rows (Player.cs 4934-4960): among the non-dead players,
+/// the one whose `position.X + width / 2` and `position.Y + height / 2` (integer halves, as vanilla) are nearest to
+/// `position` in the sum of the two absolute differences; the lowest slot wins a tie. `None` when no player is alive.
+pub fn nearest_player(rows: &[EntitySnap], position: [f32; 2]) -> Option<EntitySnap> {
+    let mut best: Option<(f32, EntitySnap)> = None;
+    for r in rows.iter().filter(|r| r.kind == SNAP_PLAYER && r.status & SNAP_STATUS_DEAD == 0) {
+        let d = (r.x + (r.width / 2) as f32 - position[0]).abs() + (r.y + (r.height / 2) as f32 - position[1]).abs();
+        if best.as_ref().is_none_or(|(b, _)| d < *b) {
+            best = Some((d, *r));
+        }
+    }
+    best.map(|(_, r)| r)
 }
 
 fn has(bits: u32, bit: u32) -> bool {
@@ -157,7 +171,6 @@ pub fn context(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terraria_rs::sim::snapshot::SNAP_PLAYER;
 
     fn geo() -> WorldGeo {
         WorldGeo { max_tiles_x: 4200, max_tiles_y: 1200, world_surface: 300.5, rock_layer: 500.25 }

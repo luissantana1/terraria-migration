@@ -223,7 +223,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
-                let pending = n.advance(elapsed);
+                let mut pending = n.advance(elapsed);
+                n.attach_emote_contexts(&mut pending, &v.world);
                 match &mut effects {
                     Some(fx) => fx.spawn_npc_effects(v, (dw, dh), &pending),
                     None => n.note_unwired(npcs::unwired_without_effects(&pending)),

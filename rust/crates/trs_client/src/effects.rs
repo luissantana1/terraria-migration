@@ -19,7 +19,7 @@ use std::time::Duration;
 use trs_present::dust::{DustPool, DustWorld, Spawn, Vec2};
 use trs_present::dust_draw::{draw_dust, DrawEnv, DustSprite};
 use trs_present::draw_list::DrawList;
-use trs_present::emote::{Anchor, EmoteEnv, EmotePool, EmoteSheet, EntityKind, EntityPose};
+use trs_present::emote::{new_bubble_npc, Anchor, EmoteEnv, EmotePool, EmoteSheet, EntityKind, EntityPose};
 use trs_present::gore::{new_gore, new_gore_perfect, update_gores, GoreEnv, GorePool, GORE_ID_COUNT};
 use trs_present::gore_draw::{draw_gore, draw_gore_behind, GoreDrawEnv};
 use trs_present::dust::{new_dust, update_dust, DustEnv};
@@ -259,6 +259,12 @@ impl Effects {
             if let Some((emote, time)) = p.fx.emote {
                 self.made[3] += 1;
                 self.emotes.new_bubble(emote, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);
+            }
+            // `ai[0]` 7/19 (`NewBubbleNPC`): the emote is `PickNPCEmote` over the tick's context, drawn from the
+            // presentation stream (the context is `None` when the NPC row is not in the snapshot: no bubble then).
+            if let (Some(time), Some(ctx)) = (p.fx.pick_bubble, p.pick.as_ref()) {
+                self.made[3] += 1;
+                new_bubble_npc(&mut self.emotes, ctx, &mut self.rng, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);
             }
         }
         self.gore_sizes = std::mem::take(&mut nw.gore_sizes);

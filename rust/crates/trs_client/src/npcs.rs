@@ -13,19 +13,22 @@
 //! texture. An NPC of another type, or one of a ported type that the draw does not cover (type 1 with the `ai[1]` cases
 //! of `GetAlpha`), keeps the entity stand-in box ([`Npcs::stand_in_views`]).
 //!
-//! The effects of the frame (`FrameEffects`: dust, gore, the dust burst and the emote) reach the presentation pools through
-//! [`Effects::spawn_npc_effects`]. The emotes that need `PickNPCEmote` (`ai[0]` 3/4, 7/19, 16/17) are not made: those
-//! states are not handled by the frame, so the layer keeps the frame and spawns nothing there (plan 69, 7c part 4).
+//! The effects of the frame (`FrameEffects`: dust, gore, the dust burst and the emotes) reach the presentation pools through
+//! [`Effects::spawn_npc_effects`]. The `PickNPCEmote` bubbles of `ai[0]` 7/19 get their context from the snapshot
+//! ([`Npcs::attach_emote_contexts`]). The emotes of `ai[0]` 3/4 and 16/17 are not made: those states are not handled by the
+//! frame, so the layer keeps the frame and spawns nothing there (plan 69, 7c part 4).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, SNAP_NPC};
+use terraria_rs::sim::snapshot::{trail_of, EntitySnap, TrailPoint, TrailRow, WorldSnap, SNAP_NPC};
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
 use trs_present::npc_draw::{deerclops_draw, faeling_draw, generic_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
 use trs_present::emote::{EntityKind, EntityPose};
+use trs_present::emote_pick::EmoteContext;
+use trs_world::World;
 use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
@@ -34,6 +37,7 @@ use trs_world::rng::UnifiedRandom;
 use crate::content::Content;
 use crate::effects::{zoomed, Effects};
 use crate::entities::view_of;
+use crate::emote_ctx::{self, center_of, nearest_player, WorldGeo};
 use crate::native_world::NativeWorld;
 use crate::world_view::WorldView;
 
@@ -134,12 +138,15 @@ pub fn ported(r: &Row) -> bool {
 
 /// Effects of one tick of one NPC, placed where the frame group puts them: `center` is the NPC's centre at the tick, and
 /// `index` the NPC's slot (an emote is anchored to it).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PendingEffect {
     pub index: usize,
     pub center: [f32; 2],
     pub direction: i32,
     pub fx: FrameEffects,
+    /// The `PickNPCEmote` context of this tick's `pick_bubble` (`ai[0]` 7/19), filled by
+    /// [`Npcs::attach_emote_contexts`]; `None` when the tick has no such bubble.
+    pub pick: Option<EmoteContext>,
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -176,6 +183,10 @@ pub struct Npcs {
     /// The visual clocks of the held snapshot tick (`timeForVisualEffects`, `GlobalTimeWrappedHourly`), or `None` for a
     /// version 4 dump, which has none (the layer then counts its own ticks, as before).
     clock: Option<(f64, f32)>,
+    /// The snapshot's world part and every row (all kinds) of the held tick: the inputs of the emote context
+    /// ([`crate::emote_ctx`]). `None` and empty when the layer has no dump.
+    snap_world: Option<WorldSnap>,
+    snap_rows: Vec<EntitySnap>,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -195,6 +206,8 @@ impl Npcs {
             (w.time_for_visual_effects, w.global_time_wrapped_hourly)
         });
         let rows: Vec<Row> = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
+        let snap_world = snap.world;
+        let snap_rows = snap.entities.clone();
         let ported_rows = rows.iter().filter(|r| ported(r)).count();
         eprintln!(
             "[client] NPCs on (TRS_NPCS=1): {} NPC rows, {} with a ported draw {:?}, {} trail rows",
@@ -204,6 +217,8 @@ impl Npcs {
             snap.trail_rows.len()
         );
         let mut n = Self::new(rows).with_trails(snap.trail_rows, snap.trail_points).with_clock(clock);
+        n.snap_world = Some(snap_world);
+        n.snap_rows = snap_rows;
         n.log = std::env::var("TRS_NPCS_LOG").ok().as_deref() == Some("1");
         Some(n)
     }
@@ -228,6 +243,20 @@ impl Npcs {
         }
     }
 
+    /// Fills [`PendingEffect::pick`] for the ticks with a `pick_bubble` (`ai[0]` 7/19): the context of `PickNPCEmote` from
+    /// the held snapshot (the anchored NPC's row, `FindClosest`'s player among the non-dead player rows, the world flags
+    /// and the NPC rows) and the loaded world's geometry (`world`). A pending bubble whose NPC row is not in the snapshot
+    /// keeps `None`, and its emote is not made.
+    pub fn attach_emote_contexts(&self, pending: &mut [PendingEffect], world: &World) {
+        let geo = WorldGeo::of(world);
+        let snap_world = self.snap_world.unwrap_or_default();
+        for p in pending.iter_mut().filter(|p| p.fx.pick_bubble.is_some()) {
+            let Some(npc) = self.snap_rows.iter().find(|r| r.kind == SNAP_NPC && r.index == p.index as i32) else { continue };
+            let player = nearest_player(&self.snap_rows, center_of(npc)).unwrap_or_default();
+            p.pick = Some(emote_ctx::context(&snap_world, &geo, npc, &player, None, &self.snap_rows));
+        }
+    }
+
     /// The trail table of the dump (rows and points, see `terraria_rs::sim::snapshot::trail_of`).
     pub fn with_trails(mut self, rows: Vec<TrailRow>, points: Vec<TrailPoint>) -> Self {
         self.trail_rows = rows;
@@ -247,10 +276,19 @@ impl Npcs {
             tex: BTreeMap::new(),
             glow: None,
             clock: None,
+            snap_world: None,
+            snap_rows: Vec::new(),
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
         }
+    }
+
+    /// The ported NPC types of the rows whose texture has not loaded yet. A harness that draws a view waits for this to be 0
+    /// as well: a type that is not drawn in the view is never counted in [`Counts::waiting`].
+    pub fn textures_loading(&self) -> usize {
+        let types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        types.iter().filter(|t| !self.tex.contains_key(t)).count()
     }
 
     /// Whether the layer has NPC rows (its NPCs replace the entity stand-ins of the same rows).
@@ -322,7 +360,7 @@ impl Npcs {
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None });
                 }
             }
         }
@@ -463,13 +501,39 @@ impl Npcs {
 pub fn unwired_without_effects(pending: &[PendingEffect]) -> u32 {
     pending
         .iter()
-        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.burst.is_some()))
+        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.pick_bubble.is_some()) + u32::from(p.fx.burst.is_some()))
         .sum()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pick_bubble_gets_its_context_from_the_snapshot_or_none() {
+        use terraria_rs::sim::snapshot::{SNAP_PLAYER, SNAP_STATUS_DEAD};
+        let town = row(3, 22);
+        let player = EntitySnap { kind: SNAP_PLAYER, x: 90.0, y: 100.0, width: 20, height: 42, life: 80, life_max: 100, ..EntitySnap::default() };
+        // A dead player nearer to the NPC than the living one is skipped.
+        let dead = EntitySnap { status: SNAP_STATUS_DEAD, x: 105.0, y: 100.0, ..player };
+        let mut n = Npcs::new(vec![Row::of(&town)]);
+        n.snap_rows = vec![player, dead, town];
+        n.snap_world = Some(WorldSnap { day_time: 1, ..WorldSnap::default() });
+        let world = World::new(8, 8);
+        let fx = FrameEffects { pick_bubble: Some(112), ..FrameEffects::default() };
+        let mut pending = vec![
+            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None },
+            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None },
+        ];
+        n.attach_emote_contexts(&mut pending, &world);
+        let ctx = pending[0].pick.as_ref().expect("the NPC row is in the snapshot");
+        assert_eq!(ctx.npc.npc_type, 22);
+        assert_eq!(ctx.player.stat_life, 80);
+        assert_eq!(ctx.player.position, [90.0, 100.0], "the living player is the nearest");
+        assert!(ctx.world.day_time);
+        assert_eq!(ctx.other_type, None);
+        assert!(pending[1].pick.is_none(), "no NPC row in slot 9: no context");
+    }
 
     fn row(index: i32, type_: i32) -> EntitySnap {
         EntitySnap { kind: SNAP_NPC, index, type_, width: 16, height: 16, scale: 1.0, ..EntitySnap::default() }
@@ -602,7 +666,10 @@ mod tests {
             center: [0.0, 0.0],
             direction: 1,
             fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None },
+            pick: None,
         };
-        assert_eq!(unwired_without_effects(&[p]), 4);
+        assert_eq!(unwired_without_effects(&[p.clone()]), 4);
+        let bubble = PendingEffect { fx: FrameEffects { pick_bubble: Some(112), ..FrameEffects::default() }, ..p };
+        assert_eq!(unwired_without_effects(&[bubble]), 1, "a picked bubble is one spawn");
     }
 }

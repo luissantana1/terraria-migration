@@ -64,7 +64,8 @@ fn main() {
         }
         view.draw((w, h), &mut content, &renderer, &mut sprites);
         if let Some(n) = &mut npcs {
-            let pending = n.advance(tick);
+            let mut pending = n.advance(tick);
+            n.attach_emote_contexts(&mut pending, &view.world);
             match &mut effects {
                 Some(fx) => fx.spawn_npc_effects(&view, (w, h), &pending),
                 None => n.note_unwired(npcs::unwired_without_effects(&pending)),
@@ -82,7 +83,8 @@ fn main() {
         renderer.render(&Scene { clear_color: [sky[0], sky[1], sky[2], 1.0], sprites: &sprites }).unwrap();
         let fx_waiting = effects.as_ref().map_or(0, |fx| fx.waiting);
         let npc_waiting = npcs.as_ref().map_or(0, |n| n.frame.waiting as usize);
-        let ready = view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0;
+        let npc_loading = npcs.as_ref().map_or(0, |n| n.textures_loading());
+        let ready = view.waiting == 0 && renderer.pending_uploads() == 0 && fx_waiting == 0 && npc_waiting == 0 && npc_loading == 0;
         if ready {
             ready_ticks += 1;
         }
