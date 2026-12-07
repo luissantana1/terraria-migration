@@ -12,7 +12,7 @@
 //! The per-type tables of `GoreID.Sets` that the spawn and update read (`SpecialAI`, `DisappearSpeed`, `IsDrip`) are
 //! the functions [`special_ai`], [`disappear_speed`] and [`is_drip`], transcribed from `ID/GoreID.cs` 5-15.
 
-use crate::dust::{Color, DustEnv, DustPool, DustWorld, Rect, TileFlags, Vec2};
+use crate::dust::{new_dust, solid_collision, Color, DustEnv, DustPool, DustWorld, PlayerView, Rect, Spawn, TileFlags, Vec2};
 use trs_world::rng::UnifiedRandom;
 
 /// `Gore.goreTime` (vanilla's static; 600). Kept in [`GoreEnv`] so a run can change it the way vanilla's static can.
@@ -637,8 +637,6 @@ pub fn update_gore_slot(
     world: &mut impl GoreWorld,
     rng: &mut UnifiedRandom,
 ) {
-    // `dust_pool` and `dust_env` are read by the 1218 arm (`NewDust`, Gore.cs 726-759), ported in the next blocks.
-    let _ = (dust_pool, dust_env);
     if env.server || !pool.gore[i].active {
         return;
     }
@@ -749,27 +747,40 @@ pub fn update_gore_slot(
                 g.frame.current_row = num15 * 4;
             }
         }
-    } else if (907..=909).contains(&kind) {
-        // Gore.cs 701-725: the rising smoke of the 907 group.
-        let g = &mut pool.gore[i];
-        g.rotation = 0.0;
-        g.velocity.x *= 0.98;
-        if g.velocity.y > 0.0 && g.velocity.y < 0.001 {
-            g.velocity.y = -0.5 + rng.next_float() * -3.0;
-        }
-        if g.velocity.y > -1.0 {
-            g.velocity.y -= 0.1;
-        }
-        if g.scale < 1.0 {
-            g.scale += 0.1;
-        }
-        g.frame_counter = g.frame_counter.wrapping_add(1);
-        if g.frame_counter >= 8 {
-            g.frame_counter = 0;
-            g.frame.current_row = g.frame.current_row.wrapping_add(1);
-            if g.frame.current_row >= 3 {
-                g.frame.current_row = 0;
+    } else if special_ai(kind) != 1 && special_ai(kind) != 2 {
+        // Gore.cs 699-769: the chain of the moving types (SpecialAI 1 and 2 are skipped).
+        if (907..=909).contains(&kind) {
+            // Gore.cs 701-725: the rising smoke of the 907 group.
+            let g = &mut pool.gore[i];
+            g.rotation = 0.0;
+            g.velocity.x *= 0.98;
+            if g.velocity.y > 0.0 && g.velocity.y < 0.001 {
+                g.velocity.y = -0.5 + rng.next_float() * -3.0;
             }
+            if g.velocity.y > -1.0 {
+                g.velocity.y -= 0.1;
+            }
+            if g.scale < 1.0 {
+                g.scale += 0.1;
+            }
+            g.frame_counter = g.frame_counter.wrapping_add(1);
+            if g.frame_counter >= 8 {
+                g.frame_counter = 0;
+                g.frame.current_row = g.frame.current_row.wrapping_add(1);
+                if g.frame.current_row >= 3 {
+                    g.frame.current_row = 0;
+                }
+            }
+        } else if kind == 1218 {
+            update_1218_arm(pool, i, dust_pool, dust_env, world, rng);
+        } else if !(411..=430).contains(&kind) {
+            // Gore.cs 765-768 (the 411-430 group and the SpecialAI 3 rotation are the next two arms).
+            let g = &mut pool.gore[i];
+            g.velocity.y += 0.2;
+            g.rotation += g.velocity.x * 0.05;
+        } else if special_ai(kind) != 3 {
+            let g = &mut pool.gore[i];
+            g.rotation += g.velocity.x * 0.1;
         }
     }
     // Gore.cs 770-774: these three keep still and stop turning.
@@ -778,8 +789,233 @@ pub fn update_gore_slot(
         g.rotation = 0.0;
         g.velocity.x *= 0.95;
     }
-    // The rest (the 1218 arm, the 411-430 group and the rotation tail, Gore.cs 686-694, then the SpecialAI 2 alpha
-    // tail from Gore.cs 697 on, through 1156) is ported in the next blocks; see plan 69 "7b gore update 2".
+    if special_ai(kind) == 2 {
+        update_special_ai_2(pool, i, dust_pool, dust_env, world, rng);
+    }
+    if (411..=430).contains(&kind) {
+        update_gore_411(pool, i, dust_pool, dust_env, world, rng);
+    }
+    // The rest (the 929 chain, Gore.cs 929-1097, the 907-909 slope block at 1098, and the tail to 1156) is ported in the
+    // next blocks; see plan 69 "7b gore update 2".
+}
+
+/// The gore's box for the texture size (`new Rectangle(X, Y, (int)(Width * scale), (int)(Height * scale))`).
+fn gore_box(g: &Gore, size: (i32, i32)) -> Rect {
+    Rect {
+        x: g.position.x as i32,
+        y: g.position.y as i32,
+        width: (size.0 as f32 * g.scale) as i32,
+        height: (size.1 as f32 * g.scale) as i32,
+    }
+}
+
+/// `new Rectangle((int)Main.player[i].position.X, (int)...Y, width, height)`.
+fn player_box(p: &PlayerView) -> Rect {
+    Rect { x: p.position.x as i32, y: p.position.y as i32, width: p.width, height: p.height }
+}
+
+/// The `timeLeft` draws of the fading branches (Gore.cs 827-832 and 954-959): `Next(2)`, `Next(50)` and `Next(100)`.
+fn tick_down_time_left(g: &mut Gore, rng: &mut UnifiedRandom) {
+    if rng.next_max(2) == 0 {
+        g.time_left -= 1;
+    }
+    if rng.next_max(50) == 0 {
+        g.time_left -= 5;
+    }
+    if rng.next_max(100) == 0 {
+        g.time_left -= 10;
+    }
+}
+
+/// The `type == 1218` arm of `Gore.Update` (Gore.cs 726-759): the time is capped at 8, the speed decays, and a dust
+/// falls off it while it is nearly transparent and moving, then gravity is added.
+fn update_1218_arm(
+    pool: &mut GorePool,
+    i: usize,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    {
+        let g = &mut pool.gore[i];
+        if g.time_left > 8 {
+            g.time_left = 8;
+        }
+        g.velocity.x *= 0.95;
+        if g.velocity.x.abs() <= 0.1 {
+            g.velocity.x = 0.0;
+        }
+    }
+    let (alpha, speed, at, row) = {
+        let g = &pool.gore[i];
+        (g.alpha, g.velocity.length(), g.position, g.frame.current_row)
+    };
+    if alpha < 100 && speed > 0.0 && rng.next_max(5) == 0 {
+        let kind = match row {
+            1 => 245,
+            2 => 244,
+            _ => 246,
+        };
+        let idx = new_dust(dust_pool, dust_env, world, rng, Spawn { width: 4, height: 4, ..Spawn::at(at + Vec2::new(6.0, 4.0), kind) });
+        let d = &mut dust_pool.dust[idx];
+        d.alpha = 255;
+        d.scale = 0.8;
+        d.velocity = Vec2::ZERO;
+    }
+    let g = &mut pool.gore[i];
+    g.velocity.y += 0.2;
+    g.rotation = 0.0;
+}
+
+/// The `SpecialAI == 2` block of `Gore.Update` (Gore.cs 775-855): the wind and the random sway, the fade by time, the
+/// kill when a player's box touches the gore, and the dust burst when the time runs out.
+fn update_special_ai_2(
+    pool: &mut GorePool,
+    i: usize,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    let kind = pool.gore[i].kind;
+    {
+        let g = &mut pool.gore[i];
+        if g.time_left < 60 {
+            g.alpha += rng.next_range(1, 7);
+        } else if g.alpha > 100 {
+            g.alpha -= rng.next_range(1, 4);
+        }
+        if g.alpha < 0 {
+            g.alpha = 0;
+        }
+        if g.alpha > 255 {
+            g.time_left = 0;
+        }
+        g.velocity.x = (g.velocity.x * 50.0 + world.wind_for_visuals() * 2.0 + rng.next_range(-10, 11) as f32 * 0.1) / 51.0;
+        let num18 = if g.velocity.x < 0.0 { g.velocity.x * 0.2 } else { 0.0 };
+        g.velocity.y = (g.velocity.y * 50.0 + -0.35 + num18 + rng.next_range(-10, 11) as f32 * 0.2) / 51.0;
+        g.rotation = g.velocity.x * 0.6;
+    }
+    // -1 when no player touched the gore; otherwise the speed of the player it touched (the last one).
+    let mut num19 = -1.0f32;
+    let size = world.gore_texture_size(kind);
+    if let Some(size) = size {
+        let rect = gore_box(&pool.gore[i], size);
+        for p in 0..255 {
+            let player = world.player(p);
+            if player.active && !player.dead && rect.intersects(&player_box(&player)) {
+                pool.gore[i].time_left = 0;
+                num19 = player.velocity.length();
+                break;
+            }
+        }
+    }
+    if pool.gore[i].time_left > 0 {
+        tick_down_time_left(&mut pool.gore[i], rng);
+    } else {
+        pool.gore[i].alpha = 255;
+        if let (Some(size), true) = (size, num19 != -1.0) {
+            let (x, y, scale) = {
+                let g = &pool.gore[i];
+                (g.position.x, g.position.y, g.scale)
+            };
+            let num20 = size.0 as f32 * scale * 0.8;
+            let num21 = size.0 as f32 * scale;
+            let num22 = size.1 as f32 * scale;
+            let mut j = 0;
+            while (j as f32) < num20 {
+                let idx = new_dust(
+                    dust_pool,
+                    dust_env,
+                    world,
+                    rng,
+                    Spawn { width: num21 as i32, height: num22 as i32, ..Spawn::at(Vec2::new(x, y), 31) },
+                );
+                let d = &mut dust_pool.dust[idx];
+                d.velocity *= (1.0 + num19) / 3.0;
+                d.no_gravity = true;
+                d.alpha = 100;
+                d.scale = scale;
+                j += 1;
+            }
+        }
+    }
+}
+
+/// The 411-430 block of `Gore.Update` (Gore.cs 856-928): the alpha, the sway, the rotation, the player and solid checks,
+/// and the dust burst when the time runs out (the dust type by the 416, 421 and 426 bands).
+fn update_gore_411(
+    pool: &mut GorePool,
+    i: usize,
+    dust_pool: &mut DustPool,
+    dust_env: &DustEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    let kind = pool.gore[i].kind;
+    let wind = world.wind_for_visuals();
+    {
+        let g = &mut pool.gore[i];
+        g.alpha = 50;
+        g.velocity.x = (g.velocity.x * 50.0 + wind * 2.0 + rng.next_range(-10, 11) as f32 * 0.1) / 51.0;
+        g.velocity.y = (g.velocity.y * 50.0 + -0.25 + rng.next_range(-10, 11) as f32 * 0.2) / 51.0;
+        g.rotation = g.velocity.x * 0.3;
+    }
+    if let Some(size) = world.gore_texture_size(kind) {
+        let rect = gore_box(&pool.gore[i], size);
+        for k in 0..255 {
+            let player = world.player(k);
+            if player.active && !player.dead && rect.intersects(&player_box(&player)) {
+                pool.gore[i].time_left = 0;
+            }
+        }
+        let (position, w, h) = {
+            let g = &pool.gore[i];
+            (g.position, (size.0 as f32 * g.scale) as i32, (size.1 as f32 * g.scale) as i32)
+        };
+        if solid_collision(&*world, position, w, h) {
+            pool.gore[i].time_left = 0;
+        }
+    }
+    if pool.gore[i].time_left > 0 {
+        tick_down_time_left(&mut pool.gore[i], rng);
+    } else {
+        pool.gore[i].alpha = 255;
+        if let Some(size) = world.gore_texture_size(kind) {
+            let (x, y, scale) = {
+                let g = &pool.gore[i];
+                (g.position.x, g.position.y, g.scale)
+            };
+            let num25 = size.0 as f32 * scale * 0.8;
+            let num26 = size.0 as f32 * scale;
+            let num27 = size.1 as f32 * scale;
+            let num28 = if (416..=420).contains(&kind) {
+                177
+            } else if (421..=425).contains(&kind) {
+                178
+            } else if (426..=430).contains(&kind) {
+                179
+            } else {
+                176
+            };
+            let mut l = 0;
+            while (l as f32) < num25 {
+                let idx = new_dust(
+                    dust_pool,
+                    dust_env,
+                    world,
+                    rng,
+                    Spawn { width: num26 as i32, height: num27 as i32, ..Spawn::at(Vec2::new(x, y), num28) },
+                );
+                let d = &mut dust_pool.dust[idx];
+                d.no_gravity = true;
+                d.alpha = 100;
+                d.scale = scale;
+                l += 1;
+            }
+        }
+    }
 }
 
 /// The `type == 1208` branch of `Gore.Update` (Gore.cs 595-679): a bubble that a liquid carries to the surface. In
@@ -1450,7 +1686,8 @@ mod update_tests {
     fn sticky_speed_is_clamped_to_32() {
         let mut pool = one(1, |g| g.velocity = Vec2::new(60.0, 0.0));
         tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
-        assert!((pool.gore[0].velocity.length() - 32.0).abs() < 1e-4);
+        // Clamped to 32 first; then the chain's generic fall adds 0.2 to Y (Gore.cs 765-767), as vanilla does.
+        assert_eq!(pool.gore[0].velocity, Vec2::new(32.0, 0.2));
     }
 
     #[test]
@@ -1696,5 +1933,39 @@ mod update_tests {
         tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
         assert_eq!(pool.gore[0].rotation, 0.0);
         assert!((pool.gore[0].velocity.x - 1.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn gore_1218_caps_time_decays_speed_and_falls() {
+        let mut pool = one(1218, |g| {
+            g.time_left = 30;
+            g.velocity = Vec2::new(1.0, 0.0);
+            g.alpha = 255; // no dust draw: the spawn needs alpha < 100
+        });
+        tick(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.time_left, 8);
+        assert_eq!(g.velocity, Vec2::new(0.95, 0.2));
+        assert_eq!(g.rotation, 0.0);
+    }
+
+    #[test]
+    fn gore_1218_drops_a_dust_while_faint_and_moving() {
+        // Some seed draws Next(5) == 0 on the first draw; find it, then check the dust the arm made.
+        for seed in 0..200 {
+            let mut pool = one(1218, |g| {
+                g.alpha = 0;
+                g.velocity = Vec2::new(1.0, 0.0);
+            });
+            let mut dust = DustPool::new(6000);
+            let mut rng = UnifiedRandom::new(seed);
+            update_gore_slot(&mut pool, &mut dust, &dust_env(), 0, &GoreEnv::default(), &mut World, &mut rng);
+            if dust.dust[..6000].iter().any(|d| d.alpha == 255 && d.scale == 0.8) {
+                let d = dust.dust.iter().find(|d| d.alpha == 255 && d.scale == 0.8).unwrap();
+                assert_eq!(d.velocity, Vec2::ZERO);
+                return;
+            }
+        }
+        panic!("no seed in 0..200 drew the dust");
     }
 }

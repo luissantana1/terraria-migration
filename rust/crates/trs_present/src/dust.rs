@@ -223,6 +223,13 @@ pub struct PlayerView {
     pub velocity: Vec2,
     pub center: Vec2,
     pub wet: bool,
+    /// `Main.player[i].active`.
+    pub active: bool,
+    /// `Main.player[i].dead`.
+    pub dead: bool,
+    /// `Main.player[i].width` and `.height` (the hit box, in pixels).
+    pub width: i32,
+    pub height: i32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

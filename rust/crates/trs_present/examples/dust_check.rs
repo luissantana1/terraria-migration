@@ -321,6 +321,7 @@ fn main() {
                 velocity: vec2(p.get("velocity")),
                 center: vec2(p.get("center")),
                 wet: p.get("wet").boolean(),
+                ..PlayerView::default()
             };
         }
     }
