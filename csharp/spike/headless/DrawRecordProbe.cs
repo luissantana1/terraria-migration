@@ -464,11 +464,31 @@ internal sealed class DrawProbeGame : Main
 		const int Capacity = 600;
 
 		SetupDustWindow();
+		// The gore window is wider than the dust window: gores drift up to ~20 tiles, and a null tile in vanilla's update is
+		// a NullReferenceException. Air fills the wider window (340..459, 240..339); outside it the tiles stay null.
+		for (int x = 340; x < 460; x++)
+			for (int y = 240; y < 340; y++)
+				if (Main.tile[x, y] == null) Main.tile[x, y] = new Tile();
+		Main.maxTilesX = 4200;
+		Main.maxTilesY = 1200;
+		// Vanilla's arrays hold an element object in every slot (the sheet gores 411-430 loop over all 255 players, Gore.cs 856).
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
+		// The water ripple of a gore that falls in water (Gore.cs 1040) reads Filters.Scene["WaterDistortion"], registered as
+		// ScreenEffectInitializer.cs 41 does. Nothing is drawn; the queue is only written.
+		Terraria.Graphics.Effects.Filters.Scene["WaterDistortion"] = new Terraria.Graphics.Effects.Filter(new WaterShaderData("FilterWaterDistortion").UseIntensity(1f).UseImage("Images/Misc/noise"), EffectPriority.VeryHigh);
 		gameMenu = menu;
 		maxDustToDraw = maxDraw;
 		worldSurface = 280.0;
 		windSpeedCurrent = 0.25f;
-		for (int l = 0; l < TextureAssets.Gore.Length; l++) TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)1);
+		for (int l = 0; l < TextureAssets.Gore.Length; l++)
+		{
+			// As AssetInitializer (mode 0); the value is forced so IsLoaded is true where the file exists (vanilla's Width reads it).
+			try { TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)1); }
+			catch (Exception) { TextureAssets.Gore[l] = Assets.Request<Texture2D>("Images/Gore_" + l, (AssetRequestMode)0); }
+			try { var forced = TextureAssets.Gore[l].Value; } catch (Exception) { }
+		}
 		for (int i = 0; i < gore.Length; i++) if (gore[i] == null) gore[i] = new Gore();
 		for (int i = 0; i < Main.dust.Length; i++) Main.dust[i] = new Dust();
 		Dust.dCount = 0f;
@@ -493,8 +513,8 @@ internal sealed class DrawProbeGame : Main
 			}
 			for (int t = 0; t < Main.tileSolid.Length; t++)
 				f.WriteLine("{\"table\":" + t + ",\"solid\":" + B(Main.tileSolid[t]) + ",\"solid_top\":" + B(Main.tileSolidTop[t]) + "}");
-			for (int x = 360; x < 440; x++)
-				for (int y = 265; y < 335; y++)
+			for (int x = 340; x < 460; x++)
+				for (int y = 240; y < 340; y++)
 				{
 					Tile t = Main.tile[x, y];
 					bool act = t.active();
@@ -504,8 +524,8 @@ internal sealed class DrawProbeGame : Main
 						+ ",\"type\":" + t.type + ",\"wall\":" + t.wall + ",\"frame_x\":" + t.frameX + ",\"frame_y\":" + t.frameY
 						+ "}");
 				}
-			for (int x = 360; x < 440; x++)
-				for (int y = 265; y < 335; y++)
+			for (int x = 340; x < 460; x++)
+				for (int y = 240; y < 340; y++)
 				{
 					Microsoft.Xna.Framework.Color c = Lighting.GetColor(x, y);
 					f.WriteLine("{\"light\":[" + x + "," + y + "],\"color\":[" + c.R + "," + c.G + "," + c.B + "," + c.A + "]}");
@@ -577,10 +597,13 @@ internal sealed class DrawProbeGame : Main
 						}
 						catch (Exception e)
 						{
-							r.WriteLine("{\"ev\":\"error\",\"tick\":" + tick + ",\"i\":" + i + ",\"msg\":\"" + e.GetType().Name + "\"}");
+							r.WriteLine("{\"ev\":\"error\",\"tick\":" + tick + ",\"i\":" + i + ",\"type\":" + gore[i].type + ",\"msg\":\"" + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim().Replace("\"", "'") + " | " + FirstFrames(e).Replace("\"", "'") + "\"}");
+							gore[i] = new Gore(); // vanilla's UpdateWorld_Gores with ignoreErrors (Main.cs 18183-18190)
 						}
 					}
 				}
+				// The marker: this tick's update has run (the port's replay runs its update here).
+				r.WriteLine("{\"ev\":\"tick\",\"tick\":" + tick + "}");
 				// Gores: every slot that is active now or was active at the previous dump.
 				for (int i = 0; i < Capacity; i++)
 				{
