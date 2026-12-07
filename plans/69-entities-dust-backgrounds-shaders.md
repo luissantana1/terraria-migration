@@ -1576,3 +1576,74 @@ change, no builds were run in this step.
 - **Commands:** as in the previous Handoff.
 - **Rules that held:** no code change, no probe, no oracle run, no process started, no push.
 - **Decisions for the user:** none new.
+
+## 7c part 3 status (2026-12-07, parts 1-2): the trail table (snapshot v4) and types 21, 31, 73
+
+| Step | State | Commit |
+|---|---|---|
+| 1. Snapshot v4 trail side table: `TrailRow` (slot, type, len) and `TrailPoint` (oldPos x, y and oldRot) in one pool, rows in slot order; FFI `trs_sim_snapshot_push_trails`, `trs_sim_snapshot_read_trails`, `trs_sim_trail_layout`; the C# packer (`SimHost.PackTrails`) with the set `TrailReaderTypes`; the layout check covers the two trail structs; the sweep (`SimSnapshotSweep.CheckTrails`) compares every row and point | done | `57e4a19` |
+| 2. Faeling (677) draw: its trail comes from the table (`snapshot::trail_of`, the draw check packs the probe's `oldPos` as rows and reads it back by slot); the draw check still passes | done (check only) | `57e4a19` |
+| 3. Types 21, 31, 73: the town block's branch they take (NPC.cs 69527-69534 facing, 70089-70093 the `ai[0] == 1001` hold, 70403-70499 idle and walk, 70502-70561 the airborne tail: frame 0 for 21 and 31, 1 for 73); `skeleton_group` in `npc_frame.rs`; the probe's draw and frame-sequence cases; `ai[0]` is an input of the frame group | done | `abcf3fc` |
+
+**Trail table, what it holds.** A row per active NPC whose type is in `SimHost.TrailReaderTypes` (4, 94, 125-131, 137-140, 370,
+372, 373, 402, 417-419, 426-428, 439, 440, 471-477, 479, 516, 519, 521-523, 541-546, 551-563, 566-575, 578, 581, 583-585, 618,
+620, 657, 661, 677, 685). The list is a hand audit of the draw readers of pristine `Main.DrawNPCDirect` (22742-26718) and
+`DrawNPCDirect_Faeling` (26831-26888): each reader's enclosing condition was read, and the aiStyle 87 branch (26451) covers
+473-476. Row length: `NPCID.Sets.TrailCacheLength[type]` (402: 36, 519/522/620: 20, 677: 60, 685: 10, the rest 10: the default for
+an unlisted type, `NPC.SetDefaults` 8491). The list must follow vanilla's draw code if that changes; a type missing from it has no
+trail on the client.
+
+**Numbers (2026-12-07).**
+- Trail sweep, 600-tick slot-1 run on `The_Dope_Base` (`reports/run-server-162555.log`): `layout ok ... trailRow=12/12 trailPoint=12/12`,
+  `snapshot sweep: ticks 718, rows 13348, trail rows 0, trail points 0, mismatches 0`. The world has no trail NPC, so this run
+  checks no trail row.
+- Same run with `PLAYER_CENSUS=1 NPC_FRAME_FIXTURE=1 NPC_FRAME_FIXTURE_START=100` (the census fixture spawns the frame-covered
+  types, which include 677, 620, 472, 521): `reports/run-server-162772.log`: `ticks 718, rows 5784, trail rows 199, trail points
+  1990, mismatches 0`; `unhandled=0`, no exception lines. Build: `rust/target/release/libterraria_rs.so` after `cargo build --release
+  -p terraria_rs`; `tools/build-server.sh` and `tools/build-host.sh` errors=0.
+- Draw check, Faeling through the table (probe 9 log, `record-c9.jsonl`): `npc 677: 22 draws, 0 mismatches`; the whole list
+  (1, 2, 16, 169, 3, 52, 132, 186, 668, 677, 668h, 430, 591) has no mismatch.
+- Types 21, 31, 73 (probe 11, `record-c11.jsonl`, `run11.log`): draw list 1 draw each, 0 mismatches. Frame sequence (120 ticks
+  each, scripted velocity, `aiAction`, `direction`, and `ai[0]` 0 then 1000-1002 cycling from tick 60 to 99, so the 1001 hold falls
+  on grounded ticks 82, 85, 88): index, frameCounter and spriteDirection 0 mismatches, not handled 0 (the hold shows index 14 of
+  15 at tick 82).
+- Tests: `cargo test -p terraria_rs` (1537 passed, including `a_tick_through_the_ffi` with the trail round trip and
+  `trail_tests`), `cargo test -p trs_present` (140 passed, `skeleton_hold_airborne_and_walk_follow_the_town_block`), `cargo test -p
+  trs_client` passes.
+
+**The branch of 21, 31, 73, and what it does not do.** The three types are aiStyle 3 (fighters) with `townNPC` false, so
+`CanTalk`, `IsTownSlime`, `IsTownPet` are false and `num59`, `AttackFrameCount` and `ExtraFramesCount` are 0. The fighter AI
+(`AI_003_Fighters`) sets `ai[0]` only to 0 and to 1000-1299 (the attack hold), so only the grounded `ai[0] == 1001` hold, the
+idle and walk branches (grounded, `velocity.X` 0 or not), and the airborne tail run for them. None of these branches spawns dust,
+gore or an emote (those are the `ai[0]` 6 and 11 branches). `skeleton_group` returns "not handled" for the other `ai[0]` values
+that have their own branch, so a state the fighter AI never sets shows up as a count, not a silent frame. The draw check draws
+the seed frame only (frame 0); the frame index is checked in the sequence.
+
+**Expected engine-design differences and decisions.** None new. The draw-time frame of 21, 31 and 73 is the 2026-12-06 decision
+(draw-only). The trail table adds no visible change (the trail is read from the same snapshot tick).
+
+## Handoff (2026-12-07, after 7c part 3 parts 1-2: trail table, types 21, 31, 73)
+
+- **Done:** the snapshot v4 trail table with its sweep (`57e4a19`), Faeling's trail read through the table in the draw check,
+  types 21, 31, 73 drawn and frame-sequenced at 0 mismatches (`abcf3fc`), this status.
+- **Commands:** `tools/build-server.sh`, `tools/build-host.sh`, `tools/build-draw-probe.sh`, `cargo build --release -p terraria_rs`
+  (the oracle loads `rust/target/release/libterraria_rs.so`; the build scripts do not run cargo). Oracle: `env SIM_LIVE=1
+  SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1 PLAYER_CENSUS=1 NPC_FRAME_FIXTURE=1 NPC_FRAME_FIXTURE_START=100 ORACLE_SLOT=1
+  tools/run-oracle-server.sh The_Dope_Base <out> 600` (slot 1 only; `[run-config]` does not print the sweep flag, the
+  `[SIM] snapshot sweep:` line does). Probe: copy `reports/draw-probe/Terraria.exe` and `.pdb` into the scratch run folder, run
+  offscreen with `DRAW_RECORD=<run>/record-N.jsonl`; checks: `npc_draw_check` and `npc_frame_check` as in the 7c part 3 batch.
+- **Rules that held:** offscreen only, one process at a time, the scratch run folder with its own XDG paths, the sandbox read only
+  (slot copies), no real save, no push, staging by explicit path. No `server/`, `host/` or `pristine/` file changed (the
+  `csharp/common/PortDiag` and `csharp/spike` project code only).
+- **Open:**
+  1. The live client does not read the trail table yet: a presentation-side consumer (`trs_client`) must build the Faeling
+     state from the snapshot's trail rows (the draw itself reads the table through `trail_of` in the check only). 677 on screen
+     waits for that and for the user's quiet machine.
+  2. The snapshot dump (`SIM_SNAPSHOT_DUMP`) does not carry the trail rows; the sweep reads them through the FFI.
+  3. `TrailReaderTypes` is a hand list (see above); a check that it matches the draw readers would catch a drift.
+  4. The rest of the town block, by `ai[0]` branch (the ai values 2, 5, 6, 7/19, 9, 10/13, 11, 12, 14/24, 15, 18, 20-23, 25; the
+     `CanTalk` branches 3/4/16/17; `ai[0]` 1001 for the town types; `IsTownSlime`; the other-NPC read `nPC`; the `num64` switches
+     for 637, 638, 656). Their spawns (dust and gore at `ai[0]` 6 and 11, the emote at 11) need the presentation rng at draw time.
+  5. The `spriteDirection` of 21, 31, 73 is written at draw time; the audit's open list ("spriteDirection reads, unclassified") still
+     holds for them.
+- **Decisions for the user:** none taken in this part.
