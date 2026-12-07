@@ -199,7 +199,7 @@ pub trait DustWorld {
     fn player(&self, i: usize) -> PlayerView;
     /// `Main.projectile[i]`: (active, position, oldPosition).
     fn projectile(&self, i: usize) -> ProjectileView;
-    /// `Main.npc[i]`: (position, oldPos[1]).
+    /// `Main.npc[i]`: (position, oldPos[1], oldPosition).
     fn npc(&self, i: usize) -> NpcView;
     /// `Lighting.AddLight(i, j, r, g, b)`.
     fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32);
@@ -228,6 +228,8 @@ pub struct NpcView {
     pub position: Vec2,
     /// `npc.oldPos[1]`.
     pub old_position_1: Vec2,
+    /// `npc.oldPosition` (type 31 reads this one).
+    pub old_position: Vec2,
 }
 
 /// The scalar state vanilla reads from `Main` and the statics of `Dust` and `Collision`.
@@ -1168,6 +1170,142 @@ fn update_dust_blocks_from_159(pool: &mut DustPool, i: usize, env: &DustEnv, wor
                 spawn_child(pool, i, env, world, rng, pos, 1, 1, t, 1.5f32);
             }
         }
+    } else if t == 168 {
+        let d = &mut pool.dust[i];
+        let mut num72 = d.scale * 0.8f32;
+        if (num72 as f64) > 0.55 {
+            num72 = 0.55f32;
+        }
+        add_light_at(world, d.position, num72, 0f32, num72 * 0.8f32);
+        d.scale += 0.03f32;
+        d.velocity.x += rng.next_range(-10, 11) as f32 * 0.02f32;
+        d.velocity.y += rng.next_range(-10, 11) as f32 * 0.02f32;
+        d.velocity *= 0.99f32;
+    } else if (139..143).contains(&t) {
+        let d = &mut pool.dust[i];
+        d.velocity.x *= 0.98f32;
+        d.velocity.y *= 0.98f32;
+        if d.velocity.y < 1f32 {
+            d.velocity.y += 0.05f32;
+        }
+        d.scale += 0.009f32;
+        d.rotation -= d.velocity.x * 0.4f32;
+        if d.velocity.x > 0f32 {
+            d.rotation += 0.005f32;
+        } else {
+            d.rotation -= 0.005f32;
+        }
+    } else if matches!(t, 326 | 327 | 328 | 14 | 16 | 31 | 46 | 124 | 186 | 188 | 303) {
+        let d = &mut pool.dust[i];
+        d.velocity.y *= 0.98f32;
+        d.velocity.x *= 0.98f32;
+        if t == 31 {
+            match d.custom_data {
+                CustomData::Float(f) => d.velocity.y += f,
+                _ => {}
+            }
+            if let CustomData::Npc(n) = d.custom_data {
+                let npc = world.npc(n);
+                d.position = follow_delta(d.position, npc.position, npc.old_position);
+                if d.no_gravity {
+                    d.velocity *= 1.02f32;
+                }
+                d.alpha -= 70;
+                if d.alpha < 0 {
+                    d.alpha = 0;
+                }
+                d.scale *= 0.97f32;
+                if d.scale <= 0.01f32 {
+                    d.scale = 0.0001f32;
+                    d.alpha = 255;
+                }
+            } else if d.no_gravity {
+                d.velocity *= 1.02f32;
+                d.scale += 0.02f32;
+                d.alpha += 4;
+                if d.alpha > 255 {
+                    d.scale = 0.0001f32;
+                    d.alpha = 255;
+                }
+            }
+        }
+        if t == 303 && d.no_gravity {
+            d.velocity *= 1.02f32;
+            d.scale += 0.03f32;
+            if d.alpha < 90 {
+                d.alpha = 90;
+            }
+            d.alpha += 4;
+            if d.alpha > 255 {
+                d.scale = 0.0001f32;
+                d.alpha = 255;
+            }
+        }
+    } else if t == 32 {
+        let d = &mut pool.dust[i];
+        d.scale -= 0.01f32;
+        d.velocity.x *= 0.96f32;
+        if !d.no_gravity {
+            d.velocity.y += 0.1f32;
+        }
+    } else if (244..=247).contains(&t) {
+        let d = &mut pool.dust[i];
+        d.rotation += 0.1f32 * d.scale;
+        let c = world.light_color((d.position.x / 16f32) as i32, (d.position.y / 16f32) as i32);
+        let b2 = ((c.r as i32 + c.g as i32 + c.b as i32) / 3) as u8;
+        let mut num74 = ((b2 as f32 / 270f32) + 1f32) / 2f32;
+        let mut num75 = ((b2 as f32 / 270f32) + 1f32) / 2f32;
+        let mut num76 = ((b2 as f32 / 270f32) + 1f32) / 2f32;
+        num74 *= d.scale * 0.9f32;
+        num75 *= d.scale * 0.9f32;
+        num76 *= d.scale * 0.9f32;
+        if d.alpha < 255 {
+            d.scale += 0.09f32;
+            if d.scale >= 1f32 {
+                d.scale = 1f32;
+                d.alpha = 255;
+            }
+        } else {
+            if (d.scale as f64) < 0.8 {
+                d.scale -= 0.01f32;
+            }
+            if (d.scale as f64) < 0.5 {
+                d.scale -= 0.01f32;
+            }
+        }
+        let num77;
+        match t {
+            244 => {
+                num74 *= 226f32 / 255f32;
+                num75 *= 118f32 / 255f32;
+                num76 *= 76f32 / 255f32;
+                num77 = 0.9f32;
+            }
+            245 => {
+                num74 *= 131f32 / 255f32;
+                num75 *= 172f32 / 255f32;
+                num76 *= 173f32 / 255f32;
+                num77 = 1f32;
+            }
+            246 => {
+                num74 *= 0.8f32;
+                num75 *= 181f32 / 255f32;
+                num76 *= 72f32 / 255f32;
+                num77 = 1.1f32;
+            }
+            _ => {
+                num74 *= 0.6f32;
+                num75 *= 172f32 / 255f32;
+                num76 *= 185f32 / 255f32;
+                num77 = 1.2f32;
+            }
+        }
+        num74 *= num77;
+        num75 *= num77;
+        num76 *= num77;
+        if !d.no_light_emittance {
+            add_light_at(world, d.position, num74, num75, num76);
+        }
     }
 }
 
@@ -1619,5 +1757,36 @@ mod block_tests {
         run_block(&mut dust(162), &mut s, &mut w, &mut UnifiedRandom::new(1));
         // scale 1 * 1.3 clamped to 1 (the scale is then drawn down by 0.1 in the block, after the light)
         assert_eq!(w.lights, vec![(0, 0, 0.1, 1.0, 1.0), (0, 0, 1.0, 0.7, 0.1)]);
+    }
+
+    #[test]
+    fn type_244_light_follows_the_tile_brightness_and_fades_in() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { alpha: 100, scale: 0.5, ..dust(244) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // alpha < 255: scale 0.5 + 0.09
+        assert_eq!(d.scale, 0.5 + 0.09);
+        assert_eq!(w.lights.len(), 1);
+    }
+
+    #[test]
+    fn type_32_sinks_and_falls_only_when_it_has_gravity() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(2.0, 0.0), ..dust(32) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.scale, 1.0 - 0.01);
+        assert_eq!(d.velocity.x, 2.0 * 0.96);
+        assert_eq!(d.velocity.y, 0.1);
+    }
+
+    #[test]
+    fn type_168_grows_and_is_damped() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        run_block(&mut dust(168), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // scale 1: num72 = 0.8, capped to 0.55
+        assert_eq!(w.lights, vec![(0, 0, 0.55, 0.0, 0.55 * 0.8)]);
     }
 }
