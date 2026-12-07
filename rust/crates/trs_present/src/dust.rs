@@ -1404,6 +1404,113 @@ fn update_dust_blocks_from_159(pool: &mut DustPool, i: usize, env: &DustEnv, wor
         let d = &mut pool.dust[i];
         let num92 = clamp_to(d.scale * 0.25f32, 1f32);
         add_light_at(world, d.position, num92 * 1f32, num92 * 0.8f32, num92 * 0.6f32);
+    } else if t == 66 {
+        let d = &mut pool.dust[i];
+        if d.velocity.x < 0f32 {
+            d.rotation -= 1f32;
+        } else {
+            d.rotation += 1f32;
+        }
+        d.velocity.y *= 0.98f32;
+        d.velocity.x *= 0.98f32;
+        d.scale += 0.02f32;
+        // vanilla's `dust.type != 15` is always true in the type-66 block, so the factor is 0.8
+        let num93 = clamp_to(d.scale * 0.8f32, 1f32);
+        let (r, g, b) = (d.color.r as f32 / 255f32, d.color.g as f32 / 255f32, d.color.b as f32 / 255f32);
+        add_light_at(world, d.position, num93 * r, num93 * g, num93 * b);
+    } else if t == 267 {
+        let d = &mut pool.dust[i];
+        if d.velocity.x < 0f32 {
+            d.rotation -= 1f32;
+        } else {
+            d.rotation += 1f32;
+        }
+        if let CustomData::Player(p) = d.custom_data {
+            let pl = world.player(p);
+            d.position = follow_delta(d.position, pl.position, pl.old_position);
+        }
+        d.velocity.y *= 0.98f32;
+        d.velocity.x *= 0.98f32;
+        d.scale += 0.02f32;
+        let num94 = clamp_to(d.scale * 0.8f32, 1f32);
+        if d.no_light {
+            d.no_light = false;
+        }
+        if !d.no_light && !d.no_light_emittance {
+            let (r, g, b) = (d.color.r as f32 / 255f32, d.color.g as f32 / 255f32, d.color.b as f32 / 255f32);
+            add_light_at(world, d.position, num94 * r, num94 * g, num94 * b);
+        }
+    } else if matches!(t, 20 | 21 | 231) {
+        let d = &mut pool.dust[i];
+        d.scale += 0.005f32;
+        d.velocity.y *= 0.94f32;
+        d.velocity.x *= 0.94f32;
+        let mut num95 = clamp_to(d.scale * 0.8f32, 1f32);
+        if t == 21 && !d.no_light_emittance {
+            num95 = d.scale * 0.4f32;
+            add_light_at(world, d.position, num95 * 0.8f32, num95 * 0.3f32, num95);
+        } else if t == 231 {
+            num95 = d.scale * 0.4f32;
+            add_light_at(world, d.position, num95, num95 * 0.5f32, num95 * 0.3f32);
+        } else {
+            // type 20, and type 21 with `noLightEmittance` set: the default light (vanilla has no outer check here)
+            add_light_at(world, d.position, num95 * 0.3f32, num95 * 0.6f32, num95);
+        }
+    } else if t == 27 || t == 45 {
+        let me = world.my_player();
+        let mp = world.player(me);
+        let d = &mut pool.dust[i];
+        if t == 27 && d.fade_in >= 100f32 {
+            // `(double)` comparisons, as in vanilla
+            if (d.scale as f64) >= 1.5 {
+                d.scale -= 0.01f32;
+            } else {
+                d.scale -= 0.05f32;
+            }
+            if (d.scale as f64) <= 0.5 {
+                d.scale -= 0.05f32;
+            }
+            if (d.scale as f64) <= 0.25 {
+                d.scale -= 0.05f32;
+            }
+        }
+        d.velocity *= 0.94f32;
+        d.scale += 0.002f32;
+        let mut num96 = d.scale;
+        if d.no_light {
+            num96 *= 0.1f32;
+            d.scale -= 0.06f32;
+            if d.scale < 1f32 {
+                d.scale -= 0.06f32;
+            }
+            if mp.wet {
+                d.position += mp.velocity * 0.5f32;
+            } else {
+                d.position += mp.velocity;
+            }
+        }
+        num96 = clamp_to(num96, 1f32);
+        add_light_at(world, d.position, num96 * 0.6f32, num96 * 0.2f32, num96);
+    } else if matches!(t, 55 | 56 | 73 | 74) {
+        let d = &mut pool.dust[i];
+        d.velocity *= 0.98f32;
+        if !d.no_light_emittance {
+            let mut num97 = d.scale * 0.8f32;
+            if t == 55 {
+                num97 = clamp_to(num97, 1f32);
+                add_light_at(world, d.position, num97, num97, num97 * 0.6f32);
+            } else if t == 73 {
+                num97 = clamp_to(num97, 1f32);
+                add_light_at(world, d.position, num97, num97 * 0.35f32, num97 * 0.5f32);
+            } else if t == 74 {
+                num97 = clamp_to(num97, 1f32);
+                add_light_at(world, d.position, num97 * 0.35f32, num97, num97 * 0.5f32);
+            } else {
+                num97 = d.scale * 1.2f32;
+                num97 = clamp_to(num97, 1f32);
+                add_light_at(world, d.position, num97 * 0.35f32, num97 * 0.5f32, num97);
+            }
+        }
     }
 }
 
@@ -1960,5 +2067,62 @@ mod block_tests {
         // 313 at scale 1: 0.25 (not clamped), with the three colour factors
         run_block(&mut dust(313), &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights, vec![(0, 0, 0.25f32 * 1f32, 0.25f32 * 0.8f32, 0.25f32 * 0.6f32)]);
+    }
+
+    #[test]
+    fn type_66_spins_with_its_velocity_and_lights_its_colour() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(-1.0, 0.0), color: Color::new(255, 255, 255, 255), ..dust(66) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.rotation, -1.0);
+        let n = (1f32 + 0.02f32) * 0.8f32;
+        assert_eq!(w.lights, vec![(0, 0, n * 1f32, n * 1f32, n * 1f32)]);
+    }
+
+    #[test]
+    fn type_267_clears_no_light_and_follows_its_player() {
+        let mut w = BlockWorld { player: PlayerView { position: Vec2::new(10.0, 0.0), old_position: Vec2::new(4.0, 0.0), ..Default::default() }, ..Default::default() };
+        let mut s = DustStatics::default();
+        let mut d = Dust { position: Vec2::new(100.0, 100.0), no_light: true, custom_data: CustomData::Player(0), ..dust(267) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert!(!d.no_light);
+        assert_eq!(d.position, Vec2::new(106.0, 100.0));
+        assert_eq!(w.lights.len(), 1);
+    }
+
+    #[test]
+    fn type_20_uses_the_default_light_and_21_with_no_emittance_too() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        run_block(&mut dust(20), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        let n = (1f32 + 0.005f32) * 0.8f32;
+        assert_eq!(w.lights, vec![(0, 0, n * 0.3f32, n * 0.6f32, n)]);
+        let mut w = BlockWorld::default();
+        run_block(&mut Dust { no_light_emittance: true, ..dust(21) }, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(w.lights, vec![(0, 0, n * 0.3f32, n * 0.6f32, n)]);
+        let mut w = BlockWorld::default();
+        run_block(&mut dust(21), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        let m = (1f32 + 0.005f32) * 0.4f32;
+        assert_eq!(w.lights, vec![(0, 0, m * 0.8f32, m * 0.3f32, m)]);
+    }
+
+    #[test]
+    fn type_27_big_fading_dust_shrinks_then_lights() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { fade_in: 100.0, scale: 2.0, ..dust(27) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(d.scale, (2f32 - 0.01f32) + 0.002f32);
+        assert_eq!(w.lights, vec![(0, 0, 0.6f32, 0.2f32, 1f32)]);
+    }
+
+    #[test]
+    fn type_55_and_73_light_colours() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        run_block(&mut dust(55), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        run_block(&mut dust(73), &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(w.lights, vec![(0, 0, 0.8f32, 0.8f32, 0.8f32 * 0.6f32), (0, 0, 0.8f32, 0.8f32 * 0.35f32, 0.8f32 * 0.5f32)]);
     }
 }
