@@ -57,6 +57,10 @@ itself; without it the path differs from tick 40), `TILE_GRID_SHADOW=1` (without
 absolute paths for `GAMEPLAY_TRACE` and the output (slot runs start in `runtime-slots/slotN`). Check the server log
 for `PLAYER-CENSUS` lines and `[ITEM] ready=1`.
 
+**Tile noise (2026-12-07):** the comparer now treats a tick as vanilla noise when any other vanilla run (`--noise` or
+`--spread`) has a different arena hash there; the arena stops being repeatable after the census ends (tick ~6,600),
+which the perturbed runs show and v2 alone did not.
+
 **Recorded traces (2026-12-03, reused from now on):** `reports/gameplay-vanilla/` holds `v.jsonl`, `v2.jsonl` and
 `p1.jsonl`..`p4.jsonl` (7000 ticks each, Kingdom_of_Hoodlums); the port trace is `reports/gameplay-port/port.jsonl`
 (every native flag, `SIM_LIVE=1 SIM_EFFECTS=1`, at commit `ea05e86`). Each run has a `.runlog` and a `.txt`.

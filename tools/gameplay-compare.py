@@ -136,8 +136,12 @@ def main():
     pd = sum(r["ev"]["playerDeath"] for r in po)
     report("deaths", vd == pd, f"vanilla {vd}, port {pd}")
 
-    # Tiles.
-    tv = {t: vt[t]["tiles"] for t in ticks if "tiles" in vt[t] and "tiles" in pt[t] and not (t in nt and nt[t].get("tiles") != vt[t]["tiles"])}
+    # Tiles. A tick is vanilla's own noise when any other vanilla run (--noise or --spread) has a different arena hash
+    # there: the arena is not repeatable after the census ends (tick ~6,600), and the perturbed runs show it too.
+    other_vanilla = [nt] + [by_tick(load(f)) for f in a.spread]
+    def tiles_noisy(t):
+        return any(t in o and "tiles" in o[t] and o[t]["tiles"] != vt[t]["tiles"] for o in other_vanilla)
+    tv = {t: vt[t]["tiles"] for t in ticks if "tiles" in vt[t] and "tiles" in pt[t] and not tiles_noisy(t)}
     same = [t for t in tv if vt[t]["tiles"] == pt[t]["tiles"]]
     bad = sorted(set(tv) - set(same))
     report("tiles", not bad, f"{len(same)}/{len(tv)} arena hashes equal" + (f"; first different at tick {bad[0]}" if bad else ""))
