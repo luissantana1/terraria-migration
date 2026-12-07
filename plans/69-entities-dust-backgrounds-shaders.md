@@ -1530,3 +1530,49 @@ until its town-NPC block is ported (the decision above).
 - **Rules that held:** offscreen only, one process at a time, the scratch run folder with its own XDG paths and `save`, no real save or sandbox touched, the game processes listed by PID before and after (none left). No push. Staging by explicit path.
 - **Open:** types 21, 31, 73 and the town-NPC block (a design decision first: the FindFrame spawns); the snapshot fields `ai[2]` and `oldPos`; the client wiring of 677 and the zombies; the remaining special draws, GetAlpha exceptions and glow-mask batch (see the status above).
 - **Decisions for the user:** none taken in this batch. The question for the user is the one in "Not done" 1 (where the town block's presentation spawns run).
+
+## 7c part 3 status (2026-12-07, after the coordinator's decision): the town block is scoped; no code change this step
+
+**Decision (binding, from the user's existing decisions; no new user decision).** Dust, gore and emotes spawned inside NPC
+`FindFrame` (draw time) run on the presentation side at draw time, from the presentation stream (the dust and gore pools
+in `trs_present`). Covered by the 2026-12-03 expected-difference row in `VALIDATION_RULES.md`, which now names them.
+
+**Scope measured (pristine `NPC.cs` 69425-70570).** The town block is one `case` group of about 1150 lines with about 100
+case labels (21, 31, 73 and the other town types, plus the `case 494`/`495`/`541`/`612`/`613` tail at 70571-70748). It is
+not one batch: it has per-type `ai[0]` state machines (values 2, 5, 6, 7/19, 11, 20-23 and others, with `ai[1]` > 30 and
+> 40 thresholds), per-type `num64` switches (637, 638, 656 and more), `Main.netMode` checks, reads of another NPC (`nPC`,
+70181-70185, `EmoteBubble.NewBubbleNPC(..., new WorldUIAnchor(nPC))`), random draws (`Main.rand`, 69822-69832, 69883-69890)
+and spawns (`Dust.NewDust`, `Gore.NewGore`, `EmoteBubble.NewBubble`/`NewBubbleNPC`). About 91 lines of it read `nPC`,
+`netMode`, `ai[]` or `localAI`.
+
+**Snapshot check (part 2 of the plan's batch).** `EntitySnap.ai` is `[f32; 4]` already (`ai[0..4]`, NPC) and `ai_action` is
+in v3, so `ai[2]` needs **no layout change**. The trail side table for Faeling's `oldPos` (and any other trail-drawing
+NPC) is still open: no change made.
+
+**Not done, and why.** Stopped before any port: the town block needs the other-NPC read (`nPC`) and the NPC state of
+neighbours in the snapshot, and the random spawns need the presentation rng wired into `npc_frame`. That is a design step
+with its own probe fixtures (town NPC states from vanilla, offscreen), not one batch. No frames, no checks, no snapshot
+change, no builds were run in this step.
+
+**Remaining, in order.**
+1. Town block, split by the `ai[0]` branch: first the simple states (the `ai[0] == 23` walk, the `ai[0]` 20-22 table for
+   637/638/656 with its `ai[1]` threshold, the `ai[0] == 2` branch), each with its own probe fixture and frame-sequence
+   check; types 21, 31, 73 with the `ai[0]` they reach in the fixture. Spawns: presentation rng, drawn in `trs_present`
+   at draw time, checked by counts and types (the probe cannot seed `Main.rand` identically on the presentation side).
+2. The other-NPC read (`nPC`, 70181-70185): needs the neighbour's position and type from the snapshot (already in
+   `EntitySnap` rows; the lookup is the port's job).
+3. Snapshot trail table (Faeling `oldPos`, 60 entries for 677): a separate side table, only for NPC types whose draw
+   reads `oldPos`/`oldRot`, version bump to 4 in `sim/snapshot.rs` and the `SimHost` packer (`csharp/common/PortDiag/SimHost.cs`,
+   project code), layout checks both sides, the snapshot sweep on a short slot-copy oracle run, `tools/build-server.sh` and
+   `tools/build-host.sh` at errors=0.
+4. The rest of the list in "7c part 3 status (after the batch: Faeling, the second Deerclops, the armed zombies)".
+
+**Numbers.** None this step (no check was run).
+
+## Handoff (2026-12-07, after the town-block scoping)
+
+- **Done:** the VALIDATION_RULES row sentence (dust, gore and emotes in `FindFrame` at draw time), the scoping above, the CLAUDE.md pointer.
+- **Open:** the town block (21, 31, 73 and the others, about 1150 lines), the `nPC` read, the trail side table (`oldPos`, snapshot v4). `ai[2]` is already in the snapshot.
+- **Commands:** as in the previous Handoff.
+- **Rules that held:** no code change, no probe, no oracle run, no process started, no push.
+- **Decisions for the user:** none new.
