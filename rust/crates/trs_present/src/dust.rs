@@ -541,6 +541,32 @@ fn gravity_group(t: i32) -> bool {
     )
 }
 
+/// Whether vanilla's `if (dust.type == 235)` chain (`Dust.cs` 1,002-1,870, the `else if` after it) has a branch for `t`.
+/// Types 258-174 are independent `if`s in vanilla and are not in it, so a dust of those types with gravity also gets
+/// the chain's final `else if (!dust.noGravity ...)` (`velocity.Y += 0.1`).
+fn in_chain_from_235(t: i32) -> bool {
+    t == 235
+        || gravity_group(t)
+        || matches!(
+            t,
+            306 | 269 | 159 | 164 | 173 | 304 | 184 | 160 | 162 | 168 | 139..=142
+                | 326 | 327 | 328 | 14 | 16 | 31 | 46 | 124 | 186 | 188 | 303
+                | 32 | 244..=247 | 43 | 15 | 57 | 58 | 274 | 292 | 204 | 110..=114
+                | 311..=313 | 66 | 267 | 20 | 21 | 231 | 27 | 45 | 55 | 56 | 73 | 74
+                | 71 | 72 | 76 | 270 | 271 | 268
+        )
+}
+
+/// The counters that vanilla's `UpdateDust` resets at its head, once per pass (`Dust.cs` 432-433): `lavaBubbles`,
+/// `Main.snowDust` and `SandStormCount`. The sandstorm flag (`bool flag = Sandstorm.ShowSandstormVisuals()`) is the
+/// `env.sandstorm_visuals` input, read by the blocks that need it. The pass that calls this is not written yet.
+#[cfg_attr(not(test), allow(dead_code))]
+fn begin_update(statics: &mut DustStatics) {
+    statics.lava_bubbles = 0;
+    statics.snow_dust = 0;
+    statics.sandstorm_count = 0;
+}
+
 /// `dust.position += other.position - other.oldPosition` (the entity-follow step of several type blocks).
 fn follow_delta(position: Vec2, now: Vec2, old: Vec2) -> Vec2 {
     position + (now - old)
@@ -1511,6 +1537,80 @@ fn update_dust_blocks_from_159(pool: &mut DustPool, i: usize, env: &DustEnv, wor
                 add_light_at(world, d.position, num97 * 0.35f32, num97 * 0.5f32, num97);
             }
         }
+    } else if matches!(t, 71 | 72) {
+        let d = &mut pool.dust[i];
+        d.velocity *= 0.98f32;
+        let num98 = clamp_to(d.scale, 1f32);
+        add_light_at(world, d.position, num98 * 0.2f32, 0f32, num98 * 0.1f32);
+    } else if t == 76 {
+        pool.statics.snow_dust += 1;
+        let y = world.player(world.my_player()).velocity.y;
+        let d = &mut pool.dust[i];
+        d.scale += 0.009f32;
+        if y > 0f32 && d.fade_in == 0f32 && d.velocity.y < y {
+            d.velocity.y = cs_lerp(d.velocity.y, y, 0.04f32);
+        }
+        if !d.no_light && y > 0f32 {
+            d.position.y += world.player(world.my_player()).velocity.y * 0.2f32;
+        }
+        if solid_collision(&*world, d.position - Vec2::new(5f32, 5f32), 10, 10) && d.fade_in == 0f32 {
+            d.scale *= 0.9f32;
+            d.velocity *= 0.25f32;
+        }
+    } else if t == 270 {
+        let d = &mut pool.dust[i];
+        d.velocity *= 1.0050251f32;
+        d.scale += 0.01f32;
+        d.rotation = 0f32;
+        if solid_collision(&*world, d.position - Vec2::new(5f32, 5f32), 10, 10) && d.fade_in == 0f32 {
+            d.scale *= 0.95f32;
+            d.velocity *= 0.25f32;
+        } else {
+            d.velocity.y = ((d.position.x * 0.0043982295f32) as f64).sin() as f32 * 2f32;
+            d.velocity.y -= 3f32;
+            d.velocity.y /= 20f32;
+        }
+    } else if t == 271 {
+        let d = &mut pool.dust[i];
+        d.velocity *= 1.0050251f32;
+        d.scale += 0.003f32;
+        d.rotation = 0f32;
+        d.velocity.y -= 4f32;
+        d.velocity.y /= 6f32;
+    } else if t == 268 {
+        pool.statics.sandstorm_count += 1;
+        let y2 = world.player(world.my_player()).velocity.y;
+        let d = &mut pool.dust[i];
+        d.velocity *= 1.0050251f32;
+        d.scale += 0.01f32;
+        if !env.sandstorm_visuals {
+            d.scale -= 0.05f32;
+        }
+        d.rotation = 0f32;
+        if y2 > 0f32 && d.fade_in == 0f32 && d.velocity.y < y2 {
+            d.velocity.y = cs_lerp(d.velocity.y, y2, 0.04f32);
+        }
+        if !d.no_light && y2 > 0f32 {
+            d.position.y += y2 * 0.2f32;
+        }
+        if solid_collision(&*world, d.position - Vec2::new(5f32, 5f32), 10, 10) && d.fade_in == 0f32 {
+            d.scale *= 0.9f32;
+            d.velocity *= 0.25f32;
+        } else {
+            d.velocity.y = ((d.position.x * 0.0043982295f32) as f64).sin() as f32 * 2f32;
+            d.velocity.y += 3f32;
+        }
+    } else if !pool.dust[i].no_gravity && !matches!(t, 41 | 44 | 309) && !in_chain_from_235(t) {
+        let d = &mut pool.dust[i];
+        if t == 107 {
+            d.velocity *= 0.9f32;
+        } else {
+            d.velocity.y += 0.1f32;
+        }
+    }
+    // a separate `if` in vanilla (after the chain above), not part of it
+    if (t == 5 || t == 273) && pool.dust[i].no_gravity {
+        pool.dust[i].scale -= 0.04f32;
     }
 }
 
@@ -1731,7 +1831,8 @@ mod block_tests {
         d.velocity = Vec2::new(1.0, 2.0);
         run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert!(!d.active);
-        assert_eq!(d.velocity.y, 2.0 - 0.01);
+        // type 300 is an independent `if` (not in the 235 chain), so it also falls: `velocity.Y += 0.1` after the move
+        assert_eq!(d.velocity.y, (2.0f32 - 0.01f32) + 0.1f32);
         assert_eq!(d.scale, 11.0 * 0.96);
         assert_eq!(d.position, Vec2::new(1.0, 2.0 - 0.01));
     }
@@ -1802,7 +1903,8 @@ mod block_tests {
         // scale 1.0 + 0.02 after the increment; the distance is 30, so the cap is 30 / 24 - 1 = 0.25
         assert_eq!(d.scale, 30f32 / 24f32 - 1f32);
         // velocity -= (1, 0) * (100 / max(50, 30)) = -2 in x
-        assert_eq!(d.velocity, Vec2::new(-2.0, 0.0));
+        // type 230 is an independent `if`, so the chain's gravity `else if` also adds 0.1 to y (no noGravity)
+        assert_eq!(d.velocity, Vec2::new(-2.0, 0.1));
     }
 
     #[test]
@@ -2124,5 +2226,66 @@ mod block_tests {
         run_block(&mut dust(55), &mut s, &mut w, &mut UnifiedRandom::new(1));
         run_block(&mut dust(73), &mut s, &mut w, &mut UnifiedRandom::new(1));
         assert_eq!(w.lights, vec![(0, 0, 0.8f32, 0.8f32, 0.8f32 * 0.6f32), (0, 0, 0.8f32, 0.8f32 * 0.35f32, 0.8f32 * 0.5f32)]);
+    }
+
+    #[test]
+    fn begin_update_restarts_the_three_counters() {
+        let mut s = DustStatics { d_count: 0.5, lava_bubbles: 3, snow_dust: 2, sandstorm_count: 7 };
+        begin_update(&mut s);
+        assert_eq!((s.lava_bubbles, s.snow_dust, s.sandstorm_count), (0, 0, 0));
+        assert_eq!(s.d_count, 0.5, "dCount is not reset here (vanilla's dCount is set by NewDust and the head's tail)");
+    }
+
+    #[test]
+    fn type_76_counts_snow_and_is_pulled_by_the_player_fall() {
+        let mut w = BlockWorld { player: PlayerView { velocity: Vec2::new(0.0, 2.0), ..PlayerView::default() }, ..BlockWorld::default() };
+        let mut s = DustStatics::default();
+        let mut d = Dust { position: Vec2::new(100.0, 100.0), ..dust(76) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(s.snow_dust, 1);
+        assert_eq!(d.scale, 1.0f32 + 0.009f32);
+        assert_eq!(d.velocity.y, 0f32 + (2f32 - 0f32) * 0.04f32);
+        assert_eq!(d.position.y, 100f32 + 2f32 * 0.2f32);
+    }
+
+    #[test]
+    fn type_71_and_270_and_271_shapes() {
+        let mut w = BlockWorld::default();
+        let mut s = DustStatics::default();
+        let mut d = Dust { velocity: Vec2::new(1.0, 0.0), ..dust(71) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(w.lights, vec![(0, 0, 0.2f32, 0.0, 0.1f32)]);
+        assert_eq!(d.velocity.x, 1f32 * 0.98f32);
+
+        // 270 with no solid tile: velocity.Y = (sin(x * k) * 2 - 3) / 20, the position at x = 100
+        let mut d = Dust { position: Vec2::new(100.0, 100.0), ..dust(270) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        let sin = ((100f32 * 0.0043982295f32) as f64).sin() as f32 * 2f32;
+        // the gravity `else if` is not reached for 270 (it is in the chain), so y is the sine value only
+        assert_eq!(d.velocity.y, (sin - 3f32) / 20f32);
+
+        let mut d = Dust { velocity: Vec2::new(0.0, 8.0), ..dust(271) };
+        run_block(&mut d, &mut s, &mut w, &mut UnifiedRandom::new(1));
+        // the velocity is first scaled by 1.0050251 (both axes), then Y takes -4 and is divided by 6
+        assert_eq!(d.velocity.y, ((8f32 * 1.0050251f32) - 4f32) / 6f32);
+    }
+
+    #[test]
+    fn type_268_counts_sandstorm_dust_and_shrinks_only_without_the_visuals() {
+        let mut w = BlockWorld::default();
+        let mut e = env();
+        e.sandstorm_visuals = false;
+        let mut pool = DustPool::new(4);
+        pool.dust[0] = dust(268);
+        update_dust_blocks_partial(&mut pool, 0, &e, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.statics.sandstorm_count, 1);
+        assert_eq!(pool.dust[0].scale, 1f32 + 0.01f32 - 0.05f32);
+
+        e.sandstorm_visuals = true;
+        let mut pool = DustPool::new(4);
+        pool.dust[0] = dust(268);
+        update_dust_blocks_partial(&mut pool, 0, &e, &mut w, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.statics.sandstorm_count, 1);
+        assert_eq!(pool.dust[0].scale, 1f32 + 0.01f32);
     }
 }
