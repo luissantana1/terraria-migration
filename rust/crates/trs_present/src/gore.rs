@@ -144,6 +144,8 @@ pub trait GoreWorld {
     fn gore_texture_size(&self, kind: i32) -> Option<(i32, i32)>;
     /// `Main.WindForVisuals`.
     fn wind_for_visuals(&self) -> f32;
+    /// `Main.worldSurface` (the ground's tile row; a double in vanilla).
+    fn world_surface(&self) -> f64;
 }
 
 /// The scalar state vanilla reads from `Main`, `WorldGen` and `ChildSafety` for gore.
@@ -622,6 +624,217 @@ pub fn chum_floating_chunk_get_water_line(g: &Gore, world: &impl GoreWorld, x: i
     result
 }
 
+/// `Main.tile[x, y].active()` for the in-world tile at (x, y). A null tile is vanilla's null reference; the port reads
+/// it as inactive (tiles are never null after a world loads).
+fn tile_active(world: &impl GoreWorld, x: i32, y: i32) -> bool {
+    world.tile(x, y).is_some_and(|t| t.active)
+}
+
+/// `Gore.Update()` (Gore.cs 313-1156) for pool slot `i`: the head (`Main.netMode == 2` and inactive return), the sticky
+/// speed clamp, the cloud and spark AIs (which return), and the per-type chain. Spawns go through [`new_gore`] with
+/// the pool, so the random draws and the slots follow vanilla's order.
+pub fn update_gore_slot(
+    pool: &mut GorePool,
+    i: usize,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    if env.server || !pool.gore[i].active {
+        return;
+    }
+    if pool.gore[i].sticky {
+        if deactivate_if_outside_of_world(&mut pool.gore[i], world) {
+            return;
+        }
+        let num = pool.gore[i].velocity.length();
+        if num > 32.0 {
+            pool.gore[i].velocity *= 32.0 / num;
+        }
+    }
+    let kind = pool.gore[i].kind;
+    match special_ai(kind) {
+        4 => {
+            update_ambient_floor_cloud(&mut pool.gore[i], &*world);
+            return;
+        }
+        5 => {
+            update_ambient_airborne_cloud(&mut pool.gore[i], &*world, rng);
+            return;
+        }
+        6 => {
+            update_fog_machine_cloud(&mut pool.gore[i], &*world, rng);
+            return;
+        }
+        7 => {
+            update_lightning_bunny_sparks(&mut pool.gore[i], world, rng);
+            return;
+        }
+        _ => {}
+    }
+    {
+        let g = &mut pool.gore[i];
+        if (kind == 1217 || kind == 1218) && g.frame_counter == 0 {
+            g.frame_counter = 1;
+            g.frame.current_row = rng.next_max(3) as u8;
+        }
+    }
+    let flag = (1024..=1026).contains(&kind);
+    let _ = flag; // read by the chain's 1024-1026 branch (ported with it)
+    if (276..=282).contains(&kind) {
+        let g = &mut pool.gore[i];
+        g.velocity.x *= 0.98;
+        g.velocity.y *= 0.98;
+        if g.velocity.y < g.scale {
+            g.velocity.y += 0.05;
+        }
+        if f64::from(g.velocity.y) > 0.1 {
+            if g.velocity.x > 0.0 {
+                g.rotation += 0.01;
+            } else {
+                g.rotation -= 0.01;
+            }
+        }
+    }
+    if (570..=572).contains(&kind) {
+        let g = &mut pool.gore[i];
+        g.scale -= 0.001;
+        if f64::from(g.scale) <= 0.01 {
+            g.scale = 0.01;
+            g.time_left = 0;
+        }
+        g.sticky = false;
+        g.rotation = g.velocity.x * 0.1;
+    } else if (0..GORE_ID_COUNT).contains(&kind) && is_drip(kind) {
+        update_drip_gore(pool, i, env, world, rng);
+    }
+    // The rest of the chain (types 11 onwards, Gore.cs 639-1156) is ported in the next blocks.
+}
+
+/// The drip branch of `Gore.Update` (Gore.cs 357-478): the alpha by depth, the frame timer, the per-frame spawns and
+/// the falls. Frame 5 spawns a splash gore with `NewGore(Position, Velocity, type)` and sets its row to 9.
+fn update_drip_gore(
+    pool: &mut GorePool,
+    i: usize,
+    env: &GoreEnv,
+    world: &mut impl GoreWorld,
+    rng: &mut UnifiedRandom,
+) {
+    let kind = pool.gore[i].kind;
+    let surface = world.world_surface();
+    {
+        let g = &mut pool.gore[i];
+        g.alpha = if kind == 943 || (1160..=1162).contains(&kind) {
+            0
+        } else if f64::from(g.position.y) < surface * 16.0 + 8.0 {
+            0
+        } else {
+            100
+        };
+        g.frame_counter = g.frame_counter.wrapping_add(1);
+    }
+    let mut num2: i32 = 4;
+    let frame = pool.gore[i].frame.current_row;
+    if frame <= 4 {
+        let num3 = (pool.gore[i].position.x / 16.0) as i32;
+        let num4 = (pool.gore[i].position.y / 16.0) as i32 - 1;
+        if in_world(world, num3, num4) && !tile_active(world, num3, num4) {
+            pool.gore[i].active = false;
+        }
+        match frame {
+            0..=2 => num2 = 24 + rng.next_max(256),
+            3 => num2 = 24 + rng.next_max(96),
+            5 => num2 = 16 + rng.next_max(64),
+            _ => {}
+        }
+        if kind == 716 {
+            num2 *= 2;
+        }
+        if kind == 717 {
+            num2 *= 4;
+        }
+        if (kind == 943 || (1160..=1162).contains(&kind)) && frame < 6 {
+            num2 = 4;
+        }
+        let reached = {
+            let g = &mut pool.gore[i];
+            if i32::from(g.frame_counter) >= num2 {
+                g.frame_counter = 0;
+                g.frame.current_row = g.frame.current_row.wrapping_add(1);
+                g.frame.current_row == 5
+            } else {
+                false
+            }
+        };
+        if reached {
+            let (p, v) = (pool.gore[i].position, pool.gore[i].velocity);
+            let num5 = new_gore(pool, env, world, rng, p, v, kind, 1.0);
+            pool.gore[num5].frame.current_row = 9;
+            pool.gore[num5].velocity *= 0.0;
+        }
+    } else if frame <= 6 {
+        num2 = 8;
+        if kind == 716 {
+            num2 *= 2;
+        }
+        if kind == 717 {
+            num2 *= 3;
+        }
+        let g = &mut pool.gore[i];
+        if i32::from(g.frame_counter) >= num2 {
+            g.frame_counter = 0;
+            g.frame.current_row = g.frame.current_row.wrapping_add(1);
+            if g.frame.current_row == 7 {
+                g.active = false;
+            }
+        }
+    } else if frame <= 9 {
+        num2 = 6;
+        let g = &mut pool.gore[i];
+        if kind == 716 {
+            num2 = (f64::from(num2) * 1.5) as i32;
+            g.velocity.y += 0.175;
+        } else if kind == 717 {
+            num2 *= 2;
+            g.velocity.y += 0.15;
+        } else if kind == 943 {
+            num2 = (f64::from(num2) * 1.5) as i32;
+            g.velocity.y += 0.2;
+        } else {
+            g.velocity.y += 0.2;
+        }
+        if g.velocity.y < 0.5 {
+            g.velocity.y = 0.5;
+        }
+        if g.velocity.y > 12.0 {
+            g.velocity.y = 12.0;
+        }
+        if i32::from(g.frame_counter) >= num2 {
+            g.frame_counter = 0;
+            g.frame.current_row = g.frame.current_row.wrapping_add(1);
+        }
+        if g.frame.current_row > 9 {
+            g.frame.current_row = 7;
+        }
+    } else {
+        let g = &mut pool.gore[i];
+        if kind == 716 {
+            num2 *= 2;
+        } else if kind == 717 {
+            num2 *= 6;
+        }
+        g.velocity.y += 0.1;
+        if i32::from(g.frame_counter) >= num2 {
+            g.frame_counter = 0;
+            g.frame.current_row = g.frame.current_row.wrapping_add(1);
+        }
+        g.velocity *= 0.0;
+        if g.frame.current_row > 14 {
+            g.active = false;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -647,6 +860,7 @@ mod tests {
         fn add_light(&mut self, i: i32, j: i32, r: f32, g: f32, b: f32) { self.lights.push((i, j, r, g, b)); }
         fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { self.tex }
         fn wind_for_visuals(&self) -> f32 { self.wind }
+        fn world_surface(&self) -> f64 { 100.0 }
     }
 
     fn spawn(kind: i32, world: &mut FakeWorld, seed: i32) -> (GorePool, usize) {
@@ -945,5 +1159,110 @@ mod tests {
         assert!(solid_tile(None));
         assert!(!solid_tile(Some(TileFlags::default())));
         assert!(solid_tile(Some(TileFlags { active: true, solid: true, ..TileFlags::default() })));
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+
+    /// Ground at tile row 100 (surface 1608 px), every tile active and solid-less, one gore texture, wind 0.
+    struct World;
+
+    impl GoreWorld for World {
+        fn max_tiles_x(&self) -> i32 { 4200 }
+        fn max_tiles_y(&self) -> i32 { 1200 }
+        fn tile(&self, _x: i32, _y: i32) -> Option<TileFlags> { Some(TileFlags { active: true, ..TileFlags::default() }) }
+        fn add_light(&mut self, _i: i32, _j: i32, _r: f32, _g: f32, _b: f32) {}
+        fn gore_texture_size(&self, _kind: i32) -> Option<(i32, i32)> { Some((32, 52)) }
+        fn wind_for_visuals(&self) -> f32 { 0.0 }
+        fn world_surface(&self) -> f64 { 100.0 }
+    }
+
+    fn one(kind: i32, edit: impl FnOnce(&mut Gore)) -> GorePool {
+        let mut pool = GorePool::new(4);
+        let g = &mut pool.gore[0];
+        g.active = true;
+        g.kind = kind;
+        g.position = Vec2::new(640.0, 500.0);
+        g.scale = 1.0;
+        edit(g);
+        pool
+    }
+
+    #[test]
+    fn inactive_or_server_does_nothing() {
+        let mut pool = one(570, |g| g.active = false);
+        let before = pool.gore[0].clone();
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0], before);
+        let mut pool = one(570, |_| {});
+        let env = GoreEnv { server: true, ..GoreEnv::default() };
+        update_gore_slot(&mut pool, 0, &env, &mut World, &mut UnifiedRandom::new(1));
+        assert_eq!(pool.gore[0].scale, 1.0);
+    }
+
+    #[test]
+    fn sticky_speed_is_clamped_to_32() {
+        let mut pool = one(1, |g| g.velocity = Vec2::new(60.0, 0.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        assert!((pool.gore[0].velocity.length() - 32.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn sheet_gore_570_shrinks_and_stops_sticking() {
+        let mut pool = one(570, |g| g.velocity = Vec2::new(2.0, 0.0));
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert!((g.scale - 0.999).abs() < 1e-6);
+        assert!(!g.sticky);
+        assert!((g.rotation - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn drip_alpha_by_depth_and_frame_step() {
+        // Above the surface (y 1600 < 1608 is above the line): alpha 0 for a drip below? y 1700 is below: alpha 100.
+        let mut pool = one(706, |g| {
+            g.position.y = 1700.0;
+            g.frame.current_row = 6;
+            g.frame_counter = 10;
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.alpha, 100);
+        assert_eq!(g.frame.current_row, 7);
+        assert_eq!(g.frame_counter, 0);
+        assert!(!g.active); // frame 6 -> 7 switches it off (Gore.cs 438-441)
+    }
+
+    #[test]
+    fn drip_last_frame_deactivates_and_zeroes_velocity() {
+        let mut pool = one(706, |g| {
+            g.position.y = 500.0;
+            g.frame.current_row = 14;
+            g.frame_counter = 20;
+            g.velocity = Vec2::new(3.0, 3.0);
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(1));
+        let g = &pool.gore[0];
+        assert_eq!(g.alpha, 0);
+        assert_eq!(g.frame.current_row, 15);
+        assert!(!g.active);
+        assert_eq!(g.velocity, Vec2::ZERO);
+    }
+
+    #[test]
+    fn drip_frame_five_spawns_a_splash_at_row_nine() {
+        let mut pool = one(706, |g| {
+            g.position.y = 500.0;
+            g.frame.current_row = 4;
+            g.frame_counter = 200;
+        });
+        update_gore_slot(&mut pool, 0, &GoreEnv::default(), &mut World, &mut UnifiedRandom::new(7));
+        assert_eq!(pool.gore[0].frame.current_row, 5);
+        let spawned = (1..4).find(|&i| pool.gore[i].active).expect("a splash spawned");
+        assert_eq!(pool.gore[spawned].kind, 706);
+        assert_eq!(pool.gore[spawned].frame.current_row, 9);
+        assert_eq!(pool.gore[spawned].velocity, Vec2::ZERO);
     }
 }
