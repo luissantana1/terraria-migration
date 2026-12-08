@@ -228,6 +228,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(p) = &mut projs {
                 p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+                p.advance(elapsed);
             }
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));

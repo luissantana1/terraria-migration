@@ -3774,6 +3774,7 @@ shaders (`MagicMissileDrawer`, `RainbowRodDrawer`, `FlameLashDrawer`, `LightDisc
 |---|---|---|---|---|
 | 7d1 | **Tooling and the generic draw.** The probe's `PROJ_SWEEP_ALL` (every projectile type in fixed draw states, two runs), the checker example, the compare script, a census (`tools/gen-proj-port-status.py`), the generic draw path, and the client's projectile layer behind `TRS_PROJ=1` with a generated draw list (only PASS types) | the generic path of 31748-35770 | 1.5-2k | two vanilla runs agree; the types the generic draw already matches PASS; census numbers recorded |
 | 7d2 | **Snapshot for projectiles.** The fields the draws read that the snapshot lacks (by grep of the draw code: `localAI`, the `oldPos`/`oldRot` trail rows for projectiles, the owner's state the held projectiles read, others found); snapshot version bump | — | 0.5-1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
+| 7d2b | **`GetAlpha`'s per-type cases and the `DespawnItemIcon` block.** Decided by the user (2026-12-08): before 7d3, a cheap batch: `Projectile.GetAlpha` in full (the 7d1 census: 117 types need only it) and the `DespawnItemIcon` block of `DrawProjDirect` (72 types first-blocked there); stop at its end, 7d3 waits for the user | Projectile.cs 80614-81540, Main.cs 28590-28597 | ~0.6k | sweep: the passing list only grows; the unlocked types PASS |
 | 7d3a | **Generic branch, cases part 1** (Main.cs 31748-33040: 713, 754, 12/728/955, the 723-726/9 group, 674, 651, 586, 688-696, the 439 group, ...) | ~1.3k | ~1.3k | sweep: no regression, each batch's types PASS |
 | 7d3b | **Generic branch, cases part 2** (33040-34400) | ~1.4k | ~1.4k | as 7d3a |
 | 7d3c | **Generic branch, cases part 3** (34400-35770) | ~1.4k | ~1.4k | as 7d3a |
@@ -3984,3 +3985,82 @@ draw reads the same values (nothing writes them between the update and the draw 
   4-state trail, so owner-dependent branches need probe states with a non-default owner when their cases are ported; the dye
   shaders (7g).
 - **Not done here:** no per-type case, no client run.
+
+## 7d2b status (2026-12-08): `GetAlpha` in full and the `DespawnItemIcon` block: 521 PASS
+
+Decided by the user (2026-12-08): a cheap batch before 7d3 (sub-step table, row 7d2b); 7d3 is not started.
+
+**`Projectile.GetAlpha`** (`proj_draw::get_alpha`, `get_alpha_with_alpha`): Projectile.cs 80614-81540 ported case by case in
+vanilla's order and float order (`Color * float` and `Color.Lerp` as the NPC port's `cmul` / `clerp`, `(byte)` casts as
+truncate-then-wrap, `new Color(int...)` clamped; the `r, g, b` that 650, 440/449/606, 207, 209, 9/15/..., 16/44/45 assign and
+the tail overwrites are left as comments). Fixed on the way: 1130/1135 are tested before the `aiStyle` 1 features (vanilla's
+order), and the tail's `aiStyle == 99 && stringColor == 29` white (81522) is there. New draw inputs on `ProjDraw`:
+`time_left` (the snapshot's `life`: 254, 263, 270, 274, 575, 596, 659), `mouse_text_color` (226, 227), `disco` (1089),
+`rand` (the draw-time `Main.rand` of 1099). Vanilla writes `proj.alpha` inside `GetAlpha` for 254, 575, 596 and 659 below 30
+ticks left; the port returns the written value to the rest of the draw (the glow mask reads it) and does not write it back to
+the projectile: on a vanilla server no draw runs, and of the readers of `alpha` outside the draw none concerns these types
+(`ProjLight` reads it only for 209; AI 47 does not read it), so nothing observable differs.
+
+**Left unported** (routed away by the generated `alpha_case`, `ALPHA_UNPORTED` in `tools/gen-proj-draw-tables.py`):
+- 80800, 350/351: `WorldGen.SolidTile` at the centre tile (world tiles are not a projectile draw input). The only 2 of the
+  117 GetAlpha-only types that stay NO_PORT_PATH.
+- 80889 (601) and 80893 (602): `PortalHelper.GetPortalColor` branches on `Main.netMode` (single-player and multiplayer portal
+  colours differ): which one the native client shows is a netcode question. Both types also have draw cases.
+
+**`DespawnItemIcon`** (Main.cs 28590-28597, `DRAW_PORTED` in the generator): the block only calls
+`TryDespawningProjectile` (Main.cs 38661-38735) and draws on unless the projectile died. That method draws nothing: it is the
+local player's interaction (in range and hovering: `cursorItemIconEnabled` / `cursorItemIconID` = the item, `noThrow`; a
+right click kills the projectile and asks for the item back, `DespawnItemGivesItemBack`). The item icon is the cursor's
+(the cursor UI draws it), not a projectile draw; the probe never triggers it (the menu flag, the local player out of range),
+so the sweep compares the draw that follows. The port drops the block from the dispatch; **the interaction itself is not
+ported**: it belongs to the client's input and cursor UI (the local player's interaction checks, as `TryPetting` and the
+void lens in the 7d2 audit).
+
+**Generator** (`tools/gen-proj-draw-tables.py`): `all_draw_cases()` / `all_alpha_cases()` give every case, `draw_cases()` /
+`alpha_cases()` the unported ones (149 draw cases, 3 GetAlpha cases), which the dispatch and the census use.
+
+**Client** (`trs_client/src/projectiles.rs`): `time_left` from the row's `life`; `Main.mouseTextColor` from the layer's own
+`MouseTextPulse`, stepped by `Projs::advance(elapsed)` (wired in `main.rs`) once per tick from the client's start, as the
+NPC layer's (the 2026-12-08 decision row now names 226/227); `Main.DiscoR/G/B` from the world view's `anim.disco` (what
+the dust layer reads; the client does not advance it yet, it holds vanilla's start (255, 0, 0): to fix when 1089 draws);
+the draw-time `Main.rand` from the layer's own stream (`DRAW_SEED` 5; `VALIDATION_RULES.md`, the draw-time `Main.rand` row,
+for 1099). No new sheets: the unlocked types draw with their own sheet and glow mask. The generated list has 520 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`proj-check.sh a1`, vanilla `p1`/`p2`) | **types 1136; PASS 521** (was 379), DRAW 0, NO_PORT_PATH 615, THROWS 21, UNSTABLE 0 |
+| Passing list | grows by 142, loses none (diff with the old `tools/proj-sweep-status.json`): 115 by `GetAlpha` alone (all GetAlpha-only types but 350/351), 27 by the `DespawnItemIcon` block (24, 28, 29, 37, 50, 53, 155, 163, 196, 237, 238, 243, 244, 250, 251, 310, 470, 482, 515, 516, 519, 637, 1008-1011, 1077; 5 of them needed `GetAlpha` too) |
+| Tests | `cargo test --release -q -p trs_present -p trs_client`: 187 and 27 passed (new: `get_alpha_cases_are_ported`) |
+| NPC sweep (`V1=j1 V2=j2 check.sh a1`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (520 types), `gen-proj-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's states give `timeLeft` 3600 (SetDefaults) and `mouseTextColor` 222: the `timeLeft` branches below 30,
+85 and 255 ticks, and other pulse values, are ported literally and covered by unit tests, not by the sweep. Of the ported cases
+with state-dependent branches, only the states the sweep draws are compared (as in 7d1). 1089 and 1099 still wait for their draw
+cases. No client run (the play test waits for the quiet machine).
+
+## Handoff (after 7d2b)
+
+- **Numbers.** Projectile sweep **521 PASS** of 1,136 (status `a1`, copied to `tools/proj-sweep-status.json`), DRAW 0,
+  NO_PORT_PATH 615, THROWS 21, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 520 types.
+- **Census after 7d2b** (`tools/gen-proj-port-status.py`, the unported cases only): 613 types with a draw case; 2 with only a
+  GetAlpha case (350, 351).
+
+  | Sub-step | First draw case | Any case in it | Only cases in it (unlocked by it alone) | Cases left (source) |
+  |---|---|---|---|---|
+  | 7d3a | 51 | 51 | 51 | 29 |
+  | 7d3b | 206 | 235 | 203 (and 602, which also needs its GetAlpha portal colour) | 7 |
+  | 7d3c | 77 | 108 | 77 | 46 |
+  | 7d4 | 87 | 90 | 86 (and 601, which also needs its GetAlpha portal colour) | 2 |
+  | 7d5a | 163 | 163 | 86 | 44 |
+  | 7d5b | 16 | 48 | 9 | 8 |
+  | 7d6 | 13 | 13 | 12 | 13 |
+
+  Types spread over two or more sub-steps: 7d3c+7d5a 28, 7d5a+7d5b 24, 7d3b+7d5a 14, 7d3b+7d5b 7, 7d3b+7d5a+7d5b 7,
+  7d4+7d5a 3, 7d3b+7d3c 2, 7d3c+7d5a+7d5b 1, 7d3b+7d6 1. The largest single unlock is still 7d3b's two type lists (33276,
+  33808).
+- **Still open from this batch:** 350/351 (a centre-tile `SolidTile` input), 601/602 (`Main.netMode` for the portal colour),
+  the client's `Main.DiscoR/G/B` clock (held at vanilla's start; needed when 1089 draws), and the `DespawnItemIcon`
+  interaction (cursor icon and right-click despawn) for the client's input and cursor UI.
+- **Not done here:** 7d3 (waits for the user), no client run.

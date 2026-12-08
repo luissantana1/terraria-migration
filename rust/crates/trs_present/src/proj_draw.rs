@@ -9,17 +9,24 @@
 //! * the final `else` branch's shared draws: the frame draw of `projFrames > 1` (35048-35258, the draw at 35161) and the
 //!   single-sheet draw of a non-bobber with its glow mask (35567-35624: the `ownerHitCheck` facing under reversed gravity, the
 //!   body, `GlowMask[glowMask]` in `(250, 250, 250, alpha)`);
-//! * `Projectile.GetAlpha`'s generic part (Projectile.cs 80624-80631, the `aiStyle` 1 features, and the tail 81524-81539).
+//! * `Projectile.GetAlpha` in full (Projectile.cs 80614-81540; 7d2b) but its 350/351 and 601/602 cases;
+//! * the `DespawnItemIcon` block (Main.cs 28590-28597; 7d2b): `TryDespawningProjectile` is the local player's hover and
+//!   right-click despawn (the cursor's item icon, `Kill`, the item given back) and draws nothing; the draw goes on. The
+//!   interaction itself belongs to the client's input and cursor UI, not to the projectile draw.
 //!
-//! Not ported (7d3-7d6): every per-type case of `DrawProjDirect` and of `GetAlpha`. [`route`] names the first case a
+//! Not ported (7d3-7d6): the other per-type cases of `DrawProjDirect`. [`route`] names the first case a
 //! projectile can take (the generated [`crate::proj_draw_tables::draw_case`] / `alpha_case`, a conservative reading of
 //! vanilla's conditions); [`draw`] draws nothing for such a projectile and returns the route.
 //! `flag` (the display-doll flag) is false: the world's projectiles never have it.
 
 use trs_render::{Blend, Sprite, TextureId};
 
-use crate::npc_draw::{clerp, cmul, Rgba};
-use crate::proj_draw_tables::{alpha_case, draw_case, proj_frames};
+use std::cell::RefCell;
+
+use trs_world::rng::UnifiedRandom;
+
+use crate::npc_draw::{clerp, cmul, wrapped_lerp, Rgba};
+use crate::proj_draw_tables::{alpha_case, draw_case, is_a_phaseblade, proj_frames};
 
 /// One entry of a projectile's trail (snapshot version 10, the trail side table): `oldPos[k]`, `oldRot[k]`,
 /// `oldSpriteDirection[k]`, newest first as vanilla's arrays.
@@ -207,6 +214,14 @@ pub struct ProjDraw<'a> {
     pub screen: [f32; 2],
     /// `Main.GlobalTimeWrappedHourly` (the `PhoenixQuivered` sparkle).
     pub global_time: f32,
+    /// `timeLeft` (the snapshot's `life`): `GetAlpha` of 254, 263, 270, 274, 575, 596, 659.
+    pub time_left: i32,
+    /// `Main.mouseTextColor` (`GetAlpha` of 226, 227): the native client's own pulse (`npc_draw_boss::MouseTextPulse`).
+    pub mouse_text_color: u8,
+    /// `Main.DiscoR/G/B` (`GetAlpha` of 1089).
+    pub disco: [i32; 3],
+    /// The draw-time `Main.rand` (`GetAlpha` of 1099): the client's own draw stream; `None` draws from a stream seeded 0.
+    pub rand: Option<&'a RefCell<UnifiedRandom>>,
 }
 
 /// Where a projectile's draw goes.
@@ -243,19 +258,652 @@ fn ai1_feature(p: &ProjDraw, bit: u32) -> bool {
     (p.ai[2].to_bits() as i32) & (1 << bit) != 0
 }
 
-/// `Projectile.GetAlpha`, the generic part (for a projectile whose [`route`] has no `GetAlpha` case).
+/// `new Color(r, g, b, a)` with ints: each channel clamped to 0..255.
+fn ci(r: i32, g: i32, b: i32, a: i32) -> Rgba {
+    [r.clamp(0, 255) as u8, g.clamp(0, 255) as u8, b.clamp(0, 255) as u8, a.clamp(0, 255) as u8]
+}
+
+/// `(byte)f` of a float (truncation to an int, then the low 8 bits, as the .NET conversion).
+fn fbyte(v: f32) -> u8 {
+    (v as i32) as u8
+}
+
+const TRANSPARENT: Rgba = [0, 0, 0, 0];
+const BLACK: Rgba = [0, 0, 0, 255];
+/// `Color.Purple` (XNA).
+const PURPLE: Rgba = [128, 0, 128, 255];
+
+/// `Projectile.GetAlpha(newColor)` (pristine Projectile.cs 80614-81540), every case in vanilla's order and float order
+/// (plan 69, 7d2b), except three that read what the draw input lacks and that [`route`] sends away
+/// (`proj_draw_tables::alpha_case`): 350/351 (`WorldGen.SolidTile` at the centre tile), 601 and 602
+/// (`PortalHelper.GetPortalColor`, which reads `Main.netMode`). `Main.rand` (1099) is [`ProjDraw::rand`], `Main.DiscoR/G/B`
+/// (1089) [`ProjDraw::disco`], `Main.mouseTextColor` (226, 227) [`ProjDraw::mouse_text_color`].
 pub fn get_alpha(p: &ProjDraw, new_color: Rgba) -> Rgba {
+    get_alpha_with_alpha(p, new_color).0
+}
+
+/// [`get_alpha`] and the projectile's `alpha` after it: vanilla writes `alpha` inside `GetAlpha` for 254, 575, 596 and 659
+/// below 30 ticks left; the rest of the draw reads the written value. The port does not write it back to the projectile.
+pub fn get_alpha_with_alpha(p: &ProjDraw, mut new_color: Rgba) -> (Rgba, i32) {
+    let t = p.proj_type;
+    let mut alpha = p.alpha;
+    let op = opacity(p);
+    let fade = 1f32 - alpha as f32 / 255f32;
+    let white = WHITE;
+    let a = alpha;
+    // 80616-80623.
+    if t == 1130 || t == 1135 {
+        let num = 20;
+        let amount = p.local_ai[0] / (num as f32 * 0.95f32);
+        let m = |c: u8| 50.max(c as i32);
+        let value = cmul(ci(m(new_color[0]), m(new_color[1]), m(new_color[2]), 0), op);
+        let value2 = cmul(ci(m(new_color[0]), m(new_color[1]), m(new_color[2]), 255), op);
+        return (clerp(value, value2, amount), alpha);
+    }
     // 80624-80631: the aiStyle 1 features (PhoenixQuivered bit 2, SeraphNecklaced bit 3).
     if p.ai_style == 1 && (ai1_feature(p, 2) || ai1_feature(p, 3)) {
-        return cmul(WHITE, opacity(p));
+        return (cmul(WHITE, op), alpha);
     }
-    // 81524-81539.
-    let num14 = (255 - p.alpha) as f32 / 255f32;
+    if is_a_phaseblade(t) {
+        return (white, alpha);
+    }
+    if t == 920 || t == 921 || t == 926 {
+        return (cmul(clerp(new_color, white, 0.4f32), op), alpha);
+    }
+    if t == 47 && p.owner.wet {
+        return (white, alpha);
+    }
+    if t == 1099 {
+        if alpha > 0 {
+            return (TRANSPARENT, alpha);
+        }
+        let mut fallback = None;
+        let mut next = |max: i32| match p.rand {
+            Some(r) => r.borrow_mut().next_max(max),
+            None => fallback.get_or_insert_with(|| UnifiedRandom::new(0)).next_max(max),
+        };
+        let r = next(255);
+        let g = next(255);
+        let b = next(255);
+        return (ci(r, g, b, 200), alpha);
+    }
+    if t == 1055 {
+        return (ci(new_color[0] as i32, new_color[1] as i32, new_color[2] as i32, 255 - fbyte(p.local_ai[0]) as i32), alpha);
+    }
+    if t == 1090 {
+        let num2 = p.local_ai[2];
+        let color = ci(255, 255, 255, 255);
+        if num2 == 0f32 {
+            return (new_color, alpha);
+        }
+        if num2 == 1f32 {
+            return (color, alpha);
+        }
+        return (clerp(new_color, color, num2), alpha);
+    }
+    if t == 937 {
+        new_color[3] = fbyte(new_color[3] as i32 as f32 * 0.75f32);
+    }
+    if t == 880 || t == 929 {
+        new_color[3] /= 2;
+    }
+    if t == 963 {
+        let num3 = 0.85f32;
+        new_color = cmul(new_color, num3);
+        new_color[3] = fbyte(new_color[3] as i32 as f32 * num3);
+        if p.ai[0] >= 2f32 {
+            new_color[1] = fbyte(new_color[1] as i32 as f32 * 0.7f32);
+            new_color[2] = fbyte(new_color[2] as i32 as f32 * 0.7f32);
+        }
+    }
+    if t == 1021 || t == 1006 || t == 981 {
+        return (white, alpha);
+    }
+    if t == 75 {
+        return (cmul(clerp(new_color, white, 0.66f32), op), alpha);
+    }
+    if t == 969 {
+        let num4 = 210;
+        let (mut r, mut g, mut b) = (num4, num4, num4);
+        if (new_color[0] as i32) < num4 {
+            r = new_color[0] as i32;
+        }
+        if (new_color[1] as i32) < num4 {
+            g = new_color[1] as i32;
+        }
+        if (new_color[2] as i32) < num4 {
+            b = new_color[2] as i32;
+        }
+        return (cmul(ci(r, g, b, 185), op), alpha);
+    }
+    if t == 967 {
+        return (cmul(white, op), alpha);
+    }
+    if t == 855 {
+        new_color = clerp(new_color, [255, 200, 60, 255], 0.5f32);
+    }
+    if t == 933 || t == 1001 || t == 1100 {
+        new_color = cmul(white, op);
+    }
+    if t == 270 {
+        return (ci(255, 255, 255, wrapped_lerp(0f32, 255f32, (p.time_left % 40) as f32 / 40f32) as i32), alpha);
+    }
+    if t == 837 {
+        if alpha > 0 {
+            return (TRANSPARENT, alpha);
+        }
+        return (ci(255, 255, 255, 200), alpha);
+    }
+    if t == 180 || t == 345 {
+        return (clerp(new_color, white, 0.75f32), alpha);
+    }
+    if t == 586 {
+        if p.ai[2] == 1f32 {
+            let value3 = ci(new_color[0] as i32 / 2, 0, new_color[1] as i32, 255);
+            let amount2 = ((p.ai[0] % 120f32 * (std::f32::consts::PI * 2f32) / 120f32) as f64).sin() as f32 * 0.5f32 + 0.5f32;
+            new_color = clerp(new_color, value3, amount2);
+            return (clerp(new_color, clerp(white, value3, amount2), 0.75f32), alpha);
+        }
+        return (clerp(new_color, white, 0.75f32), alpha);
+    }
+    if t == 764 || t == 856 || t == 857 || t == 864 {
+        return (white, alpha);
+    }
+    if t == 873 || t == 872 || t == 931 || t == 913 || t == 34 || t == 1039 {
+        return (cmul(white, op), alpha);
+    }
+    if t == 756 || t == 961 {
+        return (clerp(new_color, BLACK, 0.25f32), alpha);
+    }
+    if t == 1041 {
+        if alpha == 255 {
+            return (TRANSPARENT, alpha);
+        }
+        return (white, alpha);
+    }
+    if t == 895 {
+        return (cmul(white, op), alpha);
+    }
+    if t == 893 || t == 907 {
+        return (ci(255, 255, 255, 150), alpha);
+    }
+    if t == 833 || t == 834 || t == 835 || t == 912 {
+        return (clerp(new_color, white, 0.25f32), alpha);
+    }
+    if t == 351 || t == 350 {
+        // Not ported (`WorldGen.SolidTile` at the centre tile): `route` sends these types away; never reached from `draw`.
+        return (new_color, alpha);
+    }
+    if t == 346 || t == 347 || t == 325 || t == 755 {
+        return (clerp(new_color, white, 0.75f32), alpha);
+    }
+    let w = |x: i32| ci(255 - x, 255 - x, 255 - x, 255 - x);
+    if t == 650 {
+        // Its r, g, b (x1.5, capped) are overwritten by the tail.
+    } else {
+        if t == 948 {
+            return (white, alpha);
+        }
+        if t == 604 || t == 631 {
+            return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+        }
+        if t == 342 {
+            return (cmul(clerp(new_color, white, 0.75f32), op), alpha);
+        }
+        if t == 636 {
+            return (ci(255 - a, 255 - a, 255 - a, 64 - a / 4), alpha);
+        }
+        if t == 673 || t == 706 {
+            return (ci(255 - a, 255 - a, 255 - a, 180 - a / 2 - a / 4), alpha);
+        }
+        if t == 603 || t == 633 {
+            return (ci(255, 255, 255, 200), alpha);
+        }
+        if t == 623 || (625..=628).contains(&t) || t == 710 {
+            return (w(a), alpha);
+        }
+        if t == 645 || t == 643 {
+            return (ci(255 - a, 255 - a, 255 - a, 127 - a / 2), alpha);
+        }
+        if t == 611 {
+            return (ci(255, 255, 255, 200), alpha);
+        }
+        if t == 640 || t == 644 || t == 658 {
+            return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+        }
+        if t == 612 || t == 953 {
+            return (ci(255, 255, 255, 127), alpha);
+        }
+        if t == 978 {
+            return (cmul(ci(255, 255, 255, 127), op), alpha);
+        }
+        if t == 567 || t == 568 {
+            return (w(a), alpha);
+        }
+        if t == 554 {
+            return (ci(200, 200, 200, 200), alpha);
+        }
+        if t == 601 || t == 602 {
+            // Not ported (`PortalHelper.GetPortalColor` reads `Main.netMode`): `route` sends these types away.
+            return (new_color, alpha);
+        }
+        if t == 585 {
+            let a1 = new_color[3];
+            new_color = clerp(new_color, white, 0.5f32);
+            new_color[3] = a1;
+            return (new_color, alpha);
+        }
+        if t == 714 {
+            let a2 = new_color[3];
+            new_color = clerp(new_color, white, 0.8f32);
+            new_color[3] = a2;
+            new_color = cmul(new_color, a2 as i32 as f32 / 255f32);
+            return (new_color, alpha);
+        }
+        if t == 573 || t == 578 || t == 579 || t == 617 || t == 641 || t == 707 || t == 813 {
+            return (w(a), alpha);
+        }
+        if t == 490 {
+            return (white, alpha);
+        }
+        if t == 575 || t == 596 || t == 659 {
+            if p.time_left < 30 {
+                let num5 = p.time_left as f32 / 30f32;
+                alpha = (255f32 - 255f32 * num5) as i32;
+            }
+            return (ci(255 - alpha, 255 - alpha, 255 - alpha, 128 - alpha / 2), alpha);
+        }
+        if t == 546 {
+            return (ci(255, 200, 255, 200), alpha);
+        }
+        if t == 553 {
+            return (ci(255, 255, 200, 200), alpha);
+        }
+        if t == 540 {
+            return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+        }
+        if t == 498 {
+            return (ci(255, 100, 20, 200), alpha);
+        }
+        if t == 538 {
+            return (w(a), alpha);
+        }
+        if t == 518 {
+            let num6 = 1f32 - a as f32 / 255f32;
+            return (ci((200f32 * num6) as i32, (200f32 * num6) as i32, (200f32 * num6) as i32, (100f32 * num6) as i32), alpha);
+        }
+        if t == 518 || t == 595 || t == 735 {
+            let mut color2 = clerp(new_color, white, 0.85f32);
+            color2[3] = 128;
+            return (cmul(color2, 1f32 - a as f32 / 255f32), alpha);
+        }
+        if t == 536 || t == 607 || t == 591 {
+            return (ci(255 - a, 255 - a, 255 - a, 63 - a / 4), alpha);
+        }
+        if t == 493 || t == 494 {
+            return (w(a), alpha);
+        }
+        if t == 492 || t == 491 {
+            return (ci(255, 255, 255, 255), alpha);
+        }
+        if t == 485 || t == 502 {
+            return (ci(255, 255, 255, 200), alpha);
+        }
+        if t == 488 || t == 1047 {
+            return (ci(255, 255, 255, 255), alpha);
+        }
+        if t == 477 || t == 478 || t == 479 {
+            if a == 0 {
+                return (ci(255, 255, 255, 200), alpha);
+            }
+            return (TRANSPARENT, alpha);
+        }
+        if t == 473 {
+            return (ci(255, 255, 255, 255), alpha);
+        }
+        if t == 50 || t == 53 || t == 515 || t == 870 {
+            return (ci(255, 255, 255, 0), alpha);
+        }
+        if t == 1089 {
+            return (ci(p.disco[0], p.disco[1], p.disco[2], 70), alpha);
+        }
+        if t == 1024 {
+            return (cmul(ci(255, 255, 255, 255), op), alpha);
+        }
+        if t == 723 || t == 724 || t == 725 || t == 726 || t == 728 || t == 9 || t == 1133 {
+            return (cmul(ci(255, 255, 255, 0), op), alpha);
+        }
+        if t == 92 {
+            return (ci(255, 255, 255, 0), alpha);
+        }
+        if t == 91 {
+            return (ci(200, 200, 200, 0), alpha);
+        }
+        if t == 34 || t == 15 || t == 93 || t == 1114 || t == 94 || t == 95 || t == 96 || t == 253 || t == 258 || (t == 102 && a < 255) {
+            return (ci(200, 200, 200, 25), alpha);
+        }
+        if t == 465 {
+            return (cmul(ci(255, 255, 255, 0), fade), alpha);
+        }
+        if t == 503 {
+            let value4 = cmul(clerp(new_color, white, 0.5f32), fade);
+            let value5 = clerp(PURPLE, white, 0.33f32);
+            let amount3 = 0.25f32 + (p.local_ai[0] as f64).cos() as f32 * 0.25f32;
+            return (clerp(value4, value5, amount3), alpha);
+        }
+        if t == 467 {
+            return (cmul(ci(255, 255, 255, 255), fade), alpha);
+        }
+        if t == 694 || t == 695 || t == 696 {
+            return (cmul(ci(255, 255, 255, 127), fade), alpha);
+        }
+        if t == 634 || t == 635 {
+            return (cmul(ci(255, 255, 255, 127), op), alpha);
+        }
+        if t == 671 {
+            return (cmul(ci(255, 255, 255, 255), op), alpha);
+        }
+        if t == 664 || t == 666 || t == 668 {
+            new_color = clerp(new_color, white, 0.5f32);
+            return (cmul(ci(new_color[0] as i32, new_color[1] as i32, new_color[2] as i32, 200), op), alpha);
+        }
+        if t == 451 || t == 684 {
+            return (cmul(ci(255, 255, 255, 200), (255f32 - a as f32) / 255f32), alpha);
+        }
+        if t == 454 || t == 452 {
+            return (cmul(ci(255, 255, 255, 255), fade), alpha);
+        }
+        if t == 464 {
+            return (cmul(ci(255, 255, 255, 255), (255f32 - a as f32) / 255f32), alpha);
+        }
+        if t == 450 {
+            return (ci(200, 200, 200, 255 - a), alpha);
+        }
+        if t == 459 || t == 709 || t == 447 {
+            return (ci(255, 255, 255, 200), alpha);
+        }
+        if t == 446 {
+            return (cmul(clerp(new_color, white, 0.8f32), fade), alpha);
+        }
+        if t == 691 || t == 692 || t == 693 {
+            return (cmul(clerp(new_color, white, 0.4f32), fade), alpha);
+        }
+        if (646..=649).contains(&t) {
+            return (cmul(clerp(new_color, white, 0.8f32), fade), alpha);
+        }
+        if t == 445 {
+            return (cmul(ci(255, 255, 255, 128), fade), alpha);
+        }
+        if t == 440 || t == 449 || t == 606 {
+            // Its r, g, b (255 - alpha) are overwritten by the tail.
+        } else {
+            if t == 444 {
+                return (cmul(new_color, fade), alpha);
+            }
+            if t == 443 || t == 675 || t == 686 || t == 711 || t == 1097 || t == 1110 {
+                return (cmul(ci(255, 255, 255, 128), fade), alpha);
+            }
+            if t == 676 {
+                return (cmul(new_color, op), alpha);
+            }
+            if t == 438 || t == 592 {
+                return (cmul(ci(255, 255, 255, 128), fade), alpha);
+            }
+            if t == 437 || t == 700 {
+                return (cmul(ci(255, 255, 255, 0), fade), alpha);
+            }
+            if t == 964 || t == 965 {
+                return (cmul(ci(255, 255, 255, 255), op), alpha);
+            }
+            if t == 462 {
+                return (cmul(ci(255, 255, 255, 128), fade), alpha);
+            }
+            if t == 352 {
+                let mut color3 = clerp(new_color, white, 0.5f32);
+                color3[3] = fbyte(color3[3] as i32 as f32 * (a as f32 / 255f32));
+                return (color3, alpha);
+            }
+            if t == 435 || t == 732 || t == 731 || t == 436 {
+                new_color = clerp(new_color, white, 0.8f32);
+                return (ci(new_color[0] as i32, new_color[1] as i32, new_color[2] as i32, 25), alpha);
+            }
+            if t == 682 {
+                new_color = clerp(new_color, white, 0.8f32);
+                return (ci(new_color[0] as i32, new_color[1] as i32, new_color[2] as i32, 127), alpha);
+            }
+            if t == 409 {
+                return (ci(250, 250, 250, 200), alpha);
+            }
+            if t == 348 || t == 349 {
+                return (ci(200, 200, 200, a), alpha);
+            }
+            if t == 337 {
+                return (ci(250, 250, 250, 150), alpha);
+            }
+            if (424..=426).contains(&t) {
+                let b2 = 150u8;
+                for ch in 0..3 {
+                    if new_color[ch] < b2 {
+                        new_color[ch] = b2;
+                    }
+                }
+                return (ci(new_color[0] as i32, new_color[1] as i32, new_color[2] as i32, 255), alpha);
+            }
+            if t == 431 || t == 432 {
+                return (ci(250, 250, 250, 255 - a), alpha);
+            }
+            if t == 343 || t == 344 {
+                let num7 = 1f32 - a as f32 / 255f32;
+                return (ci((250f32 * num7) as i32, (250f32 * num7) as i32, (250f32 * num7) as i32, (100f32 * num7) as i32), alpha);
+            }
+            if t == 332 {
+                return (ci(255, 255, 255, 255), alpha);
+            }
+            if t == 329 {
+                return (ci(200, 200, 200, 50), alpha);
+            }
+            if (326..=328).contains(&t) {
+                return (TRANSPARENT, alpha);
+            }
+            if (400..=402).contains(&t) || (1107..=1109).contains(&t) {
+                return (TRANSPARENT, alpha);
+            }
+            if t == 324 && p.frame >= 6 && p.frame <= 9 {
+                return (ci(255, 255, 255, 255), alpha);
+            }
+            if t == 16 {
+                return (ci(255, 255, 255, 0), alpha);
+            }
+            if t == 321 {
+                return (ci(200, 200, 200, 0), alpha);
+            }
+            if t == 76 || t == 77 || t == 78 {
+                return (ci(255, 255, 255, 0), alpha);
+            }
+            if t == 308 {
+                return (ci(200, 200, 255, 125), alpha);
+            }
+            if t == 263 {
+                if p.time_left < 255 {
+                    return (ci(255, 255, 255, p.time_left as u8 as i32), alpha);
+                }
+                return (ci(255, 255, 255, 255), alpha);
+            }
+            if t == 274 {
+                if p.time_left < 85 {
+                    let b3 = (p.time_left * 3) as u8;
+                    let b4 = fbyte(100f32 * (b3 as i32 as f32 / 255f32));
+                    return (ci(b3 as i32, b3 as i32, b3 as i32, b4 as i32), alpha);
+                }
+                return (ci(255, 255, 255, 100), alpha);
+            }
+            if t == 5 {
+                return (ci(255, 255, 255, 0), alpha);
+            }
+            if t == 300 {
+                return (ci(250, 250, 250, 50), alpha);
+            }
+            if t == 301 {
+                if p.ai[0] == 1f32 || p.ai[0] == -1000f32 {
+                    return (new_color, alpha);
+                }
+                return (ci(250, 250, 250, 50), alpha);
+            }
+            if t == 712 {
+                return (cmul(clerp(new_color, white, 0.4f32), op), alpha);
+            }
+            if t == 304 {
+                return (ci(255 - a, 255 - a, 255 - a, fbyte((255 - a) as f32 / 3f32) as i32), alpha);
+            }
+            let fade_in = |a: i32| {
+                if p.local_ai[1] >= 15f32 {
+                    return ci(255, 255, 255, a);
+                }
+                if p.local_ai[1] < 5f32 {
+                    return TRANSPARENT;
+                }
+                let n = ((p.local_ai[1] - 5f32) / 10f32 * 255f32) as i32;
+                ci(n, n, n, n)
+            };
+            if t == 116 || t == 132 || t == 156 || t == 157 || t == 173 {
+                return (fade_in(a), alpha);
+            }
+            if t == 254 {
+                if p.time_left < 30 {
+                    let num9 = p.time_left as f32 / 30f32;
+                    alpha = (255f32 - 255f32 * num9) as i32;
+                }
+                return (ci(255 - alpha, 255 - alpha, 255 - alpha, 0), alpha);
+            }
+            if t == 265 || t == 355 {
+                if a > 0 {
+                    return (TRANSPARENT, alpha);
+                }
+                return (ci(255, 255, 255, 0), alpha);
+            }
+            if t == 257 || t == 259 {
+                if a > 200 {
+                    return (TRANSPARENT, alpha);
+                }
+                return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+            }
+            if (150..=152).contains(&t) {
+                return (w(a), alpha);
+            }
+            if t == 250 {
+                return (TRANSPARENT, alpha);
+            }
+            if t == 251 || t == 131 {
+                return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+            }
+            if t == 211 {
+                return (ci(255, 255, 255, 0), alpha);
+            }
+            if t == 229 {
+                return (ci(255, 255, 255, 50), alpha);
+            }
+            if t == 221 || t == 729 || t == 977 {
+                return (ci(255, 255, 255, 200), alpha);
+            }
+            if t == 1045 {
+                return (cmul(ci(255, 255, 255, 200), op), alpha);
+            }
+            if t == 20 {
+                if a <= 150 {
+                    return (ci(255, 255, 255, 0), alpha);
+                }
+                return (TRANSPARENT, alpha);
+            }
+            if t == 207 {
+                // Its r, g, b (255 - alpha) are overwritten by the tail.
+            } else {
+                if t == 242 {
+                    if a < 140 {
+                        return (ci(255, 255, 255, 100), alpha);
+                    }
+                    return (TRANSPARENT, alpha);
+                }
+                if t == 638 {
+                    return (cmul(ci(255, 255, 255, 100), op), alpha);
+                }
+                if t == 660 {
+                    return (cmul(ci(150, 255, 255, 0), op), alpha);
+                }
+                if t == 209 {
+                    // Its r, g, b are overwritten by the tail.
+                } else {
+                    if t == 130 {
+                        return (ci(255, 255, 255, 175), alpha);
+                    }
+                    if t == 182 {
+                        return (ci(255, 255, 255, 200), alpha);
+                    }
+                    if t == 226 {
+                        let (mut r, mut g, mut b) = (255, 255, 255);
+                        let num10 = p.mouse_text_color as i32 as f32 / 200f32 - 0.3f32;
+                        r = (r as f32 * num10) as i32;
+                        g = (g as f32 * num10) as i32;
+                        b = (b as f32 * num10) as i32;
+                        r = (r + 50).min(255);
+                        g = (g + 50).min(255);
+                        b = (b + 50).min(255);
+                        return (ci(r, g, b, 200), alpha);
+                    }
+                    if t == 227 {
+                        let (mut r, mut g, mut b) = (255, 255, 255);
+                        let num11 = p.mouse_text_color as i32 as f32 / 100f32 - 1.6f32;
+                        r = (r as f32 * num11) as i32;
+                        g = (g as f32 * num11) as i32;
+                        b = (b as f32 * num11) as i32;
+                        let num12 = (100f32 * num11) as i32;
+                        r = (r + 50).min(255);
+                        g = (g + 50).min(255);
+                        b = (b + 50).min(255);
+                        return (ci(r, g, b, num12), alpha);
+                    }
+                    if t == 114 || t == 115 {
+                        return (fade_in(a), alpha);
+                    }
+                    if t == 83 || t == 88 || t == 89 || t == 90 || t == 1134 || t == 100 || t == 104 || t == 279 || (283..=287).contains(&t) || t == 876 {
+                        if a < 200 {
+                            return (ci(255 - a, 255 - a, 255 - a, 0), alpha);
+                        }
+                        return (TRANSPARENT, alpha);
+                    }
+                    if t == 34 || t == 35 || t == 15 || t == 19 || t == 44 || t == 45 {
+                        return (white, alpha);
+                    }
+                    if t == 79 {
+                        // `return default;`: (0, 0, 0, 0).
+                        return (TRANSPARENT, alpha);
+                    }
+                    if t == 9 || t == 15 || t == 34 || t == 50 || t == 53 || t == 76 || t == 77 || t == 78 || t == 92 || t == 91 {
+                        // Its r, g, b are overwritten by the tail.
+                    } else {
+                        if t == 18 {
+                            return (ci(255, 255, 255, 130), alpha);
+                        }
+                        if t == 16 || t == 44 || t == 45 {
+                            // Its r, g, b are overwritten by the tail.
+                        } else if t == 12 || t == 72 || t == 86 || t == 87 || t == 955 {
+                            return (ci(255, 255, 255, new_color[3] as i32 - a), alpha);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // 81522-81525.
+    if p.ai_style == 99 && p.owner.string_color == 29 && alpha == 0 {
+        return (white, alpha);
+    }
+    // 81526-81539.
+    let num14 = (255 - alpha) as f32 / 255f32;
     let r = (new_color[0] as i32 as f32 * num14) as i32;
     let g = (new_color[1] as i32 as f32 * num14) as i32;
     let b = (new_color[2] as i32 as f32 * num14) as i32;
-    let num15 = (new_color[3] as i32 - p.alpha).clamp(0, 255);
-    [r.clamp(0, 255) as u8, g.clamp(0, 255) as u8, b.clamp(0, 255) as u8, num15 as u8]
+    let num15 = (new_color[3] as i32 - alpha).clamp(0, 255);
+    (ci(r, g, b, num15), alpha)
 }
 
 /// The offsets `num151`, `num152` (ints) and `num153` (float) of Main.cs 30167-30618, literally; `tex_w` is the sheet's width.
@@ -479,7 +1127,7 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
         let num482 = tex_h / frames;
         let y25 = num482 * p.frame;
         let x15 = 0;
-        let alpha14 = get_alpha(p, projectile_color);
+        let (alpha14, _) = get_alpha_with_alpha(p, projectile_color);
         let src = [x15 as f32, y25 as f32, num481 as f32, (num482 - 1) as f32];
         out.push(sprite(tex, src, pos, alpha14, p.rotation, origin, [p.scale, p.scale], flip));
         return Route::Generic;
@@ -493,10 +1141,12 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
         }
     }
     let src = [0f32, 0f32, tex_w as f32, tex_h as f32];
-    out.push(sprite(tex, src, pos, get_alpha(p, projectile_color), p.rotation, origin, [p.scale, p.scale], flip));
+    // `GetAlpha` may write `proj.alpha` (254, 575, 596, 659); the glow below reads the written value.
+    let (body, alpha_after) = get_alpha_with_alpha(p, projectile_color);
+    out.push(sprite(tex, src, pos, body, p.rotation, origin, [p.scale, p.scale], flip));
     if p.glow_mask != -1 {
         if let Some((glow, _)) = sheets.glow {
-            let color121 = [250, 250, 250, p.alpha.clamp(0, 255) as u8];
+            let color121 = [250, 250, 250, alpha_after.clamp(0, 255) as u8];
             out.push(sprite(glow, src, pos, color121, p.rotation, origin, [p.scale, p.scale], flip));
         }
     }
@@ -541,6 +1191,10 @@ mod tests {
             trail: &[],
             screen: [6000f32, 4500f32],
             global_time: 45.5f32,
+            time_left: 3600,
+            mouse_text_color: 222,
+            disco: [255, 0, 0],
+            rand: None,
         }
     }
 
@@ -575,5 +1229,25 @@ mod tests {
         let mut out = Vec::new();
         draw(&ProjDraw { owner: ProjOwner { direction: -1, ..up }, ..p }, TextureId(1), (22, 22), &Sheets::default(), &mut out);
         assert!(!out[0].flip_x);
+    }
+
+    /// 7d2b: the `GetAlpha` cases route through the generic path; only 350/351, 601 and 602 stay away.
+    #[test]
+    fn get_alpha_cases_are_ported() {
+        assert_eq!(route(&ProjDraw { ai_style: 42, ..base(226) }), Route::Generic);
+        assert_eq!(route(&ProjDraw { ai_style: 58, ..base(351) }), Route::AlphaCase(80800));
+        // 226 at mouseTextColor 222: 255 * (222 / 200 - 0.3) = 206.55 -> 206, + 50 -> 255 (capped).
+        let p = ProjDraw { ai_style: 42, mouse_text_color: 222, ..base(226) };
+        assert_eq!(get_alpha(&p, [10, 20, 30, 255]), [255, 255, 255, 200]);
+        // 254 below 30 ticks left writes alpha = (int)(255 - 255 * 15/30) = 127, and the colour uses it.
+        let p = ProjDraw { ai_style: 47, time_left: 15, ..base(254) };
+        assert_eq!(get_alpha_with_alpha(&p, [255; 4]), ([128, 128, 128, 0], 127));
+        // 1099 draws three `Main.rand.Next(255)` from the given stream.
+        let rand = RefCell::new(UnifiedRandom::new(7));
+        let mut probe = UnifiedRandom::new(7);
+        let want = [probe.next_max(255) as u8, probe.next_max(255) as u8, probe.next_max(255) as u8, 200];
+        assert_eq!(get_alpha(&ProjDraw { rand: Some(&rand), ..base(1099) }, [0; 4]), want);
+        // A `DespawnItemIcon` type (24, the spiky ball) draws on.
+        assert_eq!(route(&ProjDraw { ai_style: 14, ..base(24) }), Route::Generic);
     }
 }

@@ -1419,7 +1419,7 @@ pub(crate) fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f
 }
 
 /// `Utils.WrappedLerp(value1, value2, percent)` (pristine Utils.cs 305): a lerp that goes up and back down.
-fn wrapped_lerp(value1: f32, value2: f32, percent: f32) -> f32 {
+pub(crate) fn wrapped_lerp(value1: f32, value2: f32, percent: f32) -> f32 {
     let mut num = percent * 2f32;
     if num > 1f32 {
         num = 2f32 - num;

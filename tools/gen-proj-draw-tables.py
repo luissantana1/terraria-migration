@@ -16,6 +16,8 @@ Read from the migration's pristine copy (`pristine/Terraria`, the line numbers p
   `GENERIC_RANGES`) is not a case.
 - `alpha_case(t, ai_style)`: the same for `Projectile.GetAlpha` (its per-type returns and tints); the `aiStyle == 1` feature
   test at its start and the generic tail are ported, not cases.
+- Ported cases (plan 69, 7d2b) leave the dispatch: `DRAW_PORTED` (DrawProjDirect lines) and every GetAlpha case but
+  `ALPHA_UNPORTED`. `draw_cases()` / `alpha_cases()` give the unported ones; `all_*_cases()` every case.
 
     tools/gen-proj-draw-tables.py           write the file
     tools/gen-proj-draw-tables.py --check   exit 1 if the file on disk differs
@@ -38,6 +40,13 @@ OUT = os.path.join(ROOT, "rust", "crates", "trs_present", "src", "proj_draw_tabl
 GENERIC_RANGES = [(30158, 30645)]
 # GetAlpha: its first aiStyle 1 test (the PhoenixQuivered / SeraphNecklaced features) is ported.
 ALPHA_GENERIC_RANGES = [(80624, 80631)]
+# Plan 69, 7d2b (2026-12-08): GetAlpha's per-type cases are ported (`proj_draw::get_alpha`) except these, which read
+# what the projectile draw input does not have: 80800 (350, 351: `WorldGen.SolidTile` at the centre tile), 80889 (601) and
+# 80893 (602): `PortalHelper.GetPortalColor` (`Main.netMode`: single-player and multiplayer colours differ).
+ALPHA_UNPORTED = {80800, 80889, 80893}
+# DrawProjDirect cases the port has (plan 69, 7d2b): 28590, the `DespawnItemIcon` block (`TryDespawningProjectile`: the
+# local player's hover and right-click despawn; it draws nothing, the draw goes on).
+DRAW_PORTED = {28590}
 # Locals that stand for a per-type set in DrawProjDirect (`int num11 = ProjectileID.Sets.DespawnItemIcon[proj.type];`).
 SET_LOCALS = {"num11": "despawn_item_icon(t)"}
 
@@ -381,12 +390,22 @@ def id_sets():
     return count, sets, despawn
 
 
-def draw_cases():
+def all_draw_cases():
     return cases(MAIN, "public void DrawProjDirect(Projectile proj, Player overridePlayer = null)", GENERIC_RANGES)
 
 
-def alpha_cases():
+def all_alpha_cases():
     return cases(PROJ, "public Color GetAlpha(Color newColor)", ALPHA_GENERIC_RANGES)
+
+
+def draw_cases():
+    """The DrawProjDirect cases the port has not ported."""
+    return [(ln, t) for ln, t in all_draw_cases() if ln not in DRAW_PORTED]
+
+
+def alpha_cases():
+    """The GetAlpha cases the port has not ported."""
+    return [(ln, t) for ln, t in all_alpha_cases() if ln in ALPHA_UNPORTED]
 
 
 def render():
@@ -439,8 +458,9 @@ def render():
         "    DESPAWN_ITEM_ICON.binary_search_by_key(&t, |e| e.0).map_or(0, |i| DESPAWN_ITEM_ICON[i].1)",
         "}",
         "",
-        "/// The first per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its type,",
-        "/// `a` its `aiStyle`, `bobber` its flag. %d cases." % len(dc),
+        "/// The first unported per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its",
+        "/// type, `a` its `aiStyle`, `bobber` its flag. %d cases (%d ported: %s)." % (
+            len(dc), len(DRAW_PORTED), ", ".join(map(str, sorted(DRAW_PORTED)))),
         "#[allow(unused_variables)]",
         "pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {",
     ]
@@ -452,7 +472,9 @@ def render():
         "    None",
         "}",
         "",
-        "/// The first per-type case of `Projectile.GetAlpha` (pristine Projectile.cs line). %d cases." % len(ac),
+        "/// The first unported per-type case of `Projectile.GetAlpha` (pristine Projectile.cs line): %d of its %d cases (the" % (
+            len(ac), len(all_alpha_cases())),
+        "/// rest are ported in `proj_draw::get_alpha`).",
         "#[allow(unused_variables)]",
         "pub fn alpha_case(t: i32, a: i32) -> Option<u32> {",
     ]
@@ -478,7 +500,7 @@ def main():
         return
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(out)
-    print("wrote %s: %d draw cases, %d GetAlpha cases" % (OUT, len(draw_cases()), len(alpha_cases())))
+    print("wrote %s: %d unported draw cases, %d unported GetAlpha cases" % (OUT, len(draw_cases()), len(alpha_cases())))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 usage: gen-proj-port-status.py <sweep log> [--status tools/proj-sweep-status.json] [--list] [--groups]
 
 Vanilla side: every projectile type of the sweep (`[proj-type]` lines of a PROJ_SWEEP_ALL run: the SetDefaults `aiStyle`,
-`bobber`, `DespawnItemIcon`), and the per-type cases of `Main.DrawProjDirect` and `Projectile.GetAlpha` as
+`bobber`, `DespawnItemIcon`), and the unported per-type cases of `Main.DrawProjDirect` and `Projectile.GetAlpha` as
 tools/gen-proj-draw-tables.py parses them (the same parse the port's `draw_case` / `alpha_case` are generated from). A
 type "draws generic" when it can take no draw case and no GetAlpha case; otherwise its draw goes through the cases listed.
 The cases are grouped by the sub-steps of plan 69's 7d table (by the pristine line of the case):

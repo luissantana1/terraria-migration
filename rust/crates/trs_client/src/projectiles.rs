@@ -15,8 +15,17 @@
 //! held. The light is `Lighting.GetColor` at the centre (and, for `usesOwnerLight`, at the owner's `MountedCenter`) from the
 //! presented light map (white when unlit), as the NPC layer reads it. The owner's state is the tick's, not interpolated
 //! (the projectile is drawn interpolated, the 2026-12-06 decision).
+//!
+//! `GetAlpha` (ported in full, 7d2b) reads three client clocks: `Main.mouseTextColor` (226, 227) from the layer's own
+//! [`MouseTextPulse`] (vanilla's `DoUpdate_AnimateCursorColors`, one step per tick from the client's start, as the NPC
+//! layer's: the 2026-12-08 decision), `Main.DiscoR/G/B` (1089) from the world view's `anim.disco` (what the dust layer
+//! reads), and the draw-time `Main.rand` (1099) from the layer's own draw stream ([`DRAW_SEED`]; `VALIDATION_RULES.md`).
+//! The `DespawnItemIcon` types draw on (their despawn interaction, the cursor icon and right-click, is the client's input,
+//! not this layer).
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use terraria_rs::sim::snapshot::{
     player_of, trail_of_kind, EntitySnap, PlayerSnap, TrailPoint, TrailRow, PLAYER_SNAP_DISPLAY_DOLL, PLAYER_SNAP_HELD_FISHING_POLE,
@@ -28,9 +37,11 @@ use terraria_rs::sim::snapshot::{
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
+use trs_present::npc_draw_boss::MouseTextPulse;
 use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
+use trs_world::rng::UnifiedRandom;
 
 use crate::content::Content;
 use crate::effects::{zoomed, Effects};
@@ -38,6 +49,12 @@ use crate::entities::view_of;
 use crate::native_world::NativeWorld;
 use crate::proj_ported_draw::{is_ported, PORTED_DRAW};
 use crate::world_view::WorldView;
+
+/// The seed of the layer's draw-time `Main.rand` stream (`GetAlpha` of 1099).
+pub const DRAW_SEED: i32 = 5;
+
+const TICKS_PER_SECOND: f64 = 60.0;
+const MAX_TICKS_PER_FRAME: u32 = 8;
 
 /// Whether the layer draws a row of this type: its draw is ported (the owner and the trail come from the snapshot).
 pub fn drawable(t: i32) -> bool {
@@ -134,6 +151,11 @@ pub struct Projs {
     trail_points: Vec<TrailPoint>,
     tex: BTreeMap<String, (TextureId, (i32, i32))>,
     global_time: f32,
+    /// `Main.mouseTextColor` (the client's own pulse) and the tick accumulator that steps it.
+    mouse_text: MouseTextPulse,
+    accumulator: f64,
+    /// The draw-time `Main.rand`.
+    draw_rand: RefCell<UnifiedRandom>,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -162,8 +184,24 @@ impl Projs {
             trail_points: Vec::new(),
             tex: BTreeMap::new(),
             global_time,
+            mouse_text: MouseTextPulse::default(),
+            accumulator: 0.0,
+            draw_rand: RefCell::new(UnifiedRandom::new(DRAW_SEED)),
             frame: Counts::default(),
             total: Counts::default(),
+        }
+    }
+
+    /// Steps the client clocks the draw reads (`Main.mouseTextColor`) for the ticks due for `elapsed`.
+    pub fn advance(&mut self, elapsed: Duration) {
+        self.accumulator += elapsed.as_secs_f64();
+        let due = ((self.accumulator * TICKS_PER_SECOND).floor() as u32).min(MAX_TICKS_PER_FRAME);
+        self.accumulator -= f64::from(due) / TICKS_PER_SECOND;
+        if self.accumulator > 1.0 {
+            self.accumulator = 0.0;
+        }
+        for _ in 0..due {
+            self.mouse_text.update();
         }
     }
 
@@ -285,6 +323,10 @@ impl Projs {
                 trail: &trail,
                 screen: [cam.x, cam.y],
                 global_time: self.global_time,
+                time_left: r.life,
+                mouse_text_color: self.mouse_text.color,
+                disco: v.env.anim.disco,
+                rand: Some(&self.draw_rand),
             };
             let sheets = Sheets { glow, extra91: self.tex.get("Images/Extra_91").copied() };
             let mut local = Vec::new();

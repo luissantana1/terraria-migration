@@ -11,6 +11,7 @@ use std::io::BufRead;
 
 use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
 use trs_render::TextureId;
+use trs_world::rng::UnifiedRandom;
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -61,6 +62,7 @@ fn main() {
                 })
                 .collect()
         });
+        let rand = std::cell::RefCell::new(UnifiedRandom::new(i("rand")));
         let owner = ProjOwner {
             index: i("owner"),
             direction: i("ownerDir"),
@@ -101,6 +103,12 @@ fn main() {
             trail: &trail,
             screen: { let (x, y) = pair(kv["screen"]); [x, y] },
             global_time: f("gt"),
+            time_left: i("timeLeft"),
+            mouse_text_color: kv["mtc"].parse().unwrap(),
+            // The probe runs no update: `Main.DiscoR/G/B` keep their start values (Main.cs: 255, 0, 0).
+            disco: [255, 0, 0],
+            // The probe seeds `Main.rand` with `20261208 + type * 8 + state` before each draw (printed as `rand`).
+            rand: Some(&rand),
         };
         let tex_size: (i32, i32) = pair(&kv["tex"].replace('x', ","));
         let glow = if p.glow_mask >= 0 {
