@@ -197,6 +197,9 @@ pub struct PlayerSnap {
     /// The owner's name as an index + 1 into `trs_present::proj_trail_readers::DEV_NAMES` (the developer colours of
     /// `GetLastPrismHue` and `GetFairyQueenWeaponsColorFull`); 0 for any other name.
     pub name_id: u8,
+    /// `miscCounter` (version 11, plan 69 7d5a follow-up: `miscCounterNormalized`, the Kaleidoscope's colours in
+    /// `DrawWhip_RainbowWhip`).
+    pub misc_counter: i32,
 }
 
 /// The player side-table row of slot `slot`.
@@ -227,9 +230,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2; 11: [`PlayerSnap::misc_counter`], plan 69 7d5a follow-up). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 10;
+pub const SNAP_VERSION: u32 = 11;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

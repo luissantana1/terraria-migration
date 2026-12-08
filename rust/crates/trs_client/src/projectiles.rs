@@ -154,6 +154,7 @@ pub fn owner_of(players: &[EntitySnap], table: &[PlayerSnap], slot: i32) -> Proj
         slow_magic_use: on(PLAYER_SNAP_SLOW_MAGIC_USE),
         display_doll: on(PLAYER_SNAP_DISPLAY_DOLL),
         name_id: t.name_id,
+        misc_counter: t.misc_counter,
     }
 }
 
@@ -297,6 +298,7 @@ impl Projs {
         v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_d(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_e(t));
+        v.extend(trs_present::proj_draw_whips::textures_of(t));
         // 7d5a: the yoyo string and the fishing line; a bobber's catch (`Item_<ai[1]>` at `ai[0]` 1, the bobber block).
         if r.ai_style == 99 || r.status & SNAP_STATUS_PROJ_BOBBER != 0 {
             v.push("Images/FishingLine".to_string());

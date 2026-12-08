@@ -173,6 +173,10 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         // `GetArmPosition()`); `netOffset` is a client's smoothing of remote players, 0 here (plan 69, 7d2).
         draw_kite(p, env, p.owner.arm_position, env.wind_for_visuals, out)?;
         return Ok(Early::Return(Route::Generic));
+    } else if p.ai_style == 165 {
+        // 28578: `DrawWhip(proj, player)` (7d5a follow-up, `proj_draw_whips`).
+        crate::proj_draw_whips::draw_whip(p, env, out)?;
+        return Ok(Early::Return(Route::Generic));
     }
     // 28584-28588.
     if p.ai_style == 174 {
@@ -193,6 +197,15 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         draw_trail(p, px, [0f32, 0f32], [140, 234, 180, 255], out);
     }
     // 28655-28703: the `DrawProj_*` swings (7d6) and 995; 28705-28766: the vertex-strip trails (7g); both routed away.
+    // 28782-28791: 927 and 917 (7d5a follow-up, `proj_draw_whips`).
+    if p.proj_type == 927 {
+        crate::proj_draw_whips::piercing_starlight(p, env, out)?;
+        return Ok(Early::Return(Route::Generic));
+    }
+    if p.proj_type == 917 {
+        crate::proj_draw_whips::cool_whip_minion(p, env, out)?;
+        return Ok(Early::Return(Route::Generic));
+    }
     // 28767-28904.
     match p.proj_type {
         888 | 874 | 871 | 923 | 950 => {
@@ -1988,12 +2001,12 @@ mod tests {
         assert_eq!(pos, [100f32, 100f32]);
     }
 
-    /// 7d5a: the kites (160) and the multisegment pets (174) draw and return; the whips (165) stay routed.
+    /// 7d5a: the kites (160) and the multisegment pets (174) draw and return; the whips (165) too since the follow-up.
     #[test]
     fn kites_pets_and_whips() {
         assert_eq!(route(&base(766, 160)), Route::Generic);
         assert_eq!(route(&base(883, 174)), Route::Generic);
-        assert_eq!(route(&base(841, 165)), Route::Case(28578));
+        assert_eq!(route(&base(841, 165)), Route::Generic);
         assert_eq!(kite_tail(771), 104);
         assert_eq!(kite_tail(766), 103);
         // A pet without its trail draws nothing past the first segment's lookup.
@@ -2004,8 +2017,8 @@ mod tests {
         assert!(out.is_empty());
     }
 
-    /// 7d5a batch 4: 229 draws nothing; 1117 draws, 1091 too since the follow-up (the lightning seed flags); 917, 927 (outside the
-    /// probe's recorder) and the vertex-strip types stay routed.
+    /// 7d5a batch 4: 229 draws nothing; 1117 draws, 1091 too since the follow-up (the lightning seed flags); 917, 927 (since the follow-up)
+    /// draw; the vertex-strip types stay routed.
     #[test]
     fn singles_and_routes() {
         let mut out = Vec::new();
@@ -2019,8 +2032,8 @@ mod tests {
         assert_eq!(get_lightning_color(1091, &both), [80, 220, 80, 255]);
         assert_eq!(get_lightning_color(1091, &one), [80, 220, 220, 255]);
         assert_eq!(get_lightning_color(1117, &both), [60, 120, 255, 255]);
-        assert_eq!(route(&base(917, 0)), Route::Case(28787));
-        assert_eq!(route(&base(927, 0)), Route::Case(28782));
+        assert_eq!(route(&base(917, 0)), Route::Generic);
+        assert_eq!(route(&base(927, 0)), Route::Generic);
         assert_eq!(route(&base(16, 9)), Route::Case(28709));
         // 888 (the twins pet): two copies, the second 18 frames on.
         let lookup = |name: &str| (name == "Images/Projectile_888").then_some((TextureId(9), (36, 36 * 36)));

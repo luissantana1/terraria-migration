@@ -204,7 +204,7 @@ fn with_rand<R>(p: &ProjDraw, f: impl FnOnce(&mut trs_world::rng::UnifiedRandom)
     }
 }
 /// `Utils.NextVector2Circular(r, w, h)`: `NextVector2Unit() * new Vector2(w, h) * r.NextFloat()`.
-fn next_vector2_circular(r: &mut trs_world::rng::UnifiedRandom, w: f32, h: f32) -> V {
+pub(crate) fn next_vector2_circular(r: &mut trs_world::rng::UnifiedRandom, w: f32, h: f32) -> V {
     let unit = rot_vec(0f32 + PI * 2f32 * r.next_float());
     let v = [unit[0] * w, unit[1] * h];
     let k = r.next_float();
@@ -213,7 +213,7 @@ fn next_vector2_circular(r: &mut trs_world::rng::UnifiedRandom, w: f32, h: f32) 
 
 /// `Main.DrawPrettyStarSparkle` (Main.cs 36054-36071): four `Extra_98` draws.
 #[allow(clippy::too_many_arguments)]
-fn pretty_star(
+pub(crate) fn pretty_star(
     out: &mut Vec<Sprite>,
     extra98: (trs_render::TextureId, (i32, i32)),
     opacity: f32,

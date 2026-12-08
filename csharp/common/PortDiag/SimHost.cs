@@ -121,6 +121,8 @@ internal static unsafe class SimHost
 		public int CPet;
 		public uint Flags;
 		public byte NameId;
+		// Version 11 (plan 69, 7d5a follow-up): miscCounter (miscCounterNormalized, DrawWhip_RainbowWhip).
+		public int MiscCounter;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -182,7 +184,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 10;
+	internal const uint SnapVersion = 11;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -413,6 +415,7 @@ internal static unsafe class SimHost
 			Stealth = p.stealth, GhostFade = p.ghostFade, MeleeSpeed = p.meleeSpeed, WhipRangeMultiplier = p.whipRangeMultiplier,
 			MaxMinions = p.maxMinions, PettingProj = p.petting.proj, CPet = p.cPet,
 			NameId = ProjTrailReaders.NameId(p.name),
+			MiscCounter = p.miscCounter,
 		};
 		Vector2 arm = p.GetArmPosition();
 		r.ArmX = arm.X; r.ArmY = arm.Y;

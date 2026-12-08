@@ -109,6 +109,8 @@ pub struct ProjOwner {
     pub display_doll: bool,
     /// The developer name index + 1 (`crate::proj_trail_readers::DEV_NAMES`), 0 for any other name.
     pub name_id: u8,
+    /// `miscCounter` (snapshot version 11; `miscCounterNormalized` in `DrawWhip_RainbowWhip`).
+    pub misc_counter: i32,
 }
 
 impl Default for ProjOwner {
@@ -142,7 +144,8 @@ impl Default for ProjOwner {
             held_type: 0,
             held_hold_style: 0,
             held_use_style: 0,
-            held_use_animation: 0,
+            // `ContentSamples.ItemsByType[0].useAnimation` (an empty hand: the `Item` default, 100; the probe prints it).
+            held_use_animation: 100,
             held_ranged: false,
             held_fishing_pole: false,
             held_yoyo: false,
@@ -167,6 +170,7 @@ impl Default for ProjOwner {
             slow_magic_use: false,
             display_doll: false,
             name_id: 0,
+            misc_counter: 0,
         }
     }
 }

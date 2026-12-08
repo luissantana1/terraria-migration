@@ -82,13 +82,15 @@ DRAW_PORTED_7D4 = {30699, 31718}
 # and `noLightningSeed`, which `trs_world` reads since the user's decision of 2026-12-08), 28646 (1024) and 28650 (1026, `DrawTrail`), 28792 (923), 28825 (950),
 # 28849 (888, `DrawTwinsPet`), 28854 (874, `DrawMurderAurora`), 28859 (871, the pellet storms).
 DRAW_PORTED_7D5A_B4 = {28430, 28434, 28598, 28602, 28646, 28650, 28792, 28825, 28849, 28854, 28859}
-DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
+# 7d5a follow-up (the user's decision of 2026-12-08, the probe's recorder extended): 28578 (the whips, `DrawWhip`),
+# 28782 (927, `DrawProj_PiercingStarlight`), 28787 (917, `DrawProj_CoolWhipMinion`), all terminal (`proj_draw_whips`).
+DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28578, 28782, 28787, 28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
                     29473, 29504, 29535, 29591}
 DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.
-DRAW_PORTED_TERMINAL_7D5A = {28573, 28584, 28430, 28434, 28602, 28792, 28825, 28849, 28854, 28859}
+DRAW_PORTED_TERMINAL_7D5A = {28578, 28782, 28787, 28573, 28584, 28430, 28434, 28602, 28792, 28825, 28849, 28854, 28859}
 DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`

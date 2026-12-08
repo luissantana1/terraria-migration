@@ -97,6 +97,14 @@ fn main() {
             mounted_center: { let (x, y) = pair(kv["ownerMounted"]); [x, y] },
             // 7d5a: the probe prints the owner's `GetArmPosition()` (the kites' anchor).
             arm_position: kv.get("ownerArm").map_or([0f32, 0f32], |v| { let (x, y) = pair(v); [x, y] }),
+            // 7d5a follow-up: the whips' owner state (`ownerHeld`, the sample's `useAnimation`, `itemAnimation`,
+            // `itemAnimationMax`, `whipRangeMultiplier`, `miscCounter`); a fresh Player's when the log lacks them.
+            held_type: kv.get("ownerHeld").map_or(0, |v| v.parse().unwrap()),
+            held_use_animation: kv.get("ownerHeldUseAnim").map_or(100, |v| v.parse().unwrap()),
+            item_animation: kv.get("ownerAnim").map_or(0, |v| v.parse().unwrap()),
+            item_animation_max: kv.get("ownerAnimMax").map_or(0, |v| v.parse().unwrap()),
+            whip_range_multiplier: kv.get("ownerWhipRange").map_or(0f32, |v| v.parse().unwrap()),
+            misc_counter: kv.get("ownerMisc").map_or(0, |v| v.parse().unwrap()),
             ..ProjOwner::default()
         };
         let p = ProjDraw {
