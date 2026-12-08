@@ -13,7 +13,8 @@ Per type (four draw states), the statuses:
 - NO_PORT_PATH: the port routes a state to a per-type case it has not ported (`route` case / alpha_case, with the pristine
   line). Such a type is never PASS, even when vanilla happens to draw what the port draws (nothing, say).
 - DRAW: the port's generic draw differs from vanilla's in a state (fields as tools/npc-draw-compare.py, with both scale
-  components; the draw count too).
+  components; the draw count too). The scale of a draw whose vanilla source rectangle has zero width or zero height is
+  not compared (user decision, 2026-12-08: such a draw shows nothing; the checker's `dst / src` is 0 / 0 there).
 - PASS: none of the above.
 `--json` writes {"types", "passing", "status": {type: [statuses]}, "route": {type: "case:LINE" | "alpha_case:LINE" | "generic"}}.
 """
@@ -101,6 +102,11 @@ def same(a, b):
     return a == b
 
 
+def zero_extent(src):
+    """True when a source rectangle `[x, y, w, h]` has zero width or zero height."""
+    return src is not None and len(src) == 4 and (src[2] == 0 or src[3] == 0)
+
+
 def main(argv):
     args = list(argv)
     opts = {}
@@ -146,6 +152,12 @@ def main(argv):
             for w, g in zip(want, got):
                 w, g = norm(w), g
                 for f in FIELDS:
+                    if f == "scale" and zero_extent(w["src"]):
+                        # Decided by the user (2026-12-08, plan 69 7d5a follow-up): a source rectangle with zero width or
+                        # zero height draws nothing, whatever the scale, and the checker's per-axis scale (`dst / src`) is
+                        # 0 / 0 there; the scale of such a draw is not compared. Every other field still is (the source
+                        # rectangle itself included, so both sides must draw the same zero-extent rectangle).
+                        continue
                     if not same(w[f], g[f]):
                         bad += 1
         route = sorted(type_routes)[0] if type_routes else "none"

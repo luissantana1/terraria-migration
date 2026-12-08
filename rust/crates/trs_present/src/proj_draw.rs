@@ -1270,9 +1270,9 @@ mod tests {
 
     #[test]
     fn per_type_cases_are_routed_out() {
-        // 7d5a: the yoyo string is ported; 541 stays routed (its zero-height link, plan 69 7d5a status).
+        // 7d5a: the yoyo string is ported; since the user's decision on zero-extent sources (2026-12-08) 541 too.
         assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Generic);
-        assert_eq!(route(&ProjDraw { ai_style: 99, ..base(541) }), Route::Case(28456));
+        assert_eq!(route(&ProjDraw { ai_style: 99, ..base(541) }), Route::Generic);
         assert_eq!(route(&base(229)), Route::Generic);
         // 9 is drawn since 7d3a; 456 (33076, 7d3b) is still routed.
         assert_eq!(route(&base(9)), Route::Generic);

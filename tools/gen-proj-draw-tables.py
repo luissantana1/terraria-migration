@@ -102,10 +102,10 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
 DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
                       30699: [933, 1049, 1100], 29591: [383],
-                      # 28456 (7d5a): the port draws these yoyos' strings as vanilla, but in one sweep state each the last
-                      # link is `(int)num5 == 0` px high: the checker prints a scale of `dst / src` = 0 / 0 (NaN) where
-                      # vanilla's record has 1. Routed until the user decides how the checker reports a zero-extent source.
-                      28456: [541, 545, 546, 551, 560, 564], 28602: [1091]}
+                      # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
+                      # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link
+                      # is `(int)num5 == 0` px high in one sweep state); now drawn.
+                      28602: [1091]}
 # Plan 69, 7d5a: an `if` / `else if` chain of cases (`DRAW_CHAINS`, by its first line): a type that certainly takes a ported
 # member (its condition holds whatever the state: `rust(tree, False)`, unknown atoms false) never reaches the chain's later
 # members; the dispatch and the census skip them for it. A ported member that may not be taken skips nothing.
