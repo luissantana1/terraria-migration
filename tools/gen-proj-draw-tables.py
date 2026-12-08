@@ -46,7 +46,19 @@ ALPHA_GENERIC_RANGES = [(80624, 80631)]
 ALPHA_UNPORTED = {80800, 80889, 80893}
 # DrawProjDirect cases the port has (plan 69, 7d2b): 28590, the `DespawnItemIcon` block (`TryDespawningProjectile`: the
 # local player's hover and right-click despawn; it draws nothing, the draw goes on).
-DRAW_PORTED = {28590}
+# Plan 69, 7d3a: the final branch's cases of 31748-33039 (`proj_draw_cases_a`), all but 32223 (651: the local player's
+# wire tool mode and the world's tiles), 32928 (632) and 32957 (642): `Utils.DrawLaser`, which the probe's recorder does
+# not capture.
+DRAW_PORTED_7D3A = {31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568,
+                    32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A
+# Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
+# (the port draws it) at their position even if a later case's condition could match.
+DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A)
+# Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
+# 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
+# (`Main.netMode`).
+DRAW_PORTED_EXCEPT = {32697: [460, 600]}
 # Locals that stand for a per-type set in DrawProjDirect (`int num11 = ProjectileID.Sets.DespawnItemIcon[proj.type];`).
 SET_LOCALS = {"num11": "despawn_item_icon(t)"}
 
@@ -398,9 +410,20 @@ def all_alpha_cases():
     return cases(PROJ, "public Color GetAlpha(Color newColor)", ALPHA_GENERIC_RANGES)
 
 
+def except_tree(ln):
+    return ("or", [("atom", "type", ("==", t)) for t in DRAW_PORTED_EXCEPT[ln]])
+
+
 def draw_cases():
-    """The DrawProjDirect cases the port has not ported."""
-    return [(ln, t) for ln, t in all_draw_cases() if ln not in DRAW_PORTED]
+    """The DrawProjDirect cases the port has not ported, and the types of a ported case it does not draw yet
+    (`DRAW_PORTED_EXCEPT`, as a case of only those types)."""
+    out = []
+    for ln, t in all_draw_cases():
+        if ln not in DRAW_PORTED:
+            out.append((ln, t))
+        elif ln in DRAW_PORTED_EXCEPT:
+            out.append((ln, except_tree(ln)))
+    return out
 
 
 def alpha_cases():
@@ -464,10 +487,21 @@ def render():
         "#[allow(unused_variables)]",
         "pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {",
     ]
-    for lineno, tree in dc:
-        lines.append("    if %s {" % rust(tree))
-        lines.append("        return Some(%d);" % lineno)
-        lines.append("    }")
+    for lineno, tree in all_draw_cases():
+        if lineno not in DRAW_PORTED:
+            lines.append("    if %s {" % rust(tree))
+            lines.append("        return Some(%d);" % lineno)
+            lines.append("    }")
+            continue
+        if lineno in DRAW_PORTED_EXCEPT:
+            lines.append("    if %s {" % rust(except_tree(lineno)))
+            lines.append("        return Some(%d);" % lineno)
+            lines.append("    }")
+        if lineno in DRAW_PORTED_TERMINAL:
+            lines.append("    // %d: ported; its body always returns." % lineno)
+            lines.append("    if %s {" % rust(tree))
+            lines.append("        return None;")
+            lines.append("    }")
     lines += [
         "    None",
         "}",

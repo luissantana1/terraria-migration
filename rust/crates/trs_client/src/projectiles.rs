@@ -22,6 +22,12 @@
 //! reads), and the draw-time `Main.rand` (1099) from the layer's own draw stream ([`DRAW_SEED`]; `VALIDATION_RULES.md`).
 //! The `DespawnItemIcon` types draw on (their despawn interaction, the cursor icon and right-click, is the client's input,
 //! not this layer).
+//!
+//! The final branch's cases of 7d3a (`trs_present::proj_draw_cases_a`) read more ([`ProjEnv`]): their extra sheets
+//! (`textures_of`, requested with the row's own), `Lighting.GetColor` at other tiles (754, 586) from the same light map,
+//! the screen size (the drawable's pixels), `Main.timeForVisualEffects` (the dump's clock, held, as the NPC layer's), the
+//! world's `Main.tenthAnniversaryWorld` (from the world file's header) and the row's `frameCounter` (687). A row whose
+//! extra sheet is not loaded yet waits (counted as waiting).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,7 +44,8 @@ use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
 use trs_present::npc_draw_boss::MouseTextPulse;
-use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
+use trs_present::proj_draw::{draw_env, ProjDraw, ProjEnv, ProjOwner, ProjTrailPoint, Route, Sheets};
+use trs_present::proj_draw_cases_a::textures_of;
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -151,6 +158,8 @@ pub struct Projs {
     trail_points: Vec<TrailPoint>,
     tex: BTreeMap<String, (TextureId, (i32, i32))>,
     global_time: f32,
+    /// `Main.timeForVisualEffects` (the dump's clock, held).
+    time_for_visual_effects: f64,
     /// `Main.mouseTextColor` (the client's own pulse) and the tick accumulator that steps it.
     mouse_text: MouseTextPulse,
     accumulator: f64,
@@ -172,7 +181,11 @@ impl Projs {
         eprintln!("[client] projectiles on (TRS_PROJ=1): {} rows, {} drawable ({} ported types)", rows.len(), n, PORTED_DRAW.len());
         let players: Vec<EntitySnap> = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).copied().collect();
         let global_time = if snap.has_clocks { snap.world.global_time_wrapped_hourly } else { 0.0 };
-        Some(Self::new(rows, global_time).with_owners(players, snap.players).with_trails(snap.trail_rows, snap.trail_points))
+        let mut layer = Self::new(rows, global_time).with_owners(players, snap.players).with_trails(snap.trail_rows, snap.trail_points);
+        if snap.has_clocks {
+            layer.time_for_visual_effects = snap.world.time_for_visual_effects;
+        }
+        Some(layer)
     }
 
     pub fn new(rows: Vec<EntitySnap>, global_time: f32) -> Self {
@@ -184,6 +197,7 @@ impl Projs {
             trail_points: Vec::new(),
             tex: BTreeMap::new(),
             global_time,
+            time_for_visual_effects: 0.0,
             mouse_text: MouseTextPulse::default(),
             accumulator: 0.0,
             draw_rand: RefCell::new(UnifiedRandom::new(DRAW_SEED)),
@@ -233,6 +247,7 @@ impl Projs {
         if r.ai_style == 1 {
             v.push("Images/Extra_91".to_string());
         }
+        v.extend(textures_of(t).iter().map(|n| n.to_string()));
         v
     }
 
@@ -285,6 +300,14 @@ impl Projs {
                 None => [255, 255, 255, 255],
             };
             let light = light_at(centre[0], centre[1]);
+            // `Lighting.GetColor(x, y)` at a tile (the 7d3a cases).
+            let light_tile = |x: i32, y: i32| match &nw {
+                Some(nw) => {
+                    let c = DustWorld::light_color(nw, x, y);
+                    [c.r, c.g, c.b, c.a]
+                }
+                None => [255, 255, 255, 255],
+            };
             let owner = owner_of(&self.players, &self.player_table, i32::from(r.owner));
             let uses_owner_light = r.status & SNAP_STATUS_PROJ_USES_OWNER_LIGHT != 0;
             // 30160: `Lighting.GetColor((int)mountedCenter.X / 16, (int)(mountedCenter.Y / 16f))`.
@@ -304,6 +327,7 @@ impl Projs {
                 gfx_offset_y: r.gfx_offset_y,
                 alpha: r.alpha,
                 frame: r.frame,
+                frame_counter: r.frame_counter as i32,
                 ai: [ai[0], ai[1], ai[2]],
                 local_ai: [lai[0], lai[1], lai[2]],
                 glow_mask,
@@ -329,9 +353,23 @@ impl Projs {
                 rand: Some(&self.draw_rand),
             };
             let sheets = Sheets { glow, extra91: self.tex.get("Images/Extra_91").copied() };
+            let tex_map = &self.tex;
+            let lookup = |name: &str| tex_map.get(name).copied();
+            let env = ProjEnv {
+                sheet: &lookup,
+                light_at: Some(&light_tile),
+                screen_size: [px.0 as i32, px.1 as i32],
+                time_for_visual_effects: self.time_for_visual_effects,
+                tenth_anniversary_world: v.world.tenth_anniversary_world,
+            };
             let mut local = Vec::new();
-            if draw(&p, tex, size, &sheets, &mut local) != Route::Generic {
-                continue;
+            match draw_env(&p, tex, size, &sheets, &env, &mut local) {
+                Route::Generic => {}
+                Route::Waiting => {
+                    frame.waiting += 1;
+                    continue;
+                }
+                _ => continue,
             }
             out.extend(zoomed(local, v.zoom));
             frame.drawn += 1;

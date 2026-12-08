@@ -26,6 +26,9 @@ pub struct World {
     pub world_surface: f64,
     pub rock_layer: f64,
     pub spawn: (i32, i32),
+    /// `Main.tenthAnniversaryWorld` (`LoadWorldFlags`, file version 238 and later; the projectile draws of 12, 728 and
+    /// 955 read it: plan 69, 7d3a).
+    pub tenth_anniversary_world: bool,
 }
 
 impl World {
@@ -39,6 +42,7 @@ impl World {
             world_surface: height as f64 * 0.3,
             rock_layer: height as f64 * 0.4,
             spawn: (width as i32 / 2, height as i32 / 3),
+            tenth_anniversary_world: false,
         }
     }
 

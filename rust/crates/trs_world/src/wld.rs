@@ -145,10 +145,15 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
         return Err(WldError::Corrupt(format!("size {width}x{height}")));
     }
     // `LoadWorldFlags` up to the spawn point and the layers.
+    let mut tenth_anniversary_world = false;
     if version >= 209 {
         r.i32()?;
+        // `drunkWorld` (222), `getGoodWorld` (227), `tenthAnniversaryWorld` (238), then five more flags.
         let flags = [222, 227, 238, 239, 241, 249, 266, 267, 302].iter().filter(|&&v| version >= v).count();
-        r.bytes(flags)?;
+        let bytes = r.bytes(flags)?;
+        if version >= 238 {
+            tenth_anniversary_world = bytes[2] != 0;
+        }
     } else {
         if version >= 112 {
             r.u8()?;
@@ -179,6 +184,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     world.spawn = spawn;
     world.world_surface = world_surface;
     world.rock_layer = rock_layer;
+    world.tenth_anniversary_world = tenth_anniversary_world;
     read_tiles(&mut r, &mut world, &importance, save_slopes)?;
     if r.pos != positions[2] {
         return Err(WldError::Corrupt(format!("tiles end at {}, section 2 starts at {}", r.pos, positions[2])));

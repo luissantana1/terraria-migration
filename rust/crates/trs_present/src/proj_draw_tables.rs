@@ -86,7 +86,7 @@ pub fn despawn_item_icon(t: i32) -> i32 {
 }
 
 /// The first unported per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its
-/// type, `a` its `aiStyle`, `bobber` its flag. 149 cases (1 ported: 28590).
+/// type, `a` its `aiStyle`, `bobber` its flag. 124 cases (27 ported: 28590, 31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568, 32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977).
 #[allow(unused_variables)]
 pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if t == 229 {
@@ -290,83 +290,111 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if t == 672 {
         return Some(31718);
     }
+    // 31750: ported; its body always returns.
     if t == 713 {
-        return Some(31750);
+        return None;
     }
+    // 31754: ported; its body always returns.
     if t == 754 {
-        return Some(31754);
+        return None;
     }
+    // 31800: ported; its body always returns.
     if (t == 12 || t == 728 || t == 955) {
-        return Some(31800);
+        return None;
     }
+    // 31855: ported; its body always returns.
     if t == 756 {
-        return Some(31855);
+        return None;
     }
+    // 31871: ported; its body always returns.
     if t == 961 {
-        return Some(31871);
+        return None;
     }
+    // 31893: ported; its body always returns.
     if t == 1041 {
-        return Some(31893);
+        return None;
     }
+    // 31910: ported; its body always returns.
     if (t == 723 || t == 726 || t == 725 || t == 724 || t == 9 || t == 1133) {
-        return Some(31910);
+        return None;
     }
+    // 32088: ported; its body always returns.
     if t == 674 {
-        return Some(32088);
+        return None;
     }
+    // 32132: ported; its body always returns.
     if (t == 440 || t == 449 || t == 606) {
-        return Some(32132);
+        return None;
     }
+    // 32160: ported; its body always returns.
     if t == 85 {
-        return Some(32160);
+        return None;
     }
+    // 32165: ported; its body always returns.
     if t == 1106 {
-        return Some(32165);
+        return None;
     }
+    // 32170: ported; its body always returns.
     if t == 687 {
-        return Some(32170);
+        return None;
     }
     if t == 651 {
         return Some(32223);
     }
+    // 32513: ported; its body always returns.
     if t == 586 {
-        return Some(32513);
+        return None;
     }
+    // 32553: ported; its body always returns.
     if (t == 536 || t == 607) {
-        return Some(32553);
+        return None;
     }
+    // 32568: ported; its body always returns.
     if t == 591 {
-        return Some(32568);
+        return None;
     }
+    // 32590: ported; its body always returns.
     if (t == 688 || t == 689 || t == 690) {
-        return Some(32590);
+        return None;
     }
+    // 32631: ported; its body always returns.
     if (t == 694 || t == 695 || t == 696) {
-        return Some(32631);
+        return None;
     }
+    // 32648: ported; its body always returns.
     if t == 409 {
-        return Some(32648);
+        return None;
     }
+    // 32668: ported; its body always returns.
     if t == 437 {
-        return Some(32668);
+        return None;
     }
+    // 32689: ported; its body always returns.
     if (t == 384 || t == 386) {
-        return Some(32689);
+        return None;
     }
-    if (t == 439 || t == 460 || t == 600 || t == 615 || t == 630 || t == 633 || t == 705 || t == 714) {
+    if (t == 460 || t == 600) {
         return Some(32697);
     }
+    // 32697: ported; its body always returns.
+    if (t == 439 || t == 460 || t == 600 || t == 615 || t == 630 || t == 633 || t == 705 || t == 714) {
+        return None;
+    }
+    // 32819: ported; its body always returns.
     if t == 442 {
-        return Some(32819);
+        return None;
     }
+    // 32829: ported; its body always returns.
     if t == 447 {
-        return Some(32829);
+        return None;
     }
+    // 32858: ported; its body always returns.
     if t == 455 {
-        return Some(32858);
+        return None;
     }
+    // 32896: ported; its body always returns.
     if t == 461 {
-        return Some(32896);
+        return None;
     }
     if t == 632 {
         return Some(32928);
@@ -374,8 +402,9 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if t == 642 {
         return Some(32957);
     }
+    // 32977: ported; its body always returns.
     if t == 611 {
-        return Some(32977);
+        return None;
     }
     if t == 537 {
         return Some(33040);

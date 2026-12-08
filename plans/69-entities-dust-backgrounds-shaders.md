@@ -4064,3 +4064,100 @@ cases. No client run (the play test waits for the quiet machine).
   the client's `Main.DiscoR/G/B` clock (held at vanilla's start; needed when 1089 draws), and the `DespawnItemIcon`
   interaction (cursor icon and right-click despawn) for the client's input and cursor UI.
 - **Not done here:** 7d3 (waits for the user), no client run.
+
+## 7d3a status (2026-12-08): the final branch's cases, part 1 (Main.cs 31748-33039): 567 PASS
+
+Started by the user (2026-12-08, "Yes, start 7d3a"). In the same answer the user confirmed the extension of the
+2026-12-08 mouse-text pulse decision to the projectiles 226 and 227 (`VALIDATION_RULES.md`, the decision row now says
+"(confirmed by the user, 2026-12-08)").
+
+**Cases in the range** (from the source and the generated dispatch): 29 cases, 51 types (the 7d2b Handoff census). Ported in
+`trs_present::proj_draw_cases_a` (new module, ~900 lines), case by case in vanilla's order and float order, called by
+`proj_draw::draw_env` after the generic preamble (projectile colour, `num151`-`num153`, `dir`, the `PhoenixQuivered`
+sparkle) where the final branch starts: 713 (draws nothing), 754 (the chain of `Frame(5, 2)` cells with `Lighting.GetColor`
+per cell), 12/728/955 (`Extra_91` sparks on `timeForVisualEffects`, `tenthAnniversaryWorld`), 756, 961 (`Extra_98`), 1041,
+723-726/9/1133 (the 1037/1049 block inside is unreachable: the case's condition excludes both), 674 (`Extra_60`, `Extra_59`),
+440/449/606 (the screen-rectangle test, `num151`-`num153`), 85 and 1106 (`DrawProj_Flamethrower` and
+`DrawProj_Flamethrower_Foxsparks`, Main.cs 35772-35960: their cases are in this range, so they are ported here, not in 7d6),
+687 (`Utils.RandomFloat` on its fixed local seed 1: not `Main.rand`), 586 (light per sprite), 536/607, 591 (`NPC_139`, the
+vertical flip), 688-690 (`Glow_228-230`, `Extra_86-88`), 694-696, 409 and 437 (the trail, `oldPos[1, 3, .. 9]`), 384/386, the
+439 group but 460 and 600 (439 `Glow_35`, 615 `Glow_192`, 630 `Glow_200` and `Extra_65`, 633, 705, 714 `Item_3930` and
+`hslToRgb`; the owner's reversed gravity, `shroomiteStealth`, `setVortex`), 442 (`Glow_37`), 447 (`Extra_4`), 455
+(`Extra_21`, `Extra_22`), 461, 611. Helpers ported literally: `RotatedBy`, `ToRotation(Vector2)`, `Length`, `Normalize`,
+`SafeNormalize`, `Floor`, `Remap`, `MathHelper.SmoothStep` (FNA), `Utils.RandomFloat`, `Frame`, `Color(float)`,
+`MultiplyRGBA`. `Sprite.flip_y` carries `SpriteEffects.FlipVertically` (591, the 439 group under reversed gravity).
+
+**Left unported** (still routed by the dispatch):
+- 651 (32223, the multi-wire tool's preview): reads the local player's `WiresUI.Settings.ToolMode` and `myPlayer`, and the
+  world's tiles (`WorldGen.InWorld`, `tile[x, y] != null`): the client has no wire UI. (Data / client UI.)
+- 460 (the 439 group, 32697): draws projectile 461 inside its own draw (`DrawProj(proj2.whoAmI)` via
+  `ProjectileKey.TryGetActive`): needs the projectile list in the draw input. (Data.)
+- 600 (the 439 group): `PortalHelper.GetPortalColor` reads `Main.netMode` (as GetAlpha's 601/602). (Netcode question.)
+- 632 (32928, Last Prism) and 642 (32957, the DD2 lightning aura): `Utils.DrawLaser` draws through `SpriteBatch.Draw` in
+  Utils.cs, which the probe's recorder does not capture (vanilla records 0 sprites for both), so the sweep cannot check a
+  port; 642 also reads `Main.time` (not a draw input). (Probe / data.) None of the ported cases draws through a vertex strip
+  or `GameShaders`: nothing waits for 7g here.
+
+**Draw-time `Main.rand`:** none of the ported cases calls `Main.rand` (687's sparks use `Utils.RandomFloat` on a local seed
+fixed at 1, the same on every client), so the `VALIDATION_RULES.md` draw-time row needs no extension for 7d3a.
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D3A` (26 lines) joins `DRAW_PORTED`; `DRAW_PORTED_TERMINAL`
+(every 7d3a case: its body always returns, so the dispatch answers `None` at its position even if a later case's condition
+could match a type with a changed `aiStyle`); `DRAW_PORTED_EXCEPT = {32697: [460, 600]}` keeps those two routed to the line
+(`draw_cases()` gives them as a case of only those types, for the census too). 124 unported draw cases remain.
+
+**Inputs** (`proj_draw::ProjEnv`, new; `draw` keeps `NO_ENV`): the sheets by name, `Lighting.GetColor(x, y)` at a tile
+(`None`: the centre's light, the sweep's uniform light), the screen size, `Main.timeForVisualEffects`,
+`Main.tenthAnniversaryWorld`; `ProjDraw.frame_counter` (687). `Route::Waiting`: a ported case whose sheet is not loaded.
+`trs_world::World.tenth_anniversary_world`, read from the world file's `LoadWorldFlags` (version >= 238, the third flag byte).
+Checker: `proj_sweep_check` passes the probe's `tfve` and `frameCounter`, the `[tex-size]` sheets, and `NPC_` / `Item_`
+sheet sizes from the game's files (`trs_assets`, a new dev-dependency of `trs_present`); `fx` now prints both flip bits. The
+probe prints no screen size: 1920x1080 is passed, and the 440/449/606 test is true at the probe's position for any size.
+
+**Client** (`trs_client/src/projectiles.rs`): a row requests `proj_draw_cases_a::textures_of(type)` with its own sheets;
+`Lighting.GetColor` at a tile from the presented light map (white when unlit, as the centre's), the screen size the
+drawable's pixels, `timeForVisualEffects` the dump's clock (held, as the NPC layer's), `tenthAnniversaryWorld` from the loaded
+world, `frameCounter` from the row; `Route::Waiting` counts as waiting. The generated list has 566 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`proj-check.sh b1`, vanilla `p1`/`p2`) | **types 1136; PASS 567** (was 521), DRAW 0, NO_PORT_PATH 569, THROWS 21, UNSTABLE 0 |
+| Passing list | grows by 46, loses none (diff with the old `tools/proj-sweep-status.json`): 9, 12, 85, 384, 386, 409, 437, 439, 440, 442, 447, 449, 455, 461, 536, 586, 591, 606, 607, 611, 615, 630, 633, 674, 687, 688, 689, 690, 694, 695, 696, 705, 713, 714, 723, 724, 725, 726, 728, 754, 756, 955, 961, 1041, 1106, 1133 |
+| Still routed in the range | 651 (32223), 460 and 600 (32697), 632 (32928), 642 (32957) |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 188, 27 and 47 passed (new: `final_branch_cases_part_1`; `per_type_cases_are_routed_out` now checks 9 drawn, 456 routed) |
+| NPC sweep (`V1=j1 V2=j2 check.sh b1`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (566 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's four states: uniform light (so the per-tile light of 754 and 586 is compared only as the uniform
+value), a fresh owner (the 439 group's reversed gravity and stealth tints, 1106's owner distance at the origin are ported
+literally but swept only at the defaults), `tenthAnniversaryWorld` false, `timeForVisualEffects` 1234, `frameCounter` 0
+(687), `ai[1]` never 2 (754's short branch), `localAI[0]` 0 or 20. No client run (the play test waits for the quiet machine).
+
+## Handoff (after 7d3a)
+
+- **Numbers.** Projectile sweep **567 PASS** of 1,136 (status `b1`, copied to `tools/proj-sweep-status.json`), DRAW 0,
+  NO_PORT_PATH 569, THROWS 21, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 566 types.
+- **Census after 7d3a** (`tools/gen-proj-port-status.py`, the unported cases only): 567 types with a draw case; 2 with only
+  a GetAlpha case (350, 351).
+
+  | Sub-step | First draw case | Any case in it | Only cases in it (unlocked by it alone) | Cases left (source) |
+  |---|---|---|---|---|
+  | 7d3a | 5 | 5 | 5 (651, 460, 600, 632, 642: the reasons above) | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 206 | 235 | 203 (and 602, which also needs its GetAlpha portal colour) | 7 |
+  | 7d3c | 77 | 108 | 77 | 46 |
+  | 7d4 | 87 | 90 | 86 (and 601, which also needs its GetAlpha portal colour) | 2 |
+  | 7d5a | 163 | 163 | 86 | 44 |
+  | 7d5b | 16 | 48 | 9 | 8 |
+  | 7d6 | 13 | 13 | 12 | 13 |
+
+  Types spread over two or more sub-steps: unchanged from 7d2b (7d3c+7d5a 28, 7d5a+7d5b 24, 7d3b+7d5a 14, 7d3b+7d5b 7,
+  7d3b+7d5a+7d5b 7, 7d4+7d5a 3, 7d3b+7d3c 2, 7d3c+7d5a+7d5b 1, 7d3b+7d6 1). 7d3b's next case is 537 (33040: reads
+  `npc[(int)ai[1]].gfxOffY`, an NPC's state: data the projectile draw input lacks) and the two long lists (33276, 33808).
+- **For 7d3b and later:** add cases to a sibling module of `proj_draw_cases_a` (or to it), their lines to the generator's
+  `DRAW_PORTED` (and `DRAW_PORTED_TERMINAL` when the body always returns), their extra sheets to a `textures_of`; extend
+  `ProjEnv` for new inputs. A case drawn through `Utils.DrawLaser` (or any `SpriteBatch.Draw` outside Main.cs) needs the
+  probe's recorder extended before it can be checked. 7d6 no longer has the two flamethrowers (85, 1106).
+- **Still open:** the 5 types above; from 7d2b: 350/351 (centre-tile `SolidTile`), 601/602 (`Main.netMode`), the client's
+  `Main.DiscoR/G/B` clock, the `DespawnItemIcon` interaction.
+- **Not done here:** 7d3b (waits for the user), no client run.

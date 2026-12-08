@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
+use trs_present::proj_draw::{draw_env, ProjDraw, ProjEnv, ProjOwner, ProjTrailPoint, Route, Sheets};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
@@ -27,13 +27,36 @@ fn tex_name(id: TextureId, proj_type: i32) -> String {
     match id.0 {
         1_000_000..=1_999_999 => format!("Images/Glow_{}", id.0 - 1_000_000),
         2_000_000..=2_999_999 => format!("Images/Extra_{}", id.0 - 2_000_000),
+        3_000_000..=3_999_999 => format!("Images/NPC_{}", id.0 - 3_000_000),
+        4_000_000..=4_999_999 => format!("Images/Item_{}", id.0 - 4_000_000),
         _ => format!("Images/Projectile_{proj_type}"),
     }
+}
+
+/// A sheet by asset name: `Glow_` and `Extra_` from the probe's `[tex-size]` lines, `NPC_` and `Item_` from the game's
+/// own files (`trs_assets`; the probe does not print them).
+fn sheet_of(sizes: &HashMap<String, (i32, i32)>, root: Option<&trs_assets::root::AssetRoot>, name: &str) -> Option<(TextureId, (i32, i32))> {
+    let (base, n) = name.rsplit_once('_')?;
+    let n: u32 = n.parse().ok()?;
+    let id = match base {
+        "Images/Glow" => 1_000_000 + n,
+        "Images/Extra" => 2_000_000 + n,
+        "Images/NPC" => 3_000_000 + n,
+        "Images/Item" => 4_000_000 + n,
+        _ => return None,
+    };
+    if let Some(&s) = sizes.get(name) {
+        return Some((TextureId(id), s));
+    }
+    let bytes = root?.read(name).ok()?;
+    let t = trs_assets::texture::Texture::from_xnb(&bytes).ok()?;
+    Some((TextureId(id), (t.width as i32, t.height as i32)))
 }
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: proj_sweep_check <sweep run log>");
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
+    let root = trs_assets::root::AssetRoot::find().ok();
     for line in std::io::BufReader::new(std::fs::File::open(&path).expect("open log")).lines().map_while(Result::ok) {
         if let Some(rest) = line.strip_prefix("[tex-size] ") {
             let mut it = rest.split_whitespace();
@@ -84,6 +107,7 @@ fn main() {
             gfx_offset_y: f("gfxOffY"),
             alpha: i("alpha"),
             frame: i("frame"),
+            frame_counter: i("frameCounter"),
             ai: [f("ai0"), f("ai1"), f("ai2")],
             local_ai: [f("localAI0"), f("localAI1"), f("localAI2")],
             glow_mask: i("glowMask"),
@@ -117,13 +141,25 @@ fn main() {
             None
         };
         let sheets = Sheets { glow, extra91: sizes.get("Images/Extra_91").map(|&s| (TextureId(2_000_091), s)) };
+        let lookup = |name: &str| sheet_of(&sizes, root.as_ref(), name);
+        // The probe's light is uniform (the no-lights stub's black, or the menu's white): `Lighting.GetColor` at any tile
+        // is the centre's. The screen size is not printed; the 440/449/606 screen test is true at the probe's position for
+        // any size. `Main.timeForVisualEffects` is the probe's `tfve`; the probe's world is not a tenth-anniversary world.
+        let env = ProjEnv {
+            sheet: &lookup,
+            light_at: None,
+            screen_size: [1920, 1080],
+            time_for_visual_effects: kv["tfve"].parse().unwrap(),
+            tenth_anniversary_world: false,
+        };
         let mut out = Vec::new();
-        let route = draw(&p, TextureId(proj_type as u32), tex_size, &sheets, &mut out);
+        let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);
         println!("{{\"mark\":\"proj {label}\"}}");
         match route {
             Route::Generic => println!("{{\"route\":\"generic\",\"line\":0}}"),
             Route::Case(l) => println!("{{\"route\":\"case\",\"line\":{l}}}"),
             Route::AlphaCase(l) => println!("{{\"route\":\"alpha_case\",\"line\":{l}}}"),
+            Route::Waiting => println!("{{\"route\":\"waiting\",\"line\":0}}"),
         }
         for s in &out {
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255f32).round() as i32).collect();
@@ -136,7 +172,7 @@ fn main() {
                 s.origin[0], s.origin[1],
                 s.dst[2] / s.src[2], s.dst[3] / s.src[3],
                 c[0], c[1], c[2], c[3],
-                if s.flip_x { 1 } else { 0 }
+                i32::from(s.flip_x) | (i32::from(s.flip_y) << 1)
             );
         }
     }

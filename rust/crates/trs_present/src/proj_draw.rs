@@ -185,8 +185,9 @@ pub struct ProjDraw<'a> {
     pub direction: i32,
     pub gfx_offset_y: f32,
     pub alpha: i32,
-    /// `frame` (the index; the sheet is `projFrames` cells high).
+    /// `frame` (the index; the sheet is `projFrames` cells high), `frameCounter` (687, 7d3a).
     pub frame: i32,
+    pub frame_counter: i32,
     pub ai: [f32; 3],
     pub local_ai: [f32; 3],
     /// `glowMask` (-1: none).
@@ -233,7 +234,31 @@ pub enum Route {
     Case(u32),
     /// A per-type case of `GetAlpha` at this pristine Projectile.cs line: not ported.
     AlphaCase(u32),
+    /// A ported case whose extra sheet ([`crate::proj_draw_cases_a::textures_of`]) is not loaded yet: nothing drawn.
+    Waiting,
 }
+
+/// What the per-type cases read beyond [`ProjDraw`] (plan 69, 7d3a): the extra sheets by asset name
+/// (`Images/Extra_91`, `Images/Glow_35`, `Images/NPC_139`, `Images/Item_3930`, ...), `Lighting.GetColor(x, y)` at other
+/// tiles (`None`: [`ProjDraw::light`] everywhere, as the sweep's uniform light), `Main.screenWidth` / `screenHeight`,
+/// `Main.timeForVisualEffects` and `Main.tenthAnniversaryWorld`.
+#[derive(Clone, Copy)]
+pub struct ProjEnv<'a> {
+    pub sheet: &'a dyn Fn(&str) -> Option<(TextureId, (i32, i32))>,
+    pub light_at: Option<&'a dyn Fn(i32, i32) -> Rgba>,
+    pub screen_size: [i32; 2],
+    pub time_for_visual_effects: f64,
+    pub tenth_anniversary_world: bool,
+}
+
+/// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
+pub const NO_ENV: ProjEnv<'static> = ProjEnv {
+    sheet: &|_| None,
+    light_at: None,
+    screen_size: [1920, 1080],
+    time_for_visual_effects: 0.0,
+    tenth_anniversary_world: false,
+};
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
 pub fn route(p: &ProjDraw) -> Route {
@@ -1030,7 +1055,7 @@ pub struct Sheets {
 
 /// One draw: the source rectangle at `pos` (where the origin lands), scaled per axis.
 #[allow(clippy::too_many_arguments)]
-fn sprite(tex: TextureId, src: [f32; 4], pos: [f32; 2], color: Rgba, rot: f32, origin: [f32; 2], scale: [f32; 2], flip_x: bool) -> Sprite {
+pub(crate) fn sprite(tex: TextureId, src: [f32; 4], pos: [f32; 2], color: Rgba, rot: f32, origin: [f32; 2], scale: [f32; 2], flip_x: bool) -> Sprite {
     Sprite {
         texture: tex,
         src,
@@ -1091,8 +1116,13 @@ fn phoenix_sparkle(p: &ProjDraw, sheet: (TextureId, (i32, i32)), out: &mut Vec<S
 }
 
 /// `DrawProjDirect` for a projectile on the generic path. Returns the route: for anything but [`Route::Generic`] nothing is
-/// drawn (its case is not ported).
+/// drawn (its case is not ported, or [`Route::Waiting`]: a ported case's sheet is not loaded). [`NO_ENV`] for the cases.
 pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets, out: &mut Vec<Sprite>) -> Route {
+    draw_env(p, tex, tex_size, sheets, &NO_ENV, out)
+}
+
+/// [`draw`] with what the per-type cases read ([`ProjEnv`]).
+pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets, env: &ProjEnv, out: &mut Vec<Sprite>) -> Route {
     let r = route(p);
     if r != Route::Generic {
         return r;
@@ -1120,6 +1150,13 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
         p.position[1] - p.screen[1] + (p.height / 2) as f32 + p.gfx_offset_y,
     ];
     let origin = [num153, (p.height / 2 + num151) as f32];
+    // 31748-33039: the final branch's cases, part 1 (7d3a).
+    let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env };
+    match crate::proj_draw_cases_a::draw(p, &ctx, out) {
+        crate::proj_draw_cases_a::CaseResult::Drawn => return Route::Generic,
+        crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,
+        crate::proj_draw_cases_a::CaseResult::NotHere => {}
+    }
     let frames = proj_frames(t);
     if frames > 1 {
         // 35048-35161: the frame draw.
@@ -1172,6 +1209,7 @@ mod tests {
             gfx_offset_y: 0f32,
             alpha: 0,
             frame: 0,
+            frame_counter: 0,
             ai: [0f32; 3],
             local_ai: [0f32; 3],
             glow_mask: -1,
@@ -1214,7 +1252,9 @@ mod tests {
     fn per_type_cases_are_routed_out() {
         assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Case(28456));
         assert_eq!(route(&base(229)), Route::Case(28430));
-        assert!(matches!(route(&base(9)), Route::Case(_)));
+        // 9 is drawn since 7d3a; 456 (33076, 7d3b) is still routed.
+        assert_eq!(route(&base(9)), Route::Generic);
+        assert!(matches!(route(&base(456)), Route::Case(_)));
     }
 
     /// `ownerHitCheck` under the owner's reversed gravity flips by the owner's facing (35567-35574): a drill (57) of an
@@ -1249,5 +1289,36 @@ mod tests {
         assert_eq!(get_alpha(&ProjDraw { rand: Some(&rand), ..base(1099) }, [0; 4]), want);
         // A `DespawnItemIcon` type (24, the spiky ball) draws on.
         assert_eq!(route(&ProjDraw { ai_style: 14, ..base(24) }), Route::Generic);
+    }
+
+    /// 7d3a: the final branch's cases of 31748-33039 are drawn by `proj_draw_cases_a`, but 651, 632, 642 and the 439
+    /// group's 460 and 600 stay routed; a case whose extra sheet is missing waits.
+    #[test]
+    fn final_branch_cases_part_1() {
+        assert_eq!(route(&ProjDraw { ai_style: 5, ..base(12) }), Route::Generic);
+        assert_eq!(route(&base(439)), Route::Generic);
+        assert_eq!(route(&base(460)), Route::Case(32697));
+        assert_eq!(route(&base(600)), Route::Case(32697));
+        assert_eq!(route(&base(651)), Route::Case(32223));
+        assert_eq!(route(&base(632)), Route::Case(32928));
+        assert_eq!(route(&base(642)), Route::Case(32957));
+        let mut out = Vec::new();
+        // 713 draws nothing.
+        assert_eq!(draw(&base(713), TextureId(1), (16, 16), &Sheets::default(), &mut out), Route::Generic);
+        assert!(out.is_empty());
+        // 12 needs `Extra_91`: without it, it waits; with it, three spinning sparks, two pulses and the star.
+        assert_eq!(draw(&ProjDraw { ai_style: 5, ..base(12) }, TextureId(1), (22, 24), &Sheets::default(), &mut out), Route::Waiting);
+        assert!(out.is_empty());
+        let lookup = |name: &str| (name == "Images/Extra_91").then_some((TextureId(2_000_091), (34, 90)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        assert_eq!(draw_env(&ProjDraw { ai_style: 5, ..base(12) }, TextureId(1), (22, 24), &Sheets::default(), &env, &mut out), Route::Generic);
+        assert_eq!(out.len(), 6);
+        assert_eq!(out[5].texture, TextureId(1));
+        // 591 flips its NPC_139 sheet vertically when moving right.
+        let lookup = |name: &str| (name == "Images/NPC_139").then_some((TextureId(3_000_139), (40, 40)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(591), TextureId(1), (20, 20), &Sheets::default(), &env, &mut out), Route::Generic);
+        assert!(out[0].flip_y && !out[0].flip_x);
     }
 }
