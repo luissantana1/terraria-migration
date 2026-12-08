@@ -4267,3 +4267,111 @@ waits for the client's disco clock), `mouseTextColor` 222. No client run (the pl
 - **Still open:** the 10 types above, 602 (portal colour); from 7d3a 460, 600, 632, 642, 651; from 7d2b 350/351, 601, the
   client's `Main.DiscoR/G/B` clock (now drawn by 1089), the `DespawnItemIcon` and `TryPetting` interactions.
 - **Not done here:** 7d3c (waits for the user), no client run.
+
+## 7d3c status (2026-12-08): the final branch's cases, part 3 (Main.cs 34737-35770): 829 PASS
+
+Started by the user (2026-12-08). The range runs from where 7d3b stops to the end of `DrawProjDirect`'s final branch. The
+branch's shared draws (the frame draw of `projFrames > 1`, 35048-35258, and the single-sheet draw of a non-bobber,
+35567-35646) are in it and many cases sit inside them or draw before and after them, so the whole rest of the branch moved
+into the new module: `proj_draw::draw_env` now ends with `proj_draw_cases_c::draw` (its old generic frame and single-sheet
+draws are gone; every generic type still passes).
+
+**Ported** in `trs_present::proj_draw_cases_c` (new module, ~800 lines), case by case in vanilla's order and float order:
+the type list of 34903 (398, 423 `Glow_0`, 450, 1022 `Glow_354`, 1036), 385 and 388 (`oldPos` afterimages), the frame
+block with 308/377 (half-width sheet, `num153 /= 2`), 111 (`Lighting.GetColor(x, y, shirtColor)` of the owner), 211
+(`CurrentDrawnEntityShader`), 344 and 920/921 (velocity afterimages), 335, 897/899 (`Glow_279/281`), 891 (`Glow_277`,
+`WrappedLerp` on `timeForVisualEffects`), 595 (the owner's `underShirtColor` copies when `active` and `body == 208`), 387
+(`Eye_Laser_Small`), 525/960 (the money-trough outline `Extra_94/244` with `Colors.GetSelectionGlowColor`); 383/399,
+157/378, 306, 256, `aiStyle` 27, `aiStyle` 19 (`DrawProj_Spear`, Main.cs 35974-36052: its case line is in this range, so it
+is ported here, not in 7d6, with `AI_019_Spears_GetExtensionHitbox` and `Player.RotatedRelativePoint` from the 7d2
+`ProjOwner` fields), 451, 434 (`MagicPixel` beams, `damage`), 301, 94, 554 (`Extra_307`), 563 (`hslToRgb` and
+`Lighting.GetColor` at each trail point's tile), 1114, 323, 117, the non-bobber body (the display-doll origins of
+`aiStyle` 2/3/9 included) with its glow mask, 473, 511-513, 312 and 326-328 (`TileFrameSeed` jitter), 106 (`Light_Disc`),
+554/603, 604, 553. Numbers as .NET computes them: `(int)` of a NaN or out-of-range float is `int.MinValue`
+(`net_i32`) and `Rectangle` arithmetic wraps; with the probe's fresh owner (`itemAnimationMax` 0) a spear's extension box
+is NaN, vanilla draws its `Extra_98` sprites with NaN and ~1e16 values (colour 0) and the port draws the same.
+
+Skipped (not draws): `TryInteractingWithMoneyTrough` (the local player's hover and right click, for the client's input UI,
+as `DespawnItemIcon`): its result is the input `ProjEnv::money_trough` (0 in the client and the probe); `DrawProj_Spear`'s
+`spriteBatch.Draw(MagicPixel, rect, Color.White * 0f)` (fully transparent; vanilla's record has no sprite for it).
+
+**Left unported** (still routed by the dispatch):
+- 466 (34737) and 580 (34779): drawn only through `Utils.DrawLaser`, which the probe's recorder does not capture (as 7d3a's
+  632, 642). (Probe.)
+- 445 (34817, the laser drill): draws the owner's held item sheet at `inventory[selectedItem].scale` (prefixes change it;
+  `PlayerSnap` does not carry it). (Data.)
+- 1093, 1112, 1118 (34903's list, `DRAW_PORTED_EXCEPT`): `Utils.DrawNotificationIcon` (a `SpriteBatch.Draw` in Utils.cs the
+  probe does not record; it also reads `Main.LocalPlayer.gravDir`). (Probe / data.)
+- 1025 (35084): `LocalPlayer.miscCounter`; 1101/1102 (35621): `Item.GetPhaseColor` reads
+  `LocalPlayer.miscCounterNormalized`. The local player's counter is not in the draw input (a client-kept copy would be a
+  decision like the mouse-text pulse). (Data.)
+- 966 (35153, 35174): `npc[(int)ai[1]].active` / `.Center` (an NPC slot, as 537 and 456). (Data.)
+- The `bobber` block (35512): `polePosX/Y` are the locals the fishing-line draw (28905, 7d5a) computes; every bobber type
+  takes that case first. (7d5a.)
+Nothing here draws through a vertex strip, `GameShaders` or `DrawProjWithStarryTrail`.
+
+**Draw-time `Main.rand`:** none in the range. `Main.TileFrameSeed` (312, 326-328): `ProjEnv::tile_frame_seed` (the client
+layer's own copy; the sweep the probe's printed seed). `VALIDATION_RULES.md`: the `TileFrameSeed` row is extended (312,
+326-328).
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D3C` (38 lines) joins `DRAW_PORTED`;
+`DRAW_PORTED_TERMINAL_7D3C` (the 15 cases whose body always returns: 34903, 34998, 35019, 35121, 35238, 35251, 35260, 35266,
+35271, 35276, 35281, 35286, 35291, 35296, 35315); `DRAW_PORTED_EXCEPT[34903] = [1093, 1112, 1118]`. 84 unported draw cases
+remain. **Census** (`tools/gen-proj-port-status.py`): it now walks the cases as the generated dispatch does
+(`reachable_draw_cases`: a ported terminal case ends the walk), so types drawn by a terminal case (114, 921) no longer count
+under a later case.
+
+**Comparer** (`tools/proj-sweep-compare.py`): two number fixes, needed by the spears and 434. Both sides print float32
+values, vanilla with 9 digits and the port with the shortest round-trip form, and the checker's per-axis scale is
+`dst / src`, which can be one float32 step off: numbers that differ by more than the absolute tolerance now still match
+when their float32 values are within two float32 steps (2^-22 relative); NaN matches only NaN. On the 7d3b port output
+(`c1`) the comparer still gives 762 PASS.
+
+**Inputs**: `ProjEnv::money_trough` (new; 0 in the client, the checker and `NO_ENV`), `ProjOwner::active` (new; true for a
+player-table owner, false for a fresh `Player`). **Client** (`trs_client/src/projectiles.rs`): requests
+`proj_draw_cases_c::textures_of`, sets the owner's `active` and `money_trough` 0. The generated list has 828 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`proj-check.sh d3c1`, vanilla `p1`/`p2`) | **types 1136; PASS 829** (was 762), DRAW 0, NO_PORT_PATH 307, THROWS 21, UNSTABLE 0 |
+| Passing list | grows by 67, loses none (diff with the old `tools/proj-sweep-status.json`): 46, 47, 49, 64, 66, 94, 97, 105, 111, 115, 116, 117, 130, 132, 153, 156, 157, 173, 211, 212, 215, 218, 222, 301, 306, 308, 312, 323, 326, 327, 328, 335, 342, 344, 367, 368, 377, 378, 385, 387, 388, 398, 399, 423, 434, 450, 451, 473, 511, 512, 513, 525, 595, 604, 730, 877, 878, 879, 891, 897, 899, 920, 960, 1022, 1036, 1103, 1114 (every type whose first case is in 7d3c but the 10 above) |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 193, 27 and 47 passed (new: `final_branch_cases_part_3`, `proj_draw_cases_c::tests`) |
+| NPC sweep (`V1=j1 V2=j2 check.sh d3c1`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (828 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's four states: a fresh owner (`itemAnimation` 0, so the spears' extension sprites are compared only
+in their NaN form; 111's shirt colour, 595's undershirt copies, 301/the body under reversed gravity, the display-doll
+origins are ported literally but swept only at the defaults), uniform light (563's per-tile light compared as the uniform
+value), `money_trough` 0 (525/960's outline not swept), `ai[0]` 0/1 and `ai[1]` 0/12 (388's long trail at `ai[0]` 2, 117's
+at `ai[0]` > 3 not swept; 94/1114 at `ai[1]` 12 are), `CurrentDrawnEntityShader` 0 (211). No client run (the play test waits
+for the quiet machine).
+
+## Handoff (after 7d3c)
+
+- **Numbers.** Projectile sweep **829 PASS** of 1,136 (status `d3c1`, copied to `tools/proj-sweep-status.json`), DRAW 0,
+  NO_PORT_PATH 307, THROWS 21, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 828 types.
+- **Census after 7d3c** (`tools/gen-proj-port-status.py`, the unported cases only, walking terminal cases as the dispatch):
+  304 types with a draw case; 3 with only a GetAlpha case (350, 351, 602).
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 10 | 10 | 4 (33040 537, 33076 456, 33138 656/657, 33808 for 535/644/764/856/857/908) |
+  | 7d3c | 10 | 29 | 9 (34737 466, 34779 580, 34817 445, 34903 for 1093/1112/1118, 35084 1025, 35153 and 35174 966, 35512 bobber, 35621 1101/1102) |
+  | 7d4 | 87 | 90 | 2 |
+  | 7d5a | 163 | 163 | 44 |
+  | 7d5b | 16 | 48 | 8 |
+  | 7d6 | 13 | 13 | 13 |
+
+  The 19 types with a 7d3c case whose first case is earlier are the bobbers (their 7d5a fishing-line case first) and types
+  of 7d4/7d5 that also reach a 7d3c case.
+- **For 7d4 and later:** the final branch is ported to its end (`proj_draw_cases_a/b/c`); later sub-steps port the earlier
+  branches. The bobber block (35512) waits for 7d5a's `polePosX/Y`. A `LocalPlayer.miscCounter` input would unlock 1025 and
+  1101/1102 (needs the user's decision on a client-kept counter); the held item's `scale` in `PlayerSnap` would unlock 445;
+  an NPC lookup 966 (with 537, 456); recording `Utils.DrawLaser` / `DrawNotificationIcon` in the probe would let 466, 580
+  (and 632, 642) and 1093/1112/1118 be checked.
+- **Still open:** the 10 types above; from 7d3b 537, 456, 656/657, 535, 644, 764, 856, 857, 908, 602; from 7d3a 460, 600,
+  632, 642, 651; from 7d2b 350/351, 601, the client's `Main.DiscoR/G/B` clock, the `DespawnItemIcon`, `TryPetting` and
+  money-trough interactions.
+- **Not done here:** 7d4 (waits for the user), no client run.
