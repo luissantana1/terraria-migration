@@ -35,6 +35,7 @@ pub mod proj_draw_cases_c;
 pub mod proj_draw_early;
 pub mod proj_draw_tables;
 pub mod proj_draw_whips;
+pub mod proj_draw_methods;
 pub mod proj_trail_readers;
 
 pub use draw_list::{DrawList, SortKey};

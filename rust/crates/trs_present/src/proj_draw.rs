@@ -1366,14 +1366,14 @@ mod tests {
     }
 
     /// 7d3b: the cases of 33040-34736 are drawn by `proj_draw_cases_b` but 537, 456, 656/657 and 33808's 535, 644, 764,
-    /// 856, 857, 908; 1094 waits for its bubble and second sheet.
+    /// 856, 857, 908 (764, 856, 857 since 7d6); 1094 waits for its bubble and second sheet.
     #[test]
     fn final_branch_cases_part_2() {
         assert_eq!(route(&ProjDraw { ai_style: 26, ..base(1094) }), Route::Generic);
         assert_eq!(route(&ProjDraw { ai_style: 14, ..base(1089) }), Route::Generic);
         assert_eq!(route(&base(537)), Route::Case(33040));
         assert_eq!(route(&base(656)), Route::Case(33138));
-        for t in [535, 644, 764, 856, 857, 908] {
+        for t in [535, 644, 908] {
             assert_eq!(route(&base(t)), Route::Case(33808), "type {t}");
         }
         let mut out = Vec::new();

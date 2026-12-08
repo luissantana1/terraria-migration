@@ -285,7 +285,7 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<bool> {
     }
     if in_list_33808(t) {
         // Routed away by the dispatch (`DRAW_PORTED_EXCEPT`): never reach here.
-        if matches!(t, 535 | 644 | 764 | 856 | 857 | 908) {
+        if matches!(t, 535 | 644 | 908) {
             return None;
         }
         return case_33808(p, ctx, flag, out);
@@ -1120,6 +1120,23 @@ fn case_33808(p: &ProjDraw, ctx: &Ctx, flag: bool, out: &mut Vec<Sprite>) -> Opt
             let vector100 = mul(rotated_by([x13, y21], p.rotation as f64), y20);
             put(out, texture2d4.0, rf(rectangle23), add(vector99, vector100), color109, p.rotation, half(rectangle23), [1f32, 1f32], (false, false));
         }
+    } else if t == 764 || t == 856 {
+        // 34036-34046: `DrawProjWithStarryTrail` (7d6), then the shared draws.
+        if crate::proj_draw_methods::starry_trail(p, env, ctx.projectile_color, out).is_err() {
+            return Some(false);
+        }
+    } else if t == 857 {
+        // 34042-34051: the starry trail, then the frame of 15 cells and the origin of that frame.
+        if crate::proj_draw_methods::starry_trail(p, env, ctx.projectile_color, out).is_err() {
+            return Some(false);
+        }
+        color106 = cmul(cmul(WHITE, opacity(p)), 0.9f32);
+        color106[3] /= 2;
+        rectangle23 = frame(texture2d4.1, 15, 1, frame_, 0);
+        origin32 = half(rectangle23);
+        // 34049: `DrawPrettyStarSparkle(Opacity, dir, vector99, color106, GetFirstFractalColor(), localAI[0], 15, 30, 30, 45, 0, (5, 2), One)`.
+        let e98 = need!(env, "Images/Extra_98");
+        pretty_star(out, e98, opacity(p), dir, vector99, color106, crate::npc_draw::hsl_to_rgb(p.ai[1], 1f32, 0.5f32), p.local_ai[0], 15f32, 30f32, 30f32, 45f32, 0f32, [5f32, 2f32], [1f32, 1f32]);
     } else if t == 539 {
         if p.ai[0] >= 210f32 {
             let mut num409 = p.ai[0] - 210f32;

@@ -4785,6 +4785,82 @@ owner stands still, not a doll). No client run.
   `TryPetting`, money-trough, void-lens and golf interactions.
 - **Not done here:** 7d6 (waits for the user), no client run.
 
+## 7d6 status (2026-12-08): the `DrawProj_*` swings, the fairy queen weapons, `DrawProjWithStarryTrail`: 1092 PASS
+
+Started by the user's go (2026-12-08). The census put 13 first-case types here (919, 932, 972-974, 982-985, 995, 997, 1043,
+1126) and 1049 (`DrawProjWithStarryTrail`, from 7d4); `DrawProj_PiercingStarlight` (927) and `DrawProj_FlailChains` were
+done earlier.
+
+**Recorder (probe tooling, decided with the user for all of 7d6 at once).** `tools/rewriter` `IsDrawRecordMethod` adds the
+14 `DrawProj_*` methods of 7d6 and `DrawProjWithStarryTrail` (they draw through `spriteBatch.Draw` and `EntitySpriteDraw`).
+Dry run: 82 edits, 0 manual; applied to `host/` (gitignored); a second run: 0 edits. `build.sh` (rewriter), `build-host.sh`
+and `build-draw-probe.sh`: 0 errors. New vanilla runs **`a1x`/`a2x`** (the old exe kept as `Terraria.exe.pre7d6` in the run
+folder): the records are identical (`cmp`), `[sweep] proj types 1136 setup-throws 0 draw-throws 11`, 4580 draw states.
+**Re-baseline:** the unchanged port (HEAD 4f460df) on `a1x`/`a2x` gives **1077 PASS**, the same as on `z1`/`z2`.
+
+**Ported** (`trs_present::proj_draw_methods`, vanilla's order and float order):
+- the swings: `nights_edge` 972, `true_nights_edge` 973 (the trail copies from `oldPos`/`oldRot`), `excalibur` 982,
+  `horsemans` 997 (both `plain_blade`), `true_excalibur` 983, `terra_blade2` 984, `terra_blade2_shot` 985, `dead_cells` 1043,
+  `claymore` 1126 (`localAI[2]`), dispatched by `sword`; dispatch in `proj_draw_early` (the `switch` of 28655-28698);
+- `fairy_queen_lance` 919 (`AI_171_GetColor`, 3600-wide bar and the chain of copies) and `fairy_queen_shot` 932; dispatched there;
+- `empress_blade` (`DrawProj_EmpressBlade`, the hue of 946's `num22`): ported and unit-untested, **not dispatched** (946 draws
+  its vertex strip first, `EmpressBladeDrawer`, 7g; `PrepareDrawnProjectileDrawing` is not ported: its state is the 7g dye);
+- `starry_trail` (`DrawProjWithStarryTrail`): dispatched for 1049 (`proj_draw_afterimage::draw_list`, the chain's `else if`
+  before the body) and for 764/856 (`proj_draw_cases_b::case_33808`), and 857 with its own state (`color106`, the
+  `Frame(15, 1, frame)` origin) and its `DrawPrettyStarSparkle` (34049). 764, 856 and 857 leave the 33808 exception list.
+
+**Not ported (2 first-case types, with reasons):**
+- **974** (`DrawProj_LightsBane`, Main.cs 27949-27990): its draws use the multiply blend (`BlendState` with `ReverseSubtract`,
+  source alpha, destination one). `trs_render::Blend` has only `Alpha` and `Additive`, and the sweep's comparer does not see
+  the blend, so drawing it with another blend would look wrong and still PASS. Needs a subtractive blend in `trs_render` and a
+  pipeline in `trs_render_vk`: a renderer change, a **question for the user** (question 1 below).
+- **995** (`_stardewAnimation.Draw`, Main.cs 28693): `GameContent/Animations/StardewValleyAnimation` runs its first segment
+  through `UseShaderEffect(MaskedFadeEffect)` (`Segments.cs` 305, shader key `MaskedFade`): a shader pass, 7g.
+- 946's `DrawProj_EmpressBlade` (above): the vertex strip (7g).
+
+**Draw-time `Main.rand`:** none in the 7d6 ranges (grep over 27949-28379, 36664-36767, 38398-38507); the `VALIDATION_RULES.md`
+draw-time row has a 7d6 sentence saying so. **No new client clock or local-player value:** `GlobalTimeWrappedHourly`
+(`global_time`), `timeForVisualEffects` (`ProjEnv`, already there), the owner's position, size and `GetFirstFractalColor` (from
+`ai[1]`) are read; `localAI[1]` of 856/857 from the snapshot row.
+
+**Dispatch and client:** `tools/gen-proj-draw-tables.py` (`DRAW_PORTED_7D6`, 11 switch lines 28660-28697 as terminal; 1049 and
+764/856/857 out of `DRAW_PORTED_EXCEPT`; 27 unported draw cases left); `trs_present::proj_draw_methods::textures_of` added in
+`trs_client/src/projectiles.rs`; `proj_ported_draw.rs` regenerated (1091 types). `IsDrawRecordMethod` change in
+`tools/rewriter/Rewriter.cs` (the recorder, above).
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=a1x V2=a2x proj-check.sh a1p`) | **types 1136; PASS 1092** (was 1077 on z1/z2; the unchanged port on a1x/a2x was 1077), DRAW 0, NO_PORT_PATH 44, THROWS 3, UNSTABLE 0 |
+| Passing list | grows by 15, loses none: 764, 856, 857, 919, 932, 972, 973, 982, 983, 984, 985, 997, 1043, 1049, 1126 |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 27, 206 and 49 passed (the `final_branch_cases_part_2` test now lists 535, 644, 908 as the 33808 exceptions) |
+| NPC sweep (`V1=j1 V2=j2 check.sh a1p`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (1091 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+| Census (`gen-proj-port-status.py a1x.log --status tools/proj-sweep-status.json`) | generic 1092 (all PASS); 4 with only a GetAlpha case; 40 with a draw case; 27 draw cases in the source; first draw case 7d6 2 (974, 995) |
+
+**Limits.** The sweep's four states per type; the blend of 974 is not compared (no 974 here). `empress_blade` has no check (no
+dispatch). The starry trail's item draw (`Images/Item_75`) and the Extra_91 glow are in the sweep's states. No client run (the
+play test waits for the quiet machine).
+
+## Handoff (after 7d6)
+
+- **Numbers.** Projectile sweep **1092 PASS** of 1,136 (status `a1p`, vanilla **`a1x`/`a2x`**, copied to
+  `tools/proj-sweep-status.json`), DRAW 0, NO_PORT_PATH 44, THROWS 3, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical.
+  Client draw list 1091 types. **Use `V1=a1x V2=a2x reports/tmp-7c/bin/proj-check.sh <label>`** from now on (`z1`/`z2` lack the
+  `DrawProj_*` method sprites).
+- **The 44 unported types** (the route in brackets): 16, 34, 79, 106, 121-126, 597, 1120 (vertex strips, 7g); 933, 1100 (`FinalFractalHelper`,
+  7g); 946 (`EmpressBlade`'s strip, 7g); 974 (LightsBane, the blend: question 1); 995 (the stardew animation's shader: 7g);
+  23 (30051: question 2); 350, 351 (GetAlpha: `WorldGen.SolidTile`), 601, 602 (GetAlpha: `PortalHelper.GetPortalColor`); 445, 466,
+  580, 966, 1025, 1093, 1112, 1118, 1101, 1102, 632, 642, 651, 460, 600, 537, 456, 656, 657, 535, 644, 908 (the owner's and
+  world's state and the `Utils.DrawLaser` and render-target draws, as in the 7d3-7d5 handoffs).
+- **Questions for the user (open):**
+  1. **974 `DrawProj_LightsBane`:** its multiply draws need a subtractive blend (`ReverseSubtract`, source alpha) that
+     `trs_render::Blend` lacks. Add it to `trs_render` (`Blend`) and `trs_render_vk` (a pipeline), or leave 974 out for now?
+  2. **23's draw-side `localAI[1]`/`localAI[2]`** (a client-kept per-projectile value, as 383's; still open from 7d5b).
+  3. **995** waits for 7g (the `MaskedFade` shader); no question unless you want its animation system ported before the shader.
+- **Next.** 7d7 (close-out) is not started: the user says when.
+- **Not done here:** no client run; `empress_blade` is not dispatched; `PrepareDrawnProjectileDrawing` is not ported (7g).
+
 ## 7e sub-steps (2026-12-08): player draw layers, in stops
 
 Decided (user, 2026-12-08): 7e is split into sub-steps like 7d, each a stopping point with its checks, a status section, a

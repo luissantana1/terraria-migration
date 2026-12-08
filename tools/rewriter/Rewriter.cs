@@ -3614,7 +3614,15 @@ internal static class Program
 		|| name == "DrawProj_PiercingStarlight" || name == "DrawProj_CoolWhipMinion"
 		// plan 69, 7d5b: the flail chains DrawProjDirect calls at 30156 (DrawProj_FlailChains, Main.cs 36072-36161), which
 		// draw through spriteBatch.Draw (the same kind of change as the two above; not DrawProj_FlailChains_Old, never called).
-		|| name == "DrawProj_FlailChains";
+		|| name == "DrawProj_FlailChains"
+		// plan 69, 7d6 (decided with the user, 2026-12-08: one change for all of 7d6): the `DrawProj_*` swings, the fairy
+		// queen lance and shot, `DrawProj_EmpressBlade` (called after its vertex-strip drawer, 946) and
+		// `DrawProjWithStarryTrail` (1049, 764, 856, 857), which draw through spriteBatch.Draw or EntitySpriteDraw.
+		|| name == "DrawProj_LightsBane" || name == "DrawProj_NightsEdge" || name == "DrawProj_DeadCellsFlintSlash"
+		|| name == "DrawProj_Excalibur" || name == "DrawProj_TheHorsemansBlade" || name == "DrawProj_ChlorophyteClaymoreBlade"
+		|| name == "DrawProj_TrueExcalibur" || name == "DrawProj_TrueNightsEdge" || name == "DrawProj_TerraBlade2"
+		|| name == "DrawProj_TerraBlade2Shot" || name == "DrawProj_FairyQueenLance" || name == "DrawProj_FairyQueenRangedItemShot"
+		|| name == "DrawProj_EmpressBlade" || name == "DrawProjWithStarryTrail";
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{

@@ -90,12 +90,16 @@ DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28578, 28782, 28787, 28573, 28584, 284
 # chain's end) and 221's trail (30646, not a chain member and not terminal). Not ported: 30051 (`aiStyle` 13), which only 23
 # reaches (262, 271, 273, 481 take their own case first): 23's draw writes `localAI[1..2]`, a new client-kept value (a question).
 DRAW_PORTED_7D5B = {29747, 29778, 29825, 29885, 30004, 30154, 30646}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B
+# Plan 69, 7d6: the `switch (proj.type)` of 28655-28698 (`proj_draw_methods`): 932 (28660, the fairy queen ranged shot),
+# 919 (28663, the lance), 972, 973, 982, 997, 1126, 984, 985, 983, 1043 (the sword swings). All return (the case's
+# `flag4` stays true). Not: 974 (28666, LightsBane: a multiply blend `trs_render` lacks) and 995 (28693, a shader pass).
+DRAW_PORTED_7D6 = {28660, 28663, 28669, 28672, 28675, 28678, 28681, 28684, 28687, 28690, 28697}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A | DRAW_PORTED_7D5B | DRAW_PORTED_7D6
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.
 DRAW_PORTED_TERMINAL_7D5A = {28578, 28782, 28787, 28573, 28584, 28430, 28434, 28602, 28792, 28825, 28849, 28854, 28859}
-DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A
+DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A | DRAW_PORTED_7D6
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
 # (`Main.netMode`).
@@ -106,8 +110,8 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # record; `Main.LocalPlayer.gravDir`).
 # 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
 # stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
-DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
-                      30699: [933, 1049, 1100],
+DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 908], 34903: [1093, 1112, 1118],
+                      30699: [933, 1100],
                       # 29591: 383 until its draw-written `localAI[1..2]` got the client's copy (user decision 2026-12-08).
                       # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
                       # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link

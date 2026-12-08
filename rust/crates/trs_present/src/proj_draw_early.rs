@@ -211,7 +211,23 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         let px = need!(env, "Images/MagicPixel");
         draw_trail(p, px, [0f32, 0f32], [140, 234, 180, 255], out);
     }
-    // 28655-28703: the `DrawProj_*` swings (7d6) and 995; 28705-28766: the vertex-strip trails (7g); both routed away.
+    // 28655-28703: the `DrawProj_*` swings and the fairy queen weapons (7d6, `proj_draw_methods`); 974 (blend) and 995
+    // (a shader pass) are routed away. The 28705-28766 vertex-strip trails (7g) are routed away too.
+    match p.proj_type {
+        932 => {
+            crate::proj_draw_methods::fairy_queen_shot(p, env, out)?;
+            return Ok(Early::Return(Route::Generic));
+        }
+        919 => {
+            crate::proj_draw_methods::fairy_queen_lance(p, env, out)?;
+            return Ok(Early::Return(Route::Generic));
+        }
+        972 | 973 | 982 | 983 | 984 | 985 | 997 | 1043 | 1126 => {
+            crate::proj_draw_methods::sword(p, env, out)?;
+            return Ok(Early::Return(Route::Generic));
+        }
+        _ => {}
+    }
     // 28782-28791: 927 and 917 (7d5a follow-up, `proj_draw_whips`).
     if p.proj_type == 927 {
         crate::proj_draw_whips::piercing_starlight(p, env, out)?;

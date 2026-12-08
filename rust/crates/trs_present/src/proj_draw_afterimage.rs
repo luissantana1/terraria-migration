@@ -440,7 +440,7 @@ pub fn draw(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> Option<Route> {
     if !in_list(t) && t != 672 {
         return None;
     }
-    if t == 933 || t == 1100 || t == 1049 {
+    if t == 933 || t == 1100 {
         return Some(Route::Case(30699));
     }
     let mut local = Vec::new();
@@ -1127,6 +1127,11 @@ fn draw_list(p: &ProjDraw, ctx: &Ctx, out: &mut Vec<Sprite>) -> bool {
             }
             let pos = add(sub(add(p.position, [size(p)[0] / 2f32, size(p)[1] / 2f32]), p.screen), gfx);
             put(out, value15, rf(rectangle4), pos, golf_trail_color, p.rotation, origin8, [p.scale * 1.5f32, p.scale * 1.5f32], dir);
+        }
+    } else if t == 1049 {
+        // 31604: `DrawProjWithStarryTrail` (7d6), before the body; the chain's `else` is not taken (the body follows).
+        if crate::proj_draw_methods::starry_trail(p, env, projectile_color, out).is_err() {
+            return false;
         }
     }
     // 31607-31619.
