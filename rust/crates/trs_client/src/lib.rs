@@ -1,6 +1,7 @@
 //! The native client's library half (the binary is `main.rs`): content loading and the world view, shared with the
 //! examples.
 
+pub mod background;
 pub mod content;
 pub mod effects;
 pub mod emote_ctx;

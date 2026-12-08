@@ -1,0 +1,349 @@
+//! The client's background layer (plan 69, 7f1c). Behind `TRS_BG=1`.
+//!
+//! Each client tick it runs the ported background state machine in vanilla's per-tick order (`trs_present::bg_state`,
+//! `bg_surface`, `bg_layers`): `DoUpdate_AnimateBackgrounds`, `DrawBG`'s prelude, its state part, `DrawSurfaceBG`,
+//! `DrawBackground`'s state part, then its layers. The state (styles, alphas, offsets, the surface geometry) is held here
+//! and exposed through [`Background::state`] and [`Background::geo`].
+//!
+//! Nothing is drawn yet: the sprite draws are 7f3-7f4, so the world view keeps clearing to the sky colour with the flag
+//! on, and the pixels are unchanged until 7f3.
+//!
+//! Inputs. The world view supplies the world's surface and rock layers, the tile height, the camera, the sky's atmosphere
+//! and cloud alpha, and the sheet sizes (read from the install's `Images/Background_<n>.xnb`). Everything else is a
+//! stand-in in [`BgInputs`] with a default: the zone flags and tile counts, the world's background ids, the wind, the
+//! cloud state, the moon and the events. The 7f2 step replaces each stand-in with the real value (plan 69, "7f1c status").
+
+use std::time::Duration;
+
+use trs_assets::{AssetRoot, Texture};
+use trs_present::bg_layers::{draw_background_layers, LayerEnv};
+use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
+use trs_world::rng::UnifiedRandom;
+
+use crate::world_view::WorldView;
+
+const TICKS_PER_SECOND: f64 = 60.0;
+const MAX_TICKS_PER_FRAME: u32 = 8;
+/// The client's own stream for the surface draw's `Main.rand` reads (the vanilla stream is not reproduced; 7f2).
+const RAND_SEED: i32 = 20261208;
+/// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
+const SHEET_SCAN: usize = 400;
+
+/// The inputs the layer lacks (stand-ins, 7f1c). Each has a default; 7f2 names the real source of each.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BgInputs {
+    /// Zone flags and tile counts (`Main.PlayerSceneMetrics`): all false and 0. (7f2: the local player's zones.)
+    pub scene: Scene,
+    /// The world's background ids and cave/tree columns (`WorldGen.treeBG1..4`, the header rows). (7f2: the world header.)
+    pub cave_back_x: [i32; 4],
+    pub cave_back_style: [i32; 4],
+    pub tree_x: [i32; 4],
+    pub ice_back_style: i32,
+    pub jungle_back_style: i32,
+    pub hell_back_style: i32,
+    pub world_id: i32,
+    pub jungle_bg: i32,
+    pub hallow_bg: i32,
+    pub tree_bg: [i32; 4],
+    pub desert: DesertSets,
+    /// `SurfaceIds` (the surface draw's background ids). Zero is sheet 0 for every slot. (7f2: the world's ids.)
+    pub ids: SurfaceIds,
+    /// `Main.dayRate`, `Main.windSpeedCurrent`, `Main.cloudBGActive`, `SkyManager.ProcessCloudAlpha()`,
+    /// `Main.GraveyardVisualIntensity`, `Main.mouseTextColor`. (7f2: the clock, the wind, the cloud and the fog state.)
+    pub day_rate: i32,
+    pub wind_speed_current: f32,
+    pub cloud_bg_active: f32,
+    pub process_cloud_alpha: f32,
+    pub graveyard_visual_intensity: f32,
+    pub mouse_text_color: i32,
+    /// `Main.shimmerAlpha`. (7f2: the shimmer state.)
+    pub shimmer_alpha: f32,
+    /// `FocusHelper.AllowSkyMovement`, `gameMenu`, `mapFullscreen`, the remix flags. (7f2: the menu and the world flags.)
+    pub allow_sky_movement: bool,
+    pub game_menu: bool,
+    pub map_fullscreen: bool,
+    pub remix_world: bool,
+    pub remix_world_gen: bool,
+    pub drunk_world_gen: bool,
+    /// `caveParallax`, `drawToScreen` and `offScreenRange` (the sweep's values; the client's live values come with 7f2).
+    pub cave_parallax: f32,
+    pub draw_to_screen: bool,
+    pub off_screen_range: i32,
+}
+
+impl Default for BgInputs {
+    fn default() -> Self {
+        BgInputs {
+            scene: Scene { snow_tile_threshold: 1500, jungle_tile_threshold: 140, ..Scene::default() },
+            cave_back_x: [0; 4],
+            cave_back_style: [0; 4],
+            tree_x: [0; 4],
+            ice_back_style: 0,
+            jungle_back_style: 0,
+            hell_back_style: 0,
+            world_id: 0,
+            jungle_bg: 0,
+            hallow_bg: 0,
+            tree_bg: [0; 4],
+            desert: DesertSets::default(),
+            ids: SurfaceIds::default(),
+            day_rate: 0,
+            wind_speed_current: 0.0,
+            cloud_bg_active: 0.0,
+            process_cloud_alpha: 0.0,
+            graveyard_visual_intensity: 0.0,
+            mouse_text_color: 0,
+            shimmer_alpha: 0.0,
+            allow_sky_movement: true,
+            game_menu: false,
+            map_fullscreen: false,
+            remix_world: false,
+            remix_world_gen: false,
+            drunk_world_gen: false,
+            cave_parallax: 0.88,
+            draw_to_screen: false,
+            off_screen_range: 200,
+        }
+    }
+}
+
+/// Whether `TRS_BG` turns the layer on (only `1`).
+pub fn enabled(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// The sheet sizes of `Images/Background_<n>.xnb` in the install, indexed by n. A missing sheet counts as 1 by 1 (so the
+/// state code never divides by zero); the count of missing sheets is returned.
+pub fn load_sheet_sizes() -> (SheetSizes, usize) {
+    let root = match AssetRoot::find() {
+        Ok(r) => Some(r),
+        Err(e) => {
+            eprintln!("[client] background: no install for the sheet sizes ({e}); every sheet counts as 1x1");
+            None
+        }
+    };
+    let mut sizes = SheetSizes::default();
+    let mut missing = 0;
+    for i in 0..SHEET_SCAN {
+        let size = root
+            .as_ref()
+            .and_then(|r| r.resolve(&format!("Images/Background_{i}")).ok())
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| Texture::from_xnb(&b).ok())
+            .map(|t| (t.width as i32, t.height as i32));
+        let (w, h) = size.unwrap_or_else(|| {
+            missing += 1;
+            (1, 1)
+        });
+        sizes.width.push(w);
+        sizes.height.push(h);
+    }
+    (sizes, missing)
+}
+
+/// The background layer: the state machine, its geometry and its clock. Held by the client, ticked per client tick.
+pub struct Background {
+    /// The state the sweep records (styles, alphas, offsets, the forest animation counters).
+    pub state: BgState,
+    /// The surface geometry the draws carry (`bgTopY`, `bgStartX`, `bgStartY`, the cloud background, `scAdj`, ...).
+    pub geo: SurfaceGeo,
+    pub inputs: BgInputs,
+    pub sizes: SheetSizes,
+    /// Sheets the install did not provide (counted at load; 0 when the install is present).
+    pub missing_sheets: usize,
+    /// The client's own stream for the surface draw's random reads.
+    rand: UnifiedRandom,
+    accumulator: f64,
+    /// Ticks run so far.
+    pub ticks: u64,
+    /// `GetPreferredBGStyleForPlayer` at the end of the last tick: the style the background is heading to.
+    pub preferred_style: i32,
+}
+
+impl Background {
+    /// The layer when `TRS_BG=1`, else `None`.
+    pub fn from_env() -> Option<Self> {
+        if !enabled(std::env::var("TRS_BG").ok().as_deref()) {
+            return None;
+        }
+        let (sizes, missing) = load_sheet_sizes();
+        eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; state held, not drawn (7f3)", sizes.width.len());
+        Some(Self::new(sizes, BgInputs::default()).with_missing(missing))
+    }
+
+    pub fn new(sizes: SheetSizes, inputs: BgInputs) -> Self {
+        Self {
+            state: BgState::default(),
+            geo: SurfaceGeo::default(),
+            inputs,
+            sizes,
+            missing_sheets: 0,
+            rand: UnifiedRandom::new(RAND_SEED),
+            accumulator: 0.0,
+            ticks: 0,
+            preferred_style: 0,
+        }
+    }
+
+    fn with_missing(mut self, missing: usize) -> Self {
+        self.missing_sheets = missing;
+        self
+    }
+
+    /// Runs the ticks due for `elapsed` at 60 a second, as [`Self::tick`] does one at a time. Returns the ticks run.
+    pub fn advance(&mut self, v: &WorldView, px: (u32, u32), elapsed: Duration) -> u32 {
+        self.accumulator += elapsed.as_secs_f64();
+        let due = ((self.accumulator * TICKS_PER_SECOND).floor() as u32).min(MAX_TICKS_PER_FRAME);
+        self.accumulator -= f64::from(due) / TICKS_PER_SECOND;
+        if self.accumulator > 1.0 {
+            self.accumulator = 0.0;
+        }
+        for _ in 0..due {
+            self.tick(v, px);
+        }
+        due
+    }
+
+    /// One client tick in vanilla's order, with the inputs read from the view now.
+    pub fn tick(&mut self, v: &WorldView, px: (u32, u32)) -> i32 {
+        let tl = v.top_left(px);
+        let screen = Screen { x: tl[0], y: tl[1], width: px.0 as i32, height: px.1 as i32 };
+        let i = &self.inputs;
+        let w = BgWorld {
+            world_surface: v.world.world_surface,
+            rock_layer: v.world.rock_layer,
+            max_tiles_y: v.world.height as i32,
+            cave_back_x: i.cave_back_x,
+            cave_back_style: i.cave_back_style,
+            tree_x: i.tree_x,
+            ice_back_style: i.ice_back_style,
+            jungle_back_style: i.jungle_back_style,
+            hell_back_style: i.hell_back_style,
+            world_id: i.world_id,
+            jungle_bg: i.jungle_bg,
+            hallow_bg: i.hallow_bg,
+            tree_bg: i.tree_bg,
+            desert: i.desert,
+            background_enabled: true,
+        };
+        let env = SurfaceEnv {
+            screen_x: screen.x,
+            screen_y: screen.y,
+            screen_width: screen.width,
+            screen_height: screen.height,
+            world_surface: w.world_surface,
+            max_tiles_y: w.max_tiles_y,
+            atmo: v.sky.atmo,
+            day_rate: i.day_rate,
+            wind_speed_current: i.wind_speed_current,
+            cloud_bg_active: i.cloud_bg_active,
+            process_cloud_alpha: i.process_cloud_alpha,
+            cloud_alpha: v.sky.cloud_alpha,
+            graveyard_visual_intensity: i.graveyard_visual_intensity,
+            mouse_text_color: i.mouse_text_color,
+            allow_sky_movement: i.allow_sky_movement,
+            game_menu: i.game_menu,
+            map_fullscreen: i.map_fullscreen,
+            remix_world: i.remix_world,
+            remix_world_gen: i.remix_world_gen,
+            drunk_world_gen: i.drunk_world_gen,
+            only_shimmer_ocean_worlds_generation: false,
+            vampire_seed: false,
+            not_the_bees_world: false,
+            background_enabled: true,
+            sizes: self.sizes.clone(),
+        };
+        let layer_env = LayerEnv { cave_parallax: i.cave_parallax, draw_to_screen: i.draw_to_screen, off_screen_range: i.off_screen_range, camera_scaled_y: tl[1] };
+        let scene = i.scene;
+        let shimmer = i.shimmer_alpha;
+
+        bg_state::animate_backgrounds(&mut self.state);
+        draw_bg_prelude(&self.state, &mut self.geo, &env);
+        bg_state::draw_bg_state(&mut self.state, &w, &scene, &screen);
+        draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand);
+        bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
+        draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer);
+        self.ticks += 1;
+        self.preferred_style = bg_state::get_preferred_bg_style(&self.state, &scene, &w, &screen);
+        self.preferred_style
+    }
+
+    /// The style the background is on now (`BgStyle`, vanilla's `Main.bgStyle`).
+    pub fn style(&self) -> i32 {
+        self.state.bg_style
+    }
+
+    pub fn report(&self) -> String {
+        format!(
+            "background: {} ticks, style {} (heading to {}), underground {}, sheets missing {} (stand-in 1x1)",
+            self.ticks, self.state.bg_style, self.preferred_style, self.state.underground_background, self.missing_sheets
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use trs_world::World;
+
+    fn view() -> WorldView {
+        WorldView::new(World::new(400, 300), 1)
+    }
+
+    fn layer() -> Background {
+        Background::new(SheetSizes { width: vec![1; SHEET_SCAN], height: vec![1; SHEET_SCAN] }, BgInputs::default())
+    }
+
+    #[test]
+    fn the_flag_is_on_only_for_one() {
+        assert!(enabled(Some("1")));
+        assert!(!enabled(Some("0")));
+        assert!(!enabled(Some("true")));
+        assert!(!enabled(None));
+    }
+
+    #[test]
+    fn flag_off_gives_no_layer() {
+        // The test binary does not set TRS_BG, so the layer is off and nothing is read from the install.
+        if std::env::var("TRS_BG").is_err() {
+            assert!(Background::from_env().is_none());
+        }
+    }
+
+    #[test]
+    fn no_elapsed_time_runs_no_tick() {
+        let v = view();
+        let mut bg = layer();
+        assert_eq!(bg.advance(&v, (800, 600), Duration::ZERO), 0);
+        assert_eq!((bg.ticks, bg.state.clone(), bg.geo), (0, BgState::default(), SurfaceGeo::default()));
+    }
+
+    #[test]
+    fn the_state_advances_with_the_ticks() {
+        let v = view();
+        let mut bg = layer();
+        let frame = Duration::from_secs_f64(1.0 / 60.0);
+        let mut ran = 0;
+        for _ in 0..60 {
+            ran += bg.advance(&v, (800, 600), frame);
+        }
+        assert!(ran >= 59, "a second of frames runs about 60 ticks, ran {ran}");
+        assert_eq!(bg.ticks, u64::from(ran));
+        // The state machine wrote its fields: the brightness and the surface geometry are no longer the defaults.
+        assert_ne!(bg.state, BgState::default());
+        assert_ne!(bg.geo, SurfaceGeo::default());
+        assert!(bg.report().contains("ticks"));
+    }
+
+    #[test]
+    fn the_same_input_gives_the_same_state() {
+        let v = view();
+        let (mut a, mut b) = (layer(), layer());
+        for _ in 0..120 {
+            a.tick(&v, (800, 600));
+            b.tick(&v, (800, 600));
+        }
+        assert_eq!((a.state, a.geo, a.preferred_style), (b.state, b.geo, b.preferred_style));
+    }
+}

@@ -6,6 +6,7 @@
 
 use std::time::{Duration, Instant};
 
+use trs_client::background::Background;
 use trs_client::content::Content;
 use trs_client::effects::Effects;
 use trs_client::npcs::{self, Npcs};
@@ -45,6 +46,8 @@ fn main() {
         fx
     });
     let mut npcs = Npcs::from_env();
+    // TRS_BG=1 (plan 69, 7f1c): the background state ticks with the frames; nothing is drawn yet (7f3).
+    let mut bg = Background::from_env();
     let entity_alpha: f32 = std::env::var("TRS_ENTITY_ALPHA").ok().and_then(|s| s.parse().ok()).unwrap_or(0.5);
     // Dust, gore and NPCs need this many ticks after every texture has loaded before the frame is taken (an NPC frame
     // advances only once its sheet is loaded, so the ticks are counted from then; each loop pass is one tick).
@@ -61,6 +64,9 @@ fn main() {
         if let Some(fx) = &mut effects {
             fx.advance(&mut view, (w, h), tick, &mut content, &renderer, &|id| renderer.texture_size(id));
             fx.behind(&mut view, (w, h));
+        }
+        if let Some(b) = &mut bg {
+            b.advance(&view, (w, h), tick);
         }
         view.draw((w, h), &mut content, &renderer, &mut sprites);
         if let Some(n) = &mut npcs {
@@ -109,6 +115,9 @@ fn main() {
     }
     if let Some(fx) = &effects {
         eprintln!("[client] {}", fx.summary());
+    }
+    if let Some(b) = &bg {
+        eprintln!("[client] {}", b.report());
     }
     trs_client::png::write(out, w, h, &px);
 }

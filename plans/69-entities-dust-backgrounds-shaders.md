@@ -5000,7 +5000,7 @@ the sprite parts and lists the shader parts.
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c done** (the client layer behind `TRS_BG=1`, held not drawn: "7f1c status"; **7f1 closed**). **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
@@ -5333,3 +5333,78 @@ change is in the sweep); the client's live values come with 7f2.
 
 **Commit**: local only, explicit paths (the probe, the new `bg_layers.rs`, `bg_surface.rs`, `lib.rs`, the checker, `tools/bg-sweep-status.json`, this plan).
 Nothing pushed.
+
+## 7f1c status (2026-12-08): the client background layer behind `TRS_BG=1` (state held, not drawn)
+
+**Scope.** The client runs the ported state machine per client tick in the Handoff's order (`animate_backgrounds`,
+`draw_bg_prelude`, `draw_bg_state`, `draw_surface_bg`, `draw_background_state`, `draw_background_layers`) and holds the state
+and the surface geometry. Module `trs_client::background` (`Background`, `BgInputs`, `load_sheet_sizes`); wired into the native
+client (`main.rs`) and `examples/world_snapshot.rs` the way `Projs` is (`Background::from_env()`, `advance` per frame, 60 ticks a
+second with the same accumulator as the projectile layer). Modelled on `projectiles.rs`: `from_env` behind the flag, `advance`
+for the clock, `report`, unit tests in the module.
+
+**Pixels: unchanged until 7f3.** With `TRS_BG=1` the world view still clears to `sky_color` and draws nothing new. `world_view.rs`
+is not changed: the layer is held by the caller (as `Projs` is) and read through `Background::state`, `geo`, `style()`.
+
+**Sheet sizes** are read from the install (`Images/Background_<n>.xnb`, `trs_assets::Texture::from_xnb`): 344 sheets (0-343)
+found, the scan's 56 further indices are missing and count as 1x1 (they are beyond the install's range, so none of the sheets the
+state reads is missing). Without an install, every sheet is 1x1 and the report says so.
+
+**Stand-ins (7f2 inputs).** All in `BgInputs` (defaults shown):
+| Stand-in | Default | 7f2 source |
+|---|---|---|
+| `Scene`: zone flags (desert, snow, jungle, corrupt, crimson, hallow, beach, glowshroom) and tile counts | all false, 0; thresholds 1500 / 140 | the local player's zones and `SceneMetrics` |
+| World background ids and columns: `cave_back_x/style`, `tree_x`, `ice/jungle/hell_back_style`, `world_id`, `jungle_bg`, `hallow_bg`, `tree_bg`, `DesertSets` | 0 | the world header and `WorldGen` |
+| `SurfaceIds` (the surface's ids: tree sets, cloud/snow/ocean/background ids, the `*BG` arrays, desert variants, `WorldGen` desert/crimson/hallow) | all 0 (sheet 0) | the world's ids (`Main.*BG`) |
+| `day_rate` (`Main.dayRate`) | 0 | the clock (client) |
+| `wind_speed_current` | 0 | the wind state |
+| `cloud_bg_active`, `process_cloud_alpha` | 0 | the cloud state; `SkyManager` (7f7a) |
+| `graveyard_visual_intensity` | 0 | the fog state |
+| `mouse_text_color` | 0 | the client's pulse (`MouseTextPulse`) |
+| `shimmer_alpha` | 0 | the shimmer state |
+| `allow_sky_movement`, `game_menu`, `map_fullscreen`, remix flags | true, false, false, false, false, false | the menu and the world flags |
+| `cave_parallax`, `draw_to_screen`, `off_screen_range` | 0.88, false, 200 (the sweep's values) | the client's live values |
+
+Not stand-ins, read live each tick: the world's `world_surface`, `rock_layer`, height, the camera (`top_left`), the view size,
+`sky.atmo`, `sky.cloud_alpha`. The surface draw's `Main.rand` reads use the layer's own stream (seed 20261208), not vanilla's:
+7f2 and the cloud step (7f3) must decide whether the draws' random reads share one stream.
+
+**Tests.** `trs_client::background` (5 tests): the flag is on only for `1`; flag off gives no layer; no elapsed time runs no tick; a
+second of frames runs about 60 ticks and writes the state and the geometry; the same input gives the same state after 120 ticks.
+
+**Checks.**
+| Check | Result |
+|---|---|
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | every test binary ok, 0 failed (32 in `trs_client`, including the 5 new; 206 in `trs_present`; 49 in `trs_world`) |
+| Flag off: `world_snapshot The_Dope_Base.wld 2145,274 960x540 1 12:00` cmp `reports/tmp-7c/ws/base.png` | **identical** |
+| Flag on (`TRS_BG=1`), same command, cmp with base.png | **identical** (expected: nothing is drawn yet). The run reports `background: 13 ticks, style 12` |
+
+The flag-on run ticks only 13 times because the snapshot loop stops once the textures are in; the native client ticks at 60 a
+second. The snapshot's background style (12) is the state the layer reached, not checked against vanilla in this step (the
+sweep 7f1b covers that).
+
+**Not done here:** no client window or play test (the user's quiet machine); no sprite draws (7f3-7f4); no change to 7e or other
+7f steps.
+
+## Handoff (after 7f1c)
+
+**What is done:** the background state machine runs per client tick in the client (`TRS_BG=1`), holding the state, the geometry
+and the sheet sizes; the flag-off snapshot is byte-identical to the base; the flag-on snapshot is identical too (no sprites yet).
+
+**Stand-ins as 7f2 inputs:** the table in "7f1c status" (zones and tile counts, the world's background ids and columns, the
+`SurfaceIds`, the clock's day rate, wind, cloud and fog state, the mouse-text colour, the shimmer alpha, the menu and world
+flags, the parallax and the draw-to-screen flag). Each needs a source: the snapshot (a version bump where simulation state, the
+world header where world data).
+
+**What 7f2 needs:** a snapshot carrying the player's zones and tile counts, the world's background ids and the tree/cave columns
+(the world header), the wind, the cloud and fog state, the moon and events where the surface reads them (`invasionType` is
+read through `SkyManager`, 7f7a), and the client's live `caveParallax`/`drawToScreen`/`offScreenRange`. Then a check that the
+state with the real inputs equals the probe's `[bg-state]` on the sweep's states (the 7f1b checker already does this with
+the probe's values).
+
+**Open for the user:** whether the surface draw's `Main.rand` reads share one stream with the cloud update (7f3) or keep the
+layer's own stream; nothing decided here.
+
+**Commit:** local only, explicit paths (the new `background.rs`, `lib.rs`, `main.rs`, `world_snapshot.rs`, this plan). Nothing
+pushed.
+
