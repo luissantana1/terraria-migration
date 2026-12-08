@@ -3346,3 +3346,36 @@ passes; flag-off `world_snapshot` byte-identical to the base.
 
 **Not in this batch.** 127 (the head): its frame reads `NPC.IsMechQueenUp` (not in the snapshot) and its draws (`Bone_Eyes`, the
 Mechdusa chain) are its own. 402 (324 draws) next.
+
+## 7c part 5 status (2026-12-07, 402, the stardust worm): 596 PASS
+
+**Draw.** `npc_draw.rs` `worm_402` (Main.cs 24600-24641), instead of the generic draw: from `oldPos[35]` down to `oldPos[1]` in
+steps of 2, two segments each (`NPC_404` then `NPC_403` alternating, whole sheets; the second halfway to the next point with the
+mean of the two `oldRot`s through `WrapAngle`), each with its glow (`GlowMask[134]` / `[133]`), faded along the trail and by the
+`ai[2]` charge (600 ticks); then the head, `GlowMask[135]` and the cornflower `DrawPrettyStarSparkle` of the charge. The client
+reads `oldPos` and `oldRot` from the trail table (402 is in it); the checker has the probe's trail (no `oldRot`: 0).
+
+| Measure | Before (`0c23cb2`) | After |
+|---|---|---|
+| PASS | 595 | **596** (+402) |
+| NO_PORT_PATH | 98 | 97 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 594 | **595** |
+
+Both AI draw states match too. Status from the port run `f4`. Smoke: `cargo test --release -p trs_present -p trs_client` passes;
+flag-off `world_snapshot` byte-identical to the base.
+
+## Handoff (2026-12-07, after the Prime arms and 402)
+
+- **Numbers.** Sweep **596 PASS**, NO_PORT_PATH **97**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0.
+  `PORTED_DRAW` **595**. Status from the port run `f4` (vanilla `g1`/`g2`).
+- **Remaining NO_PORT_PATH (97), by kind.**
+  - Snapshot data: `townNpcVariationIndex` / `altTexture` (124, 160, 209), `NPC.IsMechQueenUp` (127, with its own draws), tiles and
+    slopes (357, 448, 484-487, 606), `Main.rand` (60, 150, 151, 589, 611, 612, 613, 634, 689), accumulated `rotation` (116, 133, 224,
+    230, 483, 587, 593), `localAI` writes (121, 144, 221, 374, 660), `life` (133, 262), `Main.WindForVisuals` (628), 694.
+  - Shaders (7g): 681 (`RainbowTownSlime`), the pillars' shields (422, 493, 507, 517 throw in the probe).
+  - Bosses and singles with own draws: 36, 43, 50, 56, 69-71, 83, 84, 101, 175, 179, 246-249, 259, 260, 267, 315, 325, 327, 328,
+    345, 346, 356, 370-373, 392-400, 437, 439, 440, 488, 491, 516, 518-520, 522, 548, 549, 551, 594, 636, 655, 657, 685, 690, 693,
+    696, 23 (F).
+- **Next.** Either the bosses and singles (draw-only, each its own branch, checkable now), or the snapshot-data group (each field
+  needs the C# host packing, a snapshot version and `SIM_SNAPSHOT_SWEEP`: the C# side).

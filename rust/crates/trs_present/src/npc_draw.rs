@@ -308,6 +308,86 @@ pub fn crystal_416(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), glow: Opti
     }
 }
 
+/// 402's own draw (Main.cs 24600-24641), instead of the generic one: from `oldPos[35]` to `oldPos[1]` in steps of 2, two body
+/// segments each (`NPC_404` then `NPC_403`, whole sheets; the second halfway to the next point, its rotation the mean of the two
+/// `oldRot`s), each with its glow (`GlowMask[134]` / `[133]`), fading along the trail and by `ai[2]` (the 600-tick charge); then the
+/// head and `GlowMask[135]`, and the cornflower sparkle of the charge. `trail` and `rots` are newest first (36 points in vanilla);
+/// `named` gives the sheets.
+pub fn worm_402(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail: &[[f32; 2]], rots: &[f32], named: crate::npc_draw_echo::Named, out: &mut Vec<Sprite>) {
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let frames = frame_count(n.npc_type).max(1);
+    let flip = n.sprite_direction == 1;
+    let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+    let mut v72 = [center[0] - n.screen[0], center[1] - n.screen[1]];
+    v72 = [v72[0] - tex_size.0 as f32 * n.scale / 2f32, v72[1] - (tex_size.1 / frames) as f32 * n.scale / 2f32];
+    v72 = [v72[0] + (half[0] * n.scale + 0f32), v72[1] + (half[1] * n.scale + (n.num46 + n.num47 + n.gfx_offset_y))];
+    // `TrailCacheLength[402]` is 36.
+    let len = 36;
+    let num349 = 2f32 / len as f32 * 0.7f32;
+    let num350 = 600f32;
+    let num351 = num350 - 30f32;
+    let num352 = remap(n.ai2, 0f32, num350, 0f32, 1f32);
+    let num353 = 1f32 - remap(num352, 0.5f32, num351 / num350, 0f32, 1f32) * remap(num352, num351 / num350, 1f32, 1f32, 0f32);
+    let lit = get_alpha(n, n.light);
+    let rot_at = |k: usize| rots.get(k).copied().unwrap_or(0f32);
+    let mut num348 = 0;
+    let mut k = len - 1;
+    while k >= 1 {
+        for seg in 0..2 {
+            let body = if num348 != 0 { "Images/NPC_403" } else { "Images/NPC_404" };
+            let glow = if num348 != 0 { "Images/Glow_133" } else { "Images/Glow_134" };
+            num348 += 1;
+            let Some(&old) = trail.get(k) else { continue };
+            let mut pos = [v72[0] + old[0] - n.position[0], v72[1] + old[1] - n.position[1]];
+            let mut rot = rot_at(k);
+            if seg == 1 {
+                let Some(&next) = trail.get(k - 1) else { continue };
+                let mid = [old[0] + (next[0] - old[0]) * 0.5f32, old[1] + (next[1] - old[1]) * 0.5f32];
+                rot = wrap_angle(rot_at(k - 1) * 0.5f32 + rot_at(k) * 0.5f32);
+                pos = [pos[0] + (mid[0] - old[0]), pos[1] + (mid[1] - old[1])];
+            }
+            let fade = num349 * k as f32 / 2f32;
+            if let Some((sheet, (w, h))) = named(body) {
+                let c = cmul(cmul(lit, 0.8f32 - fade), num353);
+                out.push(sprite(sheet, [0f32, 0f32, w as f32, h as f32], pos, c, rot, half, n.scale, flip));
+            }
+            if let Some((sheet, (w, h))) = named(glow) {
+                let c = cmul(cmul(COLOR_WHITE_ALPHA0, 1f32 - fade), num353);
+                out.push(sprite(sheet, [0f32, 0f32, w as f32, h as f32], pos, c, rot, half, n.scale, flip));
+            }
+        }
+        if k < 2 {
+            break;
+        }
+        k -= 2;
+    }
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    out.push(sprite(tex, src, v72, lit, n.rotation, half, n.scale, flip));
+    if let Some((glow, _)) = named("Images/Glow_135") {
+        out.push(sprite(glow, src, v72, cmul(COLOR_WHITE_ALPHA0, num353), n.rotation, half, n.scale, flip));
+    }
+    if let Some((sheet, size)) = named("Images/Extra_98") {
+        let fades = [0.5f32, num351 / num350, num351 / num350, 1f32];
+        star_sparkle(sheet, size, remap(n.ai2, 0f32, num350, 0f32, 1f32), v72, COLOR_WHITE_ALPHA0, [100, 149, 237, 255], num352, fades, std::f32::consts::PI * 2f32 * num352, [2f32, 2f32], [2f32, 2f32], out);
+    }
+}
+
+/// `MathHelper.WrapAngle` (FNA).
+fn wrap_angle(mut a: f32) -> f32 {
+    use std::f32::consts::PI;
+    if a > -PI && a <= PI {
+        return a;
+    }
+    a %= PI * 2f32;
+    if a <= -PI {
+        return a + PI * 2f32;
+    }
+    if a > PI {
+        return a - PI * 2f32;
+    }
+    a
+}
+
 /// 686's own draw (Main.cs 24171-24179), instead of the generic one: the whole sheet from `Top`, origin at its top centre, in
 /// `GetAlpha(npcColor)`.
 pub fn top_draw_686(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {

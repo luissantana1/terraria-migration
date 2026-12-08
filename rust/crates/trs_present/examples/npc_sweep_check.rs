@@ -136,6 +136,24 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             })
             .collect();
         trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &named, &mut out);
+    } else if npc_type == 402 {
+        // 402's own draw (the body from the trail); the probe's trail carries no `oldRot` (0).
+        let trail: Vec<[f32; 2]> = kv["oldpos"].split(';').map(|e| {
+            let (x, y) = e.split_once(':').expect("trail entry");
+            [x.parse().unwrap(), y.parse().unwrap()]
+        }).collect();
+        let named = |name: &str| -> Option<(TextureId, (i32, i32))> {
+            let size = *sizes.get(name)?;
+            if let Some(g) = name.strip_prefix("Images/Glow_") {
+                return Some((TextureId(1_000_000 + g.parse::<u32>().ok()?), size));
+            }
+            if let Some(nn) = name.strip_prefix("Images/NPC_") {
+                return Some((TextureId(4_000_000 + nn.parse::<u32>().ok()?), size));
+            }
+            let e = name.strip_prefix("Images/Extra_")?;
+            Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
+        };
+        trs_present::npc_draw::worm_402(&n, TextureId(npc_type as u32), (tw, th), &trail, &[], &named, &mut out);
     } else if npc_type == 416 || npc_type == 686 {
         // 416 on its host (the probe's `Main.npc[ai[0]]` is no active 415) and 686 from its top: their own draws.
         if npc_type == 416 {

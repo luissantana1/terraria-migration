@@ -356,6 +356,7 @@ impl Npcs {
                 355 => &["Images/Firefly"],
                 358 => &["Images/LightningBug"],
                 425 => &["Images/Extra_98"],
+                402 => &["Images/NPC_403", "Images/NPC_404", "Images/Glow_133", "Images/Glow_134", "Images/Glow_135", "Images/Extra_98"],
                 128..=130 => &["Images/Arm_Bone", "Images/Arm_Bone_2"],
                 131 => &["Images/Arm_Bone", "Images/Arm_Bone_2", "Images/Bone_Laser"],
                 120 => &["Images/Chaos"],
@@ -638,6 +639,14 @@ impl Npcs {
                     trs_present::npc_draw::crystal_416(&n, tex, (tw, th), glow, host, &mut local);
                 }
                 686 => trs_present::npc_draw::top_draw_686(&n, tex, (tw, th), &mut local),
+                // 402: the body from its trail (the trail table carries `oldPos` and `oldRot`).
+                402 => {
+                    let points = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]);
+                    let trail: Vec<[f32; 2]> = points.iter().map(|p| [p.x, p.y]).collect();
+                    let rots: Vec<f32> = points.iter().map(|p| p.rot).collect();
+                    let named = &self.named;
+                    trs_present::npc_draw::worm_402(&n, tex, (tw, th), &trail, &rots, &|name: &str| named.get(name).copied(), &mut local);
+                }
                 _ => {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     // The Prime arms' bones to their head `Main.npc[ai[1]]` (a row at that index), first (Main.cs 23026-23066).
