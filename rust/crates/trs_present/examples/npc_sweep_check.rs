@@ -18,7 +18,7 @@ use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
-const POST_GLOW: [&str; 9] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug"];
+const POST_GLOW: [&str; 10] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos"];
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -136,6 +136,14 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             })
             .collect();
         trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &named, &mut out);
+    } else if npc_type == 416 || npc_type == 686 {
+        // 416 on its host (the probe's `Main.npc[ai[0]]` is no active 415) and 686 from its top: their own draws.
+        if npc_type == 416 {
+            let glow = sizes.get("Images/Glow_156").map(|_| TextureId(1_000_156));
+            trs_present::npc_draw::crystal_416(&n, TextureId(npc_type as u32), (tw, th), glow, None, &mut out);
+        } else {
+            trs_present::npc_draw::top_draw_686(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        }
     } else if npc_type == 384 {
         // 384 draws nothing of its own in vanilla (its sheet is drawn by the 383 it is linked to).
     } else {
@@ -171,7 +179,9 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         // The probe's trail carries no `oldRot` (0 in its states).
         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &[], &named, &mut out);
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
-        trs_present::npc_draw::post_trail_draw(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
+        // 120's trail is the `Chaos` sheet; 137 and 138 draw their own.
+        let trail_sheet = if npc_type == 120 { TextureId(3_000_009) } else { TextureId(npc_type as u32) };
+        trs_present::npc_draw::post_trail_draw(&n, trail_sheet, (tw, th), &trail, &mut out);
         if (525..=527).contains(&npc_type) {
             ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
         }
@@ -198,7 +208,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (3_000_000..3_000_009).contains(&s.texture.0) {
+            } else if (3_000_000..3_000_010).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
             } else if (5_000_000..=5_009_999).contains(&s.texture.0) {
                 format!("Images/Item_{}", s.texture.0 - 5_000_000)

@@ -255,6 +255,68 @@ pub fn pre_trail_draw(n: &NpcDraw, tex_size: (i32, i32), trail: &[[f32; 2]], rot
     }
 }
 
+/// The host of 416 (the vortexian's crystal): `Main.npc[ai[0]]` when it is an active 415, as its `Bottom`, `gfxOffY` and
+/// `velocity`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrystalHost {
+    pub bottom: [f32; 2],
+    pub gfx_offset_y: f32,
+    pub velocity: [f32; 2],
+}
+
+/// 416's own draw (Main.cs 25419-25445), instead of the generic one: the body (and its tint) at its host's place (`Bottom` of
+/// the host, the host's `gfxOffY`), `GlowMask[156]` (`glow`) from the bottom, and four (64, 64, 64, 0) copies at the host's
+/// `velocity.RotatedBy(i * pi / 2) * k` (`k = 0.5 + |GetAlpha(npcColor).ToVector3() - 0.5| * 0.5`; no host: its own place and
+/// no offset).
+pub fn crystal_416(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), glow: Option<TextureId>, host: Option<CrystalHost>, out: &mut Vec<Sprite>) {
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let frames = frame_count(n.npc_type).max(1);
+    let flip = n.sprite_direction == 1;
+    let mut m = *n;
+    let mut p23 = n.position;
+    let mut spin = [0f32, 0f32];
+    if let Some(h) = host {
+        p23 = [h.bottom[0] - n.width as f32 / 2f32, h.bottom[1] - n.height as f32];
+        m.gfx_offset_y = h.gfx_offset_y;
+        spin = h.velocity;
+    }
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    let body = [
+        p23[0] - m.screen[0] + (m.width / 2) as f32 - tex_size.0 as f32 * m.scale / 2f32 + half[0] * m.scale,
+        p23[1] - m.screen[1] + m.height as f32 - tex_size.1 as f32 * m.scale / frames as f32 + 4f32 + half[1] * m.scale + m.num47 + m.num46 + m.gfx_offset_y,
+    ];
+    out.push(sprite(tex, src, body, get_alpha(&m, m.light), m.rotation, half, m.scale, flip));
+    if m.color != [0, 0, 0, 0] {
+        out.push(sprite(tex, src, body, get_color(&m, m.light), m.rotation, half, m.scale, flip));
+    }
+    let Some(glow) = glow else { return };
+    let size = [m.width as f32 * 0.5f32, m.height as f32 * 1f32];
+    let at = [
+        p23[0] + size[0] - m.screen[0] + (-(tex_size.0 as f32) * m.scale / 2f32 + half[0] * m.scale),
+        p23[1] + size[1] - m.screen[1] + (-(tex_size.1 as f32) * m.scale / frames as f32 + 4f32 + half[1] * m.scale + m.num47 + m.gfx_offset_y),
+    ];
+    let a = (255 - m.alpha).clamp(0, 255) as u8;
+    out.push(sprite(glow, src, at, [a, a, a, a], m.rotation, half, m.scale, flip));
+    let lit = get_alpha(&m, m.light);
+    let v3 = [lit[0] as f32 / 255f32 - 0.5f32, lit[1] as f32 / 255f32 - 0.5f32, lit[2] as f32 / 255f32 - 0.5f32];
+    let k = 0.5f32 + (f64::from(v3[0] * v3[0] + v3[1] * v3[1] + v3[2] * v3[2])).sqrt() as f32 * 0.5f32;
+    for i in 0..4 {
+        let r = i as f32 * (std::f32::consts::PI / 2f32);
+        let (c, s) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+        let rv = [spin[0] * c - spin[1] * s, spin[0] * s + spin[1] * c];
+        out.push(sprite(glow, src, [at[0] + rv[0] * k, at[1] + rv[1] * k], [64, 64, 64, 0], m.rotation, half, m.scale, flip));
+    }
+}
+
+/// 686's own draw (Main.cs 24171-24179), instead of the generic one: the whole sheet from `Top`, origin at its top centre, in
+/// `GetAlpha(npcColor)`.
+pub fn top_draw_686(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
+    let top = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] - n.screen[1]];
+    let full = [0f32, 0f32, tex_size.0 as f32, tex_size.1 as f32];
+    let origin = [full[2] * 0.5f32, full[3] * 0f32];
+    out.push(sprite(tex, full, top, get_alpha(n, n.light), n.rotation, origin, n.scale, n.sprite_direction == 1));
+}
+
 /// The sheet drawn over the body after it for 134-136 (`Dest1`-`Dest3`, only when the light is not black), 125 (`Eye_Laser`) and 139
 /// (`Probe`) (Main.cs 25961-25972): its asset name.
 pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
@@ -309,11 +371,12 @@ pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ou
     out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
 }
 
-/// 137 and 138's trail after the body (Main.cs 26045-26060): `oldPos` 1 to 9 (the trail's length), each
+/// 120, 137 and 138's trail after the body (Main.cs 26030-26060): `oldPos` 1 to 9 (the trail's length), each
 /// `GetShimmerColor((150, 100, 150, 50) * (10 - k) / 15)` in integers, placed from the bottom without `num45`, `num46` and
-/// `gfxOffY`. `trail` is `oldPos` (newest first). Nothing for other types. Call it after [`generic_draw`].
+/// `gfxOffY`, with the NPC's frame. `tex` is the sheet: the NPC's own for 137 and 138, `Images/Chaos` for 120. `trail` is
+/// `oldPos` (newest first). Nothing for other types. Call it after [`generic_draw`].
 pub fn post_trail_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail: &[[f32; 2]], out: &mut Vec<Sprite>) {
-    if !matches!(n.npc_type, 137 | 138) {
+    if !matches!(n.npc_type, 120 | 137 | 138) {
         return;
     }
     let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
@@ -585,6 +648,8 @@ pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
         423 => (145, GlowColor::Dim),
         424 => (144, GlowColor::Dim),
         429 => (151, GlowColor::Dim),
+        // 387 (Main.cs 26354-26364): its colour is computed in `mask_glow_draw`.
+        387 => (32, GlowColor::Full),
         // Main.cs 26532-26620: 425 (dim, then its sparkle), 418, 415, 419, 417 (full, then four copies along the velocity).
         425 => (150, GlowColor::Dim),
         418 => (161, GlowColor::Full),
@@ -631,6 +696,18 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
         }
         let num304 = 255 - num303;
         [c(num304), c(num303), c(num303), c(num304)]
+    } else {
+        color
+    };
+    // 387: 0.75 white, towards white with alpha 0 while `ai[0] > 0` (by `(ai[0] + 1) / 60`), times the opacity.
+    let color = if n.npc_type == 387 {
+        let mut c = cmul([255, 255, 255, 255], 0.75f32);
+        if n.ai0 > 0f32 {
+            let amount9 = (n.ai0 + 1f32) / 60f32;
+            c = clerp(c, COLOR_WHITE, amount9);
+            c[3] = (c[3] as i32 as f32 + (0f32 - c[3] as i32 as f32) * amount9) as u8;
+        }
+        cmul(c, (255f32 - n.alpha as f32) / 255f32)
     } else {
         color
     };

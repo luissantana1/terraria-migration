@@ -354,6 +354,8 @@ impl Npcs {
                 355 => &["Images/Firefly"],
                 358 => &["Images/LightningBug"],
                 425 => &["Images/Extra_98"],
+                120 => &["Images/Chaos"],
+                416 => &["Images/Glow_156"],
                 418 => &["Images/Extra_55"],
                 419 => &["Images/Glow_154"],
                 _ => &[],
@@ -613,6 +615,16 @@ impl Npcs {
                 }
                 // 384 draws nothing of its own (Main.cs 25415): the 383 it is linked to draws its sheet.
                 384 => {}
+                // 416 on its host (`Main.npc[ai[0]]`, an active 415): the host's place at this frame's interpolation.
+                416 => {
+                    let host = (r.ai[0] >= 0.0).then(|| r.ai[0] as usize).and_then(|i| self.rows.iter().find(|x| x.index == i && x.type_ == 415)).map(|h| {
+                        let p = interp::position(h.prev, h.cur, alpha);
+                        trs_present::npc_draw::CrystalHost { bottom: [p[0] + h.width as f32 / 2.0, p[1] + h.height as f32], gfx_offset_y: h.gfx_offset_y, velocity: h.velocity }
+                    });
+                    let glow = self.named.get("Images/Glow_156").map(|g| g.0);
+                    trs_present::npc_draw::crystal_416(&n, tex, (tw, th), glow, host, &mut local);
+                }
+                686 => trs_present::npc_draw::top_draw_686(&n, tex, (tw, th), &mut local),
                 _ => {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     // The slime's held item, before the body (Main.cs 23233-23236); the item animation runs on the client's ticks.
@@ -630,7 +642,11 @@ impl Npcs {
                         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &rots, &|name: &str| named.get(name).copied(), &mut local);
                     }
                     generic_draw(&n, tex, (tw, th), &mut local);
-                    trs_present::npc_draw::post_trail_draw(&n, tex, (tw, th), &trail, &mut local);
+                    // 120's trail is the `Chaos` sheet; 137 and 138 draw their own.
+                    let trail_sheet = if r.type_ == 120 { self.named.get("Images/Chaos").map(|g| g.0) } else { Some(tex) };
+                    if let Some(sheet) = trail_sheet {
+                        trs_present::npc_draw::post_trail_draw(&n, sheet, (tw, th), &trail, &mut local);
+                    }
                     // 383's shield: `Main.npc[ai[2] - 1]` is an active 384 (a row of that type at that index).
                     let shield = r.type_ == 383 && r.ai[2] != 0.0 && {
                         let i = r.ai[2] as i32 - 1;

@@ -3294,3 +3294,31 @@ The seven match both AI draw states too (418's `ai[0]` 2 flame trail in `fa` inc
 
 **Next (the group's part 2).** 416 (on its host), 387 (reads `ai[0]`), 160/209 (`townNpcVariationIndex` glow), 124 (headgear), 120
 (trail), 681, 686, 636.
+
+## 7c part 5 status (2026-12-07, the multi-glow group, part 2: 120, 387, 416, 686): 591 PASS
+
+**Draw.** `npc_draw.rs`: `crystal_416` (Main.cs 25419-25445), instead of the generic draw: the body (and tint) at its host's place
+(`Main.npc[ai[0]]` an active 415: the host's `Bottom` and `gfxOffY`), `GlowMask[156]` from the bottom, four (64, 64, 64, 0) copies
+along the host's velocity (`CrystalHost`; the client finds the host among the rows at the frame's interpolation, the checker has none:
+the probe's `Main.npc[ai[0]]` is no active 415). 387 joins `glow_mask_of` (`GlowMask[32]`) with its own colour (0.75 white, towards
+white with alpha 0 by `(ai[0] + 1) / 60`, times the opacity; Main.cs 26354-26364). `post_trail_draw` takes 120 with the `Chaos`
+sheet (Main.cs 26030-26043). `top_draw_686` (Main.cs 24171-24179): the whole sheet from `Top`. Frames were already done.
+
+| Measure | Before (`11726ff`) | After |
+|---|---|---|
+| PASS | 587 | **591** (+120, 387, 416, 686) |
+| NO_PORT_PATH | 106 | 102 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 586 | **590** |
+
+120 keeps 15 AI-state frame ticks without a port path (noted, as before). Status from the port run `e9`. Smoke: `cargo test --release
+-p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+**Moved out of the group.** 160, 209 (their glow sheet from `townNpcVariationIndex` and `altTexture`) and 124 (the wrench,
+`Projectile_582`, or `Extra_263` for `townNpcVariationIndex == 1`, Main.cs 23374-23410) need fields the snapshot does not carry:
+they join the snapshot-data group. 681 draws through the `RainbowTownSlime` shader (7g); 636 (the Empress of Light) goes with the
+bosses.
+
+**Next.** Prime 127-131 and 402, then the snapshot-data group (`townNpcVariationIndex`, `altTexture`, tiles, `Main.rand`,
+accumulated `rotation`, `localAI` writes, `life`, wind: each field needs the C# host packing and `SIM_SNAPSHOT_SWEEP`), then the
+bosses and singles.
