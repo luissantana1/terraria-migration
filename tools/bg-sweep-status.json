@@ -1,0 +1,78 @@
+{
+ "step": "7f1a",
+ "date": "2026-12-08",
+ "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1)",
+ "runs": {
+  "V1": "p1",
+  "V2": "p2",
+  "run_folder": "reports/tmp-7c/probe-bg (gitignored)",
+  "slices": 6
+ },
+ "states": 600,
+ "ticks_per_state": 40,
+ "ticks": 24000,
+ "throws": 0,
+ "run1_lines": 24012,
+ "run2_lines": 24012,
+ "identical": true,
+ "port": "not yet (7f1b: the background state machine)",
+ "port_states_pass": null,
+ "recorded_fields": [
+  "bgStyle",
+  "bgDelay",
+  "instantBGTransitionCounter",
+  "backgroundLayerTransitionSpeed",
+  "undergroundBackground",
+  "oldUndergroundBackground",
+  "ugBackTransition",
+  "bgAlphaFrontLayer",
+  "bgAlphaFarBackLayer",
+  "bgTopY",
+  "bgStartX",
+  "bgStartY",
+  "bgScale",
+  "bgParallax",
+  "bgWidthScaled",
+  "bgScroll",
+  "treeMntBGSet1..4",
+  "_drawBackground_backTexture",
+  "_drawBackground_oldBackTexture",
+  "ColorOfTheSkies",
+  "ColorOfSurfaceBackgroundsModified",
+  "ColorOfSurfaceBackgroundsBase",
+  "globalBrightness",
+  "pref (GetPreferredBGStyleForPlayer)"
+ ],
+ "state_axes": {
+  "time_of_day": [
+   "dawn",
+   "noon",
+   "dusk",
+   "midnight"
+  ],
+  "depth": [
+   "space",
+   "surface",
+   "underground",
+   "cavern",
+   "underworld"
+  ],
+  "zone_set": [
+   "forest",
+   "desert",
+   "snow",
+   "jungle",
+   "corruption",
+   "crimson",
+   "hallow",
+   "beach",
+   "glowshroom",
+   "underground desert"
+  ],
+  "camera_column_tiles": [
+   150,
+   320,
+   600
+  ]
+ }
+}

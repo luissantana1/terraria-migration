@@ -162,6 +162,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("NPC_DEFAULTS") != null) ProbeNpcDefaults();
 			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
 			else if (Environment.GetEnvironmentVariable("PROJ_SWEEP_ALL") != null) ProbeProjSweepAll();
+			else if (Environment.GetEnvironmentVariable("BG_SWEEP_ALL") != null) ProbeBgSweepAll();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -985,6 +986,217 @@ internal sealed class DrawProbeGame : Main
 		}
 		Console.WriteLine("[sweep] world mouseTextColor=" + Main.mouseTextColor + " getGoodWorld=" + (Main.getGoodWorld ? 1 : 0));
 		Console.WriteLine("[sweep] proj types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows);
+	}
+
+	// Plan 69 (7f1a, BG_SWEEP_ALL=1): vanilla's background state, ticked by vanilla's own code, one [bg-state] line per tick.
+	// States: four times of day (dawn: dayTime, time 0; noon: 27000; dusk: 50400; midnight: night, time 16200); five camera
+	// depths (the screen's top at tile rows 20 space, 150 surface, 200 underground, 300 cavern, maxTilesY - 120 underworld;
+	// worldSurface 150 and rockLayer 230 fixed); three camera columns (tiles 150, 320, 600, against treeX 250/400/550 and
+	// caveBackX 200/400/600/800, fixed); ten zone sets (forest, desert, snow, jungle, corruption, crimson, hallow, beach,
+	// glowshroom, underground desert: the zone flags and tile counts of Main.PlayerSceneMetrics, the counts with a private
+	// setter through their backing fields). 600 states, 40 ticks each. Per state: the forest sets reset (WorldGen.setBG 0, 10,
+	// 11, 12 to style 0), jungleBG and hallowBG 0, the style and transition fields at vanilla's start (bgStyle 0, bgDelay 0,
+	// instantBGTransitionCounter 2, the underground style 0), the alpha layers 0, ColorOfTheSkies (90, 120, 200), and
+	// Main.rand seeded 20261209 + state. Each tick in vanilla's order: DoUpdate_AnimateBackgrounds, then the sky's background
+	// (DrawBG in the Begin/End its caller uses, Main.cs 63473) and DrawBackground (the underground style pick and layers).
+	// DRAW_RECORD is not set: the state is the record, and the surface draws would fill a disk. Each line: the state's
+	// label, the tick, the time of day, depth, zone set and column, Main.GetPreferredBGStyleForPlayer, then the fields of
+	// BgFields (`missing` if vanilla has no such field).
+	private static readonly string[] BgFields =
+	{
+		"bgStyle", "bgDelay", "instantBGTransitionCounter", "backgroundLayerTransitionSpeed", "undergroundBackground",
+		"oldUndergroundBackground", "ugBackTransition", "bgAlphaFrontLayer", "bgAlphaFarBackLayer", "bgTopY", "bgStartX",
+		"bgStartY", "bgScale", "bgParallax", "bgWidthScaled", "bgScroll", "treeMntBGSet1", "treeMntBGSet2", "treeMntBGSet3",
+		"treeMntBGSet4", "_drawBackground_backTexture", "_drawBackground_oldBackTexture", "ColorOfTheSkies",
+		"ColorOfSurfaceBackgroundsModified", "ColorOfSurfaceBackgroundsBase",
+	};
+
+	private static int bgThrowCount;
+	private static readonly HashSet<string> bgThrowSeen = new HashSet<string>();
+	private static readonly FieldInfo BgBeginCalled = typeof(SpriteBatch).GetField("beginCalled", BindingFlags.NonPublic | BindingFlags.Instance);
+
+	// FNA's SpriteBatch keeps its Begin/End state in `beginCalled`; End of a closed batch throws.
+	private void BgEndIfOpen()
+	{
+		if (BgBeginCalled != null && (bool)BgBeginCalled.GetValue(spriteBatch)) spriteBatch.End();
+	}
+
+	private void ProbeBgSweepAll()
+	{
+		const int ticks = 40;
+		// Rethrow what the background code throws (vanilla's ignoreErrors = true would swallow it into the timing log).
+		ignoreErrors = false;
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		worldSurface = 150.0;
+		rockLayer = 230.0;
+		caveBackX[0] = 200; caveBackX[1] = 400; caveBackX[2] = 600; caveBackX[3] = 800;
+		caveBackStyle[0] = 0; caveBackStyle[1] = 1; caveBackStyle[2] = 2; caveBackStyle[3] = 3;
+		treeX[0] = 250; treeX[1] = 400; treeX[2] = 550; treeX[3] = 700;
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		Lighting.Initialize();
+		int[] depthRows = { 20, 150, 200, 300, Math.Max(0, maxTilesY - 120) };
+		string[] depthNames = { "space", "surface", "underground", "cavern", "underworld" };
+		for (int di = 0; di < depthRows.Length; di++)
+			for (int x = 100; x < 760 && x < maxTilesX; x++)
+				for (int y = Math.Max(0, depthRows[di] - 40); y < Math.Min(maxTilesY, depthRows[di] + 80); y++)
+					if (tile[x, y] == null) tile[x, y] = new Tile();
+		// The textures and the dye shaders, as the projectile sweep loads them (the surface draws read the background sheets).
+		try
+		{
+			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
+			Console.WriteLine("[sweep] LoadTextures done");
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		try { ContentSamples.Initialize(); } catch (Exception e) { Console.WriteLine("[sweep] ContentSamples stopped: " + (e.InnerException ?? e).GetType().Name); }
+		Main.timeForVisualEffects = 1234.0;
+		Main.GlobalTimeWrappedHourly = 45.5f;
+		Main.mouseTextColor = 222;
+		// The cloud array as Main.Initialize fills it (Main.cs 6866); the clouds reset on the first DrawBG of each state
+		// (resetClouds, seeded with the state's random stream).
+		for (int c = 0; c < cloud.Length; c++) if (cloud[c] == null) cloud[c] = new Cloud();
+		// The sky registry entry that DrawSurfaceBG reads (`SkyManager.Instance["Martian"]`, Main.cs 60667); the other skies are
+		// 7f7a. The horizon renderer's draws are not the record (the native one needs the HorizonClouds shader, 7g1): the
+		// vanilla empty renderer draws nothing, and the cloud and sky state is unchanged by it.
+		SkyManager.Instance["Martian"] = new MartianSky();
+		HorizonRenderer = new EmptyHorizonRenderer();
+		// The background sheets and their sizes, as the world load loads them (LoadBackground fills backgroundWidth and
+		// backgroundHeight; DrawBG reads the width at its start, so a lazy fill would differ on the first draw of a process).
+		for (int b = 0; b < TextureAssets.Background.Length; b++)
+		{
+			try { LoadBackground(b); }
+			catch (Exception e) { Console.WriteLine("[sweep] LoadBackground " + b + " " + (e.InnerException ?? e).GetType().Name); }
+		}
+		var animate = typeof(Main).GetMethod("DoUpdate_AnimateBackgrounds", BindingFlags.NonPublic | BindingFlags.Static);
+		var drawBg = typeof(Main).GetMethod("DrawBG", BindingFlags.NonPublic | BindingFlags.Instance);
+		string[] timeNames = { "dawn", "noon", "dusk", "midnight" };
+		double[] timeValues = { 0.0, 27000.0, 50400.0, 16200.0 };
+		bool[] timeDay = { true, true, true, false };
+		string[] biomeNames = { "forest", "desert", "snow", "jungle", "corruption", "crimson", "hallow", "beach", "glowshroom", "undergroundDesert" };
+		int[] columns = { 150, 320, 600 };
+		int stateNo = 0;
+		int bgFrom = int.TryParse(Environment.GetEnvironmentVariable("BG_SWEEP_FROM"), out int fromV) ? fromV : 0;
+		int bgTo = int.TryParse(Environment.GetEnvironmentVariable("BG_SWEEP_TO"), out int toV) ? toV : int.MaxValue;
+		for (int ti = 0; ti < timeNames.Length; ti++)
+			for (int di = 0; di < depthRows.Length; di++)
+				for (int bi = 0; bi < biomeNames.Length; bi++)
+					for (int ci = 0; ci < columns.Length; ci++)
+					{
+						int sn = stateNo++;
+						// BG_SWEEP_FROM / BG_SWEEP_TO (optional, state numbers): run a slice; each state is seeded and reset alone.
+						if (sn < bgFrom || sn >= bgTo) continue;
+						string label = timeNames[ti] + "." + depthNames[di] + "." + biomeNames[bi] + ".x" + columns[ci];
+						dayTime = timeDay[ti];
+						time = timeValues[ti];
+						screenPosition = new Vector2(columns[ci] * 16f - screenWidth / 2f, depthRows[di] * 16f - screenHeight / 2f);
+						var sm = PlayerSceneMetrics;
+						sm.ZoneCorrupt = false; sm.ZoneCrimson = false; sm.ZoneHallow = false; sm.ZoneJungle = false;
+						sm.ZoneSnow = false; sm.ZoneDesert = false; sm.ZoneGlowshroom = false; sm.ZoneBeach = false;
+						sm.ZoneUndergroundDesert = false; sm.ZoneDungeon = false; sm.ZoneMarble = false;
+						sm.EvilTileCount = 0; sm.HolyTileCount = 0; sm.HoneyBlockCount = 0;
+						SetBgBacking(sm, "BloodTileCount", 0); SetBgBacking(sm, "SnowTileCount", 0); SetBgBacking(sm, "JungleTileCount", 0);
+						switch (bi)
+						{
+						case 1: sm.ZoneDesert = true; break;
+						case 2: sm.ZoneSnow = true; SetBgBacking(sm, "SnowTileCount", 500); break;
+						case 3: sm.ZoneJungle = true; SetBgBacking(sm, "JungleTileCount", 500); break;
+						case 4: sm.ZoneCorrupt = true; sm.EvilTileCount = 500; break;
+						case 5: sm.ZoneCrimson = true; SetBgBacking(sm, "BloodTileCount", 500); break;
+						case 6: sm.ZoneHallow = true; sm.HolyTileCount = 500; break;
+						case 7: sm.ZoneBeach = true; break;
+						case 8: sm.ZoneGlowshroom = true; break;
+						case 9: sm.ZoneUndergroundDesert = true; sm.ZoneDesert = true; break;
+						}
+						WorldGen.setBG(0, 0); WorldGen.setBG(10, 0); WorldGen.setBG(11, 0); WorldGen.setBG(12, 0);
+						WorldGen.jungleBG = 0; WorldGen.hallowBG = 0;
+						bgStyle = 0; bgDelay = 0; instantBGTransitionCounter = 2;
+						undergroundBackground = 0; oldUndergroundBackground = 0; ugBackTransition = 0f; bgScroll = 0;
+						Array.Clear(bgAlphaFrontLayer, 0, bgAlphaFrontLayer.Length);
+						Array.Clear(bgAlphaFarBackLayer, 0, bgAlphaFarBackLayer.Length);
+						ColorOfTheSkies = new Microsoft.Xna.Framework.Color(90, 120, 200);
+						rand = new UnifiedRandom(20261209 + sn);
+						resetClouds = true;
+						Lighting.GlobalBrightness = 1f;
+						for (int k = 0; k < ticks; k++)
+						{
+							try { animate.Invoke(null, null); }
+							catch (Exception e) { BgThrow(label, k, "animate", e); }
+							try { Cloud.UpdateClouds(); }
+							catch (Exception e) { BgThrow(label, k, "clouds", e); }
+							// The batch is closed at each call's start and end (BgEndIfOpen), so a call that leaves it open or
+							// closed does not stop the next one; the state the call wrote is what the record reads.
+							BgEndIfOpen();
+							try
+							{
+								var parent = new SpriteBatchBeginner(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Matrix.Identity);
+								parent.Begin(spriteBatch);
+								try { drawBg.Invoke(this, new object[] { parent }); }
+								finally { BgEndIfOpen(); }
+							}
+							catch (Exception e) { BgThrow(label, k, "DrawBG", e); }
+							BgEndIfOpen();
+							try
+							{
+								spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+								try { DrawBackground(); }
+								finally { BgEndIfOpen(); }
+							}
+							catch (Exception e) { BgThrow(label, k, "DrawBackground", e); }
+							Console.WriteLine("[bg-state] " + label + " t=" + k + " tod=" + timeNames[ti] + " depth=" + depthNames[di] + " biome=" + biomeNames[bi]
+								+ " col=" + columns[ci] + " pref=" + GetPreferredBGStyleForPlayer() + BgDump());
+						}
+					}
+		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
+	}
+
+	private static void SetBgBacking(object o, string name, int value)
+	{
+		o.GetType().GetField("<" + name + ">k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(o, value);
+	}
+
+	private static void BgThrow(string label, int tick, string where, Exception e)
+	{
+		Exception inner = e.InnerException ?? e;
+		bgThrowCount++;
+		Console.WriteLine("[bg-throw] " + label + " t=" + tick + " " + where + " " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		string sig = where + " " + inner.GetType().Name + " " + inner.StackTrace.Split('\n')[0].Trim();
+		if (bgThrowSeen.Add(sig)) Console.WriteLine("[bg-throw-stack] " + sig + " | " + inner.Message + " | " + string.Join(" | ", inner.StackTrace.Split('\n').Take(14).Select(x => x.Trim())));
+	}
+
+	private string BgDump()
+	{
+		var sb = new StringBuilder();
+		sb.Append(" globalBrightness=").Append(BgValue(Lighting.GlobalBrightness));
+		foreach (string name in BgFields)
+		{
+			sb.Append(' ').Append(name).Append('=');
+			FieldInfo fi = typeof(Main).GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance);
+			if (fi == null) { sb.Append("missing"); continue; }
+			sb.Append(BgValue(fi.GetValue(fi.IsStatic ? null : this)));
+		}
+		return sb.ToString();
+	}
+
+	private static string BgValue(object v)
+	{
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		if (v is Array arr)
+		{
+			var parts = new List<string>();
+			foreach (object item in arr) parts.Add(BgValue(item));
+			return string.Join(",", parts);
+		}
+		if (v is float f) return f.ToString("R", ic);
+		if (v is double d) return d.ToString("R", ic);
+		if (v is Microsoft.Xna.Framework.Color c) return c.PackedValue.ToString(ic);
+		if (v is bool b) return b ? "1" : "0";
+		return Convert.ToString(v, ic);
 	}
 
 	// Plan 69 (7c part 5, snapshot data): the localAI[] on entry to FindFrame (`pa0`..`pa3`, the snapshot's `local_ai_pre`) and

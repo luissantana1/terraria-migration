@@ -5000,7 +5000,7 @@ the sprite parts and lists the shader parts.
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7f1 | **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b** (the Rust state machine) and **7f1c** (the client layer) are open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
@@ -5052,3 +5052,103 @@ Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could r
 port literally (the pass maths as the disassembly gives it), never fake a PASS, the flag-off world snapshot byte-identical, the
 passing lists only grow, a new client-kept clock or local-player value is the user's decision, engine-design differences get a
 `VALIDATION_RULES.md` row.
+
+## 7f1a status (2026-12-08): the background probe sweep, the tooling, two identical vanilla runs
+
+**Probe** (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbeBgSweepAll`, `BG_SWEEP_ALL=1`, built by `tools/build-draw-probe.sh`):
+vanilla's background state, ticked by vanilla's own code, 40 ticks per state, one `[bg-state]` line per tick. Each tick runs in
+vanilla's order: `DoUpdate_AnimateBackgrounds` and `Cloud.UpdateClouds`, then `DrawBG` (the style pick and transitions,
+`UpdateBGVisibility_BackLayer` / `_FrontLayer`, `SetBackgroundOffsets` and the surface draws, inside the Begin/End its caller uses,
+Main.cs 63473) and then `DrawBackground` (the underground style pick, the surface transition and the underground layers) in its own
+Begin/End. The states are the cross product of:
+
+| Axis | Values |
+|---|---|
+| Time of day | dawn (`dayTime`, time 0), noon (27000), dusk (50400), midnight (night, 16200) |
+| Camera depth (screen top, tile row) | space 20, surface 150, underground 200, cavern 300, underworld `maxTilesY - 120` (`worldSurface` 150 and `rockLayer` 230 fixed) |
+| Zone set (`Main.PlayerSceneMetrics`) | forest, desert, snow, jungle, corruption, crimson, hallow, beach, glowshroom, underground desert |
+| Camera column (tiles) | 150, 320, 600 (against the fixed `treeX` 250/400/550 and `caveBackX` 200/400/600/800) |
+
+That is **600 states** (4 x 5 x 10 x 3), **24,000 ticks**. Per state, reset to vanilla's start: the forest sets (`WorldGen.setBG`
+0, 10, 11, 12 to style 0), `jungleBG` and `hallowBG` 0, `bgStyle` 0, `bgDelay` 0, `instantBGTransitionCounter` 2, the underground
+style 0, the alpha layers 0, `ColorOfTheSkies` (90, 120, 200), `Lighting.GlobalBrightness` 1, `resetClouds` set, `Main.rand` seeded
+`20261209 + state`. Every background sheet is loaded up front with `LoadBackground` (as the world load does: it fills
+`backgroundWidth`, which `DrawBG` reads at its start). Each `[bg-state]` line carries the label (time, depth, zone set, column),
+`pref` (`GetPreferredBGStyleForPlayer`), and these fields (the record): `bgStyle`, `bgDelay`, `instantBGTransitionCounter`,
+`backgroundLayerTransitionSpeed`, `undergroundBackground`, `oldUndergroundBackground`, `ugBackTransition`, `bgAlphaFrontLayer[16]`,
+`bgAlphaFarBackLayer[16]`, `bgTopY`, `bgStartX`, `bgStartY`, `bgScale`, `bgParallax`, `bgWidthScaled`, `bgScroll`, `treeMntBGSet1..4`
+(the forest animation), `_drawBackground_backTexture[7]`, `_drawBackground_oldBackTexture[7]`, `ColorOfTheSkies`,
+`ColorOfSurfaceBackgroundsModified` and `...Base`, `globalBrightness`. The probe sets `ignoreErrors = false`, so a background
+exception shows as a `[bg-throw]` line instead of being swallowed. `DRAW_RECORD` is not set: the state is the record.
+
+**Run**: `reports/tmp-7c/bin/run-bg-probe.sh <label>` (new file; run folder `reports/tmp-7c/probe-bg`, a copy of the `probe-sweep`
+layout with the new `Terraria.exe`). The 600 states run in **six slices of 100**, one process each (`BG_SWEEP_FROM` / `BG_SWEEP_TO`,
+each state is seeded and reset alone). A single process dies with SIGSEGV inside FNA's draw call after about 550 states (the draw
+state accumulates across states; the tail 552-600 alone runs clean); the slices are concatenated in order into
+`bg-sweep-<label>.log`. The slices and the tail agree line for line (1,920 of 1,920 tail lines, after the `LoadBackground` fix).
+
+**Checker**: `rust/crates/trs_present/examples/bg_sweep_check.rs` (reads the log: the census of states, ticks, throws, the fields,
+the `missing` count, the value histograms of the style fields, a sample). It does not compare and it does not check the port: the
+port's background state (7f1b) is not here yet. `tools/bg-sweep-compare.py <run 1> <run 2> [--json OUT]` compares the `[bg-`,
+`[sweep]` and `[tex-size]` lines of two vanilla runs byte for byte. `reports/tmp-7c/bin/bg-check.sh <label>` runs both (V1/V2
+default p1/p2). Status file `tools/bg-sweep-status.json`. (The 7d1 compare script is not copied: it reads draw records that the
+background sweep does not write; the new script is short and says so.)
+
+| Check | Result |
+|---|---|
+| C# build (`tools/build-draw-probe.sh`) | 0 errors, 714 warnings (the same host sources as 7d) |
+| Vanilla runs p1, p2 (six slices each) | 600 states, 24,000 ticks, 0 throws, each log 18,384,464 bytes |
+| Two runs | **byte-identical** (`cmp`); `bg-sweep-compare.py`: identical yes |
+| Slice independence | the tail 552-600 alone equals the same lines of the sliced run (1,920 of 1,920) |
+| Census (`bg_sweep_check`) | 31 keys in every tick (5 of them the labels), 0 `missing`; `bgStyle` values seen 0-4, 6-10 and 12 (5 and 11 are not reached by these zone sets); `undergroundBackground` 2-5, 11, 18 |
+| `trs_present` tests | `cargo test --release -q -p trs_present`: 206 passed |
+| Port side | none yet (7f1b). Nothing is marked PASS. |
+
+**Findings while building it (probe only; no game code changed):**
+- `host/Terraria/Main.cs` prints `REFUGB` (in `DrawBackground`) and `Cloud.cs` turns on `UnifiedRandom.TraceSamples` (`RNGS` lines)
+  during the cloud reset. The probe runs host code, so the log holds these lines (deterministic; about 18 MB per run).
+- `SkyManager.Instance["Martian"]` is read by `DrawSurfaceBG` (Main.cs 60667); the probe registers that one sky. The full registry
+  is 7f7a.
+- `NextHorizonRenderer` needs the `HorizonClouds` shader (7g1). The probe uses vanilla's `EmptyHorizonRenderer`, which draws nothing;
+  the cloud and sky state does not depend on it.
+- `LoadTextures` stops at its minimap step in the probe (as in the 7d1 sweep); the background, cloud and star sheets load before it.
+- `Main.cloud[]` is filled at Main.cs 6866 in vanilla; the probe fills it too (the cloud draw read null entries before).
+
+## Handoff (after 7f1a)
+
+**What the probe records**: the background state of vanilla per tick (styles and their transitions, the alpha layers, the
+offsets and scales, the forest animation sets, the underground style and its transition, the sky colours that the background
+reads, and the brightness `DrawBackground` writes), over 600 states (times of day, depths, zone sets, camera columns) and
+24,000 ticks. Two vanilla runs agree byte for byte.
+
+**Inputs the client lacks, for 7f2** (what the 7f1a state code reads; the sweep sets each one, the client has none of them yet):
+- The local player's zone flags (`SceneMetrics`: `ZoneBeach`, `ZoneCorrupt`, `ZoneCrimson`, `ZoneHallow`, `ZoneJungle`,
+  `ZoneSnow`, `ZoneDesert`, `ZoneGlowshroom`, `ZoneUndergroundDesert`, and the zone set's others) and the tile counts they come
+  from (`EvilTileCount`, `BloodTileCount`, `HolyTileCount`, `SnowTileCount`, `JungleTileCount`, `HoneyBlockCount`). Vanilla's
+  `GetPreferredBGStyleForPlayer` and `DrawBackground_PickUndergroundBackgroundStyle` read these. The player-side scene metrics are
+  simulation state, so this is a snapshot question.
+- The world's background ids (`WorldGen.treeBG1`, `treeBG2`, ..., `corruptBG`, `jungleBG`, `hallowBG`, `crimsonBG`, `snowBG`,
+  `mushroomBG`, `oceanBG`, `underworldBG`, `cloudBG`; the `Main.treeMntBGSet*` and the other `*BGSet` arrays follow from them
+  through `setBG`) and the world header rows (`worldSurface`, `rockLayer`, `maxTilesY`, `maxTilesX`), the cave columns
+  (`caveBackX`, `caveBackStyle`), and `treeX` (the forest columns). These come from the world file, not the snapshot.
+- The sky colours (`ColorOfTheSkies` and the two surface colours): set by `SetBackColor` (ported in plan 68); the sweep fixes them,
+  so 7f2 must carry the real values, not the probe's (90, 120, 200).
+- The cloud state (`Main.cloud[]`, `resetClouds`) and the wind (`Main.WindForVisuals`, read by `Cloud.UpdateClouds`). The sweep
+  leaves the wind at its default; 7f2 needs both as inputs.
+- Not read by the 7f1a functions (for later steps): the moon and its phase, rain and snow, the events (`invasionType` is read by
+  `DrawSurfaceBG` through `SkyManager.Instance["Martian"]`, so it is needed by 7f7a), `gameMenu` (the menu's own style branch).
+
+**What 7f1b needs** (the Rust background state machine: the style picks `GetPreferredBGStyleForPlayer` and
+`DrawBackground_PickUndergroundBackgroundStyle`, `DrawBackground_UpdateBackgroundStyles`, the transitions and the visibility
+layers `UpdateBGVisibility_*` and `DrawBG_HandleBackgroundTransition` / `DrawBG_ModifyBGFarBackLayerAlpha`, `SetBackgroundOffsets`,
+the animation `DoUpdate_AnimateBackgrounds_*`): a port of the state fields above, fed by the 7f2 inputs. Check: `bg_sweep_check` (a
+state checker to be added beside it) compares the port's fields with the `[bg-state]` lines tick by tick, per state; the compare
+of the two vanilla runs stays as the gate for the probe itself. The 7f1b check should report the states, the ticks, and the fields
+that differ, with the first differing tick; nothing is marked PASS until it matches. The draws of `DrawBG` and `DrawBackground`
+(the sprite parts) are 7f3-7f6; 7f1b does not draw.
+
+**Open for the user**: nothing decided here. The background state is ported as vanilla, and the probe's stand-ins above (the
+empty horizon renderer, the one sky entry, the fixed sky colours) stay until 7f2 and 7f7a replace them.
+
+**Commit**: local only, explicit paths (the probe, the two run scripts, the checker, the compare script, the status file, this
+plan). Nothing pushed.
