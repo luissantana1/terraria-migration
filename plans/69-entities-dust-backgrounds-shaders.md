@@ -4729,3 +4729,41 @@ Order notes: 7e1 and 7e2 first (every later sub-step needs the sweep and the fie
 everything). The same rules as 7c and 7d: port literally (vanilla's float order), draw-time `Main.rand` from the client's own
 stream with a `VALIDATION_RULES.md` row, never fake a PASS, the flag-off world snapshot byte-identical, the passing list only
 grows, new client-kept clocks or local-player values are the user's decision.
+
+## 7f sub-steps (2026-12-08): backgrounds, sky and weather, in stops
+
+Decided (user, 2026-12-08): 7f is split into sub-steps like 7d and 7e, each a stopping point with its checks, a status
+section, a Handoff and a local commit; the next one starts only when the user says so.
+
+Vanilla (measured, `pristine/Terraria`):
+- `Main.cs` background block: `DrawUnderworldBackground` / `DrawUnderworldBackgroundLayer` (53777-53911), `DrawBackground` and
+  its magma, rock, dirt and surface-transition layers, `DrawBackground_UpdateBackgroundStyles`, `_PickUndergroundBackgroundStyle`
+  (53912-55235): ~1.5k lines.
+- `OldDrawBackground` (55236-56288, 1,053 lines): used only when the backgrounds setting is off (`!BackgroundEnabled`).
+- `DrawSurfaceBG` and its biome helpers, `SetBackgroundOffsets`, `GetBackgroundRect` (60628-62870): ~2.4k.
+- `DrawBG`, `UpdateBGVisibility_*`, `GetPreferredBGStyleForPlayer`, `DoUpdate_AnimateBackgrounds_*`: ~0.4k.
+- `DrawSunAndMoon` (182), `DrawStarsInBackground` (~115), `Star.cs` (320), `Cloud.cs` (456) and `updateCloudLayer`: ~1.1k.
+- `Rain.cs` (213), `DrawRain` and the snow/blizzard bits: ~0.4k.
+- `Graphics/Effects` (808: `SkyManager`, `Filters`, `Overlays`), `GameContent/Ambience` (267), `GameContent/Skies` 4,211 without
+  the credits (14 custom skies; `AmbientSky.cs` alone 1,538), `GameContent/Skies/CreditsRoll` 1,621.
+About 13-14k lines of vanilla; with tooling and inputs, 15-17k lines of Rust. Sky colours (`SetBackColor`) are already ported
+(plan 68). Shader-based sky and screen effects (filters, the Moon Lord's and pillars' skies' shader passes) are 7g: 7f draws
+the sprite parts and lists the shader parts.
+
+| | What | Vanilla | Rust (est.) | Check / gate |
+|---|---|---|---|---|
+| 7f1 | **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
+| 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
+| 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
+| 7f4b | **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
+| 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick |
+| 7f6 | **Weather.** `Rain.cs` and `DrawRain`, snow and blizzard visuals, the ambience (`GameContent/Ambience`) | ~0.7k | ~0.7k | as 7f3, rain/snow states |
+| 7f7a | **Sky framework and the ambient sky.** `SkyManager`, `Filters`, `Overlays` as a **registry mods can add to** (§10 rule 4); `AmbientSky` (birds, butterflies, meteors, slimes, the other ambient entities) | ~2.3k | ~2.4k | as 7f3; the registry API documented |
+| 7f7b | **The event and boss skies.** Aurora, blizzard, lantern, Martian, Moon Lord, nebula, party, sandstorm, slime, solar, stardust, vortex: their sprite parts (shader passes listed for 7g) | ~2.7k | ~2.7k | as 7f3, a state per sky |
+| 7f8 | **Close-out.** `OldDrawBackground` (the backgrounds-off setting) and the credits-roll sky — or move them to the UI step (step 8): the user's call when 7f8 comes; the leftovers listed for 7g; the final Handoff | ~2.7k (if both) | 0-2.7k | sweep numbers; leftovers with reasons |
+
+Order notes: 7f1 and 7f2 first. 7f3-7f7 can swap order; 7f4a before 7f4b. 7f needs no entities, so it can run before or between
+7d and 7e. The same rules as 7c-7e: port literally (vanilla's float order), draw-time `Main.rand` (stars, clouds, ambient
+entities use it) from the client's own stream with a `VALIDATION_RULES.md` row, never fake a PASS, the flag-off world snapshot
+byte-identical, the passing list only grows, new client-kept clocks or local-player values are the user's decision.
