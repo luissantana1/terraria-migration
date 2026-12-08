@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::io::BufRead;
 
-use trs_present::proj_draw::{draw, ProjDraw, Route, Sheets};
+use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
 use trs_render::TextureId;
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
@@ -49,6 +49,25 @@ fn main() {
         let i = |k: &str| -> i32 { kv[k].parse().unwrap() };
         let proj_type = i("type");
         let (w, h): (i32, i32) = pair(kv["size"]);
+        // The probe's trail (oldPos, oldRot; oldSpriteDirection = the facing, as the probe sets it) and its owner (a fresh
+        // Player: the probe prints its direction, gravDir and MountedCenter).
+        let rots: Vec<f32> = kv.get("oldrot").map_or(Vec::new(), |v| v.split(';').map(|x| x.parse().unwrap()).collect());
+        let trail: Vec<ProjTrailPoint> = kv.get("oldpos").map_or(Vec::new(), |v| {
+            v.split(';')
+                .enumerate()
+                .map(|(k, xy)| {
+                    let (x, y) = xy.split_once(':').unwrap();
+                    ProjTrailPoint { pos: [x.parse().unwrap(), y.parse().unwrap()], rot: rots.get(k).copied().unwrap_or(0.0), sprite_direction: i("dir") }
+                })
+                .collect()
+        });
+        let owner = ProjOwner {
+            index: i("owner"),
+            direction: i("ownerDir"),
+            grav_dir: f("ownerGrav"),
+            mounted_center: { let (x, y) = pair(kv["ownerMounted"]); [x, y] },
+            ..ProjOwner::default()
+        };
         let p = ProjDraw {
             proj_type,
             ai_style: i("aiStyle"),
@@ -69,10 +88,17 @@ fn main() {
             bobber: kv["bobber"] == "1",
             owner_hit_check: kv["ownerHitCheck"] == "1",
             uses_owner_light: kv["usesOwnerLight"] == "1",
+            preview_dummy: false,
+            preview_display_doll: false,
+            owner_index: i("owner"),
+            who_am_i: i("whoAmI"),
+            visual_index: i("whoAmI"),
+            damage: 0,
+            extra_updates: i("extraUpdates"),
             light: rgba(kv["light"]),
             owner_light: rgba(kv["ownerLight"]),
-            owner_direction: i("ownerDir"),
-            owner_grav: f("ownerGrav"),
+            owner,
+            trail: &trail,
             screen: { let (x, y) = pair(kv["screen"]); [x, y] },
             global_time: f("gt"),
         };

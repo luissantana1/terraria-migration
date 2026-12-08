@@ -1,27 +1,35 @@
-//! Projectile drawing in the native client (plan 69, 7d1). Behind `TRS_PROJ=1`.
+//! Projectile drawing in the native client (plan 69, 7d1; owner and trail since 7d2). Behind `TRS_PROJ=1`.
 //!
 //! The source is the projectile rows of the snapshot dump named by `TRS_SNAPSHOT_DUMP` (one held tick, as the NPC layer).
 //! A row is drawn by `trs_present::proj_draw::draw` when its type is in [`PORTED_DRAW`] (generated from the projectile sweep,
-//! `tools/gen-proj-ported-draw.py`: the types whose draw equals vanilla's in the sweep) and the snapshot has what its draw
-//! reads; every other row keeps the entity stand-in box ([`Projs::stand_in_views`]).
+//! `tools/gen-proj-ported-draw.py`: the types whose draw equals vanilla's in the sweep); every other row keeps the entity
+//! stand-in box ([`Projs::stand_in_views`]).
 //!
-//! What the snapshot (version 9) gives a projectile row: type, previous and current position, velocity, size, direction,
+//! What the snapshot (version 10) gives a projectile row: type, previous and current position, velocity, size, direction,
 //! spriteDirection, rotation, frame, `ai[0..3]`, alpha, scale, `timeLeft` (as `life`), `frameCounter`, `localAI[0..3]`,
-//! `gfxOffY`, `hide`. What the draw reads and the snapshot lacks (7d2's job), and what the layer does meanwhile:
-//! * `aiStyle`, `glowMask`, `bobber`, `usesOwnerLight`, `ownerHitCheck`: the SetDefaults values from the native defaults
-//!   table (`terraria_rs::projectile::default_record`); a projectile whose AI changes them is drawn with the defaults;
-//! * `owner` and the owner's `MountedCenter`, `direction`, `gravDir` (read by `usesOwnerLight` and by `ownerHitCheck` under
-//!   reversed gravity): not in the snapshot, so rows of those types keep the stand-in box;
-//! * `Main.GlobalTimeWrappedHourly` (the `PhoenixQuivered` sparkle): the dump's world clock, held.
-//! The light is `Lighting.GetColor` at the centre from the presented light map (white when unlit), as the NPC layer reads it.
+//! `gfxOffY`, `hide`, and (version 10) the instance's `aiStyle`, `glowMask`, `bobber`, `ownerHitCheck`, `usesOwnerLight`,
+//! the preview flags, `owner`, `IndexForVisuals`, `damage`, `extraUpdates`; the trail side table gives the trail of the
+//! types whose draw reads it, and the player side table the owner's state ([`owner_of`]). The owner of a row whose
+//! `owner` slot has no player row (255, the world's projectiles) is a fresh `Player` ([`ProjOwner::default`]), as
+//! vanilla's `Main.player[255]` is. `Main.GlobalTimeWrappedHourly` (the `PhoenixQuivered` sparkle): the dump's world clock,
+//! held. The light is `Lighting.GetColor` at the centre (and, for `usesOwnerLight`, at the owner's `MountedCenter`) from the
+//! presented light map (white when unlit), as the NPC layer reads it. The owner's state is the tick's, not interpolated
+//! (the projectile is drawn interpolated, the 2026-12-06 decision).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use terraria_rs::sim::snapshot::{EntitySnap, SNAP_PROJECTILE};
+use terraria_rs::sim::snapshot::{
+    player_of, trail_of_kind, EntitySnap, PlayerSnap, TrailPoint, TrailRow, PLAYER_SNAP_DISPLAY_DOLL, PLAYER_SNAP_HELD_FISHING_POLE,
+    PLAYER_SNAP_HELD_KITE, PLAYER_SNAP_HELD_RANGED, PLAYER_SNAP_HELD_YOYO, PLAYER_SNAP_PETTING, PLAYER_SNAP_SET_VORTEX,
+    PLAYER_SNAP_SHROOMITE_STEALTH, PLAYER_SNAP_SITTING, PLAYER_SNAP_SLEEPING, PLAYER_SNAP_SLOW_MAGIC_USE, PLAYER_SNAP_WET, SNAP_PLAYER,
+    SNAP_PROJECTILE, SNAP_STATUS_DEAD, SNAP_STATUS_PROJ_BOBBER, SNAP_STATUS_PROJ_OWNER_HIT_CHECK, SNAP_STATUS_PROJ_PREVIEW_DISPLAY_DOLL,
+    SNAP_STATUS_PROJ_PREVIEW_DUMMY, SNAP_STATUS_PROJ_USES_OWNER_LIGHT,
+};
 use trs_present::dust::DustWorld;
 use trs_present::entity::EntityView;
 use trs_present::interp;
-use trs_present::proj_draw::{draw, ProjDraw, Route, Sheets};
+use trs_present::proj_draw::{draw, ProjDraw, ProjOwner, ProjTrailPoint, Route, Sheets};
+use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 
 use crate::content::Content;
@@ -31,32 +39,81 @@ use crate::native_world::NativeWorld;
 use crate::proj_ported_draw::{is_ported, PORTED_DRAW};
 use crate::world_view::WorldView;
 
-/// The per-type values the draw reads that the snapshot does not carry (see the module doc).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct TypeDefaults {
-    pub ai_style: i32,
-    pub glow_mask: i32,
-    pub bobber: bool,
-    pub uses_owner_light: bool,
-    pub owner_hit_check: bool,
-}
-
-/// The SetDefaults values of a type (`flags_0` bits: 2 `bobber`, 20 `usesOwnerLight`, 22 `ownerHitCheck`, as the bridge packs them).
-pub fn type_defaults(t: i32) -> Option<TypeDefaults> {
-    let r = terraria_rs::projectile::default_record(t)?;
-    let flags = r.flags_0;
-    Some(TypeDefaults {
-        ai_style: r.ai_style,
-        glow_mask: i32::from(r.glow_mask),
-        bobber: flags & (1 << 2) != 0,
-        uses_owner_light: flags & (1 << 20) != 0,
-        owner_hit_check: flags & (1 << 22) != 0,
-    })
-}
-
-/// Whether the layer draws a row of this type: ported, with defaults, and needing no owner state.
+/// Whether the layer draws a row of this type: its draw is ported (the owner and the trail come from the snapshot).
 pub fn drawable(t: i32) -> bool {
-    is_ported(t) && type_defaults(t).is_some_and(|d| !d.uses_owner_light && !d.owner_hit_check)
+    is_ported(t)
+}
+
+/// The owner state of slot `slot` from the snapshot's player row and player side-table row; a fresh `Player`
+/// ([`ProjOwner::default`]) when the slot has no player row (255, or an inactive player).
+pub fn owner_of(players: &[EntitySnap], table: &[PlayerSnap], slot: i32) -> ProjOwner {
+    let (Some(r), Some(t)) = (players.iter().find(|r| r.kind == SNAP_PLAYER && r.index == slot), player_of(table, slot)) else {
+        return ProjOwner { index: slot, ..ProjOwner::default() };
+    };
+    let flags = t.flags;
+    let on = |bit: u32| flags & bit != 0;
+    let owned = t.owned_counts;
+    ProjOwner {
+        index: slot,
+        position: [r.x, r.y],
+        width: r.width,
+        height: r.height,
+        velocity: [r.velocity_x, r.velocity_y],
+        direction: i32::from(r.direction),
+        grav_dir: t.grav_dir,
+        dead: r.status & SNAP_STATUS_DEAD != 0,
+        mounted_center: t.mounted_center,
+        gfx_off_y: t.gfx_off_y,
+        full_rotation: t.full_rotation,
+        mount_type: t.mount_type,
+        mount_player_offset: t.mount_player_offset,
+        arm_position: t.arm_position,
+        sleeping: on(PLAYER_SNAP_SLEEPING),
+        sleep_offset: t.sleep_offset,
+        sitting: on(PLAYER_SNAP_SITTING),
+        sit_offset: t.sit_offset,
+        sit_seat: t.sit_seat,
+        body_frame: [r.frame, i32::from(t.body_frame_width), i32::from(t.body_frame_height)],
+        item_animation: t.item_animation,
+        item_animation_max: t.item_animation_max,
+        held_type: r.held_type,
+        held_hold_style: t.held_hold_style,
+        held_use_style: t.held_use_style,
+        held_use_animation: t.held_use_animation,
+        held_ranged: on(PLAYER_SNAP_HELD_RANGED),
+        held_fishing_pole: on(PLAYER_SNAP_HELD_FISHING_POLE),
+        held_yoyo: on(PLAYER_SNAP_HELD_YOYO),
+        held_kite: on(PLAYER_SNAP_HELD_KITE),
+        shirt_color: t.shirt_color,
+        under_shirt_color: t.under_shirt_color,
+        head: t.head,
+        body: t.body,
+        string_color: t.string_color,
+        stealth: t.stealth,
+        shroomite_stealth: on(PLAYER_SNAP_SHROOMITE_STEALTH),
+        set_vortex: on(PLAYER_SNAP_SET_VORTEX),
+        ghost_fade: t.ghost_fade,
+        melee_speed: t.melee_speed,
+        whip_range_multiplier: t.whip_range_multiplier,
+        max_minions: t.max_minions,
+        petting: on(PLAYER_SNAP_PETTING).then_some(t.petting_proj),
+        owned_722: i32::from(owned[0]),
+        owned_970: i32::from(owned[1]),
+        c_pet: t.c_pet,
+        wet: on(PLAYER_SNAP_WET),
+        slow_magic_use: on(PLAYER_SNAP_SLOW_MAGIC_USE),
+        display_doll: on(PLAYER_SNAP_DISPLAY_DOLL),
+        name_id: t.name_id,
+    }
+}
+
+/// The trail of projectile slot `slot` from the trail side table, as the draw reads it (empty when the slot has no row).
+pub fn trail_for(rows: &[TrailRow], points: &[TrailPoint], slot: i32) -> Vec<ProjTrailPoint> {
+    trail_of_kind(rows, points, SNAP_PROJECTILE, slot)
+        .unwrap_or(&[])
+        .iter()
+        .map(|p| ProjTrailPoint { pos: [p.x, p.y], rot: p.rot, sprite_direction: i32::from(p.dir) })
+        .collect()
 }
 
 /// The counts of a frame or of the run.
@@ -70,6 +127,11 @@ pub struct Counts {
 
 pub struct Projs {
     rows: Vec<EntitySnap>,
+    /// The snapshot's player rows and player side table (the owners), and its trail side table.
+    players: Vec<EntitySnap>,
+    player_table: Vec<PlayerSnap>,
+    trail_rows: Vec<TrailRow>,
+    trail_points: Vec<TrailPoint>,
     tex: BTreeMap<String, (TextureId, (i32, i32))>,
     global_time: f32,
     pub frame: Counts,
@@ -86,26 +148,52 @@ impl Projs {
         let rows: Vec<EntitySnap> = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).copied().collect();
         let n = rows.iter().filter(|r| drawable(r.type_)).count();
         eprintln!("[client] projectiles on (TRS_PROJ=1): {} rows, {} drawable ({} ported types)", rows.len(), n, PORTED_DRAW.len());
-        Some(Self::new(rows, if snap.has_clocks { snap.world.global_time_wrapped_hourly } else { 0.0 }))
+        let players: Vec<EntitySnap> = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).copied().collect();
+        let global_time = if snap.has_clocks { snap.world.global_time_wrapped_hourly } else { 0.0 };
+        Some(Self::new(rows, global_time).with_owners(players, snap.players).with_trails(snap.trail_rows, snap.trail_points))
     }
 
     pub fn new(rows: Vec<EntitySnap>, global_time: f32) -> Self {
-        Self { rows, tex: BTreeMap::new(), global_time, frame: Counts::default(), total: Counts::default() }
+        Self {
+            rows,
+            players: Vec::new(),
+            player_table: Vec::new(),
+            trail_rows: Vec::new(),
+            trail_points: Vec::new(),
+            tex: BTreeMap::new(),
+            global_time,
+            frame: Counts::default(),
+            total: Counts::default(),
+        }
+    }
+
+    /// The owners: the snapshot's player rows and player side table.
+    pub fn with_owners(mut self, players: Vec<EntitySnap>, table: Vec<PlayerSnap>) -> Self {
+        self.players = players;
+        self.player_table = table;
+        self
+    }
+
+    /// The trail side table (only its projectile rows are read).
+    pub fn with_trails(mut self, rows: Vec<TrailRow>, points: Vec<TrailPoint>) -> Self {
+        self.trail_rows = rows;
+        self.trail_points = points;
+        self
     }
 
     pub fn has_rows(&self) -> bool {
         !self.rows.is_empty()
     }
 
-    fn names_of(t: i32) -> Vec<String> {
+    /// The sheets a row draws with: its `Images/Projectile_<type>`, the instance's glow mask, `Extra_91` for `aiStyle` 1.
+    fn names_of(r: &EntitySnap) -> Vec<String> {
+        let (t, glow) = (r.type_, r.glow_mask);
         let mut v = vec![format!("Images/Projectile_{t}")];
-        if let Some(d) = type_defaults(t) {
-            if d.glow_mask >= 0 {
-                v.push(format!("Images/Glow_{}", d.glow_mask));
-            }
-            if d.ai_style == 1 {
-                v.push("Images/Extra_91".to_string());
-            }
+        if glow >= 0 {
+            v.push(format!("Images/Glow_{glow}"));
+        }
+        if r.ai_style == 1 {
+            v.push("Images/Extra_91".to_string());
         }
         v
     }
@@ -113,9 +201,9 @@ impl Projs {
     /// Requests the sheets of the drawable rows (`Images/Projectile_<type>`, its glow mask, `Extra_91` for `aiStyle` 1).
     pub fn prepare(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         self.frame = Counts::default();
-        let types: BTreeSet<i32> = self.rows.iter().map(|r| r.type_).filter(|&t| drawable(t)).collect();
-        for t in types {
-            for name in Self::names_of(t) {
+        let names: BTreeSet<String> = self.rows.iter().filter(|r| drawable(r.type_)).flat_map(Self::names_of).collect();
+        {
+            for name in names {
                 if self.tex.contains_key(&name) {
                     continue;
                 }
@@ -139,28 +227,34 @@ impl Projs {
             }
             let ty = r.type_;
             let (ai, lai) = (r.ai, r.local_ai);
-            let d = type_defaults(ty).unwrap_or_default();
+            let glow_mask = i32::from(r.glow_mask);
             let Some(&(tex, size)) = self.tex.get(&format!("Images/Projectile_{ty}")) else {
                 frame.waiting += 1;
                 continue;
             };
-            let glow = if d.glow_mask >= 0 { self.tex.get(&format!("Images/Glow_{}", d.glow_mask)).copied() } else { None };
-            if d.glow_mask >= 0 && glow.is_none() {
+            let glow = if glow_mask >= 0 { self.tex.get(&format!("Images/Glow_{glow_mask}")).copied() } else { None };
+            if glow_mask >= 0 && glow.is_none() {
                 frame.waiting += 1;
                 continue;
             }
             let position = interp::position([r.prev_x, r.prev_y], [r.x, r.y], alpha);
             let centre = [position[0] + r.width as f32 * 0.5, position[1] + r.height as f32 * 0.5];
-            let light = match &nw {
+            let light_at = |x: f32, y: f32| match &nw {
                 Some(nw) => {
-                    let c = DustWorld::light_color(nw, (centre[0] / 16.0).floor() as i32, (centre[1] / 16.0).floor() as i32);
+                    let c = DustWorld::light_color(nw, (x / 16.0).floor() as i32, (y / 16.0).floor() as i32);
                     [c.r, c.g, c.b, c.a]
                 }
                 None => [255, 255, 255, 255],
             };
+            let light = light_at(centre[0], centre[1]);
+            let owner = owner_of(&self.players, &self.player_table, i32::from(r.owner));
+            let uses_owner_light = r.status & SNAP_STATUS_PROJ_USES_OWNER_LIGHT != 0;
+            // 30160: `Lighting.GetColor((int)mountedCenter.X / 16, (int)(mountedCenter.Y / 16f))`.
+            let owner_light = if uses_owner_light { light_at(owner.mounted_center[0], owner.mounted_center[1]) } else { light };
+            let trail = if is_trail_reader(ty, r.ai_style) { trail_for(&self.trail_rows, &self.trail_points, r.index) } else { Vec::new() };
             let p = ProjDraw {
                 proj_type: ty,
-                ai_style: d.ai_style,
+                ai_style: r.ai_style,
                 position,
                 width: r.width,
                 height: r.height,
@@ -174,14 +268,21 @@ impl Projs {
                 frame: r.frame,
                 ai: [ai[0], ai[1], ai[2]],
                 local_ai: [lai[0], lai[1], lai[2]],
-                glow_mask: d.glow_mask,
-                bobber: d.bobber,
-                owner_hit_check: d.owner_hit_check,
-                uses_owner_light: d.uses_owner_light,
+                glow_mask,
+                bobber: r.status & SNAP_STATUS_PROJ_BOBBER != 0,
+                owner_hit_check: r.status & SNAP_STATUS_PROJ_OWNER_HIT_CHECK != 0,
+                uses_owner_light,
+                preview_dummy: r.status & SNAP_STATUS_PROJ_PREVIEW_DUMMY != 0,
+                preview_display_doll: r.status & SNAP_STATUS_PROJ_PREVIEW_DISPLAY_DOLL != 0,
+                owner_index: i32::from(r.owner),
+                who_am_i: r.index,
+                visual_index: i32::from(r.visual_index),
+                damage: r.damage,
+                extra_updates: i32::from(r.extra_updates),
                 light,
-                owner_light: light,
-                owner_direction: 1,
-                owner_grav: 1.0,
+                owner_light,
+                owner,
+                trail: &trail,
                 screen: [cam.x, cam.y],
                 global_time: self.global_time,
             };
@@ -228,13 +329,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_match_the_probe_and_owner_types_are_held_back() {
-        // Probe `[proj-type]` lines: 1 aiStyle 1 no glow; 57 (aiStyle 20) usesOwnerLight and ownerHitCheck; 427 glowMask >= 0.
-        let d1 = type_defaults(1).unwrap();
-        assert_eq!((d1.ai_style, d1.glow_mask, d1.bobber), (1, -1, false));
-        let d57 = type_defaults(57).unwrap();
-        assert!(d57.uses_owner_light && d57.owner_hit_check);
+    fn owner_types_are_drawn_and_read_their_owner() {
+        // 57 (aiStyle 20, usesOwnerLight and ownerHitCheck) was held back until 7d2; it draws now.
         assert!(is_ported(1) && drawable(1));
-        assert!(is_ported(57) && !drawable(57));
+        assert!(is_ported(57) && drawable(57));
+        let row = EntitySnap { kind: SNAP_PLAYER, index: 3, x: 100.0, y: 200.0, width: 20, height: 42, direction: -1, held_type: 7, ..EntitySnap::default() };
+        let table = [PlayerSnap { index: 3, grav_dir: -1.0, mounted_center: [110.0, 221.0], flags: PLAYER_SNAP_PETTING, petting_proj: 9, owned_counts: [0, 2], ..PlayerSnap::default() }];
+        let o = owner_of(&[row], &table, 3);
+        assert_eq!((o.direction, o.grav_dir, o.mounted_center, o.held_type, o.petting, o.owned_970), (-1, -1.0, [110.0, 221.0], 7, Some(9), 2));
+        // The world's slot (255) and a slot without a row: a fresh Player.
+        let fresh = owner_of(&[row], &table, 255);
+        assert_eq!((fresh.direction, fresh.grav_dir, fresh.index), (1, 1.0, 255));
+    }
+
+    #[test]
+    fn a_projectile_trail_is_read_by_kind_and_slot() {
+        let rows = [TrailRow { kind: terraria_rs::sim::snapshot::SNAP_NPC, index: 2, type_: 4, len: 1 }, TrailRow { kind: SNAP_PROJECTILE, index: 2, type_: 34, len: 2 }];
+        let points = [TrailPoint::default(), TrailPoint { x: 1.0, y: 2.0, rot: 0.5, dir: -1 }, TrailPoint { x: 3.0, y: 4.0, rot: 0.25, dir: 1 }];
+        let t = trail_for(&rows, &points, 2);
+        assert_eq!(t, vec![ProjTrailPoint { pos: [1.0, 2.0], rot: 0.5, sprite_direction: -1 }, ProjTrailPoint { pos: [3.0, 4.0], rot: 0.25, sprite_direction: 1 }]);
+        assert!(trail_for(&rows, &points, 3).is_empty());
     }
 }

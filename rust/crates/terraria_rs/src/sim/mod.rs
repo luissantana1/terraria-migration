@@ -18,7 +18,7 @@ pub mod tick;
 pub use crate::tile_grid::TileChange;
 use effect::{Effect, EffectQueue};
 use input::{PlayerInput, PlayerSync, TickInput};
-use snapshot::{EntitySnap, Snapshot, TrailPoint, TrailRow, TripleBuffer, WorldSnap};
+use snapshot::{EntitySnap, PlayerSnap, Snapshot, TrailPoint, TrailRow, TripleBuffer, WorldSnap};
 use std::sync::{Mutex, OnceLock};
 
 pub const SIM_OK: i32 = 0;
@@ -64,6 +64,7 @@ impl Sim {
         back.entities.clear();
         back.trail_rows.clear();
         back.trail_points.clear();
+        back.players.clear();
     }
 
     pub fn end_tick(&mut self) {
@@ -320,6 +321,50 @@ pub extern "C" fn trs_sim_snapshot_push_trails(rows: *const TrailRow, count: i32
     })
 }
 
+/// Append `count` player side-table rows (version 10) to the snapshot being built.
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_push_players(rows: *const PlayerSnap, count: i32) -> i32 {
+    if crate::ffi_slice::is_bad(rows, count) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        let rows = unsafe { crate::ffi_slice::slice(rows, count as usize) };
+        with_sim(|s| s.snapshots.back_mut().players.extend_from_slice(rows));
+        SIM_OK
+    })
+}
+
+/// Read the player side table of the latest published snapshot: the count is always written; the rows are copied only
+/// when `capacity` fits, else the result is [`SIM_WRONG_SIZE`].
+#[no_mangle]
+pub extern "C" fn trs_sim_snapshot_read_players(rows: *mut PlayerSnap, capacity: i32, out_count: *mut i32) -> i32 {
+    if out_count.is_null() || crate::ffi_slice::is_bad(rows, capacity) {
+        return SIM_BAD_ARGUMENT;
+    }
+    guard(|| {
+        with_sim(|s| {
+            let snap = s.snapshots.read();
+            unsafe { *out_count = snap.players.len() as i32 };
+            if snap.players.len() > capacity as usize {
+                return SIM_WRONG_SIZE;
+            }
+            let out = unsafe { crate::ffi_slice::slice_mut(rows, capacity as usize) };
+            out[..snap.players.len()].copy_from_slice(&snap.players);
+            SIM_OK
+        })
+    })
+}
+
+/// The size of [`PlayerSnap`] (version 10), for the host's layout self-check.
+#[no_mangle]
+pub extern "C" fn trs_sim_player_layout(row: *mut i32) -> i32 {
+    if row.is_null() {
+        return SIM_BAD_ARGUMENT;
+    }
+    unsafe { *row = std::mem::size_of::<PlayerSnap>() as i32 };
+    SIM_OK
+}
+
 #[no_mangle]
 pub extern "C" fn trs_sim_snapshot_publish() -> i32 {
     guard(|| {
@@ -428,9 +473,11 @@ mod tests {
         assert_eq!(trs_sim_snapshot_world(&world), SIM_OK);
         let rows = [EntitySnap { kind: snapshot::SNAP_NPC, index: 3, ..EntitySnap::default() }; 2];
         assert_eq!(trs_sim_snapshot_push(rows.as_ptr(), 2), SIM_OK);
-        let trail_rows = [TrailRow { index: 3, type_: 677, len: 2 }];
-        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5 }, TrailPoint { x: 3.0, y: 4.0, rot: 0.25 }];
+        let trail_rows = [TrailRow { kind: snapshot::SNAP_PROJECTILE, index: 3, type_: 34, len: 2 }];
+        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5, dir: 1 }, TrailPoint { x: 3.0, y: 4.0, rot: 0.25, dir: -1 }];
         assert_eq!(trs_sim_snapshot_push_trails(trail_rows.as_ptr(), 1, points.as_ptr(), 2), SIM_OK);
+        let players = [PlayerSnap { index: 0, arm_position: [5.0, 6.0], ..PlayerSnap::default() }, PlayerSnap { index: 7, flags: 3, ..PlayerSnap::default() }];
+        assert_eq!(trs_sim_snapshot_push_players(players.as_ptr(), 2), SIM_OK);
         assert_eq!(trs_sim_snapshot_publish(), SIM_OK);
 
         let mut out = [Effect::default(); 4];
@@ -455,10 +502,20 @@ mod tests {
         let mut tbuf = [TrailRow::default(); 1];
         let mut pbuf = [TrailPoint::default(); 2];
         assert_eq!(trs_sim_snapshot_read_trails(tbuf.as_mut_ptr(), 1, pbuf.as_mut_ptr(), 2, &mut nr, &mut np), SIM_OK);
-        assert_eq!(({ tbuf[0].index }, { tbuf[0].len }, { pbuf[1].rot }), (3, 2, 0.25));
+        assert_eq!((tbuf[0].kind, { tbuf[0].index }, { tbuf[0].len }, { pbuf[1].rot }, pbuf[1].dir), (snapshot::SNAP_PROJECTILE, 3, 2, 0.25, -1));
         let (mut sz_row, mut sz_point) = (0, 0);
         assert_eq!(trs_sim_trail_layout(&mut sz_row, &mut sz_point), SIM_OK);
-        assert_eq!((sz_row, sz_point), (12, 12));
+        assert_eq!((sz_row, sz_point), (13, 13));
+        let mut pl = [PlayerSnap::default(); 1];
+        let mut np2 = 0;
+        assert_eq!(trs_sim_snapshot_read_players(pl.as_mut_ptr(), 1, &mut np2), SIM_WRONG_SIZE);
+        assert_eq!(np2, 2);
+        let mut pl = [PlayerSnap::default(); 2];
+        assert_eq!(trs_sim_snapshot_read_players(pl.as_mut_ptr(), 2, &mut np2), SIM_OK);
+        assert_eq!(pl.to_vec(), players.to_vec());
+        let mut sz_player = 0;
+        assert_eq!(trs_sim_player_layout(&mut sz_player), SIM_OK);
+        assert_eq!(sz_player as usize, std::mem::size_of::<PlayerSnap>());
         assert_eq!(trs_sim_snapshot_version(), snapshot::SNAP_VERSION);
     }
 }

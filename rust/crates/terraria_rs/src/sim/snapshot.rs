@@ -75,6 +75,18 @@ pub struct EntitySnap {
     /// Version 9. An NPC's `townNpcVariationIndex` (1: the shimmered town NPC) and `altTexture`; 0 for other kinds.
     pub town_variant: i32,
     pub alt_texture: i32,
+    /// Version 10. A projectile's `owner` (the player slot; 255 for the world); 0 for other kinds. The owner's draw
+    /// state is the player side table's row of that slot ([`PlayerSnap`], [`player_of`]).
+    pub owner: i16,
+    /// Version 10. A projectile's `glowMask` (the instance's value; -1 none); 0 for other kinds.
+    pub glow_mask: i16,
+    /// Version 10. A projectile's `IndexForVisuals` (`key.Index`: the slot it was spawned in on its spawner's side);
+    /// 0 for other kinds.
+    pub visual_index: i16,
+    /// Version 10. A projectile's `extraUpdates` (the whips' `MaxUpdates`); 0 for other kinds.
+    pub extra_updates: u8,
+    /// Version 10. A projectile's `damage`; 0 for other kinds.
+    pub damage: i32,
 }
 
 /// `EntitySnap::status` bits (version 7). A player: the zone flags of `Player.Zone*`, `onFire`, `onFire2`, `poisoned`.
@@ -95,6 +107,102 @@ pub const SNAP_STATUS_DEAD: u32 = 1 << 10;
 pub const SNAP_STATUS_WET: u32 = 1 << 11;
 /// Version 9. An NPC whose `FindFrame` ran this tick: its [`EntitySnap::local_ai_pre`] holds the values on entry.
 pub const SNAP_STATUS_FRAME_PRE: u32 = 1 << 12;
+/// Version 10. A projectile's flags (bits 16-20; a projectile row's `ai_style` is the instance's `aiStyle` from this
+/// version on): `bobber`, `ownerHitCheck`, `usesOwnerLight`, `isAPreviewDummy`, `isAPreviewDisplayDoll`.
+pub const SNAP_STATUS_PROJ_BOBBER: u32 = 1 << 16;
+pub const SNAP_STATUS_PROJ_OWNER_HIT_CHECK: u32 = 1 << 17;
+pub const SNAP_STATUS_PROJ_USES_OWNER_LIGHT: u32 = 1 << 18;
+pub const SNAP_STATUS_PROJ_PREVIEW_DUMMY: u32 = 1 << 19;
+pub const SNAP_STATUS_PROJ_PREVIEW_DISPLAY_DOLL: u32 = 1 << 20;
+
+/// [`PlayerSnap::flags`] bits (version 10).
+pub const PLAYER_SNAP_SLEEPING: u32 = 1 << 0;
+pub const PLAYER_SNAP_SITTING: u32 = 1 << 1;
+/// The held item (`inventory[selectedItem]`) is `ranged`.
+pub const PLAYER_SNAP_HELD_RANGED: u32 = 1 << 2;
+/// The held item's `fishingPole != 0`.
+pub const PLAYER_SNAP_HELD_FISHING_POLE: u32 = 1 << 3;
+/// `ItemID.Sets.Yoyo[held type]`.
+pub const PLAYER_SNAP_HELD_YOYO: u32 = 1 << 4;
+/// `ItemID.Sets.IsAKite[held type]`.
+pub const PLAYER_SNAP_HELD_KITE: u32 = 1 << 5;
+pub const PLAYER_SNAP_SHROOMITE_STEALTH: u32 = 1 << 6;
+pub const PLAYER_SNAP_SET_VORTEX: u32 = 1 << 7;
+pub const PLAYER_SNAP_WET: u32 = 1 << 8;
+pub const PLAYER_SNAP_SLOW_MAGIC_USE: u32 = 1 << 9;
+pub const PLAYER_SNAP_DISPLAY_DOLL: u32 = 1 << 10;
+/// `petting.isPetting` ([`PlayerSnap::petting_proj`] is `petting.proj`).
+pub const PLAYER_SNAP_PETTING: u32 = 1 << 11;
+
+/// The projectile types whose `ownedProjectileCounts` entry the projectile draw reads (pristine Main.cs 31556: 722, the
+/// golf club's shot check; 34566: 970, the Abigail count), in [`PlayerSnap::owned_counts`] order.
+pub const PLAYER_SNAP_OWNED_TYPES: [i32; 2] = [722, 970];
+
+/// One active player's state that the projectile draw reads through `Main.player[proj.owner]` (version 10, plan 69
+/// 7d2): a side table, one row per active player in slot order, so the other kinds' rows stay small. The fields the
+/// player's [`EntitySnap`] row already has (position, size, velocity, `direction`, `bodyFrame.Y` as `frame`, the held
+/// type, `dead`) are not repeated. Derived values are packed where the draw only calls a pure accessor: `MountedCenter`
+/// and `GetArmPosition()`; `RotatedRelativePoint` and `ApplyItemPositionOffsetFromMount` are ported from the raw fields
+/// here (`full_rotation`, `mount_player_offset`, the sleeping and sitting offsets, `gfx_off_y`; the held item's styles).
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerSnap {
+    /// The slot (`whoAmI`).
+    pub index: i32,
+    /// `MountedCenter`.
+    pub mounted_center: [f32; 2],
+    pub gfx_off_y: f32,
+    pub grav_dir: f32,
+    pub full_rotation: f32,
+    /// `mount.Type` when `mount.Active`, else -1.
+    pub mount_type: i32,
+    /// `mount.PlayerOffset` (`RotatedRelativePoint`).
+    pub mount_player_offset: i32,
+    /// `GetArmPosition()` after the tick (pure: `bodyFrame`, `MountedCenter`, the mount, `RotatedRelativePoint`).
+    pub arm_position: [f32; 2],
+    /// `sleeping.GetSleepingOffsetInfo` (zero unless [`PLAYER_SNAP_SLEEPING`]).
+    pub sleep_offset: [f32; 2],
+    /// `sitting.GetSittingOffsetInfo`: `posOffset` and `seatAdjustment` (zero unless [`PLAYER_SNAP_SITTING`]).
+    pub sit_offset: [f32; 2],
+    pub sit_seat: f32,
+    pub item_animation: i32,
+    pub item_animation_max: i32,
+    /// The held item's `holdStyle`, `useStyle`, and `ContentSamples.ItemsByType[type].useAnimation` (the whips).
+    pub held_hold_style: i32,
+    pub held_use_style: i32,
+    pub held_use_animation: i32,
+    /// `bodyFrame.Width`, `bodyFrame.Height` (`bodyFrame.Y` is the row's `frame`).
+    pub body_frame_width: i16,
+    pub body_frame_height: i16,
+    /// `shirtColor`, `underShirtColor` as RGBA.
+    pub shirt_color: [u8; 4],
+    pub under_shirt_color: [u8; 4],
+    /// The armor slots `head`, `body`.
+    pub head: i32,
+    pub body: i32,
+    pub string_color: i32,
+    pub stealth: f32,
+    pub ghost_fade: f32,
+    pub melee_speed: f32,
+    pub whip_range_multiplier: f32,
+    pub max_minions: i32,
+    /// `petting.proj` (read only with [`PLAYER_SNAP_PETTING`]).
+    pub petting_proj: i32,
+    /// `ownedProjectileCounts` of [`PLAYER_SNAP_OWNED_TYPES`].
+    pub owned_counts: [i16; 2],
+    /// `cPet` (the pet dye slot: the continuous trail's colour; the dye shaders are 7g).
+    pub c_pet: i32,
+    /// `PLAYER_SNAP_*`.
+    pub flags: u32,
+    /// The owner's name as an index + 1 into `trs_present::proj_trail_readers::DEV_NAMES` (the developer colours of
+    /// `GetLastPrismHue` and `GetFairyQueenWeaponsColorFull`); 0 for any other name.
+    pub name_id: u8,
+}
+
+/// The player side-table row of slot `slot`.
+pub fn player_of(players: &[PlayerSnap], slot: i32) -> Option<&PlayerSnap> {
+    players.iter().find(|p| p.index == slot)
+}
 
 /// `WorldSnap::event_flags` bits (version 7): the world flags of the emote probes (`PickNPCEmote`), in vanilla's names.
 pub const SNAP_EVENT_EXPERT: u64 = 1 << 0;
@@ -119,9 +227,9 @@ pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data; 10: the projectile fields `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, a projectile's `ai_style` and status flags, the trail table's `kind` and `dir` (projectile trails), the player side table [`PlayerSnap`], plan 69 7d2). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 9;
+pub const SNAP_VERSION: u32 = 10;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
@@ -129,34 +237,44 @@ pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;
 /// The size of the version-4 world part (the fields of [`WorldSnap`] before the two clocks).
 pub const WORLD_SNAP_V4_SIZE: usize = 22;
 
-/// One NPC's trail (version 4): the slot (`index`), its `type`, and `len` points, the points of all rows in one pool
-/// ([`Snapshot::trail_points`]) in row order. Only the types whose draw reads `oldPos`/`oldRot` have a row; `len` is
-/// `NPCID.Sets.TrailCacheLength[type]` (10 for the types the set does not list).
+/// One entity's trail (version 4; `kind` since version 10): the kind (`SNAP_NPC` or `SNAP_PROJECTILE`), the slot
+/// (`index`), its `type`, and `len` points, the points of all rows in one pool ([`Snapshot::trail_points`]) in row
+/// order: the NPC rows in slot order, then the projectile rows in slot order. Only the types whose draw reads the trail
+/// have a row (NPCs: `NpcTrailReaders`; projectiles: `ProjTrailReaders.IsReader(type, aiStyle)`); `len` is the type's
+/// `TrailCacheLength` (10 for the types the set does not list).
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TrailRow {
+    pub kind: u8,
     pub index: i32,
     pub type_: i32,
     pub len: i32,
 }
 
-/// One entry of a trail: `oldPos[k]` and `oldRot[k]` (`k` newest first, as vanilla's arrays).
+/// One entry of a trail: `oldPos[k]` and `oldRot[k]` (`k` newest first, as vanilla's arrays), and (version 10) a
+/// projectile's `oldSpriteDirection[k]` (0 for an NPC).
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TrailPoint {
     pub x: f32,
     pub y: f32,
     pub rot: f32,
+    pub dir: i8,
 }
 
-/// The trail of the row for `slot` (`TrailRow::index`), or `None` when that slot has no trail row. The pool is walked
-/// in row order, so the offset of a row is the sum of the lengths before it.
+/// The trail of the NPC row for `slot` (`TrailRow::index`), or `None` when that slot has no trail row.
 pub fn trail_of<'a>(rows: &[TrailRow], points: &'a [TrailPoint], slot: i32) -> Option<&'a [TrailPoint]> {
+    trail_of_kind(rows, points, SNAP_NPC, slot)
+}
+
+/// The trail of the row of kind `kind` (`SNAP_NPC`, `SNAP_PROJECTILE`) for `slot`, or `None`. The pool is walked in
+/// row order, so the offset of a row is the sum of the lengths before it.
+pub fn trail_of_kind<'a>(rows: &[TrailRow], points: &'a [TrailPoint], kind: u8, slot: i32) -> Option<&'a [TrailPoint]> {
     let mut at = 0usize;
     for row in rows {
         let len = row.len as usize;
         let row_slot = row.index;
-        if row_slot == slot {
+        if row.kind == kind && row_slot == slot {
             return points.get(at..at + len);
         }
         at += len;
@@ -199,6 +317,8 @@ pub struct Snapshot {
     pub trail_rows: Vec<TrailRow>,
     /// The points of [`Snapshot::trail_rows`], in row order.
     pub trail_points: Vec<TrailPoint>,
+    /// The player side table (version 10): one row per active player, in slot order.
+    pub players: Vec<PlayerSnap>,
     /// Whether the world part carries the visual clocks (version 5). `false` for a version 4 dump: its clocks are zero
     /// here and are not vanilla's.
     pub has_clocks: bool,
@@ -211,7 +331,8 @@ pub const DUMP_MAGIC: &[u8; 8] = b"TRSSNAP1";
 /// Decode a snapshot dump. Fails on a wrong magic, an unknown version or a short file. Version 5 carries the visual clocks
 /// in its world part; version 4 (no clocks) still reads, with `has_clocks` false. The trail side table follows the rows
 /// (plan 69, 7c part 4): a u32 row count, a u32 point count, the packed [`TrailRow`]s and [`TrailPoint`]s. A dump that
-/// ends at its rows (written before the table) reads with empty trails.
+/// ends at its rows (written before the table) reads with empty trails. Version 10: the player side table follows the
+/// trail table: a u32 count and the packed [`PlayerSnap`]s (a dump that ends at its trail table reads with none).
 pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
     let world_size = std::mem::size_of::<WorldSnap>();
     let row_size = std::mem::size_of::<EntitySnap>();
@@ -239,21 +360,25 @@ pub fn decode_dump(bytes: &[u8]) -> Result<Snapshot, String> {
         let at = 16 + world_bytes + k * row_size;
         entities.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const EntitySnap) });
     }
-    let (trail_rows, trail_points) = if bytes.len() == rows_end { (Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
-    Ok(Snapshot { world, entities, trail_rows, trail_points, has_clocks })
+    let (trail_rows, trail_points, players) =
+        if bytes.len() == rows_end { (Vec::new(), Vec::new(), Vec::new()) } else { decode_trails(&bytes[rows_end..])? };
+    Ok(Snapshot { world, entities, trail_rows, trail_points, players, has_clocks })
 }
 
-/// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points.
-fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>), String> {
+/// The trail side table at the end of a dump (see [`decode_dump`]): the counts, then the packed rows and points; then
+/// the player side table when present.
+fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>, Vec<PlayerSnap>), String> {
     let (row_size, point_size) = (std::mem::size_of::<TrailRow>(), std::mem::size_of::<TrailPoint>());
     if bytes.len() < 8 {
         return Err(format!("dump has {} bytes after the rows, not a trail table", bytes.len()));
     }
     let nrows = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
     let npoints = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-    if bytes.len() != 8 + nrows * row_size + npoints * point_size {
+    let trail_end = 8 + nrows * row_size + npoints * point_size;
+    if bytes.len() < trail_end {
         return Err(format!("trail table length {} does not match {nrows} rows and {npoints} points", bytes.len() - 8));
     }
+    let players = if bytes.len() == trail_end { Vec::new() } else { decode_players(&bytes[trail_end..])? };
     let mut rows = Vec::with_capacity(nrows);
     for k in 0..nrows {
         let at = 8 + k * row_size;
@@ -267,7 +392,21 @@ fn decode_trails(bytes: &[u8]) -> Result<(Vec<TrailRow>, Vec<TrailPoint>), Strin
         // SAFETY: as above.
         points.push(unsafe { std::ptr::read_unaligned(bytes[at..].as_ptr() as *const TrailPoint) });
     }
-    Ok((rows, points))
+    Ok((rows, points, players))
+}
+
+/// The player side table at the end of a dump: a u32 count, then the packed rows.
+fn decode_players(bytes: &[u8]) -> Result<Vec<PlayerSnap>, String> {
+    let size = std::mem::size_of::<PlayerSnap>();
+    if bytes.len() < 4 {
+        return Err(format!("dump has {} bytes after the trail table, not a player table", bytes.len()));
+    }
+    let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+    if bytes.len() != 4 + n * size {
+        return Err(format!("player table length {} does not match {n} rows", bytes.len() - 4));
+    }
+    // SAFETY: the length was checked above; the type is packed plain data, read unaligned.
+    Ok((0..n).map(|k| unsafe { std::ptr::read_unaligned(bytes[4 + k * size..].as_ptr() as *const PlayerSnap) }).collect())
 }
 
 #[cfg(test)]
@@ -276,11 +415,18 @@ mod trail_tests {
 
     #[test]
     fn a_trail_is_found_by_its_slot_and_its_length_comes_from_the_row() {
-        let rows = [TrailRow { index: 4, type_: 677, len: 2 }, TrailRow { index: 9, type_: 402, len: 3 }];
-        let points: Vec<TrailPoint> = (0..5).map(|k| TrailPoint { x: k as f32, ..TrailPoint::default() }).collect();
+        let rows = [
+            TrailRow { kind: SNAP_NPC, index: 4, type_: 677, len: 2 },
+            TrailRow { kind: SNAP_NPC, index: 9, type_: 402, len: 3 },
+            TrailRow { kind: SNAP_PROJECTILE, index: 4, type_: 34, len: 2 },
+        ];
+        let points: Vec<TrailPoint> = (0..7).map(|k| TrailPoint { x: k as f32, ..TrailPoint::default() }).collect();
         assert_eq!(trail_of(&rows, &points, 4).unwrap().iter().map(|p| p.x).collect::<Vec<_>>(), vec![0.0, 1.0]);
         assert_eq!(trail_of(&rows, &points, 9).unwrap().iter().map(|p| p.x).collect::<Vec<_>>(), vec![2.0, 3.0, 4.0]);
         assert!(trail_of(&rows, &points, 5).is_none());
+        // A projectile row of the same slot is found by its kind only.
+        assert_eq!(trail_of_kind(&rows, &points, SNAP_PROJECTILE, 4).unwrap().iter().map(|p| p.x).collect::<Vec<_>>(), vec![5.0, 6.0]);
+        assert!(trail_of_kind(&rows, &points, SNAP_PROJECTILE, 9).is_none());
     }
 }
 
@@ -339,8 +485,8 @@ mod dump_tests {
     fn a_dump_with_its_trail_table_reads_the_trail_of_each_row() {
         // The C# host writes the trail table after the rows: a u32 row count, a u32 point count, the packed rows and points.
         let row = EntitySnap { kind: SNAP_NPC, index: 4, type_: 677, ..EntitySnap::default() };
-        let trail_row = TrailRow { index: 4, type_: 677, len: 2 };
-        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5 }, TrailPoint { x: 3.0, y: 4.0, rot: -0.5 }];
+        let trail_row = TrailRow { kind: SNAP_NPC, index: 4, type_: 677, len: 2 };
+        let points = [TrailPoint { x: 1.0, y: 2.0, rot: 0.5, dir: 0 }, TrailPoint { x: 3.0, y: 4.0, rot: -0.5, dir: 0 }];
         let mut bytes = Vec::new();
         bytes.extend_from_slice(DUMP_MAGIC);
         bytes.extend_from_slice(&SNAP_VERSION.to_le_bytes());
@@ -365,6 +511,18 @@ mod dump_tests {
         let mut short = bytes.clone();
         short.pop();
         assert!(decode_dump(&short).is_err());
+        // Version 10: the player side table after the trail table.
+        let player = PlayerSnap { index: 0, mounted_center: [10.0, 20.0], grav_dir: -1.0, string_color: 29, owned_counts: [1, 2], name_id: 3, ..PlayerSnap::default() };
+        let mut with_players = bytes.clone();
+        with_players.extend_from_slice(&1u32.to_le_bytes());
+        with_players.extend_from_slice(unsafe { &std::mem::transmute::<PlayerSnap, [u8; std::mem::size_of::<PlayerSnap>()]>(player) });
+        let snap = decode_dump(&with_players).unwrap();
+        assert_eq!(snap.players, vec![player]);
+        assert_eq!(player_of(&snap.players, 0), Some(&player));
+        assert!(player_of(&snap.players, 1).is_none());
+        assert!(decode_dump(&bytes).unwrap().players.is_empty());
+        with_players.pop();
+        assert!(decode_dump(&with_players).is_err());
     }
 }
 

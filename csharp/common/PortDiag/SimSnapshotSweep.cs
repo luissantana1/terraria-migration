@@ -10,7 +10,8 @@ internal static unsafe class SimSnapshotSweep
 {
 	private static int _state;
 	private static SimHost.NativeEntitySnap[] _buf = new SimHost.NativeEntitySnap[2048];
-	private static long _ticks, _rows, _mismatches, _trailRows, _trailPoints;
+	private static long _ticks, _rows, _mismatches, _trailRows, _trailPoints, _projTrailRows, _playerRows;
+	private static SimHost.NativePlayerSnap[] _playerBuf = new SimHost.NativePlayerSnap[256];
 	private static SimHost.NativeTrailRow[] _trailBuf = new SimHost.NativeTrailRow[256];
 	private static SimHost.NativeTrailPoint[] _pointBuf = new SimHost.NativeTrailPoint[1024];
 	private static readonly List<string> _first = new List<string>();
@@ -62,6 +63,26 @@ internal static unsafe class SimSnapshotSweep
 			if (!Same(got, want)) Miss("kind " + got.Kind + " slot " + got.Index + " at tick " + SimHost.Tick);
 		}
 		CheckTrails();
+		CheckPlayers();
+	}
+
+	// Version 10: the player side table. One row per active player, in slot order, each compared with the managed player.
+	private static void CheckPlayers()
+	{
+		int count, status;
+		fixed (SimHost.NativePlayerSnap* p = _playerBuf) status = SimHost.trs_sim_snapshot_read_players(p, _playerBuf.Length, out count);
+		if (status != 0) { Miss("player read status " + status); return; }
+		int at = 0;
+		for (int i = 0; i < 255; i++)
+		{
+			if (!Main.player[i].active) continue;
+			_playerRows++;
+			if (at >= count) { Miss("player row missing: slot " + i + " at tick " + SimHost.Tick); break; }
+			SimHost.NativePlayerSnap got = _playerBuf[at++], want = SimHost.PlayerSnapOf(i);
+			byte* pa = (byte*)&got, pb = (byte*)&want;
+			for (int b = 0; b < sizeof(SimHost.NativePlayerSnap); b++) if (pa[b] != pb[b]) { Miss("player slot " + i + " byte " + b + " at tick " + SimHost.Tick); break; }
+		}
+		if (at != count) Miss("player rows " + count + " expected " + at + " at tick " + SimHost.Tick);
 	}
 
 	// Version 4: the trail side table. Every NPC of a NpcTrailReaders.Types type has one row, in slot order, with its points
@@ -81,23 +102,28 @@ internal static unsafe class SimSnapshotSweep
 		}
 		if (status != 0) { Miss("trail read status " + status); return; }
 		int expectedRows = 0, expectedPoints = 0, at = 0, pool = 0;
-		for (int i = 0; i < Main.maxNPCs; i++)
+		bool stop = false;
+		foreach (byte kind in SimHost.TrailKinds)
 		{
-			if (!SimHost.TrailRowOf(i, out SimHost.NativeTrailRow want)) continue;
-			expectedRows++;
-			expectedPoints += want.Len;
-			_trailRows++;
-			if (at >= rowCount) { Miss("trail row missing: slot " + i + " at tick " + SimHost.Tick); break; }
-			SimHost.NativeTrailRow got = _trailBuf[at];
-			if (got.Index != want.Index || got.Type != want.Type || got.Len != want.Len) Miss("trail row slot " + i + " at tick " + SimHost.Tick);
-			for (int k = 0; k < want.Len; k++)
+			for (int i = 0; i < SimHost.TrailSlots(kind) && !stop; i++)
 			{
-				_trailPoints++;
-				int p = pool + k;
-				if (p >= pointCount || !SamePoint(_pointBuf[p], SimHost.TrailPointOf(i, k))) { Miss("trail point slot " + i + " k " + k + " at tick " + SimHost.Tick); break; }
+				if (!SimHost.TrailRowOf(kind, i, out SimHost.NativeTrailRow want)) continue;
+				expectedRows++;
+				expectedPoints += want.Len;
+				_trailRows++;
+				if (kind == SimHost.SnapProjectile) _projTrailRows++;
+				if (at >= rowCount) { Miss("trail row missing: kind " + kind + " slot " + i + " at tick " + SimHost.Tick); stop = true; break; }
+				SimHost.NativeTrailRow got = _trailBuf[at];
+				if (got.Kind != want.Kind || got.Index != want.Index || got.Type != want.Type || got.Len != want.Len) Miss("trail row kind " + kind + " slot " + i + " at tick " + SimHost.Tick);
+				for (int k = 0; k < want.Len; k++)
+				{
+					_trailPoints++;
+					int p = pool + k;
+					if (p >= pointCount || !SamePoint(_pointBuf[p], SimHost.TrailPointOf(kind, i, k))) { Miss("trail point kind " + kind + " slot " + i + " k " + k + " at tick " + SimHost.Tick); break; }
+				}
+				pool += want.Len;
+				at++;
 			}
-			pool += want.Len;
-			at++;
 		}
 		if (rowCount != expectedRows || pointCount != expectedPoints) Miss("trail rows " + rowCount + " expected " + expectedRows + ", points " + pointCount + " expected " + expectedPoints + " at tick " + SimHost.Tick);
 	}
@@ -125,6 +151,6 @@ internal static unsafe class SimSnapshotSweep
 	internal static void Report()
 	{
 		if (!On) return;
-		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + ", trail points " + _trailPoints + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
+		Console.WriteLine("[SIM] snapshot sweep: ticks " + _ticks + ", rows " + _rows + ", trail rows " + _trailRows + " (projectile " + _projTrailRows + "), trail points " + _trailPoints + ", player rows " + _playerRows + ", mismatches " + _mismatches + (_first.Count == 0 ? "" : "; first: " + string.Join(" | ", _first)));
 	}
 }

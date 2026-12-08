@@ -3887,3 +3887,100 @@ projectile whose AI changes its `aiStyle` or flags (the client uses the defaults
   `GENERIC_RANGES` or a per-case list), rerun `proj-check.sh`, write `tools/proj-sweep-status.json`, regenerate with
   `tools/gen-proj-ported-draw.py`.
 - **Not done here**: no per-type case, no `GetAlpha` case, no snapshot change, no client run.
+
+## 7d2 status (2026-12-08): snapshot version 10, the projectile fields, the owner side table, projectile trails; the owner types draw
+
+**Audit (what the draws read, checked against pristine).** A grep of `proj.*`, `player.*`, `theOwner.*`, `Main.player[proj.owner].*`
+over `DrawProjDirect` (Main.cs 28421-35770), the `DrawProj_*` methods (27949-28380, 35772-36797), `DrawProjWithStarryTrail`
+(38398-38507), the helpers it calls with the projectile (`DrawWhip` via `Projectile.FillWhipControlPoints`, `DrawKite`,
+`DrawTrail`/`DrawContinuousTrail`, `DrawMultisegmentPet`, `DrawTwinsPet`, `TryPetting`), `Projectile.GetAlpha` (80614-81540),
+`GetLastPrismHue`, `GetFairyQueenWeaponsColorFull`, `AI_019_Spears_GetExtensionHitbox`, and the player accessors the draws call
+(`MountedCenter`, `GetArmPosition`, `RotatedRelativePoint`, `ApplyItemPositionOffsetFromMount`, `GetSlowMagicUseRate`).
+- **From the 7d1 list, kept:** `owner`, the instance's `aiStyle` (13 reads), `glowMask`, `bobber`, `ownerHitCheck`,
+  `usesOwnerLight`, `isAPreviewDummy` / `isAPreviewDisplayDoll`, `damage` (one read, Main.cs 35309 `Math.Sqrt(proj.damage / 50)`),
+  `IndexForVisuals` (`key.Index`; `whoAmI` is the row's slot), the trail (`oldPos` 62 reads, `oldRot`, `oldSpriteDirection`);
+  the owner's `MountedCenter`, `direction`, `gravDir`, mount type, `gfxOffY`, velocity, `itemAnimation`/`itemAnimationMax`,
+  the held item's `holdStyle` and type, `shirtColor`, `underShirtColor`/`body`, `stringColor`, `stealth`/`shroomiteStealth`,
+  `ghostFade`, `petting`, `ownedProjectileCounts` (only 722 and 970 are read), `maxMinions`, `dead`, `wet` (GetAlpha), the
+  `GetArmPosition` result.
+- **Dropped:** `hostile` (no draw reads it); the owner's `netOffset` (a client's smoothing of remote players, 0 on a server: the
+  native client keeps its own if it ever needs one).
+- **Added (the 7d1 list missed them):** the projectile's `extraUpdates` (the whips' `MaxUpdates`); the owner's `fullRotation`,
+  `mount.PlayerOffset`, the sleeping and sitting offsets (`RotatedRelativePoint`), `bodyFrame` width and height, the held item's
+  `useStyle`, `ranged`, `fishingPole`, `ItemID.Sets.Yoyo` / `IsAKite` (`ApplyItemPositionOffsetFromMount`, the stealth tints) and
+  its sample's `useAnimation` (`FillWhipControlPoints`), `head` (the head-12 check on the pet at 34967), `setVortex`, `slowMagicUse`,
+  `meleeSpeed` (spears), `whipRangeMultiplier` (whips), `cPet` (the continuous trail's colour), `isDisplayDollOrInanimate`, and
+  the owner's name as an index into the 52 developer names of `GetLastPrismHue` / `GetFairyQueenWeaponsColorFull`.
+- **Not snapshot data:** the dye shaders of `GetProjectileDesiredShader` (`minion`, the owner's `cMinion`, `cGrapple`, `cLight`
+  and the per-type dyes) are 7g; `drawLayer` comes from the defaults (the layer order is a later step); the local player's
+  interaction checks (`TryPetting`, the void lens, the money trough, the golf prediction line) read the client's own player.
+
+**Design decision: a player side table, not wider rows.** The owner state is ~140 bytes; on `EntitySnap` it would be paid by every
+row (13-35k rows per run). It is a side table instead, one `PlayerSnap` row per active player in slot order (FFI
+`trs_sim_snapshot_push_players`, `trs_sim_snapshot_read_players`, `trs_sim_player_layout`; the dump appends it after the trail
+table; `player_of(table, slot)`). Fields the player's entity row already has (position, size, velocity, `direction`,
+`bodyFrame.Y` as `frame`, the held type, `dead`) are not repeated. Pure accessors are packed as their results (`MountedCenter`,
+`GetArmPosition()`, the sleeping and sitting offsets); `RotatedRelativePoint` and `ApplyItemPositionOffsetFromMount` (one
+position-dependent case, mount 54 with type 186) are to be ported from the raw fields. The projectile's own fields are small and
+go on the row: `owner`, `glow_mask`, `visual_index` (i16), `extra_updates` (u8), `damage` (i32); a projectile row's `ai_style` is
+the instance's value and its `status` carries the flags in bits 16-20 (`SNAP_STATUS_PROJ_*`). Row size 184 -> 195 bytes.
+
+**Trail table extended to projectiles.** `TrailRow` gains `kind` (NPC rows first, then projectile rows, each in slot order) and
+`TrailPoint` gains `dir` (`oldSpriteDirection[k]`, 0 for NPCs): 12 -> 13 bytes each. `trail_of` keeps its NPC meaning;
+`trail_of_kind` reads either kind. The projectile set is generated: `tools/gen-proj-trail-readers.py` (`--check`, `--report`)
+scans `DrawProjDirect` with the NPC generator's block scan (imported from `gen-npc-trail-readers.py`), counts as a reader every
+line that names the trail, calls a Main.cs method that reads it (to a fixed point: `DrawProj_TrueNightsEdge`,
+`DrawProjWithStarryTrail`, `DrawKite`, `DrawTrail`, `DrawContinuousTrail`, `DrawMultisegmentPet`) or calls a vertex-strip
+drawer (`.Draw(proj`), and evaluates each guard over (type, aiStyle) with the type sets expanded (`IsAGolfBall`, `IsAPhaseblade`,
+`DespawnItemIcon`). The predicate uses the instance's `aiStyle` (some AIs change it): 76 readers -> 127 types + aiStyles 160
+(kites) and 174 (multisegment pets). Outputs `csharp/common/PortDiag/ProjTrailReaders.g.cs` (`IsReader`, `DevNames`, `NameId`)
+and `rust/crates/trs_present/src/proj_trail_readers.rs` (`is_trail_reader`, `DEV_NAMES`, `dev_name`, with a test). A row's
+length is the projectile's own array length (`TrailCacheLength[type]`).
+
+**Snapshot version 10** (`snapshot.rs` `SNAP_VERSION` 10, `SimHost.SnapVersion` 10); `SimHost.ProjectileRow`, `PlayerSnapOf`,
+`PackTrails` (both kinds), `WriteDump`; the layout self-check adds the player row and prints the version; `SimSnapshotSweep`
+compares every projectile row byte for byte (as before, now with the new fields), every trail row and point of both kinds, and
+every player side-table row with `PlayerSnapOf`, and checks the player row count.
+
+**Presentation inputs.** `trs_present::proj_draw`: `ProjDraw<'a>` gains `preview_dummy`, `preview_display_doll`, `owner_index`,
+`who_am_i`, `visual_index`, `damage`, `extra_updates`, `owner: ProjOwner` (the owner state above; `ProjOwner::default()` is a
+fresh `Player`, what `Main.player[255]` holds) and `trail: &[ProjTrailPoint]`; the old `owner_direction` / `owner_grav` are
+`owner.direction` / `owner.grav_dir`. `proj_sweep_check` feeds the probe's owner and trail. `trs_client/src/projectiles.rs`:
+the instance values come from the row (the native defaults table is no longer used), the owner from `owner_of` (the player row
+plus the side-table row; a fresh `Player` when the slot has none, as vanilla's slot 255), `owner_light` at the owner's
+`MountedCenter` for `usesOwnerLight`, the trail from `trail_for` for the reader types. **The layer now draws all 378 listed
+types** (the 27 owner types 57-62, 107, 213-224, 252, 369, 427-430, 509, 609, 610, 698, 1040, 1129 included; was 351).
+
+| Check | Result |
+|---|---|
+| Snapshot sweep, slot 1, `NPC_LIVE=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1`, The_Dope_Base, 600 ticks (`reports/run-server-68588.log`) | `[SIM] layout ok: ... entity=195/195 world=50/50 trailRow=13/13 trailPoint=13/13 player=141/141 version=10`; `snapshot sweep: ticks 718, rows 13348, trail rows 0 (projectile 0), trail points 0, player rows 599, mismatches 0`; `unhandled=0` |
+| Same with `PROJECTILE_AI_CENSUS=1` (1,129 types spawned; `run-server-68738.log`) | `snapshot sweep: ticks 718, rows 34594, trail rows 2117 (projectile 2117), trail points 38980, player rows 599, mismatches 0` |
+| Dumps (`SIM_SNAPSHOT_DUMP`, census, 300 and 130 ticks: `run-server-69122.log`, `run-server-69407.log`) | 37 projectile rows with `owner` (255: the census owner), `ai_style`, `damage`, `visual_index` set on every row, `extra_updates` on 9; 23 projectile trail rows, 420 points (110 with `dir` 1); 312's `glow_mask` set; one player row. No census row had a status flag at the dumped tick (the owner types die without an active owner); the sweep compares the flags of every row of every tick |
+| The one `[PROJECTILE] MISMATCH tick -1 Kill type=1080` line | pre-existing in `PROJECTILE_LIVE` runs (`run-server-117981.log` and older), not from this change |
+| Builds | `build-server.sh`, `build-host.sh`, `build-draw-probe.sh`: errors=0 |
+| Tests | `cargo test --release -q -p trs_present -p trs_client`: 186 and 27 passed; `-p terraria_rs`: 1539 passed (the FFI round trip with a projectile trail row and two player rows, the dump with the player table) |
+| Projectile sweep (`proj-check.sh r7d2`) | types 1136; PASS 379; DRAW 0, NO_PORT_PATH 757, THROWS 21, UNSTABLE 0; the status file is identical to `tools/proj-sweep-status.json` |
+| NPC sweep (`V1=j1 V2=j2 check.sh r7d2`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-trail-readers.py --check`, `gen-proj-ported-draw.py --check`, `gen-proj-draw-tables.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The client run itself is not done (the play test waits for the quiet machine). No census projectile had an active
+owner, so the dumps show owner 255 only; the player table's packing is checked on the run's player (599 rows). The trail set
+is a superset by construction (an unknown condition admits the pair). `PlayerSnap` holds the values after the tick; vanilla's
+draw reads the same values (nothing writes them between the update and the draw on a client).
+
+## Handoff (after 7d2)
+
+- **Numbers.** Snapshot **version 10**; the sweep 0 mismatches on both runs above. Projectile sweep 379 PASS (unchanged), NPC sweep
+  685 PASS, flag-off snapshot identical. The client layer draws 378 types (all of `PORTED_DRAW`).
+- **Where the fields are.** Projectile row: `owner`, `glow_mask`, `visual_index`, `extra_updates`, `damage`, `ai_style`, status
+  bits 16-20. Player side table `PlayerSnap` (`snapshot.rs`; C# `NativePlayerSnap`, `SimHost.PlayerSnapOf`). Trail table:
+  `kind`, `dir`; projectile rows by `ProjTrailReaders.IsReader(type, aiStyle)`. Presentation: `ProjDraw.owner` (`ProjOwner`),
+  `ProjDraw.trail`, the client's `owner_of` / `trail_for`.
+- **Still missing for 7d3-7d6:** ports of `Player.RotatedRelativePoint` and `ApplyItemPositionOffsetFromMount` from the
+  `ProjOwner` fields (7d5/7d6: yoyo strings, fishing lines, spears, flails); `ItemID.Sets` the held projectiles name by type
+  (golf clubs at 31553, the fishing-pole string colours at 36362-36392 read the held type, which is there); the `DEV_NAMES`
+  colour tables (Last Prism, the Empress weapons) when those cases are ported; the probe feeds only a fresh owner and the
+  4-state trail, so owner-dependent branches need probe states with a non-default owner when their cases are ported; the dye
+  shaders (7g).
+- **Not done here:** no per-type case, no client run.

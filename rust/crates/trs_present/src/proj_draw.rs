@@ -21,9 +21,149 @@ use trs_render::{Blend, Sprite, TextureId};
 use crate::npc_draw::{clerp, cmul, Rgba};
 use crate::proj_draw_tables::{alpha_case, draw_case, proj_frames};
 
-/// What the generic draw reads from the projectile, its owner and the frame.
+/// One entry of a projectile's trail (snapshot version 10, the trail side table): `oldPos[k]`, `oldRot[k]`,
+/// `oldSpriteDirection[k]`, newest first as vanilla's arrays.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ProjTrailPoint {
+    pub pos: [f32; 2],
+    pub rot: f32,
+    pub sprite_direction: i32,
+}
+
+/// The owner's state the projectile draws read through `Main.player[proj.owner]` (plan 69, 7d2; snapshot version 10: the
+/// player's entity row and its player side-table row). Checked against pristine `DrawProjDirect` (Main.cs 28421-35770),
+/// the `DrawProj_*` methods, `DrawProjWithStarryTrail`, `DrawWhip` (`Projectile.FillWhipControlPoints`), `DrawKite`,
+/// `DrawContinuousTrail`, `Projectile.GetAlpha`, `GetLastPrismHue`, `GetFairyQueenWeaponsColorFull` and
+/// `AI_019_Spears_GetExtensionHitbox`. [`ProjOwner::default`] is a fresh `Player` (what `Main.player[255]`, the world's
+/// owner slot, holds).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ProjDraw {
+pub struct ProjOwner {
+    /// The slot (`whoAmI`).
+    pub index: i32,
+    /// `position`, `width`, `height`, `velocity`, `direction`, `gravDir`, `dead` (the entity row).
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub velocity: [f32; 2],
+    pub direction: i32,
+    pub grav_dir: f32,
+    pub dead: bool,
+    /// `MountedCenter`, `gfxOffY`, `fullRotation`.
+    pub mounted_center: [f32; 2],
+    pub gfx_off_y: f32,
+    pub full_rotation: f32,
+    /// `mount.Type` when `mount.Active`, else -1; `mount.PlayerOffset`.
+    pub mount_type: i32,
+    pub mount_player_offset: i32,
+    /// `GetArmPosition()`.
+    pub arm_position: [f32; 2],
+    /// `sleeping.isSleeping` and its offset; `sitting.isSitting`, its offset and seat adjustment (`RotatedRelativePoint`).
+    pub sleeping: bool,
+    pub sleep_offset: [f32; 2],
+    pub sitting: bool,
+    pub sit_offset: [f32; 2],
+    pub sit_seat: f32,
+    /// `bodyFrame` Y (pixels), Width, Height.
+    pub body_frame: [i32; 3],
+    pub item_animation: i32,
+    pub item_animation_max: i32,
+    /// The held item (`inventory[selectedItem]`): type, `holdStyle`, `useStyle`, the sample's `useAnimation`, `ranged`,
+    /// `fishingPole != 0`, `ItemID.Sets.Yoyo`, `ItemID.Sets.IsAKite`.
+    pub held_type: i32,
+    pub held_hold_style: i32,
+    pub held_use_style: i32,
+    pub held_use_animation: i32,
+    pub held_ranged: bool,
+    pub held_fishing_pole: bool,
+    pub held_yoyo: bool,
+    pub held_kite: bool,
+    pub shirt_color: Rgba,
+    pub under_shirt_color: Rgba,
+    pub head: i32,
+    pub body: i32,
+    pub string_color: i32,
+    pub stealth: f32,
+    pub shroomite_stealth: bool,
+    pub set_vortex: bool,
+    pub ghost_fade: f32,
+    pub melee_speed: f32,
+    pub whip_range_multiplier: f32,
+    pub max_minions: i32,
+    /// `petting.proj` when `petting.isPetting`.
+    pub petting: Option<i32>,
+    /// `ownedProjectileCounts[722]`, `[970]`.
+    pub owned_722: i32,
+    pub owned_970: i32,
+    pub c_pet: i32,
+    pub wet: bool,
+    pub slow_magic_use: bool,
+    pub display_doll: bool,
+    /// The developer name index + 1 (`crate::proj_trail_readers::DEV_NAMES`), 0 for any other name.
+    pub name_id: u8,
+}
+
+impl Default for ProjOwner {
+    /// A fresh `Player`'s values (Player.cs field initialisers: 20x42, direction 1, gravDir 1, bodyFrame 40x56, stealth 1,
+    /// meleeSpeed 1, maxMinions 1, head/body -1, the default shirt colours, no mount).
+    fn default() -> Self {
+        ProjOwner {
+            index: 255,
+            position: [0.0; 2],
+            width: 20,
+            height: 42,
+            velocity: [0.0; 2],
+            direction: 1,
+            grav_dir: 1.0,
+            dead: false,
+            mounted_center: [10.0, 21.0],
+            gfx_off_y: 0.0,
+            full_rotation: 0.0,
+            mount_type: -1,
+            mount_player_offset: 0,
+            arm_position: [0.0; 2],
+            sleeping: false,
+            sleep_offset: [0.0; 2],
+            sitting: false,
+            sit_offset: [0.0; 2],
+            sit_seat: 0.0,
+            body_frame: [0, 40, 56],
+            item_animation: 0,
+            item_animation_max: 0,
+            held_type: 0,
+            held_hold_style: 0,
+            held_use_style: 0,
+            held_use_animation: 0,
+            held_ranged: false,
+            held_fishing_pole: false,
+            held_yoyo: false,
+            held_kite: false,
+            shirt_color: [175, 165, 140, 255],
+            under_shirt_color: [160, 180, 215, 255],
+            head: -1,
+            body: -1,
+            string_color: 0,
+            stealth: 1.0,
+            shroomite_stealth: false,
+            set_vortex: false,
+            ghost_fade: 0.0,
+            melee_speed: 1.0,
+            whip_range_multiplier: 0.0,
+            max_minions: 1,
+            petting: None,
+            owned_722: 0,
+            owned_970: 0,
+            c_pet: 0,
+            wet: false,
+            slow_magic_use: false,
+            display_doll: false,
+            name_id: 0,
+        }
+    }
+}
+
+/// What the projectile draw reads from the projectile, its owner and the frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProjDraw<'a> {
     pub proj_type: i32,
     /// `aiStyle` (the instance's value).
     pub ai_style: i32,
@@ -47,12 +187,23 @@ pub struct ProjDraw {
     pub bobber: bool,
     pub owner_hit_check: bool,
     pub uses_owner_light: bool,
+    /// `isAPreviewDummy`, `isAPreviewDisplayDoll` (false for the world's projectiles).
+    pub preview_dummy: bool,
+    pub preview_display_doll: bool,
+    /// `owner` (the slot), `whoAmI`, `IndexForVisuals`, `damage`, `extraUpdates`.
+    pub owner_index: i32,
+    pub who_am_i: i32,
+    pub visual_index: i32,
+    pub damage: i32,
+    pub extra_updates: i32,
     /// `Lighting.GetColor` at the projectile's centre, and at the owner's `MountedCenter` (for `usesOwnerLight`).
     pub light: Rgba,
     pub owner_light: Rgba,
-    /// The owner's `direction` and `gravDir` (`ownerHitCheck` under reversed gravity).
-    pub owner_direction: i32,
-    pub owner_grav: f32,
+    /// `Main.player[owner]` (`ownerHitCheck` under reversed gravity reads its `direction` and `gravDir`).
+    pub owner: ProjOwner,
+    /// The trail (`oldPos`, `oldRot`, `oldSpriteDirection`); empty when the type's draw does not read it
+    /// ([`crate::proj_trail_readers::is_trail_reader`]).
+    pub trail: &'a [ProjTrailPoint],
     pub screen: [f32; 2],
     /// `Main.GlobalTimeWrappedHourly` (the `PhoenixQuivered` sparkle).
     pub global_time: f32,
@@ -334,10 +485,10 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
         return Route::Generic;
     }
     // 35567-35624: the single-sheet draw of a non-bobber.
-    if p.owner_hit_check && p.owner_grav == -1f32 {
-        if p.owner_direction == 1 {
+    if p.owner_hit_check && p.owner.grav_dir == -1f32 {
+        if p.owner.direction == 1 {
             flip = true;
-        } else if p.owner_direction == -1 {
+        } else if p.owner.direction == -1 {
             flip = false;
         }
     }
@@ -356,7 +507,7 @@ pub fn draw(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &Sheets,
 mod tests {
     use super::*;
 
-    fn base(t: i32) -> ProjDraw {
+    fn base(t: i32) -> ProjDraw<'static> {
         ProjDraw {
             proj_type: t,
             ai_style: 1,
@@ -377,10 +528,17 @@ mod tests {
             bobber: false,
             owner_hit_check: false,
             uses_owner_light: false,
+            preview_dummy: false,
+            preview_display_doll: false,
+            owner_index: 0,
+            who_am_i: 0,
+            visual_index: 0,
+            damage: 0,
+            extra_updates: 0,
             light: [0, 0, 0, 255],
             owner_light: [0, 0, 0, 255],
-            owner_direction: 1,
-            owner_grav: 1f32,
+            owner: ProjOwner::default(),
+            trail: &[],
             screen: [6000f32, 4500f32],
             global_time: 45.5f32,
         }
@@ -403,5 +561,19 @@ mod tests {
         assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Case(28456));
         assert_eq!(route(&base(229)), Route::Case(28430));
         assert!(matches!(route(&base(9)), Route::Case(_)));
+    }
+
+    /// `ownerHitCheck` under the owner's reversed gravity flips by the owner's facing (35567-35574): a drill (57) of an
+    /// owner facing right is drawn flipped, facing left not.
+    #[test]
+    fn owner_hit_check_reads_the_owner() {
+        let up = ProjOwner { grav_dir: -1.0, direction: 1, ..ProjOwner::default() };
+        let p = ProjDraw { ai_style: 20, owner_hit_check: true, uses_owner_light: true, owner: up, ..base(57) };
+        let mut out = Vec::new();
+        assert_eq!(draw(&p, TextureId(1), (22, 22), &Sheets::default(), &mut out), Route::Generic);
+        assert!(out[0].flip_x);
+        let mut out = Vec::new();
+        draw(&ProjDraw { owner: ProjOwner { direction: -1, ..up }, ..p }, TextureId(1), (22, 22), &Sheets::default(), &mut out);
+        assert!(!out[0].flip_x);
     }
 }

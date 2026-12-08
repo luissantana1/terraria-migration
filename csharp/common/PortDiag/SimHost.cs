@@ -88,6 +88,39 @@ internal static unsafe class SimHost
 		public fixed float LocalAiPre[4];
 		public int TownVariant;
 		public int AltTexture;
+		// Snapshot version 10 (plan 69, 7d2): a projectile's owner, glowMask, IndexForVisuals (key.Index), extraUpdates and
+		// damage; a projectile row's AiStyle is the instance's aiStyle and its Status has the flags of bits 16-20.
+		public short Owner, GlowMask, VisualIndex;
+		public byte ExtraUpdates;
+		public int Damage;
+	}
+
+	// Snapshot version 10 (plan 69, 7d2): the player side table (PlayerSnap in terraria_rs sim/snapshot.rs): the owner state
+	// the projectile draw reads through Main.player[proj.owner], one row per active player in slot order.
+	[StructLayout(LayoutKind.Sequential, Pack = 1)]
+	internal struct NativePlayerSnap
+	{
+		public int Index;
+		public float MountedCenterX, MountedCenterY;
+		public float GfxOffY, GravDir, FullRotation;
+		public int MountType, MountPlayerOffset;
+		public float ArmX, ArmY;
+		public float SleepOffsetX, SleepOffsetY;
+		public float SitOffsetX, SitOffsetY, SitSeat;
+		public int ItemAnimation, ItemAnimationMax;
+		public int HeldHoldStyle, HeldUseStyle, HeldUseAnimation;
+		public short BodyFrameWidth, BodyFrameHeight;
+		public fixed byte ShirtColor[4];
+		public fixed byte UnderShirtColor[4];
+		public int Head, Body;
+		public int StringColor;
+		public float Stealth, GhostFade, MeleeSpeed, WhipRangeMultiplier;
+		public int MaxMinions;
+		public int PettingProj;
+		public fixed short OwnedCounts[2];
+		public int CPet;
+		public uint Flags;
+		public byte NameId;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -114,6 +147,8 @@ internal static unsafe class SimHost
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
 	internal struct NativeTrailRow
 	{
+		// Version 10: the kind (SnapNpc or SnapProjectile); the NPC rows come first, then the projectile rows.
+		public byte Kind;
 		public int Index, Type, Len;
 	}
 
@@ -121,6 +156,8 @@ internal static unsafe class SimHost
 	internal struct NativeTrailPoint
 	{
 		public float X, Y, Rot;
+		// Version 10: a projectile's oldSpriteDirection[k] (0 for an NPC).
+		public sbyte Dir;
 	}
 
 	// The NPC types whose draw reads oldPos or oldRot: NpcTrailReaders.Types, generated from pristine Main.cs by
@@ -145,11 +182,14 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 9;
+	internal const uint SnapVersion = 10;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_trail_layout(out int row, out int point);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_players(NativePlayerSnap* rows, int count);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_players(NativePlayerSnap* rows, int capacity, out int count);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_player_layout(out int row);
 
 	// Step 1d part 8: true when the pumps and the host queue presentation as effects (SIM_EFFECTS=1, set in On).
 	internal static bool EffectsDeferred;
@@ -199,7 +239,9 @@ internal static unsafe class SimHost
 		int trailRow, trailPoint;
 		bool trailOk = trs_sim_trail_layout(out trailRow, out trailPoint) == 0 && trailRow == sizeof(NativeTrailRow) && trailPoint == sizeof(NativeTrailPoint);
 		ok &= trailOk;
-		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint));
+		int playerRow;
+		ok &= trs_sim_player_layout(out playerRow) == 0 && playerRow == sizeof(NativePlayerSnap);
+		Console.WriteLine("[SIM] layout " + (ok ? "ok" : "MISMATCH") + ": input=" + input + "/" + sizeof(NativePlayerInput) + " sync=" + sync + "/" + sizeof(NativePlayerSync) + " effect=" + effect + "/" + sizeof(NativeEffect) + " entity=" + entity + "/" + sizeof(NativeEntitySnap) + " world=" + world + "/" + sizeof(NativeWorldSnap) + " trailRow=" + trailRow + "/" + sizeof(NativeTrailRow) + " trailPoint=" + trailPoint + "/" + sizeof(NativeTrailPoint) + " player=" + playerRow + "/" + sizeof(NativePlayerSnap) + " version=" + snapVersion);
 		return ok;
 	}
 
@@ -283,9 +325,12 @@ internal static unsafe class SimHost
 		int nt, np;
 		PackTrails(out nt, out np);
 		fixed (NativeTrailRow* pr = _trailRows) fixed (NativeTrailPoint* pp = _trailPoints) trs_sim_snapshot_push_trails(pr, nt, pp, np);
+		int npl = 0;
+		for (int i = 0; i < 255; i++) if (Main.player[i].active) _playerRows[npl++] = PlayerSnapOf(i);
+		fixed (NativePlayerSnap* pp = _playerRows) trs_sim_snapshot_push_players(pp, npl);
 		trs_sim_snapshot_publish();
 		Entities += n;
-		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np);
+		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
 	}
 
 	// Version 4: the trail side table, from the NPCs in NpcTrailReaders.Types (slot order). Each row's length is the set's
@@ -293,33 +338,107 @@ internal static unsafe class SimHost
 	private static NativeTrailRow[] _trailRows = new NativeTrailRow[256];
 	private static NativeTrailPoint[] _trailPoints = new NativeTrailPoint[1024];
 
-	internal static bool TrailRowOf(int i, out NativeTrailRow row)
+	// Version 10: projectile rows too (ProjTrailReaders.IsReader(type, the instance's aiStyle), generated by
+	// tools/gen-proj-trail-readers.py); their length is the projectile's own array length (SetDefaults sizes it to
+	// ProjectileID.Sets.TrailCacheLength[type]) and their points carry oldSpriteDirection.
+	internal static bool TrailRowOf(byte kind, int i, out NativeTrailRow row)
 	{
-		NPC n = Main.npc[i];
 		row = default;
-		if (!n.active || !NpcTrailReaders.Types.Contains(n.type)) return false;
-		row = new NativeTrailRow { Index = i, Type = n.type, Len = Terraria.ID.NPCID.Sets.TrailCacheLength[n.type] };
+		if (kind == SnapNpc)
+		{
+			NPC n = Main.npc[i];
+			if (!n.active || !NpcTrailReaders.Types.Contains(n.type)) return false;
+			row = new NativeTrailRow { Kind = SnapNpc, Index = i, Type = n.type, Len = Terraria.ID.NPCID.Sets.TrailCacheLength[n.type] };
+			return true;
+		}
+		Projectile j = Main.projectile[i];
+		if (!j.active || !ProjTrailReaders.IsReader(j.type, j.aiStyle)) return false;
+		row = new NativeTrailRow { Kind = SnapProjectile, Index = i, Type = j.type, Len = j.oldPos.Length };
 		return true;
 	}
 
-	internal static NativeTrailPoint TrailPointOf(int i, int k)
+	internal static NativeTrailPoint TrailPointOf(byte kind, int i, int k)
 	{
-		NPC n = Main.npc[i];
-		return new NativeTrailPoint { X = n.oldPos[k].X, Y = n.oldPos[k].Y, Rot = n.oldRot[k] };
+		if (kind == SnapNpc)
+		{
+			NPC n = Main.npc[i];
+			return new NativeTrailPoint { X = n.oldPos[k].X, Y = n.oldPos[k].Y, Rot = n.oldRot[k] };
+		}
+		Projectile j = Main.projectile[i];
+		return new NativeTrailPoint { X = j.oldPos[k].X, Y = j.oldPos[k].Y, Rot = j.oldRot[k], Dir = (sbyte)j.oldSpriteDirection[k] };
 	}
+
+	internal static readonly byte[] TrailKinds = { SnapNpc, SnapProjectile };
+
+	internal static int TrailSlots(byte kind) => kind == SnapNpc ? Main.maxNPCs : Main.maxProjectiles;
 
 	private static void PackTrails(out int nRows, out int nPoints)
 	{
 		nRows = 0;
 		nPoints = 0;
-		for (int i = 0; i < Main.maxNPCs; i++)
+		foreach (byte kind in TrailKinds)
 		{
-			if (!TrailRowOf(i, out NativeTrailRow row)) continue;
-			if (nRows == _trailRows.Length) Array.Resize(ref _trailRows, nRows * 2);
-			while (nPoints + row.Len > _trailPoints.Length) Array.Resize(ref _trailPoints, _trailPoints.Length * 2);
-			_trailRows[nRows++] = row;
-			for (int k = 0; k < row.Len; k++) _trailPoints[nPoints++] = TrailPointOf(i, k);
+			for (int i = 0; i < TrailSlots(kind); i++)
+			{
+				if (!TrailRowOf(kind, i, out NativeTrailRow row)) continue;
+				if (nRows == _trailRows.Length) Array.Resize(ref _trailRows, nRows * 2);
+				while (nPoints + row.Len > _trailPoints.Length) Array.Resize(ref _trailPoints, _trailPoints.Length * 2);
+				_trailRows[nRows++] = row;
+				for (int k = 0; k < row.Len; k++) _trailPoints[nPoints++] = TrailPointOf(kind, i, k);
+			}
 		}
+	}
+
+	private static readonly NativePlayerSnap[] _playerRows = new NativePlayerSnap[256];
+
+	// Version 10 (plan 69, 7d2): the player side table row of slot i. MountedCenter and GetArmPosition() are pure
+	// accessors of the player's state after the tick, packed as their results; the sleeping and sitting offsets likewise
+	// (GetSleepingOffsetInfo, GetSittingOffsetInfo). The held item is inventory[selectedItem] (Player.HeldItem).
+	internal static NativePlayerSnap PlayerSnapOf(int i)
+	{
+		Player p = Main.player[i];
+		Item held = p.inventory[p.selectedItem];
+		var r = new NativePlayerSnap
+		{
+			Index = i,
+			MountedCenterX = p.MountedCenter.X, MountedCenterY = p.MountedCenter.Y,
+			GfxOffY = p.gfxOffY, GravDir = p.gravDir, FullRotation = p.fullRotation,
+			MountType = p.mount.Active ? p.mount.Type : -1,
+			MountPlayerOffset = p.mount.PlayerOffset,
+			ItemAnimation = p.itemAnimation, ItemAnimationMax = p.itemAnimationMax,
+			HeldHoldStyle = held.holdStyle, HeldUseStyle = held.useStyle,
+			HeldUseAnimation = Terraria.ID.ContentSamples.ItemsByType.TryGetValue(held.type, out Item sample) ? sample.useAnimation : 0,
+			BodyFrameWidth = (short)p.bodyFrame.Width, BodyFrameHeight = (short)p.bodyFrame.Height,
+			Head = p.head, Body = p.body, StringColor = p.stringColor,
+			Stealth = p.stealth, GhostFade = p.ghostFade, MeleeSpeed = p.meleeSpeed, WhipRangeMultiplier = p.whipRangeMultiplier,
+			MaxMinions = p.maxMinions, PettingProj = p.petting.proj, CPet = p.cPet,
+			NameId = ProjTrailReaders.NameId(p.name),
+		};
+		Vector2 arm = p.GetArmPosition();
+		r.ArmX = arm.X; r.ArmY = arm.Y;
+		p.sleeping.GetSleepingOffsetInfo(p, out Vector2 sleep);
+		r.SleepOffsetX = sleep.X; r.SleepOffsetY = sleep.Y;
+		p.sitting.GetSittingOffsetInfo(p, out Vector2 sit, out float seat);
+		r.SitOffsetX = sit.X; r.SitOffsetY = sit.Y; r.SitSeat = seat;
+		r.ShirtColor[0] = p.shirtColor.R; r.ShirtColor[1] = p.shirtColor.G; r.ShirtColor[2] = p.shirtColor.B; r.ShirtColor[3] = p.shirtColor.A;
+		r.UnderShirtColor[0] = p.underShirtColor.R; r.UnderShirtColor[1] = p.underShirtColor.G; r.UnderShirtColor[2] = p.underShirtColor.B; r.UnderShirtColor[3] = p.underShirtColor.A;
+		r.OwnedCounts[0] = (short)p.ownedProjectileCounts[722];
+		r.OwnedCounts[1] = (short)p.ownedProjectileCounts[970];
+		uint f = 0;
+		if (p.sleeping.isSleeping) f |= 1u << 0;
+		if (p.sitting.isSitting) f |= 1u << 1;
+		if (held.ranged) f |= 1u << 2;
+		if (held.fishingPole != 0) f |= 1u << 3;
+		if (held.type > 0 && Terraria.ID.ItemID.Sets.Yoyo[held.type]) f |= 1u << 4;
+		if (held.type > 0 && Terraria.ID.ItemID.Sets.IsAKite[held.type]) f |= 1u << 5;
+		if (p.shroomiteStealth) f |= 1u << 6;
+		if (p.setVortex) f |= 1u << 7;
+		if (p.wet) f |= 1u << 8;
+		if (p.slowMagicUse) f |= 1u << 9;
+		if (p.isDisplayDollOrInanimate) f |= 1u << 10;
+		if (p.petting.isPetting) f |= 1u << 11;
+		r.Flags = f;
+		return r;
 	}
 
 	// Snapshot dump (`SIM_SNAPSHOT_DUMP=<path>`, plan 69 7a): the latest tick's snapshot, in the layout of
@@ -330,11 +449,12 @@ internal static unsafe class SimHost
 	// The dump: the header, the world part, the rows, then (plan 69, 7c part 4) the trail side table: a u32 row count, a
 	// u32 point count, the packed trail rows and the packed trail points. Terraria_rs::sim::snapshot::decode_dump reads
 	// a dump with or without the table.
-	private static void WriteDump(NativeWorldSnap world, int n, int nt, int np)
+	// Version 10: then the player side table (a u32 count and the packed NativePlayerSnap rows).
+	private static void WriteDump(NativeWorldSnap world, int n, int nt, int np, int npl)
 	{
-		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint);
+		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint), pls = sizeof(NativePlayerSnap);
 		int trailAt = 16 + ws + n * rs;
-		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps];
+		byte[] bytes = new byte[trailAt + 8 + nt * trs + np * tps + 4 + npl * pls];
 		byte[] magic = { (byte)'T', (byte)'R', (byte)'S', (byte)'S', (byte)'N', (byte)'A', (byte)'P', (byte)'1' };
 		for (int i = 0; i < 8; i++) bytes[i] = magic[i];
 		WriteU32(bytes, 8, SnapVersion);
@@ -364,6 +484,15 @@ internal static unsafe class SimHost
 			byte* pp = (byte*)&tp;
 			for (int i = 0; i < tps; i++) bytes[tat + i] = pp[i];
 			tat += tps;
+		}
+		WriteU32(bytes, tat, (uint)npl);
+		tat += 4;
+		for (int k = 0; k < npl; k++)
+		{
+			NativePlayerSnap prow = _playerRows[k];
+			byte* pq = (byte*)&prow;
+			for (int i = 0; i < pls; i++) bytes[tat + i] = pq[i];
+			tat += pls;
 		}
 		System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}
@@ -572,6 +701,20 @@ internal static unsafe class SimHost
 		for (int k = 0; k < 3; k++) r.LocalAi[k] = j.localAI[k];
 		r.GfxOffY = j.gfxOffY;
 		r.Hide = (byte)(j.hide ? 1 : 0);
+		// Version 10 (plan 69, 7d2): the instance's aiStyle, the flags, owner, glowMask, IndexForVisuals, extraUpdates, damage.
+		r.AiStyle = j.aiStyle;
+		uint b = 0;
+		if (j.bobber) b |= 1u << 16;
+		if (j.ownerHitCheck) b |= 1u << 17;
+		if (j.usesOwnerLight) b |= 1u << 18;
+		if (j.isAPreviewDummy) b |= 1u << 19;
+		if (j.isAPreviewDisplayDoll) b |= 1u << 20;
+		r.Status = b;
+		r.Owner = (short)j.owner;
+		r.GlowMask = j.glowMask;
+		r.VisualIndex = (short)j.IndexForVisuals;
+		r.ExtraUpdates = (byte)j.extraUpdates;
+		r.Damage = j.damage;
 		return r;
 	}
 

@@ -1072,7 +1072,7 @@ mod tests {
         // 677 reads its trail from the dump's trail table: a row with no trail (an older dump) keeps the stand-in box.
         let mut n = Npcs::new(vec![Row::of(&row(4, 677)), Row::of(&row(5, 677))]);
         assert_eq!(n.stand_in_views().len(), 2);
-        n = n.with_trails(vec![TrailRow { index: 4, type_: 677, len: 2 }], vec![TrailPoint::default(), TrailPoint::default()]);
+        n = n.with_trails(vec![TrailRow { kind: SNAP_NPC, index: 4, type_: 677, len: 2 }], vec![TrailPoint::default(), TrailPoint::default()]);
         let views = n.stand_in_views();
         assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![677]);
     }

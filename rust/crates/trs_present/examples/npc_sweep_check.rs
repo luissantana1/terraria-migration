@@ -125,10 +125,10 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             .split(';')
             .map(|e| {
                 let (x, y) = e.split_once(':').expect("trail entry");
-                TrailPoint { x: x.parse().unwrap(), y: y.parse().unwrap(), rot: 0.0 }
+                TrailPoint { x: x.parse().unwrap(), y: y.parse().unwrap(), rot: 0.0, dir: 0 }
             })
             .collect();
-        let rows = [TrailRow { index: who_am_i, type_: 677, len: points.len() as i32 }];
+        let rows = [TrailRow { kind: terraria_rs::sim::snapshot::SNAP_NPC, index: who_am_i, type_: 677, len: points.len() as i32 }];
         let trail: Vec<[f32; 2]> = trail_of(&rows, &points, who_am_i)
             .expect("Faeling has a trail row")
             .iter()
