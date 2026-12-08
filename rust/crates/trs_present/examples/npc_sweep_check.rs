@@ -57,7 +57,18 @@ fn kvs(tokens: std::str::SplitWhitespace) -> HashMap<String, String> {
     kv
 }
 
-fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String, (i32, i32)>) {
+/// The probe's world line (`[sweep] world ...`, printed after the types and read first).
+#[derive(Clone, Copy, Default)]
+struct ProbeWorld {
+    mech_queen_up: bool,
+    good_world: bool,
+    /// `Main.mouseTextColor` as the probe sets it (vanilla's state at every draw: the probe runs no update).
+    mouse_text_color: u8,
+    /// `NPC.golemBoss` (-1: the probe spawns no Golem body).
+    golem_boss: i32,
+}
+
+fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String, (i32, i32)>, world: &ProbeWorld) {
     let npc_type: i32 = kv["type"].parse().unwrap();
     let (px, py): (f32, f32) = pair(&kv["pos"]);
     let (sx, sy): (f32, f32) = pair(&kv["screen"]);
@@ -199,6 +210,12 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             life: (1, 1),
             // The probe's world is not in expert mode (440's colour in the record is 180's).
             expert: false,
+            // Golem (246-249): the probe's `NPC.golemBoss`, `Main.mouseTextColor` and `getGoodWorld` (its world line); its
+            // NPCs are fresh from `SetDefaults` and their draw runs no `FindFrame` (`frameCounter` 0 unless the line gives it).
+            golem_boss: world.golem_boss,
+            mouse_text_color: world.mouse_text_color,
+            good_world: world.good_world,
+            frame_counter: kv.get("frameCounter").map_or(0.0, |v| v.parse().unwrap()),
         };
         trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
         // 549's elder eye (`DrawElderEye`) draws on `Main.spriteBatch`, which the probe's record does not capture (it records the
@@ -332,13 +349,19 @@ fn main() {
     let file = std::fs::File::open(&path).expect("open log");
     let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
-    // The probe's world flags (`[sweep] world getGoodWorld=.. mechQueenUp=.. wind=..`, printed after the types).
-    let mut mech_queen_up = false;
+    // The probe's world flags (`[sweep] world getGoodWorld=.. mechQueenUp=.. wind=.. mouseTextColor=.. golemBoss=..`, printed
+    // after the types).
+    let mut world = ProbeWorld { golem_boss: -1, ..Default::default() };
     for line in std::io::BufReader::new(std::fs::File::open(&path).expect("open log")).lines().map_while(Result::ok) {
         if let Some(rest) = line.strip_prefix("[sweep] world ") {
-            mech_queen_up = kvs(rest.split_whitespace()).get("mechQueenUp").is_some_and(|v| v == "1");
+            let kv = kvs(rest.split_whitespace());
+            world.mech_queen_up = kv.get("mechQueenUp").is_some_and(|v| v == "1");
+            world.good_world = kv.get("getGoodWorld").is_some_and(|v| v == "1");
+            world.mouse_text_color = kv.get("mouseTextColor").map_or(0, |v| v.parse().unwrap());
+            world.golem_boss = kv.get("golemBoss").map_or(-1, |v| v.parse().unwrap());
         }
     }
+    let mech_queen_up = world.mech_queen_up;
     // The sheets the probe's `[tex-size]` lines do not list (the items, the arm bones): from the vanilla record's `tex_size`, when
     // given. The `[tex-size]` lines (read below) take precedence.
     if let Some(record) = std::env::args().nth(2) {
@@ -365,7 +388,7 @@ fn main() {
             let mut tokens = rest.split_whitespace();
             let label = tokens.next().unwrap().to_string();
             let kv = kvs(tokens);
-            draw_state(&label, &kv, &sizes);
+            draw_state(&label, &kv, &sizes, &world);
         } else if let Some(rest) = line.strip_prefix("[frame-seq] npc ") {
             // `<type> t=<tick> ...` (the sweep's frame lines carry no `scen=`).
             let mut tokens = rest.split_whitespace();

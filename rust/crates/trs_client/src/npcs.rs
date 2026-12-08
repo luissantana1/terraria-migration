@@ -32,6 +32,7 @@ use trs_world::World;
 use trs_present::cantalk;
 use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameExtra, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
+use trs_present::npc_draw_boss::MouseTextPulse;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
 
@@ -220,6 +221,9 @@ pub struct Npcs {
     /// ([`crate::emote_ctx`]). `None` and empty when the layer has no dump.
     snap_world: Option<WorldSnap>,
     snap_rows: Vec<EntitySnap>,
+    /// The client's own `Main.mouseTextColor` pulse (Golem's head lights, 246 and 249), stepped once per tick from the layer's
+    /// start as vanilla's update steps it; its phase is the client's (`VALIDATION_RULES.md`, the user's decision of 2026-12-08).
+    mouse_text: MouseTextPulse,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -319,6 +323,7 @@ impl Npcs {
             clock: None,
             snap_world: None,
             snap_rows: Vec::new(),
+            mouse_text: MouseTextPulse::default(),
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
@@ -444,6 +449,7 @@ impl Npcs {
         let mut out = Vec::new();
         for _ in 0..due {
             self.ticks += 1;
+            self.mouse_text.update();
             for r in self.rows.iter().filter(|r| ported(r)) {
                 if self.slots.len() <= r.index {
                     self.slots.resize(r.index + 1, Slot::default());
@@ -573,6 +579,9 @@ impl Npcs {
         let mut frame = Counts::default();
         // The visual clocks of this tick (see `visual_clocks`): the Faeling's hue and the Deerclops' glow.
         let (time_for_visual_effects, global_time) = self.visual_clocks();
+        // `NPC.golemBoss`: Golem's body sets it to its slot in every update (`AI_045_Golem`), so it is the last active 245 updated,
+        // the highest slot; -1 with none (Main.cs 18364).
+        let golem_boss = self.rows.iter().filter(|x| x.type_ == 245).map(|x| x.index as i32).max().unwrap_or(-1);
         for r in self.rows.iter().filter(|r| self.drawn_by_layer(r)) {
             if r.hide {
                 frame.hidden += 1;
@@ -719,6 +728,10 @@ impl Npcs {
                         direction: r.direction,
                         life: (r.snap.life, r.snap.life_max),
                         expert: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_EXPERT != 0),
+                        golem_boss,
+                        mouse_text_color: self.mouse_text.color,
+                        good_world: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_GET_GOOD_WORLD != 0),
+                        frame_counter: state.frame_counter,
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }

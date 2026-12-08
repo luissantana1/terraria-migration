@@ -3641,3 +3641,60 @@ sheet swap to 136 and the Twins' link skip (Main.cs 22565, 25889, 25975-26020) a
   - 396-398, 400 (Moon Lord), 548, 636, 657, 681: shaders and filters (7g); 594: the slave slime's full draw state; 696: unstable.
 - **Next.** Golem (a mouse-text pulse decision for the user, then the chain and lights), 325/327 with the draw stream, then the
   shader types with 7g.
+
+## 7c part 5 status (2026-12-08, Golem: 246-249 and the client's own mouse-text pulse): 681 PASS
+
+**The user's decision (2026-12-08): "Yes, own pulse".** The native client runs its own `Main.mouseTextColor` for Golem's
+overlays: `npc_draw_boss::MouseTextPulse`, vanilla's `DoUpdate_AnimateCursorColors` (Main.cs 18412-18423) ported literally
+(`mouseTextColor += (byte)mouseTextColorChange`, turning at 255 and 190; it starts at 0, rising, as vanilla's statics do), stepped
+once per tick in `Npcs::advance` from the layer's start. The pulse's phase can differ from a vanilla client's; its shape and speed
+are vanilla's. New row in `VALIDATION_RULES.md` (the user's decisions, 2026-12-08). The world layers' `DrawAnim::mouse_text_color`
+(tiles, light, dust 157) still holds 255 and does not pulse; only the NPC layer reads the new pulse.
+
+**Draw** (`npc_draw_boss.rs`; `BossCtx` gains `golem_boss`, `mouse_text_color`, `good_world`, `frame_counter`):
+- 247, 248 (the fists, aiStyle 47; Main.cs 22985-23021): `Chain21` from the fist towards `Main.npc[NPC.golemBoss].Center` (its own
+  centre while -1), 70 px left (247) or 66 px right (248) of it and 7 px up, one link per 16 px times `scale`, each lit at its place,
+  all turned by the first angle; from the second link `getGoodWorld` puts the target 8 px lower. Then the body, then (25913-25947)
+  the `ai[0] == 1` copies (white, by `ai[1]` over 0-15, 5-20, 10-25, scale 2 down to 1.1-1.3) and the `ai[0] == 2` copies (three
+  back along the velocity, three at 1.1-1.3 scale, fading over `ai[1]` 0-30).
+- 246, 249 (the head; 26124-26164): the body, then, unless `getGoodWorld`, in `(mouseTextColor, .., 0)`: 246 the eyes
+  (`GolemLights1`'s top half) and `Extra_107`'s first cell below `frame.Y` 222, the right light (`GolemLights2`'s first quarter) below
+  444, else the left one (its third quarter); 249 the eyes, `Extra_106`'s cell (`frameCounter / 4` steps of two cells, plus
+  `frame.Y`) and `Extra_107` at the frame.
+
+**Frames** (`npc_frame_singles.rs`, `SINGLES` 362): 246 (NPC.cs 73878: `localAI[0]`, `ai[0]`, `localAI[1]` the laser side) and
+249 (73910, with its 16-tick `frameCounter`), from the row's `local_ai_pre`.
+
+**Client** (`npcs.rs`): `NPC.golemBoss` is the highest slot holding a 245 row (vanilla's body writes it in every update, so the
+last 245 updated holds it), -1 with none; `getGoodWorld` is the snapshot's bit 35; `frame_counter` is the slot's draw-time
+counter; `mouse_text_color` the layer's pulse.
+
+**Probe** (`DrawRecordProbe.cs`, `ProbeNpcSweepAll`): it sets `Main.mouseTextColor = 222` before the sweep (it runs no update, so
+the value read 0 before and the overlays were black, `[0, 0, 0, 0]`), and the `[sweep] world` line adds `mouseTextColor` and
+`golemBoss` (-1: the probe spawns no Golem body). Only Golem's draws read `mouseTextColor` in `DrawNPCDirect` (the other readers
+are `UpdateNPC_CastLights` and AI style 21, not swept). New vanilla runs **`i1`, `i2`** (`run-probe.sh`): 271,830 frame lines, 24
+draw throws each; against `h1` the record differs only in the 246/249 overlay colours (and 696's unstable lines). The unchanged
+port on them (`i0`) gives the same **677 PASS** as on `h1`/`h2`. The checker reads the world line's `mouseTextColor`, `golemBoss`
+and `getGoodWorld`; the draw states' `frameCounter` is 0 (fresh NPCs; the draw-state line does not print it).
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=i1 V2=i2 check.sh i3`) | **681 PASS** (+246, 247, 248, 249, no notes), NO_PORT_PATH 12, DRAW / FRAME 0 / 0, THROWS 4, UNSTABLE 1; none lost |
+| `PORTED_DRAW` | **680** |
+| Build | `build-draw-probe.sh`: errors=0 |
+| Tests | `cargo test --release -p trs_present -p trs_client`: 181 and 25 passed (new: the pulse's climb and 130-tick period) |
+| Flag-off `world_snapshot` (2145,274 960x540) | byte-identical to `base.png` |
+
+**Limits.** The sweep checks the draw with `NPC.golemBoss == -1` (the chain to the fist's own centre) and `getGoodWorld` off; the
+index path and the `getGoodWorld` branches are ported literally but not compared. The client's `golemBoss` and pulse are not
+checked against a vanilla client (no play test).
+
+## Handoff (2026-12-08, after Golem)
+
+- **Numbers.** Sweep **681 PASS**, NO_PORT_PATH **12**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0.
+  `PORTED_DRAW` **680**. Vanilla runs **`i1`/`i2`** from now on (`V1=i1 V2=i2 reports/tmp-7c/bin/check.sh <label>`); status from
+  the port run `i3`. Snapshot version 9.
+- **Left:** 325, 327 (the face copies' `Main.rand` jitter: the probe seeds `Main.rand` per draw with `20261207 + type * 8 + state`,
+  so the checker can feed the port the same stream); 396-398, 400, 548, 636, 657, 681 (shaders and filters, 7g); 594 (the slave
+  slime's full draw state); 696 (unstable).
+- **Next.** 325/327 with the draw stream, then the shader types with 7g.

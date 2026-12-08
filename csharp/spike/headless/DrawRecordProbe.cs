@@ -583,6 +583,9 @@ internal sealed class DrawProbeGame : Main
 		}
 		Main.timeForVisualEffects = 1234.0;
 		Main.GlobalTimeWrappedHourly = 45.5f;
+		// The UI pulse (Main.DoUpdate_AnimateCursorColors, 190-255 once running; the probe runs no update, so it would read 0):
+		// Golem's head lights and overlays (246, 249) draw in it. A value inside the pulse, printed on the `[sweep] world` line.
+		Main.mouseTextColor = 222;
 		int setupThrows = 0, drawThrows = 0, frameThrows = 0;
 		for (int t = 0; t < count; t++)
 		{
@@ -749,7 +752,8 @@ internal sealed class DrawProbeGame : Main
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 		}
-		Console.WriteLine("[sweep] world getGoodWorld=" + (Main.getGoodWorld ? 1 : 0) + " mechQueenUp=" + (NPC.IsMechQueenUp ? 1 : 0) + " wind=" + Main.WindForVisuals.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+		Console.WriteLine("[sweep] world getGoodWorld=" + (Main.getGoodWorld ? 1 : 0) + " mechQueenUp=" + (NPC.IsMechQueenUp ? 1 : 0) + " wind=" + Main.WindForVisuals.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+			+ " mouseTextColor=" + Main.mouseTextColor + " golemBoss=" + NPC.golemBoss);
 		Console.WriteLine("[sweep] types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows + " frame-throws " + frameThrows);
 	}
 

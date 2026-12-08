@@ -46,11 +46,50 @@ pub struct BossCtx<'a> {
     pub life: (i32, i32),
     /// `Main.expertMode` (440's `GetAlpha`).
     pub expert: bool,
+    /// `NPC.golemBoss`: the slot of Golem's body (245), or -1. 247/248's chain runs to its centre.
+    pub golem_boss: i32,
+    /// `Main.mouseTextColor` (the UI pulse, see [`MouseTextPulse`]): Golem's head lights and overlays (246, 249).
+    pub mouse_text_color: u8,
+    /// `Main.getGoodWorld`: Golem's chain lower (247, 248), no head lights (246, 249).
+    pub good_world: bool,
+    /// `frameCounter` (its draw-time value): 249's `Extra_106` cell.
+    pub frame_counter: f64,
+}
+
+/// `Main.mouseTextColor` and `Main.mouseTextColorChange` as `Main.DoUpdate_AnimateCursorColors` (Main.cs 18412-18423) steps
+/// them once per update: up by one to 255, down by one to 190, and so on. [`Default`] is vanilla's start (0, rising): the
+/// first 255 ticks climb from 0 before the pulse settles in 190-255. The native client keeps its own copy, started with the
+/// client (the user's decision of 2026-12-08, `VALIDATION_RULES.md`): its phase can differ from a vanilla client's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MouseTextPulse {
+    /// `Main.mouseTextColor`.
+    pub color: u8,
+    /// `Main.mouseTextColorChange` (1 or -1).
+    pub change: i32,
+}
+
+impl Default for MouseTextPulse {
+    fn default() -> Self {
+        Self { color: 0, change: 1 }
+    }
+}
+
+impl MouseTextPulse {
+    /// One update: `mouseTextColor += (byte)mouseTextColorChange` (a byte add, so -1 adds 255 and wraps), then the turns.
+    pub fn update(&mut self) {
+        self.color = self.color.wrapping_add(self.change as u8);
+        if self.color >= 255 {
+            self.change = -1;
+        }
+        if self.color <= 190 {
+            self.change = 1;
+        }
+    }
 }
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -85,6 +124,9 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         395 => &["Images/Glow_49"],
         491 => &["Images/Extra_40", "Images/Extra_41", "Images/Extra_42", "Images/Extra_43", "Images/Extra_44", "Images/Extra_45", "Images/NPC_492"],
         549 => &["Images/Extra_78"],
+        246 => &["Images/GolemLights1", "Images/GolemLights2", "Images/Extra_107"],
+        247 | 248 => &["Images/Chain21"],
+        249 => &["Images/GolemLights1", "Images/Extra_106", "Images/Extra_107"],
         399 => &["Images/Extra_27", "Images/Glow_100", "Images/Extra_20", "Images/Glow_101"],
         _ => &[],
     }
@@ -1152,6 +1194,130 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 }
             }
         }
+        // Golem's fists (aiStyle 47). Main.cs 22985-23021: the chain (`Chain21`) from the fist towards `NPC.golemBoss`'s centre
+        // (its own centre while -1), 70 px left of it for 247 and 66 px right for 248, 7 px up (8 px lower in `getGoodWorld` from
+        // the second link), each link lit at its place, turned by the first link's angle. Then the body, and Main.cs 25913-25947:
+        // at `ai[0] == 1` three growing white copies (by `ai[1]` 0-15, 5-20, 10-25), at `ai[0] == 2` three copies back along the
+        // velocity and three larger ones, fading over `ai[1]` 0-30.
+        247 | 248 => {
+            let scale = n.scale;
+            let own = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let mut v6 = own;
+            let mut center = own;
+            if ctx.golem_boss != -1 {
+                let g = (ctx.npc)(ctx.golem_boss);
+                center = [g.position[0] + g.width as f32 / 2f32, g.position[1] + g.height as f32 / 2f32];
+            }
+            let mut num18 = center[0] - v6[0];
+            let mut num19 = center[1] - v6[1];
+            num19 -= 7f32 * scale;
+            num18 = if t != 247 { num18 + 66f32 * scale } else { num18 - 70f32 * scale };
+            let rotation6 = (f64::from(num19)).atan2(f64::from(num18)) as f32 - 1.57f32;
+            if let Some((chain, size)) = (ctx.named)("Images/Chain21") {
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                loop {
+                    let mut num20 = (f64::from(num18 * num18 + num19 * num19)).sqrt() as f32;
+                    if num20 < 16f32 {
+                        break;
+                    }
+                    num20 = 16f32 * scale / num20;
+                    num18 *= num20;
+                    num19 *= num20;
+                    v6[0] += num18;
+                    v6[1] += num19;
+                    num18 = center[0] - v6[0];
+                    num19 = center[1] - v6[1];
+                    num19 -= 7f32 * scale;
+                    num18 = if t != 247 { num18 + 66f32 * scale } else { num18 - 70f32 * scale };
+                    if ctx.good_world {
+                        num19 += 8f32;
+                    }
+                    let c = (ctx.light_at)(v6[0] as i32 / 16, (v6[1] / 16f32) as i32);
+                    out.push(sprite(chain, full(size), [v6[0] - n.screen[0], v6[1] - n.screen[1]], c, rotation6, origin, scale, false));
+                }
+            }
+            generic_draw(n, tex, tex_size, out);
+            let mut v63 = post_place(n, tex_size, half);
+            v63[1] += n.num46;
+            v63[1] += n.gfx_offset_y;
+            let frame6 = src_of(n);
+            if n.ai0 == 1f32 {
+                for num247 in 0..3 {
+                    let num248 = num247 * 5;
+                    let num249 = num248 + 15;
+                    let num250 = crate::npc_draw::remap(n.ai1, num248 as f32, num249 as f32, 0f32, 1f32);
+                    if num250 != 0f32 {
+                        let num251 = crate::npc_draw::remap(num250, 0f32, 1f32, 2f32, 1.1f32 + 0.1f32 * num247 as f32);
+                        let num252 = num250;
+                        out.push(sprite(tex, frame6, v63, cmul(WHITE_ALPHA0, num252), n.rotation, half, n.scale * num251, flip));
+                    }
+                }
+            }
+            if n.ai0 == 2f32 {
+                let color32 = cmul(WHITE_ALPHA0, crate::npc_draw::remap(n.ai1, 0f32, 30f32, 1f32, 0f32));
+                for num253 in 0..3 {
+                    let num254 = 1f32;
+                    let back = [n.velocity[0] * num253 as f32 * -2f32, n.velocity[1] * num253 as f32 * -2f32];
+                    let position30 = [v63[0] + back[0], v63[1] + back[1]];
+                    let num255 = crate::npc_draw::remap(num253 as f32, 0f32, 3f32, 1f32, 0f32);
+                    out.push(sprite(tex, frame6, position30, cmul(color32, num255), n.rotation, half, n.scale * num254, flip));
+                }
+                for num256 in 0..3 {
+                    let num257 = 1.1f32 + 0.1f32 * num256 as f32;
+                    out.push(sprite(tex, frame6, v63, color32, n.rotation, half, n.scale * num257, flip));
+                }
+            }
+        }
+        // Golem's head (246, attached; 249, free). The body, then (not in `getGoodWorld`) Main.cs 26124-26164 in
+        // `(mouseTextColor, mouseTextColor, mouseTextColor, 0)`: 246 at `frame.Y < 222` the eyes (`GolemLights1`'s top half at
+        // the centre - (20, 27)) and `Extra_107`'s first cell at the body's place, below 444 the right light (`GolemLights2`'s
+        // first quarter at the centre + (26, -28)), else the left one (its third quarter at the centre - (38, 28)); 249 the eyes
+        // (at the centre - (20, 47)), `Extra_106`'s cell (two cells per `frameCounter / 4` step, plus `frame.Y`) and `Extra_107`
+        // at the frame.
+        246 | 249 => {
+            generic_draw(n, tex, tex_size, out);
+            if ctx.good_world {
+                return true;
+            }
+            let m = ctx.mouse_text_color;
+            let color36: Rgba = [m, m, m, 0];
+            let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let mut at = post_place(n, tex_size, half);
+            at[1] += n.num46;
+            at[1] += n.gfx_offset_y;
+            let frame6 = src_of(n);
+            let eyes = |dy: f32, out: &mut Vec<Sprite>| {
+                if let Some((l1, size)) = (ctx.named)("Images/GolemLights1") {
+                    let p = [center[0] - n.screen[0] - 20f32, center[1] - n.screen[1] - dy];
+                    out.push(sprite(l1, [0f32, 0f32, size.0 as f32, (size.1 / 2) as f32], p, color36, 0f32, [0f32, 0f32], 1f32, false));
+                }
+            };
+            if t == 246 {
+                if n.frame[1] < 222 {
+                    eyes(27f32, out);
+                    if let Some((e107, _)) = (ctx.named)("Images/Extra_107") {
+                        let mut value63 = frame6;
+                        value63[1] = 0f32;
+                        out.push(sprite(e107, value63, at, color36, n.rotation, half, n.scale, flip));
+                    }
+                } else if let Some((l2, size)) = (ctx.named)("Images/GolemLights2") {
+                    let (dx, y) = if n.frame[1] < 444 { (26f32, 0) } else { (-38f32, size.1 / 2) };
+                    let p = [center[0] - n.screen[0] + dx, center[1] - n.screen[1] - 28f32];
+                    out.push(sprite(l2, [0f32, y as f32, size.0 as f32, (size.1 / 4) as f32], p, color36, 0f32, [0f32, 0f32], 1f32, false));
+                }
+            } else {
+                eyes(47f32, out);
+                let num270 = ctx.frame_counter as i32 / 4;
+                if let Some((e106, size)) = (ctx.named)("Images/Extra_106") {
+                    let h = size.1 / 8;
+                    let y = h * 2 * num270 + n.frame[1];
+                    out.push(sprite(e106, [0f32, y as f32, size.0 as f32, h as f32], at, color36, n.rotation, half, n.scale, flip));
+                }
+                if let Some((e107, _)) = (ctx.named)("Images/Extra_107") {
+                    out.push(sprite(e107, frame6, at, color36, n.rotation, half, n.scale, flip));
+                }
+            }
+        }
         _ => return false,
     }
     true
@@ -1232,4 +1398,30 @@ pub fn town_glow_draw(n: &NpcDraw, tex_size: (i32, i32), variant: i32, alt: i32,
     let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
     let at = crate::npc_draw::bottom_place(n, tex_size, half);
     out.push(sprite(glow, src_of(n), at, color, n.rotation, half, n.scale, n.sprite_direction == 1));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MouseTextPulse;
+
+    #[test]
+    fn the_mouse_text_pulse_climbs_from_0_then_runs_190_to_255_one_step_a_tick() {
+        let mut p = MouseTextPulse::default();
+        for _ in 0..255 {
+            p.update();
+        }
+        assert_eq!(p, MouseTextPulse { color: 255, change: -1 });
+        for _ in 0..65 {
+            p.update();
+        }
+        assert_eq!(p, MouseTextPulse { color: 190, change: 1 });
+        p.update();
+        assert_eq!(p.color, 191);
+        // One whole period is 130 ticks.
+        let start = p;
+        for _ in 0..130 {
+            p.update();
+        }
+        assert_eq!(p, start);
+    }
 }

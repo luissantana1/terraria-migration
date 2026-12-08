@@ -11,7 +11,7 @@ use trs_world::rng::UnifiedRandom;
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 360] = [
+pub const SINGLES: [i32; 362] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -48,6 +48,7 @@ pub const SINGLES: [i32; 360] = [
     // The snapshot-data singles (plan 69, 7c part 5, snapshot version 9): see [`snapshot_data_case`].
     116, 133, 224, 587, 230, 593, 483, 150, 151, 60, 634, 262, 357, 448, 484, 606, 485, 486, 487, 374, 694, 628, 611, 689,
     612, 613, 589, 516, 121, 660, 144, 221, 127,
+    246, 249, // Golem's head (73878, 73910)
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -2274,6 +2275,31 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
         399 => {
             *fc = (*fc + 0.25) % 4.0 + if ai0 != 0.0 { 4.0 } else { 0.0 };
             *frame = *fc as i32;
+        }
+        // 73878: Golem's attached head, by `ai[0]` and `localAI[0]` (its eyes open: frame 1), at `ai[0] == 1` four frames down
+        // while `localAI[1] == -1` and two while it is 1 (the side of the laser). Other `ai[0]` values keep the frame.
+        246 => {
+            let lai = input.extra.local_ai_pre;
+            if ai0 == 0.0 {
+                *frame = if lai[0] == 1.0 { 1 } else { 0 };
+            } else if ai0 == 1.0 {
+                *frame = if lai[0] == 1.0 { 1 } else { 0 };
+                if lai[1] == -1.0 {
+                    *frame += 4;
+                }
+                if lai[1] == 1.0 {
+                    *frame += 2;
+                }
+            }
+        }
+        // 73910: Golem's free head: frame 1 while `localAI[0] == 1`, else 0; `frameCounter` counts 0-15 (its `Extra_106` cells).
+        249 => {
+            let lai = input.extra.local_ai_pre;
+            *frame = if lai[0] == 1.0 { 1 } else { 0 };
+            *fc += 1.0;
+            if *fc >= 16.0 {
+                *fc = 0.0;
+            }
         }
         549 => {
             // `rotation = 0` too (the snapshot's rotation is drawn; 549's AI keeps it 0).
