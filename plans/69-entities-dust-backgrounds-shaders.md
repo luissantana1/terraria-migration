@@ -4161,3 +4161,109 @@ literally but swept only at the defaults), `tenthAnniversaryWorld` false, `timeF
 - **Still open:** the 5 types above; from 7d2b: 350/351 (centre-tile `SolidTile`), 601/602 (`Main.netMode`), the client's
   `Main.DiscoR/G/B` clock, the `DespawnItemIcon` interaction.
 - **Not done here:** 7d3b (waits for the user), no client run.
+
+## 7d3b status (2026-12-08): the final branch's cases, part 2 (Main.cs 33040-34736): 762 PASS
+
+Started by the user (2026-12-08). The 7d3b range of the sub-step table (33040-34399) holds 7 cases; the last one (the type
+list of 33808) runs on to its `return` at 34736, so its whole body is ported here.
+
+**Ported** in `trs_present::proj_draw_cases_b` (new module, ~1,250 lines; called by `proj_draw::draw_env` after
+`proj_draw_cases_a`, with the same `Ctx`), case by case in vanilla's order and float order:
+- 443/1110 (33121, the two counter-rotating copies), 704 (33196, the swirl column; its `position21` is zeroed in vanilla
+  before the point is added, ported as such);
+- the type list of 33276 (90 types reached, incl. the rockets 776-810, the gem bolts 121-126/597/1120 with
+  `GemStaffFeatures.BiggerHitbox` = bit 6 of `ai[0]`, the boulders 1047/1090 with their `Projectile_250` trail, the `Extra_55`
+  flames and `Extra_283` rainbow, 1089's `MagicPixel` trail in `Main.DiscoR/G/B`, 502, 540, 578/579/641/813, 617, the 757
+  group's afterimages, 79's rainbow, 1127's `Extra_98` jets, 464's `Extra_35` ring, 490, 1023 with `DrawPrettyStarSparkle`
+  (Main.cs 36054-36071, ported), the glow masks of 616, 646-649, 699, 707/708, and 719, 16, 34; the owner's `gravDir`
+  (699/708), `Center` (865) and `itemAnimation` (708));
+- the type list of 33808 (107 types reached) but the six below: the frame rectangles (1130 on `NPC_4`, 963, 957, 962, 1092,
+  1094/1113, 715-718's `Frame(3)` with the `GetCeleb2Color` trail of `oldPos`/`oldRot`/`timeLeft`), the vertical offsets
+  (995's `AI_192_GetJuminoFall`, 1105, 957 and 895/896/898/963 on `Main.mouseTextColor`), 963's `Projectile_536` petals and
+  its `rgbToHsl`/`hslToRgb` colour by the owner's `ownedProjectileCounts[970]` and `Lighting.GetColor(x, y, oldColor)`, 962,
+  855, 539, the origin tweaks (773, 866, 759, 758, 951, 833-835, 663/665/667, 691-693 via `IsSentryBeingCarried`, 677-679 with
+  `Extra_83-85`, 602, 589, 590, 836, the `origin.Y -= 4` group), 623/625-628 (`CurrentDrawnEntityShader`, the owner's
+  `ghostFade`, `DrawProj_StardustGuardianPunching` Main.cs 36535-36569 ported here as 7d3a ported the flamethrowers), 658, the
+  glow masks after the body (896, 1098/1123, 889, 663/665/667, 773, 539, 613, 614, 574, 691-693, 590), 889's and 885's extra
+  cells, 1038/1116/1119 sparkles, 1115 (`GetSlowMagicUseRate`: 1 / 2.5 under `slowMagicUse`), 702 (`Flame_5`,
+  `Utils.RandomInt` on `(ulong)(localAI[0] / 4f)`), 643, 650 (`Extra_66`, `Math.IEEERemainder`), 1092, and 1094/1113's
+  `TileFrameSeed` glow copies; the emote bubbles of 1094/1113 and 1098/1123 (`EmoteBubble.DrawTemporaryBubble` through
+  `emote::draw_temporary_bubble`, anchored at the projectile; 1098/1123 with `direction = -spriteDirection` as vanilla sets it
+  around the call).
+
+Skipped in the ported cases (not draws): `TryPetting` of 1094/1113/1098/1123 (the local player's petting interaction, for the
+client's input UI, as 7d2b's `DespawnItemIcon`), 1047's `_rainbowBoulderMusicFramesCounter = 6` (the music system), the
+`LoadProjectile`/`LoadNPC` calls (the sheets come from `textures_of`). Draw-time writes kept local: 590's `proj.frame = 3`,
+1098/1123's `proj.direction`.
+
+**Left unported** (still routed by the dispatch):
+- 537 (33040: `npc[(int)ai[1]].gfxOffY`) and 456 (33076: `npc[|ai[0]| - 1].Center`; it also throws in the probe at
+  `ai[0]` 0): an NPC slot's state, which the projectile draw input lacks (vanilla also reads inactive, stale slots). (Data.)
+- 656/657 (33138): `Collision.ExpandVertically` over the world's tiles. (Data.)
+- In 33808's list (`DRAW_PORTED_EXCEPT`): 535 (draws the owner's projectiles 536 inside its draw) and 644 (projectile 643 by
+  `ProjectileKey`): the projectile list. (Data.) 764, 856, 857: `DrawProjWithStarryTrail` (7d6). 908: the owner's
+  `PlayerTitaniumStormBuff` render target (the player's own rendering; it also throws in the probe). (Data / later.)
+- 602: its case is ported, but its `GetAlpha` portal colour (`Main.netMode`) still routes it (as 601). (Netcode question.)
+None of the ported cases draws through a vertex strip or `GameShaders`; `CurrentDrawnEntityShader` is 0 until the dye shaders
+(7g).
+
+**Draw-time `Main.rand` and `TileFrameSeed`:** 896's glow jitter, 623's shake and the punches draw from `ProjDraw::rand`
+(the client's projectile draw stream, `DRAW_SEED`; the sweep feeds the probe's seeded stream); 1094/1113 read
+`ProjEnv::tile_frame_seed` (the client layer's own `TileFrameSeed`, the sweep the probe's printed seed).
+`VALIDATION_RULES.md`: the draw-time row (the 1099 sentence now says it draws, and a 7d3b sentence for 896/623) and the
+`TileFrameSeed` row (1094/1113) are extended.
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D3B = {33121, 33196, 33276, 33808}` joins `DRAW_PORTED` and
+`DRAW_PORTED_TERMINAL`; `DRAW_PORTED_EXCEPT[33808] = [535, 644, 764, 856, 857, 908]`. 121 unported draw cases remain.
+114 and 921 draw since their 33276 case is terminal (their 7d3c cases, 35281 and 35144, are not reached).
+
+**Inputs** (`ProjEnv`): `tile_frame_seed`, `game_paused` (false on the client), `entity_shader` (0 until 7g). Checker
+(`proj_sweep_check`): sheets by any asset name (an id registry; sizes from `[tex-size]` or the game's files: `Projectile_250`,
+`Projectile_536`, `Projectile_1047`, `MagicPixel`, `Flame_5`, `NPC_4`), the probe's `tileFrameSeed`.
+
+**Client** (`trs_client/src/projectiles.rs`): requests `proj_draw_cases_b::textures_of` with the row's sheets, keeps its own
+`TileFrameSeed` (stepped once per drawn frame, as `Main.DoDraw`), passes `game_paused` false and `entity_shader` 0. The owner's
+fields (position, `itemAnimation`, `ghostFade`, `ownedProjectileCounts[970]`, `slowMagicUse`, `gravDir`) come from the 7d2 side
+table. The generated list has 761 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`proj-check.sh c1`, vanilla `p1`/`p2`) | **types 1136; PASS 762** (was 567), DRAW 0, NO_PORT_PATH 374, THROWS 21, UNSTABLE 0 |
+| Passing list | grows by 195, loses none (diff with the old `tools/proj-sweep-status.json`): every type whose first case is in 7d3b but the 11 above (456, 535, 537, 602, 644, 656, 657, 764, 856, 857, 908) |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 190, 27 and 47 passed (new: `final_branch_cases_part_2`, `proj_draw_cases_b::tests::lists_and_helpers`) |
+| NPC sweep (`V1=j1 V2=j2 check.sh c1`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (761 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's four states: `ai[0]` 0 or 1 (623 never punches: its shake and `DrawProj_StardustGuardianPunching` are
+ported literally but not swept; 1098/1123's `ai[0]` 4/5 bubbles, 704's late fade, 1090's `ai[0]` 1 boulder sheet, 589's frames
+beyond `ai[1]` 0/12 likewise), a fresh owner (699/708 under reversed gravity, 963's `ownedProjectileCounts[970]`, 623's
+`ghostFade`, 1115's `slowMagicUse`, 865's owner at the origin), the menu's uniform light (963's `GetColor(x, y, oldColor)` is
+compared only at white and black), `Main.DiscoR/G/B` at their start (the client still holds them there: 1089's trail colour
+waits for the client's disco clock), `mouseTextColor` 222. No client run (the play test waits for the quiet machine).
+
+## Handoff (after 7d3b)
+
+- **Numbers.** Projectile sweep **762 PASS** of 1,136 (status `c1`, copied to `tools/proj-sweep-status.json`), DRAW 0,
+  NO_PORT_PATH 374, THROWS 21, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 761 types.
+- **Census after 7d3b** (`tools/gen-proj-port-status.py`, the unported cases only; it does not know terminal cases, so 114
+  and 921, which PASS, still count under 7d3c): 373 types with a draw case; 3 with only a GetAlpha case (350, 351, 602).
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 10 | 10 | 4 (33040 537, 33076 456, 33138 656/657, 33808 for 535/644/764/856/857/908) |
+  | 7d3c | 79 (77 + 114, 921 which draw) | 108 | 46 |
+  | 7d4 | 87 | 90 | 2 |
+  | 7d5a | 163 | 163 | 44 |
+  | 7d5b | 16 | 48 | 8 |
+  | 7d6 | 13 | 13 | 13 |
+
+  The 29 types with a 7d3b case whose first case is earlier (7d5a, 7d5b) keep that earlier case: they are not unlocked yet.
+- **For 7d3c and later:** add cases to a sibling module (`proj_draw_cases_c`) or the existing ones, the same generator lists
+  (`DRAW_PORTED_*`, `DRAW_PORTED_TERMINAL`, `DRAW_PORTED_EXCEPT`) and `textures_of`; the checker now resolves any asset name.
+  `DrawProjWithStarryTrail` (764, 856, 857) is 7d6. An NPC lookup in `ProjEnv` would unlock 537 and 456 (needs a decision on
+  inactive slots); a projectile lookup 460, 535, 644.
+- **Still open:** the 10 types above, 602 (portal colour); from 7d3a 460, 600, 632, 642, 651; from 7d2b 350/351, 601, the
+  client's `Main.DiscoR/G/B` clock (now drawn by 1089), the `DespawnItemIcon` and `TryPetting` interactions.
+- **Not done here:** 7d3c (waits for the user), no client run.
