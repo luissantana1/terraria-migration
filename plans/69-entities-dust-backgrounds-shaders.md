@@ -3758,3 +3758,32 @@ not checked against a vanilla client (no play test). Vanilla's tile drawing also
   stream) have `VALIDATION_RULES.md` rows.
 - **Next.** 7d can start from here; the 8 shader types return with 7g. The client's NPC layer needs the user's quiet machine for a
   play test before its draws are called checked on screen.
+
+## 7d sub-steps (2026-12-08): projectiles, in stops
+
+Decided (user, 2026-12-08): 7d is done in sub-steps, each a stopping point. Each sub-step ends with its checks, a status
+section, a Handoff and a local commit; the next one starts only when the user says so.
+
+Vanilla (measured): `Main.DrawProjDirect` (Main.cs 28421-35770, 7,350 lines) and 22 `DrawProj_*` methods plus
+`DrawProjWithStarryTrail` (about 1,500 lines); 1,136 projectile types (`ProjectileID.Count`). Unlike NPCs there is no
+`FindFrame`: projectile frames are set by the projectile AI, which is already native. Four trails draw through vertex-strip
+shaders (`MagicMissileDrawer`, `RainbowRodDrawer`, `FlameLashDrawer`, `LightDiscDrawer`): those parts wait for 7g. Estimate:
+10-12k lines of Rust in all.
+
+| | What | Vanilla | Rust (est.) | Check / gate |
+|---|---|---|---|---|
+| 7d1 | **Tooling and the generic draw.** The probe's `PROJ_SWEEP_ALL` (every projectile type in fixed draw states, two runs), the checker example, the compare script, a census (`tools/gen-proj-port-status.py`), the generic draw path, and the client's projectile layer behind `TRS_PROJ=1` with a generated draw list (only PASS types) | the generic path of 31748-35770 | 1.5-2k | two vanilla runs agree; the types the generic draw already matches PASS; census numbers recorded |
+| 7d2 | **Snapshot for projectiles.** The fields the draws read that the snapshot lacks (by grep of the draw code: `localAI`, the `oldPos`/`oldRot` trail rows for projectiles, the owner's state the held projectiles read, others found); snapshot version bump | — | 0.5-1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
+| 7d3a | **Generic branch, cases part 1** (Main.cs 31748-33040: 713, 754, 12/728/955, the 723-726/9 group, 674, 651, 586, 688-696, the 439 group, ...) | ~1.3k | ~1.3k | sweep: no regression, each batch's types PASS |
+| 7d3b | **Generic branch, cases part 2** (33040-34400) | ~1.4k | ~1.4k | as 7d3a |
+| 7d3c | **Generic branch, cases part 3** (34400-35770) | ~1.4k | ~1.4k | as 7d3a |
+| 7d4 | **The afterimage and glow group** (30699-31748: 408, 435, 436, 438, 452, ... ) | ~1k | ~1k | as 7d3a |
+| 7d5a | **Early special branches, part 1** (28421-29600: yoyo strings `aiStyle 99`, 475, ...) | ~1.2k | ~1.2k | as 7d3a; held types read the owner from the snapshot |
+| 7d5b | **Early special branches, part 2** (29600-30699: the 372/383/396/403/404 group, 481, flails `aiStyle 13`) | ~1.1k | ~1.1k | as 7d5a |
+| 7d6 | **The `DrawProj_*` methods**: the sword swings (Excalibur, Terra Blade, Night's Edge, ...), spears, flail chains, flamethrowers, fishing line, Piercing Starlight, Empress blade and lance, `DrawProjWithStarryTrail` | ~1.5k | ~1.5k | as 7d5a |
+| 7d7 | **Close-out**: what is left (the four shader trails, types needing data or shaders) listed for 7g; the final Handoff | — | small | sweep numbers; leftovers with reasons |
+
+Order notes: 7d1 and 7d2 come first (every later sub-step needs the sweep and the snapshot fields). 7d3-7d6 can swap order;
+7d3 first because the generic branch covers the most common projectiles. The same rules as 7c: port literally (vanilla's
+float order), draw-time `Main.rand` from the client's own stream with a `VALIDATION_RULES.md` row, never fake a PASS, the
+flag-off world snapshot byte-identical, the passing list only grows.
