@@ -3379,3 +3379,36 @@ flag-off `world_snapshot` byte-identical to the base.
     696, 23 (F).
 - **Next.** Either the bosses and singles (draw-only, each its own branch, checkable now), or the snapshot-data group (each field
   needs the C# host packing, a snapshot version and `SIM_SNAPSHOT_SWEEP`: the C# side).
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 1: chains, extra sheets, trails): 618 PASS
+
+**Draw.** New module `npc_draw_boss.rs` (`boss_draw`, `covers`, `textures_of`, `BossCtx`: the trail, the named sheets, the light
+at a tile and `Main.npc[i]`), drawn instead of the generic chain for its types:
+- 83, 84, 179 (Main.cs 24982-24985): the body in white, without `gfxOffY`. 488 (26709): nothing. 267 (25849-25856): the body at
+  the centre.
+- 519 (24643-24665): the body at the centre and the pink trail (whole sheet, `oldRot`); 522 (24666-24688): the white trail and
+  `Extra_57`, no body. 685 (25813-25848): the body squashed by `oldPos[9]` on the ground, snapped near the tile grid.
+- 693 (23068-23101): `Extra_289` at `Top` from `localAI[]`, then the body. 71 (23207-23228): the golden key (`Item_327`) behind
+  the body. 50 (23187-23206, 26472-26500): `Ninja` behind and the crown `Extra_39` over the body. 69 (23229-23232): `AntlionBody`.
+- 520 (26327-26348): the body, `GlowMask[164]`, the gun `Extra_56` and `GlowMask[165]` at `Top + (0, 20)` by `localAI[3]` (the
+  decompiled source loses the unflipped draws at `break`; the record shows both directions draw, as ported).
+- Chains: 70 (aiStyle 20, 23102-23128: `Chain` to (`ai[1]`, `ai[2]`), `Spike_Base`; vanilla writes the chain angle into
+  `rotation` in the draw, the port uses it for the body's draw only, which is the only reader), the aiStyle 13 vines 43, 56,
+  175, 259, 260 (22818-22889: `Chain4`, `Chain5` cut with `Chain4`'s size, `Chain14`, `Chain24`, `Chain25` with 259/260's blue
+  floor), 101 (22783-22817: `Chain11`/`Chain10` in turn at 0.75). 328 (22899-22932): the two `PumpkingArm`s towards
+  `Main.npc[ai[1]]`. 345 (26078-26087): `IceQueen` in white and four copies back along the velocity.
+
+**Frames** (`npc_frame_singles.rs`): 43/56/175 (NPC.cs 75919), 101 (75967), 50 (74327, with `num2`), 69 (75238).
+
+The client draws them through `boss_draw` (`Main.npc[i]` is the row at that slot; the light is the native light per tile); the
+checker gives the probe's blank `Main.npc[i]` and the stub light, and names the new sheets 7_000_000 + n.
+
+| Measure | Before (`79adf2f`) | After |
+|---|---|---|
+| PASS | 596 | **618** (+43, 50, 56, 69, 70, 71, 83, 84, 101, 175, 179, 259, 260, 267, 328, 345, 488, 519, 520, 522, 685, 693) |
+| NO_PORT_PATH | 97 | 75 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 595 | **617** |
+
+Status from the port run `g11`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
+byte-identical to the base.

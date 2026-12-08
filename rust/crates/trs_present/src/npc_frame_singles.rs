@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 302] = [
+pub const SINGLES: [i32; 308] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -37,6 +37,8 @@ pub const SINGLES: [i32; 302] = [
     82, 137, 182, 253, 662, // the bat block's other types
     618, 521, 523, 558, 559, 560, 574, 575, 620, 564, 565, 661, // the echo block's rest
     129, 130, // the Prime arms with their own blocks
+    50, 69, // 74327, 75238
+    43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -1898,6 +1900,78 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 *fc = 0.0;
             }
             if *frame > 1 {
+                *frame = 0;
+            }
+        }
+        43 | 56 | 175 => {
+            *fc += 1.0;
+            if *fc < 6.0 {
+                *frame = 0;
+            } else if *fc < 12.0 {
+                *frame = 1;
+            } else if *fc < 18.0 {
+                *frame = 2;
+            } else if *fc < 24.0 {
+                *frame = 1;
+            }
+            if *fc == 23.0 {
+                *fc = 0.0;
+            }
+        }
+        50 => {
+            if vy != 0.0 {
+                if *frame < 4 {
+                    *frame = 4;
+                    *fc = 0.0;
+                }
+                *fc += 1.0;
+                if *fc >= 4.0 {
+                    *frame = 5;
+                }
+                return true;
+            }
+            if *frame >= 5 {
+                *frame = 4;
+                *fc = 0.0;
+            }
+            *fc += 1.0;
+            let num2 = crate::npc_frame::motion_state(input);
+            if num2 > 0 {
+                *fc += 1.0;
+            }
+            if num2 == 4 {
+                *fc += 1.0;
+            }
+            if *fc >= 8.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
+        69 => {
+            if ai0 < 190.0 {
+                *fc += 1.0;
+                if *fc >= 6.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= frame_count(t) - 1 {
+                        *frame = 0;
+                    }
+                }
+            } else {
+                *fc = 0.0;
+                *frame = frame_count(t) - 1;
+            }
+        }
+        101 => {
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *frame += 2;
+                *fc = 0.0;
+            }
+            if *frame > 2 {
                 *frame = 0;
             }
         }

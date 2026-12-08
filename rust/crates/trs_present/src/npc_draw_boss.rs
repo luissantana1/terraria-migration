@@ -1,0 +1,505 @@
+//! The bosses and singles with their own draws in `Main.DrawNPCDirect` (plan 69, 7c part 5): the chains, extra sheets,
+//! trails and glows of the types that do not take the generic branch alone. Each type is ported literally from pristine
+//! `Main.cs` (line ranges at each branch), in vanilla's call order and float operation order.
+//!
+//! [`boss_draw`] draws a covered type completely (its extras and its body), instead of the generic chain of
+//! [`crate::npc_draw`]. The caller gives the other NPCs a draw reads (`Main.npc[i]`, `NPC.golemBoss`), the light at a tile
+//! (`Lighting.GetColor`), the trail (`oldPos`, `oldRot`) and the named sheets.
+
+use trs_render::{Sprite, TextureId};
+
+use crate::npc_draw::{body_place, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, sprite, NpcDraw, Rgba};
+use crate::npc_draw_echo::{place, Named};
+use crate::npc_frame_count::frame_count;
+
+const PI: f32 = std::f32::consts::PI;
+const WHITE: Rgba = [255, 255, 255, 255];
+const WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
+
+/// Another NPC a draw reads (`Main.npc[i]`): vanilla reads the slot whether it is active or not (an empty slot is a blank
+/// NPC at position 0 with size 0).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OtherNpc {
+    pub position: [f32; 2],
+    pub width: i32,
+    pub height: i32,
+    pub type_: i32,
+    pub active: bool,
+}
+
+/// What [`boss_draw`] reads besides the NPC.
+pub struct BossCtx<'a> {
+    /// `oldPos` and `oldRot`, newest first (a missing rotation is 0).
+    pub trail: &'a [[f32; 2]],
+    pub rots: &'a [f32],
+    /// The sheets by asset name.
+    pub named: Named<'a>,
+    /// `Lighting.GetColor(x, y)` at a tile.
+    pub light_at: &'a dyn Fn(i32, i32) -> Rgba,
+    /// `Main.npc[i]` (a blank NPC for an empty slot).
+    pub npc: &'a dyn Fn(i32) -> OtherNpc,
+}
+
+/// The types [`boss_draw`] draws.
+pub fn covers(npc_type: i32) -> bool {
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69)
+}
+
+/// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
+pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
+    match npc_type {
+        522 => &["Images/Extra_57"],
+        693 => &["Images/Extra_289"],
+        71 => &["Images/Item_327"],
+        520 => &["Images/Glow_164", "Images/Extra_56", "Images/Glow_165"],
+        70 => &["Images/Chain", "Images/Spike_Base"],
+        43 => &["Images/Chain4"],
+        56 => &["Images/Chain4", "Images/Chain5"],
+        175 => &["Images/Chain14"],
+        259 => &["Images/Chain24"],
+        260 => &["Images/Chain25"],
+        328 => &["Images/PumpkingArm"],
+        345 => &["Images/IceQueen"],
+        101 => &["Images/Chain10", "Images/Chain11"],
+        50 => &["Images/Ninja", "Images/Extra_39"],
+        69 => &["Images/AntlionBody"],
+        _ => &[],
+    }
+}
+
+fn src_of(n: &NpcDraw) -> [f32; 4] {
+    [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32]
+}
+
+fn full(size: (i32, i32)) -> [f32; 4] {
+    [0f32, 0f32, size.0 as f32, size.1 as f32]
+}
+
+/// The generic place from the bottom without `num46` and `gfxOffY` (the post-body sheets' place): `position - screenPos +
+/// (width / 2) - texW * scale / 2 + halfSize.X * scale`, `.. + height - texH * scale / frames + 4 + halfSize.Y * scale + num47`.
+fn post_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
+    let frames = frame_count(n.npc_type).max(1);
+    [
+        n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale,
+        n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47,
+    ]
+}
+
+/// `Color(float r, float g, float b, float a)` (XNA): each channel `(int)(v * 255)`, clamped.
+fn color_f(r: f32, g: f32, b: f32, a: f32) -> Rgba {
+    let c = |v: f32| (v * 255f32).clamp(0f32, 255f32) as u8;
+    [c(r), c(g), c(b), c(a)]
+}
+
+/// The covered type's draw (see [`covers`]); `false` and nothing drawn for the others. `tex` is the NPC's sheet.
+pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCtx, out: &mut Vec<Sprite>) -> bool {
+    let t = n.npc_type;
+    if !covers(t) {
+        return false;
+    }
+    let half = half_size(t, tex_size, n.frame, n.wet);
+    let flip = n.sprite_direction == 1;
+    let npc_color = n.light;
+    match t {
+        // Main.cs 24982-24985: the body in white, from the bottom with `num46` and without `gfxOffY`.
+        83 | 84 | 179 => {
+            let mut p = post_place(n, tex_size, half);
+            p[1] += n.num46;
+            out.push(sprite(tex, src_of(n), p, WHITE, n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 26709: 488 draws nothing.
+        488 => {}
+        // Main.cs 25849-25856: the body (and its tint) at the centre.
+        267 => {
+            let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let p = [c[0] + 0f32 - n.screen[0], c[1] + (n.num47 + n.num46 + n.gfx_offset_y) - n.screen[1]];
+            out.push(sprite(tex, src_of(n), p, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+            if n.color != [0, 0, 0, 0] {
+                out.push(sprite(tex, src_of(n), p, get_color(n, npc_color), n.rotation, half, n.scale, flip));
+            }
+        }
+        // Main.cs 24643-24665: the body at the centre, then the pink trail (whole sheet) from `oldPos[len - 1]` to `oldPos[0]`.
+        519 => {
+            let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+            out.push(sprite(tex, src_of(n), v, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+            let len = ctx.trail.len();
+            let num357 = 1f32 / len as f32 * 0.7f32;
+            for k in (0..len).rev() {
+                let num359 = (len - k) as f32 / len as f32;
+                let mut pink = cmul([255, 192, 203, 255], 1f32 - num357 * k as f32 / 1f32);
+                pink[3] = (pink[3] as i32 as f32 * (1f32 - num359)) as u8;
+                let old = ctx.trail[k];
+                let p = [v[0] + old[0] - n.position[0], v[1] + old[1] - n.position[1]];
+                let rot = ctx.rots.get(k).copied().unwrap_or(0f32);
+                out.push(sprite(tex, full(tex_size), p, pink, rot, half, n.scale * (0.3f32 + (1.1f32 - 0.3f32) * num359), flip));
+            }
+        }
+        // Main.cs 24666-24688: the white trail (whole sheet), then `Extra_57` at the centre; no body.
+        522 => {
+            let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+            let len = ctx.trail.len();
+            let num374 = 1f32 / len as f32 * 1.1f32;
+            for k in (0..len).rev() {
+                let num376 = (len - k) as f32 / len as f32;
+                let mut white = cmul(WHITE, 1f32 - num374 * k as f32 / 1f32);
+                white[3] = (white[3] as i32 as f32 * (1f32 - num376)) as u8;
+                let old = ctx.trail[k];
+                let p = [v[0] + old[0] - n.position[0], v[1] + old[1] - n.position[1]];
+                let rot = ctx.rots.get(k).copied().unwrap_or(0f32);
+                out.push(sprite(tex, full(tex_size), p, white, rot, half, n.scale * (0.8f32 + (0.3f32 - 0.8f32) * num376), flip));
+            }
+            if let Some((sheet, size)) = (ctx.named)("Images/Extra_57") {
+                let origin = [size.0 as f32 / 2f32, size.1 as f32 / 2f32];
+                out.push(sprite(sheet, full(size), v, WHITE_ALPHA0, 0f32, origin, n.scale, flip));
+            }
+        }
+        // Main.cs 23068-23101: `Extra_289` at `Top` (the ring of `localAI[]`), then the generic body.
+        693 => {
+            if let Some((sheet, size)) = (ctx.named)("Images/Extra_289") {
+                let num25 = n.local_ai[1];
+                let num26 = num25 - 60f32;
+                let num27 = n.local_ai[0];
+                let mut num28 = 1f32;
+                let num29 = n.local_ai[3];
+                let mut num30 = num27 * 0.016f32 * num29;
+                let mut num31 = 1f32;
+                let num32 = n.local_ai[2] / 10f32;
+                if num32 > 0f32 {
+                    num28 += num32 * 0.2f32;
+                    num31 -= num32 * 0.25f32;
+                }
+                let mut color8 = color_f(num31, num31, num31, num31 / 2f32);
+                if num27 < 60f32 {
+                    let num33 = crate::npc_draw::remap(num27, 0f32, 60f32, 0f32, 1f32);
+                    num28 = num33 * num33;
+                    let b = (num28 * 255f32) as u8;
+                    color8 = [b, b, b, b / 2];
+                } else if num27 > num26 {
+                    let mut num34 = crate::npc_draw::remap(num27, num26, num25, 0f32, 1f32);
+                    num34 *= num34;
+                    num30 += num34 * 1.7f32 * num29;
+                    num28 += num34;
+                    let b = ((1f32 - num34) * 255f32) as u8;
+                    color8 = [b, b, b, b / 2];
+                }
+                let top = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] - n.screen[1]];
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                out.push(sprite(sheet, full(size), top, color8, num30, origin, num28, false));
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 23207-23228: the golden key (`Item_327`) behind the body, then the generic body.
+        71 => {
+            if let Some((sheet, size)) = (ctx.named)("Images/Item_327") {
+                let mut zero2 = [0f32, 0f32];
+                let mut num44 = 0f32;
+                zero2[1] -= n.velocity[1] * 0.3f32;
+                zero2[0] -= n.velocity[0] * 0.6f32;
+                num44 += n.velocity[0] * 0.09f32;
+                if n.frame[1] == 120 {
+                    zero2[1] += 2f32;
+                }
+                if n.frame[1] == 360 {
+                    zero2[1] -= 2f32;
+                }
+                if n.frame[1] == 480 {
+                    zero2[1] -= 6f32;
+                }
+                let rect = item_draw_frame(327, size, 0);
+                let p = [
+                    n.position[0] - n.screen[0] + (n.width / 2) as f32 + zero2[0],
+                    n.position[1] - n.screen[1] + (n.height / 2) as f32 + zero2[1],
+                ];
+                out.push(sprite(sheet, rect, p, npc_color, num44, [rect[2] / 2f32, rect[3] / 2f32], 1f32, false));
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 26327-26348: the body, `GlowMask[164]`, then the gun (`Extra_56` and `GlowMask[165]`) at `Top + (0, 20)`,
+        // turned by `localAI[3]`.
+        520 => {
+            generic_draw(n, tex, tex_size, out);
+            if let Some((glow, _)) = (ctx.named)("Images/Glow_164") {
+                out.push(sprite(glow, src_of(n), body_place(n, tex_size, half), WHITE_ALPHA0, n.rotation, half, n.scale, flip));
+            }
+            let mut origin = [4f32, 4f32];
+            let gun = (ctx.named)("Images/Extra_56");
+            if flip {
+                if let Some((_, size)) = gun {
+                    origin[0] = size.0 as f32 - origin[0];
+                }
+            }
+            let top = [n.position[0] + n.width as f32 / 2f32, n.position[1]];
+            let mut zero6 = [0f32 + (top[0] + 0f32), 0f32 + (top[1] + 20f32)];
+            zero6 = [zero6[0] - n.screen[0], zero6[1] - n.screen[1]];
+            zero6[1] += n.gfx_offset_y;
+            let mut num278 = n.local_ai[3];
+            if flip {
+                num278 += PI;
+            }
+            if let Some((sheet, size)) = gun {
+                out.push(sprite(sheet, full(size), zero6, npc_color, num278, origin, n.scale, flip));
+            }
+            if let Some((glow, size)) = (ctx.named)("Images/Glow_165") {
+                out.push(sprite(glow, full(size), zero6, WHITE_ALPHA0, num278, origin, n.scale, flip));
+            }
+        }
+        // Main.cs 25813-25848: the body squashed by `oldPos[9]` while on the ground, snapped near the tile grid.
+        685 => {
+            let mut scale7 = [n.scale, n.scale];
+            let mut num238 = n.rotation;
+            if let Some(&v59) = ctx.trail.get(9) {
+                if v59 != [0f32, 0f32] && n.velocity[1] == 0f32 {
+                    let v60 = [v59[0] - n.position[0], v59[1] - n.position[1]];
+                    let num240 = ((v60[0] / 30f32 * (PI * 2f32)) as f64).sin() as f32;
+                    let num241 = ((v60[1] / 30f32 * (PI * 2f32)) as f64).sin() as f32;
+                    let len = (f64::from(v60[0] * v60[0] + v60[1] * v60[1])).sqrt() as f32;
+                    let num242 = crate::npc_draw::remap(len, 0f32, 30f32, 0f32, 1f32);
+                    scale7[0] += num240 * num242 * 0.25f32;
+                    scale7[1] += num241 * num242 * 0.25f32;
+                    let num243 = ((crate::npc_draw::remap(len, 0f32, 20f32, 0f32, 1f32) * (PI * 2f32)) as f64).sin() as f32;
+                    num238 += num243 * (PI / 4f32) * 0.1f32 * n.sprite_direction as f32;
+                }
+            }
+            let frames = frame_count(t).max(1);
+            let mut v61 = [
+                n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale,
+                n.position[1] - 2f32 - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46 + n.gfx_offset_y,
+            ];
+            if n.velocity[1] == 0f32 {
+                v61 = [v61[0].floor(), v61[1].floor()];
+                let num244 = 2;
+                let num245 = v61[0] % 16f32;
+                if num245 < num244 as f32 {
+                    v61[0] -= num245;
+                }
+                if num245 > (16 - num244) as f32 {
+                    v61[0] += 16f32 - num245;
+                }
+            }
+            let mut s = sprite(tex, src_of(n), v61, get_alpha(n, npc_color), num238, half, scale7[0], flip);
+            s.dst[3] = n.frame[3] as f32 * scale7[1];
+            out.push(s);
+        }
+        // Main.cs 23102-23128: the chain from the centre to (`ai[1]`, `ai[2]`), the base there; the body takes the chain's
+        // angle as its rotation (vanilla writes `rotation` in the draw).
+        70 => {
+            let mut v8 = [n.position[0] + (n.width / 2) as f32, n.position[1] + (n.height / 2) as f32];
+            let mut num35 = n.ai1 - v8[0];
+            let mut num36 = n.ai2 - v8[1];
+            let num37 = (f64::from(num36)).atan2(f64::from(num35)) as f32 - 1.57f32;
+            if let Some((chain, size)) = (ctx.named)("Images/Chain") {
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                loop {
+                    let mut height2 = 12;
+                    let mut num38 = (f64::from(num35 * num35 + num36 * num36)).sqrt() as f32;
+                    let last = num38 < 20f32;
+                    if last {
+                        height2 = num38 as i32 - 20 + 12;
+                    }
+                    num38 = 12f32 / num38;
+                    num35 *= num38;
+                    num36 *= num38;
+                    v8[0] += num35;
+                    v8[1] += num36;
+                    num35 = n.ai1 - v8[0];
+                    num36 = n.ai2 - v8[1];
+                    let c = (ctx.light_at)(v8[0] as i32 / 16, (v8[1] / 16f32) as i32);
+                    out.push(sprite(chain, [0f32, 0f32, size.0 as f32, height2 as f32], [v8[0] - n.screen[0], v8[1] - n.screen[1]], c, num37, origin, 1f32, false));
+                    if last {
+                        break;
+                    }
+                }
+            }
+            if let Some((base, size)) = (ctx.named)("Images/Spike_Base") {
+                let c = (ctx.light_at)(n.ai1 as i32 / 16, (n.ai2 / 16f32) as i32);
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                out.push(sprite(base, full(size), [n.ai1 - n.screen[0], n.ai2 - n.screen[1]], c, num37 - 0.75f32, origin, 1f32, false));
+            }
+            let body = NpcDraw { rotation: num37, ..*n };
+            generic_draw(&body, tex, tex_size, out);
+        }
+        // Main.cs 22818-22889 (aiStyle 13): the vine from the centre to the anchor tile (`ai[0]`, `ai[1]`), then the body.
+        43 | 56 | 175 | 259 | 260 => {
+            let mut v2 = [n.position[0] + (n.width / 2) as f32, n.position[1] + (n.height / 2) as f32];
+            let ax = n.ai0 * 16f32 + 8f32;
+            let ay = n.ai1 * 16f32 + 8f32;
+            let mut num5 = ax - v2[0];
+            let mut num6 = ay - v2[1];
+            let rotation2 = (f64::from(num6)).atan2(f64::from(num5)) as f32 - 1.57f32;
+            // 56 draws `Chain5` cut and centred with `Chain4`'s size.
+            let (sheet_name, size_name) = match t {
+                56 => ("Images/Chain5", "Images/Chain4"),
+                175 => ("Images/Chain14", "Images/Chain14"),
+                259 => ("Images/Chain24", "Images/Chain24"),
+                260 => ("Images/Chain25", "Images/Chain25"),
+                _ => ("Images/Chain4", "Images/Chain4"),
+            };
+            if let (Some((sheet, _)), Some((_, size))) = ((ctx.named)(sheet_name), (ctx.named)(size_name)) {
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                loop {
+                    let mut num7 = 28;
+                    let mut num8 = 40;
+                    if t == 259 || t == 260 {
+                        num8 = 20;
+                        num7 = 12;
+                    }
+                    let mut num9 = (f64::from(num5 * num5 + num6 * num6)).sqrt() as f32;
+                    let last = num9 < num8 as f32;
+                    if last {
+                        num7 = num9 as i32 - num8 + num7;
+                    }
+                    num9 = num7 as f32 / num9;
+                    num5 *= num9;
+                    num6 *= num9;
+                    v2[0] += num5;
+                    v2[1] += num6;
+                    num5 = ax - v2[0];
+                    num6 = ay - v2[1];
+                    let mut c = (ctx.light_at)(v2[0] as i32 / 16, (v2[1] / 16f32) as i32);
+                    if t == 259 || t == 260 {
+                        c[2] = 255;
+                        c[0] = c[0].max(100);
+                        c[1] = c[1].max(150);
+                    }
+                    out.push(sprite(sheet, [0f32, 0f32, size.0 as f32, num7 as f32], [v2[0] - n.screen[0], v2[1] - n.screen[1]], c, rotation2, origin, 1f32, false));
+                    if last {
+                        break;
+                    }
+                }
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 22899-22932: the two arms from the body towards `Main.npc[ai[1]]` (Pumpking's head; no `active` test), each
+        // lit at its place; then the body.
+        328 => {
+            if let Some((arm, size)) = (ctx.named)("Images/PumpkingArm") {
+                let head = (ctx.npc)(n.ai1 as i32);
+                let mut v4 = [n.position[0] + n.width as f32 * 0.5f32 - 5f32 * n.ai0, n.position[1] + 20f32];
+                for i in 0..2 {
+                    let mut num11 = head.position[0] + (head.width / 2) as f32 - v4[0];
+                    let mut num12 = head.position[1] + (head.height / 2) as f32 - 30f32 - v4[1];
+                    let num13;
+                    if i == 0 {
+                        num11 -= 200f32 * n.ai0;
+                        num12 += 130f32;
+                        let d = (f64::from(num11 * num11 + num12 * num12)).sqrt() as f32;
+                        num13 = 92f32 / d;
+                    } else {
+                        num11 -= 50f32 * n.ai0;
+                        num12 += 80f32;
+                        let d = (f64::from(num11 * num11 + num12 * num12)).sqrt() as f32;
+                        num13 = 60f32 / d;
+                    }
+                    v4[0] += num11 * num13;
+                    v4[1] += num12 * num13;
+                    let rotation4 = (f64::from(num12)).atan2(f64::from(num11)) as f32 - 1.57f32;
+                    let c = (ctx.light_at)(v4[0] as i32 / 16, (v4[1] / 16f32) as i32);
+                    let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                    out.push(sprite(arm, full(size), [v4[0] - n.screen[0], v4[1] - n.screen[1]], c, rotation4, origin, 1f32, false));
+                    if i == 0 {
+                        v4[0] += num11 * num13 / 2f32;
+                        v4[1] += num12 * num13 / 2f32;
+                    }
+                }
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 26078-26087: the body, then `IceQueen` in white and four fading copies back along the velocity.
+        345 => {
+            generic_draw(n, tex, tex_size, out);
+            if let Some((sheet, _)) = (ctx.named)("Images/IceQueen") {
+                let p = post_place(n, tex_size, half);
+                out.push(sprite(sheet, src_of(n), p, WHITE, n.rotation, half, n.scale, flip));
+                for k in 1..5 {
+                    let v = (100 - k * 10) as u8;
+                    let back = [n.velocity[0] * k as f32 * 0.2f32, n.velocity[1] * k as f32 * 0.2f32];
+                    out.push(sprite(sheet, src_of(n), [p[0] - back[0], p[1] - back[1]], [v, v, v, v], n.rotation, half, n.scale, flip));
+                }
+            }
+        }
+        // Main.cs 22783-22817: the chain from the centre to the anchor tile (`ai[0]`, `ai[1]`), `Chain11` and `Chain10` in turn
+        // (both cut and centred with `Chain10`'s size, 28 px tall), at 0.75; then the body.
+        101 => {
+            let mut flag3 = true;
+            let mut v = [n.position[0] + (n.width / 2) as f32, n.position[1] + (n.height / 2) as f32];
+            let ax = n.ai0 * 16f32 + 8f32;
+            let ay = n.ai1 * 16f32 + 8f32;
+            let mut num = ax - v[0];
+            let mut num2 = ay - v[1];
+            let rotation = (f64::from(num2)).atan2(f64::from(num)) as f32 - 1.57f32;
+            if let (Some((c10, size)), Some((c11, _))) = ((ctx.named)("Images/Chain10"), (ctx.named)("Images/Chain11")) {
+                let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32];
+                loop {
+                    let num3 = 0.75f32;
+                    let mut height = 28;
+                    let mut num4 = (f64::from(num * num + num2 * num2)).sqrt() as f32;
+                    let last = num4 < 28f32 * num3;
+                    if last {
+                        height = num4 as i32 - 40 + 28;
+                    }
+                    num4 = 20f32 * num3 / num4;
+                    num *= num4;
+                    num2 *= num4;
+                    v[0] += num;
+                    v[1] += num2;
+                    num = ax - v[0];
+                    num2 = ay - v[1];
+                    let c = (ctx.light_at)(v[0] as i32 / 16, (v[1] / 16f32) as i32);
+                    let sheet = if !flag3 { c10 } else { c11 };
+                    flag3 = !flag3;
+                    out.push(sprite(sheet, [0f32, 0f32, size.0 as f32, height as f32], [v[0] - n.screen[0], v[1] - n.screen[1]], c, rotation, origin, num3, false));
+                    if last {
+                        break;
+                    }
+                }
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 23187-23206 and 26472-26500: the ninja behind the body, the body, then the crown (`Extra_39`) by the frame.
+        50 => {
+            if let Some((ninja, size)) = (ctx.named)("Images/Ninja") {
+                let mut zero = [0f32, 0f32];
+                let mut num43 = 0f32;
+                zero[1] -= n.velocity[1];
+                zero[0] -= n.velocity[0] * 2f32;
+                num43 += n.velocity[0] * 0.05f32;
+                if n.frame[1] == 120 {
+                    zero[1] += 2f32;
+                }
+                if n.frame[1] == 360 {
+                    zero[1] -= 2f32;
+                }
+                if n.frame[1] == 480 {
+                    zero[1] -= 6f32;
+                }
+                let p = [n.position[0] - n.screen[0] + (n.width / 2) as f32 + zero[0], n.position[1] - n.screen[1] + (n.height / 2) as f32 + zero[1]];
+                out.push(sprite(ninja, full(size), p, npc_color, num43, [(size.0 / 2) as f32, (size.1 / 2) as f32], 1f32, false));
+            }
+            generic_draw(n, tex, tex_size, out);
+            if let Some((crown, size)) = (ctx.named)("Images/Extra_39") {
+                let cell = tex_size.1 / frame_count(t).max(1);
+                let num307 = match if cell > 0 { n.frame[1] / cell } else { 0 } {
+                    0 => 2f32,
+                    1 => -6f32,
+                    2 => 2f32,
+                    3 => 10f32,
+                    4 => 2f32,
+                    _ => 0f32,
+                };
+                let mut c4 = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+                c4[1] += n.gfx_offset_y - (70f32 - num307) * n.scale;
+                out.push(sprite(crown, full(size), [c4[0] - n.screen[0], c4[1] - n.screen[1]], npc_color, 0f32, [size.0 as f32 / 2f32, size.1 as f32 / 2f32], 1f32, flip));
+            }
+        }
+        // Main.cs 23229-23232: the antlion's body below it (turned against the head), then the head.
+        69 => {
+            if let Some((body, size)) = (ctx.named)("Images/AntlionBody") {
+                let p = [n.position[0] - n.screen[0] + (n.width / 2) as f32, n.position[1] - n.screen[1] + n.height as f32 + 14f32];
+                out.push(sprite(body, full(size), p, npc_color, (0f32 - n.rotation) * 0.3f32, [(size.0 / 2) as f32, (size.1 / 2) as f32], 1f32, false));
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        _ => return false,
+    }
+    true
+}

@@ -93,7 +93,7 @@ fn src_of(n: &NpcDraw) -> [f32; 4] {
 
 /// `Center + offset - screenPos - (texW, texH / frames) * scale / 2 + (halfSize * scale + (0, num46 + num47 + gfxOffY))`, in
 /// vanilla's operation order.
-fn place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2], num47: f32, offset: [f32; 2]) -> [f32; 2] {
+pub(crate) fn place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2], num47: f32, offset: [f32; 2]) -> [f32; 2] {
     let frames = frame_count(n.npc_type).max(1);
     let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
     let mut p = [center[0] + offset[0] - n.screen[0], center[1] + offset[1] - n.screen[1]];

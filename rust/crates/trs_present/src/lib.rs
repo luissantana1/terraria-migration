@@ -21,6 +21,7 @@ pub mod cantalk;
 pub mod npc_cantalk;
 pub mod npc_draw;
 pub mod npc_draw_echo;
+pub mod npc_draw_boss;
 pub mod npc_frame;
 pub mod npc_frame_singles;
 pub mod npc_frame_count;

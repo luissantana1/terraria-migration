@@ -365,7 +365,8 @@ impl Npcs {
                 419 => &["Images/Glow_154"],
                 _ => &[],
             };
-            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)) {
+            let boss = trs_present::npc_draw_boss::textures_of(r.type_);
+            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)).chain(boss) {
                 if !self.named.contains_key(*name) {
                     if let Some(id) = content.texture(name, renderer) {
                         if let Some((w, h)) = size_of(id) {
@@ -626,6 +627,36 @@ impl Npcs {
                     let named = &self.named;
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &trail, &|name: &str| named.get(name).copied(), &mut local);
+                }
+                // The bosses and singles with own draws (`npc_draw_boss`): `Main.npc[i]` is the row at that slot (a blank NPC for
+                // none), the light the native light at each tile, the trail the snapshot's trail table.
+                t if trs_present::npc_draw_boss::covers(t) => {
+                    let points = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]);
+                    let trail: Vec<[f32; 2]> = points.iter().map(|p| [p.x, p.y]).collect();
+                    let rots: Vec<f32> = points.iter().map(|p| p.rot).collect();
+                    let named = &self.named;
+                    let rows = &self.rows;
+                    let light_at = |x: i32, y: i32| match &nw {
+                        Some(nw) => {
+                            let c = DustWorld::light_color(nw, x, y);
+                            [c.r, c.g, c.b, c.a]
+                        }
+                        None => [255, 255, 255, 255],
+                    };
+                    let npc = |i: i32| {
+                        usize::try_from(i)
+                            .ok()
+                            .and_then(|i| rows.iter().find(|x| x.index == i))
+                            .map_or(trs_present::npc_draw_boss::OtherNpc::default(), |h| trs_present::npc_draw_boss::OtherNpc {
+                                position: interp::position(h.prev, h.cur, alpha),
+                                width: h.width,
+                                height: h.height,
+                                type_: h.type_,
+                                active: true,
+                            })
+                    };
+                    let ctx = trs_present::npc_draw_boss::BossCtx { trail: &trail, rots: &rots, named: &|name: &str| named.get(name).copied(), light_at: &light_at, npc: &npc };
+                    trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }
                 // 384 draws nothing of its own (Main.cs 25415): the 383 it is linked to draws its sheet.
                 384 => {}

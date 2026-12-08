@@ -17,6 +17,23 @@ use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
+thread_local! {
+    /// Other named sheets (the bosses' draws): ids 7_000_000 + index, in the order first asked for.
+    static OTHER: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The id of an other named sheet (see [`OTHER`]).
+fn other_id(name: &str) -> TextureId {
+    OTHER.with(|o| {
+        let mut o = o.borrow_mut();
+        let i = o.iter().position(|x| x == name).unwrap_or_else(|| {
+            o.push(name.to_string());
+            o.len() - 1
+        });
+        TextureId(7_000_000 + i as u32)
+    })
+}
+
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
 const POST_GLOW: [&str; 11] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos", "Images/Bone_Laser"];
 
@@ -162,6 +179,23 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         } else {
             trs_present::npc_draw::top_draw_686(&n, TextureId(npc_type as u32), (tw, th), &mut out);
         }
+    } else if trs_present::npc_draw_boss::covers(npc_type) {
+        // The bosses and singles with own draws: the probe's `Main.npc[i]` is a blank slot (position 0, size 0), its light the
+        // stub's everywhere; the trail carries no `oldRot` (0).
+        let trail: Vec<[f32; 2]> = kv["oldpos"].split(';').map(|e| {
+            let (x, y) = e.split_once(':').expect("trail entry");
+            [x.parse().unwrap(), y.parse().unwrap()]
+        }).collect();
+        let named = |name: &str| -> Option<(TextureId, (i32, i32))> { Some((other_id(name), *sizes.get(name)?)) };
+        let light = n.light;
+        let ctx = trs_present::npc_draw_boss::BossCtx {
+            trail: &trail,
+            rots: &[],
+            named: &named,
+            light_at: &|_, _| light,
+            npc: &|_| trs_present::npc_draw_boss::OtherNpc::default(),
+        };
+        trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
     } else if npc_type == 384 {
         // 384 draws nothing of its own in vanilla (its sheet is drawn by the 383 it is linked to).
     } else {
@@ -232,7 +266,9 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         println!(
             "{{\"seq\":{},\"tex_type\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":{},\"color\":[{},{},{},{}],\"fx\":{}}}",
             seq + 1,
-            if s.texture == TextureId(1_000_245) {
+            if (7_000_000..8_000_000).contains(&s.texture.0) {
+                OTHER.with(|o| o.borrow()[(s.texture.0 - 7_000_000) as usize].clone())
+            } else if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
             } else if (3_000_000..3_000_011).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()

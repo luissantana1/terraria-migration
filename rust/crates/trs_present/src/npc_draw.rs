@@ -735,7 +735,7 @@ pub fn slime_item_draw(n: &NpcDraw, tex_size: (i32, i32), item_tex: TextureId, i
 }
 
 /// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
-fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
+pub(crate) fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
     let (tex_w, tex_h) = tex_size;
     let frames = frame_count(n.npc_type).max(1);
     let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32
@@ -937,7 +937,7 @@ fn star_sparkle(sheet: TextureId, size: (i32, i32), opacity: f32, pos: [f32; 2],
 }
 
 /// `Utils.GetLerpValue(from, to, t, clamped)` (pristine Utils.cs 315).
-fn lerp_value(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
+pub(crate) fn lerp_value(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
     if clamped {
         if from < to {
             if t < from {
@@ -1411,7 +1411,7 @@ pub(crate) fn clerp(a: Rgba, b: Rgba, amount: f32) -> Rgba {
 }
 
 /// `Utils.Remap(value, fromMin, fromMax, toMin, toMax)` with the default `clamped: true`.
-fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+pub(crate) fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
     let t = ((v - from_min) / (from_max - from_min)).clamp(0.0, 1.0);
     to_min + (to_max - to_min) * t
 }
