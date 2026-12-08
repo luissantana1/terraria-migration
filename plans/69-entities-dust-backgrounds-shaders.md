@@ -3068,3 +3068,22 @@ out, `Teal * (r / 12) * 0.8` with alpha halved); 182 and 289 draw the frame 2 px
 | `PORTED_DRAW` | 545 | **551** |
 
 Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.
+
+## 7c part 5 status (2026-12-07, the generic afterimages (140) and the post-body sheets): 557 PASS
+
+**Port.** `npc_draw.rs`: `afterimage_draw` (Main.cs 25487-25515), called before `generic_draw` by the client and the checker with the trail
+(the snapshot's trail table): 94 (`oldPos` 1, 3, 5, colour * (10 - k) / 15) and 125-131, 139 at `ai[3] == 0`, 140 (`oldPos` 9, 7, .. 1, / 20),
+placed from the bottom without `num45`, `num46`, `gfxOffY`. `post_glow_name` / `post_glow_draw` (Main.cs 25961-25972): 125's `Eye_Laser`,
+139's `Probe` and 134-136's `Dest1`-`Dest3` over the body (the client loads them by name). The Dest sheets are drawn only when the light is
+not black, so the sweep (no-lights stub) does not exercise them: they are ported from the code (the fallback rule), 134-136 were already
+enabled without them. 127-131's other draws (the Prime arms) are not ported.
+
+| Measure | Before (`5596e13`) | After |
+|---|---|---|
+| PASS | 552 | **557** (+94, 125, 126, 139, 140) |
+| NO_PORT_PATH | 141 | 136 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 551 | **556** |
+
+Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.

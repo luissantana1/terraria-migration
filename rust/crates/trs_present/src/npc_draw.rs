@@ -142,6 +142,58 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     }
 }
 
+/// The afterimages the generic branch draws before the body (Main.cs 25487-25515): 94 (`oldPos` 1, 3, 5; colour * (10 - k) / 15) and
+/// 125-131, 139 at `ai[3] == 0` and 140 (`oldPos` 9, 7, .. 1; colour * (10 - k) / 20), each `GetAlpha(npcColor)` scaled per channel in
+/// integers, placed from the bottom without `num45`, `num46` and `gfxOffY`. `trail` is `oldPos` (newest first); `npc_color` is the
+/// light. Nothing for other types. Call it before [`generic_draw`].
+pub fn afterimage_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: Rgba, trail: &[[f32; 2]], out: &mut Vec<Sprite>) {
+    let t = n.npc_type;
+    let (ks, div): (Vec<usize>, i32) = if t == 94 {
+        (vec![1, 3, 5], 15)
+    } else if (125..=131).contains(&t) || (t == 139 && n.ai3 == 0f32) || t == 140 {
+        (vec![9, 7, 5, 3, 1], 20)
+    } else {
+        return;
+    };
+    let half = half_size(t, tex_size, n.frame, n.wet);
+    let frames = frame_count(t).max(1);
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    let base = get_alpha(n, npc_color);
+    for k in ks {
+        let Some(old) = trail.get(k) else { continue };
+        let f = |v: u8| ((i32::from(v) * (10 - k as i32)) / div) as u8;
+        let c = [f(base[0]), f(base[1]), f(base[2]), f(base[3])];
+        let x = old[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = old[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47;
+        out.push(sprite(tex, src, [x, y], c, n.rotation, half, n.scale, n.sprite_direction == 1));
+    }
+}
+
+/// The sheet drawn over the body after it for 134-136 (`Dest1`-`Dest3`, only when the light is not black), 125 (`Eye_Laser`) and 139
+/// (`Probe`) (Main.cs 25961-25972): its asset name.
+pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
+    match npc_type {
+        134 if light != [0, 0, 0, 255] => Some("Images/Dest1"),
+        135 if light != [0, 0, 0, 255] => Some("Images/Dest2"),
+        136 if light != [0, 0, 0, 255] => Some("Images/Dest3"),
+        125 => Some("Images/Eye_Laser"),
+        139 => Some("Images/Probe"),
+        _ => None,
+    }
+}
+
+/// The sheet of [`post_glow_name`]: the body's frame and place without `num45` and `gfxOffY`, colour (255, 255, 255, 0) (times
+/// `1 - alpha / 255` for 134-136).
+pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let frames = frame_count(n.npc_type).max(1);
+    let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+    let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46;
+    let color = if (134..=136).contains(&n.npc_type) { cmul([255, 255, 255, 0], 1f32 - n.alpha as f32 / 255f32) } else { [255, 255, 255, 0] };
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
+}
+
 /// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
 fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
     let (tex_w, tex_h) = tex_size;

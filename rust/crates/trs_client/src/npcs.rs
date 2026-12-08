@@ -341,7 +341,15 @@ impl Npcs {
             if !ported(r) {
                 continue;
             }
-            for name in trs_present::npc_draw_echo::textures_of(r.type_) {
+            let post: &[&str] = match r.type_ {
+                134 => &["Images/Dest1"],
+                135 => &["Images/Dest2"],
+                136 => &["Images/Dest3"],
+                125 => &["Images/Eye_Laser"],
+                139 => &["Images/Probe"],
+                _ => &[],
+            };
+            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post) {
                 if !self.named.contains_key(*name) {
                     if let Some(id) = content.texture(name, renderer) {
                         if let Some((w, h)) = size_of(id) {
@@ -572,7 +580,12 @@ impl Npcs {
                     trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &trail, &|name: &str| named.get(name).copied(), &mut local);
                 }
                 _ => {
+                    let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
+                    trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
                     generic_draw(&n, tex, (tw, th), &mut local);
+                    if let Some((glow, _)) = trs_present::npc_draw::post_glow_name(r.type_, n.light).and_then(|name| self.named.get(name)) {
+                        trs_present::npc_draw::post_glow_draw(&n, *glow, (tw, th), &mut local);
+                    }
                     if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_), self.mask_glow.get(&r.type_)) {
                         mask_glow_draw(&n, glow, (tw, th), rule, &mut local);
                     }

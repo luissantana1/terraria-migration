@@ -17,6 +17,9 @@ use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
+/// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
+const POST_GLOW: [&str; 5] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe"];
+
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
     (a.parse().ok().expect("a"), b.parse().ok().expect("b"))
@@ -134,9 +137,21 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             .collect();
         trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &named, &mut out);
     } else {
+        let trail: Vec<[f32; 2]> = kv["oldpos"]
+            .split(';')
+            .map(|e| {
+                let (x, y) = e.split_once(':').expect("trail entry");
+                [x.parse().unwrap(), y.parse().unwrap()]
+            })
+            .collect();
+        trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
         if (525..=527).contains(&npc_type) {
             ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
+        }
+        if let Some(name) = trs_present::npc_draw::post_glow_name(npc_type, n.light) {
+            let id = 3_000_000 + POST_GLOW.iter().position(|x| *x == name).unwrap() as u32;
+            trs_present::npc_draw::post_glow_draw(&n, TextureId(id), (tw, th), &mut out);
         }
         if let Some((g, rule)) = glow_mask_of(npc_type) {
             mask_glow_draw(&n, TextureId(1_000_000 + g as u32), (tw, th), rule, &mut out);
@@ -150,6 +165,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
+            } else if (3_000_000..3_000_005).contains(&s.texture.0) {
+                POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
             } else if (2_000_000..=2_000_999).contains(&s.texture.0) {
                 format!("Images/Extra_{}", s.texture.0 - 2_000_000)
             } else if (1_000_000..=1_000_999).contains(&s.texture.0) {
