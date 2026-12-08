@@ -6055,5 +6055,6 @@
   "bgLoops",
   "bgLoopsY",
   "hellBlackBoxBottom"
- ]
+ ],
+  "draw": {"line": "draw PASS 360/360 in scope", "scope": ["underground", "cavern", "underworld"], "states_pass": 360, "states_fail": 0, "underground": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}, "cavern": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}, "underworld": {"states_pass": 120, "states_fail": 0, "ticks_pass": 4800, "ticks_fail": 0}}, "draw_line": "draw PASS 360/360 in scope", "draw_not_covered": ["the lit branches never run: the probe's light is zero on every cell, so the magma and rock loops skip the lit tiles and the dirt takes the plain (black) branch; the 9-slice and 4-slice branches, the tile-quad path (drawToScreen false with lit tiles) and the rock/magma fades are ported literally but not exercised by this sweep", "the underworld sky draws (SkyManager.DrawToDepth, DrawRemainingDepth) and DrawSurfaceBG_DrawChangeOverlay(12) are not in the digest (not recorded by the probe)", "DrawBG's surface draws (7f4) and OldDrawBackground (BackgroundEnabled false) are outside this scope", "the dirt 9-slice's try/catch edge fallback is not modelled (the sweep pattern never reaches it)", "GlobalBrightness during the layers is 1 in this check (the light is zero, so it does not change a colour); the first-line value GB_prev*(1-num4)+num4 is open for the client"]
 }

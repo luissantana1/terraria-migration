@@ -27,7 +27,7 @@
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
-//! - `TRS_BG=1`                 the background state machine ticked per client tick, held, not drawn yet (plan 69, 7f1c)
+//! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -171,7 +171,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let npc_rows = npcs.as_ref().is_some_and(|n| n.has_rows());
     // The projectile layer (TRS_PROJ=1): its rows replace the projectile rows of the entity stand-ins.
     let mut projs = Projs::from_env();
-    // The background layer (TRS_BG=1, plan 69 7f1c): its state runs per client tick; nothing is drawn yet (7f3).
+    // The background layer (TRS_BG=1, plan 69 7f1c, 7f3): its state runs per client tick and its sprites are drawn first.
     let mut bg = Background::from_env();
     if let (Some(b), Some(v)) = (bg.as_mut(), world.as_ref()) {
         b.set_world(&v.world);
@@ -265,6 +265,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));
+            }
+            if let Some(b) = &mut bg {
+                // The background's sprites come before the world tiles (7f3, `TRS_BG=1`).
+                b.draw(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
             }
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             if let Some(n) = &mut npcs {

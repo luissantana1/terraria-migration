@@ -107,7 +107,8 @@ fn main() {
 
 use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg};
-use trs_present::bg_layers::{draw_background_layers, LayerEnv};
+use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
+use trs_present::bg_draw::{self, digest, BgDraw, BgLightEnv, UnderworldEnv};
 
 const DEPTHS: [&str; 5] = ["space", "surface", "underground", "cavern", "underworld"];
 const DEPTH_ROWS: [i32; 4] = [20, 150, 200, 300];
@@ -353,6 +354,42 @@ fn surface_inputs(r: &BTreeMap<String, String>, screen: &Screen, sizes: &trs_pre
     (env, ids)
 }
 
+/// Plan 69 (7f3): the probe's tile pattern (`BgPattern`): tiles only in its five bands (x 100..760, rows -40..+80 around
+/// rows 20, 150, 200, 300 and maxTilesY-120). Active where (x*5+y*11)%6 == 0; the wall is 1 where (x+y)%3 == 0, else 0.
+fn pattern_region(x: i32, y: i32) -> bool {
+    if !(100..760).contains(&x) || !(0..MAX_TILES_Y).contains(&y) {
+        return false;
+    }
+    [20, 150, 200, 300, MAX_TILES_Y - 120].iter().any(|&r| y >= (r - 40).max(0) && y < (r + 80).min(MAX_TILES_Y))
+}
+
+/// The probe's lighting is the no-lights stub (`Lighting.Initialize`, no light sources), so the engine light is 0 on every
+/// cell: the vanilla draws record black (and the 0.75 fade as alpha 191). Walls: wall 0 is a light wall (`wallLight[0]`),
+/// wall 1 is not.
+struct PatternEnv;
+
+impl BgLightEnv for PatternEnv {
+    fn engine_light(&self, _x: i32, _y: i32) -> [f32; 3] {
+        [0.0; 3]
+    }
+    fn in_world(&self, x: i32, y: i32, fluff: i32) -> bool {
+        x >= fluff && x < MAX_TILES_X - fluff && y >= fluff && y < MAX_TILES_Y - fluff
+    }
+    fn tile_active(&self, x: i32, y: i32) -> bool {
+        pattern_region(x, y) && (x * 5 + y * 11) % 6 == 0
+    }
+    fn wall_light_at(&self, x: i32, y: i32) -> bool {
+        let wall = if pattern_region(x, y) && (x + y) % 3 == 0 { 1 } else { 0 };
+        wall == 0
+    }
+}
+
+/// `Main.maxTilesX` of the probe's sweep world (only the `InWorld` bound uses it; the bands stay below 760).
+const MAX_TILES_X: i32 = 4200;
+
+/// The scopes the draw comparison covers (7f3). Surface and space are 7f4.
+const DRAW_SCOPE: [&str; 3] = ["underground", "cavern", "underworld"];
+
 fn run_port_compare(path: &str, status_out: Option<&str>) {
     let reader = std::io::BufReader::new(std::fs::File::open(path).expect("open log"));
     // Vanilla ticks per label, in log order; the surface records and the sheet sizes (the first copy of each).
@@ -360,12 +397,35 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let mut surface: BTreeMap<(String, u32), BTreeMap<String, String>> = BTreeMap::new();
     let mut size_w: BTreeMap<usize, i32> = BTreeMap::new();
     let mut size_h: BTreeMap<usize, i32> = BTreeMap::new();
+    // Vanilla's per-tick draw digest: (label, tick) -> (count, fnv).
+    let mut draw_map: BTreeMap<(String, u32), (usize, u64)> = BTreeMap::new();
+    // The underworld constants of the sweep: underworldBG and the sheet sizes (`[bg-uw]`, `[bg-uw-size]`).
+    let mut uw_bg: [i32; 5] = [10, 11, 12, 13, 9];
+    let mut uw_w: BTreeMap<usize, i32> = BTreeMap::new();
+    let mut uw_h: BTreeMap<usize, i32> = BTreeMap::new();
     for line in reader.lines().map_while(Result::ok) {
         if let Some(t) = parse_state(&line) {
             vanilla.push(t);
         } else if line.starts_with("[bg-surface] ") {
             let (label, tick, map) = kv_tokens(&line);
             surface.insert((label, tick), map);
+        } else if let Some(rest) = line.strip_prefix("[bg-draws] ") {
+            // "<label> t=<k> n=<count> fnv=<hex16> json=<lines>"
+            let v: Vec<&str> = rest.split_whitespace().collect();
+            let tick: u32 = v[1].trim_start_matches("t=").parse().unwrap();
+            let n: usize = v[2].trim_start_matches("n=").parse().unwrap();
+            let h = u64::from_str_radix(v[3].trim_start_matches("fnv="), 16).unwrap();
+            draw_map.insert((v[0].to_string(), tick), (n, h));
+        } else if let Some(rest) = line.strip_prefix("[bg-uw] underworldBG=") {
+            let list = rest.split_whitespace().next().unwrap_or("");
+            for (i, part) in list.split(',').enumerate().take(5) {
+                uw_bg[i] = part.parse().unwrap();
+            }
+        } else if let Some(rest) = line.strip_prefix("[bg-uw-size] ") {
+            let v: Vec<&str> = rest.split_whitespace().collect();
+            let i: usize = v[0].parse().unwrap();
+            uw_w.entry(i).or_insert(v[1].parse().unwrap());
+            uw_h.entry(i).or_insert(v[2].parse().unwrap());
         } else if let Some(rest) = line.strip_prefix("[bg-size] ") {
             let v: Vec<&str> = rest.split_whitespace().collect();
             let i: usize = v[0].parse().unwrap();
@@ -391,6 +451,10 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let mut surf_field_fail: BTreeMap<String, usize> = BTreeMap::new();
     let mut final_field_fail: BTreeMap<String, usize> = BTreeMap::new();
     let mut json_states: Vec<String> = Vec::new();
+    // Draw comparison per scope: [states pass, states fail, ticks pass, ticks fail], and the first mismatches.
+    let mut draw_scope: BTreeMap<String, [usize; 4]> = BTreeMap::new();
+    let mut draw_mismatches: Vec<String> = Vec::new();
+    let uw_sizes: Vec<(i32, i32)> = (0..uw_w.keys().max().map_or(0, |m| m + 1)).map(|i| (*uw_w.get(&i).unwrap_or(&0), *uw_h.get(&i).unwrap_or(&0))).collect();
     let mut st = BgState::default();
     let mut geo = trs_present::bg_surface::SurfaceGeo::default();
     let w = world();
@@ -423,6 +487,10 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         let mut state_fail_ticks = 0usize;
         let mut surf_ok_ticks = 0usize;
         let mut fail_fields: BTreeMap<String, (u32, String)> = Default::default();
+        let depth = label.split('.').nth(1).unwrap_or("").to_string();
+        let in_draw_scope = DRAW_SCOPE.contains(&depth.as_str());
+        let mut state_draw_ok = true;
+        let mut state_draw_ticks = [0usize; 2];
         for van in vanilla.iter().filter(|t| &t.label == label) {
             // The tick, in vanilla's order: DoUpdate_AnimateBackgrounds, DrawBG (prelude, style, visibility, surface),
             // DrawBackground's state. (Cloud.UpdateClouds and resetClouds are not ported: see bg_surface's notes.)
@@ -448,7 +516,61 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             if surf_ok { surf_ok_ticks += 1 }
             draw_background_state(&mut st, &w, &scene, &screen, 0.0);
             let layer_env = layer_inputs(rec);
-            draw_background_layers(&st, &mut geo, &w, &screen, &layer_env, &sizes, 0.0);
+            // The draw list of the tick: DrawBG's DrawUnderworldBackground (always called by DrawBG), then DrawBackground.
+            let mut draws: Vec<BgDraw> = Vec::new();
+            let uw = UnderworldEnv {
+                underworld_bg: uw_bg,
+                sheets: uw_sizes.clone(),
+                max_tiles_y: MAX_TILES_Y,
+                screen_x: screen.x,
+                screen_y: screen.y,
+                screen_width: screen.width,
+                screen_height: screen.height,
+                global_time_hourly: 45.5,
+                zoom: 1.0,
+            };
+            bg_draw::draw_underworld_background(&uw, &mut draws);
+            let magma_frame: i32 = rec.get("magmaBGFrame").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let pattern = PatternEnv;
+            {
+                // The light is zero, so GlobalBrightness does not change the colours (the first-line value is 1 here).
+                let mut dc = Some(DrawCtx {
+                    out: &mut draws,
+                    light: &pattern,
+                    gb: 1.0,
+                    gfx_quality: 1.0,
+                    magma_frame,
+                    shimmer: 0.0,
+                    max_tiles_x: MAX_TILES_X,
+                    remix_world: false,
+                });
+                draw_background_layers(&st, &mut geo, &w, &screen, &layer_env, &sizes, 0.0, &mut dc);
+            }
+            let (port_n, port_h) = digest(&draws);
+            // Debug: BG_DUMP="<label> <tick>" writes the port's draws of that tick (one JSON line each) to stdout.
+            if let Ok(want) = std::env::var("BG_DUMP") {
+                if want == format!("{label} {}", van.tick) {
+                    for d in &draws {
+                        println!("PORT {}", d.json());
+                    }
+                }
+            }
+            if in_draw_scope {
+                match draw_map.get(&(label.clone(), van.tick)) {
+                    Some(&(vn, vh)) if vn == port_n && vh == port_h => state_draw_ticks[0] += 1,
+                    Some(&(vn, vh)) => {
+                        state_draw_ok = false;
+                        state_draw_ticks[1] += 1;
+                        if draw_mismatches.len() < 12 {
+                            draw_mismatches.push(format!("{label} t={} port n={port_n} fnv={port_h:016x} vanilla n={vn} fnv={vh:016x}", van.tick));
+                        }
+                    }
+                    None => {
+                        state_draw_ok = false;
+                        state_draw_ticks[1] += 1;
+                    }
+                }
+            }
             let pref = get_preferred_bg_style(&st, &scene, &w, &screen);
             let port = port_fields(&st, pref);
             let mut tick_ok = true;
@@ -482,6 +604,13 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             if tick_ok { state_pass_ticks += 1 } else { state_fail_ticks += 1 }
             if port.iter().all(|(n, pv)| van.fields.get(n).map_or(true, |vv| same_value(n, vv, pv))) { ported_ok_ticks += 1 }
         }
+        if in_draw_scope {
+            let e = draw_scope.entry(depth.clone()).or_insert([0; 4]);
+            e[0] += usize::from(state_draw_ok);
+            e[1] += usize::from(!state_draw_ok);
+            e[2] += state_draw_ticks[0];
+            e[3] += state_draw_ticks[1];
+        }
         let pass = state_fail_ticks == 0;
         if pass { passing += 1; }
         let surf_pass = surf_ok_ticks == vanilla.iter().filter(|t| &t.label == label).count();
@@ -504,10 +633,28 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     println!("final (after DrawBackground) field-ticks failing: {:?}", final_field_fail);
     println!("port field-ticks pass {total_tick_fields_pass} fail {total_tick_fields_fail}");
     println!("ported fields: {} + extra {}; final fields: {}", PORTED_FIELDS.len(), EXTRA_PORTED.len(), FINAL_FIELDS.len());
+    let mut draw_parts: Vec<String> = Vec::new();
+    let (mut sp_all, mut sn_all) = (0usize, 0usize);
+    for scope in DRAW_SCOPE.iter() {
+        let c = draw_scope.get(*scope).copied().unwrap_or([0; 4]);
+        sp_all += c[0];
+        sn_all += c[1];
+        println!("draw {scope}: states PASS {} FAIL {}; ticks PASS {} FAIL {}", c[0], c[1], c[2], c[3]);
+        draw_parts.push(format!("\"{scope}\":{{\"states_pass\":{},\"states_fail\":{},\"ticks_pass\":{},\"ticks_fail\":{}}}", c[0], c[1], c[2], c[3]));
+    }
+    println!("draw PASS {} / {} in scope", sp_all, sp_all + sn_all);
+    for m in &draw_mismatches {
+        println!("draw mismatch: {m}");
+    }
+    let draw_json = format!(
+        "{{\"line\":\"draw PASS {sp_all}/{} in scope\",\"scope\":[\"underground\",\"cavern\",\"underworld\"],\"states_pass\":{sp_all},\"states_fail\":{sn_all},{}}}",
+        sp_all + sn_all,
+        draw_parts.join(",")
+    );
     if let Some(out) = status_out {
         let body = format!(
-            "{{\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"final_fields\":{:?},\"per_state\":[{}]}}\n",
-            state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
+            "{{\"draw\":{},\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"final_fields\":{:?},\"per_state\":[{}]}}\n",
+            draw_json, state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
             PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), FINAL_FIELDS, json_states.join(",\n")
         );
         std::fs::write(out, body).expect("write status");

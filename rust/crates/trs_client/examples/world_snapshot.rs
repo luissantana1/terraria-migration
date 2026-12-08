@@ -46,7 +46,7 @@ fn main() {
         fx
     });
     let mut npcs = Npcs::from_env();
-    // TRS_BG=1 (plan 69, 7f1c): the background state ticks with the frames; nothing is drawn yet (7f3).
+    // TRS_BG=1 (plan 69, 7f1c, 7f3): the background state ticks with the frames and its sprites are drawn first.
     let mut bg = Background::from_env();
     if let Some(b) = bg.as_mut() {
         b.set_world(&view.world);
@@ -70,6 +70,10 @@ fn main() {
         }
         if let Some(b) = &mut bg {
             b.advance(&view, (w, h), tick);
+        }
+        if let Some(b) = &mut bg {
+            // The background's sprites come before the world tiles (7f3, `TRS_BG=1`), as in the client.
+            b.draw(view.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
         }
         view.draw((w, h), &mut content, &renderer, &mut sprites);
         if let Some(n) = &mut npcs {

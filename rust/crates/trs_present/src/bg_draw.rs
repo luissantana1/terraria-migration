@@ -342,7 +342,7 @@ pub struct UnderworldEnv {
 /// `DrawUnderworldBackground` (Main.cs 53777): the five layers, far to near, when the screen is below the underworld's
 /// top (`maxTilesY - 220`). Only the sprite draws: the sky calls and the change overlay are not here.
 pub fn draw_underworld_background(u: &UnderworldEnv, out: &mut Vec<BgDraw>) {
-    if !(u.screen_y + (u.screen_height as f32) < (u.max_tiles_y - 220) as f32 * 16f32) {
+    if u.screen_y + (u.screen_height as f32) < (u.max_tiles_y - 220) as f32 * 16f32 {
         return;
     }
     let screen_offset = [u.screen_x + (u.screen_width >> 1) as f32, u.screen_y + (u.screen_height >> 1) as f32];

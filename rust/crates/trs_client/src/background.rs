@@ -5,8 +5,11 @@
 //! `DrawBackground`'s state part, then its layers. The state (styles, alphas, offsets, the surface geometry) is held here
 //! and exposed through [`Background::state`] and [`Background::geo`].
 //!
-//! Nothing is drawn yet: the sprite draws are 7f3-7f4, so the world view keeps clearing to the sky colour with the flag
-//! on, and the pixels are unchanged until 7f3.
+//! With the flag on (7f3) each tick also builds the layer's sprite draws (`trs_present::bg_draw`, `bg_layers`): the
+//! underworld layers, then the DrawBackground layers, read from the world's tiles and the light map. [`Background::draw`]
+//! turns the last tick's draws into sprites before the world tiles. Sheets that are still loading are skipped. Stand-ins:
+//! the underworld's background ids, the sweep's `gfxQuality` (1), `GlobalTimeWrappedHourly` (the client's tick clock) and
+//! `WallLightAt`'s invisible-wall test (not modelled). With the flag off nothing here runs.
 //!
 //! Inputs. The world view supplies the world's surface and rock layers, the tile height, the camera, the sky's atmosphere
 //! and cloud alpha, and the sheet sizes (read from the install's `Images/Background_<n>.xnb`). Everything else is a
@@ -16,7 +19,8 @@
 use std::time::Duration;
 
 use trs_assets::{AssetRoot, Texture};
-use trs_present::bg_layers::{draw_background_layers, LayerEnv};
+use trs_present::bg_draw::{self, BgDraw, BgLightEnv, Dst, Sheet, UnderworldEnv};
+use trs_present::bg_layers::{draw_background_layers, DrawCtx, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
 use trs_present::bg_world::WorldBgIds;
@@ -24,9 +28,14 @@ use terraria_rs::sim::snapshot::{
     Snapshot, SNAP_PLAYER, SNAP_STATUS_ZONE_CORRUPT, SNAP_STATUS_ZONE_CRIMSON, SNAP_STATUS_ZONE_DESERT, SNAP_STATUS_ZONE_HALLOW,
     SNAP_STATUS_ZONE_JUNGLE, SNAP_STATUS_ZONE_SNOW,
 };
+use trs_render::{Blend, Renderer, Sprite, TextureId};
+use trs_world::light::LightView;
 use trs_world::rng::UnifiedRandom;
+use trs_world::tables::main::WALL_LIGHT;
 use trs_world::World;
 
+use crate::content::Content;
+use crate::effects::zoomed;
 use crate::world_view::WorldView;
 
 const TICKS_PER_SECOND: f64 = 60.0;
@@ -35,6 +44,10 @@ const MAX_TICKS_PER_FRAME: u32 = 8;
 const RAND_SEED: i32 = 20261208;
 /// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
 const SHEET_SCAN: usize = 400;
+/// The underworld sheets the layers read: `Images/Underworld_<n>.xnb`, n up to 13.
+const UNDERWORLD_SHEETS: usize = 14;
+/// `underworldBG[0..5]` of the sweep (the probe's `[bg-uw]` line): the world's underworld background ids (a stand-in).
+const UNDERWORLD_BG: [i32; 5] = [10, 11, 12, 13, 9];
 
 /// The inputs of the layer. From the world file (7f2, [`BgInputs::from_world`]): the header's columns and styles, the
 /// world id and the `setBG` ids. Still stand-ins (each has a default): the zone flags and tile counts, the clock's day
@@ -180,6 +193,11 @@ pub fn enabled(value: Option<&str>) -> bool {
 /// The sheet sizes of `Images/Background_<n>.xnb` in the install, indexed by n. A missing sheet counts as 1 by 1 (so the
 /// state code never divides by zero); the count of missing sheets is returned.
 pub fn load_sheet_sizes() -> (SheetSizes, usize) {
+    load_sizes("Images/Background_", SHEET_SCAN)
+}
+
+/// The sheet sizes of `<prefix><n>.xnb` for n in 0..count (the same rule as [`load_sheet_sizes`]).
+pub fn load_sizes(prefix: &str, count: usize) -> (SheetSizes, usize) {
     let root = match AssetRoot::find() {
         Ok(r) => Some(r),
         Err(e) => {
@@ -189,10 +207,10 @@ pub fn load_sheet_sizes() -> (SheetSizes, usize) {
     };
     let mut sizes = SheetSizes::default();
     let mut missing = 0;
-    for i in 0..SHEET_SCAN {
+    for i in 0..count {
         let size = root
             .as_ref()
-            .and_then(|r| r.resolve(&format!("Images/Background_{i}")).ok())
+            .and_then(|r| r.resolve(&format!("{prefix}{i}")).ok())
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|b| Texture::from_xnb(&b).ok())
             .map(|t| (t.width as i32, t.height as i32));
@@ -204,6 +222,43 @@ pub fn load_sheet_sizes() -> (SheetSizes, usize) {
         sizes.height.push(h);
     }
     (sizes, missing)
+}
+
+/// The client's `BgLightEnv`: the presented light map (`Lighting.GetColor`'s engine light, 0..1), the world's tiles and
+/// `WallLightAt` (the light-wall table; the invisible-wall test is not modelled).
+struct WorldLight<'a> {
+    light: Option<&'a LightView>,
+    world: &'a World,
+    game_menu: bool,
+}
+
+impl WorldLight<'_> {
+    fn tile_at(&self, x: i32, y: i32) -> Option<&trs_world::tile::Tile> {
+        let (w, h) = (self.world.width as i32, self.world.height as i32);
+        (0..w).contains(&x).then_some(())?;
+        (0..h).contains(&y).then_some(())?;
+        Some(self.world.tile(x, y))
+    }
+}
+
+impl BgLightEnv for WorldLight<'_> {
+    fn engine_light(&self, x: i32, y: i32) -> [f32; 3] {
+        self.light.map_or([0.0; 3], |l| l.light(x, y))
+    }
+    fn game_menu(&self) -> bool {
+        self.game_menu
+    }
+    fn in_world(&self, x: i32, y: i32, fluff: i32) -> bool {
+        let (w, h) = (self.world.width as i32, self.world.height as i32);
+        x >= fluff && y >= fluff && x < w - fluff && y < h - fluff
+    }
+    fn tile_active(&self, x: i32, y: i32) -> bool {
+        self.tile_at(x, y).is_some_and(|t| t.active())
+    }
+    fn wall_light_at(&self, x: i32, y: i32) -> bool {
+        let wall = self.tile_at(x, y).map_or(0, |t| u32::from(t.wall));
+        WALL_LIGHT.has(wall)
+    }
 }
 
 /// The background layer: the state machine, its geometry and its clock. Held by the client, ticked per client tick.
@@ -223,6 +278,13 @@ pub struct Background {
     pub ticks: u64,
     /// `GetPreferredBGStyleForPlayer` at the end of the last tick: the style the background is heading to.
     pub preferred_style: i32,
+    /// The last tick's sprite draws (7f3): the underworld layers, then the DrawBackground layers.
+    pub draws: Vec<BgDraw>,
+    /// `Images/Underworld_<n>` sizes, by n (`SheetSizes` of the underworld sheets).
+    uw_sizes: Vec<(i32, i32)>,
+    /// `magmaBGFrame` and its counter: advanced once per drawn frame (vanilla's `Draw`, 8 frames a step, 3 steps).
+    magma_frame: i32,
+    magma_counter: i32,
 }
 
 impl Background {
@@ -232,8 +294,14 @@ impl Background {
             return None;
         }
         let (sizes, missing) = load_sheet_sizes();
-        eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; state held, not drawn (7f3)", sizes.width.len());
-        Some(Self::new(sizes, BgInputs::default()).with_missing(missing))
+        let (uw, _) = load_sizes("Images/Underworld_", UNDERWORLD_SHEETS);
+        eprintln!("[client] background on (TRS_BG=1): {} sheet sizes, {missing} missing; the sprite draws are on (7f3)", sizes.width.len());
+        Some(Self::new(sizes, BgInputs::default()).with_missing(missing).with_underworld(uw))
+    }
+
+    fn with_underworld(mut self, uw: SheetSizes) -> Self {
+        self.uw_sizes = uw.width.iter().zip(uw.height.iter()).map(|(w, h)| (*w, *h)).collect();
+        self
     }
 
     pub fn new(sizes: SheetSizes, inputs: BgInputs) -> Self {
@@ -247,6 +315,10 @@ impl Background {
             accumulator: 0.0,
             ticks: 0,
             preferred_style: 0,
+            draws: Vec::new(),
+            uw_sizes: vec![(1, 1); UNDERWORLD_SHEETS],
+            magma_frame: 0,
+            magma_counter: 0,
         }
     }
 
@@ -288,6 +360,8 @@ impl Background {
 
     /// One client tick in vanilla's order, with the inputs read from the view now.
     pub fn tick(&mut self, v: &WorldView, px: (u32, u32)) -> i32 {
+        // Lighting.GlobalBrightness at DrawBackground's start: the previous tick's final value (vanilla's static).
+        let gb_prev = self.state.global_brightness;
         let tl = v.top_left(px);
         let screen = Screen { x: tl[0], y: tl[1], width: px.0 as i32, height: px.1 as i32 };
         let i = &self.inputs;
@@ -344,13 +418,90 @@ impl Background {
         bg_state::draw_bg_state(&mut self.state, &w, &scene, &screen);
         draw_surface_bg(&self.state, &mut self.geo, &env, &i.ids, &mut self.rand);
         bg_state::draw_background_state(&mut self.state, &w, &scene, &screen, shimmer);
-        draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer);
+        self.draws.clear();
+        // DrawBG calls DrawUnderworldBackground (its screen test is inside), before DrawBackground.
+        let uw = UnderworldEnv {
+            underworld_bg: UNDERWORLD_BG,
+            sheets: self.uw_sizes.clone(),
+            max_tiles_y: w.max_tiles_y,
+            screen_x: tl[0],
+            screen_y: tl[1],
+            screen_width: px.0 as i32,
+            screen_height: px.1 as i32,
+            global_time_hourly: ((self.ticks as f64 / TICKS_PER_SECOND) % 3600.0) as f32,
+            zoom: 1.0,
+        };
+        bg_draw::draw_underworld_background(&uw, &mut self.draws);
+        // Lighting.GlobalBrightness during the layers: the first-line value (DrawBackground 53935-53936).
+        let num4 = ((tl[1] - (w.world_surface as f32) * 16.0) / 300.0).clamp(0.0, 1.0);
+        let gb = gb_prev * (1.0 - num4) + num4;
+        let light = WorldLight { light: v.env.light.as_ref(), world: &v.world, game_menu: i.game_menu };
+        let mut dc = Some(DrawCtx {
+            out: &mut self.draws,
+            light: &light,
+            gb,
+            gfx_quality: 1.0,
+            magma_frame: self.magma_frame,
+            shimmer,
+            max_tiles_x: v.world.width as i32,
+            remix_world: i.remix_world,
+        });
+        draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer, &mut dc);
         self.ticks += 1;
         self.preferred_style = bg_state::get_preferred_bg_style(&self.state, &scene, &w, &screen);
         self.preferred_style
     }
 
     /// The style the background is on now (`BgStyle`, vanilla's `Main.bgStyle`).
+    /// The frame's sprites (7f3): the last tick's draws, zoomed like the world's, appended to `out` before the world tiles.
+    /// A sheet still loading is skipped. Advances the magma frame (vanilla's `magmaBGFrameCounter`).
+    pub fn draw(&mut self, zoom: f32, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>, out: &mut Vec<Sprite>) {
+        let mut sprites = Vec::with_capacity(self.draws.len());
+        for d in &self.draws {
+            let key = match d.sheet {
+                Sheet::Background(i) => format!("Images/Background_{i}"),
+                Sheet::Underworld(i) => format!("Images/Underworld_{i}"),
+                Sheet::BlackTile => "Images/BlackTile".to_string(),
+            };
+            // `Images/BlackTile` is vanilla's plain tile, not an install asset: the white texture under its tint stands in.
+            let texture = match d.sheet {
+                Sheet::BlackTile => TextureId::WHITE,
+                _ => match content.texture(&key, renderer) {
+                    Some(t) => t,
+                    None => continue,
+                },
+            };
+            let Some((tw, th)) = size_of(texture) else { continue };
+            let src = match d.src {
+                Some([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+                None => [0.0, 0.0, tw as f32, th as f32],
+            };
+            let dst = match d.dst {
+                Dst::Pos([x, y]) => [x, y, src[2] * d.scale[0], src[3] * d.scale[1]],
+                Dst::Rect([x, y, w, h]) => [x as f32, y as f32, w as f32, h as f32],
+            };
+            let norm = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.0);
+            sprites.push(Sprite {
+                texture,
+                src,
+                dst,
+                color: norm(d.color),
+                corners: d.corners.map(|cs| cs.map(norm)),
+                rot: d.rot,
+                origin: d.origin,
+                flip_x: false,
+                flip_y: false,
+                blend: Blend::Alpha,
+            });
+        }
+        out.extend(zoomed(sprites, zoom));
+        self.magma_counter += 1;
+        if self.magma_counter >= 8 {
+            self.magma_counter = 0;
+            self.magma_frame = (self.magma_frame + 1) % 3;
+        }
+    }
+
     pub fn style(&self) -> i32 {
         self.state.bg_style
     }

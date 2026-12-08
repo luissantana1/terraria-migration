@@ -5002,7 +5002,7 @@ the sprite parts and lists the shader parts.
 |---|---|---|---|---|
 | 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c done** (the client layer behind `TRS_BG=1`, held not drawn: "7f1c status"; **7f1 closed**). **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs** (closing, 2026-12-08, "7f2 closing status"): the world header rows and `setBG` ids (checked against vanilla's loader), the day rate (snapshot v12), the wind and cloud values and the local player's six zone bits fed to the layer each tick. Open and listed: the scene scan (beach, glowshroom, tile counts: stand-ins), shimmer, fog, mouse-text colour, pre-v323 `setBG` (user decisions) | done, scene scan open | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; header check 44/44; tests; flag-off cmp; BG 600/600; NPC 685; projectile 1092 |
-| 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
+| 7f3 | **7f3 done** ("7f3 status", 2026-12-08): the sprite draws of `DrawBackground`'s magma, rock, magma transition, dirt, surface-transition and underworld black-box layers, and `DrawUnderworldBackground` with its layers (`trs_present::bg_draw`, `bg_layers`); draw PASS 360/360 in scope (underground, cavern, underworld: count and exact FNV of every draw on 24,000 draw-ticks); the client draws them behind `TRS_BG=1`. The lit branches are ported but not exercised by the sweep (its light is zero): see "7f3 status". | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
 | 7f5 | **Sun, moon, stars and clouds.** `DrawSunAndMoon`, `DrawStarsInBackground`, `Star.cs` (the stars' twinkle and falling stars), `Cloud.cs` and the cloud update | ~1.1k | ~1.2k | as 7f3, the day/night sweep; star and cloud state per tick |
@@ -5574,3 +5574,72 @@ likely ones; the day rate, wind and clouds are real now). If a 7f3 draw reads th
 
 **Commit:** local only, explicit paths (`snapshot.rs`, `SimHost.cs`, `SimSnapshotSweep.cs`, `DrawRecordProbe.cs`, `background.rs`,
 `main.rs`, `trs_world/examples/header_check.rs`, this plan). Nothing pushed.
+
+## 7f3 status (2026-12-08): the background draws, behind TRS_BG=1
+
+**Result:** the draw digest matches vanilla on all 360 in-scope states (underground, cavern, underworld; 120 each; 40 ticks each).
+Check: `bg_sweep_check <p7 log> --port <json>`, line "draw PASS 360/360 in scope" (also in `tools/bg-sweep-status.json`, key `draw`).
+The digest is FNV-1a 64 over each draw's canonical text (texture, source, destination, rotation, origin, scale, colour, effects,
+depth, corners; floats as their 8-hex-digit bit patterns), so the compare is exact, not tolerant. The state compare is unchanged
+(600/600) and the surface compare too (600/600).
+
+**Commits:** a8cd911 (the probe, the recorder and the first part of `bg_draw`); the rest is in the commit that closes 7f3 (explicit
+paths: `bg_draw.rs`, `bg_layers.rs`, `bg_sweep_check.rs`, `trs_client` `background.rs`, `main.rs`, `world_snapshot.rs`, the status
+json, this plan). Nothing pushed.
+
+**Ported (in vanilla's order):** `DrawBackground` (Main.cs 53912-53969) calls: surface transition (54852), dirt (54519) with its
+`!drawToScreen` quad path, fade loop and `flag` row, the underworld black box (54498), the rock layer (54216) with the magma
+transition (54460), the magma layer (53971). `DrawUnderworldBackground` and `DrawUnderworldBackgroundLayer` (53777-53910) in
+`bg_draw`. The state writes keep their order: each layer's draw loop runs between its state part and its `flag` part (the magma
+loop runs before the `flag` return, as vanilla's does). `bg_layers` takes an optional `DrawCtx`; with `None` it is the 7f1b state
+code unchanged.
+
+**Fixed while checking against vanilla (all in this step):** the underworld gate was inverted in the first draft (it returned
+where vanilla draws); the dirt's outer `else` (54752) has no fade draw, only its inner plain branch does; `ShouldDrawBackgroundTileAt`
+and the all-channels-nonzero test of the magma and rock loops follow vanilla's `&&` order.
+
+**What the sweep does not exercise (ported, not proven):** the probe's lighting is the no-lights stub (`Lighting.Initialize`,
+no sources), so every engine light is zero: the vanilla draws record black, and the lit paths never run: the 9-slice and 4-slice
+branches, the `!drawToScreen` tile quads with lit tiles, the rock and magma fades (`ugBackTransition` is nonzero only in the
+surface transition and the dirt fade, which the sweep does reach at alpha 191). A second probe run with lights would cover them.
+The dirt's 9-slice `try/catch` edge fallback is not modelled (the pattern never reaches it).
+
+**Not ported (7f4 and later):** the `SkyManager` draws inside `DrawUnderworldBackground` (`DrawToDepth`, `DrawRemainingDepth`) and
+`DrawSurfaceBG_DrawChangeOverlay(12)`. They are not in the digest (the probe does not record them), so the in-scope PASS does not
+cover them. `DrawBG`'s surface draws (7f4), `OldDrawBackground` (`BackgroundEnabled` false), the invisible-wall part of
+`WallLightAt` (not modelled in the client or the checker).
+
+**Client (`TRS_BG=1`):** `Background::tick` builds the frame's draws (underworld first, then the layers), `Background::draw`
+turns them into sprites before the world tiles (`main.rs`, and `world_snapshot` the same way). Flag off: no change;
+`world_snapshot` at 2145,274 is byte-identical to `reports/tmp-7c/ws/base.png`. Flag on: the layer adds 6.5k to 7.7k sprites at
+two positions (2145,900 and 2145,400). The frames at both are byte-identical to the flag-off frames: the snapshot tool's light is zero there, so the background is black over a black sky. A lit check (the
+background showing in a lit cave or near lava) needs the client on a quiet machine (user-gated, not run).
+
+**Client stand-ins (decide or replace in 7f4):** `underworldBG` 10, 11, 12, 13, 9 (the sweep's values, not read from the
+world); `gfxQuality` 1; `GlobalTimeWrappedHourly` = ticks / 60 (vanilla uses real seconds); `magmaBGFrame` advances once per drawn
+frame, 8 frames a step, 3 steps (vanilla's `Draw`); `Images/BlackTile` is not in the install, so the black box draws the white
+texture under vanilla's tint (correct only if vanilla's tile is white); `GlobalBrightness` during the layers is
+`GB_prev * (1 - num4) + num4` with `GB_prev` the previous tick's value (vanilla's static; other writers of it are not checked);
+the draws are zoomed with the view (`effects::zoomed`), not with vanilla's underworld transform.
+
+**Tests:** `cargo test --release -q -p trs_present -p trs_client -p trs_world`: exit 0 (33, 211 and 50 tests passed in the
+test binaries that run tests; 0 failed). `cargo check` of the examples passes. VALIDATION_RULES.md: no row added (no engine-design difference: the
+draws read only lighting and tiles, and the stand-ins above are open questions, not decisions).
+
+**Open for the user:** (1) the black box's texture: the install lacks `Images/BlackTile`, so is the white stand-in acceptable, or
+should the client create vanilla's tile? (2) `GlobalBrightness` writers during the frame: is `GB_prev` the right carry? (3) the
+underworld's zoom (vanilla's transform vs the view zoom).
+
+## Handoff (after 7f3)
+
+**What is real now:** the in-scope draw digests (underground, cavern, underworld) equal vanilla's on 24,000 draw-ticks; the
+client's TRS_BG path draws the layers before the world tiles. What is not: the sky draws in the underworld, `DrawBG`'s surface
+draws, the lit branches (no lit probe yet), the stand-ins listed above.
+
+**What 7f4a needs:** `DrawSurfaceBG` itself (the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect`) with the
+sweep's draw recorder already in place (the rewriter scope needs `DrawSurfaceBG*`), and a decision on the `SkyManager` draws
+(they sit in `DrawUnderworldBackground`, so 7f4a or 7f7a). Before 7f4a: a second probe run with lights, so the lit branches
+are covered by the same digest check.
+
+**Commit:** local only, explicit paths, no push. The reports script `reports/tmp-7c/bin/bg-draw-check.sh` is gitignored with the
+other reports (it stays in the working tree only).
