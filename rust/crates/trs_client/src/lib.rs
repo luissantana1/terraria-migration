@@ -9,4 +9,6 @@ pub mod native_world;
 pub mod npc_ported_draw;
 pub mod npcs;
 pub mod png;
+pub mod proj_ported_draw;
+pub mod projectiles;
 pub mod world_view;

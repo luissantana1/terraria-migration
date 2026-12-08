@@ -26,6 +26,7 @@
 //! - `TRS_DUST_EMITTER=x,y,type` a test emitter of dust at tile x,y, every 4 ticks (needs `TRS_DUST=1`)
 //! - `TRS_GORE_EMITTER=x,y,type` a test emitter of gore at tile x,y, once a second (needs `TRS_DUST=1`)
 //! - `TRS_NPCS=1`                NPCs from the `TRS_SNAPSHOT_DUMP` rows: the ported types drawn (plan 69, 7c part 3), the rest as boxes
+//! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -40,6 +41,7 @@ use trs_render_vk::{Options, VulkanRenderer};
 use trs_client::content::Content;
 use trs_client::effects::Effects;
 use trs_client::npcs::{self, Npcs};
+use trs_client::projectiles::Projs;
 use trs_present::entity::Kind;
 use trs_client::world_view::WorldView;
 
@@ -165,7 +167,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // The NPC layer (TRS_NPCS=1): its rows replace the NPC rows of the entity stand-ins.
     let mut npcs = Npcs::from_env();
     let npc_rows = npcs.as_ref().is_some_and(|n| n.has_rows());
-    let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc)).collect();
+    // The projectile layer (TRS_PROJ=1): its rows replace the projectile rows of the entity stand-ins.
+    let mut projs = Projs::from_env();
+    let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
+    let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
     'main: loop {
         events.clear();
@@ -221,6 +226,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(fx) = &mut effects {
                 fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }
+            if let Some(p) = &mut projs {
+                p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
+            }
             if let Some(n) = &mut npcs {
                 n.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let mut pending = n.advance(elapsed);
@@ -246,6 +254,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
             }
+            if let Some(p) = &mut projs {
+                p.draw(v, (dw, dh), entity_alpha, &mut sprites);
+            }
             if let Some(fx) = &mut effects {
                 fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);
                 let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
@@ -263,6 +274,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         if let Some(n) = &mut npcs {
             let boxes = n.stand_in_views();
+            trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
+        }
+        if let Some(p) = &mut projs {
+            let boxes = p.stand_in_views();
             trs_client::entities::stand_ins(&boxes, entity_alpha, &mut sprites);
         }
         content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
@@ -334,6 +349,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     eprintln!("[client] content: {}", content.report());
     if let Some(n) = &npcs {
         eprintln!("[client] {}", n.report());
+    }
+    if let Some(p) = &projs {
+        eprintln!("[client] {}", p.report());
     }
     if world_frames > 0 {
         eprintln!(

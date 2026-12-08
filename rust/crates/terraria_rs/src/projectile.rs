@@ -10180,6 +10180,13 @@ fn default_template(projectile_type: i32) -> Option<ProjectileRecord> {
     })
 }
 
+/// `Projectile.SetDefaults(type)`'s record from the native defaults table (generated from vanilla, `tools/projectile-defaults.sh`):
+/// what the presentation reads per type (plan 69 7d1: `aiStyle`, `glowMask`, the `bobber`, `usesOwnerLight` and `ownerHitCheck`
+/// bits of `flags_0`). `None` outside the table.
+pub fn default_record(projectile_type: i32) -> Option<ProjectileRecord> {
+    default_template(projectile_type)
+}
+
 /// `Projectile.SetDefaults(type).aiStyle` from the native defaults table (`Main.projHook` is `aiStyle == 7`, set at load
 /// for every type). `None` outside the table.
 pub(crate) fn default_ai_style(projectile_type: i32) -> Option<i32> {
