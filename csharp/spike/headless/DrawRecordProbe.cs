@@ -1009,6 +1009,8 @@ internal sealed class DrawProbeGame : Main
 		"bgStartY", "bgScale", "bgParallax", "bgWidthScaled", "bgScroll", "treeMntBGSet1", "treeMntBGSet2", "treeMntBGSet3",
 		"treeMntBGSet4", "_drawBackground_backTexture", "_drawBackground_oldBackTexture", "ColorOfTheSkies",
 		"ColorOfSurfaceBackgroundsModified", "ColorOfSurfaceBackgroundsBase",
+		// Plan 69 (7f1b-geo-layers): the layers' own state, as DrawBackground leaves it.
+		"bgLoops", "bgLoopsY", "hellBlackBoxBottom",
 	};
 
 	private static int bgThrowCount;
@@ -1221,6 +1223,13 @@ internal sealed class DrawProbeGame : Main
 		sb.Append(" holyTileCount=").Append(PlayerSceneMetrics.HolyTileCount).Append(" hallowTileThreshold=").Append(SceneMetrics.HallowTileThreshold).Append(" hallowTileMax=").Append(SceneMetrics.HallowTileMax);
 		sb.Append(" allowSkyMovement=").Append(FocusHelper.AllowSkyMovement ? "1" : "0");
 		sb.Append(" processCloudAlpha=").Append(BgValue(SkyManager.Instance.ProcessCloudAlpha()));
+		// Plan 69 (7f1b-geo-layers): the layers' inputs that are not in the lines above. The camera's scaled position is
+		// screenPosition plus the view matrix's translation (Camera.ScaledPosition, read by the dirt layer).
+		sb.Append(" drawToScreen=").Append(drawToScreen ? "1" : "0");
+		sb.Append(" offScreenRange=").Append(BgValue(offScreenRange));
+		sb.Append(" caveParallax=").Append(BgValue(caveParallax));
+		sb.Append(" camScaledX=").Append(BgValue(Main.Camera.ScaledPosition.X));
+		sb.Append(" camScaledY=").Append(BgValue(Main.Camera.ScaledPosition.Y));
 		return sb.ToString();
 	}
 

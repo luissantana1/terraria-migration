@@ -5000,7 +5000,7 @@ the sprite parts and lists the shader parts.
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b-geo partly done** (the surface part, `trs_present::bg_surface`: 600 of 600 states equal vanilla on all 10 surface fields over 24,000 ticks; the `DrawBackground` layers that write the 7 fields after it are open, "7f1b-geo status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
@@ -5280,3 +5280,56 @@ surface (`TRS_BG=1`) with the vanilla geometry.
 **Commit**: local only, explicit paths (the probe, the generator, the two new modules, the lib entry, the checker, the wrapper script, the
 status file, this plan). Nothing pushed.
 
+## 7f1b-layers status (2026-12-08): the `DrawBackground` layers' state writes
+
+**Scope.** The layers (Main.cs 53971-54916: `DrawBackground_DrawMagmaLayer`, `GetRockTransitionPoint`, `DrawBackground_DrawRockLayer`,
+`DrawBackground_DrawMagmaTransition`, `DrawBackground_DirtBackground`, `DrawBackground_SurfaceTransitionBackground`; the underworld black box
+only draws). `OldDrawBackground` (55236-56290, `BackgroundEnabled` false) is outside the sweep and not ported; the brief's 56200 bound
+was the end of that code. Port: `trs_present::bg_layers` (`draw_background_layers`, `get_rock_transition_point`), literal in vanilla's float and
+branch order, with the draw loops removed (they write no state). The writes live in `SurfaceGeo` (carried across ticks as vanilla's statics):
+`bgTopY`, `bgParallax` (double), `bgStartX`, `bgStartY`, `bgLoops`, `bgLoopsY`, and the new `hell_black_box_bottom`.
+The magma layer's first block reads the carried `bgParallax` (not `caveParallax`), as vanilla does; the port keeps that.
+
+**Probe additions** (additive; `DrawRecordProbe.cs`): `[bg-surface]` gains `drawToScreen`, `offScreenRange`, `caveParallax`, `camScaledX`,
+`camScaledY` (the layers' inputs that were not recorded: `drawOffset`, the dirt layer's `Camera.ScaledPosition.Y`); `[bg-state]` gains
+`bgLoops`, `bgLoopsY`, `hellBlackBoxBottom`. Build `tools/build-draw-probe.sh` (0 errors, 714 warnings, as before); run
+`reports/tmp-7c/bin/run-bg-probe.sh p5` and `p6`. The first run (p5) had slice 200-300 stop after 84 states (584 of 600 in the log); the rerun
+was clean (600 states, 24,000 ticks, 0 throws). p5 and p6 are byte-identical (`cmp`), and the checker's reports are byte-identical too.
+
+**Checker**: the stand-in is gone. `bgStartX`/`bgStartY` are carried by the port's own geometry from tick to tick (reset at the 100-state
+slices, as the probe's processes are). The layers run after `draw_background_state` each tick (equivalent: they read the style update's
+`_drawBackground_*Texture` and `ugBackTransition`, and `draw_background_state`'s last write is the brightness, which they do not read).
+
+| Check | Result |
+|---|---|
+| Port states (20 state fields and the 10 surface fields, the final 10 at `DrawBackground`'s end) | **600 of 600 PASS**, 24,000 of 24,000 ticks, 0 field-ticks failing |
+| Surface fields (`bgTopY`, `bgStartX`, `bgStartY`, `bgScale`, `bgParallax`, `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`, `cloudBGAlpha`, `cloudBGX`, `scAdj`) | 600 of 600 PASS, 0 field-ticks failing |
+| Final fields (`bgTopY`, `bgStartX`, `bgStartY`, `bgScale`, `bgParallax`, `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`, `bgLoops`, `bgLoopsY`, `hellBlackBoxBottom`) | 600 of 600 PASS, 0 field-ticks failing (the previous 24,000 / 24,000 / 18,424 / 16 failures are gone) |
+| State fields (20 of them, 7f1b) | unchanged, 480,000 of 480,000 field-ticks equal |
+
+**Counts line**: states PASS 600 / FAIL 0 (port, final); surface PASS 600 / FAIL 0; field-ticks: final 0 FAIL of 240,000 (10 fields), surface 0
+FAIL of 240,000 (10 fields), state 0 FAIL of 480,000 (20 fields). Per field: none failing.
+
+Test run: `cargo test --release -q -p trs_present -p trs_client -p trs_world` (log: `reports/tmp-7c/probe-bg/cargo-test-7f1b-layers.log`; see the
+result: every test binary ok, 0 failed (27, 206 and 49 passed; the 206 is `trs_present`).
+
+## Handoff (after 7f1b-layers)
+
+**Not ported, and why:**
+- `OldDrawBackground` (`BackgroundEnabled` false): a different path, not in the sweep; needed only if the client disables the background.
+- `DrawBackground_DrawUnderworldBlackBox`, and the draws of all the layers (sprite draws, 7f3-7f4): they write no recorded state. The
+  black box reads `hellBlackBoxBottom`, which is now carried.
+- `Cloud.resetClouds` / `Cloud.UpdateClouds` (rand stream before `DrawBG`, 7f3), `UpdateOceanWaterLineForAmbience` (ambience cache), the
+  `gameMenu` style branch of `DrawBG`, and the sky draws (`SkyManager`, `HorizonRenderer`): unchanged from 7f1b-geo.
+
+**What 7f1c needs**: the per-tick order `animate_backgrounds`, `draw_bg_prelude`, `draw_bg_state`, `draw_surface_bg`, `draw_background_state`,
+then `draw_background_layers` (`bg_layers`), with `SurfaceGeo` carried across ticks, `LayerEnv` (`caveParallax`, `drawToScreen`,
+`offScreenRange`, `Camera.ScaledPosition.Y`), `SheetSizes`, and the inputs of 7f1b-geo. The client's `drawToScreen` and `offScreenRange` come
+from the world view (the probe's values: `drawToScreen` false, `offScreenRange` 200, `caveParallax` 0.88, zoom 1 so `ScaledPosition` = `screenPosition`);
+the 7f2 snapshot must carry them with the real values.
+
+**Open for the user**: nothing decided. The probe's `caveParallax` and `Camera.ScaledPosition` are the sweep's fixed values (no options-menu
+change is in the sweep); the client's live values come with 7f2.
+
+**Commit**: local only, explicit paths (the probe, the new `bg_layers.rs`, `bg_surface.rs`, `lib.rs`, the checker, `tools/bg-sweep-status.json`, this plan).
+Nothing pushed.

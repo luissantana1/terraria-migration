@@ -107,6 +107,7 @@ fn main() {
 
 use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg};
+use trs_present::bg_layers::{draw_background_layers, LayerEnv};
 
 const DEPTHS: [&str; 5] = ["space", "surface", "underground", "cavern", "underworld"];
 const DEPTH_ROWS: [i32; 4] = [20, 150, 200, 300];
@@ -122,8 +123,11 @@ const PORTED_FIELDS: [&str; 16] = [
     "_drawBackground_oldBackTexture",
 ];
 const EXTRA_PORTED: [&str; 3] = ["ColorOfTheSkies", "ColorOfSurfaceBackgroundsBase", "globalBrightness"];
-const UNPORTED_FIELDS: [&str; 7] = [
+/// The final values, after `DrawBackground` (7f1b-geo-layers): the seven geometry fields, the loop counts the layers
+/// carry, and `hellBlackBoxBottom`. The port's layers write them (`bg_layers`); the check compares them bit for bit.
+const FINAL_FIELDS: [&str; 10] = [
     "bgTopY", "bgStartX", "bgStartY", "bgScale", "bgParallax", "bgWidthScaled", "ColorOfSurfaceBackgroundsModified",
+    "bgLoops", "bgLoopsY", "hellBlackBoxBottom",
 ];
 
 fn label_inputs(label: &str) -> (Scene, Screen) {
@@ -224,7 +228,7 @@ fn vanilla_bits(field: &str, text: &str) -> Vec<u64> {
     let f32s = |t: &str| t.parse::<f32>().expect("f32").to_bits() as u64;
     match field {
         "bgParallax" => vec![text.parse::<f64>().expect("f64").to_bits()],
-        "bgStartX" | "bgStartY" | "bgWidthScaled" => vec![text.parse::<i64>().expect("int") as u64],
+        "bgStartX" | "bgStartY" | "bgWidthScaled" | "bgLoops" | "bgLoopsY" => vec![text.parse::<i64>().expect("int") as u64],
         "ColorOfSurfaceBackgroundsModified" => vec![text.parse::<u64>().expect("color")],
         "cloudBGX" => text.split(',').map(f32s).collect(),
         _ => vec![f32s(text)],
@@ -244,6 +248,9 @@ fn port_bits(field: &str, g: &trs_present::bg_surface::SurfaceGeo) -> Vec<u64> {
         "cloudBGAlpha" => vec![g.cloud_bg_alpha.to_bits() as u64],
         "cloudBGX" => vec![g.cloud_bg_x[0].to_bits() as u64, g.cloud_bg_x[1].to_bits() as u64],
         "scAdj" => vec![g.sc_adj.to_bits() as u64],
+        "bgLoops" => vec![g.bg_loops as i64 as u64],
+        "bgLoopsY" => vec![g.bg_loops_y as i64 as u64],
+        "hellBlackBoxBottom" => vec![g.hell_black_box_bottom.to_bits() as u64],
         _ => unreachable!("{field}"),
     }
 }
@@ -277,6 +284,17 @@ fn arr3(r: &BTreeMap<String, String>, key: &str) -> [i32; 3] {
 
 fn flag(r: &BTreeMap<String, String>, key: &str) -> bool {
     r[key] == "1"
+}
+
+/// The layers' inputs the `[bg-surface]` line carries (`drawToScreen`, `offScreenRange`, `caveParallax`, the camera's
+/// scaled Y): the probe's `SurfaceDump` (plan 69, 7f1b-geo-layers).
+fn layer_inputs(r: &BTreeMap<String, String>) -> LayerEnv {
+    LayerEnv {
+        cave_parallax: r["caveParallax"].parse::<f32>().unwrap(),
+        draw_to_screen: flag(r, "drawToScreen"),
+        off_screen_range: r["offScreenRange"].parse().unwrap(),
+        camera_scaled_y: r["camScaledY"].parse::<f32>().unwrap(),
+    }
 }
 
 fn surface_inputs(r: &BTreeMap<String, String>, screen: &Screen, sizes: &trs_present::bg_surface::SheetSizes) -> (trs_present::bg_surface::SurfaceEnv, trs_present::bg_surface::SurfaceIds) {
@@ -375,8 +393,6 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     let mut json_states: Vec<String> = Vec::new();
     let mut st = BgState::default();
     let mut geo = trs_present::bg_surface::SurfaceGeo::default();
-    // (bgStartX, bgStartY) as the previous tick left them; a new process (slice) starts at 0.
-    let mut carry: (i32, i32) = (0, 0);
     let w = world();
     let mut idx = 0usize;
     for label in &state_order {
@@ -384,7 +400,6 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             st.bg_frame_counter = [0; 16];
             st.bg_frame = [0; 16];
             geo = trs_present::bg_surface::SurfaceGeo::default();
-            carry = (0, 0);
         }
         // The probe's per-state reset (ProbeBgSweepAll): the forest sets to style 0, the style fields, the alpha layers,
         // ColorOfTheSkies (90, 120, 200), the brightness. The surface geometry and the clouds carry, as vanilla's statics do.
@@ -412,11 +427,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             // The tick, in vanilla's order: DoUpdate_AnimateBackgrounds, DrawBG (prelude, style, visibility, surface),
             // DrawBackground's state. (Cloud.UpdateClouds and resetClouds are not ported: see bg_surface's notes.)
             animate_backgrounds(&mut st);
-            // `bgStartX` / `bgStartY` at the start of DrawBG are the values DrawBackground's layers left on the previous
-            // tick (the surface writes them only in some branches). Those layers are not ported yet, so the check
-            // supplies the previous tick's vanilla final values here; every other write is the port's own.
-            geo.bg_start_x = carry.0;
-            geo.bg_start_y = carry.1;
+            // `bgStartX` / `bgStartY` at the start of DrawBG are the values the layers left on the previous tick: the
+            // port's own geometry carries them (no vanilla value is supplied).
             let rec = surface.get(&(label.clone(), van.tick)).expect("bg-surface line for every tick");
             let (env, ids) = surface_inputs(rec, &screen, &sizes);
             draw_bg_prelude(&st, &mut geo, &env);
@@ -435,6 +447,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
             }
             if surf_ok { surf_ok_ticks += 1 }
             draw_background_state(&mut st, &w, &scene, &screen, 0.0);
+            let layer_env = layer_inputs(rec);
+            draw_background_layers(&st, &mut geo, &w, &screen, &layer_env, &sizes, 0.0);
             let pref = get_preferred_bg_style(&st, &scene, &w, &screen);
             let port = port_fields(&st, pref);
             let mut tick_ok = true;
@@ -449,8 +463,8 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                     total_tick_fields_pass += 1;
                 }
             }
-            // The final geometry: vanilla's `[bg-state]` value is after DrawBackground's layers, which are not ported.
-            for name in UNPORTED_FIELDS.iter() {
+            // The final geometry: vanilla's `[bg-state]` value is after DrawBackground's layers (the port's, `bg_layers`).
+            for name in FINAL_FIELDS.iter() {
                 if van.fields.contains_key(*name) {
                     let vv = &van.fields[*name];
                     let same = match *name {
@@ -461,14 +475,10 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                         tick_ok = false;
                         total_tick_fields_fail += 1;
                         *final_field_fail.entry((*name).to_string()).or_default() += 1;
-                        fail_fields.entry((*name).to_string()).or_insert((van.tick, "final value after DrawBackground: its layers are not ported (7f1b-geo, layers)".to_string())).0 += 1;
+                        fail_fields.entry((*name).to_string()).or_insert((van.tick, "final value after DrawBackground (the port's layers) differs".to_string())).0 += 1;
                     }
                 }
             }
-            carry = (
-                van.fields.get("bgStartX").map_or(carry.0, |v| v.parse().unwrap()),
-                van.fields.get("bgStartY").map_or(carry.1, |v| v.parse().unwrap()),
-            );
             if tick_ok { state_pass_ticks += 1 } else { state_fail_ticks += 1 }
             if port.iter().all(|(n, pv)| van.fields.get(n).map_or(true, |vv| same_value(n, vv, pv))) { ported_ok_ticks += 1 }
         }
@@ -493,12 +503,12 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
     println!("surface field-ticks failing: {:?}", surf_field_fail);
     println!("final (after DrawBackground) field-ticks failing: {:?}", final_field_fail);
     println!("port field-ticks pass {total_tick_fields_pass} fail {total_tick_fields_fail}");
-    println!("ported fields: {} + extra {}; not ported: {}", PORTED_FIELDS.len(), EXTRA_PORTED.len(), UNPORTED_FIELDS.len());
+    println!("ported fields: {} + extra {}; final fields: {}", PORTED_FIELDS.len(), EXTRA_PORTED.len(), FINAL_FIELDS.len());
     if let Some(out) = status_out {
         let body = format!(
-            "{{\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"not_ported\":{:?},\"per_state\":[{}]}}\n",
+            "{{\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"final_fields\":{:?},\"per_state\":[{}]}}\n",
             state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
-            PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), UNPORTED_FIELDS, json_states.join(",\n")
+            PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), FINAL_FIELDS, json_states.join(",\n")
         );
         std::fs::write(out, body).expect("write status");
         println!("wrote {out}");

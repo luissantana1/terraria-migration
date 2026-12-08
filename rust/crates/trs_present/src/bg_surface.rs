@@ -172,6 +172,8 @@ pub struct SurfaceGeo {
     pub cloud_bg_x: [f32; 2],
     /// `scAdj`, computed in `DrawBG` by `ComputeScAdj`.
     pub sc_adj: f32,
+    /// `hellBlackBoxBottom` (written by `DrawBackground` and its layers, `bg_layers`).
+    pub hell_black_box_bottom: f32,
 }
 
 /// `Main.DrawSurfaceBG_GetLayerYOffset` (Main.cs 61082).
