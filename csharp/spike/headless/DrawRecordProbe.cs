@@ -775,6 +775,13 @@ internal sealed class DrawProbeGame : Main
 	// Main.projectile[0] (whoAmI 0, owner 0: Main.player[0], a fresh Player). Main.rand and Main.TileFrameSeed are seeded per state
 	// (20261208 + type * 8 + state) and printed. A call that throws is printed as [sweep-throw] and that state is skipped.
 	// One `[proj-type]` line per type gives the per-type tables the draw reads (projFrames, the sets, the SetDefaults flags).
+	// Plan 69 (7d5a follow-up, user decision 2026-12-08): the whips (aiStyle 165 after SetDefaults) get two more states with
+	// an owner that holds the whip (the first item whose sample shoots the type, in ContentSamples order): `sw` and `sx`,
+	// a fresh Player with that item in inventory[0] (selectedItem 0), itemAnimationMax = the sample's useAnimation,
+	// itemAnimation half of it, whipRangeMultiplier 1, miscCounter 123; the projectile at velocity (4, -1), rotation
+	// velocity.ToRotation() + pi/2, ai[] = 20, 0.8, 0 (`sw`, spriteDirection 1) or 45, -0.6, 0 (`sx`, spriteDirection -1),
+	// localAI[1] 2, white light. Every state's line prints the owner's held type, its sample's useAnimation, itemAnimation,
+	// itemAnimationMax, whipRangeMultiplier and miscCounter.
 	private void ProbeProjSweepAll()
 	{
 		int count = ProjectileID.Count;
@@ -839,10 +846,14 @@ internal sealed class DrawProbeGame : Main
 		Main.GlobalTimeWrappedHourly = 45.5f;
 		Main.mouseTextColor = 222;
 		int setupThrows = 0, drawThrows = 0;
+		var whipItem = new Dictionary<int, int>();
+		foreach (var kv in ContentSamples.ItemsByType.OrderBy(kv => kv.Key))
+			if (kv.Value.shoot > 0 && !whipItem.ContainsKey(kv.Value.shoot)) whipItem[kv.Value.shoot] = kv.Key;
 		for (int t = 0; t < count; t++)
 		{
 			Vector2 pos = new Vector2(6400f + 96f * (t % 40), 4800f + 96f * (t / 40 % 2));
 			int frames = 1;
+			int nStates = 4;
 			try
 			{
 				LoadProjectile(t);
@@ -856,6 +867,7 @@ internal sealed class DrawProbeGame : Main
 					+ " trail=" + d.oldPos.Length + " golf=" + (ProjectileID.Sets.IsAGolfBall[t] ? 1 : 0) + " phaseblade=" + (ProjectileID.Sets.IsAPhaseblade[t] ? 1 : 0)
 					+ " despawnIcon=" + ProjectileID.Sets.DespawnItemIcon[t]
 					+ " tex=" + TextureAssets.Projectile[t].Width() + "x" + TextureAssets.Projectile[t].Height());
+				if (d.aiStyle == 165 && whipItem.ContainsKey(t)) nStates = 6;
 			}
 			catch (Exception e)
 			{
@@ -863,11 +875,12 @@ internal sealed class DrawProbeGame : Main
 				Console.WriteLine("[sweep-throw] type " + t + " setup " + e.GetType().Name + " at " + FirstFrames(e));
 				continue;
 			}
-			for (int v = 0; v < 4; v++)
+			for (int v = 0; v < nStates; v++)
 			{
-				string label = t + "s" + "0mla"[v];
+				string label = t + "s" + "0mlawx"[v];
 				Projectile s = new Projectile();
 				bool white = v != 0;
+				Player savedOwner = player[0];
 				try
 				{
 					s.SetDefaults(t);
@@ -883,6 +896,26 @@ internal sealed class DrawProbeGame : Main
 					s.velocity = v == 0 ? new Vector2(3f, -1.5f) : (v == 2 ? new Vector2(0f, 4f) : new Vector2(-2f, 1f));
 					if (v == 2) s.alpha = 100;
 					if (v == 3) { s.ai[0] = 1f; s.ai[1] = 12f; s.ai[2] = 0f; s.localAI[0] = 20f; s.localAI[1] = 40f; s.localAI[2] = 3f; }
+					if (v >= 4)
+					{
+						Player holder = new Player();
+						holder.inventory[0] = new Item();
+						holder.inventory[0].SetDefaults(whipItem[t]);
+						// selectedItem is 0 on a fresh Player (selectedItemState).
+						holder.itemAnimationMax = ContentSamples.ItemsByType[whipItem[t]].useAnimation;
+						holder.itemAnimation = holder.itemAnimationMax / 2;
+						holder.whipRangeMultiplier = 1f;
+						holder.miscCounter = 123;
+						player[0] = holder;
+						s.spriteDirection = v == 4 ? 1 : -1;
+						s.direction = s.spriteDirection;
+						s.velocity = new Vector2(4f, -1f);
+						s.rotation = s.velocity.ToRotation() + MathF.PI / 2f;
+						s.ai[0] = v == 4 ? 20f : 45f;
+						s.ai[1] = v == 4 ? 0.8f : -0.6f;
+						s.ai[2] = 0f;
+						s.localAI[1] = 2f;
+					}
 					for (int q = 0; q < s.oldPos.Length; q++) s.oldPos[q] = pos - new Vector2(3f * q, 0f);
 					for (int q = 0; q < s.oldRot.Length; q++) s.oldRot[q] = s.rotation - 0.1f * q;
 					for (int q = 0; q < s.oldSpriteDirection.Length; q++) s.oldSpriteDirection[q] = s.spriteDirection;
@@ -892,6 +925,7 @@ internal sealed class DrawProbeGame : Main
 				{
 					setupThrows++;
 					Console.WriteLine("[sweep-throw] type " + t + " state " + label + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+					player[0] = savedOwner;
 					continue;
 				}
 				DrawRecorder.Mark("proj " + label);
@@ -925,6 +959,11 @@ internal sealed class DrawProbeGame : Main
 						+ " ownerDir=" + o.direction + " ownerGrav=" + o.gravDir.ToString("R", ic) + " ownerMounted=" + mc.X.ToString("R", ic) + "," + mc.Y.ToString("R", ic)
 						// Plan 69 (7d5a): the owner's GetArmPosition() (the kites' anchor) and Main.WindForVisuals (the kites).
 						+ " ownerArm=" + o.GetArmPosition().X.ToString("R", ic) + "," + o.GetArmPosition().Y.ToString("R", ic)
+						// Plan 69 (7d5a follow-up): the owner state of the whips' FillWhipControlPoints and DrawWhip_RainbowWhip.
+						+ " ownerHeld=" + o.HeldItem.type
+						+ " ownerHeldUseAnim=" + (ContentSamples.ItemsByType.TryGetValue(o.HeldItem.type, out Item heldSample) ? heldSample.useAnimation : 0)
+						+ " ownerAnim=" + o.itemAnimation + " ownerAnimMax=" + o.itemAnimationMax
+						+ " ownerWhipRange=" + o.whipRangeMultiplier.ToString("R", ic) + " ownerMisc=" + o.miscCounter
 						+ " wind=" + Main.WindForVisuals.ToString("R", ic)
 						+ " gameMenu=" + (gameMenu ? 1 : 0) + " rand=" + seed + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic) + " mtc=" + Main.mouseTextColor
@@ -941,6 +980,7 @@ internal sealed class DrawProbeGame : Main
 				gameMenu = false;
 				spriteBatch.End();
 				projectile[0] = new Projectile();
+				player[0] = savedOwner;
 			}
 		}
 		Console.WriteLine("[sweep] world mouseTextColor=" + Main.mouseTextColor + " getGoodWorld=" + (Main.getGoodWorld ? 1 : 0));

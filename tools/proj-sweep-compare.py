@@ -32,7 +32,7 @@ _spec = importlib.util.spec_from_file_location("ndc", os.path.join(HERE, "npc-dr
 ndc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ndc)
 
-STATES = ("s0", "sm", "sl", "sa")
+STATES = ("s0", "sm", "sl", "sa", "sw", "sx")
 FIELDS = ["tex", "src", "dst", "rot", "origin", "scale", "color", "fx"]
 
 

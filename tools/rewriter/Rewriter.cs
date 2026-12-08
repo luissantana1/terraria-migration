@@ -3606,7 +3606,12 @@ internal static class Program
 		name == "DrawNPC" || name.StartsWith("DrawNPC", StringComparison.Ordinal)
 		|| name == "DrawProj" || name.StartsWith("DrawProjDirect", StringComparison.Ordinal)
 		|| name == "DrawDust" || name == "EntitySpriteDraw"
-		|| name == "DrawGore" || name == "DrawGoreBehind"; // plan 69, 7b part 2: the gore draws (Main.cs 22249-22310)
+		|| name == "DrawGore" || name == "DrawGoreBehind" // plan 69, 7b part 2: the gore draws (Main.cs 22249-22310)
+		// plan 69, 7d5a follow-up (user decision 2026-12-08): the whips (DrawWhip and its DrawWhip_* helpers, Main.cs
+		// 36834-37855) and the two DrawProj_* methods DrawProjDirect calls for 927 and 917 (DrawProj_PiercingStarlight,
+		// DrawProj_CoolWhipMinion: Main.cs 36572-36622, 36768-36795), which draw through spriteBatch.Draw.
+		|| name == "DrawWhip" || name.StartsWith("DrawWhip_", StringComparison.Ordinal)
+		|| name == "DrawProj_PiercingStarlight" || name == "DrawProj_CoolWhipMinion";
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
