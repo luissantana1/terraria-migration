@@ -48,7 +48,7 @@ pub struct BossCtx<'a> {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -76,6 +76,8 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         518 => &["Images/Glow_163"],
         437 => &["Images/Glow_109", "Images/Glow_108"],
         439 | 440 => &["Images/Extra_30"],
+        551 => &["Images/Extra_81", "Images/Extra_82", "Images/Glow_226"],
+        370 => &["Images/DukeFishron"],
         _ => &[],
     }
 }
@@ -723,6 +725,223 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
             }
             let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
             out.push(sprite(tex, src_of(n), v, alpha_of(n, ctx, npc_color), n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 23809-23876 (Betsy): her wings (`Extra_82` behind, `Extra_81` in front, cells by `localAI[0] / 4`) turned with the
+        // body around its pivot, three afterimages from `oldPos` 9, 6, 3 (with `oldRot`), then the body, `GlowMask[226]` and the wings.
+        551 => {
+            let (Some((w82, s82)), Some((w81, s81))) = ((ctx.named)("Images/Extra_82"), (ctx.named)("Images/Extra_81")) else {
+                return true;
+            };
+            let flip2 = !flip;
+            let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let v12 = [c[0] - n.screen[0], c[1] - n.screen[1]];
+            let frame = src_of(n);
+            let rotation8 = n.rotation;
+            let color16 = npc_color;
+            let mut color17 = crate::npc_draw::clerp(color16, WHITE, 0.6f32);
+            color17[3] = 66;
+            let v13 = [171f32, 44f32];
+            let v14 = [230f32, 52f32];
+            let mut v15 = [v13[0] + (v14[0] - v13[0]) * 0.5f32 + -50f32, v13[1] + (v14[1] - v13[1]) * 0.5f32 + 30f32];
+            let num87 = n.local_ai[0] as i32 / 4;
+            let mut sp = [v13[0] - v15[0], v13[1] - v15[1]];
+            let mut sp2 = [v14[0] - v15[0], v14[1] - v15[1]];
+            // `Texture.Frame(2, 5, x, y)`.
+            let cell = |size: (i32, i32)| {
+                let (w, h) = (size.0 / 2, size.1 / 5);
+                [((num87 / 5) * w) as f32, ((num87 % 5) * h) as f32, w as f32, h as f32]
+            };
+            if flip2 {
+                sp2[0] *= -1f32;
+            }
+            let r12 = cell(s82);
+            let mut origin4 = [16f32, 176f32];
+            if flip2 {
+                origin4[0] = r12[2] - origin4[0];
+            }
+            if flip2 {
+                v15[0] = frame[2] - v15[0];
+            }
+            if flip2 {
+                sp[0] *= -1f32;
+            }
+            let r14 = cell(s81);
+            let mut origin5 = [215f32, 170f32];
+            if flip2 {
+                origin5[0] = r14[2] - origin5[0];
+            }
+            let lerp2 = 2f32;
+            let rot = |v: [f32; 2], a: f32| {
+                let (co, si) = ((a as f64).cos() as f32, (a as f64).sin() as f32);
+                [0f32 + (v[0] * co - v[1] * si), 0f32 + (v[0] * si + v[1] * co)]
+            };
+            let v16 = [n.width as f32 / 2f32 - n.screen[0], n.height as f32 / 2f32 - n.screen[1]];
+            let mut k = 9i32;
+            while k > 0 {
+                let old = ctx.trail.get(k as usize).copied().unwrap_or([0f32, 0f32]);
+                let v17 = [old[0] + v16[0], old[1] + v16[1]];
+                let num91 = ctx.rots.get(k as usize).copied().unwrap_or(0f32);
+                let mut color18 = cmul(cmul(color16, 1f32 - k as f32 / 10f32), 0.35f32);
+                color18[3] /= 2;
+                let a = rot(sp2, num91);
+                out.push(sprite(w82, r12, [v17[0] + a[0], v17[1] + a[1]], color18, num91, origin4, 1f32, flip2));
+                out.push(sprite(tex, frame, v17, color18, num91, v15, 1f32, flip2));
+                let b = rot(sp, num91);
+                out.push(sprite(w81, r14, [v17[0] + b[0], v17[1] + b[1]], color18, num91, origin5, 1f32, flip2));
+                k += -3;
+            }
+            let a = rot(sp2, rotation8);
+            out.push(sprite(w82, r12, [v12[0] + a[0], v12[1] + a[1]], color16, rotation8, origin4, 1f32, flip2));
+            out.push(sprite(tex, frame, v12, color16, rotation8, v15, 1f32, flip2));
+            if let Some((glow, _)) = (ctx.named)("Images/Glow_226") {
+                out.push(sprite(glow, frame, v12, cmul(color17, 0.7f32 + 0.3f32 * lerp2), rotation8, v15, 1f32, flip2));
+            }
+            let b = rot(sp, rotation8);
+            out.push(sprite(w81, r14, [v12[0] + b[0], v12[1] + b[1]], color16, rotation8, origin5, 1f32, flip2));
+        }
+        // Main.cs 24689-24872 (Duke Fishron and the sharkrons): the afterimages from `oldPos` (blue at `ai[0]` 1), 370's clones of
+        // the dash and spin states, the body at the centre; 370 from `ai[0] >= 4` then draws the `DukeFishron` overlay (yellow) with
+        // its own afterimages and clones.
+        370 | 372 | 373 => {
+            let buff = |c: Rgba, r: f32, g: f32, b: f32, a: f32| -> Rgba {
+                [(c[0] as i32 as f32 * r) as u8, (c[1] as i32 as f32 * g) as u8, (c[2] as i32 as f32 * b) as u8, (c[3] as i32 as f32 * a) as u8]
+            };
+            let mut npc_color = npc_color;
+            let mut value77 = WHITE;
+            let mut amount11 = 0f32;
+            let flag12 = t == 370 && n.ai0 > 4f32;
+            let num331 = t == 370 && n.ai0 > 9f32;
+            let num332 = 120;
+            let num333 = 60;
+            let mut color46 = npc_color;
+            if num331 {
+                npc_color = buff(npc_color, 0.4f32, 0.8f32, 0.4f32, 1f32);
+            } else if flag12 {
+                npc_color = buff(npc_color, 0.5f32, 0.7f32, 0.5f32, 1f32);
+            } else if t == 370 && n.ai0 == 4f32 && n.ai2 > num332 as f32 {
+                let mut num334 = n.ai2 - num332 as f32;
+                num334 /= num333 as f32;
+                npc_color = buff(npc_color, 1f32 - 0.5f32 * num334, 1f32 - 0.3f32 * num334, 1f32 - 0.5f32 * num334, 1f32);
+            }
+            let mut num335 = 10;
+            let mut num336 = 2;
+            if t == 370 {
+                if n.ai0 == -1f32 {
+                    num335 = 0;
+                }
+                if n.ai0 == 0f32 || n.ai0 == 5f32 || n.ai0 == 10f32 {
+                    num335 = 7;
+                }
+                if n.ai0 == 1f32 {
+                    value77 = [0, 0, 255, 255];
+                    amount11 = 0.5f32;
+                } else {
+                    color46 = npc_color;
+                }
+            } else if n.ai0 == 1f32 {
+                value77 = [0, 0, 255, 255];
+                amount11 = 0.5f32;
+            }
+            let frames = frame_count(t).max(1);
+            let at_old = |old: [f32; 2]| {
+                let mut p = [old[0] + n.width as f32 / 2f32 - n.screen[0], old[1] + n.height as f32 / 2f32 - n.screen[1]];
+                p = [p[0] - tex_size.0 as f32 * n.scale / 2f32, p[1] - (tex_size.1 / frames) as f32 * n.scale / 2f32];
+                [p[0] + (half[0] * n.scale + 0f32), p[1] + (half[1] * n.scale + (n.num46 + n.num47 + n.gfx_offset_y))]
+            };
+            let clone_at = |i: i32, count: i32, dist: f32, k: f32| {
+                let a = i as f32 / count as f32 * (PI * 2f32) + n.rotation;
+                let rv = [(a as f64).cos() as f32, (a as f64).sin() as f32];
+                place(n, tex_size, half, n.num47, [rv[0] * dist * k, rv[1] * dist * k])
+            };
+            let mut k = 1;
+            while k < num335 {
+                let old = ctx.trail.get(k as usize).copied().unwrap_or([0f32, 0f32]);
+                let mut v78 = crate::npc_draw::clerp(color46, value77, amount11);
+                v78 = get_alpha(n, v78);
+                v78 = cmul(v78, (num335 - k) as f32 / 15f32);
+                out.push(sprite(tex, src_of(n), at_old(old), v78, n.rotation, half, n.scale, flip));
+                k += num336;
+            }
+            let mut num338 = 0;
+            let mut num339 = 0f32;
+            let mut num340 = 0f32;
+            if t == 370 {
+                if n.ai0 == -1f32 {
+                    num338 = 0;
+                }
+                if n.ai0 == 3f32 || n.ai0 == 8f32 {
+                    let num341 = 60;
+                    let num342 = 30;
+                    if n.ai2 > num341 as f32 {
+                        num338 = 6;
+                        num339 = 1f32 - (((n.ai2 - num341 as f32) / num342 as f32 * (PI * 2f32)) as f64).cos() as f32;
+                        num339 /= 3f32;
+                        num340 = 40f32;
+                    }
+                }
+                if (n.ai0 == 4f32 || n.ai0 == 9f32) && n.ai2 > num332 as f32 {
+                    num338 = 6;
+                    num339 = 1f32 - (((n.ai2 - num332 as f32) / num333 as f32 * (PI * 2f32)) as f64).cos() as f32;
+                    num339 /= 3f32;
+                    num340 = 60f32;
+                }
+                if n.ai0 == 12f32 {
+                    num338 = 6;
+                    num339 = 1f32 - ((n.ai2 / 30f32 * (PI * 2f32)) as f64).cos() as f32;
+                    num339 /= 3f32;
+                    num340 = 20f32;
+                }
+            }
+            for i in 0..num338 {
+                let mut v79 = crate::npc_draw::clerp(npc_color, value77, amount11);
+                v79 = get_alpha(n, v79);
+                v79 = cmul(v79, 1f32 - num339);
+                out.push(sprite(tex, src_of(n), clone_at(i, num338, num340, num339), v79, n.rotation, half, n.scale, flip));
+            }
+            let position36 = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+            out.push(sprite(tex, src_of(n), position36, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+            if t != 370 || !(n.ai0 >= 4f32) {
+                return true;
+            }
+            let Some((duke, _)) = (ctx.named)("Images/DukeFishron") else { return true };
+            let mut color47 = crate::npc_draw::clerp(WHITE, [255, 255, 0, 255], 0.5f32);
+            value77 = [255, 255, 0, 255];
+            amount11 = 1f32;
+            num339 = 0.5f32;
+            num340 = 10f32;
+            num336 = 1;
+            if n.ai0 == 4f32 {
+                let mut num344 = n.ai2 - num332 as f32;
+                num344 /= num333 as f32;
+                value77 = cmul(value77, num344);
+                color47 = cmul(color47, num344);
+            }
+            if n.ai0 == 12f32 {
+                let mut num345 = n.ai2;
+                num345 /= 30f32;
+                if num345 > 0.5f32 {
+                    num345 = 1f32 - num345;
+                }
+                num345 *= 2f32;
+                num345 = 1f32 - num345;
+                value77 = cmul(value77, num345);
+                color47 = cmul(color47, num345);
+            }
+            let mut k = 1;
+            while k < num335 {
+                let old = ctx.trail.get(k as usize).copied().unwrap_or([0f32, 0f32]);
+                let mut v80 = crate::npc_draw::clerp(color47, value77, amount11);
+                v80 = cmul(v80, (num335 - k) as f32 / 15f32);
+                out.push(sprite(duke, src_of(n), at_old(old), v80, n.rotation, half, n.scale, flip));
+                k += num336;
+            }
+            for i in 1..num338 {
+                let mut v81 = crate::npc_draw::clerp(color47, value77, amount11);
+                v81 = get_alpha(n, v81);
+                v81 = cmul(v81, 1f32 - num339);
+                out.push(sprite(duke, src_of(n), clone_at(i, num338, num340, num339), v81, n.rotation, half, n.scale, flip));
+            }
+            out.push(sprite(duke, src_of(n), position36, color47, n.rotation, half, n.scale, flip));
         }
         _ => return false,
     }

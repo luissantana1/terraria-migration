@@ -3465,3 +3465,25 @@ byte-identical to the base.
 
 Status from the port run `g14`; the four match their AI draw states and AI frame ticks too. Smoke: `cargo test --release -p
 trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 4: 551, 370-373): 634 PASS
+
+**Draw** (`npc_draw_boss.rs`):
+- 551 (Main.cs 23809-23876, Betsy): the wings `Extra_82` (behind) and `Extra_81` (front), cells `Frame(2, 5)` by `localAI[0] / 4`,
+  turned with the body around the pivot `(150.5, 78)` (mirrored), three afterimages from `oldPos`/`oldRot` 9, 6, 3, the body,
+  `GlowMask[226]` (white-lerped light, alpha 66, times 1.3) and the front wing.
+- 370, 372, 373 (24689-24872, Duke Fishron and the sharkrons): `buffColor` of the rage states, the afterimages from `oldPos` (blue at
+  `ai[0]` 1), 370's six clones of the dash and spin states, the body at the centre; 370 at `ai[0] >= 4` adds the `DukeFishron`
+  overlay with its own afterimages and clones.
+
+**Frames:** 370 (NPC.cs 73088), 371-373 (73083: cell 1; 371 is drawn by the worm branch of the echo block).
+
+| Measure | Before (`6a4beaf`) | After |
+|---|---|---|
+| PASS | 629 | **634** (+370, 371, 372, 373, 551) |
+| NO_PORT_PATH | 64 | 59 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 628 | **633** |
+
+Status from the port run `g16`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
+byte-identical to the base.

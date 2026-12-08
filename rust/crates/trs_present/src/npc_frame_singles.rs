@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 317] = [
+pub const SINGLES: [i32; 321] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -40,6 +40,7 @@ pub const SINGLES: [i32; 317] = [
     50, 69, // 74327, 75238
     36, 346, 655, 315, 356, // 67643, 73314, 73185, 75412, 73684
     518, 437, 439, 440, // 71145, 72930, 72962
+    370, 371, 372, 373, // 73083
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
@@ -2135,6 +2136,60 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 _ => {}
             }
             *fc += 1.0;
+        }
+        371 | 372 | 373 => *frame = 1,
+        370 => {
+            if ai0 == 0.0 || ai0 == 5.0 {
+                let num47 = if ai0 == 5.0 { 4.0 } else { 5.0 };
+                *fc += 1.0;
+                if *fc > num47 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame >= 6 {
+                    *frame = 0;
+                }
+            }
+            if ai0 == 1.0 || ai0 == 6.0 || ai0 == 2.0 || ai0 == 7.0 {
+                *frame = if ai2 < 10.0 { 6 } else { 7 };
+            }
+            if ai0 == 3.0 || ai0 == 8.0 || ai0 == -1.0 {
+                let num48 = 90f32;
+                if ai2 < num48 - 30.0 || ai2 > num48 - 10.0 {
+                    *fc += 1.0;
+                    if *fc > 5.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                    }
+                    if *frame >= 6 {
+                        *frame = 0;
+                    }
+                } else {
+                    *frame = 6;
+                    if ai2 > num48 - 20.0 && ai2 < num48 - 15.0 {
+                        *frame = 7;
+                    }
+                }
+            }
+            if ai0 != 4.0 && ai0 != 9.0 {
+                return true;
+            }
+            let num49 = 180f32;
+            if ai2 < num49 - 60.0 || ai2 > num49 - 20.0 {
+                *fc += 1.0;
+                if *fc > 5.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame >= 6 {
+                    *frame = 0;
+                }
+            } else {
+                *frame = 6;
+                if ai2 > num49 - 50.0 && ai2 < num49 - 25.0 {
+                    *frame = 7;
+                }
+            }
         }
         101 => {
             *fc += 1.0;
