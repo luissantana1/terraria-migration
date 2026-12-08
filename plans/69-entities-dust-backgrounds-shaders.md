@@ -3507,3 +3507,26 @@ byte-identical to the base.
 
 Status from the port run `g18`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
 byte-identical to the base.
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 6: 491, 549): 641 PASS
+
+**Draw** (`npc_draw_boss.rs`; `OtherNpc` gains `frame_y`, the client's draw-time frame of that slot in pixels):
+- 491 (Main.cs 25012-25071, the Flying Dutchman): the hull (origin (208, 460), mirrored), the animated parts `Extra_40`-`45` (cells
+  by `localAI[3] / 8`) and the four cannons (`NPC_492` with `Main.npc[ai[i]].frame.Y`, for `ai[i] >= 0`), placed on the hull and
+  turned by `rotation`.
+- 549 (24396-24473, the Mysterious Portal): the portal growing in over `localAI[0]` 0-120, its pulse after it, the three spinning
+  copies while it grows, and the elder eye (`DrawElderEye`, 22535-22543: `Extra_78`, three draws with its blink by `ai[0]`). The eye
+  draws go to `Main.spriteBatch`, which the probe's record does not capture: the checker drops them (`Extra_78`), so they are
+  ported but not compared.
+
+**Frames:** 549 (NPC.cs 68858).
+
+| Measure | Before (`84a58a4`) | After |
+|---|---|---|
+| PASS | 639 | **641** (+491, 549) |
+| NO_PORT_PATH | 54 | 52 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 638 | **640** |
+
+Status from the port run `g20`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
+byte-identical to the base.

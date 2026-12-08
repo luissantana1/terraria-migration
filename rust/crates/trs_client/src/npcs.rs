@@ -663,6 +663,8 @@ impl Npcs {
                     let rots: Vec<f32> = points.iter().map(|p| p.rot).collect();
                     let named = &self.named;
                     let rows = &self.rows;
+                    let slots = &self.slots;
+                    let sheets = &self.tex;
                     let light_at = |x: i32, y: i32| match &nw {
                         Some(nw) => {
                             let c = DustWorld::light_color(nw, x, y);
@@ -680,6 +682,11 @@ impl Npcs {
                                 height: h.height,
                                 type_: h.type_,
                                 active: true,
+                                // Its draw-time frame (the layer's slot), in pixels of its sheet (0 while the sheet is not loaded).
+                                frame_y: match (slots.get(h.index), sheets.get(&h.type_)) {
+                                    (Some(sl), Some(&(_, (_, oh)))) if sl.npc_type == h.type_ => sl.state.frame * (oh / frame_count(h.type_).max(1)),
+                                    _ => 0,
+                                },
                             })
                     };
                     let ctx = trs_present::npc_draw_boss::BossCtx {

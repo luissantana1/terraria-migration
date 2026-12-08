@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 326] = [
+pub const SINGLES: [i32; 327] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -42,6 +42,7 @@ pub const SINGLES: [i32; 326] = [
     518, 437, 439, 440, // 71145, 72930, 72962
     370, 371, 372, 373, // 73083
     392, 393, 394, 395, 399, // 72726-72829
+    549, // 68858
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
@@ -2259,6 +2260,18 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
         399 => {
             *fc = (*fc + 0.25) % 4.0 + if ai0 != 0.0 { 4.0 } else { 0.0 };
             *frame = *fc as i32;
+        }
+        549 => {
+            // `rotation = 0` too (the snapshot's rotation is drawn; 549's AI keeps it 0).
+            *facing = 1;
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
         }
         101 => {
             *fc += 1.0;

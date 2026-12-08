@@ -201,6 +201,12 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             expert: false,
         };
         trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
+        // 549's elder eye (`DrawElderEye`) draws on `Main.spriteBatch`, which the probe's record does not capture (it records the
+        // draws on `DrawNPCDirect`'s `mySpriteBatch`): not compared.
+        if npc_type == 549 {
+            let eye = other_id("Images/Extra_78");
+            out.retain(|s| s.texture != eye);
+        }
     } else if npc_type == 384 {
         // 384 draws nothing of its own in vanilla (its sheet is drawn by the 383 it is linked to).
     } else {

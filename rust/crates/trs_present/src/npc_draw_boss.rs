@@ -25,6 +25,8 @@ pub struct OtherNpc {
     pub height: i32,
     pub type_: i32,
     pub active: bool,
+    /// `frame.Y` in pixels (its draw-time frame).
+    pub frame_y: i32,
 }
 
 /// What [`boss_draw`] reads besides the NPC.
@@ -48,7 +50,7 @@ pub struct BossCtx<'a> {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -81,6 +83,8 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         392 => &["Images/Glow_48"],
         394 => &["Images/Glow_50"],
         395 => &["Images/Glow_49"],
+        491 => &["Images/Extra_40", "Images/Extra_41", "Images/Extra_42", "Images/Extra_43", "Images/Extra_44", "Images/Extra_45", "Images/NPC_492"],
+        549 => &["Images/Extra_78"],
         399 => &["Images/Extra_27", "Images/Glow_100", "Images/Extra_20", "Images/Glow_101"],
         _ => &[],
     }
@@ -1007,6 +1011,144 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 out.push(sprite(light, cell, p25, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
                 if let Some((glow, _)) = (ctx.named)("Images/Glow_101") {
                     out.push(sprite(glow, cell, p25, [a, a, a, 0], n.rotation, half, n.scale, flip));
+                }
+            }
+        }
+        // Main.cs 25012-25071 (the Flying Dutchman): the hull (origin (208, 460), mirrored), then its animated parts (`Extra_40`-`45`,
+        // cells by `localAI[3] / 8`) and the four cannons (`NPC_492` with the frame of `Main.npc[ai[i]]`, for `ai[i] >= 0`), placed
+        // on the hull turned by `rotation`.
+        491 => {
+            let frame2 = src_of(n);
+            let mut origin15 = [208f32, 460f32];
+            if flip {
+                origin15[0] = frame2[2] - origin15[0];
+            }
+            let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let v25 = [c[0] - n.screen[0], c[1] - n.screen[1]];
+            let v26 = [if !flip { 1f32 } else { -1f32 }, 1f32];
+            let alpha5 = get_alpha(n, npc_color);
+            out.push(sprite(tex, frame2, v25, alpha5, n.rotation, origin15, n.scale, flip));
+            let num132 = n.local_ai[3] as i32 / 8;
+            let (co, si) = ((n.rotation as f64).cos() as f32, (n.rotation as f64).sin() as f32);
+            let at = |x: f32, y: f32| {
+                let v = [x * v26[0], y * v26[1]];
+                [v25[0] + (0f32 + (v[0] * co - v[1] * si)), v25[1] + (0f32 + (v[0] * si + v[1] * co))]
+            };
+            // `Texture.Frame(1, rows, 0, row)`.
+            let cell = |size: (i32, i32), rows: i32, row: i32| {
+                let h = size.1 / rows;
+                [0f32, (row * h) as f32, size.0 as f32, h as f32]
+            };
+            let mut part = |name: &str, rows: i32, row: i32, oy: f32, extra: f32, places: &[(f32, f32)]| {
+                if let Some((sheet, size)) = (ctx.named)(name) {
+                    let r = cell(size, rows, row);
+                    let origin = [r[2] * 0.5f32 + 0f32, r[3] * oy + extra];
+                    for &(x, y) in places {
+                        out.push(sprite(sheet, r, at(x, y), alpha5, n.rotation, origin, n.scale, flip));
+                    }
+                }
+            };
+            part("Images/Extra_40", 4, num132 % 4, 1f32, 0f32, &[(102f32, -384f32)]);
+            let p41: Vec<(f32, f32)> = (0..5).map(|i| ((-96 + 34 * i) as f32, 40f32)).collect();
+            part("Images/Extra_41", 8, num132 % 8, 0f32, 10f32, &p41);
+            let p42: Vec<(f32, f32)> = (0..2).map(|i| ((158 - 106 * i) as f32, -302f32)).collect();
+            part("Images/Extra_42", 4, num132 % 4, 0f32, 0f32, &p42);
+            let p43: Vec<(f32, f32)> = (0..2).map(|i| ((42 - 178 * i) as f32, -444f32)).collect();
+            part("Images/Extra_43", 4, num132 % 4, 0f32, 0f32, &p43);
+            part("Images/Extra_44", 4, num132 % 4, 0f32, 0f32, &[(-134f32, -302f32)]);
+            part("Images/Extra_45", 4, (2 + num132) % 4, 0f32, 0f32, &[(-60f32, -330f32)]);
+            if let Some((cannon, size)) = (ctx.named)("Images/NPC_492") {
+                let mut r = cell(size, 9, 0);
+                let origin = [r[2] * 0.5f32 + 0f32, r[3] * 0f32 + 10f32];
+                for i in 0..4 {
+                    let ai = [n.ai0, n.ai1, n.ai2, n.ai3][i];
+                    let num137 = ai as i32;
+                    if num137 >= 0 {
+                        r[1] = (ctx.npc)(num137).frame_y as f32;
+                        out.push(sprite(cannon, r, at((-122 + 68 * i as i32) as f32, -20f32), alpha5, n.rotation, origin, n.scale, flip));
+                    }
+                }
+            }
+        }
+        // Main.cs 24396-24473 (the Mysterious Portal): the portal growing in over `localAI[0]` 0-120 (scale and colour), its pulse after
+        // that, the elder eye above it (`DrawElderEye`, Main.cs 22535: `Extra_78` cell by the frame, origin (68, 94)) with its blink
+        // by `ai[0]`, and the three spinning copies while it grows.
+        549 => {
+            let v75 = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] + n.height as f32 / 2f32 - n.screen[1]];
+            let frame9 = src_of(n);
+            let origin27 = [70f32, 127f32 + 8f32];
+            let mut scale10 = n.scale;
+            let num360 = n.local_ai[0];
+            if num360 < 120f32 {
+                scale10 *= num360 / 240f32 + 0.5f32;
+            }
+            let alpha10 = get_alpha(n, npc_color);
+            let lerp3 = crate::npc_draw::lerp_value(0f32, 120f32, num360, true);
+            let mut num361 = 32f32 + (0f32 - 32f32) * lerp3;
+            let mut color48 = alpha10;
+            color48[3] = (color48[3] as i32 as f32 + (0f32 - color48[3] as i32 as f32) * lerp3) as u8;
+            color48 = cmul(color48, lerp3);
+            if num360 >= 120f32 {
+                color48 = alpha10;
+            }
+            out.push(sprite(tex, frame9, v75, color48, n.rotation, origin27, scale10, flip));
+            let rv = |a: f32| [(a as f64).cos() as f32, (a as f64).sin() as f32];
+            let y4 = rv(((n.ai0 + 54f32) % 180f32 - 120f32) / 180f32 * 2f32 * (PI * 2f32))[1];
+            if num360 >= 120f32 {
+                num361 = y4 * 0f32;
+                color48[3] = (color48[3] as i32 as f32 * 0.5f32) as u8;
+                color48 = cmul(color48, y4 / 2f32 + 0.5f32);
+                let num362 = 1f32;
+                let mut k = 0f32;
+                while k < num362 {
+                    let d = rv(PI * 2f32 / num362 * k);
+                    out.push(sprite(tex, frame9, [v75[0] + d[0] * num361, v75[1] + d[1] * num361], color48, n.rotation, origin27, scale10, flip));
+                    k += 1f32;
+                }
+            }
+            let mut num364 = n.ai0 / 180f32 - 0.76f32;
+            if num364 < 0f32 {
+                num364 += 1f32;
+            }
+            let mut num365 = 0f32;
+            let mut num366 = 0f32;
+            let mut num367 = 0.6f32;
+            let mut num368 = 0.8f32;
+            if num364 >= num367 && num364 <= num368 {
+                num365 = crate::npc_draw::lerp_value(num367, num368, num364, false);
+                num366 = 0.75f32 + (0.85f32 - 0.75f32) * num365;
+            }
+            num367 = num368;
+            num368 = num367 + 0.13f32;
+            if num364 >= num367 && num364 <= num368 {
+                num365 = 1f32 - crate::npc_draw::lerp_value(num367, num368, num364, false);
+                num366 = 1.3f32 + (0.85f32 - 1.3f32) * num365;
+            }
+            let eye_at = [n.position[0] + n.width as f32 / 2f32 + 0f32, n.position[1] + n.height as f32 / 2f32 + -150f32];
+            let frame_number = if frame9[3] != 0f32 { n.frame[1] / n.frame[3] } else { 0 };
+            let num369 = ((num360 - 100f32) / 40f32).clamp(0f32, 1f32);
+            if let Some((eye, size)) = (ctx.named)("Images/Extra_78") {
+                let h = size.1 / 8;
+                let cell = [0f32, (frame_number * h) as f32, size.0 as f32, h as f32];
+                let pos = [eye_at[0] - n.screen[0], eye_at[1] - n.screen[1]];
+                let mut elder = |opacity: f32, scale: f32, color: Rgba| {
+                    out.push(sprite(eye, cell, pos, cmul(color, opacity), 0f32, [68f32, 94f32], scale, false));
+                };
+                elder(0.75f32 * num369, 0.75f32, WHITE);
+                elder(0.75f32 * num369, 0.75f32, cmul([255, 255, 255, 127], y4 / 2f32 + 0.5f32));
+                if num365 > 0f32 && num366 > 0f32 {
+                    elder(num365 * 0.5f32, num366, [255, 255, 255, 127]);
+                }
+            }
+            if num360 < 120f32 {
+                let num370 = PI * 2f32 * lerp3 * (f64::from(lerp3).powf(2.0) as f32) * 2f32 + lerp3;
+                color48[3] = (alpha10[3] as i32 as f32 * (f64::from(lerp3).powf(2.0) as f32) * 0.5f32) as u8;
+                let num371 = 3f32;
+                let mut k = 0f32;
+                while k < num371 {
+                    let d = rv(num370 + PI * 2f32 / num371 * k);
+                    out.push(sprite(tex, frame9, [v75[0] + d[0] * num361, v75[1] + d[1] * num361], color48, n.rotation, origin27, scale10, flip));
+                    k += 1f32;
                 }
             }
         }
