@@ -351,7 +351,7 @@ impl Npcs {
                 253 => &["Images/Reaper_Eyes"],
                 _ => &[],
             };
-            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post) {
+            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)) {
                 if !self.named.contains_key(*name) {
                     if let Some(id) = content.texture(name, renderer) {
                         if let Some((w, h)) = size_of(id) {
@@ -589,11 +589,20 @@ impl Npcs {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     trs_present::npc_draw_echo::echo_draw(&n, tex, (tw, th), n.light, &trail, &|name: &str| named.get(name).copied(), &mut local);
                 }
+                // 384 draws nothing of its own (Main.cs 25415): the 383 it is linked to draws its sheet.
+                384 => {}
                 _ => {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
                     generic_draw(&n, tex, (tw, th), &mut local);
                     trs_present::npc_draw::post_trail_draw(&n, tex, (tw, th), &trail, &mut local);
+                    // 383's shield: `Main.npc[ai[2] - 1]` is an active 384 (a row of that type at that index).
+                    let shield = r.type_ == 383 && r.ai[2] != 0.0 && {
+                        let i = r.ai[2] as i32 - 1;
+                        self.rows.iter().any(|x| x.index as i32 == i && x.type_ == 384)
+                    };
+                    let named = &self.named;
+                    trs_present::npc_draw::martian_draw(&n, (tw, th), &|name: &str| named.get(name).copied(), shield, &mut local);
                     if let Some((glow, _)) = trs_present::npc_draw::post_glow_name(r.type_, n.light).and_then(|name| self.named.get(name)) {
                         trs_present::npc_draw::post_glow_draw(&n, *glow, (tw, th), &mut local);
                     }

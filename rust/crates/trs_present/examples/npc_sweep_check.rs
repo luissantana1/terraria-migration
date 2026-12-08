@@ -136,6 +136,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             })
             .collect();
         trs_present::npc_draw_echo::echo_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &named, &mut out);
+    } else if npc_type == 384 {
+        // 384 draws nothing of its own in vanilla (its sheet is drawn by the 383 it is linked to).
     } else {
         let trail: Vec<[f32; 2]> = kv["oldpos"]
             .split(';')
@@ -154,6 +156,19 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             let id = 3_000_000 + POST_GLOW.iter().position(|x| *x == name).unwrap() as u32;
             trs_present::npc_draw::post_glow_draw(&n, TextureId(id), (tw, th), &mut out);
         }
+        // The Martian arms and the officer's glow; the probe has no linked 384 (`Main.npc[ai[2] - 1]`), so no shield.
+        let named = |name: &str| -> Option<(TextureId, (i32, i32))> {
+            let size = *sizes.get(name)?;
+            if let Some(g) = name.strip_prefix("Images/Glow_") {
+                return Some((TextureId(1_000_000 + g.parse::<u32>().ok()?), size));
+            }
+            if let Some(nn) = name.strip_prefix("Images/NPC_") {
+                return Some((TextureId(4_000_000 + nn.parse::<u32>().ok()?), size));
+            }
+            let e = name.strip_prefix("Images/Extra_")?;
+            Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
+        };
+        trs_present::npc_draw::martian_draw(&n, (tw, th), &named, false, &mut out);
         if let Some((g, rule)) = glow_mask_of(npc_type) {
             mask_glow_draw(&n, TextureId(1_000_000 + g as u32), (tw, th), rule, &mut out);
         }
@@ -168,6 +183,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
                 "Images/Extra_245".to_string()
             } else if (3_000_000..3_000_007).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
+            } else if (4_000_000..=4_000_999).contains(&s.texture.0) {
+                format!("Images/NPC_{}", s.texture.0 - 4_000_000)
             } else if (2_000_000..=2_000_999).contains(&s.texture.0) {
                 format!("Images/Extra_{}", s.texture.0 - 2_000_000)
             } else if (1_000_000..=1_000_999).contains(&s.texture.0) {

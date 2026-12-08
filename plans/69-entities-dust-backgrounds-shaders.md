@@ -3187,3 +3187,26 @@ The five also match both AI draw states. Probe unchanged (`g1`/`g2`); status fro
 **Next.** The Martian gun arms (381-384: `Extra_0` and `Glow_24`), then the slimes' held item (`DrawNPC_SlimeItem` at
 `ai[1] > 0`), then the 574/575 flame dust; the rest of NO_PORT_PATH as in the Handoff above (Prime 127-131, 402, the
 multi-glow types, the frames that need snapshot data, the bosses and singles).
+
+## 7c part 5 status (2026-12-07, the Martian gun arms and the officer: 381-384): 580 PASS
+
+**Draw.** `npc_draw.rs` `martian_draw` (Main.cs 26163-26325), after the body: 381 and 382 draw the gun arm (`Extra_0` with its
+`GlowMask[24]`; `Extra_1`) at the per-frame shoulder offset, the arm cell from `ai[2]` (3 while airborne), in the light colour; 383
+draws `GlowMask[11]` and, when `Main.npc[ai[2] - 1]` is an active 384, the 384 sheet over it in (100, 100, 100, 0). 384 draws nothing
+of its own (Main.cs 25415): the client skips it, and its sheet comes with the linked 383. The client loads the sheets by name
+(`martian_textures`) and finds the linked 384 among the rows; the checker has no linked 384 (the probe's `ai[2]` states point at no
+active 384), so the shield draw is ported from the code, not swept.
+
+| Measure | Before (`9663015`) | After |
+|---|---|---|
+| PASS | 576 | **580** (+381-384) |
+| NO_PORT_PATH | 117 | 113 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 575 | **579** |
+
+The four also match both AI draw states (381's arm cell from `ai[2]`). Probe unchanged (`g1`/`g2`); status from the port run `e4`.
+Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+**Next.** The slimes' held item (`DrawNPC_SlimeItem` at `ai[1] > 0`: 1, 59, 147, 184, 537 pass but differ in the AI draw states),
+then the 574/575 flame dust; the rest of NO_PORT_PATH (113) as in the Handoff above.

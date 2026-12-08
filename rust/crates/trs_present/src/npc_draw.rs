@@ -265,6 +265,88 @@ pub fn post_trail_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail:
     }
 }
 
+/// The sheets [`martian_draw`] reads for the type (asset names), for the caller to load.
+pub fn martian_textures(npc_type: i32) -> &'static [&'static str] {
+    match npc_type {
+        381 => &["Images/Extra_0", "Images/Glow_24"],
+        382 => &["Images/Extra_1"],
+        383 => &["Images/Glow_11", "Images/NPC_384"],
+        _ => &[],
+    }
+}
+
+/// The Martian gun arms and the officer's glow, after the body (Main.cs 26163-26325). 381 and 382 draw the arm (`Extra_0` and
+/// its `GlowMask[24]`; `Extra_1`) at a per-frame shoulder offset, its cell chosen from `ai[2]` (the aim, 3 while airborne),
+/// in the light colour. 383 draws `GlowMask[11]` and, when `shield` is set (`Main.npc[ai[2] - 1]` is an active 384), the
+/// 384 sheet over it. 384 itself draws nothing in vanilla (the caller skips it).
+pub fn martian_draw(n: &NpcDraw, tex_size: (i32, i32), named: crate::npc_draw_echo::Named, shield: bool, out: &mut Vec<Sprite>) {
+    let t = n.npc_type;
+    let half = half_size(t, tex_size, n.frame, n.wet);
+    let flip = n.sprite_direction == 1;
+    let frames = frame_count(t).max(1);
+    if t == 383 {
+        let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46 + n.gfx_offset_y;
+        let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+        if let Some((glow, _)) = named("Images/Glow_11") {
+            out.push(sprite(glow, src, [x, y], COLOR_WHITE_ALPHA0, n.rotation, half, n.scale, flip));
+        }
+        if shield {
+            if let Some((sheet, (w, h))) = named("Images/NPC_384") {
+                let full = [0f32, 0f32, w as f32, h as f32];
+                out.push(sprite(sheet, full, [x, y], [100, 100, 100, 0], n.rotation, [w as f32 / 2f32, h as f32 / 2f32], n.scale, flip));
+            }
+        }
+        return;
+    }
+    if t != 381 && t != 382 {
+        return;
+    }
+    let (sheet_name, width, offsets): (&str, i32, [[f32; 2]; 9]) = if t == 381 {
+        ("Images/Extra_0", 32, [[8., 32.], [6., 72.], [8., 126.], [6., 174.], [6., 224.], [8., 272.], [10., 318.], [14., 366.], [10., 414.]])
+    } else {
+        ("Images/Extra_1", 30, [[8., 30.], [6., 68.], [8., 120.], [6., 166.], [6., 214.], [8., 260.], [14., 304.], [14., 350.], [10., 396.]])
+    };
+    let cell_h = tex_size.1 / frames;
+    let index = if cell_h > 0 { n.frame[1] / cell_h } else { 0 };
+    let mut zero = [0f32, 0f32];
+    if let Some(o) = usize::try_from(index).ok().and_then(|i| offsets.get(i)) {
+        zero = [zero[0] + o[0], zero[1] + o[1]];
+    }
+    zero[1] -= (cell_h * index) as f32;
+    zero = [zero[0] - half[0], zero[1] - half[1]];
+    let mut cell = 2;
+    if n.ai2 > 0f32 {
+        cell = n.ai2 as i32 - 1;
+    }
+    if n.velocity[1] != 0f32 {
+        cell = 3;
+    }
+    let rect = [0f32, (44 * cell) as f32, width as f32, 42f32];
+    let mut origin = match cell {
+        0 => [10f32, 18f32],
+        1..=3 => [8f32, 20f32],
+        4 => [6f32, 18f32],
+        _ => [0f32, 0f32],
+    };
+    if flip {
+        zero[0] *= -1f32;
+        origin[0] = rect[2] - origin[0];
+    }
+    let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+    zero = [zero[0] + center[0], zero[1] + center[1]];
+    zero = [zero[0] - n.screen[0], zero[1] - n.screen[1]];
+    zero[1] += n.gfx_offset_y;
+    if let Some((arm, _)) = named(sheet_name) {
+        out.push(sprite(arm, rect, zero, n.light, n.rotation, origin, n.scale, flip));
+    }
+    if t == 381 {
+        if let Some((glow, _)) = named("Images/Glow_24") {
+            out.push(sprite(glow, rect, zero, COLOR_WHITE_ALPHA0, n.rotation, origin, n.scale, flip));
+        }
+    }
+}
+
 /// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
 fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
     let (tex_w, tex_h) = tex_size;
