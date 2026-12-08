@@ -178,6 +178,8 @@ fn main() {
             // The probe's world is not a lightning seed world (`Main.moreLightningSeed`/`noLightningSeed` false).
             more_lightning_seed: false,
             no_lightning_seed: false,
+            // 383's draw-written `localAI[1..2]`: each state starts from the probe's row (`ProjDraw::local_ai`).
+            draw_local_ai: None,
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.

@@ -101,7 +101,8 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
 # stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
 DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
-                      30699: [933, 1049, 1100], 29591: [383],
+                      30699: [933, 1049, 1100],
+                      # 29591: 383 until its draw-written `localAI[1..2]` got the client's copy (user decision 2026-12-08).
                       # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
                       # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link
                       # is `(int)num5 == 0` px high in one sweep state); now drawn. 28602: 1091, until `trs_world` read

@@ -3,7 +3,7 @@
 //!
 //! Ported:
 //! * the hook, chain and rope draws of the `else if` chain 28909-29746 (32, 73, 186, 74, 171, 475, 505/506, 165, 393-395,
-//!   230-235, 753, 865, 935, 256, 322, 315, 331, 332, the type list of 29591 but 383): drawn before the body, then the
+//!   230-235, 753, 865, 935, 256, 322, 315, 331, 332, the type list of 29591, 383 with `ProjEnv::draw_local_ai`): drawn before the body, then the
 //!   draw goes on (the chain's other members, the hooks of `aiStyle` 7 at 29747 and the flails of 30051, are not reached
 //!   by a type a ported member takes: the generator's `DRAW_CHAIN`).
 //!
@@ -1723,11 +1723,16 @@ fn chain(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Result<()
                 }
             }
         }
-        // 29591: the type list (383 is routed away: its draw writes `localAI[1]`, `localAI[2]`).
-        _ if t != 383 && chain_group_sheets(t).is_some() => chain_group(p, env, mc, out)?,
+        // 29591: the type list (383's draw writes `localAI[1]`, `localAI[2]`: `ProjEnv::draw_local_ai`).
+        _ if chain_group_sheets(t).is_some() => chain_group(p, env, mc, out)?,
         _ => {}
     }
     Ok(())
+}
+
+/// Whether the draw of this type writes `localAI[1..2]` ([`ProjEnv::draw_local_ai`]): 383 (29678-29690).
+pub fn writes_draw_local_ai(t: i32) -> bool {
+    t == 383
 }
 
 /// 29591-29746: the type list's chain (`value11`, `texture2D` over it for 646-649).
@@ -1769,7 +1774,7 @@ fn chain_group(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Res
         center2 = sub(center2, [vector20[0] * num115 / 2f32, vector20[1] * num115 / 2f32]);
     }
     let mut vector21 = sub(mc, center2);
-    let rotation16 = atan2_157(vector21[1], vector21[0]);
+    let mut rotation16 = atan2_157(vector21[1], vector21[0]);
     let mut flag22 = true;
     if center2[0].is_nan() && center2[1].is_nan() {
         flag22 = false;
@@ -1777,12 +1782,45 @@ fn chain_group(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Res
     if vector21[0].is_nan() && vector21[1].is_nan() {
         flag22 = false;
     }
+    // 29678-29690: 383 writes `localAI[1]`, `localAI[2]` (the client's copy, `ProjEnv::draw_local_ai`).
+    let mut lai = env.draw_local_ai.map_or([p.local_ai[1], p.local_ai[2]], |c| c.get());
+    if t == 383 {
+        if p.ai[0] == 0f32 {
+            lai[0] = (0f32 - p.velocity[0] + lai[0]) / 2f32;
+            lai[1] = (0f32 - p.velocity[1] + lai[1]) / 2f32;
+        } else {
+            lai[0] = (p.velocity[0] + lai[0] * 4f32) / 5f32;
+            lai[1] = (p.velocity[1] + lai[1] * 4f32) / 5f32;
+        }
+        if let Some(c) = env.draw_local_ai {
+            c.set(lai);
+        }
+    }
     while flag22 {
         if length(vector21) < num115 + 1f32 {
             flag22 = false;
             continue;
         }
-        let vector22 = normalize(vector21);
+        let mut vector22 = normalize(vector21);
+        if t == 383 {
+            let num120 = length(vector21);
+            if num120 > 12f32 {
+                let mut num121 = num120 / 1000f32;
+                if num121 as f64 > 0.4 {
+                    num121 = 0.4f32;
+                }
+                let vector23 = normalize(sub(mc, center2));
+                let vector24 = normalize(lai);
+                vector22[0] = vector23[0] * (1f32 - num121) + vector24[0] * num121;
+                vector22[1] = vector23[1] * (1f32 - num121) + vector24[1] * num121;
+                rotation16 = atan2_157(vector22[1], vector22[0]);
+            }
+            if vector22[0].is_nan() || vector22[1].is_nan() {
+                // A zero `localAI[1..2]` (a projectile that never moved) makes the step NaN: vanilla's loop would never
+                // end there (`NaN < num115 + 1` is false); the port stops instead of hanging.
+                break;
+            }
+        }
         center2 = add(center2, mul(vector22, num115));
         vector21 = sub(mc, center2);
         let mut c = chain_light(p, env, center2);
@@ -1857,13 +1895,40 @@ mod tests {
         }
     }
 
+    /// 7d5a follow-up: 383's draw writes `localAI[1..2]` into the client's copy (`ProjEnv::draw_local_ai`) and the next
+    /// draw reads it: `ai[0]` 0 halves toward `-velocity`, otherwise a fifth toward `velocity`.
+    #[test]
+    fn anchor_383_keeps_its_draw_local_ai() {
+        let lookup = |name: &str| (name == "Images/Chain34").then_some((TextureId(7), (10, 14)));
+        let cell = std::cell::Cell::new([0f32, 0f32]);
+        let env = ProjEnv { sheet: &lookup, draw_local_ai: Some(&cell), ..NO_ENV };
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(383, 3), TextureId(1), (18, 18), &Sheets::default(), &env, &mut out), Route::Generic);
+        assert_eq!(cell.get(), [-1.5f32, 0.75f32]);
+        assert!(!out.is_empty());
+        let first = out.clone();
+        out.clear();
+        draw_env(&base(383, 3), TextureId(1), (18, 18), &Sheets::default(), &env, &mut out);
+        assert_eq!(cell.get(), [-2.25f32, 1.125f32]);
+        let mut back = base(383, 3);
+        back.ai[0] = 1f32;
+        out.clear();
+        draw_env(&back, TextureId(1), (18, 18), &Sheets::default(), &env, &mut out);
+        assert_eq!(cell.get(), [(3f32 + -2.25f32 * 4f32) / 5f32, (-1.5f32 + 1.125f32 * 4f32) / 5f32]);
+        // Without a copy the row's own values are read and nothing is kept: the same draw as the first.
+        let mut out2 = Vec::new();
+        draw_env(&base(383, 3), TextureId(1), (18, 18), &Sheets::default(), &ProjEnv { sheet: &lookup, ..NO_ENV }, &mut out2);
+        assert_eq!(out2.len(), first.len());
+        assert!(out2.iter().zip(&first).all(|(a, b)| a.dst == b.dst && a.rot == b.rot));
+    }
+
     /// 7d5a, the chain 28905-30154: a hook with a ported member draws (its `aiStyle` 7 member at 29747 is not reached);
-    /// 383 and the plain `aiStyle` 7 hooks stay routed.
+    /// The plain `aiStyle` 7 hooks stay routed (383 is drawn since the 7d5a follow-up).
     #[test]
     fn hook_chains() {
         assert_eq!(route(&base(32, 7)), Route::Generic);
         assert_eq!(route(&base(230, 7)), Route::Generic);
-        assert_eq!(route(&base(383, 3)), Route::Case(29591));
+        assert_eq!(route(&base(383, 3)), Route::Generic);
         assert_eq!(route(&base(13, 7)), Route::Case(29747));
         // 165 (aiStyle 7): links of 24 px from the centre (209, 30) toward the mounted centre (10, 21) while >= 25 px away.
         let lookup = |name: &str| (name == "Images/Chain15").then_some((TextureId(7), (10, 26)));

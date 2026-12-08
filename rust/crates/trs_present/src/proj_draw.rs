@@ -283,6 +283,12 @@ pub struct ProjEnv<'a> {
     /// world header's flags (`trs_world::World`).
     pub more_lightning_seed: bool,
     pub no_lightning_seed: bool,
+    /// The projectile's `localAI[1]` and `localAI[2]` as its draw writes them (7d5a follow-up, 383: a running average of
+    /// the velocity, Main.cs 29678-29690, read by the same draw and by the next frame's): the client's per-projectile
+    /// copy, seeded from the snapshot row when the projectile appears (user decision 2026-12-08). The draw reads it and
+    /// writes it back. `None`: the row's own values ([`ProjDraw::local_ai`]), the result dropped (the sweep: each draw
+    /// state starts from the probe's values).
+    pub draw_local_ai: Option<&'a std::cell::Cell<[f32; 2]>>,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -304,6 +310,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     void_lens: 0,
     more_lightning_seed: false,
     no_lightning_seed: false,
+    draw_local_ai: None,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].

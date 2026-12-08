@@ -45,9 +45,11 @@
 //!
 //! The early branches of 7d5a (`trs_present::proj_draw_early`, 28421-29746: the hook chains, ropes and the 29591 list) add
 //! their sheets (`textures_of_e`) and the `Lighting.AddLight` calls 332's and 488's chains make inside the draw: collected
-//! per frame and handed to the light engine ([`Projs::take_lights`]) before its next frame.
+//! per frame and handed to the light engine ([`Projs::take_lights`]) before its next frame. 383's draw writes
+//! `localAI[1..2]` (a running average of the velocity the next frame's draw reads): the layer keeps a copy per slot,
+//! seeded from the snapshot row when the projectile appears (the user's decision of 2026-12-08, `VALIDATION_RULES.md`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -68,7 +70,7 @@ use trs_present::proj_draw_cases_a::textures_of;
 use trs_present::proj_draw_cases_b::textures_of as textures_of_b;
 use trs_present::proj_draw_cases_c::textures_of as textures_of_c;
 use trs_present::proj_draw_afterimage::textures_of as textures_of_d;
-use trs_present::proj_draw_early::textures_of as textures_of_e;
+use trs_present::proj_draw_early::{textures_of as textures_of_e, writes_draw_local_ai};
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -197,6 +199,10 @@ pub struct Projs {
     world_time: f64,
     /// `Lighting.AddLight` calls made by the draws (7d5a), for the light engine's next frame ([`Projs::take_lights`]).
     light_calls: RefCell<Vec<(i32, i32, [f32; 3])>>,
+    /// The client's copy of `localAI[1..2]` that 383's draw writes (7d5a follow-up, the user's decision of 2026-12-08),
+    /// per slot with the type it belongs to: seeded from the snapshot row when the slot's projectile appears (a new slot
+    /// or another type; a spawn that keeps the type cannot be seen in one held tick, as the NPC layer's frame state).
+    draw_local_ai: BTreeMap<i32, (i32, Cell<[f32; 2]>)>,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -239,6 +245,7 @@ impl Projs {
             day_time: true,
             world_time: 13500.0,
             light_calls: RefCell::new(Vec::new()),
+            draw_local_ai: BTreeMap::new(),
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -405,6 +412,16 @@ impl Projs {
                 disco: v.env.anim.disco,
                 rand: Some(&self.draw_rand),
             };
+            let local_copy = if writes_draw_local_ai(ty) {
+                let seed = || (ty, Cell::new([lai[1], lai[2]]));
+                let e = self.draw_local_ai.entry(r.index).or_insert_with(seed);
+                if e.0 != ty {
+                    *e = seed();
+                }
+                Some(&e.1)
+            } else {
+                None
+            };
             let sheets = Sheets { glow, extra91: self.tex.get("Images/Extra_91").copied() };
             let tex_map = &self.tex;
             let lookup = |name: &str| tex_map.get(name).copied();
@@ -434,6 +451,8 @@ impl Projs {
                 void_lens: 0,
                 more_lightning_seed: v.world.more_lightning_seed,
                 no_lightning_seed: v.world.no_lightning_seed,
+                // 383: the slot's own copy of the draw-written `localAI[1..2]`.
+                draw_local_ai: local_copy,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {
