@@ -4767,3 +4767,40 @@ Order notes: 7f1 and 7f2 first. 7f3-7f7 can swap order; 7f4a before 7f4b. 7f nee
 7d and 7e. The same rules as 7c-7e: port literally (vanilla's float order), draw-time `Main.rand` (stars, clouds, ambient
 entities use it) from the client's own stream with a `VALIDATION_RULES.md` row, never fake a PASS, the flag-off world snapshot
 byte-identical, the passing list only grows, new client-kept clocks or local-player values are the user's decision.
+
+## 7g sub-steps (2026-12-08): shaders and per-frame lights, in stops
+
+Decided (user, 2026-12-08): 7g is split into sub-steps like 7d-7f, each a stopping point with its checks, a status section,
+a Handoff and a local commit; the next one starts only when the user says so.
+
+Vanilla (measured, `pristine/Terraria` and the game's `Content`):
+- Three effect files: `PixelShader.xnb` (one fx_2_0 effect, **64 passes**, 3,170 lines of disassembly: `~/.cache/xnb-shaders`,
+  `HorizonClouds` already analysed there), `ScreenShader.xnb` and `TileShader.xnb` (pass counts not measured yet; the same
+  extraction tool reads them).
+- The C# that selects and feeds them: `GameContent/Shaders` 764 lines, `Graphics/Shaders` 1,224 (`ArmorShaderData`,
+  `MiscShaderData`, `ScreenShaderData`, `HairShaderData` ...), `GameContent/Dyes` 220, `Graphics/Effects` 808 (`Filters`,
+  `SkyManager`, overlays; shared with 7f7a). Registrations: 67 `ArmorShaderData` (the dyes, `DyeInitializer`), 22
+  `MiscShaderData`, 20 `ScreenShaderData`, 25 `Filters.Scene` entries, 19 `SkyManager` skies.
+- Vertex-strip trails: `Graphics/VertexStrip.cs` 216, eight `*Drawer.cs` (MagicMissile, RainbowRod, FlameLash, LightDisc,
+  EmpressBlade, GemStaffShot, StormLightning, ...) 414, `FinalFractalHelper.cs` 214.
+- Per-frame lights: `Lighting.AddLight` at 332 call sites (Projectile.cs 107, Dust.cs 94, NPC.cs 80, Player.cs 46, Main.cs 5).
+- Waiting here from 7c-7f: the NPC types 396-398, 400 (Moon Lord), 548, 636, 657, 681 and the pillar shields (422, 493, 507, 517:
+  they throw in the probe); about 17 projectile types with vertex-strip trails (34, 16, 121-126, 597, 1120, 106, 933, 1100, 79,
+  946, ...); the dye effect on every dyed draw (`entity_shader` is 0 today); the sky and screen-filter shader passes of 7f.
+Estimate: 8-12k lines (Rust, GLSL and the check tooling); the GLSL passes are short (tens of lines each), the C# setup and the
+checks are most of it. `Graphics/Light` (5,452 lines) is the lighting engine, already ported in plan 68 (Color mode).
+
+| | What | Vanilla | Rust/GLSL (est.) | Check / gate |
+|---|---|---|---|---|
+| 7g1 | **Tooling and the shader path.** Extract and disassemble `ScreenShader` and `TileShader` as `PixelShader` was (pass counts, constants); the check harness: for each pass, the port's GLSL on the GPU against a reference on the same input image (a CPU interpreter of the ps_2_0 disassembly, or vanilla's effect run headless if the probe can capture it — decide by trying); the renderer side: a sprite carries a shader id and parameters, a pipeline per pass, built with `naga` (§6.1); a **shader registry mods can add to** (§10). First pass: `HorizonClouds` | ~0.3k | 1.5-2k | `HorizonClouds` GPU = reference within a tolerance written into the plan; validation clean |
+| 7g2 | **Tile shader.** `TileShader`'s passes (paint, coatings and the other tile/wall effects) wired into the world layers (plan 67's draw selection reads them) | small C# | ~1k | per pass GPU = reference; flag-off world snapshot unchanged, flag-on snapshot of painted tiles equal to a vanilla capture |
+| 7g3 | **Dyes (armour shaders).** The 67 `ArmorShaderData` dyes over their `PixelShader` passes, and hair shaders; applied where vanilla binds them (NPC, projectile, player, dust draws: the `entity_shader` input of 7c-7e) | ~0.6k C# | ~1.5-2k | per pass GPU = reference; the sweeps' dyed states (new probe states) PASS |
+| 7g4 | **Misc shaders and vertex strips.** `MiscShaderData` (22), `VertexStrip`, the eight drawers, `FinalFractalHelper`; the projectile and NPC types waiting on them | ~1.3k | ~1.5-2k | per pass GPU = reference; the waiting projectile/NPC types PASS in their sweeps |
+| 7g5 | **Screen shaders, scene filters and sky passes.** `ScreenShaderData` (20), `Filters.Scene` (25), the shader passes of 7f's skies; the Moon Lord, pillars, 548, 636, 657, 681 | ~1.5k | ~2k | per pass GPU = reference; the waiting NPC types PASS; filtered screen captures equal vanilla's within the tolerance |
+| 7g6 | **Per-frame lights.** The 332 `AddLight` sites: find which already reach the client (the deferred effects of plan 63, the dust layer, the draw-time calls of 7d), wire the rest from the native modules, feed them into the light map | (332 sites) | ~0.5-1k | the `AddLight` call list per matched state recorded from vanilla and compared; plan 68's `light_compare` with the lights: 0 differences beyond float noise |
+| 7g7 | **Close-out.** What is left of step 7 (with reasons), the final Handoff of plan 69, `PLATFORM_ARCHITECTURE.md` §11 step 7 status; the on-screen comparisons per category listed for the user's quiet machine | — | small | the step-7 numbers per category |
+
+Order notes: 7g1 first. 7g2-7g6 can swap order; 7g6 needs no shaders and could run any time after 7d. The same rules as 7c-7f:
+port literally (the pass maths as the disassembly gives it), never fake a PASS, the flag-off world snapshot byte-identical, the
+passing lists only grow, a new client-kept clock or local-player value is the user's decision, engine-design differences get a
+`VALIDATION_RULES.md` row.
