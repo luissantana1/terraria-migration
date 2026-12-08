@@ -3611,7 +3611,10 @@ internal static class Program
 		// 36834-37855) and the two DrawProj_* methods DrawProjDirect calls for 927 and 917 (DrawProj_PiercingStarlight,
 		// DrawProj_CoolWhipMinion: Main.cs 36572-36622, 36768-36795), which draw through spriteBatch.Draw.
 		|| name == "DrawWhip" || name.StartsWith("DrawWhip_", StringComparison.Ordinal)
-		|| name == "DrawProj_PiercingStarlight" || name == "DrawProj_CoolWhipMinion";
+		|| name == "DrawProj_PiercingStarlight" || name == "DrawProj_CoolWhipMinion"
+		// plan 69, 7d5b: the flail chains DrawProjDirect calls at 30156 (DrawProj_FlailChains, Main.cs 36072-36161), which
+		// draw through spriteBatch.Draw (the same kind of change as the two above; not DrawProj_FlailChains_Old, never called).
+		|| name == "DrawProj_FlailChains";
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{

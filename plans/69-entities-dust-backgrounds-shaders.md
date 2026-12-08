@@ -4702,6 +4702,89 @@ No client run (the play test waits for the quiet machine). Note: the NPC check l
   `DespawnItemIcon`, `TryPetting`, money-trough, void-lens and golf interactions.
 - **Not done here:** 7d5b (waits for the user), no client run.
 
+## 7d5b status (2026-12-08): the early special branches, part 2 (Main.cs 29747-30698): 1077 PASS
+
+Started by the user (2026-12-08). The census put 8 source cases and 16 first-blocked types here: 29747 (the plain `aiStyle` 7
+hook, type 13), 29778 (262), 29825 (273), 29885 (481), 30004 (271), 30051 (`aiStyle` 13: 23, and 262/271/273/481 after their own
+case), 30154 (`aiStyle` 15: the flails 25, 26, 35, 63, 154, 247, 757, 947, 948, through `DrawProj_FlailChains`) and 30646 (221).
+The 372/383/396/403/404 group (29591) was 7d5a's.
+
+**Recorder (probe tooling, the same kind of change as 7d5a follow-up decision 3).** `DrawProj_FlailChains` (Main.cs 36072-36161,
+called at 30156) draws through `spriteBatch.Draw`, which the probe's recorder did not rewrite (vanilla's record held 1 mark
+line and no sprites for the flails). `tools/rewriter` `IsDrawRecordMethod` adds `DrawProj_FlailChains` (not `_Old`, never called);
+dry run on `build-host/refs.rsp`: 1 edit, 0 manual; applied to `host/` (gitignored); a second run: 0 edits; `build-host.sh`,
+`build-draw-probe.sh`: errors 0. New vanilla runs **`z1`/`z2`**: logs and records identical (`cmp`); `[sweep] proj types 1136
+setup-throws 0 draw-throws 11` as `y1`; the old exe is kept as `Terraria.exe.pre7d5b` in the run folder.
+**Re-baseline:** the unchanged port (HEAD bca5f91) on `y1`/`y2` was 1062 PASS; on `z1`/`z2` the flails now have their chains in the
+record (948 s0: 1,034 sprites, 25: 837, 757: 693).
+
+**Ported** (`trs_present::proj_draw_early`, in vanilla's order and float order; the chain members are in `chain()`):
+- 29747: the plain hook (`Chain` every 12 px while >= 25 px from the owner, `hook_links`);
+- 29778 / 30004: 262 and 271 (`Chain22`, `Chain18`; the start point 4 px behind or ahead of the centre along the velocity, `links_from`);
+- 29825: 273 (`Chain23`; with `flag` = display doll the target is `GetArmPosition()` and the loop stops at 10 px);
+- 29885: 481 (`Chain40`, 0.85 scale and spacing, the links bend with the owner's velocity: `ProjOwner::velocity`; `flag` caps it at 3 links);
+- 30154: `DrawProj_FlailChains` with `Chain3` (default), `Chain2`, `Chain6`, `Chain7`, `Chain13`, `Chain19`, `Extra_99` (757: six
+  frames, spacing height - 2), `Chain41`, and 948's three stages (`Chain43` white, `Chain42` lit to >= 140, `Chain41`); `MoveTowards`
+  and `SafeNormalize` (zero or NaN gives zero) as `Utils.cs`; the chain runs from the centre toward the arm;
+- 30646 (`proj_draw.rs`, after the `PhoenixQuivered` sparkle, before the 7d4 group): 221's nine fading copies of the body (`trail_221`).
+The generic preamble already had the offsets of 25/26/35/63/154/947/948 (30342-30350).
+
+**Left unported (1 source case, 1 type):** 30051 (`aiStyle` 13) for **23**: its draw writes `proj.localAI[1]` and `localAI[2]` (a
+running average of the velocity, `(0 - v + l) / 2` at `ai[0]` 0 else `(v + 4l) / 5`, read by the next frame's draw), a
+client-kept per-projectile value like 383's. The 7d5a follow-up decision covered 383 only, so this is the user's decision
+(question 1 of the Handoff). 262, 271, 273 and 481 take their own cases first, so they never reach 30051.
+
+**Draw-time `Main.rand`:** none in the range (grep); `VALIDATION_RULES.md`, the draw-time row, has a 7d5b sentence saying so.
+No new client clock or local-player value: the owner's `GetArmPosition()`, `velocity` and the display-doll flag are in the snapshot
+since v10.
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D5B` = {29747, 29778, 29825, 29885, 30004, 30154, 30646}; none is
+terminal (the chain's skip logic covers 30051 for 262/271/273/481; 30646 continues to the 7d4 group and the body). The generated
+`draw_case` gets `#[allow(unused_assignments)]` (the chain flag of its last member is not read). 38 unported draw cases remain.
+**Client:** `textures_of_e` requests the new sheets; the generated list has 1076 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=z1 V2=z2 proj-check.sh g5a`) | **types 1136; PASS 1077** (was 1062 on y1/y2), DRAW 0, NO_PORT_PATH 59, THROWS 3, UNSTABLE 0 |
+| Passing list | grows by 15, loses none: 13, 25, 26, 35, 63, 154, 221, 247, 262, 271, 273, 481, 757, 947, 948 |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 205, 27 and 49 passed (new: `seven_d5b_cases`) |
+| NPC sweep (`V1=j1 V2=j2 check.sh g5a`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (1076 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's four states per type; the flails' arm is the probe's fresh owner's `GetArmPosition()`, uniform light, so
+the chain's per-tile light and 948's `Chain42` brightening are compared as the uniform value (the 140 floor has a unit test).
+481's velocity bend (`player.velocity` nonzero) and the display-doll branches of 273 and 481 are ported but not swept (the probe's
+owner stands still, not a doll). No client run.
+
+## Handoff (after 7d5b)
+
+- **Numbers.** Projectile sweep **1077 PASS** of 1,136 (status `g5a`, vanilla **`z1`/`z2`**, copied to `tools/proj-sweep-status.json`),
+  DRAW 0, NO_PORT_PATH 59, THROWS 3, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 1076 types.
+  **Use `V1=z1 V2=z2 reports/tmp-7c/bin/proj-check.sh <label>`** from now on (`y1`/`y2` lack the flail chains' sprites).
+- **Census** (`tools/gen-proj-port-status.py reports/tmp-7c/probe-sweep/proj-sweep-z1.log --status tools/proj-sweep-status.json`):
+  1077 generic types (all PASS), 4 with only a GetAlpha case (350, 351, 601, 602), 55 with a draw case; 38 unported draw cases.
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 10 | 10 | 4 (33040 537, 33076 456, 33138 656/657, 33808 for 535/644/764/856/857/908) |
+  | 7d3c | 10 | 10 | 8 (34737 466, 34779 580, 34817 445, 34903 for 1093/1112/1118, 35084 1025, 35153 and 35174 966, 35621 1101/1102) |
+  | 7d4 | 1 (1049) | 3 (933, 1049, 1100) | 1 (30699) |
+  | 7d5a | 15 | 15 | 7: the vertex-strip trails 28705-28767 (34, 16, 121-126, 597, 1120, 106, 933/1100, 79, 946: 7g) |
+  | 7d5b | 1 (23) | 1 | 1 (30051) |
+  | 7d6 | 13 | 13 | 13 |
+  7d6's 13 types: 919, 932, 972-974, 982-985, 995, 997, 1043, 1126. `DrawProj_FlailChains` was ported here, so 7d6 has no flail
+  chains left (`_Old` is never called).
+- **Questions for the user (open):** (1) 23's draw-side `localAI[1]`/`localAI[2]` (a client-kept per-projectile value, as 383's;
+  the `ProjEnv::draw_local_ai` copy would do it: one more type in `writes_draw_local_ai`); (2) the recorder now also rewrites
+  `DrawProj_FlailChains`: 7d6's `DrawProj_*` methods will need the same (the swords, spears, fishing line ... if they draw
+  through `spriteBatch.Draw`), each a new vanilla pair; say if you want one change for all of 7d6 at once.
+- **Still open:** the vertex strips (7g); 23; 7d6's 13; earlier: the 10 of 7d3c, 537, 456, 656/657, 535, 644, 764, 856, 857,
+  908; 460, 600, 632, 642, 651; 1049; 350/351, 601, 602; the client's `Main.DiscoR/G/B` clock; the `DespawnItemIcon`,
+  `TryPetting`, money-trough, void-lens and golf interactions.
+- **Not done here:** 7d6 (waits for the user), no client run.
+
 ## 7e sub-steps (2026-12-08): player draw layers, in stops
 
 Decided (user, 2026-12-08): 7e is split into sub-steps like 7d, each a stopping point with its checks, a status section, a

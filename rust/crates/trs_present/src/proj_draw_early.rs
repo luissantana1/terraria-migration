@@ -20,7 +20,7 @@ use trs_render::{Sprite, TextureId};
 
 use crate::npc_draw::{cmul, Rgba};
 use crate::proj_draw::{get_alpha, ProjDraw, ProjEnv, Route};
-use crate::proj_draw_cases_a::{add, center, length, light, mul, normalize, put, sheet, sub, V, WHITE};
+use crate::proj_draw_cases_a::{add, center, length, light, mul, normalize, put, rf, sheet, sub, V, WHITE};
 use crate::proj_draw_cases_c::net_i32;
 
 /// What the early branches did.
@@ -61,6 +61,21 @@ pub fn textures_of(t: i32) -> Vec<String> {
         887 => s(&["Images/Glow_275"]),
         734 => s(&["Images/Extra_93"]),
         1020 | 1024 | 1026 => s(&["Images/MagicPixel"]),
+        // 7d5b: the plain hook (29747), 262, 273, 481, 271 and the flail chains (30154).
+        13 => s(&["Images/Chain"]),
+        262 => s(&["Images/Chain22"]),
+        271 => s(&["Images/Chain18"]),
+        273 => s(&["Images/Chain23"]),
+        481 => s(&["Images/Chain40"]),
+        26 => s(&["Images/Chain3"]),
+        25 => s(&["Images/Chain2"]),
+        35 => s(&["Images/Chain6"]),
+        63 => s(&["Images/Chain7"]),
+        154 => s(&["Images/Chain13"]),
+        247 => s(&["Images/Chain19"]),
+        757 => s(&["Images/Extra_99"]),
+        947 => s(&["Images/Chain41"]),
+        948 => s(&["Images/Chain43", "Images/Chain42", "Images/Chain41"]),
         _ => match chain_group_sheets(t) {
             Some((a, b)) => {
                 let mut v = vec![a];
@@ -1738,9 +1753,284 @@ fn chain(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Result<()
         }
         // 29591: the type list (383's draw writes `localAI[1]`, `localAI[2]`: `ProjEnv::draw_local_ai`).
         _ if chain_group_sheets(t).is_some() => chain_group(p, env, mc, out)?,
+        // 29747 (7d5b): the plain hook, `Chain` every 12 px from the projectile to the owner.
+        _ if p.ai_style == 7 => {
+            let s = need!(env, "Images/Chain");
+            hook_links(p, env, mc, 25f32, Some(12f32), None, false, |v, r, c, o| link(o, p, s, v, r, c), out);
+        }
+        // 29778, 30004 (7d5b): 262 and 271, the same from a point 4 px behind (or ahead of) the centre.
+        262 | 271 => {
+            let s = need!(env, if t == 262 { "Images/Chain22" } else { "Images/Chain18" });
+            let (start, _) = velocity_start(p);
+            links_from(p, env, mc, start, 25f32, 12f32, |v, r, c, o| link(o, p, s, v, r, c), out);
+        }
+        // 29825 (7d5b): 273; held by a display doll it starts from the arm and stops at 10.
+        273 => {
+            let s = need!(env, "Images/Chain23");
+            let flag = p.preview_display_doll || p.owner.display_doll;
+            let target = if flag { p.owner.arm_position } else { mc };
+            let (start, _) = velocity_start(p);
+            let stop = if flag { 10f32 } else { 25f32 };
+            links_from(p, env, target, start, stop, 12f32, |v, r, c, o| link(o, p, s, v, r, c), out);
+        }
+        // 29885 (7d5b).
+        481 => chain_481(p, env, mc, out)?,
+        // 30051 (7d5b): the aiStyle 13 case is not ported here (23's draw writes `localAI[1..2]`); the dispatch routes 23.
+        // 30154 (7d5b): `DrawProj_FlailChains`.
+        _ if p.ai_style == 15 => flail_chains(p, env, out)?,
         _ => {}
     }
     Ok(())
+}
+
+/// 29778-29789 and the like: the point 4 px behind (`ai[0]` 0) or ahead of the centre along the velocity.
+fn velocity_start(p: &ProjDraw) -> (V, f32) {
+    let c = center(p);
+    let (mut x, mut y) = (c[0], c[1]);
+    let (vx, vy) = (p.velocity[0], p.velocity[1]);
+    let mut n = hyp(vx, vy);
+    n = 4f32 / n;
+    if p.ai[0] == 0f32 {
+        x -= vx * n;
+        y -= vy * n;
+    } else {
+        x += vx * n;
+        y += vy * n;
+    }
+    ([x, y], n)
+}
+
+/// The link loop of 262, 273 and 271 from `start` toward `target`: stops under `stop` px (or on NaN), steps of `step`.
+fn links_from(p: &ProjDraw, env: &ProjEnv, target: V, start: V, stop: f32, step: f32, mut draw: impl FnMut(V, f32, Rgba, &mut Vec<Sprite>), out: &mut Vec<Sprite>) {
+    let mut v = start;
+    let mut x = target[0] - v[0];
+    let mut y = target[1] - v[1];
+    let rotation = atan2_157(y, x);
+    let mut flag = true;
+    while flag {
+        let mut n = hyp(x, y);
+        if n < stop {
+            flag = false;
+            continue;
+        }
+        if n.is_nan() {
+            flag = false;
+            continue;
+        }
+        n = step / n;
+        x *= n;
+        y *= n;
+        v[0] += x;
+        v[1] += y;
+        x = target[0] - v[0];
+        y = target[1] - v[1];
+        let c = chain_light(p, env, v);
+        draw(v, rotation, c, out);
+    }
+}
+
+/// 29885-30003: 481 (`Chain40`, links at 0.85 scale and spacing; the links bend with the owner's velocity).
+fn chain_481(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let (tex, (w, h)) = need!(env, "Images/Chain40");
+    let flag = p.preview_display_doll || p.owner.display_doll;
+    let vector29 = if flag { p.owner.arm_position } else { mc };
+    let (mut origin6, _) = velocity_start(p);
+    let mut x7 = vector29[0] - origin6[0];
+    let mut y7 = vector29[1] - origin6[1];
+    let rotation20 = atan2_157(y7, x7);
+    let num132 = h as f32 * 1.5f32;
+    let num133 = if flag { 3 } else { 999 };
+    let mut num134 = 0;
+    let vel = p.owner.velocity;
+    let cen = center(p);
+    let mut flag26 = true;
+    while flag26 {
+        num134 += 1;
+        let num135 = 0.85f32;
+        let mut num136 = hyp(origin6[0] - mc[0], origin6[1] - mc[1]);
+        let num137 = num136;
+        if num133 > 0 && num134 > num133 {
+            flag26 = false;
+            continue;
+        }
+        if num133 <= 0 && num136 < num132 {
+            flag26 = false;
+            continue;
+        }
+        if num136.is_nan() || (x7 == 0f32 && y7 == 0f32) {
+            flag26 = false;
+            continue;
+        }
+        num136 = h as f32 * num135 / num136;
+        x7 *= num136;
+        y7 *= num136;
+        origin6[0] += x7;
+        origin6[1] += y7;
+        x7 = vector29[0] - origin6[0];
+        y7 = vector29[1] - origin6[1];
+        if num137 > (h * 2) as f32 {
+            for n in 0..2 {
+                let mut num138 = 0.75f32;
+                let mut num139 = if n != 0 { vel[1].abs() } else { vel[0].abs() };
+                if num139 > 10f32 {
+                    num139 = 10f32;
+                }
+                num139 /= 10f32;
+                num138 *= num139;
+                num139 = num137 / 80f32;
+                if num139 > 1f32 {
+                    num139 = 1f32;
+                }
+                num138 *= num139;
+                if num138 < 0f32 {
+                    num138 = 0f32;
+                }
+                if num138.is_nan() {
+                    continue;
+                }
+                if n == 0 {
+                    if vel[0] < 0f32 && cen[0] < mc[0] {
+                        y7 *= 1f32 - num138;
+                    }
+                    if vel[0] > 0f32 && cen[0] > mc[0] {
+                        y7 *= 1f32 - num138;
+                    }
+                } else {
+                    if vel[1] < 0f32 && cen[1] < mc[1] {
+                        x7 *= 1f32 - num138;
+                    }
+                    if vel[1] > 0f32 && cen[1] > mc[1] {
+                        x7 *= 1f32 - num138;
+                    }
+                }
+            }
+        }
+        let c = chain_light(p, env, origin6);
+        put(out, tex, [0f32, 0f32, w as f32, h as f32], [origin6[0] - p.screen[0], origin6[1] - p.screen[1]], c, rotation20, [w as f32 * 0.5f32, h as f32 * 0.5f32], [num135, num135], (false, false));
+    }
+    Ok(())
+}
+
+/// `Vector2.SafeNormalize(Vector2.Zero)` (Utils.cs 1936: zero or NaN gives zero).
+fn safe_normalize_nan(v: V) -> V {
+    if (v[0] == 0f32 && v[1] == 0f32) || v[0].is_nan() || v[1].is_nan() {
+        return [0f32, 0f32];
+    }
+    normalize(v)
+}
+
+/// 30154-30157: `DrawProj_FlailChains` (Main.cs 36072-36161): the chain of a flail, drawn from the centre toward the
+/// owner's arm in steps of one link (`spriteBatch.Draw` with the full sheet, or the 757's six-frame sheet).
+fn flail_chains(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let t = p.proj_type;
+    let arm = p.owner.arm_position;
+    let mut num = 0f32;
+    let name = match t {
+        25 => "Images/Chain2",
+        35 => "Images/Chain6",
+        63 => "Images/Chain7",
+        154 => "Images/Chain13",
+        247 => "Images/Chain19",
+        757 => "Images/Extra_99",
+        947 => "Images/Chain41",
+        948 => "Images/Chain43",
+        _ => "Images/Chain3",
+    };
+    let mut val = need!(env, name);
+    let (vw, vh) = val.1;
+    let mut source: Option<[i32; 4]> = None;
+    if t == 757 {
+        source = Some(crate::proj_draw_cases_a::frame((vw, vh), 1, 6, 0, 0));
+        num = -2f32;
+    }
+    let origin = match source {
+        Some(r) => div2(size_of_i(r)),
+        None => [vw as f32 / 2f32, vh as f32 / 2f32],
+    };
+    let mut cen = center(p);
+    // `armPosition.MoveTowards(center, 4f) - center`.
+    let toward = sub(cen, arm);
+    let moved = if length(toward) < 4f32 { cen } else { add(arm, mul(safe_normalize_nan(toward), 4f32)) };
+    let v = sub(moved, cen);
+    let vector = safe_normalize_nan(v);
+    let num2 = (match source { Some(r) => r[3], None => vh }) as f32 + num;
+    let rotation = (vector[1] as f64).atan2(vector[0] as f64) as f32 + PI / 2f32;
+    let mut num3 = 0;
+    let mut num4 = length(v) + num2 / 2f32;
+    let mut num5 = 0;
+    while num4 > 0f32 {
+        let mut color = light(p, env, net_i32(cen[0]) / 16, net_i32(cen[1] / 16f32));
+        match t {
+            757 => source = Some(crate::proj_draw_cases_a::frame((vw, vh), 1, 6, 0, num3 % 6)),
+            948 => {
+                if num5 >= 6 {
+                    val = need!(env, "Images/Chain41");
+                } else if num5 >= 4 {
+                    val = need!(env, "Images/Chain42");
+                    let b = 140u8;
+                    color[0] = color[0].max(b);
+                    color[1] = color[1].max(b);
+                    color[2] = color[2].max(b);
+                } else {
+                    color = WHITE;
+                }
+                num5 += 1;
+            }
+            _ => {}
+        }
+        let src = match source {
+            Some(r) => rf(r),
+            None => [0f32, 0f32, val.1 .0 as f32, val.1 .1 as f32],
+        };
+        put(out, val.0, src, sub(cen, p.screen), color, rotation, origin, [1f32, 1f32], (false, false));
+        cen = add(cen, mul(vector, num2));
+        num3 += 1;
+        num4 -= num2;
+        if !(num2 > 0f32) {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn size_of_i(r: [i32; 4]) -> V {
+    [r[2] as f32, r[3] as f32]
+}
+
+fn div2(v: V) -> V {
+    [v[0] / 2f32, v[1] / 2f32]
+}
+
+/// 30646-30697 (7d5b): 221's trail, nine copies of the body drawn back along the velocity, fading by tenths.
+pub fn trail_221(p: &ProjDraw, ctx: &crate::proj_draw_cases_a::Ctx, out: &mut Vec<Sprite>) {
+    let (_, th) = ctx.tex_size;
+    for n in 1..10 {
+        let num157 = p.velocity[0] * n as f32 * 0.5f32;
+        let num158 = p.velocity[1] * n as f32 * 0.5f32;
+        let mut alpha = get_alpha(p, ctx.projectile_color);
+        let num159 = match n {
+            1 => 0.9f32,
+            2 => 0.8f32,
+            3 => 0.7f32,
+            4 => 0.6f32,
+            5 => 0.5f32,
+            6 => 0.4f32,
+            7 => 0.3f32,
+            8 => 0.2f32,
+            _ => 0.1f32,
+        };
+        for c in alpha.iter_mut() {
+            *c = (*c as i32 as f32 * num159) as u8;
+        }
+        let num160 = th / crate::proj_draw_tables::proj_frames(p.proj_type);
+        let y10 = num160 * p.frame;
+        let pos = [
+            p.position[0] - p.screen[0] + ctx.num153 + ctx.num152 as f32 - num157,
+            p.position[1] - p.screen[1] + (p.height / 2) as f32 + p.gfx_offset_y - num158,
+        ];
+        let src = [0f32, y10 as f32, ctx.tex_size.0 as f32, num160 as f32];
+        put(out, ctx.tex, src, pos, alpha, p.rotation, [ctx.num153, (p.height / 2 + ctx.num151) as f32], [p.scale, p.scale], (ctx.flip, false));
+    }
 }
 
 /// Whether the draw of this type writes `localAI[1..2]` ([`ProjEnv::draw_local_ai`]): 383 (29678-29690).
@@ -1936,13 +2226,13 @@ mod tests {
     }
 
     /// 7d5a, the chain 28905-30154: a hook with a ported member draws (its `aiStyle` 7 member at 29747 is not reached);
-    /// The plain `aiStyle` 7 hooks stay routed (383 is drawn since the 7d5a follow-up).
+    /// The plain `aiStyle` 7 hooks are drawn since 7d5b.
     #[test]
     fn hook_chains() {
         assert_eq!(route(&base(32, 7)), Route::Generic);
         assert_eq!(route(&base(230, 7)), Route::Generic);
         assert_eq!(route(&base(383, 3)), Route::Generic);
-        assert_eq!(route(&base(13, 7)), Route::Case(29747));
+        assert_eq!(route(&base(13, 7)), Route::Generic);
         // 165 (aiStyle 7): links of 24 px from the centre (209, 30) toward the mounted centre (10, 21) while >= 25 px away.
         let lookup = |name: &str| (name == "Images/Chain15").then_some((TextureId(7), (10, 26)));
         let env = ProjEnv { sheet: &lookup, ..NO_ENV };
@@ -1955,6 +2245,49 @@ mod tests {
         let mut out = Vec::new();
         assert_eq!(draw_env(&base(165, 7), TextureId(1), (18, 18), &Sheets::default(), &NO_ENV, &mut out), Route::Waiting);
         assert!(out.is_empty());
+    }
+
+    /// 7d5b: 23's aiStyle 13 case (30051) stays routed (its draw writes `localAI[1..2]`); 262 and the flails are drawn.
+    #[test]
+    fn seven_d5b_cases() {
+        assert_eq!(route(&base(23, 13)), Route::Case(30051));
+        assert_eq!(route(&base(262, 13)), Route::Generic);
+        assert_eq!(route(&base(481, 13)), Route::Generic);
+        assert_eq!(route(&base(948, 15)), Route::Generic);
+        assert_eq!(route(&base(221, 41)), Route::Generic);
+        // 262: links of 12 px from the point 4 px behind the centre (209, 30) toward the owner while >= 25 px away.
+        let lookup = |name: &str| (name == "Images/Chain22").then_some((TextureId(7), (8, 16)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(262, 13), TextureId(1), (18, 18), &Sheets::default(), &env, &mut out), Route::Generic);
+        let links: Vec<_> = out.iter().filter(|s| s.texture == TextureId(7)).collect();
+        assert!(links.len() > 10 && links.iter().all(|s| s.src == [0f32, 0f32, 8f32, 16f32]));
+        // A flail (25) draws one chain sheet per link from the centre toward the arm, each `height` apart.
+        let lookup = |name: &str| (name == "Images/Chain2").then_some((TextureId(9), (10, 20)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut p = base(25, 15);
+        p.owner.arm_position = [10f32, 21f32];
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&p, TextureId(1), (18, 18), &Sheets::default(), &env, &mut out), Route::Generic);
+        let chain: Vec<_> = out.iter().filter(|s| s.texture == TextureId(9)).collect();
+        assert!(chain.len() > 5);
+        assert_eq!(chain[0].origin, [5f32, 10f32]);
+        // 948's links fade in: the first four are white, then `Chain42` (lit to at least 140), then `Chain41`.
+        let lookup = |name: &str| match name {
+            "Images/Chain43" => Some((TextureId(43), (10, 12))),
+            "Images/Chain42" => Some((TextureId(42), (10, 12))),
+            "Images/Chain41" => Some((TextureId(41), (10, 12))),
+            _ => None,
+        };
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut p = base(948, 15);
+        p.light = [10, 20, 30, 255];
+        p.owner.arm_position = [10f32, 21f32];
+        let mut out = Vec::new();
+        draw_env(&p, TextureId(1), (18, 18), &Sheets::default(), &env, &mut out);
+        let ids: Vec<u32> = out.iter().map(|s| s.texture.0 as u32).collect();
+        assert_eq!(&ids[..8], &[43, 43, 43, 43, 42, 42, 41, 41]);
+        assert_eq!(out[4].color, [140f32 / 255f32, 140f32 / 255f32, 140f32 / 255f32, 1f32]);
     }
 
     /// 332's links add light inside the draw, cycling over four colours.

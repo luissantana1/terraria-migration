@@ -1207,6 +1207,10 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
         }
     }
     let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env, pole_pos };
+    // 30646-30697: 221's trail (7d5b), then the draw goes on.
+    if t == 221 {
+        crate::proj_draw_early::trail_221(p, &ctx, out);
+    }
     // 30699-31747: the afterimage and glow group and 672 (7d4); the final branch is their `else`.
     if let Some(r) = crate::proj_draw_afterimage::draw(p, &ctx, out) {
         return r;
