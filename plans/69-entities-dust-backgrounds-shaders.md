@@ -3035,3 +3035,19 @@ accumulation, `Main.rand` dust or the `ai[0]` 2 trails; next).
 
 The new types match both AI draw states and handle every AI-state frame tick. Probe unchanged (vanilla side `g1`/`g2`). Smoke: `cargo test
 --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.
+
+## 7c part 5 status (2026-12-07, the worm segments' centre draw and 414's glow): 546 PASS
+
+**Draw.** `npc_draw_echo.rs`: the branch after the echo block (Main.cs 24384-24391), the body alone at the centre, for 371, 454-459 and
+621-623 (the generic draw placed them from the bottom: 19-32 px off). `npc_draw.rs`: 414's glow (`GlowMask[159]`, (255 - alpha) with alpha 0,
+tinted from `localAI[2]` when it is not 0, Main.cs 26556-26568). 371's frame and 402's draw (324 draws) are not ported.
+
+| Measure | Before (`d7b387d`) | After |
+|---|---|---|
+| PASS | 536 | **546** (+414, 454-459, 621-623) |
+| NO_PORT_PATH | 157 | 147 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 535 | **545** |
+
+Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.

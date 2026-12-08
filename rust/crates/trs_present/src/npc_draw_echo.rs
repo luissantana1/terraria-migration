@@ -15,7 +15,12 @@ use crate::npc_frame_count::frame_count;
 
 /// The types [`echo_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 552..=557 | 561..=563 | 566..=573 | 578 | 426..=428 | 541..=546 | 581 | 583..=585)
+    matches!(npc_type, 552..=557 | 561..=563 | 566..=573 | 578 | 426..=428 | 541..=546 | 581 | 583..=585) || centre_only(npc_type)
+}
+
+/// The worms' branch after the echo block (Main.cs 24384-24391): 371, 454-459, 621-623 draw the body alone at the centre.
+fn centre_only(npc_type: i32) -> bool {
+    matches!(npc_type, 371 | 454..=459 | 621..=623)
 }
 
 /// The other textures the type's echo draw reads (asset names), for the caller to load.
@@ -74,6 +79,11 @@ pub fn echo_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_color: R
         return false;
     }
     let half = half_size(t, tex_size, n.frame, n.wet);
+    if centre_only(t) {
+        let pos = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+        out.push(sprite(tex, src_of(n), pos, get_alpha(n, npc_color), n.rotation, half, n.scale, n.sprite_direction == 1));
+        return true;
+    }
     let mut flip = n.sprite_direction == 1;
     let mut num47 = n.num47;
     let mut color10 = WHITE;

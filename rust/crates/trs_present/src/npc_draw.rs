@@ -173,6 +173,8 @@ pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
         411 => (136, GlowColor::Dim),
         412 => (157, GlowColor::Plain),
         413 => (158, GlowColor::Plain),
+        // 414 (Main.cs 26556-26568): `localAI[2] != 0` tints it (see `mask_glow_draw`).
+        414 => (159, GlowColor::Plain),
         420 => (147, GlowColor::Dim),
         421 => (146, GlowColor::Dim),
         423 => (145, GlowColor::Dim),
@@ -209,6 +211,17 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
         GlowColor::Plain => [c(255 - a), c(255 - a), c(255 - a), 0],
         GlowColor::Alpha => get_alpha(n, COLOR_WHITE),
         GlowColor::Fixed(c) => c,
+    };
+    // 414's tint: `num303 = (int)localAI[2]` (128 + it when negative), colour (255 - num303, num303, num303, 255 - num303).
+    let color = if n.npc_type == 414 && n.local_ai[2] != 0f32 {
+        let mut num303 = n.local_ai[2] as i32;
+        if n.local_ai[2] < 0f32 {
+            num303 = 128 + n.local_ai[2] as i32;
+        }
+        let num304 = 255 - num303;
+        [c(num304), c(num303), c(num303), c(num304)]
+    } else {
+        color
     };
     glow_sprite(n, glow_tex, tex_size, color, out);
 }
