@@ -197,6 +197,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             // The probe sets `direction = spriteDirection`; its NPCs are fresh from `SetDefaults` (`life == lifeMax`).
             direction: n.sprite_direction,
             life: (1, 1),
+            // The probe's world is not in expert mode (440's colour in the record is 180's).
+            expert: false,
         };
         trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
     } else if npc_type == 384 {

@@ -690,6 +690,7 @@ impl Npcs {
                         npc: &npc,
                         direction: r.direction,
                         life: (r.snap.life, r.snap.life_max),
+                        expert: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_EXPERT != 0),
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }

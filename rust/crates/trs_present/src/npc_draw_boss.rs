@@ -42,11 +42,13 @@ pub struct BossCtx<'a> {
     pub direction: i32,
     /// `life` and `lifeMax`.
     pub life: (i32, i32),
+    /// `Main.expertMode` (440's `GetAlpha`).
+    pub expert: bool,
 }
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -71,6 +73,9 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         315 => &["Images/Glow_255"],
         346 => &["Images/Glow_254", "Images/SantaTank"],
         690 => &["Images/Tiles_105"],
+        518 => &["Images/Glow_163"],
+        437 => &["Images/Glow_109", "Images/Glow_108"],
+        439 | 440 => &["Images/Extra_30"],
         _ => &[],
     }
 }
@@ -97,6 +102,18 @@ fn post_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
 fn color_f(r: f32, g: f32, b: f32, a: f32) -> Rgba {
     let c = |v: f32| (v * 255f32).clamp(0f32, 255f32) as u8;
     [c(r), c(g), c(b), c(a)]
+}
+
+/// `NPC.GetAlpha(newColor)` with 440's case (NPC.cs 94833-94842: 180, or 210 in expert mode, times the opacity, on all four
+/// channels), which reads `Main.expertMode`.
+fn alpha_of(n: &NpcDraw, ctx: &BossCtx, new_color: Rgba) -> Rgba {
+    if n.npc_type == 440 {
+        let num = (255 - n.alpha) as f32 / 255f32;
+        let b: u8 = if ctx.expert { 210 } else { 180 };
+        let b = (b as i32 as f32 * num) as u8;
+        return [b, b, b, b];
+    }
+    get_alpha(n, new_color)
 }
 
 /// The covered type's draw (see [`covers`]); `false` and nothing drawn for the others. `tex` is the NPC's sheet.
@@ -599,6 +616,113 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                     }
                 }
             }
+        }
+        // Main.cs 25767-25776 and 26625-26634: the body (and tint) with the origin 10 px left, then `GlowMask[163]` from the bottom in
+        // (255 - alpha) and four (64, 64, 64, 0) copies along the velocity (`k = 0.5 + |GetAlpha(npcColor) - 0.5| * 0.5`).
+        518 => {
+            let origin = [half[0] + -10f32, half[1] + 0f32];
+            let body = body_place(n, tex_size, half);
+            out.push(sprite(tex, src_of(n), body, get_alpha(n, npc_color), n.rotation, origin, n.scale, flip));
+            if n.color != [0, 0, 0, 0] {
+                out.push(sprite(tex, src_of(n), body, get_color(n, npc_color), n.rotation, origin, n.scale, flip));
+            }
+            if let Some((glow, _)) = (ctx.named)("Images/Glow_163") {
+                let p = post_place(n, tex_size, half);
+                let at = [p[0], p[1] + n.gfx_offset_y];
+                let a = (255 - n.alpha).clamp(0, 255) as u8;
+                out.push(sprite(glow, src_of(n), at, [a, a, a, a], n.rotation, origin, n.scale, flip));
+                let lit = get_alpha(n, npc_color);
+                let v3 = [lit[0] as f32 / 255f32 - 0.5f32, lit[1] as f32 / 255f32 - 0.5f32, lit[2] as f32 / 255f32 - 0.5f32];
+                let k = 0.5f32 + (f64::from(v3[0] * v3[0] + v3[1] * v3[1] + v3[2] * v3[2])).sqrt() as f32 * 0.5f32;
+                for i in 0..4 {
+                    let r = i as f32 * (PI / 2f32);
+                    let (c, s) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+                    let v = n.velocity;
+                    let rv = [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
+                    out.push(sprite(glow, src_of(n), [at[0] + rv[0] * k, at[1] + rv[1] * k], [64, 64, 64, 0], n.rotation, origin, n.scale, flip));
+                }
+            }
+        }
+        // Main.cs 26387-26393: the body, then `GlowMask[109]` (the frame) and `GlowMask[108]` (the whole sheet) in (255, 255, 255, 200).
+        437 => {
+            generic_draw(n, tex, tex_size, out);
+            let at = body_place(n, tex_size, half);
+            if let Some((glow, _)) = (ctx.named)("Images/Glow_109") {
+                out.push(sprite(glow, src_of(n), at, [255, 255, 255, 200], n.rotation, half, n.scale, flip));
+            }
+            if let Some((glow, size)) = (ctx.named)("Images/Glow_108") {
+                out.push(sprite(glow, full(size), at, [255, 255, 255, 200], n.rotation, half, n.scale, flip));
+            }
+        }
+        // Main.cs 24873-24952: the cultist's afterimages (`Extra_30`, its top or bottom half by the cell) at `ai[0]` -1 (`ai[1]` in
+        // 320-960) or 1, the four clones of `ai[0]` 5 (`ai[1]` < 30), then the body at the centre.
+        439 | 440 => {
+            let cell = tex_size.1 / frame_count(t).max(1);
+            let num322 = if cell > 0 { n.frame[1] / cell } else { 0 };
+            if let Some((cloak, size)) = (ctx.named)("Images/Extra_30") {
+                let mut rect = full(size);
+                rect[3] = (size.1 / 2) as f32;
+                if num322 >= 4 {
+                    rect[1] += rect[3];
+                }
+                let mut white8 = WHITE;
+                let mut amount10 = 0f32;
+                let mut num323 = 0;
+                let mut num324 = 0;
+                let mut num325 = 0;
+                if n.ai0 == -1f32 {
+                    if n.ai1 >= 320f32 && n.ai1 < 960f32 {
+                        white8 = WHITE;
+                        amount10 = 0.5f32;
+                        num323 = 6;
+                        num324 = 2;
+                        num325 = 1;
+                    }
+                } else if n.ai0 == 1f32 {
+                    white8 = WHITE;
+                    amount10 = 0.5f32;
+                    num323 = 4;
+                    num324 = 2;
+                    num325 = 1;
+                }
+                let mut k = num325;
+                while k < num323 {
+                    let old = ctx.trail.get(k as usize).copied().unwrap_or([0f32, 0f32]);
+                    let mut v74 = crate::npc_draw::clerp(npc_color, white8, amount10);
+                    v74 = alpha_of(n, ctx, v74);
+                    v74 = cmul(v74, (num323 - k) as f32 / num323 as f32);
+                    v74[3] = 100;
+                    let mut p = [old[0] + n.width as f32 / 2f32 - n.screen[0], old[1] + n.height as f32 / 2f32 - n.screen[1]];
+                    p = [p[0] - rect[2] * n.scale / 2f32, p[1] - rect[3] * n.scale / 2f32];
+                    p = [p[0] + (half[0] * n.scale + 0f32), p[1] + (half[1] * n.scale + (n.num46 + n.num47 + n.gfx_offset_y))];
+                    out.push(sprite(cloak, rect, p, v74, n.rotation, half, n.scale, flip));
+                    k += num324;
+                }
+                let mut num327 = 0;
+                let mut num328 = 0f32;
+                let mut num329 = 0f32;
+                if n.ai0 == 5f32 && n.ai1 >= 0f32 && n.ai1 < 30f32 {
+                    num327 = 4;
+                    num328 = 1f32 - (((n.ai1 - 0f32) / 30f32 * PI) as f64).cos() as f32;
+                    num328 /= 2f32;
+                    num329 = 70f32;
+                }
+                for i in 0..num327 {
+                    let mut v75 = crate::npc_draw::clerp(npc_color, white8, amount10);
+                    v75 = alpha_of(n, ctx, v75);
+                    v75 = cmul(v75, 1f32 - num328);
+                    let a = i as f32 / num327 as f32 * (PI * 2f32) + n.rotation;
+                    let rv = [(a as f64).cos() as f32, (a as f64).sin() as f32];
+                    let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+                    let off = [rv[0] * num329 * num328, rv[1] * num329 * num328];
+                    let mut p = [c[0] + off[0] - n.screen[0], c[1] + off[1] - n.screen[1]];
+                    p = [p[0] - tex_size.0 as f32 * n.scale / 2f32, p[1] - (tex_size.1 / frame_count(t).max(1)) as f32 * n.scale / 2f32];
+                    p = [p[0] + (half[0] * n.scale + 0f32), p[1] + (half[1] * n.scale + (n.num46 + n.num47 + n.gfx_offset_y))];
+                    out.push(sprite(cloak, rect, p, v75, n.rotation, half, n.scale, flip));
+                }
+            }
+            let v = place(n, tex_size, half, n.num47, [0f32, 0f32]);
+            out.push(sprite(tex, src_of(n), v, alpha_of(n, ctx, npc_color), n.rotation, half, n.scale, flip));
         }
         _ => return false,
     }

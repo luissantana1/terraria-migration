@@ -3444,3 +3444,24 @@ compare this one).
 
 Status from the port run `g13`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
 byte-identical to the base.
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 3: 437, 439, 440, 518): 629 PASS
+
+**Draw** (`npc_draw_boss.rs`; `BossCtx` gains `expert`, `Main.expertMode`, from the snapshot's `SNAP_EVENT_EXPERT` in the client):
+- 518 (Main.cs 25767-25776, 26625-26634): the body and tint with the origin 10 px left, `GlowMask[163]` in (255 - alpha) and four
+  (64, 64, 64, 0) copies along the velocity, all with that origin.
+- 437 (26387-26393): the body, `GlowMask[109]` (frame) and `GlowMask[108]` (whole sheet) in (255, 255, 255, 200).
+- 439, 440 (24873-24952): the `Extra_30` afterimages at `ai[0]` -1 / 1, the four clones at `ai[0]` 5, the body at the centre;
+  440's `GetAlpha` (NPC.cs 94833: 180, 210 in expert mode, times the opacity) in `alpha_of`.
+
+**Frames:** 518 (NPC.cs 71145), 437 (72930), 439/440 (72962, by `localAI[2]`).
+
+| Measure | Before (`112b019`) | After |
+|---|---|---|
+| PASS | 625 | **629** (+437, 439, 440, 518) |
+| NO_PORT_PATH | 68 | 64 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 624 | **628** |
+
+Status from the port run `g14`; the four match their AI draw states and AI frame ticks too. Smoke: `cargo test --release -p
+trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.

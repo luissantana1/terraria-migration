@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 313] = [
+pub const SINGLES: [i32; 317] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -39,6 +39,7 @@ pub const SINGLES: [i32; 313] = [
     129, 130, // the Prime arms with their own blocks
     50, 69, // 74327, 75238
     36, 346, 655, 315, 356, // 67643, 73314, 73185, 75412, 73684
+    518, 437, 439, 440, // 71145, 72930, 72962
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
@@ -2069,6 +2070,71 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                     *frame = 1;
                 }
             }
+        }
+        518 => {
+            if vy == 0.0 {
+                if dir != 0 {
+                    *facing = dir;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return true;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs() * 1f32);
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 2;
+                }
+            } else {
+                *frame = 1;
+                *fc = 0.0;
+            }
+        }
+        437 => {
+            *fc += 1.0;
+            if *fc >= 20.0 {
+                *fc = 0.0;
+            }
+            let num5 = (*fc as i32 % 20) / 5;
+            *frame = num5;
+        }
+        439 | 440 => {
+            // Not a bestiary dummy: the cell by `localAI[2]` (NPC.cs 72962-73045).
+            let num198 = input.local_ai2 as i32;
+            let step = |fc: f64, base: i32| (fc as i32 / 5) + base;
+            match num198 {
+                0 | 1 | 2 => {
+                    let (rest, base) = [(0, 4), (1, 10), (2, 7)][num198 as usize];
+                    if *fc >= 15.0 {
+                        *fc = 0.0;
+                        *frame = rest;
+                    } else if *frame != rest {
+                        *frame = step(*fc, base);
+                    }
+                }
+                10 | 11 | 12 | 13 => {
+                    let base = match num198 {
+                        10 => 4,
+                        11 => 10,
+                        12 => 7,
+                        _ => 13,
+                    };
+                    if *fc >= 15.0 {
+                        *fc = 0.0;
+                    }
+                    *frame = step(*fc, base);
+                }
+                _ => {}
+            }
+            *fc += 1.0;
         }
         101 => {
             *fc += 1.0;
