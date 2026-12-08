@@ -146,6 +146,15 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
                 [x.parse().unwrap(), y.parse().unwrap()]
             })
             .collect();
+        // The held item of the slimes (`SlimeCanContainItems`, `ai[1] > 0`), before the body; the item sheet's size comes from
+        // the vanilla record (`Images/Item_N`). The probe sets `direction = spriteDirection`; no animated item is swept.
+        if matches!(npc_type, 1 | 59 | 147 | 184 | 537) && n.ai1 > 0.0 {
+            let item = n.ai1 as i32;
+            if let Some(&size) = sizes.get(&format!("Images/Item_{item}")) {
+                let frame = trs_present::npc_draw::item_draw_frame(item, size, 0);
+                trs_present::npc_draw::slime_item_draw(&n, (tw, th), TextureId(5_000_000 + item as u32), frame, n.sprite_direction, n.light, 0.0, &mut out);
+            }
+        }
         trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
         trs_present::npc_draw::post_trail_draw(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
@@ -183,6 +192,8 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
                 "Images/Extra_245".to_string()
             } else if (3_000_000..3_000_007).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
+            } else if (5_000_000..=5_009_999).contains(&s.texture.0) {
+                format!("Images/Item_{}", s.texture.0 - 5_000_000)
             } else if (4_000_000..=4_000_999).contains(&s.texture.0) {
                 format!("Images/NPC_{}", s.texture.0 - 4_000_000)
             } else if (2_000_000..=2_000_999).contains(&s.texture.0) {
@@ -212,10 +223,24 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
 }
 
 fn main() {
-    let path = std::env::args().nth(1).expect("usage: npc_sweep_check <sweep run log>");
+    let path = std::env::args().nth(1).expect("usage: npc_sweep_check <sweep run log> [<vanilla draw record>]");
     let file = std::fs::File::open(&path).expect("open log");
     let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
+    // The item sheets' sizes (the probe's `[tex-size]` lines do not list them): from the vanilla record's `tex_size`, when given.
+    if let Some(record) = std::env::args().nth(2) {
+        let file = std::fs::File::open(&record).expect("open record");
+        for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
+            let Some(at) = line.find("\"tex\":\"Images/Item_") else { continue };
+            let rest = &line[at + 7..];
+            let name = &rest[..rest.find('"').unwrap()];
+            let Some(ts) = line.find("\"tex_size\":[") else { continue };
+            let nums = &line[ts + 12..];
+            let nums = &nums[..nums.find(']').unwrap()];
+            let (w, h) = nums.split_once(',').unwrap();
+            sizes.insert(name.to_string(), (w.parse().unwrap(), h.parse().unwrap()));
+        }
+    }
     for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
         if let Some(rest) = line.strip_prefix("[tex-size] ") {
             // `[tex-size] Images/Extra_89 WxH`: the sizes of the extra and glow sheets (the echo draws read them).

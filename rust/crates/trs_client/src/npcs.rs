@@ -361,6 +361,20 @@ impl Npcs {
                 }
             }
         }
+        // The item a slime holds (`ai[1]`, `DrawNPC_SlimeItem`): its sheet by name.
+        for r in &self.rows {
+            if !ported(r) || !matches!(r.type_, 1 | 59 | 147 | 184 | 537) || r.ai[1] <= 0.0 {
+                continue;
+            }
+            let name = format!("Images/Item_{}", r.ai[1] as i32);
+            if !self.named.contains_key(&name) {
+                if let Some(id) = content.texture(&name, renderer) {
+                    if let Some((w, h)) = size_of(id) {
+                        self.named.insert(name, (id, (w as i32, h as i32)));
+                    }
+                }
+            }
+        }
         for (i, slot) in self.ghoul_glow.iter_mut().enumerate() {
             if slot.is_none() && self.rows.iter().any(|r| r.type_ == 525 + i as i32) {
                 *slot = content.texture(&format!("Images/Glow_{}", 169 + i), renderer);
@@ -593,6 +607,14 @@ impl Npcs {
                 384 => {}
                 _ => {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
+                    // The slime's held item, before the body (Main.cs 23233-23236); the item animation runs on the client's ticks.
+                    if matches!(r.type_, 1 | 59 | 147 | 184 | 537) && r.ai[1] > 0.0 {
+                        let item = r.ai[1] as i32;
+                        if let Some(&(item_tex, size)) = self.named.get(&format!("Images/Item_{item}")) {
+                            let frame = trs_present::npc_draw::item_draw_frame(item, size, self.ticks);
+                            trs_present::npc_draw::slime_item_draw(&n, (tw, th), item_tex, frame, r.direction, n.light, 0.0, &mut local);
+                        }
+                    }
                     trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
                     generic_draw(&n, tex, (tw, th), &mut local);
                     trs_present::npc_draw::post_trail_draw(&n, tex, (tw, th), &trail, &mut local);

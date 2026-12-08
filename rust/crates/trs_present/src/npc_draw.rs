@@ -347,6 +347,123 @@ pub fn martian_draw(n: &NpcDraw, tex_size: (i32, i32), named: crate::npc_draw_ec
     }
 }
 
+/// `ItemID.Sets.IsFood` (pristine ID/ItemID.cs 264): each has `DrawAnimationVertical(int.MaxValue, 3)`, so cell 0 of 3.
+const ITEM_IS_FOOD: [i32; 86] = [353, 357, 1787, 1911, 1912, 1919, 1920, 2266, 2267, 2268, 2425, 2426, 2427, 3195, 3532, 4009, 4010, 4011, 4012, 4013, 4014, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025, 4026, 4027, 4028, 4029, 4030, 4031, 4032, 4033, 4034, 4035, 4036, 4037, 967, 969, 4282, 4283, 4284, 4285, 4286, 4287, 4288, 4289, 4290, 4291, 4292, 4293, 4294, 4295, 4296, 4297, 4403, 4411, 4614, 4615, 4616, 4617, 4618, 4619, 4620, 4621, 4622, 4623, 4624, 4625, 5009, 5042, 5041, 5092, 5093, 5275, 5277, 5278, 5537, 5645];
+
+/// The item's draw animation (`Main.InitializeItemAnimations`, Main.cs 3732-3776) as (ticks per frame, frame count, ping-pong,
+/// not actually animating). `None` for items drawn whole. 5644 (`DrawAnimationScryingOrb`, driven by `Main.rand`) is not here.
+pub fn item_animation(item: i32) -> Option<(i32, i32, bool, bool)> {
+    match item {
+        3581 => Some((4, 4, false, false)),
+        3580 => Some((6, 4, false, false)),
+        75 => Some((5, 8, true, false)),
+        575 | 547 | 520 | 548 | 521 | 549 | 3453 | 3454 | 3455 => Some((6, 4, false, false)),
+        4068..=4070 => Some((6, 4, false, true)),
+        _ if ITEM_IS_FOOD.contains(&item) => Some((i32::MAX, 3, false, false)),
+        _ => None,
+    }
+}
+
+/// `Main.GetItemDrawFrame(item)`: the item sheet's source rectangle. Animated items cut cell `Frame` (the animation's
+/// `Frame` after `updates` calls of `DrawAnimationVertical.Update`, counted from the client's start) two pixels short.
+pub fn item_draw_frame(item: i32, tex_size: (i32, i32), updates: u64) -> [f32; 4] {
+    let Some((ticks, count, ping_pong, still)) = item_animation(item) else {
+        return [0f32, 0f32, tex_size.0 as f32, tex_size.1 as f32];
+    };
+    let steps = if still { 0 } else { updates / ticks as u64 };
+    let cycle = if ping_pong { (count * 2 - 2) as u64 } else { count as u64 };
+    let frame = (steps % cycle) as i32;
+    let frame_y = if ping_pong && frame >= count { count * 2 - 2 - frame } else { frame };
+    let h = tex_size.1 / count;
+    [0f32, (h * frame_y) as f32, tex_size.0 as f32, (h - 2) as f32]
+}
+
+/// `Main.DrawNPC_SlimeItem` (Main.cs 27302-27389), drawn before the body of a slime that holds an item (`SlimeCanContainItems`:
+/// 1, 59, 147, 184, 537, at `ai[1] > 0`; the item is `ai[1]`): the item scaled to fit 22 x 18 (14 x 14 for `ai[0] == -999`),
+/// placed and tilted by the slime's frame, in `npc_color` (white with alpha 0 for 75), flipped for 539 facing left.
+/// `item_frame` is [`item_draw_frame`]'s rectangle; `added_rotation` is 0 from the slime's own draw.
+#[allow(clippy::too_many_arguments)]
+pub fn slime_item_draw(n: &NpcDraw, tex_size: (i32, i32), item_tex: TextureId, item_frame: [f32; 4], direction: i32, npc_color: Rgba, added_rotation: f32, out: &mut Vec<Sprite>) {
+    let num = n.ai1 as i32;
+    let mut added_rotation = added_rotation;
+    let mut num2 = 1f32;
+    let mut num3 = 22f32 * n.scale;
+    let mut num4 = 18f32 * n.scale;
+    let mut num5 = item_frame[2];
+    let mut num6 = item_frame[3];
+    let flag = n.ai0 as i32 == -999;
+    if flag {
+        num3 = 14f32 * n.scale;
+        num4 = 14f32 * n.scale;
+    }
+    if num5 > num3 {
+        num2 *= num3 / num5;
+        num5 *= num2;
+        num6 *= num2;
+    }
+    if num6 > num4 {
+        num2 *= num4 / num6;
+        num5 *= num2;
+        num6 *= num2;
+    }
+    let _ = num6;
+    let mut num7 = -1f32;
+    let mut num8 = 1f32;
+    let frames = frame_count(n.npc_type).max(1);
+    let cell = tex_size.1 / frames;
+    let mut num9 = if cell > 0 { n.frame[1] / cell } else { 0 };
+    let mut num10 = 0.2f32;
+    if n.npc_type == 537 {
+        num10 = 0f32;
+        num9 = 0;
+        num8 += 4f32;
+    }
+    num8 -= num9 as f32;
+    num7 += (num9 * 2) as f32;
+    num10 -= 0.3f32 * num9 as f32;
+    if flag {
+        if n.velocity[0] < 0f32 {
+            num10 *= -1f32;
+        }
+        num8 -= 6f32;
+        if f64::from(num2) >= 0.8 {
+            num8 -= 1f32;
+        }
+        if num2 >= 1f32 {
+            num8 -= 3f32;
+        }
+        if num != 1345 {
+            added_rotation = if added_rotation < 0f32 { added_rotation * 5.5f32 } else { added_rotation * 4.5f32 };
+        } else {
+            num8 -= 4f32 * num2;
+        }
+        if num == 150 {
+            added_rotation *= 2f32;
+            num8 -= 3f32;
+        }
+        if num == 1345 {
+            added_rotation *= 5f32;
+        }
+        num7 -= num5 * added_rotation;
+    }
+    let mut color = npc_color;
+    if num == 75 {
+        color = COLOR_WHITE_ALPHA0;
+        num10 *= 0.3f32;
+        num8 -= 2f32;
+    }
+    // `GetShimmerColor`: each channel times `1 - shimmerTransparency` while shimmering.
+    if n.shimmer > 0f32 {
+        let m = 1f32 - n.shimmer;
+        color = color.map(|v| (v as f32 * m) as u8);
+    }
+    let flip = num == 539 && direction < 0;
+    let center = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+    let pos = [center[0] - n.screen[0] + num7, center[1] - n.screen[1] + n.gfx_offset_y + num8];
+    let origin = [item_frame[2] / 2f32, item_frame[3] / 2f32];
+    out.push(sprite(item_tex, item_frame, pos, color, num10, origin, num2, flip));
+}
+
 /// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
 fn body_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
     let (tex_w, tex_h) = tex_size;
@@ -1240,6 +1357,19 @@ const COLOR_WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn item_frames_follow_vanillas_draw_animations() {
+        // An item without an animation: the whole sheet.
+        assert_eq!(item_draw_frame(30, (24, 24), 99), [0.0, 0.0, 24.0, 24.0]);
+        // 75 (Fallen Star): 8 cells, 5 ticks each, ping-pong (cells 0..7 then 6..1); the cell is two pixels short.
+        assert_eq!(item_draw_frame(75, (22, 192), 0), [0.0, 0.0, 22.0, 22.0]);
+        assert_eq!(item_draw_frame(75, (22, 192), 5 * 7), [0.0, 168.0, 22.0, 22.0]);
+        assert_eq!(item_draw_frame(75, (22, 192), 5 * 8), [0.0, 144.0, 22.0, 22.0]);
+        assert_eq!(item_draw_frame(75, (22, 192), 5 * 14), [0.0, 0.0, 22.0, 22.0]);
+        // Food (353): three cells, never advancing.
+        assert_eq!(item_draw_frame(353, (30, 90), 1_000_000), [0.0, 0.0, 30.0, 28.0]);
+    }
 
     #[test]
     fn get_alpha_floors_the_colour_of_types_254_to_261() {

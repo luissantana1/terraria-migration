@@ -3210,3 +3210,32 @@ Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `wor
 
 **Next.** The slimes' held item (`DrawNPC_SlimeItem` at `ai[1] > 0`: 1, 59, 147, 184, 537 pass but differ in the AI draw states),
 then the 574/575 flame dust; the rest of NO_PORT_PATH (113) as in the Handoff above.
+
+## 7c part 5 status (2026-12-07, the slimes' held item): 580 PASS, the AI-state draw gaps of 1, 59, 147, 184, 537 closed
+
+**Draw.** `npc_draw.rs` `slime_item_draw` (`Main.DrawNPC_SlimeItem`, Main.cs 27302-27389), before the body of 1, 59, 147, 184 and
+537 at `ai[1] > 0` (the item is `ai[1]`): fitted to 22 x 18 (14 x 14 at `ai[0] == -999`, with that branch's `addedRotation` rules),
+placed and tilted by the slime's frame, white with alpha 0 for 75, flipped for 539 facing left, `GetShimmerColor`. The item's source
+rectangle is `item_draw_frame` (`Main.GetItemDrawFrame`): the whole sheet, or for the `Main.itemAnimations` entries
+(`item_animation`: 75 ping-pong, 3580, 3581, the souls, 3453-3455, 4068-4070 not animating, the 86 `IsFood` items) the cell of
+`DrawAnimationVertical` after the client's ticks, two pixels short. 5644 (`DrawAnimationScryingOrb`, driven by `Main.rand`) is not
+ported (drawn whole). The 594 balloon's call (the slime under it) is not ported (594 is not drawn yet).
+
+**Check.** The checker reads the item sheets' sizes from the vanilla record (`tex_size` of `Images/Item_N`; the probe's `[tex-size]`
+lines do not list items): `npc_sweep_check <log> [<record>]`, and `reports/tmp-7c/bin/check.sh` passes the record. The five slimes
+had 17-19 AI-state draw mismatches each (the `fa`/`fb` states hold items 30 and 10); now 0. PASS types with AI-state draw
+mismatches: 6 -> 1 (695).
+
+| Measure | Before (`0771387`) | After |
+|---|---|---|
+| PASS | 580 | 580 |
+| AI-state draw mismatches of the slimes | 87 | **0** |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+
+The item animation's phase is the client's (counted from its start; vanilla's from the game's start): recorded in
+`VALIDATION_RULES.md`. Smoke: `cargo test --release -p trs_present -p trs_client` passes (new `item_frames_follow_vanillas_draw_animations`);
+flag-off `world_snapshot` byte-identical to the base.
+
+**Next.** The 574/575 flame dust (a frame effect kind and its own check), then the rest of NO_PORT_PATH (113): Prime 127-131 and
+402, the multi-glow and sparkle types (415-419, 425, 387, 355/358, 160/209, 124, 120, 681, 686, 636), the frames that need snapshot
+data, the bosses and singles (list in the Handoff above).
