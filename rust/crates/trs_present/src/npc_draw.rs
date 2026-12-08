@@ -197,6 +197,64 @@ pub fn afterimage_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), npc_co
     }
 }
 
+/// The trails of 419 (at `ai[2] <= -9`: `GlowMask[154]` cells stepping back through the frames) and 418 (at `ai[0]` 2 or 4:
+/// the `Extra_55` flame, gold to orange-red by `ai[1]`), drawn before the body after the afterimages (Main.cs 25530-25581),
+/// from `oldPos[6]` to `oldPos[0]` with `oldRot`. `trail` and `rots` are newest first; `named` gives the sheets.
+pub fn pre_trail_draw(n: &NpcDraw, tex_size: (i32, i32), trail: &[[f32; 2]], rots: &[f32], named: crate::npc_draw_echo::Named, out: &mut Vec<Sprite>) {
+    let t = n.npc_type;
+    let half = half_size(t, tex_size, n.frame, n.wet);
+    let frames = frame_count(t).max(1);
+    let flip = n.sprite_direction == 1;
+    let at = |old: [f32; 2]| {
+        [
+            old[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale,
+            old[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47,
+        ]
+    };
+    if t == 419 && n.ai2 <= -9f32 {
+        let Some((glow, (_, gh))) = named("Images/Glow_154") else { return };
+        let num208 = gh / frames;
+        let num209 = if num208 > 0 { n.frame[1] / num208 } else { 0 };
+        for k in (0..=6usize).rev() {
+            let Some(&old) = trail.get(k) else { continue };
+            let v = (255 * (10 - k as i32) / 20) as u8;
+            let mut num211 = (num209 - 3 - k as i32) % 3;
+            if num211 < 0 {
+                num211 += 3;
+            }
+            num211 += 5;
+            let src = [n.frame[0] as f32, (num208 * num211) as f32, n.frame[2] as f32, n.frame[3] as f32];
+            let scale = 0.75f32 + (1.2f32 - 0.75f32) * ((10f32 - k as f32) / 10f32);
+            out.push(sprite(glow, src, at(old), [v, v, v, 0], rots.get(k).copied().unwrap_or(0f32), half, scale, flip));
+        }
+    }
+    if t == 418 && (n.ai0 == 2f32 || n.ai0 == 4f32) {
+        let Some((flame, (w, h))) = named("Images/Extra_55") else { return };
+        let origin = [(w / 2) as f32, (h / 8 + 14) as f32];
+        let mut num212 = n.ai1 as i32 / 2;
+        let num213 = -std::f32::consts::PI / 2f32 * n.sprite_direction as f32;
+        let num214 = (n.ai1 / 45f32).min(1f32);
+        num212 %= 4;
+        for k in (0..=6usize).rev() {
+            let Some(&old) = trail.get(k) else { continue };
+            let mut c = clerp([255, 215, 0, 255], [255, 69, 0, 255], num214);
+            c = clerp(c, [0, 0, 255, 255], k as f32 / 12f32);
+            c[3] = (64f32 * num214) as u8;
+            let f = |v: u8| (i32::from(v) * (10 - k as i32) / 20) as u8;
+            c = [f(c[0]), f(c[1]), f(c[2]), f(c[3])];
+            c = cmul(c, num214);
+            let mut num216 = (num212 - k as i32) % 4;
+            if num216 < 0 {
+                num216 += 4;
+            }
+            let cell = h / 4;
+            let src = [0f32, (cell * num216) as f32, w as f32, cell as f32];
+            let scale = 0.1f32 + (1.2f32 - 0.1f32) * ((10f32 - k as f32) / 10f32);
+            out.push(sprite(flame, src, at(old), c, rots.get(k).copied().unwrap_or(0f32) + num213, origin, scale, flip));
+        }
+    }
+}
+
 /// The sheet drawn over the body after it for 134-136 (`Dest1`-`Dest3`, only when the light is not black), 125 (`Eye_Laser`) and 139
 /// (`Probe`) (Main.cs 25961-25972): its asset name.
 pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
@@ -207,6 +265,8 @@ pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
         125 => Some("Images/Eye_Laser"),
         139 => Some("Images/Probe"),
         82 => Some("Images/Wraith_Eyes"),
+        355 => Some("Images/Firefly"),
+        358 => Some("Images/LightningBug"),
         253 => Some("Images/Reaper_Eyes"),
         _ => None,
     }
@@ -218,6 +278,14 @@ pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
 pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
     let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
     let frames = frame_count(n.npc_type).max(1);
+    if matches!(n.npc_type, 355 | 358) {
+        // Main.cs 26090-26097: the glow sheet in (255, 255, 255, 0) without `num46` and `gfxOffY`.
+        let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47;
+        let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+        out.push(sprite(glow_tex, src, [x, y], COLOR_WHITE_ALPHA0, n.rotation, half, n.scale, n.sprite_direction == 1));
+        return;
+    }
     if matches!(n.npc_type, 82 | 253) {
         let reaper = n.npc_type == 253;
         let lift = if reaper { 3f32 } else { 4f32 };
@@ -500,9 +568,9 @@ pub enum GlowColor {
     Fixed([u8; 4]),
 }
 
-/// The single glow mask of a type: one sprite after its body, at the body's place with its frame, origin and rotation
-/// (`GlowMask[index]`). Types with several glow sprites (415, 417, 418, 419), a sparkle (425), a tinted glow (414), or a glow
-/// in another part of the draw (426, 427) are not here: they are not drawn yet (plan 69, 7c part 5).
+/// The glow mask of a type: one sprite after its body, at the body's place with its frame, origin and rotation
+/// (`GlowMask[index]`). 415, 417, 418 and 419 add four copies along the velocity, and 425 a sparkle ([`sparkle_425`]), in
+/// [`mask_glow_draw`]. 416 (placed on its host) and the glows in other parts of the draw (426, 427) are not here.
 pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
     Some(match npc_type {
         409 => (138, GlowColor::Full),
@@ -517,6 +585,12 @@ pub fn glow_mask_of(npc_type: i32) -> Option<(i32, GlowColor)> {
         423 => (145, GlowColor::Dim),
         424 => (144, GlowColor::Dim),
         429 => (151, GlowColor::Dim),
+        // Main.cs 26532-26620: 425 (dim, then its sparkle), 418, 415, 419, 417 (full, then four copies along the velocity).
+        425 => (150, GlowColor::Dim),
+        418 => (161, GlowColor::Full),
+        415 => (155, GlowColor::Full),
+        419 => (154, GlowColor::Full),
+        417 => (160, GlowColor::Full),
         // Main.cs 25949-25960: 24 (`GlowMask[360]`), the gem squirrels 639-645 (286) and gem bunnies 646-652 (287), GetAlpha(White).
         24 => (360, GlowColor::Alpha),
         639..=645 => (286, GlowColor::Alpha),
@@ -560,7 +634,112 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
     } else {
         color
     };
+    if matches!(n.npc_type, 415 | 417 | 418 | 419 | 425) {
+        velocity_glow(n, glow_tex, tex_size, color, out);
+        return;
+    }
     glow_sprite(n, glow_tex, tex_size, color, out);
+}
+
+/// `Bottom - screenPos + (-texW * scale / 2 + halfSize.X * scale, -texH * scale / frames + 4 + halfSize.Y * scale + num47 +
+/// gfxOffY)`: the glow place of the switch at Main.cs 26532-26620 (no `num45`, no `num46`).
+fn bottom_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
+    let frames = frame_count(n.npc_type).max(1);
+    let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
+    let off = [
+        -(tex_size.0 as f32) * n.scale / 2f32 + half[0] * n.scale,
+        -(tex_size.1 as f32) * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.gfx_offset_y,
+    ];
+    [bottom[0] - n.screen[0] + off[0], bottom[1] - n.screen[1] + off[1]]
+}
+
+/// 415, 417, 418, 419 and 425's glow (Main.cs 26532-26620): the glow at the bottom place, then (not 425) four copies in
+/// (64, 64, 64, 0) at `velocity.RotatedBy(i * pi / 2) * k`, `k = b + |GetAlpha(npcColor).ToVector3() - 0.5| * b` (`b` 0.5 for
+/// 415 and 419, 0.25 for 417 and 418); 419 at `ai[2] < -6` uses `UnitX.RotatedBy(i * pi / 2) * 4`.
+fn velocity_glow(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: Rgba, out: &mut Vec<Sprite>) {
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let at = bottom_place(n, tex_size, half);
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    let flip = n.sprite_direction == 1;
+    out.push(sprite(glow_tex, src, at, color, n.rotation, half, n.scale, flip));
+    if n.npc_type == 425 {
+        return;
+    }
+    let b = if matches!(n.npc_type, 417 | 418) { 0.25f32 } else { 0.5f32 };
+    let lit = get_alpha(n, n.light);
+    let v3 = [lit[0] as f32 / 255f32 - 0.5f32, lit[1] as f32 / 255f32 - 0.5f32, lit[2] as f32 / 255f32 - 0.5f32];
+    let k = b + (f64::from(v3[0] * v3[0] + v3[1] * v3[1] + v3[2] * v3[2])).sqrt() as f32 * b;
+    let fixed = n.npc_type == 419 && n.ai2 < -6f32;
+    for i in 0..4 {
+        let r = i as f32 * (std::f32::consts::PI / 2f32);
+        let (c, s) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+        let v = if fixed { [1f32, 0f32] } else { n.velocity };
+        let rv = [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
+        let m = if fixed { 4f32 } else { k };
+        out.push(sprite(glow_tex, src, [at[0] + rv[0] * m, at[1] + rv[1] * m], [64, 64, 64, 0], n.rotation, half, n.scale, flip));
+    }
+}
+
+/// 425's sparkle after its glow (Main.cs 26532-26542): `DrawPrettyStarSparkle` with `Extra_98` (`sheet`, its size) at the
+/// bottom place plus `(27 * -spriteDirection, 0)`, opacity `Remap(ai[3], 0, 15, 0, 1)`, white (alpha 0) on green, the flare
+/// `ai[3]` faded in over 0-30 and out over 30-36, scale (3, 1.5), fatness (2, 2).
+pub fn sparkle_425(n: &NpcDraw, tex_size: (i32, i32), sheet: TextureId, sheet_size: (i32, i32), out: &mut Vec<Sprite>) {
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let at = bottom_place(n, tex_size, half);
+    let pos = [at[0] + (27 * -n.sprite_direction) as f32, at[1] + 0f32];
+    let num308 = n.ai3;
+    let opacity = remap(num308, 0f32, 15f32, 0f32, 1f32);
+    star_sparkle(sheet, sheet_size, opacity, pos, COLOR_WHITE_ALPHA0, [0, 128, 0, 255], num308, [0f32, 30f32, 30f32, 36f32], 0f32, [3f32, 1.5f32], [2f32, 2f32], out);
+}
+
+/// `Main.DrawPrettyStarSparkle` (pristine Main.cs): four draws of the whole `Extra_98` sheet, two crossed flares in the shine
+/// colour and two smaller ones in the draw colour, faded by the flare counter. `fades` is (fadeInStart, fadeInEnd,
+/// fadeOutStart, fadeOutEnd).
+#[allow(clippy::too_many_arguments)]
+fn star_sparkle(sheet: TextureId, size: (i32, i32), opacity: f32, pos: [f32; 2], draw_color: Rgba, shine: Rgba, flare: f32, fades: [f32; 4], rotation: f32, scale: [f32; 2], fatness: [f32; 2], out: &mut Vec<Sprite>) {
+    let mut color = cmul(cmul(shine, opacity), 0.5f32);
+    color[3] = 0;
+    let origin = [size.0 as f32 / 2f32, size.1 as f32 / 2f32];
+    let mut color2 = cmul(draw_color, 0.5f32);
+    let num = lerp_value(fades[0], fades[1], flare, true) * lerp_value(fades[3], fades[2], flare, true);
+    let v1 = [fatness[0] * 0.5f32 * num, scale[0] * num];
+    let v2 = [fatness[1] * 0.5f32 * num, scale[1] * num];
+    color = cmul(color, num);
+    color2 = cmul(color2, num);
+    let full = [0f32, 0f32, size.0 as f32, size.1 as f32];
+    let half_pi = std::f32::consts::PI / 2f32;
+    for (c, rot, v) in [
+        (color, half_pi + rotation, v1),
+        (color, 0f32 + rotation, v2),
+        (color2, half_pi + rotation, [v1[0] * 0.6f32, v1[1] * 0.6f32]),
+        (color2, 0f32 + rotation, [v2[0] * 0.6f32, v2[1] * 0.6f32]),
+    ] {
+        let mut s = sprite(sheet, full, pos, c, rot, origin, v[0], false);
+        s.dst[3] = full[3] * v[1];
+        out.push(s);
+    }
+}
+
+/// `Utils.GetLerpValue(from, to, t, clamped)` (pristine Utils.cs 315).
+fn lerp_value(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
+    if clamped {
+        if from < to {
+            if t < from {
+                return 0f32;
+            }
+            if t > to {
+                return 1f32;
+            }
+        } else {
+            if t < to {
+                return 1f32;
+            }
+            if t > from {
+                return 0f32;
+            }
+        }
+    }
+    (t - from) / (to - from)
 }
 
 fn glow_sprite(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), color: [u8; 4], out: &mut Vec<Sprite>) {

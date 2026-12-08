@@ -18,7 +18,7 @@ use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
-const POST_GLOW: [&str; 7] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes"];
+const POST_GLOW: [&str; 9] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug"];
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -155,17 +155,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
                 trs_present::npc_draw::slime_item_draw(&n, (tw, th), TextureId(5_000_000 + item as u32), frame, n.sprite_direction, n.light, 0.0, &mut out);
             }
         }
-        trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
-        generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
-        trs_present::npc_draw::post_trail_draw(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
-        if (525..=527).contains(&npc_type) {
-            ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
-        }
-        if let Some(name) = trs_present::npc_draw::post_glow_name(npc_type, n.light) {
-            let id = 3_000_000 + POST_GLOW.iter().position(|x| *x == name).unwrap() as u32;
-            trs_present::npc_draw::post_glow_draw(&n, TextureId(id), (tw, th), &mut out);
-        }
-        // The Martian arms and the officer's glow; the probe has no linked 384 (`Main.npc[ai[2] - 1]`), so no shield.
+        // The named sheets: `Images/Glow_N` as 1_000_000 + N, `Images/Extra_N` as 2_000_000 + N, `Images/NPC_N` as 4_000_000 + N.
         let named = |name: &str| -> Option<(TextureId, (i32, i32))> {
             let size = *sizes.get(name)?;
             if let Some(g) = name.strip_prefix("Images/Glow_") {
@@ -177,9 +167,27 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             let e = name.strip_prefix("Images/Extra_")?;
             Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
         };
+        trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
+        // The probe's trail carries no `oldRot` (0 in its states).
+        trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &[], &named, &mut out);
+        generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        trs_present::npc_draw::post_trail_draw(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
+        if (525..=527).contains(&npc_type) {
+            ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
+        }
+        if let Some(name) = trs_present::npc_draw::post_glow_name(npc_type, n.light) {
+            let id = 3_000_000 + POST_GLOW.iter().position(|x| *x == name).unwrap() as u32;
+            trs_present::npc_draw::post_glow_draw(&n, TextureId(id), (tw, th), &mut out);
+        }
+        // The Martian arms and the officer's glow; the probe has no linked 384 (`Main.npc[ai[2] - 1]`), so no shield.
         trs_present::npc_draw::martian_draw(&n, (tw, th), &named, false, &mut out);
         if let Some((g, rule)) = glow_mask_of(npc_type) {
             mask_glow_draw(&n, TextureId(1_000_000 + g as u32), (tw, th), rule, &mut out);
+        }
+        if npc_type == 425 {
+            if let Some((sheet, size)) = named("Images/Extra_98") {
+                trs_present::npc_draw::sparkle_425(&n, (tw, th), sheet, size, &mut out);
+            }
         }
     }
     println!("{{\"mark\":\"npc {label}\"}}");
@@ -190,7 +198,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (3_000_000..3_000_007).contains(&s.texture.0) {
+            } else if (3_000_000..3_000_009).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
             } else if (5_000_000..=5_009_999).contains(&s.texture.0) {
                 format!("Images/Item_{}", s.texture.0 - 5_000_000)

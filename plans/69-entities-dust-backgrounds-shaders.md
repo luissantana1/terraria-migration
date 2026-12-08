@@ -3269,3 +3269,28 @@ trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
   437, 439, 440, 488, 491, 516, 518-520, 522, 548, 549, 551, 594, 655, 657, 685, 690, 693, 696, 23).
 - **Next.** The multi-glow and sparkle group (one module, mostly glow masks), then Prime and 402, then the snapshot-data frames
   (each new snapshot field needs the C# host packing and `SIM_SNAPSHOT_SWEEP`), then the bosses.
+
+## 7c part 5 status (2026-12-07, the multi-glow group, part 1: 355, 358, 415, 417, 418, 419, 425): 587 PASS
+
+**Draw.** `npc_draw.rs`: 415, 417, 418, 419 and 425 join `glow_mask_of` (Main.cs 26532-26620); `mask_glow_draw` places them from
+`Bottom` (`bottom_place`: no `num45`, no `num46`) and adds the four (64, 64, 64, 0) copies at `velocity.RotatedBy(i * pi / 2) * k`,
+`k = b + |GetAlpha(npcColor).ToVector3() - 0.5| * b` (b 0.5 for 415 and 419, 0.25 for 417 and 418; 419 at `ai[2] < -6` uses `UnitX *
+4`). `sparkle_425` ports `DrawPrettyStarSparkle` (`Extra_98`, four crossed flares, non-uniform scale) for 425's sparkle from `ai[3]`.
+`pre_trail_draw` (new, before the body after the afterimages, Main.cs 25530-25581): 419's `GlowMask[154]` trail at `ai[2] <= -9` and
+418's `Extra_55` flame trail at `ai[0]` 2 or 4, from `oldPos[6..0]` with `oldRot` (the client's trail table carries the rotations; the
+probe's trail has none, 0). 355 and 358 draw `Firefly` / `LightningBug` over the body (post chain, no `num46`). The client loads the
+new sheets by name; the checker's `POST_GLOW` gains the two bug sheets. Frames were already done. Not in this batch: 416 (drawn on
+its host 415, Main.cs 25419-25445).
+
+| Measure | Before (`bd7a35a`) | After |
+|---|---|---|
+| PASS | 580 | **587** (+355, 358, 415, 417, 418, 419, 425) |
+| NO_PORT_PATH | 113 | 106 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 579 | **586** |
+
+The seven match both AI draw states too (418's `ai[0]` 2 flame trail in `fa` included). Status from the port run `e8`. Smoke:
+`cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+**Next (the group's part 2).** 416 (on its host), 387 (reads `ai[0]`), 160/209 (`townNpcVariationIndex` glow), 124 (headgear), 120
+(trail), 681, 686, 636.

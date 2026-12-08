@@ -351,6 +351,11 @@ impl Npcs {
                 139 => &["Images/Probe"],
                 82 => &["Images/Wraith_Eyes"],
                 253 => &["Images/Reaper_Eyes"],
+                355 => &["Images/Firefly"],
+                358 => &["Images/LightningBug"],
+                425 => &["Images/Extra_98"],
+                418 => &["Images/Extra_55"],
+                419 => &["Images/Glow_154"],
                 _ => &[],
             };
             for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)) {
@@ -619,6 +624,11 @@ impl Npcs {
                         }
                     }
                     trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
+                    {
+                        let rots: Vec<f32> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| p.rot).collect();
+                        let named = &self.named;
+                        trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &rots, &|name: &str| named.get(name).copied(), &mut local);
+                    }
                     generic_draw(&n, tex, (tw, th), &mut local);
                     trs_present::npc_draw::post_trail_draw(&n, tex, (tw, th), &trail, &mut local);
                     // 383's shield: `Main.npc[ai[2] - 1]` is an active 384 (a row of that type at that index).
@@ -633,6 +643,11 @@ impl Npcs {
                     }
                     if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_), self.mask_glow.get(&r.type_)) {
                         mask_glow_draw(&n, glow, (tw, th), rule, &mut local);
+                    }
+                    if r.type_ == 425 {
+                        if let Some(&(sheet, size)) = self.named.get("Images/Extra_98") {
+                            trs_present::npc_draw::sparkle_425(&n, (tw, th), sheet, size, &mut local);
+                        }
                     }
                 }
             }
