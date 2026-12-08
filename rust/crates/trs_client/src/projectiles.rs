@@ -432,6 +432,8 @@ impl Projs {
                 wind_for_visuals: v.env.wind_for_visuals,
                 // No cursor UI yet: the void lens's hover (`TryInteractingWithVoidLens`) is never on.
                 void_lens: 0,
+                more_lightning_seed: v.world.more_lightning_seed,
+                no_lightning_seed: v.world.no_lightning_seed,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

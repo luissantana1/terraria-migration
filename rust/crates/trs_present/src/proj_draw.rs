@@ -279,6 +279,10 @@ pub struct ProjEnv<'a> {
     /// The result of `TryInteractingWithVoidLens` (7d5a, 734): the local player's hover (0 none, 1 in range, 2 hovered),
     /// the client's input UI like [`ProjEnv::money_trough`]; 0 until the client has a cursor UI.
     pub void_lens: i32,
+    /// `Main.moreLightningSeed` and `Main.noLightningSeed` (7d5a follow-up: `Projectile.GetLightningColor` of 1091): the
+    /// world header's flags (`trs_world::World`).
+    pub more_lightning_seed: bool,
+    pub no_lightning_seed: bool,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -298,6 +302,8 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     light_old: None,
     wind_for_visuals: 0.0,
     void_lens: 0,
+    more_lightning_seed: false,
+    no_lightning_seed: false,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].

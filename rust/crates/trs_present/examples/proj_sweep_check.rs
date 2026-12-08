@@ -175,6 +175,9 @@ fn main() {
             wind_for_visuals: kv.get("wind").map_or(0f32, |v| v.parse().unwrap()),
             // `TryInteractingWithVoidLens` (734) returns 0 in the probe, as the money trough's.
             void_lens: 0,
+            // The probe's world is not a lightning seed world (`Main.moreLightningSeed`/`noLightningSeed` false).
+            more_lightning_seed: false,
+            no_lightning_seed: false,
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.

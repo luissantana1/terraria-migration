@@ -286,7 +286,7 @@ fn draw_continuous_trail(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> 
     Ok(())
 }
 
-/// 28602-28645: 1091 and 1117 (`AI_203_GetLightningColor`; 1091's seed-world colour is routed away).
+/// 28602-28645: 1091 and 1117 (`AI_203_GetLightningColor`).
 fn lightning(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
     let (value, size) = need!(env, &format!("Images/Projectile_{}", p.proj_type));
     let position = sub(center(p), p.screen);
@@ -297,8 +297,7 @@ fn lightning(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), (
     let num13 = rm(p.ai[1], 0f32, num12 as f32, 0f32, 1f32);
     let num14 = rm(num13, 0f32, 0.25f32, 0f32, 1f32);
     let num15 = ((num14 * (PI / 2f32)) as f64).sin() as f32 * 0.6f32;
-    // `GetLightningColor`: 1117 (60, 120, 255); 1091 (80, 220, 220) outside the lightning seed worlds.
-    let color: Rgba = if p.proj_type == 1117 { [60, 120, 255, 255] } else { [80, 220, 220, 255] };
+    let color = get_lightning_color(p.proj_type, env);
     let color2 = cmul([color[0], color[1], color[2], 0], num15);
     let color3 = cmul([255, 255, 255, 0], num15);
     let mut num16 = rm(num14, 0f32, 0.7f32, 0f32, 1f32);
@@ -323,6 +322,17 @@ fn lightning(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), (
     put1(out, color2, p.rotation, num16 + ((PI * 2f32 * num13 * 8f32) as f64).sin() as f32 * 0.09f32);
     put1(out, color3, p.rotation, num16 * 0.7f32 + ((PI * 2f32 * num13 * 24f32) as f64).sin() as f32 * 0.09f32);
     Ok(())
+}
+
+/// `Projectile.GetLightningColor` (Projectile.cs 40585-40601): 1117, 1122, 1091 in a world with both lightning seed
+/// flags, the rest (80, 220, 220).
+pub fn get_lightning_color(proj_type: i32, env: &ProjEnv) -> Rgba {
+    match proj_type {
+        1117 => [60, 120, 255, 255],
+        1122 => [255, 60, 60, 255],
+        1091 if env.more_lightning_seed && env.no_lightning_seed => [80, 220, 80, 255],
+        _ => [80, 220, 220, 255],
+    }
 }
 
 /// `OurFavoriteColor` (Main.cs).
@@ -1929,7 +1939,7 @@ mod tests {
         assert!(out.is_empty());
     }
 
-    /// 7d5a batch 4: 229 draws nothing; 1117 draws, 1091 stays routed (the lightning seed flags); 917, 927 (outside the
+    /// 7d5a batch 4: 229 draws nothing; 1117 draws, 1091 too since the follow-up (the lightning seed flags); 917, 927 (outside the
     /// probe's recorder) and the vertex-strip types stay routed.
     #[test]
     fn singles_and_routes() {
@@ -1937,7 +1947,13 @@ mod tests {
         assert_eq!(draw_env(&base(229, 0), TextureId(1), (10, 10), &Sheets::default(), &NO_ENV, &mut out), Route::Generic);
         assert!(out.is_empty());
         assert_eq!(route(&base(1117, 0)), Route::Generic);
-        assert_eq!(route(&base(1091, 0)), Route::Case(28602));
+        assert_eq!(route(&base(1091, 0)), Route::Generic);
+        // `GetLightningColor`: 1091 turns green only with both seed flags.
+        let both = ProjEnv { more_lightning_seed: true, no_lightning_seed: true, ..NO_ENV };
+        let one = ProjEnv { more_lightning_seed: true, ..NO_ENV };
+        assert_eq!(get_lightning_color(1091, &both), [80, 220, 80, 255]);
+        assert_eq!(get_lightning_color(1091, &one), [80, 220, 220, 255]);
+        assert_eq!(get_lightning_color(1117, &both), [60, 120, 255, 255]);
         assert_eq!(route(&base(917, 0)), Route::Case(28787));
         assert_eq!(route(&base(927, 0)), Route::Case(28782));
         assert_eq!(route(&base(16, 9)), Route::Case(28709));

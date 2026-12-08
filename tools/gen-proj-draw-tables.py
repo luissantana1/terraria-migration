@@ -78,8 +78,8 @@ DRAW_PORTED_7D4 = {30699, 31718}
 # bobber block of the final branch (35512) that reads its `polePosX/Y`.
 # Batch 3: 28573 (the kites, `DrawKite`) and 28584 (the multisegment pets, `DrawMultisegmentPet`); both return.
 # Batch 4: 28430 (229 draws nothing), 28434 (734, the void lens; its hover is `ProjEnv::void_lens`), 28598 (1020,
-# `DrawContinuousTrail`), 28602 (1117; 1091 is routed: `GetLightningColor` reads the world's `moreLightningSeed` and
-# `noLightningSeed`, which the client does not load), 28646 (1024) and 28650 (1026, `DrawTrail`), 28792 (923), 28825 (950),
+# `DrawContinuousTrail`), 28602 (1117; 1091 since the follow-up: `GetLightningColor` reads the world's `moreLightningSeed`
+# and `noLightningSeed`, which `trs_world` reads since the user's decision of 2026-12-08), 28646 (1024) and 28650 (1026, `DrawTrail`), 28792 (923), 28825 (950),
 # 28849 (888, `DrawTwinsPet`), 28854 (874, `DrawMurderAurora`), 28859 (871, the pellet storms).
 DRAW_PORTED_7D5A_B4 = {28430, 28434, 28598, 28602, 28646, 28650, 28792, 28825, 28849, 28854, 28859}
 DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
@@ -104,8 +104,9 @@ DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 
                       30699: [933, 1049, 1100], 29591: [383],
                       # 28456 (7d5a): the six yoyos 541, 545, 546, 551, 560, 564 were routed here until the user decided
                       # (2026-12-08) that the comparer ignores the scale of a zero-extent source rectangle (their last link
-                      # is `(int)num5 == 0` px high in one sweep state); now drawn.
-                      28602: [1091]}
+                      # is `(int)num5 == 0` px high in one sweep state); now drawn. 28602: 1091, until `trs_world` read
+                      # the lightning seed flags (user decision 2026-12-08).
+                      }
 # Plan 69, 7d5a: an `if` / `else if` chain of cases (`DRAW_CHAINS`, by its first line): a type that certainly takes a ported
 # member (its condition holds whatever the state: `rust(tree, False)`, unknown atoms false) never reaches the chain's later
 # members; the dispatch and the census skip them for it. A ported member that may not be taken skips nothing.

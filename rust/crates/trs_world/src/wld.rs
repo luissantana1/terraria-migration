@@ -173,6 +173,16 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     let spawn = (r.i32()?, r.i32()?);
     let world_surface = r.f64()?;
     let rock_layer = r.f64()?;
+    // Plan 69 (7d5a follow-up, user decision 2026-12-08): the lightning seed flags sit at the end of `LoadWorldFlags`
+    // (version 323 and later), after variable-length parts; read the rest of the header for them, and check it ends
+    // where section 1 starts, as `LoadWorld_Version2` does.
+    let (mut more_lightning_seed, mut no_lightning_seed) = (false, false);
+    if version >= 323 {
+        (more_lightning_seed, no_lightning_seed) = rest_of_world_flags(&mut r, version)?;
+        if r.pos != positions[1] {
+            return Err(WldError::Corrupt(format!("world header ends at {}, section 1 starts at {}", r.pos, positions[1])));
+        }
+    }
     if positions[1] > data.len() {
         return Err(WldError::Truncated);
     }
@@ -185,11 +195,129 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     world.world_surface = world_surface;
     world.rock_layer = rock_layer;
     world.tenth_anniversary_world = tenth_anniversary_world;
+    world.more_lightning_seed = more_lightning_seed;
+    world.no_lightning_seed = no_lightning_seed;
     read_tiles(&mut r, &mut world, &importance, save_slopes)?;
     if r.pos != positions[2] {
         return Err(WldError::Corrupt(format!("tiles end at {}, section 2 starts at {}", r.pos, positions[2])));
     }
     Ok(world)
+}
+
+/// The rest of `WorldFile.LoadWorldFlags` after `Main.rockLayer` (WorldFile.cs 2099-2541, with `BannerSystem.Load`,
+/// `DD2Event.Load`, `TreeTopsInfo.Load` and `ExtraSpawnPointManager.Read`), read in vanilla's order and skipped but
+/// for what the port needs: returns (`Main.moreLightningSeed`, `Main.noLightningSeed`) (2535-2536, version 323 and
+/// later). Ends after the world manifest string (version 299 and later), the end of the world header.
+fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool), WldError> {
+    let v = version;
+    // _tempTime, dayTime, moonPhase, bloodMoon, eclipse, dungeonX/Y, crimson.
+    r.bytes(8 + 1 + 4 + 1 + 1 + 4 + 4 + 1)?;
+    // downedBoss1 .. downedGolemBoss (10), downedSlimeKing (118).
+    r.bytes(10 + (v >= 118) as usize)?;
+    // savedGoblin, savedWizard, savedMech, downedGoblins, downedClown, downedFrost, downedPirates; shadowOrbSmashed,
+    // spawnMeteor, shadowOrbCount, altarCount, hardMode, afterPartyOfDoom (257).
+    r.bytes(7 + 1 + 1 + 1 + 4 + 1 + (v >= 257) as usize)?;
+    // invasionDelay, invasionSize, invasionType, invasionX, slimeRainTime (118), sundialCooldown (113).
+    r.bytes(4 + 4 + 4 + 8 + if v >= 118 { 8 } else { 0 } + (v >= 113) as usize)?;
+    // raining, rainTime, maxRain; the Cobalt/Mythril/Adamantite tiers; setBG 0-7; cloudBGActive, numClouds,
+    // windSpeedTarget.
+    r.bytes(1 + 4 + 4 + 12 + 8 + 4 + 2 + 4)?;
+    if v < 95 {
+        return Ok((false, false));
+    }
+    for _ in 0..r.i32()?.max(0) {
+        r.string()?;
+    }
+    if v < 99 {
+        return Ok((false, false));
+    }
+    r.u8()?; // savedAngler
+    if v < 101 {
+        return Ok((false, false));
+    }
+    r.i32()?; // anglerQuest
+    if v < 104 {
+        return Ok((false, false));
+    }
+    // savedStylist, savedTaxCollector (129), savedGolfer (201), invasionSizeStart (107), cultist delay (108).
+    r.bytes(1 + (v >= 129) as usize + (v >= 201) as usize + if v >= 107 { 4 } else { 0 } + if v >= 108 { 4 } else { 0 })?;
+    if v < 109 {
+        return Ok((false, false));
+    }
+    // `BannerSystem.Load`: kill counts, then the claimable banners (289).
+    let n = r.i16()?.max(0) as usize;
+    r.bytes(4 * n)?;
+    if v >= 289 {
+        let n = r.i16()?.max(0) as usize;
+        r.bytes(2 * n)?;
+    }
+    if v < 128 {
+        return Ok((false, false));
+    }
+    r.u8()?; // fastForwardTimeToDawn
+    if v < 131 {
+        return Ok((false, false));
+    }
+    r.bytes(9)?; // downedFishron .. downedChristmasTree
+    if v < 140 {
+        return Ok((false, false));
+    }
+    r.bytes(9)?; // the towers' downed and active flags, LunarApocalypseIsUp
+    if v >= 170 {
+        // The party: manual, genuine, cooldown, the celebrating NPCs.
+        r.bytes(1 + 1 + 4)?;
+        let n = r.i32()?.max(0) as usize;
+        r.bytes(4 * n)?;
+    }
+    if v >= 174 {
+        r.bytes(1 + 4 + 4 + 4)?; // the sandstorm
+    }
+    if v >= 178 {
+        r.bytes(4)?; // `DD2Event.Load`
+    }
+    // setBG 8 (195), 9 (215), 10-12 (196).
+    r.bytes((v > 194) as usize + (v >= 215) as usize + if v > 195 { 3 } else { 0 })?;
+    r.bytes((v >= 204) as usize)?; // combatBookWasUsed
+    if v >= 207 {
+        r.bytes(4 + 3)?; // the lantern night
+    }
+    if v >= 211 {
+        // `TreeTopsInfo.Load`: reads at most `AreaId.Count` (13) of the saved variations.
+        let n = r.i32()?.clamp(0, 13) as usize;
+        r.bytes(4 * n)?;
+    }
+    if v >= 212 {
+        r.bytes(2)?; // forceHalloweenForToday, forceXMasForToday
+    }
+    if v >= 216 {
+        r.bytes(16)?; // the Copper/Iron/Silver/Gold tiers
+    }
+    let flags = [(217, 3), (223, 2), (240, 1), (250, 1), (251, 8), (259, 1), (260, 1), (261, 7)];
+    r.bytes(flags.iter().filter(|&&(at, _)| v >= at).map(|&(_, n)| n).sum())?;
+    if v >= 264 {
+        r.bytes(1 + 1)?; // fastForwardTimeToDusk, moondialCooldown
+    }
+    if v >= 287 {
+        r.bytes(2)?; // forceHalloweenForever, forceXMasForever
+    }
+    r.bytes((v >= 288) as usize + (v >= 296) as usize)?; // vampireSeed, infectedSeed
+    if v >= 291 {
+        r.bytes(8)?; // the meteor shower and coin rain counts
+    }
+    if v >= 297 {
+        r.u8()?; // teamBasedSpawnsSeed
+        let n = r.u8()? as usize; // `ExtraSpawnPointManager.Read`
+        r.bytes(4 * n)?;
+    }
+    r.bytes((v >= 304) as usize)?; // dualDungeonsSeed
+    let (more, no) = if v >= 323 { (r.u8()? != 0, r.u8()? != 0) } else { (false, false) };
+    if (299..313).contains(&v) {
+        r.i32()?;
+    }
+    if v >= 299 {
+        r.string()?; // `WorldGen.Manifest`
+    }
+    Ok((more, no))
 }
 
 /// `LoadWorldTiles`: per column, top to bottom, a header byte and up to three more, then the fields they announce
@@ -297,8 +425,13 @@ pub(crate) mod tests {
     /// A sectioned world file: version 279, metadata, 3 positions, importance with type 5 frame-important, a header,
     /// then the given tile bytes.
     pub(crate) fn build(width: i32, height: i32, tiles: &[u8]) -> Vec<u8> {
+        build_v(279, b"rest-of-the-header-is-skipped", width, height, tiles)
+    }
+
+    /// As `build`, for a file `version` whose header continues after `Main.rockLayer` with `rest`.
+    fn build_v(version: i32, rest: &[u8], width: i32, height: i32, tiles: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
-        out.extend_from_slice(&279i32.to_le_bytes());
+        out.extend_from_slice(&version.to_le_bytes());
         out.extend_from_slice(&(MAGIC | ((FILE_TYPE_WORLD as u64) << 56)).to_le_bytes());
         out.extend_from_slice(&1u32.to_le_bytes());
         out.extend_from_slice(&0u64.to_le_bytes());
@@ -320,15 +453,19 @@ pub(crate) mod tests {
         out.extend_from_slice(&height.to_le_bytes());
         out.extend_from_slice(&width.to_le_bytes());
         // Version 279: game mode, 8 world flags (222..267), creation time; then the fixed block, spawn and layers.
+        // Version 284 and later: the ninth flag (302) and the last-played time too.
         out.extend_from_slice(&0i32.to_le_bytes());
-        out.extend_from_slice(&[0; 8]);
+        out.extend_from_slice(&vec![0; if version >= 302 { 9 } else { 8 }]);
         out.extend_from_slice(&0u64.to_le_bytes());
+        if version >= 284 {
+            out.extend_from_slice(&0u64.to_le_bytes());
+        }
         out.extend_from_slice(&[0; 1 + 4 * 17]);
         out.extend_from_slice(&3i32.to_le_bytes());
         out.extend_from_slice(&1i32.to_le_bytes());
         out.extend_from_slice(&1.5f64.to_le_bytes());
         out.extend_from_slice(&2.5f64.to_le_bytes());
-        out.extend_from_slice(b"rest-of-the-header-is-skipped");
+        out.extend_from_slice(rest);
         let p1 = out.len();
         out.extend_from_slice(tiles);
         let p2 = out.len();
@@ -370,6 +507,61 @@ pub(crate) mod tests {
             assert_eq!((b.liquid, b.liquid_type()), (255, 0));
         }
         assert!(!w.tile(1, 3).active());
+    }
+
+    /// The header of a version 326 file after `Main.rockLayer` (`SaveWorldHeader`'s order), with one angler, two banner
+    /// kill counts and one claimable banner, one party NPC, 13 tree tops, one extra spawn point and the manifest.
+    fn rest_326(more: bool, no: bool) -> Vec<u8> {
+        let mut o = Vec::new();
+        o.extend_from_slice(&[0; 8 + 1 + 4 + 1 + 1 + 4 + 4 + 1]);
+        o.extend_from_slice(&[0; 11 + 7 + 1 + 1 + 1]);
+        o.extend_from_slice(&5i32.to_le_bytes()); // altarCount
+        o.extend_from_slice(&[0; 1 + 1 + 4 + 4 + 4 + 8 + 8 + 1 + 1 + 4 + 4 + 12 + 8 + 4 + 2 + 4]);
+        o.extend_from_slice(&1i32.to_le_bytes());
+        o.extend_from_slice(&[3, b'B', b'o', b'b']);
+        o.extend_from_slice(&[0; 1 + 4 + 1 + 1 + 1 + 4 + 4]);
+        o.extend_from_slice(&2i16.to_le_bytes());
+        o.extend_from_slice(&[0; 8]);
+        o.extend_from_slice(&1i16.to_le_bytes());
+        o.extend_from_slice(&[0; 2]);
+        o.extend_from_slice(&[0; 1 + 9 + 9 + 1 + 1 + 4]);
+        o.extend_from_slice(&1i32.to_le_bytes());
+        o.extend_from_slice(&[0; 4 + 1 + 4 + 4 + 4 + 4 + 1 + 1 + 3 + 1 + 4 + 3]);
+        o.extend_from_slice(&13i32.to_le_bytes());
+        o.extend_from_slice(&[0; 13 * 4 + 2 + 16 + 3 + 2 + 1 + 1 + 8 + 1 + 1 + 7 + 2 + 2 + 2 + 8 + 1]);
+        o.extend_from_slice(&[1, 0, 0, 0, 0]); // one extra spawn point
+        o.push(0); // dualDungeonsSeed
+        o.extend_from_slice(&[more as u8, no as u8]);
+        o.extend_from_slice(&[2, b'{', b'}']);
+        o
+    }
+
+    #[test]
+    fn reads_the_lightning_seed_flags() {
+        for (more, no) in [(false, false), (true, false), (false, true), (true, true)] {
+            let w = read(&build_v(326, &rest_326(more, no), 1, 4, &[0x40, 3]), &|_| true).unwrap();
+            assert_eq!((w.more_lightning_seed, w.no_lightning_seed), (more, no));
+        }
+        // A header that does not end where section 1 starts is corrupt.
+        let mut rest = rest_326(true, true);
+        rest.push(0);
+        assert!(matches!(read(&build_v(326, &rest, 1, 4, &[0x40, 3]), &|_| true), Err(WldError::Corrupt(_))));
+        // Before version 323 the flags are not read (and the rest of the header is skipped).
+        let w = read(&build_v(322, b"anything", 1, 4, &[0x40, 3]), &|_| true).unwrap();
+        assert!(!w.more_lightning_seed && !w.no_lightning_seed);
+    }
+
+    /// The real saves' copies (plan 69 scratch, when present): their headers parse to the end of section 0.
+    #[test]
+    fn saves_parse_to_the_end_of_the_header() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../reports/tmp-7c/ws");
+        for name in ["The_Dope_Base.wld", "Kingdom_of_Hoodlums.wld"] {
+            let p = dir.join(name);
+            if p.exists() {
+                let w = load(&p).unwrap();
+                assert!(w.version >= 323 && !w.more_lightning_seed && !w.no_lightning_seed, "{name}");
+            }
+        }
     }
 
     #[test]

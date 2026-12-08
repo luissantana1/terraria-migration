@@ -29,6 +29,10 @@ pub struct World {
     /// `Main.tenthAnniversaryWorld` (`LoadWorldFlags`, file version 238 and later; the projectile draws of 12, 728 and
     /// 955 read it: plan 69, 7d3a).
     pub tenth_anniversary_world: bool,
+    /// `Main.moreLightningSeed` and `Main.noLightningSeed` (the end of `LoadWorldFlags`, file version 323 and later;
+    /// `Projectile.GetLightningColor` of 1091 reads both: plan 69, 7d5a follow-up).
+    pub more_lightning_seed: bool,
+    pub no_lightning_seed: bool,
 }
 
 impl World {
@@ -43,6 +47,8 @@ impl World {
             rock_layer: height as f64 * 0.4,
             spawn: (width as i32 / 2, height as i32 / 3),
             tenth_anniversary_world: false,
+            more_lightning_seed: false,
+            no_lightning_seed: false,
         }
     }
 
