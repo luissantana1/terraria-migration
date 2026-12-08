@@ -62,12 +62,19 @@ pub struct EntitySnap {
     pub status: u32,
     /// Version 7. A player's held item type (`inventory[selectedItem].type`); 0 for other kinds.
     pub held_type: i32,
-    /// Version 7. A player's `statLifeMax2`; 0 for other kinds.
+    /// Version 7. A player's `statLifeMax2`; since version 9 also an NPC's `lifeMax`; 0 for other kinds.
     pub life_max: i32,
     /// Version 8. An NPC's emote counters just before its `FindFrame` call of this tick: `localAI[2]`, `localAI[3]` of
     /// the NPC, then of its neighbour `Main.npc[ai[2]]` (the values the `ai[0]` 16 branch reads on entry, before its own
     /// increments). Set for the NPCs whose `FindFrame` ran this tick; 0 otherwise and for other kinds.
     pub emote_pre: [f32; 4],
+    /// Version 9. An NPC's `localAI[0..3]` on entry to its `FindFrame` call of this tick (the values vanilla's `FindFrame`
+    /// reads before its own writes: 121/660's start frame, 144's idle counter, 221's flag from the AI, 516's random start).
+    /// Set when [`SNAP_STATUS_FRAME_PRE`] is; 0 otherwise and for other kinds.
+    pub local_ai_pre: [f32; 4],
+    /// Version 9. An NPC's `townNpcVariationIndex` (1: the shimmered town NPC) and `altTexture`; 0 for other kinds.
+    pub town_variant: i32,
+    pub alt_texture: i32,
 }
 
 /// `EntitySnap::status` bits (version 7). A player: the zone flags of `Player.Zone*`, `onFire`, `onFire2`, `poisoned`.
@@ -86,6 +93,8 @@ pub const SNAP_STATUS_BOSS: u32 = 1 << 9;
 pub const SNAP_STATUS_DEAD: u32 = 1 << 10;
 /// An NPC's `wet` (the swimmers' `FindFrame` and draw offsets read it; plan 69, 7c part 5, the wet group).
 pub const SNAP_STATUS_WET: u32 = 1 << 11;
+/// Version 9. An NPC whose `FindFrame` ran this tick: its [`EntitySnap::local_ai_pre`] holds the values on entry.
+pub const SNAP_STATUS_FRAME_PRE: u32 = 1 << 12;
 
 /// `WorldSnap::event_flags` bits (version 7): the world flags of the emote probes (`PickNPCEmote`), in vanilla's names.
 pub const SNAP_EVENT_EXPERT: u64 = 1 << 0;
@@ -104,12 +113,15 @@ pub const SNAP_EVENT_DD2_DOWNED_ANY: u64 = 1 << 10;
 /// `downedAncientCultist`, `downedMoonlord`, `downedGoblins`, `downedFrost`, `downedPirates`, `downedMartians`,
 /// `downedHalloweenKing`, `downedHalloweenTree`, `downedChristmasIceQueen`, `downedChristmasSantank`,
 /// `downedChristmasTree`, `downedEmpressOfLight`, `downedQueenSlime`, `downedDeerclops` (bit 34).
+/// Version 9: `Main.getGoodWorld` (bit 35) and `NPC.IsMechQueenUp` (bit 36).
+pub const SNAP_EVENT_GET_GOOD_WORLD: u64 = 1 << 35;
+pub const SNAP_EVENT_MECH_QUEEN_UP: u64 = 1 << 36;
 
 /// The layout version of [`EntitySnap`], [`TrailRow`], [`TrailPoint`] and the snapshot (1: the step 1c fields; 2: the
 /// drawing fields of plan 69 7a; 3: `ai_action`, plan 69 7c part 3; 4: the trail side table, plan 69 7c part 3; 5: the
-/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix). The C# host packs with the same number, and the layout check
+/// visual clocks in [`WorldSnap`], plan 69 7c part 4; 6: `ai_style` per NPC row, plan 69 7c part 4; 7: the status, held item and life max per row and the event flags and cloud values in [`WorldSnap`], plan 69 7c part 4 emote batch; 8: `emote_pre` per row, the pre-FindFrame emote counters, plan 69 7c part 4 side fix; 9: `local_ai_pre`, `town_variant` and `alt_texture` per row, [`SNAP_STATUS_FRAME_PRE`] and the event bits 35-36, plan 69 7c part 5 snapshot data). The C# host packs with the same number, and the layout check
 /// compares both. Version 4 dumps still read (see [`decode_dump`]).
-pub const SNAP_VERSION: u32 = 8;
+pub const SNAP_VERSION: u32 = 9;
 
 /// The version before the visual clocks: its world part is the first [`WORLD_SNAP_V4_SIZE`] bytes of [`WorldSnap`].
 pub const SNAP_VERSION_NO_CLOCKS: u32 = 4;

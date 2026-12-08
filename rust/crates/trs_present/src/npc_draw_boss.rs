@@ -1156,3 +1156,80 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
     }
     true
 }
+
+/// The sheets of [`mechanic_wrench_draw`] and [`town_glow_draw`] by type (both variants), for the caller to load.
+pub fn town_variant_textures(npc_type: i32) -> &'static [&'static str] {
+    match npc_type {
+        124 => &["Images/Projectile_582", "Images/Extra_263"],
+        160 => &["Images/Glow_166", "Images/Glow_352"],
+        209 => &["Images/Glow_167", "Images/Glow_350", "Images/Glow_351"],
+        _ => &[],
+    }
+}
+
+/// The Mechanic's wrench (Main.cs 23377-23410), before the body while `localAI[0] == 0`: `Projectile_582`, or `Extra_263` for the
+/// shimmered Mechanic (`townNpcVariationIndex == 1`), at the head-gear height of her frame (`OffsetsPlayerHeadgear`, by
+/// `frame.Y / 56`), in `GetAlpha(npcColor)`, turned by `rotation` around its left middle. `variant` is the snapshot's
+/// `town_variant`.
+pub fn mechanic_wrench_draw(n: &NpcDraw, variant: i32, named: Named, out: &mut Vec<Sprite>) {
+    if n.npc_type != 124 || n.local_ai[0] != 0f32 {
+        return;
+    }
+    // Main.OffsetsPlayerHeadgear (Main.cs 530): y 2, but 0 at 7-9 and 14-16.
+    const HEADGEAR_Y: [f32; 20] = [2., 2., 2., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2., 2., 0., 0., 0., 2., 2., 2.];
+    let mut num51 = 0;
+    if n.frame[1] > 56 {
+        num51 += 4;
+    }
+    num51 += n.frame[1] / 56;
+    if !(0..20).contains(&num51) {
+        num51 = 0;
+    }
+    let y = HEADGEAR_Y[num51 as usize];
+    let name = if variant == 1 { "Images/Extra_263" } else { "Images/Projectile_582" };
+    let Some((sheet, size)) = named(name) else { return };
+    let sd = n.sprite_direction as f32;
+    let mut zero3 = [0f32, n.num46 + n.num47 + n.gfx_offset_y + y];
+    zero3[1] -= (n.height / 2) as f32;
+    zero3[0] -= (size.0 / 2) as f32;
+    zero3[0] += -sd * 2f32;
+    zero3[1] += -2f32;
+    zero3[0] += -1f32 * sd;
+    zero3[1] += 1f32;
+    zero3 = [zero3[0] * n.scale, zero3[1] * n.scale];
+    if n.scale == 2f32 {
+        zero3[1] += -6f32;
+    }
+    if n.scale == 3f32 {
+        zero3[1] += -12f32;
+    }
+    let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
+    let p = [bottom[0] - n.screen[0] + zero3[0], bottom[1] - n.screen[1] + zero3[1]];
+    out.push(sprite(sheet, full(size), p, get_alpha(n, n.light), n.rotation, [0f32, size.1 as f32 * 0.5f32], n.scale, n.sprite_direction == 1));
+}
+
+/// The Truffle's (160) and the Cyborg's (209) glow masks (Main.cs 26671-26700), after the body at the bottom place, in
+/// `(128 - alpha / 2, .., 0)`: 160 `GlowMask[166]` (`[352]` shimmered), dimmed by the shimmer transparency; 209 `GlowMask[167]`
+/// (shimmered: `[350]`, `[351]` with `altTexture == 1`). `variant` and `alt` are the snapshot's `town_variant` and `alt_texture`.
+pub fn town_glow_draw(n: &NpcDraw, tex_size: (i32, i32), variant: i32, alt: i32, named: Named, out: &mut Vec<Sprite>) {
+    let name = match (n.npc_type, variant == 1, alt == 1) {
+        (160, false, _) => "Images/Glow_166",
+        (160, true, _) => "Images/Glow_352",
+        (209, false, _) => "Images/Glow_167",
+        (209, true, false) => "Images/Glow_350",
+        (209, true, true) => "Images/Glow_351",
+        _ => return,
+    };
+    let Some((glow, _)) = named(name) else { return };
+    let v = (128 - n.alpha / 2).clamp(0, 255) as u8;
+    let mut color: Rgba = [v, v, v, 0];
+    if n.npc_type == 160 && n.shimmer > 0f32 {
+        let m = 1f32 - n.shimmer;
+        for c in color.iter_mut().take(3) {
+            *c = (*c as i32 as f32 * m) as u8;
+        }
+    }
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let at = crate::npc_draw::bottom_place(n, tex_size, half);
+    out.push(sprite(glow, src_of(n), at, color, n.rotation, half, n.scale, n.sprite_direction == 1));
+}

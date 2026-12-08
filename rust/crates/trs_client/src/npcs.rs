@@ -30,7 +30,7 @@ use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
 use trs_present::cantalk;
-use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
+use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameExtra, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -118,6 +118,12 @@ impl Row {
     /// The NPC's `wet` (`SNAP_STATUS_WET`).
     fn wet(&self) -> bool {
         self.snap.status & SNAP_STATUS_WET != 0
+    }
+
+    /// `localAI[]` on entry to the tick's `FindFrame` (snapshot version 9): `local_ai_pre` when the call ran this tick
+    /// (`SNAP_STATUS_FRAME_PRE`), else the row's `local_ai` (no call ran since those values were written).
+    fn local_ai_pre(&self) -> [f32; 4] {
+        if self.snap.status & terraria_rs::sim::snapshot::SNAP_STATUS_FRAME_PRE != 0 { self.snap.local_ai_pre } else { self.snap.local_ai }
     }
 }
 
@@ -373,6 +379,7 @@ impl Npcs {
                 402 => &["Images/NPC_403", "Images/NPC_404", "Images/Glow_133", "Images/Glow_134", "Images/Glow_135", "Images/Extra_98"],
                 128..=130 => &["Images/Arm_Bone", "Images/Arm_Bone_2"],
                 131 => &["Images/Arm_Bone", "Images/Arm_Bone_2", "Images/Bone_Laser"],
+                127 => &["Images/Bone_Eyes"],
                 120 => &["Images/Chaos"],
                 416 => &["Images/Glow_156"],
                 418 => &["Images/Extra_55"],
@@ -380,7 +387,8 @@ impl Npcs {
                 _ => &[],
             };
             let boss = trs_present::npc_draw_boss::textures_of(r.type_);
-            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)).chain(boss) {
+            let town = trs_present::npc_draw_boss::town_variant_textures(r.type_);
+            for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post).chain(trs_present::npc_draw::martian_textures(r.type_)).chain(boss).chain(town) {
                 if !self.named.contains_key(*name) {
                     if let Some(id) = content.texture(name, renderer) {
                         if let Some((w, h)) = size_of(id) {
@@ -479,9 +487,22 @@ impl Npcs {
                     local_ai2: r.snap.local_ai[2],
                     local_ai3: r.local_ai3,
                     wet: r.wet(),
+                    extra: FrameExtra {
+                        local_ai_pre: r.local_ai_pre(),
+                        life: r.snap.life,
+                        life_max: r.snap.life_max,
+                        wind: self.snap_world.map_or(0.0, |w| w.wind_speed),
+                        mech_queen_up: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_MECH_QUEEN_UP != 0),
+                    },
                 };
                 let mut fx = FrameEffects::default();
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
+                // The snapshot-data singles' dust (60, 150, 151, 589, 634): placed here at the row's position and size, so the
+                // effects layer gets an absolute position (`offset`) and size.
+                if let Some(d) = fx.npc_dust.as_mut() {
+                    d.offset = [r.cur[0] + d.offset[0], r.cur[1] + d.offset[1]];
+                    d.size = Some(d.size.unwrap_or((r.width, r.height)));
+                }
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
                     let old_delta = fx.flame.and_then(|_| trail_of(&self.trail_rows, &self.trail_points, r.index as i32)).and_then(|t| t.get(3)).map(|p| [p.x - r.cur[0], p.y - r.cur[1]]);
@@ -747,13 +768,28 @@ impl Npcs {
                             trs_present::npc_draw::slime_item_draw(&n, (tw, th), item_tex, frame, r.direction, n.light, 0.0, &mut local);
                         }
                     }
+                    // The Mechanic's wrench (124), before the body; its sheet by the snapshot's `town_variant` (version 9).
+                    {
+                        let named = &self.named;
+                        trs_present::npc_draw_boss::mechanic_wrench_draw(&n, r.snap.town_variant, &|name: &str| named.get(name).copied(), &mut local);
+                    }
                     trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
                     {
                         let rots: Vec<f32> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| p.rot).collect();
                         let named = &self.named;
                         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &rots, &|name: &str| named.get(name).copied(), &mut local);
                     }
+                    trs_present::npc_draw::solar_flare_trail(&n, tex, (tw, th), &trail, &mut local);
                     generic_draw(&n, tex, (tw, th), &mut local);
+                    // 516's own sheet after the body, then four copies along the velocity (Main.cs 26615-26624).
+                    if r.type_ == 516 {
+                        mask_glow_draw(&n, tex, (tw, th), trs_present::npc_draw::GlowColor::Full, &mut local);
+                    }
+                    // 160's and 209's glow masks, by the snapshot's `town_variant` and `alt_texture` (version 9).
+                    {
+                        let named = &self.named;
+                        trs_present::npc_draw_boss::town_glow_draw(&n, (tw, th), r.snap.town_variant, r.snap.alt_texture, &|name: &str| named.get(name).copied(), &mut local);
+                    }
                     // 120's trail is the `Chaos` sheet; 137 and 138 draw their own.
                     let trail_sheet = if r.type_ == 120 { self.named.get("Images/Chaos").map(|g| g.0) } else { Some(tex) };
                     if let Some(sheet) = trail_sheet {
@@ -766,7 +802,11 @@ impl Npcs {
                     };
                     let named = &self.named;
                     trs_present::npc_draw::martian_draw(&n, (tw, th), &|name: &str| named.get(name).copied(), shield, &mut local);
-                    if let Some((glow, _)) = trs_present::npc_draw::post_glow_name(r.type_, n.light).and_then(|name| self.named.get(name)) {
+                    // 127's `Bone_Eyes` only while the Mechdusa is not up (Main.cs 25975-26024; the Mechdusa's chain to the Twins,
+                    // drawn on `Main.spriteBatch` while it is up, is not ported).
+                    let mech_queen_up = self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_MECH_QUEEN_UP != 0);
+                    let post_glow = if r.type_ == 127 && mech_queen_up { None } else { trs_present::npc_draw::post_glow_name(r.type_, n.light) };
+                    if let Some((glow, _)) = post_glow.and_then(|name| self.named.get(name)) {
                         trs_present::npc_draw::post_glow_draw(&n, *glow, (tw, th), &mut local);
                     }
                     if let (Some((_, rule)), Some(&glow)) = (glow_mask_of(r.type_), self.mask_glow.get(&r.type_)) {
@@ -872,7 +912,7 @@ mod tests {
         assert!(ported(&Row::of(&row(0, 1))));
         assert!(ported(&Row::of(&row(0, 169))));
         assert!(ported(&Row::of(&row(0, 637))));
-        assert!(!ported(&Row::of(&row(0, 589))));
+        assert!(!ported(&Row::of(&row(0, 657))));
         assert!(ported(&Row::of(&row(0, 668))));
         let mut r = row(0, 1);
         r.ai[1] = 364.0;
@@ -909,6 +949,7 @@ mod tests {
                 local_ai2: 0.0,
                 local_ai3: 0.0,
                 wet: false,
+                extra: Default::default(),
             };
             let mut state = FrameState::default();
             let mut fx = FrameEffects::default();
@@ -919,6 +960,10 @@ mod tests {
             }
             // 23 (the meteor head) spawns its dust on every call (NPC.cs 74955-74961), idle or not.
             let idle = if t == 23 { FrameEffects { meteor_dust: true, ..FrameEffects::default() } } else { FrameEffects::default() };
+            // 60 and 151 (NPC.cs 75735-75739, 75788-75792) spawn their kind 6 dust on every call too; 150 and 634 one call in
+            // ten (from the stream), so they may or may not here.
+            let idle = if matches!(t, 60 | 151) { FrameEffects { npc_dust: fx.npc_dust.filter(|d| d.kind == 6 && d.count == 1), ..idle } } else { idle };
+            let fx = if matches!(t, 150 | 634) { FrameEffects { npc_dust: None, ..fx } } else { fx };
             assert_eq!(fx, idle, "type {t} spawns effects at idle");
             if skeleton {
                 let hold = FrameInput { ai0: 1001.0, ..input };
@@ -952,9 +997,9 @@ mod tests {
 
     #[test]
     fn stand_ins_are_the_rows_the_layer_does_not_draw() {
-        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 589)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
+        let mut n = Npcs::new(vec![Row::of(&row(0, 1)), Row::of(&row(1, 657)), Row::of(&EntitySnap { kind: SNAP_NPC, ..row(2, 0) })]);
         let views = n.stand_in_views();
-        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![589, 0]);
+        assert_eq!(views.iter().map(|v| v.type_).collect::<Vec<_>>(), vec![657, 0]);
         assert!(views.iter().all(|v| v.kind == trs_present::entity::Kind::Npc));
         assert_eq!(n.frame.stand_in, 2);
     }
@@ -1056,7 +1101,7 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, flame: None, meteor_dust: false },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, flame: None, meteor_dust: false, npc_dust: None },
             pick: None,
             neighbour: None,
             old_delta: None,

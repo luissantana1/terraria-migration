@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use terraria_rs::sim::snapshot::{trail_of, TrailPoint, TrailRow};
 use trs_present::npc_draw::{type_offsets, OffsetInput, deerclops_draw, faeling_draw, generic_draw, ghoul_glow_draw, glow_mask_of, mask_glow_draw, npc_add_height, DeerclopsState, FaelingState, NpcDraw};
-use trs_present::npc_frame::{advance_fx, FrameEffects, FrameInput, FrameState};
+use trs_present::npc_frame::{advance_fx, FrameEffects, FrameExtra, FrameInput, FrameState};
 use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
@@ -35,7 +35,7 @@ fn other_id(name: &str) -> TextureId {
 }
 
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
-const POST_GLOW: [&str; 11] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos", "Images/Bone_Laser"];
+const POST_GLOW: [&str; 12] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos", "Images/Bone_Laser", "Images/Bone_Eyes"];
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -235,9 +235,15 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             if let Some(nn) = name.strip_prefix("Images/NPC_") {
                 return Some((TextureId(4_000_000 + nn.parse::<u32>().ok()?), size));
             }
+            if name.starts_with("Images/Projectile_") {
+                return Some((other_id(name), size));
+            }
             let e = name.strip_prefix("Images/Extra_")?;
             Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
         };
+        // The town variants (`tnvi`, `alt`: 0 in the probe's states): the Mechanic's wrench, before the body.
+        let (variant, alt) = (kv.get("tnvi").map_or(0, |v| v.parse().unwrap()), kv.get("alt").map_or(0, |v| v.parse().unwrap()));
+        trs_present::npc_draw_boss::mechanic_wrench_draw(&n, variant, &named, &mut out);
         // The Prime arms' bones, first: the probe's `Main.npc[ai[1]]` is a blank slot (position 0, size 0) and its light the stub's.
         if (128..=131).contains(&npc_type) {
             if let (Some(&bone), Some(sheet)) = (sizes.get("Images/Arm_Bone"), sizes.get("Images/Arm_Bone_2").map(|_| TextureId(6_000_002))) {
@@ -249,7 +255,13 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
         trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
         // The probe's trail carries no `oldRot` (0 in its states).
         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &[], &named, &mut out);
+        trs_present::npc_draw::solar_flare_trail(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        // 516's own sheet after the body, then four copies along the velocity (Main.cs 26615-26624).
+        if npc_type == 516 {
+            mask_glow_draw(&n, TextureId(npc_type as u32), (tw, th), trs_present::npc_draw::GlowColor::Full, &mut out);
+        }
+        trs_present::npc_draw_boss::town_glow_draw(&n, (tw, th), variant, alt, &named, &mut out);
         // 120's trail is the `Chaos` sheet; 137 and 138 draw their own.
         let trail_sheet = if npc_type == 120 { TextureId(3_000_009) } else { TextureId(npc_type as u32) };
         trs_present::npc_draw::post_trail_draw(&n, trail_sheet, (tw, th), &trail, &mut out);
@@ -281,7 +293,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
                 OTHER.with(|o| o.borrow()[(s.texture.0 - 7_000_000) as usize].clone())
             } else if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (3_000_000..3_000_011).contains(&s.texture.0) {
+            } else if (3_000_000..3_000_012).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
             } else if s.texture == TextureId(6_000_002) {
                 "Images/Arm_Bone_2".to_string()
@@ -320,6 +332,13 @@ fn main() {
     let file = std::fs::File::open(&path).expect("open log");
     let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
+    // The probe's world flags (`[sweep] world getGoodWorld=.. mechQueenUp=.. wind=..`, printed after the types).
+    let mut mech_queen_up = false;
+    for line in std::io::BufReader::new(std::fs::File::open(&path).expect("open log")).lines().map_while(Result::ok) {
+        if let Some(rest) = line.strip_prefix("[sweep] world ") {
+            mech_queen_up = kvs(rest.split_whitespace()).get("mechQueenUp").is_some_and(|v| v == "1");
+        }
+    }
     // The sheets the probe's `[tex-size]` lines do not list (the items, the arm bones): from the vanilla record's `tex_size`, when
     // given. The `[tex-size]` lines (read below) take precedence.
     if let Some(record) = std::env::args().nth(2) {
@@ -359,6 +378,19 @@ fn main() {
                 let st = FrameState { sprite_direction: kv["pre"].parse().unwrap(), ..Default::default() };
                 (st, UnifiedRandom::new(20261207))
             });
+            // The probe seeds `Main.rand` with `20261207 + type` before every `FindFrame` call: the port's frame draws from the
+            // same stream (the blocks that pick frames with `Main.rand`, plan 69 7c part 5 snapshot data).
+            entry.1 = UnifiedRandom::new(20261207 + npc_type);
+            let g = |k: &str| kv.get(k).map_or(0.0f32, |v| v.parse().unwrap());
+            // `pa0`..`pa3`: `localAI[]` on entry to the call (the snapshot's `local_ai_pre`); `life`, `lifeMax`, `wind` as the
+            // probe's NPC and world hold them.
+            let extra = FrameExtra {
+                local_ai_pre: [g("pa0"), g("pa1"), g("pa2"), g("pa3")],
+                life: kv.get("life").map_or(0, |v| v.parse().unwrap()),
+                life_max: kv.get("lifeMax").map_or(0, |v| v.parse().unwrap()),
+                wind: g("wind"),
+                mech_queen_up,
+            };
             let input = FrameInput {
                 npc_type,
                 ai_action: kv["ai"].parse().unwrap(),
@@ -375,6 +407,7 @@ fn main() {
                 local_ai2: kv.get("lai2").map_or(0.0, |v| v.parse().unwrap()),
                 local_ai3: kv.get("lai3").map_or(0.0, |v| v.parse().unwrap()),
                 wet: kv.get("wet").is_some_and(|v| v == "1"),
+                extra,
             };
             let mut fx = FrameEffects::default();
             let handled = advance_fx(&input, &mut entry.0, &mut entry.1, &mut fx);

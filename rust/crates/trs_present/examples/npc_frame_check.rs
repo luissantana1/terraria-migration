@@ -100,6 +100,7 @@ fn main() {
 
             local_ai3: 0.0,
             wet: false,
+            extra: Default::default(),
         };
         let pre: i32 = kv["pre"].parse().unwrap();
         let first = !counts.contains_key(&key);

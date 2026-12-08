@@ -3562,3 +3562,82 @@ byte-identical to the base.
 - **Next.** The snapshot-data group (handoff of 2026-12-07: `townNpcVariationIndex`, `altTexture`, `IsMechQueenUp`, tiles,
   `Main.rand`, accumulated `rotation`, `localAI` writes, `life`, wind) plus `getGoodWorld` and `mouseTextColor` for the Golem;
   the shader types (636, 657, the Moon Lord's colouring, 548's filter, 681, the pillars) with 7g.
+
+## 7c part 5 status (2026-12-08, the snapshot data: snapshot v9, 36 types): 677 PASS
+
+**What the "snapshot data" types needed, checked against pristine.** The simulation still runs vanilla's managed `FindFrame`
+on the server (`NpcUpdateBridge`, `NpcCall.FindFrame`), so the snapshot's `rotation`, `localAI` and the tile-slope writes are
+already the post-`FindFrame` values the draw reads (as for type 2 today). What was missing was in the frame input and in the
+snapshot for the values `FindFrame` reads *before* its own writes:
+- **`localAI` on entry** (121/660's start frame, 144's idle counter, 221's flag set by the AI and cleared by `FindFrame` in the
+  same tick, 516's random start, 628's state): the row's `localAI` is post-call, so it cannot give these. New per-row field.
+- **NPC `lifeMax`** (133, 262; also 346's tank, which read 0 until now): `life_max` was packed for players only.
+- **`townNpcVariationIndex`, `altTexture`** (124's wrench sheet, 160/209's glow sheets); **`NPC.IsMechQueenUp`** (127's frame
+  and `Bone_Eyes`), **`Main.getGoodWorld`** (Golem, not ported yet): world bits.
+- **Not snapshot data after all:** the "accumulated rotation" types (116, 133, 224, 230, 483, 587, 593) and the tile/slope
+  types (357, 448, 484-487, 606, 374) write only `rotation` and `localAI[0]` from those inputs, both carried post-call; their
+  frames are plain. `Main.WindForVisuals` is `windSpeedCurrent`, already the world's `wind_speed`. 694 was a plain state machine.
+- **`Main.rand` frames** (589, 611, 612, 613, 689, 516) draw from the presentation stream (new `VALIDATION_RULES.md` row,
+  2026-12-08); 60, 150, 151, 634 use the rand for their dust only.
+
+**Snapshot version 9** (`snapshot.rs` `SNAP_VERSION` 9, `SimHost.SnapVersion` 9): `EntitySnap.local_ai_pre: [f32; 4]` (an
+NPC's `localAI[0..3]` on entry to its `FindFrame` this tick; `SimHost.CaptureFramePre`, called next to `CaptureEmotePre` in
+`NpcUpdateBridge`), `SNAP_STATUS_FRAME_PRE` (status bit 12: the call ran this tick), `town_variant`, `alt_texture`; NPC rows
+fill `life_max` with `lifeMax`; `WorldSnap.event_flags` bits 35 (`getGoodWorld`) and 36 (`IsMechQueenUp`). Row size 160 -> 184
+bytes. The pre-`FindFrame` buffers (`_emotePre` and the new ones) are now cleared after `SimSnapshotSweep.Check` instead of
+right after the publish, so the sweep's read-back compares them too (before, a non-zero `emote_pre` would have read back as 0).
+The capture runs only on the native NPC path (`NPC_LIVE=1`); with the managed `UpdateNPC` (`NPC_LIVE` unset) no row has bit 12
+and the client falls back to the row's `localAI`.
+
+**Frame input** (`npc_frame.rs`): `FrameInput.extra: FrameExtra` (`local_ai_pre`, `life`, `life_max`, `wind`,
+`mech_queen_up`); `FrameEffects.npc_dust: Option<FrameDust>` (one `Dust.NewDust` call, `count` times; the client places it at
+the row and spawns it in `effects.rs`). **Frames** (`npc_frame_singles.rs`, `snapshot_data_case`, ported literally): 116
+(NPC.cs 75038), 133 (75008), 224/587 (75710), 230/593 (76834/76874), 483 (76117), 150/151 (75733, with their dust), 60/634
+(75774, the bat block with one frame fewer, with their dust), 262 (73503), 357/448/484/606 (73719), 485-487 (73775), 374
+(72038), 694 (78154), 628 (78054), 611/689 (74628), 612/613 (70687), 589 (71936, with its four kind 32 dust at frame 9), 516
+(71654), 121/660 (74943), 144 (74245), 221 (74908), 127 (75445). `npc_frame_singles::advance_rng` passes the presentation
+stream to these blocks. **Draws** (`npc_draw_boss.rs`, `npc_draw.rs`): 124's wrench (`mechanic_wrench_draw`, Main.cs
+23377-23410, `Projectile_582` or `Extra_263`), 160/209's glow masks (`town_glow_draw`, 26671-26700, by variant and
+`altTexture`), 127's `Bone_Eyes` (`post_glow_name`, 26023; the client skips it while `IsMechQueenUp`), 516's trail
+(`solar_flare_trail`, 25582-25603) and its post-body copies (`mask_glow_draw` with its own sheet, 26615-26624). The client reads
+all of these from the snapshot (`Row::local_ai_pre`, `snap.life_max`, `snap.town_variant`, `snap.alt_texture`, the world's
+`wind_speed` and bit 36).
+
+**Probe** (`DrawRecordProbe.cs`, `ProbeNpcSweepAll`): every `[frame-seq]` line adds `pa0..pa3` (`localAI` before the call),
+`pl0..pl3` (after), `life`, `lifeMax`, `wind`, `rotOut`; `[draw-state]` adds `tnvi` and `alt`; one `[sweep] world` line gives
+`getGoodWorld`, `mechQueenUp` and the wind (all 0 in the probe). New vanilla runs **`h1`, `h2`** (`reports/tmp-7c/bin/run-probe.sh`):
+271,830 frame lines, 24 draw throws each, as before; the unchanged port on them (`h0`) gives the same **641 PASS** as on
+`g1`/`g2`. The checker (`npc_sweep_check.rs`) fills `FrameExtra` from the line, reads the world line, and reseeds the frame
+stream with `20261207 + type` before every tick, as the probe seeds `Main.rand` before every `FindFrame` call (no passing type
+changed with it).
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=h1 V2=h2 check.sh h6`) | **677 PASS** (+36: 60, 116, 121, 124, 127, 133, 144, 150, 151, 160, 209, 221, 224, 230, 262, 357, 374, 448, 483-487, 516, 587, 589, 593, 606, 611, 612, 613, 628, 634, 660, 689, 694), NO_PORT_PATH 16, DRAW / FRAME 0 / 0, THROWS 4, UNSTABLE 1; none lost |
+| `PORTED_DRAW` | **676** |
+| Snapshot sweep, slot 1, `NPC_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 SIM_SNAPSHOT_SWEEP=1`, The_Dope_Base, 600 ticks (`reports/run-server-32725.log`) | `layout ok ... entity=184/184 world=50/50`; `snapshot sweep: ticks 718, rows 13348, trail rows 0, trail points 0, mismatches 0`; the dump has bit 12 and `local_ai_pre` on every NPC row and NPC `lifeMax` (37: 94/250). Without `NPC_LIVE` (`run-server-28054.log`): also 0 mismatches (no bit 12) |
+| Builds | `build-host.sh`, `build-server.sh`, `build-draw-probe.sh`: errors=0 |
+| Tests | `cargo test --release -p terraria_rs`: 1539 passed; `-p trs_present -p trs_client`: 180 and 25 passed |
+| Flag-off `world_snapshot` (2145,274 960x540) | byte-identical to `base.png` |
+
+**Limits.** The live capture is checked for packing (the sweep) and on the slot run's types, not against vanilla for the 36 types
+(no run spawns them; the probe's `pa*` values are what the port's frames were checked with). The shimmered town NPCs' bodies
+(`TownNPCProfiles` textures for `townNpcVariationIndex == 1`) are still the default sheets for every town type; only 124's
+wrench and 160/209's glows follow the variant. While the Mechdusa is up, 127's chain to the Twins (on `Main.spriteBatch`), 134's
+sheet swap to 136 and the Twins' link skip (Main.cs 22565, 25889, 25975-26020) are not ported.
+
+## Handoff (2026-12-08, after the snapshot data)
+
+- **Numbers.** Sweep **677 PASS**, NO_PORT_PATH **16**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0.
+  `PORTED_DRAW` **676**. Vanilla runs **`h1`/`h2`** from now on (`V1=h1 V2=h2 reports/tmp-7c/bin/check.sh <label>`); status
+  from the port run `h6`. Snapshot version **9**.
+- **Left, and why:**
+  - 246-249 (Golem): `getGoodWorld` is in the snapshot now (bit 35), but the draws are not ported: 247/248's `Chain21` to
+    `Main.npc[NPC.golemBoss]` (the body's slot), their `ai[0]` 1/2 flashes, 246/249's `GolemLights` and `Extra_106`/`107` in
+    `Main.mouseTextColor` (a UI pulse clock the snapshot does not carry: the client would run its own, a phase difference that
+    needs a `VALIDATION_RULES.md` row), and 246/249's `FindFrame` (NPC.cs 73878, 73910).
+  - 325, 327 (Mourning Wood, Pumpking): `Main.rand` in the draw (the face copies' jitter). The probe seeds `Main.rand` per draw
+    (`20261207 + type * 8 + state`), so the checker could feed the port the same stream, as it now does for the frames.
+  - 396-398, 400 (Moon Lord), 548, 636, 657, 681: shaders and filters (7g); 594: the slave slime's full draw state; 696: unstable.
+- **Next.** Golem (a mouse-text pulse decision for the user, then the chain and lights), 325/327 with the draw stream, then the
+  shader types with 7g.

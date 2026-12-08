@@ -342,7 +342,7 @@ internal static unsafe partial class NpcBridge
 				return true;
 			}
 			case NpcCall.UpdateNetworkCode: CallDelegate<Action<NPC, int>>("UpdateNetworkCode", typeof(int))(npc, a1); return true;
-			case NpcCall.FindFrame: SimHost.CaptureEmotePre(npc); RunFindFrameDumped(npc, npc.FindFrame); return true;
+			case NpcCall.FindFrame: SimHost.CaptureEmotePre(npc); SimHost.CaptureFramePre(npc); RunFindFrameDumped(npc, npc.FindFrame); return true;
 			case NpcCall.UpdateAltTexture: npc.UpdateAltTexture(); return true;
 			case NpcCall.CastLights: CallVoid(npc, "UpdateNPC_CastLights"); return true;
 			case NpcCall.TeleportVisuals: CallVoid(npc, "UpdateNPC_TeleportVisuals"); return true;

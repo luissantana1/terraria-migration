@@ -409,6 +409,8 @@ pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
         82 => Some("Images/Wraith_Eyes"),
         355 => Some("Images/Firefly"),
         131 => Some("Images/Bone_Laser"),
+        // 127 (Main.cs 26021-26024): `Bone_Eyes` while the Mechdusa is not up (the caller skips it when `NPC.IsMechQueenUp`).
+        127 => Some("Images/Bone_Eyes"),
         358 => Some("Images/LightningBug"),
         253 => Some("Images/Reaper_Eyes"),
         _ => None,
@@ -447,10 +449,10 @@ pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ou
     }
     let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
     let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46;
-    // 131's `Bone_Laser` (Main.cs 26026-26029) is (200, 200, 200, 0).
+    // 131's `Bone_Laser` (Main.cs 26026-26029) and 127's `Bone_Eyes` (26023) are (200, 200, 200, 0).
     let color = if (134..=136).contains(&n.npc_type) {
         cmul([255, 255, 255, 0], 1f32 - n.alpha as f32 / 255f32)
-    } else if n.npc_type == 131 {
+    } else if n.npc_type == 131 || n.npc_type == 127 {
         [200, 200, 200, 0]
     } else {
         [255, 255, 255, 0]
@@ -850,7 +852,7 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
     } else {
         color
     };
-    if matches!(n.npc_type, 415 | 417 | 418 | 419 | 425) {
+    if matches!(n.npc_type, 415 | 417 | 418 | 419 | 425 | 516) {
         velocity_glow(n, glow_tex, tex_size, color, out);
         return;
     }
@@ -859,7 +861,7 @@ pub fn mask_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ru
 
 /// `Bottom - screenPos + (-texW * scale / 2 + halfSize.X * scale, -texH * scale / frames + 4 + halfSize.Y * scale + num47 +
 /// gfxOffY)`: the glow place of the switch at Main.cs 26532-26620 (no `num45`, no `num46`).
-fn bottom_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
+pub(crate) fn bottom_place(n: &NpcDraw, tex_size: (i32, i32), half: [f32; 2]) -> [f32; 2] {
     let frames = frame_count(n.npc_type).max(1);
     let bottom = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32];
     let off = [
@@ -2023,5 +2025,36 @@ mod get_alpha_tests {
         assert_eq!(get_alpha(&of(544, 0, 0.0, 0), [200, 100, 10, 255])[0], 255);
         // Other types are not doubled.
         assert_eq!(get_alpha(&of(541, 0, 0.0, 0), [100, 20, 10, 255]), [100, 20, 10, 255]);
+    }
+}
+
+/// 516's trail before the body (Main.cs 25582-25603): `oldPos` 6 to 0, its own sheet at the cell `(frame - 4 - k) mod 4`, white
+/// times `(10 - k) / 20` faded to transparent by `k / 6`, scale `Lerp(0.35, 1.2, (10 - k) / 10)`, placed from the bottom without
+/// `num45`, `num46` and `gfxOffY`. `trail` is `oldPos`, newest first. Nothing for other types.
+pub fn solar_flare_trail(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail: &[[f32; 2]], out: &mut Vec<Sprite>) {
+    if n.npc_type != 516 {
+        return;
+    }
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let frames = frame_count(n.npc_type).max(1);
+    let num217 = tex_size.1 / frames;
+    if num217 <= 0 {
+        return;
+    }
+    let num218 = n.frame[1] / num217;
+    for k in (0..=6usize).rev() {
+        let Some(old) = trail.get(k) else { continue };
+        let v = (255 * (10 - k as i32) / 20) as u8;
+        let white6 = clerp([v, v, v, v], [0, 0, 0, 0], k as f32 / 6f32);
+        let mut num220 = (num218 - 4 - k as i32) % 4;
+        if num220 < 0 {
+            num220 += 4;
+        }
+        let src = [n.frame[0] as f32, (num217 * num220) as f32, n.frame[2] as f32, n.frame[3] as f32];
+        let x = old[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = old[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47;
+        let t = (10f32 - k as f32) / 10f32;
+        let scale = 0.35f32 + (1.2f32 - 0.35f32) * t;
+        out.push(sprite(tex, src, [x, y], white6, n.rotation, half, scale, n.sprite_direction == 1));
     }
 }

@@ -6,11 +6,12 @@
 //! States that read inputs the snapshot does not carry are not handled ([`advance`] returns `false`, and the caller keeps
 //! its fallback): 631 while `ai[2]` is in `(0, 100)` (it reads the target player's hitbox and `Collision.CanHit`).
 
-use crate::npc_frame::{FrameInput, FrameState};
+use crate::npc_frame::{FrameDust, FrameEffects, FrameInput, FrameState};
+use trs_world::rng::UnifiedRandom;
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 327] = [
+pub const SINGLES: [i32; 360] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -44,6 +45,9 @@ pub const SINGLES: [i32; 327] = [
     392, 393, 394, 395, 399, // 72726-72829
     549, // 68858
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
+    // The snapshot-data singles (plan 69, 7c part 5, snapshot version 9): see [`snapshot_data_case`].
+    116, 133, 224, 587, 230, 593, 483, 150, 151, 60, 634, 262, 357, 448, 484, 606, 485, 486, 487, 374, 694, 628, 611, 689,
+    612, 613, 589, 516, 121, 660, 144, 221, 127,
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -128,6 +132,12 @@ fn dd2_walk(vx: f32, vy: f32, dir: i32, fc: &mut f64, frame: &mut i32, facing: &
 
 /// One draw tick of the type's block. `false` when the state is not ported (see the module notes).
 pub fn advance(input: &FrameInput, state: &mut FrameState, fx: Option<&mut crate::npc_frame::FrameEffects>) -> bool {
+    advance_rng(input, state, fx, None)
+}
+
+/// [`advance`] with the presentation stream: the blocks that draw `Main.rand` (150, 589, 611/612/613/634/689, 516) draw
+/// from `rng` (a fixed fallback stream when `None`).
+pub fn advance_rng(input: &FrameInput, state: &mut FrameState, fx: Option<&mut crate::npc_frame::FrameEffects>, rng: Option<&mut UnifiedRandom>) -> bool {
     let t = input.npc_type;
     if t == 631 && input.ai2 != 0.0 && input.ai2 < 100.0 {
         return false;
@@ -136,6 +146,10 @@ pub fn advance(input: &FrameInput, state: &mut FrameState, fx: Option<&mut crate
         return true;
     }
     let n = frame_count(t);
+    let mut fx = fx;
+    if let Some(handled) = snapshot_data_case(input, state, n, fx.as_deref_mut(), rng) {
+        return handled;
+    }
     if !switch_case(input, state, n, fx) {
         return false;
     }
@@ -3512,13 +3526,678 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
     true
 }
 
+/// The snapshot-data singles (plan 69, 7c part 5): blocks of pristine `NPC.cs` `FindFrame` that read state the frame input
+/// did not carry before snapshot version 9 (`localAI` on entry, `life`, `Main.WindForVisuals`, `NPC.IsMechQueenUp`) or draw
+/// `Main.rand`. Ported literally in index units. Their `rotation` and `localAI` writes are the simulation's (its `FindFrame`
+/// runs on the server; the snapshot carries the results, and the draw reads the snapshot's `rotation`), so only the frame,
+/// `frameCounter`, `spriteDirection` and the dust are made here. `Main.rand` is the presentation stream `rng`. Returns `None`
+/// for the other types.
+fn snapshot_data_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&mut FrameEffects>, rng: Option<&mut UnifiedRandom>) -> Option<bool> {
+    let t = input.npc_type;
+    let (vx, vy) = (input.velocity[0], input.velocity[1]);
+    let dir = input.direction;
+    let pre = input.extra.local_ai_pre;
+    let mut fallback = UnifiedRandom::new(0);
+    let rng: &mut UnifiedRandom = match rng {
+        Some(r) => r,
+        None => &mut fallback,
+    };
+    let mut dust: Option<FrameDust> = None;
+    let fc = &mut state.frame_counter;
+    let frame = &mut state.frame;
+    let facing = &mut state.sprite_direction;
+    let face_vx = |facing: &mut i32| {
+        if vx > 0.0 {
+            *facing = 1;
+        }
+        if vx < 0.0 {
+            *facing = -1;
+        }
+    };
+    let own = |kind: i32, speed: [f32; 2], alpha: i32, scale: f32| FrameDust { offset: [0.0, 0.0], size: None, kind, speed, alpha, scale, no_gravity: true, no_light: false, slow: 1.0, count: 1 };
+    match t {
+        // NPC.cs 75038: 116 (rotation from the velocity is the simulation's).
+        116 => {
+            face_vx(facing);
+            *fc += 1.0;
+            if *fc >= 5.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        // 75008: 133, two frames on 8 ticks, the second pair below half life.
+        133 => {
+            face_vx(facing);
+            *fc += 1.0;
+            *frame = if *fc >= 8.0 { 1 } else { 0 };
+            if *fc >= 16.0 {
+                *frame = 0;
+                *fc = 0.0;
+            }
+            if f64::from(input.extra.life) < f64::from(input.extra.life_max) * 0.5 {
+                *frame += 2;
+            }
+        }
+        // 75710: 224, 587.
+        224 | 587 => {
+            face_vx(facing);
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 4 {
+                *frame = 0;
+            }
+        }
+        // 76834, 76874: 230, 593 (the same block).
+        230 | 593 => {
+            if vy == 0.0 {
+                if dir == 1 {
+                    *facing = 1;
+                }
+                if dir == -1 {
+                    *facing = -1;
+                }
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return Some(true);
+                }
+                *fc += f64::from(vx.abs() * 2.0);
+                *fc += 1.0;
+                if *fc > 10.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 0;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 0;
+            }
+        }
+        // 76117: 483, frames 13-21 at `ai[0] == -1`, else 0-11.
+        483 => {
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if input.ai0 == -1.0 {
+                if *frame > 21 {
+                    *frame = 21;
+                } else if *frame < 13 {
+                    *frame = 13;
+                }
+            } else if *frame > 11 {
+                *frame = 0;
+            }
+        }
+        // 75733: 150 and 151 in the 152 block, with their dust (151: kind 6 every call; 150: kind 67 one in ten).
+        150 | 151 => {
+            if t == 151 {
+                dust = Some(own(6, [vx * 0.2, vy * 0.2], 100, 2.0));
+            }
+            if t == 150 && rng.next_max(10) == 0 {
+                dust = Some(FrameDust { no_light: true, slow: 0.2, ..own(67, [vx * 0.5, vy * 0.5], 90, 1.5) });
+            }
+            face_vx(facing);
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= 4 {
+                *frame = 0;
+            }
+        }
+        // 75774: 60 and 634 in the bat block (one frame fewer), with their dust (60: kind 6 every call; 634: kind 165 one in ten).
+        60 | 634 => {
+            if t == 60 {
+                dust = Some(own(6, [vx * 0.2, vy * 0.2], 100, 2.0));
+            }
+            if t == 634 && rng.next_max(10) == 0 {
+                dust = Some(FrameDust { slow: 0.1, ..own(165, [vx, vy], 50, 1.0) });
+            }
+            face_vx(facing);
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n - 1 {
+                *frame = 0;
+            }
+        }
+        // 73503: 262, frames 0-3 above half life, else 4-7 (integer `lifeMax / 2`).
+        262 => {
+            *fc += 1.0;
+            if *fc > 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if input.extra.life > input.extra.life_max / 2 {
+                if *frame > 3 {
+                    *frame = 0;
+                }
+                return Some(true);
+            }
+            if *frame < 4 {
+                *frame = 4;
+            }
+            if *frame > 7 {
+                *frame = 4;
+            }
+        }
+        // 73719: 357, 448, 484, 606. The tile and slope reads set `rotation` and `localAI[0]` only (the simulation's).
+        357 | 448 | 484 | 606 => {
+            if vy == 0.0 {
+                if vx == 0.0 {
+                    *frame = 1;
+                    *fc = 0.0;
+                } else {
+                    *fc += 1.0;
+                    if *fc > 12.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                        if *frame > 1 {
+                            *frame = 0;
+                        }
+                    }
+                }
+            } else {
+                *frame = 1;
+            }
+        }
+        // 73775: 485-487 (the same, with their own walk; the tile reads as above).
+        485..=487 => {
+            *facing = dir;
+            if vy == 0.0 {
+                if vx == 0.0 {
+                    *frame = 1;
+                    *fc = 0.0;
+                } else {
+                    *fc += f64::from((vx * 5.0).abs());
+                    if *fc > 10.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                        if *frame > 3 {
+                            *frame = 0;
+                        }
+                    }
+                }
+            } else {
+                *frame = 1;
+            }
+        }
+        // 72038: 374.
+        374 => {
+            if vy == 0.0 {
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return Some(true);
+                }
+                *fc += 1.0;
+                if *fc > 6.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= 4 {
+                        *frame = 1;
+                    }
+                }
+                return Some(true);
+            }
+            *fc += 1.0;
+            if *fc > 3.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= 4 {
+                    *frame = 1;
+                }
+            }
+        }
+        // 78154: 694, by `ai[3]` (and `ai[2]` at 2).
+        694 => {
+            let mut num3 = *frame;
+            let ai3 = input.ai3;
+            if ai3 == 3.0 {
+                num3 = 0;
+                *fc = 0.0;
+            } else if ai3 == 4.0 {
+                *fc += 1.0;
+                if *fc >= 5.0 {
+                    *fc = 0.0;
+                    num3 += 1;
+                    if num3 > 16 {
+                        num3 = 16;
+                    }
+                }
+            } else if ai3 == 2.0 {
+                let num4 = input.ai2;
+                if num4 == 0.0 {
+                    num3 = 17;
+                }
+                if !(17..=23).contains(&num3) {
+                    num3 = 17;
+                }
+                *fc += 1.0;
+                if *fc >= 5.0 {
+                    *fc = 0.0;
+                    num3 += 1;
+                    if num4 < 40.0 && num3 > 19 {
+                        num3 = 19;
+                    }
+                    if num3 > 23 {
+                        num3 = 23;
+                    }
+                }
+            } else if ai3 == 1.0 {
+                if !(24..=29).contains(&num3) {
+                    num3 = 24;
+                }
+                *fc += 1.0;
+                if *fc >= 5.0 {
+                    *fc = 0.0;
+                    num3 += 1;
+                    if num3 > 29 {
+                        num3 = 29;
+                    }
+                }
+            } else {
+                if !(17..=23).contains(&num3) {
+                    num3 = 17;
+                }
+                *fc += 1.0;
+                if *fc >= 6.0 {
+                    *fc = 0.0;
+                    num3 = match num3 {
+                        17 => 22,
+                        22 => 23,
+                        _ => 17,
+                    };
+                }
+                if num3 >= n {
+                    num3 = 0;
+                }
+            }
+            *frame = num3;
+        }
+        // 78054: 628, facing against `Main.WindForVisuals`; the sway speeds up with it.
+        628 => {
+            let wind = input.extra.wind;
+            *facing = if wind > 0.0 { -1 } else { 1 };
+            let step = f64::from(1.0f32 + 0.5f32 * wind.abs());
+            if input.ai0 == 0.0 {
+                let mut num23 = *frame;
+                if num23 == 6 {
+                    *fc += step;
+                    if *fc > 8.0 {
+                        *fc -= 8.0;
+                        *frame = 0;
+                    }
+                    return Some(true);
+                }
+                if num23 > 5 {
+                    *frame = 6;
+                    *fc = 0.0;
+                    return Some(true);
+                }
+                *fc += step;
+                if *fc > 8.0 {
+                    *fc -= 8.0;
+                    num23 += 1;
+                    if num23 > 5 {
+                        num23 = 0;
+                    }
+                    *frame = num23;
+                }
+            } else if pre[0] == 0.0 {
+                *fc += 1.0;
+                if *fc <= 4.0 {
+                    return Some(true);
+                }
+                *fc = 0.0;
+                let mut num25 = *frame;
+                if num25 == 6 {
+                    num25 = 7;
+                } else if num25 < 7 {
+                    num25 = 6;
+                } else {
+                    num25 += 1;
+                    if num25 > 10 {
+                        num25 = 7;
+                    }
+                }
+                *frame = num25;
+            } else if pre[0] == 1.0 {
+                // `(int)MathHelper.Lerp(7f, 20f, (float)frameCounter / 80f)`.
+                let amount = (*fc as f32) / 80.0;
+                let mut num26 = (7.0f32 + (20.0f32 - 7.0f32) * amount) as i32;
+                if num26 > 19 {
+                    num26 = 19;
+                }
+                if num26 > 16 {
+                    num26 -= 9;
+                }
+                *fc += 1.0;
+                if *fc > 80.0 {
+                    *fc = 0.0;
+                }
+                *frame = num26;
+            }
+        }
+        // 74628: 611, 689 (the owls): the idle blinks and turns draw `Main.rand`.
+        611 | 689 => {
+            *facing = -dir;
+            if vx == 0.0 && vy == 0.0 {
+                if *frame < 0 || *frame >= 8 {
+                    *frame = 0;
+                }
+                if (*fc as i32) % 40 != 0 || rng.next_max(80) == 0 {
+                    *fc += 1.0;
+                }
+                if (*fc + 1.0) % 40.0 == 39.0 {
+                    *fc = f64::from(40 * rng.next_max(3));
+                }
+                let mut num115 = (*fc as i32) % 40 / 10;
+                let num116 = (*fc as i32) / 40;
+                let mut num117 = 0;
+                match num116 {
+                    0 => {
+                        if num115 == 3 {
+                            num115 = 1;
+                        }
+                        num117 = num115;
+                    }
+                    1 => {
+                        if num115 == 3 {
+                            num115 = 1;
+                        }
+                        num117 = 0;
+                        if num115 != 0 {
+                            num117 = 2 + num115;
+                        }
+                    }
+                    2 => {
+                        num117 = 0;
+                        if num115 != 0 {
+                            num117 = 4 + num115;
+                        }
+                    }
+                    _ => {}
+                }
+                *frame = num117;
+            } else {
+                *fc += 1.0;
+                if *fc >= 5.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n || *frame < 8 {
+                    *frame = 8;
+                }
+            }
+        }
+        // 70687: 612, 613 (the water striders): the idle start draws `Main.rand.Next(180)` on frame 0.
+        612 | 613 => {
+            let mut flag13 = true;
+            if *frame == 0 && rng.next_max(180) != 0 {
+                flag13 = false;
+            }
+            if flag13 {
+                *fc += 1.0;
+            }
+            if vx != 0.0 {
+                *facing = if vx > 0.0 { 1 } else { -1 };
+            }
+            let mut num291 = 10;
+            let flag14 = vx.abs() > 1.0;
+            if input.ai1 == 1.0 {
+                *fc = 0.0;
+                *frame = 4;
+            }
+            if vy.abs() > 0.1 || flag14 {
+                *fc = 0.0;
+                *frame = 4;
+            } else if *frame == 0 {
+                num291 = 2;
+            }
+            if *frame == 4 {
+                num291 = 60;
+                if !flag14 {
+                    num291 = 2;
+                }
+            }
+            if *fc >= f64::from(num291) {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= 5 {
+                    *frame = 0;
+                }
+            }
+        }
+        // 71936: 589 (the golfer to rescue): idle pauses from `Main.rand`, four kind 32 dust at frame 9.
+        589 => {
+            let num27 = *frame;
+            *fc += 1.0;
+            if vy != 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+            }
+            if num27 >= 12 {
+                if *fc > 6.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= n {
+                        *frame = 0;
+                    }
+                }
+            } else if num27 >= 11 {
+                if *fc > f64::from(rng.next_range(40, 140)) {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+            } else if num27 >= 8 {
+                if *fc > 3.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame == 9 {
+                        let dx = if dir == 1 { 30.0 } else { -22.0 };
+                        dust = Some(FrameDust { offset: [dx, 0.0], size: Some((1, 1)), kind: 32, speed: [0.0, 0.0], alpha: 0, scale: 1.0, no_gravity: false, no_light: false, slow: 1.0, count: 4 });
+                    }
+                }
+            } else if num27 >= 7 {
+                if *fc > f64::from(rng.next_range(30, 90)) {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+            } else if num27 >= 4 {
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+            } else if num27 >= 1 {
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= 4 && rng.next_max(3) != 0 {
+                        *frame = 0;
+                    }
+                }
+            } else if *fc > f64::from(rng.next_range(90, 450)) {
+                *fc = 0.0;
+                *frame += 1;
+            }
+        }
+        // 71654: 516, a random start frame and counter on the first call (`localAI[1] == 0` on entry).
+        516 => {
+            if pre[1] == 0.0 {
+                *frame = rng.next_max(3);
+                *fc += f64::from(rng.next_max(3));
+            }
+            *fc += 1.0;
+            if *fc > 3.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame > 3 {
+                    *frame = 0;
+                }
+            }
+        }
+        // 74943: 121, 660 in the `case 2:` block: frame 2 on the first call (`localAI[0] == 0` on entry), facing from the velocity.
+        121 | 660 => {
+            if pre[0] == 0.0 {
+                *frame = 2;
+            }
+            face_vx(facing);
+            *fc += 1.0;
+            let num143 = if t == 660 { 6.0 } else { 8.0 };
+            if *fc >= num143 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame >= n {
+                *frame = 0;
+            }
+        }
+        // 74245: 144, standing frames by the `localAI[3]` counter (on entry, plus the call's own step).
+        144 => {
+            if vx == 0.0 && vy == 0.0 {
+                let l3 = pre[3] + 1.0;
+                if l3 < 6.0 {
+                    *frame = 0;
+                } else if l3 < 12.0 {
+                    *frame = 1;
+                }
+                return Some(true);
+            }
+            if vy > 0.0 {
+                *fc += 1.0;
+            } else if vy < 0.0 {
+                *fc -= 1.0;
+            }
+            if *fc < 6.0 {
+                *frame = 2;
+            } else if *fc < 12.0 {
+                *frame = 3;
+            } else if *fc < 18.0 {
+                *frame = 4;
+            }
+            if *fc < 0.0 {
+                *fc = 0.0;
+            }
+            if *fc > 17.0 {
+                *fc = 17.0;
+            }
+        }
+        // 74908: 221, the squirt (`localAI[2] == 1`) restarts at frame 0 when the AI set `localAI[0]` (on entry).
+        221 => {
+            if pre[2] == 1.0 {
+                if pre[0] == 1.0 {
+                    *frame = 0;
+                }
+                *fc += 1.0;
+                if *fc >= 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = n - 1;
+                }
+            } else {
+                *fc += 1.0;
+                if *fc >= 13.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        // 75445: 127 (Skeletron Prime's head), frames 3-4 and 5 while the Mechdusa is up (`NPC.IsMechQueenUp`), else 0-1 and 2.
+        127 => {
+            let ai1 = input.ai1;
+            if input.extra.mech_queen_up {
+                if ai1 == 0.0 {
+                    *fc += 1.0;
+                    if *fc >= 12.0 {
+                        *fc = 0.0;
+                        *frame += 1;
+                        if *frame >= 5 {
+                            *frame = 3;
+                        }
+                    }
+                } else {
+                    *fc = 0.0;
+                    *frame = 5;
+                }
+            } else if ai1 == 0.0 {
+                *fc += 1.0;
+                if *fc >= 12.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if *frame >= 2 {
+                        *frame = 0;
+                    }
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 2;
+            }
+        }
+        _ => return None,
+    }
+    if let (Some(d), Some(fx)) = (dust, fx) {
+        fx.npc_dust = Some(d);
+    }
+    Some(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::npc_frame::Talk;
 
     fn input(npc_type: i32, vx: f32, vy: f32, ai2: f32) -> FrameInput {
-        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0, wet: false }
+        FrameInput { npc_type, ai_action: 0, velocity: [vx, vy], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0, wet: false, extra: Default::default() }
+    }
+
+    #[test]
+    fn the_snapshot_data_singles_read_the_entry_local_ai_life_wind_and_the_mech_queen() {
+        use crate::npc_frame::FrameExtra;
+        // 121: frame 2 on the call that finds `localAI[0] == 0` on entry; not again once the simulation set it.
+        let mut st = FrameState::default();
+        assert!(advance(&input(121, 0.0, 0.0, 0.0), &mut st, None));
+        assert_eq!(st.frame, 2);
+        let mut st = FrameState::default();
+        let set = FrameInput { extra: FrameExtra { local_ai_pre: [1.0, 0.0, 0.0, 0.0], ..FrameExtra::default() }, ..input(121, 0.0, 0.0, 0.0) };
+        assert!(advance(&set, &mut st, None));
+        assert_eq!(st.frame, 0);
+        // 133: the second pair of frames below half life.
+        let hurt = FrameInput { extra: FrameExtra { life: 10, life_max: 100, ..FrameExtra::default() }, ..input(133, 1.0, 0.0, 0.0) };
+        let mut st = FrameState::default();
+        assert!(advance(&hurt, &mut st, None));
+        assert_eq!(st.frame, 2);
+        // 628 faces away from the wind.
+        let windy = FrameInput { extra: FrameExtra { wind: 0.5, ..FrameExtra::default() }, ..input(628, 0.0, 0.0, 0.0) };
+        let mut st = FrameState::default();
+        assert!(advance(&windy, &mut st, None));
+        assert_eq!(st.sprite_direction, -1);
+        // 127 holds frame 5 at `ai[1] != 0` while the Mechdusa is up, else frame 2.
+        let spin = FrameInput { ai1: 1.0, ..input(127, 0.0, 0.0, 0.0) };
+        let mut st = FrameState::default();
+        assert!(advance(&spin, &mut st, None));
+        assert_eq!(st.frame, 2);
+        let mech = FrameInput { extra: FrameExtra { mech_queen_up: true, ..FrameExtra::default() }, ..spin };
+        assert!(advance(&mech, &mut st, None));
+        assert_eq!(st.frame, 5);
     }
 
     #[test]

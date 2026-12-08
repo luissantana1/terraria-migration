@@ -658,6 +658,7 @@ internal sealed class DrawProbeGame : Main
 						+ " ai2=" + s.ai[2].ToString("R", ic) + " ai3=" + s.ai[3].ToString("R", ic) + " localAI0=" + s.localAI[0].ToString("R", ic)
 						+ " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
 						+ " whoAmI=" + s.whoAmI
+						+ " tnvi=" + s.townNpcVariationIndex + " alt=" + s.altTexture
 						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)
 						+ " oldpos=" + string.Join(";", Array.ConvertAll(s.oldPos, vv => vv.X.ToString("R", ic) + ":" + vv.Y.ToString("R", ic))));
@@ -689,6 +690,7 @@ internal sealed class DrawProbeGame : Main
 				fn.aiAction = (tk >= 30 && tk < 38) ? 1 : 0;
 				fn.direction = (tk / 25) % 2 == 0 ? 1 : -1;
 				int pre = fn.spriteDirection;
+				string preLai = PreLocalAI(fn);
 				int dustB = CountActiveDust(139, 142) + CountActiveDust(216, 216);
 				int goreB = CountActiveGore(580, 582);
 				int emoteB = EmoteBubble.byID.Count;
@@ -701,7 +703,7 @@ internal sealed class DrawProbeGame : Main
 					Console.WriteLine("[sweep-throw] type " + t + " frame tk " + tk + " " + e.GetType().Name + " at " + FirstFrames(e));
 					break;
 				}
-				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic) + " wet=0"
+				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic) + " ai2=" + fn.ai[2].ToString("R", ic) + " ai0=" + fn.ai[0].ToString("R", ic) + " wet=0" + preLai + PostState(fn)
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 			if (frameThrewAt >= 0) continue;
@@ -731,6 +733,7 @@ internal sealed class DrawProbeGame : Main
 				}
 				float a0 = fn.ai[0], a1 = fn.ai[1], a2 = fn.ai[2], a3 = fn.ai[3], l0 = fn.localAI[0], l2 = fn.localAI[2], l3 = fn.localAI[3];
 				int pre = fn.spriteDirection;
+				string preLai = PreLocalAI(fn);
 				int dustB = CountActiveDust(139, 142) + CountActiveDust(216, 216);
 				int goreB = CountActiveGore(580, 582);
 				int emoteB = EmoteBubble.byID.Count;
@@ -742,11 +745,27 @@ internal sealed class DrawProbeGame : Main
 					break;
 				}
 				Console.WriteLine("[frame-seq] npc " + t + " t=" + tk + " ph=ai vx=" + fn.velocity.X.ToString("R", ic) + " vy=" + fn.velocity.Y.ToString("R", ic) + " ai=" + fn.aiAction + " dirIn=" + fn.direction + " pre=" + pre + " dir=" + fn.spriteDirection + " index=" + (fn.frame.Height > 0 ? fn.frame.Y / fn.frame.Height : -1) + " fy=" + fn.frame.Y + " counter=" + fn.frameCounter.ToString("R", ic)
-					+ " ai0=" + a0.ToString("R", ic) + " ai1=" + a1.ToString("R", ic) + " ai2=" + a2.ToString("R", ic) + " ai3=" + a3.ToString("R", ic) + " lai0=" + l0.ToString("R", ic) + " lai2=" + l2.ToString("R", ic) + " lai3=" + l3.ToString("R", ic) + " wet=" + (seg == 8 ? 1 : 0)
+					+ " ai0=" + a0.ToString("R", ic) + " ai1=" + a1.ToString("R", ic) + " ai2=" + a2.ToString("R", ic) + " ai3=" + a3.ToString("R", ic) + " lai0=" + l0.ToString("R", ic) + " lai2=" + l2.ToString("R", ic) + " lai3=" + l3.ToString("R", ic) + " wet=" + (seg == 8 ? 1 : 0) + preLai + PostState(fn)
 					+ " fxdust=" + (CountActiveDust(139, 142) + CountActiveDust(216, 216) - dustB) + " fxgore=" + (CountActiveGore(580, 582) - goreB) + " fxemote=" + (EmoteBubble.byID.Count - emoteB));
 			}
 		}
+		Console.WriteLine("[sweep] world getGoodWorld=" + (Main.getGoodWorld ? 1 : 0) + " mechQueenUp=" + (NPC.IsMechQueenUp ? 1 : 0) + " wind=" + Main.WindForVisuals.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
 		Console.WriteLine("[sweep] types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows + " frame-throws " + frameThrows);
+	}
+
+	// Plan 69 (7c part 5, snapshot data): the localAI[] on entry to FindFrame (`pa0`..`pa3`, the snapshot's `local_ai_pre`) and
+	// after it (`pl0`..`pl3`), with life, lifeMax and Main.WindForVisuals, on every [frame-seq] line.
+	private static string PreLocalAI(NPC n)
+	{
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		return " pa0=" + n.localAI[0].ToString("R", ic) + " pa1=" + n.localAI[1].ToString("R", ic) + " pa2=" + n.localAI[2].ToString("R", ic) + " pa3=" + n.localAI[3].ToString("R", ic);
+	}
+
+	private static string PostState(NPC n)
+	{
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		return " pl0=" + n.localAI[0].ToString("R", ic) + " pl1=" + n.localAI[1].ToString("R", ic) + " pl2=" + n.localAI[2].ToString("R", ic) + " pl3=" + n.localAI[3].ToString("R", ic)
+			+ " life=" + n.life + " lifeMax=" + n.lifeMax + " wind=" + Main.WindForVisuals.ToString("R", ic) + " rotOut=" + n.rotation.ToString("R", ic);
 	}
 
 	private static int CountActiveDust(int lo, int hi)

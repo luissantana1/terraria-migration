@@ -83,6 +83,11 @@ internal static unsafe class SimHost
 		// Snapshot version 8 (plan 69, 7c part 4, side fix): the emote counters on entry to this tick's FindFrame: the NPC's
 		// localAI[2], localAI[3], then its neighbour's (Main.npc[ai[2]]). Zero for other rows and for NPCs whose FindFrame did not run.
 		public fixed float EmotePre[4];
+		// Snapshot version 9 (plan 69, 7c part 5, snapshot data): an NPC's localAI[0..3] on entry to this tick's FindFrame (the
+		// values vanilla's FindFrame reads; status bit 12 says the call ran this tick), its townNpcVariationIndex and altTexture.
+		public fixed float LocalAiPre[4];
+		public int TownVariant;
+		public int AltTexture;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -140,7 +145,7 @@ internal static unsafe class SimHost
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_publish();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern uint trs_sim_snapshot_version();
 	// The snapshot layout version this file packs (SNAP_VERSION in terraria_rs/src/sim/snapshot.rs).
-	internal const uint SnapVersion = 8;
+	internal const uint SnapVersion = 9;
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read(NativeWorldSnap* world, NativeEntitySnap* rows, int capacity, out int count);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_sim_snapshot_push_trails(NativeTrailRow* rows, int count, NativeTrailPoint* points, int npoints);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] internal static extern int trs_sim_snapshot_read_trails(NativeTrailRow* rows, int rowCapacity, NativeTrailPoint* points, int pointCapacity, out int rowCount, out int pointCount);
@@ -247,6 +252,10 @@ internal static unsafe class SimHost
 		PublishSnapshot();
 		SimEffects.Play();
 		if (SimSnapshotSweep.On) SimSnapshotSweep.Check();
+		// The pre-FindFrame captures belong to this tick's rows: cleared after the publish and the sweep's read-back.
+		Array.Clear(_emotePre, 0, _emotePre.Length);
+		Array.Clear(_framePre, 0, _framePre.Length);
+		Array.Clear(_framePreRan, 0, _framePreRan.Length);
 	}
 
 	private static void PublishSnapshot()
@@ -275,7 +284,6 @@ internal static unsafe class SimHost
 		PackTrails(out nt, out np);
 		fixed (NativeTrailRow* pr = _trailRows) fixed (NativeTrailPoint* pp = _trailPoints) trs_sim_snapshot_push_trails(pr, nt, pp, np);
 		trs_sim_snapshot_publish();
-		Array.Clear(_emotePre, 0, _emotePre.Length);
 		Entities += n;
 		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np);
 	}
@@ -407,6 +415,8 @@ internal static unsafe class SimHost
 		if (n.poisoned) b |= 1u << 8;
 		if (n.boss) b |= 1u << 9;
 		if (n.wet) b |= 1u << 11; // plan 69 (7c part 5): the swimmers' FindFrame and draw offsets read it
+		int w = n.whoAmI;
+		if (w >= 0 && w < _framePreRan.Length && _framePreRan[w]) b |= 1u << 12; // version 9: FindFrame ran this tick (LocalAiPre is set)
 		return b;
 	}
 
@@ -450,6 +460,10 @@ internal static unsafe class SimHost
 		Set(32, NPC.downedEmpressOfLight);
 		Set(33, NPC.downedQueenSlime);
 		Set(34, NPC.downedDeerclops);
+		// Version 9 (plan 69, 7c part 5, snapshot data): Main.getGoodWorld (Golem's draws) and NPC.IsMechQueenUp (Skeletron Prime's
+		// FindFrame and draws).
+		Set(35, Main.getGoodWorld);
+		Set(36, NPC.IsMechQueenUp);
 		return b;
 	}
 
@@ -491,6 +505,10 @@ internal static unsafe class SimHost
 		r.AiStyle = n.aiStyle;
 		r.Status = NpcStatus(n);
 		if (i * 4 + 3 < _emotePre.Length) for (int k = 0; k < 4; k++) r.EmotePre[k] = _emotePre[i * 4 + k];
+		if (i * 4 + 3 < _framePre.Length) for (int k = 0; k < 4; k++) r.LocalAiPre[k] = _framePre[i * 4 + k];
+		r.LifeMax = n.lifeMax; // version 9: an NPC's lifeMax too (133's and 262's frames, 346's tank read life against it)
+		r.TownVariant = n.townNpcVariationIndex;
+		r.AltTexture = n.altTexture;
 		return r;
 	}
 
@@ -498,6 +516,21 @@ internal static unsafe class SimHost
 	// increments (NPC.cs 70297-70300), and nothing before that branch writes them, so the values on entry are the ones the
 	// branch reads. NpcUpdateBridge records them before each FindFrame (CaptureEmotePre); the rows carry them; cleared per publish.
 	private static readonly float[] _emotePre = new float[256 * 4];
+
+	// Snapshot version 9 (plan 69, 7c part 5, snapshot data). Every NPC's localAI[0..3] on entry to its FindFrame: the draw-time
+	// FindFrame reads them (121/660's one-shot start frame, 144's idle counter, 221's flag from the AI, 516's random start).
+	// NpcUpdateBridge records them before each FindFrame (CaptureFramePre); cleared after the tick's snapshot (and its sweep).
+	private static readonly float[] _framePre = new float[256 * 4];
+	private static readonly bool[] _framePreRan = new bool[256];
+
+	internal static void CaptureFramePre(NPC n)
+	{
+		if (!On) return;
+		int w = n.whoAmI;
+		if (w < 0 || w >= _framePreRan.Length) return;
+		for (int k = 0; k < 4; k++) _framePre[w * 4 + k] = n.localAI[k];
+		_framePreRan[w] = true;
+	}
 
 	internal static void CaptureEmotePre(NPC n)
 	{

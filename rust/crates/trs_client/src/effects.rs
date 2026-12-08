@@ -301,6 +301,22 @@ impl Effects {
                     dust.velocity = Vec2::new(dust.velocity.x * d.slow, dust.velocity.y * d.slow);
                 }
             }
+            // The snapshot-data singles' `Dust.NewDust` (plan 69, 7c part 5: 60, 150, 151, 589, 634): `offset` is the absolute
+            // position and `size` the box (the NPC layer resolves both); then `noGravity`, `noLight` and the velocity times `slow`.
+            if let Some(d) = p.fx.npc_dust {
+                for _ in 0..d.count {
+                    self.made[0] += 1;
+                    let (w, h) = d.size.unwrap_or((0, 0));
+                    let spawn = Spawn { width: w, height: h, speed_x: d.speed[0], speed_y: d.speed[1], alpha: d.alpha, scale: d.scale, ..Spawn::at(Vec2::new(d.offset[0], d.offset[1]), d.kind) };
+                    let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, spawn);
+                    let dust = &mut self.dust.dust[i];
+                    dust.no_gravity = d.no_gravity;
+                    dust.no_light = d.no_light;
+                    if d.slow != 1.0 {
+                        dust.velocity = Vec2::new(dust.velocity.x * d.slow, dust.velocity.y * d.slow);
+                    }
+                }
+            }
             if let Some((emote, time)) = p.fx.emote {
                 self.made[3] += 1;
                 self.emotes.new_bubble(emote, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);
