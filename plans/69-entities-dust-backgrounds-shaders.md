@@ -3530,3 +3530,35 @@ byte-identical to the base.
 
 Status from the port run `g20`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
 byte-identical to the base.
+
+## Handoff (2026-12-08, after the bosses and singles batches 1-6)
+
+- **Numbers.** Sweep **641 PASS**, NO_PORT_PATH **52**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0.
+  `PORTED_DRAW` **640**. Status from the port run `g20` (vanilla `g1`/`g2`, not rerun). Commits `5d93429`, `112b019`, `6a4beaf`,
+  `086dcc7`, `84a58a4`, `81c0243`.
+- **Where the code is.** `trs_present/src/npc_draw_boss.rs` (`boss_draw`, `covers`, `textures_of`, `BossCtx`, `OtherNpc`), drawn
+  instead of the generic chain by the checker (`examples/npc_sweep_check.rs`, other sheets named 7_000_000 + n) and the client
+  (`trs_client/src/npcs.rs`, the `npc_draw_boss::covers` arm). Frames in `npc_frame_singles.rs` (`SINGLES` 327), 23 in the flyer
+  group of `npc_frame.rs` (`FrameEffects::meteor_dust`). The client's single NPC dust is `PendingEffect::arm_dust: NpcDust` (the
+  Prime arms, 36's joint, 23's trail).
+- **The group: 45 of 61 PASS.** Left, and why:
+  - 246, 247, 248, 249 (Golem's head and fists): `Main.getGoodWorld` (247/248's chain, 246/249's lights; not in the snapshot) and
+    246/249's `Main.mouseTextColor` (the UI pulse) for the light colour.
+  - 325, 327 (Mourning Wood, Pumpking): `Main.rand` in the draw (the face copies' jitter).
+  - 516: `FindFrame` draws `Main.rand` and writes `localAI[1]` (the start frame).
+  - 396, 397, 398, 400 (Moon Lord's parts): `GetMoonLordColoring` reads `MoonLordScreenShaderData.LatestFilterStrength` (a
+    shader filter's state, 7g); 396 and 400 also read `Main.player[target]`, and the hands/core read each other's state.
+  - 548 (Eternia Crystal): the `CrystalWin` scene filter (7g) at `ai[1] == 2` and `dontTakeDamageFromHostiles` (not in the
+    snapshot).
+  - 594 (the windy balloon): its slave slime (`AI_113_WindyBalloon_GetSlaveNPC`: `Main.npc[ai[3]]`, a type 1 at `ai[0] == -999`)
+    is drawn with the slave's `GetAlpha`/`GetColor`, scale and held item; the layer would need the slave's full draw state. Its
+    `frame.Y` is the raw column `(int)ai[2]` (`Frame(8, 1, frame.Y)`): the sweep's `RAW_FRAME` would need it too.
+  - 636 (Empress of Light): `GameShaders` and `NPC.ShouldEmpressBeEnraged()` (`DrawNPCDirect_HallowBoss`).
+  - 657 (Queen Slime): `GameShaders` (its crystal and wings) and `DrawNPCDirect_QueenSlimeWings`.
+  - 696: UNSTABLE in vanilla (draws from a source the probe does not seed) and `DrawTemporaryBubble`.
+- **Checked but not compared by the sweep** (ported literally): 346's `SantaTank` below half life (the probe's NPCs are at full
+  life), 549's elder eye (`DrawElderEye` draws on `Main.spriteBatch`, outside the probe's record), 23's dust (the probe counts only
+  the dust kinds 139-142 and 216), 440 in expert mode (the probe's world is not expert).
+- **Next.** The snapshot-data group (handoff of 2026-12-07: `townNpcVariationIndex`, `altTexture`, `IsMechQueenUp`, tiles,
+  `Main.rand`, accumulated `rotation`, `localAI` writes, `life`, wind) plus `getGoodWorld` and `mouseTextColor` for the Golem;
+  the shader types (636, 657, the Moon Lord's colouring, 548's filter, 681, the pillars) with 7g.
