@@ -152,8 +152,22 @@ pub struct PendingEffect {
     pub neighbour: Option<usize>,
     /// `oldPos[3] - position` (574/575's flame dust pairs), from the trail table; `None` without that trail point.
     pub old_delta: Option<[f32; 2]>,
-    /// A Skeletron Prime arm's dust (`PrimeArm::dust`: position and speed), once per tick; vanilla spawns it in the draw.
-    pub arm_dust: Option<([f32; 2], [f32; 2])>,
+    /// One `Dust.NewDust` of an NPC: a Skeletron Prime arm's or Skeletron hand's (`PrimeArm::dust`, once per tick; vanilla spawns
+    /// it in the draw) or 23's (`FindFrame`).
+    pub arm_dust: Option<NpcDust>,
+}
+
+/// `Dust.NewDust(at, size.0, size.1, kind, speed.X, speed.Y, alpha, default, scale)` with `noGravity`, then the dust's velocity
+/// times `slow`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NpcDust {
+    pub at: [f32; 2],
+    pub size: (i32, i32),
+    pub kind: i32,
+    pub speed: [f32; 2],
+    pub alpha: i32,
+    pub scale: f32,
+    pub slow: f32,
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -471,15 +485,28 @@ impl Npcs {
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
                     let old_delta = fx.flame.and_then(|_| trail_of(&self.trail_rows, &self.trail_points, r.index as i32)).and_then(|t| t.get(3)).map(|p| [p.x - r.cur[0], p.y - r.cur[1]]);
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index), old_delta, arm_dust: None });
+                    // 23's dust (NPC.cs 74955-74961) at `position - velocity` with the tick's velocity.
+                    let arm_dust = fx.meteor_dust.then(|| NpcDust {
+                        at: [r.cur[0] - r.velocity[0], r.cur[1] - r.velocity[1]],
+                        size: (r.width, r.height),
+                        kind: 6,
+                        speed: [r.velocity[0] * 0.2, r.velocity[1] * 0.2],
+                        alpha: 100,
+                        scale: 2.0,
+                        slow: 0.3,
+                    });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index), old_delta, arm_dust });
                 }
-                // A Prime arm's dust: vanilla spawns it in the draw (once a frame at 60 fps); here once a tick, from the tick's positions.
-                if (128..=131).contains(&r.type_) {
+                // A Prime arm's or Skeletron hand's dust: vanilla spawns it in the draw (once a frame at 60 fps); here once a tick, from
+                // the tick's positions (Prime: kind 6, scale 2.5; the hand, 36: kind 5, scale 2).
+                if (128..=131).contains(&r.type_) || r.type_ == 36 {
                     let head = (r.ai[1] >= 0.0).then(|| r.ai[1] as usize).and_then(|i| self.rows.iter().find(|x| x.index == i));
                     if let Some(h) = head {
                         let arm = trs_present::npc_draw::prime_arm(r.cur, r.width, r.ai[0], h.cur, (h.width, h.height));
                         let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                        out.push(PendingEffect { index: r.index, center, direction: r.direction, fx: FrameEffects::default(), pick: None, neighbour: None, old_delta: None, arm_dust: Some(arm.dust) });
+                        let (kind, scale) = if r.type_ == 36 { (5, 2.0) } else { (6, 2.5) };
+                        let dust = NpcDust { at: arm.dust.0, size: (30, 10), kind, speed: arm.dust.1, alpha: 0, scale, slow: 1.0 };
+                        out.push(PendingEffect { index: r.index, center, direction: r.direction, fx: FrameEffects::default(), pick: None, neighbour: None, old_delta: None, arm_dust: Some(dust) });
                     }
                 }
             }
@@ -655,7 +682,15 @@ impl Npcs {
                                 active: true,
                             })
                     };
-                    let ctx = trs_present::npc_draw_boss::BossCtx { trail: &trail, rots: &rots, named: &|name: &str| named.get(name).copied(), light_at: &light_at, npc: &npc };
+                    let ctx = trs_present::npc_draw_boss::BossCtx {
+                        trail: &trail,
+                        rots: &rots,
+                        named: &|name: &str| named.get(name).copied(),
+                        light_at: &light_at,
+                        npc: &npc,
+                        direction: r.direction,
+                        life: (r.snap.life, r.snap.life_max),
+                    };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }
                 // 384 draws nothing of its own (Main.cs 25415): the 383 it is linked to draws its sheet.
@@ -874,7 +909,9 @@ mod tests {
             if !advance_fx(&input, &mut state, &mut rng, &mut fx) {
                 continue;
             }
-            assert_eq!(fx, FrameEffects::default(), "type {t} spawns effects at idle");
+            // 23 (the meteor head) spawns its dust on every call (NPC.cs 74955-74961), idle or not.
+            let idle = if t == 23 { FrameEffects { meteor_dust: true, ..FrameEffects::default() } } else { FrameEffects::default() };
+            assert_eq!(fx, idle, "type {t} spawns effects at idle");
             if skeleton {
                 let hold = FrameInput { ai0: 1001.0, ..input };
                 let mut fx = FrameEffects::default();
@@ -1011,7 +1048,7 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, flame: None },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, flame: None, meteor_dust: false },
             pick: None,
             neighbour: None,
             old_delta: None,

@@ -194,6 +194,9 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             named: &named,
             light_at: &|_, _| light,
             npc: &|_| trs_present::npc_draw_boss::OtherNpc::default(),
+            // The probe sets `direction = spriteDirection`; its NPCs are fresh from `SetDefaults` (`life == lifeMax`).
+            direction: n.sprite_direction,
+            life: (1, 1),
         };
         trs_present::npc_draw_boss::boss_draw(&n, TextureId(npc_type as u32), (tw, th), &ctx, &mut out);
     } else if npc_type == 384 {
@@ -374,6 +377,7 @@ fn main() {
                 st.sprite_direction,
                 st.frame_counter,
                 handled,
+                // The probe counts the dust kinds 139-142 and 216 only (not 23's kind 6).
                 fx.dust + if fx.burst.is_some() { 8 } else { 0 },
                 if fx.gore_type.is_some() { 1 } else { 0 },
                 // Bubbles: one for `emote`, one for `pick_bubble`, two for the `pair` of 16.

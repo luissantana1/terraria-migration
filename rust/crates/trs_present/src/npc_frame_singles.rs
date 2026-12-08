@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 308] = [
+pub const SINGLES: [i32; 313] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -38,6 +38,7 @@ pub const SINGLES: [i32; 308] = [
     618, 521, 523, 558, 559, 560, 574, 575, 620, 564, 565, 661, // the echo block's rest
     129, 130, // the Prime arms with their own blocks
     50, 69, // 74327, 75238
+    36, 346, 655, 315, 356, // 67643, 73314, 73185, 75412, 73684
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
@@ -1327,7 +1328,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             }
             *frame = *fc as i32 / num193;
         }
-        444 | 653 | 661 => {
+        356 | 444 | 653 | 661 => {
             // `rotation = velocity.X * 0.3f`: see `npc_frame::frame_rotation`.
             let num144 = 7;
             *facing = dir;
@@ -1344,6 +1345,10 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 if *fc >= f64::from(num144 * 4 - 1) {
                     *fc = 0.0;
                 }
+            }
+            // NPC.cs 73713-73716: 356's butterfly kind (`ai[2]`) picks its three rows (`(int)(num * 3 * (ai[2] - 1))`, in rows).
+            if t == 356 {
+                *frame += (3f32 * (ai2 - 1f32)) as i32;
             }
         }
         250 | 264 | 268 => {
@@ -1963,6 +1968,106 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             } else {
                 *fc = 0.0;
                 *frame = frame_count(t) - 1;
+            }
+        }
+        36 => {
+            // `RedHatSkeletronAdjustmentsEnabled()` is `localAI[3] == 1` for 36 (NPC.cs 67534).
+            if input.local_ai3 == 1.0 {
+                *frame = 1;
+            }
+        }
+        346 => {
+            if ai0 == 1.0 {
+                *facing = dir;
+                *fc += 1.0;
+                if *fc > 2.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 8 {
+                    *frame = 6;
+                }
+                if *frame < 6 {
+                    *frame = 6;
+                }
+                return true;
+            }
+            if vx == 0.0 {
+                *fc = 0.0;
+                return true;
+            }
+            *facing = dir;
+            *fc += 1.0;
+            *fc += f64::from(vx.abs() / 2.0);
+            if *fc > 4.0 {
+                *frame += 1;
+                *fc = 0.0;
+            }
+            if *frame > 5 {
+                *frame = 1;
+            }
+            if *frame < 1 {
+                *frame = 1;
+            }
+        }
+        655 => {
+            if vy > 1.0 {
+                *fc += 1.0;
+                let num50 = 6.0;
+                if *fc < num50 {
+                    *frame = 4;
+                    return true;
+                }
+                *frame = 5;
+                if *fc >= num50 * 2.0 - 1.0 {
+                    *fc = 0.0;
+                }
+            } else {
+                if !(vx != 0.0 || vy != 0.0) {
+                    return true;
+                }
+                *fc += 1.0;
+                let k = |m: f64| 10.0 * m;
+                if *fc < k(1.0) {
+                    *frame = 0;
+                } else if *fc < k(2.0) {
+                    *frame = 1;
+                } else if *fc < k(3.0) {
+                    *frame = 2;
+                } else if *fc < k(4.0) {
+                    *frame = 3;
+                } else if *fc < k(5.0) {
+                    *frame = 2;
+                } else {
+                    *frame = 1;
+                    if *fc >= k(6.0) - 1.0 {
+                        *fc = 0.0;
+                    }
+                }
+            }
+        }
+        315 => {
+            if vy == 0.0 || input.wet {
+                if vx < -1.0 {
+                    *facing = -1;
+                } else if vx > 1.0 {
+                    *facing = 1;
+                } else {
+                    *facing = dir;
+                }
+            }
+            if vy != 0.0 {
+                *frame = 0;
+                *fc = 0.0;
+                return true;
+            }
+            *fc += f64::from(vx.abs());
+            if *fc >= 8.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame > 10 {
+                    *frame = 1;
+                }
             }
         }
         101 => {

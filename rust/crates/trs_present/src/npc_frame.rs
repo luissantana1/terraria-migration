@@ -50,6 +50,9 @@ pub struct FrameEffects {
     pub pair: Option<EmotePair>,
     /// 574/575's flame dust this tick (NPC.cs 68790-68840), if any.
     pub flame: Option<FlameDust>,
+    /// 23's dust this call (NPC.cs 74955-74961): `Dust.NewDust(position - velocity, width, height, 6, velocity * 0.2, 100,
+    /// default, 2f)`, no gravity, its velocity times 0.3.
+    pub meteor_dust: bool,
 }
 
 /// 574/575's flame dust (NPC.cs 68790-68840), at `vector4 = Center + offset`. `burst`: the 8 dust (kind 6, alpha 100,
@@ -487,7 +490,7 @@ const TOWN_AIRBORNE_ZERO: [i32; 14] = [44, 77, 120, 140, 159, 167, 197, 201, 202
 const TOWN_SLIME_GROUP: [i32; 8] = [670, 678, 679, 680, 681, 682, 683, 684];
 
 /// The flyer group of vanilla's `case 2:` whose frame part this step ports.
-const FLYER_GROUP: [i32; 9] = [2, 169, 190, 191, 192, 193, 194, 317, 318];
+const FLYER_GROUP: [i32; 10] = [2, 23, 169, 190, 191, 192, 193, 194, 317, 318];
 
 /// Faeling (677), its own `case 677:` (NPC.cs 73655-73666): the 4x5 sheet's cell row `frame.Y` (0..4, not pixels) and the
 /// `spriteDirection` from `direction`. Draw-only (no AI reads its frame; see the plan's 7c part 3 status).
@@ -537,6 +540,12 @@ fn advance_with(input: &FrameInput, state: &mut FrameState, mut effects: Option<
     }
     if FLYER_GROUP.contains(&input.npc_type) {
         if input.texture_loaded {
+            // 23 (NPC.cs 74955-74961): one dust a call, before the frame (see `FrameEffects::meteor_dust`).
+            if input.npc_type == 23 {
+                if let Some((_, fx)) = effects.as_mut() {
+                    fx.meteor_dust = true;
+                }
+            }
             flyer_group(input, state);
         }
         return true;
@@ -2313,7 +2322,7 @@ fn flyer_group(input: &FrameInput, state: &mut FrameState) {
 /// `rotation` as the frame layer sets it (draw-time `FindFrame` writes); the other types keep the snapshot's (drawn).
 /// * 417 SolarSroller: upright at `ai[0]` 0 (NPC.cs 71113, `rotation = 0`).
 /// * 473-476 (the mimics): `rotation = 0` at `ai[0]` 0, 7, 1, 8, 2, 6, 3 and 4.1, and at 4 with `ai[2] == 1` (NPC.cs 72076-72230).
-/// * 444, 653, 661: `rotation = velocity.X * 0.3f` (NPC.cs 73691).
+/// * 356, 444, 653, 661: `rotation = velocity.X * 0.3f` (NPC.cs 73691).
 /// * 558-560: along the velocity at `ai[0]` 2, else `velocity.X * 0.1f` (NPC.cs 68715).
 /// * `rotation = velocity.X * k` every call: 61, 252, 301, 74, 297, 298, 442, 671-675, 62, 66, 156, 75, 152, 158, 226 and the bat
 ///   block 48, 49, 51, 93, 316, 664 (k 0.1); 210, 211 (0.2); 122 (0.05); 330, 490 (0.15) (NPC.cs 74484-75850).
@@ -2330,7 +2339,7 @@ pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation:
         }
         417 if ai0 == 0.0 => 0.0,
         473..=476 if [0.0, 7.0, 1.0, 8.0, 2.0, 6.0, 3.0, 4.1].contains(&ai0) || (ai0 == 4.0 && ai[2] == 1.0) => 0.0,
-        444 | 653 | 661 => velocity[0] * 0.3,
+        356 | 444 | 653 | 661 => velocity[0] * 0.3,
         // 558-560 (NPC.cs 68715): along the velocity (turned by pi when moving left) at `ai[0]` 2, else `velocity.X * 0.1f`.
         558..=560 => {
             if ai0 == 2.0 {

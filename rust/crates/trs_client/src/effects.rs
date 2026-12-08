@@ -289,12 +289,17 @@ impl Effects {
                     }
                 }
             }
-            // A Skeletron Prime arm's dust (Main.cs 23062-23064): kind 6, 30 x 10, scale 2.5, no gravity.
-            if let Some((at, speed)) = p.arm_dust {
+            // An NPC's single dust: a Skeletron Prime arm's (Main.cs 23062-23064: kind 6, 30 x 10, scale 2.5), a Skeletron hand's
+            // (22974-22976: kind 5, scale 2) or 23's (NPC.cs 74955-74961: kind 6, alpha 100, scale 2, velocity * 0.3); no gravity.
+            if let Some(d) = p.arm_dust {
                 self.made[0] += 1;
-                let spawn = Spawn { width: 30, height: 10, speed_x: speed[0], speed_y: speed[1], scale: 2.5, ..Spawn::at(Vec2::new(at[0], at[1]), 6) };
+                let spawn = Spawn { width: d.size.0, height: d.size.1, speed_x: d.speed[0], speed_y: d.speed[1], alpha: d.alpha, scale: d.scale, ..Spawn::at(Vec2::new(d.at[0], d.at[1]), d.kind) };
                 let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, spawn);
-                self.dust.dust[i].no_gravity = true;
+                let dust = &mut self.dust.dust[i];
+                dust.no_gravity = true;
+                if d.slow != 1.0 {
+                    dust.velocity = Vec2::new(dust.velocity.x * d.slow, dust.velocity.y * d.slow);
+                }
             }
             if let Some((emote, time)) = p.fx.emote {
                 self.made[3] += 1;

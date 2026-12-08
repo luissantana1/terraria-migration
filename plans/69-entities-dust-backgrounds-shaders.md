@@ -3412,3 +3412,35 @@ checker gives the probe's blank `Main.npc[i]` and the stub light, and names the 
 
 Status from the port run `g11`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
 byte-identical to the base.
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 2: 23, 36, 315, 346, 356, 655, 690): 625 PASS
+
+**Draw** (`npc_draw_boss.rs`; `BossCtx` gains `direction` and `life`/`lifeMax`):
+- 36 (Main.cs 22933-22979): the Skeletron hand's two bones towards `Main.npc[ai[1]]` (the Prime arm geometry, `prime_arm`),
+  `Arm_Bone_3` while `localAI[3] == 1`, cut with `Arm_Bone`'s size; then the body. Its blood dust (kind 5, scale 2): the client
+  spawns it once a tick as for the Prime arms (`PendingEffect::arm_dust`, now an `NpcDust` with kind, size, alpha, scale);
+  `VALIDATION_RULES.md`'s Prime-arm row now names 36 too.
+- 315 and 346 (26639-26658): the body, then `GlowMask[255]` / `[254]` four times at `UnitX.RotatedBy(i * pi / 2) * 2` (`* 4`) in
+  (64, 64, 64, 0) and once in (200, 200, 200, 200) / (200, 200, 200, 100). 346 below half life draws `SantaTank` instead of
+  the body (25659-25662; the client reads `life`/`lifeMax` from the snapshot; the probe's NPCs are at full life, so the sweep
+  checks the body branch only).
+- 356 (25663-25667): the body one pixel shorter. 360 and 655 (25668-25706): upside down at `ai[2] == 0` takes `num47 = 2`, on a
+  wall one pixel towards it; 655 in `GetAlpha(Color.Orange)`. (360 was passing with the generic draw at the probe's states; it
+  now takes this branch too, so its wall and ceiling states match vanilla as well.)
+- 690 (23877-23906): the statue's six `Tiles_105` cells by `ai[1]` and `direction`, no body.
+
+**Frames:** 36 (NPC.cs 67643, `RedHatSkeletronAdjustmentsEnabled()` is `localAI[3] == 1` for 36), 346 (73314), 655 (73185), 315
+(75412), 356 (joins 444/653/661 at 73684, with its `ai[2]` row offset and `rotation = velocity.X * 0.3`), 23 (joins the flyer group
+at 74942; its dust per call, `FrameEffects::meteor_dust`, is spawned by the client's effects layer: kind 6 at `position -
+velocity`, alpha 100, scale 2, velocity * 0.3; the probe counts only the dust kinds 139-142 and 216, so the sweep does not
+compare this one).
+
+| Measure | Before (`5d93429`) | After |
+|---|---|---|
+| PASS | 618 | **625** (+23, 36, 315, 346, 356, 655, 690) |
+| NO_PORT_PATH | 75 | 68 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 617 | **624** |
+
+Status from the port run `g13`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
+byte-identical to the base.

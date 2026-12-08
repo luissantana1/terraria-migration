@@ -38,11 +38,15 @@ pub struct BossCtx<'a> {
     pub light_at: &'a dyn Fn(i32, i32) -> Rgba,
     /// `Main.npc[i]` (a blank NPC for an empty slot).
     pub npc: &'a dyn Fn(i32) -> OtherNpc,
+    /// `direction` (the draw's `spriteDirection` is in [`NpcDraw`]).
+    pub direction: i32,
+    /// `life` and `lifeMax`.
+    pub life: (i32, i32),
 }
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -63,6 +67,10 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         101 => &["Images/Chain10", "Images/Chain11"],
         50 => &["Images/Ninja", "Images/Extra_39"],
         69 => &["Images/AntlionBody"],
+        36 => &["Images/Arm_Bone", "Images/Arm_Bone_3"],
+        315 => &["Images/Glow_255"],
+        346 => &["Images/Glow_254", "Images/SantaTank"],
+        690 => &["Images/Tiles_105"],
         _ => &[],
     }
 }
@@ -498,6 +506,99 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 out.push(sprite(body, full(size), p, npc_color, (0f32 - n.rotation) * 0.3f32, [(size.0 / 2) as f32, (size.1 / 2) as f32], 1f32, false));
             }
             generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 22933-22979: the two bones from the hand towards `Main.npc[ai[1]]` (the head; no `active` test), `Arm_Bone_3` while
+        // `localAI[3] == 1`, cut and centred with `Arm_Bone`'s size, each lit at its place; then the body. The dust of the second
+        // bone is spawned by the caller once a tick ([`crate::npc_draw::PrimeArm::dust`]: kind 5, scale 2).
+        36 => {
+            let sheet = if n.local_ai[3] == 1f32 { "Images/Arm_Bone_3" } else { "Images/Arm_Bone" };
+            if let (Some((bone, _)), Some((_, size))) = ((ctx.named)(sheet), (ctx.named)("Images/Arm_Bone")) {
+                let head = (ctx.npc)(n.ai1 as i32);
+                let arm = crate::npc_draw::prime_arm(n.position, n.width, n.ai0, head.position, (head.width, head.height));
+                crate::npc_draw::prime_arm_draw(n, &arm, bone, size, ctx.light_at, out);
+            }
+            generic_draw(n, tex, tex_size, out);
+        }
+        // Main.cs 26639-26658: the body, then the glow four times at `UnitX.RotatedBy(i * pi / 2) * k` in (64, 64, 64, 0) (k 2 for
+        // 315, 4 for 346) and once in (200, 200, 200, 200) (315) or (200, 200, 200, 100) (346), from the bottom. 346 below half its
+        // life draws `SantaTank` instead of the body (Main.cs 25659-25662).
+        315 | 346 => {
+            let p = post_place(n, tex_size, half);
+            if t == 346 && f64::from(ctx.life.0) < f64::from(ctx.life.1) * 0.5 {
+                if let Some((tank, _)) = (ctx.named)("Images/SantaTank") {
+                    let body = [p[0], p[1] + n.num46 + n.gfx_offset_y];
+                    out.push(sprite(tank, src_of(n), body, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+                }
+            } else {
+                generic_draw(n, tex, tex_size, out);
+            }
+            let (name, k, main) = if t == 315 { ("Images/Glow_255", 2f32, [200, 200, 200, 200]) } else { ("Images/Glow_254", 4f32, [200, 200, 200, 100]) };
+            if let Some((glow, _)) = (ctx.named)(name) {
+                let at = [p[0], p[1] + n.gfx_offset_y];
+                for i in 0..4 {
+                    let r = i as f32 * (PI / 2f32);
+                    let (c, s) = ((r as f64).cos() as f32, (r as f64).sin() as f32);
+                    let rv = [1f32 * c - 0f32 * s, 1f32 * s + 0f32 * c];
+                    out.push(sprite(glow, src_of(n), [at[0] + rv[0] * k, at[1] + rv[1] * k], [64, 64, 64, 0], n.rotation, half, n.scale, flip));
+                }
+                out.push(sprite(glow, src_of(n), at, main, n.rotation, half, n.scale, flip));
+            }
+        }
+        // Main.cs 25663-25667: the body one pixel shorter, no tint.
+        356 => {
+            let mut src = src_of(n);
+            src[3] -= 1f32;
+            out.push(sprite(tex, src, body_place(n, tex_size, half), get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 25668-25706: at `ai[2] == 0`, upside down (`rotation` +-3.14) takes `num47 = 2`, and on a wall (1.57, 4.71) one pixel
+        // towards it; 360 in `GetAlpha(npcColor)`, 655 in `GetAlpha(Color.Orange)`; no tint.
+        360 | 655 => {
+            let mut num227 = 0f32;
+            let mut m = *n;
+            if n.ai2 == 0f32 {
+                if n.rotation == 3.14f32 || n.rotation == -3.14f32 {
+                    m.num47 = 2f32;
+                }
+                if ctx.direction < 0 && (n.rotation == 1.57f32 || n.rotation == 4.71f32) {
+                    num227 = 1f32;
+                }
+                if ctx.direction > 0 && (n.rotation == 1.57f32 || n.rotation == 4.71f32) {
+                    num227 = -1f32;
+                }
+            }
+            let frames = frame_count(t).max(1);
+            let p = [
+                m.position[0] - m.screen[0] + (m.width / 2) as f32 - tex_size.0 as f32 * m.scale / 2f32 + half[0] * m.scale + num227,
+                m.position[1] - m.screen[1] + m.height as f32 - tex_size.1 as f32 * m.scale / frames as f32 + 4f32 + half[1] * m.scale + m.num47 + m.num46 + m.gfx_offset_y,
+            ];
+            let c = if t == 655 { get_alpha(n, [255, 165, 0, 255]) } else { get_alpha(n, npc_color) };
+            out.push(sprite(tex, src_of(n), p, c, n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 23877-23906: the statue's six tiles of `Tiles_105` (style `ai[1]`, the right-facing column at `direction == 1`)
+        // around the centre, 3 px up; no body.
+        690 => {
+            if let Some((tiles, _)) = (ctx.named)("Images/Tiles_105") {
+                let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+                let mut p10 = [c[0] - n.screen[0], c[1] - n.screen[1]];
+                p10[1] -= 3f32;
+                let alpha2 = get_alpha(n, npc_color);
+                let num92 = n.ai1 as i32;
+                let num93 = 55;
+                let num94 = 3;
+                let num95 = num92 % num93;
+                let mut num96 = num92 / num93;
+                if ctx.direction == 1 {
+                    num96 += num94;
+                }
+                for num97 in 0..2 {
+                    for num98 in 0..3 {
+                        let x = num95 * 36 + num97 * 18;
+                        let y2 = num96 * 54 + num98 * 18;
+                        let origin = [(1f32 - num97 as f32) * 16f32, (1.5f32 - num98 as f32) * 16f32];
+                        out.push(sprite(tiles, [x as f32, y2 as f32, 16f32, 16f32], p10, alpha2, n.rotation, origin, 1f32, false));
+                    }
+                }
+            }
         }
         _ => return false,
     }
