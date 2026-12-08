@@ -102,7 +102,7 @@ Sizes are lines of C# unless stated.
 | 7a | **Plumbing.** (i) Snapshot: the fields draw needs, `frame` as an index; the exact field list by grep from the draw code. (ii) `Sprite` gains rotation, origin, flip and a blend mode (one pipeline per mode: premultiplied alpha, additive). (iii) A draw-list module (`trs_present`, see below) that turns a snapshot into `Sprite`s, with stand-in rectangles for every entity. (iv) **Spike:** can vanilla's draw code run headless (FNA with no window, recording SpriteBatch)? Result decides how 7c-7g are checked. | `SimSnapshotSweep` extended to the new fields: 0 mismatches. Pipeline test per blend mode; validation clean. Spike result written into the plan | done (2026-12-06): spike result below; the projectile path records (9, 408, 982); 466 records nothing (DelegateMethods, outside the shim) |
 | 7b | **Dust and gore.** Native pools (6,001 dust, 601 gore, as vanilla). `UpdateDust` and `UpdateGore` as ported functions run at the tick rate on the presentation side, with their light read from the light map and their collision from the tile grid. Spawns from the effect queue (every dust and gore effect kind). Extension slot on each record (§10 rule 5). Draw: `DrawDust` / gore draw as `Sprite`s, additive where vanilla is. | Dump vanilla's `UpdateDust` / `UpdateGore` on seeded dust and gore sets with fixed light, tile and wind inputs (`DUST_DUMP`, the same method as `WORLD_LIGHT_DUMP`); the port runs the same; every field of every slot per tick compared. Target: 0 differences beyond float noise, with the random stream seeded the same on both sides | after 7b, with 7c-7e (dust is in every scene) |
 | 7c | **NPC frames and draw.** (i) Frame selection (`FindFrame`'s logic, index units, the `IsLoaded` gate removed from the simulation) ported into the native NPC module, because the AI reads the frame. (ii) `DrawNPCDirect`, `DrawNPCExtras` and the 7 special draws as draw-command code, with a per-type dispatch table (pre, post and instead hooks, §10). (iii) `FindFrame`'s dust and gore go through the effect queue; the `dust.velocity /= 2` read-backs become effect payload fields. | (i) Dump vanilla's `FindFrame` per tick for every NPC type over the gameplay test's runs (plan 64 trace), frame index and `frameCounter` compared: 0 differences. Also the gameplay trace: the frame-driven events must be identical. (ii) Draw commands (source rectangle, origin, colour, effects, position) for a fixture set of NPCs, dumped from vanilla with the recording shim (if 7a's spike passes) and compared | after 7c, on the NPC scenes |
-| 7d | **Projectiles.** `DrawProjDirect` and the 22 `DrawProj_*` special draws, the trail history, `DrawProjWithStarryTrail`, as draw-command code with the per-type dispatch table. | Draw commands from vanilla for a fixture set of projectiles (every special case at least once), compared field by field | after 7d, on the projectile scenes |
+| 7d | **Projectiles.** `DrawProjDirect` and the 22 `DrawProj_*` special draws, the trail history, `DrawProjWithStarryTrail`, as draw-command code with the per-type dispatch table. | Draw commands from vanilla for a fixture set of projectiles (every special case at least once), compared field by field | done (7d1-7d7, 2026-12-08: the sweep 1092 PASS, "7d7 status"); the on-screen gate after 7d, on the projectile scenes, waits for the user |
 | 7e | **Player draw layers.** `PlayerDrawSet` built from the native player record (125 fields; some are client-only, e.g. the glow colours), `PlayerDrawLayers` (65 layers + head layers) as an **ordered layer list** that mods can read and insert into (§10: draw layer list exposed). | (i) The layer order equal to vanilla's (generated table, as for the 233 world tables). (ii) Draw commands per layer for fixtures: armour and dye combinations, wings, mounts, held items, hair and head variants. Depends on the player module's state (paused, `memory`); the fixtures must come from its records | after 7e, on the player scenes |
 | 7f | **Backgrounds, sky, sun, moon, stars, rain.** `DrawBackground` and helpers, `DrawSurfaceBG` and helpers, `DrawStarsInBackground`, `DrawSunAndMoon`, `DrawRain`, `SkyManager` with the 14 `CustomSky` classes as a registry (§10 rule 4). Can start before 7c (it needs no entities). | Draw commands over a sweep of times and camera positions (the sweep of plan 68's 6b: 1,044 times) compared field by field; sky colours already equal (plan 68). Art: the atlas must hold the background sheets (plan 66 already streams them) | after 7f, at dawn, noon, dusk and night, in a surface and an underground view |
 | 7g | **Shaders and per-frame lights.** (i) GLSL rewrite of the vanilla effects, pass by pass: `PixelShader` (64 passes: dyes, horizon clouds, water and others), `TileShader`, `ScreenShader`; the dye and screen-filter classes select them. Built with `naga` (§6.1). (ii) The per-frame lights: `AddLight` calls from projectiles, NPCs, dust, items and players, fed into the light map (plan 68's scan takes them now as fixed values). | (i) Per pass: the GPU output of the port's shader equals a reference on the same input image (a CPU reference of the ps_2_0 pass, or vanilla's effect run headless if the 7a spike passes), within a float tolerance written into the plan. (ii) The `AddLight` call list (position, colour, radius) recorded from vanilla per matched state, compared; the light map from plan 68's `light_compare`, with the lights, 0 differences beyond float noise | after 7g, per shader family (dye, screen filter, sky, tile) |
@@ -3782,7 +3782,7 @@ shaders (`MagicMissileDrawer`, `RainbowRodDrawer`, `FlameLashDrawer`, `LightDisc
 | 7d5a | **Early special branches, part 1** (28421-29600: yoyo strings `aiStyle 99`, 475, ...) | ~1.2k | ~1.2k | as 7d3a; held types read the owner from the snapshot |
 | 7d5b | **Early special branches, part 2** (29600-30699: the 372/383/396/403/404 group, 481, flails `aiStyle 13`) | ~1.1k | ~1.1k | as 7d5a |
 | 7d6 | **The `DrawProj_*` methods**: the sword swings (Excalibur, Terra Blade, Night's Edge, ...), spears, flail chains, flamethrowers, fishing line, Piercing Starlight, Empress blade and lance, `DrawProjWithStarryTrail` | ~1.5k | ~1.5k | as 7d5a |
-| 7d7 | **Close-out**: what is left (the four shader trails, types needing data or shaders) listed for 7g; the final Handoff | — | small | sweep numbers; leftovers with reasons |
+| 7d7 | **Close-out**: what is left (the four shader trails, types needing data or shaders) listed for 7g; the final Handoff | — | small | **done (2026-12-08, "7d7 status")**: sweep 1092 PASS; leftovers with reasons (44 types) |
 
 Order notes: 7d1 and 7d2 come first (every later sub-step needs the sweep and the snapshot fields). 7d3-7d6 can swap order;
 7d3 first because the generic branch covers the most common projectiles. The same rules as 7c: port literally (vanilla's
@@ -4860,6 +4860,95 @@ play test waits for the quiet machine).
   3. **995** waits for 7g (the `MaskedFade` shader); no question unless you want its animation system ported before the shader.
 - **Next.** 7d7 (close-out) is not started: the user says when.
 - **Not done here:** no client run; `empress_blade` is not dispatched; `PrepareDrawnProjectileDrawing` is not ported (7g).
+
+## 7d7 status (2026-12-08): the close-out of 7d: 1092 PASS, the blend gap checked, the 44 leftovers listed
+
+No code changed. The checks below ran on HEAD 2de759e.
+
+**The blend gap (projectile comparer).** The draw record does not carry the blend. A `DRAW_RECORD` row has the fields `seq`,
+`caller`, `shape`, `tex`, `tex_size`, `src`, `dst`, `rot`, `origin`, `scale`, `color`, `fx`, `depth` (all 353,526 rows of
+`proj-record-a1x.jsonl`). The recorder (`tools/rewriter`, `IsDrawRecordMethod` and `DrawRecordOverloads`) rewrites the
+`SpriteBatch.Draw` calls only; the `Begin` that sets the blend is not hooked, so a draw cannot know its blend. Per the 7d7
+rule (the record lacks it) the probe and `tools/proj-sweep-compare.py` are **not changed**; the checker prints no blend.
+Counts: `V1=a1x V2=a2x proj-check.sh a7d7`: types 1136, **PASS 1092** (the same before and after: nothing changed), DRAW 0,
+NO_PORT_PATH 44, THROWS 3, UNSTABLE 0. Nothing newly fails.
+
+What the pristine source says (the closest thing to a blend record, grep over `pristine/Terraria`): `BlendState.AlphaBlend`
+in 120 places; `BlendState.Additive` in 2 and the multiply (`_multiplyBlendState`, `ReverseSubtract`) in 1, all three in
+`Main.DrawProj_LightsBane` (Main.cs 27949-27990, type 974). `DrawProjectiles` begins with `AlphaBlend` (Main.cs 22418), and
+no `Begin`/`End` occurs in the projectile draw range (28421-38507). So every projectile draw except 974's is alpha in
+vanilla; the port's `trs_present::proj_draw::sprite` sets `Blend::Alpha` for every sprite, and no port path sets `Additive`.
+The gap is therefore latent: it can change a PASS only if a PASS type were drawn additively in vanilla, which the source
+rules out. It becomes live for 974 (NO_PORT_PATH, the user's question 1) and for any later additive draw (7g's glows).
+
+**What adding it would take (for 7g1, not done here).** (1) `tools/rewriter`: hook the `SpriteBatch.Begin`/`End` calls of
+the draw methods (`Main.cs` projectile and NPC ranges) so the recorder knows the active blend; `Draw` alone cannot, because
+the deferred batch sets the device state only at `End`. (2) The recorder writes a `blend` field (`alpha`, `additive`,
+`multiply`) on each row; the probe rebuilds (`build.sh`, `build-host.sh`, `build-draw-probe.sh`). (3) New vanilla runs of the
+projectile and NPC sweeps (new run letters; the records change, so the status file is regenerated). (4) `proj_sweep_check`
+prints `blend`, and `proj-sweep-compare.py` and `npc-draw-compare.py` add `blend` to `FIELDS`. The changed records make
+the comparer count a baseline before and after.
+
+**NPC comparer (report only).** `tools/npc-draw-compare.py` and `tools/npc-sweep-compare.py` compare the same eight fields
+(`tex`, `src`, `dst`, `rot`, `origin`, `scale`, `color`, `fx`) and no blend. The NPC rows come from the same recorder, so they
+carry no blend either. No NPC draw in the pristine source uses a non-alpha blend (the only additive/multiply draw is 974's).
+Not changed. Baseline: `V1=j1 V2=j2 check.sh a7d7`: types 697, PASS 685, NO_PORT_PATH 8, THROWS 4, DRAW 0, UNSTABLE 0.
+
+**The leftover table (44 types, every projectile not PASS).** The sweep's non-PASS types are 44, not 47: 456, 908 and 995
+are THROWS and also NO_PORT_PATH, so the 3 THROWS are inside the 44. Sources: `tools/proj-sweep-status.json` and the census
+(`gen-proj-port-status.py a1x.log --status tools/proj-sweep-status.json --list`); the route lines are the `case:` / `alpha_case:`
+lines of `proj-status-a7d7.json`.
+
+| Reason | Types (route, Main.cs or Projectile.cs line) | Next step |
+|---|---|---|
+| **Vertex strips and shaders (16)** | 16 (28709, `MagicMissileDrawer`), 34 (28705, `FlameLashDrawer`), 79 (28763), 106 (28755), 121-126 and 597, 1120 (28713, gem staff shots), 933, 1100 (28759, `FinalFractalHelper`), 946 (28767, `EmpressBladeDrawer` strip and its dye: `PrepareDrawnProjectileDrawing`), 995 (28693, `_stardewAnimation` → the `MaskedFade` misc shader) | **7g4** (vertex strips, `MiscShaderData`) |
+| **User questions (8)** | 974 (28666, `DrawProj_LightsBane`: `ReverseSubtract` multiply and additive, `trs_render::Blend` has neither); 23 (30051, client-kept `localAI[1..2]`); 1025 (35084), 1101, 1102 (35621) (`LocalPlayer.miscCounter`, client-kept); 600 (32697, the 439 group) and 601, 602 (GetAlpha 80889, 80893): `PortalHelper.GetPortalColor` reads `Main.netMode` | Q1-Q4 below |
+| **Missing data (13)** | NPC slot lookups: 537 (33040, `npc[ai[1]].gfxOffY`), 456 (33076, `npc[|ai[0]|-1]`), 966 (35153, 35174, `npc[ai[1]]`); projectile lookups: 460 (32697, draws 461 via `DrawProj(proj2.whoAmI)`), 535 (33808, draws 536), 644 (33808, projectile 643 by `ProjectileKey`); tiles: 656, 657 (33138, `Collision.ExpandVertically`), 350, 351 (GetAlpha 80800, `WorldGen.SolidTile`); the owner's held item scale 445 (34817, `inventory[selectedItem].scale`); `WiresUI.Settings.ToolMode` 651 (32223); the owner's `PlayerTitaniumStormBuff` render target 908 (33808, throws) | a snapshot field or a client read, as the earlier handoffs say; NPC and projectile lookups need a `ProjEnv` input (the user's call for 445 and 651) |
+| **Draws the probe cannot record (7)** | `Utils.DrawLaser`: 466 (34737), 580 (34779), 632 (32928), 642 (32957); `Utils.DrawNotificationIcon` (a `SpriteBatch.Draw` in `Utils.cs`): 1093, 1112, 1118 (34903) | recorder extension (a probe change: Q5) |
+
+Probe throws (cross-listed above): **456** IndexOutOfRange at 33076 (the probe state's `ai[0]` indexes outside the NPC array:
+the most likely cause, from `npc[|ai[0]|-1]`); **908** NullReference (the render target of the owner's buff: the headless
+probe has none); **995** NullReference (most likely: `_stardewAnimation` is created in `PostContentLoadInitialize`, Main.cs
+11027-11035, which the headless probe does not run). Both 456 and 995 are unverified guesses until a probe run checks them.
+
+**Client state.** `TRS_PROJ=1` (`trs_client/src/projectiles.rs`); `trs_client/src/proj_ported_draw.rs` lists **1091 types**
+(`PORTED_DRAW`, generated; `gen-proj-ported-draw.py --check`: up to date). The 1092 PASS types minus type 0: the list omits
+the type 0 (ProjectileID 0, never spawned); the generator gives no reason, and this is not changed here. Snapshot v11.
+
+**Checks (all on this step's tree).**
+- `V1=a1x V2=a2x reports/tmp-7c/bin/proj-check.sh a7d7`: types 1136, PASS 1092, DRAW 0, NO_PORT_PATH 44, THROWS 3, UNSTABLE 0.
+- `cargo test --release -q -p trs_present -p trs_client`: trs_present 27 passed, trs_client 206 passed.
+- `V1=j1 V2=j2 reports/tmp-7c/bin/check.sh a7d7`: 697 types, PASS 685.
+- `cargo build --release -q -p trs_client --example world_snapshot`, then `world_snapshot ../reports/tmp-7c/ws/The_Dope_Base.wld ../reports/tmp-7c/ws/a7d7.png 2145,274 960x540 1 12:00`: `cmp` with `base.png` identical.
+- `gen-proj-draw-tables.py --check`: up to date; `gen-proj-ported-draw.py --check`: 1091 types.
+
+## Handoff (after 7d)
+
+7d is closed (7d1-7d7). The projectile sweep stands at **1092 PASS of 1136** (vanilla `a1x`/`a2x`; `tools/proj-sweep-status.json`),
+DRAW 0, NO_PORT_PATH 44 (3 of them also throw), UNSTABLE 0. The client layer is `TRS_PROJ=1`, drawing the 1091 generated types. The
+on-screen gate for 7d waits for the user's quiet machine.
+
+**What 7g picks up (7g4 unless noted):**
+- The vertex strips: 16, 34, 79, 106, 121-126, 597, 1120; `FinalFractalHelper` 933, 1100; `EmpressBladeDrawer` 946 with its dye
+  (`PrepareDrawnProjectileDrawing`, and the `empress_blade` draw that is ported but not dispatched).
+- The `MaskedFade` misc shader for 995 (`DyeInitializer.cs` 432: `GameShaders.Misc["MaskedFade"]`, `Images/Extra_216`).
+- The NPCs waiting for screen shaders stay with 7g5 (plan 69, the 7g table).
+- The blend: the recorder change above, at the start of 7g1 if the user approves it (Q5).
+
+**What the user must decide:**
+1. **Q1, 974 `DrawProj_LightsBane`:** add a subtractive (`ReverseSubtract`) blend to `trs_render::Blend` and a pipeline in
+   `trs_render_vk`, or leave 974 out for now?
+2. **Q2, 23's `localAI[1..2]`:** a client-kept per-projectile value (as 383's). Accept it, or make the state a snapshot field?
+3. **Q3, 1025, 1101, 1102:** the client-kept `LocalPlayer.miscCounter`. Accept a client-kept counter, or a snapshot field?
+4. **Q4, 600, 601, 602:** `PortalHelper.GetPortalColor` reads `Main.netMode`. The native client shows one portal colour: which one, and is
+   that a netcode question?
+5. **Q5, the recorder:** may the probe's recorder gain the blend (a rewriter change and new vanilla runs of the projectile and NPC
+   sweeps, before 7g1), and may it record `Utils.DrawLaser` and `Utils.DrawNotificationIcon` (466, 580, 632, 642, 1093, 1112, 1118)?
+6. **445 (the held item's scale) and 651 (`WiresUI.Settings.ToolMode`):** a new snapshot field for the owner's held item scale; the
+   tool mode is UI state, is it in scope for the client?
+
+**Not done here:** no client run or play test; no blend change (the record lacks it); the NPC comparer is unchanged; 974 and 23 are
+not ported.
 
 ## 7e sub-steps (2026-12-08): player draw layers, in stops
 
