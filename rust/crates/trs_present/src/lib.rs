@@ -27,5 +27,7 @@ pub mod npc_frame_singles;
 pub mod npc_frame_count;
 pub mod npc_town_sets;
 pub mod npc_trail_readers;
+pub mod proj_draw;
+pub mod proj_draw_tables;
 
 pub use draw_list::{DrawList, SortKey};

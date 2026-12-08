@@ -1,0 +1,109 @@
+//! Plan 69 (7d1): the port's projectile draw for every state the projectile sweep dumped.
+//!
+//! `cargo run --release -p trs_present --example proj_sweep_check -- <sweep run log>`: reads the probe's `PROJ_SWEEP_ALL`
+//! output (`[tex-size]` and `[draw-state] proj <type><s0|sm|sl|sa>` lines), runs [`proj_draw::draw`] on each state and prints,
+//! per state, `{"mark":"proj <label>"}`, then `{"route":"generic"|"case"|"alpha_case","line":N}`, then the sprites in the
+//! `DRAW_RECORD` field names (`tex`, `src`, `dst`, `rot`, `origin`, `scale` [sx, sy], `color`, `fx`). Compared by
+//! `tools/proj-sweep-compare.py`, not here.
+
+use std::collections::HashMap;
+use std::io::BufRead;
+
+use trs_present::proj_draw::{draw, ProjDraw, Route, Sheets};
+use trs_render::TextureId;
+
+fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
+    let (a, b) = s.split_once(',').expect("pair");
+    (a.parse().ok().expect("a"), b.parse().ok().expect("b"))
+}
+
+fn rgba(s: &str) -> [u8; 4] {
+    let v: Vec<u8> = s.split(',').map(|x| x.parse().expect("byte")).collect();
+    [v[0], v[1], v[2], v[3]]
+}
+
+fn tex_name(id: TextureId, proj_type: i32) -> String {
+    match id.0 {
+        1_000_000..=1_999_999 => format!("Images/Glow_{}", id.0 - 1_000_000),
+        2_000_000..=2_999_999 => format!("Images/Extra_{}", id.0 - 2_000_000),
+        _ => format!("Images/Projectile_{proj_type}"),
+    }
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("usage: proj_sweep_check <sweep run log>");
+    let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
+    for line in std::io::BufReader::new(std::fs::File::open(&path).expect("open log")).lines().map_while(Result::ok) {
+        if let Some(rest) = line.strip_prefix("[tex-size] ") {
+            let mut it = rest.split_whitespace();
+            let (name, wh) = (it.next().unwrap(), it.next().unwrap());
+            let (w, h) = wh.split_once('x').unwrap();
+            sizes.insert(name.to_string(), (w.parse().unwrap(), h.parse().unwrap()));
+            continue;
+        }
+        let Some(rest) = line.strip_prefix("[draw-state] proj ") else { continue };
+        let mut tokens = rest.split_whitespace();
+        let label = tokens.next().unwrap().to_string();
+        let kv: HashMap<&str, &str> = tokens.filter_map(|t| t.split_once('=')).collect();
+        let f = |k: &str| -> f32 { kv[k].parse().unwrap() };
+        let i = |k: &str| -> i32 { kv[k].parse().unwrap() };
+        let proj_type = i("type");
+        let (w, h): (i32, i32) = pair(kv["size"]);
+        let p = ProjDraw {
+            proj_type,
+            ai_style: i("aiStyle"),
+            position: { let (x, y) = pair(kv["pos"]); [x, y] },
+            width: w,
+            height: h,
+            velocity: { let (x, y) = pair(kv["vel"]); [x, y] },
+            scale: f("scale"),
+            rotation: f("rot"),
+            sprite_direction: i("dir"),
+            direction: i("direction"),
+            gfx_offset_y: f("gfxOffY"),
+            alpha: i("alpha"),
+            frame: i("frame"),
+            ai: [f("ai0"), f("ai1"), f("ai2")],
+            local_ai: [f("localAI0"), f("localAI1"), f("localAI2")],
+            glow_mask: i("glowMask"),
+            bobber: kv["bobber"] == "1",
+            owner_hit_check: kv["ownerHitCheck"] == "1",
+            uses_owner_light: kv["usesOwnerLight"] == "1",
+            light: rgba(kv["light"]),
+            owner_light: rgba(kv["ownerLight"]),
+            owner_direction: i("ownerDir"),
+            owner_grav: f("ownerGrav"),
+            screen: { let (x, y) = pair(kv["screen"]); [x, y] },
+            global_time: f("gt"),
+        };
+        let tex_size: (i32, i32) = pair(&kv["tex"].replace('x', ","));
+        let glow = if p.glow_mask >= 0 {
+            sizes.get(&format!("Images/Glow_{}", p.glow_mask)).map(|&s| (TextureId(1_000_000 + p.glow_mask as u32), s))
+        } else {
+            None
+        };
+        let sheets = Sheets { glow, extra91: sizes.get("Images/Extra_91").map(|&s| (TextureId(2_000_091), s)) };
+        let mut out = Vec::new();
+        let route = draw(&p, TextureId(proj_type as u32), tex_size, &sheets, &mut out);
+        println!("{{\"mark\":\"proj {label}\"}}");
+        match route {
+            Route::Generic => println!("{{\"route\":\"generic\",\"line\":0}}"),
+            Route::Case(l) => println!("{{\"route\":\"case\",\"line\":{l}}}"),
+            Route::AlphaCase(l) => println!("{{\"route\":\"alpha_case\",\"line\":{l}}}"),
+        }
+        for s in &out {
+            let c: Vec<i32> = s.color.iter().map(|v| (v * 255f32).round() as i32).collect();
+            println!(
+                "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{}}}",
+                tex_name(s.texture, proj_type),
+                s.src[0], s.src[1], s.src[2], s.src[3],
+                s.dst[0], s.dst[1],
+                s.rot,
+                s.origin[0], s.origin[1],
+                s.dst[2] / s.src[2], s.dst[3] / s.src[3],
+                c[0], c[1], c[2], c[3],
+                if s.flip_x { 1 } else { 0 }
+            );
+        }
+    }
+}

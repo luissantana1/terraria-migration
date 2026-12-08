@@ -161,6 +161,7 @@ internal sealed class DrawProbeGame : Main
 			else if (Environment.GetEnvironmentVariable("EMOTE_PICK") != null) ProbeEmotePick();
 			else if (Environment.GetEnvironmentVariable("NPC_DEFAULTS") != null) ProbeNpcDefaults();
 			else if (Environment.GetEnvironmentVariable("NPC_SWEEP_ALL") != null) ProbeNpcSweepAll();
+			else if (Environment.GetEnvironmentVariable("PROJ_SWEEP_ALL") != null) ProbeProjSweepAll();
 			else Probe();
 			Console.WriteLine("[draw-probe] done");
 		}
@@ -758,6 +759,176 @@ internal sealed class DrawProbeGame : Main
 		Console.WriteLine("[sweep] world getGoodWorld=" + (Main.getGoodWorld ? 1 : 0) + " mechQueenUp=" + (NPC.IsMechQueenUp ? 1 : 0) + " wind=" + Main.WindForVisuals.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
 			+ " mouseTextColor=" + Main.mouseTextColor + " golemBoss=" + NPC.golemBoss);
 		Console.WriteLine("[sweep] types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows + " frame-throws " + frameThrows);
+	}
+
+	// Plan 69 (7d1, PROJ_SWEEP_ALL=1): every projectile type (0 .. ProjectileID.Count-1), one scratch projectile each in four fixed
+	// draw states, each drawn by vanilla's DrawProjDirect in its own Begin/End with a DRAW_RECORD mark "proj <type><state>" and a
+	// [draw-state] proj line with the fields the draw reads (the port's examples/proj_sweep_check reads it):
+	//   s0: frame 0, spriteDirection 1, rotation 0, velocity (3, -1.5), ai[] and localAI[] 0, the SetDefaults alpha, the no-lights
+	//       stub (black light);
+	//   sm: the middle frame (projFrames / 2), spriteDirection -1, rotation 0.75, velocity (-2, 1), white light (Main.gameMenu on:
+	//       Lighting.GetColor returns White; DrawProjDirect itself never reads gameMenu);
+	//   sl: the last frame, spriteDirection 1, rotation -0.5, velocity (0, 4), alpha 100, white light;
+	//   sa: the AI state: the middle frame, spriteDirection -1, rotation 0.75, velocity (-2, 1), ai[] = 1, 12, 0, localAI[] = 20, 40,
+	//       3, white light.
+	// oldPos[q] = position - (3q, 0), oldRot[q] = rotation - 0.1q, oldSpriteDirection[q] = spriteDirection. The projectile is
+	// Main.projectile[0] (whoAmI 0, owner 0: Main.player[0], a fresh Player). Main.rand and Main.TileFrameSeed are seeded per state
+	// (20261208 + type * 8 + state) and printed. A call that throws is printed as [sweep-throw] and that state is skipped.
+	// One `[proj-type]` line per type gives the per-type tables the draw reads (projFrames, the sets, the SetDefaults flags).
+	private void ProbeProjSweepAll()
+	{
+		int count = ProjectileID.Count;
+		var ic = System.Globalization.CultureInfo.InvariantCulture;
+		gameMenu = false;
+		screenWidth = 800;
+		screenHeight = 600;
+		screenPosition = new Vector2(6000f, 4500f);
+		for (int i = 0; i < player.Length; i++) if (player[i] == null) player[i] = new Player();
+		for (int x = 380; x < 640; x++)
+			for (int y = 280; y < 400; y++)
+				if (tile[x, y] == null) tile[x, y] = new Tile();
+		Lighting.Initialize();
+		for (int i = 0; i < npc.Length; i++) if (npc[i] == null) npc[i] = new NPC();
+		for (int i = 0; i < projectile.Length; i++) if (projectile[i] == null) projectile[i] = new Projectile();
+		for (int gi = 0; gi < gore.Length; gi++) if (gore[gi] == null) gore[gi] = new Gore();
+		for (int di = 0; di < dust.Length; di++) if (dust[di] == null) dust[di] = new Dust();
+		// The texture table, as the NPC sweep loads it (AssetInitializer.LoadTextures, mode 1; it stops at its minimap step, after
+		// every texture assignment), and the dye and misc shaders.
+		if (waterfallManager == null) waterfallManager = new WaterfallManager();
+		try
+		{
+			typeof(AssetInitializer).GetMethod("LoadTextures", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { (AssetRequestMode)1 });
+			Console.WriteLine("[sweep] LoadTextures done");
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] LoadTextures stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
+		try
+		{
+			DyeInitializer.Load();
+			Console.WriteLine("[sweep] DyeInitializer done");
+		}
+		catch (Exception e)
+		{
+			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
+		}
+		for (int q = 0; q < TextureAssets.Extra.Length; q++)
+		{
+			try { if (TextureAssets.Extra[q] != null && TextureAssets.Extra[q].Value != null) Console.WriteLine("[tex-size] Images/Extra_" + q + " " + TextureAssets.Extra[q].Width() + "x" + TextureAssets.Extra[q].Height()); } catch (Exception) { }
+		}
+		for (int q = 0; q < TextureAssets.GlowMask.Length; q++)
+		{
+			try { if (TextureAssets.GlowMask[q] != null && TextureAssets.GlowMask[q].Value != null) Console.WriteLine("[tex-size] Images/Glow_" + q + " " + TextureAssets.GlowMask[q].Width() + "x" + TextureAssets.GlowMask[q].Height()); } catch (Exception) { }
+		}
+		Main.timeForVisualEffects = 1234.0;
+		Main.GlobalTimeWrappedHourly = 45.5f;
+		Main.mouseTextColor = 222;
+		int setupThrows = 0, drawThrows = 0;
+		for (int t = 0; t < count; t++)
+		{
+			Vector2 pos = new Vector2(6400f + 96f * (t % 40), 4800f + 96f * (t / 40 % 2));
+			int frames = 1;
+			try
+			{
+				LoadProjectile(t);
+				DrawRecorder.Name(TextureAssets.Projectile[t].Value, "Images/Projectile_" + t);
+				var d = new Projectile();
+				d.SetDefaults(t);
+				frames = Math.Max(1, projFrames[t]);
+				Console.WriteLine("[proj-type] " + t + " projFrames=" + projFrames[t] + " aiStyle=" + d.aiStyle + " glowMask=" + d.glowMask
+					+ " bobber=" + (d.bobber ? 1 : 0) + " ownerHitCheck=" + (d.ownerHitCheck ? 1 : 0) + " usesOwnerLight=" + (d.usesOwnerLight ? 1 : 0)
+					+ " alpha=" + d.alpha + " scale=" + d.scale.ToString("R", ic) + " size=" + d.width + "," + d.height + " hide=" + (d.hide ? 1 : 0)
+					+ " trail=" + d.oldPos.Length + " golf=" + (ProjectileID.Sets.IsAGolfBall[t] ? 1 : 0) + " phaseblade=" + (ProjectileID.Sets.IsAPhaseblade[t] ? 1 : 0)
+					+ " despawnIcon=" + ProjectileID.Sets.DespawnItemIcon[t]
+					+ " tex=" + TextureAssets.Projectile[t].Width() + "x" + TextureAssets.Projectile[t].Height());
+			}
+			catch (Exception e)
+			{
+				setupThrows++;
+				Console.WriteLine("[sweep-throw] type " + t + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+				continue;
+			}
+			for (int v = 0; v < 4; v++)
+			{
+				string label = t + "s" + "0mla"[v];
+				Projectile s = new Projectile();
+				bool white = v != 0;
+				try
+				{
+					s.SetDefaults(t);
+					s.whoAmI = 0;
+					s.owner = 0;
+					s.active = true;
+					s.position = pos;
+					int k = v == 0 ? 0 : (v == 2 ? frames - 1 : frames / 2);
+					s.frame = k;
+					s.spriteDirection = v == 0 || v == 2 ? 1 : -1;
+					s.direction = s.spriteDirection;
+					s.rotation = v == 0 ? 0f : (v == 2 ? -0.5f : 0.75f);
+					s.velocity = v == 0 ? new Vector2(3f, -1.5f) : (v == 2 ? new Vector2(0f, 4f) : new Vector2(-2f, 1f));
+					if (v == 2) s.alpha = 100;
+					if (v == 3) { s.ai[0] = 1f; s.ai[1] = 12f; s.ai[2] = 0f; s.localAI[0] = 20f; s.localAI[1] = 40f; s.localAI[2] = 3f; }
+					for (int q = 0; q < s.oldPos.Length; q++) s.oldPos[q] = pos - new Vector2(3f * q, 0f);
+					for (int q = 0; q < s.oldRot.Length; q++) s.oldRot[q] = s.rotation - 0.1f * q;
+					for (int q = 0; q < s.oldSpriteDirection.Length; q++) s.oldSpriteDirection[q] = s.spriteDirection;
+					projectile[0] = s;
+				}
+				catch (Exception e)
+				{
+					setupThrows++;
+					Console.WriteLine("[sweep-throw] type " + t + " state " + label + " setup " + e.GetType().Name + " at " + FirstFrames(e));
+					continue;
+				}
+				DrawRecorder.Mark("proj " + label);
+				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
+				try
+				{
+					int seed = 20261208 + t * 8 + v;
+					Main.TileFrameSeed = (ulong)seed;
+					gameMenu = white;
+					Player o = player[s.owner];
+					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)s.position.X + (double)s.width * 0.5) / 16, (int)(((double)s.position.Y + (double)s.height * 0.5) / 16.0));
+					Vector2 mc = o.MountedCenter;
+					Microsoft.Xna.Framework.Color lo = Lighting.GetColor((int)mc.X / 16, (int)(mc.Y / 16f));
+					Console.WriteLine("[draw-state] proj " + label
+						+ " type=" + s.type + " aiStyle=" + s.aiStyle
+						+ " pos=" + s.position.X.ToString("R", ic) + "," + s.position.Y.ToString("R", ic)
+						+ " size=" + s.width + "," + s.height
+						+ " vel=" + s.velocity.X.ToString("R", ic) + "," + s.velocity.Y.ToString("R", ic)
+						+ " scale=" + s.scale.ToString("R", ic) + " rot=" + s.rotation.ToString("R", ic)
+						+ " dir=" + s.spriteDirection + " direction=" + s.direction + " gfxOffY=" + s.gfxOffY.ToString("R", ic)
+						+ " alpha=" + s.alpha + " frame=" + s.frame + " frameCounter=" + s.frameCounter + " projFrames=" + projFrames[t]
+						+ " light=" + lc.R + "," + lc.G + "," + lc.B + "," + lc.A
+						+ " ownerLight=" + lo.R + "," + lo.G + "," + lo.B + "," + lo.A
+						+ " tex=" + TextureAssets.Projectile[t].Width() + "x" + TextureAssets.Projectile[t].Height()
+						+ " screen=" + screenPosition.X.ToString("R", ic) + "," + screenPosition.Y.ToString("R", ic)
+						+ " ai0=" + s.ai[0].ToString("R", ic) + " ai1=" + s.ai[1].ToString("R", ic) + " ai2=" + s.ai[2].ToString("R", ic)
+						+ " localAI0=" + s.localAI[0].ToString("R", ic) + " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
+						+ " owner=" + s.owner + " whoAmI=" + s.whoAmI + " timeLeft=" + s.timeLeft + " glowMask=" + s.glowMask
+						+ " bobber=" + (s.bobber ? 1 : 0) + " ownerHitCheck=" + (s.ownerHitCheck ? 1 : 0) + " usesOwnerLight=" + (s.usesOwnerLight ? 1 : 0)
+						+ " hide=" + (s.hide ? 1 : 0) + " wet=" + (s.wet ? 1 : 0) + " numUpdates=" + s.numUpdates + " extraUpdates=" + s.extraUpdates
+						+ " ownerDir=" + o.direction + " ownerGrav=" + o.gravDir.ToString("R", ic) + " ownerMounted=" + mc.X.ToString("R", ic) + "," + mc.Y.ToString("R", ic)
+						+ " gameMenu=" + (gameMenu ? 1 : 0) + " rand=" + seed + " tileFrameSeed=" + Main.TileFrameSeed
+						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic) + " mtc=" + Main.mouseTextColor
+						+ " oldpos=" + string.Join(";", Array.ConvertAll(s.oldPos, vv => vv.X.ToString("R", ic) + ":" + vv.Y.ToString("R", ic)))
+						+ " oldrot=" + string.Join(";", Array.ConvertAll(s.oldRot, vv => vv.ToString("R", ic))));
+					rand = new UnifiedRandom(seed);
+					DrawProjDirect(s);
+				}
+				catch (Exception e)
+				{
+					drawThrows++;
+					Console.WriteLine("[sweep-throw] type " + t + " draw " + label + " " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
+				}
+				gameMenu = false;
+				spriteBatch.End();
+				projectile[0] = new Projectile();
+			}
+		}
+		Console.WriteLine("[sweep] world mouseTextColor=" + Main.mouseTextColor + " getGoodWorld=" + (Main.getGoodWorld ? 1 : 0));
+		Console.WriteLine("[sweep] proj types " + count + " setup-throws " + setupThrows + " draw-throws " + drawThrows);
 	}
 
 	// Plan 69 (7c part 5, snapshot data): the localAI[] on entry to FindFrame (`pa0`..`pa3`, the snapshot's `local_ai_pre`) and
