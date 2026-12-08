@@ -4375,3 +4375,97 @@ for the quiet machine).
   632, 642, 651; from 7d2b 350/351, 601, the client's `Main.DiscoR/G/B` clock, the `DespawnItemIcon`, `TryPetting` and
   money-trough interactions.
 - **Not done here:** 7d4 (waits for the user), no client run.
+
+## 7d4 status (2026-12-08): the afterimage and glow group (Main.cs 30699-31747): 914 PASS
+
+Started by the user (2026-12-08). The range holds two cases of the `if` / `else if` / `else` chain whose `else` is the final
+branch: the type list of 30699 (89 types with the golf balls of `IsAGolfBall`) and 672 (31718). A projectile that takes either
+never reaches the final branch, so both are terminal for the dispatch.
+
+**Ported** in `trs_present::proj_draw_afterimage` (new module, ~900 lines), called by `proj_draw::draw_env` after the generic
+preamble and before `proj_draw_cases_a` (where vanilla's chain sits), line by line in vanilla's order and float order: the
+sheet rectangle and origin per type (the display-doll `flag` origins included), the trail's numbers (`num164`-`num169`) per
+type, the afterimage loop over `oldPos` with its per-type colours, `TrailingMode` 2-4 (`oldRot`, `oldSpriteDirection` flipping
+the horizontal bit; not for 1001), 916's trail on `Main._tempSeededRandom` (`SetSeed(timeLeft)`: a `UnifiedRandom` seeded with
+`timeLeft` on every draw, not `Main.rand`), 976's light per trail point (`Lighting.GetColor(...).ToVector3().Length() / 1.74`),
+686/711/1097's fades, 818's `OurFavoriteColor`; then 661 (`Extra_75`), 864's glow copies, 873/931/1039's `Extra_98` star, 755,
+684, the golf balls' trail (`GolfHelper.IsGolfBallResting`, `Projectile.GetGolfTrailColor`), 964/965; the body (per-type colour
+and scale) and 894 (`Glow_282`), 503 (`Extra_36`), 533 (`Glow_128`), 261 (`Glow_252`), 601's white copy; and 672 (`MagicPixel`
+bars, `Main.DrawElderEye` on `Extra_78`). Helpers ported literally: `AI_156_GetColor`, `AI_171_GetColor`, `AI_173_GetColor`,
+`GetConstellationColor`, `GetFairyQueenWeaponsColor` (`GetFairyQueenWeaponsColorFull` with its developer-name switch over
+`proj_trail_readers::DEV_NAMES` and the owner's `active` / `name_id`), `GetFloatingDaggerMinionGlowColor`, `Utils.Turn01ToCyclic010`,
+`PingPongFrom01To010`.
+
+**Left unported** (`DRAW_PORTED_EXCEPT[30699] = [933, 1049, 1100]`):
+- 933, 1100 (the Zenith and its clone): their `FinalFractalHelper` profile (`trailColor`, `trailWidth`) and the item sheet chosen
+  by `ai[1]`; both are first stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail. (7g.)
+- 1049: `DrawProjWithStarryTrail`. (7d6.)
+- 601 and 1026: their 7d4 parts are ported, but 601 is still routed by its `GetAlpha` portal colour (`Main.netMode`) and 1026 by
+  its 7d5a case (28650, `DrawTrail`).
+
+**Skipped** (not draws of the projectile): the golf balls' aiming block (the owner holding a club, `proj.owner == myPlayer`,
+`MouseWorld`, `GolfHelper.ValidateShot`, `DrawPredictionLine`, and the `projectileColor = White` it sets) and the resting
+ball's `GolfBallOutline` (`IsPlayerHoldingClub(LocalPlayer)`, `IsGolfShotValid`): the local player's aiming interaction, for
+the client's input UI, as `DespawnItemIcon`. Their conditions are taken as false (the probe's owner and local player hold no
+club either). 454's last branch ends with `&& 0 == 1` and never draws.
+
+**Draw-time `Main.rand`:** none in the range (916's random is `_tempSeededRandom`, seeded from `timeLeft` per draw: the same on
+every client). `VALIDATION_RULES.md` is unchanged.
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D4 = {30699, 31718}` joins `DRAW_PORTED` and
+`DRAW_PORTED_TERMINAL`; `DRAW_PORTED_EXCEPT[30699] = [933, 1049, 1100]`. The generator now also emits
+`ProjectileID.Sets.TrailCacheLength` and `TrailingMode` (`trail_cache_length`, `trailing_mode` in `proj_draw_tables.rs`; parsed
+from pristine `ProjectileID.cs`; `trs_present` does not link `terraria_rs`). 83 unported draw cases remain. Every type of the list
+is a trail reader in `tools/gen-proj-trail-readers.py`'s output (test `list_types_are_trail_readers`); no generator fix needed.
+
+**Inputs** (`ProjEnv`): `empress_enraged` (`NPC.ShouldEmpressBeEnraged()`) and `world_time` (`Main.time`), read by
+`AI_171_GetColor` / `AI_173_GetColor` (873's trail and star, 872's trail). Checker: the probe sets neither clock in the sweep
+mode, so their start values (Main.cs 1254, 1256: `dayTime` true, `time` 13500; not a remix world): enraged true, 13500.
+**Client** (`trs_client/src/projectiles.rs`): requests `proj_draw_afterimage::textures_of` (`textures_of_d`); `empress_enraged`
+is the dump's `Main.dayTime` and `world_time` its `Main.time` (held). `ShouldEmpressBeEnraged` in a remix world reads the static
+`NPC.empressRageMode` and the Empress NPC's height; the snapshot has neither the remix flag nor that state, so a remix world
+takes the day/night rule (open, data). The generated list has 913 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`proj-check.sh d4a`, vanilla `p1`/`p2`) | **types 1136; PASS 914** (was 829), DRAW 0, NO_PORT_PATH 222, THROWS 21, UNSTABLE 0 |
+| Passing list | grows by 85, loses none (diff with the old `tools/proj-sweep-status.json`): 261, 408, 424, 425, 426, 435, 436, 438, 452, 454, 459, 462, 503, 532, 533, 573, 582, 585, 592, 636, 638, 639, 640, 660, 661, 664, 666, 668, 671, 672, 675, 680, 682, 684, 686, 700, 706, 709, 710, 711, 721, 729, 731, 732, 739-752, 755, 811, 814, 818, 819, 833, 834, 835, 864, 872, 873, 894, 901, 902, 909, 916, 931, 964, 965, 976, 977, 1001, 1037, 1039, 1045, 1055, 1097 (every type with a 7d4 case but 601, 933, 1026, 1049, 1100) |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 195, 27 and 47 passed (new: `proj_draw_afterimage::tests`) |
+| NPC sweep (`V1=j1 V2=j2 check.sh d4a`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (913 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+No comparer change: every new type passes under the 7d3c rule.
+
+**Limits.** The sweep's four states: `ai[2]` 0 (582/902's `Extra_263` sheet not swept), `ai[0]` 0/1 (533's trail at `ai[0]` 6-8,
+818's fade, 1097's `ai[1]` 1 branch not swept), a fresh, inactive owner (931's developer-name colours ported literally but
+swept only as the plain hue), enraged true at `Main.time` 13500 (873/872's day colour; the night hue only by unit test), uniform
+light (976's per-point light as the uniform value), the golf balls resting in three states and moving in `sa`
+(`localAI[1]` 40). No client run (the play test waits for the quiet machine).
+
+## Handoff (after 7d4)
+
+- **Numbers.** Projectile sweep **914 PASS** of 1,136 (status `d4a`, copied to `tools/proj-sweep-status.json`), DRAW 0,
+  NO_PORT_PATH 222, THROWS 21, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot identical. Client draw list 913 types.
+- **Census after 7d4** (`tools/gen-proj-port-status.py`, the unported cases only, walking terminal cases as the dispatch):
+  218 types with a draw case; 4 with only a GetAlpha case (350, 351, 601, 602).
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 10 | 10 | 4 (33040 537, 33076 456, 33138 656/657, 33808 for 535/644/764/856/857/908) |
+  | 7d3c | 10 | 29 | 9 (34737 466, 34779 580, 34817 445, 34903 for 1093/1112/1118, 35084 1025, 35153 and 35174 966, 35512 bobber, 35621 1101/1102) |
+  | 7d4 | 1 (1049) | 3 (933, 1049, 1100) | 1 (30699 for 933/1049/1100) |
+  | 7d5a | 163 | 163 | 44 |
+  | 7d5b | 16 | 48 | 8 |
+  | 7d6 | 13 | 13 | 13 |
+
+- **For 7d5a and later:** 7d5a's cases sit before 30699; types that also have a 7d4 case (933, 1026, 1100) reach
+  `proj_draw_afterimage` once their earlier case is ported (1026's 7d4 part is ported; 933/1100 need their
+  `FinalFractalHelper` parts and the 28759 strip, 7g). 1049 waits for `DrawProjWithStarryTrail` (7d6). The 221 block
+  (30646-30698) is census-grouped under 7d5b.
+- **Still open:** from 7d4: 933, 1049, 1100; the golf aiming block and outline (client input UI); `ShouldEmpressBeEnraged` in a
+  remix world (the snapshot lacks the remix flag and `NPC.empressRageMode`). Earlier: the 10 types of 7d3c, 537, 456, 656/657,
+  535, 644, 764, 856, 857, 908, 602; 460, 600, 632, 642, 651; 350/351, 601, the client's `Main.DiscoR/G/B` clock, the
+  `DespawnItemIcon`, `TryPetting` and money-trough interactions.
+- **Not done here:** 7d5a (waits for the user), no client run.
