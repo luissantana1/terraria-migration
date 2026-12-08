@@ -1073,6 +1073,9 @@ internal sealed class DrawProbeGame : Main
 			try { LoadBackground(b); }
 			catch (Exception e) { Console.WriteLine("[sweep] LoadBackground " + b + " " + (e.InnerException ?? e).GetType().Name); }
 		}
+		// Plan 69 (7f1b-geo, surface part): the sheet sizes the surface geometry reads (backgroundWidth / backgroundHeight).
+		for (int b = 0; b < TextureAssets.Background.Length; b++)
+			Console.WriteLine("[bg-size] " + b + " " + backgroundWidth[b] + " " + backgroundHeight[b]);
 		var animate = typeof(Main).GetMethod("DoUpdate_AnimateBackgrounds", BindingFlags.NonPublic | BindingFlags.Static);
 		var drawBg = typeof(Main).GetMethod("DrawBG", BindingFlags.NonPublic | BindingFlags.Instance);
 		string[] timeNames = { "dawn", "noon", "dusk", "midnight" };
@@ -1141,6 +1144,8 @@ internal sealed class DrawProbeGame : Main
 							}
 							catch (Exception e) { BgThrow(label, k, "DrawBG", e); }
 							BgEndIfOpen();
+							// Plan 69 (7f1b-geo): the surface geometry as DrawBG leaves it (before DrawBackground's layers write theirs), with its inputs.
+							Console.WriteLine("[bg-surface] " + label + " t=" + k + SurfaceDump());
 							try
 							{
 								spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
@@ -1180,6 +1185,42 @@ internal sealed class DrawProbeGame : Main
 			if (fi == null) { sb.Append("missing"); continue; }
 			sb.Append(BgValue(fi.GetValue(fi.IsStatic ? null : this)));
 		}
+		return sb.ToString();
+	}
+
+	// Plan 69 (7f1b-geo): the fields the surface geometry writes and reads (Main, then WorldGen as "WG.").
+	private static readonly string[] SurfaceMainFields = {
+		"bgTopY", "bgStartX", "bgStartY", "bgScale", "bgParallax", "bgWidthScaled", "ColorOfSurfaceBackgroundsModified",
+		"cloudBGAlpha", "cloudBGX", "cloudBGActive", "scAdj", "atmo", "dayRate", "windSpeedCurrent", "cloudAlpha",
+		"GraveyardVisualIntensity", "mouseTextColor", "invasionType", "gameMenu", "mapFullscreen", "remixWorld", "background",
+		"treeBGSet1", "treeBGSet2", "treeBGSet3", "treeBGSet4", "cloudBG", "snowMntBG", "oceanBG", "mushroomBG",
+		"corruptBG", "crimsonBG", "hallowBG", "snowBG", "jungleBG" };
+	private static readonly string[] SurfaceWorldGenFields = { "drunkWorldGen", "remixWorldGen", "desertBG", "crimsonBG", "hallowBG", "corruptBG", "jungleBG", "snowBG", "mushroomBG", "treeBG1", "treeBG2", "treeBG3", "treeBG4" };
+
+	private string SurfaceDump()
+	{
+		var sb = new StringBuilder();
+		foreach (string name in SurfaceMainFields)
+		{
+			sb.Append(' ').Append(name).Append('=');
+			FieldInfo fi = typeof(Main).GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance);
+			if (fi == null) { sb.Append("missing"); continue; }
+			sb.Append(BgValue(fi.GetValue(fi.IsStatic ? null : this)));
+		}
+		foreach (string name in SurfaceWorldGenFields)
+		{
+			sb.Append(" WG.").Append(name).Append('=');
+			FieldInfo fi = typeof(WorldGen).GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance);
+			if (fi == null) { sb.Append("missing"); continue; }
+			sb.Append(BgValue(fi.GetValue(null)));
+		}
+		sb.Append(" desertPure=").Append(BgValue(desertBackgroundSet.Pure.Backgrounds)).Append(" desertPureAny=").Append(desertBackgroundSet.Pure.HasAny ? "1" : "0");
+		sb.Append(" desertCorrupt=").Append(BgValue(desertBackgroundSet.Corrupt.Backgrounds)).Append(" desertCorruptAny=").Append(desertBackgroundSet.Corrupt.HasAny ? "1" : "0");
+		sb.Append(" desertCrimson=").Append(BgValue(desertBackgroundSet.Crimson.Backgrounds)).Append(" desertCrimsonAny=").Append(desertBackgroundSet.Crimson.HasAny ? "1" : "0");
+		sb.Append(" desertHallow=").Append(BgValue(desertBackgroundSet.Hallow.Backgrounds)).Append(" desertHallowAny=").Append(desertBackgroundSet.Hallow.HasAny ? "1" : "0");
+		sb.Append(" holyTileCount=").Append(PlayerSceneMetrics.HolyTileCount).Append(" hallowTileThreshold=").Append(SceneMetrics.HallowTileThreshold).Append(" hallowTileMax=").Append(SceneMetrics.HallowTileMax);
+		sb.Append(" allowSkyMovement=").Append(FocusHelper.AllowSkyMovement ? "1" : "0");
+		sb.Append(" processCloudAlpha=").Append(BgValue(SkyManager.Instance.ProcessCloudAlpha()));
 		return sb.ToString();
 	}
 

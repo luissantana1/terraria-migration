@@ -105,7 +105,8 @@ fn main() {
 // The probe's per-state reset is mirrored; the forest animation counters persist within a slice of 100 states (the probe
 // runs six processes) and restart at each slice start.
 
-use trs_present::bg_state::{tick, BgState, BgWorld, DesertSets, Screen, Scene};
+use trs_present::bg_state::{animate_backgrounds, draw_background_state, draw_bg_state, get_preferred_bg_style, BgState, BgWorld, DesertSets, Screen, Scene};
+use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg};
 
 const DEPTHS: [&str; 5] = ["space", "surface", "underground", "cavern", "underworld"];
 const DEPTH_ROWS: [i32; 4] = [20, 150, 200, 300];
@@ -211,15 +212,154 @@ fn same_value(field: &str, vanilla: &str, port: &str) -> bool {
     vanilla == port
 }
 
+/// The seven geometry fields the surface draw writes (7f1b-geo, surface part), compared with the `[bg-surface]` line
+/// (the values after `DrawBG`, before `DrawBackground`), and the cloud state and `scAdj` the surface reads.
+const SURFACE_FIELDS: [&str; 10] = [
+    "bgTopY", "bgStartX", "bgStartY", "bgScale", "bgParallax", "bgWidthScaled", "ColorOfSurfaceBackgroundsModified",
+    "cloudBGAlpha", "cloudBGX", "scAdj",
+];
+
+/// The bit pattern of a vanilla field value (the probe's text), per field type.
+fn vanilla_bits(field: &str, text: &str) -> Vec<u64> {
+    let f32s = |t: &str| t.parse::<f32>().expect("f32").to_bits() as u64;
+    match field {
+        "bgParallax" => vec![text.parse::<f64>().expect("f64").to_bits()],
+        "bgStartX" | "bgStartY" | "bgWidthScaled" => vec![text.parse::<i64>().expect("int") as u64],
+        "ColorOfSurfaceBackgroundsModified" => vec![text.parse::<u64>().expect("color")],
+        "cloudBGX" => text.split(',').map(f32s).collect(),
+        _ => vec![f32s(text)],
+    }
+}
+
+/// The port's bit pattern for the same field.
+fn port_bits(field: &str, g: &trs_present::bg_surface::SurfaceGeo) -> Vec<u64> {
+    match field {
+        "bgTopY" => vec![g.bg_top_y.to_bits() as u64],
+        "bgStartX" => vec![g.bg_start_x as i64 as u64],
+        "bgStartY" => vec![g.bg_start_y as i64 as u64],
+        "bgScale" => vec![g.bg_scale.to_bits() as u64],
+        "bgParallax" => vec![g.bg_parallax.to_bits()],
+        "bgWidthScaled" => vec![g.bg_width_scaled as i64 as u64],
+        "ColorOfSurfaceBackgroundsModified" => vec![g.color_modified as u64],
+        "cloudBGAlpha" => vec![g.cloud_bg_alpha.to_bits() as u64],
+        "cloudBGX" => vec![g.cloud_bg_x[0].to_bits() as u64, g.cloud_bg_x[1].to_bits() as u64],
+        "scAdj" => vec![g.sc_adj.to_bits() as u64],
+        _ => unreachable!("{field}"),
+    }
+}
+
+/// Parses `key=value` tokens of a `[bg-surface]` or `[bg-state]` line (after the label and `t=`).
+fn kv_tokens(line: &str) -> (String, u32, BTreeMap<String, String>) {
+    let mut tokens = line.split_whitespace();
+    tokens.next();
+    let label = tokens.next().unwrap().to_string();
+    let mut tick = 0u32;
+    let mut map = BTreeMap::new();
+    for tok in tokens {
+        let Some((k, v)) = tok.split_once('=') else { continue };
+        if k == "t" {
+            tick = v.parse().unwrap();
+        } else {
+            map.insert(k.to_string(), v.to_string());
+        }
+    }
+    (label, tick, map)
+}
+
+fn ints(r: &BTreeMap<String, String>, key: &str) -> Vec<i32> {
+    r[key].split(',').map(|x| x.parse().unwrap()).collect()
+}
+
+fn arr3(r: &BTreeMap<String, String>, key: &str) -> [i32; 3] {
+    let v = ints(r, key);
+    [v[0], v[1], v[2]]
+}
+
+fn flag(r: &BTreeMap<String, String>, key: &str) -> bool {
+    r[key] == "1"
+}
+
+fn surface_inputs(r: &BTreeMap<String, String>, screen: &Screen, sizes: &trs_present::bg_surface::SheetSizes) -> (trs_present::bg_surface::SurfaceEnv, trs_present::bg_surface::SurfaceIds) {
+    use trs_present::bg_surface::{DesertVariant, SurfaceEnv, SurfaceIds};
+    let f = |k: &str| r[k].parse::<f32>().unwrap();
+    let tree = |n: &str| arr3(r, n);
+    let tm = [tree("treeBGSet1"), tree("treeBGSet2"), tree("treeBGSet3"), tree("treeBGSet4")];
+    let variant = |p: &str| DesertVariant { backgrounds: { let v = ints(r, p); [v[0], v[1], v[2]] }, has_any: flag(r, &format!("{p}Any")) };
+    let env = SurfaceEnv {
+        screen_x: screen.x,
+        screen_y: screen.y,
+        screen_width: screen.width,
+        screen_height: screen.height,
+        world_surface: 150.0,
+        max_tiles_y: MAX_TILES_Y,
+        atmo: f("atmo"),
+        day_rate: r["dayRate"].parse().unwrap(),
+        wind_speed_current: f("windSpeedCurrent"),
+        cloud_bg_active: f("cloudBGActive"),
+        process_cloud_alpha: f("processCloudAlpha"),
+        cloud_alpha: f("cloudAlpha"),
+        graveyard_visual_intensity: f("GraveyardVisualIntensity"),
+        mouse_text_color: r["mouseTextColor"].parse().unwrap(),
+        allow_sky_movement: flag(r, "allowSkyMovement"),
+        game_menu: flag(r, "gameMenu"),
+        map_fullscreen: flag(r, "mapFullscreen"),
+        remix_world: flag(r, "remixWorld"),
+        remix_world_gen: flag(r, "WG.remixWorldGen"),
+        drunk_world_gen: flag(r, "WG.drunkWorldGen"),
+        only_shimmer_ocean_worlds_generation: false,
+        vampire_seed: false,
+        not_the_bees_world: false,
+        background_enabled: true,
+        sizes: sizes.clone(),
+    };
+    let ids = SurfaceIds {
+        tree_bg_set: tm,
+        cloud_bg: { let v = ints(r, "cloudBG"); [v[0], v[1]] },
+        snow_mnt_bg: { let v = ints(r, "snowMntBG"); [v[0], v[1]] },
+        ocean_bg: r["oceanBG"].parse().unwrap(),
+        background: r["background"].parse().unwrap(),
+        mushroom_bg: arr3(r, "mushroomBG"),
+        corrupt_bg: arr3(r, "corruptBG"),
+        crimson_bg: arr3(r, "crimsonBG"),
+        hallow_bg: arr3(r, "hallowBG"),
+        snow_bg: arr3(r, "snowBG"),
+        jungle_bg: arr3(r, "jungleBG"),
+        desert_pure: variant("desertPure"),
+        desert_corrupt: variant("desertCorrupt"),
+        desert_crimson: variant("desertCrimson"),
+        desert_hallow: variant("desertHallow"),
+        world_desert_bg: r["WG.desertBG"].parse().unwrap(),
+        world_crimson_bg: r["WG.crimsonBG"].parse().unwrap(),
+        world_hallow_bg: r["WG.hallowBG"].parse().unwrap(),
+    };
+    (env, ids)
+}
+
 fn run_port_compare(path: &str, status_out: Option<&str>) {
     let reader = std::io::BufReader::new(std::fs::File::open(path).expect("open log"));
-    // Vanilla ticks per label, in log order.
+    // Vanilla ticks per label, in log order; the surface records and the sheet sizes (the first copy of each).
     let mut vanilla: Vec<BgTick> = Vec::new();
+    let mut surface: BTreeMap<(String, u32), BTreeMap<String, String>> = BTreeMap::new();
+    let mut size_w: BTreeMap<usize, i32> = BTreeMap::new();
+    let mut size_h: BTreeMap<usize, i32> = BTreeMap::new();
     for line in reader.lines().map_while(Result::ok) {
         if let Some(t) = parse_state(&line) {
             vanilla.push(t);
+        } else if line.starts_with("[bg-surface] ") {
+            let (label, tick, map) = kv_tokens(&line);
+            surface.insert((label, tick), map);
+        } else if let Some(rest) = line.strip_prefix("[bg-size] ") {
+            let v: Vec<&str> = rest.split_whitespace().collect();
+            let i: usize = v[0].parse().unwrap();
+            size_w.entry(i).or_insert(v[1].parse().unwrap());
+            size_h.entry(i).or_insert(v[2].parse().unwrap());
         }
     }
+    let n_sizes = size_w.keys().max().map_or(0, |m| m + 1);
+    let sizes = trs_present::bg_surface::SheetSizes {
+        width: (0..n_sizes).map(|i| *size_w.get(&i).unwrap_or(&0)).collect(),
+        height: (0..n_sizes).map(|i| *size_h.get(&i).unwrap_or(&0)).collect(),
+    };
     let mut state_order: Vec<String> = Vec::new();
     for t in &vanilla {
         if state_order.last() != Some(&t.label) {
@@ -227,19 +367,27 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         }
     }
     let mut passing = 0usize;
+    let mut surf_states_pass = 0usize;
     let mut total_tick_fields_fail = 0usize;
     let mut total_tick_fields_pass = 0usize;
+    let mut surf_field_fail: BTreeMap<String, usize> = BTreeMap::new();
+    let mut final_field_fail: BTreeMap<String, usize> = BTreeMap::new();
     let mut json_states: Vec<String> = Vec::new();
     let mut st = BgState::default();
+    let mut geo = trs_present::bg_surface::SurfaceGeo::default();
+    // (bgStartX, bgStartY) as the previous tick left them; a new process (slice) starts at 0.
+    let mut carry: (i32, i32) = (0, 0);
     let w = world();
     let mut idx = 0usize;
     for label in &state_order {
         if idx % 100 == 0 {
             st.bg_frame_counter = [0; 16];
             st.bg_frame = [0; 16];
+            geo = trs_present::bg_surface::SurfaceGeo::default();
+            carry = (0, 0);
         }
         // The probe's per-state reset (ProbeBgSweepAll): the forest sets to style 0, the style fields, the alpha layers,
-        // ColorOfTheSkies (90, 120, 200), the brightness.
+        // ColorOfTheSkies (90, 120, 200), the brightness. The surface geometry and the clouds carry, as vanilla's statics do.
         st.tree_mnt_bg_set = [[7, 8]; 4];
         st.bg_style = 0;
         st.bg_delay = 0;
@@ -252,13 +400,42 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
         st.alpha_far_back_layer = [0.0; 16];
         st.color_of_the_skies = 4291328090;
         st.global_brightness = 1.0;
+        // The state's random stream (ProbeBgSweepAll: `rand = new UnifiedRandom(20261209 + sn)`).
+        let mut rand = trs_world::rng::UnifiedRandom::new(20261209 + idx as i32);
         let (scene, screen) = label_inputs(label);
         let mut ported_ok_ticks = 0usize;
         let mut state_pass_ticks = 0usize;
         let mut state_fail_ticks = 0usize;
-        let mut fail_fields: std::collections::BTreeMap<String, (u32, String)> = Default::default();
+        let mut surf_ok_ticks = 0usize;
+        let mut fail_fields: BTreeMap<String, (u32, String)> = Default::default();
         for van in vanilla.iter().filter(|t| &t.label == label) {
-            let pref = tick(&mut st, &w, &scene, &screen, 0.0);
+            // The tick, in vanilla's order: DoUpdate_AnimateBackgrounds, DrawBG (prelude, style, visibility, surface),
+            // DrawBackground's state. (Cloud.UpdateClouds and resetClouds are not ported: see bg_surface's notes.)
+            animate_backgrounds(&mut st);
+            // `bgStartX` / `bgStartY` at the start of DrawBG are the values DrawBackground's layers left on the previous
+            // tick (the surface writes them only in some branches). Those layers are not ported yet, so the check
+            // supplies the previous tick's vanilla final values here; every other write is the port's own.
+            geo.bg_start_x = carry.0;
+            geo.bg_start_y = carry.1;
+            let rec = surface.get(&(label.clone(), van.tick)).expect("bg-surface line for every tick");
+            let (env, ids) = surface_inputs(rec, &screen, &sizes);
+            draw_bg_prelude(&st, &mut geo, &env);
+            draw_bg_state(&mut st, &w, &scene, &screen);
+            draw_surface_bg(&st, &mut geo, &env, &ids, &mut rand);
+            // The surface values (the `[bg-surface]` line) against the port.
+            let mut surf_ok = true;
+            for name in SURFACE_FIELDS.iter() {
+                let vv = vanilla_bits(name, &rec[*name]);
+                let pv = port_bits(name, &geo);
+                if vv != pv {
+                    surf_ok = false;
+                    *surf_field_fail.entry((*name).to_string()).or_default() += 1;
+                    fail_fields.entry(format!("surface {name}")).or_insert((van.tick, format!("vanilla {} port {:?}", rec[*name], pv)));
+                }
+            }
+            if surf_ok { surf_ok_ticks += 1 }
+            draw_background_state(&mut st, &w, &scene, &screen, 0.0);
+            let pref = get_preferred_bg_style(&st, &scene, &w, &screen);
             let port = port_fields(&st, pref);
             let mut tick_ok = true;
             for (name, pv) in &port {
@@ -266,42 +443,62 @@ fn run_port_compare(path: &str, status_out: Option<&str>) {
                 if !same_value(name, vv, pv) {
                     tick_ok = false;
                     total_tick_fields_fail += 1;
-                    let e = fail_fields.entry(name.clone()).or_insert((0, format!("tick {} vanilla {} port {}", van.tick, vv, pv)));
+                    let e = fail_fields.entry(name.clone()).or_insert((van.tick, format!("tick {} vanilla {} port {}", van.tick, vv, pv)));
                     e.0 += 1;
                 } else {
                     total_tick_fields_pass += 1;
                 }
             }
+            // The final geometry: vanilla's `[bg-state]` value is after DrawBackground's layers, which are not ported.
             for name in UNPORTED_FIELDS.iter() {
                 if van.fields.contains_key(*name) {
-                    tick_ok = false;
-                    total_tick_fields_fail += 1;
-                    fail_fields.entry((*name).to_string()).or_insert((0, "not ported (DrawSurfaceBG / DrawBackground layer geometry)".to_string())).0 += 1;
+                    let vv = &van.fields[*name];
+                    let same = match *name {
+                        "ColorOfSurfaceBackgroundsModified" => vanilla_bits(name, vv) == port_bits(name, &geo),
+                        _ => vanilla_bits(name, vv) == port_bits(name, &geo),
+                    };
+                    if !same {
+                        tick_ok = false;
+                        total_tick_fields_fail += 1;
+                        *final_field_fail.entry((*name).to_string()).or_default() += 1;
+                        fail_fields.entry((*name).to_string()).or_insert((van.tick, "final value after DrawBackground: its layers are not ported (7f1b-geo, layers)".to_string())).0 += 1;
+                    }
                 }
             }
+            carry = (
+                van.fields.get("bgStartX").map_or(carry.0, |v| v.parse().unwrap()),
+                van.fields.get("bgStartY").map_or(carry.1, |v| v.parse().unwrap()),
+            );
             if tick_ok { state_pass_ticks += 1 } else { state_fail_ticks += 1 }
             if port.iter().all(|(n, pv)| van.fields.get(n).map_or(true, |vv| same_value(n, vv, pv))) { ported_ok_ticks += 1 }
         }
         let pass = state_fail_ticks == 0;
         if pass { passing += 1; }
+        let surf_pass = surf_ok_ticks == vanilla.iter().filter(|t| &t.label == label).count();
+        if surf_pass { surf_states_pass += 1; }
         let fails: Vec<String> = fail_fields
             .iter()
-            .map(|(k, (n, why))| format!("{{\"field\":\"{k}\",\"ticks\":{n},\"first\":\"{}\"}}", why.replace('"', "'")))
+            .map(|(k, (n, why))| format!("{{\"field\":\"{k}\",\"first_tick\":{n},\"first\":\"{}\"}}", why.replace('"', "'")))
             .collect();
         json_states.push(format!(
-            "{{\"state\":\"{label}\",\"status\":\"{}\",\"ticks_pass\":{state_pass_ticks},\"ticks_fail\":{state_fail_ticks},\"ported_ticks_ok\":{ported_ok_ticks},\"fields_failing\":[{}]}}",
+            "{{\"state\":\"{label}\",\"status\":\"{}\",\"surface\":\"{}\",\"ticks_pass\":{state_pass_ticks},\"ticks_fail\":{state_fail_ticks},\"ported_ticks_ok\":{ported_ok_ticks},\"surface_ticks_ok\":{surf_ok_ticks},\"fields_failing\":[{}]}}",
             if pass { "PASS" } else { "FAIL" },
+            if surf_pass { "PASS" } else { "FAIL" },
             fails.join(",")
         ));
         idx += 1;
     }
     println!("port states {} PASS {} FAIL {}", state_order.len(), passing, state_order.len() - passing);
+    println!("surface states {} PASS {} FAIL {}", state_order.len(), surf_states_pass, state_order.len() - surf_states_pass);
+    println!("surface field-ticks failing: {:?}", surf_field_fail);
+    println!("final (after DrawBackground) field-ticks failing: {:?}", final_field_fail);
     println!("port field-ticks pass {total_tick_fields_pass} fail {total_tick_fields_fail}");
     println!("ported fields: {} + extra {}; not ported: {}", PORTED_FIELDS.len(), EXTRA_PORTED.len(), UNPORTED_FIELDS.len());
     if let Some(out) = status_out {
         let body = format!(
-            "{{\"states\":{},\"pass\":{},\"fail\":{},\"ported\":{:?},\"not_ported\":{:?},\"per_state\":[{}]}}\n",
-            state_order.len(), passing, state_order.len() - passing, PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), UNPORTED_FIELDS, json_states.join(",\n")
+            "{{\"states\":{},\"pass\":{},\"fail\":{},\"surface_pass\":{},\"surface_fail\":{},\"surface_fields\":{:?},\"surface_field_fail_ticks\":{:?},\"ported\":{:?},\"not_ported\":{:?},\"per_state\":[{}]}}\n",
+            state_order.len(), passing, state_order.len() - passing, surf_states_pass, state_order.len() - surf_states_pass, SURFACE_FIELDS, surf_field_fail,
+            PORTED_FIELDS.iter().chain(EXTRA_PORTED.iter()).collect::<Vec<_>>(), UNPORTED_FIELDS, json_states.join(",\n")
         );
         std::fs::write(out, body).expect("write status");
         println!("wrote {out}");

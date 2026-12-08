@@ -5000,7 +5000,7 @@ the sprite parts and lists the shader parts.
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b-geo partly done** (the surface part, `trs_present::bg_surface`: 600 of 600 states equal vanilla on all 10 surface fields over 24,000 ticks; the `DrawBackground` layers that write the 7 fields after it are open, "7f1b-geo status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
@@ -5201,4 +5201,82 @@ background ids, the cave and tree columns, the sky colours, the cloud and wind s
 draw state is about 2,300 lines of C# with the draws in them).
 
 **Commit**: local only, explicit paths. Nothing pushed.
+
+## 7f1b-geo status (2026-12-08): the surface geometry (`DrawBG` prelude, `DrawSurfaceBG`, `SetBackgroundOffsets`)
+
+**Split.** The handoff named 7f1b-geo as the surface draw and then the layers, and the big-step rule (split, then stop) applies: this stop
+is the surface part. The `DrawBackground` layers (53971-56200) are the next sub-step; they write `bgTopY`, `bgParallax`, `bgStartX`,
+`bgStartY` and `bgLoopsY` after `DrawBG` in every tick, so the 7 fields' final values stay FAIL until they are ported.
+
+**Probe** (`csharp/spike/headless/DrawRecordProbe.cs`, `ProbeBgSweepAll`, the same run as before with two new kinds of line; the
+`[bg-state]` lines are byte-identical to 7f1a's): `[bg-size] <index> <width> <height>` once per process (the sheet sizes that
+`LoadBackground` fills, 344 entries), and `[bg-surface] <label> t=<tick>` between `DrawBG` and `DrawBackground` with the 7 fields, the
+cloud state (`cloudBGAlpha`, `cloudBGX`), `scAdj`, and the inputs the surface reads (wind, day rate, `atmo`, cloud alpha, the sheet ids of
+`treeBGSet1..4`, `cloudBG`, `snowMntBG`, `oceanBG`, `background`, the `*BG` arrays, the desert variant sets, `WorldGen`'s scalars, the
+allow-sky-movement flag, `processCloudAlpha`). Build: `tools/build-draw-probe.sh` (0 errors, 714 warnings, as before). Run:
+`reports/tmp-7c/bin/run-bg-probe.sh p3` and `p4` (six slices each): both 50,076 lines, `cmp` byte-identical; `bg-sweep-compare.py`: identical yes.
+
+**Port** (`rust/crates/trs_present/src/bg_surface.rs`, literal in vanilla's float and branch order, state writes only; the sprite draws are
+removed): `draw_bg_prelude` (`DrawBG` 65360 before its transitions: `scAdj` by `compute_sc_adj` (`ComputeScAdj`), `bgScale = 1`,
+`bgWidthScaled` from `treeMntBGSet1[0]`, the colour copy), `draw_surface_bg` (`DrawSurfaceBG` 60628: the cloud background with `cloudBGAlpha`
+and `cloudBGX`, `DrawSurfaceBG_BackMountainsStep1` / `Step2`, the front layers of the forest sets, corruption, desert, jungle, hallow, snow,
+crimson, mushroom and the good/evil desert swaps, and the fog), with `set_background_offsets` (61729) and `layer_y_offset` (61082).
+`bg_offsets_table.rs` is generated from the C# text by `tools/gen-bg-offsets.py` (73 cases, 87 `case` labels, the same set of ids; the
+literals are copied, not retyped). `ieee_remainder` is the exact `fmod`-based `Math.IEEERemainder`. The colour multiply is XNA's (`trunc`
+then clamp, as `trs_world::draw::color_mul`).
+
+**Checker** (`rust/crates/trs_present/examples/bg_sweep_check.rs --port OUT.json`): per tick, in vanilla's order (`animate_backgrounds`,
+`draw_bg_prelude`, `draw_bg_state`, `draw_surface_bg`, `draw_background_state`), the surface's 10 fields (the 7 plus `cloudBGAlpha`,
+`cloudBGX`, `scAdj`) are compared with the `[bg-surface]` line, bit for bit (f32 and f64 from their text), and the 7 are compared with the
+final `[bg-state]` line. The cloud state carries from state to state and from tick to tick, reset at the 100-state slices as the probe's
+processes are; the per-state `rand` is `UnifiedRandom(20261209 + sn)`.
+
+**Stand-ins (stated, not hidden):**
+- `bgStartX` and `bgStartY` at the start of `DrawBG` are the values `DrawBackground`'s layers left on the previous tick. The surface does not
+  write them in every branch, so the checker supplies the previous tick's vanilla final values for them until the layers are ported. Every
+  other write in the surface is the port's own; the check counts it as such.
+- The world's ids and the frame's inputs (the wind, the day rate, `atmo`, the sky's cloud alpha, the desert variant sets) are read from the
+  probe's `[bg-surface]` line, as the sweep's inputs. They are inputs, not compared outputs; the 7f2 snapshot must carry the real ones.
+- `Cloud.resetClouds` and `Cloud.UpdateClouds` (they draw `Main.rand` before `DrawBG`) and the mushroom's colour draws: the three `rand.Next`
+  of each mushroom pass change only local colours in vanilla, never a recorded field, so the surface check does not depend on them. They
+  matter to the sprite draws (7f3-7f4) and are not ported here.
+
+| Check | Result |
+|---|---|
+| Surface fields (`bgTopY`, `bgStartX`, `bgStartY`, `bgScale`, `bgParallax`, `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`, `cloudBGAlpha`, `cloudBGX`, `scAdj`) | **600 of 600 states PASS, 24,000 of 24,000 ticks, 0 field-ticks failing** (the glowshroom layer, alpha 0.8-1 on 2,400 ticks, included) |
+| Final 7 fields (after `DrawBackground`) | 0 of 600 states PASS; the field-ticks that fail: `bgTopY` 24,000, `bgParallax` 24,000, `bgStartX` 18,424, `bgStartY` 16 (the layers' writes); `bgScale`, `bgWidthScaled` and `ColorOfSurfaceBackgroundsModified` equal on every tick |
+| States: 20 ported state fields (7f1b) | 480,000 of 480,000 field-ticks equal, unchanged by this step |
+| `cargo build --release -p trs_present` | 0 errors, no warnings in the new modules |
+
+**Counts line**: states PASS 0 / FAIL 600 (final, after `DrawBackground`; the state part and the surface part are equal in all 600); surface
+PASS 600 / FAIL 0; field-ticks: surface 240,000 PASS / 0 FAIL (10 fields); final not ported: `bgTopY` 24,000 FAIL, `bgParallax` 24,000 FAIL,
+`bgStartX` 18,424 FAIL, `bgStartY` 16 FAIL.
+
+Test run: `cargo test --release -q -p trs_present -p trs_client -p trs_world` (rust/): every test binary ok, 0 failed (27, 206 and 49 passed; the 206 is `trs_present`, as in 7f1a).
+
+## Handoff (after 7f1b-geo)
+
+**Not ported, and why:**
+- The `DrawBackground` layers (Main.cs 53971-56200): `DrawBackground_SurfaceTransitionBackground`, `_DirtBackground`, `_DrawRockLayer`, `_DrawMagmaLayer`,
+  `_DrawMagmaTransition`, `_DrawUnderworldBlackBox`. They write `bgTopY`, `bgParallax` (`caveParallax`), `bgStartX`, `bgStartY`, `bgLoopsY`, and
+  they draw `Main.rand` in places (check each). This is the 7f1b-geo-layers sub-step: it is what turns the 7 final fields to PASS, and it is
+  where the `bgStartX`/`bgStartY` stand-in in the checker goes away.
+- `OldDrawBackground` (`BackgroundEnabled` false) and the `gameMenu` style branches of `DrawBG` (the sweep has `gameMenu` false; the surface code
+  has the `gameMenu` branches ported, the style branch is not).
+- `Cloud.resetClouds` / `Cloud.UpdateClouds` (the rand stream before `DrawBG`), needed by the sprite draws of the clouds (7f3).
+- `UpdateOceanWaterLineForAmbience` (writes the ambience cache, not a recorded field): the ambience step.
+- The sprite draws of all of the above (7f3-7f4), the sky draws (`SkyManager`, `HorizonRenderer`), `DrawChangeOverlay`, `GetBackgroundRect`
+  (the frame and the animation counters of the draws).
+
+**What 7f1c needs**: `draw_bg_prelude`, `draw_bg_state`, `draw_surface_bg` and `draw_background_state` (in that order per tick) with `SurfaceGeo`
+(the carried geometry and cloud state), `SurfaceEnv`, `SurfaceIds` and `SheetSizes`. The client's inputs for 7f2 are: the sheet sizes (from the
+content loader, the same numbers as the probe's `[bg-size]` lines), the world's background ids (`Main.corruptBG` etc. and `WorldGen`'s scalars),
+the day rate, wind, `atmo`, the sky cloud alpha, the cloud alpha and the fog's graveyard intensity, the mouse-text colour, and the zone flags (the
+`BgState`/`Scene` inputs of 7f1b). `bgStartX`/`bgStartY` at the start of each tick come from the layers' port, not from the snapshot.
+
+**Open for the user**: nothing decided. The stand-ins above are the checker's, not the client's; the client needs the layers before it can draw the
+surface (`TRS_BG=1`) with the vanilla geometry.
+
+**Commit**: local only, explicit paths (the probe, the generator, the two new modules, the lib entry, the checker, the wrapper script, the
+status file, this plan). Nothing pushed.
 
