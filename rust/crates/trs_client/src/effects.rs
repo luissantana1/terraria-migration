@@ -256,6 +256,39 @@ impl Effects {
                 self.made[1] += 8;
                 burst_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, p.center, &b);
             }
+            // 574/575's flame dust (NPC.cs 68790-68840): the 8 at frame 9, then the two `Main.rand.Next(max) == 0` dust between
+            // `vector4 + (oldPos[3] - position)` and `vector4`, drawn from the presentation stream.
+            if let Some(f) = p.fx.flame {
+                let at = Vec2::new(p.center[0] + f.offset[0], p.center[1] + f.offset[1]);
+                if f.burst {
+                    for _ in 0..8 {
+                        self.made[1] += 1;
+                        let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, Spawn { width: 0, height: 0, alpha: 100, ..Spawn::at(at, 6) });
+                        let d = &mut self.dust.dust[i];
+                        d.velocity = Vec2::new(d.velocity.x * 3.0, d.velocity.y * 3.0);
+                        d.scale = 0.6;
+                        d.fade_in = 1.2;
+                        d.no_gravity = true;
+                        d.no_light = true;
+                    }
+                }
+                if let (Some(max), Some(delta)) = (f.pair_max, p.old_delta) {
+                    let back = Vec2::new(at.x + delta[0], at.y + delta[1]);
+                    for n in 0..2 {
+                        if self.rng.next_max(max) == 0 {
+                            self.made[1] += 1;
+                            let amount = n as f32 / 10.0 + 0.1;
+                            let pos = Vec2::new(back.x + (at.x - back.x) * amount, back.y + (at.y - back.y) * amount);
+                            let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, Spawn { width: 0, height: 0, alpha: 50, ..Spawn::at(pos, 6) });
+                            let d = &mut self.dust.dust[i];
+                            d.scale = 0.3;
+                            d.fade_in = 1.5;
+                            d.no_gravity = true;
+                            d.no_light = true;
+                        }
+                    }
+                }
+            }
             if let Some((emote, time)) = p.fx.emote {
                 self.made[3] += 1;
                 self.emotes.new_bubble(emote, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);

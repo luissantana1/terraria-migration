@@ -3239,3 +3239,33 @@ flag-off `world_snapshot` byte-identical to the base.
 **Next.** The 574/575 flame dust (a frame effect kind and its own check), then the rest of NO_PORT_PATH (113): Prime 127-131 and
 402, the multi-glow and sparkle types (415-419, 425, 387, 355/358, 160/209, 124, 120, 681, 686, 636), the frames that need snapshot
 data, the bosses and singles (list in the Handoff above).
+
+## 7c part 5 status (2026-12-07, 574/575's flame dust): the gap of the echo block closed, from the code
+
+**Port.** `npc_frame::FlameDust` (`FrameEffects::flame`), set by 574/575's frame block (NPC.cs 68790-68840) on the ticks that spawn
+it: `offset` is `(56 * spriteDirection, -30).RotatedBy(rotation)` from the centre (the frame state's facing and rotation), `burst` the
+8 dust when the frame reaches 9, `pair_max` the `Main.rand.Next(max)` bound of the two dust after it (5, then 4, 3, 2, 1 past
+`frameCounter` 60, 180, 300, 600; only while `ai[0] < 3`). The client (`effects.rs`) spawns them through the ported `NewDust`: the
+burst (kind 6, alpha 100, velocity * 3, scale 0.6, fadeIn 1.2, no gravity, no light), and the pairs (kind 6, alpha 50, scale 0.3,
+fadeIn 1.5, no gravity, no light) at `Lerp(vector4 + (oldPos[3] - position), vector4, n / 10 + 0.1)`, `oldPos[3]` from the trail
+table (574/575 are in it), each pair's `Next(max)` drawn from the presentation stream (the 2026-12-03 deferred-effects row).
+The NPC layer's unwired count includes the flame.
+
+**Check.** Not swept: the probe counts only dust 139-142 and 216, and the pairs' draws are the presentation stream's by design, so
+those ticks keep returning `false` (noted, not compared). Unit test: 574 attacking reaches frame 9 at tick 44 with the burst, the
+first pair bound 5 and the offset (56, -30). Sweep unchanged: 580 PASS, same list. Smoke: `cargo test --release -p trs_present -p
+trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+## Handoff (2026-12-07, after the echo block, ghosts, Martian arms, slime item, 574/575 flame)
+
+- **Numbers.** Sweep **580 PASS**, NO_PORT_PATH **113**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0;
+  PASS types with AI-state draw mismatches 1 (695). `PORTED_DRAW` **579**. Status from the port run `e6` (vanilla `g1`/`g2`).
+- **Tooling change.** `npc_sweep_check <log> [<record>]` reads the item sheets' sizes from the vanilla record;
+  `reports/tmp-7c/bin/check.sh` passes it (`V1=g1 V2=g2 reports/tmp-7c/bin/check.sh <label>`).
+- **Remaining NO_PORT_PATH (113).** Prime 127-131 (arms and the rest), 402 (worm head, 324 draws); multi-glow and sparkle 415-419,
+  425, 387, 355/358, 160/209, 124, 120 and 160 (trails), 681, 686, 636; the frames that read what the snapshot does not carry (tiles,
+  `Main.rand`, accumulated `rotation`, `localAI` writes, `life`, wind: list in the earlier Handoff); the bosses and singles with own
+  draws (36, 43, 50, 56, 69-71, 83, 84, 101, 175, 179, 246-249, 259, 260, 267, 315, 325, 327, 328, 345, 346, 356, 370-373, 392-400,
+  437, 439, 440, 488, 491, 516, 518-520, 522, 548, 549, 551, 594, 655, 657, 685, 690, 693, 696, 23).
+- **Next.** The multi-glow and sparkle group (one module, mostly glow masks), then Prime and 402, then the snapshot-data frames
+  (each new snapshot field needs the C# host packing and `SIM_SNAPSHOT_SWEEP`), then the bosses.

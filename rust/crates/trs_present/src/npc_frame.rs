@@ -48,6 +48,20 @@ pub struct FrameEffects {
     /// `EmoteBubble.NewBubble` x2 of `ai[0]` 16 (NPC.cs 70366-70367, 70374-70375): the emote of the NPC itself and the
     /// neighbour's emote, both at `time` (45 or 75). The emotes are fixed (36-38, 33-35 at the 160 frame), not picked.
     pub pair: Option<EmotePair>,
+    /// 574/575's flame dust this tick (NPC.cs 68790-68840), if any.
+    pub flame: Option<FlameDust>,
+}
+
+/// 574/575's flame dust (NPC.cs 68790-68840), at `vector4 = Center + offset`. `burst`: the 8 dust (kind 6, alpha 100,
+/// velocity * 3, scale 0.6, fadeIn 1.2, no gravity, no light) when the frame reaches 9. `pair_max`: the two
+/// `Main.rand.Next(max) == 0` dust after it (kind 6, alpha 50, scale 0.3, fadeIn 1.5, no gravity, no light) at
+/// `Lerp(vector4 + (oldPos[3] - position), vector4, n / 10 + 0.1)` for n = 0, 1; the caller draws them from its stream.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlameDust {
+    /// `new Vector2(56 * spriteDirection, -30).RotatedBy(rotation)`.
+    pub offset: [f32; 2],
+    pub burst: bool,
+    pub pair_max: Option<i32>,
 }
 
 /// A `NewBubbleNPC` call of the `ai[0]` 3/4 exchange or the 7/19 branch: its time, the anchor (the neighbour when

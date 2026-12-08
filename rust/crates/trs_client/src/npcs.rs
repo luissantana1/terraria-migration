@@ -150,6 +150,8 @@ pub struct PendingEffect {
     pub pick: Option<EmoteContext>,
     /// `Main.npc[ai[2]]`'s slot for the emote exchange (`ai[0]` 3/4/16/17), `None` for the other states.
     pub neighbour: Option<usize>,
+    /// `oldPos[3] - position` (574/575's flame dust pairs), from the trail table; `None` without that trail point.
+    pub old_delta: Option<[f32; 2]>,
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -455,7 +457,8 @@ impl Npcs {
                 advance_fx(&input, &mut slot.state, &mut self.rng, &mut fx);
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index) });
+                    let old_delta = fx.flame.and_then(|_| trail_of(&self.trail_rows, &self.trail_points, r.index as i32)).and_then(|t| t.get(3)).map(|p| [p.x - r.cur[0], p.y - r.cur[1]]);
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index), old_delta });
                 }
             }
         }
@@ -679,7 +682,7 @@ impl Npcs {
 pub fn unwired_without_effects(pending: &[PendingEffect]) -> u32 {
     pending
         .iter()
-        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.pick_bubble.is_some()) + u32::from(p.fx.pair.is_some()) + u32::from(p.fx.burst.is_some()))
+        .map(|p| p.fx.dust + u32::from(p.fx.gore_type.is_some()) + u32::from(p.fx.emote.is_some()) + u32::from(p.fx.pick_bubble.is_some()) + u32::from(p.fx.pair.is_some()) + u32::from(p.fx.burst.is_some()) + u32::from(p.fx.flame.is_some()))
         .sum()
 }
 
@@ -700,8 +703,8 @@ mod tests {
         let world = World::new(8, 8);
         let fx = FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() };
         let mut pending = vec![
-            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None },
-            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None },
+            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None },
+            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None },
         ];
         n.attach_emote_contexts(&mut pending, &world);
         let ctx = pending[0].pick.as_ref().expect("the NPC row is in the snapshot");
@@ -908,9 +911,10 @@ mod tests {
             index: 0,
             center: [0.0, 0.0],
             direction: 1,
-            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None },
+            fx: FrameEffects { dust: 3, gore_type: Some(580), emote: None, burst: None, pick_bubble: None, pair: None, flame: None },
             pick: None,
             neighbour: None,
+            old_delta: None,
         };
         assert_eq!(unwired_without_effects(&[p.clone()]), 4);
         let bubble = PendingEffect { fx: FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() }, ..p };

@@ -2933,12 +2933,13 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             }
         }
         // 574, 575 (NPC.cs 68764). `rotation` turns towards the velocity by 0.02 a tick (`AngleTowards`): kept in the state.
-        // The ticks that spawn dust (the 8 at frame 9 and the `Main.rand` pairs after it, at `oldPos[3]`) advance the frame
-        // but return `false`: their dust is not ported.
+        // The ticks that spawn dust (the 8 at frame 9 and the `Main.rand` pairs after it, at `oldPos[3]`) set
+        // `FrameEffects::flame` and return `false` (the sweep cannot compare them).
         574 | 575 => {
             let mut f = *frame;
             let mut c = *fc;
             let mut dust = false;
+            let mut burst = false;
             if ai0 != 0.0 {
                 if f < 2 {
                     f = 2;
@@ -2949,9 +2950,9 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 if c >= num189 && f < 9 {
                     c = 0.0;
                     f += 1;
-                    dust |= f == 9;
+                    burst = f == 9;
                 }
-                dust |= f >= 9 && ai0 < 3.0;
+                dust = burst || (f >= 9 && ai0 < 3.0);
             } else {
                 c += 1.0;
                 if c >= 6.0 {
@@ -2976,6 +2977,28 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             *frame = f;
             *fc = c;
             if dust {
+                // `vector4 = Center + new Vector2(56 * spriteDirection, -30).RotatedBy(rotation)`.
+                let (cos, sin) = ((*rotation as f64).cos() as f32, (*rotation as f64).sin() as f32);
+                let v = [(56 * *facing) as f32, -30f32];
+                let offset = [v[0] * cos - v[1] * sin, v[0] * sin + v[1] * cos];
+                let pair_max = (f >= 9 && ai0 < 3.0).then(|| {
+                    if c > 600.0 {
+                        1
+                    } else if c > 300.0 {
+                        2
+                    } else if c > 180.0 {
+                        3
+                    } else if c > 60.0 {
+                        4
+                    } else {
+                        5
+                    }
+                });
+                if let Some(fx) = fx {
+                    fx.flame = Some(crate::npc_frame::FlameDust { offset, burst, pair_max });
+                }
+                // The probe counts only dust 139-142 and 216, and the pairs draw from the presentation's own stream: these
+                // ticks are not compared (reported as not handled).
                 return false;
             }
         }
@@ -3131,6 +3154,22 @@ mod tests {
         let mut st = FrameState::default();
         assert!(advance(&input(574, 0.0, 3.0, 0.0), &mut st, None));
         assert!((st.rotation - 0.02).abs() < 1e-6);
+        // 574 attacking (`ai[0]` 1): frame 2, then 4 ticks a frame below 5 and 8 from 5; frame 9 comes at tick 44 with the
+        // 8-dust burst and the first pair (`frameCounter` 0: one in 5), at `(56, -30)` turned by the rotation.
+        let mut st = FrameState { sprite_direction: 1, ..FrameState::default() };
+        let attack = FrameInput { ai0: 1.0, ..input(574, 0.0, 0.0, 0.0) };
+        for _ in 0..43 {
+            let mut fx = crate::npc_frame::FrameEffects::default();
+            assert!(advance(&attack, &mut st, Some(&mut fx)));
+            assert_eq!(fx.flame, None);
+        }
+        let mut fx = crate::npc_frame::FrameEffects::default();
+        assert!(!advance(&attack, &mut st, Some(&mut fx)));
+        assert_eq!(st.frame, 9);
+        let flame = fx.flame.expect("the flame dust at frame 9");
+        assert!(flame.burst);
+        assert_eq!(flame.pair_max, Some(5));
+        assert_eq!(flame.offset, [56.0, -30.0]);
         // 496 (aiStyle 39): its case and the tail after the switch both add 1.1 |vx| while falling.
         let mut st = FrameState::default();
         assert!(advance(&input(496, 1.5, 2.0, 0.0), &mut st, None));
