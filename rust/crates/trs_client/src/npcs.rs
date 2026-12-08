@@ -30,7 +30,7 @@ use trs_present::emote::{EntityKind, EntityPose};
 use trs_present::emote_pick::EmoteContext;
 use trs_world::World;
 use trs_present::cantalk;
-use trs_present::npc_frame::{advance_fx, frame_rotation, FrameEffects, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
+use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -416,7 +416,7 @@ impl Npcs {
                 let host = if r.type_ == 416 { self.host_of(r.ai[0]) } else { None };
                 let slot = &mut self.slots[r.index];
                 if slot.npc_type != r.type_ {
-                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, ..FrameState::default() } };
+                    *slot = Slot { npc_type: r.type_, state: FrameState { sprite_direction: r.sprite_direction, rotation: r.rotation, ..FrameState::default() } };
                 }
                 let input = FrameInput {
                     npc_type: r.type_,
@@ -508,6 +508,13 @@ impl Npcs {
             let frames = frame_count(r.type_).max(1);
             let frame_h = th / frames;
             let state = self.slots.get(r.index).map_or(FrameState::default(), |s| s.state);
+            // `frame.Y` as vanilla's draw reads it: the index times the cell height, or the raw cell index of the DD2 sheet
+            // types (564/565 from the frame layer, 576/577 from the simulation's `frame_sim`, as the Deerclops).
+            let frame_y = match r.type_ {
+                564 | 565 => state.frame,
+                576 | 577 => r.snap.frame,
+                _ => state.frame * frame_h,
+            };
             let position = interp::position(r.prev, r.cur, alpha);
             let centre = [position[0] + r.width as f32 / 2.0, position[1] + r.height as f32 / 2.0];
             let light = match &nw {
@@ -519,7 +526,7 @@ impl Npcs {
             };
             // vanilla's per-type offset switch (Main.cs 23237-23370), on the row's state and the frame the layer draws.
             let offsets = type_offsets(
-                &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y: state.frame * frame_h, direction: r.direction, wet: r.wet() },
+                &OffsetInput { npc_type: r.type_, ai2: r.ai[2], ai3: r.ai[3], local_ai0: r.snap.local_ai[0], frame_y, direction: r.direction, wet: r.wet() },
                 npc_add_height(r.type_, r.scale, false, false),
                 r.scale,
             );
@@ -529,13 +536,14 @@ impl Npcs {
                 width: r.width,
                 height: r.height,
                 scale: r.scale,
-                rotation: frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()),
+                // 574/575 turn their rotation in the frame layer (`AngleTowards`); the rest is `frame_rotation`'s.
+                rotation: if turns_rotation(r.type_) { state.rotation } else { frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()) },
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
                 sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,
                 alpha: r.alpha,
                 color: r.color,
-                frame: [0, state.frame * frame_h, tw, frame_h],
+                frame: [0, frame_y, tw, frame_h],
                 light,
                 shimmer: 0.0,
                 num45: offsets[0],

@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 288] = [
+pub const SINGLES: [i32; 300] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -35,6 +35,7 @@ pub const SINGLES: [i32; 288] = [
     552, 553, 554, 561, 562, 563, 555, 556, 557, 570, 571, 572, 573, 568, 569, 578, // the DD2 ground troops
     542, 543, 544, 545, 581, 541, // the echo block's afterimage types
     82, 137, 182, 253, 662, // the bat block's other types
+    618, 521, 523, 558, 559, 560, 574, 575, 620, 564, 565, 661, // the echo block's rest
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -44,6 +45,43 @@ pub fn covers(npc_type: i32) -> bool {
 /// `velocity.Length()` as XNA computes it: the sum in `float`, the root in `double`, back to `float`.
 fn length(v: [f32; 2]) -> f32 {
     (f64::from(v[0] * v[0] + v[1] * v[1])).sqrt() as f32
+}
+
+/// `Vector2.ToRotation()`: `Math.Atan2(y, x)` in double, cast to float.
+fn to_rotation(v: [f32; 2]) -> f32 {
+    f64::from(v[1]).atan2(f64::from(v[0])) as f32
+}
+
+/// `MathHelper.WrapAngle` (FNA).
+fn wrap_angle(mut a: f32) -> f32 {
+    use std::f32::consts::PI;
+    if a > -PI && a <= PI {
+        return a;
+    }
+    a %= PI * 2.0;
+    if a <= -PI {
+        return a + PI * 2.0;
+    }
+    if a > PI {
+        return a - PI * 2.0;
+    }
+    a
+}
+
+/// `Utils.AngleTowards(curAngle, targetAngle, maxChange)` (pristine Utils.cs 2174).
+fn angle_towards(cur: f32, target: f32, max: f32) -> f32 {
+    use std::f32::consts::PI;
+    let mut cur = wrap_angle(cur);
+    let target = wrap_angle(target);
+    if cur < target {
+        if target - cur > PI {
+            cur += PI * 2.0;
+        }
+    } else if cur - target > PI {
+        cur -= PI * 2.0;
+    }
+    cur += (target - cur).clamp(-max, max);
+    wrap_angle(cur)
 }
 
 /// `if (direction == 1) spriteDirection = 1; if (direction == -1) spriteDirection = -1;`
@@ -152,6 +190,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
     let fc = &mut state.frame_counter;
     let frame = &mut state.frame;
     let facing = &mut state.sprite_direction;
+    let rotation = &mut state.rotation;
     match t {
         153 | 154 => {}
         379 | 380 => {
@@ -1285,7 +1324,7 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             }
             *frame = *fc as i32 / num193;
         }
-        444 | 653 => {
+        444 | 653 | 661 => {
             // `rotation = velocity.X * 0.3f`: see `npc_frame::frame_rotation`.
             let num144 = 7;
             *facing = dir;
@@ -2838,6 +2877,216 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 }
             }
         }
+        // 618 (NPC.cs 67874).
+        618 => {
+            *fc += 1.0;
+            if *fc >= 5.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        // 521 (NPC.cs 73048): `direction` and `rotation` are `frame_sim`'s; `spriteDirection` follows the same `direction`.
+        521 => {
+            *facing = if vx < 0.0 { -1 } else { 1 };
+            *fc += 1.0;
+            if *fc >= 5.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        // 523 (NPC.cs 73072).
+        523 => {
+            *fc += 1.0;
+            if *fc >= 6.0 {
+                *frame += 1;
+                *fc = 0.0;
+                if *frame >= n {
+                    *frame = 0;
+                }
+            }
+        }
+        // 558-560 (NPC.cs 68715); their `rotation` is in `npc_frame::frame_rotation`.
+        558 | 559 | 560 => {
+            if vx > 0.0 {
+                *facing = 1;
+            }
+            if vx < 0.0 {
+                *facing = -1;
+            }
+            if ai0 == 2.0 {
+                *frame = 4;
+            } else {
+                *fc += 1.0;
+                if *fc >= 6.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                    if *frame >= 4 {
+                        *frame = 0;
+                    }
+                }
+            }
+        }
+        // 574, 575 (NPC.cs 68764). `rotation` turns towards the velocity by 0.02 a tick (`AngleTowards`): kept in the state.
+        // The ticks that spawn dust (the 8 at frame 9 and the `Main.rand` pairs after it, at `oldPos[3]`) advance the frame
+        // but return `false`: their dust is not ported.
+        574 | 575 => {
+            let mut f = *frame;
+            let mut c = *fc;
+            let mut dust = false;
+            if ai0 != 0.0 {
+                if f < 2 {
+                    f = 2;
+                    c = 0.0;
+                }
+                let num189 = if f >= 5 { 8.0 } else { 4.0 };
+                c += 1.0;
+                if c >= num189 && f < 9 {
+                    c = 0.0;
+                    f += 1;
+                    dust |= f == 9;
+                }
+                dust |= f >= 9 && ai0 < 3.0;
+            } else {
+                c += 1.0;
+                if c >= 6.0 {
+                    f += 1;
+                    c = 0.0;
+                    if f >= 2 {
+                        f = 0;
+                    }
+                }
+            }
+            if vx > 0.0 {
+                *facing = 1;
+            }
+            if vx < 0.0 {
+                *facing = -1;
+            }
+            let mut num188 = to_rotation(input.velocity);
+            if vx < 0.0 {
+                num188 += std::f32::consts::PI;
+            }
+            *rotation = angle_towards(*rotation, num188, 0.02);
+            *frame = f;
+            *fc = c;
+            if dust {
+                return false;
+            }
+        }
+        // 620 (NPC.cs 69301). `direction` in water and every `rotation` write are `frame_sim`'s; the wet facing comes from the
+        // velocity, as for 461.
+        620 => {
+            if ai1 > 0.0 && ai0 > 0.0 {
+                *facing = dir;
+                if *frame < 14 || *frame > 20 || ai1 == 59.0 {
+                    *frame = 14;
+                    *fc = 0.0;
+                }
+                let num44 = if *frame == 17 || *frame == 16 { 3.0 } else { 5.0 };
+                *fc += 1.0;
+                if *fc >= num44 && *frame < 20 {
+                    *fc = 0.0;
+                    *frame += 1;
+                    if ai1 > 0.0 && *frame == 18 {
+                        *frame = 16;
+                    }
+                }
+                return true;
+            }
+            if input.wet {
+                let mut d = dir;
+                if vx < 0.0 {
+                    d = -1;
+                }
+                if vx > 0.0 {
+                    d = 1;
+                }
+                *facing = d;
+                *fc += f64::from(length(input.velocity).abs());
+                *fc += 1.0;
+                if *fc > 8.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 13 {
+                    *frame = 8;
+                } else if *frame < 8 {
+                    *frame = 13;
+                }
+                return true;
+            }
+            if vy == 0.0 {
+                face(dir, facing);
+                if vx == 0.0 {
+                    *frame = 0;
+                    *fc = 0.0;
+                    return true;
+                }
+                if *frame < 2 {
+                    *frame = 2;
+                }
+                *fc += f64::from(vx.abs());
+                *fc += 1.0;
+                if *fc > 9.0 {
+                    *frame += 1;
+                    *fc = 0.0;
+                }
+                if *frame > 7 {
+                    *frame = 2;
+                }
+            } else {
+                *fc = 0.0;
+                *frame = 1;
+            }
+        }
+        // 564, 565 (NPC.cs 68876). `frame.Y` is a raw cell index here (the draw cuts a 5 x 9 sheet from it), not
+        // `frame.Y / frame.Height`; `frame.Width` and `frame.Height` are 80 (read by nothing the port draws).
+        564 | 565 => {
+            // The three attack cascades: `frameCounter >= step * k` for k = 1.., each setting the listed cell; the last one
+            // also clears the counter.
+            const A0: [i32; 14] = [6, 7, 5, 6, 7, 5, 6, 7, 8, 9, 10, 11, 12, 5];
+            const A1: [i32; 16] = [14, 15, 16, 17, 18, 19, 20, 18, 19, 20, 21, 22, 23, 24, 25, 14];
+            const A2: [i32; 23] = [27, 28, 29, 26, 27, 28, 29, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 26];
+            let cascade = |fc: &mut f64, y3: &mut i32, lo: i32, hi: i32, step: f64, cells: &[i32]| {
+                if *y3 < lo || *y3 > hi {
+                    *fc = 0.0;
+                }
+                *y3 = lo;
+                *fc += 1.0;
+                for (k, c) in cells.iter().enumerate() {
+                    if *fc >= step * (k as f64 + 1.0) {
+                        *y3 = *c;
+                        if k == cells.len() - 1 {
+                            *fc = 0.0;
+                        }
+                    }
+                }
+            };
+            let mut y3 = *frame;
+            if ai0 > 0.0 && ai1 == 0.0 {
+                *facing = dir;
+                cascade(fc, &mut y3, 5, 13, 7.0, &A0);
+            } else if ai0 > 0.0 && ai1 == 1.0 {
+                *facing = dir;
+                cascade(fc, &mut y3, 13, 25, 8.0, &A1);
+            } else if ai0 > 0.0 && ai1 == 2.0 {
+                *facing = dir;
+                cascade(fc, &mut y3, 26, 40, 8.0, &A2);
+            } else {
+                *fc = *fc + f64::from(length(input.velocity) * 0.1) + 1.0;
+                if *fc >= 40.0 || *fc < 0.0 {
+                    *fc = 0.0;
+                }
+                y3 = (*fc / 8.0) as i32;
+            }
+            *frame = y3;
+        }
         _ => return false,
     }
     true
@@ -2871,6 +3120,17 @@ mod tests {
         // 471: ai[3] 1 holds frame 16.
         assert!(advance(&FrameInput { ai3: 1.0, ..input(471, 1.0, 0.0, 0.0) }, &mut st, None));
         assert_eq!(st.frame, 16);
+        // 564 (the Dark Mage): the raw cell index; `ai[0] > 0, ai[1] == 0` starts at cell 5 and steps every 7 ticks.
+        let mut st = FrameState::default();
+        let cast = FrameInput { ai0: 1.0, ..input(564, 0.0, 0.0, 0.0) };
+        for _ in 0..7 {
+            assert!(advance(&cast, &mut st, None));
+        }
+        assert_eq!(st.frame, 6);
+        // 574: the rotation turns towards the velocity by at most 0.02 a tick.
+        let mut st = FrameState::default();
+        assert!(advance(&input(574, 0.0, 3.0, 0.0), &mut st, None));
+        assert!((st.rotation - 0.02).abs() < 1e-6);
         // 496 (aiStyle 39): its case and the tail after the switch both add 1.1 |vx| while falling.
         let mut st = FrameState::default();
         assert!(advance(&input(496, 1.5, 2.0, 0.0), &mut st, None));

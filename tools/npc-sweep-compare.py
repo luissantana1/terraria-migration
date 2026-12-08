@@ -23,7 +23,8 @@ Per type (every type in the sweep), the statuses it can take:
   `--second-record`): the type is not compared as a pass. (Type 696 draws from a source the probe does not seed.)
 - PASS: none of the above. Only PASS types may be enabled in PORTED_DRAW (tools/gen-npc-ported-draw.py).
 
-The frame index is compared as `frame.Y / frame.Height` for every type but 677 (Faeling, the raw `frame.Y` row).
+The frame index is compared as `frame.Y / frame.Height` for every type but RAW_FRAME (677 the Faeling's raw `frame.Y` row,
+564/565's raw cell index). SIM_FRAME types (668, 576, 577) take their frame from the simulation (`frame_sim`): not swept.
 Exit status 0; the report is printed, `--json` writes the machine-readable list of PASS types.
 """
 import importlib.util
@@ -41,7 +42,9 @@ _spec.loader.exec_module(ndc)
 SPECIAL_DRAW = {668, 677}
 # The Deerclops' frame is the simulation's (the snapshot's `frame`, from `frame_sim`, plan 69 7c part 2): the frame layer
 # has no frame for it, so the sweep (draw-time frames only) does not compare its frames. Its draws are compared.
-SIM_FRAME = {668}
+SIM_FRAME = {668, 576, 577}
+# The types whose `frame.Y` is a raw cell index (the draw cuts its sheet from it): compared as `fy`, not `frame.Y / frame.Height`.
+RAW_FRAME = {677, 564, 565}
 
 
 def parse_kv(tokens):
@@ -204,7 +207,7 @@ def main(argv):
         if vrows and len(prows) != len(vrows):
             frame_bad += abs(len(prows) - len(vrows))
         for v, p in zip(vrows, prows):
-            idx_key = "fy" if t == 677 else "index"
+            idx_key = "fy" if t in RAW_FRAME else "index"
             v_index = int(v[idx_key])
             bad = []
             if v_index != p["index"]:

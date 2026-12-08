@@ -3117,3 +3117,49 @@ Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_
     346, 356, 370-373, 392-400, 437, 439, 440, 488, 491, 516, 518-520, 522, 548, 549, 551, 594, 655, 657, 685, 690, 693, 696, 23 (F).
 - **Next.** The echo block's rest (same module, `npc_draw_echo.rs`; frames in `npc_frame_singles.rs`), then the ghost draws (82, 137, 138,
   253, 662), the Martian arms (381-384), the slime item draw.
+
+## 7c part 5 status (2026-12-07, the echo block's rest and the DD2 sheet draws): 571 PASS
+
+**Draw.** `npc_draw_echo.rs` takes the rest of the echo block (Main.cs 23415-23808): 558-560, 574, 575 (afterimages at `ai[0]` 2
+only), 521 (ten afterimages shrinking to 0.3), 523 (the hot-pink ring from `localAI[0]` / `localAI[1]`), 620 (`num47` -9, its own
+origin, the gold ring and afterimages), 618 (the `ai[0]` 1 and 3 rings, the `Extra_59` rings drawn inside the switch with their
+non-uniform scale, `Extra_129` over the body) and 661 (the ring from `ai[2]`, the hue ring and the faint white body). `sheet_draw`
+(new) takes the two DD2 branches outside the block: the ogres 576/577 (Main.cs 24073, a 5 x 10 sheet) and the Dark Mage 564/565
+(24180, 5 x 9, the breathing ring and `GlowMask[225]` with its ring). Their `frame.Y` is the raw cell index, not
+`frame.Y / frame.Height`.
+
+**Frames.** `npc_frame_singles.rs`: 618, 521, 523, 558-560, 574/575, 620, 564/565 (the three attack cascades), and 661 joins
+444/653. `npc_frame::frame_rotation` gains 661 and 558-560 (along the velocity at `ai[0]` 2). 574/575 turn their rotation from
+its own last value (`AngleTowards`, 0.02 a tick): `FrameState` gains `rotation` (seeded from the snapshot when the slot gets the
+NPC), and the client draws it for `turns_rotation` types. 576/577's frame is `frame_sim`'s (the snapshot's, as the Deerclops).
+
+**Compare.** `tools/npc-sweep-compare.py`: `SIM_FRAME` adds 576, 577 (frame from the simulation, not swept); `RAW_FRAME` (677,
+564, 565) compares `fy`. The client passes the raw index as `frame.Y` for 564/565 (frame layer) and 576/577 (snapshot).
+
+| Measure | Before (`eb7ec61`) | After |
+|---|---|---|
+| PASS | 557 | **571** (+521, 523, 558-560, 564, 565, 574-577, 618, 620, 661) |
+| NO_PORT_PATH | 136 | 122 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 556 | **570** |
+
+The 14 types also match both AI draw states and every AI-state frame tick the probe checks. Probe unchanged (vanilla `g1`/`g2`).
+Smoke: `cargo test --release -p trs_present -p trs_client` passes (two new frame tests); flag-off `world_snapshot` (The_Dope_Base,
+2145,274) byte-identical to the base.
+
+**Gap (open).** 574/575's own `FindFrame` dust is not ported: the 8 flame dust when the frame reaches 9 and the `Main.rand` pairs
+after it (type 6, at `Center + (56 * dir, -30).RotatedBy(rotation)` and `oldPos[3]`). Those ticks advance the frame and return
+`false` (not handled). The probe counts only dust 139-142 and 216, so the sweep cannot see this dust: it needs a frame effect kind
+and its own check.
+
+## Handoff (2026-12-07, after the echo block's rest)
+
+- **Numbers.** Sweep **571 PASS**, NO_PORT_PATH **122**, THROWS 4 (422, 493, 507, 517), UNSTABLE 1 (696), DRAW / FRAME 0 / 0.
+  `PORTED_DRAW` **570**. Status file `tools/npc-sweep-status.json` from the port run `e2`.
+- **Remaining NO_PORT_PATH**, by kind (the echo block is done; the rest as in the previous Handoff):
+  - Ghost / afterimage draws: 82, 137, 138, 253, 662 (D; frames done), 127-131 (Prime: arms and the rest), 402.
+  - Held-item and arm draws: 381-384 (Martian gun arm), the slimes' `DrawNPC_SlimeItem` at `ai[1] > 0`.
+  - Multi-glow / sparkle, frames that read what the snapshot does not carry, bosses and singles: unchanged.
+- **Next.** The ghost draws (82, 137, 138, 253, 662), then the Martian arms (381-384), the slime item draw; also the 574/575
+  flame dust above.

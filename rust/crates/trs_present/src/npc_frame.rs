@@ -96,6 +96,9 @@ pub struct FrameState {
     /// `spriteDirection` of the fighter group (draw-only there). The caller seeds it from the NPC's `spriteDirection` when
     /// the slot gets the NPC; the other groups leave it alone.
     pub sprite_direction: i32,
+    /// `rotation` of the types whose draw-time `FindFrame` turns it from its own last value (574, 575: `AngleTowards`). The
+    /// caller seeds it from the NPC's `rotation` when the slot gets the NPC and draws it for those types ([`turns_rotation`]).
+    pub rotation: f32,
 }
 
 /// What the frame selection reads.
@@ -2296,7 +2299,8 @@ fn flyer_group(input: &FrameInput, state: &mut FrameState) {
 /// `rotation` as the frame layer sets it (draw-time `FindFrame` writes); the other types keep the snapshot's (drawn).
 /// * 417 SolarSroller: upright at `ai[0]` 0 (NPC.cs 71113, `rotation = 0`).
 /// * 473-476 (the mimics): `rotation = 0` at `ai[0]` 0, 7, 1, 8, 2, 6, 3 and 4.1, and at 4 with `ai[2] == 1` (NPC.cs 72076-72230).
-/// * 444, 653: `rotation = velocity.X * 0.3f` (NPC.cs 73691).
+/// * 444, 653, 661: `rotation = velocity.X * 0.3f` (NPC.cs 73691).
+/// * 558-560: along the velocity at `ai[0]` 2, else `velocity.X * 0.1f` (NPC.cs 68715).
 /// * `rotation = velocity.X * k` every call: 61, 252, 301, 74, 297, 298, 442, 671-675, 62, 66, 156, 75, 152, 158, 226 and the bat
 ///   block 48, 49, 51, 93, 316, 664 (k 0.1); 210, 211 (0.2); 122 (0.05); 330, 490 (0.15) (NPC.cs 74484-75850).
 pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation: f32, wet: bool) -> f32 {
@@ -2312,13 +2316,30 @@ pub fn frame_rotation(npc_type: i32, ai: [f32; 4], velocity: [f32; 2], rotation:
         }
         417 if ai0 == 0.0 => 0.0,
         473..=476 if [0.0, 7.0, 1.0, 8.0, 2.0, 6.0, 3.0, 4.1].contains(&ai0) || (ai0 == 4.0 && ai[2] == 1.0) => 0.0,
-        444 | 653 => velocity[0] * 0.3,
+        444 | 653 | 661 => velocity[0] * 0.3,
+        // 558-560 (NPC.cs 68715): along the velocity (turned by pi when moving left) at `ai[0]` 2, else `velocity.X * 0.1f`.
+        558..=560 => {
+            if ai0 == 2.0 {
+                let mut r = f64::from(velocity[1]).atan2(f64::from(velocity[0])) as f32;
+                if velocity[0] < 0.0 {
+                    r += std::f32::consts::PI;
+                }
+                r
+            } else {
+                velocity[0] * 0.1
+            }
+        }
         578 | 583 | 584 | 585 | 61 | 252 | 301 | 74 | 297 | 298 | 442 | 671..=675 | 62 | 66 | 156 | 75 | 152 | 158 | 226 | 48 | 49 | 51 | 93 | 316 | 664 | 82 | 137 | 182 | 253 | 662 => velocity[0] * 0.1,
         210 | 211 => velocity[0] * 0.2,
         122 => velocity[0] * 0.05,
         330 | 490 => velocity[0] * 0.15,
         _ => rotation,
     }
+}
+
+/// The types whose drawn `rotation` is the frame state's (`FrameState::rotation`), not the snapshot's: 574, 575.
+pub fn turns_rotation(npc_type: i32) -> bool {
+    matches!(npc_type, 574 | 575)
 }
 
 /// The flyers whose facing the frame layer owns (vanilla's first `case 2:` branch, NPC.cs 75001-75006): the client draws
@@ -2380,12 +2401,12 @@ mod tests {
 
     #[test]
     fn unlisted_type_and_unloaded_sheet_leave_the_state_alone() {
-        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1, rotation: 0.0 };
         assert!(!advance(&input(9999, 0, 1.0, 0.0), &mut st));
-        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 });
+        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1, rotation: 0.0 });
         let unloaded = FrameInput { texture_loaded: false, ..input(2, 0, 0.0, 0.0) };
         assert!(advance(&unloaded, &mut st));
-        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 });
+        assert_eq!(st, FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1, rotation: 0.0 });
     }
 
     fn fighter(vx: f32, vy: f32, direction: i32) -> FrameInput {
@@ -2395,7 +2416,7 @@ mod tests {
     #[test]
     fn fighter_walks_through_the_cycle_and_is_airborne_on_frame_two() {
         // 1.5 per tick, moving with its direction: 0 until 8 units, 1 until 16, 2 until 24, 1 until 32, then reset.
-        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1, rotation: 0.0 };
         let f: Vec<i32> = (0..24)
             .map(|_| {
                 advance(&fighter(1.5, 0.0, 1), &mut st);
@@ -2432,7 +2453,7 @@ mod tests {
 
     #[test]
     fn zombie_swing_frames_follow_ai2_and_leave_the_walk_alone() {
-        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 1, frame_counter: 3.0, sprite_direction: 1, rotation: 0.0 };
         let swing = |ai2: f32| FrameInput { npc_type: 430, ai_action: 0, velocity: [1.5, 0.0], direction: 1, ai2, ai0: 0.0, ai1: 0.0, texture_loaded: true, talk: Talk::default(), host: None, ai3: 0.0, local_ai0: 0.0, local_ai2: 0.0, local_ai3: 0.0, wet: false };
         advance(&swing(4.0), &mut st);
         assert_eq!((st.frame, st.frame_counter), (3, 3.0));
@@ -2449,7 +2470,7 @@ mod tests {
 
     #[test]
     fn fighter_faces_its_direction_only_while_grounded() {
-        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 0, frame_counter: 0.0, sprite_direction: 1, rotation: 0.0 };
         advance(&fighter(0.0, 0.0, -1), &mut st);
         assert_eq!(st.sprite_direction, -1);
         advance(&fighter(0.0, 1.0, 1), &mut st); // airborne: unchanged
@@ -2548,7 +2569,7 @@ mod tests {
 
     #[test]
     fn town_plain_ai5_holds_frame_num60_minus_three_and_idle_and_walk_follow() {
-        let mut st = FrameState { frame: 7, frame_counter: 9.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 7, frame_counter: 9.0, sprite_direction: 1, rotation: 0.0 };
         advance(&town(38, 5.0, 0.0, 0.0, 1), &mut st);
         assert_eq!((st.frame, st.frame_counter), (18, 0.0)); // npcFrameCount 25, attack 4: num60 21, frame num60 - 3
         // Airborne: frame 1 whatever ai[0] is.
@@ -2567,7 +2588,7 @@ mod tests {
 
     #[test]
     fn town_plain_1001_holds_the_last_frame_without_effects() {
-        let mut st = FrameState { frame: 2, frame_counter: 9.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 2, frame_counter: 9.0, sprite_direction: 1, rotation: 0.0 };
         assert!(advance(&town(22, 1001.0, 1.0, 0.0, 1), &mut st));
         assert_eq!((st.frame, st.frame_counter), (frame_count(22) - 5 - 1, 0.0), "num60 less one: npcFrameCount less AttackFrameCount 5");
     }
@@ -2652,7 +2673,7 @@ mod tests {
 
     #[test]
     fn town_plain_leaves_unported_states_alone() {
-        let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1 };
+        let mut st = FrameState { frame: 4, frame_counter: 3.0, sprite_direction: 1, rotation: 0.0 };
         let before = st;
         // 6, 11 and 24 (the spawns, without effects) are not handled: false, and the state is left alone. (7 and 19 are
         // handled without effects; only their bubble needs `advance_fx`.) 3/4 and 16/17 without CanTalk take the tail.
