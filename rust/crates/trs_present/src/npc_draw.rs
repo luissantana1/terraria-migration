@@ -328,6 +328,7 @@ pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
         139 => Some("Images/Probe"),
         82 => Some("Images/Wraith_Eyes"),
         355 => Some("Images/Firefly"),
+        131 => Some("Images/Bone_Laser"),
         358 => Some("Images/LightningBug"),
         253 => Some("Images/Reaper_Eyes"),
         _ => None,
@@ -366,7 +367,14 @@ pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), ou
     }
     let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
     let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46;
-    let color = if (134..=136).contains(&n.npc_type) { cmul([255, 255, 255, 0], 1f32 - n.alpha as f32 / 255f32) } else { [255, 255, 255, 0] };
+    // 131's `Bone_Laser` (Main.cs 26026-26029) is (200, 200, 200, 0).
+    let color = if (134..=136).contains(&n.npc_type) {
+        cmul([255, 255, 255, 0], 1f32 - n.alpha as f32 / 255f32)
+    } else if n.npc_type == 131 {
+        [200, 200, 200, 0]
+    } else {
+        [255, 255, 255, 0]
+    };
     let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
     out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
 }
@@ -393,6 +401,57 @@ pub fn post_trail_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail:
         let x = old[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
         let y = old[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47;
         out.push(sprite(tex, src, [x, y], c, n.rotation, half, n.scale, n.sprite_direction == 1));
+    }
+}
+
+/// The bones of a Skeletron Prime arm (aiStyle 33-36: 128-131), from the arm to its head `Main.npc[ai[1]]` (Main.cs 23026-23066):
+/// two `Arm_Bone_2` segments (cut and centred with `Arm_Bone`'s size) and where the dust of the second goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PrimeArm {
+    /// Each bone's world position and rotation.
+    pub bones: [([f32; 2], f32); 2],
+    /// `Dust.NewDust(position, 30, 10, 6, speed.X, speed.Y, 0, default, 2.5f)` with `noGravity` (when
+    /// `FocusHelper.AllowMiscDustEffects`): its position and speed.
+    pub dust: ([f32; 2], [f32; 2]),
+}
+
+/// [`PrimeArm`] of the arm at `position` (its `width` and `ai[0]`) whose head is at `head_pos` with `head_size` (vanilla reads
+/// `Main.npc[ai[1]]` without an `active` test).
+pub fn prime_arm(position: [f32; 2], width: i32, ai0: f32, head_pos: [f32; 2], head_size: (i32, i32)) -> PrimeArm {
+    let mut v = [position[0] + width as f32 * 0.5f32 - 5f32 * ai0, position[1] + 20f32];
+    let mut bones = [([0f32; 2], 0f32); 2];
+    let mut dust = ([0f32; 2], [0f32; 2]);
+    for k in 0..2 {
+        let mut num21 = head_pos[0] + (head_size.0 / 2) as f32 - v[0];
+        let mut num22 = head_pos[1] + (head_size.1 / 2) as f32 - v[1];
+        let (shift, lift, reach) = if k == 0 { (200f32, 130f32, 92f32) } else { (50f32, 80f32, 60f32) };
+        num21 -= shift * ai0;
+        num22 += lift;
+        let mut num23 = f64::from(num21 * num21 + num22 * num22).sqrt() as f32;
+        num23 = reach / num23;
+        v[0] += num21 * num23;
+        v[1] += num22 * num23;
+        let rot = f64::from(num22).atan2(f64::from(num21)) as f32 - 1.57f32;
+        bones[k] = (v, rot);
+        if k == 0 {
+            v[0] += num21 * num23 / 2f32;
+            v[1] += num22 * num23 / 2f32;
+        } else {
+            let d = [v[0] + (num21 * num23 - 16f32), v[1] + (num22 * num23 - 6f32)];
+            dust = (d, [num21 * 0.02f32, num22 * 0.02f32]);
+        }
+    }
+    PrimeArm { bones, dust }
+}
+
+/// Draws [`PrimeArm`]'s bones: `sheet` is `Arm_Bone_2`, `bone_size` is `Arm_Bone`'s size (vanilla cuts and centres with it),
+/// `light` is `Lighting.GetColor(x / 16, y / 16)` at each bone (`(int)X / 16`, `(int)(Y / 16f)`).
+pub fn prime_arm_draw(n: &NpcDraw, arm: &PrimeArm, sheet: TextureId, bone_size: (i32, i32), light: &dyn Fn(i32, i32) -> Rgba, out: &mut Vec<Sprite>) {
+    let src = [0f32, 0f32, bone_size.0 as f32, bone_size.1 as f32];
+    let origin = [bone_size.0 as f32 * 0.5f32, bone_size.1 as f32 * 0.5f32];
+    for (p, rot) in arm.bones {
+        let c = light(p[0] as i32 / 16, (p[1] / 16f32) as i32);
+        out.push(sprite(sheet, src, [p[0] - n.screen[0], p[1] - n.screen[1]], c, rot, origin, 1f32, false));
     }
 }
 

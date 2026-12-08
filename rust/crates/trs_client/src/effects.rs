@@ -289,6 +289,13 @@ impl Effects {
                     }
                 }
             }
+            // A Skeletron Prime arm's dust (Main.cs 23062-23064): kind 6, 30 x 10, scale 2.5, no gravity.
+            if let Some((at, speed)) = p.arm_dust {
+                self.made[0] += 1;
+                let spawn = Spawn { width: 30, height: 10, speed_x: speed[0], speed_y: speed[1], scale: 2.5, ..Spawn::at(Vec2::new(at[0], at[1]), 6) };
+                let i = new_dust(&mut self.dust, &denv, &mut nw, &mut self.rng, spawn);
+                self.dust.dust[i].no_gravity = true;
+            }
             if let Some((emote, time)) = p.fx.emote {
                 self.made[3] += 1;
                 self.emotes.new_bubble(emote, Anchor::Entity { kind: EntityKind::Npc, index: p.index }, time);

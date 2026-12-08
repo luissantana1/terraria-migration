@@ -18,7 +18,7 @@ use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
-const POST_GLOW: [&str; 10] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos"];
+const POST_GLOW: [&str; 11] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes", "Images/Firefly", "Images/LightningBug", "Images/Chaos", "Images/Bone_Laser"];
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -175,6 +175,14 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             let e = name.strip_prefix("Images/Extra_")?;
             Some((TextureId(2_000_000 + e.parse::<u32>().ok()?), size))
         };
+        // The Prime arms' bones, first: the probe's `Main.npc[ai[1]]` is a blank slot (position 0, size 0) and its light the stub's.
+        if (128..=131).contains(&npc_type) {
+            if let (Some(&bone), Some(sheet)) = (sizes.get("Images/Arm_Bone"), sizes.get("Images/Arm_Bone_2").map(|_| TextureId(6_000_002))) {
+                let arm = trs_present::npc_draw::prime_arm(n.position, n.width, n.ai0, [0.0, 0.0], (0, 0));
+                let light = n.light;
+                trs_present::npc_draw::prime_arm_draw(&n, &arm, sheet, bone, &|_, _| light, &mut out);
+            }
+        }
         trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
         // The probe's trail carries no `oldRot` (0 in its states).
         trs_present::npc_draw::pre_trail_draw(&n, (tw, th), &trail, &[], &named, &mut out);
@@ -208,8 +216,10 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (3_000_000..3_000_010).contains(&s.texture.0) {
+            } else if (3_000_000..3_000_011).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
+            } else if s.texture == TextureId(6_000_002) {
+                "Images/Arm_Bone_2".to_string()
             } else if (5_000_000..=5_009_999).contains(&s.texture.0) {
                 format!("Images/Item_{}", s.texture.0 - 5_000_000)
             } else if (4_000_000..=4_000_999).contains(&s.texture.0) {
@@ -245,18 +255,19 @@ fn main() {
     let file = std::fs::File::open(&path).expect("open log");
     let mut frames: HashMap<i32, (FrameState, UnifiedRandom)> = HashMap::new();
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
-    // The item sheets' sizes (the probe's `[tex-size]` lines do not list them): from the vanilla record's `tex_size`, when given.
+    // The sheets the probe's `[tex-size]` lines do not list (the items, the arm bones): from the vanilla record's `tex_size`, when
+    // given. The `[tex-size]` lines (read below) take precedence.
     if let Some(record) = std::env::args().nth(2) {
         let file = std::fs::File::open(&record).expect("open record");
         for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {
-            let Some(at) = line.find("\"tex\":\"Images/Item_") else { continue };
+            let Some(at) = line.find("\"tex\":\"Images/") else { continue };
             let rest = &line[at + 7..];
             let name = &rest[..rest.find('"').unwrap()];
             let Some(ts) = line.find("\"tex_size\":[") else { continue };
             let nums = &line[ts + 12..];
             let nums = &nums[..nums.find(']').unwrap()];
             let (w, h) = nums.split_once(',').unwrap();
-            sizes.insert(name.to_string(), (w.parse().unwrap(), h.parse().unwrap()));
+            sizes.entry(name.to_string()).or_insert((w.parse().unwrap(), h.parse().unwrap()));
         }
     }
     for line in std::io::BufReader::new(file).lines().map_while(Result::ok) {

@@ -3322,3 +3322,27 @@ bosses.
 **Next.** Prime 127-131 and 402, then the snapshot-data group (`townNpcVariationIndex`, `altTexture`, tiles, `Main.rand`,
 accumulated `rotation`, `localAI` writes, `life`, wind: each field needs the C# host packing and `SIM_SNAPSHOT_SWEEP`), then the
 bosses and singles.
+
+## 7c part 5 status (2026-12-07, the Skeletron Prime arms 128-131): 595 PASS
+
+**Draw.** `npc_draw.rs` `prime_arm` / `prime_arm_draw` (Main.cs 23026-23066, aiStyle 33-36), first in the draw: the two
+`Arm_Bone_2` bones from the arm towards its head `Main.npc[ai[1]]` (no `active` test in vanilla), cut and centred with `Arm_Bone`'s
+size, each lit at its own place (`Lighting.GetColor((int)X / 16, (int)(Y / 16f))`). 131 adds `Bone_Laser` over the body in (200,
+200, 200, 0) (post chain, Main.cs 26026). The second bone's dust (kind 6, 30 x 10, speed `num * 0.02`, scale 2.5, no gravity):
+vanilla spawns it in the draw; the client spawns it once a tick from the tick's positions (`PendingEffect::arm_dust`), recorded in
+`VALIDATION_RULES.md`. Frames: 129 and 130's blocks (NPC.cs 75486, 75502). The client finds the head among the rows (none: no
+bones, no dust); the checker uses the probe's blank `Main.npc[ai[1]]` (position 0, size 0) and the stub light. The checker now reads
+every sheet size missing from `[tex-size]` from the vanilla record (`Arm_Bone`, `Arm_Bone_2`).
+
+| Measure | Before (`726e595`) | After |
+|---|---|---|
+| PASS | 591 | **595** (+128-131) |
+| NO_PORT_PATH | 102 | 98 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 590 | **594** |
+
+The four match both AI draw states too. Status from the port run `f3`. Smoke: `cargo test --release -p trs_present -p trs_client`
+passes; flag-off `world_snapshot` byte-identical to the base.
+
+**Not in this batch.** 127 (the head): its frame reads `NPC.IsMechQueenUp` (not in the snapshot) and its draws (`Bone_Eyes`, the
+Mechdusa chain) are its own. 402 (324 draws) next.

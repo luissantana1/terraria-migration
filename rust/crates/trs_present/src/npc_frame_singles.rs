@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 300] = [
+pub const SINGLES: [i32; 302] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -36,6 +36,7 @@ pub const SINGLES: [i32; 300] = [
     542, 543, 544, 545, 581, 541, // the echo block's afterimage types
     82, 137, 182, 253, 662, // the bat block's other types
     618, 521, 523, 558, 559, 560, 574, 575, 620, 564, 565, 661, // the echo block's rest
+    129, 130, // the Prime arms with their own blocks
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -2873,6 +2874,20 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                     *fc = 0.0;
                 }
                 if *frame >= 4 {
+                    *frame = 0;
+                }
+            }
+        }
+        // 129, 130 (NPC.cs 75486, 75502): facing from `direction` on the ground, a frame every 2 (8) ticks.
+        129 | 130 => {
+            if vy == 0.0 {
+                *facing = dir;
+            }
+            *fc += 1.0;
+            if *fc >= if t == 129 { 2.0 } else { 8.0 } {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= n {
                     *frame = 0;
                 }
             }

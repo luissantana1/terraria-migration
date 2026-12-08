@@ -152,6 +152,8 @@ pub struct PendingEffect {
     pub neighbour: Option<usize>,
     /// `oldPos[3] - position` (574/575's flame dust pairs), from the trail table; `None` without that trail point.
     pub old_delta: Option<[f32; 2]>,
+    /// A Skeletron Prime arm's dust (`PrimeArm::dust`: position and speed), once per tick; vanilla spawns it in the draw.
+    pub arm_dust: Option<([f32; 2], [f32; 2])>,
 }
 
 /// Counts of the layer: NPCs drawn, waiting for their texture, hidden, drawn as stand-ins, and effect spawns not made.
@@ -354,6 +356,8 @@ impl Npcs {
                 355 => &["Images/Firefly"],
                 358 => &["Images/LightningBug"],
                 425 => &["Images/Extra_98"],
+                128..=130 => &["Images/Arm_Bone", "Images/Arm_Bone_2"],
+                131 => &["Images/Arm_Bone", "Images/Arm_Bone_2", "Images/Bone_Laser"],
                 120 => &["Images/Chaos"],
                 416 => &["Images/Glow_156"],
                 418 => &["Images/Extra_55"],
@@ -465,7 +469,16 @@ impl Npcs {
                 if fx != FrameEffects::default() {
                     let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
                     let old_delta = fx.flame.and_then(|_| trail_of(&self.trail_rows, &self.trail_points, r.index as i32)).and_then(|t| t.get(3)).map(|p| [p.x - r.cur[0], p.y - r.cur[1]]);
-                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index), old_delta });
+                    out.push(PendingEffect { index: r.index, center, direction: r.direction, fx, pick: None, neighbour: nb_row.map(|x| x.index), old_delta, arm_dust: None });
+                }
+                // A Prime arm's dust: vanilla spawns it in the draw (once a frame at 60 fps); here once a tick, from the tick's positions.
+                if (128..=131).contains(&r.type_) {
+                    let head = (r.ai[1] >= 0.0).then(|| r.ai[1] as usize).and_then(|i| self.rows.iter().find(|x| x.index == i));
+                    if let Some(h) = head {
+                        let arm = trs_present::npc_draw::prime_arm(r.cur, r.width, r.ai[0], h.cur, (h.width, h.height));
+                        let center = [r.cur[0] + r.width as f32 / 2.0, r.cur[1] + r.height as f32 / 2.0];
+                        out.push(PendingEffect { index: r.index, center, direction: r.direction, fx: FrameEffects::default(), pick: None, neighbour: None, old_delta: None, arm_dust: Some(arm.dust) });
+                    }
                 }
             }
         }
@@ -627,6 +640,22 @@ impl Npcs {
                 686 => trs_present::npc_draw::top_draw_686(&n, tex, (tw, th), &mut local),
                 _ => {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
+                    // The Prime arms' bones to their head `Main.npc[ai[1]]` (a row at that index), first (Main.cs 23026-23066).
+                    if (128..=131).contains(&r.type_) {
+                        let head = (r.ai[1] >= 0.0).then(|| r.ai[1] as usize).and_then(|i| self.rows.iter().find(|x| x.index == i));
+                        if let (Some(h), Some(&(sheet, _)), Some(&(_, bone))) = (head, self.named.get("Images/Arm_Bone_2"), self.named.get("Images/Arm_Bone")) {
+                            let hp = interp::position(h.prev, h.cur, alpha);
+                            let arm = trs_present::npc_draw::prime_arm(n.position, n.width, n.ai0, hp, (h.width, h.height));
+                            let light = |x: i32, y: i32| match &nw {
+                                Some(nw) => {
+                                    let c = DustWorld::light_color(nw, x, y);
+                                    [c.r, c.g, c.b, c.a]
+                                }
+                                None => [255, 255, 255, 255],
+                            };
+                            trs_present::npc_draw::prime_arm_draw(&n, &arm, sheet, bone, &light, &mut local);
+                        }
+                    }
                     // The slime's held item, before the body (Main.cs 23233-23236); the item animation runs on the client's ticks.
                     if matches!(r.type_, 1 | 59 | 147 | 184 | 537) && r.ai[1] > 0.0 {
                         let item = r.ai[1] as i32;
@@ -734,8 +763,8 @@ mod tests {
         let world = World::new(8, 8);
         let fx = FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() };
         let mut pending = vec![
-            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None },
-            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None },
+            PendingEffect { index: 3, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None, arm_dust: None },
+            PendingEffect { index: 9, center: [0.0, 0.0], direction: 1, fx, pick: None, neighbour: None, old_delta: None, arm_dust: None },
         ];
         n.attach_emote_contexts(&mut pending, &world);
         let ctx = pending[0].pick.as_ref().expect("the NPC row is in the snapshot");
@@ -946,6 +975,7 @@ mod tests {
             pick: None,
             neighbour: None,
             old_delta: None,
+            arm_dust: None,
         };
         assert_eq!(unwired_without_effects(&[p.clone()]), 4);
         let bubble = PendingEffect { fx: FrameEffects { pick_bubble: Some(PickBubble { time: 112, on_neighbour: false, with_other: false }), ..FrameEffects::default() }, ..p };
