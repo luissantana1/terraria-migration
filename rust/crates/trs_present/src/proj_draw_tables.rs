@@ -99,16 +99,18 @@ pub fn trailing_mode(t: i32) -> i32 {
 }
 
 /// The first unported per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its
-/// type, `a` its `aiStyle`, `bobber` its flag. 61 cases (95 ported: 28456, 28573, 28584, 28590, 28905, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442, 29473, 29504, 29535, 29591, 30699, 31718, 31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568, 32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977, 33121, 33196, 33276, 33808, 34903, 34998, 35019, 35075, 35121, 35131, 35135, 35144, 35203, 35207, 35216, 35221, 35234, 35238, 35251, 35260, 35266, 35271, 35276, 35281, 35286, 35291, 35296, 35315, 35373, 35387, 35408, 35424, 35438, 35481, 35512, 35629, 35633, 35637, 35647, 35654, 35663, 35694, 35736).
+/// type, `a` its `aiStyle`, `bobber` its flag. 51 cases (106 ported: 28430, 28434, 28456, 28573, 28584, 28590, 28598, 28602, 28646, 28650, 28792, 28825, 28849, 28854, 28859, 28905, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442, 29473, 29504, 29535, 29591, 30699, 31718, 31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568, 32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977, 33121, 33196, 33276, 33808, 34903, 34998, 35019, 35075, 35121, 35131, 35135, 35144, 35203, 35207, 35216, 35221, 35234, 35238, 35251, 35260, 35266, 35271, 35276, 35281, 35286, 35291, 35296, 35315, 35373, 35387, 35408, 35424, 35438, 35481, 35512, 35629, 35633, 35637, 35647, 35654, 35663, 35694, 35736).
 #[allow(unused_variables)]
 pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     // The `else if` chain 28905-30154: true once a type certainly took a ported member.
     let mut chain_28905 = false;
+    // 28430: ported; its body always returns.
     if t == 229 {
-        return Some(28430);
+        return None;
     }
+    // 28434: ported; its body always returns.
     if t == 734 {
-        return Some(28434);
+        return None;
     }
     if (t == 541 || t == 545 || t == 546 || t == 551 || t == 560 || t == 564) {
         return Some(28456);
@@ -124,17 +126,12 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if a == 174 {
         return None;
     }
-    if t == 1020 {
-        return Some(28598);
-    }
-    if (t == 1091 || t == 1117) {
+    if t == 1091 {
         return Some(28602);
     }
-    if t == 1024 {
-        return Some(28646);
-    }
-    if t == 1026 {
-        return Some(28650);
+    // 28602: ported; its body always returns.
+    if (t == 1091 || t == 1117) {
+        return None;
     }
     if t == 932 {
         return Some(28660);
@@ -202,20 +199,25 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if t == 917 {
         return Some(28787);
     }
+    // 28792: ported; its body always returns.
     if t == 923 {
-        return Some(28792);
+        return None;
     }
+    // 28825: ported; its body always returns.
     if t == 950 {
-        return Some(28825);
+        return None;
     }
+    // 28849: ported; its body always returns.
     if t == 888 {
-        return Some(28849);
+        return None;
     }
+    // 28854: ported; its body always returns.
     if t == 874 {
-        return Some(28854);
+        return None;
     }
+    // 28859: ported; its body always returns.
     if t == 871 {
-        return Some(28859);
+        return None;
     }
     // 28909: ported, a member of the chain 28905-30154.
     if !chain_28905 && t == 32 {

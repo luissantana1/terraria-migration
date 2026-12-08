@@ -276,6 +276,9 @@ pub struct ProjEnv<'a> {
     pub light_old: Option<&'a dyn Fn(i32, i32, Rgba) -> Rgba>,
     /// `Main.WindForVisuals` (7d5a: the kites, `DrawKite`).
     pub wind_for_visuals: f32,
+    /// The result of `TryInteractingWithVoidLens` (7d5a, 734): the local player's hover (0 none, 1 in range, 2 hovered),
+    /// the client's input UI like [`ProjEnv::money_trough`]; 0 until the client has a cursor UI.
+    pub void_lens: i32,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -294,6 +297,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     add_light: None,
     light_old: None,
     wind_for_visuals: 0.0,
+    void_lens: 0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1269,7 +1273,7 @@ mod tests {
         // 7d5a: the yoyo string is ported; 541 stays routed (its zero-height link, plan 69 7d5a status).
         assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Generic);
         assert_eq!(route(&ProjDraw { ai_style: 99, ..base(541) }), Route::Case(28456));
-        assert_eq!(route(&base(229)), Route::Case(28430));
+        assert_eq!(route(&base(229)), Route::Generic);
         // 9 is drawn since 7d3a; 456 (33076, 7d3b) is still routed.
         assert_eq!(route(&base(9)), Route::Generic);
         assert!(matches!(route(&base(456)), Route::Case(_)));

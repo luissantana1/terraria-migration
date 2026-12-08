@@ -77,13 +77,18 @@ DRAW_PORTED_7D4 = {30699, 31718}
 # Batch 2: 28456 (the yoyo string of `aiStyle` 99), 28905 (the bobber's fishing line, `DrawProj_FishingLine`) and the
 # bobber block of the final branch (35512) that reads its `polePosX/Y`.
 # Batch 3: 28573 (the kites, `DrawKite`) and 28584 (the multisegment pets, `DrawMultisegmentPet`); both return.
-DRAW_PORTED_7D5A = {28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
+# Batch 4: 28430 (229 draws nothing), 28434 (734, the void lens; its hover is `ProjEnv::void_lens`), 28598 (1020,
+# `DrawContinuousTrail`), 28602 (1117; 1091 is routed: `GetLightningColor` reads the world's `moreLightningSeed` and
+# `noLightningSeed`, which the client does not load), 28646 (1024) and 28650 (1026, `DrawTrail`), 28792 (923), 28825 (950),
+# 28849 (888, `DrawTwinsPet`), 28854 (874, `DrawMurderAurora`), 28859 (871, the pellet storms).
+DRAW_PORTED_7D5A_B4 = {28430, 28434, 28598, 28602, 28646, 28650, 28792, 28825, 28849, 28854, 28859}
+DRAW_PORTED_7D5A = DRAW_PORTED_7D5A_B4 | {28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
                     29473, 29504, 29535, 29591}
 DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 # 7d5a cases whose body always returns.
-DRAW_PORTED_TERMINAL_7D5A = {28573, 28584}
+DRAW_PORTED_TERMINAL_7D5A = {28573, 28584, 28430, 28434, 28602, 28792, 28825, 28849, 28854, 28859}
 DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
@@ -100,7 +105,7 @@ DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 
                       # 28456 (7d5a): the port draws these yoyos' strings as vanilla, but in one sweep state each the last
                       # link is `(int)num5 == 0` px high: the checker prints a scale of `dst / src` = 0 / 0 (NaN) where
                       # vanilla's record has 1. Routed until the user decides how the checker reports a zero-extent source.
-                      28456: [541, 545, 546, 551, 560, 564]}
+                      28456: [541, 545, 546, 551, 560, 564], 28602: [1091]}
 # Plan 69, 7d5a: an `if` / `else if` chain of cases (`DRAW_CHAINS`, by its first line): a type that certainly takes a ported
 # member (its condition holds whatever the state: `rust(tree, False)`, unknown atoms false) never reaches the chain's later
 # members; the dispatch and the census skip them for it. A ported member that may not be taken skips nothing.

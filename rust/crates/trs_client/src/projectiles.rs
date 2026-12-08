@@ -430,6 +430,8 @@ impl Projs {
                 light_old: None,
                 // `Main.WindForVisuals` (the kites): the world view's wind, as the dust and gore layers read it.
                 wind_for_visuals: v.env.wind_for_visuals,
+                // No cursor UI yet: the void lens's hover (`TryInteractingWithVoidLens`) is never on.
+                void_lens: 0,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

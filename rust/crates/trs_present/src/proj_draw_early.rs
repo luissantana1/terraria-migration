@@ -59,6 +59,8 @@ pub fn textures_of(t: i32) -> Vec<String> {
         766..=770 | 824 | 826 | 839 | 840 | 853 => s(&["Images/Extra_103", "Images/FishingLine"]),
         771 | 822 | 823 | 827 | 828 | 829 | 830 | 838 | 843 | 844 | 845 | 846 | 850 | 852 => vec![format!("Images/Extra_{}", kite_tail(t)), "Images/FishingLine".to_string()],
         887 => s(&["Images/Glow_275"]),
+        734 => s(&["Images/Extra_93"]),
+        1020 | 1024 | 1026 => s(&["Images/MagicPixel"]),
         _ => match chain_group_sheets(t) {
             Some((a, b)) => {
                 let mut v = vec![a];
@@ -152,6 +154,14 @@ pub fn draw(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Early {
 fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Early, ()> {
     let mut pole_pos: V = [0f32, 0f32];
     let mc = mounted_center(p);
+    // 28430-28447: 229 draws nothing; 734 is the void lens.
+    if p.proj_type == 229 {
+        return Ok(Early::Return(Route::Generic));
+    }
+    if p.proj_type == 734 {
+        void_lens(p, env, env.void_lens, out)?;
+        return Ok(Early::Return(Route::Generic));
+    }
     // 28456-28583: the yoyo string; else the kite (160) and the whip (165, not ported: the dispatch routes it).
     if p.ai_style == 99 && p.ai[0] != -2f32 {
         yoyo_string(p, env, mc, out)?;
@@ -169,6 +179,28 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         draw_multisegment_pet(p, env, out)?;
         return Ok(Early::Return(Route::Generic));
     }
+    // 28590-28597: `DespawnItemIcon` (the local player's despawn interaction; draws nothing, 7d2b).
+    // 28598-28645.
+    if p.proj_type == 1020 {
+        draw_continuous_trail(p, env, out)?;
+    } else if p.proj_type == 1091 || p.proj_type == 1117 {
+        lightning(p, env, out)?;
+        return Ok(Early::Return(Route::Generic));
+    }
+    // 28646-28653.
+    if p.proj_type == 1024 || p.proj_type == 1026 {
+        let px = need!(env, "Images/MagicPixel");
+        draw_trail(p, px, [0f32, 0f32], [140, 234, 180, 255], out);
+    }
+    // 28655-28703: the `DrawProj_*` swings (7d6) and 995; 28705-28766: the vertex-strip trails (7g); both routed away.
+    // 28767-28904.
+    match p.proj_type {
+        888 | 874 | 871 | 923 | 950 => {
+            singles(p, env, out)?;
+            return Ok(Early::Return(Route::Generic));
+        }
+        _ => {}
+    }
     // 28905-29746: the `else if` chain, the bobber's fishing line first.
     if p.bobber && p.owner.held_hold_style != 0 {
         fishing_line(p, env, mc, &mut pole_pos, out)?;
@@ -176,6 +208,300 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         chain(p, env, mc, out)?;
     }
     Ok(Early::Continue { pole_pos })
+}
+
+/// `Lighting.GetColor(v.ToTileCoordinates())`.
+fn tile_light(p: &ProjDraw, env: &ProjEnv, v: V) -> Rgba {
+    light(p, env, net_i32(v[0] / 16f32), net_i32(v[1] / 16f32))
+}
+
+/// `VoidLensHelper(proj).DrawToDrawData(list, selectionMode)` drawn in order (Main.cs 28434-28447,
+/// GameContent/VoidLensHelper.cs). `selectionMode` is `TryInteractingWithVoidLens`, the local player's hover
+/// ([`ProjEnv::void_lens`]).
+fn void_lens(p: &ProjDraw, env: &ProjEnv, selection_mode: i32, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let (tex, size) = need!(env, "Images/Projectile_734");
+    let position = center(p);
+    let opacity = crate::proj_draw::opacity(p);
+    let rectangle = crate::proj_draw_cases_a::frame(size, 1, 8, 0, p.frame);
+    let r = [rectangle[0] as f32, rectangle[1] as f32, rectangle[2] as f32, rectangle[3] as f32];
+    let origin = [r[2] / 2f32, r[3] / 2f32];
+    let mut color = tile_light(p, env, position);
+    color = crate::npc_draw::clerp(color, WHITE, 0.5f32);
+    color = cmul(color, opacity);
+    let pos = sub(position, p.screen);
+    put(out, tex, r, pos, color, 0f32, origin, [1f32, 1f32], (false, false));
+    let mut num = 0f32;
+    while num < 1f32 {
+        let mut c = cmul([127, 50, 127, 0], opacity);
+        let sc = 1f32 * 1.1f32;
+        let x = crate::proj_draw_cases_a::rot_vec(p.global_time / 5f32 * (PI * 2f32))[0];
+        c = cmul(c, x * 0.1f32 + 0.3f32);
+        let at = add(pos, mul(crate::proj_draw_cases_a::rot_vec((p.global_time / 5f32 + num) * (PI * 2f32)), x * 1f32 + 2f32));
+        put(out, tex, r, at, c, 0f32, origin, [sc, sc], (false, false));
+        num += 0.34f32;
+    }
+    if selection_mode != 0 {
+        let num2 = (color[0] as i32 + color[1] as i32 + color[2] as i32) / 3;
+        if num2 > 10 {
+            let (g, _) = need!(env, "Images/Extra_93");
+            // `Colors.GetSelectionGlowColor(selectionMode == 2, num2)` (ID/Colors.cs 127-130).
+            let ci = |r: i32, g: i32, b: i32, a: i32| [r.clamp(0, 255) as u8, g.clamp(0, 255) as u8, b.clamp(0, 255) as u8, a.clamp(0, 255) as u8];
+            let sel = if selection_mode == 2 { ci(num2, num2, num2 / 3, num2) } else { ci(num2 / 2, num2 / 2, num2 / 2, num2) };
+            put(out, g, r, pos, sel, 0f32, origin, [1f32, 1f32], (false, false));
+        }
+    }
+    Ok(())
+}
+
+/// `Main.DrawTrail(proj, rotatableOffsetFromCenter, baseColor)` (Main.cs 28399-28419): `MagicPixel` bars along
+/// `oldPos` / `oldRot`, fading toward the tail.
+fn draw_trail(p: &ProjDraw, px: (TextureId, (i32, i32)), offset: V, base_color: Rgba, out: &mut Vec<Sprite>) {
+    let vector = [p.width as f32 / 2f32, p.height as f32 / 2f32];
+    let value2 = [0f32, 0f32, 1f32, 1f32];
+    let num = p.trail.len() as i32;
+    let mut num2 = num - 1;
+    while num2 > 0 {
+        let a = p.trail[num2 as usize];
+        let b = p.trail[num2 as usize - 1];
+        if !(a.pos[0] == 0f32 && a.pos[1] == 0f32) {
+            let vector2 = add(add(a.pos, vector), crate::proj_draw_cases_a::rotated_by(offset, a.rot as f64));
+            let v = sub(add(add(b.pos, vector), crate::proj_draw_cases_a::rotated_by(offset, b.rot as f64)), vector2);
+            let y = length(v);
+            let num3 = crate::proj_draw_cases_a::to_rotation(v);
+            let num4 = crate::proj_draw_cases_a::remap(num2 as f32, 0f32, num as f32, 1f32, 0f32);
+            put(out, px.0, value2, sub(vector2, p.screen), cmul(base_color, num4), num3 + PI / 2f32, [value2[2] / 2f32, value2[3]], [4f32, y], (false, false));
+        }
+        num2 -= 1;
+    }
+}
+
+/// `Main.DrawContinuousTrail(proj)` (Main.cs 28391-28397): two trails, green unless the owner has a pet dye.
+fn draw_continuous_trail(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let px = need!(env, "Images/MagicPixel");
+    let color: Rgba = [255, 255, 255, 255];
+    let flag = p.owner.c_pet == 0;
+    let c = if flag { [177, 255, 32, 127] } else { color };
+    draw_trail(p, px, [10f32, 2f32], c, out);
+    draw_trail(p, px, [-10f32, 2f32], c, out);
+    Ok(())
+}
+
+/// 28602-28645: 1091 and 1117 (`AI_203_GetLightningColor`; 1091's seed-world colour is routed away).
+fn lightning(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let (value, size) = need!(env, &format!("Images/Projectile_{}", p.proj_type));
+    let position = sub(center(p), p.screen);
+    let full = [0f32, 0f32, size.0 as f32, size.1 as f32];
+    let origin = [size.0 as f32 / 2f32, size.1 as f32 / 2f32];
+    let num12 = if p.proj_type == 1117 { 30 } else { 240 };
+    let rm = crate::proj_draw_cases_a::remap;
+    let num13 = rm(p.ai[1], 0f32, num12 as f32, 0f32, 1f32);
+    let num14 = rm(num13, 0f32, 0.25f32, 0f32, 1f32);
+    let num15 = ((num14 * (PI / 2f32)) as f64).sin() as f32 * 0.6f32;
+    // `GetLightningColor`: 1117 (60, 120, 255); 1091 (80, 220, 220) outside the lightning seed worlds.
+    let color: Rgba = if p.proj_type == 1117 { [60, 120, 255, 255] } else { [80, 220, 220, 255] };
+    let color2 = cmul([color[0], color[1], color[2], 0], num15);
+    let color3 = cmul([255, 255, 255, 0], num15);
+    let mut num16 = rm(num14, 0f32, 0.7f32, 0f32, 1f32);
+    num16 *= num16;
+    num16 *= rm(num13, 0.7f32, 1f32, 0.7f32, 1f32);
+    num16 *= rm(num13, 0.6f32, 0.8f32, 1f32, 0.7f32);
+    num16 *= rm(num13, 0.8f32, 1f32, 1f32, 2f32);
+    num16 *= 0.75f32;
+    let mut num17 = (1f32 - num13 * num13 * 20f32) * rm(num13, 0f32, 0.035f32, 0f32, 1f32);
+    if p.proj_type == 1117 {
+        num17 = 0f32;
+    }
+    let put1 = |out: &mut Vec<Sprite>, c: Rgba, rot: f32, s: f32| put(out, value, full, position, c, rot, origin, [s, s], (false, false));
+    if num17 > 0f32 {
+        let num18 = 1.3f32;
+        put1(out, cmul([0, 0, 0, 255], num17), p.rotation, num18);
+        put1(out, cmul([0, 0, 0, 255], num17), p.rotation + PI / 2f32, num18 * 0.7f32);
+        let num19 = num18 * 0.65f32;
+        put1(out, cmul(cmul(color, num17), 0.6f32), p.rotation, num19);
+        put1(out, cmul(cmul(color, num17), 0.6f32), p.rotation + PI / 2f32, num19 * 0.7f32);
+    }
+    put1(out, color2, p.rotation, num16 + ((PI * 2f32 * num13 * 8f32) as f64).sin() as f32 * 0.09f32);
+    put1(out, color3, p.rotation, num16 * 0.7f32 + ((PI * 2f32 * num13 * 24f32) as f64).sin() as f32 * 0.09f32);
+    Ok(())
+}
+
+/// `OurFavoriteColor` (Main.cs).
+const OUR_FAVORITE_COLOR: Rgba = [255, 231, 69, 255];
+
+/// `Projectile.AI_171_GetColor()` (Projectile.cs 46408-46416), as `proj_draw_afterimage` has it.
+fn ai_171_get_color(p: &ProjDraw, env: &ProjEnv) -> Rgba {
+    let op = crate::proj_draw::opacity(p);
+    if env.empress_enraged {
+        let lerp_v = crate::npc_draw::lerp_value(0f32, 60f32, env.world_time as i32 as f32, true);
+        return cmul(crate::npc_draw::clerp(WHITE, OUR_FAVORITE_COLOR, lerp_v), op);
+    }
+    cmul(crate::npc_draw::hsl_to_rgb((p.ai[1] + 0.5f32) % 1f32, 1f32, 0.5f32), op)
+}
+
+/// `Color.A /= 2`.
+fn half_a(mut c: Rgba) -> Rgba {
+    c[3] /= 2;
+    c
+}
+
+/// 28767-28904: the single cases that draw and return (917 and 927 are routed away: their `spriteBatch.Draw` is outside
+/// the probe's recorder; 946 too: a vertex strip, 7g).
+fn singles(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let t = p.proj_type;
+    let (value, size) = need!(env, &format!("Images/Projectile_{t}"));
+    let cen = center(p);
+    let lv = crate::npc_draw::lerp_value;
+    let hsl = crate::npc_draw::hsl_to_rgb;
+    let rf = |r: [i32; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32];
+    let op = crate::proj_draw::opacity(p);
+    match t {
+        // 28792.
+        923 => {
+            let position2 = sub(cen, p.screen);
+            let rectangle = crate::proj_draw_cases_a::frame(size, 1, 2, 0, 0);
+            let value3 = crate::proj_draw_cases_a::frame(size, 1, 2, 0, 1);
+            let origin2 = [rectangle[2] as f32 * 0.03f32, rectangle[3] as f32 * 0.5f32];
+            let num23 = 180f32;
+            let num24 = p.ai[0] / (PI * 2f32) + p.local_ai[0] / num23;
+            let num25 = lv(0f32, 30f32, p.local_ai[0], true) * lv(num23, num23 - 30f32, p.local_ai[0], true);
+            let color5 = cmul(hsl(num24 % 1f32, 1f32, 1f32), num25);
+            let lerp_value = lv(40f32, 60f32, p.local_ai[0], true);
+            let vector = mul([1f32, crate::proj_draw_cases_a::lerp(0.25f32, 0.7f32, lerp_value)], p.scale);
+            let mut value4 = cmul(hsl((num24 + 0.3f32) % 1f32, 1f32, crate::proj_draw_cases_a::lerp(0.3f32, 0.66f32, lerp_value)), num25);
+            if env.empress_enraged {
+                value4 = cmul(OUR_FAVORITE_COLOR, num25);
+            }
+            value4 = crate::npc_draw::clerp(value4, WHITE, 0.1f32);
+            value4 = half_a(value4);
+            put(out, value, rf(value3), position2, value4, p.rotation, origin2, mul(vector, 1.2f32), (false, false));
+            let mut value5 = cmul(hsl((num24 + 0.15f32) % 1f32, 1f32, crate::proj_draw_cases_a::lerp(0.3f32, 0.5f32, lerp_value)), num25);
+            if env.empress_enraged {
+                value5 = cmul(OUR_FAVORITE_COLOR, num25);
+            }
+            value5 = crate::npc_draw::clerp(value5, WHITE, 0.1f32);
+            value5 = half_a(value5);
+            put(out, value, rf(value3), position2, value5, p.rotation, origin2, mul(vector, 1.1f32), (false, false));
+            put(out, value, rf(rectangle), position2, cmul(color5, 0.5f32), p.rotation, origin2, vector, (false, false));
+            put(out, value, rf(value3), position2, cmul(color5, lerp_value), p.rotation, origin2, vector, (false, false));
+        }
+        // 28825.
+        950 => {
+            let position3 = sub(cen, p.screen);
+            let rectangle2 = [0f32, 0f32, size.0 as f32, size.1 as f32];
+            let origin3 = [rectangle2[2] * 0.5f32, rectangle2[3] * 0.5f32];
+            let mut color6 = cmul([255, 255, 255, 0], op);
+            let hue = if p.ai[2] == 1f32 { 0.96f32 } else { 0.92f32 };
+            if p.ai[2] == 1f32 {
+                color6 = cmul([255, 0, 30, 180], op);
+            }
+            let mut color7 = cmul(hsl(hue, 1f32, 0.5f32), op);
+            color7[3] = 0;
+            color6 = cmul(color6, 0.6f32);
+            color7 = cmul(color7, 0.6f32);
+            let scale = p.scale;
+            let num26 = p.local_ai[0];
+            let d = |out: &mut Vec<Sprite>, c: Rgba, s: f32| put(out, value, rectangle2, position3, c, p.rotation, origin3, [s, s], (false, false));
+            d(out, color6, num26);
+            d(out, color7, num26 * 0.95f32);
+            d(out, color6, scale);
+            d(out, color7, scale * 0.95f32);
+        }
+        // 28849: `DrawTwinsPet` (Main.cs 37855-37873).
+        888 => {
+            let effects = (p.sprite_direction != 1, false);
+            let frames = crate::proj_draw_tables::proj_frames(t);
+            let mut rectangle = crate::proj_draw_cases_a::frame(size, 1, frames, 0, p.frame);
+            let origin = [rectangle[2] as f32 / 2f32, rectangle[3] as f32 / 2f32];
+            let vector = sub(cen, p.screen);
+            let alpha = get_alpha(p, tile_light(p, env, cen));
+            let num = if p.preview_dummy { 8f32 } else { 18f32 };
+            let rv = crate::proj_draw_cases_a::rot_vec(p.global_time * 2f32);
+            let position = add(vector, mul(rv, num));
+            put(out, value, rf(rectangle), position, alpha, p.rotation, origin, [p.scale, p.scale], effects);
+            let position = sub(vector, mul(rv, num));
+            rectangle = crate::proj_draw_cases_a::frame(size, 1, frames, 0, p.frame + 18);
+            put(out, value, rf(rectangle), position, alpha, p.rotation, origin, [p.scale, p.scale], effects);
+        }
+        // 28854: `DrawMurderAurora` (Main.cs 36797-36832).
+        874 => {
+            let origin = [size.0 as f32 / 2f32, size.1 as f32 / 2f32];
+            let num = p.global_time % 10f32 / 10f32;
+            let vector = sub(cen, p.screen);
+            let num2 = 15;
+            let num4 = 210;
+            let tl = p.time_left as f32;
+            let num3 = lv(0f32, 60f32, tl, true) * lv(num4 as f32, (num4 - 60) as f32, tl, true);
+            let mut amount = lv(0f32, 60f32, tl, true) * lv(num4 as f32, 90f32, tl, true);
+            amount = crate::proj_draw_cases_a::lerp(0.2f32, 0.5f32, amount);
+            let num5 = 800f32 / size.0 as f32;
+            let num6 = num5 * 0.8f32;
+            let num7 = (num5 - num6) / num2 as f32;
+            let num8 = 30f32;
+            let num9 = 300f32;
+            let vector2 = [3f32, 6f32];
+            for i in 0..num2 {
+                let num10 = ((num * (PI * 2f32) + PI / 2f32 + i as f32 / 2f32) as f64).sin() as f32;
+                let x = num10 * (num9 - i as f32 * 3f32);
+                let mut num11 = ((num * (PI * 2f32) * 2f32 + PI / 3f32 + i as f32) as f64).sin() as f32 * num8;
+                num11 -= i as f32 * 3f32;
+                let num12 = (num10 * 0.5f32 + 0.5f32) * 0.6f32 + num;
+                let mut num13 = num6 + (i + 1) as f32 * num7;
+                num13 *= 0.3f32;
+                let mut color = cmul(cmul(hsl(num12 % 1f32, 1f32, 0.5f32), num3), amount);
+                color[3] /= 4;
+                let rotation = PI / 2f32 + num10 * (PI / 4f32) * -0.3f32 + PI * i as f32;
+                put(out, value, [0f32, 0f32, size.0 as f32, size.1 as f32], add(vector, [x, num11]), color, rotation, origin, crate::proj_draw_cases_a::mulv([num13, num13], vector2), (false, false));
+            }
+        }
+        // 28859: the pellet storms (`AI_172_GetPelletStormInfo`: six storms of three bullets).
+        871 => {
+            let mut rectangle3 = crate::proj_draw_cases_a::frame(size, 1, 4, 0, 0);
+            let origin4 = [rectangle3[2] as f32 / 2f32, rectangle3[3] as f32 / 2f32];
+            let color8 = half_a(cmul(WHITE, op));
+            let color9 = half_a(ai_171_get_color(p, env));
+            let num27 = p.scale * 1.3f32;
+            let num28 = 1f32;
+            let num29 = 6;
+            let mut flag5 = false;
+            let mut num30 = f32::INFINITY;
+            let gfx = [0f32, p.gfx_offset_y];
+            for i in 0..num29 {
+                // `AI_172_GetPelletStormInfo(i)`.
+                let num = 0f32 + i as f32 * 10f32;
+                let to = 90f32 + i as f32 * 10f32;
+                let start_angle = i as f32 * (PI / 3f32) - PI / 2f32 + i as f32 * (PI / 5f32);
+                let angle_per_bullet = PI * 2f32 / 3f32;
+                let start = lv(num, to, p.local_ai[0], false);
+                let bonus = 0f32;
+                for j in 0..3 {
+                    let bullet_progress = start + bonus * j as f32;
+                    if bullet_progress < num30 {
+                        num30 = bullet_progress;
+                    }
+                    if bullet_progress >= 0f32 && bullet_progress <= 1f32 {
+                        if i == num29 - 1 && bullet_progress > 0f32 {
+                            flag5 = true;
+                        }
+                        let fy = (((j + i * 6) as f64 + env.time_for_visual_effects / 4.0) as i32) % 4;
+                        rectangle3 = crate::proj_draw_cases_a::frame(size, 1, 4, 0, fy);
+                        let num31 = lv(0f32, 0.1f32, bullet_progress, true) * lv(1f32, 0.8f32, bullet_progress, true);
+                        let dir = crate::proj_draw_cases_a::rotated_by([1f32, 0f32], (start_angle + angle_per_bullet * j as f32) as f64);
+                        let bullet_position = add(cen, mul(mul(dir, 500f32), bullet_progress));
+                        let at = add(sub(bullet_position, p.screen), gfx);
+                        put(out, value, rf(rectangle3), at, cmul(color9, num31), p.rotation, origin4, [num27 * num28, num27 * num28], (false, false));
+                        put(out, value, rf(rectangle3), at, cmul(color8, num31), p.rotation, origin4, [p.scale * num28, p.scale * num28], (false, false));
+                    }
+                }
+            }
+            if !flag5 && num30 <= 1f32 {
+                let at = add(sub(cen, p.screen), gfx);
+                put(out, value, rf(rectangle3), at, color9, p.rotation, origin4, [num27, num27], (false, false));
+                put(out, value, rf(rectangle3), at, color8, p.rotation, origin4, [p.scale, p.scale], (false, false));
+            }
+        }
+        _ => return Err(()),
+    }
+    Ok(())
 }
 
 /// The kites' tail sheet (`Extra_<n>`) of `DrawKite`'s switch (103 when the type does not change it).
@@ -1601,5 +1927,26 @@ mod tests {
         let mut out = Vec::new();
         assert_eq!(draw_env(&base(883, 174), TextureId(9), (20, 100), &Sheets::default(), &env, &mut out), Route::Generic);
         assert!(out.is_empty());
+    }
+
+    /// 7d5a batch 4: 229 draws nothing; 1117 draws, 1091 stays routed (the lightning seed flags); 917, 927 (outside the
+    /// probe's recorder) and the vertex-strip types stay routed.
+    #[test]
+    fn singles_and_routes() {
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(229, 0), TextureId(1), (10, 10), &Sheets::default(), &NO_ENV, &mut out), Route::Generic);
+        assert!(out.is_empty());
+        assert_eq!(route(&base(1117, 0)), Route::Generic);
+        assert_eq!(route(&base(1091, 0)), Route::Case(28602));
+        assert_eq!(route(&base(917, 0)), Route::Case(28787));
+        assert_eq!(route(&base(927, 0)), Route::Case(28782));
+        assert_eq!(route(&base(16, 9)), Route::Case(28709));
+        // 888 (the twins pet): two copies, the second 18 frames on.
+        let lookup = |name: &str| (name == "Images/Projectile_888").then_some((TextureId(9), (36, 36 * 36)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(888, 0), TextureId(9), (36, 36 * 36), &Sheets::default(), &env, &mut out), Route::Generic);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[1].src[1] - out[0].src[1], 18f32 * out[0].src[3]);
     }
 }

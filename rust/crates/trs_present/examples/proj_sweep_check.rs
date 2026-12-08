@@ -173,6 +173,8 @@ fn main() {
             light_old: None,
             // 7d5a: `Main.WindForVisuals` as the probe prints it.
             wind_for_visuals: kv.get("wind").map_or(0f32, |v| v.parse().unwrap()),
+            // `TryInteractingWithVoidLens` (734) returns 0 in the probe, as the money trough's.
+            void_lens: 0,
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.
