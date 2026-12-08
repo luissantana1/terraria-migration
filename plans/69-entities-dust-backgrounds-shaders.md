@@ -3087,3 +3087,33 @@ enabled without them. 127-131's other draws (the Prime arms) are not ported.
 | `PORTED_DRAW` | 551 | **556** |
 
 Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.
+
+## Handoff (2026-12-07, after the 7c part 5 session: AI-state sweep, wet, DD2, echo block, worms, afterimages)
+
+- **Numbers.** Sweep 481 -> **557 PASS**, NO_PORT_PATH 212 -> **136**, THROWS 4 (422, 493, 507, 517: the pillars' shield shaders), UNSTABLE 1
+  (696, a 1-px jitter in vanilla's draw; also NO_PORT_PATH), DRAW / FRAME 0 / 0. `PORTED_DRAW` 480 -> **556**.
+- **Sweep tooling now.** Probe (`NPC_SWEEP_ALL=1`): six draw states per type (`f0`, `fm`, `fl`, `fw` wet, `fa`/`fb` AI draw states), 390
+  frame ticks (120 walk, then nine 30-tick AI segments incl. one `wet`), `[tex-size]` lines. Compare: the AI draw states and unhandled
+  AI-state ticks are noted, not a status ("AI-state ..." lines; the summary counts PASS types with such gaps: 94 frame, 6 draw).
+  Scratch (gitignored): `reports/tmp-7c/probe-sweep` (run folder: copies of the probe exe/pdb and `Terraria.bin.x86_64`, links to the
+  reference runtime and to the embedded libraries under their assembly names, `xdg/`, `home/`, `save/`), `reports/tmp-7c/bin/run-probe.sh
+  <label>` (vanilla side), `V1=g1 V2=g2 reports/tmp-7c/bin/check.sh <label>` (port side; then copy `status-<label>.json` to
+  `tools/npc-sweep-status.json` and run `tools/gen-npc-ported-draw.py`). The current vanilla logs are `g1`/`g2`.
+- **Checks at the end.** `cargo test --release -p trs_present -p trs_client` pass; flag-off `world_snapshot` (The_Dope_Base, 2145,274)
+  byte-identical to `e292326`'s; `build-host.sh`, `build-server.sh`, `build-draw-probe.sh` errors 0; plan 67 `frame_compare` 0 differences,
+  plan 68 `light_compare` PASS, `sky_compare` (`SKY_ATMO=0`) 1044 times 0 differ, `trs_render_vk --test light` passes (on a copy of
+  Kingdom_of_Hoodlums in the scratch folder).
+- **Remaining NO_PORT_PATH (136), by kind.** D = draw, F = frame.
+  - Echo block rest: 521, 523, 558-560, 574, 575, 618, 620, 661 (DF); 576/577 (the ogres' own draw; frame is `frame_sim`'s), 564/565 (DF).
+  - Ghost / afterimage draws: 82, 137, 138, 253, 662 (D; frames done), 127-131 (Prime: arms and the rest), 402 (worm head, 324 draws).
+  - Held-item and arm draws: 381-384 (Martian gun arm `Extra_0` + `Glow_24`), the slimes' `DrawNPC_SlimeItem` at `ai[1] > 0` (1, 59, 147,
+    184, 537: PASS, gap noted in the AI draw states).
+  - Multi-glow / sparkle: 415-419, 425, 387 (reads `ai[0]`), 355/358 (Firefly textures), 160/209 (`townNpcVariationIndex` glow), 124
+    (headgear), 120 and 160 (trails), 681 and 686 (special), 636.
+  - Frames that read what the snapshot does not carry: tiles and slopes (357, 448, 484-487, 606), `Main.rand` (60, 150, 151, 589, 611, 612,
+    613, 634, 689), accumulating `rotation` (116, 133, 224, 230, 483, 587, 593), `localAI` writes (121, 144, 221, 374, 660), `life` (133, 262),
+    `Main.WindForVisuals` (628), 694.
+  - Bosses and singles with own draws: 36, 43, 50, 56, 69, 70, 71, 83, 84, 101, 175, 179, 246-249, 259, 260, 267, 315, 325, 327, 328, 345,
+    346, 356, 370-373, 392-400, 437, 439, 440, 488, 491, 516, 518-520, 522, 548, 549, 551, 594, 655, 657, 685, 690, 693, 696, 23 (F).
+- **Next.** The echo block's rest (same module, `npc_draw_echo.rs`; frames in `npc_frame_singles.rs`), then the ghost draws (82, 137, 138,
+  253, 662), the Martian arms (381-384), the slime item draw.
