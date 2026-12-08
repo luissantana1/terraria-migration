@@ -8,13 +8,19 @@
 
 use trs_render::{Sprite, TextureId};
 
-use crate::npc_draw::{body_place, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, sprite, NpcDraw, Rgba};
+use std::cell::RefCell;
+
+use trs_world::rng::UnifiedRandom;
+
+use crate::npc_draw::{body_place, cmul, generic_draw, get_alpha, get_color, half_size, item_draw_frame, slime_item_draw, sprite, NpcDraw, Rgba};
 use crate::npc_draw_echo::{place, Named};
 use crate::npc_frame_count::frame_count;
 
 const PI: f32 = std::f32::consts::PI;
 const WHITE: Rgba = [255, 255, 255, 255];
 const WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
+/// `EmoteID.Count` (the emote sheet's rows, as the client's emote pool).
+const EMOTE_COUNT: i32 = 151;
 
 /// Another NPC a draw reads (`Main.npc[i]`): vanilla reads the slot whether it is active or not (an empty slot is a blank
 /// NPC at position 0 with size 0).
@@ -54,6 +60,82 @@ pub struct BossCtx<'a> {
     pub good_world: bool,
     /// `frameCounter` (its draw-time value): 249's `Extra_106` cell.
     pub frame_counter: f64,
+    /// `Main.rand` as the draw reads it: the face copies' jitter of 325 and 327. The client gives its own presentation stream
+    /// (`VALIDATION_RULES.md`, the 2026-12-08 row on `Main.rand` in `FindFrame` and the draw); the sweep the probe's.
+    pub rand: &'a RefCell<UnifiedRandom>,
+    /// `Main.TileFrameSeed` (see [`TileFrameSeed`]): 696's copies' jitter.
+    pub tile_frame_seed: u64,
+    /// 594's slave slime (`AI_113_WindyBalloon_GetSlaveNPC`: `Main.npc[(int)ai[3]]` when it is an active type 1 with
+    /// `ai[0] == -999`), or `None`.
+    pub slave: Option<&'a SlaveSlime>,
+}
+
+/// 594's slave slime as its draw reads it: the slime as an [`NpcDraw`] (its position, scale, frame in pixels, `ai[]`, alpha,
+/// colour; the screen and the light of the balloon's draw), its sheet's size (`NPC_1`), its held item's sheet and frame
+/// rectangle (`ai[1] > 0`, else `None`) and its `direction`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SlaveSlime {
+    pub draw: NpcDraw,
+    pub tex_size: (i32, i32),
+    pub item: Option<(TextureId, [f32; 4])>,
+    pub direction: i32,
+}
+
+/// `Main.TileFrameSeed` and `Main._drawCycleCounter` as `Main.DoDraw` steps them (Main.cs 63067-63071): on every fifth drawn
+/// frame, starting with the first, the seed takes one `Utils.RandomNextSeed` step. Vanilla starts the seed from a `Guid` hash
+/// once per session (Main.cs 421); the native client starts it from [`TileFrameSeed::START`] (`VALIDATION_RULES.md`, the
+/// 2026-12-08 row on `TileFrameSeed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileFrameSeed {
+    pub seed: u64,
+    pub draw_cycle_counter: u64,
+}
+
+impl TileFrameSeed {
+    /// The client's start value (fixed, so headless runs repeat).
+    pub const START: u64 = 20261208;
+}
+
+impl Default for TileFrameSeed {
+    fn default() -> Self {
+        Self { seed: Self::START, draw_cycle_counter: 0 }
+    }
+}
+
+impl TileFrameSeed {
+    /// The start of one `DoDraw`.
+    pub fn on_draw(&mut self) {
+        if self.draw_cycle_counter == 0 {
+            self.seed = random_next_seed(self.seed);
+        }
+        self.draw_cycle_counter = (self.draw_cycle_counter + 1) % 5;
+    }
+}
+
+/// `Utils.RandomNextSeed` (Utils.cs 2421): the 48-bit linear congruential step.
+pub fn random_next_seed(seed: u64) -> u64 {
+    seed.wrapping_mul(25214903917).wrapping_add(11) & 0xFFFF_FFFF_FFFF
+}
+
+/// `Utils.RandomNext(ref seed, bits)` (Utils.cs 2415).
+fn random_next(seed: &mut u64, bits: i32) -> i32 {
+    *seed = random_next_seed(*seed);
+    (*seed >> (48 - bits)) as i32
+}
+
+/// `Utils.RandomInt(ref seed, min, max)` (Utils.cs 2431-2451), with vanilla's unchecked `int` arithmetic.
+pub fn random_int(seed: &mut u64, min: i32, max: i32) -> i32 {
+    let max_ = max.wrapping_sub(min);
+    if (max_ & max_.wrapping_neg()) == max_ {
+        return ((i64::from(max_) * i64::from(random_next(seed, 31))) >> 31) as i32 + min;
+    }
+    loop {
+        let num = random_next(seed, 31);
+        let num2 = num % max_;
+        if num.wrapping_sub(num2).wrapping_add(max_ - 1) >= 0 {
+            return num2 + min;
+        }
+    }
 }
 
 /// `Main.mouseTextColor` and `Main.mouseTextColorChange` as `Main.DoUpdate_AnimateCursorColors` (Main.cs 18412-18423) steps
@@ -89,7 +171,7 @@ impl MouseTextPulse {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399 | 491 | 549 | 246 | 247 | 248 | 249 | 325 | 327 | 594 | 696)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -106,6 +188,9 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         259 => &["Images/Chain24"],
         260 => &["Images/Chain25"],
         328 => &["Images/PumpkingArm"],
+        325 => &["Images/TreeFace"],
+        327 => &["Images/PumpkingCloak", "Images/PumpkingFace"],
+        696 => &["Images/Extra_48"],
         345 => &["Images/IceQueen"],
         101 => &["Images/Chain10", "Images/Chain11"],
         50 => &["Images/Ninja", "Images/Extra_39"],
@@ -480,6 +565,97 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 }
             }
             generic_draw(n, tex, tex_size, out);
+        }
+        // 325, 327 (Mourning Wood, Pumpking). 327 first draws its cloak (Main.cs 22891-22898): `PumpkingCloak`'s cell
+        // `localAI[1]` (of 5) at `Center + (0, 80)`, lit there, unflipped. Then the body, then (26060-26077) the face sheet
+        // (`TreeFace`, `PumpkingFace`) in white at the body's frame, and nine fading copies, each jittered by
+        // `Main.rand.Next(-10, 11) * 0.2` in x, then in y.
+        325 | 327 => {
+            if t == 327 {
+                if let Some((cloak, size)) = (ctx.named)("Images/PumpkingCloak") {
+                    let v3 = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32 + 80f32];
+                    let num10 = n.local_ai[1] as i32;
+                    let c = (ctx.light_at)(v3[0] as i32 / 16, (v3[1] / 16f32) as i32);
+                    let cell = size.1 / 5;
+                    let src = [0f32, (cell * num10) as f32, size.0 as f32, cell as f32];
+                    let origin = [size.0 as f32 * 0.5f32, size.1 as f32 * 0.5f32 / 5f32];
+                    out.push(sprite(cloak, src, [v3[0] - n.screen[0], v3[1] - n.screen[1]], c, 0f32, origin, 1f32, false));
+                }
+            }
+            generic_draw(n, tex, tex_size, out);
+            let face = if t == 327 { "Images/PumpkingFace" } else { "Images/TreeFace" };
+            if let Some((sheet, _)) = (ctx.named)(face) {
+                let p = post_place(n, tex_size, half);
+                out.push(sprite(sheet, src_of(n), p, WHITE, n.rotation, half, n.scale, flip));
+                let mut rand = ctx.rand.borrow_mut();
+                for k in 1..10 {
+                    let v = (110 - k * 10) as u8;
+                    let jx = rand.next_range(-10, 11) as f32 * 0.2f32;
+                    let jy = rand.next_range(-10, 11) as f32 * 0.2f32;
+                    out.push(sprite(sheet, src_of(n), [p[0] + jx, p[1] + jy], [v, v, v, v], n.rotation, half, n.scale, flip));
+                }
+            }
+        }
+        // 594 (the windy balloon, Main.cs 24156-24170): from `Top`, origin at the top centre, the cell `frame.Y` of the 8-column
+        // sheet. With a slave slime: its held item (`DrawNPC_SlimeItem` with the balloon's light and rotation), the sheet's
+        // first cell in the slime's `GetAlpha` and `GetColor`, all at the slime's scale; then the balloon's cell.
+        594 => {
+            let top = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] - n.screen[1]];
+            let w = tex_size.0 / 8;
+            let h = tex_size.1;
+            let rect8 = [(w * n.frame[1]) as f32, 0f32, w as f32, h as f32];
+            let value26 = [0f32, 0f32, w as f32, h as f32];
+            let origin = [rect8[2] * 0.5f32, rect8[3] * 0f32];
+            let mut scale5 = 1f32;
+            if let Some(slave) = ctx.slave {
+                scale5 = slave.draw.scale;
+                if slave.draw.ai1 > 0f32 {
+                    if let Some((item_tex, item_frame)) = slave.item {
+                        slime_item_draw(&slave.draw, slave.tex_size, item_tex, item_frame, slave.direction, npc_color, n.rotation, out);
+                    }
+                }
+                out.push(sprite(tex, value26, top, get_alpha(&slave.draw, npc_color), n.rotation, origin, scale5, flip));
+                out.push(sprite(tex, value26, top, get_color(&slave.draw, npc_color), n.rotation, origin, scale5, flip));
+            }
+            out.push(sprite(tex, rect8, top, get_alpha(n, npc_color), n.rotation, origin, scale5, flip));
+        }
+        // 696 (Main.cs 24118-24145): from `Bottom`, the cell (`frame.Y / 9`, `frame.Y % 9`) of the 6 x 27 sheet, origin at the
+        // bottom centre 4 px up, in `GetAlpha`; then the cell 18 rows down twice in (255, 255, 255, 127) times the opacity, the
+        // second jittered by `Utils.RandomInt(ref seed, -1, 2)` in x, then y, from `Main.TileFrameSeed` (the first's draws are
+        // made and dropped). With `ai[0] == 2` and `ai[1] < 60`, the temporary bubble with emote 0 (`DrawTemporaryBubble`,
+        // the player's gravity not reversed, as the client's emote layer).
+        696 => {
+            let bottom = [n.position[0] + n.width as f32 / 2f32 - n.screen[0], n.position[1] + n.height as f32 - n.screen[1]];
+            let w = tex_size.0 / 6;
+            let h = tex_size.1 / 27;
+            let mut rect = [(w * (n.frame[1] / 9)) as f32, (h * (n.frame[1] % 9)) as f32, w as f32, h as f32];
+            let mut origin = [rect[2] * 0.5f32, rect[3] * 1f32];
+            origin[1] -= 4f32;
+            out.push(sprite(tex, rect, bottom, get_alpha(n, npc_color), n.rotation, origin, n.scale, flip));
+            rect[1] = (h * (n.frame[1] % 9) + h * 18) as f32;
+            let mut seed = ctx.tile_frame_seed;
+            let opacity = 1f32 - n.alpha as f32 / 255f32;
+            let c = cmul([255, 255, 255, 127], opacity);
+            for i in 0..2 {
+                let mut v = [random_int(&mut seed, -1, 2) as f32, 0f32];
+                v[1] = random_int(&mut seed, -1, 2) as f32;
+                if i == 0 {
+                    v = [0f32, 0f32];
+                }
+                out.push(sprite(tex, rect, [bottom[0] + v[0], bottom[1] + v[1]], c, n.rotation, origin, n.scale, flip));
+            }
+            if n.ai0 == 2f32 {
+                let num112 = 60;
+                if n.ai1 < num112 as f32 {
+                    if let Some((sheet, size)) = (ctx.named)("Images/Extra_48") {
+                        let pose = crate::emote::EntityPose { top_x: n.position[0] + n.width as f32 / 2f32, visual_y: n.position[1], direction: ctx.direction, width: n.width };
+                        let env = crate::emote::EmoteEnv { screen_position: crate::dust::Vec2::new(n.screen[0], n.screen[1]), screen_width: 0, screen_height: 0, reverse_gravity: false };
+                        let sheet = crate::emote::EmoteSheet { texture: sheet, width: size.0, height: size.1 };
+                        let vertical = crate::emote::sheet_vertical_frames(EMOTE_COUNT);
+                        crate::emote::draw_temporary_bubble(0, num112, num112 - n.ai1 as i32, pose, &env, &sheet, vertical, out);
+                    }
+                }
+            }
         }
         // Main.cs 26078-26087: the body, then `IceQueen` in white and four fading copies back along the velocity.
         345 => {
@@ -1423,5 +1599,32 @@ mod tests {
             p.update();
         }
         assert_eq!(p, start);
+    }
+
+    #[test]
+    fn the_tile_frame_seed_steps_on_every_fifth_draw_and_random_int_follows_vanilla() {
+        use super::{random_int, random_next_seed, TileFrameSeed};
+        let mut s = TileFrameSeed { seed: 7, draw_cycle_counter: 0 };
+        let mut steps = Vec::new();
+        for frame in 0..11 {
+            let before = s.seed;
+            s.on_draw();
+            if s.seed != before {
+                steps.push(frame);
+            }
+        }
+        assert_eq!(steps, vec![0, 5, 10]);
+        assert_eq!(random_next_seed(1), 25214903928);
+        // The sweep's vanilla record of 696 (state f0, `Main.TileFrameSeed` 20266775, run `j1`): the second copy sits at
+        // (1, 1) from the first, after the first copy's two dropped draws.
+        let mut seed = 20266775u64;
+        let _ = (random_int(&mut seed, -1, 2), random_int(&mut seed, -1, 2));
+        assert_eq!((random_int(&mut seed, -1, 2), random_int(&mut seed, -1, 2)), (1, 1));
+        // A power of two range takes the multiply path; every value stays in [min, max).
+        let mut seed = 99u64;
+        for _ in 0..200 {
+            assert!((-4..4).contains(&random_int(&mut seed, -4, 4)));
+            assert!((-1..2).contains(&random_int(&mut seed, -1, 2)));
+        }
     }
 }

@@ -306,6 +306,26 @@ fn draw_bubble(
     }
 }
 
+/// `EmoteBubble.DrawTemporaryBubble(spritebatch, emoteId, maxLifetime, currentLifetime, anchor)` (EmoteBubble.cs 189-197):
+/// vanilla's one static bubble (`_temporaryBubble`, made with frame 0 and never updated, so its `frame` stays 0) anchored to
+/// the entity `pose`, with `lifeTimeStart = max_lifetime` and `lifeTime = current_lifetime`, drawn at once (696's
+/// distressed bubble). Not added to any pool. `vertical` is [`EmotePool::vertical_frames`].
+#[allow(clippy::too_many_arguments)]
+pub fn draw_temporary_bubble(emote: i32, max_lifetime: i32, current_lifetime: i32, pose: EntityPose, env: &EmoteEnv, sheet: &EmoteSheet, vertical: i32, out: &mut Vec<Sprite>) {
+    let b = Bubble {
+        id: 0,
+        anchor: Anchor::Entity { kind: EntityKind::Npc, index: 0 },
+        emote,
+        metadata: 0,
+        life_time: current_lifetime,
+        life_time_start: max_lifetime,
+        frame_counter: 0,
+        frame: 0,
+        ext: EmoteExt::default(),
+    };
+    draw_bubble(&b, env, sheet, vertical, &|_, _| Some(pose), &|_| None, out);
+}
+
 /// `EmoteBubble.NewBubbleNPC(bubbleAnchor, time)` on a client or single player (`Main.netMode` 0, vanilla NPC.cs and
 /// EmoteBubble.cs 134-147 without the server's net send): a new bubble whose emote is `PickNPCEmote` over `ctx` (no
 /// other anchor), or 0 when the candidate list is empty. The gate is the presentation stream. Returns the ID.

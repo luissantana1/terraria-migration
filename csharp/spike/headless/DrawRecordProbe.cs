@@ -641,6 +641,9 @@ internal sealed class DrawProbeGame : Main
 				try
 				{
 					s.SetFrameSize();
+					// 696's draw jitters its copies with `Utils.RandomInt` on `Main.TileFrameSeed` (Main.cs 24129), which vanilla starts
+					// from a Guid per session and steps every fifth `DoDraw`: a fixed seed per draw state, printed below, so two runs agree.
+					Main.TileFrameSeed = (ulong)(20261207 + t * 8 + v);
 					Microsoft.Xna.Framework.Color lc = Lighting.GetColor((int)((double)s.position.X + (double)s.width * 0.5) / 16, (int)(((double)s.position.Y + (double)s.height * 0.5) / 16.0));
 					Console.WriteLine("[draw-state] npc " + label
 						+ " type=" + s.type + " aiStyle=" + s.aiStyle
@@ -660,7 +663,7 @@ internal sealed class DrawProbeGame : Main
 						+ " localAI3=" + s.localAI[3].ToString("R", ic)
 						+ " ai2=" + s.ai[2].ToString("R", ic) + " ai3=" + s.ai[3].ToString("R", ic) + " localAI0=" + s.localAI[0].ToString("R", ic)
 						+ " localAI1=" + s.localAI[1].ToString("R", ic) + " localAI2=" + s.localAI[2].ToString("R", ic)
-						+ " whoAmI=" + s.whoAmI
+						+ " whoAmI=" + s.whoAmI + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " tnvi=" + s.townNpcVariationIndex + " alt=" + s.altTexture
 						+ " townNPC=" + (s.townNPC ? 1 : 0) + " townSlime=" + (NPCID.Sets.IsTownSlime[t] ? 1 : 0)
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic)

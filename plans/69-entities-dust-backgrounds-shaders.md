@@ -3698,3 +3698,63 @@ checked against a vanilla client (no play test).
   so the checker can feed the port the same stream); 396-398, 400, 548, 636, 657, 681 (shaders and filters, 7g); 594 (the slave
   slime's full draw state); 696 (unstable).
 - **Next.** 325/327 with the draw stream, then the shader types with 7g.
+
+## 7c part 5 status (2026-12-08, the last non-shader types): 685 PASS
+
+325, 327, 594 and 696 pass; every type left (8 NO_PORT_PATH) waits for shaders and filters (7g).
+
+**Probe** (`DrawRecordProbe.cs`, `ProbeNpcSweepAll`): before each draw state it sets `Main.TileFrameSeed = 20261207 + type * 8 + state`
+and prints it on the `[draw-state]` line (`tileFrameSeed=`). `Main.rand` was already seeded per draw (`20261207 + type * 8 + state`).
+New vanilla runs **`j1`, `j2`** (`run-probe.sh`): 271,830 frame lines, 24 draw throws each; their records are identical, and
+against `i1` only the six 696 marks differ. 696 is no longer UNSTABLE. The unchanged port on them (`j0`) gives the same **681 PASS**.
+
+**Frames** (`npc_frame_singles.rs`, `SINGLES` 366): 325 (NPC.cs 73436), 327 (73241, by `ai[3]`), 594 (68871: `frame.Y = (int)ai[2]`, a
+raw column, `spriteDirection = 1`) and 696 (67591: raw cells 0-7, 45-52 or 9-16 by `ai[0]`). `tools/npc-sweep-compare.py` compares
+594's and 696's raw `frame.Y` (`RAW_FRAME`).
+
+**Draw** (`npc_draw_boss.rs`; `BossCtx` gains `rand`, `tile_frame_seed`, `slave`):
+- 327's cloak (Main.cs 22891-22898: `PumpkingCloak`'s cell `localAI[1]` of 5 at `Center + (0, 80)`, lit there), then for 325/327 the
+  body, the face sheet (`TreeFace`, `PumpkingFace`) in white and nine fading copies jittered by `Main.rand.Next(-10, 11) * 0.2`
+  (26060-26077). The checker gives the probe's per-draw stream; the client its own draw stream (`Npcs::draw_rand`, seed 3).
+- 594 (24156-24170): from `Top`, `Frame(8, 1, frame.Y)`. With a slave slime (`SlaveSlime`: the row at slot `(int)ai[3]` that is a
+  type 1 at `ai[0] == -999`): its held item (`slime_item_draw` with the balloon's light and rotation), the sheet's first cell in the
+  slime's `GetAlpha` and `GetColor`, at the slime's scale; then the balloon. The probe has no slave (`Main.npc[0]` is no such
+  slime): the slave path is ported literally but not compared.
+- 696 (24118-24145): from `Bottom`, the 6 x 27 sheet's cell (`frame.Y / 9`, `frame.Y % 9`), then the cell 18 rows down twice in
+  `(255, 255, 255, 127) * Opacity`, the second jittered by `Utils.RandomInt(ref seed, -1, 2)` (ported with `RandomNextSeed`), and with
+  `ai[0] == 2`, `ai[1] < 60` the temporary bubble (`emote::draw_temporary_bubble`, EmoteBubble.cs 189-197: vanilla's static bubble,
+  frame 0, emote 0). The sweep's `fa` state draws that bubble and matches.
+- `TileFrameSeed` (Main.cs 421, 63067-63071): vanilla starts it from a `Guid` hash per session and steps it once every fifth `DoDraw`.
+  The client keeps its own (`npc_draw_boss::TileFrameSeed`, started at `START`, stepped at the start of `Npcs::draw`). New row in
+  `VALIDATION_RULES.md` (expected engine-design differences, 2026-12-08, `TileFrameSeed`); the 2026-12-08 `Main.rand` row now also
+  covers 325/327's draw-time jitter.
+
+**Client** (`npcs.rs`): 594 and 696 draw their raw frame (`state.frame`); 594 takes its facing from the frame layer; a 594 loads
+`NPC_1` and its slave's item sheet.
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=j1 V2=j2 check.sh j5`) | **685 PASS** (+325, 327, 594, 696, no notes), NO_PORT_PATH 8, DRAW / FRAME 0 / 0, THROWS 4, UNSTABLE 0; none lost |
+| `PORTED_DRAW` | **684** |
+| Build | `build-draw-probe.sh`: errors=0 |
+| Tests | `cargo test --release -p trs_present -p trs_client`: 182 and 25 passed (new: `TileFrameSeed`'s step and `RandomInt` against the `j1` record; the four frame blocks) |
+| Flag-off `world_snapshot` (2145,274 960x540) | byte-identical to `base.png` |
+
+**Limits.** The sweep checks 594 without a slave slime only. The client's draw stream, `TileFrameSeed` and the slave lookup are
+not checked against a vanilla client (no play test). Vanilla's tile drawing also reads `TileFrameSeed` (flames,
+`TileDrawing.cs` 974, 1901, 2752; `FlameParticle`): the world layers could share the client's copy when they port those.
+
+## Handoff (2026-12-08, 7c's final position)
+
+- **Numbers.** Sweep **685 PASS** of 697, NO_PORT_PATH **8**, THROWS 4 (422, 493, 507, 517: vanilla throws in the probe's setup or
+  draw; not compared), UNSTABLE 0, DRAW / FRAME 0 / 0. `PORTED_DRAW` **684** (685 minus type 0). Vanilla runs **`j1`/`j2`** from
+  now on (`V1=j1 V2=j2 reports/tmp-7c/bin/check.sh <label>`); status from the port run `j5`. Snapshot version 9.
+- **Waiting for 7g (shaders and filters), and why:** 396, 397, 398, 400 (Moon Lord), 548, 636, 657, 681: their draws go through
+  shaders or screen filters (the census and the earlier handoffs), which the native renderer gets in 7g. In `compare-j5.txt` the
+  frames of 397 and 548 already match; 396, 400 and 657 have frame ticks without a port path, and 398, 636 and 681 AI-state ticks
+  without one: port those `FindFrame` blocks with the draws.
+- **Not compared by the sweep (ported literally):** Golem with `NPC.golemBoss` set, `getGoodWorld`, 594's slave slime, 383's shield,
+  the Mechdusa's chains. The client's own clocks and streams (the mouse-text pulse, the draw stream, `TileFrameSeed`, the frame
+  stream) have `VALIDATION_RULES.md` rows.
+- **Next.** 7d can start from here; the 8 shader types return with 7g. The client's NPC layer needs the user's quiet machine for a
+  play test before its draws are called checked on screen.

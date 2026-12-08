@@ -11,7 +11,7 @@ use trs_world::rng::UnifiedRandom;
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 362] = [
+pub const SINGLES: [i32; 366] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -49,6 +49,7 @@ pub const SINGLES: [i32; 362] = [
     116, 133, 224, 587, 230, 593, 483, 150, 151, 60, 634, 262, 357, 448, 484, 606, 485, 486, 487, 374, 694, 628, 611, 689,
     612, 613, 589, 516, 121, 660, 144, 221, 127,
     246, 249, // Golem's head (73878, 73910)
+    325, 327, 594, 696, // 73436, 73241, 68871, 67591
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -3547,6 +3548,95 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
             }
             *frame = y3;
         }
+        // 325 (Mourning Wood, NPC.cs 73436): frames 0-4 standing, 5-9 moving, one step every 5 ticks.
+        325 => {
+            if vx == 0.0 {
+                *fc += 1.0;
+                if *fc > 4.0 {
+                    *fc = 0.0;
+                    *frame += 1;
+                }
+                if *frame > 4 {
+                    *frame = 0;
+                }
+                return true;
+            }
+            *fc += 1.0;
+            if *fc > 4.0 {
+                *fc = 0.0;
+                *frame += 1;
+            }
+            if *frame < 5 {
+                *frame = 5;
+            }
+            if *frame > 9 {
+                *frame = 5;
+            }
+        }
+        // 327 (Pumpking, NPC.cs 73241): the counter runs up or down towards the `ai[3]` pose's frames; past 6 one frame on,
+        // below 0 one frame back, wrapping over the 12 frames.
+        327 => {
+            let ai3 = input.ai3;
+            if ai3 == 0.0 {
+                if *frame > 5 {
+                    *fc += 1.0;
+                } else if *frame > 0 {
+                    *fc -= 1.0;
+                }
+            } else if ai3 == 1.0 {
+                if *frame > 10 {
+                    *fc += 1.0;
+                } else if *frame > 4 {
+                    *fc -= 1.0;
+                } else if *frame < 4 {
+                    *fc += 1.0;
+                }
+            } else if ai3 == 2.0 {
+                if *frame < 2 {
+                    *fc -= 1.0;
+                } else if *frame > 8 {
+                    *fc -= 1.0;
+                } else if *frame < 8 {
+                    *fc += 1.0;
+                }
+            }
+            if *fc > 6.0 {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame > 11 {
+                    *frame = 0;
+                }
+            }
+            if *fc < 0.0 {
+                *fc = 6.0;
+                *frame -= 1;
+                if *frame < 0 {
+                    *frame = 11;
+                }
+            }
+        }
+        // 594 (the windy balloon, NPC.cs 68871): `frame.Y` is `(int)ai[2]`, a raw column of the 8-column sheet (the draw cuts
+        // `Frame(8, 1, frame.Y)`), and it always faces right. `frame.Width = 32` is read by nothing the port draws.
+        594 => {
+            *facing = 1;
+            *frame = ai2 as i32;
+        }
+        // 696 (NPC.cs 67591): `frame.Y` is a raw cell of the 6 x 27 sheet (column `frame.Y / 9`, row `frame.Y % 9`): 0-7
+        // for `ai[0] == 1` every 4 ticks, 45-52 for `ai[0] == 2` every 4 ticks, else 9-16 every 10 ticks.
+        696 => {
+            let (lo, hi, step) = if ai0 == 1.0 { (0, 8, 4.0) } else if ai0 == 2.0 { (45, 53, 4.0) } else { (9, 17, 10.0) };
+            if *frame < lo || *frame >= hi {
+                *frame = lo;
+            }
+            *fc += 1.0;
+            if *fc >= step {
+                *fc = 0.0;
+                *frame += 1;
+                if *frame >= hi {
+                    *frame = lo;
+                }
+            }
+        }
         _ => return false,
     }
     true
@@ -4252,6 +4342,21 @@ mod tests {
             assert!(advance(&cast, &mut st, None));
         }
         assert_eq!(st.frame, 6);
+        // 594: `frame.Y` is `(int)ai[2]` raw, facing right; 696 idles on raw cells 9-16, one every 10 ticks.
+        let mut st = FrameState { sprite_direction: -1, ..FrameState::default() };
+        assert!(advance(&input(594, 0.0, 0.0, 5.0), &mut st, None));
+        assert_eq!((st.frame, st.sprite_direction), (5, 1));
+        let mut st = FrameState::default();
+        for _ in 0..10 {
+            assert!(advance(&input(696, 0.0, 0.0, 0.0), &mut st, None));
+        }
+        assert_eq!(st.frame, 10);
+        // 327 with ai[3] 1 below frame 4 counts up: frame 1 after 7 ticks.
+        let mut st = FrameState::default();
+        for _ in 0..7 {
+            assert!(advance(&FrameInput { ai3: 1.0, ..input(327, 0.0, 0.0, 0.0) }, &mut st, None));
+        }
+        assert_eq!(st.frame, 1);
         // 574: the rotation turns towards the velocity by at most 0.02 a tick.
         let mut st = FrameState::default();
         assert!(advance(&input(574, 0.0, 3.0, 0.0), &mut st, None));

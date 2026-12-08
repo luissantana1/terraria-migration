@@ -32,7 +32,7 @@ use trs_world::World;
 use trs_present::cantalk;
 use trs_present::npc_frame::{advance_fx, frame_rotation, turns_rotation, FrameEffects, FrameExtra, FrameInput, FrameState, Host, Neighbour, PickBubble, Talk};
 use trs_present::npc_frame_count::frame_count;
-use trs_present::npc_draw_boss::MouseTextPulse;
+use trs_present::npc_draw_boss::{MouseTextPulse, SlaveSlime, TileFrameSeed};
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
 
@@ -50,6 +50,8 @@ const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 8;
 /// The presentation stream's seed for the frame effects (fixed, so headless runs repeat; the effects use 1).
 const SEED: i32 = 2;
+/// The seed of the layer's draw-time `Main.rand` (the face copies' jitter of 325 and 327; fixed, so headless runs repeat).
+const DRAW_SEED: i32 = 3;
 
 /// The types with a ported draw path are `npc_ported_draw::PORTED_DRAW` (generated from the all-types sweep, plan 69 7c part
 /// 5: `tools/gen-npc-ported-draw.py`); [`ported`] is the one dispatch point. Each enabled type has its draw and its frame
@@ -224,6 +226,12 @@ pub struct Npcs {
     /// The client's own `Main.mouseTextColor` pulse (Golem's head lights, 246 and 249), stepped once per tick from the layer's
     /// start as vanilla's update steps it; its phase is the client's (`VALIDATION_RULES.md`, the user's decision of 2026-12-08).
     mouse_text: MouseTextPulse,
+    /// The layer's draw-time `Main.rand`: a presentation stream of its own, drawn by the draws that jitter (325, 327), as vanilla
+    /// draws `Main.rand` there (`VALIDATION_RULES.md`, the 2026-12-08 row on `Main.rand` in `FindFrame` and the draw).
+    draw_rand: std::cell::RefCell<UnifiedRandom>,
+    /// The client's own `Main.TileFrameSeed`, stepped as `Main.DoDraw` steps it (696's copies; `VALIDATION_RULES.md`, the
+    /// 2026-12-08 row on `TileFrameSeed`).
+    tile_frame_seed: TileFrameSeed,
     /// The counts of the current frame (reset by [`Npcs::prepare`]).
     pub frame: Counts,
     /// The counts of the run.
@@ -324,6 +332,8 @@ impl Npcs {
             snap_world: None,
             snap_rows: Vec::new(),
             mouse_text: MouseTextPulse::default(),
+            draw_rand: std::cell::RefCell::new(UnifiedRandom::new(DRAW_SEED)),
+            tile_frame_seed: TileFrameSeed::default(),
             frame: Counts::default(),
             total: Counts::default(),
             log: false,
@@ -346,7 +356,11 @@ impl Npcs {
     /// resets the frame's counts.
     pub fn prepare(&mut self, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         self.frame = Counts::default();
-        let types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        let mut types: BTreeSet<i32> = self.rows.iter().filter(|r| ported(r)).map(|r| r.type_).collect();
+        // 594's draw reads its slave slime's sheet (`NPC_1`: the slime's frame for its held item).
+        if types.contains(&594) {
+            types.insert(1);
+        }
         for t in types {
             if self.tex.contains_key(&t) {
                 continue;
@@ -405,7 +419,9 @@ impl Npcs {
         }
         // The item a slime holds (`ai[1]`, `DrawNPC_SlimeItem`): its sheet by name.
         for r in &self.rows {
-            if !ported(r) || !matches!(r.type_, 1 | 59 | 147 | 184 | 537) || r.ai[1] <= 0.0 {
+            // A 594's slave slime (type 1 at `ai[0] == -999`) holds its item for the balloon's draw.
+            let slave = r.type_ == 1 && r.ai[0] == -999.0;
+            if !(ported(r) || slave) || !matches!(r.type_, 1 | 59 | 147 | 184 | 537) || r.ai[1] <= 0.0 {
                 continue;
             }
             let name = format!("Images/Item_{}", r.ai[1] as i32);
@@ -575,6 +591,8 @@ impl Npcs {
     /// tick, 1 = the current one), in the view's zoom. Call after the world's draw.
     pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
+        // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
+        self.tile_frame_seed.on_draw();
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
         let mut frame = Counts::default();
         // The visual clocks of this tick (see `visual_clocks`): the Faeling's hue and the Deerclops' glow.
@@ -609,7 +627,7 @@ impl Npcs {
             // `frame.Y` as vanilla's draw reads it: the index times the cell height, or the raw cell index of the DD2 sheet
             // types (564/565 from the frame layer, 576/577 from the simulation's `frame_sim`, as the Deerclops).
             let frame_y = match r.type_ {
-                564 | 565 => state.frame,
+                564 | 565 | 594 | 696 => state.frame,
                 576 | 577 => r.snap.frame,
                 _ => state.frame * frame_h,
             };
@@ -637,7 +655,8 @@ impl Npcs {
                 // 574/575 turn their rotation in the frame layer (`AngleTowards`); the rest is `frame_rotation`'s.
                 rotation: if turns_rotation(r.type_) { state.rotation } else { frame_rotation(r.type_, r.ai, r.velocity, r.rotation, r.wet()) },
                 // The flyers' facing is the frame layer's (their velocity rule, plan 69 7c part 5); the rest is the snapshot's.
-                sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) { state.sprite_direction } else { r.sprite_direction },
+                // 594's `FindFrame` faces it right (`spriteDirection = 1`) at draw time.
+                sprite_direction: if trs_present::npc_frame::flyer_turns(r.type_) || r.type_ == 594 { state.sprite_direction } else { r.sprite_direction },
                 gfx_offset_y: r.gfx_offset_y,
                 alpha: r.alpha,
                 color: r.color,
@@ -719,6 +738,53 @@ impl Npcs {
                                 },
                             })
                     };
+                    // 594's slave slime (`AI_113_WindyBalloon_GetSlaveNPC`): the row at slot `(int)ai[3]` (0-199) when it is a type
+                    // 1 at `ai[0] == -999`, drawn with its frame-layer frame, its own alpha and colour, and its held item.
+                    let slave = (r.type_ == 594)
+                        .then(|| r.ai[3] as i32)
+                        .filter(|i| (0..200).contains(i))
+                        .and_then(|i| rows.iter().find(|x| x.index == i as usize && x.type_ == 1 && x.ai[0] == -999.0))
+                        .map(|h| {
+                            let tex1 = sheets.get(&1).map_or((0, 0), |&(_, size)| size);
+                            let fh = tex1.1 / frame_count(1).max(1);
+                            let fy = slots.get(h.index).filter(|sl| sl.npc_type == 1).map_or(0, |sl| sl.state.frame * fh);
+                            let item = (h.ai[1] > 0.0)
+                                .then(|| h.ai[1] as i32)
+                                .and_then(|item| named.get(&format!("Images/Item_{item}")).map(|&(id, size)| (id, trs_present::npc_draw::item_draw_frame(item, size, self.ticks))));
+                            SlaveSlime {
+                                draw: NpcDraw {
+                                    npc_type: 1,
+                                    position: interp::position(h.prev, h.cur, alpha),
+                                    width: h.width,
+                                    height: h.height,
+                                    scale: h.scale,
+                                    rotation: h.rotation,
+                                    sprite_direction: h.sprite_direction,
+                                    gfx_offset_y: h.gfx_offset_y,
+                                    alpha: h.alpha,
+                                    color: h.color,
+                                    frame: [0, fy, tex1.0, fh],
+                                    light: n.light,
+                                    shimmer: 0.0,
+                                    num45: 0.0,
+                                    num46: 0.0,
+                                    num47: 0.0,
+                                    screen: [cam.x, cam.y],
+                                    ai0: h.ai[0],
+                                    ai1: h.ai[1],
+                                    ai3: h.ai[3],
+                                    visual_time: time_for_visual_effects,
+                                    wet: h.wet(),
+                                    ai2: h.ai[2],
+                                    local_ai: h.snap.local_ai,
+                                    velocity: h.velocity,
+                                    global_time,
+                                },
+                                tex_size: tex1,
+                                item,
+                                direction: h.direction,
+                            }
+                        });
                     let ctx = trs_present::npc_draw_boss::BossCtx {
                         trail: &trail,
                         rots: &rots,
@@ -732,6 +798,9 @@ impl Npcs {
                         mouse_text_color: self.mouse_text.color,
                         good_world: self.snap_world.is_some_and(|w| w.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_GET_GOOD_WORLD != 0),
                         frame_counter: state.frame_counter,
+                        rand: &self.draw_rand,
+                        tile_frame_seed: self.tile_frame_seed.seed,
+                        slave: slave.as_ref(),
                     };
                     trs_present::npc_draw_boss::boss_draw(&n, tex, (tw, th), &ctx, &mut local);
                 }

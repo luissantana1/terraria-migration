@@ -24,7 +24,7 @@ Per type (every type in the sweep), the statuses it can take:
 - PASS: none of the above. Only PASS types may be enabled in PORTED_DRAW (tools/gen-npc-ported-draw.py).
 
 The frame index is compared as `frame.Y / frame.Height` for every type but RAW_FRAME (677 the Faeling's raw `frame.Y` row,
-564/565's raw cell index). SIM_FRAME types (668, 576, 577) take their frame from the simulation (`frame_sim`): not swept.
+564/565's, 594's and 696's raw cell index). SIM_FRAME types (668, 576, 577) take their frame from the simulation (`frame_sim`): not swept.
 Exit status 0; the report is printed, `--json` writes the machine-readable list of PASS types.
 """
 import importlib.util
@@ -44,7 +44,7 @@ SPECIAL_DRAW = {668, 677}
 # has no frame for it, so the sweep (draw-time frames only) does not compare its frames. Its draws are compared.
 SIM_FRAME = {668, 576, 577}
 # The types whose `frame.Y` is a raw cell index (the draw cuts its sheet from it): compared as `fy`, not `frame.Y / frame.Height`.
-RAW_FRAME = {677, 564, 565}
+RAW_FRAME = {677, 564, 565, 594, 696}
 
 
 def parse_kv(tokens):
