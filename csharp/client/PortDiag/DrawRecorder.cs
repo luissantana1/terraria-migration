@@ -3,15 +3,22 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Terraria.Graphics;
 
 namespace Terraria.PortDiag;
 
 /// Plan 69 (7a, question 3): the draw-recording shim. `tools/rewriter --mode draw-record` routes every SpriteBatch.Draw
-/// call in Main's NPC, projectile and dust draw methods through these overloads. Each one forwards to the same
+/// call in Main's NPC, projectile, dust and background draw methods through these overloads. Each one forwards to the same
 /// SpriteBatch.Draw overload with the same arguments. With DRAW_RECORD unset nothing is logged, so the game draws the
 /// same. With DRAW_RECORD=<path> each call is also appended to <path> as one JSON line (format: plans/69, 7a spike result).
+///
+/// Plan 69 (7f3): the background draws also feed a digest (`TakeDigest`): every call is folded into a 64-bit FNV-1a hash
+/// over its canonical text (the same fields in the same order as `trs_present::bg_draw::canonical`, with every float as its
+/// bits), whether or not the JSON line is written. `Suspend` stops the JSON lines and keeps the digest, so a sweep can record
+/// the full draw list of some ticks and the digest of all of them.
 public static class DrawRecorder
 {
 	private static readonly string Path = Environment.GetEnvironmentVariable("DRAW_RECORD");
@@ -20,10 +27,30 @@ public static class DrawRecorder
 	private static long _seq;
 	private static readonly Dictionary<Texture2D, string> Names = new Dictionary<Texture2D, string>();
 
+	/// Plan 69 (7f3): when true, the JSON lines are not written (the digest still is).
+	public static bool Suspend;
+
+	private static ulong _digest = 14695981039346656037UL;
+	private static long _digestCount;
+	private static long _jsonCount;
+
+	/// Plan 69 (7f3): the JSON lines written since the last `TakeDigest` (0 while `Suspend`).
+	public static long JsonLines => _jsonCount;
+
 	/// Gives a texture the asset path it was loaded from (the probe calls this; the record shows it as "tex").
 	public static void Name(Texture2D texture, string asset)
 	{
 		if (texture != null && asset != null) Names[texture] = asset;
+	}
+
+	/// Plan 69 (7f3): the digest of the draws since the last call (their count and the FNV-1a hash), then reset.
+	public static void TakeDigest(out long count, out ulong hash)
+	{
+		count = _digestCount;
+		hash = _digest;
+		_digestCount = 0;
+		_jsonCount = 0;
+		_digest = 14695981039346656037UL;
 	}
 
 	private static string F(float f) => f.ToString("R", CultureInfo.InvariantCulture);
@@ -31,6 +58,8 @@ public static class DrawRecorder
 	private static string R(Rectangle r) => "[" + r.X + "," + r.Y + "," + r.Width + "," + r.Height + "]";
 	private static string RN(Rectangle? r) => r.HasValue ? R(r.Value) : "null";
 	private static string C(Color c) => "[" + c.R + "," + c.G + "," + c.B + "," + c.A + "]";
+	private static string Bits(float f) => BitConverter.SingleToInt32Bits(f).ToString("x8", CultureInfo.InvariantCulture);
+	private static string BitsV(Vector2 v) => Bits(v.X) + "," + Bits(v.Y);
 
 	/// Writes a case marker line, {"mark":"<label>"}, before one entity's draws (the probe calls it per case). Nothing is written
 	/// with DRAW_RECORD unset, and marks do not take a seq number.
@@ -48,19 +77,59 @@ public static class DrawRecorder
 		}
 	}
 
-	private static void Line(string caller, string shape, Texture2D texture, string dst, Rectangle? src, Color color,
-		float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float depth)
+	private static string NameOf(Texture2D texture)
 	{
+		string name;
+		if (!Names.TryGetValue(texture, out name)) name = texture.Name ?? "";
+		return name;
+	}
+
+	private static void Digest(string canon)
+	{
+		_digestCount++;
+		foreach (char ch in canon + "\n")
+		{
+			_digest ^= (byte)ch;
+			_digest *= 1099511628211UL;
+		}
+	}
+
+	/// The canonical text of one draw (plan 69, 7f3): the texture's name, source, destination (a position or a rectangle),
+	/// rotation, origin, scale, colour, effects, depth and the corner colours (`-` for a plain sprite).
+	private static string Canon(string name, Rectangle? src, string dst, float rotation, Vector2 origin, Vector2 scale, Color color,
+		SpriteEffects effects, float depth, Color[] corners)
+	{
+		string s = src.HasValue ? src.Value.X + "," + src.Value.Y + "," + src.Value.Width + "," + src.Value.Height : "-";
+		string k = "-";
+		if (corners != null)
+		{
+			var parts = new List<string>();
+			foreach (Color c in corners) { parts.Add(c.R.ToString(CultureInfo.InvariantCulture)); parts.Add(c.G.ToString(CultureInfo.InvariantCulture)); parts.Add(c.B.ToString(CultureInfo.InvariantCulture)); parts.Add(c.A.ToString(CultureInfo.InvariantCulture)); }
+			k = string.Join(",", parts);
+		}
+		return name + "|" + s + "|" + dst + "|" + Bits(rotation) + "|" + BitsV(origin) + "|" + BitsV(scale) + "|" + C(color).Trim('[', ']')
+			+ "|" + (int)effects + "|" + Bits(depth) + "|" + k;
+	}
+
+	private static string CanonPos(Vector2 position) => "p:" + BitsV(position);
+	private static string CanonRect(Rectangle r) => "r:" + r.X + "," + r.Y + "," + r.Width + "," + r.Height;
+
+	private static void Line(string caller, string shape, Texture2D texture, string dst, Rectangle? src, Color color,
+		float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float depth, string canonDst, Color[] corners = null)
+	{
+		string name = NameOf(texture);
+		Digest(Canon(name, src, canonDst, rotation, origin, scale, color, effects, depth, corners));
+		if (Suspend) return;
 		try
 		{
 			if (_writer == null) _writer = new StreamWriter(Path, false) { AutoFlush = true };
-			string name;
-			if (!Names.TryGetValue(texture, out name)) name = texture.Name ?? "";
+			string cornerJson = corners == null ? "" : ",\"corners\":[" + C(corners[0]) + "," + C(corners[1]) + "," + C(corners[2]) + "," + C(corners[3]) + "]";
+			_jsonCount++;
 			_writer.WriteLine("{\"seq\":" + (++_seq) + ",\"caller\":\"" + caller + "\",\"shape\":\"" + shape
 				+ "\",\"tex\":\"" + name + "\",\"tex_size\":[" + texture.Width + "," + texture.Height + "]"
 				+ ",\"src\":" + RN(src) + ",\"dst\":" + dst + ",\"rot\":" + F(rotation) + ",\"origin\":" + V(origin)
 				+ ",\"scale\":" + V(scale) + ",\"color\":" + C(color) + ",\"fx\":" + (int)effects
-				+ ",\"depth\":" + F(depth) + "}");
+				+ ",\"depth\":" + F(depth) + cornerJson + "}");
 		}
 		catch (Exception e)
 		{
@@ -71,21 +140,48 @@ public static class DrawRecorder
 	public static void Draw(SpriteBatch sb, Texture2D texture, Vector2 position, Rectangle? sourceRectangle, Color color,
 		float rotation, Vector2 origin, Vector2 scale, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
 	{
-		if (On) Line(caller, "pos+src+rot+origin+vscale", texture, V(position), sourceRectangle, color, rotation, origin, scale, effects, layerDepth);
+		if (On) Line(caller, "pos+src+rot+origin+vscale", texture, V(position), sourceRectangle, color, rotation, origin, scale, effects, layerDepth, CanonPos(position));
 		sb.Draw(texture, position, sourceRectangle, color, rotation, origin, scale, effects, layerDepth);
 	}
 
 	public static void Draw(SpriteBatch sb, Texture2D texture, Vector2 position, Rectangle? sourceRectangle, Color color,
 		float rotation, Vector2 origin, float scale, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
 	{
-		if (On) Line(caller, "pos+src+rot+origin+fscale", texture, V(position), sourceRectangle, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth);
+		if (On) Line(caller, "pos+src+rot+origin+fscale", texture, V(position), sourceRectangle, color, rotation, origin, new Vector2(scale, scale), effects, layerDepth, CanonPos(position));
 		sb.Draw(texture, position, sourceRectangle, color, rotation, origin, scale, effects, layerDepth);
 	}
 
 	public static void Draw(SpriteBatch sb, Texture2D texture, Rectangle destinationRectangle, Rectangle? sourceRectangle, Color color,
 		float rotation, Vector2 origin, SpriteEffects effects, float layerDepth, [CallerMemberName] string caller = null)
 	{
-		if (On) Line(caller, "dstrect+src+rot+origin", texture, R(destinationRectangle), sourceRectangle, color, rotation, origin, Vector2.One, effects, layerDepth);
+		if (On) Line(caller, "dstrect+src+rot+origin", texture, R(destinationRectangle), sourceRectangle, color, rotation, origin, Vector2.One, effects, layerDepth, CanonRect(destinationRectangle));
 		sb.Draw(texture, destinationRectangle, sourceRectangle, color, rotation, origin, effects, layerDepth);
+	}
+
+	/// Plan 69 (7f3): `SpriteBatch.Draw(texture, position, sourceRectangle, color)`: rotation 0, origin 0, scale 1, depth 0.
+	public static void Draw(SpriteBatch sb, Texture2D texture, Vector2 position, Rectangle? sourceRectangle, Color color, [CallerMemberName] string caller = null)
+	{
+		if (On) Line(caller, "pos+src", texture, V(position), sourceRectangle, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f, CanonPos(position));
+		sb.Draw(texture, position, sourceRectangle, color);
+	}
+
+	/// Plan 69 (7f3): `SpriteBatch.Draw(texture, destinationRectangle, color)`: a fill of one rectangle.
+	public static void Draw(SpriteBatch sb, Texture2D texture, Rectangle destinationRectangle, Color color, [CallerMemberName] string caller = null)
+	{
+		if (On) Line(caller, "dstrect", texture, R(destinationRectangle), null, color, 0f, Vector2.Zero, Vector2.One, SpriteEffects.None, 0f, CanonRect(destinationRectangle));
+		sb.Draw(texture, destinationRectangle, color);
+	}
+
+	/// Plan 69 (7f3): `TileBatch.Draw(texture, position, sourceRectangle, colors, origin, scale, effects)`, the quads of the
+	/// background's dirt and old-texture layers (vanilla's `VertexColors`: top left, top right, bottom left, bottom right).
+	public static void DrawTile(TileBatch tb, Texture2D texture, Vector2 position, Rectangle sourceRectangle, VertexColors colors,
+		Vector2 origin = default(Vector2), float scale = 1f, SpriteEffects effects = SpriteEffects.None, [CallerMemberName] string caller = null)
+	{
+		if (On)
+		{
+			var corners = new[] { colors.TopLeftColor, colors.TopRightColor, colors.BottomLeftColor, colors.BottomRightColor };
+			Line(caller, "tile", texture, V(position), sourceRectangle, Color.White, 0f, origin, new Vector2(scale, scale), effects, 0f, CanonPos(position), corners);
+		}
+		tb.Draw(texture, position, sourceRectangle, colors, origin, scale, effects);
 	}
 }

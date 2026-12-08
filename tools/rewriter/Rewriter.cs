@@ -3600,7 +3600,14 @@ internal static class Program
 		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, float, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
 		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
 		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color, float, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Graphics.SpriteEffects, float",
+		// plan 69, 7f3: the background layers' draws without rotation or origin, and the black box's rectangle fill.
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle?, Microsoft.Xna.Framework.Color",
+		"Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Color",
 	};
+
+	// plan 69, 7f3: the TileBatch quads of the background's dirt and old-texture layers (`TileBatch.Draw`, Graphics/TileBatch.cs):
+	// the call may leave out the optional origin, scale and effects, which the recorder's defaults take as vanilla does.
+	private const string DrawRecordTileKey = "Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Rectangle, Terraria.Graphics.VertexColors";
 
 	private static bool IsDrawRecordMethod(string name) =>
 		name == "DrawNPC" || name.StartsWith("DrawNPC", StringComparison.Ordinal)
@@ -3622,21 +3629,27 @@ internal static class Program
 		|| name == "DrawProj_Excalibur" || name == "DrawProj_TheHorsemansBlade" || name == "DrawProj_ChlorophyteClaymoreBlade"
 		|| name == "DrawProj_TrueExcalibur" || name == "DrawProj_TrueNightsEdge" || name == "DrawProj_TerraBlade2"
 		|| name == "DrawProj_TerraBlade2Shot" || name == "DrawProj_FairyQueenLance" || name == "DrawProj_FairyQueenRangedItemShot"
-		|| name == "DrawProj_EmpressBlade" || name == "DrawProjWithStarryTrail";
+		|| name == "DrawProj_EmpressBlade" || name == "DrawProjWithStarryTrail"
+		// plan 69, 7f3 (the background layers, Main.cs 53777-54916): `DrawBackground` and its `DrawBackground_*` layers, and the
+		// underworld layers `DrawUnderworldBackgroundLayer` (its sky calls are not in it). `OldDrawBackground` is not in scope.
+		|| name == "DrawBackground" || name.StartsWith("DrawBackground_", StringComparison.Ordinal)
+		|| name == "DrawUnderworldBackgroundLayer";
 
 	private sealed class DrawRecordRewriter : CSharpSyntaxRewriter
 	{
 		private readonly SemanticModel _model;
 		private readonly INamedTypeSymbol _spriteBatch;
+		private readonly INamedTypeSymbol _tileBatch;
 		public readonly SortedDictionary<string, int> Counts = new SortedDictionary<string, int>();
 		public readonly List<string> Manual = new List<string>();
 		public int Edits;
 		private readonly string _file;
 
-		public DrawRecordRewriter(SemanticModel model, INamedTypeSymbol spriteBatch, string file)
+		public DrawRecordRewriter(SemanticModel model, INamedTypeSymbol spriteBatch, INamedTypeSymbol tileBatch, string file)
 		{
 			_model = model;
 			_spriteBatch = spriteBatch;
+			_tileBatch = tileBatch;
 			_file = file;
 		}
 
@@ -3645,7 +3658,9 @@ internal static class Program
 			var member = node.Expression as MemberAccessExpressionSyntax;
 			if (member == null || member.Name.Identifier.ValueText != "Draw") return base.VisitInvocationExpression(node);
 			var sym = _model.GetSymbolInfo(node).Symbol as IMethodSymbol;
-			if (sym == null || sym.Name != "Draw" || !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch))
+			if (sym == null || sym.Name != "Draw") return base.VisitInvocationExpression(node);
+			bool isTile = _tileBatch != null && SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _tileBatch);
+			if (!isTile && !SymbolEqualityComparer.Default.Equals(sym.ContainingType.OriginalDefinition, _spriteBatch))
 				return base.VisitInvocationExpression(node);
 
 			var method = node.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
@@ -3662,6 +3677,26 @@ internal static class Program
 			// which the recorder's overloads share with FNA's SpriteBatch.Draw.
 			bool plain = args.All(a => a.RefKindKeyword.IsKind(SyntaxKind.None)
 				&& (a.NameColon == null || sym.Parameters.Any(p => p.Name == a.NameColon.Name.Identifier.ValueText)));
+			string callee_ = "global::Terraria.PortDiag.DrawRecorder.Draw";
+			if (isTile)
+			{
+				// TileBatch: the recorder's DrawTile takes the same leading parameters and defaults the rest as TileBatch does.
+				bool tileOk = plain && args.Count >= 4 && args.Count <= sym.Parameters.Length && key.StartsWith(DrawRecordTileKey, StringComparison.Ordinal);
+				if (!tileOk)
+				{
+					Manual.Add(where + ": TileBatch " + key);
+					return base.VisitInvocationExpression(node);
+				}
+				callee_ = "global::Terraria.PortDiag.DrawRecorder.DrawTile";
+				Counts[method.Identifier.ValueText + " | TileBatch " + key] = Counts.GetValueOrDefault(method.Identifier.ValueText + " | TileBatch " + key) + 1;
+				Edits++;
+				var tArgs = args.Select(a => (ArgumentSyntax)Visit(a)).ToList();
+				var tReceiver = SyntaxFactory.Argument(((ExpressionSyntax)Visit(member.Expression)).WithoutTrivia());
+				var tList = new List<ArgumentSyntax> { tReceiver };
+				tList.AddRange(tArgs.Select(a => a.WithoutTrivia()));
+				return SyntaxFactory.InvocationExpression(SyntaxFactory.ParseExpression(callee_), SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(tList)))
+					.WithTriviaFrom(node);
+			}
 			if (!plain || args.Count != sym.Parameters.Length || !DrawRecordOverloads.Contains(key))
 			{
 				Manual.Add(where + ": " + key);
@@ -3672,7 +3707,7 @@ internal static class Program
 
 			var visitedArgs = args.Select(a => (ArgumentSyntax)Visit(a)).ToList();
 			var receiver = SyntaxFactory.Argument(((ExpressionSyntax)Visit(member.Expression)).WithoutTrivia());
-			var callee = SyntaxFactory.ParseExpression("global::Terraria.PortDiag.DrawRecorder.Draw");
+			var callee = SyntaxFactory.ParseExpression(callee_);
 			var list = new List<ArgumentSyntax> { receiver };
 			list.AddRange(visitedArgs.Select(a => a.WithoutTrivia()));
 			return SyntaxFactory.InvocationExpression(callee, SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(list)))
@@ -3684,6 +3719,8 @@ internal static class Program
 	{
 		var spriteBatch = compilation.GetTypeByMetadataName("Microsoft.Xna.Framework.Graphics.SpriteBatch");
 		if (spriteBatch == null) { Console.Error.WriteLine("draw-record: SpriteBatch not found in the compilation; nothing written"); return 3; }
+		var tileBatch = compilation.GetTypeByMetadataName("Terraria.Graphics.TileBatch");
+		if (tileBatch == null) { Console.Error.WriteLine("draw-record: TileBatch not found in the compilation; nothing written"); return 3; }
 		// Two files: Main.cs (the NPC, projectile and dust methods, EntitySpriteDraw) and DataStructures/DrawData.cs (DrawData.Draw).
 		var targets = new[] { "/Terraria/Main.cs", "/Terraria/DataStructures/DrawData.cs", "/Terraria/GameContent/UI/EmoteBubble.cs" };
 		int edits = 0, manual = 0, files = 0;
@@ -3691,7 +3728,7 @@ internal static class Program
 		{
 			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
 			if (tree == null) { Console.Error.WriteLine("draw-record: expected exactly one " + suffix + "; nothing written"); return 4; }
-			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, Rel(tree.FilePath));
+			var rewriter = new DrawRecordRewriter(compilation.GetSemanticModel(tree), spriteBatch, tileBatch, Rel(tree.FilePath));
 			var output = rewriter.Visit(tree.GetRoot()).ToFullString();
 			foreach (var kv in rewriter.Counts) Console.WriteLine("  " + kv.Key + ": " + kv.Value);
 			foreach (var m in rewriter.Manual) Console.Error.WriteLine("  MANUAL (not rewritten): " + m);

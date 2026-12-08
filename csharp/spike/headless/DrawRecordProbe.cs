@@ -1100,7 +1100,10 @@ internal sealed class DrawProbeGame : Main
 		for (int di = 0; di < depthRows.Length; di++)
 			for (int x = 100; x < 760 && x < maxTilesX; x++)
 				for (int y = Math.Max(0, depthRows[di] - 40); y < Math.Min(maxTilesY, depthRows[di] + 80); y++)
+				{
 					if (tile[x, y] == null) tile[x, y] = new Tile();
+					BgPattern(x, y);
+				}
 		// The textures and the dye shaders, as the projectile sweep loads them (the surface draws read the background sheets).
 		try
 		{
@@ -1124,6 +1127,22 @@ internal sealed class DrawProbeGame : Main
 		// vanilla empty renderer draws nothing, and the cloud and sky state is unchanged by it.
 		SkyManager.Instance["Martian"] = new MartianSky();
 		HorizonRenderer = new EmptyHorizonRenderer();
+		// Plan 69 (7f3): the underworld layers' sheets (`underworldBG`, set once: the style values are fixed for the sweep) and
+		// their names for the draw record; the black tile's name.
+		underworldBG[0] = 10; underworldBG[1] = 11; underworldBG[2] = 12; underworldBG[3] = 13; underworldBG[4] = 9;
+		Console.WriteLine("[bg-uw] underworldBG=" + underworldBG[0] + "," + underworldBG[1] + "," + underworldBG[2] + "," + underworldBG[3] + "," + underworldBG[4] + " GameZoomTarget=" + GameZoomTarget);
+		for (int u = 0; u < TextureAssets.Underworld.Length; u++)
+		{
+			try
+			{
+				var asset = TextureAssets.Underworld[u];
+				if (!asset.IsLoaded) Assets.Request<Texture2D>(asset.Name, (AssetRequestMode)1);
+				DrawRecorder.Name(asset.Value, "Images/Underworld_" + u);
+				Console.WriteLine("[bg-uw-size] " + u + " " + asset.Value.Width + " " + asset.Value.Height);
+			}
+			catch (Exception e) { Console.WriteLine("[bg-uw-size] " + u + " " + (e.InnerException ?? e).GetType().Name); }
+		}
+		try { DrawRecorder.Name(TextureAssets.BlackTile.Value, "Images/BlackTile"); } catch (Exception e) { Console.WriteLine("[bg-black] " + (e.InnerException ?? e).GetType().Name); }
 		// The background sheets and their sizes, as the world load loads them (LoadBackground fills backgroundWidth and
 		// backgroundHeight; DrawBG reads the width at its start, so a lazy fill would differ on the first draw of a process).
 		for (int b = 0; b < TextureAssets.Background.Length; b++)
@@ -1133,7 +1152,10 @@ internal sealed class DrawProbeGame : Main
 		}
 		// Plan 69 (7f1b-geo, surface part): the sheet sizes the surface geometry reads (backgroundWidth / backgroundHeight).
 		for (int b = 0; b < TextureAssets.Background.Length; b++)
+		{
+			try { DrawRecorder.Name(TextureAssets.Background[b].Value, "Images/Background_" + b); } catch (Exception e) { Console.WriteLine("[bg-name] " + b + " " + (e.InnerException ?? e).GetType().Name); }
 			Console.WriteLine("[bg-size] " + b + " " + backgroundWidth[b] + " " + backgroundHeight[b]);
+		}
 		var animate = typeof(Main).GetMethod("DoUpdate_AnimateBackgrounds", BindingFlags.NonPublic | BindingFlags.Static);
 		var drawBg = typeof(Main).GetMethod("DrawBG", BindingFlags.NonPublic | BindingFlags.Instance);
 		string[] timeNames = { "dawn", "noon", "dusk", "midnight" };
@@ -1193,6 +1215,11 @@ internal sealed class DrawProbeGame : Main
 							// The batch is closed at each call's start and end (BgEndIfOpen), so a call that leaves it open or
 							// closed does not stop the next one; the state the call wrote is what the record reads.
 							BgEndIfOpen();
+							// Plan 69 (7f3): the magma frame the layers read (Main.Draw advances it once per drawn frame; the sweep sets it), and
+							// the draw record of this tick: DrawBG (its underworld layers) and DrawBackground are both in it.
+							magmaBGFrame = (sn + k) % 3;
+							DrawRecorder.Suspend = k != 0;
+							if (k == 0) DrawRecorder.Mark("bg " + label + " t=" + k);
 							try
 							{
 								var parent = new SpriteBatchBeginner(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Matrix.Identity);
@@ -1203,7 +1230,9 @@ internal sealed class DrawProbeGame : Main
 							catch (Exception e) { BgThrow(label, k, "DrawBG", e); }
 							BgEndIfOpen();
 							// Plan 69 (7f1b-geo): the surface geometry as DrawBG leaves it (before DrawBackground's layers write theirs), with its inputs.
-							Console.WriteLine("[bg-surface] " + label + " t=" + k + SurfaceDump());
+							Console.WriteLine("[bg-surface] " + label + " t=" + k + SurfaceDump() + " magmaBGFrame=" + magmaBGFrame);
+							// Plan 69 (7f3): [bg-draws] digests every tick's draws (the count and the FNV-1a hash of the canonical draw text,
+							// from DrawBG's underworld layers on through DrawBackground); tick 0 of each state is also written in full.
 							try
 							{
 								spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSamplerState, DepthStencilState.None, Rasterizer, null, Transform);
@@ -1211,11 +1240,26 @@ internal sealed class DrawProbeGame : Main
 								finally { BgEndIfOpen(); }
 							}
 							catch (Exception e) { BgThrow(label, k, "DrawBackground", e); }
+							long bgJsonLines = DrawRecorder.JsonLines;
+							DrawRecorder.TakeDigest(out long bgDrawCount, out ulong bgDrawHash);
+							DrawRecorder.Suspend = false;
+							Console.WriteLine("[bg-draws] " + label + " t=" + k + " n=" + bgDrawCount + " fnv=" + bgDrawHash.ToString("x16") + " json=" + bgJsonLines);
 							Console.WriteLine("[bg-state] " + label + " t=" + k + " tod=" + timeNames[ti] + " depth=" + depthNames[di] + " biome=" + biomeNames[bi]
 								+ " col=" + columns[ci] + " pref=" + GetPreferredBGStyleForPlayer() + BgDump());
 						}
 					}
 		Console.WriteLine("[sweep] bg states " + stateNo + " ticks " + (stateNo * ticks) + " throws " + bgThrowCount);
+	}
+
+	// Plan 69 (7f3): the fixed tile and wall pattern of the draw sweep, set on the cells the sweep creates (x 100..759 and the
+	// rows of its five camera depths). Active tiles of type 1 on about one cell in six; the wall is 1 (not a light wall) on
+	// one cell in three and 0 (a light wall, `wallLight[0]`) elsewhere. The port's checker (`BgDrawPattern`) uses the same rule.
+	private static void BgPattern(int x, int y)
+	{
+		Tile t = tile[x, y];
+		t.active((x * 5 + y * 11) % 6 == 0);
+		t.type = 1;
+		t.wall = (ushort)((x + y) % 3 == 0 ? 1 : 0);
 	}
 
 	private static void SetBgBacking(object o, string name, int value)
