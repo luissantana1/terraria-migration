@@ -814,6 +814,19 @@ internal sealed class DrawProbeGame : Main
 		{
 			Console.WriteLine("[sweep] DyeInitializer stopped: " + e.GetType().Name + " at " + e.StackTrace.Split('\n')[0].Trim());
 		}
+		// Plan 69 (7d5a): the content samples, as `Main.Initialize` builds them (Main.cs 6620) before any draw. The whips'
+		// `Projectile.FillWhipControlPoints` reads `ContentSamples.ItemsByType[owner.HeldItem.type]`; without the samples the
+		// 18 whips threw `KeyNotFoundException` in 7d1-7d4.
+		try
+		{
+			ContentSamples.Initialize();
+			Console.WriteLine("[sweep] ContentSamples done items=" + ContentSamples.ItemsByType.Count);
+		}
+		catch (Exception e)
+		{
+			Exception inner = e.InnerException ?? e;
+			Console.WriteLine("[sweep] ContentSamples stopped: " + inner.GetType().Name + " at " + inner.StackTrace.Split('\n')[0].Trim());
+		}
 		for (int q = 0; q < TextureAssets.Extra.Length; q++)
 		{
 			try { if (TextureAssets.Extra[q] != null && TextureAssets.Extra[q].Value != null) Console.WriteLine("[tex-size] Images/Extra_" + q + " " + TextureAssets.Extra[q].Width() + "x" + TextureAssets.Extra[q].Height()); } catch (Exception) { }

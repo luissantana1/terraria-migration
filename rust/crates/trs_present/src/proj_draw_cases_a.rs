@@ -83,6 +83,8 @@ pub struct Ctx<'a> {
     pub num153: f32,
     pub flip: bool,
     pub env: &'a ProjEnv<'a>,
+    /// `polePosX` / `polePosY` (7d5a): set by the fishing line (28905), read by the bobber block (35512); 0 otherwise.
+    pub pole_pos: V,
 }
 
 // ---- vanilla's vector and colour helpers, in their float order ----

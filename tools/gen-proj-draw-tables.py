@@ -69,7 +69,14 @@ DRAW_PORTED_TERMINAL_7D3C = {34903, 34998, 35019, 35121, 35238, 35251, 35260, 35
 # Plan 69, 7d4: the afterimage and glow group (`proj_draw_afterimage`): the type list of 30699 and 672 (31718). Both are
 # the `if` / `else if` before the final branch's `else`: terminal for the dispatch.
 DRAW_PORTED_7D4 = {30699, 31718}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4
+# Plan 69, 7d5a: the early special branches, 28421-29599 (`proj_draw_early`). The hook, chain and rope members of the
+# `else if` chain 28905-30154: 28909 (32), 28955 (73), 28986 (186), 28997 (74), 29028 (171), 29080 (475), 29141 (505/506),
+# 29201 (165), 29232 (393-395), 29273 (230-235), 29305 (753), 29337 (865), 29374 (935), 29411 (256), 29442 (322), 29473
+# (315), 29504 (331), 29535 (332), 29591 (the type list but 383: its draw writes `localAI[1]`, `localAI[2]`, a per-projectile
+# value the client would have to keep across frames).
+DRAW_PORTED_7D5A = {28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
+                    29473, 29504, 29535, 29591}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
 DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4
@@ -84,7 +91,11 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
 # stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
 DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
-                      30699: [933, 1049, 1100]}
+                      30699: [933, 1049, 1100], 29591: [383]}
+# Plan 69, 7d5a: an `if` / `else if` chain of cases (`DRAW_CHAINS`, by its first line): a type that certainly takes a ported
+# member (its condition holds whatever the state: `rust(tree, False)`, unknown atoms false) never reaches the chain's later
+# members; the dispatch and the census skip them for it. A ported member that may not be taken skips nothing.
+DRAW_CHAINS = [(28905, 30154)]
 # Locals that stand for a per-type set in DrawProjDirect (`int num11 = ProjectileID.Sets.DespawnItemIcon[proj.type];`).
 SET_LOCALS = {"num11": "despawn_item_icon(t)"}
 
@@ -468,16 +479,39 @@ def reachable_draw_cases(facts):
     walk (the port draws the type there), as do the types of `DRAW_PORTED_EXCEPT` after their own entry. Plan 69, 7d3c:
     the census uses this, so a type drawn by a terminal case is not counted under a later case."""
     out = []
+    skip_to = 0
     for ln, tree in all_draw_cases():
+        if ln <= skip_to:
+            continue
         if ln not in DRAW_PORTED:
             if ev(tree, facts) is not False:
                 out.append(ln)
             continue
+        ch = chain_of(ln)
+        if ch and ev(tree, facts) is True and not (ln in DRAW_PORTED_EXCEPT and ev(except_tree(ln), facts) is not False):
+            skip_to = ch[1]
         if ln in DRAW_PORTED_EXCEPT and ev(except_tree(ln), facts) is not False:
             out.append(ln)
         if ln in DRAW_PORTED_TERMINAL and ev(tree, facts) is not False:
             break
     return out
+
+
+def chain_of(ln):
+    """The `(first, last)` lines of the `else if` chain a case line belongs to, or None."""
+    for a, b in DRAW_CHAINS:
+        if a <= ln <= b:
+            return (a, b)
+    return None
+
+
+def check_chains():
+    """Each chain's members after the first are `else if` lines of the source (a guard against a wrong range)."""
+    src = open(MAIN, encoding="utf-8").read().split("\n")
+    for a, b in DRAW_CHAINS:
+        for ln, _ in all_draw_cases():
+            if a < ln <= b and not src[ln - 1].strip().startswith("else if ("):
+                raise SystemExit("chain %d-%d: line %d is not an else if" % (a, b, ln))
 
 
 def alpha_cases():
@@ -558,19 +592,34 @@ def render():
         "#[allow(unused_variables)]",
         "pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {",
     ]
+    check_chains()
+    for a, b in DRAW_CHAINS:
+        lines.append("    // The `else if` chain %d-%d: true once a type certainly took a ported member." % (a, b))
+        lines.append("    let mut chain_%d = false;" % a)
     for lineno, tree in all_draw_cases():
+        ch = chain_of(lineno)
+        guard = "!chain_%d && " % ch[0] if ch else ""
         if lineno not in DRAW_PORTED:
-            lines.append("    if %s {" % rust(tree))
+            lines.append("    if %s%s {" % (guard, rust(tree)))
             lines.append("        return Some(%d);" % lineno)
             lines.append("    }")
             continue
+        if ch:
+            taken = rust(tree, False)
+            if lineno in DRAW_PORTED_EXCEPT:
+                taken = "(%s && !(%s))" % (taken, rust(except_tree(lineno))) if taken != "false" else "false"
+            if taken != "false":
+                lines.append("    // %d: ported, a member of the chain %d-%d." % (lineno, ch[0], ch[1]))
+                lines.append("    if %s%s {" % (guard, taken))
+                lines.append("        chain_%d = true;" % ch[0])
+                lines.append("    }")
         if lineno in DRAW_PORTED_EXCEPT:
-            lines.append("    if %s {" % rust(except_tree(lineno)))
+            lines.append("    if %s%s {" % (guard, rust(except_tree(lineno))))
             lines.append("        return Some(%d);" % lineno)
             lines.append("    }")
         if lineno in DRAW_PORTED_TERMINAL:
             lines.append("    // %d: ported; its body always returns." % lineno)
-            lines.append("    if %s {" % rust(tree))
+            lines.append("    if %s%s {" % (guard, rust(tree)))
             lines.append("        return None;")
             lines.append("    }")
     lines += [

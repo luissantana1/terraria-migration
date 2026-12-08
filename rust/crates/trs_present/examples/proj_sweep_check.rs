@@ -166,6 +166,8 @@ fn main() {
             // true, 13500), not a remix world, so `NPC.ShouldEmpressBeEnraged()` is `Main.dayTime`, true.
             empress_enraged: true,
             world_time: 13500.0,
+            // `Lighting.AddLight` from inside the draw is not a sprite: the probe's recorder does not see it.
+            add_light: None,
         };
         let mut out = Vec::new();
         let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);

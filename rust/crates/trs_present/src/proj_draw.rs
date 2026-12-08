@@ -266,6 +266,10 @@ pub struct ProjEnv<'a> {
     pub empress_enraged: bool,
     /// `Main.time` (7d4: the enraged colour's `GetLerpValue(0, 60, (int)Main.time)`).
     pub world_time: f64,
+    /// `Lighting.AddLight(i, j, r, g, b)` from inside the draw (7d5a: 332's and 488's chains): the native client forwards
+    /// the calls to its light engine before the next light frame, as vanilla's next lighting pass takes them. `None` drops
+    /// them (the sweep: the probe's recorder sees only sprites).
+    pub add_light: Option<&'a dyn Fn(i32, i32, [f32; 3])>,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -281,6 +285,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     money_trough: 0,
     empress_enraged: false,
     world_time: 0.0,
+    add_light: None,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1150,6 +1155,11 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
     if r != Route::Generic {
         return r;
     }
+    // 28421-29746: the early special branches (7d5a), before the generic preamble.
+    let pole_pos = match crate::proj_draw_early::draw(p, env, out) {
+        crate::proj_draw_early::Early::Return(r) => return r,
+        crate::proj_draw_early::Early::Continue { pole_pos } => pole_pos,
+    };
     let (tex_w, _) = tex_size;
     let t = p.proj_type;
     // 30158-30166.
@@ -1167,7 +1177,7 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
             phoenix_sparkle(p, sheet, out);
         }
     }
-    let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env };
+    let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env, pole_pos };
     // 30699-31747: the afterimage and glow group and 672 (7d4); the final branch is their `else`.
     if let Some(r) = crate::proj_draw_afterimage::draw(p, &ctx, out) {
         return r;

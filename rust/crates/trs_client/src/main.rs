@@ -257,6 +257,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
+                // 7d5a: the draws' `Lighting.AddLight` (332, 488) reach the engine before the next light frame.
+                let lights = p.take_lights();
+                if let Some(engine) = v.lighting.as_mut() {
+                    for (i, j, rgb) in lights {
+                        engine.add_light(i, j, rgb);
+                    }
+                }
             }
             if let Some(fx) = &mut effects {
                 fx.front(v, (dw, dh), &mut content, &renderer, &mut sprites);

@@ -32,6 +32,7 @@ pub mod proj_draw_afterimage;
 pub mod proj_draw_cases_a;
 pub mod proj_draw_cases_b;
 pub mod proj_draw_cases_c;
+pub mod proj_draw_early;
 pub mod proj_draw_tables;
 pub mod proj_trail_readers;
 

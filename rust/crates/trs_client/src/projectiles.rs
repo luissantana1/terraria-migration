@@ -42,6 +42,10 @@
 //! (`textures_of_d`) and the dump's `Main.dayTime` / `Main.time` (held) for the Empress projectiles' enraged colour
 //! (`NPC.ShouldEmpressBeEnraged()` taken as `Main.dayTime`: the snapshot has no remix flag). The golf balls' aiming
 //! block and outline (the local player holding a club) wait for the client's input UI.
+//!
+//! The early branches of 7d5a (`trs_present::proj_draw_early`, 28421-29746: the hook chains, ropes and the 29591 list) add
+//! their sheets (`textures_of_e`) and the `Lighting.AddLight` calls 332's and 488's chains make inside the draw: collected
+//! per frame and handed to the light engine ([`Projs::take_lights`]) before its next frame.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,6 +68,7 @@ use trs_present::proj_draw_cases_a::textures_of;
 use trs_present::proj_draw_cases_b::textures_of as textures_of_b;
 use trs_present::proj_draw_cases_c::textures_of as textures_of_c;
 use trs_present::proj_draw_afterimage::textures_of as textures_of_d;
+use trs_present::proj_draw_early::textures_of as textures_of_e;
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -190,6 +195,8 @@ pub struct Projs {
     /// `Main.dayTime` and `Main.time` (the dump's world part, held; 7d4: the Empress projectiles' enraged colour).
     day_time: bool,
     world_time: f64,
+    /// `Lighting.AddLight` calls made by the draws (7d5a), for the light engine's next frame ([`Projs::take_lights`]).
+    light_calls: RefCell<Vec<(i32, i32, [f32; 3])>>,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -231,6 +238,7 @@ impl Projs {
             tile_frame_seed: TileFrameSeed::default(),
             day_time: true,
             world_time: 13500.0,
+            light_calls: RefCell::new(Vec::new()),
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -281,6 +289,7 @@ impl Projs {
         v.extend(textures_of_b(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_d(t).iter().map(|n| n.to_string()));
+        v.extend(textures_of_e(t));
         v
     }
 
@@ -344,6 +353,8 @@ impl Projs {
                 None => [255, 255, 255, 255],
             };
             let owner = owner_of(&self.players, &self.player_table, i32::from(r.owner));
+            let lights = &self.light_calls;
+            let add_light = |i: i32, j: i32, rgb: [f32; 3]| lights.borrow_mut().push((i, j, rgb));
             let uses_owner_light = r.status & SNAP_STATUS_PROJ_USES_OWNER_LIGHT != 0;
             // 30160: `Lighting.GetColor((int)mountedCenter.X / 16, (int)(mountedCenter.Y / 16f))`.
             let owner_light = if uses_owner_light { light_at(owner.mounted_center[0], owner.mounted_center[1]) } else { light };
@@ -406,6 +417,8 @@ impl Projs {
                 // flag nor the remix rage state: plan 69, 7d4 status); `Main.time` from the dump, held.
                 empress_enraged: self.day_time,
                 world_time: self.world_time,
+                // 7d5a: `Lighting.AddLight` from inside the draw (332, 488), forwarded to the light engine by `take_lights`.
+                add_light: Some(&add_light),
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {
@@ -425,6 +438,11 @@ impl Projs {
         self.total.drawn += frame.drawn;
         self.total.waiting += frame.waiting;
         self.total.hidden += frame.hidden;
+    }
+
+    /// The `Lighting.AddLight` calls the last [`Projs::draw`] made (7d5a: 332, 488), for the light engine.
+    pub fn take_lights(&mut self) -> Vec<(i32, i32, [f32; 3])> {
+        std::mem::take(self.light_calls.get_mut())
     }
 
     /// The stand-in boxes of the rows the layer does not draw.

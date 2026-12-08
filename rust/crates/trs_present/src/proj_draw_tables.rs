@@ -99,9 +99,11 @@ pub fn trailing_mode(t: i32) -> i32 {
 }
 
 /// The first unported per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its
-/// type, `a` its `aiStyle`, `bobber` its flag. 83 cases (71 ported: 28590, 30699, 31718, 31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568, 32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977, 33121, 33196, 33276, 33808, 34903, 34998, 35019, 35075, 35121, 35131, 35135, 35144, 35203, 35207, 35216, 35221, 35234, 35238, 35251, 35260, 35266, 35271, 35276, 35281, 35286, 35291, 35296, 35315, 35373, 35387, 35408, 35424, 35438, 35481, 35629, 35633, 35637, 35647, 35654, 35663, 35694, 35736).
+/// type, `a` its `aiStyle`, `bobber` its flag. 65 cases (90 ported: 28590, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442, 29473, 29504, 29535, 29591, 30699, 31718, 31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568, 32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977, 33121, 33196, 33276, 33808, 34903, 34998, 35019, 35075, 35121, 35131, 35135, 35144, 35203, 35207, 35216, 35221, 35234, 35238, 35251, 35260, 35266, 35271, 35276, 35281, 35286, 35291, 35296, 35315, 35373, 35387, 35408, 35424, 35438, 35481, 35629, 35633, 35637, 35647, 35654, 35663, 35694, 35736).
 #[allow(unused_variables)]
 pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
+    // The `else if` chain 28905-30154: true once a type certainly took a ported member.
+    let mut chain_28905 = false;
     if t == 229 {
         return Some(28430);
     }
@@ -213,85 +215,107 @@ pub fn draw_case(t: i32, a: i32, bobber: bool) -> Option<u32> {
     if t == 871 {
         return Some(28859);
     }
-    if bobber {
+    if !chain_28905 && bobber {
         return Some(28905);
     }
-    if t == 32 {
-        return Some(28909);
+    // 28909: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 32 {
+        chain_28905 = true;
     }
-    if t == 73 {
-        return Some(28955);
+    // 28955: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 73 {
+        chain_28905 = true;
     }
-    if t == 186 {
-        return Some(28986);
+    // 28986: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 186 {
+        chain_28905 = true;
     }
-    if t == 74 {
-        return Some(28997);
+    // 28997: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 74 {
+        chain_28905 = true;
     }
-    if t == 171 {
-        return Some(29028);
+    // 29028: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 171 {
+        chain_28905 = true;
     }
-    if t == 475 {
-        return Some(29080);
+    // 29080: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 475 {
+        chain_28905 = true;
     }
-    if (t == 505 || t == 506) {
-        return Some(29141);
+    // 29141: ported, a member of the chain 28905-30154.
+    if !chain_28905 && (t == 505 || t == 506) {
+        chain_28905 = true;
     }
-    if t == 165 {
-        return Some(29201);
+    // 29201: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 165 {
+        chain_28905 = true;
     }
-    if (t == 393 || t == 394 || t == 395) {
-        return Some(29232);
+    // 29232: ported, a member of the chain 28905-30154.
+    if !chain_28905 && (t == 393 || t == 394 || t == 395) {
+        chain_28905 = true;
     }
-    if (t >= 230 && t <= 235) {
-        return Some(29273);
+    // 29273: ported, a member of the chain 28905-30154.
+    if !chain_28905 && (t >= 230 && t <= 235) {
+        chain_28905 = true;
     }
-    if t == 753 {
-        return Some(29305);
+    // 29305: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 753 {
+        chain_28905 = true;
     }
-    if t == 865 {
-        return Some(29337);
+    // 29337: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 865 {
+        chain_28905 = true;
     }
-    if t == 935 {
-        return Some(29374);
+    // 29374: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 935 {
+        chain_28905 = true;
     }
-    if t == 256 {
-        return Some(29411);
+    // 29411: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 256 {
+        chain_28905 = true;
     }
-    if t == 322 {
-        return Some(29442);
+    // 29442: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 322 {
+        chain_28905 = true;
     }
-    if t == 315 {
-        return Some(29473);
+    // 29473: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 315 {
+        chain_28905 = true;
     }
-    if t == 331 {
-        return Some(29504);
+    // 29504: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 331 {
+        chain_28905 = true;
     }
-    if t == 332 {
-        return Some(29535);
+    // 29535: ported, a member of the chain 28905-30154.
+    if !chain_28905 && t == 332 {
+        chain_28905 = true;
     }
-    if (t == 372 || t == 383 || t == 396 || t == 403 || t == 404 || t == 1058 || t == 446 || (t >= 486 && t <= 489) || (t >= 646 && t <= 649) || t == 652) {
+    // 29591: ported, a member of the chain 28905-30154.
+    if !chain_28905 && ((t == 372 || t == 383 || t == 396 || t == 403 || t == 404 || t == 1058 || t == 446 || (t >= 486 && t <= 489) || (t >= 646 && t <= 649) || t == 652) && !(t == 383)) {
+        chain_28905 = true;
+    }
+    if !chain_28905 && t == 383 {
         return Some(29591);
     }
-    if a == 7 {
+    if !chain_28905 && a == 7 {
         return Some(29747);
     }
-    if t == 262 {
+    if !chain_28905 && t == 262 {
         return Some(29778);
     }
-    if t == 273 {
+    if !chain_28905 && t == 273 {
         return Some(29825);
     }
-    if t == 481 {
+    if !chain_28905 && t == 481 {
         return Some(29885);
     }
-    if t == 271 {
+    if !chain_28905 && t == 271 {
         return Some(30004);
     }
-    if a == 13 {
+    if !chain_28905 && a == 13 {
         return Some(30051);
     }
-    if a == 15 {
+    if !chain_28905 && a == 15 {
         return Some(30154);
     }
     if t == 221 {
