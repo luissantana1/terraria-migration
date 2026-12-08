@@ -30,15 +30,15 @@ use crate::npc_draw_boss::random_next_seed;
 use crate::proj_draw::{get_alpha, sprite, ProjDraw, ProjEnv};
 use crate::proj_draw_tables::proj_frames;
 
-type V = [f32; 2];
+pub(crate) type V = [f32; 2];
 
-const WHITE: Rgba = [255, 255, 255, 255];
-const TRANSPARENT: Rgba = [0, 0, 0, 0];
-const BLUE: Rgba = [0, 0, 255, 255];
-const HOT_PINK: Rgba = [255, 105, 180, 255];
-const ORANGE: Rgba = [255, 165, 0, 255];
-const GOLD: Rgba = [255, 215, 0, 255];
-const YELLOW: Rgba = [255, 255, 0, 255];
+pub(crate) const WHITE: Rgba = [255, 255, 255, 255];
+pub(crate) const TRANSPARENT: Rgba = [0, 0, 0, 0];
+pub(crate) const BLUE: Rgba = [0, 0, 255, 255];
+pub(crate) const HOT_PINK: Rgba = [255, 105, 180, 255];
+pub(crate) const ORANGE: Rgba = [255, 165, 0, 255];
+pub(crate) const GOLD: Rgba = [255, 215, 0, 255];
+pub(crate) const YELLOW: Rgba = [255, 255, 0, 255];
 
 /// The extra sheets a type's case draws with (besides `Images/Projectile_<type>`), by asset name.
 pub fn textures_of(t: i32) -> &'static [&'static str] {
@@ -87,75 +87,75 @@ pub struct Ctx<'a> {
 
 // ---- vanilla's vector and colour helpers, in their float order ----
 
-fn add(a: V, b: V) -> V {
+pub(crate) fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1]]
 }
-fn sub(a: V, b: V) -> V {
+pub(crate) fn sub(a: V, b: V) -> V {
     [a[0] - b[0], a[1] - b[1]]
 }
-fn mul(a: V, s: f32) -> V {
+pub(crate) fn mul(a: V, s: f32) -> V {
     [a[0] * s, a[1] * s]
 }
-fn mulv(a: V, b: V) -> V {
+pub(crate) fn mulv(a: V, b: V) -> V {
     [a[0] * b[0], a[1] * b[1]]
 }
-fn div(a: V, s: f32) -> V {
+pub(crate) fn div(a: V, s: f32) -> V {
     [a[0] / s, a[1] / s]
 }
 /// `Entity.Center`, `Top`, `Bottom`.
-fn center(p: &ProjDraw) -> V {
+pub(crate) fn center(p: &ProjDraw) -> V {
     [p.position[0] + p.width as f32 / 2f32, p.position[1] + p.height as f32 / 2f32]
 }
-fn top(p: &ProjDraw) -> V {
+pub(crate) fn top(p: &ProjDraw) -> V {
     [p.position[0] + p.width as f32 / 2f32, p.position[1]]
 }
-fn bottom(p: &ProjDraw) -> V {
+pub(crate) fn bottom(p: &ProjDraw) -> V {
     [p.position[0] + p.width as f32 / 2f32, p.position[1] + p.height as f32]
 }
 /// `Utils.RotatedBy(v, radians)` about the origin (Utils.cs): `(float)Math.Cos`, `(float)Math.Sin`.
-fn rotated_by(v: V, radians: f64) -> V {
+pub(crate) fn rotated_by(v: V, radians: f64) -> V {
     let c = radians.cos() as f32;
     let s = radians.sin() as f32;
     [0f32 + (v[0] * c - v[1] * s), 0f32 + (v[0] * s + v[1] * c)]
 }
 /// `Utils.ToRotation`.
-fn to_rotation(v: V) -> f32 {
+pub(crate) fn to_rotation(v: V) -> f32 {
     (v[1] as f64).atan2(v[0] as f64) as f32
 }
 /// `Utils.ToRotationVector2`.
-fn rot_vec(f: f32) -> V {
+pub(crate) fn rot_vec(f: f32) -> V {
     [(f as f64).cos() as f32, (f as f64).sin() as f32]
 }
 /// `Vector2.Length()` (FNA).
-fn length(v: V) -> f32 {
+pub(crate) fn length(v: V) -> f32 {
     ((v[0] * v[0] + v[1] * v[1]) as f64).sqrt() as f32
 }
 /// `Vector2.Normalize(v)` (FNA): NaN for a zero vector, as vanilla.
-fn normalize(v: V) -> V {
+pub(crate) fn normalize(v: V) -> V {
     let val = 1f32 / ((v[0] * v[0] + v[1] * v[1]) as f64).sqrt() as f32;
     [v[0] * val, v[1] * val]
 }
 /// `Vector2.SafeNormalize(Vector2.Zero)`.
-fn safe_normalize(v: V) -> V {
+pub(crate) fn safe_normalize(v: V) -> V {
     if v[0] == 0f32 && v[1] == 0f32 {
         return [0f32, 0f32];
     }
     normalize(v)
 }
 /// `Utils.Floor(v)`: each component truncated to an int.
-fn floor_v(v: V) -> V {
+pub(crate) fn floor_v(v: V) -> V {
     [(v[0] as i32) as f32, (v[1] as i32) as f32]
 }
 /// `MathHelper.Lerp`.
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub(crate) fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 /// `Utils.Remap(v, fromMin, fromMax, toMin, toMax)` (clamped).
-fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
+pub(crate) fn remap(v: f32, from_min: f32, from_max: f32, to_min: f32, to_max: f32) -> f32 {
     lerp(to_min, to_max, lerp_value(from_min, from_max, v, true))
 }
 /// `MathHelper.SmoothStep` (FNA: clamp, then `Hermite` in double with zero tangents).
-fn smooth_step(v1: f32, v2: f32, amount: f32) -> f32 {
+pub(crate) fn smooth_step(v1: f32, v2: f32, amount: f32) -> f32 {
     let amount = amount.clamp(0f32, 1f32);
     if amount == 0f32 {
         return v1;
@@ -167,64 +167,64 @@ fn smooth_step(v1: f32, v2: f32, amount: f32) -> f32 {
     ((2.0 * a - 2.0 * b) * (s * s * s) + (3.0 * b - 3.0 * a) * (s * s) + a) as f32
 }
 /// `Utils.RandomFloat(ref seed)`: `RandomNext(ref seed, 24) / 16777216f`.
-fn random_float(seed: &mut u64) -> f32 {
+pub(crate) fn random_float(seed: &mut u64) -> f32 {
     *seed = random_next_seed(*seed);
     ((*seed >> 24) as i32) as f32 / 16777216f32
 }
 /// `texture.Frame(h, v, fx, fy)`: x, y, w, h.
-fn frame(size: (i32, i32), h: i32, v: i32, fx: i32, fy: i32) -> [i32; 4] {
+pub(crate) fn frame(size: (i32, i32), h: i32, v: i32, fx: i32, fy: i32) -> [i32; 4] {
     let w = size.0 / h;
     let hh = size.1 / v;
     [w * fx, hh * fy, w, hh]
 }
-fn rf(r: [i32; 4]) -> [f32; 4] {
+pub(crate) fn rf(r: [i32; 4]) -> [f32; 4] {
     [r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32]
 }
 /// `rect.Size()`.
-fn size_of(r: [i32; 4]) -> V {
+pub(crate) fn size_of(r: [i32; 4]) -> V {
     [r[2] as f32, r[3] as f32]
 }
 /// `rect.Bottom()`, `rect.Top()`.
-fn rect_bottom(r: [i32; 4]) -> V {
+pub(crate) fn rect_bottom(r: [i32; 4]) -> V {
     [(r[0] + r[2] / 2) as f32, (r[1] + r[3]) as f32]
 }
-fn rect_top(r: [i32; 4]) -> V {
+pub(crate) fn rect_top(r: [i32; 4]) -> V {
     [(r[0] + r[2] / 2) as f32, r[1] as f32]
 }
 /// `new Color(float r, g, b, a)` (FNA): each channel `* 255`, clamped, truncated.
-fn color_f(r: f32, g: f32, b: f32, a: f32) -> Rgba {
+pub(crate) fn color_f(r: f32, g: f32, b: f32, a: f32) -> Rgba {
     let ch = |v: f32| (v * 255f32).clamp(0f32, 255f32) as u8;
     [ch(r), ch(g), ch(b), ch(a)]
 }
 /// `Color.ToVector4()` channel.
-fn unit(c: u8) -> f32 {
+pub(crate) fn unit(c: u8) -> f32 {
     c as f32 / 255f32
 }
 /// `Utils.MultiplyRGBA`.
-fn mul_rgba(a: Rgba, b: Rgba) -> Rgba {
+pub(crate) fn mul_rgba(a: Rgba, b: Rgba) -> Rgba {
     let ch = |x: u8, y: u8| ((x as i32 * y as i32) as f32 / 255f32) as i32 as u8;
     [ch(a[0], b[0]), ch(a[1], b[1]), ch(a[2], b[2]), ch(a[3], b[3])]
 }
-fn with_a(mut c: Rgba, a: u8) -> Rgba {
+pub(crate) fn with_a(mut c: Rgba, a: u8) -> Rgba {
     c[3] = a;
     c
 }
 
 /// One `EntitySpriteDraw` with a per-axis scale and both flips.
 #[allow(clippy::too_many_arguments)]
-fn put(out: &mut Vec<Sprite>, tex: TextureId, src: [f32; 4], pos: V, color: Rgba, rot: f32, origin: V, scale: V, fx: (bool, bool)) {
+pub(crate) fn put(out: &mut Vec<Sprite>, tex: TextureId, src: [f32; 4], pos: V, color: Rgba, rot: f32, origin: V, scale: V, fx: (bool, bool)) {
     let mut s = sprite(tex, src, pos, color, rot, origin, scale, fx.0);
     s.flip_y = fx.1;
     out.push(s);
 }
 
 /// A sheet by name, or `None` (the case waits).
-fn sheet(env: &ProjEnv, name: &str) -> Option<(TextureId, (i32, i32))> {
+pub(crate) fn sheet(env: &ProjEnv, name: &str) -> Option<(TextureId, (i32, i32))> {
     (env.sheet)(name)
 }
 
 /// `Lighting.GetColor(x, y)` at a tile.
-fn light(p: &ProjDraw, env: &ProjEnv, x: i32, y: i32) -> Rgba {
+pub(crate) fn light(p: &ProjDraw, env: &ProjEnv, x: i32, y: i32) -> Rgba {
     match env.light_at {
         Some(f) => f(x, y),
         None => p.light,

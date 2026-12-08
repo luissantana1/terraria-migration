@@ -20,7 +20,7 @@ const PI: f32 = std::f32::consts::PI;
 const WHITE: Rgba = [255, 255, 255, 255];
 const WHITE_ALPHA0: Rgba = [255, 255, 255, 0];
 /// `EmoteID.Count` (the emote sheet's rows, as the client's emote pool).
-const EMOTE_COUNT: i32 = 151;
+pub(crate) const EMOTE_COUNT: i32 = 151;
 
 /// Another NPC a draw reads (`Main.npc[i]`): vanilla reads the slot whether it is active or not (an empty slot is a blank
 /// NPC at position 0 with size 0).

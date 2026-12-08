@@ -249,6 +249,12 @@ pub struct ProjEnv<'a> {
     pub screen_size: [i32; 2],
     pub time_for_visual_effects: f64,
     pub tenth_anniversary_world: bool,
+    /// `Main.TileFrameSeed` (1094/1113's glow jitter, 7d3b): the client's own copy (`npc_draw_boss::TileFrameSeed`).
+    pub tile_frame_seed: u64,
+    /// `Main.gamePaused` (623's shake and punches): the native client does not pause.
+    pub game_paused: bool,
+    /// `Main.CurrentDrawnEntityShader` (623): the dye shader of the drawn entity; 0 until the dye shaders (7g).
+    pub entity_shader: i32,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -258,6 +264,9 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     screen_size: [1920, 1080],
     time_for_visual_effects: 0.0,
     tenth_anniversary_world: false,
+    tile_frame_seed: 0,
+    game_paused: false,
+    entity_shader: 0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -274,7 +283,7 @@ pub fn route(p: &ProjDraw) -> Route {
 const WHITE: Rgba = [255, 255, 255, 255];
 
 /// `Opacity`: `1f - (float)alpha / 255f`.
-fn opacity(p: &ProjDraw) -> f32 {
+pub(crate) fn opacity(p: &ProjDraw) -> f32 {
     1f32 - p.alpha as f32 / 255f32
 }
 
@@ -1157,6 +1166,12 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
         crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,
         crate::proj_draw_cases_a::CaseResult::NotHere => {}
     }
+    // 33040-34736: the final branch's cases, part 2 (7d3b).
+    match crate::proj_draw_cases_b::draw(p, &ctx, out) {
+        crate::proj_draw_cases_a::CaseResult::Drawn => return Route::Generic,
+        crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,
+        crate::proj_draw_cases_a::CaseResult::NotHere => {}
+    }
     let frames = proj_frames(t);
     if frames > 1 {
         // 35048-35161: the frame draw.
@@ -1320,5 +1335,23 @@ mod tests {
         let mut out = Vec::new();
         assert_eq!(draw_env(&base(591), TextureId(1), (20, 20), &Sheets::default(), &env, &mut out), Route::Generic);
         assert!(out[0].flip_y && !out[0].flip_x);
+    }
+
+    /// 7d3b: the cases of 33040-34736 are drawn by `proj_draw_cases_b` but 537, 456, 656/657 and 33808's 535, 644, 764,
+    /// 856, 857, 908; 1094 waits for its bubble and second sheet.
+    #[test]
+    fn final_branch_cases_part_2() {
+        assert_eq!(route(&ProjDraw { ai_style: 26, ..base(1094) }), Route::Generic);
+        assert_eq!(route(&ProjDraw { ai_style: 14, ..base(1089) }), Route::Generic);
+        assert_eq!(route(&base(537)), Route::Case(33040));
+        assert_eq!(route(&base(656)), Route::Case(33138));
+        for t in [535, 644, 764, 856, 857, 908] {
+            assert_eq!(route(&base(t)), Route::Case(33808), "type {t}");
+        }
+        let mut out = Vec::new();
+        assert_eq!(draw(&ProjDraw { ai_style: 14, ..base(1089) }, TextureId(1), (22, 6), &Sheets::default(), &mut out), Route::Waiting);
+        // 443 draws twice with no extra sheet.
+        assert_eq!(draw(&ProjDraw { ai_style: 77, ..base(443) }, TextureId(1), (38, 152), &Sheets::default(), &mut out), Route::Generic);
+        assert_eq!(out.len(), 2);
     }
 }

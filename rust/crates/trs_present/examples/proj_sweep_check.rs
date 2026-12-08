@@ -6,6 +6,7 @@
 //! `DRAW_RECORD` field names (`tex`, `src`, `dst`, `rot`, `origin`, `scale` [sx, sy], `color`, `fx`). Compared by
 //! `tools/proj-sweep-compare.py`, not here.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::BufRead;
 
@@ -23,40 +24,43 @@ fn rgba(s: &str) -> [u8; 4] {
     [v[0], v[1], v[2], v[3]]
 }
 
-fn tex_name(id: TextureId, proj_type: i32) -> String {
+fn tex_name(id: TextureId, proj_type: i32, names: &RefCell<Vec<String>>) -> String {
     match id.0 {
         1_000_000..=1_999_999 => format!("Images/Glow_{}", id.0 - 1_000_000),
         2_000_000..=2_999_999 => format!("Images/Extra_{}", id.0 - 2_000_000),
-        3_000_000..=3_999_999 => format!("Images/NPC_{}", id.0 - 3_000_000),
-        4_000_000..=4_999_999 => format!("Images/Item_{}", id.0 - 4_000_000),
+        10_000_000.. => names.borrow()[(id.0 - 10_000_000) as usize].clone(),
         _ => format!("Images/Projectile_{proj_type}"),
     }
 }
 
-/// A sheet by asset name: `Glow_` and `Extra_` from the probe's `[tex-size]` lines, `NPC_` and `Item_` from the game's
-/// own files (`trs_assets`; the probe does not print them).
-fn sheet_of(sizes: &HashMap<String, (i32, i32)>, root: Option<&trs_assets::root::AssetRoot>, name: &str) -> Option<(TextureId, (i32, i32))> {
-    let (base, n) = name.rsplit_once('_')?;
-    let n: u32 = n.parse().ok()?;
-    let id = match base {
-        "Images/Glow" => 1_000_000 + n,
-        "Images/Extra" => 2_000_000 + n,
-        "Images/NPC" => 3_000_000 + n,
-        "Images/Item" => 4_000_000 + n,
-        _ => return None,
+/// A sheet by asset name (`Glow_`, `Extra_`, `NPC_`, `Item_`, `Projectile_`, `Flame_`, `MagicPixel`, ...): the size from
+/// the probe's `[tex-size]` lines, else from the game's own files (`trs_assets`; the probe does not print them). Each
+/// name gets an id in `names` (10_000_000 + its index) so the output prints the name back.
+fn sheet_of(sizes: &HashMap<String, (i32, i32)>, root: Option<&trs_assets::root::AssetRoot>, names: &RefCell<Vec<String>>, name: &str) -> Option<(TextureId, (i32, i32))> {
+    let size = match sizes.get(name) {
+        Some(&s) => s,
+        None => {
+            let bytes = root?.read(name).ok()?;
+            let t = trs_assets::texture::Texture::from_xnb(&bytes).ok()?;
+            (t.width as i32, t.height as i32)
+        }
     };
-    if let Some(&s) = sizes.get(name) {
-        return Some((TextureId(id), s));
-    }
-    let bytes = root?.read(name).ok()?;
-    let t = trs_assets::texture::Texture::from_xnb(&bytes).ok()?;
-    Some((TextureId(id), (t.width as i32, t.height as i32)))
+    let mut n = names.borrow_mut();
+    let i = match n.iter().position(|x| x == name) {
+        Some(i) => i,
+        None => {
+            n.push(name.to_string());
+            n.len() - 1
+        }
+    };
+    Some((TextureId(10_000_000 + i as u32), size))
 }
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: proj_sweep_check <sweep run log>");
     let mut sizes: HashMap<String, (i32, i32)> = HashMap::new();
     let root = trs_assets::root::AssetRoot::find().ok();
+    let names: RefCell<Vec<String>> = RefCell::new(Vec::new());
     for line in std::io::BufReader::new(std::fs::File::open(&path).expect("open log")).lines().map_while(Result::ok) {
         if let Some(rest) = line.strip_prefix("[tex-size] ") {
             let mut it = rest.split_whitespace();
@@ -141,7 +145,7 @@ fn main() {
             None
         };
         let sheets = Sheets { glow, extra91: sizes.get("Images/Extra_91").map(|&s| (TextureId(2_000_091), s)) };
-        let lookup = |name: &str| sheet_of(&sizes, root.as_ref(), name);
+        let lookup = |name: &str| sheet_of(&sizes, root.as_ref(), &names, name);
         // The probe's light is uniform (the no-lights stub's black, or the menu's white): `Lighting.GetColor` at any tile
         // is the centre's. The screen size is not printed; the 440/449/606 screen test is true at the probe's position for
         // any size. `Main.timeForVisualEffects` is the probe's `tfve`; the probe's world is not a tenth-anniversary world.
@@ -151,6 +155,10 @@ fn main() {
             screen_size: [1920, 1080],
             time_for_visual_effects: kv["tfve"].parse().unwrap(),
             tenth_anniversary_world: false,
+            // The probe seeds `Main.TileFrameSeed` per state (printed as `tileFrameSeed`); it never pauses and draws no dye.
+            tile_frame_seed: kv["tileFrameSeed"].parse().unwrap(),
+            game_paused: false,
+            entity_shader: 0,
         };
         let mut out = Vec::new();
         let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);
@@ -165,7 +173,7 @@ fn main() {
             let c: Vec<i32> = s.color.iter().map(|v| (v * 255f32).round() as i32).collect();
             println!(
                 "{{\"tex\":\"{}\",\"src\":[{},{},{},{}],\"dst\":[{},{}],\"rot\":{},\"origin\":[{},{}],\"scale\":[{},{}],\"color\":[{},{},{},{}],\"fx\":{}}}",
-                tex_name(s.texture, proj_type),
+                tex_name(s.texture, proj_type, &names),
                 s.src[0], s.src[1], s.src[2], s.src[3],
                 s.dst[0], s.dst[1],
                 s.rot,

@@ -28,6 +28,11 @@
 //! the screen size (the drawable's pixels), `Main.timeForVisualEffects` (the dump's clock, held, as the NPC layer's), the
 //! world's `Main.tenthAnniversaryWorld` (from the world file's header) and the row's `frameCounter` (687). A row whose
 //! extra sheet is not loaded yet waits (counted as waiting).
+//!
+//! The cases of 7d3b (`trs_present::proj_draw_cases_b`) add their sheets (`textures_of_b`), the layer's own
+//! `Main.TileFrameSeed` (1094/1113, stepped once per drawn frame as `Main.DoDraw` steps it), the draw-time `Main.rand`
+//! (896, 623; the same draw stream as 1099), `Main.gamePaused` false and `Main.CurrentDrawnEntityShader` 0 (no dye
+//! shaders before 7g).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,7 +50,9 @@ use trs_present::entity::EntityView;
 use trs_present::interp;
 use trs_present::npc_draw_boss::MouseTextPulse;
 use trs_present::proj_draw::{draw_env, ProjDraw, ProjEnv, ProjOwner, ProjTrailPoint, Route, Sheets};
+use trs_present::npc_draw_boss::TileFrameSeed;
 use trs_present::proj_draw_cases_a::textures_of;
+use trs_present::proj_draw_cases_b::textures_of as textures_of_b;
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -165,6 +172,9 @@ pub struct Projs {
     accumulator: f64,
     /// The draw-time `Main.rand`.
     draw_rand: RefCell<UnifiedRandom>,
+    /// The layer's own `Main.TileFrameSeed` (1094/1113), stepped as `Main.DoDraw` steps it, from the same start as the
+    /// NPC layer's (`VALIDATION_RULES.md`, the 2026-12-08 row on `TileFrameSeed`).
+    tile_frame_seed: TileFrameSeed,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -201,6 +211,7 @@ impl Projs {
             mouse_text: MouseTextPulse::default(),
             accumulator: 0.0,
             draw_rand: RefCell::new(UnifiedRandom::new(DRAW_SEED)),
+            tile_frame_seed: TileFrameSeed::default(),
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -248,6 +259,7 @@ impl Projs {
             v.push("Images/Extra_91".to_string());
         }
         v.extend(textures_of(t).iter().map(|n| n.to_string()));
+        v.extend(textures_of_b(t).iter().map(|n| n.to_string()));
         v
     }
 
@@ -272,6 +284,8 @@ impl Projs {
     pub fn draw(&mut self, v: &WorldView, px: (u32, u32), alpha: f32, out: &mut Vec<Sprite>) {
         let (cam, _, _) = Effects::screen(v, px);
         let nw = v.env.light.clone().map(|light| NativeWorld::new(&v.world, light));
+        // The start of vanilla's `DoDraw`: `TileFrameSeed` steps on every fifth frame.
+        self.tile_frame_seed.on_draw();
         let mut frame = Counts::default();
         for r in self.rows.iter().filter(|r| drawable(r.type_)) {
             if r.hide != 0 {
@@ -361,6 +375,10 @@ impl Projs {
                 screen_size: [px.0 as i32, px.1 as i32],
                 time_for_visual_effects: self.time_for_visual_effects,
                 tenth_anniversary_world: v.world.tenth_anniversary_world,
+                tile_frame_seed: self.tile_frame_seed.seed,
+                // The native client does not pause; no dye shaders before 7g.
+                game_paused: false,
+                entity_shader: 0,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

@@ -51,14 +51,21 @@ ALPHA_UNPORTED = {80800, 80889, 80893}
 # not capture.
 DRAW_PORTED_7D3A = {31750, 31754, 31800, 31855, 31871, 31893, 31910, 32088, 32132, 32160, 32165, 32170, 32513, 32553, 32568,
                     32590, 32631, 32648, 32668, 32689, 32697, 32819, 32829, 32858, 32896, 32977}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A
+# Plan 69, 7d3b: the final branch's cases of 33040-34736 (`proj_draw_cases_b`): 33121 (443/1110), 33196 (704), the
+# type lists of 33276 and 33808; not 33040 (537: `npc[ai[1]].gfxOffY`), 33076 (456: `npc[|ai[0]| - 1].Center`) and 33138
+# (656/657: `Collision.ExpandVertically` over the world's tiles).
+DRAW_PORTED_7D3B = {33121, 33196, 33276, 33808}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
-DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A)
+DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
 # (`Main.netMode`).
-DRAW_PORTED_EXCEPT = {32697: [460, 600]}
+# 33808 (7d3b): 535 draws the owner's projectiles 536 inside its draw, 644 reads projectile 643 by `ProjectileKey` (the
+# projectile list is not in the draw input), 764/856/857 call `DrawProjWithStarryTrail` (7d6), 908 draws the owner's
+# `PlayerTitaniumStormBuff` render target.
+DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908]}
 # Locals that stand for a per-type set in DrawProjDirect (`int num11 = ProjectileID.Sets.DespawnItemIcon[proj.type];`).
 SET_LOCALS = {"num11": "despawn_item_icon(t)"}
 
