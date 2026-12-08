@@ -4701,3 +4701,31 @@ No client run (the play test waits for the quiet machine). Note: the NPC check l
   764, 856, 857, 908; 460, 600, 632, 642, 651; 1049; 350/351, 601, 602; the client's `Main.DiscoR/G/B` clock; the
   `DespawnItemIcon`, `TryPetting`, money-trough, void-lens and golf interactions.
 - **Not done here:** 7d5b (waits for the user), no client run.
+
+## 7e sub-steps (2026-12-08): player draw layers, in stops
+
+Decided (user, 2026-12-08): 7e is split into sub-steps like 7d, each a stopping point with its checks, a status section, a
+Handoff and a local commit; the next one starts only when the user says so.
+
+Vanilla (measured): `DataStructures/PlayerDrawLayers.cs` 4,440 lines (65 `DrawPlayer_*` layers and helpers),
+`PlayerDrawSet.cs` 2,282 (the per-frame draw info), `Graphics/Renderers/LegacyPlayerRenderer.cs` 531 (layer order,
+afterimages, the player's shader passes), `Mount.Draw` 576, `PlayerDrawHeadLayers.cs` + `PlayerDrawHeadSet.cs` 679 (head-only
+draws: map and chat heads), `GetHairSettings` and small helpers ~200: about 8,700 lines. `Player.PlayerFrame` (894) runs in
+the simulation: 7e reads its result from the snapshot, it does not port it (check what the player module already has).
+Dye and armour shaders (`ArmorShaderData`, the dye classes) are 7g: 7e draws dyed gear without the dye effect until then, as
+7d drew without the vertex-strip trails. Estimate: 11-13k lines of Rust in all.
+
+| | What | Vanilla | Rust (est.) | Check / gate |
+|---|---|---|---|---|
+| 7e1 | **Tooling, the draw info and the layer order.** The probe's `PLAYER_SWEEP_ALL` (fixed player states: bare body per skin variant, each hair, armour sets, vanity, accessories, held items, mounts; two runs), checker, compare script, census, client player layer behind `TRS_PLAYERS=1`; `PlayerDrawSet` (the draw info built per frame), `LegacyPlayerRenderer`'s layer order as an **ordered list mods can read and insert into** (§10), `RenderAllLayers`, `TransformDrawData`, `ScaleDrawData` | ~2.9k | 3-3.5k | two vanilla runs agree; the layer order equals vanilla's (generated table); census recorded |
+| 7e2 | **Snapshot for the player draw.** The draw info's inputs the snapshot lacks (armour/vanity/accessory/dye slots, hair and its colour, skin variant, the frames `PlayerFrame` sets, the look-changing buffs and flags, by grep of the layers and the draw set); snapshot version bump | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; tests |
+| 7e3 | **Body.** Skin and composite skin, back arm and shirt, leggings, sitting legs, shoes, torso and composite torso, long coats, `DrawCompositeArmorPiece`, arm over item | ~1.2k | ~1.2k | sweep: no regression; the body states PASS |
+| 7e4 | **Head.** `DrawPlayer_21_Head` (helmets, hair under hats), the face and eyelid, back hair, back head, face accessories, Chippy's headband, Magiluminescence; the head-only layers (`PlayerDrawHeadLayers`) | ~1.4k | ~1.4k | as 7e3 |
+| 7e5 | **Wings and accessories.** Wings (452 lines), back accessories, backpacks, tails, balloons, cloaks, shields, front / waist / neck / offhand / onhand accessories, bladed glove | ~1.1k | ~1.1k | as 7e3 |
+| 7e6 | **Held item and mounts.** `DrawPlayer_27_HeldItem` (441) with its stealth colour and held projectiles; `Mount.Draw` (576), mount front and behind, carpet, stool, pulley, the mount trails | ~1.3k | ~1.3k | as 7e3; mounted states PASS |
+| 7e7 | **Overlays and close-out.** The debuff and buff overlays (frozen, webbed, electrified, ice barrier, beetles, solar shield, forbidden ring, Safeman sun, CTG, eyebrella), afterimages and the fractal afterimage, the selection glow; the leftovers listed for 7g (dye and armour shaders) and the final Handoff | ~0.6k | ~0.6k + small | sweep numbers; leftovers with reasons |
+
+Order notes: 7e1 and 7e2 first (every later sub-step needs the sweep and the fields). 7e3 before 7e4 and 7e5 (the body is under
+everything). The same rules as 7c and 7d: port literally (vanilla's float order), draw-time `Main.rand` from the client's own
+stream with a `VALIDATION_RULES.md` row, never fake a PASS, the flag-off world snapshot byte-identical, the passing list only
+grows, new client-kept clocks or local-player values are the user's decision.
