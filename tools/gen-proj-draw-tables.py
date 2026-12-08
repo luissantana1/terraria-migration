@@ -66,10 +66,13 @@ DRAW_PORTED_7D3C = {34903, 34998, 35019, 35075, 35121, 35131, 35135, 35144, 3520
 # 7d3c cases whose body always returns (the others draw before or after the shared draws and fall through).
 DRAW_PORTED_TERMINAL_7D3C = {34903, 34998, 35019, 35121, 35238, 35251, 35260, 35266, 35271, 35276, 35281, 35286, 35291,
                              35296, 35315}
-DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C
+# Plan 69, 7d4: the afterimage and glow group (`proj_draw_afterimage`): the type list of 30699 and 672 (31718). Both are
+# the `if` / `else if` before the final branch's `else`: terminal for the dispatch.
+DRAW_PORTED_7D4 = {30699, 31718}
+DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
-DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C
+DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
 # (`Main.netMode`).
@@ -78,7 +81,10 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # `PlayerTitaniumStormBuff` render target.
 # 34903 (7d3c): 1093, 1112, 1118 draw `Utils.DrawNotificationIcon` (a `SpriteBatch.Draw` in Utils.cs the probe does not
 # record; `Main.LocalPlayer.gravDir`).
-DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118]}
+# 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
+# stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
+DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
+                      30699: [933, 1049, 1100]}
 # Locals that stand for a per-type set in DrawProjDirect (`int num11 = ProjectileID.Sets.DespawnItemIcon[proj.type];`).
 SET_LOCALS = {"num11": "despawn_item_icon(t)"}
 
@@ -422,6 +428,16 @@ def id_sets():
     return count, sets, despawn
 
 
+def int_set(name, default):
+    """`ProjectileID.Sets.<name>` (an int set: `Factory.CreateIntSet(default, type, value, ...)`) as {type: value}."""
+    text = open(IDS, encoding="utf-8").read()
+    m = re.search(r"public static int\[\] %s = Factory\.CreateIntSet\((-?\d+), ([-\d, ]+)\);" % name, text)
+    if int(m.group(1)) != default:
+        raise SystemExit("%s: default %s" % (name, m.group(1)))
+    nums = [int(x) for x in m.group(2).split(",")]
+    return {nums[i]: nums[i + 1] for i in range(0, len(nums), 2)}
+
+
 def all_draw_cases():
     return cases(MAIN, "public void DrawProjDirect(Projectile proj, Player overridePlayer = null)", GENERIC_RANGES)
 
@@ -472,6 +488,8 @@ def alpha_cases():
 def render():
     count, sets, despawn = id_sets()
     frames = proj_frames(count)
+    tcl = int_set("TrailCacheLength", 10)
+    tmo = int_set("TrailingMode", -1)
     dc = draw_cases()
     ac = alpha_cases()
     lines = [
@@ -517,6 +535,21 @@ def render():
         "",
         "pub fn despawn_item_icon(t: i32) -> i32 {",
         "    DESPAWN_ITEM_ICON.binary_search_by_key(&t, |e| e.0).map_or(0, |i| DESPAWN_ITEM_ICON[i].1)",
+        "}",
+        "",
+        "/// `ProjectileID.Sets.TrailCacheLength` (default 10): (type, length), sorted by type (plan 69, 7d4).",
+        "pub const TRAIL_CACHE_LENGTH: [(i32, i32); %d] = [%s];" % (
+            len(tcl), ", ".join("(%d, %d)" % (k, tcl[k]) for k in sorted(tcl))),
+        "/// `ProjectileID.Sets.TrailingMode` (default -1): (type, mode), sorted by type (plan 69, 7d4).",
+        "pub const TRAILING_MODE: [(i32, i32); %d] = [%s];" % (
+            len(tmo), ", ".join("(%d, %d)" % (k, tmo[k]) for k in sorted(tmo))),
+        "",
+        "pub fn trail_cache_length(t: i32) -> i32 {",
+        "    TRAIL_CACHE_LENGTH.binary_search_by_key(&t, |e| e.0).map_or(10, |i| TRAIL_CACHE_LENGTH[i].1)",
+        "}",
+        "",
+        "pub fn trailing_mode(t: i32) -> i32 {",
+        "    TRAILING_MODE.binary_search_by_key(&t, |e| e.0).map_or(-1, |i| TRAILING_MODE[i].1)",
         "}",
         "",
         "/// The first unported per-type case of `Main.DrawProjDirect` (pristine Main.cs line) the projectile can take: `t` its",

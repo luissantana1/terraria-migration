@@ -28,6 +28,7 @@ pub mod npc_frame_count;
 pub mod npc_town_sets;
 pub mod npc_trail_readers;
 pub mod proj_draw;
+pub mod proj_draw_afterimage;
 pub mod proj_draw_cases_a;
 pub mod proj_draw_cases_b;
 pub mod proj_draw_cases_c;

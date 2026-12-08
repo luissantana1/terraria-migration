@@ -261,6 +261,11 @@ pub struct ProjEnv<'a> {
     /// The result of `TryInteractingWithMoneyTrough` (525/960, 7d3c): the local player's hover over the projectile (0 none,
     /// 1 in range, 2 hovered). It is the client's input UI, not a draw; 0 until the client has a cursor UI.
     pub money_trough: i32,
+    /// `NPC.ShouldEmpressBeEnraged()` (7d4: `AI_171_GetColor`, `AI_173_GetColor` of 873, 872): `Main.dayTime` outside a
+    /// remix world.
+    pub empress_enraged: bool,
+    /// `Main.time` (7d4: the enraged colour's `GetLerpValue(0, 60, (int)Main.time)`).
+    pub world_time: f64,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -274,6 +279,8 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     game_paused: false,
     entity_shader: 0,
     money_trough: 0,
+    empress_enraged: false,
+    world_time: 0.0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1160,8 +1167,12 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
             phoenix_sparkle(p, sheet, out);
         }
     }
-    // 31748-33039: the final branch's cases, part 1 (7d3a).
     let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env };
+    // 30699-31747: the afterimage and glow group and 672 (7d4); the final branch is their `else`.
+    if let Some(r) = crate::proj_draw_afterimage::draw(p, &ctx, out) {
+        return r;
+    }
+    // 31748-33039: the final branch's cases, part 1 (7d3a).
     match crate::proj_draw_cases_a::draw(p, &ctx, out) {
         crate::proj_draw_cases_a::CaseResult::Drawn => return Route::Generic,
         crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,

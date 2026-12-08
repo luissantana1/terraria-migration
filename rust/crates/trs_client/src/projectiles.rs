@@ -37,6 +37,11 @@
 //! The cases of 7d3c (`trs_present::proj_draw_cases_c`, the rest of the final branch) add their sheets (`textures_of_c`),
 //! the owner's `active` (true for a player-table row; 595), the same `TileFrameSeed` (312, 326-328) and the money
 //! trough's interaction result 0 (525/960: the client has no cursor UI yet).
+//!
+//! The afterimage and glow group of 7d4 (`trs_present::proj_draw_afterimage`, 30699-31747 and 672) adds its sheets
+//! (`textures_of_d`) and the dump's `Main.dayTime` / `Main.time` (held) for the Empress projectiles' enraged colour
+//! (`NPC.ShouldEmpressBeEnraged()` taken as `Main.dayTime`: the snapshot has no remix flag). The golf balls' aiming
+//! block and outline (the local player holding a club) wait for the client's input UI.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,6 +63,7 @@ use trs_present::npc_draw_boss::TileFrameSeed;
 use trs_present::proj_draw_cases_a::textures_of;
 use trs_present::proj_draw_cases_b::textures_of as textures_of_b;
 use trs_present::proj_draw_cases_c::textures_of as textures_of_c;
+use trs_present::proj_draw_afterimage::textures_of as textures_of_d;
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -181,6 +187,9 @@ pub struct Projs {
     /// The layer's own `Main.TileFrameSeed` (1094/1113), stepped as `Main.DoDraw` steps it, from the same start as the
     /// NPC layer's (`VALIDATION_RULES.md`, the 2026-12-08 row on `TileFrameSeed`).
     tile_frame_seed: TileFrameSeed,
+    /// `Main.dayTime` and `Main.time` (the dump's world part, held; 7d4: the Empress projectiles' enraged colour).
+    day_time: bool,
+    world_time: f64,
     pub frame: Counts,
     pub total: Counts,
 }
@@ -201,6 +210,8 @@ impl Projs {
         if snap.has_clocks {
             layer.time_for_visual_effects = snap.world.time_for_visual_effects;
         }
+        layer.day_time = snap.world.day_time != 0;
+        layer.world_time = snap.world.time;
         Some(layer)
     }
 
@@ -218,6 +229,8 @@ impl Projs {
             accumulator: 0.0,
             draw_rand: RefCell::new(UnifiedRandom::new(DRAW_SEED)),
             tile_frame_seed: TileFrameSeed::default(),
+            day_time: true,
+            world_time: 13500.0,
             frame: Counts::default(),
             total: Counts::default(),
         }
@@ -267,6 +280,7 @@ impl Projs {
         v.extend(textures_of(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_b(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
+        v.extend(textures_of_d(t).iter().map(|n| n.to_string()));
         v
     }
 
@@ -388,6 +402,10 @@ impl Projs {
                 entity_shader: 0,
                 // No cursor UI yet: the money trough's hover (`TryInteractingWithMoneyTrough`) is never on.
                 money_trough: 0,
+                // `NPC.ShouldEmpressBeEnraged()` is `Main.dayTime` outside a remix world (the snapshot carries no remix
+                // flag nor the remix rage state: plan 69, 7d4 status); `Main.time` from the dump, held.
+                empress_enraged: self.day_time,
+                world_time: self.world_time,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

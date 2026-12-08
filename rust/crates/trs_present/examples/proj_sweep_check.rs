@@ -162,6 +162,10 @@ fn main() {
             // `TryInteractingWithMoneyTrough` (525/960) returns 0 in the probe: `gameMenu` in three states, the local
             // player out of range in the fourth.
             money_trough: 0,
+            // The probe sets neither `Main.dayTime` nor `Main.time` in this mode: their start values (Main.cs 1254, 1256:
+            // true, 13500), not a remix world, so `NPC.ShouldEmpressBeEnraged()` is `Main.dayTime`, true.
+            empress_enraged: true,
+            world_time: 13500.0,
         };
         let mut out = Vec::new();
         let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);
