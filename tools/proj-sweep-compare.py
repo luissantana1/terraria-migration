@@ -20,7 +20,9 @@ Per type (four draw states), the statuses:
 import importlib.util
 import json
 import os
+import math
 import re
+import struct
 import sys
 from collections import Counter
 
@@ -79,11 +81,23 @@ def norm(row):
     }
 
 
+def f32(v):
+    return struct.unpack("<f", struct.pack("<f", v))[0]
+
+
 def same(a, b):
     if isinstance(a, list):
         return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
-    if isinstance(a, float) or isinstance(b, float):
-        return abs(a - b) <= ndc.CLOSE
+    num = (int, float)
+    if isinstance(a, num) and isinstance(b, num) and not isinstance(a, bool) and not isinstance(b, bool) and a != b:
+        # Plan 69 (7d3c): both sides print float32 values (vanilla with 9 digits, the port with the shortest round-trip
+        # form), so the same float32 can print differently past the absolute tolerance when it is large (10798.4072 and
+        # 10798.407), and the checker's per-axis scale (`dst / src`) can be one float32 step off the drawn value; a
+        # difference of up to two float32 steps (2^-22 relative) is the same value. NaN equals NaN only when both sides draw NaN (vanilla's spear extension
+        # with an owner whose `itemAnimationMax` is 0).
+        if math.isnan(a) or math.isnan(b):
+            return math.isnan(a) and math.isnan(b)
+        return abs(a - b) <= ndc.CLOSE or abs(f32(float(a)) - f32(float(b))) <= 2.0 ** -22 * max(abs(a), abs(b))
     return a == b
 
 

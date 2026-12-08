@@ -183,7 +183,7 @@ fn v3_byte(v: f32) -> u8 {
 }
 /// `Lighting.GetColor(x, y, oldColor)` (Lighting.cs 202): the tile's light times the colour. The draw input carries the
 /// light as a colour; its channels are the engine's vector times 255.
-fn light_times(p: &ProjDraw, env: &ProjEnv, x: i32, y: i32, old: Rgba) -> Rgba {
+pub(crate) fn light_times(p: &ProjDraw, env: &ProjEnv, x: i32, y: i32, old: Rgba) -> Rgba {
     let l = match env.light_at {
         Some(f) => f(x, y),
         None => p.light,

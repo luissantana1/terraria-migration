@@ -26,7 +26,7 @@ use std::cell::RefCell;
 use trs_world::rng::UnifiedRandom;
 
 use crate::npc_draw::{clerp, cmul, wrapped_lerp, Rgba};
-use crate::proj_draw_tables::{alpha_case, draw_case, is_a_phaseblade, proj_frames};
+use crate::proj_draw_tables::{alpha_case, draw_case, is_a_phaseblade};
 
 /// One entry of a projectile's trail (snapshot version 10, the trail side table): `oldPos[k]`, `oldRot[k]`,
 /// `oldSpriteDirection[k]`, newest first as vanilla's arrays.
@@ -47,6 +47,8 @@ pub struct ProjTrailPoint {
 pub struct ProjOwner {
     /// The slot (`whoAmI`).
     pub index: i32,
+    /// `active` (7d3c, 595): true for a player of the snapshot's player table, false for a fresh `Player`.
+    pub active: bool,
     /// `position`, `width`, `height`, `velocity`, `direction`, `gravDir`, `dead` (the entity row).
     pub position: [f32; 2],
     pub width: i32,
@@ -115,6 +117,7 @@ impl Default for ProjOwner {
     fn default() -> Self {
         ProjOwner {
             index: 255,
+            active: false,
             position: [0.0; 2],
             width: 20,
             height: 42,
@@ -255,6 +258,9 @@ pub struct ProjEnv<'a> {
     pub game_paused: bool,
     /// `Main.CurrentDrawnEntityShader` (623): the dye shader of the drawn entity; 0 until the dye shaders (7g).
     pub entity_shader: i32,
+    /// The result of `TryInteractingWithMoneyTrough` (525/960, 7d3c): the local player's hover over the projectile (0 none,
+    /// 1 in range, 2 hovered). It is the client's input UI, not a draw; 0 until the client has a cursor UI.
+    pub money_trough: i32,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -267,6 +273,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     tile_frame_seed: 0,
     game_paused: false,
     entity_shader: 0,
+    money_trough: 0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1136,7 +1143,7 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
     if r != Route::Generic {
         return r;
     }
-    let (tex_w, tex_h) = tex_size;
+    let (tex_w, _) = tex_size;
     let t = p.proj_type;
     // 30158-30166.
     let mut projectile_color = p.light;
@@ -1147,18 +1154,12 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
         projectile_color = WHITE;
     }
     let (num151, num152, num153) = offsets(p, tex_w);
-    let mut flip = flip_of(p);
+    let flip = flip_of(p);
     if p.ai_style == 1 && ai1_feature(p, 2) {
         if let Some(sheet) = sheets.extra91 {
             phoenix_sparkle(p, sheet, out);
         }
     }
-    // The body's position, as vanilla writes it in every draw of the final branch.
-    let pos = [
-        p.position[0] - p.screen[0] + num153 + num152 as f32,
-        p.position[1] - p.screen[1] + (p.height / 2) as f32 + p.gfx_offset_y,
-    ];
-    let origin = [num153, (p.height / 2 + num151) as f32];
     // 31748-33039: the final branch's cases, part 1 (7d3a).
     let ctx = crate::proj_draw_cases_a::Ctx { tex, tex_size, projectile_color, num151, num152, num153, flip, env };
     match crate::proj_draw_cases_a::draw(p, &ctx, out) {
@@ -1172,37 +1173,8 @@ pub fn draw_env(p: &ProjDraw, tex: TextureId, tex_size: (i32, i32), sheets: &She
         crate::proj_draw_cases_a::CaseResult::Waiting => return Route::Waiting,
         crate::proj_draw_cases_a::CaseResult::NotHere => {}
     }
-    let frames = proj_frames(t);
-    if frames > 1 {
-        // 35048-35161: the frame draw.
-        let num481 = tex_w;
-        let num482 = tex_h / frames;
-        let y25 = num482 * p.frame;
-        let x15 = 0;
-        let (alpha14, _) = get_alpha_with_alpha(p, projectile_color);
-        let src = [x15 as f32, y25 as f32, num481 as f32, (num482 - 1) as f32];
-        out.push(sprite(tex, src, pos, alpha14, p.rotation, origin, [p.scale, p.scale], flip));
-        return Route::Generic;
-    }
-    // 35567-35624: the single-sheet draw of a non-bobber.
-    if p.owner_hit_check && p.owner.grav_dir == -1f32 {
-        if p.owner.direction == 1 {
-            flip = true;
-        } else if p.owner.direction == -1 {
-            flip = false;
-        }
-    }
-    let src = [0f32, 0f32, tex_w as f32, tex_h as f32];
-    // `GetAlpha` may write `proj.alpha` (254, 575, 596, 659); the glow below reads the written value.
-    let (body, alpha_after) = get_alpha_with_alpha(p, projectile_color);
-    out.push(sprite(tex, src, pos, body, p.rotation, origin, [p.scale, p.scale], flip));
-    if p.glow_mask != -1 {
-        if let Some((glow, _)) = sheets.glow {
-            let color121 = [250, 250, 250, alpha_after.clamp(0, 255) as u8];
-            out.push(sprite(glow, src, pos, color121, p.rotation, origin, [p.scale, p.scale], flip));
-        }
-    }
-    Route::Generic
+    // 34737-35770: the rest of the final branch, its shared draws included (7d3c).
+    crate::proj_draw_cases_c::draw(p, &ctx, sheets, out)
 }
 
 #[cfg(test)]
@@ -1353,5 +1325,28 @@ mod tests {
         // 443 draws twice with no extra sheet.
         assert_eq!(draw(&ProjDraw { ai_style: 77, ..base(443) }, TextureId(1), (38, 152), &Sheets::default(), &mut out), Route::Generic);
         assert_eq!(out.len(), 2);
+    }
+
+    /// 7d3c: the rest of the final branch (34737-35770) is drawn by `proj_draw_cases_c` but 466, 580, 445, 1093, 1112,
+    /// 1118, 1025, 966, the bobbers and 1101/1102; a spear (aiStyle 19) draws through `DrawProj_Spear`.
+    #[test]
+    fn final_branch_cases_part_3() {
+        for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (445, 75, 34817), (1093, 67, 34903), (1025, 197, 35084), (966, 53, 35153), (1101, 3, 35621)] {
+            assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Case(line), "type {t}");
+        }
+        assert_eq!(route(&ProjDraw { ai_style: 61, bobber: true, ..base(360) }).ne(&Route::Generic), true);
+        for (t, a) in [(398, 26), (385, 65), (111, 26), (47, 19), (301, 3), (312, 1), (604, 115)] {
+            assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Generic, "type {t}");
+        }
+        // 47 (a spear without an extension box): one body draw, flipped by the owner's facing, origin at the sheet's width.
+        let mut out = Vec::new();
+        assert_eq!(draw(&ProjDraw { ai_style: 19, ..base(47) }, TextureId(1), (40, 40), &Sheets::default(), &mut out), Route::Generic);
+        assert_eq!(out.len(), 1);
+        assert!(out[0].flip_x);
+        assert_eq!(out[0].origin, [40f32, 0f32]);
+        // 326 draws its body and four `TileFrameSeed` copies.
+        let mut out = Vec::new();
+        assert_eq!(draw(&ProjDraw { ai_style: 14, ..base(326) }, TextureId(1), (14, 14), &Sheets::default(), &mut out), Route::Generic);
+        assert_eq!(out.len(), 5);
     }
 }

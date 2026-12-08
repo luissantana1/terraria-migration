@@ -10,6 +10,7 @@ type "draws generic" when it can take no draw case and no GetAlpha case; otherwi
 The cases are grouped by the sub-steps of plan 69's 7d table (by the pristine line of the case):
   7d5a 28421-29599, 7d5b 29600-30698, 7d4 30699-31747, 7d3a 31748-33039, 7d3b 33040-34399, 7d3c 34400-35770;
   the sword switch of 28655-28700 (the `DrawProj_*` swings) is 7d6; GetAlpha cases are their own group.
+Since 7d3c the walk stops at a ported terminal case (`gpdt.reachable_draw_cases`), as the generated dispatch does.
 Port side (with --status): the sweep's statuses (PASS, ...).
 """
 import importlib.util
@@ -62,7 +63,8 @@ def main(argv):
     rows = {}
     for t, kv in sorted(types.items()):
         facts = {"type": t, "ai": int(kv["aiStyle"]), "bobber": kv["bobber"] == "1", "sets": sets, "despawn": despawn.get(t, 0)}
-        d = [ln for ln, tree in dcases if gpdt.ev(tree, facts) is not False]
+        # Plan 69 (7d3c): the walk of the generated dispatch, which stops at a ported terminal case.
+        d = gpdt.reachable_draw_cases(facts)
         a = [ln for ln, tree in acases if gpdt.ev(tree, facts) is not False]
         rows[t] = (d, a)
     generic = [t for t, (d, a) in rows.items() if not d and not a]

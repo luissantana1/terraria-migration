@@ -159,6 +159,9 @@ fn main() {
             tile_frame_seed: kv["tileFrameSeed"].parse().unwrap(),
             game_paused: false,
             entity_shader: 0,
+            // `TryInteractingWithMoneyTrough` (525/960) returns 0 in the probe: `gameMenu` in three states, the local
+            // player out of range in the fourth.
+            money_trough: 0,
         };
         let mut out = Vec::new();
         let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);

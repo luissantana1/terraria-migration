@@ -33,6 +33,10 @@
 //! `Main.TileFrameSeed` (1094/1113, stepped once per drawn frame as `Main.DoDraw` steps it), the draw-time `Main.rand`
 //! (896, 623; the same draw stream as 1099), `Main.gamePaused` false and `Main.CurrentDrawnEntityShader` 0 (no dye
 //! shaders before 7g).
+//!
+//! The cases of 7d3c (`trs_present::proj_draw_cases_c`, the rest of the final branch) add their sheets (`textures_of_c`),
+//! the owner's `active` (true for a player-table row; 595), the same `TileFrameSeed` (312, 326-328) and the money
+//! trough's interaction result 0 (525/960: the client has no cursor UI yet).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,6 +57,7 @@ use trs_present::proj_draw::{draw_env, ProjDraw, ProjEnv, ProjOwner, ProjTrailPo
 use trs_present::npc_draw_boss::TileFrameSeed;
 use trs_present::proj_draw_cases_a::textures_of;
 use trs_present::proj_draw_cases_b::textures_of as textures_of_b;
+use trs_present::proj_draw_cases_c::textures_of as textures_of_c;
 use trs_present::proj_trail_readers::is_trail_reader;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::rng::UnifiedRandom;
@@ -86,6 +91,7 @@ pub fn owner_of(players: &[EntitySnap], table: &[PlayerSnap], slot: i32) -> Proj
     let owned = t.owned_counts;
     ProjOwner {
         index: slot,
+        active: true,
         position: [r.x, r.y],
         width: r.width,
         height: r.height,
@@ -260,6 +266,7 @@ impl Projs {
         }
         v.extend(textures_of(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_b(t).iter().map(|n| n.to_string()));
+        v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
         v
     }
 
@@ -379,6 +386,8 @@ impl Projs {
                 // The native client does not pause; no dye shaders before 7g.
                 game_paused: false,
                 entity_shader: 0,
+                // No cursor UI yet: the money trough's hover (`TryInteractingWithMoneyTrough`) is never on.
+                money_trough: 0,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {
