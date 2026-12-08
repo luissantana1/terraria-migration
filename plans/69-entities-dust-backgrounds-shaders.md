@@ -4469,3 +4469,134 @@ light (976's per-point light as the uniform value), the golf balls resting in th
   535, 644, 764, 856, 857, 908, 602; 460, 600, 632, 642, 651; 350/351, 601, the client's `Main.DiscoR/G/B` clock, the
   `DespawnItemIcon`, `TryPetting` and money-trough interactions.
 - **Not done here:** 7d5a (waits for the user), no client run.
+
+## 7d5a status (2026-12-08): the early special branches (Main.cs 28421-29746): 1034 PASS
+
+Started by the user (2026-12-08). The census put 44 source cases and 163 first-blocked types here (28430-29591, the
+`DrawProj_*` switch of 28655-28703 excluded: 7d6). The type list of 29591 is in the range (the sub-step table put the
+"372/383/396/403/404 group" under 7d5b; its line is 29591, so the census and this sub-step took it).
+
+**Probe** (`DrawRecordProbe.cs`, `ProbeProjSweepAll`): (1) the 18 whips threw `KeyNotFoundException` because the sweep never
+built `ContentSamples` (`Projectile.FillWhipControlPoints` reads `ContentSamples.ItemsByType[owner.HeldItem.type]`); the
+probe now calls `ContentSamples.Initialize()` as `Main.Initialize` does (Main.cs 6620). New vanilla runs **`w1`/`w2`**:
+records and logs identical, THROWS 21 -> 3 (456, 908, 995 as before); the unchanged port (HEAD 5a0483c) on them:
+`V1=w1 V2=w2 proj-check.sh w0`: **types 1136; PASS 914**, DRAW 0, NO_PORT_PATH 222, THROWS 3, UNSTABLE 0, the passing list
+identical to `tools/proj-sweep-status.json`. (2) The `[draw-state] proj` line now also prints the owner's
+`GetArmPosition()` (`ownerArm`, the kites' anchor) and `Main.WindForVisuals` (`wind`); runs **`x1`/`x2`**: identical to each
+other, their records byte-identical to `w1`'s (only the log lines gained the two fields). Every check below uses
+`V1=x1 V2=x2`. The whips still record nothing: see below.
+
+**Ported** in `trs_present::proj_draw_early` (new module, ~1,500 lines), called first by `proj_draw::draw_env` (before the
+generic preamble, where vanilla's early branches sit); it returns or goes on with `polePosX/Y` (`Ctx::pole_pos`), in
+vanilla's order and float order:
+- 229 (draws nothing), 734 (the void lens, `VoidLensHelper.DrawToDrawData`; `TryInteractingWithVoidLens` is the local
+  player's hover: its result is the input `ProjEnv::void_lens`, 0 in the client and the probe, as the money trough's);
+- `mountedCenter` with the mount 52 offset; the yoyo string of `aiStyle` 99 (28456) with `Player.ApplyItemPositionOffsetFromMount`
+  (Player.cs 52105, from the `ProjOwner` fields: only mount 54 moves the point) and `Main.TryApplyingPlayerStringColor`
+  (`WorldGen.paintColor`, dye 27 `Main.DiscoR/G/B`, dye 29 the mouse-text pulse and three `Main.rand` per link);
+- `DrawKite` (`aiStyle` 160, Main.cs 37941-38396: the string from `GetArmPosition()`, the tail along `oldPos` / `oldRot` /
+  `oldSpriteDirection`, `Main.WindForVisuals` as `ProjEnv::wind_for_visuals`, `netOffset` 0) and `DrawMultisegmentPet`
+  (`aiStyle` 174, 37875-37939);
+- 1020 `DrawContinuousTrail` (the owner's `cPet`), 1024 and 1026 `DrawTrail` (28391-28419), 1117 (28602), 923, 950, 888
+  `DrawTwinsPet`, 874 `DrawMurderAurora`, 871 (the pellet storms, `AI_172_GetPelletStormInfo` inlined, `AI_171_GetColor`);
+- the bobber's fishing line (28905, `DrawProj_FishingLine`, Main.cs 36294-36527: its case line is in this range, so it is
+  ported here, not in 7d6) and the bobber block of the final branch (35512, in `proj_draw_cases_c`: the caught item
+  `Item_<ai[1]>`, its first `IsFood` cell, by `polePosX/Y`);
+- the hook, chain and rope draws of the `else if` chain 28909-29746: 32, 73, 186, 74 (`Chain9` with `Chain8`'s size, as
+  vanilla), 171, 475, 505/506 (the hanging ropes), 165, 393-395, 230-235 (`GemChain_n`), 753, 865, 935, 256 (back toward the
+  owner's centre), 322, 315, 331, 332 (four lit cells), and the type list of 29591 but 383.
+Helpers: `Lighting.GetColor(x, y, oldColor)` is `ProjEnv::light_old` (`None`: the tile light times the colour, alpha 255, what
+vanilla computes in a world; the checker passes the probe's own: under `Main.gameMenu`, its white states, vanilla returns
+`oldColor` unchanged, alpha included); `Lighting.AddLight` inside the draw (332's links, 488's chain) is
+`ProjEnv::add_light`: the client collects the calls (`Projs::take_lights`) and `main.rs` hands them to the light engine after
+the projectile draw, before the next light frame, as vanilla's next lighting pass takes them (the sweep's recorder does not
+see lights; a unit test covers the calls).
+
+**Left unported** (still routed by the dispatch; 13 source cases, 43 types):
+- the whips (`aiStyle` 165, 28578; 841, 847-849, 912-915, 952, 1028-1035, 1104): `DrawWhip` and its 16 `DrawWhip_*`
+  helpers draw through `spriteBatch.Draw` in methods the probe's recorder does not rewrite (`tools/rewriter`'s
+  `IsDrawRecordMethod`: `DrawNPC*`, `DrawProj`, `DrawProjDirect*`, `DrawDust`, `EntitySpriteDraw`, `DrawGore*`); vanilla's
+  record holds 0 sprites for 17 of them (1034 only its `Extra_98` stars). Besides, the probe's fresh owner has
+  `itemAnimationMax` 0, so `GetWhipSettings`' `timeToFlyOut` is 0 and every control point NaN. (Probe.)
+- 917 (`DrawProj_CoolWhipMinion`) and 927 (`DrawProj_PiercingStarlight`): the same recorder gap (`spriteBatch.Draw` in a
+  `DrawProj_*` method; vanilla records 0 sprites). (Probe.)
+- the vertex-strip trails: 34 (`FlameLashDrawer`), 16 (`MagicMissileDrawer`), the gem staff shots 121-126, 597, 1120
+  (`GemStaffShotDrawer`), 106 (`LightDiscDrawer`), 933/1100 (`FinalFractalHelper`), 79 (`RainbowRodDrawer`), 946
+  (`EmpressBladeDrawer`, then `DrawProj_EmpressBlade`). (7g.)
+- 1091 (28602): `Projectile.GetLightningColor` reads the world's `moreLightningSeed` and `noLightningSeed` (`WorldFile`
+  header, version 323), which `trs_world`'s loader does not read. (Data.)
+- 383 (29591's list): its draw writes `proj.localAI[1]` and `localAI[2]` (a running average of the velocity, read by the
+  next frame's draw): a per-projectile value the client would have to keep across frames. (User decision.)
+- 541, 545, 546, 551, 560, 564 (28456, `DRAW_PORTED_EXCEPT`): the port draws their strings as vanilla, but in one sweep
+  state each the last link is `(int)num5 == 0` px high; the checker prints the scale as `dst / src` = 0 / 0 (NaN) where
+  vanilla's record has `[1, 1]` (proof: `proj 546sl` link 849, `src [0, 0, 12, 0]`, every other field equal; same for 541s0,
+  545sl, 551s0, 560s0, 564sm/sa). Not a precision artefact but an unobservable scale; routed until the user decides how the
+  checker reports a zero-extent source (the comparer is unchanged). (User decision.)
+
+**Draw-time `Main.rand`:** the string dye 29 (`TryApplyingPlayerStringColor`) draws from `ProjDraw::rand` (the client's
+projectile draw stream); `VALIDATION_RULES.md`, the draw-time row, has a 7d5a sentence. No new client clock: dye 27 reads
+`Main.DiscoR/G/B` (the world view's `anim.disco`, still held at vanilla's start: the 7d2b open item), dye 29 the 2026-12-08
+mouse-text pulse.
+
+**Dispatch** (`tools/gen-proj-draw-tables.py`): `DRAW_PORTED_7D5A` (the 33 lines above, 35512 included);
+`DRAW_PORTED_TERMINAL_7D5A` (28430, 28434, 28573, 28584, 28602, 28792, 28825, 28849, 28854, 28859); `DRAW_PORTED_EXCEPT`
+gains 29591: [383], 28456: [the six yoyos], 28602: [1091]. New: **`DRAW_CHAINS`** (`(28905, 30154)`): an `else if` chain; a
+type that certainly takes a ported member (its condition evaluated with unknown atoms false) skips the chain's later
+members (the hooks of `aiStyle` 7 at 29747, the flails 30051, 30154), in the generated `draw_case` (a `chain_28905` flag) and
+in the census (`reachable_draw_cases`); `check_chains` verifies the members are `else if` lines. 51 unported draw cases
+remain. **Generated code fix on the way:** an `EXCEPT` type inside a chain member is negated as `!(t == 383)`.
+
+**Client** (`trs_client/src/projectiles.rs`): requests `proj_draw_early::textures_of` (`textures_of_e`), `Images/FishingLine`
+for yoyos and bobbers, `Images/Item_<ai[1]>` for a bobber at `ai[0]` 1; `add_light` collected per frame, `light_old` `None`
+(the light map), `wind_for_visuals` the world view's wind, `void_lens` 0. `main.rs` forwards the lights to the engine. The
+generated list has 1033 types.
+
+| Check | Result |
+|---|---|
+| Sweep (`V1=x1 V2=x2 proj-check.sh e5`) | **types 1136; PASS 1034** (was 914), DRAW 0, NO_PORT_PATH 102, THROWS 3, UNSTABLE 0 |
+| Batches | chains `e1` 955; strings, fishing line, bobbers `e3` 996; kites, pets `e4` 1023; the rest `e5` 1034; each grows the list and loses none |
+| Passing list | grows by 120, loses none: 32, 73, 74, 165, 171, 186, 229, 230-235, 256, 315, 322, 331, 332, 360-366, 372, 381, 382, 393-396, 403, 404, 446, 475, 486-489, 505, 506, 534, 542-544, 547-550, 552-559, 561-563, 603, 646-649, 652, 734, 753, 760, 766-771, 775, 822-824, 826-830, 838-840, 843-846, 850, 852, 853, 865, 871, 874, 883, 887, 888, 893, 923, 935, 950, 986-993, 999, 1020, 1024, 1026, 1058, 1079, 1117 |
+| Tests | `cargo test --release -q -p trs_present -p trs_client -p trs_world`: 200, 27 and 47 passed (new: `proj_draw_early::tests` hook chains, chain lights, string colour and mount offset, kites/pets/whips, singles and routes) |
+| NPC sweep (`V1=j1 V2=j2 check.sh e5`) | 685 PASS, unchanged |
+| Flag-off `world_snapshot` (2145,274 960x540 1 12:00) | `cmp` with `base.png`: identical |
+| Generators | `gen-proj-draw-tables.py --check`, `gen-proj-ported-draw.py --check` (1033 types), `gen-proj-trail-readers.py --check`, `gen-npc-trail-readers.py --check`: up to date |
+
+**Limits.** The sweep's four states: a fresh owner at the origin (no mount: `ApplyItemPositionOffsetFromMount` and the mount 52
+offset swept only as no-ops; `holdStyle` 0, so the fishing line itself (28905) is not drawn in the sweep, only the bobber block
+with `polePosX/Y` 0: the line is ported literally and shares the yoyo string's loop; no string dye; `cPet` 0), `ai[0]` 0/1
+(393-395 draw their chain only at `ai[0]` 5; 1020's continuous trail at the probe's straight `oldPos`), uniform light (the
+chains' per-tile light compared as the uniform value), wind 0, `timeForVisualEffects` 1234. No client run (the play test
+waits for the quiet machine).
+
+## Handoff (after 7d5a)
+
+- **Numbers.** Projectile sweep **1034 PASS** of 1,136 (status `e5`, vanilla `x1`/`x2`, copied to
+  `tools/proj-sweep-status.json`), DRAW 0, NO_PORT_PATH 102, THROWS 3, UNSTABLE 0. NPC sweep 685 PASS. Flag-off snapshot
+  identical. Client draw list 1033 types. **Use `V1=x1 V2=x2 reports/tmp-7c/bin/proj-check.sh <label>`** from now on (the
+  probe changed; `p1`/`p2` lack the whips' samples and the `ownerArm`/`wind` fields).
+- **Census after 7d5a** (`tools/gen-proj-port-status.py reports/tmp-7c/probe-sweep/proj-sweep-x1.log --status
+  tools/proj-sweep-status.json`, the unported cases only, walking terminal cases and the `else if` chain as the dispatch):
+  98 types with a draw case; 4 with only a GetAlpha case (350, 351, 601, 602).
+
+  | Sub-step | First draw case | Any case in it | Cases left (source) |
+  |---|---|---|---|
+  | 7d3a | 5 | 5 | 4 (32223, 32697 for 460/600, 32928, 32957) |
+  | 7d3b | 10 | 10 | 4 (33040 537, 33076 456, 33138 656/657, 33808 for 535/644/764/856/857/908) |
+  | 7d3c | 10 | 10 | 8 (34737 466, 34779 580, 34817 445, 34903 for 1093/1112/1118, 35084 1025, 35153 and 35174 966, 35621 1101/1102) |
+  | 7d4 | 1 (1049) | 3 (933, 1049, 1100) | 1 (30699 for 933/1049/1100) |
+  | 7d5a | 43 | 43 | 13 (28456 for 6 yoyos, 28578 whips, 28602 for 1091, 28705, 28709, 28713, 28755, 28759, 28763, 28767, 28782, 28787, 29591 for 383) |
+  | 7d5b | 16 | 16 | 8 |
+  | 7d6 | 13 | 13 | 13 |
+
+  7d5b's 16: 13, 23, 25, 26, 35, 63, 154, 221, 247, 262, 271, 273, 481, 757, 947, 948 (the plain `aiStyle` 7 hooks at 29747,
+  262, 273, 481, 271, the flails 30051, 30154, 221 at 30646); the 24 hook types that also had a 29747 case are drawn by their
+  ported chain member.
+- **Questions for the user (open):** (1) the checker's scale for a zero-height source (the six yoyos); (2) 383's draw-side
+  `localAI[1]`/`localAI[2]` (a client-kept per-projectile value); (3) extend `tools/rewriter`'s draw-record method set to
+  `DrawWhip*`, `DrawProj_*` (whips, 917, 927; also 7d6's swings if they draw through `spriteBatch.Draw`) and give the probe a
+  state with a holding owner (`itemAnimationMax` > 0), or leave the whips unchecked; (4) whether `trs_world` should read the
+  lightning seed flags (1091).
+- **Still open:** the 43 types above; earlier: the 10 of 7d3c, 537, 456, 656/657, 535, 644, 764, 856, 857, 908, 602; 460,
+  600, 632, 642, 651; 933, 1049, 1100; 350/351, 601, the client's `Main.DiscoR/G/B` clock (now also the string dye 27), the
+  `DespawnItemIcon`, `TryPetting`, money-trough, void-lens and golf interactions.
+- **Not done here:** 7d5b (waits for the user), no client run.
