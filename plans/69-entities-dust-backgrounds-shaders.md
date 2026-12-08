@@ -4364,8 +4364,8 @@ for the quiet machine).
   | 7d5b | 16 | 48 | 8 |
   | 7d6 | 13 | 13 | 13 |
 
-  The 19 types with a 7d3c case whose first case is earlier are the bobbers (their 7d5a fishing-line case first) and types
-  of 7d4/7d5 that also reach a 7d3c case.
+  The 19 types with a 7d3c case whose first case is earlier are all bobbers (`aiStyle` 61: 360-366, 381, 382, 760, 775,
+  986-993): the 7d5a fishing-line case (28905) first, then the bobber block (35512).
 - **For 7d4 and later:** the final branch is ported to its end (`proj_draw_cases_a/b/c`); later sub-steps port the earlier
   branches. The bobber block (35512) waits for 7d5a's `polePosX/Y`. A `LocalPlayer.miscCounter` input would unlock 1025 and
   1101/1102 (needs the user's decision on a client-kept counter); the held item's `scale` in `PlayerSnap` would unlock 445;
