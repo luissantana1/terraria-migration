@@ -19,7 +19,9 @@ use trs_assets::{AssetRoot, Texture};
 use trs_present::bg_layers::{draw_background_layers, LayerEnv};
 use trs_present::bg_state::{self, BgState, BgWorld, DesertSets, Scene, Screen};
 use trs_present::bg_surface::{draw_bg_prelude, draw_surface_bg, SheetSizes, SurfaceEnv, SurfaceGeo, SurfaceIds};
+use trs_present::bg_world::WorldBgIds;
 use trs_world::rng::UnifiedRandom;
+use trs_world::World;
 
 use crate::world_view::WorldView;
 
@@ -30,12 +32,15 @@ const RAND_SEED: i32 = 20261208;
 /// `Images/Background_<n>` runs to n = 343 in the install; the scan stops one past it.
 const SHEET_SCAN: usize = 400;
 
-/// The inputs the layer lacks (stand-ins, 7f1c). Each has a default; 7f2 names the real source of each.
+/// The inputs of the layer. From the world file (7f2, [`BgInputs::from_world`]): the header's columns and styles, the
+/// world id and the `setBG` ids. Still stand-ins (each has a default): the zone flags and tile counts, the clock's day
+/// rate, the wind, the cloud and fog state, the shimmer and the menu flags. See plan 69, "7f2 status".
 #[derive(Clone, Debug, PartialEq)]
 pub struct BgInputs {
-    /// Zone flags and tile counts (`Main.PlayerSceneMetrics`): all false and 0. (7f2: the local player's zones.)
+    /// Zone flags and tile counts (`Main.PlayerSceneMetrics`): all false and 0. (Stand-in: 7f2 left the local player's
+    /// zones and the tile counts open.)
     pub scene: Scene,
-    /// The world's background ids and cave/tree columns (`WorldGen.treeBG1..4`, the header rows). (7f2: the world header.)
+    /// The world's background ids and cave/tree columns (`WorldGen.treeBG1..4`, the header rows). (7f2: from the world.)
     pub cave_back_x: [i32; 4],
     pub cave_back_style: [i32; 4],
     pub tree_x: [i32; 4],
@@ -47,10 +52,11 @@ pub struct BgInputs {
     pub hallow_bg: i32,
     pub tree_bg: [i32; 4],
     pub desert: DesertSets,
-    /// `SurfaceIds` (the surface draw's background ids). Zero is sheet 0 for every slot. (7f2: the world's ids.)
+    /// `SurfaceIds` (the surface draw's background ids). (7f2: from the world's `setBG` ids; `cloudBG` is the constant.)
     pub ids: SurfaceIds,
     /// `Main.dayRate`, `Main.windSpeedCurrent`, `Main.cloudBGActive`, `SkyManager.ProcessCloudAlpha()`,
-    /// `Main.GraveyardVisualIntensity`, `Main.mouseTextColor`. (7f2: the clock, the wind, the cloud and the fog state.)
+    /// `Main.GraveyardVisualIntensity`, `Main.mouseTextColor`. Stand-ins (see the module note): the day rate defaults to
+    /// vanilla's 1 (`Main.dayRate = 1`, Main.cs 750).
     pub day_rate: i32,
     pub wind_speed_current: f32,
     pub cloud_bg_active: f32,
@@ -72,6 +78,36 @@ pub struct BgInputs {
     pub off_screen_range: i32,
 }
 
+impl BgInputs {
+    /// The inputs the world gives (plan 69, 7f2): the header's cave and tree columns and styles, the ice, jungle and
+    /// hell styles, `Main.worldID`, and the `setBG` ids (`ids`, from [`world_ids`]). Everything else is the default.
+    /// `Main.treeX[3]` and `Main.caveBackX[3]` are not in the file; the state never reads them.
+    pub fn from_world(w: &World, ids: &WorldBgIds) -> Self {
+        let h = &w.header_bg;
+        BgInputs {
+            cave_back_x: [h.cave_back_x[0], h.cave_back_x[1], h.cave_back_x[2], 0],
+            cave_back_style: h.cave_back_style,
+            tree_x: [h.tree_x[0], h.tree_x[1], h.tree_x[2], 0],
+            ice_back_style: h.ice_back_style,
+            jungle_back_style: h.jungle_back_style,
+            hell_back_style: h.hell_back_style,
+            world_id: h.world_id,
+            jungle_bg: ids.jungle_style,
+            hallow_bg: ids.hallow_style,
+            tree_bg: ids.tree_bg,
+            desert: ids.desert_sets(),
+            ids: ids.surface_ids(),
+            ..BgInputs::default()
+        }
+    }
+}
+
+/// The world's background ids from its header's `setBG` bytes (`WorldGen.setBG`, plan 69 7f2). `None` for a file that
+/// has no `setBG` bytes (before file version 323): the layer keeps its stand-in inputs then.
+pub fn world_ids(w: &World) -> Option<WorldBgIds> {
+    w.header_bg.set_bg.as_ref().map(WorldBgIds::from_set_bg)
+}
+
 impl Default for BgInputs {
     fn default() -> Self {
         BgInputs {
@@ -87,8 +123,8 @@ impl Default for BgInputs {
             hallow_bg: 0,
             tree_bg: [0; 4],
             desert: DesertSets::default(),
-            ids: SurfaceIds::default(),
-            day_rate: 0,
+            ids: WorldBgIds::default().surface_ids(),
+            day_rate: 1,
             wind_speed_current: 0.0,
             cloud_bg_active: 0.0,
             process_cloud_alpha: 0.0,
@@ -184,6 +220,18 @@ impl Background {
             ticks: 0,
             preferred_style: 0,
         }
+    }
+
+    /// Takes the world's background rows (7f2, [`BgInputs::from_world`]) and starts the forest animation from the world's
+    /// sheets (vanilla's `setBG` sets `treeMntBGSet1..4` when the world loads). Returns false, and keeps the stand-ins,
+    /// when the file has no `setBG` bytes.
+    pub fn set_world(&mut self, w: &World) -> bool {
+        let Some(ids) = world_ids(w) else {
+            return false;
+        };
+        self.inputs = BgInputs::from_world(w, &ids);
+        self.state.tree_mnt_bg_set = ids.tree_mnt_bg_set;
+        true
     }
 
     fn with_missing(mut self, missing: usize) -> Self {

@@ -21,6 +21,7 @@ pub mod bg_layers;
 pub mod bg_offsets_table;
 pub mod bg_state;
 pub mod bg_surface;
+pub mod bg_world;
 pub mod cantalk;
 pub mod npc_cantalk;
 pub mod npc_draw;

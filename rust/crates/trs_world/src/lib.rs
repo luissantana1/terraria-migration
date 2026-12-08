@@ -33,6 +33,31 @@ pub struct World {
     /// `Projectile.GetLightningColor` of 1091 reads both: plan 69, 7d5a follow-up).
     pub more_lightning_seed: bool,
     pub no_lightning_seed: bool,
+    /// The world header's background rows (plan 69, 7f2): `Main.moonType`, the tree and cave columns and styles, the
+    /// ice, jungle and hell styles, `Main.worldID`, and the `WorldGen.setBG` bytes.
+    pub header_bg: HeaderBg,
+}
+
+/// The background rows of the world header (`WorldFile.LoadWorldFlags`, plan 69, 7f2). Vanilla reads them as `Main`
+/// statics; the file holds them as these values. `treeX` and `caveBackX` have three entries in the file (their fourth
+/// entry is not in the file, and nothing reads it).
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct HeaderBg {
+    /// `Main.worldID`.
+    pub world_id: i32,
+    /// `Main.moonType`.
+    pub moon_type: u8,
+    pub tree_x: [i32; 3],
+    pub tree_style: [i32; 4],
+    pub cave_back_x: [i32; 3],
+    pub cave_back_style: [i32; 4],
+    pub ice_back_style: i32,
+    pub jungle_back_style: i32,
+    pub hell_back_style: i32,
+    /// `WorldGen.setBG(0..12, style)` as the file holds them (the `setBG` bytes 0-7 after the Cobalt, Mythril and
+    /// Adamantite tiers, then 8, 9 and 10-12). Read for file versions 323 and later, the path that reaches the end of
+    /// the header; `None` before that (the header's end is not checked there, so these bytes are not read).
+    pub set_bg: Option<[u8; 13]>,
 }
 
 impl World {
@@ -49,6 +74,7 @@ impl World {
             tenth_anniversary_world: false,
             more_lightning_seed: false,
             no_lightning_seed: false,
+            header_bg: HeaderBg::default(),
         }
     }
 

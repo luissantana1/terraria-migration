@@ -48,6 +48,9 @@ fn main() {
     let mut npcs = Npcs::from_env();
     // TRS_BG=1 (plan 69, 7f1c): the background state ticks with the frames; nothing is drawn yet (7f3).
     let mut bg = Background::from_env();
+    if let Some(b) = bg.as_mut() {
+        b.set_world(&view.world);
+    }
     let entity_alpha: f32 = std::env::var("TRS_ENTITY_ALPHA").ok().and_then(|s| s.parse().ok()).unwrap_or(0.5);
     // Dust, gore and NPCs need this many ticks after every texture has loaded before the frame is taken (an NPC frame
     // advances only once its sheet is loaded, so the ticks are counted from then; each loop pass is one tick).

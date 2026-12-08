@@ -3,7 +3,7 @@
 //! rest of the world header (flags, times, bosses) and the later sections (chests, signs, NPCs) are skipped by the
 //! section positions until something needs them.
 
-use crate::{Tile, World};
+use crate::{HeaderBg, Tile, World};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum WldError {
@@ -137,7 +137,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     if version >= 181 {
         r.bytes(16)?;
     }
-    let _world_id = r.i32()?;
+    let world_id = r.i32()?;
     let _bounds = r.bytes(16)?;
     let height = r.i32()?;
     let width = r.i32()?;
@@ -168,8 +168,24 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     if version >= 284 {
         r.u64()?;
     }
-    // moonType, treeX[3], treeStyle[4], caveBackX[3], caveBackStyle[4], ice/jungle/hell back styles.
-    r.bytes(1 + 4 * (3 + 4 + 3 + 4 + 3))?;
+    // moonType, treeX[3], treeStyle[4], caveBackX[3], caveBackStyle[4], ice/jungle/hell back styles (Main.cs
+    // WorldFile.cs 2076-2093, unconditional in every version).
+    let mut header_bg = HeaderBg { world_id, moon_type: r.u8()?, ..HeaderBg::default() };
+    for v in header_bg.tree_x.iter_mut() {
+        *v = r.i32()?;
+    }
+    for v in header_bg.tree_style.iter_mut() {
+        *v = r.i32()?;
+    }
+    for v in header_bg.cave_back_x.iter_mut() {
+        *v = r.i32()?;
+    }
+    for v in header_bg.cave_back_style.iter_mut() {
+        *v = r.i32()?;
+    }
+    header_bg.ice_back_style = r.i32()?;
+    header_bg.jungle_back_style = r.i32()?;
+    header_bg.hell_back_style = r.i32()?;
     let spawn = (r.i32()?, r.i32()?);
     let world_surface = r.f64()?;
     let rock_layer = r.f64()?;
@@ -178,7 +194,9 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     // where section 1 starts, as `LoadWorld_Version2` does.
     let (mut more_lightning_seed, mut no_lightning_seed) = (false, false);
     if version >= 323 {
-        (more_lightning_seed, no_lightning_seed) = rest_of_world_flags(&mut r, version)?;
+        let (more, no, set_bg) = rest_of_world_flags(&mut r, version)?;
+        (more_lightning_seed, no_lightning_seed) = (more, no);
+        header_bg.set_bg = set_bg;
         if r.pos != positions[1] {
             return Err(WldError::Corrupt(format!("world header ends at {}, section 1 starts at {}", r.pos, positions[1])));
         }
@@ -197,6 +215,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     world.tenth_anniversary_world = tenth_anniversary_world;
     world.more_lightning_seed = more_lightning_seed;
     world.no_lightning_seed = no_lightning_seed;
+    world.header_bg = header_bg;
     read_tiles(&mut r, &mut world, &importance, save_slopes)?;
     if r.pos != positions[2] {
         return Err(WldError::Corrupt(format!("tiles end at {}, section 2 starts at {}", r.pos, positions[2])));
@@ -208,7 +227,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
 /// `DD2Event.Load`, `TreeTopsInfo.Load` and `ExtraSpawnPointManager.Read`), read in vanilla's order and skipped but
 /// for what the port needs: returns (`Main.moreLightningSeed`, `Main.noLightningSeed`) (2535-2536, version 323 and
 /// later). Ends after the world manifest string (version 299 and later), the end of the world header.
-fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool), WldError> {
+fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool, Option<[u8; 13]>), WldError> {
     let v = version;
     // _tempTime, dayTime, moonPhase, bloodMoon, eclipse, dungeonX/Y, crimson.
     r.bytes(8 + 1 + 4 + 1 + 1 + 4 + 4 + 1)?;
@@ -219,30 +238,33 @@ fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool),
     r.bytes(7 + 1 + 1 + 1 + 4 + 1 + (v >= 257) as usize)?;
     // invasionDelay, invasionSize, invasionType, invasionX, slimeRainTime (118), sundialCooldown (113).
     r.bytes(4 + 4 + 4 + 8 + if v >= 118 { 8 } else { 0 } + (v >= 113) as usize)?;
-    // raining, rainTime, maxRain; the Cobalt/Mythril/Adamantite tiers; setBG 0-7; cloudBGActive, numClouds,
-    // windSpeedTarget.
-    r.bytes(1 + 4 + 4 + 12 + 8 + 4 + 2 + 4)?;
+    // raining, rainTime, maxRain; the Cobalt/Mythril/Adamantite tiers; setBG 0-7 (the bytes); cloudBGActive, numClouds,
+    // windSpeedTarget (the cloud value is replaced by a random one in vanilla, and the wind is live state: not kept).
+    r.bytes(1 + 4 + 4 + 12)?;
+    let mut set_bg = [0u8; 13];
+    set_bg[..8].copy_from_slice(r.bytes(8)?);
+    r.bytes(4 + 2 + 4)?;
     if v < 95 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     for _ in 0..r.i32()?.max(0) {
         r.string()?;
     }
     if v < 99 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     r.u8()?; // savedAngler
     if v < 101 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     r.i32()?; // anglerQuest
     if v < 104 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     // savedStylist, savedTaxCollector (129), savedGolfer (201), invasionSizeStart (107), cultist delay (108).
     r.bytes(1 + (v >= 129) as usize + (v >= 201) as usize + if v >= 107 { 4 } else { 0 } + if v >= 108 { 4 } else { 0 })?;
     if v < 109 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     // `BannerSystem.Load`: kill counts, then the claimable banners (289).
     let n = r.i16()?.max(0) as usize;
@@ -252,15 +274,15 @@ fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool),
         r.bytes(2 * n)?;
     }
     if v < 128 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     r.u8()?; // fastForwardTimeToDawn
     if v < 131 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     r.bytes(9)?; // downedFishron .. downedChristmasTree
     if v < 140 {
-        return Ok((false, false));
+        return Ok((false, false, None));
     }
     r.bytes(9)?; // the towers' downed and active flags, LunarApocalypseIsUp
     if v >= 170 {
@@ -275,8 +297,18 @@ fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool),
     if v >= 178 {
         r.bytes(4)?; // `DD2Event.Load`
     }
-    // setBG 8 (195), 9 (215), 10-12 (196).
-    r.bytes((v > 194) as usize + (v >= 215) as usize + if v > 195 { 3 } else { 0 })?;
+    // setBG 8 (195), 9 (215), 10-12 (196). Before those versions vanilla sets 8 and 9 to 0, and 10-12 to `treeBG1`.
+    set_bg[8] = if v > 194 { r.u8()? } else { 0 };
+    set_bg[9] = if v >= 215 { r.u8()? } else { 0 };
+    if v > 195 {
+        set_bg[10] = r.u8()?;
+        set_bg[11] = r.u8()?;
+        set_bg[12] = r.u8()?;
+    } else {
+        set_bg[10] = set_bg[0];
+        set_bg[11] = set_bg[0];
+        set_bg[12] = set_bg[0];
+    }
     r.bytes((v >= 204) as usize)?; // combatBookWasUsed
     if v >= 207 {
         r.bytes(4 + 3)?; // the lantern night
@@ -317,7 +349,7 @@ fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool),
     if v >= 299 {
         r.string()?; // `WorldGen.Manifest`
     }
-    Ok((more, no))
+    Ok((more, no, Some(set_bg)))
 }
 
 /// `LoadWorldTiles`: per column, top to bottom, a header byte and up to three more, then the fields they announce
@@ -589,5 +621,32 @@ pub(crate) mod tests {
         let mut old = build(1, 4, &t);
         old[0..4].copy_from_slice(&87i32.to_le_bytes());
         assert!(matches!(read(&old, &|_| true), Err(WldError::Unsupported(_))));
+    }
+
+    /// The header background rows of the repo's sample worlds (plan 69, 7f2): the parse ends where section 1 starts
+    /// (checked by `read`), and the values are in their ranges. Skipped when the sample files are absent.
+    #[test]
+    fn reads_the_header_background_rows_of_the_sample_worlds() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../reports/tmp-7c/ws");
+        for name in ["The_Dope_Base.wld", "Kingdom_of_Hoodlums.wld"] {
+            let path = std::path::Path::new(dir).join(name);
+            let Ok(w) = load(&path) else {
+                eprintln!("skipped: {} not readable", path.display());
+                continue;
+            };
+            let h = &w.header_bg;
+            let set_bg = h.set_bg.expect("version 323 and later reads the setBG bytes");
+            eprintln!(
+                "[header-bg] {name} version {} width {} world_id {} moon {} tree_x {:?} tree_style {:?} cave_x {:?} cave_style {:?} ice {} jungle {} hell {} setBG {:?}",
+                w.version, w.width, h.world_id, h.moon_type, h.tree_x, h.tree_style, h.cave_back_x, h.cave_back_style,
+                h.ice_back_style, h.jungle_back_style, h.hell_back_style, set_bg
+            );
+            assert!(h.moon_type < 9, "moonType {}", h.moon_type);
+            for x in h.tree_x.iter().chain(h.cave_back_x.iter()) {
+                assert!((0..=w.width as i32).contains(x), "column {x} outside the world");
+            }
+            // The largest style of each `setBG` case in `WorldGen.setBG` (forest 13, corruption 52, snow 42, ...).
+            assert!(set_bg[0] <= 73 && set_bg[1] <= 52 && set_bg[2] <= 6 && set_bg[3] <= 42, "styles {:?}", set_bg);
+        }
     }
 }

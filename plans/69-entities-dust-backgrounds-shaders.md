@@ -5001,7 +5001,7 @@ the sprite parts and lists the shader parts.
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
 | 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1b closed** (the state part, the surface geometry and the `DrawBackground` layers' state writes: states PASS 600/600 on all 27 compared fields over 24,000 ticks, `trs_present::bg_layers`; "7f1b-layers status"); **7f1c done** (the client layer behind `TRS_BG=1`, held not drawn: "7f1c status"; **7f1 closed**). **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
-| 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
+| 7f2 | **Inputs: partly done** ("7f2 status": the world's header rows and `setBG` ids are real; the scene, the clock's day rate, the cloud feed, the shimmer and the fog are still stand-ins, listed there). What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
 | 7f4b | **Surface, part 2.** The biome surfaces: mushroom, crimson, corruption, hallow, snow, jungle, desert, good/evil desert, ocean and the rest | ~1.1k | ~1.1k | as 7f3, every surface style |
@@ -5408,3 +5408,92 @@ layer's own stream; nothing decided here.
 **Commit:** local only, explicit paths (the new `background.rs`, `lib.rs`, `main.rs`, `world_snapshot.rs`, this plan). Nothing
 pushed.
 
+## 7f2 status (2026-12-08): the world's background rows and `setBG` ids are real; the rest of the inputs are still stand-ins
+
+**Scope.** The brief's (a) the local player's zones and tile counts, (b) the world's background ids from the header, (c) wind,
+day rate, cloud, fog, shimmer and the mouse-text colour. Done: (b) fully, and the cloud and wind values the layer's
+defaults hid. Open: (a), the day rate, the shimmer and the fog (listed below with the reason). **7f2 is not closed.**
+
+**Header (`trs_world`, `World.header_bg: HeaderBg`).** `WorldFile.LoadWorldFlags` (WorldFile.cs 2076-2093, unconditional in
+every version): `moonType` (u8), `treeX[3]`, `treeStyle[4]`, `caveBackX[3]`, `caveBackStyle[4]`, `iceBackStyle`,
+`jungleBackStyle`, `hellBackStyle` (i32 each), and `Main.worldID` (the header's `_world_id`, which was read and dropped).
+The `setBG` bytes (WorldFile.cs 2160-2167, 2313-2337): `setBG(0..7)` after the Cobalt, Mythril and Adamantite tiers,
+`setBG(8)` (version above 194), `setBG(9)` (215 and later), `setBG(10..12)` (above 195; before, the value of `treeBG1`). They
+are read for file version 323 and later only, the path where `rest_of_world_flags` runs and the header's end is checked
+(section 1 start); older files keep `set_bg: None`. The cloud rows of the same region (`cloudBGActive`, `numClouds`,
+`windSpeedTarget`) are read past, not kept: vanilla overwrites `cloudBGActive` with a random value on load and the wind is
+live state (the snapshot carries it, see below).
+
+**The `setBG` port (`trs_present::bg_world`, `WorldBgIds`).** `WorldGen.setBG` (WorldGen.cs 7176-7600) and `SetForestBGSet`
+(7600-7720), literal: the forest mountain and tree sheets, the corruption, jungle, snow (with the mountain set to 35, 36 before the
+switch), hallow, crimson, desert variants (`Clear()` then the case's `Set`), ocean, mushroom and underworld tables, and the
+`WorldGen` style scalars. `from_set_bg` applies bg 0..12 in the file's order. `surface_ids()` gives `SurfaceIds`
+(`cloudBG` is the constant 112, 113, Main.cs 630; `Main.background` is 0, Main.cs 49362); `desert_sets()` gives the state's
+`DesertSets` (`BackgroundVariant.HasAny`).
+
+**Client (`trs_client::background`).** `BgInputs::from_world(w, ids)` takes the header's columns and styles, `worldID`,
+`jungleBG`/`hallowBG` styles, `treeBG1..4`, the desert sets and the surface ids. `Background::set_world(w)` also starts the
+forest animation from the world's mountain sheets (vanilla's `setBG` writes `treeMntBGSet1..4` at load; the state starts at 0
+without it). Called after the world loads in `main.rs` and in `examples/world_snapshot.rs`. Defaults corrected to vanilla's
+values: `day_rate` 1 (`Main.dayRate = 1`, Main.cs 750; the stand-in was 0) and the surface's `cloud_bg` 112, 113 (the stand-in
+was 0, 0).
+
+**Stand-ins still in `BgInputs` (each with the reason):**
+
+| Stand-in | Default | Why it is not real yet |
+|---|---|---|
+| `scene`: `zone_beach`, `zone_glowshroom`, the tile counts (evil, blood, holy, honey, snow, jungle) | all false, 0 | The player's six zones (snow, hallow, corrupt, crimson, jungle, desert) are in the snapshot's player status bits (v7). Beach, glowshroom and the counts are `Main.PlayerSceneMetrics`, a scan of the tiles around the player that is not ported; the client has no live snapshot feed (only `TRS_SNAPSHOT_DUMP`), so the zone bits cannot reach the layer yet either. |
+| `day_rate` (`Main.dayRate`) | 1 | Live simulation state (the clock's rate: sundial, fast-forward) and not in the snapshot. **Next sub-step: a snapshot field (version 12), with the C# packing and `SIM_SNAPSHOT_SWEEP`.** |
+| `wind_speed_current`, `cloud_bg_active`, `process_cloud_alpha`, `cloud alpha` | 0, 0, 0, 0 | `Main.windSpeedCurrent`, `cloudBGActive` and `cloudAlpha` are already in snapshot version 11 (`WorldSnap.wind_speed`, `cloud_bg_active`, `cloud_alpha`), but the client has no live snapshot feed for the layer. `processCloudAlpha` is `SkyManager` (7f7a). |
+| `graveyard_visual_intensity` | 0 | The fog's intensity (`Main.GraveyardVisualIntensity`): not in the snapshot; open. |
+| `mouse_text_color` | 0 | The client's own pulse, started at 0 (the VALIDATION_RULES row of 2026-12-08, user-decided for the NPC and projectile layers). The probe's value at t=0 is 222 (its own pulse). Whether the background takes the same client copy is a question for the user (below). |
+| `shimmer_alpha` | 0 | `Main.shimmerAlpha`: per-frame shimmer state; not in the snapshot; open (question below). |
+| `allow_sky_movement`, `game_menu`, `map_fullscreen`, the remix and drunk flags, `cave_parallax`, `draw_to_screen`, `off_screen_range` | true, false, false, false, false, false, 0.88, false, 200 | The client's menu and camera values and the world's remix and drunk flags (header flags not parsed; `remixWorldGen` and `drunkWorldGen` are generation flags). Left as the sweep's values. |
+
+**Checks.**
+
+| Check | Result |
+|---|---|
+| Header parse, structural: `read()` checks the header ends where section 1 starts (version 323 and later, unchanged) | The two sample worlds pass (`The_Dope_Base.wld`, `Kingdom_of_Hoodlums.wld`, version 326) |
+| Header values (test `reads_the_header_background_rows_of_the_sample_worlds`, `--nocapture`) | The_Dope_Base: width 4200, worldID 304782627, moon 1, treeX [2930, 4200, 4200], treeStyle [3, 1, 0, 0], caveBackX [3046, 4200, 4200], caveBackStyle [7, 1, 0, 6], ice 1, jungle 0, hell 0, setBG [8, 1, 1, 7, 4, 4, 2, 5, 1, 1, 12, 4, 10]. Kingdom_of_Hoodlums: width 4200, treeX [2487, 4200, 4200], setBG [5, 2, 4, 7, 0, 6, 1, 3, 2, 2, 7, 3, 12]. Consistent with vanilla's "no tree" value (`treeX = maxTilesX`, WorldGen.cs 7086) for the second and third columns. |
+| **Header parse against vanilla's loader: NOT DONE.** | No vanilla dump of these header rows exists. The fix is a probe that loads the `.wld` in vanilla and prints the same rows (`csharp/spike/headless`, a new mode); not in this step. The structural check does not catch a swapped field inside the rows. |
+| `setBG` port (`bg_world` tests: 5) | Forest style 0 gives tree 9, 10, 11 and mountain 7, 8: the probe's `[bg-surface]` `treeBGSet1=9,10,11` and `[bg-state]` `treeMntBGSet1=7,8`. The other cases are literal table checks. The probe does not set the other styles (its `corruptBG` etc. are 0), so those cases have no vanilla comparison yet. |
+| `cargo test --release -q -p trs_present -p trs_client -p trs_world` | 211 (trs_present), 32 (trs_client), 50 (trs_world), all pass |
+| Flag-off `world_snapshot The_Dope_Base.wld 2145,274 960x540 1 12:00` cmp `reports/tmp-7c/ws/base.png` | **identical** |
+| Flag-on (`TRS_BG=1`), the same command | the pixels equal `base.png` (nothing drawn until 7f3); `background: 11 ticks, style 0 (heading to 0), underground 10, sheets missing 56` |
+| `bg-port-check.sh p6` (the 7f1b sweep, the log that has the layer fields; `p3` predates them and its checker panics on the missing keys) | states 600 PASS 600, surface 600 PASS 600, final 600 PASS 600; field-ticks failing: none |
+| `SIM_SNAPSHOT_SWEEP` | **not run**: no snapshot change in this step |
+| NPC sweep (`j1`/`j2`) and projectile sweep (`a1x`/`a2x`) | **not run**: no snapshot or host change, so their inputs are unchanged |
+
+**No `VALIDATION_RULES.md` row.** The layer draws nothing yet, and the values it now takes are the world's file values, which
+vanilla reads the same way. No engine-design difference is introduced by this step.
+
+**Open for the user (questions, not decided):**
+1. Is the background's `mouseTextColor` the client's own pulse (started at 0, as the NPC and projectile layers, 2026-12-08), or
+   the probe's value? The layer takes 0 now.
+2. `Main.shimmerAlpha` and the fog intensity (`GraveyardVisualIntensity`): client-kept visual state, or simulation state that
+   goes into the snapshot? Both are read by the background draws (7f3-7f4).
+3. Worlds before file version 323 (88-322): their `setBG` bytes are not read (`set_bg: None`), so the layer keeps the
+   stand-in ids for them. Reading them needs `rest_of_world_flags` to run for those versions (its end check is only for 323 and
+   later). Is it worth doing (the user's old worlds)?
+
+**Blocked or not done, with the route:** the vanilla header comparison (a probe mode in `csharp/spike/headless`); the snapshot
+field for the day rate (version 12: `snapshot.rs` `WorldSnap` and `SNAP_VERSION`, `csharp/common/PortDiag/SimHost.cs`
+`NativeWorldSnap`, `SnapVersion`, `SIM_SNAPSHOT_SWEEP`, following 7d2 and 7e2); the scene scan and the client's snapshot
+feed (the layer's zones and tile counts). None of these touch `server/` or `host/`.
+
+## Handoff (after 7f2)
+
+**What is real now:** the world header's background rows (`World.header_bg`), the `setBG` ids (`trs_present::bg_world`), the
+forest sheets' start state, and the cloud constant. Every client run with `TRS_BG=1` and a world takes them.
+
+**What is still a stand-in and why:** the table in "7f2 status" (the scene and zones, the day rate, the cloud feed, the fog, the
+shimmer, the mouse-text colour, the menu and camera values). 7f2 is therefore **partly done**: the table row says so, and it
+closes only when the day rate and the scene are real, or the user decides them.
+
+**What 7f3 needs:** the underground and underworld sprite draws. The ids and columns they select sheets with (the cave and
+hell styles, `underworldBG`, the magma and rock sheets) now come from the world. Which of the still-stand-in inputs (day rate,
+cloud, fog, shimmer) those draws read is not checked yet: check it by grep of the 7f3 draw code before wiring it.
+
+**Commit:** local only, explicit paths (the four `trs_world` and `trs_present` files, the three `trs_client` files, this plan).
+Nothing pushed.

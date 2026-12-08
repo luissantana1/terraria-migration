@@ -173,6 +173,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut projs = Projs::from_env();
     // The background layer (TRS_BG=1, plan 69 7f1c): its state runs per client tick; nothing is drawn yet (7f3).
     let mut bg = Background::from_env();
+    if let (Some(b), Some(v)) = (bg.as_mut(), world.as_ref()) {
+        b.set_world(&v.world);
+    }
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
