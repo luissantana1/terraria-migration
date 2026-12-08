@@ -55,6 +55,10 @@ pub fn textures_of(t: i32) -> Vec<String> {
         315 => s(&["Images/Chain28"]),
         331 => s(&["Images/Chain30"]),
         332 => s(&["Images/Chain31", "Images/Chain32", "Images/Chain30"]),
+        // `DrawKite`: the tail sheet and the string.
+        766..=770 | 824 | 826 | 839 | 840 | 853 => s(&["Images/Extra_103", "Images/FishingLine"]),
+        771 | 822 | 823 | 827 | 828 | 829 | 830 | 838 | 843 | 844 | 845 | 846 | 850 | 852 => vec![format!("Images/Extra_{}", kite_tail(t)), "Images/FishingLine".to_string()],
+        887 => s(&["Images/Glow_275"]),
         _ => match chain_group_sheets(t) {
             Some((a, b)) => {
                 let mut v = vec![a];
@@ -148,12 +152,22 @@ pub fn draw(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Early {
 fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Early, ()> {
     let mut pole_pos: V = [0f32, 0f32];
     let mc = mounted_center(p);
-    // 28456-28567: the yoyo string.
+    // 28456-28583: the yoyo string; else the kite (160) and the whip (165, not ported: the dispatch routes it).
     if p.ai_style == 99 && p.ai[0] != -2f32 {
         yoyo_string(p, env, mc, out)?;
         if p.ai[0] == -3f32 {
             return Ok(Early::Return(Route::Generic));
         }
+    } else if p.ai_style == 160 {
+        // `player.GetArmPosition() + Main.player[proj.owner].netOffset`: the owner's arm (the snapshot's
+        // `GetArmPosition()`); `netOffset` is a client's smoothing of remote players, 0 here (plan 69, 7d2).
+        draw_kite(p, env, p.owner.arm_position, env.wind_for_visuals, out)?;
+        return Ok(Early::Return(Route::Generic));
+    }
+    // 28584-28588.
+    if p.ai_style == 174 {
+        draw_multisegment_pet(p, env, out)?;
+        return Ok(Early::Return(Route::Generic));
     }
     // 28905-29746: the `else if` chain, the bobber's fishing line first.
     if p.bobber && p.owner.held_hold_style != 0 {
@@ -162,6 +176,475 @@ fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Earl
         chain(p, env, mc, out)?;
     }
     Ok(Early::Continue { pole_pos })
+}
+
+/// The kites' tail sheet (`Extra_<n>`) of `DrawKite`'s switch (103 when the type does not change it).
+fn kite_tail(t: i32) -> i32 {
+    match t {
+        771 => 104,
+        822 => 132,
+        850 => 147,
+        823 => 133,
+        846 => 146,
+        827 => 135,
+        844 => 144,
+        828 => 136,
+        829 => 137,
+        852 => 148,
+        830 => 138,
+        838 => 139,
+        843 => 140,
+        845 => 145,
+        _ => 103,
+    }
+}
+
+/// `Main.DrawKite(proj, anchorPos, wind)` (Main.cs 37941-38396): the string from the owner's hand, the tail along the
+/// projectile's trail (`oldPos`, `oldRot`, `oldSpriteDirection`), the kite.
+fn draw_kite(p: &ProjDraw, env: &ProjEnv, anchor_pos: V, wind: f32, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let line = need!(env, "Images/FishingLine");
+    let tail = need!(env, &format!("Images/Extra_{}", kite_tail(p.proj_type)));
+    let sd = p.sprite_direction as f32;
+    let half_pi = PI / 2f32;
+    let mut num = 15;
+    let mut num2 = 0f32;
+    let mut num3 = 10;
+    let mut num4 = 5;
+    let mut num5 = 10f32;
+    let mut num6 = 0f32;
+    let mut num7 = -14;
+    let mut num8 = -2f32;
+    let mut num9 = -1;
+    let mut num10 = -1f32;
+    let mut num11 = 8;
+    let mut num12 = 0;
+    let mut num13 = 1;
+    let mut num14 = 0f32;
+    let mut num15 = 0f32;
+    let mut flag = true;
+    let mut flag2 = false;
+    let mut num16 = 0f32;
+    let num17 = wind.abs();
+    let num18 = crate::proj_draw_cases_a::remap(p.local_ai[0], 0f32, 300f32, 0f32, 1f32);
+    let num19 = p.local_ai[1];
+    let side = if p.sprite_direction == 1 { half_pi } else { -half_pi };
+    match p.proj_type {
+        771 => {
+            num = 12;
+            num12 = 12;
+            num2 = side;
+            num3 = 12;
+            num5 = 22f32;
+            num6 += PI / 8f32 * sd;
+            num7 = -8;
+            num8 = -6f32;
+            num9 = 10;
+            num10 = 8f32;
+            num11 = 12;
+            num16 = PI / 16f32;
+        }
+        822 => {
+            num = 7;
+            num12 = 7;
+            num2 = side;
+            num3 = 7;
+            num5 = 22f32;
+            num6 += PI / 12f32 * sd;
+            num7 = -20;
+            num8 = -6f32;
+            num11 = 12;
+            num16 = PI / 16f32;
+        }
+        850 => {
+            num = 8;
+            num12 = 8;
+            num2 = side;
+            num3 = 8;
+            num5 = 22f32;
+            num6 += PI / 12f32 * sd;
+            num7 = -20;
+            num8 = -38f32;
+            num11 = 12;
+            num14 = 6f32;
+            num15 = 2f32;
+            flag = false;
+            num16 = PI * 5f32 / 32f32;
+        }
+        823 | 846 => {
+            num = 6;
+            num12 = 6;
+            num2 = side;
+            num3 = 6;
+            num5 = 40f32;
+            num6 += PI / 12f32 * sd;
+            num7 = -16;
+            num8 = -10f32;
+            num11 = 30;
+            num16 = PI * 3f32 / 16f32;
+        }
+        827 | 844 => {
+            num = 4;
+            num12 = 3;
+            num2 = side;
+            num3 = 16;
+            num5 = 10f32;
+            num6 += PI / 12f32 * sd;
+            num8 = -4f32;
+            num4 = 4;
+            flag2 = true;
+            num16 = PI / 32f32;
+        }
+        828 | 829 => {
+            num = 2;
+            num12 = 1;
+            num2 = side;
+            num3 = 6;
+            num5 = 10f32;
+            num6 += PI / 12f32 * sd;
+            num11 = 10;
+            num8 = -4f32;
+            num13 = 3;
+            flag = false;
+            flag2 = true;
+            num16 = PI * 3f32 / 16f32;
+        }
+        852 => {
+            num = 2;
+            num12 = 1;
+            num2 = side;
+            num3 = 6;
+            num5 = 10f32;
+            num6 += PI / 12f32 * sd;
+            num11 = 10;
+            num8 = -4f32;
+            num13 = 4;
+            flag = false;
+            flag2 = true;
+            num16 = PI * 5f32 / 16f32;
+        }
+        830 | 838 => {
+            num = 3;
+            num12 = 3;
+            num2 = side;
+            num3 = 3;
+            num5 = 60f32;
+            num10 = 40f32;
+            num9 = 3;
+            num6 += PI / 12f32 * sd;
+            num11 = 50;
+            num8 = -20f32;
+            num14 = -10f32;
+            num16 = PI / 4f32;
+        }
+        843 => {
+            num = 2;
+            num12 = 2;
+            num2 = side;
+            num3 = 2;
+            num5 = 30f32;
+            num6 += PI / 12f32 * sd;
+            num11 = 20;
+            num8 = -16f32;
+            num14 = -10f32;
+            num16 = PI / 4f32;
+        }
+        845 => {
+            num = 3;
+            num12 = 3;
+            num2 = side;
+            num3 = 3;
+            num5 = 42f32;
+            num10 = 50f32;
+            num9 = 2;
+            num6 += PI / 12f32 * sd;
+            num11 = 30;
+            num8 = -8f32;
+            num14 = -10f32;
+        }
+        824 | 826 | 839 | 840 | 853 => {
+            num13 = 0;
+            // `num6 = num18 * num19 * (MathF.PI * 2f) * -0.125f * spriteDirection;` then `num6 = 0f;`.
+            num6 = 0f32;
+        }
+        766..=770 => num12 = (p.proj_type - 766) * 3 + 3,
+        _ => {}
+    }
+    let (ptex, psize) = need!(env, &format!("Images/Projectile_{}", p.proj_type));
+    let effects = (p.sprite_direction != 1, false);
+    let rectangle = crate::proj_draw_cases_a::frame(psize, crate::proj_draw_tables::proj_frames(p.proj_type), 1, p.frame, 0);
+    let mut origin = [rectangle[2] as f32 / 2f32, rectangle[3] as f32 / 2f32];
+    let cen = center(p);
+    let position = sub(cen, p.screen);
+    let color = light(p, env, net_i32(cen[0] / 16f32), net_i32(cen[1] / 16f32));
+    let alpha = get_alpha(p, color);
+    let (value3, (lw, lh)) = line;
+    let mut value4 = [0i32, 0, lw, lh];
+    let origin2 = [(lw / 2) as f32, 2f32];
+    let (value2, tsize) = tail;
+    let mut rectangle2 = crate::proj_draw_cases_a::frame(tsize, num, 1, 0, 0);
+    let width = rectangle2[2];
+    rectangle2[2] -= 2;
+    let origin3 = [rectangle2[2] as f32 / 2f32, rectangle2[3] as f32 / 2f32];
+    rectangle2[0] = width * (num - 1);
+    origin[0] += (-2 * p.sprite_direction) as f32;
+    let center_v = cen;
+    let num20 = 12f32;
+    let _ = num20;
+    let mut vector = anchor_pos;
+    let mut vector2 = sub(center_v, vector);
+    let mut velocity = p.velocity;
+    if velocity[0].abs() > velocity[1].abs() {
+        velocity.swap(0, 1);
+    }
+    let num21 = length(vector2);
+    let mut num22 = hyp(cen[0] - anchor_pos[0], cen[1] - anchor_pos[1]);
+    if num22 == 0f32 {
+        num22 = 1f32;
+    }
+    let num23 = 16f32;
+    let num24 = 80f32;
+    let mut flag3 = true;
+    if num21 == 0f32 {
+        flag3 = false;
+    } else {
+        vector2 = mul(vector2, 12f32 / num21);
+        vector = sub(vector, vector2);
+        vector2 = sub(center_v, vector);
+    }
+    while flag3 {
+        let mut num25 = 12f32;
+        let mut num26 = length(vector2);
+        let num27 = num26;
+        if num26.is_nan() || num26 == 0f32 {
+            flag3 = false;
+            continue;
+        }
+        if num26 < 20f32 {
+            flag3 = false;
+            vector = add(vector, mul(crate::proj_draw_cases_a::safe_normalize(vector2), num25));
+            vector2 = sub(center_v, vector);
+            num25 = length(vector2) + 4f32;
+        } else {
+            num26 = 12f32 / num26;
+            vector2 = mul(vector2, num26);
+            vector = add(vector, vector2);
+            vector2 = sub(center_v, vector);
+            if num27 > 12f32 {
+                let mut num28 = 0.3f32;
+                let mut num29 = velocity[0].abs() + velocity[1].abs();
+                if num29 > num23 {
+                    num29 = num23;
+                }
+                num29 = 1f32 - num29 / num23;
+                num28 *= num29;
+                num29 = num27 / num24;
+                if num29 > 1f32 {
+                    num29 = 1f32;
+                }
+                num28 *= num29;
+                if num28 < 0f32 {
+                    num28 = 0f32;
+                }
+                num29 = 1f32;
+                num28 *= num29;
+                if vector2[1] > 0f32 {
+                    vector2[1] *= 1f32 + num28;
+                    vector2[0] *= 1f32 - num28;
+                } else {
+                    num29 = velocity[0].abs() / 3f32;
+                    if num29 > 1f32 {
+                        num29 = 1f32;
+                    }
+                    num29 -= 0.5f32;
+                    num28 *= num29;
+                    if num28 > 0f32 {
+                        num28 *= 2f32;
+                    }
+                    vector2[1] *= 1f32 + num28;
+                    vector2[0] *= 1f32 - num28;
+                }
+            }
+        }
+        let rotation = crate::proj_draw_cases_a::to_rotation(vector2) - PI / 2f32;
+        if !flag3 {
+            value4[3] = net_i32(num25);
+        }
+        let mut color2 = light(p, env, net_i32(center_v[0] / 16f32), net_i32(center_v[1] / 16f32));
+        color2 = cmul(color2, 109f32 / 255f32);
+        let d = sub(cen, vector);
+        let num30 = hyp(d[0], d[1]);
+        let from_value = 1f32 - num30 / num22;
+        color2 = cmul(color2, crate::proj_draw_cases_a::remap(from_value, 0f32, 1f32, 0.5f32, 1f32));
+        put(out, value3, [value4[0] as f32, value4[1] as f32, value4[2] as f32, value4[3] as f32], sub(vector, p.screen), color2, rotation, origin2, [0.8f32, 1f32], (false, false));
+    }
+    let vector3 = [p.width as f32 / 2f32, p.height as f32 / 2f32];
+    let num31 = crate::proj_draw_cases_a::lerp(0.5f32, 1f32, num17);
+    let mut num32 = num17;
+    if vector2[1] >= -0.02f32 && vector2[1] < 1f32 {
+        num32 = crate::npc_draw::lerp_value(0.2f32, 0.5f32, num17, true);
+    }
+    let num33 = num4;
+    let num34 = num3 + 1;
+    let sin = (env.time_for_visual_effects / 300.0 * 6.2831854820251465).sin() as f32;
+    for i in 0..num13 {
+        rectangle2[0] = width * (num - 1);
+        let mut list: Vec<V> = Vec::new();
+        let ax = num31 * num11 as f32 * sd;
+        let mut vector4 = mul([ax, sin * num32], 2f32);
+        let mut num35 = num7 as f32 + num14;
+        let mut num36 = num8 + num15;
+        let num37 = 0.5f32;
+        match i {
+            1 => {
+                vector4 = mul([ax, sin * num32 + 0.5f32 * (1f32 - num18)], 2f32);
+                num35 -= 8f32;
+                num36 -= 8f32;
+            }
+            2 => {
+                vector4 = mul([ax, sin * num32 + 1f32 * (1f32 - num18)], 2f32);
+                num35 -= 4f32;
+                num36 -= 4f32;
+            }
+            3 => {
+                vector4 = mul([ax, sin * num32 + 1.5f32 * (1f32 - num18)], 2f32);
+                num35 -= 12f32;
+                num36 -= 12f32;
+            }
+            _ => {}
+        }
+        if num18 > 0f32 {
+            vector4 = crate::proj_draw_cases_a::rotated_by(vector4, (num18 * (PI / 2f32) * sd) as f64);
+            num8 *= 1f32 - num18;
+            num14 *= 1f32 - num18;
+            num15 *= 1f32 - num18;
+            let mut num38 = 1f32 - num19;
+            num38 *= num18;
+            num6 *= 1f32 - num38;
+            num6 -= PI / 4f32 * num38 * sd;
+            num6 += num38 * num16 * sd;
+            if num5 != -1f32 {
+                num5 *= crate::proj_draw_cases_a::lerp(1f32, 0.7f32, num18);
+            }
+            num10 *= crate::proj_draw_cases_a::lerp(1f32, 0.7f32, num18);
+        }
+        let mut vector5 = add(cen, crate::proj_draw_cases_a::rotated_by([(rectangle[2] as f32 * num37 + num35) * sd, num36], (p.rotation + num6) as f64));
+        list.push(vector5);
+        let mut num39 = num33;
+        let mut num40 = 1;
+        while num39 < num34 * num33 {
+            if num9 != -1 && num9 == num40 {
+                num5 = num10;
+            }
+            // `proj.oldPos[num39]` (vanilla throws past the trail's length; the kites' cache is long enough).
+            let Some(tp) = p.trail.get(num39 as usize) else { return Ok(()) };
+            let mut vector6 = tp.pos;
+            if vector6[0] == 0f32 && vector6[1] == 0f32 {
+                list.push(vector5);
+            } else {
+                let spinningpoint = [(rectangle[2] as f32 * num37 + num35) * tp.sprite_direction as f32, num36];
+                let num41 = tp.rot + num6;
+                vector6 = add(vector6, add(vector3, crate::proj_draw_cases_a::rotated_by(spinningpoint, num41 as f64)));
+                vector6 = add(vector6, mul(vector4, (num40 + 1) as f32));
+                let mut vector7 = sub(vector5, vector6);
+                let num42 = length(vector7);
+                if num42 > num5 {
+                    vector7 = mul(vector7, num5 / num42);
+                }
+                vector6 = sub(vector5, vector7);
+                list.push(vector6);
+                vector5 = vector6;
+            }
+            num39 += num33;
+            num40 += 1;
+        }
+        if flag {
+            let value5 = [0f32, 0f32, lw as f32, lh as f32];
+            let mut num43 = list.len() as i32 - 2;
+            while num43 >= 0 {
+                let vector8 = list[num43 as usize];
+                let v = sub(list[num43 as usize + 1], vector8);
+                let num44 = length(v);
+                if !(num44 < 2f32) {
+                    let rotation2 = crate::proj_draw_cases_a::to_rotation(v) - PI / 2f32;
+                    put(out, value3, value5, sub(vector8, p.screen), cmul(alpha, 109f32 / 255f32), rotation2, origin2, [1f32, num44 / value5[3]], (false, false));
+                }
+                num43 -= 1;
+            }
+        }
+        let mut num45 = list.len() as i32 - 2;
+        while num45 >= 0 {
+            let vector9 = list[num45 as usize];
+            let vector10 = list[num45 as usize + 1];
+            let v2 = sub(vector10, vector9);
+            let rotation3 = crate::proj_draw_cases_a::to_rotation(v2) - PI / 2f32 + num2;
+            let r2 = [rectangle2[0] as f32, rectangle2[1] as f32, rectangle2[2] as f32, rectangle2[3] as f32];
+            put(out, value2, r2, sub(vector10, p.screen), alpha, rotation3, origin3, [p.scale, p.scale], effects);
+            rectangle2[0] -= width;
+            if rectangle2[0] < 0 {
+                let mut num46 = num12;
+                if flag2 {
+                    num46 -= 1;
+                }
+                rectangle2[0] = num46 * width;
+            }
+            num45 -= 1;
+        }
+    }
+    let r = [rectangle[0] as f32, rectangle[1] as f32, rectangle[2] as f32, rectangle[3] as f32];
+    put(out, ptex, r, position, alpha, p.rotation + num6, origin, [p.scale, p.scale], effects);
+    Ok(())
+}
+
+/// `Main.DrawMultisegmentPet(proj)` (Main.cs 37875-37939): 883, 887 (`Glow_275` in the mouse-text pulse), 893; the
+/// segments follow `oldPos[i * 10]`.
+fn draw_multisegment_pet(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let t = p.proj_type;
+    let (value, size) = need!(env, &format!("Images/Projectile_{t}"));
+    let texture2d = if t == 887 { Some(need!(env, "Images/Glow_275").0) } else { None };
+    let (num, num2) = match t {
+        887 => (6, 16f32),
+        893 => (8, 20f32),
+        _ => (5, 16f32),
+    };
+    let frames = crate::proj_draw_tables::proj_frames(t);
+    let effects = (p.sprite_direction != 1, false);
+    let rectangle = crate::proj_draw_cases_a::frame(size, 1, frames, 0, 0);
+    let origin = [rectangle[2] as f32 / 2f32, rectangle[3] as f32 / 2f32];
+    let cen = center(p);
+    let position = sub(cen, p.screen);
+    let alpha = get_alpha(p, light(p, env, net_i32(cen[0] / 16f32), net_i32(cen[1] / 16f32)));
+    let color = cmul(WHITE, p.mouse_text_color as i32 as f32 / 255f32);
+    let mut vector = cen;
+    let num3 = 1;
+    let num4 = frames - 1;
+    let rf = |r: [i32; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32];
+    for i in 1..num {
+        let mut frame_y = num3;
+        if i == num - 1 {
+            frame_y = num4;
+        } else if t == 893 && i != 2 && i != 5 {
+            frame_y = 2;
+        }
+        let value2 = crate::proj_draw_cases_a::frame(size, 1, frames, 0, frame_y);
+        let Some(tp) = p.trail.get((i * 10) as usize) else { return Ok(()) };
+        let mut vector2 = add(tp.pos, [p.width as f32 / 2f32, p.height as f32 / 2f32]);
+        let mut num5 = crate::proj_draw_cases_a::to_rotation(sub(vector, vector2));
+        vector2 = sub(vector, crate::proj_draw_cases_a::rotated_by([num2, 0f32], num5 as f64));
+        num5 = crate::proj_draw_cases_a::to_rotation(sub(vector, vector2)) + PI / 2f32;
+        let position2 = sub(vector2, p.screen);
+        let effects2 = (!(vector2[0] < vector[0]), false);
+        vector = vector2;
+        let c = get_alpha(p, light(p, env, net_i32(vector2[0] / 16f32), net_i32(vector2[1] / 16f32)));
+        put(out, value, rf(value2), position2, c, num5, origin, [p.scale, p.scale], effects2);
+        if let Some(g) = texture2d {
+            put(out, g, rf(value2), position2, get_alpha(p, color), num5, origin, [p.scale, p.scale], effects2);
+        }
+    }
+    put(out, value, rf(rectangle), position, alpha, p.rotation, origin, [p.scale, p.scale], effects);
+    if let Some(g) = texture2d {
+        put(out, g, rf(rectangle), position, color, p.rotation, origin, [p.scale, p.scale], effects);
+    }
+    Ok(())
 }
 
 /// `Player.Directions`: (direction, gravDir).
@@ -1102,5 +1585,21 @@ mod tests {
         let mut pos = [100f32, 100f32];
         apply_item_position_offset_from_mount(&crate::proj_draw::ProjOwner::default(), &mut pos);
         assert_eq!(pos, [100f32, 100f32]);
+    }
+
+    /// 7d5a: the kites (160) and the multisegment pets (174) draw and return; the whips (165) stay routed.
+    #[test]
+    fn kites_pets_and_whips() {
+        assert_eq!(route(&base(766, 160)), Route::Generic);
+        assert_eq!(route(&base(883, 174)), Route::Generic);
+        assert_eq!(route(&base(841, 165)), Route::Case(28578));
+        assert_eq!(kite_tail(771), 104);
+        assert_eq!(kite_tail(766), 103);
+        // A pet without its trail draws nothing past the first segment's lookup.
+        let lookup = |name: &str| (name == "Images/Projectile_883").then_some((TextureId(9), (20, 100)));
+        let env = ProjEnv { sheet: &lookup, ..NO_ENV };
+        let mut out = Vec::new();
+        assert_eq!(draw_env(&base(883, 174), TextureId(9), (20, 100), &Sheets::default(), &env, &mut out), Route::Generic);
+        assert!(out.is_empty());
     }
 }

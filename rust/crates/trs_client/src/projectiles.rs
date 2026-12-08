@@ -428,6 +428,8 @@ impl Projs {
                 add_light: Some(&add_light),
                 // `Lighting.GetColor(x, y, oldColor)`: the light map's tile times the colour (`light_at`).
                 light_old: None,
+                // `Main.WindForVisuals` (the kites): the world view's wind, as the dust and gore layers read it.
+                wind_for_visuals: v.env.wind_for_visuals,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

@@ -76,12 +76,15 @@ DRAW_PORTED_7D4 = {30699, 31718}
 # value the client would have to keep across frames).
 # Batch 2: 28456 (the yoyo string of `aiStyle` 99), 28905 (the bobber's fishing line, `DrawProj_FishingLine`) and the
 # bobber block of the final branch (35512) that reads its `polePosX/Y`.
-DRAW_PORTED_7D5A = {28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
+# Batch 3: 28573 (the kites, `DrawKite`) and 28584 (the multisegment pets, `DrawMultisegmentPet`); both return.
+DRAW_PORTED_7D5A = {28573, 28584, 28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
                     29473, 29504, 29535, 29591}
 DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
 # (the port draws it) at their position even if a later case's condition could match.
-DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4
+# 7d5a cases whose body always returns.
+DRAW_PORTED_TERMINAL_7D5A = {28573, 28584}
+DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TERMINAL_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_TERMINAL_7D5A
 # Types of a ported case that the port does not draw yet: they stay routed to the case's line. 32697 (the 439 group):
 # 460 draws projectile 461 inside its draw (`DrawProj(proj2.whoAmI)`), 600 reads `PortalHelper.GetPortalColor`
 # (`Main.netMode`).

@@ -95,6 +95,8 @@ fn main() {
             direction: i("ownerDir"),
             grav_dir: f("ownerGrav"),
             mounted_center: { let (x, y) = pair(kv["ownerMounted"]); [x, y] },
+            // 7d5a: the probe prints the owner's `GetArmPosition()` (the kites' anchor).
+            arm_position: kv.get("ownerArm").map_or([0f32, 0f32], |v| { let (x, y) = pair(v); [x, y] }),
             ..ProjOwner::default()
         };
         let p = ProjDraw {
@@ -169,6 +171,8 @@ fn main() {
             // `Lighting.AddLight` from inside the draw is not a sprite: the probe's recorder does not see it.
             add_light: None,
             light_old: None,
+            // 7d5a: `Main.WindForVisuals` as the probe prints it.
+            wind_for_visuals: kv.get("wind").map_or(0f32, |v| v.parse().unwrap()),
         };
         // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
         // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.

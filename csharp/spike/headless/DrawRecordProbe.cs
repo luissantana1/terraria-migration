@@ -923,6 +923,9 @@ internal sealed class DrawProbeGame : Main
 						+ " bobber=" + (s.bobber ? 1 : 0) + " ownerHitCheck=" + (s.ownerHitCheck ? 1 : 0) + " usesOwnerLight=" + (s.usesOwnerLight ? 1 : 0)
 						+ " hide=" + (s.hide ? 1 : 0) + " wet=" + (s.wet ? 1 : 0) + " numUpdates=" + s.numUpdates + " extraUpdates=" + s.extraUpdates
 						+ " ownerDir=" + o.direction + " ownerGrav=" + o.gravDir.ToString("R", ic) + " ownerMounted=" + mc.X.ToString("R", ic) + "," + mc.Y.ToString("R", ic)
+						// Plan 69 (7d5a): the owner's GetArmPosition() (the kites' anchor) and Main.WindForVisuals (the kites).
+						+ " ownerArm=" + o.GetArmPosition().X.ToString("R", ic) + "," + o.GetArmPosition().Y.ToString("R", ic)
+						+ " wind=" + Main.WindForVisuals.ToString("R", ic)
 						+ " gameMenu=" + (gameMenu ? 1 : 0) + " rand=" + seed + " tileFrameSeed=" + Main.TileFrameSeed
 						+ " tfve=" + Main.timeForVisualEffects.ToString("R", ic) + " gt=" + Main.GlobalTimeWrappedHourly.ToString("R", ic) + " mtc=" + Main.mouseTextColor
 						+ " oldpos=" + string.Join(";", Array.ConvertAll(s.oldPos, vv => vv.X.ToString("R", ic) + ":" + vv.Y.ToString("R", ic)))

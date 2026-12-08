@@ -274,6 +274,8 @@ pub struct ProjEnv<'a> {
     /// ([`ProjEnv::light_at`]) times the colour with alpha 255, what vanilla computes in a world. The sweep passes the
     /// probe's own: under `Main.gameMenu` (its white states) vanilla returns `oldColor` unchanged, alpha included.
     pub light_old: Option<&'a dyn Fn(i32, i32, Rgba) -> Rgba>,
+    /// `Main.WindForVisuals` (7d5a: the kites, `DrawKite`).
+    pub wind_for_visuals: f32,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -291,6 +293,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     world_time: 0.0,
     add_light: None,
     light_old: None,
+    wind_for_visuals: 0.0,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
