@@ -83,11 +83,12 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     let flip = n.sprite_direction == 1;
     // vanilla's `position27`, in the same operation order as the C# expression (float, left to right).
     let [x, y] = body_place(n, tex_size, half);
+    // `frame6`: 182 and 289 draw two pixels less of the frame (Main.cs 25614-25617).
     let src = [
         n.frame[0] as f32,
         n.frame[1] as f32,
         n.frame[2] as f32,
-        n.frame[3] as f32,
+        (n.frame[3] - if matches!(n.npc_type, 182 | 289) { 2 } else { 0 }) as f32,
     ];
     // NPC.cs-side DrawNPCDirect (Main.cs 23123-23131): the hell armored bones (277-280) take at least red 255 and green 175
     // from the light before the alpha and the tint.
@@ -100,6 +101,20 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
     // style of 34, 289 and 694 (no AI changes it).
     if matches!(n.npc_type, 34 | 289 | 72) {
         light = COLOR_WHITE;
+    }
+    // 420, 421, 423, 424 (Main.cs 25620-25633): four teal copies around the body, before it, `9 + 3 cos(2 pi t)` px out.
+    if matches!(n.npc_type, 420 | 421 | 423 | 424) {
+        let num224 = 9f32 + 3f32 * ((std::f32::consts::PI * 2f32 * n.global_time) as f64).cos() as f32;
+        let mut color31 = cmul(cmul([0, 128, 128, 255], num224 / 12f32), 0.8f32);
+        color31[3] /= 2;
+        let mut num225 = 0f32;
+        while num225 < std::f32::consts::PI * 2f32 {
+            let (c, s) = ((num225 as f64).cos() as f32, (num225 as f64).sin() as f32);
+            let v = [num224 * c - 0f32 * s, num224 * s + 0f32 * c];
+            let moved = NpcDraw { position: [n.position[0] + (0f32 + v[0]), n.position[1] + (0f32 + v[1])], ..*n };
+            out.push(sprite(tex, src, body_place(&moved, tex_size, half), color31, n.rotation, half, n.scale, flip));
+            num225 += std::f32::consts::PI / 2f32;
+        }
     }
     let alpha = get_alpha(n, light);
     out.push(sprite(

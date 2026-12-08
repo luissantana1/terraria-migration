@@ -3051,3 +3051,20 @@ tinted from `localAI[2]` when it is not 0, Main.cs 26556-26568). 371's frame and
 | `PORTED_DRAW` | 535 | **545** |
 
 Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.
+
+## 7c part 5 status (2026-12-07, the stardust teal ring, `frame6` and the bat block's other types): 552 PASS
+
+**Port.** `npc_draw.rs` `generic_draw`: 420, 421, 423, 424's four teal copies before the body (Main.cs 25620-25633, `9 + 3 cos(2 pi t)` px
+out, `Teal * (r / 12) * 0.8` with alpha halved); 182 and 289 draw the frame 2 px shorter (`frame6`, Main.cs 25614-25617).
+`npc_frame_singles.rs`: the bat block (NPC.cs 75771) now also runs 82, 137, 182, 253, 662 (their `rotation` in `frame_rotation`); 82, 137,
+253 and 662 still differ in their own draws (afterimages), so only 182 passes.
+
+| Measure | Before (`dfb99a1`) | After |
+|---|---|---|
+| PASS | 546 | **552** (+182, 289, 420, 421, 423, 424) |
+| NO_PORT_PATH | 147 | 141 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 545 | **551** |
+
+Probe unchanged (`g1`/`g2`). Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical.

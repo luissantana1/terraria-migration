@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 283] = [
+pub const SINGLES: [i32; 288] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -34,6 +34,7 @@ pub const SINGLES: [i32; 283] = [
     627,
     552, 553, 554, 561, 562, 563, 555, 556, 557, 570, 571, 572, 573, 568, 569, 578, // the DD2 ground troops
     542, 543, 544, 545, 581, 541, // the echo block's afterimage types
+    82, 137, 182, 253, 662, // the bat block's other types
 ];
 
 pub fn covers(npc_type: i32) -> bool {
@@ -1792,8 +1793,8 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                 *frame = 0;
             }
         }
-        48 | 49 | 51 | 93 | 210 | 211 | 316 | 664 => {
-            // 60 and 634 (dust) and 82, 137, 182, 253, 662 (own draws) are not in this port.
+        48 | 49 | 51 | 93 | 210 | 211 | 316 | 664 | 82 | 137 | 182 | 253 | 662 => {
+            // 60 and 634 (dust) are not in this port; 82, 137, 253 and 662 have their own draws (not ported).
             if vx > 0.0 {
                 *facing = 1;
             }
