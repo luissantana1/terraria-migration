@@ -5000,7 +5000,7 @@ the sprite parts and lists the shader parts.
 
 | | What | Vanilla | Rust (est.) | Check / gate |
 |---|---|---|---|---|
-| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b** (the Rust state machine) and **7f1c** (the client layer) are open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
+| 7f1 | **7f1a done** (the probe, the census and the two-run check: 600 states, two runs byte-identical; "7f1a status"). **7f1b partly done** (the state part, `trs_present::bg_state`: 20 of the 27 compared fields equal vanilla on all 24,000 ticks; the 7 geometry fields are open, "7f1b status"); **7f1c** (the client layer) is open. **Tooling and the background state.** A background probe sweep (times of day, camera depths from space to the underworld, each surface and underground background style; two runs), checker, compare script, census, the client background layer behind `TRS_BG=1` (replacing the sky-colour and black stand-ins when on); the background state machine: style picks and transitions (`UpdateBackgroundStyles`, `PickUndergroundBackgroundStyle`, `GetPreferredBGStyleForPlayer`, `UpdateBGVisibility_*`), `SetBackgroundOffsets`, the background animation updates | ~1.0k | 2.5-3k | two vanilla runs agree; the state (styles, alphas, offsets) equals vanilla's over the sweep |
 | 7f2 | **Inputs.** What the backgrounds read that the client lacks: the local player's zones and scene state, the world's background ids (`treeBG`, `corruptBG`, ..., from the world header), moon type and phase, wind, rain and cloud state, event flags; snapshot version bump where simulation state, world-header fields where world data | — | ~1k (Rust + C#) | `SIM_SNAPSHOT_SWEEP` 0 mismatches; world-header parse check; tests |
 | 7f3 | **Underground and underworld.** `DrawBackground`'s magma, rock, dirt and surface-transition layers; `DrawUnderworldBackground` and its layers | ~1.5k | ~1.5k | sweep: the underground and underworld states PASS; no regression |
 | 7f4a | **Surface, part 1.** `DrawSurfaceBG` itself, the back mountains, the forest, `GetLayerYOffset`, `GetBackgroundRect` | ~0.9k | ~0.9k | as 7f3, the forest/default surface states |
@@ -5152,3 +5152,53 @@ empty horizon renderer, the one sky entry, the fixed sky colours) stay until 7f2
 
 **Commit**: local only, explicit paths (the probe, the two run scripts, the checker, the compare script, the status file, this
 plan). Nothing pushed.
+
+## 7f1b status (2026-12-08): the background state machine, the state part
+
+**Port** (`rust/crates/trs_present/src/bg_state.rs`, in vanilla's float and branch order, state only): `DoUpdate_AnimateBackgrounds`
+(`animate_backgrounds`), `DrawBG` (`draw_bg_state`: the colour copy, `DrawBG_HandleBackgroundTransition`, the instant transition, and
+`UpdateBGVisibility_BackLayer` / `_FrontLayer` with `DrawBG_ModifyBGFarBackLayerAlpha` and the desert-variant swap), `GetPreferredBGStyleForPlayer`
+(`get_preferred_bg_style`), `DrawBackground` (`draw_background_state`: the underground transition, `DrawBackground_PickUndergroundBackgroundStyle`,
+`DrawBackground_UpdateBackgroundStyles`, and the brightness the call leaves, 53966). Inputs are explicit: `Scene` (zones, tile counts,
+thresholds), `BgWorld` (world rows, cave and tree columns, style variants, `treeBG1..4`, desert variant sets, `BackgroundEnabled`), `Screen`.
+`tick()` runs them in the probe's order. It does not draw.
+
+**Checker**: `rust/crates/trs_present/examples/bg_sweep_check.rs --port OUT.json` runs the port over the same 600 states x 40 ticks as the
+probe, with the inputs rebuilt from each state's label (the probe's reset, `maxTilesY` 2401 = the default with no world, the forest sets
+reset to style 0, the animation counters restart at each 100-state slice as the probe's six processes do), and compares every recorded field
+per tick with the `[bg-state]` line of `bg-sweep-p1.log`. f32 fields compare bit for bit (parsed as f32). Script: `reports/tmp-7c/bin/bg-port-check.sh`
+(new file). Status: `tools/bg-sweep-status.json` (per-state counts and the failing fields).
+
+| Check | Result |
+|---|---|
+| Ported fields (20: `pref`, `globalBrightness`, `bgStyle`, `bgDelay`, `instantBGTransitionCounter`, `backgroundLayerTransitionSpeed`, `undergroundBackground`, `oldUndergroundBackground`, `ugBackTransition`, `bgAlphaFrontLayer`, `bgAlphaFarBackLayer`, `bgScroll`, `treeMntBGSet1..4`, `_drawBackground_backTexture`, `_drawBackground_oldBackTexture`, `ColorOfTheSkies`, `ColorOfSurfaceBackgroundsBase`) | **480,000 of 480,000 field-ticks equal** (600 states, 40 ticks) |
+| Not ported (7: `bgTopY`, `bgStartX`, `bgStartY`, `bgScale`, `bgParallax`, `bgWidthScaled`, `ColorOfSurfaceBackgroundsModified`) | 168,000 field-ticks FAIL (reason: not ported) |
+| States with every ported field equal on all 40 ticks | **600 of 600** (`ported_ticks_ok`) |
+| States PASS (all fields) | **0 PASS, 600 FAIL** (every state is FAIL on the geometry fields) |
+| `cargo build --release -p trs_present` | 0 errors |
+
+**Counts line**: states PASS 0 / FAIL 600 (all 600 states have the state part equal, 0 of them fully equal); field-ticks ported 480,000 PASS / 0 FAIL; not ported 168,000 FAIL.
+
+## Handoff (after 7f1b)
+
+**Not ported, and why**: the seven geometry fields. Vanilla writes them inside the draws, so the state part cannot give them without the draw
+code's control flow: `DrawSurfaceBG` (Main.cs 60628-62300: the cloud background with `cloudBGAlpha` and `cloudBGX`, the mountain layers,
+the Hallow and Crimson and Snow and Desert sets, the forest, the sky and the horizon calls), `SetBackgroundOffsets` (61729), and the layers
+of `DrawBackground` (53971-56200: `DrawBackground_DrawMagmaLayer`, `_DrawRockLayer`, `_DirtBackground`, `_SurfaceTransitionBackground`,
+`_DrawMagmaTransition`, which write `bgTopY`, `bgStartX`, `bgStartY`, `bgLoopsY`). `OldDrawBackground` (the `BackgroundEnabled` false path) and
+the `gameMenu` branches are not ported either. The cloud state (`Main.cloud[]`, `resetClouds`, the wind) is also needed by the surface draw.
+
+**What 7f1b-geo needs** (the next sub-step, to split as the big-step rule says, e.g. the surface draw, then the layers): the port of those
+functions' state writes with the draws removed, reusing `Screen`, `Scene`, `BgWorld`, and the sheet sizes (`backgroundWidth`/`backgroundHeight`,
+which the sweep reads from the sheets; the port needs them as an input from the 7f2 snapshot, or a table of the sheet sizes). The checker
+already reports the seven fields; they become PASS when their writes match.
+
+**What 7f1c needs**: nothing from 7f1b beyond `tick()` and `BgState`; the client layer (`TRS_BG=1`) draws with the state, and the geometry
+is still needed to draw the surface. 7f2 needs the inputs listed in "Handoff (after 7f1a)" (the zone flags and tile counts, the world's
+background ids, the cave and tree columns, the sky colours, the cloud and wind state).
+
+**Open for the user**: nothing decided here. Whether the 7f1b-geo sub-steps are split as the big-step rule suggests is the user's call (the
+draw state is about 2,300 lines of C# with the draws in them).
+
+**Commit**: local only, explicit paths. Nothing pushed.
+

@@ -17,6 +17,7 @@ pub mod gore_draw;
 pub mod draw_list;
 pub mod entity;
 pub mod interp;
+pub mod bg_state;
 pub mod cantalk;
 pub mod npc_cantalk;
 pub mod npc_draw;

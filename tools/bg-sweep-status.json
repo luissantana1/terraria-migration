@@ -1,5 +1,5 @@
 {
- "step": "7f1a",
+ "step": "7f1b (partial)",
  "date": "2026-12-08",
  "probe": "csharp/spike/headless/DrawRecordProbe.cs ProbeBgSweepAll (BG_SWEEP_ALL=1)",
  "runs": {
@@ -15,8 +15,8 @@
  "run1_lines": 24012,
  "run2_lines": 24012,
  "identical": true,
- "port": "not yet (7f1b: the background state machine)",
- "port_states_pass": null,
+ "port": "rust/crates/trs_present/src/bg_state.rs (state part); checker examples/bg_sweep_check.rs --port",
+ "port_states_pass": 0,
  "recorded_fields": [
   "bgStyle",
   "bgDelay",
@@ -74,5 +74,9640 @@
    320,
    600
   ]
- }
+ },
+ "port_states_fail": 600,
+ "port_states_ported_ok": 600,
+ "ported_fields": [
+  "bgStyle",
+  "bgDelay",
+  "instantBGTransitionCounter",
+  "backgroundLayerTransitionSpeed",
+  "undergroundBackground",
+  "oldUndergroundBackground",
+  "ugBackTransition",
+  "bgAlphaFrontLayer",
+  "bgAlphaFarBackLayer",
+  "bgScroll",
+  "treeMntBGSet1",
+  "treeMntBGSet2",
+  "treeMntBGSet3",
+  "treeMntBGSet4",
+  "_drawBackground_backTexture",
+  "_drawBackground_oldBackTexture",
+  "ColorOfTheSkies",
+  "ColorOfSurfaceBackgroundsBase",
+  "globalBrightness"
+ ],
+ "not_ported_fields": [
+  "bgTopY",
+  "bgStartX",
+  "bgStartY",
+  "bgScale",
+  "bgParallax",
+  "bgWidthScaled",
+  "ColorOfSurfaceBackgroundsModified"
+ ],
+ "port_reason": "geometry of DrawSurfaceBG, SetBackgroundOffsets and the DrawBackground layers (7f1b-geo)",
+ "per_state": [
+  {
+   "state": "dawn.space.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.space.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.surface.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underground.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.cavern.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dawn.underworld.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.space.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.surface.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underground.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.cavern.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "noon.underworld.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.space.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.surface.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underground.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.cavern.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "dusk.underworld.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.space.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.surface.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underground.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.cavern.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.forest.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.forest.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.forest.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.desert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.desert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.desert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.snow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.snow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.snow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.jungle.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.jungle.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.jungle.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.corruption.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.corruption.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.corruption.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.crimson.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.crimson.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.crimson.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.hallow.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.hallow.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.hallow.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.beach.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.beach.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.beach.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.glowshroom.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.glowshroom.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.glowshroom.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.undergroundDesert.x150",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.undergroundDesert.x320",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  },
+  {
+   "state": "midnight.underworld.undergroundDesert.x600",
+   "status": "FAIL",
+   "ported_ticks_ok": 40,
+   "ticks_pass": 0,
+   "ticks_fail": 40,
+   "fields_failing": [
+    "ColorOfSurfaceBackgroundsModified",
+    "bgParallax",
+    "bgScale",
+    "bgStartX",
+    "bgStartY",
+    "bgTopY",
+    "bgWidthScaled"
+   ]
+  }
+ ]
 }
