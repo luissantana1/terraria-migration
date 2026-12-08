@@ -10,7 +10,7 @@ use crate::npc_frame::{FrameInput, FrameState};
 use crate::npc_frame_count::frame_count;
 
 /// The types with a block here (NPC.cs line of the `case`).
-pub const SINGLES: [i32; 321] = [
+pub const SINGLES: [i32; 326] = [
     379, 380, 381, 382, 383, 385, 386, 387, 388, 389, 391, // 72495-72700
     243, // 73942
     164, 236, 239, 530, // 74030
@@ -41,6 +41,7 @@ pub const SINGLES: [i32; 321] = [
     36, 346, 655, 315, 356, // 67643, 73314, 73185, 75412, 73684
     518, 437, 439, 440, // 71145, 72930, 72962
     370, 371, 372, 373, // 73083
+    392, 393, 394, 395, 399, // 72726-72829
     43, 56, 175, 101, // the vines (aiStyle 13) and 101's chain (75919-75977)
 ];
 
@@ -2190,6 +2191,74 @@ fn switch_case(input: &FrameInput, state: &mut FrameState, n: i32, fx: Option<&m
                     *frame = 7;
                 }
             }
+        }
+        393 => {
+            let v = [(ai2 as f64).cos() as f32, (ai2 as f64).sin() as f32];
+            let num132 = if v[1] > v[0].abs() * 2.0 {
+                4
+            } else if v[1] > v[0].abs() * 1.5 {
+                if v[0] > 0.0 { 5 } else { 3 }
+            } else if v[0].abs() > v[1] * 2.0 {
+                if v[0] > 0.0 { 8 } else { 0 }
+            } else if v[0].abs() > v[1] * 1.5 {
+                if !(v[0] > 0.0) { 1 } else { 7 }
+            } else if v[0] > 0.0 {
+                6
+            } else {
+                2
+            };
+            *frame = num132;
+            let (num133, num134) = (280f32, 140f32);
+            let ai3 = input.ai3;
+            if ai3 >= num133 && ai3 < num133 + num134 && ai3 as i32 % 6 <= 2 {
+                *frame += 9;
+            }
+        }
+        394 => {
+            let mut num127 = input.ai3 as i32 - 300;
+            if num127 >= 120 {
+                num127 -= 120;
+                *frame = if num127 >= 160 {
+                    7 - (num127 - 160) / 5
+                } else if num127 >= 20 {
+                    num127 / 4 % 4
+                } else {
+                    4 + num127 / 5
+                };
+            } else {
+                *frame = 4;
+            }
+        }
+        395 => {
+            let (num122, num123) = (20f32, 240f32);
+            let flag8 = input.ai3 >= num122 && input.ai3 < num122 + num123;
+            *fc += 1.0;
+            if *fc >= 66.0 {
+                *fc = 0.0;
+            }
+            if flag8 {
+                *fc += 1.0;
+                if *fc >= 54.0 || *fc < 36.0 {
+                    *fc = 36.0;
+                }
+            }
+            *frame = (*fc as i32 % 66) / 6;
+        }
+        392 => {
+            let (num118, num119) = (20f32, 240f32);
+            let flag7 = input.ai3 >= num118 && input.ai3 < num118 + num119;
+            *fc += 1.0;
+            if flag7 {
+                *fc += 1.0;
+            }
+            if *fc >= 12.0 {
+                *fc = 0.0;
+            }
+            *frame = (*fc as i32 % 12) / 3;
+        }
+        399 => {
+            *fc = (*fc + 0.25) % 4.0 + if ai0 != 0.0 { 4.0 } else { 0.0 };
+            *frame = *fc as i32;
         }
         101 => {
             *fc += 1.0;

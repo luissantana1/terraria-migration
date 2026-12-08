@@ -3487,3 +3487,23 @@ trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to t
 
 Status from the port run `g16`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
 byte-identical to the base.
+
+## 7c part 5 status (2026-12-08, the bosses and singles, batch 5: 392-395, 399): 639 PASS
+
+**Draw** (`npc_draw_boss.rs`):
+- 392-395 (Main.cs 24954-24980, the Martian Saucer's parts): the body at the floored `Center + (0, gfxOffY)` (393's origin 8 px up),
+  then 392, 394 and 395's glow (`GlowMask[48]`, `[50]`, `[49]`) in (200, 200, 200, 0).
+- 399 (25452-25486): five `Extra_27` rings, each drawn twice, pulsing on `GlobalTimeWrappedHourly` (lime green; towards red by
+  `ai[1]` at `ai[0]` 1, red at 2), the body, `GlowMask[100]`, the `Extra_20` light cell `ai[0] + 1` and `GlowMask[101]`.
+
+**Frames:** 393 (NPC.cs 72726, by the aim `ai[2]` and `ai[3]`), 394 (72759), 395 (72784), 392 (72807), 399 (72826).
+
+| Measure | Before (`086dcc7`) | After |
+|---|---|---|
+| PASS | 634 | **639** (+392, 393, 394, 395, 399) |
+| NO_PORT_PATH | 59 | 54 |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 633 | **638** |
+
+Status from the port run `g18`. Smoke: `cargo test --release -p trs_present -p trs_client` passes; flag-off `world_snapshot`
+byte-identical to the base.

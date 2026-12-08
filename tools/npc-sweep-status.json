@@ -370,6 +370,11 @@
   389,
   390,
   391,
+  392,
+  393,
+  394,
+  395,
+  399,
   401,
   402,
   403,
@@ -1814,16 +1819,16 @@
    "PASS"
   ],
   "392": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "393": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "394": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "395": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "396": [
    "NO_PORT_PATH"
@@ -1835,7 +1840,7 @@
    "NO_PORT_PATH"
   ],
   "399": [
-   "NO_PORT_PATH"
+   "PASS"
   ],
   "400": [
    "NO_PORT_PATH"

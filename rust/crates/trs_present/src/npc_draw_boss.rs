@@ -48,7 +48,7 @@ pub struct BossCtx<'a> {
 
 /// The types [`boss_draw`] draws.
 pub fn covers(npc_type: i32) -> bool {
-    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373)
+    matches!(npc_type, 83 | 84 | 179 | 488 | 267 | 519 | 522 | 693 | 71 | 520 | 685 | 70 | 43 | 56 | 175 | 259 | 260 | 328 | 345 | 101 | 50 | 69 | 36 | 315 | 346 | 356 | 655 | 360 | 690 | 518 | 437 | 439 | 440 | 551 | 370 | 372 | 373 | 392 | 393 | 394 | 395 | 399)
 }
 
 /// The sheets [`boss_draw`] reads for the type (asset names), for the caller to load.
@@ -78,6 +78,10 @@ pub fn textures_of(npc_type: i32) -> &'static [&'static str] {
         439 | 440 => &["Images/Extra_30"],
         551 => &["Images/Extra_81", "Images/Extra_82", "Images/Glow_226"],
         370 => &["Images/DukeFishron"],
+        392 => &["Images/Glow_48"],
+        394 => &["Images/Glow_50"],
+        395 => &["Images/Glow_49"],
+        399 => &["Images/Extra_27", "Images/Glow_100", "Images/Extra_20", "Images/Glow_101"],
         _ => &[],
     }
 }
@@ -942,6 +946,69 @@ pub fn boss_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), ctx: &BossCt
                 out.push(sprite(duke, src_of(n), clone_at(i, num338, num340, num339), v81, n.rotation, half, n.scale, flip));
             }
             out.push(sprite(duke, src_of(n), position36, color47, n.rotation, half, n.scale, flip));
+        }
+        // Main.cs 24954-24980 (the Martian Saucer's parts): the body at the floored centre (393 with its origin 8 px up), then
+        // 392, 394 and 395's glow (`GlowMask[48]`, `[50]`, `[49]`) in (200, 200, 200, 0).
+        392..=395 => {
+            let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+            let mut vec = [c[0] - n.screen[0] + 0f32 * n.gfx_offset_y, c[1] - n.screen[1] + 1f32 * n.gfx_offset_y];
+            vec = [vec[0].floor(), vec[1].floor()];
+            let num377 = if t == 393 { -8f32 } else { 0f32 };
+            let origin = [half[0] + 0f32 * num377, half[1] + 1f32 * num377];
+            out.push(sprite(tex, src_of(n), vec, get_alpha(n, npc_color), n.rotation, origin, n.scale, flip));
+            let glow = match t {
+                392 => Some("Images/Glow_48"),
+                395 => Some("Images/Glow_49"),
+                394 => Some("Images/Glow_50"),
+                _ => None,
+            };
+            if let Some((g, _)) = glow.and_then(|name| (ctx.named)(name)) {
+                out.push(sprite(g, src_of(n), vec, [200, 200, 200, 0], n.rotation, origin, n.scale, flip));
+            }
+        }
+        // Main.cs 25452-25486 (399): five pulsing `Extra_27` rings (each drawn twice;
+        // lime green, towards red by `ai[1]` at `ai[0]` 1, red at 2) on `GlobalTimeWrappedHourly`, the body, `GlowMask[100]`, then the
+        // `Extra_20` light cell `ai[0] + 1` and `GlowMask[101]` below it.
+        399 => {
+            let num201 = 5f32;
+            if let Some((ring, size)) = (ctx.named)("Images/Extra_27") {
+                let c = [n.position[0] + n.width as f32 / 2f32, n.position[1] + n.height as f32 / 2f32];
+                let at = [c[0] - n.screen[0] + 0f32 * (n.gfx_offset_y - 4f32 + 6f32), c[1] - n.screen[1] + 1f32 * (n.gfx_offset_y - 4f32 + 6f32)];
+                for k in 0..5 {
+                    let num203 = 1f32 - (n.global_time + k as f32) % num201 / num201;
+                    let mut color29 = [50, 205, 50, 255];
+                    if n.ai0 == 1f32 {
+                        color29 = crate::npc_draw::clerp([50, 205, 50, 255], [255, 0, 0, 255], (n.ai1 / 20f32).clamp(0f32, 1f32));
+                    }
+                    if n.ai0 == 2f32 {
+                        color29 = [255, 0, 0, 255];
+                    }
+                    color29 = cmul(color29, 1f32 - num203);
+                    color29[3] = 0;
+                    for _ in 0..2 {
+                        out.push(sprite(ring, full(size), at, color29, PI / 2f32, [10f32, 48f32], num203 * 4f32, false));
+                    }
+                }
+            }
+            let body = body_place(n, tex_size, half);
+            out.push(sprite(tex, src_of(n), body, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+            let a = (127 - n.alpha / 2).clamp(0, 255) as u8;
+            if let Some((glow, _)) = (ctx.named)("Images/Glow_100") {
+                out.push(sprite(glow, src_of(n), body, [a, a, a, 0], n.rotation, half, n.scale, flip));
+            }
+            if let Some((light, size)) = (ctx.named)("Images/Extra_20") {
+                let h = size.1 / 4;
+                let cell = [0f32, ((n.ai0 as i32 + 1) * h) as f32, size.0 as f32, h as f32];
+                let frames = frame_count(t).max(1);
+                let p25 = [
+                    n.position[0] - n.screen[0] + (n.width / 2) as f32 - size.0 as f32 * n.scale / 2f32 + half[0] * n.scale,
+                    n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46 + n.gfx_offset_y + 18f32 + 6f32,
+                ];
+                out.push(sprite(light, cell, p25, get_alpha(n, npc_color), n.rotation, half, n.scale, flip));
+                if let Some((glow, _)) = (ctx.named)("Images/Glow_101") {
+                    out.push(sprite(glow, cell, p25, [a, a, a, 0], n.rotation, half, n.scale, flip));
+                }
+            }
         }
         _ => return false,
     }
