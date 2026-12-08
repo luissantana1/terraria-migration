@@ -347,6 +347,8 @@ impl Npcs {
                 136 => &["Images/Dest3"],
                 125 => &["Images/Eye_Laser"],
                 139 => &["Images/Probe"],
+                82 => &["Images/Wraith_Eyes"],
+                253 => &["Images/Reaper_Eyes"],
                 _ => &[],
             };
             for name in trs_present::npc_draw_echo::textures_of(r.type_).iter().chain(post) {
@@ -591,6 +593,7 @@ impl Npcs {
                     let trail: Vec<[f32; 2]> = trail_of(&self.trail_rows, &self.trail_points, r.index as i32).unwrap_or(&[]).iter().map(|p| [p.x, p.y]).collect();
                     trs_present::npc_draw::afterimage_draw(&n, tex, (tw, th), n.light, &trail, &mut local);
                     generic_draw(&n, tex, (tw, th), &mut local);
+                    trs_present::npc_draw::post_trail_draw(&n, tex, (tw, th), &trail, &mut local);
                     if let Some((glow, _)) = trs_present::npc_draw::post_glow_name(r.type_, n.light).and_then(|name| self.named.get(name)) {
                         trs_present::npc_draw::post_glow_draw(&n, *glow, (tw, th), &mut local);
                     }

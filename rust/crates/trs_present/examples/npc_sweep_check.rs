@@ -18,7 +18,7 @@ use trs_render::TextureId;
 use trs_world::rng::UnifiedRandom;
 
 /// The named sheets of `post_glow_name`, as ids 3_000_000 + index.
-const POST_GLOW: [&str; 5] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe"];
+const POST_GLOW: [&str; 7] = ["Images/Dest1", "Images/Dest2", "Images/Dest3", "Images/Eye_Laser", "Images/Probe", "Images/Wraith_Eyes", "Images/Reaper_Eyes"];
 
 fn pair<T: std::str::FromStr>(s: &str) -> (T, T) {
     let (a, b) = s.split_once(',').expect("pair");
@@ -146,6 +146,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             .collect();
         trs_present::npc_draw::afterimage_draw(&n, TextureId(npc_type as u32), (tw, th), n.light, &trail, &mut out);
         generic_draw(&n, TextureId(npc_type as u32), (tw, th), &mut out);
+        trs_present::npc_draw::post_trail_draw(&n, TextureId(npc_type as u32), (tw, th), &trail, &mut out);
         if (525..=527).contains(&npc_type) {
             ghoul_glow_draw(&n, TextureId(1_000_169 + (npc_type - 525) as u32), (tw, th), &mut out);
         }
@@ -165,7 +166,7 @@ fn draw_state(label: &str, kv: &HashMap<String, String>, sizes: &HashMap<String,
             seq + 1,
             if s.texture == TextureId(1_000_245) {
                 "Images/Extra_245".to_string()
-            } else if (3_000_000..3_000_005).contains(&s.texture.0) {
+            } else if (3_000_000..3_000_007).contains(&s.texture.0) {
                 POST_GLOW[(s.texture.0 - 3_000_000) as usize].to_string()
             } else if (2_000_000..=2_000_999).contains(&s.texture.0) {
                 format!("Images/Extra_{}", s.texture.0 - 2_000_000)

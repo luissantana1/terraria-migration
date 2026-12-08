@@ -3163,3 +3163,27 @@ and its own check.
   - Multi-glow / sparkle, frames that read what the snapshot does not carry, bosses and singles: unchanged.
 - **Next.** The ghost draws (82, 137, 138, 253, 662), then the Martian arms (381-384), the slime item draw; also the 574/575
   flame dust above.
+
+## 7c part 5 status (2026-12-07, the ghost draws: 82, 137, 138, 253, 662): 576 PASS
+
+**Draw.** `npc_draw.rs`: 662's cyan copies before the body (Main.cs 25636-25652: eight back along `velocity * 10`, then four
+on a `4 + 2 cos(2 pi t)` circle), next to the stardust teal ring; 82 and 253 in `post_glow_draw` (Main.cs 26104-26119:
+`Wraith_Eyes` / `Reaper_Eyes` in white without `num46`, 253 three pixels higher, then 9 / 19 copies back along the velocity,
+`110 - 10k` / `210 - 20k` clamped at 0); `post_trail_draw` (new) for 137 and 138 after the body (Main.cs 26045-26060: `oldPos`
+1-9, `GetShimmerColor((150, 100, 150, 50) * (10 - k) / 15)`). The client loads the two eye sheets by name and calls
+`post_trail_draw` after the generic draw; so does the checker (`POST_GLOW` gains the eye sheets). Frames were already done.
+
+| Measure | Before (`1e9b427`) | After |
+|---|---|---|
+| PASS | 571 | **576** (+82, 137, 138, 253, 662) |
+| NO_PORT_PATH | 122 | 117 |
+| THROWS / UNSTABLE | 4 / 1 | 4 / 1 (696) |
+| DRAW / FRAME mismatches (passing types) | 0 / 0 | 0 / 0 |
+| `PORTED_DRAW` | 570 | **575** |
+
+The five also match both AI draw states. Probe unchanged (`g1`/`g2`); status from the port run `e3`. Smoke: `cargo test
+--release -p trs_present -p trs_client` passes; flag-off `world_snapshot` byte-identical to the base.
+
+**Next.** The Martian gun arms (381-384: `Extra_0` and `Glow_24`), then the slimes' held item (`DrawNPC_SlimeItem` at
+`ai[1] > 0`), then the 574/575 flame dust; the rest of NO_PORT_PATH as in the Handoff above (Prime 127-131, 402, the
+multi-glow types, the frames that need snapshot data, the bosses and singles).

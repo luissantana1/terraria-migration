@@ -116,6 +116,34 @@ pub fn generic_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), out: &mut
             num225 += std::f32::consts::PI / 2f32;
         }
     }
+    // 662 (Main.cs 25636-25652): eight cyan copies back along the velocity, then four around the body, before it.
+    if n.npc_type == 662 {
+        let frames = frame_count(n.npc_type).max(1);
+        let at = |p: [f32; 2]| {
+            [
+                p[0] - n.screen[0] + (n.width / 2) as f32 - tex_w as f32 * n.scale / 2f32 + half[0] * n.scale,
+                p[1] - n.screen[1] + n.height as f32 - tex_h as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46 + n.gfx_offset_y,
+            ]
+        };
+        let num221 = 4f32 + 2f32 * ((std::f32::consts::PI * 2f32 * n.global_time) as f64).cos() as f32;
+        let mut color30 = cmul(cmul([0, 255, 255, 255], num221 / 12f32), 0.4f32);
+        color30[3] /= 4;
+        let mut num222 = 0.9f32;
+        while num222 >= 0f32 {
+            let back = [n.velocity[0] * 10f32 * num222, n.velocity[1] * 10f32 * num222];
+            let p = [n.position[0] - back[0], n.position[1] - back[1]];
+            out.push(sprite(tex, src, at(p), cmul(color30, 1f32 - num222), n.rotation, half, n.scale, flip));
+            num222 -= 0.125f32;
+        }
+        let mut num223 = 0f32;
+        while num223 < std::f32::consts::PI * 2f32 {
+            let (c, s) = ((num223 as f64).cos() as f32, (num223 as f64).sin() as f32);
+            let v = [num221 * c - 0f32 * s, num221 * s + 0f32 * c];
+            let p = [n.position[0] + (0f32 + v[0]), n.position[1] + (0f32 + v[1])];
+            out.push(sprite(tex, src, at(p), color30, n.rotation, half, n.scale, flip));
+            num223 += std::f32::consts::PI / 2f32;
+        }
+    }
     let alpha = get_alpha(n, light);
     out.push(sprite(
         tex,
@@ -178,20 +206,63 @@ pub fn post_glow_name(npc_type: i32, light: Rgba) -> Option<&'static str> {
         136 if light != [0, 0, 0, 255] => Some("Images/Dest3"),
         125 => Some("Images/Eye_Laser"),
         139 => Some("Images/Probe"),
+        82 => Some("Images/Wraith_Eyes"),
+        253 => Some("Images/Reaper_Eyes"),
         _ => None,
     }
 }
 
 /// The sheet of [`post_glow_name`]: the body's frame and place without `num45` and `gfxOffY`, colour (255, 255, 255, 0) (times
-/// `1 - alpha / 255` for 134-136).
+/// `1 - alpha / 255` for 134-136). 82 and 253 (Main.cs 26104-26119) draw their eyes in white without `num46` (253 three pixels
+/// higher), then 9 (19) fading copies back along the velocity, `(110 - 10k)` (`(210 - 20k)`, clamped at 0) on every channel.
 pub fn post_glow_draw(n: &NpcDraw, glow_tex: TextureId, tex_size: (i32, i32), out: &mut Vec<Sprite>) {
     let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
     let frames = frame_count(n.npc_type).max(1);
+    if matches!(n.npc_type, 82 | 253) {
+        let reaper = n.npc_type == 253;
+        let lift = if reaper { 3f32 } else { 4f32 };
+        let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + lift + half[1] * n.scale + n.num47;
+        let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+        let flip = n.sprite_direction == 1;
+        out.push(sprite(glow_tex, src, [x, y], COLOR_WHITE, n.rotation, half, n.scale, flip));
+        let (count, base, step) = if reaper { (20, 210, 20) } else { (10, 110, 10) };
+        for k in 1..count {
+            let v = (base - k * step).clamp(0, 255) as u8;
+            let back = [n.velocity[0] * k as f32 * 0.5f32, n.velocity[1] * k as f32 * 0.5f32];
+            out.push(sprite(glow_tex, src, [x - back[0], y - back[1]], [v, v, v, v], n.rotation, half, n.scale, flip));
+        }
+        return;
+    }
     let x = n.position[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
     let y = n.position[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47 + n.num46;
     let color = if (134..=136).contains(&n.npc_type) { cmul([255, 255, 255, 0], 1f32 - n.alpha as f32 / 255f32) } else { [255, 255, 255, 0] };
     let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
     out.push(sprite(glow_tex, src, [x, y], color, n.rotation, half, n.scale, n.sprite_direction == 1));
+}
+
+/// 137 and 138's trail after the body (Main.cs 26045-26060): `oldPos` 1 to 9 (the trail's length), each
+/// `GetShimmerColor((150, 100, 150, 50) * (10 - k) / 15)` in integers, placed from the bottom without `num45`, `num46` and
+/// `gfxOffY`. `trail` is `oldPos` (newest first). Nothing for other types. Call it after [`generic_draw`].
+pub fn post_trail_draw(n: &NpcDraw, tex: TextureId, tex_size: (i32, i32), trail: &[[f32; 2]], out: &mut Vec<Sprite>) {
+    if !matches!(n.npc_type, 137 | 138) {
+        return;
+    }
+    let half = half_size(n.npc_type, tex_size, n.frame, n.wet);
+    let frames = frame_count(n.npc_type).max(1);
+    let src = [n.frame[0] as f32, n.frame[1] as f32, n.frame[2] as f32, n.frame[3] as f32];
+    for (k, old) in trail.iter().enumerate().skip(1) {
+        let f = |v: i32| (v * (10 - k as i32) / 15) as u8;
+        let mut c = [f(150), f(100), f(150), f(50)];
+        // `GetShimmerColor`: each channel times `1 - shimmerTransparency` while shimmering.
+        if n.shimmer > 0f32 {
+            let m = 1f32 - n.shimmer;
+            c = c.map(|v| (v as f32 * m) as u8);
+        }
+        let x = old[0] - n.screen[0] + (n.width / 2) as f32 - tex_size.0 as f32 * n.scale / 2f32 + half[0] * n.scale;
+        let y = old[1] - n.screen[1] + n.height as f32 - tex_size.1 as f32 * n.scale / frames as f32 + 4f32 + half[1] * n.scale + n.num47;
+        out.push(sprite(tex, src, [x, y], c, n.rotation, half, n.scale, n.sprite_direction == 1));
+    }
 }
 
 /// The body's top-left draw position (`position27` in vanilla's DrawNPCDirect, the same expression for every generic draw).
