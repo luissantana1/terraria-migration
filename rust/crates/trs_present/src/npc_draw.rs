@@ -622,6 +622,11 @@ pub fn martian_draw(n: &NpcDraw, tex_size: (i32, i32), named: crate::npc_draw_ec
 /// `ItemID.Sets.IsFood` (pristine ID/ItemID.cs 264): each has `DrawAnimationVertical(int.MaxValue, 3)`, so cell 0 of 3.
 const ITEM_IS_FOOD: [i32; 86] = [353, 357, 1787, 1911, 1912, 1919, 1920, 2266, 2267, 2268, 2425, 2426, 2427, 3195, 3532, 4009, 4010, 4011, 4012, 4013, 4014, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4022, 4023, 4024, 4025, 4026, 4027, 4028, 4029, 4030, 4031, 4032, 4033, 4034, 4035, 4036, 4037, 967, 969, 4282, 4283, 4284, 4285, 4286, 4287, 4288, 4289, 4290, 4291, 4292, 4293, 4294, 4295, 4296, 4297, 4403, 4411, 4614, 4615, 4616, 4617, 4618, 4619, 4620, 4621, 4622, 4623, 4624, 4625, 5009, 5042, 5041, 5092, 5093, 5275, 5277, 5278, 5537, 5645];
 
+/// `ItemID.Sets.IsFood[item]`.
+pub fn is_food(item: i32) -> bool {
+    ITEM_IS_FOOD.contains(&item)
+}
+
 /// The item's draw animation (`Main.InitializeItemAnimations`, Main.cs 3732-3776) as (ticks per frame, frame count, ping-pong,
 /// not actually animating). `None` for items drawn whole. 5644 (`DrawAnimationScryingOrb`, driven by `Main.rand`) is not here.
 pub fn item_animation(item: i32) -> Option<(i32, i32, bool, bool)> {

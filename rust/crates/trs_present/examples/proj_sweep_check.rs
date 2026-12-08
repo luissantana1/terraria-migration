@@ -168,7 +168,21 @@ fn main() {
             world_time: 13500.0,
             // `Lighting.AddLight` from inside the draw is not a sprite: the probe's recorder does not see it.
             add_light: None,
+            light_old: None,
         };
+        // `Lighting.GetColor(x, y, oldColor)` in the probe: under `Main.gameMenu` (the white states) it returns `oldColor`
+        // unchanged; otherwise the no-lights stub's black times the colour, alpha 255.
+        let menu = kv["gameMenu"] == "1";
+        let black = rgba(kv["light"]);
+        let light_old = move |_x: i32, _y: i32, old: [u8; 4]| -> [u8; 4] {
+            if menu {
+                old
+            } else {
+                let ch = |a: u8, b: u8| (a as f32 / 255f32 * (b as f32 / 255f32) * 255f32).clamp(0f32, 255f32) as u8;
+                [ch(black[0], old[0]), ch(black[1], old[1]), ch(black[2], old[2]), 255]
+            }
+        };
+        let env = ProjEnv { light_old: Some(&light_old), ..env };
         let mut out = Vec::new();
         let route = draw_env(&p, TextureId(proj_type as u32), tex_size, &sheets, &env, &mut out);
         println!("{{\"mark\":\"proj {label}\"}}");

@@ -45,12 +45,15 @@ use std::f32::consts::PI;
 
 use trs_render::Sprite;
 
-use crate::npc_draw::{clerp, cmul, hsl_to_rgb, wrapped_lerp, Rgba};
+use crate::npc_draw::{clerp, cmul, hsl_to_rgb, is_food, item_animation, item_draw_frame, wrapped_lerp, Rgba};
 use crate::npc_draw_boss::random_int;
 use crate::proj_draw::{get_alpha, get_alpha_with_alpha, opacity, ProjDraw, ProjOwner, Route, Sheets};
 use crate::proj_draw_cases_a::{add, center, color_f, length, mul, put, remap, rot_vec, rotated_by, sheet, sub, to_rotation, Ctx, V, WHITE};
 use crate::proj_draw_cases_b::light_times;
 use crate::proj_draw_tables::proj_frames;
+
+/// `ItemID.Count` (pristine ID/ItemID.cs).
+const ITEM_COUNT: i32 = 6196;
 
 /// The extra sheets a type's case here draws with (besides `Images/Projectile_<type>` and its glow mask), by asset name.
 pub fn textures_of(t: i32) -> &'static [&'static str] {
@@ -508,10 +511,54 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
             put(out, tex, full, pos, alpha19, p.rotation, borigin(num153), sc, dir);
         }
     }
-    // 35512-35647.
+    // 35512-35647: the bobber (7d5a: `polePosX` / `polePosY` from the fishing line, `Ctx::pole_pos`), or the body.
+    let mut alpha_after = p.alpha;
     if p.bobber {
-        return Err(35512);
-    }
+        if p.ai[1] > 0f32 && p.ai[1] < ITEM_COUNT as f32 && p.ai[0] == 1f32 {
+            let num531 = p.ai[1] as i32;
+            let center8 = center(p);
+            let vector135 = center8;
+            let num532 = ctx.pole_pos[0] - vector135[0];
+            let num533 = ctx.pole_pos[1] - vector135[1];
+            let mut rotation35;
+            if p.velocity[0] > 0f32 {
+                dir = (false, false);
+                rotation35 = (num533 as f64).atan2(num532 as f64) as f32;
+                rotation35 += 0.785f32;
+                if p.ai[1] == 2342f32 {
+                    rotation35 -= 0.785f32;
+                }
+            } else {
+                dir = (true, false);
+                rotation35 = ((0f32 - num533) as f64).atan2((0f32 - num532) as f64) as f32;
+                rotation35 -= 0.785f32;
+                if p.ai[1] == 2342f32 {
+                    rotation35 += 0.785f32;
+                }
+            }
+            let (value145, size145) = need!(env, &format!("Images/Item_{num531}"));
+            let mut value146 = [0f32, 0f32, size145.0 as f32, size145.1 as f32];
+            if is_food(num531) && item_animation(num531).is_some() {
+                // `itemAnimations[num531].GetFrame(texture, 0)`: cell 0, two pixels short.
+                value146 = item_draw_frame(num531, size145, 0);
+            }
+            let origin = [(value146[2] as i32 / 2) as f32, (value146[3] as i32 / 2) as f32];
+            put(out, value145, value146, sub(center8, scr), pc, rotation35, origin, sc, dir);
+        } else if p.ai[0] <= 1f32 {
+            put(out, tex, full, bpos(num153), get_alpha(p, pc), p.rotation, borigin(num153), sc, dir);
+            if p.glow_mask != -1 {
+                if let Some((value147, (gw, gh))) = sheets.glow {
+                    let mut new_color5 = WHITE;
+                    if t == 993 {
+                        new_color5 = [p.disco[0].clamp(0, 255) as u8, p.disco[1].clamp(0, 255) as u8, p.disco[2].clamp(0, 255) as u8, 255];
+                    }
+                    put(out, value147, [0f32, 0f32, gw as f32, gh as f32], bpos(num153), get_alpha(p, new_color5), p.rotation, borigin(num153), sc, dir);
+                } else {
+                    return Ok(false);
+                }
+            }
+        }
+    } else {
     if p.owner_hit_check && player.grav_dir == -1f32 {
         if player.direction == 1 {
             dir = (true, false);
@@ -538,7 +585,8 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
     }
     let base = bpos(num153);
     // `GetAlpha` may write `proj.alpha` (254, 575, 596, 659); the glow mask below reads the written value.
-    let (body, alpha_after) = get_alpha_with_alpha(p, pc);
+    let (body, aa) = get_alpha_with_alpha(p, pc);
+    alpha_after = aa;
     put(out, tex, full, base, body, p.rotation, origin40, sc, dir);
     if p.glow_mask != -1 {
         if t == 1101 || t == 1102 {
@@ -565,6 +613,7 @@ fn draw_inner(p: &ProjDraw, ctx: &Ctx, sheets: &Sheets, out: &mut Vec<Sprite>) -
             let vector136 = [x as f32, y as f32];
             put(out, glow, full, add(base, vector136), cmul([255, 255, 255, 255], 0.2f32), p.rotation, origin40, sc, dir);
         }
+    }
     }
     // 35648-35770: the draws after the body.
     if t == 106 {

@@ -270,6 +270,10 @@ pub struct ProjEnv<'a> {
     /// the calls to its light engine before the next light frame, as vanilla's next lighting pass takes them. `None` drops
     /// them (the sweep: the probe's recorder sees only sprites).
     pub add_light: Option<&'a dyn Fn(i32, i32, [f32; 3])>,
+    /// `Lighting.GetColor(x, y, oldColor)` (7d5a: the yoyo string, the fishing line): `None` is the tile's light
+    /// ([`ProjEnv::light_at`]) times the colour with alpha 255, what vanilla computes in a world. The sweep passes the
+    /// probe's own: under `Main.gameMenu` (its white states) vanilla returns `oldColor` unchanged, alpha included.
+    pub light_old: Option<&'a dyn Fn(i32, i32, Rgba) -> Rgba>,
 }
 
 /// No extra sheets, the centre's light everywhere, a 1920x1080 screen, clock 0, not a tenth-anniversary world.
@@ -286,6 +290,7 @@ pub const NO_ENV: ProjEnv<'static> = ProjEnv {
     empress_enraged: false,
     world_time: 0.0,
     add_light: None,
+    light_old: None,
 };
 
 /// The first per-type case the projectile can take, or [`Route::Generic`].
@@ -1258,7 +1263,9 @@ mod tests {
 
     #[test]
     fn per_type_cases_are_routed_out() {
-        assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Case(28456));
+        // 7d5a: the yoyo string is ported; 541 stays routed (its zero-height link, plan 69 7d5a status).
+        assert_eq!(route(&ProjDraw { ai_style: 99, ..base(534) }), Route::Generic);
+        assert_eq!(route(&ProjDraw { ai_style: 99, ..base(541) }), Route::Case(28456));
         assert_eq!(route(&base(229)), Route::Case(28430));
         // 9 is drawn since 7d3a; 456 (33076, 7d3b) is still routed.
         assert_eq!(route(&base(9)), Route::Generic);
@@ -1355,7 +1362,8 @@ mod tests {
         for (t, a, line) in [(466, 88, 34737), (580, 88, 34779), (445, 75, 34817), (1093, 67, 34903), (1025, 197, 35084), (966, 53, 35153), (1101, 3, 35621)] {
             assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Case(line), "type {t}");
         }
-        assert_eq!(route(&ProjDraw { ai_style: 61, bobber: true, ..base(360) }).ne(&Route::Generic), true);
+        // The bobber block is drawn since 7d5a (with the fishing line's `polePosX/Y`).
+        assert_eq!(route(&ProjDraw { ai_style: 61, bobber: true, ..base(360) }), Route::Generic);
         for (t, a) in [(398, 26), (385, 65), (111, 26), (47, 19), (301, 3), (312, 1), (604, 115)] {
             assert_eq!(route(&ProjDraw { ai_style: a, ..base(t) }), Route::Generic, "type {t}");
         }

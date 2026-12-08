@@ -290,6 +290,13 @@ impl Projs {
         v.extend(textures_of_c(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_d(t).iter().map(|n| n.to_string()));
         v.extend(textures_of_e(t));
+        // 7d5a: the yoyo string and the fishing line; a bobber's catch (`Item_<ai[1]>` at `ai[0]` 1, the bobber block).
+        if r.ai_style == 99 || r.status & SNAP_STATUS_PROJ_BOBBER != 0 {
+            v.push("Images/FishingLine".to_string());
+        }
+        if r.status & SNAP_STATUS_PROJ_BOBBER != 0 && r.ai[0] == 1.0 && r.ai[1] > 0.0 && r.ai[1] < 6196.0 {
+            v.push(format!("Images/Item_{}", r.ai[1] as i32));
+        }
         v
     }
 
@@ -419,6 +426,8 @@ impl Projs {
                 world_time: self.world_time,
                 // 7d5a: `Lighting.AddLight` from inside the draw (332, 488), forwarded to the light engine by `take_lights`.
                 add_light: Some(&add_light),
+                // `Lighting.GetColor(x, y, oldColor)`: the light map's tile times the colour (`light_at`).
+                light_old: None,
             };
             let mut local = Vec::new();
             match draw_env(&p, tex, size, &sheets, &env, &mut local) {

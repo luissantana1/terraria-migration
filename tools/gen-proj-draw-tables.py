@@ -74,7 +74,9 @@ DRAW_PORTED_7D4 = {30699, 31718}
 # 29201 (165), 29232 (393-395), 29273 (230-235), 29305 (753), 29337 (865), 29374 (935), 29411 (256), 29442 (322), 29473
 # (315), 29504 (331), 29535 (332), 29591 (the type list but 383: its draw writes `localAI[1]`, `localAI[2]`, a per-projectile
 # value the client would have to keep across frames).
-DRAW_PORTED_7D5A = {28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
+# Batch 2: 28456 (the yoyo string of `aiStyle` 99), 28905 (the bobber's fishing line, `DrawProj_FishingLine`) and the
+# bobber block of the final branch (35512) that reads its `polePosX/Y`.
+DRAW_PORTED_7D5A = {28456, 28905, 35512, 28909, 28955, 28986, 28997, 29028, 29080, 29141, 29201, 29232, 29273, 29305, 29337, 29374, 29411, 29442,
                     29473, 29504, 29535, 29591}
 DRAW_PORTED = {28590} | DRAW_PORTED_7D3A | DRAW_PORTED_7D3B | DRAW_PORTED_7D3C | DRAW_PORTED_7D4 | DRAW_PORTED_7D5A
 # Ported cases whose body always returns: a type they take never reaches a later case, so the dispatch answers `None`
@@ -91,7 +93,11 @@ DRAW_PORTED_TERMINAL = set(DRAW_PORTED_7D3A) | DRAW_PORTED_7D3B | DRAW_PORTED_TE
 # 30699 (7d4): 933 and 1100 need their `FinalFractalHelper` profile and the item sheet chosen by `ai[1]` (both are first
 # stopped at 28759 by `FinalFractalHelper.Draw`, a vertex-strip trail: 7g); 1049 calls `DrawProjWithStarryTrail` (7d6).
 DRAW_PORTED_EXCEPT = {32697: [460, 600], 33808: [535, 644, 764, 856, 857, 908], 34903: [1093, 1112, 1118],
-                      30699: [933, 1049, 1100], 29591: [383]}
+                      30699: [933, 1049, 1100], 29591: [383],
+                      # 28456 (7d5a): the port draws these yoyos' strings as vanilla, but in one sweep state each the last
+                      # link is `(int)num5 == 0` px high: the checker prints a scale of `dst / src` = 0 / 0 (NaN) where
+                      # vanilla's record has 1. Routed until the user decides how the checker reports a zero-extent source.
+                      28456: [541, 545, 546, 551, 560, 564]}
 # Plan 69, 7d5a: an `if` / `else if` chain of cases (`DRAW_CHAINS`, by its first line): a type that certainly takes a ported
 # member (its condition holds whatever the state: `rust(tree, False)`, unknown atoms false) never reaches the chain's later
 # members; the dispatch and the census skip them for it. A ported member that may not be taken skips nothing.

@@ -146,11 +146,436 @@ pub fn draw(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Early {
 }
 
 fn draw_inner(p: &ProjDraw, env: &ProjEnv, out: &mut Vec<Sprite>) -> Result<Early, ()> {
-    let pole_pos: V = [0f32, 0f32];
+    let mut pole_pos: V = [0f32, 0f32];
     let mc = mounted_center(p);
-    // 28905-29746: the `else if` chain (the bobber's fishing line first).
-    chain(p, env, mc, out)?;
+    // 28456-28567: the yoyo string.
+    if p.ai_style == 99 && p.ai[0] != -2f32 {
+        yoyo_string(p, env, mc, out)?;
+        if p.ai[0] == -3f32 {
+            return Ok(Early::Return(Route::Generic));
+        }
+    }
+    // 28905-29746: the `else if` chain, the bobber's fishing line first.
+    if p.bobber && p.owner.held_hold_style != 0 {
+        fishing_line(p, env, mc, &mut pole_pos, out)?;
+    } else {
+        chain(p, env, mc, out)?;
+    }
     Ok(Early::Continue { pole_pos })
+}
+
+/// `Player.Directions`: (direction, gravDir).
+fn directions(o: &crate::proj_draw::ProjOwner) -> V {
+    [o.direction as f32, o.grav_dir]
+}
+
+/// `Player.ApplyItemPositionOffsetFromMount(ref pos)` (Player.cs 52105-52254) from the owner's fields: only mount 54 moves
+/// the point.
+pub(crate) fn apply_item_position_offset_from_mount(o: &crate::proj_draw::ProjOwner, pos: &mut V) {
+    if o.mount_type == -1 {
+        return;
+    }
+    let num = if o.body_frame[2] != 0 { o.body_frame[0] / o.body_frame[2] } else { 0 };
+    let mut zero = [0f32, 0f32];
+    let flag = o.item_animation > 0;
+    let flag2 = !flag && o.held_hold_style > 0;
+    if !flag && !flag2 {
+        return;
+    }
+    let flag3 = o.held_use_style == 5;
+    let flag4 = o.held_use_style == 2;
+    let flag5 = o.held_use_style == 9;
+    let flag6 = o.held_fishing_pole;
+    let flag7 = o.held_use_style == 14;
+    let flag8 = o.held_use_style == 8;
+    let flag9 = o.held_type > 0 && o.held_yoyo;
+    let flag10 = o.held_use_style == 11;
+    let flag11 = o.held_type == 3542;
+    let flag12 = o.held_type > 0 && o.held_kite;
+    let flag13 = o.held_hold_style == 1;
+    let flag14 = o.held_hold_style == 2;
+    let flag15 = o.held_hold_style == 5;
+    let d = directions(o);
+    let dv = |x: f32, y: f32| [x * d[0], y * d[1]];
+    if o.mount_type == 54 {
+        let z = if flag4 {
+            if flag { dv(7f32, -4f32) } else { dv(3f32, 2f32) }
+        } else if flag6 {
+            dv(-2f32, 0f32)
+        } else if flag5 {
+            if flag { dv(14f32, -10f32) } else { dv(3f32, 2f32) }
+        } else if flag10 {
+            if flag { dv(4f32, 0f32) } else { dv(1f32, 0f32) }
+        } else if flag8 {
+            dv(6f32, 0f32)
+        } else if flag7 {
+            if flag { dv(-6f32, 6f32) } else { dv(-10f32, 10f32) }
+        } else if flag12 {
+            dv(4f32, -4f32)
+        } else if flag15 {
+            dv(6f32, 0f32)
+        } else if flag13 && !flag {
+            dv(1f32, 4f32)
+        } else if flag14 {
+            if flag && o.held_type == 186 {
+                let cen = [o.position[0] + o.width as f32 / 2f32, o.position[1] + o.height as f32 / 2f32];
+                crate::proj_draw_cases_a::rotated_by([-4f32, 0f32], crate::proj_draw_cases_a::to_rotation(sub(*pos, cen)) as f64)
+            } else {
+                dv(6f32, 0f32)
+            }
+        } else if flag9 {
+            match num {
+                2 => dv(10f32, -10f32),
+                3 => dv(8f32, 0f32),
+                4 => dv(2f32, 2f32),
+                _ => [0f32, 0f32],
+            }
+        } else if flag11 {
+            match num {
+                2 => dv(-10f32, 0f32),
+                3 | 4 => dv(10f32, 0f32),
+                _ => [0f32, 0f32],
+            }
+        } else if flag3 {
+            dv(4f32, 0f32)
+        } else {
+            match num {
+                1 => dv(1f32, -1f32),
+                2 => dv(4f32, 2f32),
+                3 => dv(2f32, 0f32),
+                _ => [0f32, 0f32],
+            }
+        };
+        zero = add(zero, z);
+    }
+    *pos = add(*pos, zero);
+}
+
+/// `WorldGen.paintColor(color)` (as `trs_world`'s tile light has it).
+fn paint_color(color: i32) -> Rgba {
+    let mut white: Rgba = [255, 255, 255, 255];
+    let rgb = match color {
+        1 | 13 => [255, 0, 0],
+        2 | 14 => [255, 127, 0],
+        3 | 15 => [255, 255, 0],
+        4 | 16 => [127, 255, 0],
+        5 | 17 => [0, 255, 0],
+        6 | 18 => [0, 255, 127],
+        7 | 19 => [0, 255, 255],
+        8 | 20 => [0, 127, 255],
+        9 | 21 => [0, 0, 255],
+        10 | 22 => [127, 0, 255],
+        11 | 23 => [255, 0, 255],
+        12 | 24 => [255, 0, 127],
+        25 => [75, 75, 75],
+        26 => [255, 255, 255],
+        27 => [175, 175, 175],
+        28 => [255, 178, 125],
+        29 => [25, 25, 25],
+        30 => {
+            white[3] = 150;
+            [200, 200, 200]
+        }
+        _ => [255, 255, 255],
+    };
+    white[0] = rgb[0];
+    white[1] = rgb[1];
+    white[2] = rgb[2];
+    white
+}
+
+/// `(byte)f`: truncation to an int, then the low 8 bits.
+fn fbyte(v: f32) -> u8 {
+    net_i32(v) as u8
+}
+
+/// `Main.TryApplyingPlayerStringColor` (Main.cs 36239-36292): the owner's string dye. 27 is `Main.DiscoR/G/B`
+/// ([`ProjDraw::disco`]); 29 pulses with `Main.mouseTextColor` and draws three `Main.rand` per call (the draw-time
+/// stream, [`ProjDraw::rand`]).
+pub(crate) fn try_applying_player_string_color(p: &ProjDraw, player_string_color: i32, mut string_color: Rgba) -> Rgba {
+    if player_string_color > 0 {
+        string_color = paint_color(player_string_color);
+        for c in string_color.iter_mut().take(3) {
+            if *c < 75 {
+                *c = 75;
+            }
+        }
+        match player_string_color {
+            13 => string_color = [20, 20, 20, 255],
+            0 | 14 => string_color = [200, 200, 200, 255],
+            28 => string_color = [163, 116, 91, 255],
+            27 => string_color = [p.disco[0].clamp(0, 255) as u8, p.disco[1].clamp(0, 255) as u8, p.disco[2].clamp(0, 255) as u8, 255],
+            30 => string_color = [226, 228, 142, 255],
+            _ => {}
+        }
+        string_color[3] = fbyte(string_color[3] as i32 as f32 * 0.4f32);
+        if player_string_color == 29 {
+            let mut fresh = trs_world::rng::UnifiedRandom::new(0);
+            let mut guard = p.rand.map(|r| r.borrow_mut());
+            let r = match guard.as_deref_mut() {
+                Some(r) => r,
+                None => &mut fresh,
+            };
+            let mut num = ((p.mouse_text_color as i32 as f64 - 190.0) / 65.0) as f32;
+            num += r.next_range(-100, 101) as f32 * 0.005f32;
+            num = num.clamp(0f32, 1f32);
+            let num2 = 1f32 - num;
+            let b = fbyte(184f32 * num + 255f32 * num2);
+            let b2 = fbyte(116f32 * num + 184f32 * num2);
+            let b3 = fbyte(255f32 * num + 116f32 * num2);
+            let b = (b as i32 + r.next_range(-40, 41)) as u8;
+            let b2 = (b2 as i32 + r.next_range(-40, 41)) as u8;
+            let b3 = (b3 as i32 + r.next_range(-40, 41)) as u8;
+            string_color = [b, b2, b3, 0];
+        }
+    }
+    string_color
+}
+
+/// `Lighting.GetColor(x, y, oldColor)` through [`ProjEnv::light_old`] (the tile's light times the colour, alpha 255, when
+/// the input has none).
+fn light_old(p: &ProjDraw, env: &ProjEnv, x: i32, y: i32, old: Rgba) -> Rgba {
+    match env.light_old {
+        Some(f) => f(x, y, old),
+        None => crate::proj_draw_cases_b::light_times(p, env, x, y, old),
+    }
+}
+
+/// The string's link (28560): the `FishingLine` sheet, `num5` px of it, from `pos`.
+fn string_link(out: &mut Vec<Sprite>, p: &ProjDraw, s: (TextureId, (i32, i32)), pos: V, num5: f32, rot: f32, c: Rgba) {
+    let (tex, (w, h)) = s;
+    let at = sub([pos[0] - p.screen[0] + w as f32 * 0.5f32, pos[1] - p.screen[1] + h as f32 * 0.5f32], [6f32, 0f32]);
+    put(out, tex, [0f32, 0f32, w as f32, net_i32(num5) as f32], at, c, rot, [w as f32 * 0.5f32, 0f32], [1f32, 1f32], (false, false));
+}
+
+/// 28456-28567: the yoyo string (`aiStyle` 99), from the owner's hand to the yoyo, sagging by the yoyo's speed.
+fn yoyo_string(p: &ProjDraw, env: &ProjEnv, mc: V, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let line = need!(env, "Images/FishingLine");
+    let player = &p.owner;
+    let mut pos = mc;
+    pos[1] += player.gfx_off_y;
+    apply_item_position_offset_from_mount(player, &mut pos);
+    let cen = center(p);
+    let mut num = cen[0] - pos[0];
+    let mut num2 = cen[1] - pos[1];
+    let mut num3;
+    let mut flag2 = true;
+    let mut flag3 = true;
+    if num == 0f32 && num2 == 0f32 {
+        flag2 = false;
+    } else {
+        let mut num4 = hyp(num, num2);
+        num4 = 12f32 / num4;
+        num *= num4;
+        num2 *= num4;
+        pos[0] -= num * 0.1f32;
+        pos[1] -= num2 * 0.1f32;
+        num = p.position[0] + p.width as f32 * 0.5f32 - pos[0];
+        num2 = p.position[1] + p.height as f32 * 0.5f32 - pos[1];
+    }
+    while flag2 {
+        let mut num5 = 12f32;
+        let mut num6 = hyp(num, num2);
+        let num7 = num6;
+        if num6.is_nan() || num7.is_nan() {
+            flag2 = false;
+            continue;
+        }
+        if num6 < 20f32 {
+            num5 = num6 - 8f32;
+            flag2 = false;
+        }
+        num6 = 12f32 / num6;
+        num *= num6;
+        num2 *= num6;
+        if flag3 {
+            flag3 = false;
+        } else {
+            pos[0] += num;
+            pos[1] += num2;
+        }
+        num = p.position[0] + p.width as f32 * 0.5f32 - pos[0];
+        num2 = p.position[1] + p.height as f32 * 0.1f32 - pos[1];
+        if num7 > 12f32 {
+            let mut num8 = 0.3f32;
+            let mut num9 = p.velocity[0].abs() + p.velocity[1].abs();
+            if num9 > 16f32 {
+                num9 = 16f32;
+            }
+            num9 = 1f32 - num9 / 16f32;
+            num8 *= num9;
+            num9 = num7 / 80f32;
+            if num9 > 1f32 {
+                num9 = 1f32;
+            }
+            num8 *= num9;
+            if num8 < 0f32 {
+                num8 = 0f32;
+            }
+            num8 *= num9;
+            num8 *= 0.5f32;
+            if num2 > 0f32 {
+                num2 *= 1f32 + num8;
+                num *= 1f32 - num8;
+            } else {
+                num9 = p.velocity[0].abs() / 3f32;
+                if num9 > 1f32 {
+                    num9 = 1f32;
+                }
+                num9 -= 0.5f32;
+                num8 *= num9;
+                if num8 > 0f32 {
+                    num8 *= 2f32;
+                }
+                num2 *= 1f32 + num8;
+                num *= 1f32 - num8;
+            }
+        }
+        num3 = (num2 as f64).atan2(num as f64) as f32 - 1.57f32;
+        let mut white = WHITE;
+        white[3] = fbyte(white[3] as i32 as f32 * 0.4f32);
+        white = try_applying_player_string_color(p, player.string_color, white);
+        let num10 = 0.5f32;
+        if player.string_color != 29 {
+            white = light_old(p, env, net_i32(pos[0]) / 16, net_i32(pos[1] / 16f32), white);
+        }
+        let c = [fbyte(white[0] as i32 as f32 * num10), fbyte(white[1] as i32 as f32 * num10), fbyte(white[2] as i32 as f32 * num10), fbyte(white[3] as i32 as f32 * num10)];
+        string_link(out, p, line, pos, num5, num3, c);
+    }
+    Ok(())
+}
+
+/// `Main.DrawProj_FishingLine` (Main.cs 36294-36527, called at 28905 for a bobber whose owner holds an item with a
+/// `holdStyle`): sets `polePosX` / `polePosY` (the bobber block reads them) and draws the line from the pole's tip.
+fn fishing_line(p: &ProjDraw, env: &ProjEnv, mut mounted_center: V, pole: &mut V, out: &mut Vec<Sprite>) -> Result<(), ()> {
+    let line = need!(env, "Images/FishingLine");
+    let the_owner = &p.owner;
+    let mut pole_pos_x = mounted_center[0];
+    let mut pole_pos_y = mounted_center[1];
+    if the_owner.mount_type != -1 {
+        if the_owner.mount_type == 52 {
+            mounted_center[0] -= (the_owner.direction * 14) as f32;
+            mounted_center[1] -= -10f32;
+        }
+        apply_item_position_offset_from_mount(the_owner, &mut mounted_center);
+        pole_pos_x = mounted_center[0];
+        pole_pos_y = mounted_center[1];
+    }
+    pole_pos_y += the_owner.gfx_off_y;
+    let ty = the_owner.held_type;
+    let mut string_color: Rgba = match ty {
+        2294 => [100, 180, 230, 100],
+        2295 => [250, 90, 70, 100],
+        2293 => [203, 190, 210, 100],
+        2421 => [183, 77, 112, 100],
+        2422 => [255, 226, 116, 100],
+        4325 => [200, 100, 100, 100],
+        4442 => [100, 100, 200, 100],
+        _ => [200, 200, 200, 100],
+    };
+    string_color = try_applying_player_string_color(p, the_owner.string_color, string_color);
+    let grav_dir = the_owner.grav_dir;
+    let pole_tip = match ty {
+        2289 => Some((43, 36f32)),
+        2291 => Some((43, 34f32)),
+        2292 => Some((46, 34f32)),
+        2293 => Some((43, 34f32)),
+        2294..=2296 => Some((43, 30f32)),
+        2421 => Some((47, 36f32)),
+        2422 => Some((47, 32f32)),
+        4325 | 4442 => Some((44, 32f32)),
+        _ => None,
+    };
+    if let Some((dx, dy)) = pole_tip {
+        pole_pos_x += (dx * the_owner.direction) as f32;
+        if the_owner.direction < 0 {
+            pole_pos_x -= 13f32;
+        }
+        pole_pos_y -= dy * grav_dir;
+    }
+    if grav_dir == -1f32 {
+        pole_pos_y -= 12f32;
+    }
+    *pole = [pole_pos_x, pole_pos_y];
+    let mut vector = [pole_pos_x, pole_pos_y];
+    vector = sub(crate::proj_draw_cases_c::rotated_relative_point(the_owner, add(vector, [8f32, 8f32])), [8f32, 8f32]);
+    let mut num = p.position[0] + p.width as f32 * 0.5f32 - vector[0];
+    let mut num2 = p.position[1] + p.height as f32 * 0.5f32 - vector[1];
+    let mut flag = true;
+    if num == 0f32 && num2 == 0f32 {
+        flag = false;
+    } else {
+        let mut num4 = hyp(num, num2);
+        num4 = 12f32 / num4;
+        num *= num4;
+        num2 *= num4;
+        vector[0] -= num;
+        vector[1] -= num2;
+        num = p.position[0] + p.width as f32 * 0.5f32 - vector[0];
+        num2 = p.position[1] + p.height as f32 * 0.5f32 - vector[1];
+    }
+    while flag {
+        let mut num5 = 12f32;
+        let mut num6 = hyp(num, num2);
+        let num7 = num6;
+        if num6.is_nan() || num7.is_nan() {
+            flag = false;
+            continue;
+        }
+        if num6 < 20f32 {
+            num5 = num6 - 8f32;
+            flag = false;
+        }
+        num6 = 12f32 / num6;
+        num *= num6;
+        num2 *= num6;
+        vector[0] += num;
+        vector[1] += num2;
+        num = p.position[0] + p.width as f32 * 0.5f32 - vector[0];
+        num2 = p.position[1] + p.height as f32 * 0.1f32 - vector[1];
+        if num7 > 12f32 {
+            let mut num8 = 0.3f32;
+            let mut num9 = p.velocity[0].abs() + p.velocity[1].abs();
+            if num9 > 16f32 {
+                num9 = 16f32;
+            }
+            num9 = 1f32 - num9 / 16f32;
+            num8 *= num9;
+            num9 = num7 / 80f32;
+            if num9 > 1f32 {
+                num9 = 1f32;
+            }
+            num8 *= num9;
+            if num8 < 0f32 {
+                num8 = 0f32;
+            }
+            num9 = 1f32 - p.local_ai[0] / 100f32;
+            num8 *= num9;
+            if num2 > 0f32 {
+                num2 *= 1f32 + num8;
+                num *= 1f32 - num8;
+            } else {
+                num9 = p.velocity[0].abs() / 3f32;
+                if num9 > 1f32 {
+                    num9 = 1f32;
+                }
+                num9 -= 0.5f32;
+                num8 *= num9;
+                if num8 > 0f32 {
+                    num8 *= 2f32;
+                }
+                num2 *= 1f32 + num8;
+                num *= 1f32 - num8;
+            }
+        }
+        let num3 = (num2 as f64).atan2(num as f64) as f32 - 1.57f32;
+        let mut color = light_old(p, env, net_i32(vector[0]) / 16, net_i32(vector[1] / 16f32), string_color);
+        if the_owner.string_color == 29 {
+            color = string_color;
+        }
+        string_link(out, p, line, vector, num5, num3, color);
+    }
+    Ok(())
 }
 
 /// A hook chain from the projectile's centre towards `mountedCenter` (the pattern of 28909, 28955, 28997, 29201, 29273,
@@ -653,5 +1078,29 @@ mod tests {
         assert_eq!(calls.len(), out.iter().filter(|s| s.texture == TextureId(31)).count());
         assert_eq!(calls[0], (13, 1, [0f32, 0.2f32, 0.2f32]));
         assert_eq!(calls[1].2, [0.1f32, 0.2f32, 0f32]);
+    }
+
+    /// 7d5a: the string dyes (`TryApplyingPlayerStringColor`) and the mount 54 offset.
+    #[test]
+    fn string_colour_and_mount_offset() {
+        let p = base(534, 99);
+        // No dye: the colour as given; a red dye (1): paint colour red raised to 75, alpha * 0.4.
+        assert_eq!(try_applying_player_string_color(&p, 0, [1, 2, 3, 4]), [1, 2, 3, 4]);
+        assert_eq!(try_applying_player_string_color(&p, 1, [1, 2, 3, 4]), [255, 75, 75, 102]);
+        assert_eq!(try_applying_player_string_color(&p, 13, WHITE), [20, 20, 20, 102]);
+        assert_eq!(try_applying_player_string_color(&p, 27, WHITE), [255, 0, 0, 102]);
+        // 29 draws three times from the draw stream and has alpha 0.
+        let rand = RefCell::new(trs_world::rng::UnifiedRandom::new(3));
+        let c = try_applying_player_string_color(&ProjDraw { rand: Some(&rand), ..p }, 29, WHITE);
+        assert_eq!(c[3], 0);
+        // A yoyo held on mount 54 at body frame 2: (10, -10) * (direction, gravDir).
+        let o = crate::proj_draw::ProjOwner { mount_type: 54, held_type: 3278, held_yoyo: true, held_hold_style: 0, item_animation: 5, body_frame: [112, 40, 56], direction: -1, ..crate::proj_draw::ProjOwner::default() };
+        let mut pos = [100f32, 100f32];
+        apply_item_position_offset_from_mount(&o, &mut pos);
+        assert_eq!(pos, [90f32, 90f32]);
+        // No mount: unchanged.
+        let mut pos = [100f32, 100f32];
+        apply_item_position_offset_from_mount(&crate::proj_draw::ProjOwner::default(), &mut pos);
+        assert_eq!(pos, [100f32, 100f32]);
     }
 }
